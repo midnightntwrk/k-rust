@@ -13,7 +13,7 @@ const bands: { name: string; what: string; caption: string }[] = [
   },
   {
     name: 'Mutation testing',
-    what: 'Asks whether the corpus would notice if the specification were wrong.',
+    what: 'Asks whether the corpus would notice if the specification were wrong: its rules, or its syntax.',
     caption: 'First, propose a meaningful mistake and add a test that catches it.',
   },
   {
@@ -22,9 +22,14 @@ const bands: { name: string; what: string; caption: string }[] = [
     caption: 'Next, check for patterns of interest and add tests for the ones missing from the corpus.',
   },
   {
-    name: 'Targeted fuzzing',
-    what: 'Searches input values for an authored program to reach a rule, an error, or a chosen pattern.',
-    caption: 'Then, search inputs for a chosen target and replay the witness before adding it to the corpus.',
+    name: 'Fuzzing',
+    what: 'Searches inputs that reach a chosen target of the specification, or that drive an external implementation to an extreme such as peak memory.',
+    caption: 'Then, fuzz the specification for a chosen target, or an implementation for an objective, and keep what it finds as a test.',
+  },
+  {
+    name: 'Negative cases',
+    what: 'Programs the specification must reject, which catch a grammar that accepts too much and an implementation that accepts malformed input.',
+    caption: 'Finally, add the programs that must be rejected, so the corpus also tests what the specification refuses.',
   },
 ]
 

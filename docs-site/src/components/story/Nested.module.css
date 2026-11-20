@@ -1,0 +1,7 @@
+/* Vocs puts a nested list's markers in line with its parent item's text, so it does not read
+   as nested; indent it past them. */
+.nested li > ol,
+.nested li > ul {
+  margin-block: 0.5rem 0;
+  padding-inline-start: 2.75rem;
+}

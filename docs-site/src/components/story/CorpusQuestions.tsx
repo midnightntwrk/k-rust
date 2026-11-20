@@ -96,6 +96,7 @@ export function ImplementationFuzzing() {
 }
 
 const negativePhases = [
+  { activity: 'Starts from the specification’s grammar.', caption: 'An argument list is one or more expressions separated by commas. Play mutates it in place.' },
   { activity: 'Mutates the grammar: an argument list may end with a comma.', caption: 'A grammar mutant widens the language, so f(1, 2,) now parses. It adds programs and changes none, so every valid test parses to the same term as before.' },
   { activity: 'Parses every test again under the mutant’s grammar.', caption: 'Each valid test parses alike and runs alike, so the mutant survives. Tests of valid programs cannot see a grammar that only accepts more.' },
   { activity: 'Adds a negative case: f(1, 2,) must be rejected.', caption: 'The case states that the program is rejected at parse, and KRS checks that the specification does reject it there.' },
@@ -104,14 +105,15 @@ const negativePhases = [
 
 export function NegativeCases() {
   const player = usePlayer(negativePhases.length, 2000)
-  const parsing = player.at >= 1
-  const added = player.at >= 2
-  const caught = player.at >= 3
+  const mutated = player.at >= 1
+  const parsing = player.at >= 2
+  const added = player.at >= 3
+  const caught = player.at >= 4
   return (
-    <Expansion player={player} actor="KRS" activity={negativePhases[player.at].activity} title="Grammar mutant · trailing comma" verdict={caught ? '✓ Negative case catches the mutant' : added ? 'Negative case: f(1, 2,) is rejected at parse' : parsing ? 'Every valid test parses alike: survived' : 'Mutant accepts every program the specification does, and more'} caption={negativePhases[player.at].caption} count={4} added={added} confirmed={caught} checking={parsing} mode="reparse" result="mutant accepts it: caught" footer={
+    <Expansion player={player} actor="KRS" activity={negativePhases[player.at].activity} title={mutated ? 'Grammar mutant · trailing comma' : 'Grammar · argument list'} verdict={caught ? '✓ Negative case catches the mutant' : added ? 'Negative case: f(1, 2,) is rejected at parse' : parsing ? 'Every valid test parses alike: survived' : mutated ? 'Mutant accepts every program the specification does, and more' : 'The specification’s grammar'} caption={negativePhases[player.at].caption} count={4} added={added} confirmed={caught} checking={parsing} mode="reparse" result="entry catches the mutant" footer={
       <div className={shared.legend}><span>Illustrative grammar</span><span>Mutate the syntax · state what must be rejected</span></div>
     }>
-      <pre><code>{'specification\n  args ::= expr ("," expr)*\nmutant\n  args ::= expr ("," expr)* ","?'}</code></pre>
+      <pre><code>{'args ::= expr ("," expr)*'}{mutated && <> <span className={shared.changed}>{'","?'}</span></>}</code></pre>
       <div className={expansion.note}>Illustrative grammar: the mutant lets an argument list end with a comma.</div>
     </Expansion>
   )

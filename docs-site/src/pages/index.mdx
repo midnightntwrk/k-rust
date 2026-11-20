@@ -13,7 +13,9 @@ import { MatchingLogic } from '../components/story/MatchingLogic'
 import { MutateTheSpec } from '../components/story/MutateTheSpec'
 import { NativeClaims } from '../components/story/NativeClaims'
 import { MutationReputation } from '../components/story/MutationReputation'
+import { Nested } from '../components/story/Nested'
 import { PastFullCoverage } from '../components/story/PastFullCoverage'
+import { Prune } from '../components/story/Prune'
 import { RewriteMachine } from '../components/story/RewriteMachine'
 import { SectionBreak } from '../components/story/SectionBreak'
 import { SpecCoverage } from '../components/story/SpecCoverage'
@@ -120,9 +122,18 @@ Nobody guesses expected values, and nobody copies them from the implementation u
 
 ### One corpus, many projections
 
-The corpus is a set of programs, call it *x*.
-A projection *f* names the part of each run you care about, and *f(x)* is what the corpus says about it: the final result, a few cells of the final state, whether each program is accepted, an implementation's stored answer, or a metric such as peak memory.
-Declare several projections, and the same programs answer each question: mutations are judged, and implementations compared, under every projection you list.
+There are two different concepts:
+
+<Nested>
+
+- *x*: the test corpus itself. It is *just* standalone programs. You hill-climb by growing your test corpus with new entries.
+- *f(x)*: the projections. Each one defines a function to apply to your programs to aid in hill-climbing. A non-comprehensive list of types of projections:
+  1. **Behavioral projections**: what each *x* does (which parts of your syntax and semantics it uses, and how).
+  2. **Oracle projections**: execute each *x* in some way (for example, to build differential tests).
+  3. **Performance projections**: the CPU, memory, and other resources each *x* requires.
+  4. **Diagnostics projections**: for each invalid *x*, the diagnostics it produces (for example, the error message for an invalid program).
+
+</Nested>
 
 <Projections />
 
@@ -163,7 +174,7 @@ AI can propose interactions, check whether they appear in the corpus, and add te
 
 ## Let fuzzers find the missing inputs
 
-Fuzzing grows the corpus without relying solely on AI, and it works on both sides: the specification, and an implementation that matches it.
+Fuzzing grows the corpus without relying solely on AI, and can target both the specification and concrete external implementations of your specification.
 
 ### Fuzz the specification
 
@@ -174,28 +185,35 @@ Choose targets yourself or with AI.
 
 ### Fuzz an implementation
 
-Some properties belong to an implementation, not to the specification: its buffers, its caches, the memory it allocates.
-Search for those with an existing fuzzer such as cargo-fuzz or LibAFL, hill-climbing on an objective like the peak memory an input takes.
-`krs kink admit` then tells you what the specification says of the input and what it would add to the corpus, and you save it as a test.
-The specification gives its expected result, and a memory projection keeps the high-water mark under watch.
+Some properties belong to an implementation and are best found using external fuzzing software.
+These can still be composed with the test corpus mechanism:
+
+1. Pick an external fuzzer (ex: [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) or [LibAFL](https://github.com/AFLplusplus/LibAFL)).
+2. Define a hill-climb objective (for example, the peak memory an input takes).
+3. Once a meaningful input is discovered, you can [`admit`](/verification/implementation-fuzzing#the-round-trip-through-admit) its program and input to your test corpus to preserve it and keep it as a regression test.
 
 <ImplementationFuzzing />
 
 ## Negative cases
 
-A corpus of programs that run tests what the specification computes.
-It says nothing about what the specification refuses: a malformed program, or an input the decoder must reject.
-A case can state that its program is rejected, at parse or when its input is decoded, and KRS checks that the specification rejects it there.
-Comparing an implementation then asks it to reject the program too, so an implementation that quietly accepts malformed input fails that test.
+Negative cases are important not just to sanity-check what a specification allows, but also because many specifications and implementations have explicit behavior on failures (ex: showing a pretty-printed error message describing the error).
 
-### Mutate the syntax too
+### Negative cases through syntax mutation
 
-KRS also mutates the grammar: a literal changed or dropped, a token loosened or narrowed, priorities merged or swapped, associativity changed.
-Each test is parsed again under the mutant grammar, and what parses is run.
-A mutant that rejects a valid test, or parses it to another term that runs differently, is caught by the tests you already have.
-A mutant that only accepts more, parsing every valid test as before, is invisible to them: a negative case is what catches it.
+KRS also mutates the grammar. Every test is parsed again under the mutant grammar, and whatever still parses is run. A grammar mutation is one of three kinds:
+
+- **Narrowing** (the language loses programs): removing a whole construct needs no dedicated test, since any test that uses it stops parsing, and [coverage](#coverage-of-the-specification) already pushes you to have one. Narrowing *within* a token or literal does need a targeted test: a regex that no longer accepts some strings, or a literal spelled differently.
+- **Widening** (the language gains programs): every valid test parses as before, only a new negative case (a program the specification must reject) catches it.
+- **Regrouping** (the same programs, parsed to different trees): a priority or associativity change turns `1 + 2 * 3` into `(1 + 2) * 3`. A valid test that mixes the operators without parentheses catches it.
 
 <NegativeCases />
+
+## Keep the corpus as big as it needs to be
+
+Hill-climbing only ever adds tests, and [every test costs CI time](#those-tests-add-up).
+`krs kink prune` lists the tests you can drop without losing anything the corpus measures.
+
+<Prune />
 
 ## Standing on K
 
