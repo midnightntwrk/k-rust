@@ -5507,15 +5507,15 @@ def lhsAndConds (N : Names) (vs : List Var) (cuts : List ConnCut) : Rd (List Con
 /-- A rewrite axiom's rule, its left side's conjunctions cut (`ReadingNote.lhsAndCut`). An axiom
 `connRuleBody` reads is read by it. Otherwise, where `lhsAndAxiom?` cuts a conjunction, the axiom
 so cut is read by `connRuleBody`, and its rule's `pre` gains the predicates (`condOf`) and the
-cuts' conditions (`lhsAndConds`), after a `pre` of its own. Where nothing is cut, `connRuleBody`'s
-refusal stands. -/
+cuts' conditions (`lhsAndConds`), after a `pre` of its own. Where nothing is cut, or the axiom so
+cut, its predicates or its cuts are not read, `connRuleBody`'s refusal of the axiom stands. -/
 def lhsAndRuleBody (N : Names) (msrc : String) (a : Kore.Axiom) : Rd (Rule × RulePres) :=
   match connRuleBody N msrc a with
   | .ok x => .ok x
   | .error f =>
     match lhsAndAxiom? a with
     | none => .error f
-    | some (a', preds, cuts) => do
+    | some (a', preds, cuts) => Except.mapError (fun (_ : Fault) => f) do
       let (rule, pres) ← connRuleBody N msrc a'
       let vs : List Var := (pres.names.zip rule.vars).map fun (n, s) => ⟨n, N.sortNameOf s⟩
       let (ps, vs) ← condOfList N vs preds
