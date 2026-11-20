@@ -14,6 +14,9 @@
   - hand-written variants of `e3-setvar-rewrite`'s axiom: the set variable only on the left
     (`=> d(a())`: read, `post` top), only on the right (`c(a(), a())` on the left: refused), under
     `\not` on the left, in the ensures, and beside a second set variable (refused).
+  - each left-side occurrence as `\and(a(), @S)`: refused, the refusal the text's, under `\and` in
+    the left side (`Parse.lhsAndRuleBody`). The axiom with the conjunctions cut holds `@S` in its
+    right side only, and its refusal, in the right side and not in the left, is false of the text.
   - The emitted rule (`rulePattern`) carries `post` beside the `ensures`, under the existential
     variables' binders: `∃Z. \and(rhs, \and(ens, Z ∈ A₀ ∨ Z ∈ A₁))`, for any rule of that form
     (kernel-checked), and on the rule read from `e3-setvar-rewrite` (printed).
@@ -121,6 +124,24 @@ setVariable (VarS: one of two set variables or more: the reading is stated for o
   IO.println (← svrVerdict "f2-examples/e3-setvar-rewrite.kompile.kore" svrNot)
   IO.println (← svrVerdict "f2-examples/e3-setvar-rewrite.kompile.kore" svrEns)
   IO.println (← svrVerdict "f2-examples/e3-setvar-rewrite.kompile.kore" svrTwo)
+
+/-- Each of the user rule's left side's set variable occurrences `@S` replaced by `\and(a(), @S)`. -/
+partial def svrAnd : Kore.Pattern → Kore.Pattern
+  | .rewrites s l r => .rewrites s (svrAndL l) r
+  | p => p
+where
+  svrAndL : Kore.Pattern → Kore.Pattern
+    | .and s ps => .and s (ps.map svrAndL)
+    | .app h ss ps => .app h ss (ps.map svrAndL)
+    | .var (.svar x) => .and x.sort [.app ⟨⟨"Lbla"⟩⟩ [] [], .var (.svar x)]
+    | p => p
+
+/--
+info: setVariable (VarS: under \and in the left side: the axiom is read through its instances at one element per occurrence only where every occurrence stands under applications)
+-/
+#guard_msgs in
+#eval show IO Unit from do
+  IO.println (← svrVerdict "f2-examples/e3-setvar-rewrite.kompile.kore" svrAnd)
 
 /-- A rule with one existential variable Z (index 0) whose `post` is `Z ∈ A₀ ∨ Z ∈ A₁` and whose
 `pre` is `\top` is emitted with the disjunction beside its `ensures`, under `\exists Z`. -/
