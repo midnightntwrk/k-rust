@@ -175,6 +175,15 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
                    with that premise (tiegen --hand rules, a premise form). On a supported entry
                    without the field, a sentence `sentence` locates that such a file lists in
                    `underPremise` is missing its table. provenance.sh checks the statements
+  supported E6 (tied under a named hypothesis) (left out of the headline count: an E6 entry of form
+  supported E6 with `tie_hypothesis`, rows-header.toml; its sentences tied, for every H, in every
+  model of each sentence with definedness at which a named condition on the interpretation holds,
+  a condition no sentence of the text states): tie, theorems as for supported E6, and
+      tie hypothesis  the table has `hypothesis` (the full name of a definition in a file of `tie`),
+                   non-empty `sentences` (indices), `ground`, non-empty `theorems`, `reader` and
+                   `satisfiable`, each theorem declared in a file of `tie` and among tie_theorems,
+                   and the stated type of each of `theorems` and of `satisfiable` names the
+                   hypothesis
   supported (no model) (left out of the headline count: Γ of every text holding the sentence has
   no model, so an entailment there is vacuous)
       "no model: MODULE; ..." with an item "...; no model)" (the no-model theorem of a form (r)
@@ -293,11 +302,7 @@ STATUSES = ["supported", "parameter", "inert", "erased", "refused", "independent
 # owner item). Such an entry has no evidence of its status and is listed as missing it on every run;
 # the check does not fail on it while it misses exactly these items, and fails on a pin whose entry
 # is gone, has its evidence, or misses something else. No status is given or accepted by a pin.
-C2_PINNED = [
-    (f"E6 'token:SortFloat' cases[{i}] ", ["tie", "theorems"],
-     "owner item B1 (findings/GATE-DONE-message-items.md): whether Γ may hold that a Float literal's string"
-     " and the text of the datum it is read as denote one datum; test/TieE6FloatLiteralsRules.lean")
-    for i in range(4)]
+C2_PINNED = []
 
 
 # ------------------------------------------------------------------------------------- the entries
@@ -376,8 +381,12 @@ E6_GROUPS = (E6_ND, E6_NM, E6_REF)
 PREMISE_FORM = "supported (tied under a domain premise)"
 SUPPORTED_TIED = ("supported", "supported E4/E5", "supported function of the text")
 # Left out of the headline count: Γ of the text has no model (decision-e6-uncovered section 3); the
-# sentences are tied under a premise, not by the text with no premise.
-APART = (E6_NM, PREMISE_FORM)
+# sentences are tied under a premise, or under a hypothesis on the interpretation, not by the text alone.
+# A supported E6 entry with a `tie_hypothesis` table: its sentences tied, for every H, in every model of
+# each sentence (with definedness) at which a named condition on the interpretation holds, one that
+# no sentence of the text states (rows-header.toml, field tie_hypothesis).
+HYP_FORM = "supported E6 (tied under a named hypothesis)"
+APART = (E6_NM, PREMISE_FORM, HYP_FORM)
 E6_ITEM = re.compile(r"(\S+) \((test/[^;()]+\.lean); ([^()]*)\)")
 RULING = re.compile(r"DONE-0 section 0 \(4\)|\bdecision-[\w-]+\.md\b")
 
@@ -402,9 +411,12 @@ def e6_group(key, e):
 
 def form(l, key, e, row=None, fx=None):
     """The evidence form of DONE-0 C2's table for the entry's status, or None without a status: that
-    of `base_form`, and PREMISE_FORM for an entry of one of the forms SUPPORTED_TIED with a
-    `tie_premise` field (`base_form` gives the items it needs beside its tables)."""
+    of `base_form`, PREMISE_FORM for an entry of one of the forms SUPPORTED_TIED with a
+    `tie_premise` field (`base_form` gives the items it needs beside its tables), and HYP_FORM for
+    an entry of form supported E6 with a `tie_hypothesis` field."""
     f = base_form(l, key, e, row, fx)
+    if f == "supported E6" and e.get("tie_hypothesis") is not None:
+        return HYP_FORM
     return PREMISE_FORM if f in SUPPORTED_TIED and e.get("tie_premise") is not None else f
 
 
@@ -975,6 +987,54 @@ def tie_premise_items(fx, e, own, have, miss):
                     f"({under[ss[0]][0][1]} underPremise)")
 
 
+def tie_hypothesis_items(e, have, miss):
+    """On a supported E6 entry: its `tie_hypothesis` table (rows-header.toml) is evidence for its
+    sentences, tied under the named hypothesis. It has `hypothesis` (the full name of a definition
+    in a file of `tie`: the condition on the interpretation), non-empty `sentences` (indices),
+    `ground` (where the condition comes from, in words), non-empty `theorems` (Γ's item of each
+    sentence from the sentence, at an interpretation meeting the hypothesis), `reader` (the reader
+    reads the literals the hypothesis relates as one datum) and `satisfiable` (the hypothesis holds
+    in a model of the sentences); each theorem declared in a file of `tie` and among tie_theorems,
+    and the stated type of each of `theorems` and of `satisfiable` names the hypothesis."""
+    ts = e.get("tie")
+    ts = list(dict.fromkeys(f for f in (ts if isinstance(ts, list) else [ts] if ts else []) if isinstance(f, str)))
+    d = e.get("tie_hypothesis")
+    if not isinstance(d, dict):
+        miss.append("tie_hypothesis (not a table)"); return
+    why = []
+    h, ss, thms = d.get("hypothesis"), d.get("sentences"), d.get("theorems")
+    if not (isinstance(h, str) and h.strip()):
+        why.append("no `hypothesis`"); h = None
+    elif not declared(h, ts):
+        why.append(f"{h} not declared in a file of `tie`")
+    if not (isinstance(ss, list) and ss and all(isinstance(i, int) and not isinstance(i, bool) for i in ss)):
+        why.append("`sentences` not a non-empty list of indices")
+    if not (isinstance(d.get("ground"), str) and d["ground"].strip()):
+        why.append("no `ground`")
+    if not (isinstance(thms, list) and thms and all(isinstance(n, str) for n in thms)):
+        why.append("`theorems` not a non-empty list of names"); thms = []
+    for n in ("reader", "satisfiable"):
+        if not isinstance(d.get(n), str):
+            why.append(f"no `{n}`")
+    names = thms + [d[n] for n in ("reader", "satisfiable") if isinstance(d.get(n), str)]
+    bad = [n for n in names if not declared(n, ts)]
+    if bad:
+        why.append(f"{', '.join(bad[:2])} not declared in a file of `tie`")
+    unnamed = [n for n in names if n not in (e.get("tie_theorems") or [])]
+    if unnamed:
+        why.append(f"{', '.join(unnamed[:2])} not among tie_theorems")
+    if h:
+        short = h.rsplit(".", 1)[-1]
+        for n in thms + ([d["satisfiable"]] if isinstance(d.get("satisfiable"), str) else []):
+            ty = next((t for t in (decl_type(f, n) for f in ts) if t), None)
+            if n not in bad and not (ty and re.search(r"(?<![\w.])" + re.escape(short) + r"(?![\w])", ty)):
+                why.append(f"the statement of {n} does not name {short}")
+    if why:
+        miss.append("tie_hypothesis (" + "; ".join(why) + ")"); return
+    have.append(f"tied under {h.rsplit('.', 1)[-1]}: {', '.join(map(str, ss))} ({len(thms)} theorem"
+                f"{'s' if len(thms) != 1 else ''}; reader {d['reader']}; satisfiable {d['satisfiable']})")
+
+
 def uncovered_items(fx, e, own, have, miss):
     """B21 (findings/work/wave-B-audit.md) on a supported entry: an axiom of a fixture's text that
     the entry's `sentence` locates is not in `uncovered` of a file of `tie` reading that text
@@ -1390,6 +1450,9 @@ def evidence(fx, l, key, e, row):
         uncovered_items(fx, e, own, have, miss)
     elif f in ("supported E6",) + E6_GROUPS:
         ties()
+    elif f == HYP_FORM:
+        ties()
+        tie_hypothesis_items(e, have, miss)
     elif f == "parameter":
         derived(["c"])
     elif f == "parameter (no model)":
@@ -2335,8 +2398,35 @@ def self_test():
                                         **({"tie_premise": tp} if tp is not None else {}), **kw)
         if form("E3", "A", pr([tpok])) != PREMISE_FORM or form("E3", "A", pr()) != "supported":
             bad_forms.append(f"tie_premise: form {form('E3', 'A', pr([tpok]))!r}, expected {PREMISE_FORM!r}")
+        # a tie_hypothesis table: e6-float-literals' rules tied under FloatLitDenotes, the theorems of
+        # test/TieE6FloatLiteralsRules.lean
+        tfr, nsr = "test/TieE6FloatLiteralsRules.lean", "KCore.TieE6FloatLiteralsRules."
+        hyok = {"hypothesis": nsr + "FloatLitDenotes", "sentences": [174], "ground": "domains.md 1478-1490",
+                "theorems": [nsr + "rules_from_text_flt"], "reader": nsr + "floatLit_rows",
+                "satisfiable": nsr + "floatLitDenotes_sat"}
+        hyt = lambda **kw: {k: v for k, v in dict(hyok, **kw).items() if v is not None}
+        hyth = [nsr + "rules_from_text_flt", nsr + "floatLit_rows", nsr + "floatLitDenotes_sat"]
+        hy = lambda d=None, **kw: dict({"status": "supported", "tie": [tfr], "tie_theorems": hyth},
+                                       **({"tie_hypothesis": d} if d is not None else {}), **kw)
+        if form("E6", "token:T", hy(hyok)) != HYP_FORM or form("E6", "token:T", hy()) != "supported E6":
+            bad_forms.append(f"tie_hypothesis: form {form('E6', 'token:T', hy(hyok))!r}, expected {HYP_FORM!r}")
         cases = [
             # (list, key, entry, accepted)
+            # tie_hypothesis: the table complete; one wanting a field, naming an undeclared hypothesis or
+            # theorem, a theorem whose statement does not name the hypothesis, or one not among tie_theorems
+            ("E6", "token:T", hy(hyok), True),
+            ("E6", "token:T", hy(hyt(reader=None)), False),
+            ("E6", "token:T", hy(hyt(satisfiable=None)), False),
+            ("E6", "token:T", hy(hyt(ground=None)), False),
+            ("E6", "token:T", hy(hyt(sentences=[])), False),
+            ("E6", "token:T", hy(hyt(theorems=[])), False),
+            ("E6", "token:T", hy(hyt(hypothesis=nsr + "NoSuchHypothesis")), False),
+            ("E6", "token:T", hy(hyt(reader=nsr + "no_such")), False),
+            ("E6", "token:T", hy(hyt(theorems=[nsr + "rule189_from_text"]),
+                                 tie_theorems=hyth + [nsr + "rule189_from_text"]), False),
+            ("E6", "token:T", hy(hyt(satisfiable=nsr + "floatLit_rows")), False),
+            ("E6", "token:T", hy(hyok, tie_theorems=hyth[1:]), False),
+            ("E6", "token:T", hy("FloatLitDenotes"), False),
             # tie_premise: the table for the sentence in `underPremise`; none, or one wanting a field
             ("E3", "A", pr([tpok]), True),
             ("E3", "A", pr(), False),
