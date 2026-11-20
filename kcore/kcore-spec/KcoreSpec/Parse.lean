@@ -5406,14 +5406,14 @@ with the cut variables in the connectives' places is read by `ruleBody`; where t
 `pre` and no `post` of its own, the memberships of the left side's cut variables are its `pre`,
 those of the right side's its `post`, and the right side's cut variables are added to `exs`. A
 variable only a connective holds is a variable of the rule, read after the others. Where nothing is
-cut, or the rule read with the cut variables has a `pre` or a `post`, `ruleBody`'s refusal stands. -/
+cut, the axiom so cut is not read, or its rule has a `pre` or a `post`, `ruleBody`'s refusal stands. -/
 def connRuleBody (N : Names) (msrc : String) (a : Kore.Axiom) : Rd (Rule × RulePres) :=
   match ruleBody N msrc a with
   | .ok x => .ok x
   | .error f =>
     match connCutAxiom? a with
     | none => .error f
-    | some (a', cutsL, cutsR) => do
+    | some (a', cutsL, cutsR) => Except.mapError (fun (_ : Fault) => f) do
       let (rule, pres) ← ruleBody N msrc a'
       if !(rule.pre.isTop && rule.post.isTop) then .error f else do
         let vs : List Var := (pres.names.zip rule.vars).map fun (n, s) => ⟨n, N.sortNameOf s⟩
