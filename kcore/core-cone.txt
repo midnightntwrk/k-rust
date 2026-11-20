@@ -1,15 +1,15 @@
 # review cone: (v) KCore core: soundness and completeness over a semantics, from the hypothesis on its functions; the rows' statements (C9, C10) and the tie's (C14)
-# roots: KCore.SoundC, KCore.CompleteC, KCore.ExactC, KCore.StepIs, KCore.Semantics.coreOK, KCore.FnHyp, KCore.Consistent, KCore.Semantics.withHooks, KCore.StepDecided, KCore.Total, KCore.CExec.execReady, KCore.ClausePreDecided, KCore.ClausePostDecided, KCore.FnDet, KCore.FnSolves, KCore.Reachability.AllPath, KCore.Tm, KCore.Tm.val, KCore.Tm.ident, KCore.Tm.inj, KCore.Tm.int, KCore.Tm.kseq, KCore.Tm.map, KCore.Srt.ident, KCore.Srt.k, KCore.Srt.kitem, KCore.Srt.top, KCore.eventually, KCore.KK.SuccsSound, KCore.KK.SuccsStuck, KCore.KK.SuccsComplete, KCore.Faithful.Γ, KoreAML.trAxiom, KoreAML.Theory.ofDefinition, KCore.AtValues, KCore.EntailsAtValues, KCore.EntailsAtValuesΓc, KCore.SetVarsAtValues, KCore.EntailsAtSetValues, KCore.SetVarsAtMostOne, KCore.attrsAgree, KCore.symbolsOf, KCore.appHeadsOf, KCore.gammaHasHead, KCore.surplusItem, KoreAML.instItem, KCore.tieClasses, KCore.tieClassesOvl, KCore.OpenTotal, KCore.FnLaws, KCore.ParamsTotal, KCore.Faithful.OvlFnTotal, KCore.Faithful.OvlFnInj, KCore.Faithful.OvlFnDist, KCore.Semantics.clausesPreTop, KCore.RegistryConservative, KCore.ExactOwn, KCore.Detached, KCore.Γown, KCore.RegistryItem, KCore.psyms, KCore.detachedB, KCore.DetachedB.names, KCore.DetachedB.isName, KCore.DetachedB.clean, KCore.DetachedB.sOK, KCore.DetachedB.kOK, KCore.DetachedB.appOK, KCore.DetachedB.valuesB, KCore.DetachedB.graphsB, KCore.DetachedB.sortsB, KCore.DetachedB.regSig, KCore.DetachedB.listsB
+# roots: KCore.SoundC, KCore.CompleteC, KCore.ExactC, KCore.StepIs, KCore.Semantics.coreOK, KCore.FnHyp, KCore.Consistent, KCore.Semantics.withHooks, KCore.StepDecided, KCore.Total, KCore.CExec.execReady, KCore.ClausePreDecided, KCore.ClausePostDecided, KCore.FnDet, KCore.FnSolves, KCore.Reachability.AllPath, KCore.Tm, KCore.Tm.val, KCore.Tm.ident, KCore.Tm.inj, KCore.Tm.int, KCore.Tm.kseq, KCore.Tm.map, KCore.Srt.ident, KCore.Srt.k, KCore.Srt.kitem, KCore.Srt.top, KCore.Step, KCore.Config, KCore.GroundTerm, KCore.HookParams, KCore.Definition, KCore.Semantics.sortOf, KCore.Srt, KCore.Srt.int, KCore.topCellSort, KCore.eventually, KCore.KK.SuccsSound, KCore.KK.SuccsStuck, KCore.KK.SuccsComplete, KCore.Faithful.Γ, KoreAML.trAxiom, KoreAML.Theory.ofDefinition, KCore.AtValues, KCore.EntailsAtValues, KCore.EntailsAtValuesΓc, KCore.SetVarsAtValues, KCore.EntailsAtSetValues, KCore.SetVarsAtMostOne, KCore.attrsAgree, KCore.symbolsOf, KCore.appHeadsOf, KCore.gammaHasHead, KCore.surplusItem, KoreAML.instItem, KCore.tieClasses, KCore.tieClassesOvl, KCore.OpenTotal, KCore.FnLaws, KCore.ParamsTotal, KCore.Faithful.OvlFnTotal, KCore.Faithful.OvlFnInj, KCore.Faithful.OvlFnDist, KCore.Semantics.clausesPreTop, KCore.RegistryConservative, KCore.ExactOwn, KCore.Detached, KCore.Γown, KCore.RegistryItem, KCore.psyms, KCore.detachedB, KCore.DetachedB.names, KCore.DetachedB.isName, KCore.DetachedB.clean, KCore.DetachedB.sOK, KCore.DetachedB.kOK, KCore.DetachedB.appOK, KCore.DetachedB.valuesB, KCore.DetachedB.graphsB, KCore.DetachedB.sortsB, KCore.DetachedB.regSig, KCore.DetachedB.listsB
 # read as opaque (type only, value not entered): KCore.CExec.successorsN, KCore.CExec.outOfFuel
 #   opaque KCore.CExec.successorsN: a term of run_exact's conclusion: the statement holds of the list it gives, which step_iff_at (pinned) says is Step's successors where run_exact applies; its body cannot change what run_exact says (findings/ROOTS-run-exact-decision.md 1.2)
 #   opaque KCore.CExec.outOfFuel: a hypothesis of run_exact at one configuration and fuel: a body true too often makes run_exact say less, never something false; where it is true at every fuel tried run_exact says nothing (findings/ROOTS-run-exact-decision.md 1.3)
 # computed by #review_cone (KcoreSpec/ReviewCone.lean); rule: types of reached declarations, values of reached non-theorem definitions, proofs not entered, Init/Std/Lean trusted
 # written by kcore-spec/test/ConeV.lean to kcore-spec/.lake/cone-v.txt and by kcore-spec/test/ReviewCone.lean to kcore-spec/.lake/review-cone-core-hyp.txt; kcore-spec/test/cone.py compares either with this file
-# computed at git c7efec44776b7a4ca62d83f31ba317bc2386102e (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
+# computed at git 6dcda572fab568a9f04520f721f68268e2cc4c93 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
 
 ## KcoreSpec.Kore.Base  (9 declarations, 39 lines)
   12-17      structure  KoreAML.CtorSig                              via KoreAML.Gen.argSorts
-  19-25      structure  KoreAML.Loc                                  via KoreAML.Meta
+  19-25      structure  KoreAML.Loc                                  via KCore.Loc
   25-25      instance   KoreAML.instInhabitedLoc                     via KoreAML.instInhabitedMeta
   27-33      structure  KoreAML.Meta                                 via KCore.AttrsAgree.prios
   33-33      instance   KoreAML.instInhabitedMeta                    via KCore.instInhabitedRulePres
@@ -287,12 +287,12 @@
   237-238    def        KCore.BuiltinNames.newPreds                  via KCore.regPred
 
 ## KcoreSpec.FixedSignature  (198 declarations, 673 lines)
-  34-35      abbrev     KCore.Srt                                    via KCore.SoundC
+  34-35      abbrev     KCore.Srt                                    root
   36-37      abbrev     KCore.Sym                                    via KCore.Total
   42-42      abbrev     KCore.Srt.k                                  root
   43-43      abbrev     KCore.Srt.kitem                              root
   44-44      abbrev     KCore.Srt.bool                               via KCore.bool
-  45-45      abbrev     KCore.Srt.int                                via KCore.Tm.int
+  45-45      abbrev     KCore.Srt.int                                root
   46-46      abbrev     KCore.Srt.kconfigVar                         via KCore.Faithful.distinctSorts
   47-47      abbrev     KCore.Srt.list                               via KCore.hookSigs
   48-48      abbrev     KCore.Srt.map                                via KCore.Tm.map
@@ -311,7 +311,7 @@
   69-69      abbrev     KCore.Srt.rangeMap                           via KCore.hookSigs
   72-73      def        KCore.nRegSorts                              via KCore.surplusItem
   75-78      def        KCore.regSortNames                           via KCore.surplusItem
-  87-88      abbrev     KCore.topCellSort                            via KCore.SoundC
+  87-88      abbrev     KCore.topCellSort                            root
   90-95      structure  KCore.CtorSig                                via KCore.surplusItem
   95-95      instance   KCore.instDecidableEqCtorSig                 via KCore.Faithful.Model.namesApartK
   95-95      def        KCore.instDecidableEqCtorSig.decEq           via KCore.instDecidableEqCtorSig
@@ -478,7 +478,7 @@
   468-490    def        KCore.regPred                                via KCore.predOf
   492-495    def        KCore.fixedCtors                             via KCore.Semantics.ctorSigs
   500-517    structure  KCore.Lib                                    via KCore.Semantics
-  525-531    def        KCore.Lib.carrier                            via KCore.GroundTerm.asSort
+  525-531    def        KCore.Lib.carrier                            via KCore.dvOK
   572-643    def        KCore.hookSigs                               via KCore.surplusItem
   689-833    def        KCore.regHookNames                           via KCore.regHookOf
   835-836    def        KCore.regHookOf                              via KCore.AttrsAgree.fns
@@ -502,8 +502,8 @@
 ## KcoreSpec.Core  (49 declarations, 313 lines)
   44-53      inductive  KCore.Lit                                    via KCore.Tm.ident
   55-64      inductive  KCore.Term                                   via KCore.StepDecided
-  66-79      inductive  KCore.GroundTerm                             via KCore.SoundC
-  81-88      inductive  KCore.CollKind                               via KCore.CollSig
+  66-79      inductive  KCore.GroundTerm                             root
+  81-88      inductive  KCore.CollKind                               via KCore.Semantics.sortOf
   88-88      instance   KCore.instDecidableEqCollKind                via KCore.Semantics.sortOf
   90-106     structure  KCore.CollSig                                via KCore.Detached
   106-106    instance   KCore.instDecidableEqCollSig                 via KCore.DetachedB.listsB
@@ -520,7 +520,7 @@
   208-222    structure  KCore.ParamSig                               via KCore.OpenTotal
   222-222    def        KCore.instDecidableEqParamSig.decEq          via KCore.instDecidableEqParamSig
   222-222    instance   KCore.instDecidableEqParamSig                via KCore.Faithful.collSymsOK
-  224-230    structure  KCore.HookParams                             via KCore.Semantics.withHooks
+  224-230    structure  KCore.HookParams                             root
   232-233    def        KCore.HookParams.none                        via KCore.KK.d₀
   242-277    structure  KCore.Semantics                              via KCore.SoundC
   279-280    def        KCore.Semantics.withHooks                    root
@@ -558,7 +558,7 @@
   47-47      instance   KCore.instInhabitedClausePres                via KCore.Faithful.canonClausePres
   49-57      structure  KCore.FnPres                                 via KCore.Presentation
   59-65      structure  KCore.CtorPres                               via KCore.Presentation
-  67-82      structure  KCore.RulePres                               via KCore.AttrsAgree.prios
+  67-82      structure  KCore.RulePres                               via KCore.Presentation
   82-82      instance   KCore.instInhabitedRulePres                  via KCore.Faithful.canonRulePres
   84-89      structure  KCore.LawEq                                  via KCore.FnLaws
   91-103     structure  KCore.ParamPres                              via KCore.Presentation
@@ -567,7 +567,7 @@
   267-271    inductive  KCore.ProdKind                               via KCore.Presentation
   273-334    structure  KCore.Presentation                           via KCore.Definition
   353-355    structure  KCore.Certificates                           via KCore.Definition
-  357-361    structure  KCore.Definition                             via KCore.attrsAgree
+  357-361    structure  KCore.Definition                             root
 
 ## KcoreSpec.FloatDomain  (33 declarations, 247 lines)
   52-55      def        KCore.KFloat.spec?                           via KCore.KFloat.ok
@@ -632,7 +632,7 @@
   214-214    def        KCore.int                                    via KCore.Tm.int
   216-218    def        KCore.asInt                                  via KCore.silentTable
   220-221    def        KCore.kint                                   via KCore.rangeT
-  223-226    def        KCore.asKInt                                 via KCore.rangeMapHooks
+  223-226    def        KCore.asKInt                                 via KCore.asRange
   228-229    def        KCore.rangeT                                 via KCore.rangeMapHooks
   231-236    def        KCore.asRange                                via KCore.rangesOK
   238-241    def        KCore.asKRange                               via KCore.rangeMapHooks
@@ -648,7 +648,7 @@
   370-374    def        KCore.Semantics.uncovered                    via KCore.Semantics.sortOf
   376-381    def        KCore.Semantics.lookupOpen                   via KCore.Semantics.sortOf
   383-388    def        KCore.Semantics.keepsRaw                     via KCore.Semantics.sortOf
-  428-464    def        KCore.Semantics.sortOf                       via KCore.SoundC
+  428-464    def        KCore.Semantics.sortOf                       root
   465-470    def        KCore.Semantics.sortsOf                      via KCore.FnHyp
   471-474    def        KCore.Semantics.entriesOK                    via KCore.Semantics.sortOf
   475-477    def        KCore.Semantics.entryOK                      via KCore.Semantics.sortOf
@@ -656,7 +656,7 @@
   574-578    def        KCore.Semantics.norm                         via KCore.PatVal
   580-585    def        KCore.Semantics.fnCover                      via KCore.Faithful.OvlFnTotal
   613-613    def        KCore.Value                                  via KCore.Config
-  615-615    abbrev     KCore.Config                                 via KCore.SoundC
+  615-615    abbrev     KCore.Config                                 root
 
 ## KcoreSpec.DefinitionWf  (42 declarations, 205 lines)
   36-36      def        KCore.Fn.sig                                 via KCore.Semantics.sortedOK
@@ -991,8 +991,8 @@
 
 ## KcoreSpec.Step  (7 declarations, 52 lines)
   30-35      inductive  KCore.RuleReqFails                           via KCore.NotApplies
-  37-40      def        KCore.NotApplies                             via KCore.KK.SuccsStuck
-  42-51      inductive  KCore.Step                                   via KCore.ExactC
+  37-40      def        KCore.NotApplies                             via KCore.Step
+  42-51      inductive  KCore.Step                                   root
   53-63      structure  KCore.StepBy                                 via KCore.SoundC
   73-78      def        KCore.RuleApplies                            via KCore.StepDecided
   80-90      def        KCore.StepDecided                            root
@@ -1497,6 +1497,26 @@
     1
   KCore.Srt.top :=
     17
+  KCore.Step :=
+    (c : KCore.Semantics) → KCore.Config c → KCore.Config c → Prop
+  KCore.Config :=
+    fun c => KCore.Value c KCore.topCellSort
+  KCore.GroundTerm :=
+    Type
+  KCore.HookParams :=
+    Type
+  KCore.Definition :=
+    Type
+  KCore.Semantics.sortOf :=
+    fun c x =>
+      x.brecOn (KCore.Semantics.sortOf._f c) (KCore.Semantics.sortsOf._f c) (KCore.Semantics.entriesOK._f c)
+        (KCore.Semantics.entryOK._f c)
+  KCore.Srt :=
+    ℕ
+  KCore.Srt.int :=
+    3
+  KCore.topCellSort :=
+    KCore.Srt.top
   KCore.eventually :=
     fun φ => μ KCore.evVar (φ ⋁ KoreAML.sNext (ML.Pattern.svar KCore.evVar))
   KCore.KK.SuccsSound :=

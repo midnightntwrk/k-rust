@@ -30,7 +30,7 @@
 [tree]
 # commit: the git tree at which cone_size was computed (kcore-spec/test/ConeV.lean, cone (v)); no release run
 # has yet passed on a git tree, so it names no release-gated tree
-commit = "c7efec447"
+commit = "6dcda572f"
 # frozen_at: the git trees the review cone was frozen at, in order: the release freeze, then each
 # re-freeze after a cone declaration is fixed. Its last entry is the revision named by core-cone.txt's
 # `# computed at git REV` line, which kcore-spec/test/cone-row.sh (integration's cone row) checks
@@ -66,6 +66,15 @@ roots = [
   "KCore.Srt.k",
   "KCore.Srt.kitem",
   "KCore.Srt.top",
+  "KCore.Step",
+  "KCore.Config",
+  "KCore.GroundTerm",
+  "KCore.HookParams",
+  "KCore.Definition",
+  "KCore.Semantics.sortOf",
+  "KCore.Srt",
+  "KCore.Srt.int",
+  "KCore.topCellSort",
   "KCore.eventually",
   "KCore.KK.SuccsSound",
   "KCore.KK.SuccsStuck",
@@ -123,7 +132,7 @@ left_out = [
   { declaration = "KCore.wf", reason = "R-15: a package states coreOK_defn (coreOK is a root), which wf implies; wf is checked per text" },
   { declaration = "KCore.CExec.successorsN", reason = "read as opaque (test/roots.toml [opaque]): a term of run_exact's conclusion, which holds of the list it gives; its body cannot change what run_exact says (findings/ROOTS-run-exact-decision.md 1.2). Evidence: CExec.step_iff_at, pinned in test/Pins.lean (under execReady, FnDet and outOfFuel = false, Step c x y iff y.val is in successorsN c n x.val), and ref-kimp's run instance (examples/ref-kimp/User/RunInstance.lean, run_instance: run_exact at one configuration with the list written out and no CExec name)" },
   { declaration = "KCore.CExec.outOfFuel", reason = "read as opaque: a hypothesis of run_exact at one configuration and one fuel; a body true too often makes run_exact say less, never something false (findings/ROOTS-run-exact-decision.md 1.3). run_exact says nothing at a configuration where outOfFuel is true at every fuel tried, and which configurations those are is not reviewed. Evidence: ref-kimp's run instance, where it is false at fuel 100 by decide" },
-  { declaration = "the packages' declarations (RefKimp.defn, RefKimp.Syntax's constructors, the kk package's)", reason = "generated per text, not library: the rows' statements name them, and C14 ties each package's literal to its KORE text, per text" },
+  { declaration = "the packages' declarations (RefKimp.defn, RefKimp.Syntax's constructors and coercions, the sort and symbol numbers RefKimp.Srt.* and RefKimp.Sym.* of RefKimp/Names.lean, the kk package's)", reason = "generated per text, not library: the rows' statements name them, and C14 ties each package's literal to its KORE text, per text. What a constructor of RefKimp.Syntax denotes rests on its body (the symbol number it applies) and on the name RefKimp.defn gives that number (RefKimp.names_ok, kernel-checked in the package, lists the names by position): for the eleven constructors and the four package sorts the consumer's statement is written with, test/PinsKimp.lean pins both, each constructor's value at its symbol number and that number's KORE symbol name, each sort's number and its KORE sort name" },
   { declaration = "KCore.KK.sig, KCore.KK.emb, KCore.KK.embD, KCore.KK.embSt (examples/ref-kk/User/Sig.lean, User/Emb.lean)", reason = "the instance kore.k's three statements are proved at (KK.succs_sound : SuccsSound KK.sig and the two others; the propositions over Sig are roots); package declarations, hand-written over the symbol numbers of the pinned kore.k text, which the cone, computed over the library, cannot name. A body cannot make a statement false: each concludes a Step or a NotApplies of d₀ d, or names kore.k's result. It can make one say less, which succs_name, emb_sorted, embD_sorted, emb_injective and embSt_injective, pinned in test/PinsKk.lean with sig equal to its seven fields, and the instance at ref-kimp exclude (findings/work/decision-kk-decide-roots.md, decision-roots-final.md 2.3)" },
   { declaration = "KCore.KK.enc (KcoreSpec/KKEnc.lean)", reason = "a term of the three statements, as above; KK.enc_injective (pinned in test/PinsKk.lean: under encDef d = some E, two configurations of d₀ d with one encoding are one) makes `enc y = y'` name one configuration" },
   { declaration = "KCore.KK.encDef (KcoreSpec/KKEncDef.lean)", reason = "a decided hypothesis of the three statements: a body that is none too often makes them apply to fewer definitions, never something false. Which definitions it accepts is not reviewed in the cone (stated limit): it is KK.encodable (KK.encDef_isSome and encodable's eleven conjuncts, pinned in test/PinsKk.lean), kk/COVERAGE.toml and the kernel-decided instance at ref-kimp" },

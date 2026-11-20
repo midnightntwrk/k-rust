@@ -21,8 +21,11 @@
 # ParamsTotal, and a function-overloaded symbol's OvlFnTotal, OvlFnInj, OvlFnDist). A proposition
 # such a statement takes or concludes is a root, or is named in kcore/core-manifest.toml's
 # [tree].left_out with its reason.
-# With the roots before them they reach every library definition those statements mention (Step,
-# Config, NotApplies, den and the like through the closure). run_exact's executor, successorsN and
+# With the roots before them they reach every library definition those statements mention
+# (NotApplies, den and the like through the closure). A library definition the consumer's statement
+# (C9 part 5) names itself is a root, not only a declaration the closure reaches: Step, Config,
+# GroundTerm, HookParams, Definition (for its projection sem), Semantics.sortOf, Srt, Srt.int and
+# topCellSort are roots for that reason. run_exact's executor, successorsN and
 # outOfFuel, is listed under [opaque] and is no root: run_exact, which names it, is a theorem, and a
 # root's value is printed whole in the cone's roots section; a root that reaches it reads it by its
 # type. What the statements mention and is left out is listed with its reason in
@@ -63,6 +66,18 @@ roots = [
   "KCore.Srt.k",
   "KCore.Srt.kitem",
   "KCore.Srt.top",
+  # C9 part 5: the other library definitions the consumer's statement names itself (the step, its
+  # configurations and their sort, the values Tm carries, the interpretation, the package's
+  # definition through its projection sem, and the sorts by number)
+  "KCore.Step",
+  "KCore.Config",
+  "KCore.GroundTerm",
+  "KCore.HookParams",
+  "KCore.Definition",
+  "KCore.Semantics.sortOf",
+  "KCore.Srt",
+  "KCore.Srt.int",
+  "KCore.topCellSort",
   # C9: the conclusion of ref-kimp's claim sum_spec_ml, Γ ⊧ ⟦x⟧ ⇒ eventually ⟦y⟧
   "KCore.eventually",
   # C10, row KORE in K: kore.k's three statements (with Sig, SuccsAt, d0, K0, CoherentAll)

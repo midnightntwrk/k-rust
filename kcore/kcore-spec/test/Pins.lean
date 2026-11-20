@@ -23,10 +23,13 @@
   `CoherentAll`), what row imp's statements are written with (`Semantics.withHooks`, `Total`,
   `CExec.execReady`), and what the consumer's statement is made of: the all-path claims
   (`Reachability.AllPath`, `CPath`, `Progress`), the terms of a sort (`Tm` with its constructors,
-  `Srt.k`, `Srt.kitem`, `Srt.ident`, `Srt.top`) and `eventually`. The consumer's statement, which is
-  about ref-kimp's semantics, is pinned in test/PinsKimp.lean.
+  `Srt.k`, `Srt.kitem`, `Srt.ident`, `Srt.top`), the other library definitions it names itself
+  (`Step` by its one constructor, `Config`, `GroundTerm` by its six constructors,
+  `Semantics.sortOf` by its equations, `HookParams`, `Definition` with its projection `sem`, `Srt`,
+  and by their numbers `Srt.int`, `Srt.map`, `Srt.counter` and `topCellSort`) and `eventually`. The
+  consumer's statement, which is about ref-kimp's semantics, is pinned in test/PinsKimp.lean.
 
-  What the restated bodies mention and no root is (`Γstep`, `den`, `KoreAML.denB`, `Step`,
+  What the restated bodies mention and no root is (`Γstep`, `den`, `KoreAML.denB`,
   `NotApplies`, `RuleApplies`, `Holds`, `Eval`, `confined`, `ruleRight`, `applies`, `prioRuleK`,
   `boolClosed`, the conjuncts of `coreOK`, the parts of `Γ`, and the like) is in cone (v), which
   kcore/core-cone.txt holds and integration's cone row compares by the text of each declaration,
@@ -864,6 +867,99 @@ example (x : String) : Tm.ident x = ⟨.dv Srt.ident (.tok x)⟩ := rfl
 example (es : List (Tm Srt.kitem × Tm Srt.kitem)) : Tm.map es =
     ⟨.map Srt.map (es.foldl (fun m e => insertE e.1.val e.2.val m) [])⟩ := rfl
 example : (Srt.k, Srt.kitem, Srt.ident, Srt.top) = ((0 : Srt), (1 : Srt), (9 : Srt), (17 : Srt)) := rfl
+
+/-- The other library definitions the consumer's statement names itself. A sort is a number, and the
+registry numbers its terms carry: `Tm.int` gives a value of sort `Srt.int`, `Tm.map` a map of sort
+`Srt.map`, the counter cell holds `Srt.counter`, and a configuration has sort `topCellSort`. -/
+example : Srt = Nat := rfl
+example : (Srt.int, Srt.map, Srt.counter, topCellSort) = ((3 : Srt), (6 : Srt), (19 : Srt), Srt.top) := rfl
+
+/-- `GroundTerm`: its six constructors at their types, and nothing else. -/
+example : (f : Sym) → (args : List GroundTerm) → GroundTerm := @GroundTerm.ctor
+example : (a b : Srt) → (t : GroundTerm) → GroundTerm := @GroundTerm.inj
+example : (s : Srt) → (lit : Lit) → GroundTerm := @GroundTerm.dv
+example : (s : Srt) → (es : List (GroundTerm × GroundTerm)) → GroundTerm := @GroundTerm.map
+example : (s : Srt) → (es : List GroundTerm) → GroundTerm := @GroundTerm.set
+example : (s : Srt) → (es : List GroundTerm) → GroundTerm := @GroundTerm.list
+example (t : GroundTerm) : (∃ f args, t = .ctor f args) ∨ (∃ a b u, t = .inj a b u) ∨
+    (∃ s lit, t = .dv s lit) ∨ (∃ s es, t = .map s es) ∨ (∃ s es, t = .set s es) ∨
+    (∃ s es, t = .list s es) := by
+  cases t with
+  | ctor f args => exact .inl ⟨f, args, rfl⟩
+  | inj a b u => exact .inr (.inl ⟨a, b, u, rfl⟩)
+  | dv s lit => exact .inr (.inr (.inl ⟨s, lit, rfl⟩))
+  | map s es => exact .inr (.inr (.inr (.inl ⟨s, es, rfl⟩)))
+  | set s es => exact .inr (.inr (.inr (.inr (.inl ⟨s, es, rfl⟩))))
+  | list s es => exact .inr (.inr (.inr (.inr (.inr ⟨s, es, rfl⟩))))
+
+/-- `HookParams`, an interpretation of the parameter symbols, is a structure of one field. -/
+example : (app : Sym → List GroundTerm → Option GroundTerm) → HookParams := @HookParams.mk
+example (H : HookParams) : H = ⟨H.app⟩ := rfl
+example (f : Sym → List GroundTerm → Option GroundTerm) : (HookParams.mk f).app = f := rfl
+
+/-- `Definition` is a structure of three fields; `sem`, which the statements read, is the first. -/
+example : (sem : Semantics) → (pres : Presentation) → (cert : Certificates) → Definition :=
+  @Definition.mk
+example (d : Definition) : d = ⟨d.sem, d.pres, d.cert⟩ := rfl
+example (s : Semantics) (p : Presentation) (k : Certificates) : (Definition.mk s p k).sem = s := rfl
+
+/-- `Semantics.sortOf`, one equation per constructor of `GroundTerm`, with the two of `sortsOf`,
+which it is defined with. -/
+example (c : Semantics) (f : Sym) (ts : List GroundTerm) : c.sortOf (.ctor f ts) =
+    match lookupSig c.ctorSigs f with
+    | some k => if c.sortsOf ts == some k.args then some k.result else none
+    | none => match c.lookupOvl f with
+      | some o => if c.sortsOf ts == some o.sig.args && c.uncovered f ts then some o.sig.result
+                  else none
+      | none => match c.lookupOpen f with
+        | some k => if c.sortsOf ts == some k.sig.args && c.keepsRaw f ts then some k.sig.result
+                    else none
+        | none => none := rfl
+example (c : Semantics) (a b : Srt) (t : GroundTerm) : c.sortOf (.inj a b t) =
+    if c.subsorts.contains (a, b) && !t.isInj && c.sortOf t == some a then some b else none := rfl
+example (c : Semantics) (s : Srt) (lit : Lit) : c.sortOf (.dv s lit) =
+    if dvOK c.lib s lit then some s else none := rfl
+example (c : Semantics) (s : Srt) (es : List (GroundTerm × GroundTerm)) : c.sortOf (.map s es) =
+    match c.collOf s with
+    | some k => match k.val with
+      | some vs => if (match k.kind with | .map => keysSorted es | .rangeMap => rangesOK es | _ => false)
+                      && c.entriesOK k.key vs es then some s
+                   else none
+      | none => none
+    | none => none := rfl
+example (c : Semantics) (s : Srt) (es : List GroundTerm) : c.sortOf (.set s es) =
+    match c.collOf s, c.sortsOf es with
+    | some k, some ss => if k.kind == .set && elemsSorted es && ss.all (· == k.key) then some s
+                         else none
+    | _, _ => none := rfl
+example (c : Semantics) (s : Srt) (es : List GroundTerm) : c.sortOf (.list s es) =
+    match c.collOf s, c.sortsOf es with
+    | some k, some ss => if k.kind == .list && ss.all (· == k.key) then some s else none
+    | _, _ => none := rfl
+example (c : Semantics) : c.sortsOf [] = some [] := rfl
+example (c : Semantics) (t : GroundTerm) (ts : List GroundTerm) : c.sortsOf (t :: ts) =
+    match c.sortOf t, c.sortsOf ts with
+    | some s, some ss => some (s :: ss)
+    | _, _ => none := rfl
+
+/-- A configuration of `c` is a ground term of the configuration sort. -/
+example (c : Semantics) : Config c = { t : GroundTerm // c.sortOf t = some topCellSort } := rfl
+
+/-- `Step` by its one constructor and nothing else: the premises of `Step.rule`, written out. -/
+example (c : Semantics) (x y : Config c) : Step c x y ↔
+    ∃ (r : Rule) (σ : Subst), r ∈ c.rules ∧ c.WellSorted r.vars σ ∧ PatVal c σ r.lhs x.val ∧
+      (∀ t, r.req = some t → EvalTerm c σ t (some (bool true))) ∧
+      Holds c r.vars.length σ r.pre true ∧
+      EvalTerm c σ r.rhs (some y.val) ∧
+      (∀ t, r.ens = some t → EvalTerm c σ t (some (bool true))) ∧
+      Holds c r.vars.length σ r.post true ∧
+      (∀ r' ∈ c.rules, r'.prio < r.prio → NotApplies c r' x.val) :=
+  ⟨fun h => by
+    cases h with
+    | rule r mem σ hσ hmatch hreq hpre heval hens hpost hprio =>
+      exact ⟨r, σ, mem, hσ, hmatch, hreq, hpre, heval, hens, hpost, hprio⟩,
+   fun ⟨r, σ, mem, hσ, hmatch, hreq, hpre, heval, hens, hpost, hprio⟩ =>
+    .rule r mem σ hσ hmatch hreq hpre heval hens hpost hprio⟩
 
 example (φ : KoreAML.P) : eventually φ = .mu evVar (φ ⋁ KoreAML.sNext (.svar evVar)) := rfl
 
