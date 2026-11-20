@@ -1,7 +1,8 @@
 /-
   `quot?` and `ofDecimal?` at a format with `p ≥ 2` and `e ≥ 2` round to the nearest datum, a tie to
-  the even significand (KcoreSpec/FloatRoundRest.lean): the statements, their axioms, and their
-  instances at binary32 `(24, 8)` and binary64 `(53, 11)`. Run from the package root:
+  the even significand, and `sqrt?` gives the exact root, a datum of the format
+  (KcoreSpec/FloatRoundRest.lean): the statements, their axioms, and their instances at binary32
+  `(24, 8)` and binary64 `(53, 11)`. Run from the package root:
   `lake env lean test/FloatRoundRest.lean`.
 -/
 import KcoreSpec.FloatRoundRest
@@ -16,6 +17,8 @@ namespace KCore.FloatRoundRestTest
 #guard_msgs in #print axioms quot?_nearest
 /-- info: 'KCore.KFloat.ofDecimal?_nearest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms ofDecimal?_nearest
+/-- info: 'KCore.KFloat.sqrt?_nearest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms sqrt?_nearest
 /-- info: 'KCore.KFloat.frr_div' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms frr_div
 
@@ -89,6 +92,27 @@ example : (ofDecimal? Format.binary32 b32' 1 10).bind exact = some (9765625, 10)
 datum at a tie (the text names none). -/
 example : ofDecimal? Format.binary32 b32' 16777217 0 = none ∧
     ofDecimal? Format.binary64 b64' 9007199254740993 0 = none := by
+  decide +kernel
+
+/-! ## Square root -/
+
+/-- At binary64 a result of `sqrt?` at a datum is a positive finite datum whose square is the
+operand, and no other datum magnitude squares to it. -/
+example {m : Nat} {q : Int} {hm : 0 < m} {u : UnpackedFloat}
+    (hd : Datum Format.binary64 (.finite .positive m q hm))
+    (h : sqrt? Format.binary64 (.finite .positive m q hm) = some u) :
+    ∃ r q' hr, u = .finite .positive r q' hr ∧ Datum Format.binary64 u ∧
+      r * 2 ^ (q' + (shift 53 11 : Int)).toNat * (r * 2 ^ (q' + (shift 53 11 : Int)).toNat) =
+        m * 2 ^ (q + 2 * (shift 53 11 : Int)).toNat := by
+  obtain ⟨r, q', hr, rfl, hd', -, hsq, -⟩ := sqrt?_nearest spec64 hd h
+  exact ⟨r, q', hr, rfl, hd', hsq⟩
+
+/-- The root of `2^(−148)`, the binary32 datum `2^(−74)`, and of `9·2^(−1074)` at binary64,
+`3·2^(−537)`; the root of 2 is no datum, and `sqrt?` names none. -/
+example : (sqrt? Format.binary32 (.finite .positive 1 (-148) (by decide))).bind exact = some (8388608, -97) ∧
+    (sqrt? Format.binary64 (.finite .positive 9 (-1074) (by decide))).bind exact =
+      some (6755399441055744, -588) ∧
+    sqrt? Format.binary64 (.finite .positive 1 1 (by decide)) = none := by
   decide +kernel
 
 end KCore.FloatRoundRestTest

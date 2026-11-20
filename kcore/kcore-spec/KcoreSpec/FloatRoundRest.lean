@@ -1,7 +1,7 @@
 /-
-  KCore. At a format with `p ≥ 2` and `e ≥ 2`, two of the operations whose rounding FloatNearest.lean
-  leaves aside: `quot?` (`/Float`, over `UnpackedFloat.div`) and `ofDecimal?` (a decimal literal's
-  datum, over `ofScientific`).
+  KCore. At a format with `p ≥ 2` and `e ≥ 2`, the three operations whose rounding FloatNearest.lean
+  leaves aside: `quot?` (`/Float`, over `UnpackedFloat.div`), `ofDecimal?` (a decimal literal's
+  datum, over `ofScientific`) and `sqrt?` (`sqrtFloat`, over `UnpackedFloat.sqrt`).
 
   - `frr_rwa_tn`: `roundWithAccuracy` at the integer part `A / B` with the accuracy of the dropped
     fraction (`accuracyOfFraction (A % B) B`) and an exponent `τ` at most the last digit's, `t`,
@@ -15,6 +15,10 @@
   - `ofDecimal?_nearest`: a result of `ofDecimal?` at a nonzero `m·10^x` is the rounding of that
     rational, so the same holds of it: `ofScientific` rounds an exact product (`x ≥ 0`) or divides
     (`x < 0`, `frr_div`).
+  - `sqrt?_nearest`: `sqrt?` keeps only a result whose square is the operand, so a result is the
+    exact root; it is also a datum of the format (it is `nearest?` at the root, the root's exponent
+    being at most its last digit's and the root at most the largest finite datum), so no datum is
+    nearer the root and no other datum is as near.
 -/
 import KcoreSpec.FloatNearest
 set_option autoImplicit false
@@ -651,5 +655,235 @@ theorem ofDecimal?_nearest {p e : Nat} {s s' : Format} (hs : spec? p e = some s)
   obtain ⟨m', q', hm', heq, hnear⟩ := tnRound_nearest (by omega) hN (h10 _) hround
   rw [heq] at hd ⊢
   exact ⟨m', q', hm', rfl, hd, fun d w hdd hw => hnear d w ((fnr_datum_iff hs d).2 hdd) hw⟩
+
+/-! ## Square root -/
+
+/-- `roundWithAccuracy` does not lower the exponent. -/
+theorem frr_rwa_exp_le (s : Format) (sg : Sign) (M : Nat) (τ : Int) (acc : Accuracy) {sg' : Sign}
+    {r : Nat} {e' : Int} {hr : 0 < r} (h : roundWithAccuracy s sg M τ acc = .finite sg' r e' hr) :
+    τ ≤ e' := by
+  unfold roundWithAccuracy shiftToTargetExponent shiftToExponent at h
+  dsimp only at h
+  split at h
+  · cases h
+  · simp only [UnpackedFloat.finite.injEq] at h
+    omega
+
+/-- The integer square root of a square. -/
+theorem frr_sqrt_sq {n R : Nat} (h : R * R = n) : Nat.sqrt n = R := by
+  have h1 := Nat.sqrt_le n
+  have h2 := Nat.lt_succ_sqrt n
+  apply Nat.le_antisymm
+  · exact Nat.mul_self_le_mul_self_iff.1 (by omega)
+  · have := Nat.mul_self_lt_mul_self_iff.1 (show R * R < Nat.succ (Nat.sqrt n) * Nat.succ (Nat.sqrt n) by omega)
+    omega
+
+/-- `UnpackedFloat.sqrt` at a positive finite datum: `roundWithAccuracy` at the integer square root
+of the operand's significand shifted to the exponent `2τ`. -/
+theorem frr_sqrt_form (s : Format) {m : Nat} {q : Int} (hm : 0 < m) :
+    ∃ acc, UnpackedFloat.sqrt s (.finite .positive m q hm) =
+      roundWithAccuracy s .positive
+        (Nat.sqrt (m <<< (q - 2 * min (q.ediv 2) (s.targetExponent ((totalExponent m q + 1).ediv 2))).toNat))
+        (min (q.ediv 2) (s.targetExponent ((totalExponent m q + 1).ediv 2))) acc :=
+  ⟨_, rfl⟩
+
+/-- Where the shifted significand is the square `R·R`, the root is `R`, exact. -/
+theorem frr_sqrt_exact (s : Format) {m : Nat} {q : Int} (hm : 0 < m) {R : Nat}
+    (hR : m <<< (q - 2 * min (q.ediv 2) (s.targetExponent ((totalExponent m q + 1).ediv 2))).toNat = R * R) :
+    UnpackedFloat.sqrt s (.finite .positive m q hm) =
+      roundWithAccuracy s .positive R (min (q.ediv 2) (s.targetExponent ((totalExponent m q + 1).ediv 2)))
+        .exact := by
+  unfold UnpackedFloat.sqrt sqrtCore
+  dsimp only
+  rw [hR, frr_sqrt_sq rfl, Nat.sub_self]
+  rfl
+
+/-- `round` at an exponent at most the last digit's is `roundWithAccuracy`: nothing to shift left. -/
+theorem frr_round_rwa (s : Format) (sg : Sign) (R : Nat) (τ : Int)
+    (h : τ ≤ s.targetExponent (totalExponent R τ)) :
+    round s sg R τ = roundWithAccuracy s sg R τ .exact := by
+  unfold round decreaseExponent
+  dsimp only
+  rw [show (τ - s.targetExponent (totalExponent R τ)).toNat = 0 by omega, Nat.shiftLeft_zero]
+  simp only [Int.natCast_zero, Int.sub_zero]
+
+/-- A result of `sqrt?` at a positive finite datum: `UnpackedFloat.sqrt`'s positive finite result,
+kept where its square is the operand. -/
+theorem frr_sqrt?_some {s : Format} {m : Nat} {q : Int} {hm : 0 < m} {u : UnpackedFloat}
+    (h : sqrt? s (.finite .positive m q hm) = some u) :
+    ∃ r e' hr, UnpackedFloat.sqrt s (.finite .positive m q hm) = .finite .positive r e' hr ∧
+      cmpScaled ((r * r : Nat) : Int) (2 * e') (m : Int) q = .eq ∧ u = .finite .positive r e' hr := by
+  have key : ∀ S : UnpackedFloat,
+      (match S with
+        | .finite .positive r e h' =>
+          if (cmpScaled ((r * r : Nat) : Int) (2 * e) (m : Int) q == .eq) = true then
+            some (UnpackedFloat.finite .positive r e h') else none
+        | _ => none) = some u →
+      ∃ r e' hr, S = .finite .positive r e' hr ∧
+        cmpScaled ((r * r : Nat) : Int) (2 * e') (m : Int) q = .eq ∧ u = .finite .positive r e' hr := by
+    intro S hS
+    cases S with
+    | finite sg r e' hr =>
+      cases sg with
+      | negative => cases hS
+      | positive =>
+        by_cases hc : (cmpScaled ((r * r : Nat) : Int) (2 * e') (m : Int) q == .eq) = true
+        · simp only [hc, ↓reduceIte, Option.some.injEq] at hS
+          exact ⟨r, e', hr, rfl, beq_iff_eq.1 hc, hS.symm⟩
+        · simp only [hc] at hS
+          cases hS
+    | _ => cases hS
+  exact key _ h
+
+/-- **`sqrt?` gives the root itself, a datum of the format** (`p ≥ 2`, `e ≥ 2`). At a positive
+finite datum `m·2^q` of the format `s`, a result of `sqrt?` is a positive finite datum `r·2^q'` of
+`s` whose magnitude `V = r·2^(q' + shift)` (in units of `2^(−shift)`, `tnMag`) squares to the
+operand's magnitude `m·2^(q + 2·shift)` (in units of `2^(−2·shift)`): it is the exact root, so no
+datum is nearer it, and any datum as near is it (a datum of magnitude `w` with `w·w` the operand's
+magnitude has `w = V`), so there is no tie. `sqrt?` gives no value at an operand whose root the
+format does not hold (FloatDomain.lean), so no rounding of an inexact root is in question. -/
+theorem sqrt?_nearest {p e : Nat} {s : Format} (hs : spec? p e = some s) {m : Nat} {q : Int}
+    {hm : 0 < m} (hd : Datum s (.finite .positive m q hm)) {u : UnpackedFloat}
+    (h : sqrt? s (.finite .positive m q hm) = some u) :
+    ∃ r q' hr, u = .finite .positive r q' hr ∧ Datum s u ∧
+      tnMag p e u = some (r * 2 ^ (q' + (shift p e : Int)).toNat) ∧
+      r * 2 ^ (q' + (shift p e : Int)).toNat * (r * 2 ^ (q' + (shift p e : Int)).toNat) =
+        m * 2 ^ (q + 2 * (shift p e : Int)).toNat ∧
+      ∀ d w, Datum s d → tnMag p e d = some w → w * w = m * 2 ^ (q + 2 * (shift p e : Int)).toNat →
+        w = r * 2 ^ (q' + (shift p e : Int)).toNat := by
+  obtain ⟨hp, he, hw, hpb, hsh, hE, hmin⟩ := fnr_format hs
+  have hB1 := fu_one_le_exponentBias s
+  have e2 : ∀ x : Int, x.ediv 2 = x / 2 := fun _ => rfl
+  -- the operand's bounds
+  have hop : m < 2 ^ s.mantissaBits ∧ 1 - (s.exponentBias : Int) - s.mantissaBitsWithoutImplicit ≤ q ∧
+      q ≤ (s.exponentBias : Int) - s.mantissaBitsWithoutImplicit := by
+    have hpw : 2 ^ s.mantissaBits = 2 * 2 ^ s.mantissaBitsWithoutImplicit := by
+      rw [fu_mantissaBits]; exact Nat.pow_succ'
+    simp only [Datum] at hd
+    omega
+  obtain ⟨hmlt, hqlo, hqhi⟩ := hop
+  -- the result of `UnpackedFloat.sqrt`, kept by the filter where it squares to the operand
+  obtain ⟨r, e', hr, hS, heq, rfl⟩ := frr_sqrt?_some h
+  obtain ⟨acc, hform⟩ := frr_sqrt_form s (q := q) hm
+  have hτ1 : min (q.ediv 2) (s.targetExponent ((totalExponent m q + 1).ediv 2)) ≤ q.ediv 2 :=
+    Int.min_le_left ..
+  have hτ2 : min (q.ediv 2) (s.targetExponent ((totalExponent m q + 1).ediv 2)) ≤
+      s.targetExponent ((totalExponent m q + 1).ediv 2) := Int.min_le_right ..
+  generalize hτ : min (q.ediv 2) (s.targetExponent ((totalExponent m q + 1).ediv 2)) = τ at hform hτ1 hτ2
+  rw [hS] at hform
+  have hτe := frr_rwa_exp_le s _ _ _ _ hform.symm
+  rw [e2] at hτ1
+  -- `r²·2^(2e') = m·2^q`
+  have hsq : r * r * 2 ^ (2 * e' - min (2 * e') q).toNat = m * 2 ^ (q - min (2 * e') q).toNat := by
+    have h0 := heq
+    unfold cmpScaled at h0
+    have h1 := Int.compare_eq_eq.1 h0
+    exact_mod_cast h1
+  -- so the shifted significand is the square of `R = r·2^(e' − τ)`
+  have hR : m * 2 ^ (q - 2 * τ).toNat = r * 2 ^ (e' - τ).toNat * (r * 2 ^ (e' - τ).toNat) := by
+    apply Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos (q - min (2 * e') q).toNat)
+    calc m * 2 ^ (q - 2 * τ).toNat * 2 ^ (q - min (2 * e') q).toNat
+        = m * 2 ^ (q - min (2 * e') q).toNat * 2 ^ (q - 2 * τ).toNat := Nat.mul_right_comm ..
+      _ = r * r * 2 ^ (2 * e' - min (2 * e') q).toNat * 2 ^ (q - 2 * τ).toNat := by rw [hsq]
+      _ = r * r * 2 ^ ((e' - τ).toNat + (e' - τ).toNat + (q - min (2 * e') q).toNat) := by
+          rw [Nat.mul_assoc, ← Nat.pow_add]; congr 2; omega
+      _ = _ := by rw [Nat.pow_add, Nat.pow_add]; ac_rfl
+  generalize hRd : r * 2 ^ (e' - τ).toNat = R at hR
+  have hRpos : 0 < R := hRd ▸ Nat.mul_pos hr (Nat.two_pow_pos _)
+  have hex := frr_sqrt_exact s hm (R := R) (by rw [hτ, Nat.shiftLeft_eq]; exact hR)
+  rw [hτ, hS] at hex
+  -- the root's exponent is at most its last digit's, so `round` is that `roundWithAccuracy`
+  have hl := fnr_log2_mul_pow hm (q - 2 * τ).toNat
+  rw [hR] at hl
+  have hl2 : (R * R).log2 < 2 * (R.log2 + 1) := by
+    have hlt := Nat.lt_log2_self (n := R)
+    rw [Nat.log2_lt (Nat.pos_iff_ne_zero.1 (Nat.mul_pos hRpos hRpos))]
+    calc R * R < 2 ^ (R.log2 + 1) * 2 ^ (R.log2 + 1) := Nat.mul_lt_mul_of_lt_of_lt hlt hlt
+      _ = 2 ^ (2 * (R.log2 + 1)) := by rw [← Nat.pow_add]; congr 1; omega
+  have hT : ∀ x, s.targetExponent x = max (x - s.mantissaBits) s.minExponent := fun _ => rfl
+  have hτT : τ ≤ s.targetExponent (totalExponent R τ) := by
+    rw [hT] at hτ2 ⊢
+    unfold totalExponent at hτ2 ⊢
+    rw [e2] at hτ2
+    omega
+  have hround := frr_round_rwa s .positive R τ hτT
+  -- the root is at most the largest finite datum
+  have hguard : cmpScaled ((R : Int).natAbs : Int) τ ((2 ^ s.mantissaBits - 1 : Nat) : Int)
+      ((s.exponentBias : Int) - s.mantissaBitsWithoutImplicit) ≠ .gt := by
+    rw [Int.natAbs_natCast]
+    have hl1 := Nat.log2_self_le (Nat.pos_iff_ne_zero.1 hRpos)
+    have hlt := Nat.lt_log2_self (n := R)
+    -- `2ℓ < p + (q − 2τ)` from `R·R = m·2^(q − 2τ) < 2^p·2^(q − 2τ)`
+    have hc : 2 ^ (R.log2 + R.log2) < 2 ^ (s.mantissaBits + (q - 2 * τ).toNat) := by
+      rw [Nat.pow_add, Nat.pow_add]
+      calc 2 ^ R.log2 * 2 ^ R.log2 ≤ R * R := Nat.mul_le_mul hl1 hl1
+        _ = m * 2 ^ (q - 2 * τ).toNat := hR.symm
+        _ < 2 ^ s.mantissaBits * 2 ^ (q - 2 * τ).toNat :=
+            (Nat.mul_lt_mul_right (Nat.two_pow_pos _)).2 hmlt
+    have hc' := (Nat.pow_lt_pow_iff_right (by decide)).1 hc
+    have hpw : 2 ^ s.mantissaBits = 2 * 2 ^ s.mantissaBitsWithoutImplicit := by
+      rw [fu_mantissaBits]; exact Nat.pow_succ'
+    have hw1 : 1 ≤ 2 ^ s.mantissaBitsWithoutImplicit := Nat.one_le_two_pow
+    rw [fu_mantissaBits] at hc'
+    unfold cmpScaled
+    dsimp only
+    generalize hz : min τ ((s.exponentBias : Int) - s.mantissaBitsWithoutImplicit) = z
+    have hN : R * 2 ^ (τ - z).toNat ≤ (2 ^ s.mantissaBits - 1) * 2 ^ ((s.exponentBias : Int) -
+        s.mantissaBitsWithoutImplicit - z).toNat := by
+      calc R * 2 ^ (τ - z).toNat ≤ 2 ^ (R.log2 + 1) * 2 ^ (τ - z).toNat :=
+            Nat.mul_le_mul_right _ (Nat.le_of_lt hlt)
+        _ = 2 ^ (R.log2 + 1 + (τ - z).toNat) := (Nat.pow_add 2 _ _).symm
+        _ ≤ 2 ^ (s.mantissaBitsWithoutImplicit + ((s.exponentBias : Int) -
+            s.mantissaBitsWithoutImplicit - z).toNat) :=
+            Nat.pow_le_pow_right (by decide) (by omega)
+        _ = 2 ^ s.mantissaBitsWithoutImplicit * 2 ^ ((s.exponentBias : Int) -
+            s.mantissaBitsWithoutImplicit - z).toNat := Nat.pow_add 2 _ _
+        _ ≤ _ := Nat.mul_le_mul_right _ (by omega)
+    have hN' := Int.ofNat_le.2 hN
+    push_cast at hN'
+    intro hc2
+    rw [Int.compare_eq_gt] at hc2
+    omega
+  -- so `nearest?` at the root gives the result
+  have hnear : nearest? s (R : Int) τ = some (.finite .positive r e' hr) := by
+    unfold nearest?
+    rw [exact_maxValue]
+    simp only [ne_eq, Int.natCast_eq_zero, Nat.pos_iff_ne_zero.1 hRpos, not_false_eq_true,
+      hguard, and_self, ↓reduceIte]
+    rw [fnr_normalize s τ _ (by omega)]
+    have hsg : tnSign (R : Int) = .positive := by unfold tnSign; simp
+    rw [hsg, Int.natAbs_natCast, hround, ← hex]
+  obtain ⟨m', q'', hm', hfu, hdat, -⟩ := nearest?_nearest hs hnear
+  have hdat' := hdat
+  simp only [Datum] at hdat'
+  -- the magnitudes
+  have hQS : 1 ≤ e' + (shift p e : Int) := by omega
+  refine ⟨r, e', hr, rfl, hfu ▸ hdat, rfl, ?_, ?_⟩
+  · apply Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos (q - min (2 * e') q).toNat)
+    calc r * 2 ^ (e' + (shift p e : Int)).toNat * (r * 2 ^ (e' + (shift p e : Int)).toNat) *
+          2 ^ (q - min (2 * e') q).toNat
+        = r * r * 2 ^ (2 * e' - min (2 * e') q).toNat * 2 ^ (q + 2 * (shift p e : Int)).toNat := by
+          rw [Nat.mul_assoc (r * r), ← Nat.pow_add]
+          rw [show (2 * e' - min (2 * e') q).toNat + (q + 2 * (shift p e : Int)).toNat =
+            (e' + (shift p e : Int)).toNat + (e' + (shift p e : Int)).toNat +
+              (q - min (2 * e') q).toNat by omega, Nat.pow_add, Nat.pow_add]
+          ac_rfl
+      _ = m * 2 ^ (q - min (2 * e') q).toNat * 2 ^ (q + 2 * (shift p e : Int)).toNat := by rw [hsq]
+      _ = _ := Nat.mul_right_comm ..
+  · intro d w _ _ hww
+    apply Nat.mul_self_inj.1
+    rw [hww]
+    symm
+    apply Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos (q - min (2 * e') q).toNat)
+    calc r * 2 ^ (e' + (shift p e : Int)).toNat * (r * 2 ^ (e' + (shift p e : Int)).toNat) *
+          2 ^ (q - min (2 * e') q).toNat
+        = r * r * 2 ^ (2 * e' - min (2 * e') q).toNat * 2 ^ (q + 2 * (shift p e : Int)).toNat := by
+          rw [Nat.mul_assoc (r * r), ← Nat.pow_add]
+          rw [show (2 * e' - min (2 * e') q).toNat + (q + 2 * (shift p e : Int)).toNat =
+            (e' + (shift p e : Int)).toNat + (e' + (shift p e : Int)).toNat +
+              (q - min (2 * e') q).toNat by omega, Nat.pow_add, Nat.pow_add]
+          ac_rfl
+      _ = m * 2 ^ (q - min (2 * e') q).toNat * 2 ^ (q + 2 * (shift p e : Int)).toNat := by rw [hsq]
+      _ = _ := Nat.mul_right_comm ..
 
 end KCore.KFloat
