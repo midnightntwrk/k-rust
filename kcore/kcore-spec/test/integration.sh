@@ -59,21 +59,33 @@
 #   kk-kompile  test/kk-kompile.sh: the same of the command recorded for ref-kk's text, kore.k's
 #               kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled)
 #   member      test/member.sh: why each text is or is not tied, the frozen registry table
+#               (test/Member.lean is a program run with `--run` that prints diagnostics; it states no
+#               theorem, so it has no axioms to check)
 #   not-plain   test/not-plain.sh: the generator's text for a definition that is not `plain`
 #               (`kcore gen --as-not-plain`), on peano (--core) and prio (--wf), built
-#   pred-sorted test/PredSorted.lean over the regenerated peano package, built without the tie
+#   open-gen    test/open-gen.sh: the generator's packages for the texts with an open generator and
+#               their user modules (test/open-gen/NS/User.lean), built; then `#axioms_modules NS` over
+#               each package with its user module
+#   pred-sorted test/PredSorted.lean over the regenerated peano package, built without the tie, with
+#               `#axioms_here` appended (as a test/X row's file), whose verdict the row requires
 #   user        the hand-written modules over the committed packages (User.*, kimp-ni's NI.*):
 #               `examples/run.sh --build-only` over the packages that have them, and ref-peano
-#   cs2         the CS-2 consumer (../consumer/cs2/build.sh), every module of CS2/ named (there is no
-#               root module CS2), their oleans removed first (build.sh compares a module's olean with
-#               its source only); after user, whose ref-kimp and
-#               ref-peano it reads; `skipped` when the k2lean directory ($K2LEAN) is absent
 #   test/X      every other test/*.lean checked by `lean`: the kompiled text per K construct and the
 #               library's small cores (not ReviewCone, which writes the committed cones, nor
-#               PrintNames, a command-line tool, nor TieKimpHints, a generator, nor the three files
+#               PrintNames, a command-line tool, nor TieKimpHints, a generator that states no theorem
+#               (it prints places that the tie files state and the kernel decides there), nor the three files
 #               imp-tie-atvalues checks over the package and the three kk-tie-atvalues checks, nor the pin files of the packages:
 #               PinsPeano and PinsKimp, which the rows pins-peano and pins-kimp check, and PinsKk, which
-#               test/release.sh's pins-kk step checks), each with `#axioms_here` appended (axioms-tests)
+#               test/release.sh's pins-kk step checks), each with `#axioms_here` appended (axioms-tests).
+#               test/experiments/*.lean are not checked: by their headers they are no test of the
+#               library, nothing imports or cites them, and nothing KCore states rests on them
+#
+# Not a row: the CS-2 consumer spike (consumer/cs2, a Lake project kept outside every revision of this
+# tree). It is hand-written Lean standing in for generated text, relating k2lean's KImp to ref-kimp
+# through a bridge; it is not the consumer evidence of row imp, which is the statement k2lean generates
+# from K's claim sum-spec against Claims.ExpectedKore and Claims.Expected in the package: the required
+# row pins-kimp checks that. A row over an absent project could only be skipped, and would read as
+# evidence withheld.
 #
 # The native checks run first, then the Lean checks, JOBS at once: JOBS is the available memory
 # (`free -g` at start) over 12 GiB, between 1 and 8, or $INTEGRATION_JOBS. Every Lean and `kcore`
@@ -159,24 +171,27 @@ predSorted() {
   [ -d .lake/regen/peano ] || { echo "no regenerated peano (test/regen.sh)"; return 1; }
   gen/build.sh .lake/regen/peano > "$R/pred-sorted-build.log" 2>&1 \
     || { tail -5 "$R/pred-sorted-build.log"; return 1; }
-  LEAN_PATH=.lake/regen/peano/.lake/build/lib/lean:$LP cap 1200 "$TC/bin/lean" -j1 test/PredSorted.lean
+  local w=.lake/axioms-tests/PredSorted.lean
+  mkdir -p .lake/axioms-tests
+  { echo "import KcoreSpec.AxiomsCheck"; cat test/PredSorted.lean; printf '\n#axioms_here\n'; } > "$w"
+  LEAN_PATH=.lake/regen/peano/.lake/build/lib/lean:$LP cap 1200 "$TC/bin/lean" -j1 "$w" || return 1
+}
+# open-gen.sh's packages (.lake/open-gen/TEXT, namespace NS) with their user modules, then the axioms of
+# every declaration of each: its modules.txt and NS.User where open-gen.sh built one
+openGen() {
+  local p t ns d f
+  test/open-gen.sh || return 1
+  for p in commctor:OpenComm openrule:OpenRuleK idemctor:OpenIdem bandctor:OpenBand; do
+    t=${p%%:*}; ns=${p#*:}; d=.lake/open-gen/$t; f=.lake/axioms-tests/open-gen-$t.lean
+    { echo "import KcoreSpec.AxiomsCheck"; sed 's/^/import /' "$d/modules.txt"
+      [ -f "$d/$ns/User.lean" ] && echo "import $ns.User"
+      echo "#axioms_modules $ns"; } > "$f"
+    LEAN_PATH=$K/$d/.lake/build/lib/lean:$LP cap 1200 "$TC/bin/lean" -j1 "$f" || { echo "open-gen $t: axioms check failed"; return 1; }
+  done
 }
 userModules() {
   examples/run.sh --build-only peano prio kink-imp kimp imp-sec imp-sec-leaky ph kimp-ni colls-list \
     lazy fprio colls ref-peano ref-fprio ref-kimp ref-kk vault-leaky
-}
-# the k2lean directory: $K2LEAN, or k2lean/ in the nearest directory above kcore-spec holding one
-# with lean/prelude (the k-rust checkout); exported for ../consumer/cs2/build.sh
-k2lean() {
-  local d=$K
-  while [ "$d" != / ]; do d=$(dirname "$d"); [ -d "$d/k2lean/lean/prelude" ] && { echo "$d/k2lean"; return; }; done
-}
-cs2() {
-  export K2LEAN=${K2LEAN:-$(k2lean)}
-  [ -n "$K2LEAN" ] && [ -d "$K2LEAN" ] || { echo "no k2lean directory"; return 77; }
-  [ -d ../consumer/cs2/.lake/build/lib/lean/CS2 ] && find ../consumer/cs2/.lake/build/lib/lean/CS2 -name '*.olean' -delete
-  rm -f ../consumer/cs2/.lake/build/lib/lean/CS2.olean
-  ../consumer/cs2/build.sh $(cd ../consumer/cs2/CS2 && ls *.lean | sed 's/\.lean$//; s/^/CS2./')
 }
 table() {
   local order=$1 fail=0 l
@@ -213,10 +228,10 @@ check kk-tie scoreboard test/kk-tie.sh
 check kk-kompile scoreboard test/kk-kompile.sh
 
 # Lean checks, the longest first
-order="$order pins pins-peano pins-kimp imp-tie-atvalues kk-tie-atvalues axioms witnesses cone member not-plain pred-sorted user cs2"
+order="$order pins pins-peano pins-kimp imp-tie-atvalues kk-tie-atvalues axioms witnesses cone member not-plain open-gen pred-sorted user"
 testx=""
 while [ "$(jobs -rp | wc -l)" -ge "$J" ]; do wait -n; done
-{ check user scoreboard userModules; check cs2 scoreboard cs2; } &
+check user scoreboard userModules &
 pool pred-sorted scoreboard predSorted
 pool pins-peano required test/pins-peano.sh
 pool pins-kimp required test/pins-kimp.sh
@@ -224,6 +239,7 @@ pool imp-tie-atvalues scoreboard test/imp-tie-atvalues.sh
 pool kk-tie-atvalues scoreboard test/kk-tie-atvalues.sh
 pool member scoreboard test/member.sh
 pool not-plain scoreboard test/not-plain.sh
+pool open-gen scoreboard openGen
 pool pins required lean1 test/Pins.lean
 pool axioms required lean1 test/Axioms.lean
 pool witnesses required lean1 test/Witnesses.lean
