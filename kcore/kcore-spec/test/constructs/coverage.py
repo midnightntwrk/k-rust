@@ -51,7 +51,8 @@ The document holds, in this order:
              "STATUS (owed fact open)" or "STATUS (owed fact false)", its group. An entry with a
              `tie_premise` table (rows-header.toml: its sentences tied under a premise no sentence
              of the text is shown to state) has its status cell read "STATUS (tied under PREMISE)", the
-             tables' premises.
+             tables' premises; one with a `tie_hypothesis` table (a condition on the interpretation
+             no sentence of the text states) "STATUS (tied under HYPOTHESIS)", its last name.
   teaches    every layer of the manifest in its order: id, status, `teaches`, declarations, and the
              status of each `except` entry; then the manifest's not_core items.
   cells      every `cell` entry of the manifest: the scoreboard row and column, the theorem named
@@ -229,10 +230,13 @@ def no_model_mark(e):
 
 def premise_mark(e):
     """The mark beside an entry's status for its `tie_premise` tables, "tied under PREMISE" (the
-    premises of the tables, in their order, each once), "" without one."""
+    premises of the tables, in their order, each once), or for its `tie_hypothesis` table, "tied
+    under HYPOTHESIS" (the hypothesis's last name), "" without either."""
     tp = e.get("tie_premise")
     ps = [d["premise"] for d in tp if isinstance(d, dict) and isinstance(d.get("premise"), str)] \
         if isinstance(tp, list) else []
+    if not ps and isinstance(e.get("tie_hypothesis"), dict) and isinstance(e["tie_hypothesis"].get("hypothesis"), str):
+        ps = [e["tie_hypothesis"]["hypothesis"].rsplit(".", 1)[-1]]
     return "tied under " + ", ".join(dict.fromkeys(ps)) if ps else ""
 
 

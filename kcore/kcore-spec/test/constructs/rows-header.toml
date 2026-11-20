@@ -294,6 +294,22 @@
 #             and `at_values` among tie_theorems. rest.py counts such an entry as "supported (tied
 #             under a domain premise)", apart from the entries tied with no premise; provenance.sh
 #             checks the statements; K-coverage.md prints "supported (tied under PREMISE)".
+#   tie_hypothesis  on a supported E6 entry: one table for the entry's sentences that its tie ties,
+#             for every H, in every model of each sentence with definedness at which a named
+#             condition on the interpretation holds, a condition no sentence of the text states (the
+#             meaning of a literal the text and Γ write as two strings). The table:
+#               hypothesis   the full name of the condition, a definition in a file of `tie`;
+#               sentences    the indices (AxiomDecl.index) of the sentences tied under it;
+#               ground       where the condition comes from, in words;
+#               theorems     Γ's item from the sentence at an interpretation meeting the condition,
+#                            for every H (each statement names the hypothesis);
+#               reader       that the reader reads the literals the condition relates as one datum;
+#               satisfiable  that the condition holds in a model of the sentences (its statement
+#                            names the hypothesis).
+#             Each theorem is a full name declared in a file of `tie` and among tie_theorems.
+#             rest.py counts such an entry as "supported E6 (tied under a named hypothesis)", apart
+#             from the entries tied with no hypothesis; K-coverage.md prints "supported (tied under
+#             HYPOTHESIS)", the hypothesis's last name.
 #   For erased, the forms of findings/work/decision-fixrest-erased-forms.md section 2, at least one,
 #   each checked (kfix.py check, rest.py; K-coverage.md prints their letters beside the status):
 #   pair      P: the fixture (or a list of them, each checked) whose kompile.txt records the entry's
