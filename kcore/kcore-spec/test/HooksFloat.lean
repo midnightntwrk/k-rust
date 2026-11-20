@@ -15,8 +15,9 @@
     text gives a rounding direction for an operation.
   - **[R]** the representation the prose names: "represented like an IEEE754 floating-point type"
     (1481-1483), binary32 and binary64 for `f` and `d` (1484-1490): which data a format holds and
-    their encoding. This file was made without a copy of the standard: what is marked [R] is the
-    encoding as recalled, to confirm against it.
+    their encoding. What is marked [R] is matched against the machine's binary32 and binary64
+    by test/float-ieee-machine.py; no text of the standard was read, and it is not confirmed
+    against the standard.
   The prose's general reference ("based on a generalization of the IEEE 754 standard", 1464-1466)
   names no operation and is taken to state no value; a value it alone would give is unstated.
   FLOAT's prose writes no `#False` and no `#Bottom`: no row has a point where it states that there
