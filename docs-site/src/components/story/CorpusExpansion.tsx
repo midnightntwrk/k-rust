@@ -31,16 +31,30 @@ type ExpansionProps = {
   confirmed: boolean
   result: string
   checking: boolean
-  mode: 'match' | 'replay'
+  mode: 'match' | 'replay' | 'admit' | 'reparse'
   footer: ReactNode
 }
 
-function Expansion({ player, actor, activity, title, children, verdict, caption, count, added, confirmed, result, checking, mode, footer }: ExpansionProps) {
+// What each mode's bridge says, and what an existing test's row says while it runs.
+const bridgeLabel: Record<ExpansionProps['mode'], string> = {
+  match: 'Check this pattern against every test execution',
+  replay: 'Replay the found input before adding its test',
+  admit: 'Ask the specification about the found input before adding its test',
+  reparse: 'Parse every test again under the mutant grammar',
+}
+const rowLabel = (mode: ExpansionProps['mode'], checking: boolean) =>
+  mode === 'match' ? (checking ? 'pattern absent' : 'not checked')
+    : mode === 'replay' ? 'target absent'
+    : mode === 'admit' ? 'below the peak'
+    : checking ? 'parses alike' : 'not parsed'
+const avatar = (actor: string) => (actor === 'AI agent' ? 'AI' : actor === 'Implementation fuzzer' ? 'FZ' : 'KRS')
+
+export function Expansion({ player, actor, activity, title, children, verdict, caption, count, added, confirmed, result, checking, mode, footer }: ExpansionProps) {
   return (
     <Stage player={player} caption={caption}>
       <div>
       <div className={shared.agent}>
-        <span className={shared.avatar} aria-hidden="true">{actor === 'AI agent' ? 'AI' : 'KRS'}</span>
+        <span className={shared.avatar} aria-hidden="true">{avatar(actor)}</span>
         <div className={shared.agentCopy}><strong>{actor}</strong><div className={shared.activity} aria-live="polite">{activity}</div></div>
       </div>
       {mode === 'match' && (
@@ -62,7 +76,7 @@ function Expansion({ player, actor, activity, title, children, verdict, caption,
           {children}
           <div className={shared.verdict}>{verdict}</div>
         </div>
-        <div key={`${mode}-${player.at}`} className={`${styles.bridge} ${checking && !confirmed ? styles.checking : ''}`} aria-label={mode === 'match' ? 'Check this pattern against every test execution' : 'Replay the found input before adding its test'}>
+        <div key={`${mode}-${player.at}`} className={`${styles.bridge} ${checking && !confirmed ? styles.checking : ''}`} aria-label={bridgeLabel[mode]}>
           <svg viewBox="0 0 48 20" aria-hidden="true"><path d="M 2 10 H 44 M 37 4 L 44 10 L 37 16" /><circle cx="4" cy="10" r="3" /></svg>
           <span>{mode}</span>
         </div>
@@ -70,8 +84,8 @@ function Expansion({ player, actor, activity, title, children, verdict, caption,
           <div className={shared.heading}>Test corpus <span>100% rule coverage</span></div>
           <ol className={shared.tests}>
             {Array.from({ length: count }, (_, index) => (
-              <li key={`${index}-${checking}`} className={checking && mode === 'match' ? styles.scan : undefined} style={{ animationDelay: `${index * 200}ms` }}>
-                <code>test {index + 1}</code><span>{mode === 'match' ? checking ? 'pattern absent' : 'not checked' : 'target absent'}</span>
+              <li key={`${index}-${checking}`} className={checking && (mode === 'match' || mode === 'reparse') ? styles.scan : undefined} style={{ animationDelay: `${index * 200}ms` }}>
+                <code>test {index + 1}</code><span>{rowLabel(mode, checking)}</span>
               </li>
             ))}
             <li className={`${shared.newTest} ${added ? shared.visible : ''}`} aria-hidden={!added}>

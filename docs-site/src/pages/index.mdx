@@ -4,6 +4,7 @@ description: Write an executable specification in Rust, and use it to measure an
 ---
 
 import { Corpus } from '../components/story/Corpus'
+import { ImplementationFuzzing, NegativeCases, Projections } from '../components/story/CorpusQuestions'
 import { InteractionPatterns, TargetedFuzzing } from '../components/story/CorpusExpansion'
 import { EveryTool } from '../components/story/EveryTool'
 import { MissedCases } from '../components/story/MissedCases'
@@ -14,6 +15,7 @@ import { NativeClaims } from '../components/story/NativeClaims'
 import { MutationReputation } from '../components/story/MutationReputation'
 import { PastFullCoverage } from '../components/story/PastFullCoverage'
 import { RewriteMachine } from '../components/story/RewriteMachine'
+import { SectionBreak } from '../components/story/SectionBreak'
 import { SpecCoverage } from '../components/story/SpecCoverage'
 import { SpecIsRust } from '../components/story/SpecIsRust'
 import { StandingOnK } from '../components/story/StandingOnK'
@@ -49,6 +51,8 @@ Tests can check real results and still miss the cases that would catch a bug.
 Test quality matters for many AI workloads.
 
 <WhyTests />
+
+<SectionBreak label="Our bet">enable hill climbing for test quality</SectionBreak>
 
 ## A specification you can run
 
@@ -114,6 +118,14 @@ Nobody guesses expected values, and nobody copies them from the implementation u
 
 <Corpus />
 
+### One corpus, many projections
+
+The corpus is a set of programs, call it *x*.
+A projection *f* names the part of each run you care about, and *f(x)* is what the corpus says about it: the final result, a few cells of the final state, whether each program is accepted, an implementation's stored answer, or a metric such as peak memory.
+Declare several projections, and the same programs answer each question: mutations are judged, and implementations compared, under every projection you list.
+
+<Projections />
+
 ### Coverage of the specification
 
 Because the specification runs, you can see which of its rules each test makes fire.
@@ -149,12 +161,41 @@ AI can propose interactions, check whether they appear in the corpus, and add te
 
 <InteractionPatterns />
 
-### Let KRS find the missing inputs
+## Let fuzzers find the missing inputs
 
-KRS fuzzing uses deterministic, specification-guided input search to find inputs that trigger specified behavior, so growing your corpus doesn’t rely solely on AI.
+Fuzzing grows the corpus without relying solely on AI, and it works on both sides: the specification, and an implementation that matches it.
+
+### Fuzz the specification
+
+KRS fuzzing uses deterministic, specification-guided input search to find inputs that trigger specified behavior.
 Choose targets yourself or with AI.
 
 <TargetedFuzzing />
+
+### Fuzz an implementation
+
+Some properties belong to an implementation, not to the specification: its buffers, its caches, the memory it allocates.
+Search for those with an existing fuzzer such as cargo-fuzz or LibAFL, hill-climbing on an objective like the peak memory an input takes.
+`krs kink admit` then tells you what the specification says of the input and what it would add to the corpus, and you save it as a test.
+The specification gives its expected result, and a memory projection keeps the high-water mark under watch.
+
+<ImplementationFuzzing />
+
+## Negative cases
+
+A corpus of programs that run tests what the specification computes.
+It says nothing about what the specification refuses: a malformed program, or an input the decoder must reject.
+A case can state that its program is rejected, at parse or when its input is decoded, and KRS checks that the specification rejects it there.
+Comparing an implementation then asks it to reject the program too, so an implementation that quietly accepts malformed input fails that test.
+
+### Mutate the syntax too
+
+KRS also mutates the grammar: a literal changed or dropped, a token loosened or narrowed, priorities merged or swapped, associativity changed.
+Each test is parsed again under the mutant grammar, and what parses is run.
+A mutant that rejects a valid test, or parses it to another term that runs differently, is caught by the tests you already have.
+A mutant that only accepts more, parsing every valid test as before, is invisible to them: a negative case is what catches it.
+
+<NegativeCases />
 
 ## Standing on K
 
@@ -167,4 +208,5 @@ Each KRS item becomes a K sentence you can read, and k-rust is a reimplementatio
 
 The tour teaches K from first principles, starting with [a definition that compiles into tools](/tour/definitions-compile-into-tools).
 [Mutation testing a KRS specification](/verification/mutation-testing) runs the loop of this introduction on your own package: cases, mutations, and what to do with each verdict.
+[Fuzzing an implementation](/verification/implementation-fuzzing) writes the harness, the peak-memory objective, and the round trip through `krs kink admit`.
 [k-rust](/k-rust) describes the implementation and its compatibility contract.

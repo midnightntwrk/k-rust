@@ -1,0 +1,38 @@
+/* A labelled rule between two parts of the introduction. It stands in for the top border Vocs
+   gives every h2 after a sibling, so the h2 right after it drops that border. */
+.break {
+  align-items: center;
+  color: var(--vocs-text-color-secondary);
+  display: flex;
+  font-size: 0.8rem;
+  font-weight: 500;
+  gap: 0.75rem;
+  letter-spacing: 0.04em;
+  margin-top: 2.5rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.break::before,
+.break::after {
+  border-top: 1px solid var(--vocs-border-color-primary);
+  content: '';
+  flex: 1 1 1.5rem;
+}
+
+.break > span {
+  flex: 0 1 auto;
+  max-width: 75%;
+}
+
+.break > span > strong {
+  color: var(--vocs-color-accent);
+  font-weight: 600;
+}
+
+/* Higher specificity than Vocs' secondary-heading rule, whose margin is !important. */
+article[data-v-content] > .break.break + h2:not(:only-child) {
+  border-top: 0;
+  margin-top: 1rem !important;
+  padding-top: 0;
+}
