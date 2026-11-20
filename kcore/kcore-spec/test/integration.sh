@@ -70,11 +70,6 @@
 #               `#axioms_here` appended (as a test/X row's file), whose verdict the row requires
 #   user        the hand-written modules over the committed packages (User.*, kimp-ni's NI.*):
 #               `examples/run.sh --build-only` over the packages that have them, and ref-peano
-#   cs2         the CS-2 consumer (../consumer/cs2/build.sh), every module of CS2/ named (there is no
-#               root module CS2), their oleans removed first (build.sh compares a module's olean with
-#               its source only); after user, whose ref-kimp and
-#               ref-peano it reads; `skipped` when the k2lean directory ($K2LEAN) or the consumer
-#               (../consumer/cs2/build.sh) is absent
 #   test/X      every other test/*.lean checked by `lean`: the kompiled text per K construct and the
 #               library's small cores (not ReviewCone, which writes the committed cones, nor
 #               PrintNames, a command-line tool, nor TieKimpHints, a generator that states no theorem
@@ -84,6 +79,13 @@
 #               test/release.sh's pins-kk step checks), each with `#axioms_here` appended (axioms-tests).
 #               test/experiments/*.lean are not checked: by their headers they are no test of the
 #               library, nothing imports or cites them, and nothing KCore states rests on them
+#
+# Not a row: the CS-2 consumer spike (consumer/cs2, a Lake project kept outside every revision of this
+# tree). It is hand-written Lean standing in for generated text, relating k2lean's KImp to ref-kimp
+# through a bridge; it is not the consumer evidence of row imp, which is the statement k2lean generates
+# from K's claim sum-spec against Claims.ExpectedKore and Claims.Expected in the package: the required
+# row pins-kimp checks that. A row over an absent project could only be skipped, and would read as
+# evidence withheld.
 #
 # The native checks run first, then the Lean checks, JOBS at once: JOBS is the available memory
 # (`free -g` at start) over 12 GiB, between 1 and 8, or $INTEGRATION_JOBS. Every Lean and `kcore`
@@ -191,20 +193,6 @@ userModules() {
   examples/run.sh --build-only peano prio kink-imp kimp imp-sec imp-sec-leaky ph kimp-ni colls-list \
     lazy fprio colls ref-peano ref-fprio ref-kimp ref-kk vault-leaky
 }
-# the k2lean directory: $K2LEAN, or k2lean/ in the nearest directory above kcore-spec holding one
-# with lean/prelude (the k-rust checkout); exported for ../consumer/cs2/build.sh
-k2lean() {
-  local d=$K
-  while [ "$d" != / ]; do d=$(dirname "$d"); [ -d "$d/k2lean/lean/prelude" ] && { echo "$d/k2lean"; return; }; done
-}
-cs2() {
-  export K2LEAN=${K2LEAN:-$(k2lean)}
-  [ -n "$K2LEAN" ] && [ -d "$K2LEAN" ] || { echo "no k2lean directory"; return 77; }
-  [ -x ../consumer/cs2/build.sh ] || { echo "no consumer ../consumer/cs2"; return 77; }
-  [ -d ../consumer/cs2/.lake/build/lib/lean/CS2 ] && find ../consumer/cs2/.lake/build/lib/lean/CS2 -name '*.olean' -delete
-  rm -f ../consumer/cs2/.lake/build/lib/lean/CS2.olean
-  ../consumer/cs2/build.sh $(cd ../consumer/cs2/CS2 && ls *.lean | sed 's/\.lean$//; s/^/CS2./')
-}
 table() {
   local order=$1 fail=0 l
   printf '%-26s %-10s %-7s %7s  %s\n' check kind verdict seconds note
@@ -240,10 +228,10 @@ check kk-tie scoreboard test/kk-tie.sh
 check kk-kompile scoreboard test/kk-kompile.sh
 
 # Lean checks, the longest first
-order="$order pins pins-peano pins-kimp imp-tie-atvalues kk-tie-atvalues axioms witnesses cone member not-plain open-gen pred-sorted user cs2"
+order="$order pins pins-peano pins-kimp imp-tie-atvalues kk-tie-atvalues axioms witnesses cone member not-plain open-gen pred-sorted user"
 testx=""
 while [ "$(jobs -rp | wc -l)" -ge "$J" ]; do wait -n; done
-{ check user scoreboard userModules; check cs2 scoreboard cs2; } &
+check user scoreboard userModules &
 pool pred-sorted scoreboard predSorted
 pool pins-peano required test/pins-peano.sh
 pool pins-kimp required test/pins-kimp.sh
