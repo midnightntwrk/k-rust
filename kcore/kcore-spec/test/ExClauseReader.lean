@@ -1571,7 +1571,7 @@ def c : Semantics :=
     pgmSort := Srt.k
     rules := [] }
 
-theorem c_coreOK : c.coreOK = true := by decide +kernel
+theorem c_coreOK : c.coreOK = true := by decide_cheap
 theorem c_lit : c.litSort Srt.bool = true := by decide +kernel
 
 theorem lookupF : c.lookupFn Fs = some fFn := by rw [Semantics.lookupFn_eq]; rfl

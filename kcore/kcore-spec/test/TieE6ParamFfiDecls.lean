@@ -2,7 +2,7 @@
   Part Decls of the tie (C14) on `f2-examples/e6-param-ffi.kompile.kore`, test/TieE6ParamFfi.lean: the sections
   `--split` puts here, in the tie's namespace. A test file imports no test file, so this one
   repeats the literals and the definitions and facts it reads. Written by
-  `test/constructs/tiegen.py e6-param-ffi --split`; run from the package root:
+  `test/constructs/tiegen.py e6-param-ffi --decl-positions --split`; run from the package root:
   `lake env lean -j1 test/TieE6ParamFfiDecls.lean`.
 -/
 import KcoreSpec
@@ -52,57 +52,66 @@ theorem decl_counts :
       (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (21, 20, 234, 172, 12, 50) := by
   decide +kernel
 
-theorem declsE_0 : (((declItems).drop 0).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_8 : (((declItems).drop 8).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_16 : (((declItems).drop 16).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_24 : (((declItems).drop 24).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_32 : (((declItems).drop 32).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_40 : (((declItems).drop 40).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_48 : (((declItems).drop 48).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_56 : (((declItems).drop 56).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_64 : (((declItems).drop 64).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_72 : (((declItems).drop 72).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_80 : (((declItems).drop 80).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_88 : (((declItems).drop 88).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_96 : (((declItems).drop 96).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_104 : (((declItems).drop 104).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_112 : (((declItems).drop 112).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_120 : (((declItems).drop 120).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_128 : (((declItems).drop 128).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_136 : (((declItems).drop 136).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_144 : (((declItems).drop 144).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_152 : (((declItems).drop 152).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_160 : (((declItems).drop 160).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_168 : (((declItems).drop 168).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_176 : (((declItems).drop 176).take 8).all inSigItems = true := by decide +kernel
-theorem declsE_184 : ((declItems).drop 184).all inSigItems = true := by decide +kernel
+/-- The position in `sigItems c` of each item of `declItems`, in its order. -/
+def declPos : List Nat :=
+  [1, 2, 32, 31, 21, 5, 4, 8, 22, 23, 3, 19, 6, 33, 18, 20, 24, 12, 7, 11, 34, 35, 73, 94, 95, 96,
+   97, 72, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67,
+   68, 69, 70, 98, 99, 100, 101, 229, 158, 137, 148, 44, 40, 41, 42, 217, 218, 230, 216, 161, 162,
+   165, 159, 142, 143, 140, 153, 154, 149, 204, 202, 203, 115, 113, 228, 111, 194, 112, 114, 129,
+   121, 155, 212, 120, 211, 110, 125, 136, 210, 109, 124, 135, 209, 123, 214, 128, 122, 213, 157,
+   139, 150, 219, 141, 220, 131, 134, 103, 104, 116, 108, 163, 144, 117, 105, 106, 107, 138, 151,
+   126, 37, 132, 215, 207, 168, 200, 198, 127, 71, 152, 80, 84, 85, 93, 82, 91, 92, 87, 88, 81, 74,
+   89, 90, 76, 75, 79, 77, 78, 86, 83, 147, 227, 195, 36, 130, 166, 119, 223, 118, 45, 43, 102,
+   196, 225, 224, 160, 146, 205, 208, 222, 206, 226, 201, 199, 133, 38, 156, 164, 145, 221, 197,
+   39, 167]
+
+theorem declPos_length : declPos.length = 192 := rfl
+
+theorem decl_sizes : declItems.length = 192 := by decide +kernel
+
+/-- The item is the one of `sigItems c` at the position: one comparison. -/
+noncomputable def inSigItemsAt (it : Item) (p : Nat) : Bool := ((sigItems c)[p]?).any (·.pat == it.pat)
+
+/-- An item with its position. -/
+noncomputable def inSigItemsAtP (x : Item × Nat) : Bool := inSigItemsAt x.1 x.2
+
+theorem inSigItemsAt_sound {it : Item} {p : Nat} (h : inSigItemsAt it p = true) : inSigItems it = true := by
+  obtain ⟨x, hx, he⟩ := (Option.any_eq_true _ _).mp h
+  unfold inSigItems
+  exact List.any_eq_true.mpr ⟨x, List.mem_of_getElem? hx, he⟩
+
+/-- `inSigItems` holds of each item where `inSigItemsAtP` holds of each item with its position. -/
+theorem tieDeclPos_all {l : List Item} {ps : List Nat} (hl : l.length ≤ ps.length)
+    (h : (l.zip ps).all inSigItemsAtP = true) : l.all inSigItems = true := by
+  induction l generalizing ps with
+  | nil => rfl
+  | cons it l ih =>
+    cases ps with
+    | nil => exact absurd hl (by simp)
+    | cons p ps =>
+      simp only [List.zip_cons_cons, List.all_cons, Bool.and_eq_true] at h ⊢
+      exact ⟨inSigItemsAt_sound h.1, ih (by simpa using hl) h.2⟩
+
+theorem declsE_0 : (((declItems.zip declPos).drop 0).take 25).all inSigItemsAtP = true := by decide +kernel
+theorem declsE_25 : (((declItems.zip declPos).drop 25).take 25).all inSigItemsAtP = true := by decide +kernel
+theorem declsE_50 : (((declItems.zip declPos).drop 50).take 25).all inSigItemsAtP = true := by decide +kernel
+theorem declsE_75 : (((declItems.zip declPos).drop 75).take 25).all inSigItemsAtP = true := by decide +kernel
+theorem declsE_100 : (((declItems.zip declPos).drop 100).take 25).all inSigItemsAtP = true := by decide +kernel
+theorem declsE_125 : (((declItems.zip declPos).drop 125).take 25).all inSigItemsAtP = true := by decide +kernel
+theorem declsE_150 : (((declItems.zip declPos).drop 150).take 25).all inSigItemsAtP = true := by decide +kernel
+theorem declsE_175 : ((declItems.zip declPos).drop 175).all inSigItemsAtP = true := by decide +kernel
 
 theorem decls_in_sig : declItems.all inSigItems = true :=
-  tieAllE_whole (p := inSigItems) <|
-    tieAllE_range (a := 0) (n := 8) declsE_0 <|
-    tieAllE_range (a := 8) (n := 8) declsE_8 <|
-    tieAllE_range (a := 16) (n := 8) declsE_16 <|
-    tieAllE_range (a := 24) (n := 8) declsE_24 <|
-    tieAllE_range (a := 32) (n := 8) declsE_32 <|
-    tieAllE_range (a := 40) (n := 8) declsE_40 <|
-    tieAllE_range (a := 48) (n := 8) declsE_48 <|
-    tieAllE_range (a := 56) (n := 8) declsE_56 <|
-    tieAllE_range (a := 64) (n := 8) declsE_64 <|
-    tieAllE_range (a := 72) (n := 8) declsE_72 <|
-    tieAllE_range (a := 80) (n := 8) declsE_80 <|
-    tieAllE_range (a := 88) (n := 8) declsE_88 <|
-    tieAllE_range (a := 96) (n := 8) declsE_96 <|
-    tieAllE_range (a := 104) (n := 8) declsE_104 <|
-    tieAllE_range (a := 112) (n := 8) declsE_112 <|
-    tieAllE_range (a := 120) (n := 8) declsE_120 <|
-    tieAllE_range (a := 128) (n := 8) declsE_128 <|
-    tieAllE_range (a := 136) (n := 8) declsE_136 <|
-    tieAllE_range (a := 144) (n := 8) declsE_144 <|
-    tieAllE_range (a := 152) (n := 8) declsE_152 <|
-    tieAllE_range (a := 160) (n := 8) declsE_160 <|
-    tieAllE_range (a := 168) (n := 8) declsE_168 <|
-    tieAllE_range (a := 176) (n := 8) declsE_176 <|
-    declsE_184
+  tieDeclPos_all (Nat.le_of_eq (decl_sizes.trans declPos_length.symm)) <|
+    tieAllE_whole (p := inSigItemsAtP) <|
+    tieAllE_range (a := 0) (n := 25) declsE_0 <|
+    tieAllE_range (a := 25) (n := 25) declsE_25 <|
+    tieAllE_range (a := 50) (n := 25) declsE_50 <|
+    tieAllE_range (a := 75) (n := 25) declsE_75 <|
+    tieAllE_range (a := 100) (n := 25) declsE_100 <|
+    tieAllE_range (a := 125) (n := 25) declsE_125 <|
+    tieAllE_range (a := 150) (n := 25) declsE_150 <|
+    declsE_175
 
 /-- **E for the declarations**: Γ entails the item of each declaration without sort parameters of
 a symbol Γ has, for every H. -/

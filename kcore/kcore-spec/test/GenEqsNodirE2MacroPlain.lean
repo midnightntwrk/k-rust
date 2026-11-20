@@ -139,7 +139,7 @@ theorem listed_sub : listed.Sublist nodirClass := by decide
 theorem listed_absent : listed.all (fun i => match U.all.find? (·.index == i) with
     | some ad => !(appHeadsOf ad.ax.pattern).all (gammaHasHead c)
     | none => false) = true := by
-  decide +kernel
+  rw [gammaHasHead_regCD (c := c) (by decide +kernel)]; decide +kernel
 
 /-! ## The arm on the tree -/
 
@@ -153,9 +153,14 @@ noncomputable def others : List String :=
     (!order.contains ·)
 noncomputable def names : List String := order ++ others
 
+set_option maxHeartbeats 4000000 in
 /-- **The names are free of the theory**: each is no symbol of the semantics, or a
 registry-numbered projection free of the theory with an equation `predProjOK?` accepts. -/
-theorem names_ok : names.all (armNameB E.N E.src eqs c) = true := by decide +kernel
+theorem names_ok : names.all (armNameB E.N E.src eqs c) = true := by
+  refine nod_names_reg (ks := nodRegKs names) (by decide +kernel) (by unfold freeB DetachedB.listsB DetachedB.valuesB DetachedB.graphsB; decide_cheap) ?_
+  show names.all (fun n => nodNameB E.N E.src eqs c n) = true
+  simp only [nodNameB, symNamesContains_regCD]
+  decide_cheap 1
 
 theorem rank : armRankB order eqs = true := by decide +kernel
 theorem hord : order.all names.contains = true := by decide +kernel

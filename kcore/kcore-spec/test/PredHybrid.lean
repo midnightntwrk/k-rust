@@ -62,7 +62,7 @@ def p12 : Term := .app pairS [int 1, int 2]
 
 /-- `sortPreds` builds no function under the predicate's number. -/
 theorem no_pred : (c.sortPreds.map (·.label)).contains isKR = false := by decide +kernel
-theorem core : c.coreOK = true := by decide +kernel
+theorem core : c.coreOK = true := by decide_cheap
 /-- isKResult(pair(1, 2)) = true. -/
 theorem pair_result : Exec.evalT c 100 [] (.app isKR [item p12]) = some (some (.dv Srt.bool (.bool true))) := by
   decide +kernel

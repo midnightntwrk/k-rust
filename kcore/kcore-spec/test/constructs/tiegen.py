@@ -3277,6 +3277,10 @@ def generate(name, text_rel, um, cls, mapped, unmapped, sents, head, wf_ok, fail
     elif chunk:
         w("  rw [userAxioms_eq]; exact")
         w("    " + body.replace("\n    ", "\n      "))
+    elif head.get("gSyms") and not any("{" in n for n in head["gSyms"]):
+        # no name of Γ's symbols holds `{`: Γ's heads on the names' codes (gammaHasHead_regCD), the
+        # sentences by blocks of 50, each a decision of its own
+        w("  rw [userAxioms_eq, gammaHasHead_regCD (c := c) (by decide +kernel)]; decide_cheap 50")
     else:
         w("  rw [userAxioms_eq]; decide +kernel")
     w("")
@@ -3607,7 +3611,9 @@ def generate(name, text_rel, um, cls, mapped, unmapped, sents, head, wf_ok, fail
         w("  rw [attrs_ctors, attrs_fns, attrs_hooks, attrs_colls, attrs_prios]")
         w("  rfl")
     else:
-        w("theorem attrs_agree : attrsAgree kore defn = true := by decide +kernel")
+        # each conjunct by blocks of 50 declarations (decide_cheap 50), each a decision of its own
+        w("theorem attrs_agree : attrsAgree kore defn = true := by")
+        w("  unfold attrsAgree AttrsAgree.ctors AttrsAgree.fns AttrsAgree.hooks AttrsAgree.symDeclsAt; decide_cheap 50")
     w("")
     # ---- signature
     mark("Sig")

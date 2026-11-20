@@ -182,7 +182,7 @@ theorem names_ok : c.sortName exp = "Exp" ∧ c.symName kCell = "Lbl'-LT-'k'-GT-
     c.symName symDone = "Lbldone" ∧ c.symName symGo = "Lblgo" ∧ c.symName intGt = "Lbl'Unds-GT-'Int'Unds'" := by
   decide +kernel
 
-theorem coreOK : c.coreOK = true := by decide +kernel
+theorem coreOK : c.coreOK = true := by decide_cheap
 theorem prios : c.rules.length = 1 := by decide +kernel
 
 /-- The reading has no open variable and no binder, so the definition reads no confined sort and
@@ -524,11 +524,11 @@ theorem read_shape : c.rules.map (fun r => (r.req, r.pre)) =
     [(some (.app intEq [.app symF [.var 0], .dv Srt.int (.int 0)]), .mem Srt.int (.var 0) (.var 1))] :=
   rfl
 
-theorem coreOK : c.coreOK = true := by decide +kernel
+theorem coreOK : c.coreOK = true := by decide_cheap
 
 /-- The definition without its rule, whose `ok` gives the clauses' context. -/
 noncomputable abbrev cNoRules : Semantics := { c with rules := [] }
-theorem sortedOK : c.sortedOK = true := by decide +kernel
+theorem sortedOK : c.sortedOK = true := by decide_cheap
 theorem srReady : c.srReady = true := by decide +kernel
 theorem matchReady : c.matchReady = true := by decide +kernel
 
