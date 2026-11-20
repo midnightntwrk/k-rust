@@ -4,15 +4,16 @@
 // recorded `krs kink coverage` of the story's corpus (story-kink-coverage-rules),
 // which scripts/sync-story.py writes into src/generated/story.ts.
 
-import { corpus, paperRules, type RuleName, ruleNames } from './data'
+import { corpus, paperRules, ruleNames, testName, type RuleName } from './data'
 import { Stage, usePlayer } from './player'
 import styles from './Story.module.css'
+import { TestLabel } from './TestLabel'
 
 const rulesOf = (index: number) => corpus[index].rules as readonly RuleName[]
 const describe = (index: number) => {
   const rules = rulesOf(index)
   const all = ruleNames.every((name) => corpus.slice(0, index + 1).some((test) => (test.rules as readonly string[]).includes(name)))
-  return `${corpus[index].id} passes through the machine: ${rules.join(', then ')} ${rules.length > 1 ? 'fire' : 'fires'}.${all ? ' Every rule has now fired: 100% specification coverage.' : ''}`
+  return `${testName(corpus[index].id).replace(/^t/, 'T')} passes through the machine: ${rules.join(', then ')} ${rules.length > 1 ? 'fire' : 'fires'}.${all ? ' Every rule has now fired: 100% specification coverage.' : ''}`
 }
 
 const phases = [
@@ -45,7 +46,7 @@ export function SpecCoverage() {
             <div key={name} className={`${styles.rule} ${by.length ? styles.covered : ''} ${firing ? styles.firing : ''}`}>
               <div className={styles.head}>
                 <span>{name}</span>
-                <span>{by.length ? `fired by ${by.join(', ')}` : 'not yet fired'}</span>
+                <span>{by.length ? `fired by ${by.map(testName).join(', ')}` : 'not yet fired'}</span>
               </div>
               <div className={styles.body}>
                 {paperRules[name].lhs} = {paperRules[name].rhs}
@@ -66,7 +67,7 @@ export function SpecCoverage() {
             {corpus.map((test, index) => (
               <tr key={test.id} className={phase.active === index ? styles.fresh : undefined}>
                 <td>
-                  {test.id} · {test.program}
+                  <TestLabel test={test} />
                 </td>
                 <td>{index < phase.done ? test.rules.join(', ') : <span className={`${styles.pill} ${styles.idle}`}>not run</span>}</td>
               </tr>

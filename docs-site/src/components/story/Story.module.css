@@ -584,6 +584,21 @@ details.raw pre {
   white-space: nowrap;
 }
 
+.table td .testName {
+  color: var(--vocs-text-color-muted);
+  display: block;
+  font-family: var(--vocs-font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.table td .testProgram {
+  color: var(--vocs-text-color-primary);
+  display: block;
+  margin-top: 0.1rem;
+}
+
 .table td .result {
   color: var(--vocs-text-color-muted);
   display: block;

@@ -44,6 +44,13 @@ export function result(variant: string, testId: string): string {
   return lines[cell + 1].trim().replace(/ ~> \.K$/, '')
 }
 
+/** How the page names a test: `test N`, its place in the story's order (t1 is test 1). */
+export function testName(id: string): string {
+  const index = tests.findIndex((test) => test.id === id)
+  if (index < 0) throw new Error(`no story test ${id}`)
+  return `test ${index + 1}`
+}
+
 /** Whether the test catches the edit: kink kills the edit's mutation with it (its `killed_by`). */
 export const caught = (mutation: Mutation, test: Test) => (mutation.caughtBy as readonly string[]).includes(test.id)
 

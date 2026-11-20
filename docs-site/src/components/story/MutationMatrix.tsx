@@ -3,6 +3,7 @@
 
 import { caught, mutations, result, type Test } from './data'
 import styles from './Story.module.css'
+import { TestLabel } from './TestLabel'
 
 export type MatrixState = {
   rows: readonly Test[]
@@ -42,7 +43,7 @@ export function MutationMatrix({ state }: { state: MatrixState }) {
               className={state.fresh === test.id ? styles.fresh : state.unused?.includes(test.id) ? styles.unused : undefined}
             >
               <td>
-                {test.id} · {test.program}
+                <TestLabel test={test} />
               </td>
               <td>{result('base', test.id)}</td>
               {state.columns.map((column) => {

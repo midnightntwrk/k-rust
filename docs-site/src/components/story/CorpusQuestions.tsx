@@ -11,6 +11,7 @@ import { Stage, Status, usePlayer } from './player'
 import shared from './MutateTheSpec.module.css'
 import expansion from './CorpusExpansion.module.css'
 import styles from './Story.module.css'
+import { TestLabel } from './TestLabel'
 
 // Illustrative peak allocation of an implementation on each test of the story corpus.
 const peaks: Readonly<Record<string, string>> = { t1: '0.2 MB', t2: '0.2 MB', t3: '0.3 MB' }
@@ -45,7 +46,7 @@ export function Projections() {
           <tbody>
             {corpus.map((test) => (
               <tr key={test.id}>
-                <td>{test.id} · {test.program}</td>
+                <td><TestLabel test={test} /></td>
                 {shown >= 1 && <td>{result('base', test.id)}</td>}
                 {shown >= 2 && <td><span className={`${styles.pill} ${styles.pass}`}>accepted</span></td>}
                 {shown >= 3 && <td>{peak(test.id)}</td>}
