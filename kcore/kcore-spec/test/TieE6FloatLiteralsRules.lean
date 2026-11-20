@@ -28,14 +28,30 @@
     `TieRulePair.ruleTextB`. `rules_from_text_flt` (every H): Γ's item of each of the 26 rules holds
     in every model of its sentence with definedness at which `FloatLitDenotes` holds (the
     replacement keeps the interpretation there, `interp_replFlt`; then `TieRulePair.rule_weaker`).
-  - The hypothesis is not vacuous. `floatLit_rows` (kernel): `Parse.floatLit?` reads the text's
-    string of each of the 27 rows as a datum whose text (`Lit.text`) is Γ's string, and reads Γ's
-    string as the same datum: the two are one value by the reader's own reading of a literal.
-    `floatLitDenotes_sat`: `allFltI` (one element, every symbol and every application all of it) is
-    a model of the 26 sentences with definedness at which `FloatLitDenotes` holds. Not shown: a model
-    of Γ at which it holds. The interpretation the model files build reads `\dv{s}(lit)` as the data
-    of s whose `Lit.text` is lit, so there `\dv{SortFloat{}}(t)` is empty for the 26 strings t, none
-    of which is a datum's text, and `FloatLitDenotes` fails there (argued, not kernel-checked).
+  - Sentence 151 of `f2-examples/e3-eq-exists-ml-in-or-float.kompile.kore` (namespace `InOrFloat`),
+    `f(X) = X #Or (#Exists B:Float. (B #And {B #Equals X +Float 1.0}))`, writes the literal of row 0
+    (`1.0`), and Γ's item 0 of that text writes the datum's text in its place. With the sentence's
+    `\dv{SortFloat{}}("1.0")` replaced by Γ's string (`sent151`), Γ's item is the existential clause
+    the reader gives for it (`text_shape151`, `gamma_shape151`, kernel; `iff151` over the signature's
+    facts). Under `FloatLitDenotes`, for every H: Γ's item 0 holds in every model of the sentence
+    with definedness and `ΓSig` (`ex_from_text151_flt`), and the sentence in every model of `Γ`
+    (`ex_entailed151_flt`) and of `Γc` (`ex_entailed_c151_flt`).
+  - What is shown of the hypothesis, and what is not. `floatLit_rows` (kernel): `Parse.floatLit?`
+    reads the text's string of each of the 27 rows as a datum whose text (`Lit.text`) is Γ's string,
+    and reads Γ's string as the same datum. `floatLitDenotes_sat`: `allFltI` (one element, every
+    symbol and every application all of it) is a model of the 26 sentences with definedness at which
+    `FloatLitDenotes` holds; that shows only that the hypothesis is consistent with the sentences, not
+    that it holds anywhere Γ does. No model of Γ at which `FloatLitDenotes` holds is shown (a stated
+    limit). `\dv` carries no sort, and Γ reads `\dv(t)` at every sort: `ΓSig` holds
+    `dvArityItem t` for every string t (`sym (.dv t)` applied to a sort variable), and `ΓDomains`
+    holds the values of KConfigVar and String whose text is t and their distinctness from the value
+    whose text is Γ's string. A reading of the symbol `\dv(t)` that differs from the value model's
+    changes those items, so a model needs the interpretation changed at the one application
+    (`\dv(t)`, Float) and a proof that no other item of Γ reads that application; neither is here.
+    `dv_read_elsewhere` (kernel) states the values and the distinctness that make that so. The
+    value model itself reads `\dv{s}(lit)` as the data of s whose `Lit.text` is lit, where
+    `\dv{SortFloat{}}(t)` is empty for the 26 strings t, so `FloatLitDenotes` fails there (argued, not
+    kernel-checked).
 -/
 import KcoreSpec
 
@@ -233,7 +249,7 @@ theorem rules_from_text_flt (H : HookParams) :
       (interp_replFlt (hF row hrowL) _ e m).mpr (hI _ (Or.inl (List.mem_singleton_self _)) e m)
     exact TieRulePair.rule_weaker (TiePair.defOK_texts hI) hc ht
 
-/-! ## FloatLitDenotes is not vacuous -/
+/-! ## What is shown of FloatLitDenotes, and why no model of Γ is -/
 
 /-- **The reader reads both literals of each row as one datum** (kernel): `Parse.floatLit?` gives
 the text's string a datum, the text of that datum is the string Γ writes (`Lit.text`), and it gives
@@ -304,8 +320,9 @@ theorem sentsApart_indices : sentsApart.map (·.index) = ((List.range 27).map (1
 theorem sentsApart_triv : sentsApart.all (fun ad => noSvarFlt (trS ad).pat && trivFlt (trS ad).pat) = true := by
   decide +kernel
 
-/-- **FloatLitDenotes is satisfiable with the 26 sentences**: `allFltI`, over one element, is a
-model of the 26 sentences with definedness at which FloatLitDenotes holds. -/
+/-- **FloatLitDenotes is consistent with the 26 sentences**: `allFltI`, over one element, is a
+model of the 26 sentences with definedness at which FloatLitDenotes holds. It is no model of Γ, and
+nothing here shows a model of Γ at which FloatLitDenotes holds. -/
 theorem floatLitDenotes_sat :
     (allFltI ⊧ᴵP TiePair.Texts (sentsApart.map fun ad => (trS ad).pat)) ∧ FloatLitDenotes allFltI := by
   refine ⟨?_, fun _ _ _ _ => Iff.rfl⟩
@@ -317,6 +334,136 @@ theorem floatLitDenotes_sat :
     simp only [Bool.and_eq_true] at h
     exact (interp_allFltI _ h.1 e).mpr h.2
   · exact (interp_allFltI _ rfl e).mpr rfl
+
+
+/-- **Γ reads each text string at sorts other than Float** (kernel): for each row of `litRowsApart`
+`(j, i, n, t, g)`, the token t is a value of KConfigVar and of String, so is the token g of
+KConfigVar, the two are distinct values, and KConfigVar and String are among `distinctSorts`. So
+`ΓDomains` holds that `\dv{SortKConfigVar{}}(t)` is one element and that it is not
+`\dv{SortKConfigVar{}}(g)`, and a reading of the symbol `\dv(t)` as that of `\dv(g)` is no model of Γ. -/
+theorem dv_read_elsewhere : litRowsApart.all (fun (_, _, _, t, g) =>
+      c.sortOf (.dv Srt.kconfigVar (.tok t)) == some Srt.kconfigVar &&
+      c.sortOf (.dv Srt.string (.tok t)) == some Srt.string &&
+      c.sortOf (.dv Srt.kconfigVar (.tok g)) == some Srt.kconfigVar &&
+      GroundTerm.cmp (.dv Srt.kconfigVar (.tok t)) (.dv Srt.kconfigVar (.tok g)) != .eq) = true ∧
+    (distinctSorts c).contains Srt.kconfigVar = true ∧ (distinctSorts c).contains Srt.string = true := by
+  decide +kernel
+
+/-! ## Sentence 151 of e3-eq-exists-ml-in-or-float, under `FloatLitDenotes`
+
+The equation `f(X) = X #Or (#Exists B:Float. (B #And {B #Equals X +Float 1.0}))` writes the literal
+`1.0` of row 0 of `litRows`; Γ's item 0 of that text writes the datum's text (`Lit.text`) in its
+place, and is the existential clause the reader gives for the sentence (the binder renamed in its
+alternative, as on the Int text: `TieExClauseShapes.InOrInt`). With `\dv{SortFloat{}}("1.0")` replaced
+by Γ's string (`sent151`), the two shapes share their parts (`text_shape151`, `gamma_shape151`) and
+hold in the same interpretations with the signature's facts (`iff151`). -/
+
+namespace InOrFloat
+
+open KoreAML.TieFR KCore.TieExClause
+
+kore_term kore from "f2-examples/e3-eq-exists-ml-in-or-float.kompile.kore"
+definition_of defn from "f2-examples/e3-eq-exists-ml-in-or-float.kompile.kore"
+user_axioms U from "f2-examples/e3-eq-exists-ml-in-or-float.kompile.kore" module "E3-EQ-EXISTS-ML-IN-OR-FLOAT"
+
+noncomputable abbrev c : Semantics := defn.sem
+noncomputable abbrev cH (H : HookParams) : Semantics := c.withHooks H
+noncomputable def trS (ad : AxiomDecl) : Item := trAxiom kore.symbolDecls kore.aliasNames ad
+
+set_option maxHeartbeats 1000000 in
+theorem coreOK : c.coreOK = true := by decide_cheap
+theorem coreOKH (H : HookParams) : (cH H).coreOK = true := (Semantics.coreOK_withHooks c H).trans coreOK
+
+theorem nameFloat (H : HookParams) : (cH H).sortName (Srt.float) = "Float" :=
+  (by decide +kernel : c.sortName (Srt.float) = "Float")
+theorem ltFloat (H : HookParams) : (Srt.float : Srt) < nRegSorts + (cH H).sortNames.length :=
+  (by decide +kernel : (Srt.float : Srt) < nRegSorts + c.sortNames.length)
+
+/-- The row of `litRows` whose literal sentence 151 writes. -/
+def row151 : Nat × Nat × String × String × String :=
+  (0, 174, "1", "1.0", "10000000000000000000000000000000000000000000000000000e-52p53x11")
+theorem row151_mem : row151 ∈ litRows := by decide
+
+/-- Sentence 151 with its Float literal written as Γ's item writes it. -/
+noncomputable def sent151 : P := replFlt (dvFloat row151.2.2.2.1) (dvFloat row151.2.2.2.2) (trS U.ax151).pat
+
+noncomputable def tbl151 : VarTable := tableOf U.ax151.ax.sortVars U.ax151.ax.pattern
+noncomputable abbrev ctx151 : Ctx := ⟨tbl151, kore.aliasNames⟩
+noncomputable def ws151 : List P := guardsOf U.ax151.ax
+noncomputable def r151 : EVar := tbl151.ev (sortVarKey Rv)
+noncomputable def prem151 : P := tr ctx151 (premK U.ax151.ax.pattern)
+noncomputable def S151 : P := trSort tbl151 (srt "Float")
+noncomputable def F151 : P := tr ctx151 (lhsK U.ax151.ax.pattern)
+noncomputable def ens151 : P := tr ctx151 (ensK U.ax151.ax.pattern)
+/-- The right side the text writes. -/
+noncomputable def K151 : Kore.Pattern := rhsK U.ax151.ax.pattern
+noncomputable def y151 : EVar := exVK tbl151 (argK 1 K151)
+noncomputable def y2151 : EVar := ⟨5⟩
+noncomputable def X151 : P := tr ctx151 (argK 0 K151)
+/-- The binder's body, its literal written as Γ writes it. -/
+noncomputable def psi151 : P :=
+  replFlt (dvFloat row151.2.2.2.1) (dvFloat row151.2.2.2.2) (tr ctx151 (argK 1 (exBK (argK 1 K151))))
+
+theorem text_shape151 : sent151 = eqnPat ws151 r151 prem151 S151 F151 (sAnd (sOr S151 X151 (sExists y151 S151 (sAnd (.evar y151) psi151))) ens151) := by
+  decide +kernel
+
+theorem gamma_shape151 : (TiePair.gammaPats c)[0]? = some (eqnPat ws151 r151 prem151 S151 F151 (sAnd (sExists y151 S151 (sAnd (.evar y151) (sAnd (sTop S151) (sOr S151 (sIn S151 S151 (.evar y151) X151) (sExists y2151 S151 (sAnd (sIn S151 S151 (.evar y151) (.evar y2151)) (psi151.substEvar y151 (.evar y2151)))))))) ens151)) := by
+  decide +kernel
+
+theorem guard_r151 : sortGuard r151 ∈ ws151 := by decide +kernel
+theorem X_free151 : X151.isFreeEvar y151 = false := by decide +kernel
+theorem yy151 : y151 ≠ y2151 := by decide +kernel
+theorem ren_ok151 : Faithful.renOK y151 y2151 psi151 = true := by decide +kernel
+theorem y2_free151 : psi151.isFreeEvar y2151 = false := by decide +kernel
+
+theorem iff151 (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (F : TieFRSig.SigFacts (cH H) I) :
+    (I ⊧ᴵ eqnPat ws151 r151 prem151 S151 F151 (sAnd (sExists y151 S151 (sAnd (.evar y151) (sAnd (sTop S151) (sOr S151 (sIn S151 S151 (.evar y151) X151) (sExists y2151 S151 (sAnd (sIn S151 S151 (.evar y151) (.evar y2151)) (psi151.substEvar y151 (.evar y2151)))))))) ens151)) ↔ (I ⊧ᴵ sent151) := by
+  rw [text_shape151]
+  obtain ⟨σ, hS⟩ := sortAtN F (nameFloat H) (ltFloat H) tbl151
+  exact eqnPat_of_body F.defOK F.ceilDef hS guard_r151 (guardsOf_pred F.defOK U.ax151.ax) fun e m hat a ha =>
+    inOrEx_body F.defOK F.ceilDef hS X_free151 yy151
+      (fun v w m => renamed_body ren_ok151 y2_free151 (Or.inr (Or.inl rfl)) e v w m) ha
+
+theorem tie151 (H : HookParams) :
+    (∀ it, (Faithful.fnItems (cH H))[0]? = some it → (TiePair.Texts [sent151] ∪ Faithful.ΓSig (cH H)) ⊧ it.pat) ∧
+      (Faithful.Γ (cH H) ⊧ sent151) :=
+  tie_of_iff (coreOKH H) (by rw [TiePair.gammaPats_withHooks]; exact gamma_shape151) fun F _ => iff151 H F
+
+/-- At an interpretation meeting `FloatLitDenotes`, sentence 151 and `sent151` hold together. -/
+theorem sent151_iff {M : Type} {I : Interpretation KoreAML.Sym M} (hF : FloatLitDenotes I) :
+    (I ⊧ᴵ sent151) ↔ (I ⊧ᴵ (trS U.ax151).pat) :=
+  ⟨fun h e m => (interp_replFlt (hF row151 row151_mem) _ e m).mp (h e m),
+   fun h e m => (interp_replFlt (hF row151 row151_mem) _ e m).mpr (h e m)⟩
+
+/-- **W1 for sentence 151, under FloatLitDenotes**: for every H, Γ's item 0 of the text holds in
+every model of sentence 151 (with definedness) and `ΓSig (cH H)` at which FloatLitDenotes holds. -/
+theorem ex_from_text151_flt (H : HookParams) :
+    ∀ it, (Faithful.fnItems (cH H))[0]? = some it →
+      ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
+        I ⊧ᴵP (TiePair.Texts [(trS U.ax151).pat] ∪ Faithful.ΓSig (cH H)) → FloatLitDenotes I → I ⊧ᴵ it.pat := by
+  intro it hit M _ I hI hF
+  refine (tie151 H).1 it hit (M := M) (I := I) fun φ hφ => ?_
+  rcases hφ with (hφ | ⟨x, rfl⟩) | hφ
+  · rw [List.mem_singleton.mp hφ]
+    exact (sent151_iff hF).mpr (hI _ (Or.inl (Or.inl (List.mem_singleton_self _))))
+  · exact hI _ (Or.inl (Or.inr ⟨x, rfl⟩))
+  · exact hI _ (Or.inr hφ)
+
+/-- **E for sentence 151, under FloatLitDenotes**: for every H, sentence 151 holds in every model of
+`Γ (cH H)` at which FloatLitDenotes holds. -/
+theorem ex_entailed151_flt (H : HookParams) :
+    ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
+      I ⊧ᴵP Faithful.Γ (cH H) → FloatLitDenotes I → I ⊧ᴵ (trS U.ax151).pat :=
+  fun hI hF => (sent151_iff hF).mp ((tie151 H).2 hI)
+
+/-- The same over `Γc (cH H)`, the text's theory (it reads a confined sort). -/
+theorem ex_entailed_c151_flt (H : HookParams) :
+    ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
+      I ⊧ᴵP Faithful.Γc (cH H) → FloatLitDenotes I → I ⊧ᴵ (trS U.ax151).pat :=
+  fun hIc hF => ex_entailed151_flt H (fun φ hφ => hIc φ (Or.inl hφ)) hF
+
+end InOrFloat
 
 end KCore.TieE6FloatLiteralsRules
 
@@ -340,3 +487,13 @@ end KCore.TieE6FloatLiteralsRules
 #print axioms KCore.TieE6FloatLiteralsRules.rules_from_text_flt
 #print axioms KCore.TieE6FloatLiteralsRules.floatLit_rows
 #print axioms KCore.TieE6FloatLiteralsRules.floatLitDenotes_sat
+#check @KCore.TieE6FloatLiteralsRules.dv_read_elsewhere
+#print axioms KCore.TieE6FloatLiteralsRules.dv_read_elsewhere
+#check @KCore.TieE6FloatLiteralsRules.InOrFloat.text_shape151
+#check @KCore.TieE6FloatLiteralsRules.InOrFloat.gamma_shape151
+#check @KCore.TieE6FloatLiteralsRules.InOrFloat.ex_from_text151_flt
+#check @KCore.TieE6FloatLiteralsRules.InOrFloat.ex_entailed151_flt
+#check @KCore.TieE6FloatLiteralsRules.InOrFloat.ex_entailed_c151_flt
+#print axioms KCore.TieE6FloatLiteralsRules.InOrFloat.ex_from_text151_flt
+#print axioms KCore.TieE6FloatLiteralsRules.InOrFloat.ex_entailed151_flt
+#print axioms KCore.TieE6FloatLiteralsRules.InOrFloat.ex_entailed_c151_flt

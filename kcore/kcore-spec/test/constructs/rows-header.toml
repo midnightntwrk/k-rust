@@ -305,7 +305,10 @@
 #                            for every H (each statement names the hypothesis);
 #               reader       that the reader reads the literals the condition relates as one datum;
 #               satisfiable  that the condition holds in a model of the sentences (its statement
-#                            names the hypothesis).
+#                            names the hypothesis); or a stated limit: a text ending in
+#                            "(stated limit)" that says what is shown of the condition and that no
+#                            model of Γ meeting it is shown, naming by full name the theorems it
+#                            cites, one of whose statements names the hypothesis.
 #             Each theorem is a full name declared in a file of `tie` and among tie_theorems.
 #             rest.py counts such an entry as "supported E6 (tied under a named hypothesis)", apart
 #             from the entries tied with no hypothesis; K-coverage.md prints "supported (tied under

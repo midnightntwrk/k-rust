@@ -34,11 +34,11 @@ Nested entries by status:
 | E3 | 96 | 71 | 0 | 2 | 0 | 23 | 0 | 0 |
 | E4 | 59 | 20 | 0 | 6 | 0 | 33 | 0 | 0 |
 | E5 | 74 | 41 | 1 | 2 | 0 | 30 | 0 | 0 |
-| E6 | 36 | 10 | 2 | 0 | 0 | 24 | 0 | 0 |
+| E6 | 37 | 11 | 2 | 0 | 0 | 24 | 0 | 0 |
 | E7 | 9 | 4 | 1 | 0 | 0 | 4 | 0 | 0 |
 | E8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | C3 | 37 | 17 | 0 | 2 | 1 | 17 | 0 | 0 |
-| all | 389 | 179 | 6 | 14 | 1 | 189 | 0 | 0 |
+| all | 390 | 180 | 6 | 14 | 1 | 189 | 0 | 0 |
 
 Refused rows by class:
 
@@ -70,7 +70,7 @@ Refused nested entries by class:
 | C3 | 17 | 8 | 4 | 0 | 5 |
 | all | 189 | 61 | 19 | 5 | 104 |
 
-Supported entries (rows and nested): 1019; 26 of them have an owed fact and are counted by their best fixture: **15 proved** (the owed fact proved on a fixture the entry names: these count as supported under the headline statements), 0 open and 11 false (counted apart: the headline statements' hypothesis is not shown on their fixtures). The other 993 have no owed fact.
+Supported entries (rows and nested): 1020; 26 of them have an owed fact and are counted by their best fixture: **15 proved** (the owed fact proved on a fixture the entry names: these count as supported under the headline statements), 0 open and 11 false (counted apart: the headline statements' hypothesis is not shown on their fixtures). The other 994 have no owed fact.
 
 E6 library rows by their `e6_tie` (test/constructs/e6map.py; rows-header.toml): 480, of which 406 tied, 12 of no direction (the tie's no-direction class, owed-sentence rule item 7: never tied, counted apart), 46 of a text without a model (counted apart), 16 refuted and 0 uncovered.
 
@@ -1977,6 +1977,7 @@ The `cell` entries of `core-manifest.toml`: a row and a column of the release sc
 | cases[3]: the production \`NaN\` with a suffix, unsigned (\`NaN\`, \`NaNf\`, \`NaNd\`, \`NaNP24X8\`) | supported (tied under FloatLitDenotes) |  | tied under the hypothesis FloatLitDenotes, not by the text alone. test/TieE6FloatLiteralsRules.lean ties the rules of the case's literals (sentences 190, 191, 192, 193 of f2-examples/e6-float-literals.kompile.kore: \`NaN\`, \`NaNf\`, \`NaNd\`, \`NaNP24X8\`): Γ's rule writes the literal as the text of the da… |  |  | e6-float-literals |  |  | fixtures/e6-float-literals/account.txt: \`parse: ok; wf true; failing: []\`; kore.txt \`\\dv{SortFloat{}}("NaNP24X8")\`; test/FloatLib.lean (the production NaN); test/TieE6FloatLiteralsRules.lean: rules\_flt\_tie (kernel) and rules\_from\_text\_flt (every H, under FloatLitDenotes), floatLit\_rows (kernel), flo… |
 | cases[4]: \`+.5\`: a sign before a mantissa with no integer part, a string of no production (likewise \`-.5\`, \`+NaN\`, \`1.0p24\`) | refused | R-b | \`+.5\` is the string of neither alternative of the decimal production as the row's cases read them (a sign only before a mantissa with an integer part; \`\\.[0-9]+\` unsigned), and whether K's prose gives it a value is not settled (kk:t90-float-literal-forms). Taking no value for it, the reader states n… |  | none (R-b): shape at E6 token:SortFloat | hw-float-plus-half |  |  | fixtures/hw-float-plus-half/account.txt: \`sentence 395 (Lbl'-LT-'generatedTop'-GT-'): literal (+.5)\`; test/FloatLib.lean (outside every production) |
 | cases[5]: a literal written as the text of its datum (\`-Infinityp24x8\`: the string the reader's datum of it prints, Lit.text), of… | supported |  | Where the text writes the literal as the string of its datum, Γ's rule and the sentence apply one \\dv symbol, so the rule is tied by the symbol being the same and nothing is asked of what a Float literal's string denotes: the reading of such a literal does not wait on owner item B1. In the fixture i… |  |  | e6-float-literals |  |  | fixtures/e6-float-literals/account.txt: \`parse: ok; wf true; failing: []\`; kore.txt \`\\dv{SortFloat{}}("-Infinityp24x8")\`; test/TieE6FloatLiteralsRules.lean: rule\_lits (rule 15, sentence 189: the sentence's literal and Γ's are the one string \`-Infinityp24x8\`), rule189\_tie (Γ's axiom of the rule is th… |
+| cases[6]: a Float literal in a function equation's right side, written as the text's string (\`X +Float 1.0\`: sentence 151 of e3-eq… | supported (tied under FloatLitDenotes) |  | tied under the hypothesis FloatLitDenotes, not by the text alone. Sentence 151 of f2-examples/e3-eq-exists-ml-in-or-float.kompile.kore (f's equation, f(X) = X #Or (#Exists B:Float. (B #And {B #Equals X +Float 1.0}))) writes \\dv{SortFloat{}}("1.0"); Γ's item 0 of the text, the existential clause the… |  |  | e3-eq-exists-ml-in-or-float |  |  | fixtures/e3-eq-exists-ml-in-or-float/account.txt: \`sentence 309: existentialClause\`, \`coreOK: true; failing: []\`; kore.txt \\dv{SortFloat{}}("1.0"); test/TieE6FloatLiteralsRules.lean (namespace InOrFloat): text\_shape151 and gamma\_shape151 (kernel), ex\_from\_text151\_flt and ex\_entailed151\_flt (every H,… |
 | `token:SortString` | supported |  |  |  |  |  | no | yes | K-coverage.md Part C STRING.String: literals as tokens (values since 6365ce2f) |
 | `token:SortId` | supported |  | A token sort's values are its literals. \`\\dv{SortKConfigVar{}}(s)\` and \`\\dv{SortId{}}(s)\` are read as the token s (Lit.tok), any string: KORE puts no condition on a domain value's string, and K's regular expression for the token restricts what a program can write, not what the sort holds. | none (reader only) |  | e3-kast | yes | no | Parse.lean:462-466 (lit?), Value.lean:145 (dvOK: kconfigVar, Lib.tokenSorts), BuiltinData.lean:159 (ID-SYNTAX token sort 9) |
 | `token:SortBytes` | supported |  |  |  |  |  | no | no | K-coverage.md Part C BYTES.Bytes: literals as tokens (values since 6365ce2f) |

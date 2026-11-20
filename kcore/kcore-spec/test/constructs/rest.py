@@ -183,7 +183,9 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
                    non-empty `sentences` (indices), `ground`, non-empty `theorems`, `reader` and
                    `satisfiable`, each theorem declared in a file of `tie` and among tie_theorems,
                    and the stated type of each of `theorems` and of `satisfiable` names the
-                   hypothesis
+                   hypothesis; `satisfiable` may instead be a stated limit (a text ending in
+                   "(stated limit)": no model of Γ meeting the hypothesis is shown), whose full
+                   theorem names are so checked, one of them naming the hypothesis
   supported (no model) (left out of the headline count: Γ of every text holding the sentence has
   no model, so an entailment there is vacuous)
       "no model: MODULE; ..." with an item "...; no model)" (the no-model theorem of a form (r)
@@ -386,6 +388,8 @@ SUPPORTED_TIED = ("supported", "supported E4/E5", "supported function of the tex
 # each sentence (with definedness) at which a named condition on the interpretation holds, one that
 # no sentence of the text states (rows-header.toml, field tie_hypothesis).
 HYP_FORM = "supported E6 (tied under a named hypothesis)"
+# The end of a `satisfiable` that states a limit: no model of Γ meeting the hypothesis is shown.
+STATED_LIMIT = "(stated limit)"
 APART = (E6_NM, PREMISE_FORM, HYP_FORM)
 E6_ITEM = re.compile(r"(\S+) \((test/[^;()]+\.lean); ([^()]*)\)")
 RULING = re.compile(r"DONE-0 section 0 \(4\)|\bdecision-[\w-]+\.md\b")
@@ -995,7 +999,11 @@ def tie_hypothesis_items(e, have, miss):
     sentence from the sentence, at an interpretation meeting the hypothesis), `reader` (the reader
     reads the literals the hypothesis relates as one datum) and `satisfiable` (the hypothesis holds
     in a model of the sentences); each theorem declared in a file of `tie` and among tie_theorems,
-    and the stated type of each of `theorems` and of `satisfiable` names the hypothesis."""
+    and the stated type of each of `theorems` and of `satisfiable` names the hypothesis.
+    `satisfiable` may instead be a stated limit: a text ending in "(stated limit)", saying what is
+    shown of the hypothesis and that no model of Γ meeting it is; the full theorem names it cites
+    (at least one) are each declared and among tie_theorems, and one of their statements names the
+    hypothesis."""
     ts = e.get("tie")
     ts = list(dict.fromkeys(f for f in (ts if isinstance(ts, list) else [ts] if ts else []) if isinstance(f, str)))
     d = e.get("tie_hypothesis")
@@ -1016,7 +1024,12 @@ def tie_hypothesis_items(e, have, miss):
     for n in ("reader", "satisfiable"):
         if not isinstance(d.get(n), str):
             why.append(f"no `{n}`")
-    names = thms + [d[n] for n in ("reader", "satisfiable") if isinstance(d.get(n), str)]
+    sat = d.get("satisfiable") if isinstance(d.get("satisfiable"), str) else None
+    limit = sat is not None and sat.rstrip().endswith(STATED_LIMIT)
+    sats = (re.findall(r"(?<![\w.])KCore(?:\.[\w']+)+", sat) if limit else [sat]) if sat is not None else []
+    if limit and not sats:
+        why.append("`satisfiable` a stated limit naming no theorem")
+    names = thms + ([d["reader"]] if isinstance(d.get("reader"), str) else []) + sats
     bad = [n for n in names if not declared(n, ts)]
     if bad:
         why.append(f"{', '.join(bad[:2])} not declared in a file of `tie`")
@@ -1025,14 +1038,21 @@ def tie_hypothesis_items(e, have, miss):
         why.append(f"{', '.join(unnamed[:2])} not among tie_theorems")
     if h:
         short = h.rsplit(".", 1)[-1]
-        for n in thms + ([d["satisfiable"]] if isinstance(d.get("satisfiable"), str) else []):
+
+        def names_h(n):
             ty = next((t for t in (decl_type(f, n) for f in ts) if t), None)
-            if n not in bad and not (ty and re.search(r"(?<![\w.])" + re.escape(short) + r"(?![\w])", ty)):
+            return bool(ty and re.search(r"(?<![\w.])" + re.escape(short) + r"(?![\w])", ty))
+        for n in thms + ([] if limit else sats):
+            if n not in bad and not names_h(n):
                 why.append(f"the statement of {n} does not name {short}")
+        if limit and sats and not any(names_h(n) for n in sats if n not in bad):
+            why.append(f"no theorem the stated limit cites names {short}")
     if why:
         miss.append("tie_hypothesis (" + "; ".join(why) + ")"); return
+    sat_s = (f"satisfiable: a stated limit, no model of Γ meeting it shown ({', '.join(sats)})" if limit
+             else f"satisfiable {sat}")
     have.append(f"tied under {h.rsplit('.', 1)[-1]}: {', '.join(map(str, ss))} ({len(thms)} theorem"
-                f"{'s' if len(thms) != 1 else ''}; reader {d['reader']}; satisfiable {d['satisfiable']})")
+                f"{'s' if len(thms) != 1 else ''}; reader {d['reader']}; {sat_s})")
 
 
 def uncovered_items(fx, e, own, have, miss):
@@ -2427,6 +2447,14 @@ def self_test():
             ("E6", "token:T", hy(hyt(satisfiable=nsr + "floatLit_rows")), False),
             ("E6", "token:T", hy(hyok, tie_theorems=hyth[1:]), False),
             ("E6", "token:T", hy("FloatLitDenotes"), False),
+            # a stated limit for `satisfiable`: the theorems it cites declared, among tie_theorems, one
+            # naming the hypothesis; one naming no theorem, none naming it, or not ending in the mark
+            ("E6", "token:T", hy(hyt(satisfiable=f"read as one datum ({nsr}floatLit_rows); a one-element model "
+                                               f"({nsr}floatLitDenotes_sat); no model of Γ (stated limit)")), True),
+            ("E6", "token:T", hy(hyt(satisfiable="no model of Γ meeting it is shown (stated limit)")), False),
+            ("E6", "token:T", hy(hyt(satisfiable=f"read as one datum ({nsr}floatLit_rows) (stated limit)")), False),
+            ("E6", "token:T", hy(hyt(satisfiable=f"a one-element model ({nsr}no_such) (stated limit)")), False),
+            ("E6", "token:T", hy(hyt(satisfiable=f"a one-element model ({nsr}floatLitDenotes_sat)")), False),
             # tie_premise: the table for the sentence in `underPremise`; none, or one wanting a field
             ("E3", "A", pr([tpok]), True),
             ("E3", "A", pr(), False),
