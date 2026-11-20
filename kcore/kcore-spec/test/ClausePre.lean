@@ -151,8 +151,8 @@ theorem coreOK_eq (c : Semantics) : c.coreOK = (c.sortedOK && coreRest c) := by
   simp only [Semantics.coreOK, coreRest, Bool.and_assoc]
 
 /-- Every condition of `coreOK` but `clausesPlain` holds. -/
-theorem sortedRest_ok : sortedRest c = true := by decide +kernel
-theorem coreRest_ok : coreRest c = true := by decide +kernel
+theorem sortedRest_ok : sortedRest c = true := by unfold sortedRest; decide_cheap
+theorem coreRest_ok : coreRest c = true := by unfold coreRest; decide_cheap
 /-- Every clause meets CN-4 §4.9's final clause conjunct. -/
 theorem clauseE3_ok : c.fns.all (fun f => f.clauses.all (clauseE3 c)) = true := by decide +kernel
 /-- `clausesPlain` admits `gCl1`, whose predicate is not `\top`. -/

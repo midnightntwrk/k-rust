@@ -129,7 +129,7 @@ theorem listed_sub : listed.Sublist nodirClass := by decide
 theorem listed_absent : listed.all (fun i => match U.all.find? (·.index == i) with
     | some ad => !(appHeadsOf ad.ax.pattern).all (gammaHasHead c)
     | none => false) = true := by
-  decide +kernel
+  rw [gammaHasHead_regCD (c := c) (by decide +kernel)]; decide +kernel
 
 /-! ## The arm on the tree -/
 
@@ -148,10 +148,14 @@ def ksReg : List Sym := [152, 153, 154, 155, 157, 158, 159, 169, 170, 171]
 /-- `ksReg` holds the registry number of each sort's projection among the names. -/
 theorem ks_ok : (nodRegKs names).all ksReg.contains = true := by decide +kernel
 /-- **The registry's projections among the names are free of the theory**, decided once for all. -/
-theorem free_ok : freeB c ksReg = true := by decide +kernel
+theorem free_ok : freeB c ksReg = true := by unfold freeB DetachedB.listsB DetachedB.valuesB DetachedB.graphsB; decide_cheap
+set_option maxHeartbeats 4000000 in
 /-- **Each name is no symbol of the semantics, or a sort's projection with an equation
 `predProjOK?` accepts.** -/
-theorem names_ok : names.all (nodNameB E.N E.src eqs c) = true := by decide +kernel
+theorem names_ok : names.all (nodNameB E.N E.src eqs c) = true := by
+  show names.all (fun n => nodNameB E.N E.src eqs c n) = true
+  simp only [nodNameB, symNamesContains_regCD]
+  decide_cheap 1
 
 theorem rank : armRankB order eqs = true := by decide +kernel
 theorem hord : order.all names.contains = true := by decide +kernel

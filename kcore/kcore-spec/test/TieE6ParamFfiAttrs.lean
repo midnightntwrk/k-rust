@@ -26,7 +26,8 @@ noncomputable abbrev cH (H : HookParams) : Semantics := c.withHooks H
 
 /-- **The attributes of the text agree with `defn`** (`attrsAgree`): constructors, functions,
 hooks, collection symbols, priorities. -/
-theorem attrs_agree : attrsAgree kore defn = true := by decide +kernel
+theorem attrs_agree : attrsAgree kore defn = true := by
+  unfold attrsAgree AttrsAgree.ctors AttrsAgree.fns AttrsAgree.hooks AttrsAgree.symDeclsAt; decide_cheap 50
 
 end KCore.TieE6ParamFfi
 

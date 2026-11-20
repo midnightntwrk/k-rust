@@ -122,14 +122,14 @@ def cT : Semantics := mk ⟨Fs, [], Srt.bool, clsT, true⟩
 
 set_option maxHeartbeats 4000000 in
 theorem cX_coreOK : cX.coreOK = true := by decide_coreOK
-theorem cX_coreOKEx : cX.coreOKEx = true := by decide +kernel
+theorem cX_coreOKEx : cX.coreOKEx = true := by unfold Semantics.coreOKEx Semantics.sortedOKEx; decide_cheap
 theorem cX_reads : cX.readsConfined = true := by decide +kernel
 theorem cX_lit : cX.litSort Srt.bool = true := by decide +kernel
 theorem cX_closed : Faithful.Γcl cX (Faithful.boolClosed cX) := ⟨cX_reads, cX_lit, rfl⟩
 
 set_option maxHeartbeats 4000000 in
 theorem cT_coreOK : cT.coreOK = true := by decide_coreOK
-theorem cT_coreOKEx : cT.coreOKEx = true := by decide +kernel
+theorem cT_coreOKEx : cT.coreOKEx = true := by unfold Semantics.coreOKEx Semantics.sortedOKEx; decide_cheap
 theorem cT_reads : cT.readsConfined = true := by decide +kernel
 theorem cT_lit : cT.litSort Srt.bool = true := by decide +kernel
 theorem cT_closed : Faithful.Γcl cT (Faithful.boolClosed cT) := ⟨cT_reads, cT_lit, rfl⟩

@@ -288,7 +288,7 @@ def c : Semantics :=
     pgmSort := Srt.k
     rules := [] }
 
-theorem coreOK : c.coreOK = true := by decide +kernel
+theorem coreOK : c.coreOK = true := by decide_cheap
 theorem plain : c.clausesPlain = true := Semantics.clausesPlain_iff_ex.mpr (by decide +kernel)
 theorem lookupF : c.lookupFn fF = some fnF := by rw [Semantics.lookupFn_eq]; rfl
 

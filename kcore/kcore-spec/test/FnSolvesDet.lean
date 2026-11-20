@@ -516,7 +516,7 @@ def c0 : Semantics :=
     rules := [] }
 
 theorem instance_c0 : FnDet c0 :=
-  fnDet_of_fnSolves (by decide +kernel) rfl (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
+  fnDet_of_fnSolves (by decide_cheap) rfl (fun _ h => absurd h List.not_mem_nil) (fun _ h => absurd h List.not_mem_nil)
 
 end FnSolvesDet
 
@@ -581,7 +581,7 @@ def c : Semantics :=
     rules := [] }
 
 /-- `coreOK` accepts `c`. -/
-theorem coreOK : c.coreOK = true := by decide +kernel
+theorem coreOK : c.coreOK = true := by decide_cheap
 
 /-- Every clause's predicate is `\top`. -/
 theorem preTop : c.clausesPreTop = true := by decide +kernel

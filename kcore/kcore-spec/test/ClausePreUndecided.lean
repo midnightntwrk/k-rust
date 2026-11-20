@@ -106,7 +106,7 @@ theorem coreOK_eq (c : Semantics) : c.coreOK = ((sortedRest c && c.clausesPlain)
     Bool.and_comm c.clausesPlain]
 
 /-- Every conjunct of `coreOK` but `clausesPlain` holds of `d`. -/
-theorem rest_ok : sortedRest d = true ∧ coreRest d = true := by decide +kernel
+theorem rest_ok : sortedRest d = true ∧ coreRest d = true := by unfold sortedRest coreRest; decide_cheap
 /-- Every clause of `d` meets CN-4 §4.9's final clause conjunct. -/
 theorem clause_ok : d.fns.all (fun f => f.clauses.all (clauseE3 d)) = true := by decide +kernel
 /-- Each predicate is well sorted over its clause's variables and holds no binder. -/

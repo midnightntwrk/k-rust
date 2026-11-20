@@ -471,3 +471,4 @@ import KcoreSpec.LibEvSortPredPre
 import KcoreSpec.TieInstArity
 import KcoreSpec.InertEvBool
 import KcoreSpec.DetachedBHooks
+import KcoreSpec.NameCodesReg

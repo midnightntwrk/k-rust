@@ -202,7 +202,7 @@ theorem inst_false :
 theorem inst_entailed : ∃ fn ∈ c.sortPreds, c.symName fn.label = "LblisFoo" ∧ ∃ cl cp,
     clause? N "" pairT none = .ok (cl, cp) ∧
     ∀ it ∈ Faithful.kernelItems [Faithful.prioEquation c fn cl], Faithful.Γ c ⊧ it.pat :=
-  GenEqs.predInst_entailed (by decide +kernel) inst.1
+  GenEqs.predInst_entailed (by decide_cheap) inst.1
 
 /-- `isFoo`, the predicate of Foo among the semantics' sort predicates. -/
 def fooPred : Fn := (c.sortPreds.find? (·.label == isFoo)).getD ⟨isFoo, [], Srt.bool, [], true⟩

@@ -167,20 +167,39 @@ theorem account_classes : classes.map (·.1) = tieClasses.map (·.1) := by decid
 noncomputable def absentP (ad : AxiomDecl) : Bool :=
   (classOf "no direction").contains ad.index != (appHeadsOf ad.ax.pattern).all (gammaHasHead c)
 
-theorem absentE_0 : (((U.all).drop 0).take 40).all absentP = true := by decide +kernel
-theorem absentE_40 : (((U.all).drop 40).take 40).all absentP = true := by decide +kernel
-theorem absentE_80 : (((U.all).drop 80).take 40).all absentP = true := by decide +kernel
-theorem absentE_120 : (((U.all).drop 120).take 40).all absentP = true := by decide +kernel
-theorem absentE_160 : (((U.all).drop 160).take 40).all absentP = true := by decide +kernel
-theorem absentE_200 : (((U.all).drop 200).take 40).all absentP = true := by decide +kernel
-theorem absentE_240 : (((U.all).drop 240).take 40).all absentP = true := by decide +kernel
-theorem absentE_280 : (((U.all).drop 280).take 40).all absentP = true := by decide +kernel
-theorem absentE_320 : (((U.all).drop 320).take 40).all absentP = true := by decide +kernel
-theorem absentE_360 : (((U.all).drop 360).take 40).all absentP = true := by decide +kernel
-theorem absentE_400 : (((U.all).drop 400).take 40).all absentP = true := by decide +kernel
-theorem absentE_440 : (((U.all).drop 440).take 40).all absentP = true := by decide +kernel
-theorem absentE_480 : (((U.all).drop 480).take 40).all absentP = true := by decide +kernel
-theorem absentE_520 : ((U.all).drop 520).all absentP = true := by decide +kernel
+/-- Γ's heads read on the names' codes (`gammaHasHead_regCD`): no name of Γ's symbols holds `{`. -/
+theorem heads_regCD : gammaHasHead c =
+    hasHeadCoded ((kernelSyms c).map fun k => (symCodesCD c).getD k.name 1) (injCodesOf c) :=
+  gammaHasHead_regCD (by decide +kernel)
+
+theorem absentE_0 : (((U.all).drop 0).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_40 : (((U.all).drop 40).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_80 : (((U.all).drop 80).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_120 : (((U.all).drop 120).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_160 : (((U.all).drop 160).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_200 : (((U.all).drop 200).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_240 : (((U.all).drop 240).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_280 : (((U.all).drop 280).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_320 : (((U.all).drop 320).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_360 : (((U.all).drop 360).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_400 : (((U.all).drop 400).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_440 : (((U.all).drop 440).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_480 : (((U.all).drop 480).take 40).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
+theorem absentE_520 : ((U.all).drop 520).all absentP = true := by
+  delta absentP; rw [heads_regCD]; decide +kernel
 
 /-- **A sentence outside the no-direction class applies only symbols Γ has**, each a head with its
 sort arguments (`appHeadsOf`) among Γ's (`gammaHeads`), and each sentence of that class applies one

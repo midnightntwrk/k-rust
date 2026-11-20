@@ -162,8 +162,8 @@ def gFn : Fn := ⟨G, [Srt.int], Srt.int,
 
 def c : Semantics := sem fFn gFn
 
-theorem sortedRest_ok : sortedRest c = true := by decide +kernel
-theorem coreRest_ok : coreRest c = true := by decide +kernel
+theorem sortedRest_ok : sortedRest c = true := by unfold sortedRest; decide_cheap
+theorem coreRest_ok : coreRest c = true := by unfold coreRest; decide_cheap
 /-- Every clause meets CN-4 §4.9's final clause conjunct. -/
 theorem clauseE3_ok : c.fns.all (fun f => f.clauses.all (clauseE3 c)) = true := by decide +kernel
 /-- `clausesPlain` admits h's clauses with their predicates. -/
@@ -203,8 +203,8 @@ def gFn : Fn := ⟨G, [Srt.int], Srt.int,
 
 def c : Semantics := sem fFn gFn
 
-theorem sortedRest_ok : sortedRest c = true := by decide +kernel
-theorem coreRest_ok : coreRest c = true := by decide +kernel
+theorem sortedRest_ok : sortedRest c = true := by unfold sortedRest; decide_cheap
+theorem coreRest_ok : coreRest c = true := by unfold coreRest; decide_cheap
 theorem clauseE3_ok : c.fns.all (fun f => f.clauses.all (clauseE3 c)) = true := by decide +kernel
 theorem clausesPlain_now : c.clausesPlain = true := by decide +kernel
 theorem coreOK_now : c.coreOK = true := by
