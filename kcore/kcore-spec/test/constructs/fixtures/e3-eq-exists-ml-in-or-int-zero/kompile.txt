@@ -1,0 +1,11 @@
+command: kompile --backend haskell e3-eq-exists-ml-in-or-int-zero.k -o out  (cwd: the fixture directory)
+exit: 0
+seconds: 2.5
+definition.kore bytes: 202701
+definition.kore sha256: b40559a83d9def5bfb375098e545a5f712e0331c1fa89d8beff4849fe4a5b880
+stripped sha256: 2aa1cc7738c4b94f4f1e2df4e068ac2261e5db386c830df75db6d5e2b18daae2
+main module: 391 sentences, 34 not in base's, in kore.txt
+output:
+  [Warning] Compiler: Could not find main syntax module with name
+  E3-EQ-EXISTS-ML-IN-OR-INT-ZERO-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using E3-EQ-EXISTS-ML-IN-OR-INT-ZERO as default.

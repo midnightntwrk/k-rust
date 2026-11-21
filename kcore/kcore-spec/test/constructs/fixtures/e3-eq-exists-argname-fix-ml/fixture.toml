@@ -1,0 +1,2 @@
+# a binder named as the argument, its body fixing it: p(X) => #Exists X:Bool. (X #And {X #Equals true}), p not total (e3-eq-exists-argname-ml with a body that fixes the binder)
+# from the sentence: p(x) = {true} at every x (the binder is another variable than the argument)

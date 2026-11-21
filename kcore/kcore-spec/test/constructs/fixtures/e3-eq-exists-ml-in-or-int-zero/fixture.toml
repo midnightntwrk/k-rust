@@ -1,0 +1,2 @@
+# a binder of Int (not confined) in an alternative of \or, fixed inside it by a term over the universal variable whose value is that variable's: f(X) => X #Or (#Exists B:Int. (B #And {B #Equals X +Int 0})), f not total (e3-eq-exists-ml-in-or-int with X +Int 0 for X +Int 1)
+# from the sentence: f(x) = {x}, by either alternative (x +Int 0 is x at every Int)
