@@ -347,7 +347,14 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// macro expansion reads) is judged as a grammar mutation is: its row has `grammar` and
 /// `direction`, and the commands that do not parse cases again refuse it (`grammar-not-run`). A
 /// list of rule mutations none of which edits such a rule writes the document it wrote.
-pub const RUN_VERSION: u64 = 46;
+/// 47 since `run --full` and a flow that declares `[[projection]]` judge a grammar mutation (R3):
+/// such a row is no longer `error` (`grammar-not-run`); each `projections` entry of a grammar row
+/// has `direction` (null unless killed under that projection), judged over the cases its domain
+/// holds; a grammar row's `projection_search` may list runs alone (`alone` true) made only for its
+/// projections; a full grammar row has the first-kill row's status and killer, `killed_by` every
+/// case whose cell kills, and the cells of every program of O both grammars parse. A list that
+/// edits no grammar writes version 46's document but for its version.
+pub const RUN_VERSION: u64 = 47;
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots
 /// ([`crate::observed::ResultProjection::slots`]), under `[observe]`.
@@ -806,9 +813,9 @@ pub fn action(status: &str, reason: Option<&str>) -> Option<&'static str> {
         "not-admitted" => "fix the mutation: the mutant does not compile (reason)",
         "invalid-mutation" => "fix the mutation: it does not resolve (reason, edit, detail)",
         "error" if reason == Some("grammar-not-run") => {
-            "judge the grammar mutation with `run` (first-kill, without --verify, in a flow that \
-             declares no [[projection]]), or leave it out of this list: this command or mode does \
-             not parse the cases again under a mutant's grammar (detail)"
+            "judge the grammar mutation with `run` (first-kill or --full, with or without \
+             --verify), or leave it out of this list: this command or mode does not parse the \
+             cases again under a mutant's grammar (detail)"
         }
         "error" if reason == Some("host-stack-refused") => {
             "rerun where the host grants more address space: the system refused the native stack \
@@ -2017,9 +2024,10 @@ fn entries<'r>(row: &'r Value, member: &str) -> &'r [Value] {
 /// `killed_by` holds the program, `sole_killer_of` those whose `killed_by` is exactly the
 /// program, and `undecided` those whose `executed` has an entry of the program with an outcome
 /// other than `agree` and `distinguish` (a timeout, an unknown, an incomparable, an error or a
-/// failed run): the cells where the program might kill and the run could not tell. A row with no
-/// cell (a mutation that does not resolve, an `unkillable` one, a corpus error, a mutant that
-/// failed as a whole) is in no list. Nothing reads it back.
+/// failed run), or, for a grammar mutation, whose `grammar` case of the program is `unknown` (its
+/// reparse, which runs nothing, left it undecided): the cells where the program might kill and
+/// the run could not tell. A row with no cell (a mutation that does not resolve, an `unkillable`
+/// one, a corpus error, a mutant that failed as a whole) is in no list. Nothing reads it back.
 pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
     let comparable = programs
         .iter()
@@ -2049,6 +2057,8 @@ pub fn matrix(programs: &[Value], mutations: &[Value]) -> Value {
                         entry["program"] == *id
                             && entry["outcome"] != "agree"
                             && entry["outcome"] != "distinguish"
+                    }) || mutation["grammar"].as_array().into_iter().flatten().any(|case| {
+                        case["program"] == *id && case["verdict"] == "unknown"
                     })
                 }),
             })
@@ -2246,42 +2256,74 @@ pub fn projection_kill_cells(
     })
 }
 
-/// What a grammar mutation's `row` of `run`'s default search states of each program, as the
-/// obligation "some program kills the mutation" ([`crate::prune`], "Grammar mutations"): the
-/// row's `grammar` gives each case's verdict from parsing it again under the mutant's grammar,
-/// and no cell of it can be asked one at a time. Its dischargers are the cases whose reparse
-/// kills and the row's killer where it is `killed`; its unknown cells the cases whose reparse is
-/// `unknown`, the cases left to the campaign call (`run`) unless the call ran every case and
-/// none killed (`survived`), and the executed entries neither `agree` nor `distinguish`. A
-/// killed row whose mutation expects to survive is refuted by its dischargers; a row of another
-/// status than [`kill_cells`] reads as an obligation is none.
+/// What a grammar mutation's `row` of `run` states of each program, as the obligation "some
+/// program kills the mutation" ([`crate::prune`], "Grammar mutations"): the row's `grammar` gives
+/// each case's verdict from parsing it again under the mutant's grammar, and no cell of it can be
+/// asked one at a time. Its dischargers are the cases whose reparse kills, the row's killer where
+/// it is `killed` and, in a full row (`run --full`, `killed_by` an array), every case whose cell
+/// kills; its unknown cells the cases whose reparse is `unknown`, the executed entries neither
+/// `agree` nor `distinguish`, and the cases left to a run (`run`): in a first-kill row unless the
+/// row is `survived` (the search then ran every case and none killed), in a full row where no
+/// executed entry decides the case's run (a call that ran no test). A killed row whose mutation
+/// expects to survive is refuted by its dischargers; a row of another status than [`kill_cells`]
+/// reads as an obligation is none.
 #[must_use]
 pub fn grammar_kill_cells(row: &Value) -> crate::prune::Reading {
+    grammar_row_kill_cells(row, expects_survival(row))
+}
+
+/// [`grammar_kill_cells`], the row's dischargers refuting a claim of survival where `survive`.
+fn grammar_row_kill_cells(row: &Value, survive: bool) -> crate::prune::Reading {
     use crate::prune::{Cells, Reading};
     let status = row["status"].as_str().unwrap_or_default();
     let cases = row["grammar"].as_array().map_or(&[][..], Vec::as_slice);
     let program = |case: &Value| case["program"].as_str().map(str::to_owned);
+    let full = row["killed_by"].is_array();
     let mut dischargers = cases
         .iter()
         .filter(|case| case["verdict"] == "killed")
         .filter_map(program)
         .collect::<Vec<_>>();
-    if status == "killed"
-        && let Some(killer) = row["killer"].as_str()
-        && !dischargers.iter().any(|known| known == killer)
-    {
-        dischargers.push(killer.to_owned());
+    let known = |id: Option<&str>, dischargers: &mut Vec<String>| {
+        if let Some(id) = id
+            && !dischargers.iter().any(|known| known == id)
+        {
+            dischargers.push(id.to_owned());
+        }
+    };
+    if status == "killed" {
+        known(row["killer"].as_str(), &mut dischargers);
     }
-    if status == "killed" && expects_survival(row) {
+    for killer in row["killed_by"].as_array().into_iter().flatten() {
+        known(killer.as_str(), &mut dischargers);
+    }
+    if status == "killed" && survive {
         return Reading::Refuted(dischargers);
     }
     if status != "killed" && !SURVIVOR_STATUSES.contains(&status) {
         return Reading::None;
     }
+    let decided = |case: &Value| {
+        row["executed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|entry| {
+                entry["program"] == case["program"]
+                    && entry["alone"] != true
+                    && (entry["outcome"] == "agree" || entry["outcome"] == "distinguish")
+            })
+    };
     let mut unknown = cases
         .iter()
         .filter(|case| {
-            case["verdict"] == "unknown" || (case["verdict"] == "run" && status != "survived")
+            case["verdict"] == "unknown"
+                || (case["verdict"] == "run"
+                    && if full {
+                        !decided(case)
+                    } else {
+                        status != "survived"
+                    })
         })
         .filter_map(program)
         .collect::<Vec<_>>();
@@ -2295,6 +2337,113 @@ pub fn grammar_kill_cells(row: &Value) -> crate::prune::Reading {
         }
     }
     unknown.retain(|program| !dischargers.contains(program));
+    Reading::Obligation(Cells {
+        dischargers,
+        unknown,
+        unnamed: false,
+    })
+}
+
+/// What a grammar mutation's `row` states of each program under the listed projection
+/// `projection`, in a flow that declares `[[projection]]` (R3; [`crate::prune`], "Grammar
+/// mutations"), as [`projection_kill_cells`] reads a rule mutation's row:
+///
+/// - `domain` `None`: the projection is judged as the run's own, so its cells are the row's own
+///   ([`grammar_kill_cells`]), a table `expect` naming it `survive` the claim they refute.
+/// - `domain` the comparable programs of its domain: a case whose reparse decides it (`killed`,
+///   `agree`, `unknown`) has that verdict under every projection, and a case left to a run has the
+///   verdict `run` gave its run under the projection (the executed entries of the row and of its
+///   `projection_search`, a later one replacing an earlier); the projection's `killer` discharges
+///   where it is `killed`. A case of its domain with no verdict under it is unknown unless the
+///   projection survived (the search under it then judged every case of its domain). A row whose
+///   status no case decides gives every projection its own status, so its cells are the row's,
+///   restricted to the domain; `undecided` leaves each case of the domain with no verdict
+///   unknown.
+#[must_use]
+pub fn grammar_projection_kill_cells(
+    row: &Value,
+    projection: &str,
+    domain: Option<&[String]>,
+) -> crate::prune::Reading {
+    use crate::prune::{Cells, Reading};
+    let survive = row["expect"][projection] == crate::Expect::Survive.as_str();
+    let Some(domain) = domain else {
+        return grammar_row_kill_cells(row, survive);
+    };
+    let within = |ids: Vec<String>| {
+        ids.into_iter()
+            .filter(|id| domain.contains(id))
+            .collect::<Vec<_>>()
+    };
+    if !matches!(
+        row["status"].as_str(),
+        Some("killed" | "survived" | "unknown" | "timeout")
+    ) {
+        return match grammar_row_kill_cells(row, survive) {
+            Reading::Refuted(by) => Reading::Refuted(within(by)),
+            Reading::Obligation(cells) => Reading::Obligation(Cells {
+                dischargers: within(cells.dischargers),
+                unknown: within(cells.unknown),
+                unnamed: cells.unnamed,
+            }),
+            reading => reading,
+        };
+    }
+    let entry = row["projections"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entry| entry["name"] == projection);
+    let status = entry.and_then(|entry| entry["status"].as_str());
+    let mut verdicts = BTreeMap::<&str, &str>::new();
+    for case in row["grammar"].as_array().into_iter().flatten() {
+        if let (Some(program), Some(verdict @ ("killed" | "agree" | "unknown"))) =
+            (case["program"].as_str(), case["verdict"].as_str())
+            && case["stated"].is_null()
+        {
+            verdicts.insert(program, verdict);
+        }
+    }
+    for judged in row["executed"].as_array().into_iter().flatten().chain(
+        row["projection_search"]["executed"]
+            .as_array()
+            .into_iter()
+            .flatten(),
+    ) {
+        if let (Some(program), Some(verdict)) = (
+            judged["program"].as_str(),
+            judged["projections"][projection].as_str(),
+        ) {
+            verdicts.insert(program, verdict);
+        }
+    }
+    let killer = entry
+        .filter(|_| status == Some("killed"))
+        .and_then(|entry| entry["killer"].as_str());
+    let dischargers = domain
+        .iter()
+        .filter(|id| verdicts.get(id.as_str()) == Some(&"killed") || killer == Some(id.as_str()))
+        .cloned()
+        .collect::<Vec<_>>();
+    if status == Some("killed") && survive {
+        return Reading::Refuted(dischargers);
+    }
+    let undecided = status == Some(crate::projected::UNDECIDED);
+    if status != Some("killed")
+        && !undecided
+        && !status.is_some_and(|status| SURVIVOR_STATUSES.contains(&status))
+    {
+        return Reading::None;
+    }
+    let unknown = domain
+        .iter()
+        .filter(|id| !dischargers.contains(id))
+        .filter(|id| match verdicts.get(id.as_str()) {
+            Some(verdict) => *verdict == "unknown",
+            None => status != Some("survived"),
+        })
+        .cloned()
+        .collect();
     Reading::Obligation(Cells {
         dischargers,
         unknown,

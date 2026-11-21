@@ -2645,7 +2645,8 @@ pub fn fuzz_front(
         Some(mutation_entry) => {
             let resolution = match front.refused.get(&mutation_entry.id) {
                 Some(refusal) => Err(refusal.clone()),
-                // A grammar mutation is not judged yet (`grammar-not-run`), as `run` refuses it.
+                // A kill job does not judge a grammar mutation (`grammar-not-run`): it fills a
+                // template's holes on a term no grammar of the mutant parses.
                 None => resolve(manifest, &spec.loaded, mutation_entry)
                     .and_then(|resolved| resolved.run_refusal().map_or(Ok(resolved), Err)),
             };

@@ -183,9 +183,12 @@
 //! term (kink-campaign `run_campaign_multi_started`; the baseline side, its record and the drift
 //! check stay the baseline's). Where O kills nothing, each case whose statement says the
 //! specification rejects it at parse and that the mutant parses runs on the mutant alone
-//! (kink-campaign `run_mutant_alone`, `mutant-accepts`), with no baseline run. It is never memoised (its generation is not
-//! [`ResolvedMutation::generation`]'s) and never compiled ahead, and only the first-kill search
-//! over the whole O, without `--verify`, in a flow that declares no `[[projection]]`, judges it.
+//! (kink-campaign `run_mutant_alone`, `mutant-accepts`), with no baseline run. It is never
+//! memoised (its generation is not [`ResolvedMutation::generation`]'s) and never compiled ahead.
+//! The search judges it in search mode and under `--verify`, first-kill or `--full` (a full row
+//! has the first-kill row's status and every case's cell), and in a flow that declares
+//! `[[projection]]` each listed projection judges the cases its domain holds by the row's rule
+//! (R3, `GrammarJudge`); a kill cell asked alone refuses it.
 
 use crate::evidence::EndReader;
 use crate::{
@@ -575,6 +578,10 @@ struct Search<'a, 's> {
     /// baseline's run at every end), which agrees with no run, since the mutant's pipeline never
     /// runs it. Empty otherwise, so every rule mutant's O is every candidate.
     excluded: BTreeSet<usize>,
+    /// What the judgement under the listed projections of a grammar mutation reads besides its
+    /// row's search, while that search runs in a flow that declares `[[projection]]`
+    /// ([`Search::search_grammar`], [`GrammarJudge`]); `None` otherwise.
+    grammar: Option<GrammarJudge>,
 }
 
 impl Search<'_, '_> {
@@ -1569,21 +1576,40 @@ impl Search<'_, '_> {
     /// ([`crate::reparse::read_call`]: a kill is `parses-differently` or `runs-differently`)
     /// whichever path, a call or tier 1, gave its status. The stated cases the mutant's grammar
     /// parses are run on the mutant alone where O kills nothing ([`Self::with_alone`]), and first
-    /// where the lock records one of them as the killer. The first-kill search over the whole O
-    /// of a flow without `[[projection]]`, in search mode or under `--verify` (whose calls take
-    /// the same starts), judges one; every other search refuses it
-    /// ([`ResolvedMutation::run_refusal`]).
+    /// where the lock records one of them as the killer.
+    ///
+    /// `run`'s search judges one in search mode and under `--verify` (whose calls take the same
+    /// starts), under either schedule, in a flow with or without `[[projection]]` (R3); a cell
+    /// asked alone ([`Search::within`]) refuses it ([`ResolvedMutation::run_refusal`]). Under
+    /// `Full` the row's status, killer and reason are the first-kill row's, so both write one
+    /// lock, and every case has its cell ([`Self::full_decided_grammar_row`],
+    /// [`full_grammar_cells`]). In a flow that declares `[[projection]]`, nothing judged under a
+    /// projection moves the row; each listed projection is judged over the cases its domain holds
+    /// by the row's rule ([`GrammarJudge`], [`Self::judge_grammar_projections`]).
     fn search_grammar(
+        &mut self,
+        mutation: &Mutation,
+        row: Map<String, Value>,
+        resolved: &ResolvedMutation,
+    ) -> (Value, bool) {
+        let (mut value, error) = self.search_grammar_judged(mutation, row, resolved);
+        self.grammar = None;
+        self.starts.clear();
+        self.excluded.clear();
+        ensure_directions(&mut value);
+        (value, error)
+    }
+
+    /// [`Self::search_grammar`] with [`Search::grammar`] set once the cases are parsed again.
+    fn search_grammar_judged(
         &mut self,
         mutation: &Mutation,
         mut row: Map<String, Value>,
         resolved: &ResolvedMutation,
     ) -> (Value, bool) {
         let digest = json!(resolved.digest.to_string());
-        let judged = matches!(self.mode, RunMode::Search | RunMode::Verify)
-            && self.schedule == ScheduleMode::FirstKill
-            && self.within.is_none()
-            && self.projected.is_none();
+        let judged =
+            matches!(self.mode, RunMode::Search | RunMode::Verify) && self.within.is_none();
         if !judged && let Some(refusal) = resolved.run_refusal() {
             return (invalid(row, refusal, digest), false);
         }
@@ -1625,6 +1651,7 @@ impl Search<'_, '_> {
         );
         row.insert("direction".into(), Value::Null);
         let facts = self.facts(resolved, &generation);
+        let identity = facts.identity;
         // An empty O, and a baseline whose findings leave no end data, are the search's to report
         // (`no-comparable-program`, `baseline-findings`), as for a rule mutation.
         let open = order.is_empty() || self.gated();
@@ -1634,6 +1661,14 @@ impl Search<'_, '_> {
             cases: cases.clone(),
             ..Alone::default()
         };
+        // Each listed projection's O part its cases decide (R3).
+        if self.projected.is_some() {
+            let pre = self.grammar_pre(&cases, &mutation.id);
+            self.grammar = Some(GrammarJudge {
+                pre,
+                ..GrammarJudge::default()
+            });
+        }
         // An application of a production the mutant does not declare where it is applied (a
         // deleted production a rule still applies) is refused by compilation; it is refused here,
         // before anything compiles the mutant (the decided row's validation, the call over O, the
@@ -1641,6 +1676,7 @@ impl Search<'_, '_> {
         let dangling = mutant.dangling_applications();
         if !dangling.is_empty() {
             let value = self.dangling_grammar_row(row, facts, &dangling, &order);
+            self.set_mutation_level();
             return self.with_alone(value, &generation, &mut alone, open);
         }
         // A recorded killer that is a stated case the mutant parses is the killer while it
@@ -1653,12 +1689,35 @@ impl Search<'_, '_> {
             if let Err(error) = self.run_alone(&generation, &mut alone) {
                 return self.corpus_error(row, error, &Calls::default(), Vec::new());
             }
+            alone.for_row = true;
             if let Some(killer) = alone.cases.iter().find(|case| {
                 Some(&case.program) == recorded.as_ref()
                     && matches!(case.verdict, reparse::Verdict::Killed(_))
             }) {
                 let decision = reparse::Decision::Killed(killer);
-                let value = self.decided_grammar_row(row, &decision, facts, resolved, &order);
+                // Under `Full`, every program of O both grammars parse is a cell, run though the
+                // recorded stated killer decides the status.
+                if self.schedule == ScheduleMode::Full
+                    && cases
+                        .iter()
+                        .any(|case| !case.stated && case.verdict == reparse::Verdict::Run)
+                {
+                    let mut stated = alone.clone();
+                    return self.full_decided_grammar_row(
+                        mutation,
+                        row,
+                        &decision,
+                        facts,
+                        resolved,
+                        (&generation, &cases, &order),
+                        &mut stated,
+                    );
+                }
+                let mut value = self.decided_grammar_row(row, &decision, facts, resolved, &order);
+                if self.project_decided(&mut value, mutation, &generation, &cases, &order, identity)
+                {
+                    return (value, true);
+                }
                 return self.with_alone(value, &generation, &mut alone, false);
             }
         }
@@ -1670,20 +1729,10 @@ impl Search<'_, '_> {
         if decision == reparse::Decision::Call {
             let rules = row["rules"].clone();
             // Each program of O parsed to another term runs its mutant side from that term; the
-            // baseline side, its record and the drift check stay the baseline's test case's.
-            self.starts = cases
-                .iter()
-                .filter(|case| !case.stated)
-                .filter_map(|case| Some((case.program.clone(), case.start.clone()?)))
-                .collect();
-            // Each program of O both sides reject agrees with no run: the mutant's pipeline never
-            // runs it, so the call's O leaves it out.
-            self.excluded = order
-                .iter()
-                .zip(&cases)
-                .filter(|(_, case)| reparse::agrees_unrun(case))
-                .map(|(c, _)| *c)
-                .collect();
+            // baseline side, its record and the drift check stay the baseline's test case's. Each
+            // program of O both sides reject agrees with no run: the mutant's pipeline never runs
+            // it, so the call's O leaves it out.
+            self.set_grammar_inputs(&cases, &order);
             let searched = self.search_facts(mutation, row, &facts, Some(&generation));
             self.starts.clear();
             self.excluded.clear();
@@ -1697,16 +1746,250 @@ impl Search<'_, '_> {
             }
             return self.with_alone(value, &generation, &mut alone, open);
         }
-        let value = self.decided_grammar_row(row, &decision, facts, resolved, &order);
+        // Under `Full`, every program of O both grammars parse is a cell, run though the cases
+        // decide the status.
+        if self.schedule == ScheduleMode::Full
+            && cases
+                .iter()
+                .any(|case| !case.stated && case.verdict == reparse::Verdict::Run)
+        {
+            return self.full_decided_grammar_row(
+                mutation,
+                row,
+                &decision,
+                facts,
+                resolved,
+                (&generation, &cases, &order),
+                &mut alone,
+            );
+        }
+        let mut value = self.decided_grammar_row(row, &decision, facts, resolved, &order);
+        if self.project_decided(&mut value, mutation, &generation, &cases, &order, identity) {
+            return (value, true);
+        }
         self.with_alone(value, &generation, &mut alone, open)
+    }
+
+    /// Sets the starts and the programs left out of a grammar mutation's calls from its `cases`
+    /// (O's, in `order`, then the stated ones): each program of O parsed to another configuration
+    /// runs its mutant side from it ([`Search::starts`]); each program of O not left to a run is
+    /// left out ([`Search::excluded`]): one both sides reject agrees with no run, since the
+    /// mutant's pipeline never runs it, and one the reparse decides otherwise (the mutant rejects
+    /// it, or its parse is undecided) has no configuration of the mutant to run.
+    fn set_grammar_inputs(&mut self, cases: &[reparse::Case], order: &[usize]) {
+        self.starts = cases
+            .iter()
+            .filter(|case| !case.stated)
+            .filter_map(|case| Some((case.program.clone(), case.start.clone()?)))
+            .collect();
+        self.excluded = order
+            .iter()
+            .zip(cases)
+            .filter(|(_, case)| reparse::not_run(case))
+            .map(|(c, _)| *c)
+            .collect();
+    }
+
+    /// Whether `projection`'s domain holds the program `program` (an id of the manifest).
+    fn holds(&self, projection: &ProjectionSection, program: &str) -> bool {
+        self.manifest
+            .programs
+            .iter()
+            .find(|entry| entry.id == program)
+            .is_some_and(|entry| projection.holds(entry))
+    }
+
+    /// Notes that the grammar row's status is one no program decides: every listed projection
+    /// has the row's final status ([`Self::judge_grammar_projections`]).
+    fn set_mutation_level(&mut self) {
+        if let Some(grammar) = self.grammar.as_mut() {
+            grammar.mutation_level = true;
+        }
+    }
+
+    /// Each listed projection's O part of the grammar mutation `id` where the reparse of the cases
+    /// its domain holds (`cases`, the row's, before any run alone) decides it, by the row's rule
+    /// ([`reparse::decide`] with the projection's recorded killer, decision U2): a reparse kill
+    /// (`killed`, with its direction), an undecided case (`unknown`), every program of O of its
+    /// domain rejected by both sides, or none in it (`survived`, its stated cases folded after: a
+    /// verdict of acceptance holds under every projection whose domain holds the case), a domain
+    /// holding no case (`error`, `no-comparable-program`, as a rule row has under it); `None`
+    /// where the programs of its domain both grammars parse decide (the search under the
+    /// projections) and for a projection not judged per program.
+    fn grammar_pre(
+        &self,
+        cases: &[reparse::Case],
+        id: &str,
+    ) -> Vec<Option<(ProjectionStatus, Option<reparse::Direction>)>> {
+        let Some(projected) = &self.projected else {
+            return Vec::new();
+        };
+        projected
+            .listed
+            .iter()
+            .map(|(projection, judge)| {
+                if !per_program(projection, judge) {
+                    return None;
+                }
+                let status =
+                    |status: &str, killer: Option<&str>, reason: Option<&str>| ProjectionStatus {
+                        name: projection.name.clone(),
+                        status: status.to_owned(),
+                        killer: killer.map(str::to_owned),
+                        reason: reason.map(str::to_owned),
+                    };
+                let held = cases
+                    .iter()
+                    .filter(|case| self.holds(projection, &case.program))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                // A domain holding no case has nothing to judge, as a rule row's empty domain; one
+                // holding stated cases alone is judged on them (its O part kills nothing).
+                if held.is_empty() {
+                    return Some((status("error", None, Some("no-comparable-program")), None));
+                }
+                let recorded = projected
+                    .recorded
+                    .get(id)
+                    .and_then(|killers| killers.get(&projection.name))
+                    .map(String::as_str);
+                match reparse::decide(&held, recorded) {
+                    reparse::Decision::Killed(case) => match case.verdict {
+                        reparse::Verdict::Killed(direction) => {
+                            Some((status("killed", Some(&case.program), None), Some(direction)))
+                        }
+                        _ => unreachable!("a killing case has a killed verdict"),
+                    },
+                    reparse::Decision::Unknown(case) => match case.verdict {
+                        reparse::Verdict::Unknown(reason) => {
+                            Some((status("unknown", None, Some(reason)), None))
+                        }
+                        _ => unreachable!("an undecided case has an unknown verdict"),
+                    },
+                    reparse::Decision::Agree => Some((status("survived", None, None), None)),
+                    reparse::Decision::Call => None,
+                }
+            })
+            .collect()
+    }
+
+    /// The judgement under the listed projections of a grammar row its cases decide with no
+    /// program executed (`value`, R3): each projection whose O part its cases leave to runs is
+    /// judged by the search under the projections over the programs of its domain both grammars
+    /// parse, from the valid outcome records of the mutation's identity `identity` and calls of
+    /// `generation` (each program parsed apart run from the mutant's configuration). A row whose
+    /// status no program decides (`not-admitted`) has it under every projection. Returns whether a
+    /// call of the projections' search met a corpus error, as [`Search::project_row`] does.
+    fn project_decided(
+        &mut self,
+        value: &mut Value,
+        mutation: &Mutation,
+        generation: &CandidateGeneration<'_>,
+        cases: &[reparse::Case],
+        order: &[usize],
+        identity: Option<Sha256Digest>,
+    ) -> bool {
+        if self.projected.is_none() {
+            return false;
+        }
+        if !matches!(
+            value["status"].as_str(),
+            Some("killed" | "survived" | "unknown")
+        ) {
+            self.set_mutation_level();
+            return false;
+        }
+        if let Some(grammar) = self.grammar.as_mut() {
+            grammar.cases_decided = true;
+        }
+        self.set_grammar_inputs(cases, order);
+        let runs = self.program_order();
+        let (records, stored) = self.valid_records(identity, &runs, &mut Map::new());
+        let search = stored.map(|witness| self.search_order(&runs, &witness));
+        let error = self.project_row(
+            value,
+            mutation,
+            Some(generation),
+            &ProjectionInput {
+                order: &runs,
+                search,
+                identity,
+                records: &records,
+                executed: &[],
+                scope_failure: None,
+            },
+        );
+        self.starts.clear();
+        self.excluded.clear();
+        error
+    }
+
+    /// The full row (`run --full`) of a grammar mutation whose cases decide its status (R3): the
+    /// status, killer and reason of the first-kill row ([`Self::decided_grammar_row`]), so both
+    /// write one lock, with the cells of every program of O both grammars parse from the search
+    /// under `Full` ([`Search::search_facts`], each program parsed apart run from the mutant's
+    /// configuration): its `executed`, `calls`, witnesses and, in a flow that declares
+    /// `[[projection]]`, the judgement under each listed projection. A mutant that does not
+    /// compile has no cell. `inputs` is the grammar generation, the cases and O.
+    #[allow(clippy::too_many_arguments)]
+    fn full_decided_grammar_row(
+        &mut self,
+        mutation: &Mutation,
+        row: Map<String, Value>,
+        decision: &reparse::Decision<'_>,
+        facts: Facts,
+        resolved: &ResolvedMutation,
+        (generation, cases, order): (&CandidateGeneration<'_>, &[reparse::Case], &[usize]),
+        alone: &mut Alone,
+    ) -> (Value, bool) {
+        let mut value =
+            self.decided_grammar_row(row.clone(), decision, facts.clone(), resolved, order);
+        if !matches!(
+            value["status"].as_str(),
+            Some("killed" | "survived" | "unknown")
+        ) {
+            self.set_mutation_level();
+            return self.with_alone(value, generation, alone, false);
+        }
+        if let Some(grammar) = self.grammar.as_mut() {
+            grammar.cases_decided = true;
+        }
+        self.set_grammar_inputs(cases, order);
+        let searched = self.search_facts(mutation, row, &facts, Some(generation));
+        self.starts.clear();
+        self.excluded.clear();
+        let (cells, error) = searched.expect("a live resolution's search always gives a row");
+        if error {
+            return (cells, true);
+        }
+        for key in [
+            "executed",
+            "calls",
+            "call_wall_ms",
+            "witnesses",
+            "witnesses_global",
+            "projections",
+            "projection_search",
+        ] {
+            if let Some(member) = cells.get(key) {
+                value[key] = member.clone();
+            }
+        }
+        self.with_alone(value, generation, alone, false)
     }
 
     /// `value`, a grammar row whose O is decided, with its stated cases' runs alone
     /// ([`reparse::fold_alone`]): they are run here (once per mutation, [`Self::run_alone`]) where
     /// some stated case is left to them and O kills nothing (a `survived`, `unknown` or `timeout`
-    /// row), unless `open` (an empty O, or a baseline with unassumed findings, whose rows are the
-    /// search's). A corpus error of the run alone makes the row `error` and is the row's corpus
-    /// error (the second member, as [`Self::corpus_error`] gives it: the run stops after it).
+    /// row), under `Full` (each is a cell), or where a listed projection needs them
+    /// ([`Self::projections_need_alone`]), unless `open` (an empty O, or a baseline with unassumed
+    /// findings, whose rows are the search's). A run alone made only for the projections is the
+    /// row's `projection_search`'s, never the row's. A corpus error of a run alone the row needs
+    /// makes the row `error` and is the row's corpus error (the second member, as
+    /// [`Self::corpus_error`] gives it: the run stops after it); of one only the projections need,
+    /// it is the row's `projection_search.error`, the row keeping its status. Then each listed
+    /// projection is judged ([`Self::judge_grammar_projections`]) and a full row gets its
+    /// `killed_by` ([`full_grammar_cells`]).
     fn with_alone(
         &mut self,
         mut value: Value,
@@ -1714,29 +1997,273 @@ impl Search<'_, '_> {
         alone: &mut Alone,
         open: bool,
     ) -> (Value, bool) {
+        self.grammar_failures(&mut value, &alone.cases);
         let undecided = matches!(
             value["status"].as_str(),
             Some("survived" | "unknown" | "timeout")
         );
+        let full = self.schedule == ScheduleMode::Full;
+        let for_row = undecided || full;
         if !open
             && !alone.ran
-            && undecided
+            && (for_row || self.projections_need_alone(&value, &alone.cases))
             && alone.cases.iter().any(reparse::pending)
-            && let Err(error) = self.run_alone(generation, alone)
         {
-            value["status"] = json!("error");
-            value["reason"] = json!(error.reason);
-            value["detail"] = json!(error.detail);
-            value["action"] = json!(action("error", Some(&error.reason)));
-            // Its projections were judged with the row's search: an `error` has that status
-            // under every projection.
-            projected::restate(&mut value);
-            return (value, true);
+            alone.for_row = for_row;
+            if let Err(error) = self.run_alone(generation, alone) {
+                if !for_row {
+                    let search = value
+                        .as_object_mut()
+                        .expect("a row is an object")
+                        .entry("projection_search")
+                        .or_insert_with(
+                            || json!({"calls": [], "call_wall_ms": [], "executed": []}),
+                        );
+                    search["error"] = json!({"reason": error.reason, "detail": error.detail});
+                    return (value, true);
+                }
+                value["status"] = json!("error");
+                value["reason"] = json!(error.reason);
+                value["detail"] = json!(error.detail);
+                value["action"] = json!(action("error", Some(&error.reason)));
+                // Its projections were judged with the row's search: an `error` has that status
+                // under every projection.
+                projected::restate(&mut value);
+                return (value, true);
+            }
         }
+        let (executed, calls) = if alone.for_row {
+            (alone.executed.clone(), alone.calls.clone())
+        } else {
+            (Vec::new(), Vec::new())
+        };
         if let Some(row) = value.as_object_mut() {
-            reparse::fold_alone(row, &alone.cases, &alone.executed, &alone.calls);
+            reparse::fold_alone(row, &alone.cases, &executed, &calls);
+        }
+        if !alone.for_row && !alone.executed.is_empty() {
+            let search = value
+                .as_object_mut()
+                .expect("a row is an object")
+                .entry("projection_search")
+                .or_insert_with(|| json!({"calls": [], "call_wall_ms": [], "executed": []}));
+            for (key, values) in [
+                ("executed", alone.executed.clone()),
+                (
+                    "calls",
+                    alone.calls.iter().map(|(call, _)| call.clone()).collect(),
+                ),
+                (
+                    "call_wall_ms",
+                    alone.calls.iter().map(|(_, wall)| wall.clone()).collect(),
+                ),
+            ] {
+                if let Some(Value::Array(entries)) = search.get_mut(key) {
+                    entries.extend(values);
+                }
+            }
+        }
+        self.judge_grammar_projections(&mut value, &alone.cases);
+        if full {
+            full_grammar_cells(&mut value, &alone.cases);
         }
         (value, false)
+    }
+
+    /// Whether some listed projection of the grammar row `value` needs the runs alone of its
+    /// stated cases (R3): a projection judged per program whose O part kills nothing (`survived`,
+    /// `unknown` or `timeout`) and whose domain holds a stated case left to its run alone, or whose
+    /// recorded killer is such a case. A row whose status no program decides needs none.
+    fn projections_need_alone(&self, value: &Value, cases: &[reparse::Case]) -> bool {
+        let (Some(projected), Some(grammar)) = (&self.projected, &self.grammar) else {
+            return false;
+        };
+        if grammar.mutation_level {
+            return false;
+        }
+        let recorded = projected
+            .recorded
+            .get(value["id"].as_str().unwrap_or_default());
+        projected
+            .listed
+            .iter()
+            .enumerate()
+            .any(|(index, (projection, judge))| {
+                if !per_program(projection, judge) {
+                    return false;
+                }
+                let killer = recorded.and_then(|killers| killers.get(&projection.name));
+                let open = matches!(
+                    value["projections"][index]["status"].as_str(),
+                    Some("survived" | "unknown" | "timeout")
+                );
+                cases
+                    .iter()
+                    .filter(|case| reparse::pending(case) && self.holds(projection, &case.program))
+                    .any(|case| open || Some(&case.program) == killer)
+            })
+    }
+
+    /// The grammar row `value`'s projections whose search a mutant-scope failure stopped
+    /// ([`GrammarJudge::failure`]; `undecided` and not decided by the reparse) with the status
+    /// that failure gives the programs of its domain ([`Self::failure_status`]).
+    fn grammar_failures(&self, value: &mut Value, cases: &[reparse::Case]) {
+        let (Some(projected), Some(grammar)) = (&self.projected, &self.grammar) else {
+            return;
+        };
+        let Some(failure) = grammar.failure else {
+            return;
+        };
+        let Some(entries) = value.get_mut("projections").and_then(Value::as_array_mut) else {
+            return;
+        };
+        for (index, (projection, judge)) in projected.listed.iter().enumerate() {
+            if !per_program(projection, judge) || grammar.pre(index).is_some() {
+                continue;
+            }
+            if let Some(entry) = entries
+                .get_mut(index)
+                .filter(|entry| entry["status"] == projected::UNDECIDED)
+            {
+                *entry = self.failure_status(projection, failure, cases).value();
+            }
+        }
+    }
+
+    /// The status of `projection` of a grammar mutant that a mutant-scope failure (`failure`)
+    /// stops before any run: as a grammar row's call gives it ([`reparse::read_call`]), its
+    /// compilation to the baseline's definition `survived` (`same-parse-equivalent-compilation`)
+    /// where the programs of the projection's domain both grammars parse parse alike and `unknown`
+    /// (`grammar-run-not-supported`) where one is parsed apart, any other failure the status the
+    /// fold gives it, with its name as the reason.
+    fn failure_status(
+        &self,
+        projection: &ProjectionSection,
+        failure: MutantScopeFailure,
+        cases: &[reparse::Case],
+    ) -> ProjectionStatus {
+        let status = |status: &str, reason: &str| ProjectionStatus {
+            name: projection.name.clone(),
+            status: status.to_owned(),
+            killer: None,
+            reason: Some(reason.to_owned()),
+        };
+        if failure == MutantScopeFailure::EquivalentCompilation {
+            let apart = cases.iter().any(|case| {
+                !case.stated && case.start.is_some() && self.holds(projection, &case.program)
+            });
+            return if apart {
+                status("unknown", reparse::RUN_NOT_SUPPORTED)
+            } else {
+                status("survived", reparse::SAME_PARSE_EQUIVALENT)
+            };
+        }
+        let plan = MutantPlan {
+            selection: None,
+            mutant_id: MutantId(0),
+            tests: Vec::new(),
+            mutant_failure: Some(failure),
+            claims: Withdrawal::default(),
+            inconsistent_pairs: Vec::new(),
+        };
+        let name = self
+            .assemble(&[], Some((&[], &plan)))
+            .map_or("error", |report| status_name(report.status));
+        status(name, &kebab(&format!("{failure:?}")))
+    }
+
+    /// Each listed projection's entry of the grammar row `value` once its O part and its stated
+    /// cases (`cases`, after their runs alone) are judged (R3; README, "Grammar edits"), each with
+    /// its `direction`:
+    ///
+    /// - a row whose status no program decides, and a projection judged as the run's own with no
+    ///   `domain`, have the row's final status, killer, reason and direction;
+    /// - a projection `run` does not judge keeps its `unknown`;
+    /// - a projection judged per program has its O part (decided by its cases, or by the search
+    ///   under the projections, a kill's direction then `parses-differently` or
+    ///   `runs-differently` by the killer's parse), then its stated cases as the row's
+    ///   ([`reparse::fold_alone`]): its recorded killer that is a stated case of its domain the
+    ///   mutant's run alone accepts kills, whatever O gives; where its O part kills nothing, the
+    ///   first stated case of its domain that kills does (`mutant-accepts`), and a survivor some
+    ///   stated case of its domain leaves undecided is `unknown`.
+    fn judge_grammar_projections(&self, value: &mut Value, cases: &[reparse::Case]) {
+        let (Some(projected), Some(grammar)) = (&self.projected, &self.grammar) else {
+            return;
+        };
+        let mutation_level = grammar.mutation_level
+            || !matches!(
+                value["status"].as_str(),
+                Some("killed" | "survived" | "unknown" | "timeout")
+            );
+        let recorded = projected
+            .recorded
+            .get(value["id"].as_str().unwrap_or_default());
+        let own = |name: &str| {
+            let mut entry = ProjectionStatus::of_row(name, value).value();
+            entry["direction"] = value["direction"].clone();
+            entry
+        };
+        let entries = projected
+            .listed
+            .iter()
+            .enumerate()
+            .map(|(index, (projection, judge))| {
+                let mut entry = value["projections"][index].clone();
+                if mutation_level
+                    || (matches!(judge, Judge::Run) && projection.domain.is_none())
+                    || !entry.is_object()
+                {
+                    return own(&projection.name);
+                }
+                if matches!(judge, Judge::Unobservable(_)) {
+                    entry["direction"] = Value::Null;
+                    return entry;
+                }
+                let direction = (entry["status"] == "killed")
+                    .then(|| match grammar.pre(index) {
+                        Some((_, direction)) => *direction,
+                        None => killer_direction(cases, entry["killer"].as_str()),
+                    })
+                    .flatten();
+                entry["direction"] = json!(direction.map(reparse::Direction::as_str));
+                let stated = cases
+                    .iter()
+                    .filter(|case| case.stated && self.holds(projection, &case.program))
+                    .collect::<Vec<_>>();
+                let kills =
+                    |case: &&&reparse::Case| matches!(case.verdict, reparse::Verdict::Killed(_));
+                let killer = recorded.and_then(|killers| killers.get(&projection.name));
+                let open = matches!(
+                    entry["status"].as_str(),
+                    Some("survived" | "unknown" | "timeout")
+                );
+                let first = stated
+                    .iter()
+                    .find(|case| Some(&case.program) == killer && kills(case))
+                    .or_else(|| stated.iter().find(kills).filter(|_| open));
+                if let Some(case) = first {
+                    entry["status"] = json!("killed");
+                    entry["killer"] = json!(case.program);
+                    entry["reason"] = Value::Null;
+                    entry["direction"] = json!(reparse::Direction::MutantAccepts.as_str());
+                } else if entry["status"] == "survived"
+                    && let Some(case) = stated.iter().find(|case| {
+                        matches!(
+                            case.verdict,
+                            reparse::Verdict::Unknown(_) | reparse::Verdict::Run
+                        )
+                    })
+                {
+                    let reason = match case.verdict {
+                        reparse::Verdict::Unknown(reason) => reason,
+                        _ => reparse::MUTANT_ACCEPTANCE_NOT_DECIDED,
+                    };
+                    entry["status"] = json!("unknown");
+                    entry["reason"] = json!(reason);
+                }
+                entry
+            })
+            .collect::<Vec<_>>();
+        value["projections"] = Value::Array(entries);
     }
 
     /// The mutant of `generation` run alone on every stated case of `alone` its grammar parses
@@ -2339,7 +2866,7 @@ impl Search<'_, '_> {
                         identity,
                         records: &records,
                         executed: &judged,
-                        scope_failure: false,
+                        scope_failure: None,
                     },
                 );
                 return Some((value, error));
@@ -2598,7 +3125,7 @@ impl Search<'_, '_> {
                 identity,
                 records: &[],
                 executed: &judged,
-                scope_failure: last_failure.is_some(),
+                scope_failure: last_failure,
             },
         );
         Some((value, error))
@@ -2809,7 +3336,7 @@ impl Search<'_, '_> {
                 executed: &judged,
                 scope_failure: live
                     .as_ref()
-                    .is_some_and(|live| live.mutant.plan.mutant_failure.is_some()),
+                    .and_then(|live| live.mutant.plan.mutant_failure),
             },
         );
         (value, error)
@@ -3339,14 +3866,44 @@ enum Executed<'r> {
 /// directory), valid tier-1 records of O that the projections may read besides the row's
 /// (`records`; one the row read is judged through `executed`), the programs the row's status
 /// read (`executed`) and whether a mutant-scope failure of the row's call decided its status
-/// (`scope_failure`: it dominates every test, so no program decides the row).
+/// (`scope_failure`, that failure: it dominates every test, so no program decides the row).
 struct ProjectionInput<'r, 'e> {
     order: &'r [usize],
     search: Option<Vec<usize>>,
     identity: Option<Sha256Digest>,
     records: &'r [(usize, OutcomeRecord)],
     executed: &'r [(usize, Executed<'e>)],
-    scope_failure: bool,
+    scope_failure: Option<MutantScopeFailure>,
+}
+
+/// What the judgement under each listed projection of a grammar row reads besides the row's own
+/// search (R3; README, "Grammar edits"). A projection judged per program judges the cases its
+/// domain holds by the row's rule: the reparse decides its O part first where its cases decide it
+/// (`pre`, by listed index: its status before its stated cases, with the direction of a kill), and
+/// otherwise the search under the projections judges the programs of its domain both grammars
+/// parse, each run from the configuration the mutant's grammar gives it.
+#[derive(Default)]
+struct GrammarJudge {
+    pre: Vec<Option<(ProjectionStatus, Option<reparse::Direction>)>>,
+    /// The row's own status is decided by its cases with no program executed (a reparse kill or
+    /// undecided case, every program of O rejected by both sides), or the row's call ran only to
+    /// give a full row its cells: no executed program makes the row's status one no program
+    /// decides, and a mutant-scope failure of a call is no conflict with the row's search, which
+    /// did not run the mutant ([`Self::failure`]).
+    cases_decided: bool,
+    /// The row's status is one no program decides: every projection has the row's final status
+    /// (set by [`Search::project_listed`]).
+    mutation_level: bool,
+    /// The mutant-scope failure of a call of a row whose cases decided it (`cases_decided`): the
+    /// projections that needed the call have the status that failure gives their programs
+    /// ([`Search::failure_status`]).
+    failure: Option<MutantScopeFailure>,
+}
+
+impl GrammarJudge {
+    fn pre(&self, index: usize) -> Option<&(ProjectionStatus, Option<reparse::Direction>)> {
+        self.pre.get(index).and_then(Option::as_ref)
+    }
 }
 
 /// What one projection judged per program needs before [`kill_decision`] decides it.
@@ -3567,11 +4124,31 @@ impl Search<'_, '_> {
         // a status no run gives (invalid, unkillable, equivalent, not-admitted), or a
         // mutant-scope failure, which dominates every test. A `timeout` or an `error` its
         // programs decide is judged per projection, on the projection's domain, as any other.
-        let mutation_level = !matches!(
-            row["status"].as_str(),
-            Some("killed" | "survived" | "unknown" | "timeout" | "error")
-        ) || input.executed.is_empty()
-            || input.scope_failure;
+        // A grammar row its cases decide (R3) is decided by its cases, not by a program: its
+        // projections are judged per program whatever ran, and a mutant-scope failure is the
+        // failure of the runs its projections need ([`GrammarJudge::failure`]).
+        let cases_decided = self
+            .grammar
+            .as_ref()
+            .is_some_and(|grammar| grammar.cases_decided);
+        let decisive = |failure: &MutantScopeFailure| {
+            !matches!(
+                failure,
+                MutantScopeFailure::Infrastructure | MutantScopeFailure::LoweringTimeLimit
+            )
+        };
+        let mutation_level = !cases_decided
+            && (!matches!(
+                row["status"].as_str(),
+                Some("killed" | "survived" | "unknown" | "timeout" | "error")
+            ) || input.executed.is_empty()
+                || input.scope_failure.is_some());
+        if let Some(grammar) = self.grammar.as_mut() {
+            grammar.mutation_level = mutation_level;
+            if cases_decided {
+                grammar.failure = input.scope_failure.filter(decisive);
+            }
+        }
         let read = input
             .executed
             .iter()
@@ -3643,14 +4220,16 @@ impl Search<'_, '_> {
                     // under the same key), so a failure that stops it before any test, a fact of
                     // the mutant, contradicts it, as `assemble` finds for the row's own calls;
                     // the host's `infrastructure` failure and a lowering time limit (a clock) do
-                    // not, and leave the projections that needed the call `undecided`.
-                    if let Some(failure) = call.mutant.plan.mutant_failure.filter(|failure| {
-                        !matches!(
-                            failure,
-                            MutantScopeFailure::Infrastructure
-                                | MutantScopeFailure::LoweringTimeLimit
-                        )
-                    }) {
+                    // not, and leave the projections that needed the call `undecided`. A grammar
+                    // row its cases decided ran no mutant: the failure is that of the runs its
+                    // projections need.
+                    if let Some(failure) = call.mutant.plan.mutant_failure.filter(decisive) {
+                        if cases_decided {
+                            if let Some(grammar) = self.grammar.as_mut() {
+                                grammar.failure = Some(failure);
+                            }
+                            break;
+                        }
                         error = Some(CorpusError {
                             reason: "outcome-conflict".into(),
                             detail: format!(
@@ -3748,6 +4327,19 @@ impl Search<'_, '_> {
                     killer: None,
                     reason: Some((*reason).to_owned()),
                 },
+                // A grammar row's projection whose O part its cases decide (R3).
+                _ if self
+                    .grammar
+                    .as_ref()
+                    .and_then(|grammar| grammar.pre(index))
+                    .is_some() =>
+                {
+                    self.grammar
+                        .as_ref()
+                        .and_then(|grammar| grammar.pre(index))
+                        .map(|(status, _)| status.clone())
+                        .expect("a decided O part")
+                }
                 Judge::Run | Judge::Flow(_) | Judge::Accepts => {
                     let (decision, _) = self.projection_decision(
                         projected,
@@ -4048,7 +4640,13 @@ impl Search<'_, '_> {
                 Judge::Run => projection.domain.is_some(),
                 Judge::Unobservable(_) => false,
             };
-            if !searched {
+            // A grammar row's projection whose O part its cases decide needs no run, but under
+            // `Full`, where each run of its domain is a cell (R3).
+            let decided = self
+                .grammar
+                .as_ref()
+                .is_some_and(|grammar| grammar.pre(index).is_some());
+            if !searched || (decided && self.schedule != ScheduleMode::Full) {
                 continue;
             }
             match self
@@ -4151,6 +4749,7 @@ impl Search<'_, '_> {
                     .collect::<Vec<_>>()
             );
         }
+        ensure_directions(row);
     }
 
     /// The mutant's ends record of candidate `c` in the ends store, where it serves the program's
@@ -4838,6 +5437,7 @@ pub(crate) fn run_session(
         tests: vec![None; candidates.len()],
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
+        grammar: None,
         floor: poll_floor(&candidates),
         candidates,
         mode,
@@ -5471,6 +6071,7 @@ pub(crate) fn search_derived(
         tests: vec![None; candidates.len()],
         starts: kink_campaign::MutantStarts::new(),
         excluded: BTreeSet::new(),
+        grammar: None,
         floor: poll_floor(&candidates),
         candidates,
         mode,
@@ -6118,15 +6719,104 @@ fn alone_entry(case: &reparse::Case, evidence: &TestEvidence, label: Option<&str
     })
 }
 
+/// Whether `run` judges `projection` per program (`judge`): an `end` or `trace` projection judged
+/// flow-side, an `accepts` projection, or one judged as the run's own that has a `domain`.
+fn per_program(projection: &ProjectionSection, judge: &Judge) -> bool {
+    match judge {
+        Judge::Flow(_) | Judge::Accepts => true,
+        Judge::Run => projection.domain.is_some(),
+        Judge::Unobservable(_) => false,
+    }
+}
+
+/// The direction of a grammar kill by the program of O `killer` (R3, as [`reparse::read_call`]
+/// reads a call's killer): its reparse's kill, `parses-differently` where the mutant ran it from
+/// another configuration, `runs-differently` where both grammars parse it alike.
+fn killer_direction(cases: &[reparse::Case], killer: Option<&str>) -> Option<reparse::Direction> {
+    cases
+        .iter()
+        .filter(|case| !case.stated && Some(case.program.as_str()) == killer)
+        .find_map(|case| match (case.reparse, &case.start, &case.verdict) {
+            (_, _, reparse::Verdict::Killed(direction)) => Some(*direction),
+            (_, Some(_), reparse::Verdict::Run) => Some(reparse::Direction::ParsesDifferently),
+            ("same", None, reparse::Verdict::Run) => Some(reparse::Direction::RunsDifferently),
+            _ => None,
+        })
+}
+
+/// Each `projections` entry of a grammar row with its `direction` (R3): an entry that has none
+/// (the row's own status restated, or given to a row no program decides) takes the row's
+/// direction where it names the row's status and killer, else null. A rule row is unchanged.
+fn ensure_directions(row: &mut Value) {
+    if !row["grammar"].is_array() {
+        return;
+    }
+    let (status, killer, direction) = (
+        row["status"].clone(),
+        row["killer"].clone(),
+        row["direction"].clone(),
+    );
+    if let Some(entries) = row.get_mut("projections").and_then(Value::as_array_mut) {
+        for entry in entries {
+            if entry.get("direction").is_none() {
+                entry["direction"] = if entry["status"] == status && entry["killer"] == killer {
+                    direction.clone()
+                } else {
+                    Value::Null
+                };
+            }
+        }
+    }
+}
+
+/// A full grammar row's `killed_by` (`run --full`, R3): every case whose cell kills, in the row's
+/// grammar order (O's order, then the stated cases): a reparse kill, a program of O whose run (its
+/// executed entry, not a run alone) distinguishes, and a stated case its run alone kills. A row
+/// whose status no case decides keeps the one it has.
+fn full_grammar_cells(row: &mut Value, cases: &[reparse::Case]) {
+    if !matches!(
+        row["status"].as_str(),
+        Some("killed" | "survived" | "unknown" | "timeout")
+    ) {
+        return;
+    }
+    let distinguished = |program: &str| {
+        row["executed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|entry| {
+                entry["program"] == program
+                    && entry["alone"] != true
+                    && entry["outcome"] == "distinguish"
+            })
+    };
+    let killed_by = cases
+        .iter()
+        .filter(|case| {
+            matches!(case.verdict, reparse::Verdict::Killed(_))
+                || (!case.stated
+                    && case.verdict == reparse::Verdict::Run
+                    && distinguished(&case.program))
+        })
+        .map(|case| case.program.clone())
+        .collect::<Vec<_>>();
+    row["killed_by"] = json!(killed_by);
+}
+
 /// The stated cases of a grammar mutation and their runs alone ([`Search::run_alone`]): the
 /// row's cases, each stated one judged once it ran; the runs' executed entries; the call with
 /// its wall time; whether the call was made.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Alone {
     cases: Vec<reparse::Case>,
     executed: Vec<Value>,
     calls: Vec<(Value, Value)>,
     ran: bool,
+    /// The runs were made for the row's own status (O kills nothing, its recorded killer is a
+    /// stated case, or a full row's cells), so they are the row's `executed` and `calls`; else
+    /// only for its projections, whose `projection_search` lists them (R3).
+    for_row: bool,
 }
 
 /// A row's `calls` and `call_wall_ms` (the same order).

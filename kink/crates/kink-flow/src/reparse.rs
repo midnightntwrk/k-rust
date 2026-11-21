@@ -444,10 +444,12 @@ pub(crate) enum Decision<'c> {
     Call,
 }
 
-/// Whether `case` is a program of O both sides reject, which agrees and is not run: the
-/// campaign call's O leaves it out.
-pub(crate) fn agrees_unrun(case: &Case) -> bool {
-    !case.stated && case.verdict == Verdict::Agree
+/// Whether `case` is a program of O no campaign call runs, so the call's O leaves it out: one
+/// both sides reject, which agrees with no run (the mutant's pipeline never runs it), and one the
+/// reparse decides otherwise (the mutant rejects it, or its parse is undecided), which has no
+/// configuration of the mutant to run. Only the programs of O both grammars parse are run.
+pub(crate) fn not_run(case: &Case) -> bool {
+    !case.stated && case.verdict != Verdict::Run
 }
 
 /// The decision of `cases` (O's order, then the stated cases), `recorded` the lock's killer.
@@ -892,14 +894,14 @@ mod tests {
         assert_eq!(decide(&cases[..1], None), Decision::Unknown(&cases[0]));
         let alike = [case("a", Verdict::Run), case("s", Verdict::Agree)];
         assert_eq!(decide(&alike, None), Decision::Call);
-        assert!(agrees_unrun(&alike[1]) && !agrees_unrun(&alike[0]));
+        assert!(not_run(&alike[1]) && !not_run(&alike[0]));
         // Every program of O agreeing with no run leaves nothing to the call; a stated case left
         // to its run alone is no program of O.
         let mut pending_stated = case("t", Verdict::Run);
         pending_stated.stated = true;
         let agreeing = [case("s", Verdict::Agree), pending_stated];
         assert_eq!(decide(&agreeing, None), Decision::Agree);
-        assert!(!agrees_unrun(&agreeing[1]));
+        assert!(!not_run(&agreeing[1]));
     }
 
     #[test]

@@ -1069,8 +1069,9 @@ fn a_removable_killer_under_a_projection_moves_its_row() {
 /// the baseline's run of each case reaches, the mutant that spells `+` as `plus` rejects both
 /// cases at parse, so `run`'s first-kill search kills it by its reparse, and its row states both
 /// cases' verdicts: prune reads that row whole and asks none of its cells, so `add` and `add2`
-/// are each other's alternative, and the walk removes `add2`. `run --full` refuses a grammar
-/// mutation (`grammar-not-run`, exit 2), so `prune --full` refuses the list.
+/// are each other's alternative, and the walk removes `add2`. `run --full` judges a grammar
+/// mutation as the first-kill search does, every case with its cell (R3), so `prune --full`
+/// decides as the lazy report does.
 #[test]
 fn a_grammar_mutation_is_read_from_its_reparse() {
     let manifest = "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
@@ -1108,8 +1109,66 @@ fn a_grammar_mutation_is_read_from_its_reparse() {
         "{lazy:#}"
     );
     let (full, status) = prune(&dir, files(), &["--full"]);
-    assert_eq!(status, EXIT_UNASKED, "{full:#}");
-    assert_eq!(full["refused"]["family"], "mutations", "{full:#}");
+    assert_eq!(status, EXIT_YES, "{full:#}");
+    assert_eq!(decisions(&full), decisions(&lazy));
+}
+
+/// R3: prune reads a grammar mutation under each projection over the cases of its domain. In
+/// steps.k, `-` made right-associative regroups `10 - 4 - 3` (`sub`), whose run then leaves
+/// another result in `<k>` and counts the same steps: the default observation (`whole`) is killed
+/// by `sub`, and `steps`, which compares `<steps>` alone, survives, every case judged. So `sub`
+/// is the only discharger under `whole` and no discharger under `steps`, whose obligation no case
+/// discharges; lazily and with `--full` the decisions are the same.
+#[test]
+fn a_grammar_mutation_is_read_under_each_projection() {
+    let manifest = "[spec]\nentry = \"steps.k\"\nmain_module = \"STEPS\"\nsyntax_module = \"STEPS-SYNTAX\"\n\n\
+                    [[projection]]\nname = \"whole\"\n\n\
+                    [[projection]]\nname = \"steps\"\ncompare = [\"steps\"]\n\n\
+                    [[program]]\nid = \"sub\"\ntext = \"10 - 4 - 3\"\n\n\
+                    [[program]]\nid = \"one\"\ntext = \"5 - 2\"\n";
+    let dir = corpus_of("grammar-projected", manifest, PATTERNS);
+    fs::write(
+        dir.join("steps.k"),
+        include_str!("../../../testdata/flow/steps/steps.k"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("MUTATIONS.toml"),
+        "[[mutation]]\nid = \"right-sub\"\nmisunderstanding = \"subtraction groups to the right\"\n\
+         \x20 [[mutation.edit]]\n  production = \"sub\"\n  find = \"> left:\"\n  \
+         replace = \"> right:\"\n",
+    )
+    .unwrap();
+    let files = || CommandFiles {
+        mutations: Some(dir.join("MUTATIONS.toml")),
+        ..CommandFiles::default()
+    };
+    let (lazy, status) = prune(&dir, files(), &[]);
+    assert_eq!(status, EXIT_YES, "{lazy:#}");
+    let (full, status) = prune(&dir, files(), &["--full"]);
+    assert_eq!(status, EXIT_YES, "{full:#}");
+    assert_eq!(decisions(&full), decisions(&lazy));
+    for document in [&lazy, &full] {
+        let mutations = family(document, "mutations");
+        assert_eq!(mutations["obligations"], 2, "{mutations:#}");
+        assert_eq!(mutations["discharged"], 1, "{mutations:#}");
+        let reasons = entry(&document["kept"], "sub")["reasons"].clone();
+        assert!(
+            reasons.as_array().unwrap().contains(&json!({
+                "reason": "sole-discharger", "family": "mutations", "id": "right-sub",
+                "projection": "whole"
+            })),
+            "{document:#}"
+        );
+        assert!(
+            !reasons
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|reason| reason["projection"] == "steps"),
+            "{document:#}"
+        );
+    }
 }
 
 /// Two K flows of calc on one corpus root (PJ-31): `add` reads every case and lists a mutation

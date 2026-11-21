@@ -221,15 +221,17 @@
 //!
 //! # Grammar mutations
 //!
-//! `run` judges a grammar mutation (PJ-34) only in its default search, first-kill over the whole
-//! corpus in a flow that declares no projection; `run --full` and a flow that declares
-//! projections give its row `error` (`grammar-not-run`) and exit 2, so `prune --full`, and
-//! `prune` of such a flow, refuse the list as their `run` does. The default search parses every
-//! case again under the mutant's grammar before it runs anything, so its row states each case's
-//! verdict (`grammar`), and prune reads that row whole, asking none of its cells (a cell asked one
-//! at a time is refused too) ([`crate::report::grammar_kill_cells`]): a case whose reparse kills
-//! discharges, the row's killer discharges, and a case whose reparse is undecided, or left to a
-//! campaign call that did not run every case (any status but `survived`), is unknown.
+//! `run` judges a grammar mutation (PJ-34) in its search, first-kill or `--full`, in a flow with or
+//! without projections (R3). It parses every case again under the mutant's grammar before it
+//! runs anything, so its row states each case's verdict (`grammar`), and prune reads that row
+//! whole, asking none of its cells (a cell asked one at a time is refused)
+//! ([`crate::report::grammar_kill_cells`]): a case whose reparse kills discharges, the row's
+//! killer discharges, and a case whose reparse is undecided, or left to a campaign call that did
+//! not run every case (any status but `survived`), is unknown. A full row's cells are every
+//! case's: `killed_by` discharges, and a case left to a run is decided by its executed entry.
+//! Under a projection the cases of its domain are read so, a case left to a run by the verdict
+//! `run` gave its run under the projection, and the projection's killer discharges
+//! ([`crate::report::grammar_projection_kill_cells`]).
 //!
 //! # Redundant alone, and removable together
 //!
@@ -2112,9 +2114,17 @@ impl Facts {
             None => crate::report::expects_survival(row),
             Some(name) => row["expect"][name] == Expect::Survive.as_str(),
         };
-        // A grammar mutation's row is read whole (module docs, "Grammar mutations").
+        // A grammar mutation's row is read whole (module docs, "Grammar mutations"), under each
+        // projection over the cases of its domain.
         if row["grammar"].is_array() {
-            let reading = crate::report::grammar_kill_cells(row);
+            let reading = match &name {
+                None => crate::report::grammar_kill_cells(row),
+                Some(name) => crate::report::grammar_projection_kill_cells(
+                    row,
+                    name,
+                    (!own).then(|| self.ids(domain.iter().copied())).as_deref(),
+                ),
+            };
             self.add("mutations", &row["id"], reading, projection);
             return Ok(());
         }
@@ -3628,6 +3638,98 @@ mod tests {
         let mut projected = claimed;
         projected["projections"] = json!([]);
         assert_eq!(crate::report::kill_cells(&projected), cells(&["x"], &[]));
+    }
+
+    /// A grammar row's cells under a projection judged per program (R3): a case its reparse
+    /// decides has that verdict under every projection whose domain holds it, a case left to a
+    /// run the verdict its run has under the projection, the projection's killer discharges, and a
+    /// case of the domain with no verdict is unknown unless the projection survived; a stated case
+    /// is no cell; a full row's cells are read from its `killed_by` and its executed entries;
+    /// the run's own projection reads the row's cells.
+    #[test]
+    fn a_grammar_row_is_read_under_each_projection_within_its_domain() {
+        use crate::report::{grammar_kill_cells, grammar_projection_kill_cells};
+        let domain = [
+            "a".to_owned(),
+            "b".to_owned(),
+            "c".to_owned(),
+            "d".to_owned(),
+        ];
+        let row = |status: &str, killer: Value, expect: Value| {
+            json!({
+                "id": "g", "status": "killed", "killer": "a", "direction": "mutant-rejects",
+                "expect": expect,
+                "grammar": [
+                    {"program": "a", "stated": null, "verdict": "killed"},
+                    {"program": "b", "stated": null, "verdict": "unknown"},
+                    {"program": "c", "stated": null, "verdict": "run"},
+                    {"program": "d", "stated": null, "verdict": "run"},
+                    {"program": "s", "stated": "parse", "verdict": "killed"},
+                ],
+                "executed": [],
+                "projection_search": {"executed": [
+                    {"program": "c", "outcome": "distinguish", "projections": {"p": "killed"}},
+                ]},
+                "projections": [
+                    {"name": "p", "status": status, "killer": killer, "reason": null,
+                     "direction": null},
+                ],
+            })
+        };
+        let cells = |dischargers: &[&str], unknown: &[&str]| {
+            Reading::Obligation(Cells {
+                dischargers: dischargers.iter().map(|id| (*id).to_owned()).collect(),
+                unknown: unknown.iter().map(|id| (*id).to_owned()).collect(),
+                unnamed: false,
+            })
+        };
+        // The reparse kill and the run's kill under `p` discharge, the undecided reparse and `d`,
+        // which no run judged, are unknown.
+        assert_eq!(
+            grammar_projection_kill_cells(
+                &row("killed", json!("c"), Value::Null),
+                "p",
+                Some(&domain)
+            ),
+            cells(&["a", "c"], &["b", "d"])
+        );
+        // A survivor judged every case of its domain: a case with no verdict is no unknown.
+        assert_eq!(
+            grammar_projection_kill_cells(
+                &row("survived", Value::Null, Value::Null),
+                "p",
+                Some(&domain[2..])
+            ),
+            cells(&["c"], &[])
+        );
+        assert_eq!(
+            grammar_projection_kill_cells(
+                &row("killed", json!("c"), json!({"p": "survive"})),
+                "p",
+                Some(&domain)
+            ),
+            Reading::Refuted(vec!["a".to_owned(), "c".to_owned()])
+        );
+        // The run's own projection reads the row's cells, the stated killer among them.
+        assert_eq!(
+            grammar_projection_kill_cells(&row("killed", json!("a"), Value::Null), "p", None),
+            cells(&["a", "s"], &["b", "c", "d"])
+        );
+        // A full row: `killed_by` discharges, a case left to a run is decided by its executed
+        // entry, unknown where none decides it.
+        let full = json!({
+            "id": "g", "status": "killed", "killer": "c", "killed_by": ["c"],
+            "grammar": [
+                {"program": "c", "stated": null, "verdict": "run"},
+                {"program": "d", "stated": null, "verdict": "run"},
+                {"program": "e", "stated": null, "verdict": "run"},
+            ],
+            "executed": [
+                {"program": "c", "outcome": "distinguish"},
+                {"program": "d", "outcome": "agree"},
+            ],
+        });
+        assert_eq!(grammar_kill_cells(&full), cells(&["c"], &["e"]));
     }
     /// An `accepts` projection is judged per program as any flow-side projection: prune reads
     /// its verdicts from the executed entries. The run's own slots agree on every program

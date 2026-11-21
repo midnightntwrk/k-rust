@@ -640,7 +640,8 @@ const DEFENSIVE: [InvalidReason; 2] = [InvalidReason::PatchRejected, InvalidReas
 /// refuses the stack a deep patch's encoding needs (recorded with the release binary under
 /// `ulimit -v` in the L1-3-tail handoff). Their rows have status `error`.
 const HOST: [InvalidReason; 1] = [InvalidReason::HostStackRefused];
-/// PJ-34: `run`'s refusal of a grammar mutation (status `error`), produced by the grammar tests.
+/// PJ-34: the refusal of a grammar mutation (status `error`) by a command that does not parse the
+/// cases again (a `fuzz` kill job), produced by the fuzz tests.
 const NOT_RUN: [InvalidReason; 1] = [InvalidReason::GrammarNotRun];
 
 #[test]

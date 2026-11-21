@@ -1073,7 +1073,7 @@ program = "t2"
 "#;
 
 /// PJ-34: a kill job of a grammar mutation is refused before any compile (`error`,
-/// `grammar-not-run`), as `run` refuses it: its mutant would be judged on the cases as the
+/// `grammar-not-run`), though `run` judges it (R3): its mutant would be judged on the cases as the
 /// specification parses them, not as its own grammar does.
 #[test]
 fn a_kill_job_of_a_grammar_mutation_is_refused() {

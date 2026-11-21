@@ -1013,7 +1013,9 @@ fn reparsed(row: &Value) -> Value {
 /// mutant that rejects it at parse is `unknown` (acceptance ignores the stage, README.md D2),
 /// never killed by the parse alone; a mutant every case parses alike is judged by its runs of
 /// the baseline's test cases (here `survived`); a warm run gives the cold run's rows; the rule
-/// mutation of the list is judged as before; `run --full` still refuses the grammar mutations.
+/// mutation of the list is judged as before; `run --full` judges the grammar mutations as the
+/// first-kill search does (R3), each case with its cell: `add`'s undecided reparse is an undecided
+/// cell of the matrix.
 #[test]
 fn run_parses_each_case_again_under_a_grammar_mutant() {
     let dir = calc_copy("run-grammar");
@@ -1037,7 +1039,7 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
     let (check, _) = check_list(&manifest, &mutations, None);
     assert_eq!(row(&check, "plus-literal")["outcome"], "ok", "{check:#}");
     let (document, _) = flow_support::corpus_run(&manifest, &mutations);
-    assert_eq!(document["version"], 46, "{document:#}");
+    assert_eq!(document["version"], 47, "{document:#}");
     let plus = row(&document, "plus-literal");
     assert_eq!(
         (&plus["status"], &plus["reason"], &plus["direction"]),
@@ -1130,17 +1132,31 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
         },
     )
     .0;
-    let refused = row(&full, "plus-literal");
+    for id in ["plus-literal", "minus-literal"] {
+        let (cells, first) = (row(&full, id), row(&document, id));
+        assert_eq!(
+            (killed_as(cells), &cells["reason"]),
+            (killed_as(first), &first["reason"]),
+            "{id}: {cells:#}"
+        );
+        assert_eq!(cells["killed_by"], serde_json::json!([]), "{id}: {cells:#}");
+    }
     assert_eq!(
-        (&refused["status"], &refused["reason"]),
-        (&Value::from("error"), &Value::from("grammar-not-run")),
-        "{refused:#}"
+        full["grammar_targets"], document["grammar_targets"],
+        "{full:#}"
     );
-    // No row of the full run is a judged grammar mutation, so it has no grammar targets.
-    assert!(full.get("grammar_targets").is_none(), "{full:#}");
+    let add = full["matrix"]["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|program| program["id"] == "add")
+        .unwrap();
     assert!(
-        refused["action"].as_str().unwrap().contains("first-kill"),
-        "{refused:#}"
+        add["undecided"]
+            .as_array()
+            .unwrap()
+            .contains(&Value::from("plus-literal")),
+        "{full:#}"
     );
 }
 
@@ -1487,8 +1503,9 @@ endmodule
 /// 9 where the baseline's `3 + 3` ends at 6: killed, `parses-differently`. Run from the
 /// specification's configuration, as before, the mutant (whose compiled rules hold no macro)
 /// ends at 6 too and would survive. `1 + 2` parses alike. The row carries `grammar` and is no
-/// grammar target; the commands that do not parse the cases again refuse it (`grammar-not-run`);
-/// a rule mutation of a rule no macro expansion reads keeps its row, with no `grammar`.
+/// grammar target; `run --full` judges it as the first-kill search does (R3), its one killing
+/// cell `twice`; a rule mutation of a rule no macro expansion reads keeps its row, with no
+/// `grammar`.
 #[test]
 fn a_rule_mutation_of_a_macro_rule_is_judged_on_its_own_expansion() {
     use serde_json::json;
@@ -1555,16 +1572,9 @@ fn a_rule_mutation_of_a_macro_rule_is_judged_on_its_own_expansion() {
         },
     )
     .0;
-    let refused = row(&full, "thrice");
-    assert_eq!(
-        (&refused["status"], &refused["reason"]),
-        (&Value::from("error"), &Value::from("grammar-not-run")),
-        "{refused:#}"
-    );
-    assert!(
-        refused["detail"].as_str().unwrap().contains("macro"),
-        "{refused:#}"
-    );
+    let cells = row(&full, "thrice");
+    assert_eq!(killed_as(cells), killed_as(thrice), "{cells:#}");
+    assert_eq!(cells["killed_by"], json!(["twice"]), "{cells:#}");
     assert_eq!(
         row(&full, "plus-becomes-minus")["status"],
         "killed",
@@ -1928,6 +1938,578 @@ fn a_grammar_mutant_that_accepts_a_rejected_case_is_killed_by_its_run_alone() {
     let plus = row(&gone, "plus-literal");
     assert_eq!(plus["killer"], Value::Null, "{plus:#}");
     assert_eq!(plus["killer_change"], "no-longer-kills", "{plus:#}");
+}
+
+/// `kink-flow run --full` through the library, with the lock `lock` where given (written unless
+/// `locked`).
+fn full_run(manifest: &Path, mutations: &Path, lock: Option<&Path>, locked: bool) -> Value {
+    kink_flow::search::run(
+        &FlowManifest::read(manifest).unwrap(),
+        &kink_flow::MutationList::read(mutations).unwrap(),
+        &kink_flow::search::RunOptions {
+            legacy_lock: None,
+            only: Vec::new(),
+            cache: None,
+            compile_workers: None,
+            memo: kink_flow::memo::MemoUse::On,
+            schedule: kink_campaign::ScheduleMode::Full,
+            lock: lock.map(Path::to_owned),
+            locked,
+        },
+    )
+    .0
+}
+
+/// Each listed projection's `[status, killer, direction]` in a grammar row, by projection name.
+#[track_caller]
+fn projected_as(row: &Value) -> Vec<(String, Value)> {
+    row["projections"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no projections in {row:#}"))
+        .iter()
+        .map(|entry| {
+            (
+                entry["name"].as_str().unwrap().to_owned(),
+                serde_json::json!([entry["status"], entry["killer"], entry["direction"]]),
+            )
+        })
+        .collect()
+}
+
+/// One of the grammar fixtures R3's tests read: its definition file and text, the flow's head
+/// (the `[spec]` and any `[stop]`, before which a flow's projections are written), its programs
+/// and its mutation list.
+struct GrammarFixture {
+    name: &'static str,
+    definition: (&'static str, &'static str),
+    head: String,
+    programs: &'static str,
+    mutations: String,
+}
+
+/// The grammar fixtures of the tests above, for R3's tests.
+fn grammar_fixtures() -> Vec<GrammarFixture> {
+    let spec =
+        "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n";
+    let stop = "[stop]\nbefore = [\"CALC.add\"]\n\n";
+    let calc = ("calc.k", CALC_K);
+    let plus_literal = one_edit(
+        "plus-literal",
+        "  production = \"add\"\n  find = \"\\\"+\\\"\"\n  replace = \"\\\"plus\\\"\"",
+    );
+    let apart = "[[program]]\nid = \"add\"\ntext = \"1 + 2\"\n\n\
+                 [[program]]\nid = \"sub\"\ntext = \"10 - 4 - 3\"\n\n\
+                 [[program]]\nid = \"chain\"\ntext = \"2 * 3 * 4\"\n\n\
+                 [[program]]\nid = \"bad\"\ntext = \"1 + * 2\"\nexpect = { rejected = \"parse\" }\n";
+    vec![
+        GrammarFixture {
+            name: "stop",
+            definition: calc,
+            head: format!("{spec}{stop}"),
+            programs: "[[program]]\nid = \"add\"\ntext = \"1 + 2\"\n\n\
+                       [[program]]\nid = \"inline\"\ntext = \"1 + 2 + 3\"\n\n\
+                       [[program]]\nid = \"bad\"\ntext = \"1 plus 2\"\n\
+                       expect = { rejected = \"parse\" }\n",
+            mutations: [
+                plus_literal.clone(),
+                one_edit(
+                    "merge-groups",
+                    "  production = \"mul\"\n  find = \"> left:\\n                 Exp \\\"+\\\"\"\n  \
+                     replace = \"| Exp \\\"+\\\"\"",
+                ),
+                one_edit(
+                    "plus-broken",
+                    "  production = \"add\"\n  find = \"\\\"+\\\" Exp [strict, symbol(add)]\"\n  \
+                     replace = \"\\\"plus\\\" Exp [strict(3), symbol(add)]\"",
+                ),
+                one_edit(
+                    "drop-left",
+                    "  production = \"add\"\n  find = \"> left:\\n                 Exp \\\"+\\\"\"\n  \
+                     replace = \">\\n                 Exp \\\"+\\\"\"",
+                ),
+                one_edit(
+                    "plus-alternative",
+                    "  production = \"add\"\n  find = \"Exp \\\"+\\\" Exp [strict, symbol(add)]\"\n  \
+                     replace = \"Exp \\\"+\\\" Exp [strict, symbol(add)]\\n               | Exp \
+                     \\\"plus\\\" Exp [strict, symbol(plus)]\"",
+                ),
+            ]
+            .concat(),
+        },
+        GrammarFixture {
+            name: "apart",
+            definition: calc,
+            head: spec.to_owned(),
+            programs: apart,
+            mutations: [
+                one_edit("right-plus", RIGHT_PLUS),
+                one_edit("right-mul", RIGHT_MUL),
+            ]
+            .concat(),
+        },
+        GrammarFixture {
+            name: "joint",
+            definition: calc,
+            head: spec.to_owned(),
+            programs: apart,
+            mutations: [
+                one_edit("add-becomes-sub", ARITH),
+                two_edits("joint-runs-differently", RIGHT_MUL, ARITH),
+                two_edits(
+                    "joint-parses-differently",
+                    RIGHT_PLUS,
+                    "  rule = \"mul\"\n  find = \"I1 *Int I2\"\n  replace = \"I1 *Int I2 +Int 0\"",
+                ),
+                two_edits(
+                    "joint-new-syntax",
+                    MINUS_LITERAL,
+                    "  line = 23\n  find = \"I1:Int - I2:Int => I1 -Int I2\"\n  \
+                     replace = \"I1:Int minus I2:Int => I2 -Int I1\"",
+                ),
+            ]
+            .concat(),
+        },
+        GrammarFixture {
+            name: "macro",
+            definition: ("mac.k", MACRO_K),
+            head: "[spec]\nentry = \"mac.k\"\nmain_module = \"MAC\"\nsyntax_module = \"MAC-SYNTAX\"\n\n"
+                .to_owned(),
+            programs: "[[program]]\nid = \"add\"\ntext = \"1 + 2\"\n\n\
+                       [[program]]\nid = \"twice\"\ntext = \"twice(3)\"\n",
+            mutations: [
+                one_edit(
+                    "thrice",
+                    "  rule = \"twice\"\n  find = \"E + E\"\n  replace = \"E + E + E\"",
+                ),
+                one_edit(
+                    "plus-becomes-minus",
+                    "  rule = \"plus\"\n  find = \"I1 +Int I2\"\n  replace = \"I1 -Int I2\"",
+                ),
+            ]
+            .concat(),
+        },
+        GrammarFixture {
+            name: "alone",
+            definition: calc,
+            head: format!("{spec}{stop}"),
+            programs: "[[program]]\nid = \"mul\"\ntext = \"2 * 3\"\n\n\
+                       [[program]]\nid = \"bad\"\ntext = \"1 plus 2\"\n\
+                       expect = { rejected = \"parse\" }\n",
+            mutations: plus_literal.clone(),
+        },
+        GrammarFixture {
+            name: "late",
+            definition: calc,
+            head: format!("{spec}{stop}"),
+            programs: "[[program]]\nid = \"add\"\ntext = \"1 + 2\"\n\n\
+                       [[program]]\nid = \"mul\"\ntext = \"2 * 3\"\n\n\
+                       [[program]]\nid = \"bad\"\ntext = \"1 plus 2\"\n\
+                       expect = { rejected = \"parse\" }\n",
+            mutations: plus_literal,
+        },
+    ]
+}
+
+/// A copy of grammar fixture `name` in a fresh directory, with `projections` written between
+/// its head and its programs: its manifest and its mutation list.
+fn grammar_fixture(name: &str, test: &str, projections: &str) -> (PathBuf, PathBuf) {
+    let fixture = grammar_fixtures()
+        .into_iter()
+        .find(|fixture| fixture.name == name)
+        .unwrap();
+    let dir = scratch(test);
+    write(&dir.join(fixture.definition.0), fixture.definition.1);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{}{projections}{}", fixture.head, fixture.programs),
+    );
+    write(&dir.join("MUTATIONS.toml"), &fixture.mutations);
+    (dir.join("FLOW.toml"), dir.join("MUTATIONS.toml"))
+}
+
+/// R3's projections of the default observation: `whole`, with no cells and no domain (judged as
+/// the run's own), and `all`, whose domain holds every case (judged per program, by the row's
+/// rule over the cases its domain holds).
+const DEFAULT_PROJECTIONS: &str = "[[projection]]\nname = \"whole\"\n\n\
+                                   [[projection]]\nname = \"all\"\ndomain = [\"*\"]\n\n";
+
+/// R3 (reply W3): a flow whose projections observe what the default observation does gives each
+/// grammar row the verdict the same flow without projections gives it (status, killer and
+/// direction), as the row's own and under each projection, on the grammar fixtures above: kills
+/// by a reparse (an ambiguity among them), a survivor, a mutant that does not compile, one that
+/// runs nothing (`unsupported-claims`), a kill by a case parsed apart, and a stated case's run
+/// alone, which rewrites the row after its call. A warm run gives the cold verdicts; `run --full`
+/// gives each row the first-kill row's verdict with every case's cell (`killed_by`), so one lock
+/// serves `run`, `run --locked` and `run --full --locked`, a stated killer recorded under a
+/// projection included.
+#[test]
+fn grammar_verdicts_under_a_projection_of_the_default_observation_are_the_rows() {
+    use serde_json::json;
+    for GrammarFixture { name, .. } in grammar_fixtures() {
+        let (plain, mutations) = grammar_fixture(name, &format!("r3-default-{name}"), "");
+        let (projected, projected_mutations) = grammar_fixture(
+            name,
+            &format!("r3-default-{name}-projected"),
+            DEFAULT_PROJECTIONS,
+        );
+        let (plain, _) = flow_support::corpus_run(&plain, &mutations);
+        let (document, _) = flow_support::corpus_run(&projected, &projected_mutations);
+        let rows = plain["mutations"].as_array().unwrap();
+        assert!(!rows.is_empty(), "{plain:#}");
+        for expected in rows {
+            let id = expected["id"].as_str().unwrap();
+            let verdict = killed_as(expected);
+            let judged = row(&document, id);
+            assert_eq!(killed_as(judged), verdict, "{name} {id}: {judged:#}");
+            assert_eq!(
+                projected_as(judged),
+                [
+                    ("whole".to_owned(), verdict.clone()),
+                    ("all".to_owned(), verdict.clone())
+                ],
+                "{name} {id}: {judged:#}"
+            );
+        }
+        let (warm, _) = flow_support::corpus_run(&projected, &projected_mutations);
+        for judged in document["mutations"].as_array().unwrap() {
+            let id = judged["id"].as_str().unwrap();
+            assert_eq!(
+                projected_as(row(&warm, id)),
+                projected_as(judged),
+                "{name} {id}: {warm:#}"
+            );
+        }
+        let full = full_run(&projected, &projected_mutations, None, false);
+        for judged in document["mutations"].as_array().unwrap() {
+            let id = judged["id"].as_str().unwrap();
+            let cells = row(&full, id);
+            assert_eq!(
+                killed_as(cells),
+                killed_as(judged),
+                "{name} {id}: {cells:#}"
+            );
+            assert_eq!(
+                projected_as(cells),
+                projected_as(judged),
+                "{name} {id}: {cells:#}"
+            );
+            if cells["status"] == "killed" {
+                assert!(
+                    cells["killed_by"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&cells["killer"]),
+                    "{name} {id}: {cells:#}"
+                );
+            }
+        }
+        let lock = projected.with_file_name("kink.lock");
+        locked_run(&projected, &projected_mutations, &lock, false);
+        let (locked, _) = locked_run(&projected, &projected_mutations, &lock, true);
+        assert_eq!(
+            locked["lock"]["status"], "unchanged",
+            "{name}: {:#}",
+            locked["lock"]
+        );
+        let full = full_run(&projected, &projected_mutations, Some(&lock), true);
+        assert_eq!(
+            full["lock"]["status"], "unchanged",
+            "{name}: {:#}",
+            full["lock"]
+        );
+        if name == "alone" {
+            // The recorded killer is the stated case, run first; the full row still runs `mul`.
+            let written = std::fs::read_to_string(&lock).unwrap();
+            assert!(written.contains("killer = \"bad\""), "{written}");
+            let cells = row(&full, "plus-literal");
+            assert_eq!(cells["killed_by"], json!(["bad"]), "{full:#}");
+            assert!(
+                cells["executed"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|entry| { entry["program"] == "mul" && entry["alone"].is_null() }),
+                "{cells:#}"
+            );
+        }
+    }
+}
+
+/// R3: a projection judged per program judges the cases its domain holds by the row's rule. In
+/// the `[stop]` fixture, `drop-left` is killed by its reparse of `inline` (ambiguous); `noinline`,
+/// whose domain leaves `inline` out, runs `add` (parsed alike, it agrees) in the search under the
+/// projections, the row having made no call, and survives with its stated case `bad`, which both
+/// grammars reject; `onlyinline` is killed by `inline`, and `plus-literal`, which the row's
+/// search kills by `add`, by `inline` there too. In the run-alone fixture, `nomul`, whose domain
+/// holds the stated case alone, is killed by it (`mutant-accepts`: a verdict of acceptance holds
+/// under every projection whose domain holds the case), and `nobad`, which leaves the stated
+/// killer out, survives on `mul`. Where the row's reparse kills (`add`) and a projection's domain
+/// (`late`: `mul` and `bad`) leaves the killer out, the stated case runs alone for the projection
+/// only: the row lists no run, its `projection_search` lists `mul`'s run and the run alone, and
+/// `late` is killed by `bad`; the lock records `bad` under `late` alone, and `run --locked` and
+/// `run --full --locked` keep it. `run --full` gives the same verdicts.
+#[test]
+fn a_projection_judges_the_grammar_cases_its_domain_holds() {
+    use serde_json::json;
+    let (manifest, mutations) = grammar_fixture(
+        "stop",
+        "r3-domains-stop",
+        "[[projection]]\nname = \"noinline\"\ndomain = [\"add\", \"bad\"]\n\n\
+         [[projection]]\nname = \"onlyinline\"\ndomain = [\"inline\"]\n\n",
+    );
+    let (document, _) = flow_support::corpus_run(&manifest, &mutations);
+    let dropped = row(&document, "drop-left");
+    assert_eq!(
+        killed_as(dropped),
+        json!(["killed", "inline", "mutant-rejects"]),
+        "{dropped:#}"
+    );
+    assert_eq!(
+        projected_as(dropped),
+        [
+            ("noinline".to_owned(), json!(["survived", null, null])),
+            (
+                "onlyinline".to_owned(),
+                json!(["killed", "inline", "mutant-rejects"])
+            ),
+        ],
+        "{dropped:#}"
+    );
+    // The row made no call; the projection's search ran `add` from its own configuration.
+    assert!(
+        dropped["calls"].as_array().unwrap().is_empty(),
+        "{dropped:#}"
+    );
+    let searched = &dropped["projection_search"]["executed"];
+    assert_eq!(
+        searched
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| (&entry["program"], &entry["projections"]["noinline"]))
+            .collect::<Vec<_>>(),
+        [(&json!("add"), &json!("agree"))],
+        "{dropped:#}"
+    );
+    let plus = row(&document, "plus-literal");
+    assert_eq!(
+        killed_as(plus),
+        json!(["killed", "add", "mutant-rejects"]),
+        "{plus:#}"
+    );
+    assert_eq!(
+        projected_as(plus),
+        [
+            (
+                "noinline".to_owned(),
+                json!(["killed", "add", "mutant-rejects"])
+            ),
+            (
+                "onlyinline".to_owned(),
+                json!(["killed", "inline", "mutant-rejects"])
+            ),
+        ],
+        "{plus:#}"
+    );
+    let full = full_run(&manifest, &mutations, None, false);
+    for id in ["drop-left", "plus-literal"] {
+        assert_eq!(
+            projected_as(row(&full, id)),
+            projected_as(row(&document, id)),
+            "{id}: {full:#}"
+        );
+    }
+    assert_eq!(
+        row(&full, "drop-left")["killed_by"],
+        json!(["inline"]),
+        "{full:#}"
+    );
+
+    let (manifest, mutations) = grammar_fixture(
+        "alone",
+        "r3-domains-alone",
+        "[[projection]]\nname = \"nomul\"\ndomain = [\"bad\"]\n\n\
+         [[projection]]\nname = \"nobad\"\ndomain = [\"mul\"]\n\n",
+    );
+    let (document, _) = flow_support::corpus_run(&manifest, &mutations);
+    let plus = row(&document, "plus-literal");
+    assert_eq!(
+        killed_as(plus),
+        json!(["killed", "bad", "mutant-accepts"]),
+        "{plus:#}"
+    );
+    assert_eq!(
+        projected_as(plus),
+        [
+            (
+                "nomul".to_owned(),
+                json!(["killed", "bad", "mutant-accepts"])
+            ),
+            ("nobad".to_owned(), json!(["survived", null, null])),
+        ],
+        "{plus:#}"
+    );
+
+    let (manifest, mutations) = grammar_fixture(
+        "late",
+        "r3-domains-late",
+        "[[projection]]\nname = \"whole\"\n\n\
+         [[projection]]\nname = \"late\"\ndomain = [\"mul\", \"bad\"]\n\n",
+    );
+    let lock = manifest.with_file_name("kink.lock");
+    let (document, _) = locked_run(&manifest, &mutations, &lock, false);
+    let plus = row(&document, "plus-literal");
+    let expected = [
+        (
+            "whole".to_owned(),
+            json!(["killed", "add", "mutant-rejects"]),
+        ),
+        (
+            "late".to_owned(),
+            json!(["killed", "bad", "mutant-accepts"]),
+        ),
+    ];
+    assert_eq!(
+        killed_as(plus),
+        json!(["killed", "add", "mutant-rejects"]),
+        "{plus:#}"
+    );
+    assert_eq!(projected_as(plus), expected, "{plus:#}");
+    assert!(plus["executed"].as_array().unwrap().is_empty(), "{plus:#}");
+    assert!(plus["calls"].as_array().unwrap().is_empty(), "{plus:#}");
+    let search = &plus["projection_search"];
+    let listed = search["executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (&entry["program"], &entry["alone"], &entry["outcome"]))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        listed,
+        [
+            (&json!("mul"), &Value::Null, &json!("agree")),
+            (&json!("bad"), &json!(true), &json!("distinguish")),
+        ],
+        "{plus:#}"
+    );
+    assert_eq!(
+        search["calls"].as_array().unwrap().last().unwrap(),
+        &json!({"programs": ["bad"], "status": "killed", "alone": true}),
+        "{plus:#}"
+    );
+    let (locked, _) = locked_run(&manifest, &mutations, &lock, true);
+    assert_eq!(
+        locked["lock"]["status"], "unchanged",
+        "{:#}",
+        locked["lock"]
+    );
+    assert_eq!(
+        projected_as(row(&locked, "plus-literal")),
+        expected,
+        "{locked:#}"
+    );
+    let full = full_run(&manifest, &mutations, Some(&lock), true);
+    assert_eq!(full["lock"]["status"], "unchanged", "{:#}", full["lock"]);
+    let cells = row(&full, "plus-literal");
+    assert_eq!(projected_as(cells), expected, "{cells:#}");
+    assert_eq!(cells["killed_by"], json!(["add", "bad"]), "{cells:#}");
+}
+
+/// R3 (reply W3, the acceptance fixture): in steps.k each subtraction is counted in `<steps>`,
+/// so `-` made right-associative parses `10 - 4 - 3` as `10 - (4 - 3)`, whose run leaves 9 in
+/// `<k>` where the baseline's leaves 3, and counts two steps as the baseline's does. The default
+/// observation (`whole`) kills the mutant, `parses-differently`; `steps`, which compares
+/// `<steps>` alone, leaves out the cell the parse change affects, and the mutant survives under
+/// it, every case judged (`5 - 2`, parsed alike, in the search under the projections). `run
+/// --full` gives the same verdicts and every case's cell; `run --verify`, which judges under no
+/// projection, judges the row as the search does.
+#[test]
+fn a_projection_that_leaves_out_the_cell_a_parse_change_affects_lets_the_mutant_survive() {
+    use serde_json::json;
+    let dir = scratch("r3-steps");
+    write(
+        &dir.join("steps.k"),
+        include_str!("../../../testdata/flow/steps/steps.k"),
+    );
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"steps.k\"\nmain_module = \"STEPS\"\nsyntax_module = \"STEPS-SYNTAX\"\n\n\
+         [[projection]]\nname = \"whole\"\n\n\
+         [[projection]]\nname = \"steps\"\ncompare = [\"steps\"]\n\n\
+         [[program]]\nid = \"sub\"\ntext = \"10 - 4 - 3\"\n\n\
+         [[program]]\nid = \"one\"\ntext = \"5 - 2\"\n",
+    );
+    let manifest = dir.join("FLOW.toml");
+    let mutations = dir.join("MUTATIONS.toml");
+    write(
+        &mutations,
+        &one_edit(
+            "right-sub",
+            "  production = \"sub\"\n  find = \"> left:\"\n  replace = \"> right:\"",
+        ),
+    );
+    let (document, _) = flow_support::corpus_run(&manifest, &mutations);
+    let sub = row(&document, "right-sub");
+    assert_eq!(
+        killed_as(sub),
+        json!(["killed", "sub", "parses-differently"]),
+        "{sub:#}"
+    );
+    assert_eq!(
+        reparsed(sub),
+        json!([["sub", "different", "run"], ["one", "same", "run"]]),
+        "{sub:#}"
+    );
+    let expected = [
+        (
+            "whole".to_owned(),
+            json!(["killed", "sub", "parses-differently"]),
+        ),
+        ("steps".to_owned(), json!(["survived", null, null])),
+    ];
+    assert_eq!(projected_as(sub), expected, "{sub:#}");
+    let (warm, _) = flow_support::corpus_run(&manifest, &mutations);
+    assert_eq!(projected_as(row(&warm, "right-sub")), expected, "{warm:#}");
+    let full = full_run(&manifest, &mutations, None, false);
+    let cells = row(&full, "right-sub");
+    assert_eq!(killed_as(cells), killed_as(sub), "{cells:#}");
+    assert_eq!(projected_as(cells), expected, "{cells:#}");
+    assert_eq!(cells["killed_by"], json!(["sub"]), "{cells:#}");
+    let verdicts = cells["executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| (&entry["program"], &entry["projections"]["steps"]))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        verdicts,
+        [
+            (&json!("sub"), &json!("agree")),
+            (&json!("one"), &json!("agree"))
+        ],
+        "{cells:#}"
+    );
+    let (verified, _) = kink_flow::search::run_with(
+        &FlowManifest::read(&manifest).unwrap(),
+        &kink_flow::MutationList::read(&mutations).unwrap(),
+        &kink_flow::search::RunOptions {
+            legacy_lock: None,
+            only: Vec::new(),
+            cache: None,
+            compile_workers: None,
+            memo: kink_flow::memo::MemoUse::On,
+            schedule: kink_campaign::ScheduleMode::FirstKill,
+            lock: None,
+            locked: false,
+        },
+        kink_flow::search::RunMode::Verify,
+    );
+    assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+    assert_eq!(
+        killed_as(row(&verified, "right-sub")),
+        killed_as(sub),
+        "{verified:#}"
+    );
 }
 
 const GRAMMAR_K: &str = include_str!("../../../testdata/k/grammar.k");

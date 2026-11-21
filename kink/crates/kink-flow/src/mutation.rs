@@ -86,9 +86,10 @@
 //!    deletion) joins the patch, which is admitted again as in step 4.
 //!
 //! The rows show the declaration before and after ([`EditedKind::Grammar`]), and each edited
-//! rule as a rule mutation's rows do. `run`'s first-kill search judges a grammar mutation after it
-//! parses each case again under the mutant's grammar (`crate::reparse`,
-//! [`ResolvedMutation::grammar_generation`]); every other command and mode refuses one
+//! rule as a rule mutation's rows do. `run`'s search judges a grammar mutation after it parses
+//! each case again under the mutant's grammar (`crate::reparse`,
+//! [`ResolvedMutation::grammar_generation`]), first-kill or `--full`, under projections or not; a
+//! `fuzz` kill job, coverage flips and a kill cell asked alone refuse one
 //! ([`ResolvedMutation::run_refusal`]).
 
 use crate::{
@@ -938,11 +939,11 @@ pub enum InvalidReason {
     /// cannot tell what the edit changes.
     UnreadDeclaration,
     /// A command that does not judge a mutation whose cases are parsed again (it edits the
-    /// grammar or a macro rule, [`ResolvedMutation::reparses`]): only `run`'s first-kill search
-    /// (in its default mode or under `--verify`) in a flow without `[[projection]]` parses each
-    /// case again under the mutant (`crate::reparse`), and running the mutant on the baseline's
-    /// parsed cases would judge another mutant. `run --full`, a flow with
-    /// `[[projection]]`, prune's cells, coverage flips and a `fuzz` kill job give it. It is kink's
+    /// grammar or a macro rule, [`ResolvedMutation::reparses`]): only `run`'s search (first-kill
+    /// or `--full`, with or without `--verify` and `[[projection]]`) parses each case again under
+    /// the mutant (`crate::reparse`), and running the mutant on the baseline's parsed cases would
+    /// judge another mutant. A kill cell asked alone, coverage flips and a `fuzz` kill job give
+    /// it. It is kink's
     /// limit, neither a fault of the mutation nor a verdict, so the row's status is `error`;
     /// `check` resolves the mutation.
     GrammarNotRun,
@@ -1130,9 +1131,9 @@ impl InvalidReason {
                  edit apart from the rest of the specification (the detail says why)"
             }
             Self::GrammarNotRun => {
-                "judge the mutation with `run`'s first-kill search (with or without `--verify`) in \
-                 a flow without `[[projection]]`: this command does not parse the cases again \
-                 under a mutant that edits the grammar or a macro rule, so it does not judge it"
+                "judge the mutation with `run` (first-kill or `--full`, with or without \
+                 `--verify`): this command does not parse the cases again under a mutant that \
+                 edits the grammar or a macro rule, so it does not judge it"
             }
             Self::GrammarSetNotJudged => {
                 "leave the generated grammar set out of this flow's list, and write each grammar \
@@ -1352,9 +1353,10 @@ impl ResolvedMutation {
     /// Why a command does not judge this mutation: `grammar-not-run` for a mutation whose cases
     /// are parsed again ([`Self::reparses`]: it edits the grammar or a macro rule;
     /// [`InvalidReason::GrammarNotRun`]), `None` for a rule mutation whose input pipeline is the
-    /// specification's. Only `run`'s first-kill search, in its default mode or under `--verify`,
-    /// judges such a mutation (`crate::reparse`); a `fuzz` kill job, coverage flips, prune's
-    /// cells, `run --full` and a flow that declares `[[projection]]` give this refusal.
+    /// specification's. Only `run`'s search judges such a mutation (`crate::reparse`), in search
+    /// mode or under `--verify`, first-kill or `--full`, in a flow with or without
+    /// `[[projection]]`; a `fuzz` kill job, coverage flips and a kill cell asked alone (prune's
+    /// lazy cells, which read a grammar row whole and ask none of its cells) give this refusal.
     #[must_use]
     pub fn run_refusal(&self) -> Option<InvalidMutation> {
         self.reparses().then(|| {
@@ -1368,10 +1370,10 @@ impl ResolvedMutation {
                 edit: None,
                 reason: InvalidReason::GrammarNotRun,
                 detail: format!(
-                    "the mutation edits {what} ({}); only `run`'s first-kill search (with or \
-                     without `--verify`), in a flow that declares no `[[projection]]`, parses \
-                     each case again under the mutant, and running the mutant on the cases as \
-                     the specification parses them would judge another mutant",
+                    "the mutation edits {what} ({}); only `run`'s search (first-kill or \
+                     `--full`, with or without `--verify` and `[[projection]]`) parses each case \
+                     again under the mutant, and running the mutant on the cases as the \
+                     specification parses them would judge another mutant",
                     self.rules
                         .iter()
                         .map(|rule| match &rule.label {
