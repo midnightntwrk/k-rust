@@ -1770,6 +1770,7 @@ mod tests {
             },
             extent: kink_campaign::Extent::Complete,
             request: None,
+            stops: None,
         };
         outcomes
             .write(

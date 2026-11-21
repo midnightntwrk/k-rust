@@ -3588,6 +3588,110 @@ fn a_complete_request_is_the_same_under_every_narrower_stop_set() {
     assert_eq!(every[0].get("request"), None, "{every:#?}");
 }
 
+/// Foldiboy round 2, R2-1 step 4b: a request under a narrower stop set that a difference on a
+/// channel of the set ends is recorded `cut` under a key that names the set, and serves exactly
+/// that set. `emit-doubles` differs on `emits` first. With `default` and the trace `t` of
+/// `emits` listed, the stop set is `{emits}`: the request ends there, and the second command
+/// reads it from the record. With `default` and the trace `u` of `notes`, the set is `{notes}`:
+/// the cut record does not serve it, the request goes on past `emits` (which it latches) to its
+/// end, and its complete record replaces the cut one and then serves `{emits}` too.
+#[test]
+fn a_cut_record_under_a_narrower_set_serves_exactly_that_set() {
+    let traced = |runs: &str| {
+        plain_projected(&format!(
+            "[[observe.point]]\nname = \"emits\"\nafter = [\"UNOBS.emit\"]\ncells = [\"out\"]\n\
+             stutter = \"count\"\n\n\
+             [[observe.point]]\nname = \"notes\"\nafter = [\"UNOBS.note\"]\ncells = [\"scratch\"]\n\
+             stutter = \"count\"\n\n\
+             [[projection]]\nname = \"default\"\nchannels = [\"emits\", \"notes\"]\n\n\
+             [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"u\"\nkind = \"trace\"\nchannels = [\"notes\"]\n\n{runs}"
+        ))
+    };
+    let dir = fixture(
+        "cut-under-a-set",
+        &[
+            (
+                "emits",
+                &traced("[run]\nprojections = [\"default\", \"t\"]\n\n"),
+            ),
+            (
+                "notes",
+                &traced("[run]\nprojections = [\"default\", \"u\"]\n\n"),
+            ),
+        ],
+    );
+    let list = dir.join("EMIT-DOUBLES.toml");
+    fs::write(
+        &list,
+        READ_LESS_MUTATIONS
+            .split("[[mutation]]\nid = \"note-offset-emits\"")
+            .next()
+            .unwrap(),
+    )
+    .unwrap();
+    let run_of = |name: &str| {
+        run(
+            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions::default(),
+        )
+        .0
+    };
+    let cached = |document: &Value| {
+        document["mutations"][0]["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["cached"].clone())
+            .collect::<Vec<_>>()
+    };
+    let records = || {
+        outcome_records(&dir)
+            .iter()
+            .map(|record| (record["extent"].clone(), record["stops"].clone()))
+            .collect::<Vec<_>>()
+    };
+    let cold = run_of("emits");
+    assert_eq!(
+        statuses(&cold),
+        pairs(&[("emit-doubles", "killed")]),
+        "{cold:#}"
+    );
+    assert_eq!(cached(&cold), [json!(false)], "{cold:#}");
+    assert_eq!(records(), [(json!("cut"), json!(["emits"]))]);
+    let warm = run_of("emits");
+    assert_eq!(cached(&warm), [json!(true)], "{warm:#}");
+    assert_eq!(
+        projection_statuses(&warm),
+        projection_statuses(&cold),
+        "{warm:#}"
+    );
+    let (verified, ok) = kink_flow::search::run_with(
+        &FlowManifest::read(&dir.join("FLOW-emits.toml")).unwrap(),
+        &MutationList::read(&list).unwrap(),
+        &RunOptions::default(),
+        kink_flow::search::RunMode::Verify,
+    );
+    assert!(ok && verified["mismatches"] == json!([]), "{verified:#}");
+    // Another narrower set: not served; the complete request replaces the cut record.
+    let notes = run_of("notes");
+    assert_eq!(
+        statuses(&notes),
+        pairs(&[("emit-doubles", "killed")]),
+        "{notes:#}"
+    );
+    assert_eq!(cached(&notes), [json!(false)], "{notes:#}");
+    assert_eq!(records(), [(json!("complete"), Value::Null)]);
+    let served = run_of("emits");
+    assert_eq!(cached(&served), [json!(true)], "{served:#}");
+    assert_eq!(
+        projection_statuses(&served),
+        projection_statuses(&cold),
+        "{served:#}"
+    );
+}
+
 /// A definition whose `td` is declared `total` but is undefined at `-1` (`10 /Int 0`), and whose
 /// program `go(1)` emits its argument (the point channel `emits`, after each `emit`) and then
 /// evaluates `td` of it: the baseline ends at `val(5)` with `<out>` 1.
@@ -3619,7 +3723,10 @@ endmodule
 /// channel, so the program's stop set is empty), the request goes on, completes and finds the
 /// claim: a fact of the definition, which any step up to the difference may have used, so the
 /// kill's premise is false and the kill is withdrawn. The row says so (`withdrawn`,
-/// `withdrawn_kills`), and the run is excluded as one that contradicts a claim.
+/// `withdrawn_kills`), and the run is excluded as one that contradicts a claim. Step 4b: the
+/// withdrawal is a fact of the mutant and the program, so it is recorded; over one shared cache,
+/// in either order, the flow that lists `default` alone reads it too, and the cut `killed` record
+/// it contradicts is removed and never serves again.
 #[test]
 fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -3652,36 +3759,119 @@ fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
          replace = \"emit(I +Int 1) ~> calc(I -Int 2)\"\n",
     )
     .unwrap();
-    let run_of = |name: &str| {
-        run(
-            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+    // Step 4b: the two flows share one cache, in both orders. The withdrawal is recorded, and
+    // decides for the flow that lists `default` alone too: its request of `go` is then made
+    // complete, and the cut `killed` record the complete request contradicts never serves again.
+    for (order, cache) in [
+        (["default", "out"], "cache-a"),
+        (["out", "default"], "cache-b"),
+    ] {
+        let cache = dir.join(cache);
+        let _ = fs::remove_dir_all(&cache);
+        let run_of = |name: &str| {
+            run(
+                &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+                &MutationList::read(&list).unwrap(),
+                &RunOptions {
+                    cache: Some(cache.clone()),
+                    ..RunOptions::default()
+                },
+            )
+            .0
+        };
+        let withdrawn = |document: &Value| {
+            let row = &document["mutations"][0];
+            assert_eq!(
+                (&row["status"], &row["reason"]),
+                (&json!("unknown"), &json!("contradicted-claim")),
+                "{order:?}: {document:#}"
+            );
+            assert_eq!(row["executed"][0]["withdrawn"], true, "{document:#}");
+            assert_eq!(
+                document["withdrawn_kills"],
+                json!([{"mutation": "go-offset", "program": "go", "search": "row"}]),
+                "{order:?}: {document:#}"
+            );
+        };
+        if order[0] == "default" {
+            let cut = run_of("default");
+            assert_eq!(statuses(&cut), pairs(&[("go-offset", "killed")]), "{cut:#}");
+            assert_eq!(cut.get("withdrawn_kills"), None, "{cut:#}");
+            assert_eq!(
+                outcome_records_in(&cache.join("outcomes"))
+                    .iter()
+                    .map(|record| record["extent"].clone())
+                    .collect::<Vec<_>>(),
+                [json!("cut")]
+            );
+        }
+        let complete = run_of("out");
+        withdrawn(&complete);
+        assert_eq!(
+            kink_flow::report::withdrawn_lines(&complete),
+            [
+                "go-offset: the kill by go at its first difference is withdrawn: the run past it \
+                 found a contradicted claim of the definition (withdrawn_kills)"
+            ]
+        );
+        // The withdrawal is recorded, and the cut record of the same run is gone.
+        assert_eq!(
+            outcome_records_in(&cache.join("outcomes")),
+            Vec::<Value>::new(),
+            "{order:?}"
+        );
+        assert_eq!(
+            outcome_withdrawals(&cache.join("outcomes")),
+            ["go"],
+            "{order:?}"
+        );
+        // Both flows, again and in turn, read it.
+        for name in ["default", "out", "default"] {
+            withdrawn(&run_of(name));
+        }
+        let (verified, ok) = kink_flow::search::run_with(
+            &FlowManifest::read(&dir.join("FLOW-default.toml")).unwrap(),
             &MutationList::read(&list).unwrap(),
             &RunOptions {
-                cache: Some(dir.join(format!("cache-{name}"))),
+                cache: Some(cache.clone()),
                 ..RunOptions::default()
             },
-        )
-        .0
-    };
-    let cut = run_of("default");
-    assert_eq!(statuses(&cut), pairs(&[("go-offset", "killed")]), "{cut:#}");
-    assert_eq!(cut.get("withdrawn_kills"), None, "{cut:#}");
-    let complete = run_of("out");
-    let row = &complete["mutations"][0];
-    assert_ne!(row["status"], "killed", "{complete:#}");
-    assert_eq!(row["executed"][0]["withdrawn"], true, "{complete:#}");
-    assert_eq!(
-        complete["withdrawn_kills"],
-        json!([{"mutation": "go-offset", "program": "go", "search": "row"}]),
-        "{complete:#}"
-    );
-    assert_eq!(
-        kink_flow::report::withdrawn_lines(&complete),
-        [
-            "go-offset: the kill by go at its first difference is withdrawn: the run past it found \
-          a contradicted claim of the definition (withdrawn_kills)"
-        ]
-    );
+            kink_flow::search::RunMode::Verify,
+        );
+        assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+        assert!(ok, "{verified:#}");
+    }
+}
+
+/// The program ids of every withdrawal under the tier-1 directory `outcomes` (R2-1 step 4b).
+fn outcome_withdrawals(outcomes: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut stack = vec![outcomes.to_path_buf()];
+    while let Some(path) = stack.pop() {
+        for entry in fs::read_dir(&path).into_iter().flatten() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "json")
+            {
+                let file: Value =
+                    serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+                found.extend(
+                    file["withdrawn"]
+                        .as_object()
+                        .into_iter()
+                        .flatten()
+                        .map(|(_, withdrawal)| {
+                            withdrawal["program_id"].as_str().unwrap().to_owned()
+                        }),
+                );
+            }
+        }
+    }
+    found.sort();
+    found
 }
 
 /// Every outcome record under `dir`'s cache, in path and program order.

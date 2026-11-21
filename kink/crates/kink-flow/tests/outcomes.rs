@@ -510,6 +510,7 @@ fn an_outcome_written_under_another_identity_is_ignored() {
         },
         extent: kink_campaign::Extent::Complete,
         request: None,
+        stops: None,
     };
     let records = [(program.clone(), record)];
     let here = OutcomeStore::new(&cache, context.clone());
@@ -596,6 +597,7 @@ fn the_outcome_file_keeps_the_compiled_edit() {
                 },
                 extent: kink_campaign::Extent::Complete,
                 request: None,
+                stops: None,
             },
         )
     };
@@ -759,6 +761,7 @@ fn an_unknown_record_says_why_and_no_other_record_has_a_cause() {
         },
         extent: kink_campaign::Extent::Complete,
         request: None,
+        stops: None,
     };
     let unknown = record(
         CachedOutcome::Unknown,
@@ -1063,7 +1066,14 @@ fn forge_agreements(
             .to_owned();
         // A run that went to its end (R2-1: `complete`), so the record serves every request.
         let mut report = kink_flow::outcomes::OutcomeRecord::no_report();
-        kink_flow::outcomes::with_extent(&mut report, kink_campaign::Extent::Complete, None);
+        kink_flow::outcomes::with_extent(
+            &mut report,
+            &kink_flow::outcomes::RecordExtent {
+                extent: kink_campaign::Extent::Complete,
+                request: None,
+                stops: None,
+            },
+        );
         let sealed = record_sha256(
             &context,
             &identity,

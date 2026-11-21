@@ -211,7 +211,8 @@ use crate::{
         rule_texts,
     },
     outcomes::{
-        CachedOutcome, OutcomeRecord, OutcomeStore, RunPolls, cacheable, record_extent, slot_name,
+        CachedOutcome, OutcomeRecord, OutcomeStore, RunPolls, cacheable, key_program,
+        record_extent, slot_name,
     },
     projected::{self, Judge, ProjectionStatus, Verdict},
     reparse,
@@ -602,6 +603,10 @@ struct Search<'a, 's> {
     /// `complete`, so that the cold request is the complete one the record holds; `None` (every
     /// channel) for one whose record is `cut`. Empty otherwise.
     stop_override: BTreeMap<usize, Option<BTreeSet<String>>>,
+    /// The candidates whose complete request is known to be withdrawn for the mutation being
+    /// searched (R2-1 step 4b, [`Search::withdrawals`]): each is asked its complete request,
+    /// whatever its stop set, so a flow of any projections reads the withdrawal.
+    withdrawn: BTreeSet<usize>,
 }
 
 impl Search<'_, '_> {
@@ -762,6 +767,11 @@ impl Search<'_, '_> {
     /// Candidate `c`'s stop set ([`stop_sets`], or `run --verify`'s for the row it re-proves,
     /// [`Search::stop_override`]); `None` for every channel.
     fn stops_of(&self, c: usize) -> Option<&BTreeSet<String>> {
+        // R2-1 step 4b: a program with a known withdrawal is asked its complete request.
+        static EMPTY: BTreeSet<String> = BTreeSet::new();
+        if self.withdrawn.contains(&c) {
+            return Some(&EMPTY);
+        }
         match self.stop_override.get(&c) {
             Some(set) => set.as_ref(),
             None => self.stops.get(&c),
@@ -1037,42 +1047,89 @@ impl Search<'_, '_> {
         let (Some(store), Some(identity)) = (&self.tier1, identity) else {
             return (Vec::new(), None);
         };
-        let (stored, witness) = store.read_with_witness(identity);
+        let stored = store.stored(identity);
         // A row decided with no compile reads the compiled edit the file keeps; a live call
         // replaces it with its own ([`Search::set_witnesses`]).
         let removed_claims = row.get("removed_claims").unwrap_or(&Value::Null);
-        let witness = EditWitness::from_value(&witness, removed_claims);
+        let witness = EditWitness::from_value(&stored.witness, removed_claims);
         if let Some(witness) = &witness {
             self.insert_witnesses(row, order, witness);
         }
-        for (program, record) in &stored {
+        for (key, record) in &stored.records {
+            let program = key_program(key);
             if record.outcome == CachedOutcome::Killed
                 && !self
                     .candidates
                     .iter()
-                    .any(|c| c.digest.to_string() == *program)
+                    .any(|c| c.digest.to_string() == program)
             {
                 self.unusable(row, program, SOURCE_OUTCOME_CACHE);
             }
         }
+        let withdrawn = self.withdrawn_of(&stored, order);
         let records = order
             .iter()
+            .filter(|c| !withdrawn.contains(c))
             .filter_map(|&c| {
                 let candidate = &self.candidates[c];
-                let record = stored.get(&candidate.digest.to_string())?;
+                let program = candidate.digest.to_string();
                 // FB45-KINK: a record serves the program's bound of polls now: a cut run's at
                 // exactly the bound it was cut at, a run that ended at every bound it ends under
                 // (`outcomes::RunPolls::serves`).
-                // R2-1: a `complete` record serves every request; a `cut` one only a request
-                // whose stop set has every channel, since one with a narrower set goes on past
-                // the first difference, which the cut record does not hold.
-                (candidate.run_sha256 == Some(record.baseline_run_sha256.as_str())
-                    && record.polls.serves(self.poll_bound(candidate))
-                    && record.serves(self.stops.contains_key(&c)))
-                .then(|| (c, record.clone()))
+                // R2-1: a `complete` record serves every request; a `cut` one exactly the stop
+                // set it was made under (every channel where it names none), since a request
+                // under another set stops elsewhere or goes on. The most complete one decides.
+                // A program with a known withdrawal (above) is served by none.
+                let serving = stored
+                    .records
+                    .iter()
+                    .filter(|(key, record)| {
+                        key_program(key) == program
+                            && candidate.run_sha256 == Some(record.baseline_run_sha256.as_str())
+                            && record.polls.serves(self.poll_bound(candidate))
+                            && record.serves(self.stops.get(&c))
+                    })
+                    .map(|(_, record)| record)
+                    .collect::<Vec<_>>();
+                serving
+                    .iter()
+                    .find(|record| record.extent == kink_campaign::Extent::Complete)
+                    .or_else(|| serving.first())
+                    .map(|record| (c, (*record).clone()))
             })
             .collect();
         (records, witness)
+    }
+
+    /// The candidates of `order` with a known withdrawal in `stored` that holds for the
+    /// program's current baseline run and bound of polls (R2-1 step 4b, `outcomes`,
+    /// "Withdrawals"): the complete request of each found a contradicted claim past its first
+    /// difference, so no record of it serves, and every request of it is made complete
+    /// ([`Search::stops_of`]), as the most complete fact of the run decides.
+    fn withdrawn_of(&self, stored: &crate::outcomes::Stored, order: &[usize]) -> BTreeSet<usize> {
+        order
+            .iter()
+            .copied()
+            .filter(|&c| {
+                let candidate = &self.candidates[c];
+                stored
+                    .withdrawals
+                    .get(&candidate.digest.to_string())
+                    .is_some_and(|withdrawal| {
+                        withdrawal.holds(candidate.run_sha256, self.poll_bound(candidate))
+                    })
+            })
+            .collect()
+    }
+
+    /// The candidates of `order` with a known withdrawal for mutation `identity` (R2-1 step 4b,
+    /// [`Search::withdrawn_of`]): what [`Search::withdrawn`] holds while the mutation's calls
+    /// run.
+    fn withdrawals(&self, identity: Option<Sha256Digest>, order: &[usize]) -> BTreeSet<usize> {
+        match (&self.tier1, identity) {
+            (Some(store), Some(identity)) => self.withdrawn_of(&store.stored(identity), order),
+            _ => BTreeSet::new(),
+        }
     }
 
     /// Report, once per row, a killer that names a program of the corpus whose class is not
@@ -1387,30 +1444,39 @@ impl Search<'_, '_> {
     /// are written, the mutant ends records `ends` ([`crate::mutant_ends`]) of the programs those
     /// records name, so every ends record has an outcome record beside it; a failed write is the
     /// row's `cache_error`.
+    #[allow(clippy::too_many_arguments)]
     fn write_records(
         &mut self,
         identity: Option<Sha256Digest>,
         mutation: &Mutation,
         row: &mut Map<String, Value>,
         records: &[(String, OutcomeRecord)],
+        withdrawals: &[(String, crate::outcomes::Withdrawal)],
         ends: &[(String, MutantEnds)],
         witness: Option<&EditWitness>,
     ) {
         let (Some(store), Some(identity)) = (&self.tier1, identity) else {
             return;
         };
-        if records.is_empty() {
+        if records.is_empty() && withdrawals.is_empty() {
             return;
         }
-        match store.write(
+        let witness = witness.map_or(Value::Null, EditWitness::value);
+        let stored = match store.write_with(
             &self.store,
             identity,
-            &mutation.id,
-            &row["removed_claims"],
-            &witness.map_or(Value::Null, EditWitness::value),
-            records,
+            &crate::outcomes::Written {
+                mutation_id: &mutation.id,
+                removed_claims: &row["removed_claims"],
+                witness: &witness,
+                records,
+                withdrawals,
+            },
         ) {
-            Ok(written) => self.stats.records_written += written,
+            Ok(written) => {
+                self.stats.records_written += written.count;
+                written.stored
+            }
             Err(e) => {
                 row.insert(
                     "cache_error".into(),
@@ -1418,13 +1484,21 @@ impl Search<'_, '_> {
                 );
                 return;
             }
-        }
+        };
         let Some(end_store) = &self.ends else {
             return;
         };
+        // The ends of a record the file now holds and that serves regardless of a stop set: a
+        // record made under a narrower set (step 4b) reached ends that depend on the set, which
+        // the ends store's key does not name, and a program never reads them under that set.
         let ends = ends
             .iter()
-            .filter(|(program, _)| records.iter().any(|(recorded, _)| recorded == program))
+            .filter(|(program, _)| {
+                stored.contains(program)
+                    && records
+                        .iter()
+                        .any(|(recorded, record)| recorded == program && record.stops.is_none())
+            })
             .cloned()
             .collect::<Vec<_>>();
         if !ends.is_empty()
@@ -1467,7 +1541,7 @@ impl Search<'_, '_> {
                 let polls = RunPolls::of(notes?)?;
                 let c = self.position(&test.test_id)?;
                 let candidate = &self.candidates[c];
-                let (extent, request) = record_extent(notes?, self.stops_of(c).is_some())?;
+                let extent = record_extent(notes?, self.stops_of(c))?;
                 let cause = match outcome {
                     CachedOutcome::Unknown => Some(causes.get(&test.test_id)?.clone()),
                     CachedOutcome::Killed | CachedOutcome::Agree => None,
@@ -1501,8 +1575,35 @@ impl Search<'_, '_> {
                             .and_then(observation_verdict)
                             .map_or(Value::Null, observation_slot),
                         polls,
-                        extent,
-                        request,
+                        extent: extent.extent,
+                        request: extent.request,
+                        stops: extent.stops,
+                    },
+                ))
+            })
+            .collect()
+    }
+
+    /// The withdrawals a live call gives (R2-1 step 4b, `outcomes`, "Withdrawals"): one per test
+    /// whose complete request found a contradicted claim past its first difference, by program
+    /// digest, none when the call's plan carries a mutant-scope failure.
+    fn live_withdrawals(&self, run: &MutantRun) -> Vec<(String, crate::outcomes::Withdrawal)> {
+        if run.plan.mutant_failure.is_some() {
+            return Vec::new();
+        }
+        run.evidence
+            .iter()
+            .filter_map(|evidence| {
+                let (polls, claims) = crate::outcomes::withdrawal_of(&evidence.notes)?;
+                let candidate = &self.candidates[self.position(&evidence.test_id)?];
+                Some((
+                    candidate.digest.to_string(),
+                    crate::outcomes::Withdrawal {
+                        program_id: candidate.id.to_owned(),
+                        // Equal to the live baseline row's digest: the drift check passed.
+                        baseline_run_sha256: candidate.run_sha256?.to_owned(),
+                        polls,
+                        claims: specification_diagnostics_value(claims),
                     },
                 ))
             })
@@ -1983,6 +2084,7 @@ impl Search<'_, '_> {
         }
         self.set_grammar_inputs(cases, order);
         let runs = self.program_order();
+        self.withdrawn = self.withdrawals(identity, &runs);
         let (records, stored) = self.valid_records(identity, &runs, &mut Map::new());
         let search = stored.map(|witness| self.search_order(&runs, &witness));
         let error = self.project_row(
@@ -2841,6 +2943,7 @@ impl Search<'_, '_> {
                 false,
             ));
         }
+        self.withdrawn = self.withdrawals(identity, &order);
         let (records, stored) = self.valid_records(identity, &order, &mut row);
         let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref());
         // A memo's facts carry no generation (re-pin L1-4): they are used only when tier 1
@@ -3181,11 +3284,16 @@ impl Search<'_, '_> {
             .collect::<BTreeMap<_, _>>()
             .into_iter()
             .collect::<Vec<_>>();
+        let withdrawals = runs
+            .iter()
+            .flat_map(|(_, run, ..)| self.live_withdrawals(run))
+            .collect::<Vec<_>>();
         self.write_records(
             identity,
             mutation,
             &mut row,
             &records,
+            &withdrawals,
             &ends,
             witness.as_ref(),
         );
@@ -3355,11 +3463,13 @@ impl Search<'_, '_> {
             );
             let records = self.live_records(&live.mutant, &live.differences, &causes, &open);
             let ends = self.live_ends(&live.mutant);
+            let withdrawals = self.live_withdrawals(&live.mutant);
             self.write_records(
                 facts.identity,
                 mutation,
                 &mut row,
                 &records,
+                &withdrawals,
                 &ends,
                 witness.as_ref(),
             );
@@ -3484,7 +3594,11 @@ impl Search<'_, '_> {
             .map(|(c, record)| {
                 (
                     *c,
-                    (record.extent == kink_campaign::Extent::Complete).then(BTreeSet::new),
+                    if record.extent == kink_campaign::Extent::Complete {
+                        Some(BTreeSet::new())
+                    } else {
+                        record.stops.clone()
+                    },
                 )
             })
             .collect();
@@ -3793,10 +3907,8 @@ impl Search<'_, '_> {
             }
             // The extent and the request a record of it keeps (R2-1), so `--verify` re-derives
             // them too.
-            if let Some((extent, request)) =
-                notes.and_then(|notes| record_extent(notes, self.stops_of(c).is_some()))
-            {
-                crate::outcomes::with_extent(&mut report, extent, request.as_ref());
+            if let Some(extent) = notes.and_then(|notes| record_extent(notes, self.stops_of(c))) {
+                crate::outcomes::with_extent(&mut report, &extent);
             }
             live.insert(
                 c,
@@ -4581,11 +4693,13 @@ impl Search<'_, '_> {
             let opens = entry_opens(&call);
             let records = self.live_records(&call.mutant, &call.differences, &causes, &opens);
             let ends = self.live_ends(&call.mutant);
+            let withdrawals = self.live_withdrawals(&call.mutant);
             self.write_records(
                 input.identity,
                 mutation,
                 row.as_object_mut().expect("a row is an object"),
                 &records,
+                &withdrawals,
                 &ends,
                 call.witness.as_ref(),
             );
@@ -5949,6 +6063,7 @@ pub(crate) fn run_session(
         spelling: front.spelling,
         stops,
         stop_override: BTreeMap::new(),
+        withdrawn: BTreeSet::new(),
         projected: (mode == RunMode::Search)
             .then(|| {
                 // Each (mutation, projection)'s recorded killer (decision U2, per projection):
@@ -6614,6 +6729,7 @@ pub(crate) fn search_derived(
         // decided difference, as without projections.
         stops: BTreeMap::new(),
         stop_override: BTreeMap::new(),
+        withdrawn: BTreeSet::new(),
     };
     let mut rows = Vec::new();
     let mut stopped = None;
@@ -8212,6 +8328,7 @@ mod tests {
             },
             extent: kink_campaign::Extent::Complete,
             request: None,
+            stops: None,
         };
         let killed = |c| (c, record(CachedOutcome::Killed));
         let agree = |c| (c, record(CachedOutcome::Agree));

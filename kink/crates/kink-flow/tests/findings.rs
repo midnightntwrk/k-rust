@@ -627,6 +627,7 @@ mod kink_tier {
                 },
                 extent: kink_campaign::Extent::Complete,
                 request: None,
+                stops: None,
             };
             store
                 .write(
