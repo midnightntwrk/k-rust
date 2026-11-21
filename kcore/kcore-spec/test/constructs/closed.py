@@ -68,7 +68,9 @@ with the same detail, or its `evidence` quotes the item (`R (detail)`, or `coreO
 Exit 1 on an item no entry names, a text of FILE without its log, a log line of no known form, or a
 log whose items do not agree with the text's verdict in FILE (`unclean` or `no` with no item,
 `clean coreOK` with one). Prints the counts (texts, items by kind and reason, unaccounted,
-inertMismatch, coreOK failures) and each distinct item with its texts and its entries.
+inertMismatch, coreOK failures) and each distinct item with its texts and its entries, then a last
+line `closed corpus: ok: ...` or `closed corpus: N failing: ...` (the note of test/integration.sh's
+row corpus-closed).
 """
 import glob, os, re, sys, tomllib
 
@@ -393,6 +395,11 @@ def corpus():
         print(f"  FAILS: {b}")
     if len(fails) > 40:
         print(f"  ... and {len(fails) - 40} more")
+    # the verdict last, the line a run's table shows
+    nh = len({h for hs in found.values() for h in hs})
+    print(f"closed corpus: {'ok' if not fails else f'{len(fails)} failing'}: {len(want)} texts, {nh} with an item,"
+          f" {len(lines) - unmapped} of {len(lines)} distinct items mapped to an entry; unaccounted"
+          f" {nk('unaccounted')}, inertMismatch {nk('inertMismatch')}, coreOK failing {nk('coreOK')}")
     return 1 if fails else 0
 
 
