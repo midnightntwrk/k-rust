@@ -678,6 +678,84 @@ fn run_judges_acceptance_by_the_declared_ends() {
     }
 }
 
+/// Foldiboy round 2, R2-1: an `accepts` projection is decided past the search's first decided
+/// difference. The point channel `steps` records `<k>` after `trap` (and `halt`), so both
+/// mutations of the trap differ there first: `trap-halts` leaves `#halt` where the baseline
+/// leaves `#trap`, `trap-rests` `#rest`. The search kills both at that difference. An `accepts`
+/// projection reads the ends alone, so it empties the program's stop set and the mutant's request
+/// goes on to its end: `trap-halts` ends at `halt` with `n = 1` (finished) where the definition
+/// traps it (refused), killed under `accepts` by `trap`; `trap-rests` ends at the gap `rest`, and
+/// both sides reject the program, so it survives under `accepts`. `n`, an `end` projection that
+/// reads no channel, sees `n` unchanged: both survive. Before the request went on past the first
+/// difference, each was `unknown` under both projections. A second run reads every program from
+/// the stores and gives the same.
+#[test]
+fn run_judges_acceptance_past_the_first_difference() {
+    let package = Package::new(None, &[("halt", "[inputs]\nn = 0\n")]);
+    package.write(
+        "past/FLOW.toml",
+        &format!(
+            "[spec]\nkrs = {{ package = \"{PACKAGE}\", definition = \"main\" }}\n\n[budget]\n\
+             time_ms = 600000\n\n[[program]]\ncases = \"cases/*.toml\"\n\n\
+             [[observe.point]]\nname = \"steps\"\nafter = [\"crate::halt\", \"crate::trap\"]\n\
+             cells = [\"k\"]\nstutter = \"count\"\n\n\
+             [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n\n\
+             [[projection]]\nname = \"n\"\ncompare = [\"n\"]\n"
+        ),
+    );
+    package.write("past/cases/halt.toml", "[inputs]\nn = 0\n");
+    package.write("past/cases/trap.toml", "[inputs]\nn = 1\n");
+    let mutation = |id: &str, into: &str| {
+        format!(
+            "[[mutation]]\nid = \"{id}\"\nmisunderstanding = \"a trap is {into}\"\n\n  \
+             [[mutation.edit]]\n  rule = \"trap\"\n  find = \"=> # trap\"\n  replace = \
+             \"=> # {into}\"\n\n"
+        )
+    };
+    package.write(
+        "past/mutations/trap.toml",
+        &format!(
+            "{}{}",
+            mutation("trap-halts", "halt"),
+            mutation("trap-rests", "rest")
+        ),
+    );
+    let expected = json!({
+        "trap/trap-halts": [
+            {"name": "accepts", "status": "killed", "killer": "cases/trap.toml", "reason": null},
+            {"name": "n", "status": "survived", "killer": null, "reason": null},
+        ],
+        "trap/trap-rests": [
+            {"name": "accepts", "status": "survived", "killer": null, "reason": null},
+            {"name": "n", "status": "survived", "killer": null, "reason": null},
+        ],
+    });
+    for round in 0..2 {
+        let document = json_of(&package.kink("run", &["--corpus", "past"]));
+        assert_eq!(document["version"], 49, "{document:#}");
+        let rows = document["mutations"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"));
+        assert_eq!(rows.len(), 2, "{document:#}");
+        for row in rows {
+            let id = row["id"].as_str().unwrap();
+            assert_eq!(row["status"], "killed", "{row:#}");
+            assert_eq!(row["killer"], "cases/trap.toml", "{row:#}");
+            assert_eq!(row["projections"], expected[id], "{row:#}");
+            if round == 1 {
+                assert!(
+                    row["executed"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|entry| entry["cached"] == true),
+                    "{row:#}"
+                );
+            }
+        }
+    }
+}
+
 /// Under `[stop]` an end some path reached at the stop is accepted, a fact no slot of the search
 /// compares (projections PJ-11): the corpus stops before `halt`'s step, so the definition accepts
 /// `n = 0` at `#start`. `halt-narrowed` keeps `halt` from applying at `n = 0`, so the mutant is
