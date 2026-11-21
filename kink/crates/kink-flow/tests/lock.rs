@@ -805,12 +805,14 @@ mod kink_tier {
         let output = binary(&manifest, &["--lock", "kink.lock", "--locked"]);
         assert_eq!(output.status.code(), Some(i32::from(EXIT_NO)));
         let document: Value = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(document["version"], 47);
+        assert_eq!(document["version"], 48);
         assert_eq!(
             (&document["lock"]["status"], &document["lock"]["header"]),
             (&json!("stale"), &json!(true))
         );
         assert_eq!(document["lock"]["changes"], json!([]), "{document:#}");
+        // A header value moved (the solver build), so it is no difference of rendering alone.
+        assert_eq!(document["lock"]["rendering_only"], false, "{document:#}");
         let header_changes = &document["lock"]["header_changes"];
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(

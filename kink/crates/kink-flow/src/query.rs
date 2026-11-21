@@ -258,7 +258,11 @@ pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// (no row; an obligation is `open` when every other program answered a final `no`), and a
 /// claim naming it refuses the pattern list; a flow whose entries state no rejection writes the
 /// document it wrote, but for `version`.
-pub const QUERY_VERSION: u64 = 16;
+/// 17 (Foldiboy round 2, R2-2) since `--locked` that finds the whole section stale gives
+/// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
+/// values are written ("The corpus record"); every other document is version 16's but for its
+/// version.
+pub const QUERY_VERSION: u64 = 17;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";
 /// The record's format and what its answers mean: it changes whenever what counts as a hit or a

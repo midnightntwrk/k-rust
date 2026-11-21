@@ -1033,6 +1033,11 @@ impl Lock {
                 "undecided"
             };
             let mut locked = value(status, Some("locked"), header, changes);
+            // A whole section found stale says whether any value differs, or only how the
+            // values are written ([`Lock::rendering_only`]).
+            if status == "stale" && run.only.is_empty() {
+                locked["rendering_only"] = json!(self.rendering_only(&section));
+            }
             self.with_legacy(&mut locked, false);
             return (locked, true);
         }
@@ -1189,6 +1194,39 @@ impl Lock {
             return json!({"kind": ASSUMED_TOTALS, "line": line + offset});
         }
         json!({"kind": "text", "line": line + offset, "recorded": recorded, "now": now})
+    }
+
+    /// Whether the file's section holds every value `section`, the section the run would write,
+    /// holds, and the record's header every value a write gives, so that they differ only in how
+    /// those values are written: comments, spacing, key order, or the count rows derived from the
+    /// rows (a run section's `[[run.projection]]`, a compare section's `[[compare.view]]`,
+    /// `[[compare.snapshot]]` and `[[compare.metric]]`), which another build of kink may render
+    /// otherwise for the same rows. Two sections are compared as TOML values, with those count
+    /// rows left out: a count row is a function of the rows, so with equal rows the file's counts
+    /// are either the rendering's or missing, and no verdict, killer, horizon or header value
+    /// moved. False where the file has no section for the command or a side does not decode, and
+    /// where the rows are in another order (an order is what a run changes, `difference`).
+    fn rendering_only(&self, section: &str) -> bool {
+        let Some(old) = self.section.as_deref() else {
+            return false;
+        };
+        let kind = self.kind;
+        let values = |text: &str| {
+            let mut table = text.parse::<toml::Table>().ok()?;
+            if let Some(toml::Value::Table(inner)) = table.get_mut(kind.document()) {
+                inner.retain(|key, value| !(value.is_array() && count_rows(kind, key)));
+            }
+            Some(table)
+        };
+        let record = self.text.as_deref().is_some_and(|text| {
+            let file = split(text).0.parse::<toml::Table>().ok();
+            file.is_some()
+                && file
+                    == record_header(self.definition.as_deref())
+                        .parse::<toml::Table>()
+                        .ok()
+        });
+        record && values(old).is_some_and(|old| Some(old) == values(section))
     }
 
     /// Each key of the section's header whose value differs between the file and `section`, the
@@ -1425,6 +1463,16 @@ pub fn not_written(path: &Path, reason: &str) -> Value {
 /// `[[compare.verdict]]` rows): a function of the rows, so no header key.
 const COMPARE_COUNT_ROWS: [&str; 3] = ["view", "snapshot", "metric"];
 
+/// Whether `key`, an array of a section of `kind`, is its count rows, a function of its rows: a
+/// run section's counts per projection, a compare section's per view, snapshot and metric view.
+fn count_rows(kind: LockKind, key: &str) -> bool {
+    match kind {
+        LockKind::Run => key == crate::verdicts::PROJECTION_COUNTS_ROW,
+        LockKind::Compare => COMPARE_COUNT_ROWS.contains(&key),
+        LockKind::Coverage | LockKind::Query => false,
+    }
+}
+
 /// The header of a decoded section of `kind` (or of a lock before version 24, its whole file):
 /// each key outside its rows (`mutation`, `flip`), the `schema` and `document` of a lock before
 /// version 24, and, for a coverage section, its family tables (`rules`, ...; [`head`]) and an old
@@ -1447,12 +1495,9 @@ fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value>
                 || key == ASSUMED_TOTALS => {}
             // A run section's counts per projection are a function of its rows, whose changes
             // name them.
-            toml::Value::Array(_)
-                if kind == LockKind::Run && key == crate::verdicts::PROJECTION_COUNTS_ROW => {}
             // So are a compare section's counts per view, snapshot and metric view
             // (`[[compare.view]]`, `[[compare.snapshot]]`, `[[compare.metric]]`).
-            toml::Value::Array(_)
-                if kind == LockKind::Compare && COMPARE_COUNT_ROWS.contains(&key.as_str()) => {}
+            toml::Value::Array(_) if count_rows(kind, key) => {}
             toml::Value::Table(_)
                 if kind == LockKind::Coverage
                     && (crate::coverage::FAMILIES.contains(&key.as_str())
@@ -1859,6 +1904,14 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
         }
     }
     lines.extend(reordered);
+    if lock["rendering_only"] == true {
+        lines.push(format!(
+            "{path}: no verdict moved: the {section} section holds the values this run writes and \
+             differs only in how they are written (comments, spacing, or the counts derived from \
+             its rows, as another build of kink renders them); a run without --locked rewrites \
+             it"
+        ));
+    }
     lines
 }
 
@@ -2390,6 +2443,63 @@ identity_sha256 = "aa"
     /// wrote in its header, the `version` line, the line that names the protocol, now
     /// `protocols`, and the comments, which say what a verdict is, and in the per-view counts
     /// after its rows. Every verdict row is the bytes it was.
+    /// A compare section written by a build before its `[[compare.view]]` counts, with another
+    /// comment (Foldiboy round 2, R2-2): no verdict moved, so `--locked` finds it stale (the file
+    /// is not what this build writes, exit 1) and says it differs only in how its values are
+    /// written; a moved verdict, a changed digest or another order is no such difference.
+    #[test]
+    fn a_section_that_differs_only_in_its_rendering_says_no_verdict_moved() {
+        let recorded = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
+        let current = lock_text(&recorded).unwrap();
+        let counts = current.find("# Each [[compare.view]]").unwrap();
+        let first_comment = crate::verdicts::COMPARE_LEGEND[0];
+        let older = current[..counts]
+            .trim_end()
+            .replace(first_comment, "An older build's wording of what a row is.")
+            + "\n";
+        assert_ne!(older, current);
+        let store = Store::new("/nonexistent");
+        let settle = |text: &str, document: &Value| {
+            let (value, _) = decoded(text, LockKind::Compare).settle(&store, document, LOCKED);
+            let mut with_lock = document.clone();
+            with_lock["lock"] = value.clone();
+            (value, stale_lines(&with_lock))
+        };
+        let (value, lines) = settle(&older, &recorded);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        assert_eq!(value["changes"], json!([]), "{value:#}");
+        assert_eq!(value["rendering_only"], true, "{value:#}");
+        assert_eq!(
+            lines.last().map(String::as_str),
+            Some(
+                "kink.lock: no verdict moved: the [compare] section holds the values this run \
+                 writes and differs only in how they are written (comments, spacing, or the \
+                 counts derived from its rows, as another build of kink renders them); a run \
+                 without --locked rewrites it"
+            ),
+            "{lines:#?}"
+        );
+        // The current rendering is unchanged, and has no such member.
+        let (value, lines) = settle(&current, &recorded);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+        assert!(value.get("rendering_only").is_none(), "{value:#}");
+        assert!(lines.is_empty(), "{lines:#?}");
+        // A moved verdict is a value.
+        let moved = compare_document(vec![answered("p1", "n"), answered("p2", "acc")]);
+        let (value, lines) = settle(&older, &moved);
+        assert_eq!(value["rendering_only"], false, "{value:#}");
+        assert!(
+            lines.iter().all(|line| !line.contains("no verdict moved")),
+            "{lines:#?}"
+        );
+        // So is a digest no change names: the identity of the build that answered.
+        let other_build =
+            current.replacen("identity_sha256 = \"aa\"", "identity_sha256 = \"bb\"", 1);
+        let (value, _) = settle(&other_build, &recorded);
+        assert_eq!(value["status"], "stale", "{value:#}");
+        assert_eq!(value["rendering_only"], false, "{value:#}");
+    }
+
     #[test]
     fn a_first_protocol_compare_section_differs_from_version_28_in_its_header_only() {
         let document = compare_document(vec![answered("p1", "acc"), answered("p2", "acc")]);
