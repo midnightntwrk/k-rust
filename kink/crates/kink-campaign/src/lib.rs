@@ -29,11 +29,11 @@ pub use identity::{
 /// The side of a point's rule an element was read at ([`ValueElement::point`]).
 pub use kink_native::execution::StopSide;
 pub use observation::{
-    BaselineRecord, CYCLE_STATES, ChannelEnd, ChannelRecord, ChannelSets, ChannelValues, Closure,
-    Comparison, Element, Evaluated, Horizon, Log, OBSERVATION_VERSION, Observation,
-    ObservationEvaluator, ObservationFunctions, ObservationVerdict, Observe, ObserveFunctions,
-    Opened, Opening, Outside, PathRecord, PointClass, Position, PrefixChain, Stutter, ValueElement,
-    ValuesEnd,
+    BaselineRecord, CYCLE_STATES, ChannelDifference, ChannelEnd, ChannelOutcome, ChannelRecord,
+    ChannelSets, ChannelValues, Closure, Comparison, Element, Evaluated, Extent, Horizon, Log,
+    OBSERVATION_VERSION, Observation, ObservationEvaluator, ObservationFunctions,
+    ObservationVerdict, Observe, ObserveFunctions, Opened, Opening, Outside, PathRecord,
+    PointClass, Position, PrefixChain, Stutter, ValueElement, ValuesEnd,
 };
 mod manifest;
 mod oracle;
@@ -76,9 +76,9 @@ pub use runner::{
     AHEAD_PER_WORKER, AloneRun, BaselineRecording, BaselineSession, CallRecording, Campaign,
     CampaignOptions, CampaignRun, ClaimFreeMutant, CrossCause, CrossEnd, CrossRefusal, FirstTests,
     LeafCensus, MutantAdmission, MutantRefusal, MutantRun, MutantStage, MutantStarts,
-    ONE_SIDED_VERSION, ObservedDifference, OneSided, OracleDeclaration, Projection, RunNotes,
-    RunOptions, RunRecording, RunStop, STOP_VERSION, SideRun, StateProjection, Stop, Tally,
-    TestCase, TestEvidence, ValuesRefusal, WorkBudget, claim_free_mutant, mutant_compiles,
+    ONE_SIDED_VERSION, ObservedDifference, OneSided, OracleDeclaration, Outcome, Projection,
+    RunNotes, RunOptions, RunRecording, RunStop, STOP_VERSION, SideRun, StateProjection, Stop,
+    Tally, TestCase, TestEvidence, ValuesRefusal, WorkBudget, claim_free_mutant, mutant_compiles,
     observed_difference, observed_values, pattern_side, run_campaign, run_campaign_multi,
     run_campaign_multi_ordered, run_campaign_multi_started, run_campaign_multi_with,
     run_campaign_with, run_mutant_alone, slot_outcome, state_side, tally,

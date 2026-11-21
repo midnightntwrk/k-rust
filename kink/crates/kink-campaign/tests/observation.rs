@@ -2442,3 +2442,450 @@ mod values {
         });
     }
 }
+
+/// R2-1: a test's stop set (`Observe::with_test_stops`). A difference on a channel outside it
+/// latches at a mark and the request goes on; the run's own slots are judged at its first
+/// decided difference, as without a set, and what the request found past it is the outcome
+/// record (`RunNotes::outcome`). A trace holds cell handles, which compare by term node identity,
+/// so two runs' verdicts are compared by their printed form.
+mod latch {
+    use super::*;
+    use kink_campaign::{
+        ChannelOutcome, Closure, ExecutionFailureKind, Extent, Outcome, SideRun, Stop, StopOracle,
+        StopWhen,
+    };
+    use kink_native::execution::{StopArrival, StopCondition, StopDecision, StopRules};
+
+    /// `options` with each test of `ids` given the stop set `stops`.
+    fn stopping(options: RunOptions, ids: &[&str], stops: &[&str]) -> RunOptions {
+        let mut observe = options.observe;
+        for id in ids {
+            observe = observe.with_test_stops(id, stops.iter().map(|name| (*name).to_owned()));
+        }
+        RunOptions { observe, ..options }
+    }
+
+    fn printed<T: std::fmt::Debug>(value: &T) -> String {
+        format!("{value:?}")
+    }
+
+    /// The one mutant's outcome record of the one test.
+    fn outcome(run: &CampaignRun) -> &Outcome {
+        run.mutants[0].evidence[0]
+            .notes
+            .outcome
+            .as_deref()
+            .unwrap_or_else(|| panic!("no outcome record: {:?}", run.mutants[0].evidence[0]))
+    }
+
+    fn channel<'o>(outcome: &'o Outcome, name: &str) -> &'o ChannelOutcome {
+        outcome
+            .channels
+            .iter()
+            .find(|channel| channel.name == name)
+            .unwrap_or_else(|| panic!("no channel {name}: {outcome:?}"))
+    }
+
+    fn outcomes(run: &CampaignRun) -> &[OracleOutcome] {
+        match &run.mutants[0].plan.tests[0].run {
+            TestRun::Compared(outcomes) => outcomes,
+            other => panic!("not compared: {other:?}"),
+        }
+    }
+
+    /// The run under a stop set, `narrow`, is the run without one, `plain`, for everything the
+    /// campaign judges: the baseline, the plan, the report, the score and the observation
+    /// verdict (its position, element and cycle).
+    fn same_kill(plain: &CampaignRun, narrow: &CampaignRun) {
+        assert_eq!(printed(&narrow.baseline), printed(&plain.baseline));
+        assert_eq!(narrow.mutants[0].plan, plain.mutants[0].plan);
+        assert_eq!(narrow.mutants[0].report, plain.mutants[0].report);
+        assert_eq!(narrow.score, plain.score);
+        assert_eq!(printed(&verdict(narrow)), printed(&verdict(plain)));
+    }
+
+    /// The run of `generation` under `options`, and under them with the empty stop set for each
+    /// test of `ids`, which judge alike ([`same_kill`]).
+    fn both(
+        campaign: &Campaign<'_>,
+        generation: &CandidateGeneration<'_>,
+        options: RunOptions,
+        ids: &[&str],
+    ) -> (CampaignRun, CampaignRun) {
+        let plain = run(campaign, generation, options);
+        let narrow = run(campaign, generation, stopping(options, ids, &[]));
+        same_kill(&plain, &narrow);
+        (plain, narrow)
+    }
+
+    /// A kill at a mark is the kill the request without a stop set makes at the same point: on
+    /// every fixture of this file whose mutant differs at a point, the empty stop set (every
+    /// difference latches) gives the same verdict, killer and reason. Where the difference is at
+    /// a point the request goes on past it (a latch, its own evidence in the record, extent
+    /// complete); where it is read where the path ended or at a return, there is nothing to latch
+    /// and the request is the one without a set. A run that split with a leaf before the
+    /// difference does not latch (the third behaviour of `choice.k`, found after a path finished):
+    /// its request ends there, extent cut, as without a set.
+    #[test]
+    fn a_kill_at_a_mark_is_the_cut_kill() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let baseline = validator.baseline();
+            let console = [test("console")];
+            let long = campaign(&validator, &console, DEPTH);
+            let latched = |run: &CampaignRun| {
+                let outcome = outcome(run);
+                assert_eq!(outcome.extent, Extent::Complete, "{outcome:?}");
+                assert!(outcome.evidence.is_some(), "{outcome:?}");
+            };
+            let cut = |run: &CampaignRun| {
+                let outcome = outcome(run);
+                assert_eq!(outcome.extent, Extent::Cut, "{outcome:?}");
+                assert!(outcome.evidence.is_none(), "{outcome:?}");
+            };
+
+            // tick's count step 2: clock 1 of a prefix program.
+            let faster = replaced(baseline, TICK, "1", "2");
+            let collapsed = observe(vec![clock(Stutter::Collapse)], Vec::new());
+            let (plain, narrow) = both(&long, &faster, collapsed, &["console"]);
+            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(verdict(&plain).position, position("clock", 1, false));
+            cut(&plain);
+            latched(&narrow);
+
+            // tick's count step 0: clock 1 counted, out 0 by the log.
+            let idle = replaced(baseline, TICK, "1", "0");
+            let counted = observe(vec![clock(Stutter::Count)], Vec::new());
+            let (plain, narrow) = both(&long, &idle, counted, &["console"]);
+            assert_eq!(verdict(&plain).position, position("clock", 1, false));
+            latched(&narrow);
+            let logged = observe(vec![clock(Stutter::Collapse)], vec![out("clock")]);
+            let (plain, narrow) = both(&long, &idle, logged, &["console"]);
+            assert_eq!(verdict(&plain).position, position("out", 0, false));
+            latched(&narrow);
+
+            // tick's count step 2 then an undecided element: out 0 before the residue.
+            let emits = observe(vec![emitted()], vec![out("emitted")]);
+            let (plain, narrow) = both(&long, &faster, emits, &["console"]);
+            assert_eq!(verdict(&plain).position, position("out", 0, false));
+            latched(&narrow);
+
+            // Under a work budget with room for the request up to its difference only: the
+            // latched request goes on to the bound, and the kill at the mark stands.
+            let budget = RunOptions {
+                work: WorkBudget::Calibrated {
+                    factor: 0,
+                    floor: plain_polls(&long, &faster),
+                },
+                ..collapsed
+            };
+            let (plain, narrow) = both(&long, &faster, budget, &["console"]);
+            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+            assert!(!plain.mutants[0].evidence[0].notes.poll_bound);
+            let request = outcome(&narrow).evidence.as_ref().unwrap();
+            assert!(request.notes.poll_bound, "{request:?}");
+
+            // halt's bound 2: END read where the path ended, nothing to latch.
+            let early = replaced(baseline, HALT, "1000000", "2");
+            let (plain, narrow) = both(&long, &early, collapsed, &["console"]);
+            assert_eq!(verdict(&plain).position, position("clock", 3, true));
+            assert_eq!(outcome(&narrow).extent, Extent::Complete);
+            assert!(outcome(&narrow).evidence.is_none());
+
+            // idle's -1000 becomes 3: the difference at a return, nothing to latch.
+            let returns = replaced(baseline, IDLE, "-1000", "3");
+            let (plain, narrow) = both(&long, &returns, collapsed, &["console"]);
+            assert_eq!(verdict(&plain).cycle, Some((5, 6)));
+            assert_eq!(outcome(&plain).extent, Extent::Complete);
+            assert!(outcome(&narrow).evidence.is_none());
+
+            // jump's -1 becomes 1: a difference of prefix sets on a path of a run that split.
+            let branching = replaced(baseline, "CONSOLE.jump", "-1", "1");
+            let (plain, _) = both(&long, &branching, counted, &["console"]);
+            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+        });
+    }
+
+    /// The polls of the request without a stop set of `generation`'s mutant under `clock`: the
+    /// least work budget with room for it.
+    fn plain_polls(campaign: &Campaign<'_>, generation: &CandidateGeneration<'_>) -> u64 {
+        let plain = run(
+            campaign,
+            generation,
+            observe(vec![clock(Stutter::Collapse)], Vec::new()),
+        );
+        plain.mutants[0].evidence[0].notes.polls.unwrap()
+    }
+
+    /// extra's -1 becomes 0 on `choice.k`: the third path's item 3 is found where it finishes,
+    /// after another path finished, so a leaf of the run stands before the difference: the probe
+    /// does not latch there, under any stop set, and the request ends as without one.
+    #[test]
+    fn a_run_with_a_leaf_before_the_difference_does_not_latch() {
+        on_a_big_stack(|| {
+            let validator = NativeValidator::bind(
+                support::load_path(&Path::new(support::DIR).join("choice.k"), "CHOICE"),
+                CompileOptions::default(),
+            );
+            let tests = [several_paths_test(0)];
+            let campaign = Campaign {
+                module: "CHOICE",
+                ..campaign(&validator, &tests, 8)
+            };
+            let generation = replaced(validator.baseline(), "CHOICE.extra", "-1", "0");
+            let finished = observe(
+                vec![PointClass {
+                    name: "finished".into(),
+                    before: BTreeSet::new(),
+                    after: BTreeSet::from(["CHOICE.finish".to_owned()]),
+                    cells: Vec::new(),
+                    stutter: Stutter::Collapse,
+                }],
+                vec![out("finished")],
+            );
+            let (plain, narrow) = both(&campaign, &generation, finished, &["choice-0"]);
+            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(outcome(&narrow).extent, Extent::Cut);
+            assert!(outcome(&narrow).evidence.is_none());
+        });
+    }
+
+    /// The test of `choice.k` from `count` (`several_paths::test`).
+    fn several_paths_test(count: i64) -> TestCase {
+        let initial = support::initial_state(support::app("Lblrun", Vec::new()), "SortCmd");
+        let Pattern::Application { symbol, arguments } = &initial else {
+            unreachable!("a configuration is an application");
+        };
+        let cell = |name: &str, content: Pattern| {
+            support::app(&format!("Lbl'-LT-'{name}'-GT-'"), vec![content])
+        };
+        TestCase {
+            id: format!("choice-{count}"),
+            initial_state: Pattern::Application {
+                symbol: symbol.clone(),
+                arguments: vec![
+                    arguments[0].clone(),
+                    cell("n", support::int(count)),
+                    cell("out", support::app("Lbl'Stop'List", Vec::new())),
+                    arguments[1].clone(),
+                ],
+            },
+            oracles: vec![
+                OracleDeclaration::new(
+                    CrashPolicy::Reject,
+                    Projection::State(StateProjection::ExitStop {
+                        exit_code_cell: None,
+                    }),
+                )
+                .unwrap(),
+            ],
+        }
+    }
+
+    /// The point class `phases`: `<phase>` after each tick, counted.
+    fn phases() -> PointClass {
+        PointClass {
+            name: "phases".into(),
+            before: BTreeSet::new(),
+            after: BTreeSet::from([TICK.to_owned()]),
+            cells: vec!["phase".into()],
+            stutter: Stutter::Count,
+        }
+    }
+
+    /// tick's phase step 1 (the one beside `P`) becomes 0.
+    fn phase_held(baseline: &Baseline) -> CandidateGeneration<'_> {
+        let at = token(baseline, TICK, "1", Some("P"));
+        let patch = Patch::new(vec![Edit::ReplaceTerm {
+            expected: baseline.term(&at).unwrap().clone(),
+            at: at.clone(),
+            replacement: Term::Token {
+                token: "0".into(),
+                sort: Sort::new("Int"),
+            },
+        }])
+        .unwrap();
+        generation(baseline, TICK, (at, patch))
+    }
+
+    /// From 999999 the baseline ticks twice (phases 1 and 2) and halts. With tick's phase step 0
+    /// the mutant's phases are 0 and 0: it differs at `phases` 0. Without a stop set its request
+    /// ends there: the record is cut, its end slot unknown, `phases` killed at the request's leaf
+    /// and `clock` open. With the stop set `clock` the request goes on past the latch: the mutant
+    /// ticks twice at the same counts and halts with phase 0, so its end differs from the
+    /// baseline's, its clock agrees to its end (2 elements, closed by END), and `phases` keeps its
+    /// first difference at mark 0 and closes by END after 2 elements. The run's own slots are the
+    /// cut request's either way.
+    #[test]
+    fn a_latched_request_goes_on_to_its_end() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let tests = [test_from("t", 999_999, CrashPolicy::Reject)];
+            let campaign = campaign(&validator, &tests, DEPTH);
+            let generation = phase_held(validator.baseline());
+            let options = observe(vec![clock(Stutter::Collapse), phases()], Vec::new());
+            let plain = run(&campaign, &generation, options);
+            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(verdict(&plain).position, position("phases", 0, false));
+            assert_eq!(
+                outcomes(&plain),
+                [OracleOutcome::Unknown, OracleOutcome::Distinguish]
+            );
+            let cut = outcome(&plain);
+            assert_eq!(cut.extent, Extent::Cut);
+            assert_eq!(cut.outcomes, [OracleOutcome::Unknown]);
+            assert_eq!(
+                channel(cut, "clock").verdict.outcome,
+                OracleOutcome::Unknown
+            );
+            assert_eq!(channel(cut, "clock").count, Some((1, None)));
+            let held = channel(cut, "phases");
+            assert_eq!(held.verdict.outcome, OracleOutcome::Distinguish);
+            assert_eq!(
+                held.difference.map(|at| (at.index, at.mark)),
+                Some((0, None))
+            );
+
+            let narrow = run(
+                &campaign,
+                &generation,
+                stopping(options, &["t"], &["clock"]),
+            );
+            same_kill(&plain, &narrow);
+            let complete = outcome(&narrow);
+            assert_eq!(complete.extent, Extent::Complete);
+            assert!(!complete.diverged);
+            assert_eq!(complete.outcomes, [OracleOutcome::Distinguish]);
+            let request = complete.evidence.as_ref().unwrap();
+            assert_eq!(request.ends.len(), 1);
+            assert!(matches!(request.run, SideRun::Sides { .. }));
+            let clock = channel(complete, "clock");
+            assert_eq!(clock.verdict.outcome, OracleOutcome::Agree, "{clock:?}");
+            assert!(clock.verdict.horizon.is_empty());
+            assert_eq!(clock.count, Some((2, Some(Closure::End))));
+            assert_eq!(clock.difference, None);
+            let held = channel(complete, "phases");
+            assert_eq!(held.verdict.position, position("phases", 0, false));
+            assert_eq!(
+                held.difference.map(|at| (at.index, at.mark)),
+                Some((0, Some(0)))
+            );
+            assert_eq!(held.count, Some((2, Some(Closure::End))));
+        });
+    }
+
+    const TOP: &str = "Lbl'-LT-'generatedTop'-GT-'";
+    const PHASE: &str = "Lbl'-LT-'phase'-GT-'";
+
+    /// A stop condition at each arrival at `stall`: not a stop event where the phase is 0, refused
+    /// everywhere else.
+    struct FirstStallOnly;
+
+    impl StopOracle for FirstStallOnly {
+        fn cells(&self) -> &[Vec<String>] {
+            &[]
+        }
+
+        fn with_condition(
+            &self,
+            body: &mut dyn FnMut(&mut dyn StopCondition),
+        ) -> Result<(), String> {
+            // The arrival's `<phase>` cell, `<phase> 0 </phase>` at the first stall.
+            let mut condition = |arrival: &StopArrival<'_>| match &arrival.cell(&[TOP, PHASE]) {
+                Some(Pattern::Application { arguments, .. })
+                    if matches!(
+                        arguments.as_slice(),
+                        [Pattern::DomainValue { value, .. }]
+                            if value.as_utf8().is_ok_and(|phase| phase == "0")
+                    ) =>
+                {
+                    StopDecision::Fails
+                }
+                _ => StopDecision::Refused("past the first stall".to_owned()),
+            };
+            body(&mut condition);
+            Ok(())
+        }
+    }
+
+    /// From 1000001 the baseline halts at once; with halt's bound 1000001 the mutant stalls
+    /// forever, its first stall's content distinguished from the baseline's END. With the stop
+    /// set `clock` the difference latches and the request goes on, so whatever ends it after the
+    /// mark leaves the kill at the mark the request without a set makes (status, killer, verdict),
+    /// and only the record says how the request ended:
+    /// - a work budget: the request is poll-bound, its end slot unknown;
+    /// - the clock: the request timed out;
+    /// - a stop condition refused at the second stall: the request failed (`stop-condition`).
+    #[test]
+    fn a_latched_kill_holds_whatever_ends_the_request() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let tests = [test_from("t", 1_000_001, CrashPolicy::Reject)];
+            let generation = replaced(validator.baseline(), HALT, "1000000", "1000001");
+            let points = || observe(vec![clock(Stutter::Collapse), stalled()], Vec::new());
+            let check = |campaign: &Campaign<'_>, options: RunOptions| {
+                let plain = run(campaign, &generation, options);
+                assert_eq!(
+                    plain.mutants[0].report.status,
+                    MutantStatus::Killed,
+                    "{:?}",
+                    plain.mutants[0]
+                );
+                assert_eq!(verdict(&plain).position, position("stalled", 0, false));
+                let narrow = run(campaign, &generation, stopping(options, &["t"], &["clock"]));
+                same_kill(&plain, &narrow);
+                let complete = outcome(&narrow).clone();
+                let stalled = channel(&complete, "stalled");
+                assert_eq!(stalled.verdict.outcome, OracleOutcome::Distinguish);
+                assert_eq!(stalled.difference.map(|at| at.mark), Some(Some(0)));
+                complete
+            };
+
+            let bounded = campaign(&validator, &tests, 10_000);
+            let budget = RunOptions {
+                work: WorkBudget::Calibrated {
+                    factor: 1,
+                    floor: 200,
+                },
+                ..points()
+            };
+            let complete = check(&bounded, budget);
+            let request = complete.evidence.as_ref().unwrap();
+            assert!(request.notes.poll_bound, "{request:?}");
+            assert_eq!(complete.outcomes, [OracleOutcome::Unknown]);
+            assert!(!complete.diverged);
+
+            let mut clocked = campaign(&validator, &tests, u64::MAX);
+            clocked.budget.time = Duration::from_secs(2);
+            let complete = check(&clocked, points());
+            let request = complete.evidence.as_ref().unwrap();
+            assert_eq!(
+                request.run,
+                SideRun::Failed(ExecutionFailureKind::TimeLimit),
+                "{request:?}"
+            );
+            assert_eq!(complete.outcomes, Vec::<OracleOutcome>::new());
+
+            let stop = Stop::new(
+                StopRules {
+                    before: vec![STALL.to_owned()],
+                    after: Vec::new(),
+                },
+                std::num::NonZeroU64::MIN,
+            )
+            .unwrap()
+            .with_when(StopWhen::new(
+                serde_json::json!({"condition": "first stall only"}),
+                std::sync::Arc::new(FirstStallOnly),
+            ));
+            let conditioned = RunOptions { stop, ..points() };
+            let complete = check(&bounded, conditioned);
+            let request = complete.evidence.as_ref().unwrap();
+            assert_eq!(
+                request.run,
+                SideRun::Failed(ExecutionFailureKind::StopCondition),
+                "{request:?}"
+            );
+        });
+    }
+}

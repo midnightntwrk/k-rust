@@ -226,6 +226,48 @@
 //! A difference of prefix sets names the side whose prefix the other lacks
 //! ([`Position::outside`]); no capture run re-derives it, since no one baseline path holds it.
 //!
+//! # Stop sets and latches
+//!
+//! Every decided difference kills by the slot, so the run's own slots are decided at the first
+//! one, and a mutant's request ends there. A judgement that reads less than the run's slots (a
+//! caller's projection of some channels, of the run's ends, or a count of one channel) is not
+//! decided by a difference on a channel it does not read: only the run past that difference can
+//! decide it. A test may therefore carry a *stop set* ([`Observe::with_test_stops`]), the channels
+//! whose decided difference may end a mutant's request of it; a test without one has every
+//! channel, and its requests are the ones without a set, answer for answer.
+//!
+//! Under a set, a mutant's probe reads every channel a point selects. Where the channels that
+//! differ there for the first time are all outside the set, it answers `Latch` (k-rust-backend
+//! `rewrite::probe`, "Marks"): the path goes on as without an answer, and k-rust records a *mark*
+//! of the point, the leaf a `Differs` answer would have made there, with the run's facts as they
+//! stood at the point. Each such channel keeps its difference and the mark, and goes on being
+//! compared and counted; a later difference on it decides nothing new. A difference on a channel
+//! of the set ends the request as without a set. A return of the path ends it for every set (the
+//! path repeats its steps forever, and no channel changes on a later pass), so nothing is latched
+//! there: every channel is closed by the return and keeps its new difference at the request's
+//! leaf.
+//!
+//! A kill at a mark rests on what a kill at the leaf of the `Differs` request ending at the same
+//! point rests on: the mark's leaf is that leaf (k-rust builds it by the same code, halt aside,
+//! [`LeafFacts::of`] reads it alike), the run's facts of a step are those up to the point, and the
+//! definition's facts are those known when the request ended (kink-native
+//! `MarkedExecution::facts_at`: the whole run's contradicted claims where it completed, which a
+//! claim found after the point then withdraws the kill by, and those seen up to the point where it
+//! failed). Those facts are of a prefix of the mutant's path, so nothing the request meets after
+//! the point (a bound, the clock, a crash, a failure) revokes them. The leaves the run made before
+//! the point are facts of that prefix too; the request's result cannot show them, since a
+//! state-set result folds a later leaf's diagnostics into an earlier equal one, so the probe
+//! latches only where the run has made no leaf yet and the point is not asked inside an expansion
+//! whose split is not told (a terminal rule's point), and answers `Differs` elsewhere. A run that
+//! never split has made no leaf before any point.
+//!
+//! The run's own slots are judged at its first mark, on that mark's facts and with the sides its
+//! one bridged path gives, as the request without a set is: their verdict, killer and reason never
+//! depend on the set. What the request found past the mark (its ends, end slots and channels)
+//! goes only into the outcome record a reader judges narrower observations on
+//! ([`crate::Outcome`]): each channel judged alone, a latched channel on its own mark's facts
+//! ([`judge_channels`]).
+//!
 //! # The slot
 //!
 //! A test of a campaign with a declaration has one slot more, after its end slots
@@ -357,6 +399,9 @@ pub(crate) struct Declaration {
     /// The front end's functions of an observer, which give every content, filter and log
     /// element ([`Observe::with_functions`]); `None` for kink's own identity contents.
     functions: Option<ObserveFunctions>,
+    /// Per test, by its id, the channels whose decided difference may end a mutant's request of
+    /// it ([`Observe::with_test_stops`]); a test it does not name has every channel.
+    test_stops: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// The number of states a run with a declaration keeps, reached since its channels last changed,
@@ -418,6 +463,7 @@ impl Observe {
             logs,
             cycle_states: CYCLE_STATES,
             functions: None,
+            test_stops: BTreeMap::new(),
         }))
     }
 
@@ -445,6 +491,62 @@ impl Observe {
                 functions: Some(functions),
                 ..declaration.clone()
             }),
+        }
+    }
+
+    /// This declaration, a mutant's request of the test `test_id` (its id in the campaign's
+    /// tests) ended only by a decided difference on one of `channels`, named as the
+    /// declaration's channels (the test's *stop set*); [`Self::NONE`] stays as it is.
+    ///
+    /// The set is the caller's: a difference on a channel outside it leaves some judgement of
+    /// the program open (a projection that does not read that channel, or reads the run's ends),
+    /// which only the mutant's run past the difference can decide. Such a difference is latched
+    /// (module documentation, "Stop sets and latches"): the request goes on, to its paths' ends, a
+    /// return, its bounds or its clock, and the run's evidence holds what it found
+    /// ([`crate::RunNotes::outcome`]). The run's own slots, plan and report never depend on the
+    /// set: they are judged at the first decided difference, as the request without a set ends
+    /// there. A test the declaration names no set for has every channel, and its requests are the
+    /// ones without a set, call for call. A name that is no channel of the declaration is no
+    /// channel any difference is found on.
+    #[must_use]
+    pub fn with_test_stops(
+        self,
+        test_id: &str,
+        channels: impl IntoIterator<Item = String>,
+    ) -> Self {
+        match self.0 {
+            None => self,
+            Some(declaration) => {
+                let mut declaration = declaration.clone();
+                declaration
+                    .test_stops
+                    .insert(test_id.to_owned(), channels.into_iter().collect());
+                Self::interned(declaration)
+            }
+        }
+    }
+
+    /// The stop set of the test `test_id` ([`Self::with_test_stops`]); `None` where the
+    /// declaration names no set for it (every channel), and for [`Self::NONE`].
+    #[must_use]
+    pub fn test_stops(self, test_id: &str) -> Option<&'static BTreeSet<String>> {
+        self.0
+            .and_then(|declaration| declaration.test_stops.get(test_id))
+    }
+
+    /// This declaration without any test's stop set ([`Self::with_test_stops`]): what a
+    /// baseline's run observes (no baseline run reads a stop set), and what a store of baseline
+    /// runs keys them by.
+    #[must_use]
+    pub fn without_test_stops(self) -> Self {
+        match self.0 {
+            Some(declaration) if !declaration.test_stops.is_empty() => {
+                Self::interned(Declaration {
+                    test_stops: BTreeMap::new(),
+                    ..declaration.clone()
+                })
+            }
+            _ => self,
         }
     }
 
@@ -518,7 +620,9 @@ impl Observe {
     /// `functions`, the identity of the front end's functions ([`ObserveFunctions::identity`]),
     /// where it has them; `None` for [`Self::NONE`]. A declaration without functions has the value
     /// it had before functions existed. Every field is destructured, so a new one does not
-    /// compile until it is recorded here.
+    /// compile until it is recorded here. The tests' stop sets ([`Self::with_test_stops`]) are
+    /// not recorded: no slot, plan or report of a test depends on them, and what a request under
+    /// one found past its first difference names its own extent ([`crate::Extent`]).
     #[must_use]
     pub fn value(self) -> Option<Value> {
         let Declaration {
@@ -526,6 +630,7 @@ impl Observe {
             logs,
             cycle_states,
             functions,
+            test_stops: _,
         } = self.0?;
         let points = points
             .iter()
@@ -930,6 +1035,11 @@ pub(crate) struct Resolved {
 }
 
 impl Resolved {
+    /// Each channel's name, in declaration order (the point classes, then the logs).
+    pub(crate) fn names(&self) -> &[String] {
+        &self.names
+    }
+
     /// Every cell the declaration reads, as its path of KORE cell symbols from the top cell down.
     pub(crate) fn cells(&self) -> &[Vec<String>] {
         &self.cells
@@ -1700,10 +1810,60 @@ pub struct Comparison {
     pub(crate) leaf: Option<LeafFacts>,
     /// The facts of every leaf of the run ([`LeafFacts::every`]).
     pub(crate) every: LeafFacts,
+    /// Each mark of the request, in order (module documentation, "Stop sets and latches"): the
+    /// facts of the leaf a `Differs` answer would have made at its point, and whether the run
+    /// gave sides up to it. Empty where the probe latched nothing, which is every request of a
+    /// test without a stop set.
+    pub(crate) marks: Vec<Marked>,
     pub verdict: Option<ObservationVerdict>,
 }
 
+/// What a kill at a mark rests on ([`Comparison::marks`]): the facts of the mark's leaf
+/// ([`LeafFacts::of`], read as the leaf a `Differs` answer would have made at its point is read),
+/// and whether the run gave sides up to the point (no exclusion on the facts known at the point,
+/// a decider and a bridge that read the mark).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Marked {
+    pub(crate) facts: LeafFacts,
+    pub(crate) sides: bool,
+}
+
 impl Comparison {
+    /// Whether the request proved that the run has no end: it never split, and its one path
+    /// returned to an earlier state of itself (module documentation, "Cycles") at a settled
+    /// leaf, the request's only one, which makes every state and step of the path up to the
+    /// return real and decided. Each state up to the return left one successor and no leaf (a
+    /// state that left anything else split the path), and from the return on the path repeats
+    /// those steps forever, so every instance of the initial state follows the path and none
+    /// ends: the run's set of ends is empty. Only a mutant's probe heeds a return, so only a
+    /// mutant's comparison has one. The caller also needs the run to have given sides.
+    pub(crate) fn cycle_proven(&self) -> bool {
+        self.trace.paths.is_none()
+            && self.trace.cycled.is_some()
+            && self.leaf.is_some_and(LeafFacts::settled)
+    }
+
+    /// [`Self::cycle_proven`], as the run's own slots read it: only where the probe latched
+    /// nothing. With a mark, the run is judged at its first decided difference, before the
+    /// request went on to any return (module documentation, "Stop sets and latches").
+    pub(crate) fn diverged(&self) -> bool {
+        self.marks.is_empty() && self.cycle_proven()
+    }
+
+    /// How far the request went: [`Extent::Cut`] where an answer of its probe ended it at a
+    /// decided difference at a point, [`Extent::Complete`] otherwise.
+    #[must_use]
+    pub fn extent(&self) -> Extent {
+        let cut = |trace: &Trace| {
+            matches!(trace.answer, Some(Answer::Differs { .. })) && trace.cycled.is_none()
+        };
+        let any = match &self.trace.paths {
+            None => cut(&self.trace),
+            Some(paths) => paths.paths.iter().any(|(path, _)| cut(path)),
+        };
+        if any { Extent::Cut } else { Extent::Complete }
+    }
+
     /// The comparison of a mutant's run decided to have no start
     /// (the runner's `no_start`: its initial configuration has no instance).
     /// The run reaches no configuration,
@@ -1736,6 +1896,33 @@ impl Comparison {
         };
         self.leaf = Some(settled);
         self.every = settled;
+        self.marks.clear();
+    }
+}
+
+/// How far a mutant's request of a test went ([`Comparison::extent`],
+/// [`crate::Outcome::extent`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum Extent {
+    /// A decided difference on a channel of the test's stop set (every channel, without one)
+    /// ended the request at a point: nothing past that point was run, so the request tells
+    /// nothing of the run's ends, nor of how a channel goes on past it.
+    Cut,
+    /// No difference ended the request: it went as far as its paths, a return, its bounds, its
+    /// clock or a failure let it, a difference outside the stop set latched on the way. What
+    /// it tells of the run's ends and channels is all the request can tell; whether that
+    /// decides anything is the request's own evidence's to say.
+    Complete,
+}
+
+impl Extent {
+    /// The record name: `"cut"` or `"complete"`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Cut => "cut",
+            Self::Complete => "complete",
+        }
     }
 }
 
@@ -1778,6 +1965,24 @@ pub(crate) struct ChannelTrace {
     /// The chain of the prefix of the first elements ([`chain_next`]), and their number, as far
     /// as it was folded: compare mode against prefix sets folds it as elements come.
     chain: Option<([u8; 32], usize)>,
+    /// On a mutant, the channel's first difference with the baseline, as the probe found it
+    /// (module documentation, "Stop sets and latches"); `None` until there is one.
+    differs: Option<Latched>,
+}
+
+/// A channel's first difference on a mutant's path ([`ChannelTrace::differs`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Latched {
+    /// The index of the difference.
+    index: usize,
+    /// Whether it was read where the path ended (a log item the last step appended).
+    at_end: bool,
+    /// The mark the probe latched it at; `None` where it is at the request's own leaf (the
+    /// difference that ended the request, or one read at a return) or where the path ended.
+    mark: Option<usize>,
+    /// Whether the channel was compared by prefix sets when it was found (module
+    /// documentation, "Several paths"): a difference of prefix sets, the mutant's prefix outside.
+    by_sets: bool,
 }
 
 impl ChannelTrace {
@@ -1959,6 +2164,11 @@ pub(crate) struct Trace {
     /// Where the run split into several paths, each path's trace (module documentation, "Several
     /// paths"); the other fields then describe no path.
     paths: Option<Box<Paths>>,
+    /// On the trace a mutant's request finished with, each mark of the request in order: the
+    /// first channel (in declaration order) latched at it, the latch, and the mutant's element
+    /// there where it is the first difference of its path. Kept apart from the paths' traces,
+    /// which a path that vanishes or merges after its mark takes with it.
+    latched: Vec<(usize, Latched, Option<Box<Element>>)>,
 }
 
 /// The probe of one result run: records the baseline's channels, or compares a mutant's with the
@@ -1998,6 +2208,16 @@ pub(crate) struct ObservationProbe<'a> {
     /// A value run's values ([`Self::with_values`]): what a capture run keeps of one element,
     /// kept of every element of the channels asked for.
     values: Option<Values>,
+    /// On a mutant under a stop set ([`Self::with_stops`]), whether each channel is in it; `None`
+    /// for every channel, the probe of a request without a set.
+    stops: Option<Vec<bool>>,
+    /// The `Latch` answers given so far: the index of the next mark.
+    latches: usize,
+    /// The leaves the run has made so far: those the probe was told of ([`Probe::ended`]) and
+    /// those its own `Done` answers made.
+    leaves: usize,
+    /// Each mark made so far ([`Trace::latched`]).
+    latched: Vec<(usize, Latched, Option<Box<Element>>)>,
 }
 
 static NO_SOLVER: NoSolver = NoSolver;
@@ -2058,7 +2278,43 @@ impl<'a> ObservationProbe<'a> {
             capture: None,
             captured: None,
             values: None,
+            stops: None,
+            latches: 0,
+            leaves: 0,
+            latched: Vec::new(),
         }
+    }
+
+    /// The probe of a mutant's request under the stop set `stops`, by channel whether it is in
+    /// the set ([`Observe::with_test_stops`]; module documentation, "Stop sets and latches");
+    /// `None` keeps every channel, the probe of a request without a set, which answers as
+    /// [`Self::new`]'s.
+    pub(crate) fn with_stops(mut self, stops: Option<Vec<bool>>) -> Self {
+        self.stops = stops.filter(|_| self.against.is_some());
+        self
+    }
+
+    /// Whether a difference found at a point of `path`, on channels none of which is in the
+    /// stop set, may latch: the run has made no leaf yet, and the point is not asked inside the
+    /// expansion of a state whose split the run has not told yet (a terminal rule's point, asked
+    /// on a path forked for it while the state it leaves is still live). A kill at the mark then
+    /// rests on the mark's leaf and the facts known at the point alone, which is what the
+    /// request a `Differs` answer would end there holds: no other leaf stands beside it.
+    /// Elsewhere the probe answers `Differs`, ending the request as without a set.
+    fn may_latch(&self, path: ProbePath) -> bool {
+        self.leaves == 0
+            && !self
+                .parents
+                .get(&path)
+                .is_some_and(|parent| self.live.contains_key(parent))
+    }
+
+    /// Whether `channel` ends the request at a decided difference: every channel without a stop
+    /// set, else those in it.
+    fn stops_at(&self, channel: usize) -> bool {
+        self.stops
+            .as_ref()
+            .is_none_or(|stops| stops.get(channel).copied().unwrap_or(false))
     }
 
     /// Answer `ask` about the path `path`, on its trace ([`Self::trace`]): the trace is taken from
@@ -2273,16 +2529,19 @@ impl<'a> ObservationProbe<'a> {
     /// otherwise every path's ([`Paths`]), each ended path with how it ended and each path the
     /// run left unexplored open there.
     pub(crate) fn finish(mut self) -> Trace {
+        let latched = std::mem::take(&mut self.latched);
         if !self.several {
             // One path, possibly renamed: the trace of the path that ended, or is still live,
             // or else the one the run left with no path on.
-            return self
+            let mut trace = self
                 .ended
                 .pop()
                 .map(|(trace, _)| trace)
                 .or_else(|| self.live.into_values().next())
                 .or(self.vanished)
                 .unwrap_or_default();
+            trace.latched = latched;
+            return trace;
         }
         let mut paths = std::mem::take(&mut self.ended);
         // Every path on the way to a leaf of the run: the paths the probe was told ended, those
@@ -2333,6 +2592,7 @@ impl<'a> ObservationProbe<'a> {
         Trace {
             refusal,
             paths: Some(Box::new(Paths { paths })),
+            latched,
             ..Trace::default()
         }
     }
@@ -2514,6 +2774,9 @@ impl<'a> ObservationProbe<'a> {
             all.into_iter().skip(read).collect()
         };
         self.trace.channels[channel].handle = handle;
+        // Under a stop set every item is read, the channel being counted past its difference,
+        // and the first difference among them is given.
+        let mut first = None;
         'items: for item in new {
             if let Some(key) = self.item_key(&item)
                 && self.against.is_none()
@@ -2524,11 +2787,16 @@ impl<'a> ObservationProbe<'a> {
             for (position, element) in self.item_elements(channel, &item).into_iter().enumerate() {
                 let before = self.trace.channels[channel].elements.len();
                 if let Some(index) = self.take(channel, element) {
-                    if self.trace.differing.is_none() {
+                    if self.trace.differing.is_none()
+                        && self.trace.channels[channel].differs.is_none()
+                    {
                         let value = self.item_value(channel, &item, position);
                         self.trace.differing = Some(Box::new(value));
                     }
-                    return Some(index);
+                    if self.stops.is_none() {
+                        return Some(index);
+                    }
+                    first.get_or_insert(index);
                 }
                 self.capture_taken(channel, before, state.depth(), |probe| {
                     probe.item_value(channel, &item, position)
@@ -2541,7 +2809,7 @@ impl<'a> ObservationProbe<'a> {
                 }
             }
         }
-        None
+        first
     }
 
     /// The log `channel`'s cell did not only grow by appending (`why`). On a mutant the channel
@@ -2595,8 +2863,17 @@ impl<'a> ObservationProbe<'a> {
     }
 
     /// [`Self::observe_here`], once a value run knows the point it is asked at.
+    ///
+    /// Without a stop set the request ends at the first channel, in declaration order, that
+    /// differs here. Under one, every channel the point selects is read, and the channels that
+    /// differ here for the first time are kept on the trace (module documentation, "Stop sets
+    /// and latches"): the request ends where one of them is in the set or may not latch
+    /// ([`Self::may_latch`]), its answer the first of them as without a set; otherwise each is
+    /// latched at the mark this answer makes, and the path goes on.
     fn observe_point(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
         let (rule, side) = (point.rule().to_owned(), point.side());
+        let had_differing = self.trace.differing.is_some();
+        let mut differing = Vec::new();
         for channel in 0..self.resolved.channels.len() {
             if !self.resolved.channels[channel].selects(&rule, side) {
                 continue;
@@ -2611,7 +2888,10 @@ impl<'a> ObservationProbe<'a> {
                         let before = self.trace.channels[channel].elements.len();
                         let element = self.content(channel, point);
                         let difference = self.take(channel, element);
-                        if difference.is_some() {
+                        if difference.is_some()
+                            && self.trace.differing.is_none()
+                            && self.trace.channels[channel].differs.is_none()
+                        {
                             let value = self.values(channel, point);
                             self.trace.differing = Some(Box::new(value));
                         }
@@ -2627,16 +2907,50 @@ impl<'a> ObservationProbe<'a> {
                 self.trace.answer = Some(Answer::Done);
                 return ProbeDecision::Done;
             }
-            if let Some(index) = difference {
-                self.trace.answer = Some(Answer::Differs { channel, index });
-                return ProbeDecision::Differs(format!(
-                    "the channel `{}` differs at {index}",
-                    self.resolved.names[channel]
-                ));
+            if let Some(index) = difference
+                && self.trace.channels[channel].differs.is_none()
+            {
+                differing.push((channel, index));
+                if self.stops.is_none() {
+                    break;
+                }
             }
+        }
+        if let Some(&(first, index)) = differing.first() {
+            let by_sets = self.by_sets();
+            let latch = !differing.iter().any(|(channel, _)| self.stops_at(*channel))
+                && self.may_latch(point.path());
+            let mark = latch.then_some(self.latches);
+            let latched = |index: usize| Latched {
+                index,
+                at_end: false,
+                mark,
+                by_sets,
+            };
+            for (channel, index) in &differing {
+                self.trace.channels[*channel].differs = Some(latched(*index));
+            }
+            let reason = format!(
+                "the channel `{}` differs at {index}",
+                self.resolved.names[first]
+            );
+            if latch {
+                let element = (!had_differing)
+                    .then(|| self.trace.differing.clone())
+                    .flatten();
+                self.latched.push((first, latched(index), element));
+                self.latches += 1;
+                return ProbeDecision::Latch(reason);
+            }
+            self.trace.answer = Some(Answer::Differs {
+                channel: first,
+                index,
+            });
+            return ProbeDecision::Differs(reason);
         }
         if self.done() {
             self.trace.answer = Some(Answer::Done);
+            self.leaves += 1;
             return ProbeDecision::Done;
         }
         ProbeDecision::Continue
@@ -2682,9 +2996,17 @@ impl<'a> ObservationProbe<'a> {
                 self.trace.channels[channel].at_end = Some(before.0);
             }
             if let Some(index) = difference
-                && self.trace.end_difference.is_none()
+                && self.trace.channels[channel].differs.is_none()
             {
-                self.trace.end_difference = Some((channel, index));
+                if self.trace.end_difference.is_none() {
+                    self.trace.end_difference = Some((channel, index));
+                }
+                self.trace.channels[channel].differs = Some(Latched {
+                    index,
+                    at_end: true,
+                    mark: None,
+                    by_sets: self.by_sets(),
+                });
             }
         }
     }
@@ -2710,6 +3032,7 @@ impl<'a> ObservationProbe<'a> {
             ));
         }
         self.trace.answer = Some(Answer::Done);
+        self.leaves += 1;
         ProbeDecision::Done
     }
 
@@ -2720,15 +3043,31 @@ impl<'a> ObservationProbe<'a> {
     /// the index of the first channel's difference: an element the baseline has where the
     /// mutant's channel has none, ever, or the baseline's END or UNDEF there; the mutant's element
     /// there is [`Element::Cycle`].
+    ///
+    /// Under a stop set every channel is closed and each new difference is kept on its channel,
+    /// at the request's leaf (no mark: a return ends the path, the run's one, whatever the set,
+    /// so nothing is latched there); a channel latched before decides nothing new. The
+    /// difference given is the first, in the order without a set.
     fn close_silent(&mut self, state: &ProbeState<'_>) -> Option<(usize, usize)> {
+        let latching = self.stops.is_some();
+        let mut difference = None;
         for channel in 0..self.resolved.channels.len() {
             if matches!(self.resolved.channels[channel], Resolution::Log { .. })
                 && let Some(index) = self.read_log(channel, state)
+                && self.trace.channels[channel].differs.is_none()
             {
-                return Some((channel, index));
+                self.trace.channels[channel].differs = Some(Latched {
+                    index,
+                    at_end: false,
+                    mark: None,
+                    by_sets: false,
+                });
+                if !latching {
+                    return Some((channel, index));
+                }
+                difference.get_or_insert((channel, index));
             }
         }
-        let mut difference = None;
         for (channel, trace) in self.trace.channels.iter_mut().enumerate() {
             if trace.open.is_some() || trace.reached {
                 continue;
@@ -2744,8 +3083,14 @@ impl<'a> ObservationProbe<'a> {
                     recorded.end,
                     ChannelEnd::Closed(Closure::End | Closure::Undefined)
                 );
-            if differs && difference.is_none() {
-                difference = Some((channel, length));
+            if differs && trace.differs.is_none() {
+                trace.differs = Some(Latched {
+                    index: length,
+                    at_end: false,
+                    mark: None,
+                    by_sets: false,
+                });
+                difference.get_or_insert((channel, length));
             }
         }
         // The mutant's element at the difference, for the reader: none there, ever.
@@ -2981,6 +3326,7 @@ impl Probe for ObservationProbe<'_> {
 
     fn ended(&mut self, leaf: &ProbeLeaf<'_>) {
         let path = leaf.path();
+        self.leaves += 1;
         self.on(path, |probe| probe.ended_here(leaf));
         self.asked.remove(&path);
         if let Some(trace) = self.live.remove(&path) {
@@ -3095,6 +3441,7 @@ fn trace_progress(trace: &Trace) -> u64 {
                 + usize::from(channel.open.is_some())
                 + usize::from(channel.reached)
                 + usize::from(channel.unknown.is_some())
+                + usize::from(channel.differs.is_some())
         })
         .sum::<usize>();
     let answered = usize::from(trace.answer.is_some())
@@ -3128,8 +3475,9 @@ fn trace_digest(trace: &Trace) -> [u8; 32] {
                 at_end,
                 silent,
                 chain: _,
+                differs,
             } = channel;
-            json!({
+            let mut value = json!({
                 "elements": elements
                     .iter()
                     .map(|element| element.map(|bytes| short_hex(&bytes)))
@@ -3147,7 +3495,18 @@ fn trace_digest(trace: &Trace) -> [u8; 32] {
                 "reached": reached,
                 "at_end": at_end,
                 "silent": silent,
-            })
+            });
+            // Only a mutant's trace has it, so a baseline's history is as before it.
+            if let Some(Latched {
+                index,
+                at_end,
+                mark,
+                by_sets,
+            }) = differs
+            {
+                value["differs"] = json!([index, at_end, mark, by_sets]);
+            }
+            value
         })
         .collect::<Vec<_>>();
     let answer = match &trace.answer {
@@ -3372,6 +3731,29 @@ pub(crate) fn judge(
     sides: Option<&[OracleSide]>,
     undefined: bool,
 ) -> ObservationVerdict {
+    // A mark is the first decided difference of the run: the request without a stop set ends
+    // at it, and the run is judged there, on the facts of the mark (module documentation, "Stop
+    // sets and latches").
+    if let Some(first) = comparison.marks.first() {
+        return match latched_at(&comparison.trace, 0) {
+            Some((channel, latched, element)) => point_verdict(
+                &baseline.channels[channel].name,
+                latched.index,
+                latched.by_sets,
+                element,
+                first.facts.settled() && first.sides,
+                None,
+            ),
+            None => ObservationVerdict {
+                outcome: OracleOutcome::Unknown,
+                position: None,
+                horizon: BTreeMap::new(),
+                cause: Some("the run's first mark is on no channel of its trace".to_owned()),
+                element: None,
+                cycle: None,
+            },
+        };
+    }
     if baseline.paths.is_some() || comparison.trace.paths.is_some() {
         return judge_sets(baseline, comparison, sides, undefined);
     }
@@ -3403,14 +3785,14 @@ pub(crate) fn judge(
     let real = settled && sides.is_some();
     match trace.answer {
         Some(Answer::Differs { channel, index }) => {
-            return if real {
-                distinguish(channel, index, false, trace.differing.as_deref().cloned())
-            } else {
-                unknown(format!(
-                    "the channel `{}` differs at {index} in a state that is not decided",
-                    name(channel)
-                ))
-            };
+            return point_verdict(
+                &name(channel),
+                index,
+                false,
+                trace.differing.as_deref().cloned(),
+                real,
+                trace.cycled,
+            );
         }
         Some(Answer::Done) if !real => {
             return unknown("the run's last state is not decided".to_owned());
@@ -3541,6 +3923,59 @@ pub(crate) fn judge(
     }
 }
 
+/// The slot's verdict of a difference the probe found at a point, ending the request there or
+/// latching it at a mark: the channel `channel`'s element at `index`, a difference of prefix sets
+/// (the mutant's outside) where `by_sets`, the mutant's element there `element`. It is decided
+/// where `decided`: the leaf of the point (the request's, or the mark's) is settled and the run
+/// gave sides up to it ([`judge`]); otherwise the slot is unknown. `cycle` is the return the
+/// request ended at, where it ended at one. One judgement for the request's own leaf and for a
+/// mark, whose leaf is the one a `Differs` answer would have made there.
+fn point_verdict(
+    channel: &str,
+    index: usize,
+    by_sets: bool,
+    element: Option<Element>,
+    decided: bool,
+    cycle: Option<(u64, u64)>,
+) -> ObservationVerdict {
+    if decided {
+        ObservationVerdict {
+            outcome: OracleOutcome::Distinguish,
+            position: Some(Position {
+                channel: channel.to_owned(),
+                index,
+                at_end: false,
+                outside: by_sets.then_some(Outside::Mutant),
+            }),
+            horizon: BTreeMap::new(),
+            cause: None,
+            element,
+            cycle,
+        }
+    } else {
+        ObservationVerdict {
+            outcome: OracleOutcome::Unknown,
+            position: None,
+            horizon: BTreeMap::new(),
+            cause: Some(format!(
+                "the channel `{channel}` differs at {index} in a state that is not decided"
+            )),
+            element: None,
+            cycle,
+        }
+    }
+}
+
+/// The channel latched at the mark `mark` of the request whose finished trace is `trace`
+/// ([`Trace::latched`]), the first in declaration order where several were latched there, with
+/// the mutant's element there where it is its path's first difference.
+fn latched_at(trace: &Trace, mark: usize) -> Option<(usize, Latched, Option<Element>)> {
+    trace
+        .latched
+        .get(mark)
+        .map(|(channel, latched, element)| (*channel, *latched, element.as_deref().cloned()))
+}
+
 /// The observation slot where either side's run split into several paths (module
 /// documentation, "Several paths"): the two sides' prefix sets are compared ([`judge`] reads the
 /// same arguments).
@@ -3617,20 +4052,14 @@ fn judge_sets(
     let real = comparison.leaf.is_some_and(LeafFacts::settled) && sides.is_some();
     for (path, _) in paths {
         if let Some(Answer::Differs { channel, index }) = path.answer {
-            return if real {
-                distinguish(
-                    channel,
-                    index,
-                    false,
-                    Outside::Mutant,
-                    path.differing.as_deref().cloned(),
-                )
-            } else {
-                unknown(format!(
-                    "the channel `{}` differs at {index} in a state that is not decided",
-                    name(channel)
-                ))
-            };
+            return point_verdict(
+                &name(channel),
+                index,
+                true,
+                path.differing.as_deref().cloned(),
+                real,
+                trace.cycled,
+            );
         }
     }
     if sides.is_none() {
@@ -3765,6 +4194,201 @@ fn judge_sets(
     }
 }
 
+/// One channel of a mutant's request, judged alone ([`judge_channels`], [`crate::Outcome::channels`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChannelOutcome {
+    pub name: String,
+    /// The slot's verdict of this channel alone ([`judge_channels`]): `Distinguish` at its first
+    /// difference where that is decided, `Agree` (with its horizon where it rests on the
+    /// baseline's prefix), or `Unknown` with why. Its `element` is not kept.
+    pub verdict: ObservationVerdict,
+    /// Where the request is one path: the number of elements the mutant's channel holds (an
+    /// undecided element under [`Stutter::Count`] included), and how it closed, `None` where it
+    /// did not close (the request was cut, a bound or the clock ended it, the channel opened or
+    /// passed the baseline's horizon, or the path's end is not determined). A count is decided
+    /// where it closed by `End` or `Cycle`. `None` for a request of several paths, whose paths
+    /// have no one count.
+    pub count: Option<(usize, Option<Closure>)>,
+    /// The channel's first difference, where the probe found one.
+    pub difference: Option<ChannelDifference>,
+}
+
+/// Where a mutant's probe found a channel's first difference ([`ChannelOutcome::difference`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ChannelDifference {
+    pub index: usize,
+    /// Whether it was read where the mutant's path ended (a log item the last step appended)
+    /// rather than at a point.
+    pub at_end: bool,
+    /// The mark it was latched at, its index among the request's marks; `None` for a difference
+    /// at the request's own leaf (the one that ended it, or one read at a return) and for one
+    /// read where the path ended.
+    pub mark: Option<usize>,
+}
+
+/// Each channel of a mutant's request judged alone, as the slot would judge a declaration of
+/// that channel alone ([`judge`]'s arguments, the comparison's marks included).
+///
+/// - A channel's first difference latched at a mark is decided as the slot decides the run's
+///   first difference at its first mark: on the mark's own facts (the mark's leaf settled, the run
+///   having given sides up to it), whatever the request met after the point.
+/// - A first difference at the request's own leaf (the one that ended the request at a point, or
+///   one read at a return) is decided on that leaf's facts, as the slot decides the difference an
+///   answer ended the request at.
+/// - Any other channel, a difference read where a path ended included, is judged by [`judge`] on
+///   the baseline's record of that channel and the request's comparison restricted to it, its
+///   answer kept only where it is `Done`: a channel no difference of its own ended is open where
+///   another channel's difference cut the request.
+///
+/// Each channel is compared on its own, as the slot compares each channel on its own, so a
+/// difference of one channel says nothing of another's.
+pub(crate) fn judge_channels(
+    baseline: &BaselineRecord,
+    comparison: &Comparison,
+    sides: Option<&[OracleSide]>,
+    undefined: bool,
+) -> Vec<ChannelOutcome> {
+    let traces: Vec<&Trace> = match &comparison.trace.paths {
+        None => vec![comparison.trace.as_ref()],
+        Some(paths) => paths.paths.iter().map(|(path, _)| path).collect(),
+    };
+    let order = |latched: &Latched| match (latched.mark, latched.at_end) {
+        (Some(mark), _) => (0, mark),
+        (None, false) => (1, 0),
+        (None, true) => (2, 0),
+    };
+    // A trace of several paths keeps no channel of its own: its paths do.
+    let restricted = |trace: &Trace, channel: usize| -> Trace {
+        let mut kept = trace.channels.get(channel).cloned();
+        let differs = kept.as_mut().and_then(|kept| kept.differs.take());
+        Trace {
+            channels: kept.into_iter().collect(),
+            branched: trace.branched,
+            ended: trace.ended,
+            answer: matches!(trace.answer, Some(Answer::Done)).then_some(Answer::Done),
+            end_difference: differs
+                .filter(|latched| latched.at_end)
+                .map(|latched| (0, latched.index)),
+            refusal: trace.refusal.clone(),
+            differing: None,
+            cycled: trace.cycled,
+            paths: None,
+            latched: Vec::new(),
+        }
+    };
+    let leaf_decided = comparison.leaf.is_some_and(LeafFacts::settled) && sides.is_some();
+    (0..baseline.channels.len())
+        .map(|channel| {
+            let name = baseline.channels[channel].name.clone();
+            let first = traces
+                .iter()
+                .filter_map(|trace| trace.channels[channel].differs)
+                .min_by_key(order);
+            let verdict = match first {
+                Some(
+                    latched @ Latched {
+                        mark: Some(mark), ..
+                    },
+                ) => point_verdict(
+                    &name,
+                    latched.index,
+                    latched.by_sets,
+                    None,
+                    comparison
+                        .marks
+                        .get(mark)
+                        .is_some_and(|marked| marked.facts.settled() && marked.sides),
+                    None,
+                ),
+                Some(latched @ Latched { at_end: false, .. }) => point_verdict(
+                    &name,
+                    latched.index,
+                    latched.by_sets,
+                    None,
+                    leaf_decided,
+                    comparison.trace.cycled,
+                ),
+                _ => {
+                    let record = BaselineRecord {
+                        channels: vec![baseline.channels[channel].clone()],
+                        prefix: baseline.prefix,
+                        crashed: baseline.crashed,
+                        refusal: baseline.refusal.clone(),
+                        paths: baseline.paths.as_ref().map(|paths| PathRecord {
+                            channels: vec![paths.channels[channel].clone()],
+                            paths: paths.paths,
+                            real: paths.real,
+                        }),
+                    };
+                    let mut trace = restricted(&comparison.trace, channel);
+                    if let Some(paths) = &comparison.trace.paths {
+                        trace.paths = Some(Box::new(Paths {
+                            paths: paths
+                                .paths
+                                .iter()
+                                .map(|(path, end)| (restricted(path, channel), end.clone()))
+                                .collect(),
+                        }));
+                    }
+                    let alone = Comparison {
+                        trace: Box::new(trace),
+                        leaf: comparison.leaf,
+                        every: comparison.every,
+                        marks: Vec::new(),
+                        verdict: None,
+                    };
+                    let mut verdict = judge(&record, &alone, sides, undefined);
+                    verdict.element = None;
+                    verdict
+                }
+            };
+            ChannelOutcome {
+                name,
+                verdict,
+                count: comparison
+                    .trace
+                    .paths
+                    .is_none()
+                    .then(|| channel_count(&comparison.trace, channel, sides, undefined)),
+                difference: first.map(|latched| ChannelDifference {
+                    index: latched.index,
+                    at_end: latched.at_end,
+                    mark: latched.mark,
+                }),
+            }
+        })
+        .collect()
+}
+
+/// The number of elements the channel `channel` of a request of one path, `trace`, holds, and how
+/// it closed ([`ChannelOutcome::count`]): by a return, or where the path ended at a determined
+/// end ([`judge`]'s closure: every state side a value or a crash), by END, or by UNDEF where
+/// every complete path is an undefined step (`undefined`).
+fn channel_count(
+    trace: &Trace,
+    channel: usize,
+    sides: Option<&[OracleSide]>,
+    undefined: bool,
+) -> (usize, Option<Closure>) {
+    let kept = &trace.channels[channel];
+    let closed = if kept.silent {
+        Some(Closure::Cycle)
+    } else if kept.open.is_some()
+        || kept.reached
+        || trace.answer.is_some()
+        || !trace.ended
+        || trace.branched.is_some()
+        || !sides.is_some_and(determined)
+    {
+        None
+    } else if undefined {
+        Some(Closure::Undefined)
+    } else {
+        Some(Closure::End)
+    };
+    (kept.elements.len(), closed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3885,6 +4509,7 @@ mod tests {
             differing: None,
             cycled: None,
             paths: None,
+            latched: Vec::new(),
         }
     }
 
@@ -3898,6 +4523,7 @@ mod tests {
             trace: Box::new(trace),
             leaf: Some(leaf),
             every: leaf,
+            marks: Vec::new(),
             verdict: None,
         }
     }
@@ -4438,6 +5064,7 @@ mod tests {
                 }),
                 leaf: None,
                 every,
+                marks: Vec::new(),
                 verdict: None,
             }
         }
