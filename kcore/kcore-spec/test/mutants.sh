@@ -25,8 +25,9 @@
 #   test/mutants.sh [--keep] [--list] [--par] [NAME...]   ($KCORE_MUTANTS: another mutants file)
 #     --par   the mutants run several at once, as many as free memory admits (KCORE_RESERVE_GIB,
 #             default 16, kept free; KCORE_JOBS an upper bound), each in its own scratch copy
-#   test/mutants.sh --kernel    the kernel mutants ([kernel.*]: a change of Eval or Step, shown by
-#                               argument, not run): each listed, each refutation's theorem found
+#   test/mutants.sh --kernel    the kernel mutants ([kernel.*]: a change of Eval, Step or of a premise
+#                               Γ adds, shown by argument, not run): each listed, each refutation's
+#                               theorem found
 set -u
 K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
 exec python3 -I - "$K" "$@" <<'PY'

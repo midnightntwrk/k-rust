@@ -284,18 +284,18 @@ row = 'C3 rule requires x rule priority'
 fixture = "c3-rule-req-prio"
 theorems = "test/C3RuleReqPrio.lean"
 expect = "killed"
-killed_by = "theorems: defs_attrsAgree, rule_prios (test/C3RuleReqPrio.lean; the account of the fixture unchanged; 2026-11-18)"
+killed_by = "theorems: defs_attrsAgree, rule_prios (test/C3RuleReqPrio.lean; the account of the fixture unchanged; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -2739,7 +2739,7 @@
+@@ -4947,7 +4947,7 @@
      -- Lean v4.34.0's string iterators, which the kernel cannot unfold (test/OpaqueAudit.lean)
      let explicit := (attrStr? a.attributes "priority").bind fun s => digitsVal s.toList 0
      let prio := match explicit with
 -      | some n => n
 +      | some _ => 50
        | none => if plain.contains "owise" then 200 else 50
-     pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre },
+     pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
            ⟨vs.map (·.name), ← need (info? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
 '''
 
@@ -411,19 +411,19 @@ row = 'C3 owise x simplification'
 fixture = "c3-owise-simp"
 theorems = "test/C3OwiseSimp.lean"
 expect = "killed"
-killed_by = "account: the lines `1 inert simplification [user]` and `[generated]` gone (c3-owise-simp; 2026-11-18)"
+killed_by = "account: the lines `1 inert simplification [user]` and `[generated]` gone, `1 refused axiomShape [user]` and `[generated]` in their place (c3-owise-simp; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -3870,7 +3870,7 @@
+@@ -6837,7 +6837,7 @@
    else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
    -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
    -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
--  else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then .inert .simplification
-+  else if false && hasAttr a.attributes "simplification" && (scanRewrite s).isNone then .inert .simplification
-   -- an equation applying its function to a set variable on the left side (`lhsSetVar?`)
-   else if (lhsSetVar? a).isSome then .refused .setVariable
-   else if hasAttr a.attributes "symbol-overload" then
+-  else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then
++  else if false && hasAttr a.attributes "simplification" && (scanRewrite s).isNone then
+     match simpAttrFault? a with
+     | some (r, _) => .refused r
+     | none => .inert .simplification
 '''
 
 [mutant."simplification-read-priority"]
@@ -433,19 +433,19 @@ row = 'C3 simplification x priority'
 fixture = "c3-simp-prio"
 theorems = "test/C3SimpPrio.lean"
 expect = "killed"
-killed_by = "account: the lines `1 inert simplification [user]` and `[generated]` gone (c3-simp-prio; 2026-11-18)"
+killed_by = "account: the lines `1 inert simplification [user]` and `[generated]` gone, `1 refused axiomShape [user]` and `[generated]` in their place (c3-simp-prio; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -3870,7 +3870,7 @@
+@@ -6837,7 +6837,7 @@
    else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
    -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
    -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
--  else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then .inert .simplification
-+  else if false && hasAttr a.attributes "simplification" && (scanRewrite s).isNone then .inert .simplification
-   -- an equation applying its function to a set variable on the left side (`lhsSetVar?`)
-   else if (lhsSetVar? a).isSome then .refused .setVariable
-   else if hasAttr a.attributes "symbol-overload" then
+-  else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then
++  else if false && hasAttr a.attributes "simplification" && (scanRewrite s).isNone then
+     match simpAttrFault? a with
+     | some (r, _) => .refused r
+     | none => .inert .simplification
 '''
 
 [mutant."overload-axiom-inert"]
@@ -455,19 +455,19 @@ row = 'C3 anywhere rule x constructor'
 fixture = "c3-anywhere-ctor"
 theorems = "test/C3AnywhereCtor.lean"
 expect = "killed"
-killed_by = "account: `188 read [generated]` becomes `187` (c3-anywhere-ctor; 2026-11-18)"
+killed_by = "account: `188 read [generated]` becomes `187`, `1 inert simplification [generated]` becomes `2` (c3-anywhere-ctor; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -3874,7 +3874,7 @@
+@@ -6844,7 +6844,7 @@
    -- an equation applying its function to a set variable on the left side (`lhsSetVar?`)
    else if (lhsSetVar? a).isSome then .refused .setVariable
    else if hasAttr a.attributes "symbol-overload" then
 -    if (overloadEqn? a).isSome then .read else .refused .overloadAxiom
 +    if (overloadEqn? a).isSome then .inert .simplification else .refused .overloadAxiom
-   else if (source? a.attributes).isNone && (projectionDomain? a).isSome then .readAs .projectionDomainAsClause
-   else if (match a.pattern with
-       | .rewrites _ (.and _ [l, _]) _ => vacuous l
+   -- read as a clause of the projection, so checked as an equation is
+   else if (source? a.attributes).isNone && (projectionDomain? a).isSome then
+     attrsOr .equation .equationAttribute (.readAs .projectionDomainAsClause)
 '''
 
 # The reading of each ReadingNote that a note fixture ties (test/Note*.lean), changed in the
@@ -574,11 +574,11 @@ row = 'E3 ML-SYNTAX:Sort::="#Bottom"'
 fixture = "f2-examples/mleqbot.kompile.kore"
 theorems = "test/NoteBotEns.lean"
 expect = "killed"
-killed_by = "theorems: qW_eq, f_neg1 (test/NoteBotEns.lean; the account of the text unchanged; 2026-11-20)"
+killed_by = "theorems: qW_eq, f_neg1 (test/NoteBotEns.lean; the account of the text unchanged; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -3654,8 +3654,8 @@
+@@ -4589,8 +4589,8 @@
    let (rhs, ens, vs) ← if empty then do
        let f ← N.symE e.fn
        match eqnPlaceholder N vs f r with
@@ -588,7 +588,7 @@ patch = '''
 +      | none => pure (Term.app f (stripAsList pats), ens, vs)
      else do
        if let some c := manyValued? r then fail .manyValuedRightSide c
-       -- `t ∧ u` of two terms is `t ∩ u`: no clause's `rhs` and `ens` state it (`andAsEnsures`)
+       -- `t ∧ u` that `ceRead` does not read (`ceShape`), u no `\equals(B, true)`: no clause's
 '''
 
 [mutant."note-or-bottom-empty"]
@@ -802,20 +802,29 @@ patch = '''
 '''
 
 # Kernel mutants (DONE-0 C8 part 1, "Only kernel mutants (a change of `Eval`, `Step`) are shown by
-# argument, through the refutation instance"): each a named change of a constructor or a premise of
-# `Eval` (KcoreSpec/Evaluation.lean) or of `Step.rule` (KcoreSpec/Step.lean). A kernel mutant is
-# not built: the library's proofs are about the kernel as written. It is shown by the refutation
-# instance: a kernel-checked statement about `c.withHooks H`, at an interpretation H other than
-# `HookParams.none` (one for every H holds at each such H), that the changed definition makes
-# false; `argument` says what the changed definition derives there. `test/mutants.sh --kernel`
-# lists the entries and checks that each named file holds each named theorem; it runs no mutant.
+# argument, through the refutation instance"): each a named change of `Eval`, `Step` or of a premise
+# Γ adds. A change of `Eval` or `Step` is one of a constructor or a premise of `Eval`
+# (KcoreSpec/Evaluation.lean) or of `Step.rule` (KcoreSpec/Step.lean). A premise Γ adds is one the
+# text's sentence does not write and `Faithful` builds into Γ's item from the reading's data (a
+# rule's ⌈rhs ∧ ens⌉, `ReadingNote.ruleRightDefined`; the injection of a sort read below KItem in
+# KItem's no-junk item, `ReadingNote.tokKItem`): no change of the reader's files reaches it, since
+# the reader gives the data and not the item. A kernel mutant is not built: the library's proofs
+# are about the kernel and Γ as written. It is shown by the refutation instance, a kernel-checked
+# statement that the changed definition makes false; `argument` says what the changed definition
+# derives there. For a change of `Eval` or `Step`, a statement about `c.withHooks H`, at an
+# interpretation H other than `HookParams.none` (one for every H holds at each such H). For a change
+# of a premise Γ adds, that Γ has a model at a definition at which the changed Γ has none (one
+# for every H, or at a hand-built semantics as written, `at` says which), with the kernel-checked
+# statement that the changed Γ has none. `test/mutants.sh --kernel` lists the entries and checks
+# that each named file holds each named theorem; it runs no mutant.
 #
 # [kernel."NAME"]
-#   summary    the change, by constructor and premise
+#   summary    the change, by constructor and premise, or by the premise of Γ's item
 #   breaks     what the constructor or premise states, and what K's text says there
-#   refutation the statements the change makes false, "FILE: Declaration" (a test file relative to
-#              kcore-spec and the declaration's full name)
-#   at         the interpretation of the instance: a named H other than HookParams.none, or "every H"
+#   refutation the statements the change makes false, and those showing it, "FILE: Declaration" (a
+#              Lean file relative to kcore-spec and the declaration's full name)
+#   at         the interpretation of the instance: a named H other than HookParams.none, "every H",
+#              or for a premise of Γ the semantics the instance is stated at
 #   argument   what the mutant derives at the instance, against the statement
 
 [kernel."rest-none"]
@@ -888,6 +897,20 @@ refutation = ["test/Guards.lean: KCore.Guards.DevAndBool.and_steps"]
 at = "every H"
 argument = "on K 7.1.337's mlreqv text (go(B) => done requires true #And B, the text's only rule) the rule's req is true and its pre is B = true; at go(false) the left side matches with B false, req evaluates to true, and only pre is false. The changed Step.rule's premises there are those the kernel as written has on DevAndBool.c1, the same rules with pre read as \\top (evaluation and matching read no rules, test/EnsBridge.lean's evalTerm_rules and patVal_rules), where and_first_steps derives the step from go(false) to done for every H; so the changed kernel steps go(false) to done for every H, against and_steps' second conjunct. Its first conjunct, the step from go(true), holds in both."
 
+[kernel."rule-right-defined-dropped"]
+summary = "prioRuleK loses its conjunct rightDef: Γ's item of a rule is its axiom as the text writes it, \\rewrites(lhs ∧ ⌈req = true⌉ ∧ ¬ ⋁ competitors, rhs ∧ ens), without the premise ⌈rhs ∧ ens⌉ (ReadingNote.ruleRightDefined; UndefRhsWitness.textRuleK)"
+breaks = "the premise ⌈rhs ∧ ens⌉ of Γ's item of a rule (Faithful.prioRuleK, ReadingNote.ruleRightDefined): where a rule matches with its requires true and its right side has no element (an /Int by a matched variable that is zero, an ensures that is not true), the text's axiom states that the configuration has a successor in the empty set, which no model gives an element of a sort; the read item states nothing there, and Step gives that configuration no successor by the rule. The text's axiom entails the read item, for every interpretation of the parameters, so Γ states no more than the text; read without the premise, Γ states the text's axiom, which has no model as soon as a configuration is of that kind"
+refutation = ["KcoreSpec/ModelHas.lean: KCore.Faithful.UndefRhsWitness.has_model", "KcoreSpec/ModelHas.lean: KCore.Faithful.UndefRhsWitness.hypModel", "KcoreSpec/ModelUndefRhsWitness.lean: KCore.Faithful.UndefRhsWitness.not_model_text", "KcoreSpec/ModelUndefRhsWitness.lean: KCore.Faithful.UndefRhsWitness.heval"]
+at = "the hand-built semantics UndefRhsWitness.c as written (its hooks HookParams.none, lib {}): no statement at another H is written. The right side's undefined application N /Int 0 is of a symbol off the keys of silentTable, so its result is the hook's, none, at every H (Semantics.hookRes_of_notKey): the right side has no value at any H, though HypModel and the model are stated at c only"
+argument = "UndefRhsWitness.c has the configuration <k> K </k> with the generated counter and one rule, <k> X </k> <generatedCounter> N </generatedCounter> => <k> X </k> <generatedCounter> N /Int 0 </generatedCounter>, with no requires and no competitor: its left side matches every configuration and its right side has no value (heval: EvalTerm c σ rule.rhs none). c meets HypModel (hypModel), and Γ c with the step's closure has a model (has_model, from Model.has_model). With the change Γ's item of the rule is textRuleK c rule, so the changed Γ is ΓText c (ΓRulesText in place of ΓRules), and not_model_text shows it has no model: the configuration x0 matches the left side, so the item puts it in the set of predecessors of rhs, and rhs denotes nothing (not_model_text's hypothesis c.clausesPreTop = true holds, a kernel decision, `decide +kernel`; it is not stated as a named theorem). So the changed definition makes has_model false at a definition meeting HypModel."
+
+[kernel."tok-kitem-item-omitted"]
+summary = "Γ's no-junk item of KItem is read over the generators the text's no-junk sentence lists: the injection inj{X, KItem} of a sort X the reading holds below KItem and the sentence leaves out (ReadingNote.tokKItem) is not one of the item's generators, X kept below KItem"
+breaks = "Γ's no-junk item of KItem over every generator of KItem (Faithful's consItemsK, Semantics.gens; ReadingNote.tokKItem): every sort of the definition is below KItem, so inj{X, KItem} is a generator of KItem, which the text itself applies (in the equations of the sort predicate isX). The text's sentence, over fewer generators, entails Γ's item (noJunkItem_of_subset), not conversely: where X has an element w, inj{X, KItem}(w) is an element of KItem (Cons-Fun) apart from the image of each injection the sentence lists (Cons-Dist), so the sentence with Γ has no model"
+refutation = ["test/TokKItem.lean: KCore.TokKItem.consistent", "test/TokKItem.lean: KCore.TokKItem.tok_refuted", "test/TokKItem.lean: KCore.TokKItem.text_entails_item", "KcoreSpec/TieTokKItem.lean: KCore.Faithful.noJunk_omitted_refuted"]
+at = "every H"
+argument = "on f2-examples/hashsort.kompile.kore (syntax #Tok [token], syntax Exp ::= Int | tok(#Tok)) the text's KItem no-junk sentence (axiom 125) lists 13 injections and not inj{#Tok, KItem}, while the reading holds #Tok below KItem (tok_sub) and Γ's item lists 14 generators (item_in_gamma). With the change Γ's item of KItem is sentence 125. A model of the changed Γ satisfies sentence 125, hence the 14-generator item (text_entails_item, from definedness, which the changed Γ keeps), so it is a model of Γ as written; tok_refuted (from noJunk_omitted_refuted: inj{#Tok, KItem}(\\dv{#Tok}(\"x\")) is an element of KItem apart from the images of the 13 injections, by Cons-Fun and Cons-Dist) says no model of Γ satisfies sentence 125. So the changed Γ has no model at any H, and the changed definition makes consistent false: Γ (c.withHooks H) has a model with the step's closure, for every H."
+
 # Reader mutants of the held entries whose constructors no mutant above reads, second half: the
 # constructors of the E3 rows KSEQ-SYMBOLIC #existential-? and #set-@, of the E6 rows and of the C3
 # rows. Each mutant changes the reader line that gives the constructor on its fixture; where several
@@ -906,19 +929,19 @@ breaks = "RefusalReason.setVariable at classifyAxiom (lhsSetVar?): f(@S, @S) = r
 row = "E3 KSEQ-SYMBOLIC:#KVariable::=r\"(\\\\!|\\\\?|@)?([A-Z][A-Za-z0-9'_]*|_|_[A-Z][A-Za-z0-9'_]*)\"#set-@"
 fixture = "hw-scope-setvar-eq"
 expect = "killed"
-killed_by = "account: `1 refused setVariable [user]` becomes `1 refused axiomShape [user]` (hw-scope-setvar-eq; 2026-11-20)"
+killed_by = "account: `1 refused setVariable [user]` becomes `1 refused axiomShape [user]` (hw-scope-setvar-eq; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6298,7 +6298,7 @@
-   -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
-   else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then .inert .simplification
+@@ -6842,7 +6842,7 @@
+     | some (r, _) => .refused r
+     | none => .inert .simplification
    -- an equation applying its function to a set variable on the left side (`lhsSetVar?`)
 -  else if (lhsSetVar? a).isSome then .refused .setVariable
 +  else if false && (lhsSetVar? a).isSome then .refused .setVariable
    else if hasAttr a.attributes "symbol-overload" then
      if (overloadEqn? a).isSome then .read else .refused .overloadAxiom
-   else if (source? a.attributes).isNone && (projectionDomain? a).isSome then .readAs .projectionDomainAsClause
+   -- read as a clause of the projection, so checked as an equation is
 '''
 
 [mutant."held-setvar-rest-read"]
@@ -1077,14 +1100,14 @@ breaks = "RefusalReason.userHookedSort: a hooked sort of the user's text whose h
 row = 'E6 hook:KVAR.KVar:SortKVar'
 fixture = "e6-user-kvar-hook"
 expect = "killed"
-killed_by = "account: `1 refused userHookedSort [user]` gone, `1 read [user]` becomes `2` (e6-user-kvar-hook; 2026-11-20)"
+killed_by = "account: `1 refused userHookedSort [user]` gone, `1 read [user]` becomes `2` (e6-user-kvar-hook; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6397,7 +6397,7 @@
-       else if isBuiltinSource s.attributes || ((attrStr? s.attributes "hook").bind collKind?).isSome ||
-         (placelessModule? (.hookedSort s)).isSome || (scanCarrier (.hookedSort s)).isSome ||
-         (ownTokenHookedSort? (.hookedSort s)).isSome then .read
+@@ -6990,7 +6990,7 @@
+         (ownTokenHookedSort? (.hookedSort s)).isSome then
+         if (ownTokenHookedSort? (.hookedSort s)).isSome || s.attributes.all hookedSortAttrOK then .read
+         else .refused .sortAttribute
 -      else .refused .userHookedSort
 +      else .read
    | .axiom a => classifyAxiom N a
@@ -1328,7 +1351,8 @@ patch = '''
 # constructor or decides the reading it names (for Account.unconsumed also the same line of
 # unconsumedIdx, the form the compiled code runs), on a fixture whose account names the
 # constructor. No reader mutant is given for ruleRightDefined (its premise ⌈rhs ∧ ens⌉ is Γ's,
-# Faithful.prioRuleK) or
+# Faithful.prioRuleK; shown by the kernel mutant rule-right-defined-dropped, as tokKItem by
+# tok-kitem-item-omitted) or
 # overloadFunction (the restriction to uncovered arguments is Γ's, KoreAML.Cons.funUncItem,
 # injUncItem, distUncItem): a change of the reader cannot reach either. manyValuedRightSide's
 # mutant is at manyValued?'s \not arm: no fixture and no f2-examples text reaches its \exists
@@ -2095,16 +2119,16 @@ breaks = "InertReason.import: kompile writes every imported module's sentences i
 row = 'E1 Import:kw:imports'
 fixture = "e1-module"
 expect = "killed"
-killed_by = "account: `1 inert import [generated]` gone, `166 read [generated]` becomes 167 (e1-module; 2026-11-20)"
+killed_by = "account: `1 inert import [generated]` gone, `166 read [generated]` becomes 167 (e1-module; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6848,7 +6848,7 @@
+@@ -6946,7 +6946,7 @@
  fresh variable (`keyFunctionAsMember`, `keyCutFns`), and whether a subsort or no-junk axiom is a
  cell collection's injection (`Names.cellPairs`, `isCellCollAxiom`). -/
  def classify (N : Names) : Kore.Sentence → SentenceClass
--  | .import _ => .inert .import
-+  | .import _ => .read
+-  | .import i => if i.attributes.isEmpty then .inert .import else .refused .attrOutsideE2
++  | .import i => if i.attributes.isEmpty then .read else .refused .attrOutsideE2
    | .claim c => match attrFault? .claim .outsideE2 c.attributes with
        | some (r, _) => .refused r
        | none => .inert .claim
@@ -2116,19 +2140,19 @@ breaks = "InertReason.claim: a claim is a reachability statement to be proved, n
 row = 'E1 Sentence:kw:claim'
 fixture = "hw-claim"
 expect = "killed"
-killed_by = "account: `1 inert claim [generated]` gone, `196 read [generated]` becomes 197 (hw-claim; 2026-11-20)"
+killed_by = "account: `1 inert claim [generated]` gone, `196 read [generated]` becomes 197 (hw-claim; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6851,7 +6851,7 @@
-   | .import _ => .inert .import
+@@ -6949,7 +6949,7 @@
+   | .import i => if i.attributes.isEmpty then .inert .import else .refused .attrOutsideE2
    | .claim c => match attrFault? .claim .outsideE2 c.attributes with
        | some (r, _) => .refused r
 -      | none => .inert .claim
 +      | none => .read
    | .alias _ => .refused .aliasDeclaration
-   | .symbol s => if isMacroDecl s.attributes then .unread .macroUnused
-       else if let some c := (if isKBuiltin s.attributes && !isDefaultConfig (.symbol s) then
+   -- an unread declaration (a macro, a sort-parametric symbol, a K-REFLECTION symbol, a predicate
+   -- of no registry sort) is checked as a read declaration is (`symAttrFault?`)
 '''
 
 [mutant."mc-inert-distinct-ctors"]
@@ -2137,19 +2161,19 @@ breaks = "InertReason.distinctCtors: ¬(f(X̄) ∧ g(Ȳ)) for two constructors i
 row = 'E5 genNoConfusionAxioms:axiom#2'
 fixture = "e1-sentences"
 expect = "killed"
-killed_by = "account: `9 inert distinctCtors [generated]` gone, `216 read [generated]` becomes 225 (e1-sentences; 2026-11-20)"
+killed_by = "account: `9 inert distinctCtors [generated]` gone, `216 read [generated]` becomes 225 (e1-sentences; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6798,7 +6798,7 @@
-   else if (scanEvent s).isSome || (scanOr s).isSome then .read
-   else if (source? a.attributes).isNone && hasAttr a.attributes "constructor" then
+@@ -6879,7 +6879,7 @@
+   else if (scanEvent s).isSome || ((scanOr s).isSome && onlyAttr "constructor" a.attributes) then .read
+   else if onlyAttr "constructor" a.attributes then
      match ctorAxiomClass a with
 -    | some r => .inert r
 +    | some r => if r == .distinctCtors then .read else .inert r
      | none => .refused .axiomShape
-   else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-   else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+   else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+   else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
 '''
 
 [mutant."mc-inert-injectivity"]
@@ -2158,19 +2182,19 @@ breaks = "InertReason.injectivity: f(X̄) ∧ f(Ȳ) → f(X̄ ∧ Ȳ) is a sente
 row = 'E5 genNoConfusionAxioms:axiom#1'
 fixture = "base"
 expect = "killed"
-killed_by = "account: `4 inert injectivity [generated]` gone, `148 read [generated]` becomes 152 (base; 2026-11-20)"
+killed_by = "account: `4 inert injectivity [generated]` gone, `148 read [generated]` becomes 152 (base; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6798,7 +6798,7 @@
-   else if (scanEvent s).isSome || (scanOr s).isSome then .read
-   else if (source? a.attributes).isNone && hasAttr a.attributes "constructor" then
+@@ -6879,7 +6879,7 @@
+   else if (scanEvent s).isSome || ((scanOr s).isSome && onlyAttr "constructor" a.attributes) then .read
+   else if onlyAttr "constructor" a.attributes then
      match ctorAxiomClass a with
 -    | some r => .inert r
 +    | some r => if r == .injectivity then .read else .inert r
      | none => .refused .axiomShape
-   else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-   else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+   else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+   else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
 '''
 
 [mutant."mc-inert-nojunk"]
@@ -2179,19 +2203,19 @@ breaks = "InertReason.noJunk: a sort's no-junk axiom is a sentence Γ states (th
 row = 'E5 genNoJunkAxiom:axiom#1'
 fixture = "base"
 expect = "killed"
-killed_by = "account: `9 inert noJunk [generated]` gone, `148 read [generated]` becomes 157 (base; 2026-11-20)"
+killed_by = "account: `9 inert noJunk [generated]` gone, `148 read [generated]` becomes 157 (base; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6798,7 +6798,7 @@
-   else if (scanEvent s).isSome || (scanOr s).isSome then .read
-   else if (source? a.attributes).isNone && hasAttr a.attributes "constructor" then
+@@ -6879,7 +6879,7 @@
+   else if (scanEvent s).isSome || ((scanOr s).isSome && onlyAttr "constructor" a.attributes) then .read
+   else if onlyAttr "constructor" a.attributes then
      match ctorAxiomClass a with
 -    | some r => .inert r
 +    | some r => if r == .noJunk then .read else .inert r
      | none => .refused .axiomShape
-   else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-   else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+   else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+   else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
 '''
 
 [mutant."mc-inert-collection-law"]
@@ -2200,16 +2224,16 @@ breaks = "InertReason.collectionLaw: the law of a collection's concatenation is 
 row = 'E5 genAssocAxiom:axiom#1'
 fixture = "base"
 expect = "killed"
-killed_by = "account: `9 inert collectionLaw [generated]` becomes `9 refused axiomShape [generated]` (base; 2026-11-20)"
+killed_by = "account: `9 inert collectionLaw [generated]` becomes `9 refused axiomShape [generated]` (base; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6801,7 +6801,7 @@
+@@ -6882,7 +6882,7 @@
      | some r => .inert r
      | none => .refused .axiomShape
-   else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
--  else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
-+  else if false && (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+   else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+-  else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
++  else if false && isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
    else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
    else if (existentialAxiom? a).isSome then .refused .existentialAxiom
    else if isParametricSubsort a then .refused .parametricSort
@@ -2221,14 +2245,14 @@ breaks = "InertReason.parametricFunctional: \\exists v. v = f{S}(X̄) for a sort
 row = 'E5 functionalPattern:axiom#1'
 fixture = "e2-collection"
 expect = "killed"
-killed_by = "account: `1 inert parametricFunctional [generated]` becomes `1 refused axiomShape [generated]` (ite's functional axiom; e2-collection; 2026-11-20)"
+killed_by = "account: `1 inert parametricFunctional [generated]` becomes `1 refused axiomShape [generated]` (ite's functional axiom; e2-collection; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6802,7 +6802,7 @@
+@@ -6883,7 +6883,7 @@
      | none => .refused .axiomShape
-   else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-   else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+   else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+   else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
 -  else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
 +  else if false && (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
    else if (existentialAxiom? a).isSome then .refused .existentialAxiom
@@ -2242,17 +2266,17 @@ breaks = "InertReason.vacuousLeft: C[⊥] = ⊥, and ⊥ → •R holds in every
 row = 'E3 ML-SYNTAX:Sort::="#Bottom"'
 fixture = "e3-ml-rule-lhs-bottom"
 expect = "killed"
-killed_by = "account: `1 inert vacuousLeft [user]` gone, `4 read [user]` becomes 5 (e3-ml-rule-lhs-bottom; 2026-11-20)"
+killed_by = "account: `1 inert vacuousLeft [user]` gone, `4 read [user]` becomes 5 (e3-ml-rule-lhs-bottom; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6779,7 +6779,7 @@
-     if (overloadEqn? a).isSome then .read else .refused .overloadAxiom
-   else if (source? a.attributes).isNone && (projectionDomain? a).isSome then .readAs .projectionDomainAsClause
+@@ -6851,7 +6851,7 @@
+   -- a rewrite axiom that holds whatever its attributes say; they are checked as a rule's are, so that
+   -- no sentence is inert with an attribute no verdict rules on
    else if (match a.pattern with
 -      | .rewrites _ (.and _ [l, _]) _ => vacuous l
 +      | .rewrites _ (.and _ [l, _]) _ => false && vacuous l
-       | _ => false) then .inert .vacuousLeft
+       | _ => false) then attrsOr .rule .ruleAttribute (.inert .vacuousLeft)
    else if (match a.pattern with
        | .rewrites _ (.and _ [l, _]) _ => vacuousAtBool l
 '''
@@ -2263,19 +2287,19 @@ breaks = "UnreadReason.cellCollectionInjection: the injection of a cell into its
 row = 'E2 CELL_COLLECTION(cellCollection)@frontend'
 fixture = "e2-cells"
 expect = "killed"
-killed_by = "account: `6 unread cellCollectionInjection [generated]` gone, `552 read [generated]` becomes 555 (e2-cells; 2026-11-20)"
+killed_by = "account: `6 unread cellCollectionInjection [generated]` gone, `552 read [generated]` becomes 555, `39 inert noJunk [generated]` becomes 42 (e2-cells; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6769,7 +6769,7 @@
-   else if isNoPredSentence s then .unread .noSortPredicate
+@@ -6834,7 +6834,7 @@
+     else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
    -- a sentence of a K installation's file about names of its own is read as a user's file's
    else if let some c := (if isKBuiltin a.attributes then classifyKBuiltin s else none) then c
 -  else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
 +  else if false && isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
    -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
    -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
-   else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then .inert .simplification
+   else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then
 '''
 
 [mutant."mc-unread-macro-unused"]
@@ -2284,19 +2308,19 @@ breaks = "UnreadReason.macroUnused: kompile expands every macro application, so 
 row = 'E2 MACRO(macro)@symbol'
 fixture = "e2-macro-plain"
 expect = "killed"
-killed_by = "account: `4 unread macroUnused [user]` gone, `4 read [user]` becomes 8 (e2-macro-plain; 2026-11-20)"
+killed_by = "account: `4 unread macroUnused [user]` gone, `4 read [user]` becomes 8 (e2-macro-plain; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6853,7 +6853,7 @@
-       | some (r, _) => .refused r
-       | none => .inert .claim
-   | .alias _ => .refused .aliasDeclaration
--  | .symbol s => if isMacroDecl s.attributes then .unread .macroUnused
-+  | .symbol s => if false && isMacroDecl s.attributes then .unread .macroUnused
+@@ -6957,7 +6957,7 @@
+       let unreadOr := fun (c : SentenceClass) => match symAttrFault? s.attributes with
+         | some (r, _) => SentenceClass.refused r
+         | none => c
+-      if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
++      if false && isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
        else if let some c := (if isKBuiltin s.attributes && !isDefaultConfig (.symbol s) then
-           classifyKBuiltin (.symbol s) else none) then c
-       else if !s.symbol.sortVars.isEmpty && (isUserSource s.attributes || ownBuiltinNamed (.symbol s)) then
+           classifyKBuiltin (.symbol s) else none) then
+         match c with
 '''
 
 [mutant."mc-unread-set-idem"]
@@ -2305,17 +2329,17 @@ breaks = "UnreadReason.setIdempotence: K(K, K) = K for a set's concatenation is 
 row = 'E2 IDEM(idem)@symbol'
 fixture = "e2-collection"
 expect = "killed"
-killed_by = "account: `2 unread setIdempotence [generated]` gone, `15 inert collectionLaw [generated]` becomes 17 (e2-collection; 2026-11-20)"
+killed_by = "account: `2 unread setIdempotence [generated]` gone, `15 inert collectionLaw [generated]` becomes 17 (e2-collection; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6800,7 +6800,7 @@
+@@ -6881,7 +6881,7 @@
      match ctorAxiomClass a with
      | some r => .inert r
      | none => .refused .axiomShape
--  else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-+  else if false && (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-   else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+-  else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
++  else if false && isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+   else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
    else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
    else if (existentialAxiom? a).isSome then .refused .existentialAxiom
 '''
@@ -2326,28 +2350,28 @@ breaks = "UnreadReason.noSortPredicate: the predicate isMInt of a sort with no p
 row = 'E5 translateSymbol:symbol#1'
 fixture = "hw-ispred-mint"
 expect = "killed"
-killed_by = "account: `1 unread noSortPredicate [generated]` gone, `196 read [generated]` becomes 197 (hw-ispred-mint; 2026-11-20)"
+killed_by = "account: `1 unread noSortPredicate [generated]` gone, `196 read [generated]` becomes 197 (hw-ispred-mint; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6766,7 +6766,7 @@
-   let s := Kore.Sentence.axiom a
-   if (sortAboveKOf? a).isSome then .refused .sortAboveK
+@@ -6829,7 +6829,7 @@
    else if isBuiltinSource a.attributes then .read
--  else if isNoPredSentence s then .unread .noSortPredicate
-+  else if false && isNoPredSentence s then .unread .noSortPredicate
+   -- the predicate's `functional` axiom is `scanEvent`'s whole attribute list; its equation is
+   -- checked as an equation is
+-  else if isNoPredSentence s then
++  else if false && isNoPredSentence s then
+     if (scanEvent s).isSome then .unread .noSortPredicate
+     else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
    -- a sentence of a K installation's file about names of its own is read as a user's file's
-   else if let some c := (if isKBuiltin a.attributes then classifyKBuiltin s else none) then c
-   else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
-@@ -6861,7 +6861,7 @@
+@@ -6968,7 +6968,7 @@
        -- an open generator is read where the text declares it `functional`: a parameter symbol
        -- that is a generator of its sort (`ParamSig.raw`)
        else if isOpenGenerator s && !hasAttr s.attributes "functional" then .refused .openGenerator
--      else if isNoPredSentence (.symbol s) then .unread .noSortPredicate
-+      else if false && isNoPredSentence (.symbol s) then .unread .noSortPredicate
-       else match symAttrFault? s.attributes with
-         | some (r, _) => .refused r
-         | none => .read
+-      else if isNoPredSentence (.symbol s) then unreadOr (.unread .noSortPredicate)
++      else if false && isNoPredSentence (.symbol s) then unreadOr (.unread .noSortPredicate)
+       else unreadOr .read
+   | .hookedSymbol s =>
+       let unreadOr := fun (c : SentenceClass) => match symAttrFault? s.attributes with
 '''
 
 [mutant."mc-row-rule-rhs-as-lhs"]
@@ -2942,19 +2966,19 @@ breaks = "RefusalReason.aliasDeclaration: an alias defines a pattern by another 
 row = 'E4 tree:Sentence.alias'
 fixture = "e8-enable-kore-antileft"
 expect = "killed"
-killed_by = "account: `242 read [generated]` becomes 244, the two alias declarations not refused (e8-enable-kore-antileft; 2026-11-20)"
+killed_by = "account: `242 read [generated]` becomes 244, the two alias declarations not refused (e8-enable-kore-antileft; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6852,7 +6852,7 @@
+@@ -6950,7 +6950,7 @@
    | .claim c => match attrFault? .claim .outsideE2 c.attributes with
        | some (r, _) => .refused r
        | none => .inert .claim
 -  | .alias _ => .refused .aliasDeclaration
 +  | .alias _ => .read
-   | .symbol s => if isMacroDecl s.attributes then .unread .macroUnused
-       else if let some c := (if isKBuiltin s.attributes && !isDefaultConfig (.symbol s) then
-           classifyKBuiltin (.symbol s) else none) then c
+   -- an unread declaration (a macro, a sort-parametric symbol, a K-REFLECTION symbol, a predicate
+   -- of no registry sort) is checked as a read declaration is (`symAttrFault?`)
+   | .symbol s =>
 '''
 
 [mutant."mr-ref-axiom-shape"]
@@ -2963,14 +2987,14 @@ breaks = "RefusalReason.axiomShape: an axiom the reader has no reading for state
 row = 'E4 grammar:<sentence-axiom>::="axiom" "{" <sort-variables> "}" <pattern> "[" <attributes> "]"'
 fixture = "hw-axiom-shape"
 expect = "killed"
-killed_by = "account: `12 read [user]` becomes 13, `1 refused axiomShape [user]` gone (hw-axiom-shape; 2026-11-20)"
+killed_by = "account: `12 read [user]` becomes 13, `1 refused axiomShape [user]` gone (hw-axiom-shape; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6806,7 +6806,7 @@
-   else if (existentialAxiom? a).isSome then .refused .existentialAxiom
-   else if isParametricSubsort a then .refused .parametricSort
-   else if isUnkompiledForm a.pattern then .refused .unkompiledForm
+@@ -6891,7 +6891,7 @@
+   -- only here, after every arm that reads a sentence: `comm` and `assoc` are also keys a rule, an
+   -- equation or a lemma may carry beside its place
+   else if (genAttrBeside? a.attributes).isSome then .refused .attrOutsideE2
 -  else .refused .axiomShape
 +  else .read
  
@@ -3319,19 +3343,19 @@ breaks = "RefusalReason.sortAttribute: sort Sort8{} [nat{}(\"8\")] carries a key
 row = 'E2 NAT(nat)@any'
 fixture = "e3-mint"
 expect = "killed"
-killed_by = "account: `1 refused sortAttribute [generated]` gone and `241 read [generated]` becomes `242` (e3-mint; 2026-11-20)"
+killed_by = "account: `1 refused sortAttribute [generated]` gone and `241 read [generated]` becomes `242` (e3-mint; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6871,7 +6871,7 @@
-         | some (r, _) => .refused r
-         | none => .read
+@@ -6981,7 +6981,7 @@
+         | _ => c
+       else unreadOr .read
    | .sort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.sort s) else none) then c
 -      else if (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
 +      else if true || (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
    | .hookedSort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSort s) else none) then c
-       else if isBuiltinSource s.attributes || ((attrStr? s.attributes "hook").bind collKind?).isSome ||
-         (placelessModule? (.hookedSort s)).isSome || (scanCarrier (.hookedSort s)).isSome ||
+       -- a krust library sentence, or a library sort declared again (compared as a whole with the
+       -- library's text)
 '''
 
 [mutant."mr-ref-open-extent-forall-connective"]
@@ -3466,19 +3490,19 @@ breaks = "RefusalReason.existentialAxiom: an axiom \\exists X. φ states that so
 row = 'E5 convertRule:axiom#1'
 fixture = "hw-h8"
 expect = "killed"
-killed_by = "account: `1 refused existentialAxiom [user]` becomes `1 refused axiomShape [user]` (hw-h8; 2026-11-20)"
+killed_by = "account: `1 refused existentialAxiom [user]` becomes `1 refused axiomShape [user]` (hw-h8; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6803,7 +6803,7 @@
-   else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-   else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+@@ -6884,7 +6884,7 @@
+   else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+   else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
    else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
 -  else if (existentialAxiom? a).isSome then .refused .existentialAxiom
 +  else if false && (existentialAxiom? a).isSome then .refused .existentialAxiom
    else if isParametricSubsort a then .refused .parametricSort
    else if isUnkompiledForm a.pattern then .refused .unkompiledForm
-   else .refused .axiomShape
+   -- a generated axiom's key beside another attribute, on an axiom no arm reads (`genAttrBeside?`);
 '''
 
 [mutant."mr-ref-ctor-result-sort-unchecked"]
@@ -3550,19 +3574,19 @@ breaks = "RefusalReason.unkompiledForm: the axiom's top connective (\\iff) is a 
 row = 'E4 tree:Pattern.iff'
 fixture = "hw-scope-iff-top"
 expect = "killed"
-killed_by = "account: `1 refused unkompiledForm [user]` becomes `1 refused axiomShape [user]` (hw-scope-iff-top; 2026-11-20)"
+killed_by = "account: `1 refused unkompiledForm [user]` becomes `1 refused axiomShape [user]` (hw-scope-iff-top; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6805,7 +6805,7 @@
+@@ -6886,7 +6886,7 @@
    else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
    else if (existentialAxiom? a).isSome then .refused .existentialAxiom
    else if isParametricSubsort a then .refused .parametricSort
 -  else if isUnkompiledForm a.pattern then .refused .unkompiledForm
 +  else if false && isUnkompiledForm a.pattern then .refused .unkompiledForm
-   else .refused .axiomShape
- 
- /-- An attribute of a sort declaration that is no refusal: `attrVerdict` at class `sort` rules it
+   -- a generated axiom's key beside another attribute, on an axiom no arm reads (`genAttrBeside?`);
+   -- only here, after every arm that reads a sentence: `comm` and `assoc` are also keys a rule, an
+   -- equation or a lemma may carry beside its place
 '''
 
 [mutant."mr-ref-rhs-operand-sort-classified"]
@@ -3613,17 +3637,17 @@ breaks = "RefusalReason.sortAboveK: REQUIRES-ENSURES's axiom is at a sort above 
 row = 'E6 module:REQUIRES-ENSURES'
 fixture = "e6-mod-requires-ensures"
 expect = "killed"
-killed_by = "account: `1 refused sortAboveK [generated]` gone and `162 read [generated]` becomes `163` (e6-mod-requires-ensures; 2026-11-20)"
+killed_by = "account: `1 refused sortAboveK [generated]` gone and `162 read [generated]` becomes `163` (e6-mod-requires-ensures; 2026-11-22, re-anchored at bf10ec702)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6764,7 +6764,7 @@
- 
- def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
-   let s := Kore.Sentence.axiom a
+@@ -6825,7 +6825,7 @@
+     match attrFault? c r a.attributes with
+     | some (r', _) => SentenceClass.refused r'
+     | none => k
 -  if (sortAboveKOf? a).isSome then .refused .sortAboveK
 +  if false && (sortAboveKOf? a).isSome then .refused .sortAboveK
    else if isBuiltinSource a.attributes then .read
-   else if isNoPredSentence s then .unread .noSortPredicate
-   -- a sentence of a K installation's file about names of its own is read as a user's file's
+   -- the predicate's `functional` axiom is `scanEvent`'s whole attribute list; its equation is
+   -- checked as an equation is
 '''
