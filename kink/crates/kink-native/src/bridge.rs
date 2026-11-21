@@ -2507,6 +2507,7 @@ mod tests {
         };
         let mark = |leaf: AdaptedLeaf| crate::execution::AdaptedMark {
             index: 3,
+            execution: execution(leaf.clone()),
             leaf,
             facts: crate::execution::RunFacts::default(),
             stack_stops: 0,

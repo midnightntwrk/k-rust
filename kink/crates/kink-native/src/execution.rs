@@ -890,6 +890,16 @@ pub struct AdaptedMark {
     pub facts: RunFacts,
     /// k-rust's count of the stops for lack of native stack the run had met by the point.
     pub stack_stops: usize,
+    /// The execution the request a `Differs` answer at the point ends would have returned, as
+    /// k-rust lists its leaves at the mark (k-rust `ProbeMark::leaves`) and adapted as that
+    /// request's result would be: every leaf admitted and its feasibility asked, each probe leaf
+    /// before the point paired with the probe's answer that made it, the mark's own leaf last
+    /// as that request's `probe-difference` leaf with the latch's point and reason, and the facts
+    /// known at the point ([`Self::facts`], undecided answers those of its leaves' feasibility).
+    /// It never timed out, holds no coverage, effects or state matches, and counts no work or
+    /// polls: none is known at the point. A caller judges a kill at the mark on it as on that
+    /// request's execution ([`Self::execution_given`]).
+    pub execution: AdaptedExecution,
 }
 
 /// A request with an in-process probe that may latch, and the marks its probe made
@@ -940,6 +950,23 @@ impl MarkedExecution {
 }
 
 impl AdaptedMark {
+    /// [`Self::execution`] with the facts a kill at this mark rests on where its request ended
+    /// with `execution` ([`Self::facts_given`]): the request's contradicted claims where it
+    /// completed, the claims seen up to the point otherwise.
+    #[must_use]
+    pub fn execution_given(
+        &self,
+        execution: &Result<AdaptedExecution, ExecutionAdapterFailure>,
+    ) -> AdaptedExecution {
+        let mut at = self.execution.clone();
+        let undecided = at.facts.decider_smt_unknowns;
+        at.facts = RunFacts {
+            decider_smt_unknowns: undecided,
+            ..self.facts_given(execution)
+        };
+        at
+    }
+
     /// The facts a kill at this mark rests on, where the request that made it ended with
     /// `execution` ([`MarkedExecution::facts_at`], which reads it of its own execution): for a
     /// caller that keeps the execution and the marks apart.
@@ -1003,6 +1030,9 @@ struct Recording<'p> {
     answers: Vec<ProbeAnswer>,
     /// The point of each `Latch` answer, in the order given: the `n`th made mark `n`.
     latches: Vec<ProbeAnswer>,
+    /// For each `Latch` answer, how many answers that end a path the probe had given before it:
+    /// those of the probe leaves the request a `Differs` answer there ends would list.
+    answered: Vec<usize>,
     /// The marks told, in order, or the failure to convert one, after which none is kept.
     marks: Result<Vec<KoreExecutionMark>, BackendError>,
     /// Whether the request counts arrivals at a stop (it sends `stop_count` or has a stop
@@ -1018,6 +1048,7 @@ impl<'p> Recording<'p> {
             probe,
             answers: Vec::new(),
             latches: Vec::new(),
+            answered: Vec::new(),
             marks: Ok(Vec::new()),
             counted,
             asked,
@@ -1053,6 +1084,7 @@ impl<'p> Recording<'p> {
         };
         // A latch ends nothing: the run tells the probe of its mark (`Probe::latched`).
         if halt == HaltClass::ProbeMark {
+            self.answered.push(self.answers.len());
             self.latches.push(answer);
         } else {
             self.answers.push(answer);
@@ -2429,8 +2461,13 @@ impl ExecutionAdapter {
                         )
                     },
                 );
+                told = Some((
+                    recording.latches,
+                    recording.marks,
+                    recording.answers.clone(),
+                    recording.answered,
+                ));
                 answers = Some((recording.answers, several));
-                told = Some((recording.latches, recording.marks));
                 outcome
             }
         };
@@ -2453,7 +2490,7 @@ impl ExecutionAdapter {
                 answers,
             )
         });
-        let Some((latches, marks)) = told else {
+        let Some((latches, marks, all_answers, answered)) = told else {
             return MarkedExecution {
                 execution,
                 marks: Vec::new(),
@@ -2465,9 +2502,14 @@ impl ExecutionAdapter {
                 adapt_marks(
                     backend,
                     inhabitation,
+                    &budget,
                     requested,
                     recorded,
-                    &latches,
+                    Answers {
+                        latches: &latches,
+                        ended: &all_answers,
+                        answered: &answered,
+                    },
                     marks,
                     listed,
                 )
@@ -2957,32 +2999,54 @@ fn attach_followed_probe_ends(
     }
 }
 
+/// The probe's answers a request's marks are paired with ([`adapt_marks`]): each `Latch` answer
+/// (`latches`), the answers that ended a path (`ended`), and for each latch how many of those it
+/// came after (`answered`).
+#[derive(Clone, Copy)]
+struct Answers<'a> {
+    latches: &'a [ProbeAnswer],
+    ended: &'a [ProbeAnswer],
+    answered: &'a [usize],
+}
+
 /// The marks the run's probe was told of, `marks`, adapted ([`AdaptedMark`],
 /// [`ExecutionAdapter::execute_result_marked`]): each paired with the `Latch` answer of its index
-/// in `latches`, its leaf admitted as a leaf of the request is (halt `probe-mark` and the
+/// in `answers.latches`, its leaf admitted as a leaf of the request is (halt `probe-mark` and the
 /// arrivals the request can yield), its state's feasibility asked, and its facts read as the
 /// run's are, `recorded` as the run was recorded. `listed` is how many marks k-rust's result
 /// lists where it returned one (the watchdog not having fired): then every answer made a mark
 /// and the result lists each, so the three counts are equal; otherwise a `Latch` answer past the
-/// last mark told made none. Anything else is outside k-rust's contract.
+/// last mark told made none.
+///
+/// Each mark's leaves (k-rust `ProbeMark::leaves`) are adapted as the result of the request a
+/// `Differs` answer at its point ends would be ([`AdaptedMark::execution`]): the mark's own leaf
+/// last, every other leaf admitted under `budget` and `requested` with its feasibility asked, and
+/// the probe leaves among them paired, in order, with the answers that ended a path before the
+/// latch (`answers.answered`). Anything else is outside k-rust's contract.
 ///
 /// Without a mark nothing is asked of the backend, so a request whose probe never latched is
 /// the request without marks, call for call.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the request's tables, budget and recording, the probe's answers and the marks"
+)]
 fn adapt_marks(
     backend: &mut Backend,
     inhabitation: &Inhabitation,
+    budget: &ExecutionBudget,
     requested: Requested<'_>,
     recorded: RecordedRun,
-    latches: &[ProbeAnswer],
+    answers: Answers<'_>,
     marks: Vec<KoreExecutionMark>,
     listed: Option<usize>,
 ) -> Result<Vec<AdaptedMark>, ExecutionAdapterFailure> {
     let violation = || ExecutionAdapterFailure::ContractViolation(HaltClass::ProbeMark);
+    let latches = answers.latches;
     let accounted = match listed {
         Some(listed) => listed == marks.len() && latches.len() == marks.len(),
         None => marks.len() <= latches.len(),
     };
-    if !accounted {
+    if !accounted || answers.answered.len() != latches.len() {
         return Err(violation());
     }
     if marks.is_empty() {
@@ -2990,48 +3054,122 @@ fn adapt_marks(
     }
     for (position, (mark, latch)) in marks.iter().zip(latches).enumerate() {
         let halt = HaltClass::from_output(mark.leaf.reason);
+        let last = mark.leaves.last();
         if mark.index != position
             || halt != HaltClass::ProbeMark
             || !requested.admits_arrivals(halt, mark.leaf.stops, mark.leaf.arrivals)
             || mark.leaf.depth != latch.depth
+            || last.is_none_or(|last| {
+                HaltClass::from_output(last.reason) != HaltClass::ProbeMark
+                    || last.depth != mark.leaf.depth
+                    || last.state != mark.leaf.state
+            })
         {
             return Err(violation());
         }
     }
-    // Each mark's own count of undecided answers, as a run's leaves are counted together.
+    // Each mark's own count of undecided answers, as a run's leaves are counted together; and
+    // for each mark, its listed leaves' feasibility, counted together as that request's would be.
     let feasibility = backend.with_solver(None, |definition, solver| {
         marks
             .iter()
             .map(|mark| {
-                let undecided = Cell::new(0);
-                leaf_feasibility(
-                    definition,
-                    solver,
-                    inhabitation,
-                    &mark.leaf.state,
-                    &undecided,
-                )
-                .map(|feasibility| (feasibility, undecided.get()))
-                .map_err(host_stack_refused)
+                let own = Cell::new(0);
+                let feasibility =
+                    leaf_feasibility(definition, solver, inhabitation, &mark.leaf.state, &own)
+                        .map_err(host_stack_refused)?;
+                let listed = Cell::new(0);
+                let leaves = mark
+                    .leaves
+                    .iter()
+                    .map(|leaf| {
+                        leaf_feasibility(definition, solver, inhabitation, &leaf.state, &listed)
+                            .map_err(host_stack_refused)
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(((feasibility, own.get()), (leaves, listed.get())))
             })
-            .collect::<Result<Vec<_>, _>>()
+            .collect::<Result<Vec<_>, ExecutionAdapterFailure>>()
     })?;
+    let modality = requested.run.modality;
     marks
         .into_iter()
         .zip(latches)
+        .zip(answers.answered)
         .zip(feasibility)
-        .map(|((mark, latch), (feasibility, undecided))| {
-            let mut leaf = AdaptedLeaf::of(mark.leaf, HaltClass::ProbeMark, feasibility)?;
-            leaf.probe = Some(latch.end.clone());
-            let (mut facts, stack_stops) = RunFacts::of_mark(mark.facts, recorded);
-            facts.decider_smt_unknowns = undecided;
-            Ok(AdaptedMark {
-                index: mark.index,
-                leaf,
-                facts,
-                stack_stops,
-            })
-        })
+        .map(
+            |(
+                ((mark, latch), &answered),
+                ((feasibility, undecided), (listed, listed_undecided)),
+            )| {
+                let mut leaf = AdaptedLeaf::of(mark.leaf, HaltClass::ProbeMark, feasibility)?;
+                leaf.probe = Some(latch.end.clone());
+                let (mut facts, stack_stops) = RunFacts::of_mark(mark.facts, recorded);
+                facts.decider_smt_unknowns = undecided;
+                let count = mark.leaves.len();
+                let mut ended = answers.ended[..answered.min(answers.ended.len())].iter();
+                let leaves = mark
+                    .leaves
+                    .into_iter()
+                    .zip(listed)
+                    .enumerate()
+                    .map(|(position, (listed, feasibility))| {
+                        if position + 1 == count {
+                            // The point's leaf, as the `Differs` answer there makes it.
+                            let mut point =
+                                AdaptedLeaf::of(listed, HaltClass::ProbeDifference, feasibility)?;
+                            point.probe = Some(latch.end.clone());
+                            return Ok(point);
+                        }
+                        let halt = HaltClass::from_output(listed.reason);
+                        if !requested.admits(halt, budget)
+                            || !requested.admits_arrivals(halt, listed.stops, listed.arrivals)
+                            || halt == HaltClass::ProbeMark
+                        {
+                            return Err(ExecutionAdapterFailure::ContractViolation(halt));
+                        }
+                        let mut adapted = AdaptedLeaf::of(listed, halt, feasibility)?;
+                        if halt.is_probe() {
+                            match ended.next() {
+                                Some(answer)
+                                    if answer.halt == halt
+                                        && answer.depth == adapted.branch.depth =>
+                                {
+                                    adapted.probe = Some(answer.end.clone());
+                                }
+                                _ => return Err(ExecutionAdapterFailure::ContractViolation(halt)),
+                            }
+                        }
+                        Ok(adapted)
+                    })
+                    .collect::<Result<Vec<_>, ExecutionAdapterFailure>>()?;
+                if let Some(extra) = ended.next() {
+                    return Err(ExecutionAdapterFailure::ContractViolation(extra.halt));
+                }
+                let execution = AdaptedExecution {
+                    leaves,
+                    effects: Vec::new(),
+                    timed_out: false,
+                    stack_stops,
+                    modality,
+                    work: 0,
+                    polls: 0,
+                    coverage: None,
+                    facts: RunFacts {
+                        decider_smt_unknowns: listed_undecided,
+                        ..facts.clone()
+                    },
+                    state_matches: None,
+                };
+                Ok(AdaptedMark {
+                    index: mark.index,
+                    leaf,
+                    facts,
+                    stack_stops,
+                    execution,
+                })
+            },
+        )
         .collect()
 }
 
@@ -5356,6 +5494,11 @@ mod tests {
         assert_eq!(mark.leaf.feasibility, leaf.feasibility);
         assert_eq!(mark.facts, *facts);
         assert_eq!(mark.stack_stops, *stack_stops);
+        // The execution the `Differs` request returned, as the mark lists it.
+        assert_eq!(mark.execution.leaves(), std::slice::from_ref(leaf));
+        assert_eq!(mark.execution.facts(), facts);
+        assert_eq!(mark.execution.stack_stops(), *stack_stops);
+        assert!(!mark.execution.timed_out());
         let read = crate::bridge::mark_paths(mark, context, &|term| Some(term.clone()), &|_| false)
             .expect("the mark is read");
         let (mut read_path, mut cut_path) = (read.paths[0].clone(), path.paths[0].clone());
