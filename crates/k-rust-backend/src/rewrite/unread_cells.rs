@@ -86,8 +86,9 @@
 //! # What else reads a cell
 //!
 //! The definition is not the only reader of a state: a probe reads cells at its points
-//! ([`super::Probe::read_cells`]) and a stop condition at arrivals. The run protects what they
-//! read (`probe`, "Cycles"); this module answers only for the definition.
+//! ([`super::Probe::read_cells`]) and a stop condition at arrivals
+//! ([`super::StopCondition::read_cells`]). The run protects what they read (`probe`, "Cycles");
+//! this module answers only for the definition.
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -677,14 +678,32 @@ mod tests {
         }
     }
 
+    /// A stop condition that always holds and declares it reads `cells`
+    /// ([`StopCondition::read_cells`]: `None`, it may read anything).
+    struct Declaring(Option<Vec<Vec<String>>>);
+
+    impl crate::rewrite::StopCondition for Declaring {
+        fn decide(&mut self, _: &StopArrival<'_>) -> StopDecision {
+            StopDecision::Holds
+        }
+
+        fn read_cells(&self) -> Option<Vec<Vec<String>>> {
+            self.0.clone()
+        }
+    }
+
     /// A run of `definition` from counter 0 and an empty log to depth 20, under `options`, with a
-    /// probe reading `read` and, where `conditioned`, a stop condition that always holds; also
-    /// what the probe was told.
+    /// probe reading `read` and, where `condition` is given, a stop condition that always holds and
+    /// declares the cells it holds; also what the probe was told.
+    #[allow(
+        clippy::option_option,
+        reason = "no condition, or one declaring no cells, or one declaring these"
+    )]
     fn watch(
         definition: &BackendDefinition,
         read: Vec<Vec<String>>,
         options: ExecutionOptions,
-        conditioned: bool,
+        condition: Option<Option<Vec<Vec<String>>>>,
     ) -> (ExecutionResult, Told) {
         let initial = r#"top{}(cpu{}(pc{}(\dv{SortInt{}}("0")), log{}(listUnit{}())), mode{}(\dv{SortInt{}}("0")), seen{}(listUnit{}()))"#;
         let pattern = Pattern {
@@ -694,7 +713,7 @@ mod tests {
             constraints: Vec::new(),
         };
         let mut probe = Watching { read, told: None };
-        let mut condition = |_: &StopArrival<'_>| StopDecision::Holds;
+        let mut condition = condition.map(Declaring);
         let result = crate::rewrite::execute_with_probe(
             definition,
             pattern,
@@ -704,7 +723,9 @@ mod tests {
             },
             &crate::smt::NoSolver,
             None,
-            conditioned.then_some(&mut condition as &mut dyn crate::rewrite::StopCondition),
+            condition
+                .as_mut()
+                .map(|condition| condition as &mut dyn crate::rewrite::StopCondition),
             &mut probe,
         )
         .unwrap();
@@ -730,12 +751,7 @@ mod tests {
     /// leaves the log as it is, and the run goes to its depth bound with no return claimed.
     #[test]
     fn a_loop_that_only_appends_to_an_unread_log_is_a_return() {
-        let (result, told_) = watch(
-            &machine(&[]),
-            Vec::new(),
-            ExecutionOptions::default(),
-            false,
-        );
+        let (result, told_) = watch(&machine(&[]), Vec::new(), ExecutionOptions::default(), None);
         assert_eq!(told_, Some(told(1, 5, "step")));
         assert!(matches!(
             halts(&result).as_slice(),
@@ -746,7 +762,7 @@ mod tests {
                 &machine(&[rule]),
                 Vec::new(),
                 ExecutionOptions::default(),
-                false,
+                None,
             );
             assert_eq!(told_, None, "{name}");
             assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)], "{name}");
@@ -755,17 +771,17 @@ mod tests {
 
     /// A probe that reads the log, the `<cpu>` holding it or the whole configuration keeps the
     /// log as it is, and no return is claimed; one that reads only `<mode>` does not, and is told
-    /// of the return. A stop condition, which declares nothing it reads, keeps every cell where
-    /// it is asked, at the arrivals of a stop rule (here `idle`, which the run never takes, so the
-    /// condition is never asked and no arrival is counted); without a stop rule it is never asked
-    /// and changes nothing.
+    /// of the return. A stop condition that declares nothing it reads keeps every cell where it
+    /// is asked, at the arrivals of a stop rule (here `idle`, which the run never takes, so the
+    /// condition is never asked and no arrival is counted); one that declares the cells it reads
+    /// keeps those (the log: no return) and lets the rest be blanked (`<mode>`: the return); without
+    /// a stop rule it is never asked and changes nothing.
     #[test]
     fn a_cell_the_probe_or_a_stop_condition_reads_is_never_blanked() {
         let definition = machine(&[]);
         let read = |path: &[&str]| vec![path.iter().map(|symbol| (*symbol).to_owned()).collect()];
         for path in [&LOG[..], &LOG[..2], &LOG[..1]] {
-            let (result, told_) =
-                watch(&definition, read(path), ExecutionOptions::default(), false);
+            let (result, told_) = watch(&definition, read(path), ExecutionOptions::default(), None);
             assert_eq!(told_, None, "{path:?}");
             assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)], "{path:?}");
         }
@@ -773,19 +789,39 @@ mod tests {
             &definition,
             read(&["top", "mode"]),
             ExecutionOptions::default(),
-            false,
+            None,
         );
         assert_eq!(told_, Some(told(1, 5, "step")));
         let stopping = ExecutionOptions {
             cut_point_rules: BTreeSet::from(["idle".to_owned()]),
             ..ExecutionOptions::default()
         };
-        let (result, told_) = watch(&definition, Vec::new(), stopping.clone(), true);
+        let (result, told_) = watch(&definition, Vec::new(), stopping.clone(), Some(None));
         assert_eq!(told_, None);
         assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)]);
-        let (_, told_) = watch(&definition, Vec::new(), stopping, false);
+        let (result, told_) = watch(
+            &definition,
+            Vec::new(),
+            stopping.clone(),
+            Some(Some(read(&LOG))),
+        );
+        assert_eq!(told_, None);
+        assert_eq!(halts(&result), [(20, &HaltReason::DepthBound)]);
+        let (_, told_) = watch(
+            &definition,
+            Vec::new(),
+            stopping.clone(),
+            Some(Some(read(&["top", "mode"]))),
+        );
         assert_eq!(told_, Some(told(1, 5, "step")));
-        let (_, told_) = watch(&definition, Vec::new(), ExecutionOptions::default(), true);
+        let (_, told_) = watch(&definition, Vec::new(), stopping, None);
+        assert_eq!(told_, Some(told(1, 5, "step")));
+        let (_, told_) = watch(
+            &definition,
+            Vec::new(),
+            ExecutionOptions::default(),
+            Some(None),
+        );
         assert_eq!(told_, Some(told(1, 5, "step")));
     }
 

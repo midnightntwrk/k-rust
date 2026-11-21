@@ -106,6 +106,18 @@ pub trait StopCondition {
     /// Answer `arrival`. Must be a function of the arrival's stop state's configuration, so
     /// that the same configuration gets the same answer wherever it is met.
     fn decide(&mut self, arrival: &Arrival<'_>) -> StopDecision;
+
+    /// Every cell the condition reads of an arrival's stop state, each by its path of cell
+    /// symbols from the configuration's top cell down, as a probe names the cells it reads
+    /// (`probe`, "Cycles", [`super::Probe::read_cells`]); `None` where it may read the whole
+    /// configuration. A run that asks the condition at its stop rules recognizes a return up to
+    /// the content of a cell no step reads only where neither the condition nor the probe reads
+    /// it: the condition's answer at the stop states of a later pass must rest on nothing a
+    /// blanked cell holds. The default, `None`, makes such a run blank nothing. Read once, when
+    /// the run starts.
+    fn read_cells(&self) -> Option<Vec<Vec<String>>> {
+        None
+    }
 }
 
 impl<F: FnMut(&Arrival<'_>) -> StopDecision> StopCondition for F {

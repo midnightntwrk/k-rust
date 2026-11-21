@@ -245,8 +245,10 @@
 //! content blanked (`unread_cells`, "Soundness"). The run compares states with the content of
 //! each such cell replaced by the empty list, except a cell the probe reads
 //! ([`Probe::read_cells`]): one a path the probe names, one inside it, or one holding it. A stop
-//! condition is asked of the whole configuration of a stop state and declares nothing it reads,
-//! so a run that asks one (it has a cut-point or terminal rule) blanks nothing. So a path that
+//! condition is asked of a stop state's configuration, so a run that asks one (it has a
+//! cut-point or terminal rule) also keeps every cell the condition reads
+//! ([`StopCondition::read_cells`](super::StopCondition::read_cells)), and blanks nothing where it
+//! declares none. So a path that
 //! loops while it appends to a log no rule reads, a bus log for one, returns; with every other
 //! condition above, two states are one where their blanked configurations are the same ground
 //! term. A blanked comparison rebuilds the applications from the root to each blanked cell and
@@ -259,9 +261,12 @@
 //! The probe's progress ([`Probe::progress`]) stands for everything its later answers rest on
 //! besides the states it observes. It is read at each compared state, after the points of the step
 //! into it and before those of the step out of it, and the kept states are those reached since
-//! the progress last changed. An equal progress at both states says the probe's state did not
-//! change between them. So at each point of the next pass the probe is in the state it was in at
-//! that point of the first, observes the state it observed there, and answers as it did.
+//! the progress last changed. An equal progress at both states says that nothing the probe's
+//! later answers rest on changed between them. So at each point of the next pass the probe is, in
+//! everything its answers rest on, in the state it was in at that point of the first, observes the
+//! state it observed there, and answers as it did. What it keeps that no answer rests on (a count
+//! it has already decided, say) may change from pass to pass; the probe does not read the return
+//! as the end of such a part.
 //!
 //! The run keeps at most `cycle_states` states since the progress last changed. A state is
 //! compared with the kept states and then kept if there is room; a state reached once the room is
@@ -430,10 +435,12 @@ pub trait Probe {
         Vec::new()
     }
 
-    /// The probe's progress: a number that changes whenever anything its later answers and its
-    /// own state rest on changes, other than the states it observes. Two equal readings say that
-    /// nothing the probe's answers rest on changed between them. A count of every change the probe
-    /// made to what it keeps is one; the probe must not answer by the clock or by chance. Read at
+    /// The probe's progress: a number that changes whenever anything its later answers rest on
+    /// changes, other than the states it observes. Two equal readings say that nothing the
+    /// probe's answers rest on changed between them. A count of every change the probe made to
+    /// what it keeps is one; what the probe keeps that no later answer rests on may be left out,
+    /// and a probe that leaves it out must not read a return ([`Self::cycled`]) as a proof that
+    /// such a part stopped changing. The probe must not answer by the clock or by chance. Read at
     /// each state the run compares, isolated as a point is.
     fn progress(&self) -> u64 {
         0

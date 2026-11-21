@@ -614,11 +614,14 @@ impl<'a> Execution<'a> {
         let merge = merging.then(ExplorationMerge::default);
         // Under strategy `any` a state the path leaves by one successor may have others in the
         // definition, so no return is recognized there (`probe`, "Cycles"). The comparison blanks
-        // the contents of the definition's unread cells, except those the probe reads; a stop
-        // condition, asked at the arrivals of the stop rules, declares nothing it reads, so where
-        // it is asked nothing is blanked.
-        let conditioned = condition.is_some()
-            && !(options.cut_point_rules.is_empty() && options.terminal_rules.is_empty());
+        // the contents of the definition's unread cells, except those the probe reads and, where
+        // a stop condition is asked at the arrivals of the stop rules, those it reads; one that
+        // declares none (`StopCondition::read_cells`) may read anything, so where it is asked
+        // nothing is blanked.
+        let condition_reads = condition
+            .as_deref()
+            .filter(|_| !(options.cut_point_rules.is_empty() && options.terminal_rules.is_empty()))
+            .map(|condition| probe::isolated(|| condition.read_cells()));
         let cycles = probe
             .as_deref()
             .filter(|_| options.mode == ExecutionMode::All)
@@ -627,11 +630,13 @@ impl<'a> Execution<'a> {
                 if room == 0 {
                     return None;
                 }
-                let blanked = if conditioned {
-                    Vec::new()
-                } else {
-                    let read = probe::isolated(|| probe.read_cells());
-                    definition.unread_cells().unread_by(&read)
+                let blanked = match condition_reads {
+                    Some(None) => Vec::new(),
+                    reads => {
+                        let mut read = probe::isolated(|| probe.read_cells());
+                        read.extend(reads.flatten().into_iter().flatten());
+                        definition.unread_cells().unread_by(&read)
+                    }
                 };
                 CycleWatch::new(room, blanked)
             });
