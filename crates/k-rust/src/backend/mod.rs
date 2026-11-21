@@ -1319,6 +1319,10 @@ pub struct ExecutionMark<K = Value, S = K> {
     pub index: usize,
     pub leaf: ExecutionLeaf<K, S>,
     pub facts: MarkFactsOutput<K>,
+    /// The leaves the result of the request a `Differs` answer at the point ends would list,
+    /// converted as the result's leaves are, the mark's own last
+    /// (`k_rust_backend::rewrite::ProbeMark::leaves`).
+    pub leaves: Vec<ExecutionLeaf<K, S>>,
 }
 
 /// The run-level facts as they stood at a mark's point (`k_rust_backend::rewrite::MarkFacts`):

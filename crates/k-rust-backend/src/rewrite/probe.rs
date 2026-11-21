@@ -64,6 +64,13 @@
 //! mark of index `n` ([`ProbeMark::index`]), and the probe is told of the marks in that order;
 //! the result lists them in that order too.
 //!
+//! A mark also carries the leaves that request's result would list ([`ProbeMark::leaves`]):
+//! the leaves the run made before the point and the mark's own in place of the `Differs` leaf,
+//! merged as the result's final merge merges them under the request's modality (a later leaf's
+//! diagnostics copied onto an equal earlier one that absorbs it), each with the path facts the
+//! run gives a leaf that rests on every path at its end, as they stood at the point. A caller
+//! reads them as it reads that result's leaves. The final merge here never polls for a stop.
+//!
 //! A mark also carries the run's facts as they stand at the point ([`MarkFacts`]): the run-level
 //! lists and counts the result would hold had the run ended there. Most are facts of a step, of
 //! what arose at some step of some path (a stop for lack of native stack, an undecided solver
@@ -423,6 +430,13 @@ pub struct ProbeMark {
     pub leaf: ExecutionLeaf,
     /// The run's facts as they stood at the point.
     pub facts: MarkFacts,
+    /// The leaves the result of the request a `Differs` answer at the point ends would list,
+    /// in its order ([module documentation](self), "Marks"): every leaf the run had made, the
+    /// mark's own leaf last in place of the `Differs` leaf, selected by the result's final
+    /// merge under its modality and each carrying the path facts the run gives a leaf at its end,
+    /// as they stood at the point. At a terminal rule's point they are taken when the expansion
+    /// that asked it returns, as the `Differs` request's would be.
+    pub leaves: Vec<ExecutionLeaf>,
 }
 
 /// The run-level facts as they stood at a mark's point ([`ProbeMark::facts`]): what the result's

@@ -2278,6 +2278,11 @@ fn mark_output<K: WireKore, S: WireState<K>>(
     Ok(ExecutionMark {
         index: mark.index,
         leaf: execution_leaf(mark.leaf, counted, asked)?,
+        leaves: mark
+            .leaves
+            .into_iter()
+            .map(|leaf| execution_leaf(leaf, counted, asked))
+            .collect::<Result<_, _>>()?,
         facts: MarkFactsOutput {
             stack_stops: facts.stack_stops,
             smt_unknowns: facts.smt_unknowns,

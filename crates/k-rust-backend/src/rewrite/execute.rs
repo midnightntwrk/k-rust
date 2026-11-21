@@ -2201,16 +2201,51 @@ impl<'a> Execution<'a> {
             spread,
         } = mark;
         extend_distinct(&mut leaf.diagnostics, &spread);
+        let leaves = self.leaves_at_point(&leaf);
         let mark = ProbeMark {
             index: self.marks.len(),
             path,
             leaf,
             facts,
+            leaves,
         };
         if let Some(probe) = self.probe.as_deref_mut() {
             probe::isolated(|| probe.latched(&mark));
         }
         self.marks.push(mark);
+    }
+
+    /// The leaves the result of a request a `Differs` answer ended at a mark's point would list
+    /// (`probe::ProbeMark::leaves`), `point` that answer's leaf (the mark's): the leaves the run
+    /// has made, then `point`, selected as [`Self::collect`] selects them under the modality (its
+    /// final merge, without polling for a stop), and then given, where a leaf rests on every
+    /// path, every path fact the run has noted, as `execute_counted` gives the result's leaves
+    /// at its end. Nothing here is the run's: the leaves are clones.
+    fn leaves_at_point(&self, point: &ExecutionLeaf) -> Vec<ExecutionLeaf> {
+        let mut leaves = self.leaves.clone();
+        leaves.push(point.clone());
+        let mut leaves = final_leaves(
+            self.options.result_modality,
+            self.fresh_counter.request(),
+            leaves,
+        );
+        let spread = SpreadFacts::of(&self.options);
+        let rests_on_every_path =
+            |leaf: &ExecutionLeaf| spread.rests_on_every_path(&leaf.halt_reason);
+        if leaves.iter().any(rests_on_every_path) {
+            let noted = crate::path_facts::run_so_far();
+            if !noted.is_empty() {
+                let facts = crate::path_facts::diagnostics(
+                    &noted.into_iter().collect::<crate::path_facts::FactSet>(),
+                );
+                for leaf in &mut leaves {
+                    if rests_on_every_path(leaf) {
+                        extend_distinct(&mut leaf.diagnostics, &facts);
+                    }
+                }
+            }
+        }
+        leaves
     }
 
     /// Tell the marks made within the expansion that just returned ([`Self::mark`]).
@@ -10000,6 +10035,16 @@ mod tests {
                 }
             }
 
+            /// `mark`'s leaves ([`ProbeMark::leaves`]), its own last, with the halt the `Differs`
+            /// answer of its point would give it: what that request's result must list.
+            fn leaves_as_differences(mark: &ProbeMark) -> Vec<ExecutionLeaf> {
+                let mut leaves = mark.leaves.clone();
+                let last = leaves.pop().expect("a mark lists its own leaf");
+                assert_eq!(last.halt_reason, mark.leaf.halt_reason);
+                leaves.push(as_difference(&last));
+                leaves
+            }
+
             /// The leaf the `Differs` answer made.
             fn difference(result: &ExecutionResult) -> &ExecutionLeaf {
                 let mut differences = result
@@ -10101,6 +10146,7 @@ mod tests {
                                 value == "6",
                                 "{context}"
                             );
+                            assert_eq!(leaves_as_differences(mark), differed.leaves, "{context}");
                             assert_eq!(mark.facts, facts_of(&differed), "{context}");
                             assert_eq!(probe.asked, continuing.asked, "{context}");
                             assert_eq!(
@@ -10211,6 +10257,108 @@ mod tests {
                 }
             }
 
+            /// Latches at every point before the `at`th it is asked, and answers `Differs` there.
+            struct DiffersAt {
+                at: usize,
+                asked: usize,
+                follows: bool,
+            }
+
+            impl Probe for DiffersAt {
+                fn observe(&mut self, _: &ProbeArrival<'_>) -> ProbeDecision {
+                    self.asked += 1;
+                    if self.asked - 1 == self.at {
+                        differs()
+                    } else {
+                        latch()
+                    }
+                }
+
+                fn ended(&mut self, _: &ProbeLeaf<'_>) {}
+
+                fn follows_paths(&self) -> bool {
+                    self.follows
+                }
+            }
+
+            /// At every point of every run of
+            /// [`a_latching_probe_leaves_the_run_as_continue_does`]'s configurations (a run that
+            /// splits before its points or not, a cut point or a terminal rule's point, both
+            /// modalities, the work bound or none): the leaves of the mark made there are, as a
+            /// list, the leaves of the result of the request whose `Differs` answer there ends
+            /// it, the mark's own in place of the `Differs` leaf, and so are its facts.
+            #[test]
+            fn a_marks_leaves_are_the_leaves_of_the_difference_request_at_its_point() {
+                let all = [
+                    "tick-a", "tick-b", "tick-c", "tick-x", "work-a", "work-b", "work-c", "work-x",
+                ];
+                let stops: [(&[&str], &[&str], u64); 4] = [
+                    (&[], &[], 1),
+                    (&["tick-b"], &[], 1),
+                    (&[], &["tick-b"], 1),
+                    (&["tick-a", "tick-b", "tick-c"], &[], 2),
+                ];
+                let (mut checked, mut beside) = (0, 0);
+                for choice in [false, true] {
+                    let definition = steps(choice);
+                    for follows in [false, true] {
+                        for result_modality in [ResultModality::StateSet, ResultModality::PathSet] {
+                            for max_work in [None, Some(1000)] {
+                                for (cut, terminal, count) in stops {
+                                    let options = ExecutionOptions {
+                                        result_modality,
+                                        max_work,
+                                        cut_point_rules: names(cut),
+                                        terminal_rules: names(terminal),
+                                        stop_count: NonZeroU64::new(count).unwrap(),
+                                        retain_trace: true,
+                                        ..probing(&all, &all)
+                                    };
+                                    let run = |at: usize| {
+                                        let mut probe = DiffersAt {
+                                            at,
+                                            asked: 0,
+                                            follows,
+                                        };
+                                        execute_with_condition(
+                                            &definition,
+                                            vec![state(&definition, "0")],
+                                            options.clone(),
+                                            &crate::smt::NoSolver,
+                                            None,
+                                            InProcess {
+                                                condition: None,
+                                                reading: None,
+                                                probe: Some(&mut probe),
+                                            },
+                                        )
+                                        .unwrap()
+                                    };
+                                    let latched = run(usize::MAX);
+                                    for (at, mark) in latched.marks.iter().enumerate() {
+                                        let context = format!(
+                                            "choice={choice} follows={follows}                                              {result_modality:?} {max_work:?} cut={cut:?}                                              terminal={terminal:?} count={count} at={at}"
+                                        );
+                                        let differed = run(at);
+                                        assert_eq!(
+                                            leaves_as_differences(mark),
+                                            differed.leaves,
+                                            "{context}"
+                                        );
+                                        assert_eq!(mark.facts, facts_of(&differed), "{context}");
+                                        checked += 1;
+                                        beside += usize::from(mark.leaves.len() > 1);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                assert!(checked > 100, "{checked} points");
+                // Points with a leaf of the run before them (a path that split and ended first).
+                assert!(beside > 10, "{beside} of {checked} points");
+            }
+
             /// A terminal rule's points are asked within the expansion of the state its step
             /// leaves, so its marks are told when that expansion returns; each is the leaf
             /// `Differs` makes there, and the path still ends at the terminal rule.
@@ -10249,6 +10397,7 @@ mod tests {
                                 "{context}"
                             );
                             assert_eq!(mark.facts, facts_of(&differed), "{context}");
+                            assert_eq!(leaves_as_differences(mark), differed.leaves, "{context}");
                             assert_eq!(ends(&latched), [("3".into(), 3, "terminal")], "{context}");
                             assert_eq!(latched.leaves, continued.leaves, "{context}");
                         }
