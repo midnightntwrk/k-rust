@@ -393,8 +393,11 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// one path passes the baseline's closed count; and an executed entry has `cut_past` where the
 /// work bound, the clock or a failure cut its request past its first difference, whose
 /// projections' `unknown` reasons name the cut; an undecided difference ends no request, so a
-/// row whose first difference is undecided is judged on what its request reaches past it. A flow
-/// without `[observe]` gives version 49's document but for its version.
+/// row whose first difference is undecided is judged on what its request reaches past it; and
+/// (R3-4) a loop that emits only on settled channels and appends only to cells no rule reads is
+/// recognized as a return, so an `end` projection reads its empty set of ends where the work
+/// bound left it `unknown`. A flow without `[observe]` gives version 49's document but for its
+/// version.
 pub const RUN_VERSION: u64 = 50;
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots
