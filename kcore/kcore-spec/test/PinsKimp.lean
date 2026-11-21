@@ -6,8 +6,10 @@
   semantics under `H` (alone, or beside its entailments), and has no hypothesis on the functions:
   `sound_at` takes a step, `complete_at` `StepDecided` at the configuration and a list holding its
   successors, `run_exact` a fuel at which nothing ran out. `sound_hyp` and `complete_hyp` stay
-  stated with `FnHyp` as their hypothesis. Their axioms are exactly `propext`, `Classical.choice`,
-  `Quot.sound`. The consumer's statement (DONE-0 C9 part 5), `Claims.Expected.«sum-spec»`, written
+  stated with `FnHyp` as their hypothesis. `FnHyp` itself is a theorem of the package under every
+  interpretation (`fnHyp_withHooks_defn`), and every function declared `[total]` is `Total` under
+  every interpretation (`totals_withHooks`, C9 part 4), both pinned by their types. Their axioms are
+  exactly `propext`, `Classical.choice`, `Quot.sound`. The consumer's statement (DONE-0 C9 part 5), `Claims.Expected.«sum-spec»`, written
   from K's claim `sum-spec` before any generator ran (examples/ref-kimp/User/SumSpecStmt.lean,
   which pins-kimp.sh builds over the generated package), is pinned by its body, and so is
   `Claims.ExpectedKore.«sum-spec»`, the statement of the claim's KORE sentence (the same with the
@@ -35,6 +37,7 @@
 -/
 import RefKimp.Sound
 import RefKimp.FnHyp
+import RefKimp.Facts.Terminates
 import User.SumSpecStmt
 import User.SumSpecGen
 import User.SumSpecML
@@ -79,6 +82,13 @@ example : ∀ (H : HookParams) {n : Nat} {x : Config (defn.sem.withHooks H)}
 example : FnHyp defn.sem → SoundC defn.sem := sound_hyp
 
 example : ∀ ref : OutFn, FnHyp defn.sem → CompleteC defn.sem ref := complete_hyp
+
+/-- `FnHyp` of the definition's semantics under every interpretation, no fact being named. -/
+example : ∀ H : HookParams, FnHyp (defn.sem.withHooks H) := fnHyp_withHooks_defn
+
+/-- Every function declared `[total]` is `Total`, under every interpretation (C9 part 4). -/
+example : ∀ (H : HookParams) (f : Sym) (fn : Fn), (defn.sem.withHooks H).lookupFn f = some fn →
+    fn.total = true → Total (defn.sem.withHooks H) f := totals_withHooks
 
 open KCore.Reachability RefKimp.Syntax in
 /-- The consumer's statement: for every H, every complete path of the package's `Step` from the
@@ -318,6 +328,12 @@ example (N S C : Int) (K : Tm Srt.k) :
 
 /-- info: 'RefKimp.run_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RefKimp.run_exact
+
+/-- info: 'RefKimp.fnHyp_withHooks_defn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RefKimp.fnHyp_withHooks_defn
+
+/-- info: 'RefKimp.totals_withHooks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms RefKimp.totals_withHooks
 
 /-- info: 'RefKimp.Claims.sum_spec_instance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms RefKimp.Claims.sum_spec_instance
