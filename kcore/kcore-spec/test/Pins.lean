@@ -841,7 +841,7 @@ example {α : Type} (r : α → α → Prop) (P Q : α → Prop) : Reachability.
 /-- What the rows' statements are written with: a definition under an interpretation (`withHooks`),
 `Total` and `CExec.execReady` (C9 parts 1 to 4), the terms of a sort the consumer's statement and
 its instance write configurations with (`Tm`, its constructors and the four sorts they name), and
-`eventually`, the conclusion of the claim in matching logic. -/
+`eventually` with its binder `evVar`, the conclusion of the claim in matching logic. -/
 example (c : Semantics) (H : HookParams) : c.withHooks H = { c with hooks := H } := rfl
 
 example (c : Semantics) (f : Sym) : Total c f =
@@ -961,7 +961,15 @@ example (c : Semantics) (x y : Config c) : Step c x y ↔
    fun ⟨r, σ, mem, hσ, hmatch, hreq, hpre, heval, hens, hpost, hprio⟩ =>
     .rule r mem σ hσ hmatch hreq hpre heval hens hpost hprio⟩
 
-example (φ : KoreAML.P) : eventually φ = .mu evVar (φ ⋁ KoreAML.sNext (.svar evVar)) := rfl
+example (x : EVar) (X : SVar) (σ : KoreAML.Sym) (φ ψ : KoreAML.P) :
+    evVar (.svar X) = ⟨X.val + 1⟩ ∧ evVar (.mu X φ) = ⟨max (X.val + 1) (evVar φ).val⟩ ∧
+    evVar (.existential x φ) = evVar φ ∧
+    evVar (.application φ ψ) = ⟨max (evVar φ).val (evVar ψ).val⟩ ∧
+    evVar (.implication φ ψ) = ⟨max (evVar φ).val (evVar ψ).val⟩ ∧
+    evVar (.evar x) = ⟨0⟩ ∧ evVar .bottom = ⟨0⟩ ∧ evVar (.symbol σ) = ⟨0⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+example (φ : KoreAML.P) : eventually φ = .mu (evVar φ) (φ ⋁ KoreAML.sNext (.svar (evVar φ))) := rfl
 
 /-! ## The theorems (each `example : <the type, written out> := @name`) -/
 

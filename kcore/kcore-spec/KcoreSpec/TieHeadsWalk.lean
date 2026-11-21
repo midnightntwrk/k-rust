@@ -207,15 +207,21 @@ theorem sortArgB_tr (ctx : Ctx) : ∀ p : Kore.Pattern, sortArgB (tr ctx p) = fa
   | .rewrites _ _ _ => by rw [tr]; rfl
   | .dv _ _ => by rw [tr]; rfl
   | .leftAssoc h ss ps => by
-    rw [tr, trSortApp_appListG]
-    cases ps with
-    | nil => rw [trLeftAssoc]; exact sortArgB_symbol _ _
-    | cons p ps =>
-      rw [trLeftAssoc]
-      exact sortArgB_trLeftAssocRest ctx _ _ ps _ (sortArgB_tr ctx p)
+    rw [tr]
+    split
+    · rfl
+    · rw [trSortApp_appListG]
+      cases ps with
+      | nil => rw [trLeftAssoc]; exact sortArgB_symbol _ _
+      | cons p ps =>
+        rw [trLeftAssoc]
+        exact sortArgB_trLeftAssocRest ctx _ _ ps _ (sortArgB_tr ctx p)
   | .rightAssoc h ss ps => by
-    rw [tr, trSortApp_appListG]
-    exact sortArgB_trRightAssoc ctx ps _ (sortArgB_symbol _ _)
+    rw [tr]
+    split
+    · rfl
+    · rw [trSortApp_appListG]
+      exact sortArgB_trRightAssoc ctx ps _ (sortArgB_symbol _ _)
 theorem sortArgB_trAndList (ctx : Ctx) : ∀ (ps : List Kore.Pattern) (s : P), sortArgB (trAndList ctx s ps) = false
   | [], _ => by rw [trAndList]; rfl
   | [p], _ => by rw [trAndList]; exact sortArgB_tr ctx p

@@ -298,8 +298,8 @@ mutual
     | .or _ ps => by simp only [tr, trOrList_aliases t ha]
     | .implies _ p q | .iff _ p q | .rewrites _ p q | .equals _ _ p q | .in _ _ p q => by
       simp only [tr, tr_aliases t ha p, tr_aliases t ha q]
-    | .leftAssoc _ _ ps => by simp only [tr, trLeftAssoc_aliases t ha]
-    | .rightAssoc _ _ ps => by simp only [tr, trRightAssoc_aliases t ha]
+    | .leftAssoc _ _ ps => by simp only [tr, ha, trLeftAssoc_aliases t ha]
+    | .rightAssoc _ _ ps => by simp only [tr, ha, trRightAssoc_aliases t ha]
     termination_by structural p => p
   theorem trArgs_aliases (t : VarTable) {a a' : List String} (ha : ∀ n, a.contains n = a'.contains n) :
       ∀ (acc : P) (ps : List Kore.Pattern), trArgs ⟨t, a⟩ acc ps = trArgs ⟨t, a'⟩ acc ps
