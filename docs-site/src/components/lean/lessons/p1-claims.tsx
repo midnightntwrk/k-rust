@@ -76,14 +76,13 @@ const conditions = (f: number) => {
     <A show={show}><Label x={x} y={y} text={text} size={12} tone={tone} isMono={mono} /></A>
   )
   return (
-    <Svg viewBox="0 0 600 250" label="coreOK: c fits together; finite checks, which Lean computes. FnHyp: every function gives one answer per call; for example, cases f(x) = 1 and f(z) = 2 that both apply at z would make Γ_c say 1 = 2, a contradiction. It speaks of every argument, so it needs a proof">
+    <Svg viewBox="0 0 600 250" label="coreOK: c is well formed; static checks, which Lean computes. FnHyp: every function gives one answer per call; for example, cases f(x) = 1 and f(z) = 2 that both apply at z would make Γ_c say 1 = 2, a contradiction. It speaks of every argument, so it needs a proof">
       {panel(10, f === 1)}
-      <Label x={28} y={40} text="coreOK: c fits together" weight={600} />
-      {line(28, 80, 'sorts and shapes match', f >= 1)}
-      {line(28, 106, 'names and numbering are consistent', f >= 1)}
-      {line(28, 132, 'overloads agree', f >= 1)}
-      {line(28, 158, 'the theory is kept satisfiable', f >= 1)}
-      {line(28, 216, 'finite checks: Lean computes it', f >= 1, 'var(--muted)')}
+      <Label x={28} y={40} text="coreOK: c is well formed" weight={600} />
+      {line(28, 80, 'every rule and case fits the sorts', f >= 1)}
+      {line(28, 106, 'names distinct, kinds kept apart', f >= 1)}
+      {line(28, 132, 'overloads are coherent', f >= 1)}
+      {line(28, 216, 'static checks: Lean computes it', f >= 1, 'var(--muted)')}
       {panel(305, f >= 2)}
       <Label x={323} y={40} text="FnHyp: one answer per call" weight={600} />
       {line(323, 80, 'f(x) = 1', f === 2 || f === 3, 'var(--ink)', true)}
@@ -230,8 +229,8 @@ export const claims1: Lesson = {
       title: 'Two conditions',
       visual: conditions,
       frames: [
-        { say: 'Levels 2 and 3 cannot agree for every definition. Some definitions are broken in ways that make Γ_c say something other than what running them does. The theorems rule these out with two conditions on `c`.' },
-        { say: 'The first, `coreOK`, asks that the definition fit together: sorts and shapes match, names and numbering are consistent, overloads agree, and conditions hold that keep the theory satisfiable. Each is a finite check on `c`, so Lean computes it: true or false.' },
+        { say: 'Not every definition can be proved to have its models and its step interpreter agree: some are broken in ways that make Γ_c say something other than what running them does. So the theorems restrict which definitions they cover, to those that meet two conditions under which the agreement can be proved.' },
+        { say: 'The first, `coreOK`, asks that `c` be ==well formed==, the kind of check a compiler makes. Every rule and every function case fits the sorts and binds its variables; every sort and symbol has its own name, and constructors, functions and values are kept apart; overloaded symbols are coherent. These are static checks on `c`, so Lean computes them: true or false.' },
         { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Suppose a function `f` had two cases, `f(x) = 1` and `f(z) = 2`, both applying at `z`.' },
         { say: 'Then Γ_c would say `1 = 2`: it would be contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
         { say: '`FnHyp` rules this out: every call has a result (possibly "undefined"), a function declared total has a value, and cases that both apply give one answer. It speaks of every possible argument, infinitely many, so Lean cannot compute it: each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
