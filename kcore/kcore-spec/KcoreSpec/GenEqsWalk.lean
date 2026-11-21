@@ -422,15 +422,19 @@ theorem good_tr (ctx : Ctx) : ∀ (p : Kore.Pattern), kok ok p = true → good o
   | .leftAssoc h ss ps, hk => by
     simp only [kok, Bool.and_eq_true] at hk
     rw [tr]
-    have hs := good_trSortApp (ok := ok) ctx.vars ss (sym (.symbol h.ident.name)) rfl
-      (by simp [sym, hk.1])
-    exact good_trLeftAssoc ctx ps _ hs.1 hs.2 hk.2
+    split
+    · rfl
+    · have hs := good_trSortApp (ok := ok) ctx.vars ss (sym (.symbol h.ident.name)) rfl
+        (by simp [sym, hk.1])
+      exact good_trLeftAssoc ctx ps _ hs.1 hs.2 hk.2
   | .rightAssoc h ss ps, hk => by
     simp only [kok, Bool.and_eq_true] at hk
     rw [tr]
-    have hs := good_trSortApp (ok := ok) ctx.vars ss (sym (.symbol h.ident.name)) rfl
-      (by simp [sym, hk.1])
-    exact good_trRightAssoc ctx ps _ hs.1 hs.2 hk.2
+    split
+    · rfl
+    · have hs := good_trSortApp (ok := ok) ctx.vars ss (sym (.symbol h.ident.name)) rfl
+        (by simp [sym, hk.1])
+      exact good_trRightAssoc ctx ps _ hs.1 hs.2 hk.2
 theorem good_trArgs (ctx : Ctx) : ∀ (ps : List Kore.Pattern) (acc : P), chainB acc = true →
     good ok acc = true → kokL ok ps = true →
     chainB (trArgs ctx acc ps) = true ∧ good ok (trArgs ctx acc ps) = true

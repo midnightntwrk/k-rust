@@ -207,15 +207,21 @@ theorem sortArgB_tr (ctx : Ctx) : ∀ p : Kore.Pattern, sortArgB (tr ctx p) = fa
   | .rewrites _ _ _ => by rw [tr]; rfl
   | .dv _ _ => by rw [tr]; rfl
   | .leftAssoc h ss ps => by
-    rw [tr, trSortApp_appListG]
-    cases ps with
-    | nil => rw [trLeftAssoc]; exact sortArgB_symbol _ _
-    | cons p ps =>
-      rw [trLeftAssoc]
-      exact sortArgB_trLeftAssocRest ctx _ _ ps _ (sortArgB_tr ctx p)
+    rw [tr]
+    split
+    · rfl
+    · rw [trSortApp_appListG]
+      cases ps with
+      | nil => rw [trLeftAssoc]; exact sortArgB_symbol _ _
+      | cons p ps =>
+        rw [trLeftAssoc]
+        exact sortArgB_trLeftAssocRest ctx _ _ ps _ (sortArgB_tr ctx p)
   | .rightAssoc h ss ps => by
-    rw [tr, trSortApp_appListG]
-    exact sortArgB_trRightAssoc ctx ps _ (sortArgB_symbol _ _)
+    rw [tr]
+    split
+    · rfl
+    · rw [trSortApp_appListG]
+      exact sortArgB_trRightAssoc ctx ps _ (sortArgB_symbol _ _)
 theorem sortArgB_trAndList (ctx : Ctx) : ∀ (ps : List Kore.Pattern) (s : P), sortArgB (trAndList ctx s ps) = false
   | [], _ => by rw [trAndList]; rfl
   | [p], _ => by rw [trAndList]; exact sortArgB_tr ctx p
@@ -555,7 +561,10 @@ theorem headsP_tr (ctx : Ctx) (okP : String × List P → Prop) (hst : SubstStab
   | .leftAssoc hd ss ps, hk, h, hh => by
     have hk0 := hk _ (List.mem_cons_self ..)
     have hrest : KHeadsOK ctx.vars okP (appHeadsOfList ps) := fun x hx => hk x (List.mem_cons_of_mem _ hx)
-    rw [tr, trSortApp_appListG] at hh
+    rw [tr] at hh
+    split at hh
+    · exact absurd hh List.not_mem_nil
+    rw [trSortApp_appListG] at hh
     cases ps with
     | nil =>
       rw [trLeftAssoc] at hh
@@ -571,7 +580,10 @@ theorem headsP_tr (ctx : Ctx) (okP : String × List P → Prop) (hst : SubstStab
     rw [appHeadsOf] at hk
     have hk0 := hk _ (List.mem_cons_self ..)
     have hrest : KHeadsOK ctx.vars okP (appHeadsOfList ps) := fun x hx => hk x (List.mem_cons_of_mem _ hx)
-    rw [tr, trSortApp_appListG] at hh
+    rw [tr] at hh
+    split at hh
+    · exact absurd hh List.not_mem_nil
+    rw [trSortApp_appListG] at hh
     exact headsP_trRightAssoc ctx okP hd.ident.name ss hk0 ps (headsP_trL ctx okP hst ps hrest) h hh
   termination_by structural p _ _ _ => p
 theorem headsP_trL (ctx : Ctx) (okP : String × List P → Prop) (hst : SubstStable okP) :
