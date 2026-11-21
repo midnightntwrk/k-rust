@@ -154,6 +154,9 @@ a.row:hover { background: var(--bg); }
 .ln.hl { background: var(--gold-tint); }
 .ln.hl .no { color: var(--gold); }
 .dimming .ln:not(.hl) { opacity: .42; }
+/* Prose panes: text, not code, in the reading font; a "# " line is a heading. */
+.prose .ln, .prose .noteRow { font: 14px/1.65 var(--f-sans); }
+.prose .lnHead { font-weight: 600; }
 .tkKw { color: var(--kw); font-weight: 500; }
 .tkNum { color: var(--num); }
 .tkCom { color: var(--com); font-style: italic; }

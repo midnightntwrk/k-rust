@@ -70,9 +70,9 @@ const levels = (f: number) => (
 // notes, pointing at the text they are about. The bad function f is made up; it is not part of the
 // running example.
 const condText = (file: string, lines: readonly string[]) => textSource(file, lines.join('\n'))
-const okHead = ['coreOK   “is c OK?”', 'c is well formed, like a type check']
+const okHead = ['# coreOK   “is c OK?”', '# c is well formed, like a type check']
 const okFull = condText('coreOK', [...okHead, '', 'for example:', '  • every rule respects the sorts', '  • no two symbols share a name', '  • overloads agree', '  …'])
-const fnHead = ['FnHyp   “function hypothesis”', 'every function call gives one answer']
+const fnHead = ['# FnHyp   “function hypothesis”', '# every function call gives one answer']
 const fnBad = ['', 'a function that breaks it:', '  f(n) = 1     for every number n', '  f(0) = 2     for zero']
 const fnBadCases = condText('FnHyp', [...fnHead, ...fnBad])
 const fnBadEqs = condText('FnHyp', [...fnHead, ...fnBad, '', '  in Γ_c, as equations:', '  f(0) = 1 and f(0) = 2'])

@@ -172,16 +172,43 @@ function markedLine(row: string, lang: Lang, inBlock: boolean, marks: readonly s
   return out
 }
 
-function NoteRow({ note, row, below, leaving }: { note: Note; row: string; below: boolean; leaving: boolean }) {
+function NoteRow({ note, row, below, leaving, measure }: { note: Note; row: string; below: boolean; leaving: boolean; measure?: boolean }) {
   // Under its token, or level with the code it captions; a long line wraps, so the offset is capped.
+  // In code the offset is counted in characters; in prose, whose font is not monospaced, it is
+  // measured from where the token (or the line's first character) is drawn.
   const col = note.token ? row.indexOf(note.token) : row.length - row.trimStart().length
+  const pad = useRef<HTMLDivElement>(null)
+  const [px, setPx] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const el = pad.current
+    if (!measure || !el) return
+    const text = el.closest(`.${styles.body}`)?.querySelector<HTMLElement>(`[data-line="${note.line}"] > span:last-child`)
+    if (!text) return
+    let x: number | undefined
+    if (note.token) {
+      x = [...text.querySelectorAll(`.${styles.tokenMark}`)].find((m) => m.textContent === note.token)?.getBoundingClientRect().left
+    } else {
+      const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT)
+      for (let n = walk.nextNode(); n && x === undefined; n = walk.nextNode()) {
+        const i = (n.textContent ?? '').search(/\S/)
+        if (i < 0) continue
+        const r = document.createRange()
+        r.setStart(n, i)
+        r.setEnd(n, i + 1)
+        x = r.getBoundingClientRect().left
+      }
+    }
+    if (x !== undefined) setPx(Math.max(0, x - el.getBoundingClientRect().left + (px ?? 0)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measure, note.line, note.token, row])
+  const offset = measure ? `min(${px ?? 0}px, 55%)` : `min(${col}ch, 55%)`
   // The row opens (and closes) its height, so the code around it slides instead of jumping.
   return (
     <div className={`${styles.noteOpen} ${leaving ? styles.noteClose : ''}`} role={leaving ? undefined : 'note'} aria-hidden={leaving || undefined}>
       <div className={styles.noteClip}>
         <div className={styles.noteRow}>
           <span />
-          <div style={{ marginLeft: `min(${col}ch, 55%)` }}>
+          <div ref={pad} style={{ marginLeft: offset }}>
             <div className={`${styles.note} ${below ? styles.noteBelow : styles.noteAbove}`}><Md text={note.text} /></div>
           </div>
         </div>
@@ -266,26 +293,29 @@ function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; 
     into.set(key, [...(into.get(key) ?? []), shown])
   }
   return (
-    <figure className={`${styles.pane} ${set.size ? styles.dimming : ''}`}>
+    <figure className={`${styles.pane} ${set.size ? styles.dimming : ''} ${pane.prose ? styles.prose : ''}`}>
       <figcaption className={styles.ph}>
         <span>{subs(pane.label)}</span>
         {!pane.prose && <span>{source.file}{source.start > 1 ? ` ${source.start}–${source.start + rows.length - 1}` : ''}</span>}
       </figcaption>
       {/* The gutter grows with the number of digits of the last line number, so a number never wraps. */}
       <div className={styles.body} ref={box} style={{ '--gutter': pane.prose ? '16px' : `${Math.max(44, String(source.start + rows.length - 1).length * 8 + 14)}px` } as CSSProperties}>
-        {rows.map((row, i) => {
+        {rows.map((raw, i) => {
           const line = source.start + i
+          // In prose, a line written "# …" is a heading.
+          const heading = pane.prose && raw.startsWith('# ')
+          const row = heading ? raw.slice(2) : raw
           const marks = (pointers.get(line) ?? []).filter((x) => !x.leaving).map((x) => x.n.token!)
           // A wrapped line continues further in than the code's own indentation.
           const hang = row.length - row.trimStart().length + 4
           return (
             <Fragment key={line}>
-              {captions.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below={false} leaving={x.leaving} />)}
-              <div data-line={line} className={`${styles.ln} ${set.has(line) ? styles.hl : ''}`}>
+              {captions.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below={false} leaving={x.leaving} measure={pane.prose} />)}
+              <div data-line={line} className={`${styles.ln} ${set.has(line) ? styles.hl : ''} ${heading ? styles.lnHead : ''}`}>
                 <span className={styles.no} aria-hidden="true">{pane.prose ? '' : line}</span>
                 <span style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>{markedLine(row, pane.lang ?? 'lean', states[i], marks)}</span>
               </div>
-              {pointers.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below leaving={x.leaving} />)}
+              {pointers.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below leaving={x.leaving} measure={pane.prose} />)}
             </Fragment>
           )
         })}
