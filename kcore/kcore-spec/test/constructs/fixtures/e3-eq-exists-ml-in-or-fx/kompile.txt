@@ -1,0 +1,11 @@
+command: kompile --backend haskell e3-eq-exists-ml-in-or-fx.k -o out  (cwd: the fixture directory)
+exit: 0
+seconds: 3.1
+definition.kore bytes: 122508
+definition.kore sha256: 775ceab1f4a143c8ca730cb721eab803a24e15bc4d4abc8a3b11ac3e02b9a9b4
+stripped sha256: f60145b52d4774807dad2a8e40e33853ae8c007ecbb106967f6fbad9f536b9b3
+main module: 282 sentences, 13 not in base's, in kore.txt
+output:
+  [Warning] Compiler: Could not find main syntax module with name
+  E3-EQ-EXISTS-ML-IN-OR-FX-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using E3-EQ-EXISTS-ML-IN-OR-FX as default.
