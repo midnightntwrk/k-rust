@@ -66,33 +66,31 @@ const levels = (f: number) => (
   </Svg>
 )
 
-// The scene "Two conditions": what coreOK and FnHyp ask, and why the agreement needs them. The bad
-// function f is made up; it is not part of the running example.
+// The scene "Two conditions": the panels hold the concrete content (what each condition checks, the
+// bad example); the captions give the intuition and how each is established, without repeating them.
+// The bad function f is made up; it is not part of the running example.
 const conditions = (f: number) => {
   const panel = (x: number, on: boolean) => (
-    <rect x={x} y={10} width={285} height={230} rx={10} fill={on ? 'var(--accent-tint)' : 'none'} stroke={on ? 'var(--accent)' : 'var(--faint)'} />
+    <rect x={x} y={10} width={285} height={190} rx={10} fill={on ? 'var(--accent-tint)' : 'none'} stroke={on ? 'var(--accent)' : 'var(--faint)'} />
   )
   const line = (x: number, y: number, text: string, show: boolean, tone = 'var(--ink)', mono = false) => (
     <A show={show}><Label x={x} y={y} text={text} size={12} tone={tone} isMono={mono} /></A>
   )
   return (
-    <Svg viewBox="0 0 600 250" label="coreOK: c is well formed; static checks, which Lean computes. FnHyp: every function gives one answer per call; for example, cases f(x) = 1 and f(z) = 2 that both apply at z would make Γ_c say 1 = 2, a contradiction. It speaks of every argument, so it needs a proof">
+    <Svg viewBox="0 0 600 210" label="coreOK checks, for example, that every rule respects the sorts, that no two symbols share a name, and that overloads agree. FnHyp: for example, cases f(x) = 1 and f(z) = 2, which both apply at z, would give 1 = 2; it asks that every call has a result, a total function has a value, and cases that both apply agree">
       {panel(10, f === 1)}
-      <Label x={28} y={40} text="coreOK: c is well formed" weight={600} />
-      {line(28, 80, 'every rule and case fits the sorts', f >= 1)}
-      {line(28, 106, 'names distinct, kinds kept apart', f >= 1)}
-      {line(28, 132, 'overloads are coherent', f >= 1)}
-      {line(28, 216, 'static checks: Lean computes it', f >= 1, 'var(--muted)')}
+      <Label x={28} y={40} text="coreOK" weight={600} isMono />
+      {line(28, 80, 'every rule respects the sorts', f >= 1)}
+      {line(28, 106, 'no two symbols share a name', f >= 1)}
+      {line(28, 132, 'overloads agree', f >= 1)}
       {panel(305, f >= 2)}
-      <Label x={323} y={40} text="FnHyp: one answer per call" weight={600} />
+      <Label x={323} y={40} text="FnHyp" weight={600} isMono />
       {line(323, 80, 'f(x) = 1', f === 2 || f === 3, 'var(--ink)', true)}
       {line(323, 106, 'f(z) = 2', f === 2 || f === 3, 'var(--ink)', true)}
-      {line(323, 132, 'both apply at z', f === 2 || f === 3, 'var(--muted)')}
-      {line(323, 172, 'Γ_c says 1 = 2: a contradiction', f === 3, 'var(--bad)')}
+      {line(323, 146, '⇒ 1 = 2', f === 3, 'var(--bad)', true)}
       {line(323, 80, 'every call has a result', f >= 4)}
       {line(323, 106, 'a total function has a value', f >= 4)}
       {line(323, 132, 'cases that both apply agree', f >= 4)}
-      {line(323, 216, 'every argument: needs a proof', f >= 4, 'var(--muted)')}
     </Svg>
   )
 }
@@ -230,10 +228,10 @@ export const claims1: Lesson = {
       visual: conditions,
       frames: [
         { say: 'We need to constrain the semantics the theorems cover to a set where it is possible to prove the connection between the model and the step interpreter.\nNote: this is a subset of the specifications that can be written, and, because of the halting problem, we cannot generically know whether a specification is in it.' },
-        { say: 'The first, `coreOK`, checks that `c` is well formed, much like a type checker: for example, that every rule respects the sorts, and that no two symbols share a name. Lean computes it.' },
-        { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Suppose a function `f` had two cases, `f(x) = 1` and `f(z) = 2`, both applying at `z`.' },
-        { say: 'Then Γ_c would say `1 = 2`: it would be contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
-        { say: '`FnHyp` rules this out: every call has a result (possibly "undefined"), a function declared total has a value, and cases that both apply give one answer. It speaks of every possible argument, infinitely many, so Lean cannot compute it: each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
+        { say: 'The first, `coreOK`, checks that `c` is well formed, much like a type checker. Lean computes it.' },
+        { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Take a function with these two cases: both apply at `z`.' },
+        { say: 'Then Γ_c would be contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
+        { say: '`FnHyp` rules this out: in short, every function call gives one answer. Like proving that a program terminates, this cannot be checked automatically in general, so each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
       ],
     },
     {
