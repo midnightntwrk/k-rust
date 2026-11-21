@@ -1255,6 +1255,7 @@ views = [
 
 kink runs `command` once per case, in the manifest's directory, writes one JSON request of the protocol `kink-implementation/1` on its standard input (the case's id, its inputs as documents of the [typed encoding](#the-encoding) by the parameters' Rust names, the stop count under `[stop]`, and, with `given = "start"`, the definition's start state, every cell by Rust path) and reads one answer from its standard output: `{"end": "stopped" | "final", "cells": {...}}`, the cells by Rust path as an [end document](#compare-two-sides) states them, or `{"end": "could-not-apply", "reason": "..."}`.
 Each view is a comparison as an expectation states one: `compare` (default: every observable cell the implementation states), `views` and `observer`, resolved as an [expectation](#expectations)'s are.
+A view written inline is shorthand for a projection only that implementation uses; where the same observation is also what mutations are judged under, declare it once as a `[[projection]]` and name it from the view, so the corpus has one definition of it.
 A view `{ projection = NAME, required }` compares what the corpus's projection `NAME` observes and is named after it: an `end` projection as an end view, a `trace` projection as a trace view, an `accepts` projection as an acceptance view; one that names no projection, or an `end` projection with `channels`, does not decode.
 An `end` projection without `compare` compares every observable cell, whichever the implementation states, so under a view naming it an implementation that omits an observable cell is `not-compared` (`omitted`), where an inline view without `compare` compares the cells the implementation states.
 Each (implementation, case, view) has one verdict: `equal`, `different` with its first difference, `could-not-apply` (the implementation's own answer: it does not apply the case, a disagreement whose reason is reported and never recorded), or `not-compared` with its reason (the case's baseline has no end, the view compares an omitted cell, the view compares no cell at all, or the definition has several ends the view tells apart).
@@ -1262,6 +1263,13 @@ An end view that compares no cell, such as an inline view without `compare` in a
 An *acceptance view*, `{ name, kind = "accepts", required }`, compares whether each side accepts the case: the definition accepts where every end of the baseline is reached at the corpus's `[stop]` or is of a declared `finished` class, and rejects where every end is of a declared `refused` class or of none; an answer `stopped` or `final` accepts, and `rejected` (protocol `kink-implementation/3`, with an optional `message` and an optional `refused`, `{end, reason}`, the definition's declared refused end and its reason) rejects.
 The two are `equal` where both accept, or both reject and agree on the parts of the refusal both state (compared as two ends' declared classes are), and `different` otherwise; a `message` is never compared or recorded.
 An end view of a case the definition refuses at every end is judged by acceptance too, and an acceptance view over a definition that declares no `finished` end is refused before any run.
+So declare each end by what an implementation is held to there:
+
+- `finished`: the system completed as specified (a machine halting on its halt instruction, a program returning); end views compare its cells.
+- `refused`: the input is invalid. Both sides are held to rejecting it and, where both state it, to the reason; the definition's state where it gives up is how it rejects, not something an implementation shares, so its cells are not compared.
+- `[stop]`: the specification's scope ends there; the run is cut, and its cells are compared at the cut.
+
+An end no declared end holds is compared on its cells by an end view and counts as a rejection under an acceptance view, so a halt the specification defines is declared `finished`, not left undeclared.
 A crash (a run that exits with a failure status or that a signal ends) on a case whose acceptance the definition states is `different` on the acceptance views, and its row keeps the failure.
 A program whose `[[program]]` entry states `expect = { rejected = "parse" | "input" }` and that admission rejected there is one the definition rejects, judged by acceptance on its acceptance and end views (an answer's `refused` is compared with nothing: the program has no end); an implementation with `given = "start"` is not asked about it, since it has no start, and its views, a trace view, and the views of a program rejected at `input` whose inputs have no document for the request are `not-compared` (`rejected-before-run`, status 0).
 A program whose statement is unmet runs nothing, so nothing is asked about it (`not-compared`, `definition`).
@@ -1390,6 +1398,23 @@ channels = ["writes"]                        # channels of [observe]
 A corpus that declares none has one, `default`: every observable cell and every `[observe]` channel, what a kill compares.
 An `end` projection may also name `views` and `observer`, as a view does (below), and `channels` besides its cells.
 `domain`, a list of case patterns, names the cases a projection applies to: a case is in it when a pattern matches its id or the path of the case document it is in (so a pattern written as a `[[program]] cases` entry's holds that entry's cases, a document's named cases included), and a pattern that matches no case of the corpus is refused.
+`domain` may instead be a table that selects by path, by behaviour, or both:
+
+```toml
+[[projection]]
+name = "accesses"
+kind = "trace"
+channels = ["bus"]
+domain = { include = ["cases/**"], exclude = ["cases/boot/**"], excludes_hit = ["interrupt-dispatched"] }
+```
+
+`include` and `exclude` are case patterns as above (without `include`, every case); `hits` and `excludes_hit` name patterns of the corpus's `PATTERNS.toml` (or its `[[patterns]]`), as `krs kink query` reads them.
+A case is in the domain where some `include` pattern holds it and no `exclude` pattern does, some `hits` pattern hits it (where `hits` is given), and no `excludes_hit` pattern hits it.
+A hit is `query`'s: some run of the case's baseline reaches the pattern; membership is decided on the specification's baseline only, never a mutant's, so a mutation cannot move a domain, and each command decides it again.
+A case whose hit is not decided (a baseline the bounds cut first, or one that is not comparable) has undecided membership, and nothing claims more than is known: `run` judges it as outside the projection and lists it (`projection_domains_undecided`), and a projection that would otherwise survive is `unknown` (`domain-undecided`); `compare` gives it `not-compared` (`domain-undecided`); `prune` reads its cells as unknown; `accept` does not accept it.
+Where the clock left membership undecided, `kink.lock` keeps that case's entries as for a baseline the clock stopped, so a locked verdict does not move with the host's speed.
+A case that states a rejection before it runs hits nothing.
+An exclude pattern that removes nothing, a domain its excludes leave empty, and a pattern id the corpus does not declare are refused.
 `krs kink compare` compares a view that names the projection on the cases of its domain only: elsewhere the view is `not-compared` (`outside-domain`), counted nowhere, and the implementation is not asked for it; `krs kink run` judges a mutation under the projection on the cases of its domain only, and names a case outside it `outside-domain` there.
 kink keeps in each case's result the cells the projections compare (every observable cell where one projection compares them all, as one without `compare` or an `accepts` projection does; none for a snapshot projection, which reads no side of the definition) and searches `run`'s kills on them.
 `run` then judges every mutation under each projection `[run] projections` lists (every projection but the snapshot projections by default; naming a snapshot projection there, or in a mutation's `expect`, is refused, since a snapshot relates an implementation's answer, which no mutant gives): each row's `projections` holds the mutation's status under each, and each executed entry its case's verdict under each.
@@ -1410,6 +1435,25 @@ A metric's history is the accepted baselines' commit history (`snapshots/<projec
 The gate is opt-in: with `max_regression = { absolute = N }` or `{ percent = P }` a regression beyond it is a finding (exit 1 on a required view), and only such a projection may be named by a required view.
 A metric declared `host_dependent = true` (wall time, resident memory) is reported only (`measured`): no baseline, no gate, no row in `kink.lock`, and an implementation measured under it is never answered from or written to the answer cache.
 A corpus whose only projection is a metric keeps no cell in its results; declare an `end` projection beside it to keep comparing them.
+
+A metric may also be a count of the specification's own run, such as a proof's cost per case, with `source = "definition"`:
+
+```toml
+[[projection]]
+name = "proving-cost"
+kind = "metric"
+source = "definition"
+count = { channel = "proof-steps" }   # a point channel of [observe]
+direction = "lower"
+max_regression = { percent = 5 }
+```
+
+Its value is the number of elements the channel holds in the definition's baseline run of the case, decided where the baseline is comparable, has one path, and its run's end closes the channel.
+`krs kink accept --projection NAME` writes each case's value as its baseline, and `krs kink check` reports each case `improved`, `regressed`, `stayed` or `pending` against it, with the statuses `compare` gives an implementation's metric (a regression beyond `max_regression` exits 1).
+`krs kink run` judges mutations under it as under any projection: a mutant is killed where its count is decided and differs, by an element past where the baseline's channel closed, or by its channel closing earlier at its run's end or in a cycle; a closure by an undefined step, which says nothing of what the run does next, is `unknown`, and so is a log channel's count.
+`count = "steps"` is refused: k-rust merges equal final states reached at different depths, so a run's step count depends on the order of exploration, not on the definition; observe a channel of what you mean to count.
+`host_dependent` is refused beside `source = "definition"`, and so is an implementation's view naming such a projection, which would measure nothing of the implementation.
+A definition metric whose `domain` names patterns is not decided by `check`, which runs nothing (`not-compared`, `domain-undecided`); `accept`, `run` and `compare` decide it.
 
 `kink.lock`'s `[run]` section records each mutation's status and killer under each listed projection (`projections` on its row, one entry per line) and counts the killed and the survivors under each after its rows (`[[run.projection]]`); the next run tries each projection's recorded killer first and keeps it while it kills under that projection, and the run document's `projection_counts` gives the same counts for the run.
 A mutation may state its expectation per projection, `expect = { writes = "survive", full = "kill" }`, each name a projection of the corpus; `run` checks each against the mutation's status under that projection, and a name the corpus does not declare refuses the list.
@@ -1462,7 +1506,7 @@ Where that comparison shows no difference (it cannot read an end, for one), the 
 `fuzz --matched RULE`, `fuzz --fired RULE` and `fuzz --refuted RULE` take the rule's label or a suffix of whole components of it (`plus_zero` for `nat--plus_zero`), as a mutation's `rule` anchor does.
 `fuzz --cover ITEM` names an obligation by its KRS id, as a target's `item` spells it (`requirement:<rule>:<operand>:<truth>`, `syntax:crate::Instr::Jump`, `syntax:crate::decode_ld:r=2`, `rule:crate::Exp::Add:heat:lhs`): the job looks for a case whose run covers it, read from the records `coverage` reads, and `coverage` on the case confirms it (`--refuted RULE` covers the rule's requirement `refuted`); a field value is covered by a run that binds the template to one of the encodings its item lists.
 A case's typed inputs are read by the encoding `run --case` reads, except `$text` and `$text-file`, which are K text and are written under the case's `variables` instead.
-A case's program file binds the main parameter as `run FILE` binds it, whatever the parameter's K name, so `[[program]] files = "roms/*.gb"` with the other parameters under `inputs` is one case per ROM; inline `text` under a `Bytes` main parameter is refused, since a `Bytes` value has no text reading (`$hex` under `inputs` gives bytes inline).
+A case's program file binds the main parameter as `run FILE` binds it, whatever the parameter's K name, so `[[program]] files = "roms/*.gb"` with the other parameters under `inputs` is one case per ROM (`exclude = ["roms/slow/**"]` beside `files` or `cases` drops the matches a pattern holds; an exclude pattern that removes nothing is refused); inline `text` under a `Bytes` main parameter is refused, since a `Bytes` value has no text reading (`$hex` under `inputs` gives bytes inline).
 A case's digest holds the SHA-256 of its program's bytes, whichever way they bind.
 
 The selection options, those of the other commands and `--registration` (build tooling `krs --help` does not list), `--corpus` and `--locked` are krs's and may come before or after the verb, and so are the list flags that name a kink-flow operand (`run --mutations`, `query --patterns`, `fuzz --templates`); every other option is the kink-flow verb's own.

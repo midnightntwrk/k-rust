@@ -197,10 +197,11 @@ These can still be composed with the test corpus mechanism:
 ## Negative cases
 
 Negative cases are important not just to sanity-check what a specification allows, but also because many specifications and implementations have explicit behavior on failures (ex: showing a pretty-printed error message describing the error).
+In KRS, a negative case is a test whose expected result is one of the specification's declared refusals: the specification states that the input is invalid, and every implementation is held to rejecting it too.
 
 ### Negative cases through syntax mutation
 
-KRS also mutates the grammar. Every test is parsed again under the mutant grammar, and whatever still parses is run. A grammar mutation is one of three kinds:
+Where programs are text, KRS also mutates the grammar. Every test is parsed again under the mutant grammar, and whatever still parses is run. A grammar mutation is one of three kinds:
 
 - **Narrowing** (the language loses programs): removing a whole construct needs no dedicated test, since any test that uses it stops parsing, and [coverage](#coverage-of-the-specification) already pushes you to have one. Narrowing *within* a token or literal does need a targeted test: a regex that no longer accepts some strings, or a literal spelled differently.
 - **Widening** (the language gains programs): every valid test parses as before, only a new negative case (a program the specification must reject) catches it.
