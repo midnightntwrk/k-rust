@@ -40,6 +40,28 @@ const readings = (f: number) => (
   </Svg>
 )
 
+// The scene "What the theorems are for": what is proved once, and what is done for each definition.
+const split = [
+  { key: 'thm', col: 0, text: 'Soundness, completeness and exactness: the two readings agree.' },
+  { key: 'all', col: 0, text: 'For every definition c that meets two conditions, not for one language.' },
+  { key: 'read', col: 1, text: 'Read its KORE text into c, and tie c back to the text.' },
+  { key: 'cond', col: 1, text: 'Show that c meets the two conditions.' },
+] as const
+
+const splitLit: Record<number, readonly string[]> = { 1: ['thm', 'all'], 2: ['read', 'cond'], 3: ['thm', 'all', 'read', 'cond'] }
+
+const splitBoard = (f: number) => (
+  <Board
+    big
+    cols={2}
+    columns={[0, 1].map((col) => ({
+      title: col === 0 ? 'Proved once, in Lean' : 'Done for each definition',
+      items: split.filter((i) => i.col === col).map((i) => ({ key: i.key, text: i.text })),
+    }))}
+    lit={splitLit[f] ?? []}
+  />
+)
+
 // The scene "Soundness": a step from x to y, and, for a rule that leaves part of its result open,
 // the results it allows.
 const sound = (f: number) => (
@@ -133,11 +155,22 @@ export const claims1: Lesson = {
       ],
     },
     {
+      id: 'why',
+      title: 'What the theorems are for',
+      visual: splitBoard,
+      frames: [
+        { say: 'Why prove that the readings agree? A KORE text is, by definition, a theory: its meaning is what its axioms say. Tools that run a definition use the other reading: they apply its rules, one step at a time. The theorems show that, for `c`, the two readings agree step by step.' },
+        { say: 'They are proved once, in Lean, for every definition `c` that meets two conditions. They are not about one language, and not about matching logic in general: they are about `Step` and Γ_c, for any `c`.' },
+        { say: 'What is left for each definition: read its KORE text into `c`, tie `c` back to the text, and show that `c` meets the two conditions.' },
+        { say: 'Then the three theorems hold for that definition, with no further proof. The rest of this lesson reads the theorems one by one, then the two conditions.' },
+      ],
+    },
+    {
       id: 'sound',
       title: 'Soundness: every step is proved',
       visual: sound,
       frames: [
-        { say: 'The first theorem, ==soundness== (`SoundC` in Lean), starts from what a run does. Take any step that `Step` allows, from a state `x` to a state `y`.' },
+        { say: 'Our first theorem is ==soundness== (`SoundC` in Lean). Take any step that `Step` allows, from a state `x` to a state `y`.' },
         { say: 'For a rule that fixes its whole result, soundness says that the theory Γ_c proves that `x` can step to `y`.' },
         { say: 'Some rules leave part of their result open: any value of the right shape is a correct result. For those, the theory proves that `x` steps to one of the results the rule allows, and that `y` is one of them.' },
         { say: 'Soundness also says that the theory has a ==model==: a mathematical structure in which every axiom of the theory is true. So the theory is not contradictory, and what it proves means something.' },
