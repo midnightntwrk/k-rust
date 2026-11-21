@@ -25,25 +25,31 @@ const freeze = coreFrozenAt.length === 0
 
 // The scene "Two readings of one definition".
 const readings = (f: number) => (
-  <Svg viewBox="0 0 520 380" label="A definition c, a Lean value, has two readings: the relation Step c, and the theory Γc c. The theorems relate them. c is read from a KORE text">
+  <Svg viewBox="0 0 520 470" label="A definition is written in KRS and compiled to a KORE text; a reader produces c, a Lean value, from the KORE text, and an account ties c back to it. c has two readings: the relation Step c, and the theory Γc c. The theorems relate them">
     <A show={f >= 4}>
-      <Box x={260} y={30} text="a KORE text" tone="ghost" dash />
-      <Arrow x1={260} y1={46} x2={260} y2={92} label="reader, tied to the text" dash />
+      <Box x={260} y={24} text="KRS" tone={f === 4 ? 'on' : 'ghost'} dash={f !== 4} w={110} />
     </A>
-    <Box x={260} y={110} text="c : Semantics" aside="a Lean value" tone={f === 0 ? 'on' : 'plain'} />
+    <A show={f >= 5}>
+      <Arrow x1={260} y1={40} x2={260} y2={98} label="compiles to" dash />
+      <Box x={260} y={116} text="a KORE text" tone={f === 5 ? 'on' : 'ghost'} dash={f !== 5} />
+    </A>
+    <A show={f >= 6}>
+      <Arrow x1={260} y1={132} x2={260} y2={186} label={f >= 7 ? 'reader, tied sentence by sentence' : 'reader'} on={f === 6 || f === 7} />
+    </A>
+    <Box x={260} y={204} text="c : Semantics" aside="a Lean value" tone={f === 0 || f === 6 ? 'on' : 'plain'} />
     <A show={f >= 1}>
-      <Arrow x1={220} y1={127} x2={130} y2={200} />
-      <Box x={120} y={220} text="Step c x y" tone={f === 1 ? 'on' : 'plain'} />
-      <Label x={120} y={256} anchor="middle" text="what a run does" tone="var(--muted)" />
+      <Arrow x1={220} y1={221} x2={130} y2={294} />
+      <Box x={120} y={314} text="Step c x y" tone={f === 1 ? 'on' : 'plain'} />
+      <Label x={120} y={350} anchor="middle" text="what a run does" tone="var(--muted)" />
     </A>
     <A show={f >= 2}>
-      <Arrow x1={300} y1={127} x2={390} y2={200} />
-      <Box x={400} y={220} text="Γc c" tone={f === 2 ? 'on' : 'plain'} />
-      <Label x={400} y={256} anchor="middle" text="what the definition says" tone="var(--muted)" />
+      <Arrow x1={300} y1={221} x2={390} y2={294} />
+      <Box x={400} y={314} text="Γc c" tone={f === 2 ? 'on' : 'plain'} />
+      <Label x={400} y={350} anchor="middle" text="what the definition says" tone="var(--muted)" />
     </A>
     <A show={f >= 3}>
-      <path d="M120 280 Q260 360 400 280" fill="none" stroke="var(--gold)" strokeWidth={2} />
-      <Label x={260} y={350} anchor="middle" text="SoundC, CompleteC, ExactC" weight={600} />
+      <path d="M120 374 Q260 454 400 374" fill="none" stroke="var(--gold)" strokeWidth={2} />
+      <Label x={260} y={444} anchor="middle" text="SoundC, CompleteC, ExactC" weight={600} />
     </A>
   </Svg>
 )
@@ -138,7 +144,10 @@ export const claims1: Lesson = {
         { say: 'From `c`, Lean defines one step, a relation `Step c x y` between two states `x` and `y` of the machine. Lean calls a state `Config c`: any value of the top cell sort, not only the one a run starts from. This is the operational reading: what a run does.' },
         { say: 'From the same `c`, Lean builds a theory `Γc c` in matching logic: axioms for its constructors, functions, rules and more. This is the logical reading: what the definition says.' },
         { say: 'The headline theorems say that the two readings agree.' },
-        { say: 'Where does `c` come from? From a ==KORE== text. KORE is an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic. Definitions written in higher-level languages (such as KRS) compile to it. A reader produces `c` from such a text, and a separate account ties `c` back to it, sentence by sentence (a later lesson). The theorems themselves are about `c` and `Γc c`.' },
+        { say: 'Where does `c` come from? A definition is first written in a higher-level language, such as KRS.' },
+        { say: 'It compiles to ==KORE==, an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic.' },
+        { say: 'A reader produces `c` from the KORE text.' },
+        { say: 'A separate account ties `c` back to the KORE text, sentence by sentence (a later lesson). The compiler from KRS to KORE is not part of what is proved: the claims start from the KORE text.' },
       ],
     },
     {
