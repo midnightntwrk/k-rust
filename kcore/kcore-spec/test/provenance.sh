@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # DONE-0 C7, check 1: the evidence theorems rows.toml names (field `derived`, rows-header.toml) carry
-# their form and kind, are stated for every hook interpretation, and are none of the AtNone ones.
+# their form and kind, are stated for every hook interpretation, and are none of the AtNone ones; and
+# the theorems of field `tie_theorems` that state a step or a value (Step, Eval, EvalTerm, Holds) are
+# stated for every hook interpretation too, and no theorem it names is an AtNone one.
 #
 # An entry is any table of rows.toml with a key `derived`: a row of a list (E1 to E8, C3) or a table
 # nested in one (`cases`, `also_refused`, `split`). `derived` is a list of tables, one per derivation:
@@ -65,14 +67,15 @@
 #   "sentence against the reading" and on no other table, `inconsistent` given for kind "with the
 #   reading's families" and, like `from_sentences`, on no other table;
 # - the theorem (and `owed_refuted`) is declared in the file, once, under that full name
-#   (`namespace`/`section`/`end` tracked; comments removed);
+#   (`namespace`/`section`/`mutual`/`end` tracked; comments removed);
 # - neither the file's path nor a namespace of the theorem's name contains `AtNone`: such a theorem
 #   may exist (a statement at the interpretation `HookParams.none`), and is never a row's evidence;
 # - its statement (the text from the name to the top-level `:=`) is for every H, and so is that of
 #   `owed_refuted`: it mentions H (a name bound in it at type `HookParams`, by a binder, `∀` or `∃`,
 #   and used past its binder, or a `variable` of that type in scope that the statement mentions);
 #   or, naming no `HookParams` and no `withHooks`, it is over every Semantics (a name bound in it at
-#   type `Semantics` and used past its binder; `c.withHooks H` is a Semantics, so the statement holds
+#   type `Semantics` and used past its binder, or a `variable` of that type in scope that the
+#   statement mentions; `c.withHooks H` is a Semantics, so the statement holds
 #   at it for every H); or it reads no semantics at all (it names no `Semantics`, no `HookParams`,
 #   no `withHooks`, no `⊧`, no judgement that takes a semantics: SEM_READERS below). Under the last two,
 #   it names no semantics the file declares (`def`/`abbrev NAME : Semantics`, or `….sem`), which
@@ -127,6 +130,15 @@
 #   mentions Γ or Γc and ⊧; with `in_gamma = false`, a file of `tie` states `theorem readsConfined_c :
 #   c.readsConfined = false` (the definition reads no confined sort, so Γc is Γ, which does not hold
 #   the premise). The tables are counted on a line of their own.
+# - `tie_theorems` (rows-header.toml; rest.py checks that each is declared in a file of `tie`), on
+#   any table of rows.toml: a list; each name, read in the first file of the entry's `tie` declaring
+#   it once, is in no AtNone file or namespace, and where its statement applies Step, Eval, EvalTerm
+#   or Holds (JUDGEMENTS) it is for every H as above (C7: a theorem named as a row's evidence uses H;
+#   a statement of a step or a value at one interpretation, such as at a parsed `defn.sem` with no
+#   H, is never a row's evidence: its for-every-H form goes in `derived`). A statement applying none
+#   of them (an account, a decision on the text, `Consistent`, a refutation at one interpretation
+#   showing that an owed fact can fail) is not read for H. The names read are counted on a line of
+#   their own, with those declared in no file of `tie` (or twice), which are rest.py check's.
 # Prints the entries by form and kind (the counts C7 asks for: forms (b), (r) and "through the
 # reading" counted apart), the fixtures of the form (r) entries (a text without a model, one without a
 # model with the reading's families, or a sentence against the reading: the table's `fixture`, else
@@ -156,6 +168,9 @@ R_KINDS = (None, "through the reading", AGAINST, FAMILIES)
 READING_PARTS = ("Γ", "Γc", "ΓDomains", "ΓCons", "ΓColls", "ΓFns", "ΓRules", "ΓFallback", "Γstep", "Γcl",
                  "TiePair.Pre", "TiePair.Families")
 TP_KEY = "tie_premise"
+TT_KEY = "tie_theorems"
+TT_UNREAD = "tie_theorems unread"
+JUDGEMENTS = ("Step", "Eval", "EvalTerm", "Holds")
 HP = r"(?:KCore\.)?HookParams"
 SEMT = r"(?:KCore\.)?Semantics"
 SEM_READERS = ("Γ", "Γc", "Γstep", "Γcl", "Eval", "EvalTerm", "Step", "Holds", "hookRes", "sortOf", "sortsOf",
@@ -234,17 +249,19 @@ def reads(name, text):
     return re.search(rf"(?<![\w'₀-₉]){re.escape(name)}(?![\w'₀-₉!?])", text) is not None
 
 
-def every_h(stmt, var, fixed):
+def every_h(stmt, var, fixed, svar=()):
     """How the statement is for every H: "H" (it mentions a HookParams name), "every Semantics",
-    "reads no semantics", or None. `fixed`: the names the file declares at type Semantics."""
+    "reads no semantics", or None. `fixed`: the names the file declares at type Semantics; `svar`:
+    the `variable`s of type Semantics in scope (each a binder of the statement that mentions it)."""
     names, rest = hook_binders(stmt)
     if any(mentions(h, rest) for h in names) or any(mentions(v, stmt) for v in var):
         return "H"
     sn, srest = sem_binders(stmt)
+    sn += [x for x in svar if x not in sn]
     if reads("HookParams", stmt) or reads("withHooks", stmt) or any(mentions(x, stmt) for x in fixed if x not in sn) \
             or re.search(r"\.sem(?![\w'₀-₉!?])", stmt):
         return None
-    if any(mentions(x, srest) for x in sn):
+    if any(mentions(x, srest) for x in sn if x not in svar) or any(mentions(x, stmt) for x in svar):
         return "every Semantics"
     if "⊧" not in stmt and not any(reads(x, stmt) for x in SEM_READERS):
         return "reads no semantics"
@@ -286,34 +303,40 @@ def fn_hyp(stmt):
 
 
 def declarations(path):
-    """{full name: (namespaces, statement, HookParams variables in scope)} of the file's theorems and lemmas."""
+    """{full name: (namespaces, statement, HookParams variables in scope, Semantics variables in scope)} of
+    the file's theorems and lemmas."""
     src = strip_comments(open(path, encoding="utf-8").read())
-    scopes = []          # (kind, name parts, HookParams variable names)
+    scopes = []          # (kind, name parts, HookParams variable names, Semantics variable names)
     decls = {}
     tok = re.compile(r"^[ \t]*(?:(namespace)\s+(\S+)|(section)(?:[ \t]+(\S+))?[ \t]*$|(end)(?:[ \t]+(\S+))?[ \t]*$|"
                      r"(variable)\b|(?:@\[[^\]\n]*\]\s*)?(?:(?:private|protected|noncomputable|nonrec)\s+)*"
-                     r"(?:open\s[^\n]*?\bin\s+)?(theorem|lemma)\s+(\S+))", re.M)
+                     r"(?:open\s[^\n]*?\bin\s+)?(theorem|lemma)\s+(\S+)|(mutual)[ \t]*$)", re.M)
     for m in tok.finditer(src):
-        if m.group(1):
-            scopes.append(("namespace", m.group(2).split("."), []))
+        if m.group(10):
+            scopes.append(("mutual", [], [], []))  # closed by a bare `end`; adds no namespace
+        elif m.group(1):
+            scopes.append(("namespace", m.group(2).split("."), [], []))
         elif m.group(3):
-            scopes.append(("section", [], []))
+            scopes.append(("section", [], [], []))
         elif m.group(5):
             if scopes:
                 scopes.pop()
         elif m.group(7):
             line = src[m.end():src.find("\n", m.end())]
             names, _ = hook_binders(line)
+            sems, _ = sem_binders(line)
             if scopes:
                 scopes[-1][2].extend(names)
+                scopes[-1][3].extend(sems)
             else:
-                scopes.append(("file", [], names))
+                scopes.append(("file", [], names, sems))
         elif m.group(8):
             name = m.group(9)
             ns = [p for s in scopes for p in s[1]]
             full = name[len("_root_."):] if name.startswith("_root_.") else ".".join(ns + [name])
             var = [v for s in scopes for v in s[2]]
-            decls.setdefault(full, []).append((ns + name.split(".")[:-1], statement(src, m.end()), var))
+            svar = [v for s in scopes for v in s[3]]
+            decls.setdefault(full, []).append((ns + name.split(".")[:-1], statement(src, m.end()), var, svar))
     return decls
 
 
@@ -346,13 +369,13 @@ def check(rows, base):
         found = cache[path].get(th, [])
         if len(found) != 1:
             bad.append(f"{at}: {len(found)} theorems named {th} in {fl}, not one"); return None
-        ns, stmt, var = found[0]
+        ns, stmt, var, svar = found[0]
         if any("AtNone" in p for p in ns):
             bad.append(f"{at}: {th} is in a namespace named AtNone: never a row's evidence")
         if path not in fixed:
             fixed[path] = re.findall(r"^[ \t]*(?:noncomputable\s+)?(?:abbrev|def)\s+(\S+)\s*:\s*" + SEMT + r"\b",
                                      strip_comments(open(path, encoding="utf-8").read()), re.M)
-        if every_h(stmt, var, fixed[path]) is None:
+        if every_h(stmt, var, fixed[path], svar) is None:
             bad.append(f"{at}: the statement of {what}{th} is not for every H (no name of type HookParams it"
                        " uses; not over every Semantics; reads a semantics)")
         if form == "a" and mentions("FnShape", stmt):
@@ -709,12 +732,49 @@ def check(rows, base):
                     bad.append(f"{at}: in_gamma = false, and no file of the entry's `tie` states"
                                " `readsConfined_c : c.readsConfined = false` (where the definition reads a confined"
                                " sort, Γc may hold the premise)")
+
+    def tie_tables(node, where):
+        if isinstance(node, dict):
+            if TT_KEY in node:
+                yield where, node
+            for k, v in node.items():
+                yield from tie_tables(v, f"{where} {k}" if where else k)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                yield from tie_tables(v, f"{where}[{i}]")
+
+    for where, e in tie_tables(t, ""):
+        tt = e[TT_KEY]
+        if not isinstance(tt, list):
+            bad.append(f"{where}: `{TT_KEY}` is not a list"); continue
+        for th in tt:
+            got = tie_file_of(th, e) if isinstance(th, str) else None
+            if got is None or len(cache[got[1]][th]) != 1:
+                counts[TT_UNREAD] = counts.get(TT_UNREAD, 0) + 1
+                continue  # a name declared in no file of `tie`, or twice: rest.py check reports it
+            fl, path = got
+            ns, stmt, var, svar = cache[path][th][0]
+            at = f"{where}: {TT_KEY} {th}"
+            if "AtNone" in fl or any("AtNone" in p for p in ns):
+                bad.append(f"{at} is in a file or namespace named AtNone: never a row's evidence"); continue
+            js = [j for j in JUDGEMENTS if reads(j, stmt)]
+            if not js:
+                continue
+            counts[TT_KEY] = counts.get(TT_KEY, 0) + 1
+            if path not in fixed:
+                fixed[path] = re.findall(r"^[ \t]*(?:noncomputable\s+)?(?:abbrev|def)\s+(\S+)\s*:\s*" + SEMT + r"\b",
+                                         strip_comments(open(path, encoding="utf-8").read()), re.M)
+            if every_h(stmt, var, fixed[path], svar) is None:
+                bad.append(f"{at}: its statement applies {', '.join(js)} and is not for every H (no name of type"
+                           " HookParams it uses; not over every Semantics): a statement at one interpretation is"
+                           " never a row's evidence")
     return counts, bad, nomodel
 
 
 def report(rows, base):
     counts, bad, nomodel = check(rows, base)
     tp = counts.pop(TP_KEY, 0)
+    tt, tu = counts.pop(TT_KEY, 0), counts.pop(TT_UNREAD, 0)
     total = sum(counts.values())
     print(f"provenance: {total} derivations named" + (": " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) if total else ""))
     if MR_SEEN:
@@ -727,6 +787,9 @@ def report(rows, base):
               + "; ".join(f"{w} (fixture {fx or 'none'}, {th})" for w, fx, th in nomodel))
     if tp:
         print(f"provenance: {tp} tie_premise table{'s' if tp > 1 else ''} (a sentence tied under a premise no sentence of the text is shown to state)")
+    print(f"provenance: {tt} tie_theorems name{'s' if tt != 1 else ''} whose statement applies {', '.join(JUDGEMENTS)}"
+          " (each for every H, in no AtNone file or namespace)"
+          + (f"; {tu} declared in no file of the entry's `tie`, or more than once, not read (rest.py check's)" if tu else ""))
     for b in bad[:40]:
         print(f"  {b}")
     if len(bad) > 40:
@@ -812,6 +875,23 @@ theorem atValCl (H : HookParams) (h : boolClosed (cH H) = boolClosed (cH H)) :
 theorem conv (H : HookParams) : Γ (cH H) ⊧ (trS U.ax157).pat := sorry
 theorem convFixed : Γ cFix ⊧ (trS U.ax157).pat := sorry
 theorem notWithCl (H : HookParams) : ¬ ∀ it ∈ ruleItems (cH H), TiePair.Texts [boolClosed (cH H)] ⊧ it.pat := sorry
+theorem stepAtC : Step cFix x y := sorry
+theorem stepAtSem : Step defn.sem x y := sorry
+theorem evalQual : KCore.Eval c e v := sorry
+theorem accountAtC : cFix.coreOK = true := sorry
+section SV
+variable {c : Semantics} (hr : c.rules = [])
+theorem stepSecVar (x y : Config c) : Step c x y ↔ Step c x y := sorry
+end SV
+mutual
+  def mA : Nat → Nat
+    | 0 => 0
+    | n + 1 => mB n
+  def mB : Nat → Nat
+    | 0 => 0
+    | n + 1 => mA n
+end
+theorem afterMutual (H : HookParams) : Step (cH H) x y := sorry
 namespace AtNone
 theorem hidden (H : HookParams) : Eval (cH H) e v := sorry
 theorem hiddenRefuted (H : HookParams) : ¬ MatchIndependent (cH H) cl := sorry
@@ -1021,6 +1101,20 @@ end KCore.ProvT
         (sa("good"), "has no `silent_statement`", {}, ksym),
         (sa("good"), "no supported E6 hook: row", {"silent_statement": [{"theorem": "KCore.ProvT.keyRegion", "file": f}]},
          ("E6", "symbol:FLOAT:Lblx")),
+    ]
+    tt = lambda *ns: {"tie": [f], "tie_theorems": [f"KCore.ProvT.{n}" for n in ns]}
+    cases += [  # tie_theorems: a statement applying Step, Eval, EvalTerm or Holds is for every H, in no AtNone
+        (good, None, tt("good", "viaVar", "consistent", "accountAtC", "stepSecVar", "afterMutual", "missing")),
+        (good, "tie_theorems KCore.ProvT.stepAtC: its statement applies Step and is not for every H", tt("good", "stepAtC")),
+        (good, "tie_theorems KCore.ProvT.stepAtSem: its statement applies Step and is not for every H", tt("stepAtSem")),
+        (good, "tie_theorems KCore.ProvT.evalQual: its statement applies Eval and is not for every H", tt("evalQual")),
+        (good, "tie_theorems KCore.ProvT.atNoneOnly: its statement applies Eval and is not for every H", tt("atNoneOnly")),
+        (good, "tie_theorems KCore.ProvT.AtNone.hidden is in a file or namespace named AtNone", tt("AtNone.hidden")),
+        (good, "cases[0]: tie_theorems KCore.ProvT.stepAtC: its statement applies Step",
+         {"cases": [{"case": "n", "status": "supported", "derived": [good], **tt("stepAtC")}]}),
+        (good, "`tie_theorems` is not a list", {"tie": [f], "tie_theorems": "KCore.ProvT.good"}),
+        (sa("stepSecVar"), None),
+        (sa("afterMutual"), None),
     ]
     # a table's `fixture` (fixtures of test/constructs/fixtures, read by name; the text by its Source in S.kore)
     sk = os.path.relpath(os.path.join(d, "S.kore"), K)
