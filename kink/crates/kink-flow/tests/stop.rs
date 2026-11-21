@@ -407,7 +407,9 @@ fn a_cases_entry_gives_its_cases_a_count() {
     let error =
         FlowManifest::decode(&format!("{SPEC}{stop}{entry}stop_count2 = 1\n"), &dir).unwrap_err();
     assert!(
-        error.message.contains("no other key but `stop_count`"),
+        error
+            .message
+            .contains("no other key but `exclude` and `stop_count`"),
         "{error}"
     );
 }
