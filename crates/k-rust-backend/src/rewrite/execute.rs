@@ -10235,6 +10235,68 @@ mod tests {
                 }
             }
 
+            /// `2` also steps to an application of a `total` function whose own equation reduces
+            /// it to `\bottom`, a contradicted claim, so `tick-b`'s step, a terminal rule's, is its
+            /// state's one successor only once the other candidate's normalization within the
+            /// expansion shows it undefined: the expansion's halt rests on how many candidates
+            /// survive, and it adds its path facts to what it leaves. A mark at either point of
+            /// `tick-b` gets them when the expansion returns, as the `Differs` leaf does.
+            #[test]
+            fn a_terminal_rules_mark_gets_the_facts_its_expansion_adds() {
+                let definition = steps_then(
+                    false,
+                    r#"symbol deadb{}(SortS{}) : SortS{} [function{}(), total{}()]
+                    axiom{R} \implies{R}(
+                        \top{R}(),
+                        \equals{SortS{}, R}(
+                            deadb{}(X:SortS{}),
+                            \and{SortS{}}(\dv{SortS{}}("dead"), \bottom{SortS{}}())
+                        )
+                    ) [label{}("deadb"), simplification{}()]
+                    axiom{} \rewrites{SortS{}}(
+                        \and{SortS{}}(\dv{SortS{}}("2"), \top{SortS{}}()),
+                        deadb{}(\dv{SortS{}}("9"))
+                    ) [label{}("vanish-b")]"#,
+                );
+                let options = ExecutionOptions {
+                    terminal_rules: names(&["tick-b"]),
+                    ..probing(&["tick-b"], &["tick-b"])
+                };
+                for (value, side) in [("2", StopSide::Before), ("3", StopSide::After)] {
+                    let context = format!("{value} {side:?}");
+                    let run = |answer: ProbeDecision| {
+                        latching(
+                            &definition,
+                            options.clone(),
+                            &[(value, side, answer)],
+                            false,
+                            None,
+                        )
+                        .0
+                        .unwrap()
+                    };
+                    let latched = run(latch());
+                    let differed = run(differs());
+                    let [mark] = latched.marks.as_slice() else {
+                        panic!("{context}: one mark: {:?}", latched.marks);
+                    };
+                    assert_eq!(
+                        as_difference(&mark.leaf),
+                        *difference(&differed),
+                        "{context}"
+                    );
+                    assert!(
+                        mark.leaf.diagnostics.iter().any(|diagnostic| matches!(
+                            diagnostic,
+                            BackendDiagnostic::ContradictedClaim(_)
+                        )),
+                        "{context}: {:?}",
+                        mark.leaf.diagnostics
+                    );
+                    assert_eq!(ends(&latched), [("3".into(), 3, "terminal")], "{context}");
+                }
+            }
+
             /// `1` and `4` each also step to an application of a `total` function whose own
             /// equation reduces it to `\bottom`, a contradicted claim the run notes where that
             /// successor's normalization finds it, first, and the successor vanishes beside the
