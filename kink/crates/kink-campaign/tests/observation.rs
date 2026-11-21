@@ -2625,10 +2625,11 @@ mod latch {
     }
 
     /// extra's -1 becomes 0 on `choice.k`: the third path's item 3 is found where it finishes,
-    /// after another path finished, so a leaf of the run stands before the difference: the probe
-    /// does not latch there, under any stop set, and the request ends as without one.
+    /// after another path finished, so a leaf of the run stands before the difference. The mark
+    /// carries the leaves the request a `Differs` answer there ends would list, so the kill at it
+    /// is that request's kill, and the request goes on past it to its end: its record is complete.
     #[test]
-    fn a_run_with_a_leaf_before_the_difference_does_not_latch() {
+    fn a_run_with_a_leaf_before_the_difference_latches() {
         on_a_big_stack(|| {
             let validator = NativeValidator::bind(
                 support::load_path(&Path::new(support::DIR).join("choice.k"), "CHOICE"),
@@ -2652,9 +2653,71 @@ mod latch {
             );
             let (plain, narrow) = both(&campaign, &generation, finished, &["choice-0"]);
             assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
-            assert_eq!(outcome(&narrow).extent, Extent::Cut);
-            assert!(outcome(&narrow).evidence.is_none());
+            let complete = outcome(&narrow);
+            assert_eq!(complete.extent, Extent::Complete, "{complete:?}");
+            let request = complete.evidence.as_ref().expect("the request latched");
+            assert!(matches!(request.run, SideRun::Sides { .. }), "{request:?}");
+            assert!(!complete.withdrawn);
+            assert_eq!(request.ends.len(), 3, "{request:?}");
+
+            // left's item 1 becomes 3: its path's item is found at its finish, the second arrival
+            // at `finish`, after another path finished. A stop condition at each arrival at
+            // `finish` is refused at the third, past the latch: the latched request fails there,
+            // and the kill at the mark, on the leaves listed at it, stands.
+            let stop = Stop::new(
+                StopRules {
+                    before: vec!["CHOICE.finish".to_owned()],
+                    after: Vec::new(),
+                },
+                std::num::NonZeroU64::MIN,
+            )
+            .unwrap()
+            .with_when(StopWhen::new(
+                serde_json::json!({"condition": "refused at the third finish"}),
+                std::sync::Arc::new(RefusedAt(3)),
+            ));
+            let conditioned = RunOptions { stop, ..finished };
+            let generation = replaced(validator.baseline(), "CHOICE.left", "1", "3");
+            let (plain, narrow) = both(&campaign, &generation, conditioned, &["choice-0"]);
+            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+            let request = outcome(&narrow)
+                .evidence
+                .as_ref()
+                .expect("the request latched");
+            assert_eq!(
+                request.run,
+                SideRun::Failed(ExecutionFailureKind::StopCondition),
+                "{request:?}"
+            );
         });
+    }
+
+    /// A stop condition that is no stop event at the first `n - 1` arrivals of a request and is
+    /// refused at the `n`th.
+    struct RefusedAt(usize);
+
+    impl StopOracle for RefusedAt {
+        fn cells(&self) -> &[Vec<String>] {
+            &[]
+        }
+
+        fn with_condition(
+            &self,
+            body: &mut dyn FnMut(&mut dyn StopCondition),
+        ) -> Result<(), String> {
+            let mut seen = 0;
+            let refused = self.0;
+            let mut condition = move |_: &StopArrival<'_>| {
+                seen += 1;
+                if seen < refused {
+                    StopDecision::Fails
+                } else {
+                    StopDecision::Refused(format!("arrival {seen}"))
+                }
+            };
+            body(&mut condition);
+            Ok(())
+        }
     }
 
     /// The test of `choice.k` from `count` (`several_paths::test`).

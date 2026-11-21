@@ -197,7 +197,7 @@ use k_rust::kore::{
     walk,
 };
 use kink_native::bridge::{
-    BridgeContext, BridgeFailure, BridgedPaths, OpenApplication, diagnosed, leaf_keys, mark_paths,
+    BridgeContext, BridgeFailure, BridgedPaths, OpenApplication, diagnosed, leaf_keys,
     open_applications, open_symbols, paths_from_execution_existing, tree_from_steps,
     validate_test_initial_state, work_bound_stuck_terminals,
 };
@@ -518,8 +518,9 @@ pub struct RunNotes {
 /// of the ends through views, of acceptance, or a count of one channel) decides on.
 ///
 /// The run's own slots are judged at its first decided difference, since every difference
-/// decides them: their verdict, killer and reason never depend on the test's stop set
-/// ([`Observe::with_test_stops`]). A difference on a channel outside the set latches instead of
+/// decides them: their verdict, killer and reason are those of the request without a stop set
+/// ([`Observe::with_test_stops`]), but for the facts of the definition the most complete record
+/// knows ([`Self::withdrawn`]). A difference on a channel outside the set latches instead of
 /// ending the request (`crate::observation`, "Stop sets and latches"), and this record holds
 /// what the request found past it, to its paths' ends, a return, its bounds or its clock.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -547,6 +548,14 @@ pub struct Outcome {
     /// Each channel judged alone (`crate::observation::judge_channels`), with its count, how it
     /// closed and its first difference with its mark. Filled by the pairing.
     pub channels: Vec<ChannelOutcome>,
+    /// Whether the run's own kill was withdrawn by a fact of the definition found after its
+    /// first decided difference: judged on the facts known at that point (what the request
+    /// without a stop set, cut there, knows), the difference latched at the first mark would
+    /// kill, but the request went on, completed, and found a contradicted claim after the point,
+    /// so the kill's premise is false and the run's own slot, which reads this record, does not
+    /// kill. The most complete record decides: a reader that serves the run's own slots from a
+    /// cut record lists such a row as one the complete record withdraws. `false` everywhere else.
+    pub withdrawn: bool,
 }
 
 /// One mutant's operator, written baseline sentences, plan, report and runs. A coupled
@@ -4577,179 +4586,17 @@ struct Executed {
     marks: Vec<AdaptedMark>,
 }
 
-/// The judgement of each mark of `executed`, a mutant's request of `test` judged under
-/// `exclusions` with its own data ends `own`, as the leaf a `Differs` answer would have made
-/// at its point would be judged ([`Runtime::judge_with`]): the bridge reads the mark as that
-/// run's one path (kink-native `mark_paths`), its facts are [`LeafFacts::of`] the mark's leaf,
-/// and the run gave sides up to the point unless the shared exclusion (kink-native
-/// `DefinitionExclusions::exclusion_of`) of the facts known at the point
-/// (`AdaptedMark::facts_given`: the request's claims where it completed), the mark's stack
-/// stops and its leaf, or the initial state's exclusion on those facts, applies. No mark has
-/// a leaf of the run before its point (`crate::observation`, `ObservationProbe::may_latch`).
-///
-/// The judgement is its own pass over the backend, so a request that failed or timed out
-/// after its marks keeps them judged; a refusal of the backend leaves each mark's slots
-/// unknown, unless it is excluded, as for a run.
-fn judge_marks(
-    backend: &mut Backend,
-    sorts: &SymbolSorts,
-    campaign: &Campaign<'_>,
-    test: &TestCase,
-    executed: &Executed,
-    exclusions: &DefinitionExclusions,
-    own: DataEnds,
-) -> JudgedMarks {
-    if executed.marks.is_empty() {
-        return JudgedMarks::default();
-    }
-    let collections_trusted = exclusions.collections_trusted();
-    let mut stack_stopped = false;
-    let unknown = || SideRun::Sides {
-        sides: vec![OracleSide::Unknown; test.oracles.len()],
-    };
-    let judged = judgement(backend, &mut stack_stopped, |definition, solver| {
-        let decider = ObservationDecider::new(
-            definition,
-            solver,
-            TestInitialState::of_test(&test.initial_state),
-        )
-        .trusting_collections(collections_trusted)
-        .judging_data(own, own);
-        let context = BridgeContext {
-            test_id: &test.id,
-            classify: campaign.classify,
-            sorts,
-        };
-        let value = |term: &Pattern| decider.terminal_value(term);
-        let exists = |term: &Pattern| decider.configuration_exists(term);
-        let mut judged = Vec::with_capacity(executed.marks.len());
-        for mark in &executed.marks {
-            let asked = decider.smt_unknowns();
-            let facts = mark.facts_given(&executed.execution);
-            let read = decider.host_refusal_during(|| {
-                (
-                    mark_paths(mark, &context, &value, &exists),
-                    LeafFacts::existence(&mark.leaf, exists),
-                )
-            });
-            let (run, leaf) = match read {
-                Err(refused) => (
-                    SideRun::Failed((&BridgeFailure::HostStackRefused(refused)).into()),
-                    LeafFacts::of(&mark.leaf, false, false),
-                ),
-                Ok((Err(failure), existing)) => (
-                    SideRun::Failed((&failure).into()),
-                    LeafFacts::of(&mark.leaf, false, existing),
-                ),
-                Ok((Ok(bridged), existing)) => {
-                    let vouched = matches!(
-                        bridged.paths.as_slice(),
-                        [path] if path.complete || path.stop.has_real_prefix()
-                    );
-                    let exclusion = exclusions
-                        .exclusion_of(&facts, mark.stack_stops, std::slice::from_ref(&mark.leaf))
-                        .or_else(|| {
-                            exclusions.state_exclusion(definition, &test.initial_state, &facts)
-                        });
-                    let run = match exclusion {
-                        Some(exclusion) => SideRun::Failed(exclusion.into()),
-                        None => SideRun::Sides {
-                            sides: test
-                                .oracles
-                                .iter()
-                                .map(|declaration| match declaration.projection() {
-                                    Projection::State(projection) => {
-                                        state_side(projection, &bridged)
-                                    }
-                                    Projection::Pattern { .. } => executed.pattern_failure.clone(),
-                                })
-                                .collect(),
-                        },
-                    };
-                    (run, LeafFacts::of(&mark.leaf, vouched, existing))
-                }
-            };
-            judged.push(JudgedMark {
-                decider_smt_unknowns: facts
-                    .decider_smt_unknowns
-                    .saturating_add(decider.smt_unknowns().saturating_sub(asked)),
-                marked: Marked {
-                    facts: leaf,
-                    sides: matches!(run, SideRun::Sides { .. }),
-                },
-                run,
-                facts,
-            });
-        }
-        Ok::<_, k_rust::backend::BackendError>(judged)
-    });
-    match judged {
-        Ok(judged) => JudgedMarks {
-            marks: judged,
-            unjudged: stack_stopped,
-        },
-        // No decider: each mark's slots are unknown, unless it is excluded, as a run's are.
-        Err(_) => JudgedMarks {
-            marks: executed
-                .marks
-                .iter()
-                .map(|mark| {
-                    let facts = mark.facts_given(&executed.execution);
-                    let run = match exclusions.exclusion_of(
-                        &facts,
-                        mark.stack_stops,
-                        std::slice::from_ref(&mark.leaf),
-                    ) {
-                        Some(exclusion) => SideRun::Failed(exclusion.into()),
-                        None => match backend.select_definition(None) {
-                            Err(_) => SideRun::Failed(ExecutionFailureKind::Infrastructure),
-                            Ok(definition) => match exclusions.state_exclusion(
-                                &definition,
-                                &test.initial_state,
-                                &facts,
-                            ) {
-                                Some(exclusion) => SideRun::Failed(exclusion.into()),
-                                None => unknown(),
-                            },
-                        },
-                    };
-                    JudgedMark {
-                        decider_smt_unknowns: facts.decider_smt_unknowns,
-                        marked: Marked {
-                            facts: LeafFacts::of(&mark.leaf, false, false),
-                            sides: matches!(run, SideRun::Sides { .. }),
-                        },
-                        run,
-                        facts,
-                    }
-                })
-                .collect(),
-            unjudged: true,
-        },
-    }
-}
-
-/// One mark of a mutant's request, judged ([`judge_marks`]).
+/// One mark of a mutant's request, judged ([`Runtime::judge_marks`]).
 struct JudgedMark {
     /// What the observation slot reads of the mark ([`Comparison::marks`]).
     marked: Marked,
-    /// The sides of the run as the request a `Differs` answer would end at the point gives them
-    /// (each state slot read from the mark's one bridged path), or why it gives none.
-    run: SideRun,
-    /// The facts known at the point (kink-native `AdaptedMark::facts_given`).
-    facts: kink_native::execution::RunFacts,
-    /// The undecided solver answers of kink's questions about the mark: its feasibility and the
-    /// decider's judgements of it.
-    decider_smt_unknowns: usize,
-}
-
-/// The marks of a mutant's request, judged ([`judge_marks`]).
-#[derive(Default)]
-struct JudgedMarks {
-    marks: Vec<JudgedMark>,
-    /// Whether their judgement could not be made for a reason that need not be a fact of the run
-    /// ([`RunNotes::unjudged`]): the backend refused it, or it met a stop for lack of stack.
-    unjudged: bool,
+    /// The evidence of the request a `Differs` answer at the point ends, as the mark gives its
+    /// execution, judged as any run of the side is, with the facts the most complete record of
+    /// the request knows.
+    evidence: TestEvidence,
+    /// For the first mark: whether a kill at it, judged on the facts known at the point, is
+    /// withdrawn by a contradicted claim the completed request found after it ([`Outcome::withdrawn`]).
+    withdrawn: bool,
 }
 
 /// Stepped evidence retained from the primary run, its rule coverage when the side records
@@ -5726,6 +5573,7 @@ impl Runtime {
         executed: &Executed,
         producing: Option<&DefinitionExclusions>,
     ) -> (TestEvidence, Vec<ExecutionTerminal>) {
+        let marks = self.judge_marks(campaign, test, executed, producing);
         let one_sided =
             self.one_sided != OneSided::Off && test.initial_state.free_variables().is_empty();
         let mut terminals = Vec::new();
@@ -5960,23 +5808,6 @@ impl Runtime {
             },
         };
         notes.unjudged |= stack_stopped;
-        let compared = executed
-            .observed
-            .as_ref()
-            .is_some_and(|(_, compared)| *compared);
-        let marks = if compared {
-            judge_marks(
-                &mut self.backend,
-                &self.context.symbol_sorts,
-                campaign,
-                test,
-                executed,
-                exclusions,
-                own,
-            )
-        } else {
-            JudgedMarks::default()
-        };
         notes.observation = self.observation_note(
             executed,
             &run,
@@ -5985,7 +5816,7 @@ impl Runtime {
             &notes,
             vouched,
             &existing,
-            &marks.marks,
+            &marks,
         );
         let extent = match &notes.observation {
             Some(Observation::Compared(comparison)) => Some(comparison.extent()),
@@ -6004,7 +5835,8 @@ impl Runtime {
         let Some(extent) = extent else {
             return (request, terminals);
         };
-        let Some(first) = marks.marks.first() else {
+        let mut marks = marks;
+        if marks.is_empty() {
             let mut request = request;
             request.notes.outcome = Some(Box::new(Outcome {
                 extent,
@@ -6013,55 +5845,107 @@ impl Runtime {
                 outcomes: Vec::new(),
                 diverged: false,
                 channels: Vec::new(),
+                withdrawn: false,
             }));
             return (request, terminals);
-        };
+        }
+        let first = marks.swap_remove(0);
         // The run's first decided difference is its first mark: the request without a stop set
-        // ends there, and the run is judged there, on the facts known at the point, whatever the
-        // request met after it (`crate::observation`, "Stop sets and latches"). What it met goes
-        // into the outcome record only.
-        let leaf = &executed.marks[0].leaf;
-        let own = TestEvidence {
-            test_id: test.id.clone(),
-            run: first.run.clone(),
-            notes: RunNotes {
-                contradicted_claims: first.facts.contradicted_claims.clone(),
-                short_circuit_readings: exclusions
-                    .counting_short_circuit_readings(&first.facts)
-                    .into_iter()
-                    .cloned()
-                    .collect(),
-                smt_unknowns: first.facts.smt_unknowns,
-                decider_smt_unknowns: first.decider_smt_unknowns,
-                leaf_contradiction: exclusions.contradicts_a_claim(leaf),
-                across: Vec::new(),
-                unjudged: marks.unjudged
-                    || (own == DataEnds::None
-                        && self.data.as_ref().is_some_and(DataFacts::stack_stopped)),
-                // The census of the session's recording is the request's, whose leaves are not
-                // the point's: no leaf of it is named.
-                incomplete_leaves: BTreeSet::new(),
-                stop_condition: None,
-                observation: request.notes.observation.clone(),
-                polls: request.notes.polls,
-                max_polls: request.notes.max_polls,
-                poll_bound: request.notes.poll_bound,
-                outcome: Some(Box::new(Outcome {
-                    extent,
-                    evidence: Some(request),
-                    one_sided: terminals,
-                    outcomes: Vec::new(),
-                    diverged: false,
-                    channels: Vec::new(),
-                })),
-            },
-            ends: BTreeSet::new(),
-            undefined_steps: false,
-            one_sided_ends: BTreeSet::new(),
-            stop_ends: BTreeSet::new(),
-            payloads: BTreeMap::new(),
-        };
+        // ends there, and the run is judged there, on that request's execution (the mark's)
+        // with the facts the most complete record knows (`crate::observation`, "Stop sets and
+        // latches"). What the request met past the point goes into the outcome record.
+        let mut own = first.evidence;
+        own.notes.observation.clone_from(&request.notes.observation);
+        // The census of the session's recording is the request's, whose leaves are not the
+        // point's request's: no leaf of it is named.
+        own.notes.incomplete_leaves = BTreeSet::new();
+        own.notes.polls = request.notes.polls;
+        own.notes.max_polls = request.notes.max_polls;
+        own.notes.poll_bound = request.notes.poll_bound;
+        own.notes.outcome = Some(Box::new(Outcome {
+            extent,
+            evidence: Some(request),
+            one_sided: terminals,
+            outcomes: Vec::new(),
+            diverged: false,
+            channels: Vec::new(),
+            withdrawn: first.withdrawn,
+        }));
         (own, Vec::new())
+    }
+
+    /// The judgement of each mark of `executed`, a mutant's request of `test` ([`Self::judge_with`]
+    /// with `producing`): the execution of the request a `Differs` answer at the mark's point
+    /// ends (kink-native `AdaptedMark::execution_given`: that request's leaves as k-rust lists
+    /// them at the mark, with the facts the most complete record knows) judged by
+    /// [`Self::judge_with`] itself, as that request's own execution would be: its bridging, its
+    /// exclusions, its sides and the facts of the leaf its `Differs` answer makes. The run and a
+    /// mark share one judgement.
+    ///
+    /// Each is a judgement of its own, so a request that failed or timed out after its marks keeps
+    /// them judged. For the first mark, where the request completed and found a contradicted
+    /// claim after the point, the kill at it is also judged on the claims known at the point, to
+    /// say whether that claim withdrew it ([`Outcome::withdrawn`]). Empty for every run that is no
+    /// mutant's compared run, and for one whose probe latched nothing.
+    fn judge_marks(
+        &mut self,
+        campaign: &Campaign<'_>,
+        test: &TestCase,
+        executed: &Executed,
+        producing: Option<&DefinitionExclusions>,
+    ) -> Vec<JudgedMark> {
+        let compared = executed
+            .observed
+            .as_ref()
+            .is_some_and(|(_, compared)| *compared);
+        if !compared || executed.marks.is_empty() {
+            return Vec::new();
+        }
+        let at = |execution: AdaptedExecution| Executed {
+            execution: Ok(execution),
+            pattern_failure: executed.pattern_failure.clone(),
+            cache: RunCache {
+                max_polls: executed.cache.max_polls,
+                ..RunCache::default()
+            },
+            undecided: None,
+            observed: executed.observed.clone(),
+            values: None,
+            marks: Vec::new(),
+        };
+        let marked = |evidence: &TestEvidence| Marked {
+            facts: match &evidence.notes.observation {
+                Some(Observation::Compared(comparison)) => comparison.leaf,
+                _ => None,
+            },
+            sides: matches!(evidence.run, SideRun::Sides { .. }),
+        };
+        let completed = matches!(&executed.execution, Ok(execution) if !execution.timed_out());
+        let mut judged = Vec::with_capacity(executed.marks.len());
+        for (index, mark) in executed.marks.iter().enumerate() {
+            let (evidence, _) = self.judge_with(
+                campaign,
+                test,
+                &at(mark.execution_given(&executed.execution)),
+                producing,
+            );
+            let known = marked(&evidence);
+            let later_claims = completed
+                && executed.execution.as_ref().is_ok_and(|execution| {
+                    execution.facts().contradicted_claims != mark.facts.contradicted_claims
+                });
+            let withdrawn = index == 0 && later_claims && !known.kills() && {
+                let (at_point, _) =
+                    self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
+                marked(&at_point).kills()
+            };
+            judged.push(JudgedMark {
+                marked: known,
+                evidence,
+                withdrawn,
+            });
+        }
+        judged
     }
 
     /// What `executed`'s observation probe built, as the run's notes report it
