@@ -361,6 +361,13 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// may list a definition-sourced metric (`kind = "metric"`, `source = "definition"`), listed by
 /// default, whose rows and executed entries carry its verdicts as any listed projection's
 /// (`crate::projected::Judge::Count`); a flow without one writes the document it wrote.
+/// Also since 47 (feedback R2), a projection's domain may name patterns (`hits`,
+/// `excludes_hit`, `crate::domain`): an executed entry's verdict under such a projection is
+/// `domain-undecided` where the program's membership is not decided, a projection some program
+/// of O of which is so is `unknown` (reason `domain-undecided`) where it would be `survived` or
+/// `error` (`no-comparable-program`), and the document has `projection_domains_undecided`, by
+/// projection name `[{program, detail, clock_stopped}]`, where any listed projection leaves one
+/// undecided. A flow whose domains name no pattern gives the document 47 gave before.
 pub const RUN_VERSION: u64 = 47;
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots

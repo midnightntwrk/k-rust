@@ -1024,7 +1024,7 @@ fn views_within(name: &str, domain: &str, named: &str) {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
-    assert_eq!(document["version"], 12, "{document:#}");
+    assert_eq!(document["version"], 13, "{document:#}");
     let views = |implementation: &str, program: &str| -> Vec<(String, String, Value)> {
         let row = document["rows"]
             .as_array()
@@ -1267,7 +1267,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Accepting), "compare");
-    assert_eq!(document["version"], 12, "{document:#}");
+    assert_eq!(document["version"], 13, "{document:#}");
     assert!(document["refusal"].is_null(), "{document:#}");
     let class = |program: &str| {
         document["programs"]
@@ -2911,7 +2911,7 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
     };
 
     let first = compare(false);
-    assert_eq!(first["version"], 12);
+    assert_eq!(first["version"], 13);
     assert_eq!(
         verdicts(&first, "meter", "alloc"),
         [
@@ -3353,4 +3353,372 @@ fn a_channel_count_is_judged_by_check_against_its_accepted_baseline() {
     let (ungated, status) = check(&manifest);
     assert_eq!(metric_rows(&ungated)[0].1, "regressed");
     assert_eq!(status, EXIT_YES, "{ungated:#}");
+}
+
+/// The projections of the behavioral-domain fixture ([`behavioral`]): `one` holds the cases
+/// whose baseline reaches `<out> 1 </out>`; `broken` excludes those that hit a pattern that does
+/// not compile, so it decides no case that runs.
+const BEHAVIORAL: &str = "[[projection]]\nname = \"one\"\ndomain = { hits = [\"out-one\"] }\n\n\
+     [[projection]]\nname = \"broken\"\ndomain = { excludes_hit = [\"broken\"] }\n\n";
+
+/// Feedback R2: `plain.k` with the programs `both` (`<out>` reaches 1), `two` (`<out>` reaches 2
+/// only) and `bad` (rejected at parse, as its entry states), the pattern list
+/// `PATTERNS-domain.toml` the manifest declares (`out-one`: `<out> 1 </out>`; `broken`: a cell
+/// the configuration does not have, so the pattern does not compile), and `extra` before the
+/// programs; `patterns` false leaves the list undeclared.
+fn behavioral(name: &str, extra: &str, patterns: bool) -> PathBuf {
+    let declared = if patterns {
+        "[[patterns]]\nfiles = \"PATTERNS-domain.toml\"\n\n"
+    } else {
+        ""
+    };
+    let text = plain_projected(&format!("{declared}{extra}"))
+        + "\n[[program]]\nid = \"two\"\ntext = \"emit(2)\"\n\n[[program]]\nid = \"bad\"\n\
+           text = \"emit(\"\nexpect = { rejected = \"parse\" }\n";
+    let dir = fixture(name, &[(name, &text)]);
+    fs::write(
+        dir.join("PATTERNS-domain.toml"),
+        "[[pattern]]\nid = \"out-one\"\npattern = \"<out> 1 </out>\"\n\n\
+         [[pattern]]\nid = \"broken\"\npattern = \"<nosuch> 1 </nosuch>\"\n",
+    )
+    .unwrap();
+    dir.join(format!("FLOW-{name}.toml"))
+}
+
+/// Feedback R2: a domain that names patterns holds the cases whose baseline hits them, decided
+/// on the specification's baseline only. `one` holds `both`, whose baseline reaches
+/// `<out> 1 </out>`, and not `two`, whose baseline answers a final `no`, nor `bad`, which is
+/// rejected before it runs and so hits nothing. `emit-offset`'s mutant never reaches
+/// `<out> 1 </out>` on `both`, and the domain still holds `both`, which kills it under `one`.
+/// `broken`'s pattern decides no case that runs: their membership is undecided, judged as
+/// outside the domain and named apart (`domain-undecided`, `projection_domains_undecided`), while
+/// `bad`, which hits nothing, is not excluded.
+#[test]
+fn a_behavioral_domain_holds_the_cases_whose_baseline_hits_its_patterns() {
+    let manifest = behavioral("behavioral", BEHAVIORAL, true);
+    let (document, _) = dispatched(&manifest, "run");
+    assert_eq!(document["version"], 47, "{document:#}");
+    assert_eq!(
+        document["projection_domains"],
+        json!({"one": ["both"], "broken": ["bad"]}),
+        "{document:#}"
+    );
+    let undecided = document["projection_domains_undecided"]
+        .as_object()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .map(|(name, programs)| {
+            let programs = programs
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| (entry["program"].clone(), entry["clock_stopped"].clone()))
+                .collect::<Vec<_>>();
+            (name.clone(), programs)
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        undecided,
+        [(
+            "broken".to_owned(),
+            vec![(json!("both"), Value::Null), (json!("two"), Value::Null)]
+        )],
+        "{document:#}"
+    );
+    let emit = document["mutations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "emit-offset")
+        .unwrap();
+    assert_eq!(emit["status"], "killed", "{emit:#}");
+    let under = |name: &str| {
+        emit["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["name"] == name)
+            .map(|entry| {
+                (
+                    entry["status"].clone(),
+                    entry["killer"].clone(),
+                    entry["reason"].clone(),
+                )
+            })
+            .unwrap()
+    };
+    assert_eq!(
+        under("one"),
+        (json!("killed"), json!("both"), Value::Null),
+        "{emit:#}"
+    );
+    // `broken` holds no program of O, and may hold `both` and `two`: not `no-comparable-program`
+    // but `unknown`, since a case it may hold is not judged.
+    assert_eq!(
+        under("broken"),
+        (json!("unknown"), Value::Null, json!("domain-undecided")),
+        "{emit:#}"
+    );
+    let both = emit["executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["program"] == "both")
+        .unwrap();
+    assert_eq!(
+        both["projections"],
+        json!({"one": "killed", "broken": "domain-undecided"}),
+        "{both:#}"
+    );
+}
+
+/// Feedback R2: `compare` applies a behavioral domain as the run does: a view naming `one` is
+/// compared on `both` and `outside-domain` on `two`; a view naming `broken` is `not-compared`
+/// for the reason `domain-undecided` on both, naming the pattern whose answer is not decided.
+#[test]
+fn compare_names_a_view_whose_domain_membership_is_undecided() {
+    let manifest = behavioral(
+        "behavioral-compare",
+        &format!(
+            "{BEHAVIORAL}[[implementation]]\nname = \"imp\"\ngiven = \"inputs\"\ncommand = \
+             [\"sh\", \"-c\", \"cat > /dev/null; echo '{{\\\"end\\\": \\\"final\\\", \
+             \\\"cells\\\": {{}}}}'\"]\nviews = [{{ projection = \"one\", required = true }}, \
+             {{ projection = \"broken\" }}]\n\n"
+        ),
+        true,
+    );
+    let read = FlowManifest::read(&manifest).unwrap();
+    let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal), "compare");
+    assert_eq!(document["version"], 13, "{document:#}");
+    let views = |program: &str| {
+        document["rows"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .find(|row| row["program"] == program)
+            .unwrap_or_else(|| panic!("{program}: {document:#}"))["views"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|view| {
+                (
+                    view["view"].as_str().unwrap().to_owned(),
+                    view["verdict"].as_str().unwrap().to_owned(),
+                    view["reason"].as_str().map(str::to_owned),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let view = |name: &str, verdict: &str, reason: Option<&str>| {
+        (
+            name.to_owned(),
+            verdict.to_owned(),
+            reason.map(str::to_owned),
+        )
+    };
+    assert_eq!(
+        views("both"),
+        [
+            view("one", "equal", None),
+            view("broken", "not-compared", Some("domain-undecided"))
+        ]
+    );
+    assert_eq!(
+        views("two"),
+        [
+            view("one", "not-compared", Some("outside-domain")),
+            view("broken", "not-compared", Some("domain-undecided"))
+        ]
+    );
+    let detail = document["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["program"] == "both")
+        .unwrap()["views"][1]["detail"]
+        .clone();
+    assert!(detail.as_str().unwrap().contains("`broken`"), "{detail}");
+}
+
+/// Feedback R2: a domain's pattern ids are checked against the flow's pattern list by every
+/// command that reads membership, at the key that names them; a flow with no pattern list at
+/// all is refused at the domain's key.
+#[test]
+fn a_behavioral_domain_names_patterns_of_the_flow_s_list() {
+    let unknown = behavioral(
+        "behavioral-unknown",
+        "[[projection]]\nname = \"p\"\ndomain = { hits = [\"out-one\", \"nope\"] }\n\n",
+        true,
+    );
+    let none = behavioral(
+        "behavioral-none",
+        "[[projection]]\nname = \"p\"\ndomain = { excludes_hit = [\"out-one\"] }\n\n",
+        false,
+    );
+    for (manifest, key, message) in [
+        (
+            &unknown,
+            "projection[0].domain.hits[1]",
+            "`nope` is no pattern",
+        ),
+        (
+            &none,
+            "projection[0].domain.excludes_hit",
+            "no pattern list",
+        ),
+    ] {
+        for verb in ["run", "prune"] {
+            let (document, status) = dispatched(manifest, verb);
+            assert_eq!(status, EXIT_UNASKED, "{verb}: {document:#}");
+            let text = document.to_string();
+            assert!(
+                text.contains(key) && text.contains(message),
+                "{verb}: {document:#}"
+            );
+        }
+    }
+}
+
+/// Feedback R2: `prune` reads a case whose membership of a behavioral domain is undecided as an
+/// unknown cell of every obligation under the projection: `two`, which `broken` may hold, is kept
+/// for each mutation under `broken` (`unknown`), and is no longer redundant, with `--full` and
+/// lazily alike. The prune's own pattern list (`PATTERNS-ok.toml`) does not change the domain,
+/// which reads the flow's declared list.
+#[test]
+fn prune_keeps_a_case_whose_domain_membership_is_undecided() {
+    let manifest = behavioral("behavioral-prune", BEHAVIORAL, true);
+    let listed = manifest.with_file_name("PATTERNS-ok.toml");
+    fs::write(
+        &listed,
+        "[[pattern]]\nid = \"out-one\"\npattern = \"<out> 1 </out>\"\n",
+    )
+    .unwrap();
+    for options in [vec!["--full".to_owned()], Vec::new()] {
+        let files = CommandFiles {
+            mutations: Some(manifest.with_file_name("MUTATIONS.toml")),
+            patterns: Some(listed.clone()),
+            templates: None,
+        };
+        let command = FlowCommand::parse("prune", files, &options).unwrap();
+        let (document, status) = dispatch(
+            FlowManifest::read(&manifest).unwrap(),
+            command,
+            FrontEnd::default(),
+        )
+        .unwrap();
+        assert_eq!(status, EXIT_YES, "{options:?}: {document:#}");
+        assert_eq!(
+            document["removable"]["cases"],
+            json!([]),
+            "{options:?}: {document:#}"
+        );
+        let two = document["kept"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|kept| kept["case"] == "two")
+            .unwrap_or_else(|| panic!("{options:?}: {document:#}"));
+        assert_eq!(
+            two["reasons"],
+            json!([
+                {"family": "mutations", "id": "note-offset", "projection": "broken",
+                 "reason": "unknown"},
+                {"family": "mutations", "id": "emit-offset", "projection": "broken",
+                 "reason": "unknown"},
+            ]),
+            "{options:?}: {document:#}"
+        );
+    }
+}
+
+/// Feedback R2: `admit --mutations` decides each candidate's membership of a behavioral domain on
+/// the candidate's own baseline, as a corpus case's: `emit(1)` reaches `<out> 1 </out>`, so `one`
+/// holds it and it kills `emit-offset` there; `emit(2)` does not, so `one` gives it no cell.
+/// `broken` decides no case that runs: each candidate's cells under it are `kills_undecided`,
+/// reason `domain-undecided`.
+#[test]
+fn admit_decides_a_candidate_s_membership_on_its_own_baseline() {
+    let manifest = behavioral("behavioral-admit", BEHAVIORAL, true);
+    let dir = manifest.parent().unwrap().to_path_buf();
+    fs::create_dir_all(dir.join("cand")).unwrap();
+    fs::write(dir.join("cand/one.toml"), "[inputs]\nPGM = \"emit(1)\"\n").unwrap();
+    fs::write(dir.join("cand/two.toml"), "[inputs]\nPGM = \"emit(2)\"\n").unwrap();
+    let args = [
+        dir.join("cand/one.toml").display().to_string(),
+        dir.join("cand/two.toml").display().to_string(),
+        "--mutations".to_owned(),
+        dir.join("MUTATIONS.toml").display().to_string(),
+    ];
+    let command = FlowCommand::parse("admit", CommandFiles::default(), &args).unwrap();
+    let (document, _) = dispatch(
+        FlowManifest::read(&manifest).unwrap(),
+        command,
+        FrontEnd::default(),
+    )
+    .unwrap();
+    let candidate = |at: usize, key: &str| document["candidates"][at][key].clone();
+    let killed = |at: usize| {
+        candidate(at, "kills")
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .map(|kill| (kill["mutation"].clone(), kill["projection"].clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        killed(0),
+        [(json!("emit-offset"), json!("one"))],
+        "{document:#}"
+    );
+    assert_eq!(killed(1), Vec::new(), "{document:#}");
+    for at in [0, 1] {
+        let undecided = candidate(at, "kills_undecided");
+        assert_eq!(
+            undecided,
+            json!([
+                {"mutation": "note-offset", "projection": "broken", "status": "unknown",
+                 "reason": "domain-undecided"},
+                {"mutation": "emit-offset", "projection": "broken", "status": "unknown",
+                 "reason": "domain-undecided"},
+            ]),
+            "{at}: {document:#}"
+        );
+    }
+}
+
+/// Feedback R2 with R4: a definition-sourced metric whose domain names patterns. `check` runs
+/// nothing, so it asks no pattern: its case is `not-compared`, `domain-undecided`. `accept`
+/// decides membership: `broken` decides no case that runs, so the case is `not-accepted`,
+/// `domain-undecided`, and no snapshot is written.
+#[test]
+fn a_definition_metric_reads_a_behavioral_domain() {
+    let text = counted("domain = { excludes_hit = [\"broken\"] }\n")
+        + "\n[[patterns]]\nfiles = \"PATTERNS-domain.toml\"\n";
+    let dir = fixture("definition-metric-behavioral", &[("counted", &text)]);
+    fs::write(
+        dir.join("PATTERNS-domain.toml"),
+        "[[pattern]]\nid = \"broken\"\npattern = \"<nosuch> 1 </nosuch>\"\n",
+    )
+    .unwrap();
+    let manifest = dir.join("FLOW-counted.toml");
+    let (checked, _) = check(&manifest);
+    let case = &checked["definition_metrics"][0]["cases"][0];
+    assert_eq!(
+        (&case["case"], &case["reason"]),
+        (&json!("both"), &json!("domain-undecided")),
+        "{checked:#}"
+    );
+    let (accepted, status) = accept_definition(&manifest, "emits");
+    assert_eq!(status, kink_flow::cli::EXIT_UNANSWERED, "{accepted:#}");
+    let case = &accepted["cases"][0];
+    assert_eq!(
+        (&case["case"], &case["outcome"], &case["reason"]),
+        (
+            &json!("both"),
+            &json!("not-accepted"),
+            &json!("domain-undecided")
+        ),
+        "{accepted:#}"
+    );
+    assert!(!dir.join("snapshots/emits/both.json").exists());
 }

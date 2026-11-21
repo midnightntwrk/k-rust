@@ -126,7 +126,7 @@ use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
-    FlowManifest, Given, ImplementationSection, MetricSection, ObserveSection, Program,
+    FlowManifest, Given, ImplementationSection, Membership, MetricSection, ObserveSection, Program,
     ProjectionDomain, ProjectionSection, Protocol, RejectedStage, ViewSection,
 };
 use crate::results::{
@@ -224,7 +224,13 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// (`undefined_steps`, only where a path takes one) and the definition's acceptance of such a
 /// program is `not-compared` (`undecided`) where every listed end is accepted (FX1): a corpus
 /// none of whose baseline runs takes an undefined step gives the document it gave.
-pub const COMPARE_VERSION: u64 = 12;
+/// 13 since a projection's domain may name patterns (`hits`, `excludes_hit`, feedback R2,
+/// `crate::domain`): a view naming such a projection is `not-compared` for the reason
+/// `domain-undecided` (status 3) where the program's membership is not decided, and a row's
+/// `clock_stopped` is `domain` where such a membership rests on a pattern's search the clock
+/// stopped. A flow whose domains name no pattern gives version 12's document but for its
+/// version.
+pub const COMPARE_VERSION: u64 = 13;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
@@ -327,6 +333,10 @@ pub enum NotCompared {
     /// [`crate::manifest::ProjectionDomain::describe`] names them) does not hold the program:
     /// the projection does not apply to it, so the view asks and decides nothing there (0).
     OutsideDomain { projection: String, domain: String },
+    /// A view naming a projection whose behavioral domain (`hits`, `excludes_hit`) leaves the
+    /// program's membership undecided (`crate::domain`): whether the projection applies is not
+    /// known, so the view asks and decides nothing there (3).
+    DomainUndecided { projection: String, detail: String },
     /// A snapshot view whose snapshot file cannot be read as a value of its kind: fix the file
     /// (2).
     SnapshotUnreadable(String),
@@ -348,6 +358,10 @@ const REJECTED_BEFORE_RUN_REASON: &str = "rejected-before-run";
 /// The reason of a view outside its projection's domain ([`NotCompared::OutsideDomain`]).
 pub(crate) const OUTSIDE_DOMAIN_REASON: &str = "outside-domain";
 
+/// The reason of a view whose projection's behavioral domain leaves the program's membership
+/// undecided ([`NotCompared::DomainUndecided`]).
+pub(crate) const DOMAIN_UNDECIDED_REASON: &str = "domain-undecided";
+
 impl NotCompared {
     /// The reason's name in documents.
     #[must_use]
@@ -363,6 +377,7 @@ impl NotCompared {
             Self::ComparedNothing(_) => "compared-nothing",
             Self::NoEnd { .. } => "no-end",
             Self::OutsideDomain { .. } => OUTSIDE_DOMAIN_REASON,
+            Self::DomainUndecided { .. } => DOMAIN_UNDECIDED_REASON,
             Self::SnapshotUnreadable(_) => "snapshot-unreadable",
             Self::RejectedBeforeRun(_) => REJECTED_BEFORE_RUN_REASON,
             Self::MetricUnstated(_) => "metric-unstated",
@@ -399,6 +414,10 @@ impl NotCompared {
                 "the program is outside the domain of the projection `{projection}` ({domain}): \
                  the projection does not apply to it"
             ),
+            Self::DomainUndecided { projection, detail } => format!(
+                "whether the domain of the projection `{projection}` holds the program is not \
+                 decided: {detail}"
+            ),
         }
     }
 
@@ -417,7 +436,8 @@ impl NotCompared {
             | Self::ClockStopped(_)
             | Self::SeveralPaths(_)
             | Self::ObservedNothing(_)
-            | Self::NoEnd { carried: false, .. } => EXIT_UNANSWERED,
+            | Self::NoEnd { carried: false, .. }
+            | Self::DomainUndecided { .. } => EXIT_UNANSWERED,
             Self::Omitted(_)
             | Self::LeftOut(_)
             | Self::ComparedNothing(_)
@@ -2855,6 +2875,17 @@ fn compared(
     vocabulary: Option<&dyn Vocabulary>,
     observed: &mut Vec<SnapshotObserved>,
 ) -> Value {
+    // A behavioral domain the command line's dispatch did not resolve (a caller of this module's
+    // functions) is resolved here, with no front end's pattern list (`crate::domain`).
+    let resolved = match crate::domain::resolve(
+        manifest,
+        crate::domain::PatternSources::default(),
+        options.cache.as_deref(),
+    ) {
+        Ok(resolved) => resolved,
+        Err(error) => return crate::cli::Verb::Compare.manifest_refused(&error),
+    };
+    let manifest = resolved.as_ref().unwrap_or(manifest);
     let mut document = compared_selected(manifest, options, vocabulary, observed);
     let protocols = manifest
         .implementations
@@ -2958,24 +2989,25 @@ fn applying_views(
         .iter()
         .zip(domains)
         .map(|(view, projection)| {
-            projection
-                .as_ref()
-                .filter(|projection| !projection.holds(program))
-                .map(|projection| {
-                    let mut row = view_row(view);
-                    not_compared_row(
-                        &mut row,
-                        &NotCompared::OutsideDomain {
-                            projection: projection.name.clone(),
-                            domain: projection
-                                .domain
-                                .as_ref()
-                                .map(ProjectionDomain::describe)
-                                .unwrap_or_default(),
-                        },
-                    );
-                    row
-                })
+            let projection = projection.as_ref()?;
+            let reason = match projection.membership(program) {
+                Membership::Held => return None,
+                Membership::Outside => NotCompared::OutsideDomain {
+                    projection: projection.name.clone(),
+                    domain: projection
+                        .domain
+                        .as_ref()
+                        .map(ProjectionDomain::describe)
+                        .unwrap_or_default(),
+                },
+                Membership::Undecided { detail, .. } => NotCompared::DomainUndecided {
+                    projection: projection.name.clone(),
+                    detail,
+                },
+            };
+            let mut row = view_row(view);
+            not_compared_row(&mut row, &reason);
+            Some(row)
         })
         .collect::<Vec<_>>();
     if outside.iter().all(Option::is_none) {
@@ -3004,6 +3036,31 @@ fn applying_views(
                 .unzip()
         });
     (Some(applying), Some(shapes), Some(outside))
+}
+
+/// The run the clock stopped that one of an implementation's views' domain memberships of
+/// `program` rests on (`domains`: per view, the projection it names where that projection has a
+/// `domain`): `baseline` where it is the program's baseline, `domain` where it is a pattern's
+/// search (`crate::domain`); `None` where no membership the clock left undecided.
+fn domain_clock(domains: &[Option<ProjectionSection>], program: &Program) -> Option<&'static str> {
+    let clocks = domains
+        .iter()
+        .flatten()
+        .filter_map(|projection| match projection.membership(program) {
+            Membership::Undecided {
+                clock_stopped: Some(clock),
+                ..
+            } => Some(clock),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    if clocks.iter().any(|clock| clock == "baseline") {
+        Some("baseline")
+    } else if clocks.is_empty() {
+        None
+    } else {
+        Some("domain")
+    }
 }
 
 /// `row`, an (implementation, program) row judged under the views that apply to the program,
@@ -3680,10 +3737,21 @@ fn compared_selected(
             rows.push(out);
         }
         debug_assert_eq!(rows.len(), first + selected.len());
-        for ((row, implementation), outside) in rows[first..].iter_mut().zip(&selected).zip(outside)
+        for (((row, implementation), outside), domains) in rows[first..]
+            .iter_mut()
+            .zip(&selected)
+            .zip(outside)
+            .zip(&domains)
         {
             if let Some(outside) = outside {
                 with_outside_rows(row, implementation, &outside);
+            }
+            // A view whose domain membership the clock left undecided rests on a run the clock
+            // stopped: the pair's rows are not decided on this host (`keep`).
+            if row["clock_stopped"].is_null()
+                && let Some(clock) = domain_clock(domains, program)
+            {
+                row["clock_stopped"] = json!(clock);
             }
         }
     }
@@ -4443,6 +4511,11 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
                 "{path}: {implementation} {program}: the clock (budget.time_ms) stopped the \
                  definition's depth-0 run, which gives the start: its rows are not decided on \
                  this host"
+            ),
+            Some("domain") => format!(
+                "{path}: {implementation} {program}: the clock (budget.time_ms) stopped the run \
+                 that decides whether a view's projection holds the program: its rows are not \
+                 decided on this host"
             ),
             _ => format!(
                 "{path}: {implementation} {program}: the clock (time_ms) cancelled the \

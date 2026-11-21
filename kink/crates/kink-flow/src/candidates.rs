@@ -1183,6 +1183,18 @@ fn run_refusal(document: &Value) -> Option<(&'static str, String)> {
     })
 }
 
+/// `manifest` with no behavioral domain resolved (`crate::domain`): a session over other programs
+/// resolves its own.
+fn unresolved(manifest: &FlowManifest) -> FlowManifest {
+    let mut manifest = manifest.clone();
+    for projection in &mut manifest.projections {
+        if let Some(domain) = projection.domain.as_mut() {
+            domain.resolved = None;
+        }
+    }
+    manifest
+}
+
 /// The kills of `list` on each candidate of `judged` (module docs, "Kills"), by candidate id.
 ///
 /// Each candidate is judged by one `run` session (first-kill, no lock, no stored report, in the
@@ -1216,11 +1228,22 @@ fn mutation_kills(
         cache: Some(cache.to_path_buf()),
         ..RunOptions::default()
     };
+    // A behavioral domain's ids are checked once, against the flow's pattern list
+    // (`crate::domain`); each session resolves its own overlay, so a candidate's membership is
+    // decided on its own baseline as a corpus case's is.
+    let sources = front.pattern_sources();
+    crate::domain::check(&unresolved(manifest), sources)
+        .map_err(|error| ("projection", error.to_string()))?;
     let session = |programs: Vec<Program>,
                    recorded: Option<Recorded>,
                    then: Option<&mut crate::search::RunThen<'_>>| {
-        let mut overlay = manifest.clone();
+        let mut overlay = unresolved(manifest);
         overlay.programs = programs;
+        let overlay = match crate::domain::resolve(&overlay, sources, Some(cache)) {
+            Ok(Some(resolved)) => resolved,
+            // The ids were checked above against the same list.
+            Ok(None) | Err(_) => overlay,
+        };
         let (document, _) = crate::search::run_session(
             &overlay,
             &kills.list,
@@ -1252,6 +1275,13 @@ fn mutation_kills(
             let held = |projection: &str| match &document["projection_domains"][projection] {
                 Value::Array(ids) => ids.iter().any(|held| held == id),
                 _ => true,
+            };
+            // The candidate's membership of a behavioral domain not decided (the session's
+            // `projection_domains_undecided`): its cells there are no kill and no agreement.
+            let undecided = |projection: &str| {
+                document["projection_domains_undecided"][projection]
+                    .as_array()
+                    .is_some_and(|entries| entries.iter().any(|entry| entry["program"] == id))
             };
             for (index, own) in document["mutations"]
                 .as_array()
@@ -1293,6 +1323,15 @@ fn mutation_kills(
                     .collect::<Vec<_>>();
                 for (projection, status, reason, direction) in row_verdicts(&row, declares, &listed)
                 {
+                    if undecided(&projection) {
+                        judged.undecided.push(json!({
+                            "mutation": mutation,
+                            "projection": projection,
+                            "status": "unknown",
+                            "reason": crate::projected::DOMAIN_UNDECIDED_VERDICT,
+                        }));
+                        continue;
+                    }
                     if !held(&projection) {
                         continue;
                     }

@@ -104,6 +104,19 @@ pub const VERIFY_JUDGES_NO_PROJECTION: &str = "verify-judges-no-projection";
 /// `compare` names a view outside its domain: the program is neither judged nor counted.
 pub const OUTSIDE_DOMAIN_VERDICT: &str = "outside-domain";
 
+/// An executed entry's verdict under a projection whose behavioral domain (`hits`,
+/// `excludes_hit`) leaves its program's membership undecided (`crate::domain`): the program is
+/// judged as one outside the domain is, neither judged nor counted, and the run document lists
+/// it in `projection_domains_undecided`.
+pub const DOMAIN_UNDECIDED_VERDICT: &str = "domain-undecided";
+
+/// Whether an executed entry's verdict under a projection says that the projection did not judge
+/// the program ([`OUTSIDE_DOMAIN_VERDICT`], [`DOMAIN_UNDECIDED_VERDICT`]).
+#[must_use]
+pub fn unjudged_verdict(verdict: &str) -> bool {
+    verdict == OUTSIDE_DOMAIN_VERDICT || verdict == DOMAIN_UNDECIDED_VERDICT
+}
+
 /// The status of a projection judged flow-side whose programs do not decide it.
 pub const UNDECIDED: &str = "undecided";
 
@@ -709,7 +722,7 @@ pub fn restate(row: &mut Value) {
 }
 
 /// An executed entry's `projections`: each projection's verdict of its program, by name
-/// ([`Verdict::name`], or [`OUTSIDE_DOMAIN_VERDICT`]).
+/// ([`Verdict::name`], [`OUTSIDE_DOMAIN_VERDICT`] or [`DOMAIN_UNDECIDED_VERDICT`]).
 #[must_use]
 pub fn entry_value(verdicts: &[(&str, &str)]) -> Value {
     Value::Object(

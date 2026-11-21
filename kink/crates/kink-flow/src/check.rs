@@ -87,7 +87,7 @@ use crate::{
     admit::{AdmittedSpec, FlowAdmission, InputSession, ProgramAdmission, admit_spec},
     cli::{CommandSpelling, Verb},
     digest::execution_digest,
-    manifest::{FlowManifest, ManifestFile, ProjectionSection},
+    manifest::{FlowManifest, ManifestFile, Membership, ProjectionSection},
     mutation::{
         EditedKind, InvalidMutation, Mutation, MutationList, ResolvedMutation, addressed_item,
         resolve,
@@ -465,9 +465,26 @@ pub fn definition_metrics(
                     .programs
                     .iter()
                     .zip(&records)
-                    .filter(|(program, _)| projection.holds(program))
-                    .map(|(program, record)| {
-                        definition_metric_row(manifest, projection, &program.id, record.as_ref())
+                    .filter_map(|(program, record)| match projection.membership(program) {
+                        Membership::Held => Some(definition_metric_row(
+                            manifest,
+                            projection,
+                            &program.id,
+                            record.as_ref(),
+                        )),
+                        Membership::Outside => None,
+                        // `check` runs nothing, and a behavioral domain's membership rests on the
+                        // patterns' answers (`crate::domain`), which it does not ask.
+                        Membership::Undecided { .. } => Some(definition_metric_row(
+                            manifest,
+                            projection,
+                            &program.id,
+                            Err(&NoValue {
+                                reason: crate::compare::DOMAIN_UNDECIDED_REASON,
+                                detail: CHECK_ASKS_NO_PATTERN.to_owned(),
+                                status: crate::cli::EXIT_UNANSWERED,
+                            }),
+                        )),
                     })
                     .collect::<Vec<_>>();
                 definition_metric_entry(projection, cases)
@@ -483,6 +500,13 @@ struct NoValue {
     detail: String,
     status: u8,
 }
+
+/// Why a definition metric's case of a domain that names patterns (`hits`, `excludes_hit`) is
+/// not judged by `check`: membership rests on the patterns' answers on the case's baseline
+/// (`crate::domain`), and `check` runs nothing.
+const CHECK_ASKS_NO_PATTERN: &str = "the projection's domain names patterns, and `check` runs \
+     nothing, so it does not decide whether the domain holds the case: `compare` and `accept` \
+     decide it";
 
 /// Why a definition metric's case has no value to judge: no current record.
 const METRIC_NO_RECORD: &str = "the case has no current result record to read its count from: it \

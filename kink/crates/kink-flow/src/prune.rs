@@ -1081,6 +1081,14 @@ pub fn command(
     options: &PruneOptions,
     front: &FrontEnd<'_>,
 ) -> (Value, u8) {
+    // A behavioral domain the command line's dispatch did not resolve (a caller of this
+    // function) is resolved here, with the front end's pattern list (`crate::domain`).
+    let resolved =
+        match crate::domain::resolve(manifest, front.pattern_sources(), options.cache.as_deref()) {
+            Ok(resolved) => resolved,
+            Err(error) => return (manifest_refused(&error), EXIT_UNASKED),
+        };
+    let manifest = resolved.as_ref().unwrap_or(manifest);
     let (mut document, status) = asked(
         manifest,
         Lists::Operand(mutations),
@@ -1123,6 +1131,33 @@ const FLOWS_LIMIT: (&str, &str) = (
 /// [`command`]'s; a refusal of one flow refuses the command and names the flow (`refused.flow`).
 #[must_use]
 pub fn flows_command(flows: &[PruneFlow<'_>], options: &PruneOptions) -> (Value, u8) {
+    // Each flow's behavioral domains, resolved once with its own front end's pattern list
+    // (`crate::domain`).
+    let mut resolved = Vec::with_capacity(flows.len());
+    for flow in flows {
+        match crate::domain::resolve(
+            flow.manifest,
+            flow.front.pattern_sources(),
+            options.cache.as_deref(),
+        ) {
+            Ok(manifest) => resolved.push(manifest),
+            Err(error) => {
+                let mut document = manifest_refused(&error);
+                document["flow"] = json!(flow.path);
+                return (document, EXIT_UNASKED);
+            }
+        }
+    }
+    let resolved_flows = flows
+        .iter()
+        .zip(&resolved)
+        .map(|(flow, manifest)| PruneFlow {
+            path: flow.path.clone(),
+            manifest: manifest.as_ref().unwrap_or(flow.manifest),
+            front: flow.front,
+        })
+        .collect::<Vec<_>>();
+    let flows = resolved_flows.as_slice();
     if let [flow] = flows {
         let (mut document, status) =
             asked(flow.manifest, Lists::Declared, None, options, flow.front);
@@ -1995,6 +2030,10 @@ struct Listed {
     /// Whether its `domain` holds each case, in manifest order: a case outside it has no cell
     /// under it.
     domain: Vec<bool>,
+    /// Whether its behavioral domain leaves each case's membership undecided, in manifest order
+    /// (`crate::domain`): such a case's cell under it is unknown, never asked, since `run` judges
+    /// it under the projection as a case outside the domain.
+    undecided: Vec<bool>,
 }
 
 /// Insert `at` into the sorted `into`, once.
@@ -2137,6 +2176,7 @@ impl Facts {
             }
             _ => None,
         };
+        let before = self.obligations.len();
         let Some(mut obligation) = lazy else {
             let reading = match &name {
                 None => crate::report::kill_cells(row),
@@ -2147,10 +2187,12 @@ impl Facts {
                 ),
             };
             self.add("mutations", &row["id"], reading, projection);
+            self.undecided_cells(before, projection, comparable);
             return Ok(());
         };
         obligation.projection = projection;
         self.obligations.push(obligation);
+        self.undecided_cells(before, projection, comparable);
         if survive {
             // Every killer refutes the claim: the row is asked whole.
             let at = self.obligations.len() - 1;
@@ -2376,6 +2418,11 @@ impl Facts {
                         .iter()
                         .map(|program| projection.holds(program))
                         .collect(),
+                    undecided: manifest
+                        .programs
+                        .iter()
+                        .map(|program| projection.membership(program).is_undecided())
+                        .collect(),
                 })
                 .collect()
         };
@@ -2589,6 +2636,7 @@ impl Facts {
         let listed = obligation.projection.map(|at| &self.projections[at]);
         let cell = match listed {
             // A case outside the projection's domain has no cell under it.
+            Some(listed) if listed.undecided[case] => Cell::Unknown,
             Some(listed) if !listed.domain[case] => Cell::Not,
             Some(listed) if !listed.own => answer
                 .projections
@@ -2711,9 +2759,34 @@ impl Facts {
     /// Whether the case at `at` has a cell of `obligation`: not when the obligation is under a
     /// projection whose domain does not hold it (module docs, "Projections").
     fn in_domain(&self, obligation: &Obligation, at: usize) -> bool {
-        obligation
-            .projection
-            .is_none_or(|projection| self.projections[projection].domain[at])
+        obligation.projection.is_none_or(|projection| {
+            self.projections[projection].domain[at] || self.projections[projection].undecided[at]
+        })
+    }
+
+    /// Adds to the obligation `read_mutation` just pushed under `projection` (the last one, where
+    /// the obligations grew past `before`) every comparable case whose membership of the
+    /// projection's behavioral domain is undecided, as an unknown cell (module docs,
+    /// "Projections").
+    fn undecided_cells(&mut self, before: usize, projection: Option<usize>, comparable: &[bool]) {
+        let Some(at) = projection else {
+            return;
+        };
+        if self.obligations.len() <= before {
+            return;
+        }
+        let undecided = (0..self.cases.len())
+            .filter(|case| comparable[*case] && self.projections[at].undecided[*case])
+            .collect::<Vec<_>>();
+        let obligation = self.obligations.last_mut().expect("the obligations grew");
+        if obligation.projection != projection {
+            return;
+        }
+        for case in undecided {
+            if !obligation.dischargers.contains(&case) {
+                insert(&mut obligation.unknown, case);
+            }
+        }
     }
 
     /// How the document names an obligation: `{family, id}`, and `projection` for one under a
@@ -3862,6 +3935,7 @@ mod tests {
             name: "out".to_owned(),
             own: false,
             domain: vec![true; 4],
+            undecided: vec![false; 4],
         }];
         mul.obligations[1].projection = Some(0);
         let mut joint = Joint::new(

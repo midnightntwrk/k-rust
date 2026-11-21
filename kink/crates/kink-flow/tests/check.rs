@@ -2235,6 +2235,79 @@ fn grammar_verdicts_under_a_projection_of_the_default_observation_are_the_rows()
     }
 }
 
+/// Feedback R2: a grammar row judged per projection reads a behavioral domain's membership as a
+/// rule row does. `excluded` excludes the cases that hit a pattern that does not compile, so the
+/// membership of every case that runs (`add`, `inline`) is undecided while the stated case `bad`,
+/// which hits nothing, is held; `hit` holds the cases that hit it, so `bad` is outside and the
+/// rest undecided. A case of undecided membership judges nothing, and a projection that may hold
+/// one is `unknown` (`domain-undecided`) where it would survive or hold no case; a kill by a held
+/// case stands.
+#[test]
+fn a_grammar_row_reads_a_behavioral_domain_as_a_rule_row_does() {
+    use serde_json::json;
+    let (manifest, mutations) = grammar_fixture(
+        "stop",
+        "r2-behavioral-grammar",
+        "[[patterns]]\nfiles = \"PATTERNS.toml\"\n\n\
+         [[projection]]\nname = \"excluded\"\ndomain = { excludes_hit = [\"broken\"] }\n\n\
+         [[projection]]\nname = \"hit\"\ndomain = { hits = [\"broken\"] }\n\n",
+    );
+    write(
+        &manifest.with_file_name("PATTERNS.toml"),
+        "[[pattern]]\nid = \"broken\"\npattern = \"<nosuch> 1 </nosuch>\"\n",
+    );
+    let (document, _) = flow_support::corpus_run(&manifest, &mutations);
+    assert_eq!(
+        document["projection_domains"],
+        json!({"excluded": ["bad"], "hit": []}),
+        "{document:#}"
+    );
+    let undecided = |name: &str| {
+        document["projection_domains_undecided"][name]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .map(|entry| entry["program"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(undecided("excluded"), [json!("add"), json!("inline")]);
+    assert_eq!(undecided("hit"), [json!("add"), json!("inline")]);
+    let under = |id: &str| {
+        row(&document, id)["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| {
+                json!([
+                    entry["name"],
+                    entry["status"],
+                    entry["killer"],
+                    entry["reason"]
+                ])
+            })
+            .collect::<Vec<_>>()
+    };
+    // `drop-left` is killed by `inline`, whose membership is undecided: no held case kills it.
+    assert_eq!(
+        under("drop-left"),
+        [
+            json!(["excluded", "unknown", null, "domain-undecided"]),
+            json!(["hit", "unknown", null, "domain-undecided"]),
+        ],
+        "{document:#}"
+    );
+    // `plus-literal` is killed under `excluded` by the stated case `bad`, which it holds: a kill
+    // by a held case stands whatever the undecided cases would give.
+    assert_eq!(
+        under("plus-literal"),
+        [
+            json!(["excluded", "killed", "bad", null]),
+            json!(["hit", "unknown", null, "domain-undecided"]),
+        ],
+        "{document:#}"
+    );
+}
+
 /// R3: a projection judged per program judges the cases its domain holds by the row's rule. In
 /// the `[stop]` fixture, `drop-left` is killed by its reparse of `inline` (ambiguous); `noinline`,
 /// whose domain leaves `inline` out, runs `add` (parsed alike, it agrees) in the search under the

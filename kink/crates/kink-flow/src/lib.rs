@@ -64,6 +64,7 @@ pub mod clock;
 pub mod compare;
 pub mod coverage;
 pub mod digest;
+pub mod domain;
 pub mod evidence;
 pub mod exclusion;
 pub mod expect;
@@ -124,7 +125,7 @@ pub use kink_native::data::SentenceNames;
 pub use manifest::{
     Budget, CaseRoot, CorpusSection, Count, Decoder, Direction, ExpectFor, FlowManifest, Given,
     IdentitySection, ImplementationSection, KrsSpec, LogSection, ManifestError, ManifestFile,
-    MaxRegression, MetricSection, MetricSource, ObserveFunctionsSlot, ObserveSection,
+    MaxRegression, Membership, MetricSection, MetricSource, ObserveFunctionsSlot, ObserveSection,
     PatternsEntry, PointSection, Program, ProjectionKind, ProjectionSection, Protocol, RecordCell,
     RejectedStage, Relation, SpecDecl, SpecSection, StopSection, StopWhenSection, StopWhenSlot,
     ViewSection,

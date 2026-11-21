@@ -200,8 +200,8 @@ use crate::{
     digest::ExecutionDigest,
     digest::{outcome_context, spec_digest},
     lock::{Lock, Settle},
-    manifest::ProjectionSection,
     manifest::{Budget, FlowManifest},
+    manifest::{Membership, ProjectionSection},
     manifest::{Program, RejectedStage},
     memo::{self, Facts, MemoUse},
     mutant_ends::{MutantEndStore, MutantEnds},
@@ -1821,13 +1821,24 @@ impl Search<'_, '_> {
             .collect();
     }
 
-    /// Whether `projection`'s domain holds the program `program` (an id of the manifest).
+    /// Whether `projection`'s domain holds the program `program` (an id of the manifest): a
+    /// membership of a behavioral domain that is not decided is not held (`crate::domain`).
     fn holds(&self, projection: &ProjectionSection, program: &str) -> bool {
         self.manifest
             .programs
             .iter()
             .find(|entry| entry.id == program)
             .is_some_and(|entry| projection.holds(entry))
+    }
+
+    /// Whether `projection`'s behavioral domain leaves the membership of the program `program` (an
+    /// id of the manifest) undecided (`crate::domain`): it is then not held ([`Self::holds`]).
+    fn membership_undecided(&self, projection: &ProjectionSection, program: &str) -> bool {
+        self.manifest
+            .programs
+            .iter()
+            .find(|entry| entry.id == program)
+            .is_some_and(|entry| projection.membership(entry).is_undecided())
     }
 
     /// Notes that the grammar row's status is one no program decides: every listed projection
@@ -2180,7 +2191,10 @@ impl Search<'_, '_> {
         };
         if failure == MutantScopeFailure::EquivalentCompilation {
             let apart = cases.iter().any(|case| {
-                !case.stated && case.start.is_some() && self.holds(projection, &case.program)
+                !case.stated
+                    && case.start.is_some()
+                    && (self.holds(projection, &case.program)
+                        || self.membership_undecided(projection, &case.program))
             });
             return if apart {
                 status("unknown", reparse::RUN_NOT_SUPPORTED)
@@ -2290,6 +2304,24 @@ impl Search<'_, '_> {
                     };
                     entry["status"] = json!("unknown");
                     entry["reason"] = json!(reason);
+                }
+                // A case the projection may hold, whose membership of its behavioral domain is
+                // not decided, judges nothing under it, as for a rule row (`undecided_domain`).
+                if cases
+                    .iter()
+                    .any(|case| self.membership_undecided(projection, &case.program))
+                {
+                    let status = undecided_domain(
+                        ProjectionStatus {
+                            name: projection.name.clone(),
+                            status: entry["status"].as_str().unwrap_or_default().to_owned(),
+                            killer: entry["killer"].as_str().map(str::to_owned),
+                            reason: entry["reason"].as_str().map(str::to_owned),
+                        },
+                        true,
+                    );
+                    entry["status"] = json!(status.status);
+                    entry["reason"] = json!(status.reason);
                 }
                 entry
             })
@@ -4049,6 +4081,22 @@ fn decision_status<'v>(
     }
 }
 
+/// `status` under a projection some program of O of which has a membership of its behavioral
+/// domain that is not decided (`undecided`, `crate::domain`): such a program is judged as one
+/// outside the domain, but it may be held, so a status that rests on every program of the domain
+/// (`survived`, or `error` `no-comparable-program` for a domain that holds none of O) is
+/// `unknown`, reason [`projected::DOMAIN_UNDECIDED_VERDICT`]. A kill by a held program, a
+/// `timeout` and an `unknown` stand.
+fn undecided_domain(mut status: ProjectionStatus, undecided: bool) -> ProjectionStatus {
+    let empty =
+        status.status == "error" && status.reason.as_deref() == Some("no-comparable-program");
+    if undecided && (status.status == "survived" || empty) {
+        status.status = "unknown".to_owned();
+        status.reason = Some(projected::DOMAIN_UNDECIDED_VERDICT.to_owned());
+    }
+    status
+}
+
 /// The run document's `projection_domains`: for each listed projection with a `domain`, the ids
 /// of the programs of the corpus its domain holds, in the manifest's order, by projection name;
 /// `None` where no listed projection has a `domain` (a projection without one holds every
@@ -4070,6 +4118,38 @@ fn projection_domains(manifest: &FlowManifest) -> Option<Value> {
         })
         .collect::<Map<_, _>>();
     (!manifest.projections.is_empty() && !domains.is_empty()).then_some(Value::Object(domains))
+}
+
+/// The run document's `projection_domains_undecided`: for each listed projection with a
+/// behavioral domain (`hits`, `excludes_hit`) that leaves some program's membership undecided,
+/// the programs in the manifest's order, `{program, detail, clock_stopped}` (`clock_stopped`
+/// `baseline` or `search` where the answer membership rests on is of a run the clock stopped,
+/// else null), by projection name; `None` where there is none. Such a program is judged under
+/// the projection as one outside its domain is, and is not in `projection_domains`; the lock's
+/// clock rule reads one whose membership the clock left undecided as a stopped baseline the
+/// projection may hold (`crate::clock`).
+fn projection_domains_undecided(manifest: &FlowManifest) -> Option<Value> {
+    let undecided = manifest
+        .run_projections()
+        .into_iter()
+        .filter(ProjectionSection::is_behavioral)
+        .filter_map(|projection| {
+            let programs = manifest
+                .programs
+                .iter()
+                .filter_map(|program| match projection.membership(program) {
+                    Membership::Undecided {
+                        detail,
+                        clock_stopped,
+                    } => Some(json!({"program": program.id, "detail": detail,
+                                     "clock_stopped": clock_stopped})),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            (!programs.is_empty()).then_some((projection.name, Value::Array(programs)))
+        })
+        .collect::<Map<_, _>>();
+    (!undecided.is_empty()).then_some(Value::Object(undecided))
 }
 
 /// Notes in `stopped` each of `sources` whose run on the mutant the clock stopped (a failed test
@@ -4334,7 +4414,7 @@ impl Search<'_, '_> {
                 let Some(names) = verdicts.get(&c).filter(|names| {
                     names
                         .iter()
-                        .any(|(_, verdict)| *verdict != projected::OUTSIDE_DOMAIN_VERDICT)
+                        .any(|(_, verdict)| !projected::unjudged_verdict(verdict))
                 }) else {
                     continue;
                 };
@@ -4401,14 +4481,22 @@ impl Search<'_, '_> {
                                 self.candidates[*c].id
                             )
                         });
-                    decision_status(
-                        &projection.name,
-                        &decision,
-                        ids.iter()
-                            .filter(|c| domains[index].contains(c))
-                            .filter_map(|c| judged[index].get(c)),
-                        clock.as_deref(),
-                        |c| self.candidates[c].id,
+                    let undecided = input.order.iter().any(|c| {
+                        projection
+                            .membership(&self.manifest.programs[self.candidates[*c].index])
+                            .is_undecided()
+                    });
+                    undecided_domain(
+                        decision_status(
+                            &projection.name,
+                            &decision,
+                            ids.iter()
+                                .filter(|c| domains[index].contains(c))
+                                .filter_map(|c| judged[index].get(c)),
+                            clock.as_deref(),
+                            |c| self.candidates[c].id,
+                        ),
+                        undecided,
                     )
                 }
             })
@@ -4518,12 +4606,19 @@ impl Search<'_, '_> {
             for (&c, source) in &last {
                 if !domains[index].contains(&c) {
                     // As `compare` names a view outside its domain (`outside-domain`): neither
-                    // judged nor counted.
+                    // judged nor counted. A program whose membership of a behavioral domain is
+                    // not decided is judged so too, and named apart (`domain-undecided`).
                     if !matches!(judge, Judge::Unobservable(_)) {
+                        let program = &self.manifest.programs[self.candidates[c].index];
+                        let verdict = if projection.membership(program).is_undecided() {
+                            projected::DOMAIN_UNDECIDED_VERDICT
+                        } else {
+                            projected::OUTSIDE_DOMAIN_VERDICT
+                        };
                         named
                             .entry(c)
                             .or_default()
-                            .push((projection.name.clone(), projected::OUTSIDE_DOMAIN_VERDICT));
+                            .push((projection.name.clone(), verdict));
                     }
                     continue;
                 }
@@ -5337,6 +5432,19 @@ pub fn run_front(
     mode: RunMode,
     front: &FrontEnd<'_>,
 ) -> (Value, bool) {
+    // A behavioral domain the command line's dispatch did not resolve (a caller of this
+    // function) is resolved here, with the front end's pattern list (`crate::domain`).
+    let resolved =
+        match crate::domain::resolve(manifest, front.pattern_sources(), options.cache.as_deref()) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                let mut document = crate::cli::Verb::Run.manifest_refused(&error);
+                document["schedule"] = json!(schedule_name(options.schedule));
+                document["matrix"] = Value::Null;
+                return (front.annotated(document), false);
+            }
+        };
+    let manifest = resolved.as_ref().unwrap_or(manifest);
     run_stored(manifest, list, options, mode, front, true)
 }
 
@@ -5916,6 +6024,11 @@ pub(crate) fn run_session(
     // reads (absent where none has one, and in a flow that declares no projection).
     if let Some(domains) = projection_domains(manifest) {
         document["projection_domains"] = domains;
+    }
+    // The programs whose membership of a listed projection's behavioral domain is not decided,
+    // counted apart (absent where there is none).
+    if let Some(undecided) = projection_domains_undecided(manifest) {
+        document["projection_domains_undecided"] = undecided;
     }
     // The lock, compared and written once the run's rows are final (README, "The killer
     // record"): its text is the rendering of this document, which neither the `lock` member nor

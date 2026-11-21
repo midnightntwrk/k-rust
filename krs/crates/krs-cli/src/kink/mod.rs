@@ -720,6 +720,7 @@ fn flow_command(
         lock.display().to_string(),
         emit::shown_path(&lock, paths.root),
     );
+    let layout_patterns = layout_files(corpus, Verb::Run, !declared.patterns.is_empty()).patterns;
     run_flow(
         command,
         declared,
@@ -729,6 +730,7 @@ fn flow_command(
             observers,
             packages,
             lock,
+            layout_patterns,
         },
         &spelling,
         definition,
@@ -906,6 +908,10 @@ struct Built<'a> {
     packages: Arc<patterns::KrsPackages>,
     /// The corpus record's path as kink-flow reads it, and as documents show it.
     lock: (String, String),
+    /// The layout's `PATTERNS.toml` where the manifest declares no `[[patterns]]` and the file
+    /// exists: the list `query` reads by default, which a projection's behavioral domain reads
+    /// in every command (`kink_flow::FrontEnd::layout_patterns`).
+    layout_patterns: Option<PathBuf>,
 }
 
 /// Run the parsed `command` on the corpus `declared`, bound to the fresh `definition.k` of
@@ -925,6 +931,7 @@ fn run_flow(
         observers,
         packages,
         lock,
+        layout_patterns,
     } = built;
     let output = command.output();
     let verb = command.verb();
@@ -1003,6 +1010,7 @@ fn run_flow(
         annotate: Some(&annotate as &(dyn Fn(&mut Value) + Sync)),
         progress: command.shows_progress().then_some(&print_progress),
         derived: front_derived(derived.as_ref()),
+        layout_patterns: layout_patterns.as_deref(),
         ..resolvers.front_end()
     };
     let span = format!("kink.{}", verb.as_str());

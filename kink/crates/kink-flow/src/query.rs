@@ -608,6 +608,14 @@ pub(crate) enum HitCell {
     Unknown,
 }
 
+/// A command that asks pairs through the query's searcher once its document is built: what it
+/// calls (`then`), and whether the query first asks its claims and walks its obligations
+/// (`walk`; [`query_cells`] does neither).
+pub(crate) struct AskingSession<'s, 't> {
+    then: &'s mut QueryThen<'t>,
+    walk: bool,
+}
+
 /// What [`query_session`] calls once the query's document is built: the document, whether the
 /// query found no error, and the open searcher.
 pub(crate) type QueryThen<'f> = dyn FnMut(&Value, bool, &mut dyn HitCells) + 'f;
@@ -631,6 +639,11 @@ pub(crate) trait HitCells {
 
     /// The query document's `pattern_cache` as it stands, every pair asked so far counted.
     fn pattern_cache(&self) -> Value;
+
+    /// The `clock_stopped` of the row of a pair asked before ([`Self::cell`]): `search` or
+    /// `baseline` where the answer rests on a run the clock stopped, `None` otherwise and for a
+    /// pair not asked.
+    fn clock_stopped(&self, pattern: usize, program: usize) -> Option<String>;
 }
 
 /// The answer of a row, as a cell ([`HitCell`]).
@@ -696,6 +709,13 @@ impl HitCells for Session<'_, '_, '_> {
         Ok(cell)
     }
 
+    fn clock_stopped(&self, pattern: usize, program: usize) -> Option<String> {
+        self.answered
+            .get(&(pattern, program))
+            .and_then(|row| row["clock_stopped"].as_str())
+            .map(str::to_owned)
+    }
+
     fn pattern_cache(&self) -> Value {
         json!({
             "enabled": self.refusal.is_none(),
@@ -726,9 +746,38 @@ pub(crate) fn query_session(
         recorded,
         &|_| {},
         kink_campaign::CHAIN_PARTIAL_CAP,
-        Some(then),
+        Some(AskingSession { then, walk: true }),
     );
     (named(manifest, document), ok)
+}
+
+/// The query session of a command that asks single pairs of `list`'s patterns for facts of its
+/// own (a projection's behavioral domain, `crate::domain`): the specification admitted, the
+/// result cache brought up to date and every pattern lowered as `query` does, then `then` called
+/// with the document (its `programs` rows, the coverage rows) and the searcher, through which
+/// each pair is asked by `query`'s own asker, keys and cache ([`HitCells`]). It asks no claim,
+/// runs no obligation walk and explains nothing, so the document's `rows` and `obligations` are
+/// empty; `then` is not called where the specification or the list is refused.
+pub(crate) fn query_cells(
+    manifest: &FlowManifest,
+    list: &PatternList,
+    cache: Option<&Path>,
+    then: &mut QueryThen<'_>,
+) -> (Value, bool) {
+    let options = QueryOptions {
+        cache: cache.map(Path::to_path_buf),
+        no_explain: true,
+        ..QueryOptions::default()
+    };
+    query_unnamed(
+        manifest,
+        list,
+        &options,
+        &BTreeMap::new(),
+        &|_| {},
+        kink_campaign::CHAIN_PARTIAL_CAP,
+        Some(AskingSession { then, walk: false }),
+    )
 }
 
 fn query_unnamed(
@@ -738,8 +787,12 @@ fn query_unnamed(
     recorded: &BTreeMap<String, String>,
     adjust: &dyn Fn(&mut kink_native::exclusion::DefinitionExclusions),
     partial_cap: usize,
-    then: Option<&mut QueryThen<'_>>,
+    session: Option<AskingSession<'_, '_>>,
 ) -> (Value, bool) {
+    // Whether the claims and the obligations' walk are asked: always, but for a session that asks
+    // pairs of its own (`query_cells`).
+    let walk = session.as_ref().is_none_or(|session| session.walk);
+    let then = session.map(|session| session.then);
     if let Err(error) = list.check_programs(manifest) {
         return (pattern_list_refused(&error), false);
     }
@@ -863,6 +916,12 @@ fn query_unnamed(
             PatternForm::Single(_) => route,
             PatternForm::Chain(_) => Route::ChainRun,
         };
+        // A session that asks pairs of its own (`query_cells`) runs no claim, walk or
+        // explanation: every pair it needs is asked through `then`.
+        if !walk {
+            kept.push((entry.id.clone(), lowered, route));
+            continue;
+        }
         // Each program's row of this pattern, by corpus index, in the order they were asked: the
         // claims first, then the obligation's walk, which reuses every answer a claim gave and,
         // without `--full`, stops at its first hit.

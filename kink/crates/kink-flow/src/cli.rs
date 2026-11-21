@@ -1647,6 +1647,20 @@ impl FlowCommand {
         }
     }
 
+    /// For a command that reads a projection's domain membership (`run`, `compare`, `prune`,
+    /// `accept`), the cache directory it was given (`None`: the default); `None` for every other
+    /// command, which resolves no behavioral domain ([`crate::domain`]).
+    #[must_use]
+    pub fn domain_cache(&self) -> Option<Option<&Path>> {
+        match self {
+            Self::Run { options, .. } => Some(options.cache.as_deref()),
+            Self::Compare { options, .. } => Some(options.cache.as_deref()),
+            Self::Prune { options, .. } => Some(options.cache.as_deref()),
+            Self::Accept { options, .. } => Some(options.cache.as_deref()),
+            _ => None,
+        }
+    }
+
     /// The lock the command reads and writes (`--lock FILE`), for `run` and `coverage`.
     #[must_use]
     pub fn lock(&self) -> Option<&Path> {
@@ -1780,6 +1794,11 @@ pub struct FrontEnd<'a> {
     /// that compiles none, whose corpus with such an entry those commands refuse. kink-flow's own
     /// front end reads K pattern lists only.
     pub krs_patterns: Option<&'a dyn crate::pattern::KrsPatternPackages>,
+    /// The pattern list the front end's layout names for a corpus whose manifest declares no
+    /// `[[patterns]]` (krs: the corpus's `PATTERNS.toml`, where it exists): the list `query`
+    /// reads by default there, which a projection's behavioral domain reads in every command
+    /// (`crate::domain`); `None` for a front end with no layout list, such as kink-flow's own.
+    pub layout_patterns: Option<&'a Path>,
 }
 
 impl Default for FrontEnd<'_> {
@@ -1794,6 +1813,7 @@ impl Default for FrontEnd<'_> {
             invariants: Some(&crate::coverage::KInvariants),
             implementations: None,
             krs_patterns: None,
+            layout_patterns: None,
         }
     }
 }
@@ -1809,11 +1829,22 @@ impl std::fmt::Debug for FrontEnd<'_> {
             .field("invariants", &self.invariants.map(|_| ".."))
             .field("implementations", &self.implementations.map(|_| ".."))
             .field("krs_patterns", &self.krs_patterns.map(|_| ".."))
+            .field("layout_patterns", &self.layout_patterns)
             .finish()
     }
 }
 
 impl FrontEnd<'_> {
+    /// Where the flow's pattern list is found beside the manifest's `[[patterns]]`
+    /// ([`crate::domain::PatternSources`]).
+    #[must_use]
+    pub fn pattern_sources(&self) -> crate::domain::PatternSources<'_> {
+        crate::domain::PatternSources {
+            layout: self.layout_patterns,
+            krs: self.krs_patterns,
+        }
+    }
+
     pub(crate) fn annotated(&self, mut document: Value) -> Value {
         if let Some(annotate) = self.annotate {
             annotate(&mut document);
@@ -1864,6 +1895,24 @@ pub fn run_command(
     command: &FlowCommand,
     front: &FrontEnd<'_>,
 ) -> (Value, u8) {
+    // A projection's behavioral domain is resolved once, before the command reads it, by every
+    // command that reads membership (`crate::domain`).
+    let resolved = match command.domain_cache() {
+        Some(cache) => match crate::domain::resolve(manifest, front.pattern_sources(), cache) {
+            Ok(resolved) => resolved,
+            Err(error) => {
+                let mut document = command.manifest_refused(&error);
+                if document["lock"].is_null()
+                    && let Some(path) = command.lock()
+                {
+                    document["lock"] = crate::lock::not_written(path, "refused");
+                }
+                return (front.annotated(document), EXIT_UNASKED);
+            }
+        },
+        None => None,
+    };
+    let manifest = resolved.as_ref().unwrap_or(manifest);
     let (document, status) = match command {
         FlowCommand::Check(options) => match &options.mutations {
             None => check_admission(manifest, options),
@@ -3657,7 +3706,9 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// `value-undecided` or `snapshot-unreadable`), its value read from the case's current result
 /// record ([`crate::check::definition_metrics`]); a regression beyond the projection's
 /// `max_regression` is a finding (exit 1). A flow without one gives version 21's document but for
-/// its version.
+/// its version. Also in 22 (feedback R2): a case such a projection's domain may hold, which names
+/// patterns (`hits`, `excludes_hit`), is `not-compared` with `domain-undecided` (status 3), since
+/// `check` runs nothing and so asks no pattern (`crate::domain`).
 pub const CHECK_VERSION: u64 = 22;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every

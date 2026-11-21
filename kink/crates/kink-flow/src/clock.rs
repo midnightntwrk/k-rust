@@ -42,7 +42,11 @@
 //! row's executed entries and those of its search under the projections that name it, not
 //! `outside-domain`) whose run on the mutant the clock stopped, with every baseline the clock
 //! stopped that its domain holds (the run document's `projection_domains`; every one where it has
-//! no `domain`). An entry the run left `undecided` (it judged nothing there: a call of its search
+//! no `domain`), and every program whose membership of its behavioral domain the clock left
+//! undecided (`projection_domains_undecided` with `clock_stopped`, `crate::domain`): such a
+//! program may be held, so the run the clock stopped is read as a stopped baseline of the
+//! projection, and the lock lists it as `{program, run: "domain", projection}` where its baseline
+//! was not stopped. An entry the run left `undecided` (it judged nothing there: a call of its search
 //! under the projections failed, which is the host's event, never a function of the run's inputs,
 //! `crate::projected::PROJECTION_SEARCH`) keeps the verdict the lock records for it where that is
 //! one a run decides (killed, survived, unknown, timeout), which the run neither confirms nor
@@ -172,6 +176,11 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
     // The programs each projection with a `domain` holds (`crate::search`): a baseline the
     // clock stopped outside it is no program of the projection.
     let domains = document["projection_domains"].clone();
+    // The programs whose membership of a behavioral domain the clock left undecided
+    // (`crate::domain`): each may be held by the projection, so it counts as a stopped baseline
+    // of it.
+    let undecided = clock_undecided(document);
+    let mut domain_stops = Vec::new();
     for row in rows.into_iter().flatten() {
         let Some(id) = row["id"].as_str().map(str::to_owned) else {
             continue;
@@ -182,12 +191,13 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
                 row,
                 &id,
                 record,
-                (&comparable, &baseline, &domains),
+                (&comparable, &baseline, &domains, &undecided),
                 unprojected,
                 &mut Sinks {
                     stopped: &mut kept.stopped,
                     kept: &mut kept.kept,
                     failed: &mut kept.failed,
+                    domain: &mut domain_stops,
                 },
             );
         }
@@ -242,7 +252,38 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
             .map(|program| json!({"program": program, "run": "baseline"}));
         kept.stopped.splice(0..0, stops);
     }
+    // A membership the clock left undecided whose baseline the clock did not stop (the pattern's
+    // search it stopped), once per projection and program an entry depended on.
+    for (name, program) in domain_stops {
+        if !baseline.contains(&program.as_str()) {
+            let stop = json!({"program": program, "run": "domain", "projection": name});
+            if !kept.stopped.contains(&stop) {
+                kept.stopped.push(stop);
+            }
+        }
+    }
     kept
+}
+
+/// The run document's `projection_domains_undecided` entries whose membership the clock left
+/// undecided (`clock_stopped` not null): by projection name, the programs.
+fn clock_undecided(document: &Value) -> BTreeMap<String, Vec<String>> {
+    document["projection_domains_undecided"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(name, programs)| {
+            let stopped = programs
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|entry| !entry["clock_stopped"].is_null())
+                .filter_map(|entry| entry["program"].as_str().map(str::to_owned))
+                .collect::<Vec<_>>();
+            (name.clone(), stopped)
+        })
+        .filter(|(_, stopped)| !stopped.is_empty())
+        .collect()
 }
 
 /// Keep a run row's entries under its projections by the row's own rule, entry by entry (module
@@ -257,7 +298,7 @@ fn keep_projections(
     row: &mut Value,
     id: &str,
     record: Option<&LockRow>,
-    (comparable, baseline, domains): (&[&str], &[&str], &Value),
+    (comparable, baseline, domains, undecided): Programs<'_>,
     unprojected: bool,
     kept: &mut Sinks<'_>,
 ) -> bool {
@@ -326,7 +367,7 @@ fn keep_projections(
                 .filter(|executed| {
                     executed["projections"][&name]
                         .as_str()
-                        .is_some_and(|verdict| verdict != crate::projected::OUTSIDE_DOMAIN_VERDICT)
+                        .is_some_and(|verdict| !crate::projected::unjudged_verdict(verdict))
                 })
                 .cloned()
                 .collect::<Vec<_>>(),
@@ -340,8 +381,15 @@ fn keep_projections(
         let on_domain = baseline
             .iter()
             .any(|program| held.is_none_or(|held| held.iter().any(|id| id == *program)));
+        // A program whose membership the clock left undecided may be held: its stopped run
+        // counts as a stopped baseline of the projection.
+        let clock_undecided = undecided.get(name.as_str());
+        let on_domain = on_domain || clock_undecided.is_some();
         if stops.is_empty() && !on_domain {
             continue;
+        }
+        for program in clock_undecided.into_iter().flatten() {
+            kept.domain.push((name.clone(), program.clone()));
         }
         on_baseline |= on_domain;
         for program in &stops {
@@ -403,11 +451,24 @@ fn unjudged(row: &mut Value, id: &str, recorded: &[LockedProjection], kept: &mut
     row["projections"] = json!(entries);
 }
 
+/// What [`keep_projections`] reads of the run's programs: the comparable ones, those whose
+/// baseline the clock stopped, the run document's `projection_domains`, and by projection the
+/// programs whose membership of its domain the clock left undecided ([`clock_undecided`]).
+type Programs<'p> = (
+    &'p [&'p str],
+    &'p [&'p str],
+    &'p Value,
+    &'p BTreeMap<String, Vec<String>>,
+);
+
 /// Where [`keep_projections`] lists what it finds: [`Kept`]'s `stopped`, `kept` and `failed`.
 struct Sinks<'k> {
     stopped: &'k mut Vec<Value>,
     kept: &'k mut Vec<Value>,
     failed: &'k mut Vec<Value>,
+    /// Each (projection, program) whose membership the clock left undecided that an entry
+    /// depended on.
+    domain: &'k mut Vec<(String, String)>,
 }
 
 /// A recorded entry under a projection as a run row's `projections` holds it: `{name, status,
@@ -720,6 +781,13 @@ pub fn clock_lines(document: &Value) -> Vec<String> {
             format!(
                 "{path}: the clock (budget.time_ms) stopped the baseline run of {program}: what \
                  depends on it is not decided on this host"
+            )
+        } else if stop["run"] == "domain" {
+            format!(
+                "{path}:{}: the clock (budget.time_ms) stopped the run that decides whether the \
+                 projection's domain holds {program}: what depends on it is not decided on this \
+                 host",
+                under(stop)
             )
         } else if stop["run"] == "evidence" {
             format!(

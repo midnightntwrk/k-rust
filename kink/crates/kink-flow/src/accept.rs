@@ -67,7 +67,7 @@
 
 use crate::cli::{EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::compare::{CompareOptions, SnapshotObserved, Vocabulary};
-use crate::manifest::{FlowManifest, ImplementationSection, ProjectionSection};
+use crate::manifest::{FlowManifest, ImplementationSection, Membership, ProjectionSection};
 use crate::snapshot::{self, Reference, SnapshotValue};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -190,6 +190,22 @@ pub fn command(
     options: &AcceptOptions,
     vocabulary: Option<&dyn Vocabulary>,
 ) -> (Value, u8) {
+    // A behavioral domain the command line's dispatch did not resolve is resolved here, with no
+    // front end's pattern list (`crate::domain`): `stale` and compare's run read one membership.
+    let resolved = match crate::domain::resolve(
+        manifest,
+        crate::domain::PatternSources::default(),
+        options.cache.as_deref(),
+    ) {
+        Ok(resolved) => resolved,
+        Err(error) => {
+            return (
+                crate::cli::Verb::Accept.manifest_refused(&error),
+                EXIT_UNASKED,
+            );
+        }
+    };
+    let manifest = resolved.as_ref().unwrap_or(manifest);
     if let Some(projection) = manifest
         .projection(&options.projection)
         .filter(ProjectionSection::is_definition_metric)
@@ -372,10 +388,23 @@ fn definition(
     }
     let mut cases = Vec::new();
     for (program, row) in selected.programs.iter().zip(&update.rows) {
-        if !projection.holds(program) && !options.only.contains(&program.id) {
+        let membership = projection.membership(program);
+        if matches!(membership, Membership::Outside) && !options.only.contains(&program.id) {
             continue;
         }
-        let case = if projection.holds(program) {
+        let case = if let Membership::Undecided { detail, .. } = &membership {
+            // A case the domain may hold: not accepted, and visible (`crate::domain`).
+            json!({
+                "case": program.id,
+                "snapshot": null,
+                "outcome": "not-accepted",
+                "verdict": null,
+                "reason": crate::compare::DOMAIN_UNDECIDED_REASON,
+                "detail": format!(
+                    "whether the projection's domain holds the case is not decided: {detail}"
+                ),
+            })
+        } else if membership.is_held() {
             let value = row
                 .record
                 .as_ref()
@@ -520,13 +549,15 @@ fn write(path: &Path, text: &str) -> std::io::Result<()> {
 }
 
 /// The files under `projection`'s directory (relative to the flow's, `/` separating components,
-/// sorted) that are the snapshot of no case of `manifest` in the projection's domain.
+/// sorted) that are the snapshot of no case of `manifest` the projection's domain may hold: one
+/// it holds, or one whose membership of its behavioral domain is undecided (`crate::domain`),
+/// whose snapshot may be the case's.
 fn stale(manifest: &FlowManifest, projection: &ProjectionSection) -> Vec<String> {
     let name = projection.name.as_str();
     let expected = manifest
         .programs
         .iter()
-        .filter(|program| projection.holds(program))
+        .filter(|program| !matches!(projection.membership(program), Membership::Outside))
         .map(|program| snapshot::relative(name, &program.id))
         .collect::<BTreeSet<_>>();
     let mut found = BTreeSet::new();

@@ -3407,6 +3407,61 @@ identity_sha256 = "aa"
         );
     }
 
+    /// Feedback R2: a program whose membership of a projection's behavioral domain the clock left
+    /// undecided (`projection_domains_undecided` with `clock_stopped`) may be held by the
+    /// projection, so the run the clock stopped counts as a stopped baseline of it: `q`'s
+    /// recorded verdict is kept, and the lock names the run (`run: "domain"`). An undecided
+    /// membership that rests on no stopped run is a fact of the corpus and keeps nothing.
+    #[test]
+    fn a_membership_the_clock_left_undecided_keeps_the_entry_under_it() {
+        let dir = scratch("run-projections-domain-undecided");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let recorded = projected_document(&[(
+            "m1",
+            "survived",
+            None,
+            &[("p", "survived", None, None), ("q", "survived", None, None)],
+        )]);
+        let _ = Lock::read(&path).unwrap().settle(&store, &recorded, WRITE);
+        let mut now = projected_document(&[(
+            "m1",
+            "survived",
+            None,
+            &[
+                ("p", "survived", None, None),
+                ("q", "unknown", None, Some("u")),
+            ],
+        )]);
+        now["programs"] = json!([
+            {"id": "t1", "class": "comparable"},
+            {"id": "t9", "class": "comparable"},
+        ]);
+        now["projection_domains"] = json!({"q": ["t1"]});
+        let undecided = |clock: Value| {
+            json!({"q": [{"program": "t9", "detail": "whether `x` hits ...",
+                          "clock_stopped": clock}]})
+        };
+        now["projection_domains_undecided"] = undecided(json!("search"));
+        let kept = crate::clock::keep(&Lock::read(&path).unwrap(), &now);
+        assert_eq!(
+            kept.document["mutations"][0]["projections"][1]["status"], "survived",
+            "{:#}",
+            kept.document
+        );
+        assert_eq!(
+            kept.stopped,
+            [json!({"program": "t9", "run": "domain", "projection": "q"})]
+        );
+        now["projection_domains_undecided"] = undecided(Value::Null);
+        let kept = crate::clock::keep(&Lock::read(&path).unwrap(), &now);
+        assert_eq!(
+            kept.document["mutations"][0]["projections"][1]["status"],
+            "unknown"
+        );
+        assert!(kept.stopped.is_empty(), "{:#?}", kept.stopped);
+    }
+
     /// FX1 (review lock-clock 6): a reordered `[run] projections` moves every row's entries
     /// and no entry's verdict: `stale`, with one line that says so.
     #[test]

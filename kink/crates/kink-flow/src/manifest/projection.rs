@@ -52,6 +52,7 @@ use super::{
     ManifestError, ObserveSection, Program, case_pattern::CasePattern, front_end_key, join,
     known_keys, names, required_string, table,
 };
+use std::{collections::BTreeMap, sync::Arc};
 use toml::Value;
 
 /// The name of the projection a flow without `[[projection]]` has.
@@ -91,7 +92,15 @@ pub struct ProjectionSection {
 /// A projection's `domain`: the programs some `include` pattern holds and no `exclude` pattern
 /// holds, each a case pattern ([`super::Program`]'s `files` grammar) matched by the rule
 /// [`ProjectionSection::holds`] states. Written as an array of patterns (its `include`) or as a table
-/// `{ include, exclude }`; documents carry it as written ([`Self::value`]).
+/// `{ include, exclude, hits, excludes_hit }`; documents carry it as written ([`Self::value`]).
+///
+/// `hits` and `excludes_hit` are behavioral: ids of patterns of the flow's pattern list, the
+/// list `query` reads by default (`crate::domain`). A program the glob part holds is in the
+/// domain where, on the specification's baseline, some `hits` pattern hits (with `hits`) and no
+/// `excludes_hit` pattern hits. Whether a pattern hits is a fact of the definition's runs of the
+/// program, which no manifest states: each command that reads membership resolves it
+/// ([`Self::resolved`], `crate::domain::resolve`), and a behavioral domain no command resolved
+/// leaves every program it would decide undecided.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProjectionDomain {
     /// `include` (the array itself in the array form): nonempty, each pattern matching some
@@ -99,9 +108,58 @@ pub struct ProjectionDomain {
     pub include: Option<Vec<String>>,
     /// `exclude`: each pattern holding some program `include` holds; empty: none.
     pub exclude: Vec<String>,
+    /// `hits`: ids of patterns of the flow's pattern list, one of which must hit on a program's
+    /// baseline for the domain to hold it; empty: no such condition.
+    pub hits: Vec<String>,
+    /// `excludes_hit`: ids of patterns of the flow's pattern list, none of which may hit on a
+    /// program's baseline for the domain to hold it; empty: none.
+    pub excludes_hit: Vec<String>,
     /// Whether `domain` is written as a table (`{ include, exclude }`) rather than as an array.
     pub table: bool,
+    /// The behavioral membership of each program the glob part holds, by program id, as the
+    /// command resolved it (`crate::domain::resolve`); `None` until a command resolves it, and
+    /// always `None` for a domain without `hits` or `excludes_hit`. Never decoded or written:
+    /// it is computed by every command that reads it.
+    pub resolved: Option<Arc<BTreeMap<String, Membership>>>,
 }
+
+/// Whether a projection's domain holds a program ([`ProjectionSection::membership`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Membership {
+    /// The domain holds the program.
+    Held,
+    /// The domain does not hold the program.
+    Outside,
+    /// Whether the domain holds the program is not decided: a pattern its membership depends on
+    /// has no decided answer on the program's baseline (`crate::domain`).
+    Undecided {
+        /// Why, for a reader.
+        detail: String,
+        /// Where the answer that is not decided rests on a run the clock stopped: `baseline`
+        /// (the program's baseline run) or `search` (the pattern's search on the program), as
+        /// `query`'s rows name them; `None` for a fact of the definition and the corpus (a
+        /// bound, an exclusion, an unknown answer).
+        clock_stopped: Option<String>,
+    },
+}
+
+impl Membership {
+    /// Whether the membership is [`Self::Held`].
+    #[must_use]
+    pub const fn is_held(&self) -> bool {
+        matches!(self, Self::Held)
+    }
+
+    /// Whether the membership is [`Self::Undecided`].
+    #[must_use]
+    pub const fn is_undecided(&self) -> bool {
+        matches!(self, Self::Undecided { .. })
+    }
+}
+
+/// The detail of a behavioral domain's membership no command resolved.
+pub const UNRESOLVED_MEMBERSHIP: &str = "the membership of a domain with `hits` or `excludes_hit` \
+     was not resolved by this command";
 
 impl ProjectionDomain {
     /// The domain of the array form `patterns`: `{ include = patterns }`.
@@ -110,12 +168,44 @@ impl ProjectionDomain {
         Self {
             include: Some(patterns),
             exclude: Vec::new(),
+            hits: Vec::new(),
+            excludes_hit: Vec::new(),
             table: false,
+            resolved: None,
         }
     }
 
-    /// Whether the domain holds `program`: some `include` pattern holds it (every program
-    /// without `include`) and no `exclude` pattern does.
+    /// Whether the domain names patterns (`hits` or `excludes_hit`): its membership is then
+    /// resolved by the command that reads it.
+    #[must_use]
+    pub fn is_behavioral(&self) -> bool {
+        !self.hits.is_empty() || !self.excludes_hit.is_empty()
+    }
+
+    /// Whether the domain holds `program`, on the glob part, and on the resolved behavioral part
+    /// where it has one ([`Membership`]): outside where the glob part does not hold it; held
+    /// where it does and the domain names no pattern; otherwise as resolved, undecided where no
+    /// command resolved it.
+    #[must_use]
+    pub fn membership(&self, program: &Program) -> Membership {
+        if !self.holds(program) {
+            return Membership::Outside;
+        }
+        if !self.is_behavioral() {
+            return Membership::Held;
+        }
+        self.resolved
+            .as_ref()
+            .and_then(|resolved| resolved.get(&program.id).cloned())
+            .unwrap_or_else(|| Membership::Undecided {
+                detail: UNRESOLVED_MEMBERSHIP.to_owned(),
+                clock_stopped: None,
+            })
+    }
+
+    /// Whether the glob part of the domain holds `program`: some `include` pattern holds it
+    /// (every program without `include`) and no `exclude` pattern does. `hits` and
+    /// `excludes_hit` are not read ([`Self::membership`] reads them).
     #[must_use]
     pub fn holds(&self, program: &Program) -> bool {
         self.includes(program)
@@ -147,11 +237,17 @@ impl ProjectionDomain {
         if !self.exclude.is_empty() {
             table.insert("exclude".into(), serde_json::json!(self.exclude));
         }
+        if !self.hits.is_empty() {
+            table.insert("hits".into(), serde_json::json!(self.hits));
+        }
+        if !self.excludes_hit.is_empty() {
+            table.insert("excludes_hit".into(), serde_json::json!(self.excludes_hit));
+        }
         serde_json::Value::Object(table)
     }
 
     /// The domain as a reason names it: its patterns, each in backticks, the array form as a
-    /// list, a table by key (`include ...; exclude ...`).
+    /// list, a table by key (`include ...; exclude ...; hits ...; excludes_hit ...`).
     #[must_use]
     pub fn describe(&self) -> String {
         let list = |patterns: &[String]| {
@@ -170,6 +266,12 @@ impl ProjectionDomain {
         }
         if !self.exclude.is_empty() {
             parts.push(format!("exclude {}", list(&self.exclude)));
+        }
+        if !self.hits.is_empty() {
+            parts.push(format!("hits {}", list(&self.hits)));
+        }
+        if !self.excludes_hit.is_empty() {
+            parts.push(format!("excludes_hit {}", list(&self.excludes_hit)));
         }
         parts.join("; ")
     }
@@ -386,11 +488,29 @@ impl ProjectionSection {
     /// program that entry gives, a document's named cases (`<document>#<name>`) included. The id
     /// of a `files` match or of a document's one case is the path the pattern matched, relative
     /// to the case root; a listed program's is its `id`.
+    ///
+    /// A domain with `hits` or `excludes_hit` holds a program only where its resolved
+    /// membership is decided and held ([`Self::membership`]): an undecided one is not held.
     #[must_use]
     pub fn holds(&self, program: &Program) -> bool {
+        self.membership(program).is_held()
+    }
+
+    /// Whether `program` is in the projection's domain ([`Membership`]): held without `domain`;
+    /// otherwise [`ProjectionDomain::membership`].
+    #[must_use]
+    pub fn membership(&self, program: &Program) -> Membership {
         self.domain
             .as_ref()
-            .is_none_or(|domain| domain.holds(program))
+            .map_or(Membership::Held, |domain| domain.membership(program))
+    }
+
+    /// Whether the projection's domain names patterns ([`ProjectionDomain::is_behavioral`]).
+    #[must_use]
+    pub fn is_behavioral(&self) -> bool {
+        self.domain
+            .as_ref()
+            .is_some_and(ProjectionDomain::is_behavioral)
     }
 
     /// Whether the projection's relation is a snapshot ([`Relation::Snapshot`]).
@@ -791,12 +911,12 @@ fn domain(entry: &toml::Table, prefix: &str) -> Result<Option<ProjectionDomain>,
             entry, prefix, "domain",
         )?))),
         Some(Value::Table(table)) => {
-            known_keys(table, &key, &["include", "exclude"])?;
+            known_keys(table, &key, &["include", "exclude", "hits", "excludes_hit"])?;
             if table.is_empty() {
                 return Err(ManifestError::new(
                     key,
-                    "names neither include nor exclude: leave `domain` out to apply the \
-                     projection to every case",
+                    "names neither include, exclude, hits nor excludes_hit: leave `domain` out \
+                     to apply the projection to every case",
                 ));
             }
             let include = table
@@ -808,10 +928,15 @@ fn domain(entry: &toml::Table, prefix: &str) -> Result<Option<ProjectionDomain>,
                 .then(|| patterns(table, &key, "exclude"))
                 .transpose()?
                 .unwrap_or_default();
+            let hits = pattern_ids(table, &key, "hits")?;
+            let excludes_hit = pattern_ids(table, &key, "excludes_hit")?;
             Ok(Some(ProjectionDomain {
                 include,
                 exclude,
+                hits,
+                excludes_hit,
                 table: true,
+                resolved: None,
             }))
         }
         Some(_) => Err(ManifestError::new(
@@ -819,6 +944,28 @@ fn domain(entry: &toml::Table, prefix: &str) -> Result<Option<ProjectionDomain>,
             "expected an array of case patterns, or a table `{ include = [...], exclude = [...] }`",
         )),
     }
+}
+
+/// The key `name` of a domain table (at `prefix`), `hits` or `excludes_hit`: absent, or a
+/// nonempty array of pattern ids without repeats. Whether each id is a pattern of the flow's list
+/// is checked by the command that reads membership (`crate::domain`), since the lists are read
+/// only by the commands that ask patterns.
+fn pattern_ids(
+    section: &toml::Table,
+    prefix: &str,
+    name: &str,
+) -> Result<Vec<String>, ManifestError> {
+    if !section.contains_key(name) {
+        return Ok(Vec::new());
+    }
+    let ids = names(section, prefix, name, "pattern ids")?;
+    if ids.is_empty() {
+        return Err(ManifestError::new(
+            join(prefix, name),
+            format!("names no pattern: leave `{name}` out"),
+        ));
+    }
+    Ok(ids)
 }
 
 /// The key `name` of `section` (at `prefix`): a nonempty array of case patterns without repeats,
@@ -1163,6 +1310,7 @@ mod tests {
                 include: include.map(strings),
                 exclude: strings(exclude),
                 table: true,
+                ..ProjectionDomain::patterns(Vec::new())
             }),
             ..default_projection(None)
         }

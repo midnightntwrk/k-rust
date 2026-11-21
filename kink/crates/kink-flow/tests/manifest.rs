@@ -870,7 +870,22 @@ fn projection_errors_name_the_key() {
         (
             "[[projection]]\nname = \"p\"\ndomain = {}\n",
             "projection[0].domain",
-            "names neither include nor exclude",
+            "names neither include, exclude, hits nor excludes_hit",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { hits = [] }\n",
+            "projection[0].domain.hits",
+            "names no pattern",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { excludes_hit = \"x\" }\n",
+            "projection[0].domain.excludes_hit",
+            "expected an array of pattern ids",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { hits = [\"a\", \"a\"] }\n",
+            "projection[0].domain.hits",
+            "names `a` twice",
         ),
         (
             "[[projection]]\nname = \"p\"\ndomain = { include = [] }\n",
@@ -945,6 +960,8 @@ fn a_domain_table_is_decoded_and_named_as_written() {
         "{SPEC}[[projection]]\nname = \"most\"\ndomain = {{ include = [\"cases/*\"], exclude = \
          [\"cases/slow\"] }}\n\n[[projection]]\nname = \"rest\"\ndomain = {{ exclude = \
          [\"cases/*\"] }}\n\n[[projection]]\nname = \"listed\"\ndomain = [\"cases/*\"]\n\n\
+         [[projection]]\nname = \"hit\"\ndomain = {{ include = [\"cases/*\"], hits = [\"a\"], \
+         excludes_hit = [\"b\", \"c\"] }}\n\n\
          [[program]]\nid = \"cases/fast\"\ntext = \"1\"\n\n[[program]]\nid = \"cases/slow\"\n\
          text = \"2\"\n\n[[program]]\nid = \"sum\"\ntext = \"3\"\n"
     ))
@@ -959,6 +976,17 @@ fn a_domain_table_is_decoded_and_named_as_written() {
             .collect::<Vec<_>>()
     };
     assert_eq!(held("most"), ["cases/fast"]);
+    // A domain that names patterns holds no program until a command resolves it
+    // (`kink_flow::domain`): the glob part alone decides who is outside.
+    let behavioral = manifest.projection("hit").unwrap();
+    assert!(behavioral.is_behavioral());
+    let membership = |id: &str| {
+        let program = manifest.programs.iter().find(|p| p.id == id).unwrap();
+        behavioral.membership(program)
+    };
+    assert!(membership("cases/fast").is_undecided());
+    assert_eq!(membership("sum"), kink_flow::Membership::Outside);
+    assert_eq!(held("hit"), Vec::<&str>::new());
     assert_eq!(held("rest"), ["sum"]);
     assert_eq!(held("listed"), ["cases/fast", "cases/slow"]);
     let domains = manifest
@@ -975,6 +1003,7 @@ fn a_domain_table_is_decoded_and_named_as_written() {
             serde_json::json!({"include": ["cases/*"], "exclude": ["cases/slow"]}),
             serde_json::json!({"exclude": ["cases/*"]}),
             serde_json::json!(["cases/*"]),
+            serde_json::json!({"include": ["cases/*"], "hits": ["a"], "excludes_hit": ["b", "c"]}),
         ]
     );
 }
