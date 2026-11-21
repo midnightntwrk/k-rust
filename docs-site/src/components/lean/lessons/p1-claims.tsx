@@ -256,8 +256,8 @@ export const claims1: Lesson = {
       title: 'Exactness: Step is what the theory allows',
       visual: exact,
       frames: [
-        { say: 'The third theorem, ==exactness== (`ExactC`), says `Step` takes `x` to `y` exactly when the theory, with the extra axiom, does not disallow the step.' },
-        { say: 'That is to say, every step is possible in some model, and no model allows a step that `Step` does not take. A single model can even pick, for every open result, whichever of the allowed results you want ([lesson 5](/lean/statements)).' },
+        { say: 'The third theorem, ==exactness== (`ExactC`), says `Step` takes `x` to `y` exactly when the theory (+ axiom) does not disallow the step.' },
+        { say: 'That is to say, every step is possible with some model, and no model allows any other step (and you can pick a single model that works for all steps you care to allow).' },
       ],
     },
     {
