@@ -37,12 +37,31 @@ Usage (from kcore-spec):
       test/integration.sh builds) or, without FILE, in a file of the entry's `tie`; on a
       fixture printing `CondDecided open` that no entry's `owed_state` keys; and on an entry none
       of whose states is proved where no state ends `; no fixture of this shape has it proved:
-      REASON` (rows-header.toml: why no fixture of the entry's shape has the fact proved), or where
-      one does beside a proved state. Prints the entries with an owed fact by their best fixture
+      REASON` (rows-header.toml: why no fixture of the entry's shape has the fact proved) and the
+      entry has none of `second_fixture`, `second_fixture_none`, `second_fixture_owed`, or where a
+      state so ends beside
+      a proved state. Then DONE-0 C2's second-fixture clause over every entry whose group (below)
+      is open or false, whatever its owed facts are (an owed_state state, a form (r) table's
+      owed_refuted, a match_refuted table): exit 1 (--report or not) on such an entry with none
+      of `second_fixture`, `second_fixture_none`, `second_fixture_owed` and that ending, or with
+      more than one; on any of the three fields on an entry with no owed fact or of group proved;
+      on a `second_fixture_none` or `second_fixture_owed` that is not a non-empty text; and on a
+      `second_fixture` that is not a table of exactly `fixture`,
+      `theorem`, `file`, `shape` (rows-header.toml), whose fixture is no directory of the fixtures
+      with an account.txt or is one the entry's open or false owed facts are of, whose file is not
+      one test/integration.sh builds, whose theorem is not declared in it where the text in scope
+      (`decl_scope_texts`) is the fixture's (`text_of_fixture`), whose stated type does not have
+      the head MatchIndependent, ClausesAgree, FnHyp, OpenDecided or CondDecided, not negated, or
+      uses no name its binders give the type HookParams (a statement for every H), or whose shape
+      is no non-empty text. Prints the entries with an owed fact by their best fixture
       (proved, else open, else false), in K-coverage.md's groups (coverage.py's owed_mark: a
       refuted state, a form (r) table's owed_refuted and a match_refuted table are false states),
       and the same groups of the entries of status supported, whose group proved is C2's headline
-      count and whose groups open and false are counted apart
+      count (the part of it with an owed fact) and whose groups open and false are counted apart,
+      then how many of the entries of group open or false name a second fixture, how many say
+      that none exists and why, and, named, those whose clause is owed and unmet
+      (`second_fixture_owed`: the shape admits the fact and no fixture of the directory has it
+      proved), which do not fail the check: the record is the clause's state
       Then, where an entry carries `match_refuted` (rows-header.toml), one line naming those entries
       and their fixtures (an owed MatchIndependent refuted on a text whose reading has a model)
       Then the entries without a status: exit 1 (--report or not) on one that NO_STATUS does not pin
@@ -2134,6 +2153,13 @@ def lean_source(f):
 def decl_type(f, full):
     """The stated type of the theorem `full` in the file (the text after its binders' top-level `:`
     up to its `:=`, whitespace collapsed; textual, as file_decls), or None where it is not found."""
+    parts = decl_parts(f, full)
+    return parts[1] if parts else None
+
+
+def decl_parts(f, full):
+    """(binders, stated type) of the theorem `full` in the file, each whitespace collapsed (the text
+    before and after its binders' top-level `:` up to its `:=`), or None where it is not found."""
     src = lean_source(f)
     if src is None:
         return None
@@ -2160,7 +2186,8 @@ def decl_type(f, full):
             elif ch in ")]}⦄⟩":
                 depth -= 1
             elif depth == 0 and rest[j:j + 2] == ":=":
-                return " ".join(rest[colon + 1:j].split()) if colon is not None else None
+                return (" ".join(rest[:colon].split()), " ".join(rest[colon + 1:j].split())) \
+                    if colon is not None else None
             elif depth == 0 and ch == ":" and colon is None:
                 colon = j
         return None
@@ -2250,15 +2277,99 @@ def owed_state(t, fx):
                     why = owed_match_elsewhere(th, fl, x)
             out.append((where, x, word, why))
             words.add(word)
-        if "proved" not in words and not none_proved:
-            out.append((where, None, None, "no fixture of the entry has its owed fact proved, and no state"
-                        f" ends `; {NONE_PROVED} REASON`"))
+        if "proved" not in words and not none_proved and not any(k in e for k in SF_KEYS):
+            out.append((where, None, None, "no fixture of the entry has its owed fact proved, no state"
+                        f" ends `; {NONE_PROVED} REASON`, and the entry has no {' or '.join(SF_KEYS)}"))
         elif "proved" in words and none_proved:
             out.append((where, None, None, f"a state ends `; {NONE_PROVED} ...` beside a proved state"))
     for x in sorted(os.listdir(fx.fx)):
         if x not in keyed and owed_open(fx, x):
             out.append(("fixtures", x, None, "its account prints `CondDecided open` and no entry's owed_state"
                         " names its state"))
+    return out
+
+
+# DONE-0 C2's second-fixture clause (rows-header.toml): an entry none of whose fixtures has its owed fact
+# proved names a fixture of the same shape where the fact is proved, or says that none exists and why.
+SF_KEYS = ("second_fixture", "second_fixture_none", "second_fixture_owed")
+SF_FIELDS = ("fixture", "theorem", "file", "shape")
+# the head of a statement proving an owed fact (a clause's MatchIndependent, a function's ClausesAgree, a
+# condition's CondDecided, or the whole of FnHyp or OpenDecided that holds it)
+SF_HEAD = re.compile(r"(?:KCore\.)?(?:MatchIndependent|ClausesAgree|FnHyp|OpenDecided|CondDecided)(?![\w'.])")
+
+
+def second_fixture_items(fx, d, e):
+    """Why the `second_fixture` table d of entry e is not one (rows-header.toml), [] where it is."""
+    if not isinstance(d, dict):
+        return ["second_fixture is not a table"]
+    why = [f"second_fixture names no `{k}`" for k in SF_FIELDS if not (isinstance(d.get(k), str) and d[k].strip())]
+    why += [f"second_fixture has a field `{k}` of no meaning" for k in d if k not in SF_FIELDS]
+    if why:
+        return why
+    x, th, fl = d["fixture"], d["theorem"], d["file"]
+    import coverage
+    if not re.match(r"^[\w.-]+$", x) or x in (".", "..") or fx.read(x, "account.txt") is None:
+        return [f"second_fixture: {x} is no fixture with an account.txt (fixtures/{x})"]
+    if x in {f for f, w, _ in coverage.owed_facts(e) if w != "proved"}:
+        why.append(f"second_fixture: {x} is a fixture of the entry's open or false owed facts, not a second one")
+    bad = tie_file_ok(fl)
+    if bad:
+        return why + [f"second_fixture: {bad}"]
+    if th not in (file_decls(fl) or ()):
+        return why + [f"second_fixture: {th} is not declared in {fl}"]
+    q = decl_scope_texts(fl).get(th)
+    if not q or not text_of_fixture(q, x):
+        why.append(f"second_fixture: {th} is declared in {fl} where the text in scope is {q or 'none'}, not"
+                   f" fixtures/{x}'s")
+    parts = decl_parts(fl, th)
+    binders, ty = parts if parts else ("", "")
+    hs = [n for g in re.findall(r"[({]\s*([^:(){}]+?)\s*:\s*(?:KCore\.)?HookParams\s*[)}]", binders) for n in g.split()]
+    if not SF_HEAD.match(ty):
+        why.append(f"second_fixture: the stated type of {th} is not an owed fact proved (MatchIndependent,"
+                   f" ClausesAgree, FnHyp, OpenDecided or CondDecided, not negated): {ty[:60]!r}")
+    elif not any(re.search(rf"(?<![\w'.]){re.escape(h)}(?![\w'])", ty) for h in hs):
+        why.append(f"second_fixture: {th} is not stated for every H (no name of type HookParams its type uses)")
+    return why
+
+
+def second_fixture(t, fx):
+    """[(where, form, failure or None)] over the entries of group open or false and those carrying a
+    field of the clause: form "fixture" (second_fixture), "none" (second_fixture_none), "owed"
+    (second_fixture_owed), "ending" (an owed_state state ending NONE_PROVED) or None (none given). An entry with owed_state and no form
+    is owed_state's failure, not repeated here."""
+    import coverage
+    out = []
+    for _, _, where, e, _ in entries(t):
+        mark = coverage.owed_mark(e)
+        given = [k for k in SF_KEYS if k in e]
+        st = e.get("owed_state")
+        ending = isinstance(st, dict) and any(isinstance(v, str) and NONE_PROVED_END.search(v) for v in st.values())
+        if mark in (None, "proved"):
+            if given:
+                out.append((where, None, f"{', '.join(given)} on an entry "
+                            + ("with no owed fact" if mark is None else "of group proved")))
+            continue
+        forms = given + (["ending"] if ending else [])
+        form = {"second_fixture": "fixture", "second_fixture_none": "none", "second_fixture_owed": "owed",
+                "ending": "ending"}.get(forms[0]) if forms else None
+        if len(forms) > 1:
+            out.append((where, form, f"more than one of {', '.join(SF_KEYS)} and an owed_state state ending"
+                        f" `; {NONE_PROVED} ...`: {', '.join(forms)}"))
+            continue
+        if not forms:
+            if st is None:
+                out.append((where, None, f"group {mark}: the entry names no second fixture where its owed fact is"
+                            f" proved and does not say that none exists ({' or '.join(SF_KEYS)})"))
+            continue
+        if form in ("none", "owed"):
+            k = "second_fixture_" + form
+            v = e[k]
+            out.append((where, form, None if isinstance(v, str) and v.strip() else f"{k} is not a non-empty text"))
+        elif form == "fixture":
+            why = second_fixture_items(fx, e["second_fixture"], e)
+            out.append((where, form, "; ".join(why) if why else None))
+        else:
+            out.append((where, form, None))
     return out
 
 
@@ -2285,7 +2396,18 @@ def print_owed_state(t, fx):
     for where, x, word, why in rs:
         if why or word != "proved":
             print(f"    {where}: {x or ''} {word or ''}".rstrip() + (f"; FAILS: {why}" if why else ""))
-    return 1 if bad else 0
+    sf = second_fixture(t, fx)
+    forms = collections.Counter(f for _, f, _ in sf)
+    sbad = [r for r in sf if r[2]]
+    print(f"second-fixture: {sum(1 for _, m in marks if m in ('open', 'false'))} entries of group open or false"
+          f" (DONE-0 C2): {forms['fixture']} name a second fixture of the same shape where the owed fact is proved"
+          f" (second_fixture), {forms['none'] + forms['ending']} say that none exists and why (second_fixture_none"
+          f" {forms['none']}, an owed_state state ending {forms['ending']}), {forms['owed']} owe it, unmet (the shape"
+          f" admits the fact and no fixture has it proved: second_fixture_owed); {len(sbad)} failing")
+    for where, f, why in sf:
+        if why or f == "owed":
+            print(f"    {where}: " + (f"FAILS: {why}" if why else "owed, unmet (second_fixture_owed)"))
+    return 1 if bad or sbad else 0
 
 
 # ------------------------------------------------------------------------------------ self-test
@@ -3027,7 +3149,9 @@ def self_test():
         ofx = os.path.join(d, "fixtures-owed")
         for name, acc in (("ow", "      rule 0: CondDecided open, over VarX:S\n"),
                           ("ow2", "      function f, clause 0 at ow2.k:3: CondDecided open, over VarH:S\n"),
-                          ("no", clean), ("e2-clause-rhs-unit", clean), ("e2-clause-rhs-int", clean)):
+                          ("no", clean), ("e2-clause-rhs-unit", clean), ("e2-clause-rhs-int", clean),
+                          ("mr", clean), ("e3-ml-eq-rhs-or-many", clean), ("e3-ml-eq-rhs-or-many-x", clean),
+                          ("e5-owise-nonexec-agree", clean), ("e3-vars-list", clean)):
             os.makedirs(os.path.join(ofx, name))
             open(os.path.join(ofx, name, "account.txt"), "w").write(acc)
         ofix = Fixtures(ofx, False)
@@ -3088,6 +3212,50 @@ def self_test():
             got = [why for _, _, _, why in owed_state({"E2": rows}, ofix) if why]
             if len(got) != len(want) or not all(any(w in g for g in got) for w in want):
                 bad.append(f"owed_state case {i}: failures {got}, expected {want}")
+        # the second-fixture clause: an entry of group open or false names a second fixture where the fact
+        # is proved, for every H, on that fixture's text, or says that none exists, once
+        mrt = {"fixture": "mr", "owed_refuted": "X.no", "consistent": "X.yes", "file": "test/X.lean"}
+        sfm = lambda **kw: {"status": "supported", "fixture": "mr", "match_refuted": mrt, **kw}
+        mx = {"fixture": "e3-ml-eq-rhs-or-many-x", "theorem": "KCore.TieE3MlEqRhsOrManyX.matchK",
+              "file": "test/TieE3MlEqRhsOrManyX.lean", "shape": "the same clause, every alternative X"}
+        ag = {"fixture": "e5-owise-nonexec-agree", "theorem": "KCore.NonExecOwiseTie.AG.agree",
+              "file": "test/NonExecOwiseTie.lean", "shape": "the same equations, the aside one agreeing"}
+        sfcases = [  # ({row key: entry} of E2, the failures expected, each named by a substring)
+            ({"A": sfm(second_fixture=mx)}, []),
+            ({"A": sfm(second_fixture=ag)}, []),
+            ({"A": sfm(second_fixture_none="the shape's instances differ at every argument")}, []),
+            ({"A": sfm()}, ["names no second fixture"]),
+            ({"A": sfm(second_fixture_none="")}, ["not a non-empty text"]),
+            ({"A": sfm(second_fixture_owed="no fixture of the directory is such a text")}, []),
+            ({"A": sfm(second_fixture_owed=" ")}, ["second_fixture_owed is not a non-empty text"]),
+            ({"A": sfm(second_fixture_owed="r", second_fixture_none="r")}, ["more than one"]),
+            ({"A": {"status": "supported", "second_fixture_owed": "r"}}, ["with no owed fact"]),
+            ({"A": sfm(second_fixture=mx, second_fixture_none="r")}, ["more than one"]),
+            ({"A": a(owed_state={"ow": f"refuted: {f5} ({tie})" + np}, second_fixture_none="r")}, ["more than one"]),
+            ({"A": a(owed_state={"ow": f"refuted: {f5} ({tie})"}, second_fixture_none="r")}, []),
+            ({"A": a(owed_state={"ow": f"proved: {f5} ({tie})"}, second_fixture=mx)}, ["of group proved"]),
+            ({"A": {"status": "supported", "second_fixture_none": "r"}}, ["with no owed fact"]),
+            ({"A": sfm(second_fixture={**mx, "shape": ""})}, ["names no `shape`"]),
+            ({"A": sfm(second_fixture={**mx, "kind": "x"})}, ["of no meaning"]),
+            ({"A": sfm(second_fixture={**mx, "fixture": "absent"})}, ["absent is no fixture"]),
+            ({"A": sfm(second_fixture={**mx, "fixture": "mr"})}, ["not a second one", "not fixtures/mr's"]),
+            ({"A": sfm(second_fixture={**mx, "file": "test/PrintNames.lean"})}, ["skip list"]),
+            ({"A": sfm(second_fixture={**mx, "theorem": "KCore.TieE3MlEqRhsOrManyX.nope"})}, ["is not declared in"]),
+            ({"A": sfm(second_fixture={**mx, "fixture": "e3-ml-eq-rhs-or-many"})}, ["not fixtures/e3-ml-eq-rhs-or-many's"]),
+            ({"A": sfm(second_fixture={**mx, "fixture": "e3-ml-eq-rhs-or-many", "file": "test/TieE3MlEqRhsOrMany.lean",
+                                       "theorem": "KCore.TieE3MlEqRhsOrMany.not_matchIndependent"})},
+             ["is not an owed fact proved"]),
+            ({"A": sfm(second_fixture={**ag, "theorem": "KCore.NonExecOwiseTie.NX.not_agree"})},
+             ["not fixtures/e5-owise-nonexec-agree's", "is not an owed fact proved"]),
+            ({"A": sfm(second_fixture={**mx, "fixture": "e3-vars-list", "file": "test/HeldFixtures.lean",
+                                       "theorem": "HeldFixtures.VarsList.fnHyp"})}, ["not stated for every H"]),
+        ]
+        for i, (rows, want) in enumerate(sfcases):
+            got = [why for _, _, why in second_fixture({"E2": rows}, ofix) if why]
+            got = [g for w in got for g in w.split("; second_fixture")]
+            got += [why for _, _, _, why in owed_state({"E2": rows}, ofix) if why and "no fixture of the entry" in why]
+            if len(got) != len(want) or not all(any(w in g for g in got) for w in want):
+                bad.append(f"second_fixture case {i}: failures {got}, expected {want}")
         # entries without a status: the pinned one held, another one failing, a stale pin failing
         nsp = [("E4", "R", "c0", "why")]
         for i, (rows, nh, nb) in enumerate([
@@ -3101,7 +3269,8 @@ def self_test():
         for b in bad:
             print(f"rest self-test: FAILS: {b}")
         print(f"rest self-test: {len(cases)} entries, {len(ncases)} nested in a hook: row, the core predicate and"
-              f" {len(ocases)} owed_state tables, {len(mrcases) + 2} match_refuted cases, 4 no-status cases,"
+              f" {len(ocases)} owed_state tables, {len(sfcases)} second_fixture cases, {len(mrcases) + 2}"
+              f" match_refuted cases, 4 no-status cases,"
               f" {len(bad)} failing")
         return 1 if bad else 0
     finally:
