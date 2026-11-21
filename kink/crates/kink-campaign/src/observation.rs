@@ -148,10 +148,11 @@
 //! judgement of it is made, and each further element is one more difference against the closed
 //! channel, past its first, which decides nothing. So its further elements and items are no part
 //! of the progress (it counts what the channel held where it settled), and a loop that emits only
-//! on settled channels returns with an equal progress. At the return, such a channel may have
-//! emitted inside the loop, so it has unboundedly many elements: it is not closed by the cycle,
-//! and its count stays the one decided at the pass. Every other channel is closed by the return
-//! as before, a channel silent in the loop included. The probe's history (merging, "Several
+//! on settled channels returns with an equal progress. At the return, a settled channel that took
+//! an element or an item in the loop (at a point of a step out of the earlier state or later) has
+//! unboundedly many elements: it is not closed by the cycle, and its count stays the one decided
+//! at the pass. Every other channel is closed by the return as before, a channel silent in the
+//! loop, settled or not, included. The probe's history (merging, "Several
 //! paths") keeps a settled channel's elements: a merged path's prefixes are its record. Each log is read once more at the state of the return, which
 //! holds every item the path appends, ever. A return to a state reached past the room is not
 //! recognized, and no cycle is claimed for it.
@@ -2078,6 +2079,10 @@ pub(crate) struct ChannelTrace {
     /// probe's progress counts of a settled channel from there on ([`Self::settled`],
     /// `trace_progress`).
     settled_progress: usize,
+    /// Where the channel last took an element or a log item at a point: the depth of the observed
+    /// state, and whether it was the state before the point's step. A settled channel is closed by
+    /// a return only where it took none in the loop (`ObservationProbe::close_silent`).
+    last_take: Option<(u64, bool)>,
 }
 
 /// A channel's first difference on a mutant's path ([`ChannelTrace::differs`]).
@@ -3043,6 +3048,10 @@ impl<'a> ObservationProbe<'a> {
                 continue;
             }
             read.push(channel);
+            let taken = (
+                self.trace.channels[channel].elements.len(),
+                self.trace.channels[channel].read,
+            );
             let difference = match self.resolved.channels[channel] {
                 Resolution::Point { .. } => {
                     let open = self.trace.channels[channel].open.is_some()
@@ -3068,6 +3077,10 @@ impl<'a> ObservationProbe<'a> {
                 }
                 Resolution::Log { .. } => self.read_log(channel, point),
             };
+            let kept = &mut self.trace.channels[channel];
+            if (kept.elements.len(), kept.read) != taken {
+                kept.last_take = Some((point.depth(), side == StopSide::Before));
+            }
             if self.captured.is_some() {
                 self.trace.answer = Some(Answer::Done);
                 return ProbeDecision::Done;
@@ -3241,7 +3254,7 @@ impl<'a> ObservationProbe<'a> {
             return ProbeDecision::Continue;
         }
         self.trace.cycled = Some((cycle.first(), cycle.depth()));
-        let difference = self.close_silent(cycle);
+        let difference = self.close_silent(cycle, cycle.first());
         if self.against.is_none() {
             return ProbeDecision::Continue;
         }
@@ -3271,10 +3284,20 @@ impl<'a> ObservationProbe<'a> {
     /// at the request's leaf (no mark: a return ends the path, the run's one, whatever the set,
     /// so nothing is latched there); a channel latched before decides nothing new. The
     /// difference given is the first, in the order without a set.
-    fn close_silent(&mut self, state: &ProbeState<'_>) -> Option<(usize, usize)> {
+    ///
+    /// `first` is the depth of the earlier state: a settled channel that took an element or an
+    /// item at a point of a step out of that state or later emitted inside the loop, which no
+    /// progress counts, and is not closed (module documentation, "Cycles").
+    fn close_silent(&mut self, state: &ProbeState<'_>, first: u64) -> Option<(usize, usize)> {
         let latching = self.stops.is_some();
         let by_sets = self.by_sets();
         let mut difference = None;
+        let reads = self
+            .trace
+            .channels
+            .iter()
+            .map(|channel| channel.read)
+            .collect::<Vec<_>>();
         for channel in 0..self.resolved.channels.len() {
             if matches!(self.resolved.channels[channel], Resolution::Log { .. })
                 && let Some(index) = self.read_log(channel, state)
@@ -3296,7 +3319,15 @@ impl<'a> ObservationProbe<'a> {
             // A settled channel may have emitted inside the loop, which the progress does not
             // count (R3-4): its elements are then unbounded, so it is not closed by the return.
             // Its first difference and its count were decided before (`ChannelTrace::settled`).
-            if trace.open.is_some() || trace.reached || trace.settled() {
+            // One that took nothing in the loop is silent in it, and closed as any other: its
+            // last take was at a point of a step into the earlier state or before (the observed
+            // state's depth below `first`, or `first` itself after the step), and the log read
+            // at the return found no item appended since.
+            let in_loop =
+                |(depth, before): (u64, bool)| depth > first || (depth == first && before);
+            let emits = trace.settled()
+                && (trace.read != reads[channel] || trace.last_take.is_none_or(in_loop));
+            if trace.open.is_some() || trace.reached || emits {
                 continue;
             }
             trace.silent = true;
@@ -3733,6 +3764,7 @@ fn trace_digest(trace: &Trace) -> [u8; 32] {
                 differs,
                 passed,
                 settled_progress: _,
+                last_take: _,
             } = channel;
             let mut value = json!({
                 "elements": elements

@@ -3079,7 +3079,9 @@ mod no_end {
     /// the return: the run's own slots are the cut request's (the return comes after the run's
     /// first decided difference, so they read no end), and the record holds the divergence, its
     /// end slot distinguishing, `clock` closed by the return after 1 element (a difference at the
-    /// request's own leaf) and `idled` after 2 (latched at mark 0).
+    /// request's own leaf), and `idled` (latched at mark 0, where it also passed the baseline's
+    /// count of none) settled with 2 elements, not closed by the return since it took an element
+    /// in the loop (R3-4).
     #[test]
     fn a_return_after_a_latch_is_in_the_record_only() {
         on_a_big_stack(|| {
@@ -3125,7 +3127,20 @@ mod no_end {
             assert_eq!(clock.count, Some((1, Some(Closure::Cycle))));
             assert_eq!(idled.verdict.position, position("idled", 0, false));
             assert_eq!(idled.difference.map(|at| at.mark), Some(Some(0)));
-            assert_eq!(idled.count, Some((2, Some(Closure::Cycle))));
+            // `idled` settled at its first element (the baseline's channel is closed with none, so
+            // that element both differs and passes its count, R3-1): its later elements add to no
+            // progress, and the element it took in the loop (7, at the step out of the earlier
+            // state; collapsed on every later pass, which the probe does not tell) keeps the
+            // return from closing it (R3-4). Its count is the one decided at the pass.
+            assert_eq!(idled.count, Some((2, None)));
+            assert_eq!(
+                idled.passed,
+                Some(kink_campaign::CountPassed {
+                    baseline: 0,
+                    mark: Some(0),
+                    decided: true,
+                })
+            );
         });
     }
 }
