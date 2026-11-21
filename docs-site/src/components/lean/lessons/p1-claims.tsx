@@ -260,7 +260,7 @@ export const claims1: Lesson = {
       visual: exact,
       frames: [
         { say: 'The third theorem, ==exactness== (`ExactC`), puts the two readings side by side: `Step` takes `x` to `y` exactly when some model of the theory, with the extra axiom of completeness, allows `x` to step to `y`.' },
-        { say: '==Some== model, not every model: where a rule leaves part of its result open, each model may pick its own result. Exactness is about the steps that are possible.' },
+        { say: 'Note: given some results are open, many models are possible, each picking a different choice for the result. So each step is allowed by ==some== (not every) model.' },
       ],
     },
     {
