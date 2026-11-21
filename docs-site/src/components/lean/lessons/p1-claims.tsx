@@ -34,7 +34,7 @@ const readings = (f: number) => (
       <Box x={260} y={116} text="a KORE text" tone={f === 5 ? 'on' : 'ghost'} dash={f !== 5} />
     </A>
     <A show={f >= 6}>
-      <Arrow x1={260} y1={132} x2={260} y2={186} label={f >= 7 ? 'reader, tied sentence by sentence' : 'reader'} on={f === 6 || f === 7} />
+      <Arrow x1={260} y1={132} x2={260} y2={186} label={f >= 7 ? 'reader, then the tie' : 'reader'} on={f === 6 || f === 7} />
     </A>
     <Box x={260} y={204} text="c : Semantics" aside="a Lean value" tone={f === 0 || f === 6 ? 'on' : 'plain'} />
     <A show={f >= 1}>
@@ -147,7 +147,7 @@ export const claims1: Lesson = {
         { say: 'Where does `c` come from? A definition is first written in a higher-level language, such as KRS.' },
         { say: 'It compiles to ==KORE==, an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic.' },
         { say: 'A reader produces `c` from the KORE text.' },
-        { say: 'A separate account ties `c` back to the KORE text, sentence by sentence (a later lesson). The compiler from KRS to KORE is not part of what is proved: the claims start from the KORE text.' },
+        { say: 'Lean then compares `c` with the KORE text, sentence by sentence, in a proof it checks: the [tie](/lean/tie).' },
       ],
     },
     {
@@ -238,7 +238,7 @@ export const claims1: Lesson = {
       title: 'What they do not say',
       visual: limitsBoard,
       frames: [
-        { say: 'The theorems are about `Γc`, which Lean builds from `c`. Whether `Γc` says what the KORE text says is the job of the tie, a later lesson. The tie assigns each class of sentence a direction, and some are only entailed or read more weakly.' },
+        { say: 'The theorems are about `Γc`, which Lean builds from `c`. Whether `Γc` says what the KORE text says is the job of the [tie](/lean/tie). The tie assigns each class of sentence a direction, and some are only entailed or read more weakly.' },
         { say: 'Possible edges, not forced ones.' },
         { say: 'A specification of a list, not a program that computes it.' },
         { say: 'A function call can be undefined. A state where no rule applies is stuck: it has no successor. A run can go on forever. Each theorem is precise about which of these it speaks of.' },

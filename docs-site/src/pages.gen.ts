@@ -19,8 +19,14 @@ type Page =
   | { path: '/k-rust/fuzzing'; render: 'static' }
   | { path: '/k-rust'; render: 'static' }
   | { path: '/lean/claims'; render: 'static' }
+  | { path: '/lean/definition'; render: 'static' }
   | { path: '/lean'; render: 'static' }
+  | { path: '/lean/rows'; render: 'static' }
   | { path: '/lean/state-of-the-core'; render: 'static' }
+  | { path: '/lean/statements'; render: 'static' }
+  | { path: '/lean/step'; render: 'static' }
+  | { path: '/lean/theory'; render: 'static' }
+  | { path: '/lean/tie'; render: 'static' }
   | { path: '/lessons/tour-minimal'; render: 'static' }
   | { path: '/reference/boundaries'; render: 'static' }
   | { path: '/reference/language'; render: 'static' }
