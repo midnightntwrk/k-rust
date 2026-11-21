@@ -17,7 +17,8 @@
   a text of the tree, and read sentences of every kind of sentence. The two rewrite axioms with a
   vacuous left side (`InertReason.vacuousLeft`, `vacuousLeftAtBool`), which only kompiled fixture
   texts outside the tree hold (e3-ml-rule-lhs-bottom, e3-ml-rule-lhs-floor), are written out below
-  as one KORE text. The output prints, per text, the sentences tried and how each edit ended, then
+  as one KORE text, with a collection sort of a K installation's file under a name of its own (read
+  as a user's, `ownBuiltinNamed`), which no text of the tree holds. The output prints, per text, the sentences tried and how each edit ended, then
   the constructors no sentence reached (each list `*All` is every constructor, `*_all` its proof),
   and every sentence that accepted the attribute: none. A text `parse` refuses unedited is marked so:
   its edited rules and equations are refused naming the attribute all the same, or are none.
@@ -108,10 +109,12 @@ def texts : List String := [
 
 /-- The rewrite axioms of e3-ml-rule-lhs-bottom (`c(⊥)` on the left side) and e3-ml-rule-lhs-floor
 (`\floor{Bool,Bool}(x)` on the left side), the only sentences of the fixtures' texts classed
-`vacuousLeft` and `vacuousLeftAtBool`, as a KORE text of one module (`classify` reads neither
-names nor declarations for them). -/
-def vacuousText : String := "[]
-module VACUOUS
+`vacuousLeft` and `vacuousLeftAtBool`, and a hooked collection sort whose source is a K
+installation's `domains.md` and whose name no library text declares, as a KORE text of one module
+(`classify` reads neither names nor declarations for them). -/
+def synthText : String := "[]
+module SYNTH
+  hooked-sort SortOwnMap{} [concat{}(Lbl'Unds'OwnMap'Unds'{}()), element{}(LblOwnMapItem{}()), hook{}(\"MAP.Map\"), org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(/k/include/kframework/builtin/domains.md)\"), unit{}(Lbl'Stop'OwnMap{}())]
   axiom{} \\rewrites{SortGeneratedTopCell{}} (
       \\and{SortGeneratedTopCell{}} (
         Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblc{}(\\bottom{SortExp{}}())),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
@@ -134,7 +137,7 @@ inductive Outcome where
   | classRefused | parseRefused | library | accepted (why : String)
 
 /-- The edit of sentence `i` of the user module `m` of `k`, its names `N`: the outcome. `full`:
-whether `k` is a definition `parse` reads (a whole text); the vacuous text is not. -/
+whether `k` is a definition `parse` reads (a whole text); `synthText` is not. -/
 def tryAt (k : Kore.Definition) (m : Kore.Module) (N : Names) (full : Bool) (i : Nat)
     (s : Kore.Sentence) : Outcome :=
   if isBuiltinSource (sentenceAttrs s) then .library else
@@ -209,7 +212,7 @@ test/constructs/fixtures/hw-ispred-mint/hw-ispred-mint.kore: 427 sentences: clas
 test/constructs/fixtures/hw-ex-shadow/hw-ex-shadow.kore: 429 sentences: classify refuses 426, parse refuses 3, krust's library 0, accepted 0
 f2-examples/rdr-cell-star-sibling.kompile.kore: 456 sentences: classify refuses 456, parse refuses 0, krust's library 0, accepted 0
 f2-examples/iot-cfg.kompile.kore: 3273 sentences: classify refuses 3264, parse refuses 9, krust's library 0, accepted 0
-vacuousText: 2 sentences: classify refuses 2, parse refuses 0, krust's library 0, accepted 0
+synthText: 3 sentences: classify refuses 3, parse refuses 0, krust's library 0, accepted 0
 constructors reached by no sentence: [unread overloadConfusion, read ruleRightDefined, read equationPriority, read owiseAsPriority, read owiseDisjunctNarrower, read overloadFunction, read tokKItem, read existsBindsNothing]
 kinds read: [axiom, hooked-symbol, symbol, hooked-sort, sort]
 accepted: 0
@@ -223,7 +226,7 @@ open KCore.AttrClosure in
     let (line, r, b) ← runText p (← IO.FS.readFile p) true
     IO.println line
     reached := reached ++ r; bad := bad ++ b
-  let (line, r, b) ← runText "vacuousText" vacuousText false
+  let (line, r, b) ← runText "synthText" synthText false
   IO.println line
   reached := reached ++ r; bad := bad ++ b
   let cls := reached.map fun x => ((x.splitOn ": ").drop 1).head!

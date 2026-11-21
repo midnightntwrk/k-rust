@@ -227,8 +227,9 @@ inductive RefusalReason where
   /-- A rewrite axiom's attribute that `attrVerdict` refuses at class `rule` (`ruleAttrFault?`): one
   that changes where or how the rule applies, or of no meaning any text states for a rule, or a name
   that is no key of the construct table's E2 rows; or `owise` beside `priority{}("n")` with n other
-  than 200, two priorities of the rule (`ruleOwisePrioFault?`). The detail names the attribute, or
-  both keys, and why. -/
+  than 200, two priorities of the rule (`ruleOwisePrioFault?`); or, refused by `classifyAxiom`, such an
+  attribute of a rewrite axiom with a vacuous left side, which no reader of a rule reads. The detail
+  names the attribute, or both keys, and why. -/
   | ruleAttribute
   /-- A quantifier or a `\floor` of a term over a sort the text may leave unconfined (no sentence
   of the text states which elements it has), in a condition: its truth at given values differs
@@ -334,7 +335,9 @@ inductive RefusalReason where
   /-- A function equation's attribute that `attrVerdict` refuses at class `equation`
   (`eqnAttrFault?`): one whose meaning for the equation no text states, so that reading the equation
   without it states no more than the text cannot be shown, or a name that is no key of the construct
-  table's E2 rows. The detail names the attribute and why. -/
+  table's E2 rows; or, refused by `classifyAxiom`, such an attribute of an equation `clauseBody`
+  does not read (a source-less equation kompile generates, a projection's selector-domain axiom, a
+  predicate equation of `noSortPredicate`). The detail names the attribute and why. -/
   | equationAttribute
   /-- An equation of the form the reader reads as a function's (`rawEqn?`) whose left side is
   headed by a constructor (`eqnHeadFault?`): `a(X) = b(X)`, `a(X) = a(0)`, `a(X) = f(X)`. The
@@ -6906,8 +6909,8 @@ cell's, a sort hooked to a library carrier, a builtin file's own token sort): on
 kompile writes there, `hook`, `concat`, `element`, `unit`, `update`, `hasDomainValues` and its place
 (`Source`, `Location`); `sortAttribute` otherwise. Not `attrVerdict` at class `sort`, which refuses
 `unit`, `element` and `update`: no plain sort declaration carries them and every collection sort's
-does. The sentence of a K installation's file is not checked so (its own token sort carries `token`
-and `label`, `ownTokenHookedSort?` reads them). -/
+does. A builtin file's own token sort is not checked so: it carries `token` and `label`, and
+`ownTokenHookedSort?` bounds its attribute list itself. -/
 def hookedSortAttrOK (a : Kore.AppPattern) : Bool :=
   match AttrKeyE2.ofName? a.head.ident.name with
   | some .hook | some .concat | some .element | some .unit | some .update | some .hasDomainValues
@@ -6985,7 +6988,8 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
       else if isBuiltinSource s.attributes || (placelessModule? (.hookedSort s)).isSome then .read
       else if ((attrStr? s.attributes "hook").bind collKind?).isSome || (scanCarrier (.hookedSort s)).isSome ||
         (ownTokenHookedSort? (.hookedSort s)).isSome then
-        if isKBuiltin s.attributes || s.attributes.all hookedSortAttrOK then .read else .refused .sortAttribute
+        if (ownTokenHookedSort? (.hookedSort s)).isSome || s.attributes.all hookedSortAttrOK then .read
+        else .refused .sortAttribute
       else .refused .userHookedSort
   | .axiom a => classifyAxiom N a
 
