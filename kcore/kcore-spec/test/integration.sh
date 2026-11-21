@@ -129,11 +129,12 @@ leanAx() {
   lean1 "$w"
 }
 # axiomsTests FILE...: each test/X row's log holds `#axioms_here`'s verdict line; prints each count
+# (the last verdict, the appended one's, where the file states `#axioms_here` itself)
 axiomsTests() {
   local f l v bad=0 n=0
   for f in "$@"; do
     l=$R/${f//\//_}.log
-    v=$(grep -o 'axioms: [0-9]* declarations of this file, each within propext, Classical.choice, Quot.sound' "$l" 2>/dev/null)
+    v=$(grep -o 'axioms: [0-9]* declarations of this file, each within propext, Classical.choice, Quot.sound' "$l" 2>/dev/null | tail -1)
     if [ -n "$v" ]; then echo "$f: ${v#axioms: }"; n=$((n + ${v//[^0-9]/}))
     else echo "$f: no verdict"; grep -A3 'depend on other axioms' "$l" 2>/dev/null; bad=1; fi
   done

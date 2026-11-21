@@ -568,6 +568,32 @@ example (k : Kore.Definition) (d : Definition) : prios k d =
 
 end AttrsAgreePins
 
+/-! `AttrsAgree.totals` (KcoreSpec/TieTotals.lean), the `total` flag against the text, a check of its
+own beside `attrsAgree`, which does not read `Fn.total`. -/
+section TotalsAgreePins
+open AttrsAgree
+
+example (p : Kore.Pattern) : fnlHead p =
+    (match p with
+      | .exist _ _ (.equals _ _ (.var _) (.app h [] _)) => some h.ident.name
+      | _ => none) := rfl
+
+example (s s' s'' t : Kore.KSort) (x : Kore.EVar) (v : Kore.VarPattern) (h : Kore.SymbolIdent)
+    (ss : List Kore.KSort) (ps : List Kore.Pattern) :
+    fnlHead (.exist s x (.equals s' s'' (.var v) (.app h [] ps))) = some h.ident.name ∧
+    fnlHead (.exist s x (.equals s' s'' (.var v) (.app h (t :: ss) ps))) = none ∧
+    fnlHead (.exist s x (.equals s' s'' (.app h [] ps) (.var v))) = none ∧
+    fnlHead (.equals s' s'' (.var v) (.app h [] ps)) = none := ⟨rfl, rfl, rfl, rfl⟩
+
+example (k : Kore.Definition) (c : Semantics) : totals k c =
+    (let hs := (k.axiomDecls.map (·.ax)).filterMap (fnlHead ·.pattern)
+     let ds := symDeclsAt k c
+     c.fns.all fun f =>
+       f.total == (hs.contains (c.symName f.label) ||
+         ds.any fun (m, as) => m == c.symName f.label && (has as "total" || has as "functional"))) := rfl
+
+end TotalsAgreePins
+
 example : tieClasses =
     [("function equation", .equal), ("rewrite rule", .weaker), ("priority equation", .weaker),
      ("constructor functional", .entailed), ("subsort", .entailed), ("injectivity", .entailed),
