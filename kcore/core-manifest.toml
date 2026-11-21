@@ -28,15 +28,17 @@
 # of reached declarations, values of reached definitions, proofs not entered.
 
 [tree]
-# commit: the git tree at which cone_size was computed (kcore-spec/test/ConeV.lean, cone (v)) and the R2
-# freeze's tree (T_R2, findings/GATE-R2.md "Verdict (2026-11-21)": PASS with stated limits). The release
+# commit: T_DONE (DONE-0 section 0), the commit of main that holds the R2 freeze, every post-R2 closing
+# check and the final reader; the C2 to C14 reviews and C13 read and re-run at this tree. cone_size was
+# computed at a9534f9ab, the last entry of frozen_at (the R2 freeze's tree, T_R2, findings/GATE-R2.md
+# "Verdict (2026-11-21)": PASS with stated limits); no .lean file under kcore/ differs between the two. The release
 # evidence is the whole final run at f3d5e6a58 (job 20261121-150219-q-final2: every release.sh step ok but
 # integration, whose one red row, pins-kimp, failed for a sparse checkout without the Rust workspace and
 # passed rerun in the same tree at the same commit, job 20261121-204247, with silentkeys.py; guards.sh ok,
 # job 20261121-204452), and, for the one change after it (attrsAgree's docstring, a9534f9ab), the job that
 # built it, compared the cone by text (only KCore.attrsAgree's text changed) and checked the pins
-# (20261121-151552-q-d5). No single release.sh run passed as a whole at this tree.
-commit = "a9534f9ab"
+# (20261121-151552-q-d5). No single release.sh run passed as a whole at a9534f9ab or at T_DONE.
+commit = "6b3b8c916"
 # frozen_at: the git trees the review cone was frozen at, in order: the release freeze, then each
 # re-freeze after a cone declaration is fixed. Its last entry is the revision named by core-cone.txt's
 # `# computed at git REV` line, which kcore-spec/test/cone-row.sh (integration's cone row) checks
