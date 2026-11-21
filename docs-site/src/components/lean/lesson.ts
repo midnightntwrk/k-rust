@@ -13,6 +13,8 @@ export type Pane = {
   label: string
   source: Source
   lang?: Lang
+  /** Text, not code: no line numbers and no file name. */
+  prose?: boolean
 }
 
 export type Ask = { q: string; options: readonly string[]; answer: number; why: string }

@@ -70,7 +70,7 @@ const keywords: Partial<Record<Lang, ReadonlySet<string>>> = {
 
 function tokens(line: string, lang: Lang, inBlock: boolean): { nodes: ReactNode[]; inBlock: boolean } {
   const nodes: ReactNode[] = []
-  if (lang === 'none') return { nodes: [line || ' '], inBlock: false }
+  if (lang === 'none') return { nodes: [line ? subs(line) : ' '], inBlock: false }
   if (lang === 'goal') {
     const turn = line.indexOf('⊢')
     if (turn < 0) return { nodes: [line || ' '], inBlock: false }
@@ -269,10 +269,10 @@ function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; 
     <figure className={`${styles.pane} ${set.size ? styles.dimming : ''}`}>
       <figcaption className={styles.ph}>
         <span>{subs(pane.label)}</span>
-        <span>{source.file}{source.start > 1 ? ` ${source.start}–${source.start + rows.length - 1}` : ''}</span>
+        {!pane.prose && <span>{source.file}{source.start > 1 ? ` ${source.start}–${source.start + rows.length - 1}` : ''}</span>}
       </figcaption>
       {/* The gutter grows with the number of digits of the last line number, so a number never wraps. */}
-      <div className={styles.body} ref={box} style={{ '--gutter': `${Math.max(44, String(source.start + rows.length - 1).length * 8 + 14)}px` } as CSSProperties}>
+      <div className={styles.body} ref={box} style={{ '--gutter': pane.prose ? '16px' : `${Math.max(44, String(source.start + rows.length - 1).length * 8 + 14)}px` } as CSSProperties}>
         {rows.map((row, i) => {
           const line = source.start + i
           const marks = (pointers.get(line) ?? []).filter((x) => !x.leaving).map((x) => x.n.token!)
@@ -282,7 +282,7 @@ function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; 
             <Fragment key={line}>
               {captions.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below={false} leaving={x.leaving} />)}
               <div data-line={line} className={`${styles.ln} ${set.has(line) ? styles.hl : ''}`}>
-                <span className={styles.no} aria-hidden="true">{line}</span>
+                <span className={styles.no} aria-hidden="true">{pane.prose ? '' : line}</span>
                 <span style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>{markedLine(row, pane.lang ?? 'lean', states[i], marks)}</span>
               </div>
               {pointers.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below leaving={x.leaving} />)}

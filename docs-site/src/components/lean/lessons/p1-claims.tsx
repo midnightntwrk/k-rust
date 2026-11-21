@@ -5,8 +5,8 @@
 // Its sentences paraphrase kcore-spec's test/Pins.lean (SoundC, CompleteC, ExactC, coreOK, FnHyp);
 // keep each one true of that text, in particular for rules that leave part of their result open.
 
-import { coreCommit } from '../data'
-import type { Lesson } from '../lesson'
+import { coreCommit, textSource } from '../data'
+import { type Lesson, note } from '../lesson'
 import { A, Arrow, Board, Box, Label, Svg } from '../viz'
 
 // The scene "Two readings of one definition".
@@ -66,57 +66,17 @@ const levels = (f: number) => (
   </Svg>
 )
 
-// The scene "Two conditions": the panels hold the concrete content (what each condition checks, the
-// bad example); the captions give the intuition and how each is established, without repeating them.
-// The bad function f is made up; it is not part of the running example.
-const conditions = (f: number) => {
-  const panel = (x: number, on: boolean) => (
-    <rect x={x} y={10} width={285} height={266} rx={10} fill={on ? 'var(--accent-tint)' : 'none'} stroke={on ? 'var(--accent)' : 'var(--faint)'} />
-  )
-  const line = (x: number, y: number, text: string, show: boolean, tone = 'var(--ink)', mono = false) => (
-    <A show={show}><Label x={x} y={y} text={text} size={12} tone={tone} isMono={mono} /></A>
-  )
-  // An inline annotation: how the condition is established, lit on its own frame.
-  const tag = (x: number, y: number, text: string, show: boolean, on: boolean) => (
-    <A show={show}>
-      <rect x={x} y={y - 14} width={text.length * 6.7 + 20} height={24} rx={12} fill={on ? 'var(--gold-tint)' : 'none'} stroke={on ? 'var(--gold)' : 'var(--faint)'} />
-      <Label x={x + 10} y={y + 2} text={text} size={12} weight={on ? 600 : 400} />
-    </A>
-  )
-  return (
-    <Svg viewBox="0 0 600 286" label="coreOK, is the definition c OK: c is well formed, like a type check; for example, every rule respects the sorts, no two symbols share a name, overloads agree; Lean computes it. FnHyp, the hypothesis on functions: every call gives one answer. A function with cases f(n) = 1 for every number n and f(0) = 2 for zero breaks it: both apply at zero, and in Γ_c, as equations, f(0) = 1 and f(0) = 2, a contradiction. For example, it asks that every call has a result, a total function has a value, and cases that both apply agree; it needs a proof, like termination">
-      {panel(10, f === 1)}
-      <Label x={28} y={40} text="coreOK" weight={600} isMono />
-      <Label x={92} y={40} text="“is c OK?”" tone="var(--muted)" />
-      <Label x={28} y={66} text="c is well formed, like a type check" size={12} weight={600} />
-      {line(28, 98, 'for example:', f >= 1, 'var(--muted)')}
-      {line(36, 124, '• every rule respects the sorts', f >= 1)}
-      {line(36, 150, '• no two symbols share a name', f >= 1)}
-      {line(36, 176, '• overloads agree', f >= 1)}
-      {line(36, 202, '…', f >= 1, 'var(--muted)')}
-      {tag(28, 236, 'Lean computes it: true or false', f >= 1, f === 1)}
-      {panel(305, f >= 2)}
-      <Label x={323} y={40} text="FnHyp" weight={600} isMono />
-      <Label x={378} y={40} text="“function hypothesis”" tone="var(--muted)" />
-      <Label x={323} y={66} text="every function call gives one answer" size={12} weight={600} />
-      {line(323, 98, 'a function that breaks it:', f === 2 || f === 3, 'var(--muted)')}
-      {line(331, 124, 'f(n) = 1', f === 2 || f === 3, 'var(--ink)', true)}
-      {line(410, 124, 'for every number n', f === 2 || f === 3, 'var(--muted)')}
-      {line(331, 150, 'f(0) = 2', f === 2 || f === 3, 'var(--ink)', true)}
-      {line(410, 150, 'for zero', f === 2 || f === 3, 'var(--muted)')}
-      {tag(331, 182, 'both apply at zero', f === 2 || f === 3, f === 2)}
-      {line(331, 214, 'in Γ_c, as equations:', f === 3, 'var(--muted)')}
-      {line(339, 236, 'f(0) = 1 and f(0) = 2', f === 3, 'var(--ink)', true)}
-      {line(339, 258, '⇒ contradiction', f === 3, 'var(--bad)')}
-      {line(323, 98, 'for example:', f >= 4, 'var(--muted)')}
-      {line(331, 124, '• every call has a result', f >= 4)}
-      {line(331, 150, '• a total function has a value', f >= 4)}
-      {line(331, 176, '• cases that both apply agree', f >= 4)}
-      {line(331, 202, '…', f >= 4, 'var(--muted)')}
-      {tag(323, 236, 'needs a proof, like termination', f >= 4, f === 4)}
-    </Svg>
-  )
-}
+// The scene "Two conditions": each condition is a text pane, so the annotations are the panes' own
+// notes, pointing at the text they are about. The bad function f is made up; it is not part of the
+// running example.
+const condText = (file: string, lines: readonly string[]) => textSource(file, lines.join('\n'))
+const okHead = ['coreOK   “is c OK?”', 'c is well formed, like a type check']
+const okFull = condText('coreOK', [...okHead, '', 'for example:', '  • every rule respects the sorts', '  • no two symbols share a name', '  • overloads agree', '  …'])
+const fnHead = ['FnHyp   “function hypothesis”', 'every function call gives one answer']
+const fnBad = ['', 'a function that breaks it:', '  f(n) = 1     for every number n', '  f(0) = 2     for zero']
+const fnBadCases = condText('FnHyp', [...fnHead, ...fnBad])
+const fnBadEqs = condText('FnHyp', [...fnHead, ...fnBad, '', '  in Γ_c, as equations:', '  f(0) = 1 and f(0) = 2'])
+const fnFull = condText('FnHyp', [...fnHead, '', 'for example:', '  • every call has a result', '  • a total function has a value', '  • cases that both apply agree', '  …'])
 
 // The scene "What the theorems are for": on top, what is proved once for every definition; below,
 // the three things done for each definition, which together let the theorems apply to it.
@@ -248,13 +208,16 @@ export const claims1: Lesson = {
     {
       id: 'conditions',
       title: 'Two conditions',
-      visual: conditions,
+      panes: [
+        { id: 'k', label: 'first condition', source: condText('coreOK', okHead), lang: 'none', prose: true },
+        { id: 'h', label: 'second condition', source: condText('FnHyp', fnHead), lang: 'none', prose: true },
+      ],
       frames: [
         { say: 'We need to constrain the semantics the theorems cover to a set where it is possible to prove the connection between the model and the step interpreter.\nNote: this is a subset of the specifications that can be written, and, because of the halting problem, we cannot generically know whether a specification is in it.' },
-        {},
-        {},
-        { say: 'A contradictory theory has no model and entails everything, so Γ_c no longer describes what running the definition does.' },
-        { say: '[Lesson 5](/lean/statements) reads both conditions in full.' },
+        { text: { k: okFull }, notes: [note('k', 1, 'Lean computes it: true or false', 'coreOK')] },
+        { text: { h: fnBadCases }, hl: { h: [5, 6] }, notes: [note('h', 5, 'both apply at zero')] },
+        { text: { h: fnBadEqs }, hl: { h: [9] }, notes: [note('h', 9, 'contradiction', 'f(0) = 1 and f(0) = 2')], say: 'A contradictory theory has no model and entails everything, so Γ_c no longer describes what running the definition does.' },
+        { text: { h: fnFull }, notes: [note('h', 1, 'needs a proof, like termination', 'FnHyp')], say: '[Lesson 5](/lean/statements) reads both conditions in full.' },
       ],
     },
     {
