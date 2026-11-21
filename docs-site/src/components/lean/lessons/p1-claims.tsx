@@ -229,7 +229,7 @@ export const claims1: Lesson = {
       title: 'Two conditions',
       visual: conditions,
       frames: [
-        { say: 'We need to constrain the semantics the theorems cover to a set where it is possible to prove the connection between the model and the step interpreter.' },
+        { say: 'We need to constrain the semantics the theorems cover to a set where it is possible to prove the connection between the model and the step interpreter. (It is a subset of the specifications that can be written, and, because of the halting problem, whether a given one is in it cannot always be checked automatically.)' },
         { say: 'The first, `coreOK`, checks that `c` is well formed, much like a type checker: for example, that every rule respects the sorts, and that no two symbols share a name. Lean computes it.' },
         { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Suppose a function `f` had two cases, `f(x) = 1` and `f(z) = 2`, both applying at `z`.' },
         { say: 'Then Γ_c would say `1 = 2`: it would be contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
