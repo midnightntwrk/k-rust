@@ -38,9 +38,15 @@ Usage (from kcore-spec):
       fixture printing `CondDecided open` that no entry's `owed_state` keys; and on an entry none
       of whose states is proved where no state ends `; no fixture of this shape has it proved:
       REASON` (rows-header.toml: why no fixture of the entry's shape has the fact proved), or where
-      one does beside a proved state. Prints the entries by their best fixture (proved, else open, else false)
+      one does beside a proved state. Prints the entries with an owed fact by their best fixture
+      (proved, else open, else false), in K-coverage.md's groups (coverage.py's owed_mark: a
+      refuted state, a form (r) table's owed_refuted and a match_refuted table are false states),
+      and the same groups of the entries of status supported, whose group proved is C2's headline
+      count and whose groups open and false are counted apart
       Then, where an entry carries `match_refuted` (rows-header.toml), one line naming those entries
       and their fixtures (an owed MatchIndependent refuted on a text whose reading has a model)
+      Then the entries without a status: exit 1 (--report or not) on one that NO_STATUS does not pin
+      by name, and on a pin whose entry is gone or carries a status
   python3 -I test/constructs/rest.py --self-test
       the check on entries and fixtures written to a scratch directory, each accepted or refused
       as expected
@@ -114,7 +120,9 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
                    reads the fixture's text (reads_own_text); no other field; and the entry has no
                    form (r) table of that fixture other than of kind "sentence against the
                    reading". provenance.sh checks the statements; check prints the records on a
-                   line of their own, and the entries stay in the headline count
+                   line of their own, and the entries stay on the c2-evidence line (the entries
+                   with a status that `check` counts; not C2's headline count, which holds the
+                   supported entries of the owed-state group proved only)
       removed      on an entry with `removed` (the sentences an option removes from a reference
                    text; any status): the fixture's `differs_from` names the reference, and of the
                    texts f2-examples/REFERENCE.kompile.kore and f2-examples/FIXTURE.kompile.kore,
@@ -165,7 +173,7 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
       of kind "in a model" naming the sentence or declaration, rows-header.toml item 7), beside the
       class's theorems; or, on a module row, "no direction in a model: MODULE; every ... row of
       MODULE (n) is ..." (every member of no direction with a theorem in a model)
-  supported (tied under a domain premise) (left out of the headline count: an entry of a supported
+  supported (tied under a domain premise) (counted apart on the c2-evidence line: an entry of a supported
   form above, E6's aside, with `tie_premise`, rows-header.toml): its form's items, and
       tie premise  each table of `tie_premise` has non-empty `sentences`, `premise`, a boolean
                    `in_gamma`, `ground`, `theorem`, `consistent`, `converse` or `at_values`, and
@@ -175,7 +183,7 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
                    with that premise (tiegen --hand rules, a premise form). On a supported entry
                    without the field, a sentence `sentence` locates that such a file lists in
                    `underPremise` is missing its table. provenance.sh checks the statements
-  supported E6 (tied under a named hypothesis) (left out of the headline count: an E6 entry of form
+  supported E6 (tied under a named hypothesis) (counted apart on the c2-evidence line: an E6 entry of form
   supported E6 with `tie_hypothesis`, rows-header.toml; its sentences tied, for every H, in every
   model of each sentence with definedness at which a named condition on the interpretation holds,
   a condition no sentence of the text states): tie, theorems as for supported E6, and
@@ -186,7 +194,7 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
                    hypothesis; `satisfiable` may instead be a stated limit (a text ending in
                    "(stated limit)": no model of Γ meeting the hypothesis is shown), whose full
                    theorem names are so checked, one of them naming the hypothesis
-  supported (no model) (left out of the headline count: Γ of every text holding the sentence has
+  supported (no model) (counted apart on the c2-evidence line: Γ of every text holding the sentence has
   no model, so an entailment there is vacuous)
       "no model: MODULE; ..." with an item "...; no model)" (the no-model theorem of a form (r)
       table) and an item stating that Γ's item of it is its translation; or, on a module row, "no
@@ -279,7 +287,9 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
       declarations `declarations`, the two declarations that read the pair's modifiers
   pending-fixture, not-handled
       none: such an entry always fails (DONE-0 C2: not a status at T_DONE)
-An entry with no `status` (a nested table that only records a shape) is not checked.
+An entry with no `status` is not checked against a form: the one entry of NO_STATUS below, pinned by
+its row and case (the E4 `<modules>` case of a definition of no module, RefusalReason.noModule).
+`check` fails on any other entry without a status and on a pin whose entry is gone or has one.
 """
 import collections, os, re, shutil, sys, tempfile, tomllib
 
@@ -305,6 +315,15 @@ STATUSES = ["supported", "parameter", "inert", "erased", "refused", "independent
 # the check does not fail on it while it misses exactly these items, and fails on a pin whose entry
 # is gone, has its evidence, or misses something else. No status is given or accepted by a pin.
 C2_PINNED = []
+# The entries that carry no `status`, pinned by name: (list, row key, `case` text, why). Every other
+# entry, row or nested table, must carry one; `check` fails on an entry without a status that is not
+# pinned, and on a pin whose entry is gone or has a status (`no_status`).
+NO_STATUS = [
+    ("E4", "grammar:<modules>::=<[module]-sep-by-1-[whitespace]>", "a definition of no module",
+     "RefusalReason.noModule: no KORE text is a definition of no module (<modules> is sep-by-1), so no"
+     " account prints the reason and none of the five statuses is true of a text (ruling"
+     " ROWS.refused-nomodule-comm, the entry's note; closed.py UNREACHED)"),
+]
 
 
 # ------------------------------------------------------------------------------------- the entries
@@ -382,7 +401,7 @@ E6_GROUPS = (E6_ND, E6_NM, E6_REF)
 # the text states (rows-header.toml, field tie_premise).
 PREMISE_FORM = "supported (tied under a domain premise)"
 SUPPORTED_TIED = ("supported", "supported E4/E5", "supported function of the text")
-# Left out of the headline count: Γ of the text has no model (decision-e6-uncovered section 3); the
+# Counted apart on the c2-evidence line: Γ of the text has no model (decision-e6-uncovered section 3); the
 # sentences are tied under a premise, or under a hypothesis on the interpretation, not by the text alone.
 # A supported E6 entry with a `tie_hypothesis` table: its sentences tied, for every H, in every model of
 # each sentence (with definedness) at which a named condition on the interpretation holds, one that
@@ -1163,13 +1182,47 @@ def match_refuted_items(fx, e, f, have, miss):
         have.append(f"owed match independence refuted, the reading has a model: {x} ({th}; {cs}, {fl})")
 
 
+def no_status(t, pins=None):
+    """(held, failures) over the entries without a `status`: held, those NO_STATUS pins (with why);
+    failures, each entry without a status that no pin names, and each pin whose entry is gone or
+    carries a status."""
+    pins = NO_STATUS if pins is None else pins
+    held, bad, seen = [], [], set()
+    for l, key, where, e, _ in entries(t):
+        if e.get("status") is not None:
+            continue
+        pin = next((i for i, (pl, pk, pc, _) in enumerate(pins)
+                    if (pl, pk) == (l, key) and e is not t[l][key] and e.get("case") == pc), None)
+        if pin is None:
+            bad.append(f"{where}: no `status` (only the entries of NO_STATUS may lack one)")
+        else:
+            seen.add(pin); held.append((where, pins[pin][3]))
+    bad += [f"stale NO_STATUS pin: {pl} {pk!r} case {pc!r} is gone or carries a status"
+            for i, (pl, pk, pc, _) in enumerate(pins) if i not in seen]
+    return held, bad
+
+
+def print_no_status(t):
+    """The entries without a status (no_status); returns the exit code."""
+    held, bad = no_status(t)
+    print(f"no-status: {len(held)} entries without a status, pinned by name; {len(bad)} failing")
+    for where, why in held:
+        print(f"    {where}: {why}")
+    for b in bad:
+        print(f"    FAILS: {b}")
+    return 1 if bad else 0
+
+
 def print_match_refuted(t):
     """The entries recording an owed MatchIndependent refuted on a text with a model, on a line of
-    their own (nothing where none does); they stay in the headline count."""
+    their own (nothing where none does); they stay on the c2-evidence line. A match_refuted fact is
+    false, so C2's headline count holds such an entry only where another owed fact of it is proved
+    (its owed-state group, print_owed_state)."""
     rs = [(where, d.get("fixture")) for _, _, where, e, _ in entries(t) for d in (match_refuted_tables(e) or [])]
     if rs:
         print(f"match-refuted: {len({w for w, _ in rs})} entries record an owed MatchIndependent refuted on a text"
-              f" whose reading has a model (owed fact false; in the headline count), {len(rs)} tables: "
+              f" whose reading has a model (owed fact false; on the c2-evidence line, and in C2's headline count"
+              f" only where the entry's owed-state group is proved), {len(rs)} tables: "
               + "; ".join(f"{w} ({x})" for w, x in rs))
 
 
@@ -1841,6 +1894,7 @@ def main(argv):
     rc = print_reader_owed(t, gate) or rc
     rc = print_owed_state(t, fx) or rc
     print_match_refuted(t)
+    rc = print_no_status(t) or rc
     return rc
 
 
@@ -2216,12 +2270,18 @@ def print_owed_state(t, fx):
     print(f"owed-state: {len({r[0] for r in rs if r[2]})} entries name the state of an owed fact"
           f" at {len({r[1] for r in rs if r[2]})} fixtures: "
           + ", ".join(f"{k} {states[k]}" for k in ("proved", "refuted", "open")) + f"; {len(bad)} failing")
-    best = {}
-    for where, _, word, _ in rs:
-        if word:
-            best[where] = min(best.get(where, 2), {"proved": 0, "open": 1}.get(word, 2))
-    groups = collections.Counter(best.values())
-    print(f"owed-state: entries by their best fixture: proved {groups[0]}, open {groups[1]}, false {groups[2]}")
+    # The groups of K-coverage.md, by coverage.py's own rule (owed_mark): an entry's owed facts are its
+    # owed_state's states (refuted is false), the owed_refuted of its form (r) tables and its
+    # match_refuted tables (both false); its group is its best fixture's state, proved, else open,
+    # else false. C2's headline count of supported entries holds the group proved only.
+    import coverage
+    marks = [(e.get("status"), coverage.owed_mark(e)) for _, _, _, e, _ in entries(t)]
+    marks = [(s, m) for s, m in marks if m]
+    g = collections.Counter(m for _, m in marks)
+    gs = collections.Counter(m for s, m in marks if s == "supported")
+    print(f"owed-state: {len(marks)} entries with an owed fact, by their best fixture: proved {g['proved']},"
+          f" open {g['open']}, false {g['false']}; of status supported {sum(gs.values())}: proved"
+          f" {gs['proved']} (in C2's headline count), open {gs['open']} and false {gs['false']} (counted apart)")
     for where, x, word, why in rs:
         if why or word != "proved":
             print(f"    {where}: {x or ''} {word or ''}".rstrip() + (f"; FAILS: {why}" if why else ""))
@@ -3028,10 +3088,20 @@ def self_test():
             got = [why for _, _, _, why in owed_state({"E2": rows}, ofix) if why]
             if len(got) != len(want) or not all(any(w in g for g in got) for w in want):
                 bad.append(f"owed_state case {i}: failures {got}, expected {want}")
+        # entries without a status: the pinned one held, another one failing, a stale pin failing
+        nsp = [("E4", "R", "c0", "why")]
+        for i, (rows, nh, nb) in enumerate([
+                ({"R": {"status": "supported", "cases": [{"case": "c0"}]}}, 1, 0),
+                ({"R": {"status": "supported", "cases": [{"case": "c0"}, {"case": "c1"}]}}, 1, 1),
+                ({"R": {"case": "c0"}}, 0, 2),
+                ({"R": {"status": "supported", "cases": [{"case": "c0", "status": "refused"}]}}, 0, 1)]):
+            h, b_ = no_status({"E4": rows}, nsp)
+            if (len(h), len(b_)) != (nh, nb):
+                bad.append(f"no_status case {i}: held {len(h)}, failing {b_}, expected {nh} held and {nb} failing")
         for b in bad:
             print(f"rest self-test: FAILS: {b}")
         print(f"rest self-test: {len(cases)} entries, {len(ncases)} nested in a hook: row, the core predicate and"
-              f" {len(ocases)} owed_state tables, {len(mrcases) + 2} match_refuted cases,"
+              f" {len(ocases)} owed_state tables, {len(mrcases) + 2} match_refuted cases, 4 no-status cases,"
               f" {len(bad)} failing")
         return 1 if bad else 0
     finally:
