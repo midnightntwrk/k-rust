@@ -530,8 +530,9 @@ pub struct Outcome {
     /// The request's own evidence, judged as any run of the side is (`Runtime::judge_with`):
     /// its sides, ends, exclusions and observation, and on a pair's mutant evidence the ends
     /// judged under the other definition (`judge_across`). Present only where the request went
-    /// on past the run's first decided difference (a mark), whose evidence the run's own is;
-    /// `None` where the run's own evidence is the request's.
+    /// on past the run's first decided difference (a mark that kills), whose evidence the run's
+    /// own is; `None` where the run's own evidence is the request's (no mark, or none that kills:
+    /// A2).
     pub evidence: Option<TestEvidence>,
     /// The request's one-sided terminals (`RunCache::one_sided`) where `evidence` is present,
     /// before the pair judged them.
@@ -4562,6 +4563,33 @@ fn complete_outcome(
     mutant.notes.outcome = Some(outcome);
 }
 
+/// Whether a mutant's request `executed`, judged into `evidence` ([`Runtime::judge_with`]), ended
+/// at a difference on a channel of its stop set at a point (its extent [`Extent::Cut`]) that its
+/// facts do not decide: the leaf its probe's answer made there is not settled, though the run
+/// gave sides (Foldiboy round 3, A2). Such a difference ends no request. A request that did not
+/// complete (a failure, the clock) is not made again, and neither is one excluded up to the
+/// point: the facts and leaves an exclusion reads only grow along the run, so every later
+/// judgement of it is excluded too.
+fn ended_undecided(executed: &Executed, evidence: &TestEvidence) -> bool {
+    if !matches!(&executed.execution, Ok(execution) if !execution.timed_out()) {
+        return false;
+    }
+    let request = evidence
+        .notes
+        .outcome
+        .as_deref()
+        .and_then(|outcome| outcome.evidence.as_ref())
+        .unwrap_or(evidence);
+    match &request.notes.observation {
+        Some(Observation::Compared(comparison)) => {
+            comparison.extent() == Extent::Cut
+                && matches!(request.run, SideRun::Sides { .. })
+                && !comparison.leaf.is_some_and(LeafFacts::settled)
+        }
+        _ => false,
+    }
+}
+
 /// The classifier-independent part of one run ([`Runtime::execute`]): the adapter's execution,
 /// the side a pattern slot gets when stepping failed, and the run cache.
 struct Executed {
@@ -5341,8 +5369,19 @@ impl Runtime {
         against: Option<&BaselineRecord>,
     ) -> (TestEvidence, Executed) {
         let started = Instant::now();
-        let mut executed = self.execute_against(campaign, test, bounds, against);
-        let (evidence, one_sided) = self.judge_with(campaign, test, &executed, None);
+        let mut executed = self.execute_against(campaign, test, bounds, against, 0);
+        let (mut evidence, mut one_sided) = self.judge_with(campaign, test, &executed, None);
+        // A difference on a channel of the stop set ends the request only where it is decided
+        // (Foldiboy round 3, A2): where the request ended at one its facts do not decide, it is
+        // made again, latching that difference and the ones before it of the set, and so on. The
+        // request is a function of the test and the probe's answers up to each point, so each
+        // request repeats the previous one up to its end and goes on past it.
+        let mut latches = 0;
+        while against.is_some() && ended_undecided(&executed, &evidence) {
+            latches += 1;
+            executed = self.execute_against(campaign, test, bounds, against, latches);
+            (evidence, one_sided) = self.judge_with(campaign, test, &executed, None);
+        }
         executed.cache.one_sided = one_sided;
         // Recording only (flow F-13): read from the execution the run already has.
         executed.cache.recording = Some(RunRecording {
@@ -5373,19 +5412,22 @@ impl Runtime {
         test: &TestCase,
         max_work: Option<u64>,
     ) -> Executed {
-        self.execute_against(campaign, test, RunBounds::work(max_work), None)
+        self.execute_against(campaign, test, RunBounds::work(max_work), None, 0)
     }
 
     /// [`Runtime::execute`], with the side's observation probe on a result run under an
     /// observation declaration: recording the run's channels, or comparing them with the
     /// baseline's record `against` on a mutant's run ([`crate::observation`]). A mutant's run
-    /// without a record to compare with (its baseline's run gave none) carries no probe.
+    /// without a record to compare with (its baseline's run gave none) carries no probe. The
+    /// probe latches the request's first `ending_latches` differences on a channel of its stop
+    /// set instead of ending at them (`ObservationProbe::with_ending_latches`, A2).
     fn execute_against(
         &mut self,
         campaign: &Campaign<'_>,
         test: &TestCase,
         bounds: RunBounds,
         against: Option<&BaselineRecord>,
+        ending_latches: usize,
     ) -> Executed {
         stage_log::note(campaign, stage_log::Stage::Execute);
         let mut cache = RunCache {
@@ -5479,7 +5521,8 @@ impl Runtime {
                             against,
                             evaluation.within(),
                         )
-                        .with_stops(stops);
+                        .with_stops(stops)
+                        .with_ending_latches(ending_latches);
                         match capture {
                             Some(channels) => probe.with_values(channels),
                             None => probe,
@@ -5834,7 +5877,16 @@ impl Runtime {
             return (request, terminals);
         };
         let mut marks = marks;
-        if marks.is_empty() {
+        let contradicted_later = marks.iter().any(|mark| mark.contradicted_later);
+        // The run's first decided difference is its first mark that kills (A2: a mark that does
+        // not kill ended nothing).
+        let killing = match &request.notes.observation {
+            Some(Observation::Compared(comparison)) => comparison.first_kill(),
+            _ => None,
+        };
+        let Some(killing) = killing else {
+            // No decided difference: the run is judged as far as the request went, its own
+            // evidence the request's.
             let mut request = request;
             request.notes.outcome = Some(Box::new(Outcome {
                 extent,
@@ -5843,16 +5895,15 @@ impl Runtime {
                 outcomes: Vec::new(),
                 diverged: false,
                 channels: Vec::new(),
-                contradicted_later: false,
+                contradicted_later,
             }));
             return (request, terminals);
-        }
-        let contradicted_later = marks.iter().any(|mark| mark.contradicted_later);
-        let first = marks.swap_remove(0);
-        // The run's first decided difference is its first mark: the request without a stop set
-        // ends there, and the run is judged there, on that request's execution (the mark's)
-        // with the facts known at the point (`crate::observation`, "Stop sets and latches").
-        // What the request met past the point goes into the outcome record.
+        };
+        let first = marks.swap_remove(killing);
+        // The request without a stop set ends at the run's first decided difference, and the run
+        // is judged there, on that request's execution (the mark's) with the facts known at the
+        // point (`crate::observation`, "Stop sets and latches"). What the request met past the
+        // point goes into the outcome record.
         let mut own = first.evidence;
         own.notes.observation.clone_from(&request.notes.observation);
         // The census of the session's recording is the request's, whose leaves are not the

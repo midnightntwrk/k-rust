@@ -251,7 +251,20 @@
 //! of the point, the leaf a `Differs` answer would have made there, with the run's facts as they
 //! stood at the point. Each such channel keeps its difference and the mark, and goes on being
 //! compared and counted; a later difference on it decides nothing new. A difference on a channel
-//! of the set ends the request as without a set. A return of the path ends it for every set (the
+//! of the set ends the request as without a set, where its facts decide it.
+//!
+//! An undecided difference ends no request (Foldiboy round 3, A2): a difference at a point whose
+//! leaf is not settled closes only that channel's comparison from there on, while the other
+//! channels and the end slots still carry facts, so stopping there would make a judgement depend
+//! on how far the request happened to go. Whether a point's facts decide it is known only once
+//! the request is judged, so a mutant's request that ended at such a difference (and gave sides:
+//! an exclusion up to the point excludes every later judgement too, its facts only growing) is
+//! made again, latching that difference and the earlier ones of its set
+//! (`ObservationProbe::with_ending_latches`; a request without a set is then made as one whose
+//! set has every channel); each request repeats the previous one up to its end, k-rust's run
+//! being a function of the request and the probe's answers. A request therefore ends only at a
+//! decided difference on a channel of its set, at its paths' ends, at a return, or at a bound or
+//! the clock. A return of the path ends it for every set (the
 //! path repeats its steps forever, and no channel changes on a later pass), so nothing is latched
 //! there: every channel is closed by the return and keeps its new difference at the request's
 //! leaf.
@@ -273,8 +286,11 @@
 //! adapts as that request's execution (`AdaptedMark::execution`). A kill at a mark is judged on
 //! that execution exactly as a kill at the leaf of a `Differs` request is, by the same code.
 //!
-//! The run's own slots are judged at its first mark, on that request's execution, as the request
-//! without a set is: their verdict, killer and reason do not depend on the set. What the request
+//! The run's own slots are judged at its first mark that kills (`Comparison::first_kill`), on that
+//! request's execution, as the request without a set is: their verdict, killer and reason do not
+//! depend on the set. Where no mark kills they are judged as far as the request went, its end
+//! slots included, and a channel whose first difference is at a mark that does not kill is
+//! `unknown` for it. What the request
 //! found past the mark (its ends, end slots and channels) goes only into the outcome record a
 //! reader judges narrower observations on ([`crate::Outcome`]): each channel judged alone, a
 //! latched channel on its own mark's facts (`judge_channels`), and the end slots and channel
@@ -367,7 +383,8 @@ use k_rust::definition::configuration::CellMultiplicity;
 /// point is, whatever other channels its stop set lets it go on past; and under a stop set the
 /// probe also latches where a mutant's one path first holds more elements on a channel than the
 /// baseline's closed channel (`ChannelTrace::passed`), where the mutant's count is decided to
-/// differ.
+/// differ; an undecided difference ends no request (A2: the run is judged at its first mark that
+/// kills, else as far as its request went), and a return closes a count only where it is proven.
 pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v6";
 
 /// The domain of a prefix's chain ([`ChannelSets`]).
@@ -1891,11 +1908,20 @@ impl Comparison {
             && self.leaf.is_some_and(LeafFacts::settled)
     }
 
-    /// [`Self::cycle_proven`], as the run's own slots read it: only where the probe latched
-    /// nothing. With a mark, the run is judged at its first decided difference, before the
-    /// request went on to any return (module documentation, "Stop sets and latches").
+    /// [`Self::cycle_proven`], as the run's own slots read it: only where no mark kills. With a
+    /// mark that kills, the run is judged at its first decided difference, before the request
+    /// went on to any return (module documentation, "Stop sets and latches").
     pub(crate) fn diverged(&self) -> bool {
-        self.marks.is_empty() && self.cycle_proven()
+        self.first_kill().is_none() && self.cycle_proven()
+    }
+
+    /// The request's first mark of a first difference that kills (its leaf settled, the run
+    /// having given sides up to it): the run's own decision point where it has one (Foldiboy
+    /// round 3, A2). A mark only a count's pass made ([`Trace::pass_marks`]) is no channel's
+    /// first difference, so it is not the slot's.
+    pub(crate) fn first_kill(&self) -> Option<usize> {
+        (0..self.marks.len())
+            .find(|mark| self.marks[*mark].kills() && !self.trace.pass_marks.contains(mark))
     }
 
     /// How far the request went: [`Extent::Cut`] where an answer of its probe ended it at a
@@ -2224,6 +2250,10 @@ pub(crate) struct Trace {
     /// there where it is the first difference of its path. Kept apart from the paths' traces,
     /// which a path that vanishes or merges after its mark takes with it.
     latched: Vec<(usize, Latched, Option<Box<Element>>)>,
+    /// The marks of [`Self::latched`] made where a channel's count passed the baseline's and no
+    /// channel differed for the first time ([`ChannelTrace::passed`]): marks of a count, not of a
+    /// first difference.
+    pass_marks: BTreeSet<usize>,
 }
 
 /// The probe of one result run: records the baseline's channels, or compares a mutant's with the
@@ -2270,6 +2300,12 @@ pub(crate) struct ObservationProbe<'a> {
     latches: usize,
     /// Each mark made so far ([`Trace::latched`]).
     latched: Vec<(usize, Latched, Option<Box<Element>>)>,
+    /// The marks made where only a count passed ([`Trace::pass_marks`]).
+    pass_marks: BTreeSet<usize>,
+    /// How many of the request's differences on a channel of its stop set it latches instead of
+    /// ending at ([`Self::with_ending_latches`]), and how many it has latched so far.
+    ending_latches: usize,
+    ending_latched: usize,
 }
 
 static NO_SOLVER: NoSolver = NoSolver;
@@ -2333,6 +2369,9 @@ impl<'a> ObservationProbe<'a> {
             stops: None,
             latches: 0,
             latched: Vec::new(),
+            pass_marks: BTreeSet::new(),
+            ending_latches: 0,
+            ending_latched: 0,
         }
     }
 
@@ -2342,6 +2381,23 @@ impl<'a> ObservationProbe<'a> {
     /// [`Self::new`]'s.
     pub(crate) fn with_stops(mut self, stops: Option<Vec<bool>>) -> Self {
         self.stops = stops.filter(|_| self.against.is_some());
+        self
+    }
+
+    /// The probe of a mutant's request that latches its first `latches` differences on a channel
+    /// of its stop set instead of ending at them (Foldiboy round 3, A2; module documentation,
+    /// "Stop sets and latches"): each was found, in an earlier request of the same test, at a
+    /// point whose facts do not decide it, and an undecided difference ends no request. A request
+    /// without a set is then read as one whose set has every channel, which reads every channel at
+    /// a point and closes every channel at a return: both differ from the request without a set
+    /// only past its first difference, which this request goes on past. `0` keeps the probe as it
+    /// is.
+    pub(crate) fn with_ending_latches(mut self, latches: usize) -> Self {
+        if latches > 0 && self.against.is_some() {
+            self.ending_latches = latches;
+            self.stops
+                .get_or_insert_with(|| vec![true; self.resolved.channels.len()]);
+        }
         self
     }
 
@@ -2566,6 +2622,7 @@ impl<'a> ObservationProbe<'a> {
     /// run left unexplored open there.
     pub(crate) fn finish(mut self) -> Trace {
         let latched = std::mem::take(&mut self.latched);
+        let pass_marks = std::mem::take(&mut self.pass_marks);
         if !self.several {
             // One path, possibly renamed: the trace of the path that ended, or is still live,
             // or else the one the run left with no path on.
@@ -2577,6 +2634,7 @@ impl<'a> ObservationProbe<'a> {
                 .or(self.vanished)
                 .unwrap_or_default();
             trace.latched = latched;
+            trace.pass_marks = pass_marks;
             return trace;
         }
         let mut paths = std::mem::take(&mut self.ended);
@@ -2629,6 +2687,7 @@ impl<'a> ObservationProbe<'a> {
             refusal,
             paths: Some(Box::new(Paths { paths })),
             latched,
+            pass_marks,
             ..Trace::default()
         }
     }
@@ -2961,7 +3020,13 @@ impl<'a> ObservationProbe<'a> {
             .collect::<Vec<_>>();
         if let Some(&(first, index)) = differing.first() {
             let by_sets = self.by_sets();
-            let latch = !differing.iter().any(|(channel, _)| self.stops_at(*channel));
+            // A difference of the set ends the request, but for the first ones an earlier request
+            // of the test found undecided there (A2), which are latched.
+            let ending = differing.iter().any(|(channel, _)| self.stops_at(*channel));
+            let latch = !ending || self.ending_latched < self.ending_latches;
+            if ending && latch {
+                self.ending_latched += 1;
+            }
             let mark = latch.then_some(self.latches);
             let latched = |index: usize| Latched {
                 index,
@@ -3010,6 +3075,7 @@ impl<'a> ObservationProbe<'a> {
                 self.trace.channels[*channel].passed = Some(passed);
             }
             self.latched.push((first, passed, None));
+            self.pass_marks.insert(self.latches);
             self.latches += 1;
             return ProbeDecision::Latch(format!(
                 "the channel `{}` holds more than the baseline's {baseline} element(s)",
@@ -3821,29 +3887,77 @@ pub(crate) fn judge(
     sides: Option<&[OracleSide]>,
     undefined: bool,
 ) -> ObservationVerdict {
-    // A mark is the first decided difference of the run: the request without a stop set ends
-    // at it, and the run is judged there, on the facts of the mark (module documentation, "Stop
-    // sets and latches").
-    if let Some(first) = comparison.marks.first() {
-        return match latched_at(&comparison.trace, 0) {
+    // The run's first mark that kills is its first decided difference: the request without a
+    // stop set ends there, and the run is judged there, on the facts of the mark (module
+    // documentation, "Stop sets and latches"). A difference at a mark that does not kill ended
+    // nothing (A2): the run is judged as far as the request went, and the channel it is on is
+    // not decided there.
+    if let Some(mark) = comparison.first_kill() {
+        return match latched_at(&comparison.trace, mark) {
             Some((channel, latched, element)) => point_verdict(
                 &baseline.channels[channel].name,
                 latched.index,
                 latched.by_sets,
                 element,
-                first.kills(),
+                true,
                 None,
             ),
             None => ObservationVerdict {
                 outcome: OracleOutcome::Unknown,
                 position: None,
                 horizon: BTreeMap::new(),
-                cause: Some("the run's first mark is on no channel of its trace".to_owned()),
+                cause: Some("the run's mark is on no channel of its trace".to_owned()),
                 element: None,
                 cycle: None,
             },
         };
     }
+    let mut verdict = judge_past_marks(baseline, comparison, sides, undefined);
+    // A channel whose first difference was latched at a mark that does not kill agrees with
+    // nothing: what it holds past that point is not compared. Short of a decided difference
+    // later on, the slot is unknown for that first difference.
+    if verdict.outcome != OracleOutcome::Distinguish
+        && let Some(cause) = undecided_latch(baseline, comparison)
+    {
+        verdict = ObservationVerdict {
+            outcome: OracleOutcome::Unknown,
+            position: None,
+            horizon: BTreeMap::new(),
+            cause: Some(cause),
+            element: None,
+            cycle: verdict.cycle,
+        };
+    }
+    verdict
+}
+
+/// The first channel (by mark, then declaration order) whose first difference was latched at a
+/// mark that does not kill, with why it is not decided; `None` where there is none.
+fn undecided_latch(baseline: &BaselineRecord, comparison: &Comparison) -> Option<String> {
+    let traces: Vec<&Trace> = match &comparison.trace.paths {
+        None => vec![comparison.trace.as_ref()],
+        Some(paths) => paths.paths.iter().map(|(path, _)| path).collect(),
+    };
+    traces
+        .iter()
+        .flat_map(|trace| trace.channels.iter().enumerate())
+        .filter_map(|(channel, trace)| Some((trace.differs?.mark?, channel, trace.differs?.index)))
+        .min()
+        .map(|(_, channel, index)| {
+            format!(
+                "the channel `{}` differs at {index} in a state that is not decided",
+                baseline.channels[channel].name
+            )
+        })
+}
+
+/// [`judge`] where no mark kills.
+fn judge_past_marks(
+    baseline: &BaselineRecord,
+    comparison: &Comparison,
+    sides: Option<&[OracleSide]>,
+    undefined: bool,
+) -> ObservationVerdict {
     if baseline.paths.is_some() || comparison.trace.paths.is_some() {
         return judge_sets(baseline, comparison, sides, undefined);
     }
@@ -4383,6 +4497,7 @@ pub(crate) fn judge_channels(
             cycled: trace.cycled,
             paths: None,
             latched: Vec::new(),
+            pass_marks: BTreeSet::new(),
         }
     };
     let leaf_decided = comparison.leaf.is_some_and(LeafFacts::settled) && sides.is_some();
@@ -4454,11 +4569,9 @@ pub(crate) fn judge_channels(
             ChannelOutcome {
                 name,
                 verdict,
-                count: comparison
-                    .trace
-                    .paths
-                    .is_none()
-                    .then(|| channel_count(&comparison.trace, channel, sides, undefined)),
+                count: comparison.trace.paths.is_none().then(|| {
+                    channel_count(&comparison.trace, channel, sides, undefined, leaf_decided)
+                }),
                 difference: first.map(|latched| ChannelDifference {
                     index: latched.index,
                     at_end: latched.at_end,
@@ -4487,18 +4600,22 @@ pub(crate) fn judge_channels(
 }
 
 /// The number of elements the channel `channel` of a request of one path, `trace`, holds, and how
-/// it closed ([`ChannelOutcome::count`]): by a return, or where the path ended at a determined
-/// end ([`judge`]'s closure: every state side a value or a crash), by END, or by UNDEF where
-/// every complete path is an undefined step (`undefined`).
+/// it closed ([`ChannelOutcome::count`]): by a return proven at a settled leaf with sides
+/// (`settled`, as [`Comparison::cycle_proven`] and [`judge`] require of a return: Foldiboy round
+/// 3, A2), or where the path ended at a determined end ([`judge`]'s closure: every state side a
+/// value or a crash), by END, or by UNDEF where every complete path is an undefined step
+/// (`undefined`). A return at a leaf that is not settled proves no divergence, so its silent
+/// channels are not closed.
 fn channel_count(
     trace: &Trace,
     channel: usize,
     sides: Option<&[OracleSide]>,
     undefined: bool,
+    settled: bool,
 ) -> (usize, Option<Closure>) {
     let kept = &trace.channels[channel];
     let closed = if kept.silent {
-        Some(Closure::Cycle)
+        settled.then_some(Closure::Cycle)
     } else if kept.open.is_some()
         || kept.reached
         || trace.answer.is_some()
@@ -4636,6 +4753,7 @@ mod tests {
             cycled: None,
             paths: None,
             latched: Vec::new(),
+            pass_marks: BTreeSet::new(),
         }
     }
 
@@ -4670,6 +4788,104 @@ mod tests {
             at_end,
             outside: None,
         })
+    }
+
+    /// Foldiboy round 3, A2: a mark that does not kill ended nothing. With two channels, `a`
+    /// differs first at mark 0, whose leaf is not settled, and `b` at mark 1:
+    /// - where mark 1 kills, the slot is decided there, at `b` (the run's first decided
+    ///   difference), and the run is no proven divergence;
+    /// - where it does not, the slot is judged as far as the request went: both channels closed
+    ///   alike at the path's end would agree, but `a`'s first difference is not decided, so the
+    ///   slot is `unknown` for it, and a return there is the run's own (`diverged`);
+    /// - a mark only a count's pass made is no first difference: it does not decide the slot.
+    ///
+    /// Q3: a channel silent at a return is closed by the cycle only where the return is proven
+    /// (its leaf settled, with sides).
+    #[test]
+    fn a_mark_that_does_not_kill_ends_nothing() {
+        let unsettled = Marked {
+            facts: Some(LeafFacts {
+                real: false,
+                clean: true,
+            }),
+            sides: true,
+        };
+        let killing = Marked {
+            facts: Some(SETTLED),
+            sides: true,
+        };
+        let record = baseline(
+            vec![
+                channel("a", &[1], ChannelEnd::Closed(Closure::End)),
+                channel("b", &[1], ChannelEnd::Closed(Closure::End)),
+            ],
+            false,
+        );
+        let latched = |index, mark| Latched {
+            index,
+            at_end: false,
+            mark: Some(mark),
+            by_sets: false,
+        };
+        let mut a = emitted(&[2], false);
+        a.differs = Some(latched(0, 0));
+        let mut b = emitted(&[3], false);
+        b.differs = Some(latched(0, 1));
+        let mut ended = trace(vec![a, b]);
+        ended.ended = true;
+        ended.latched = vec![(0, latched(0, 0), None), (1, latched(0, 1), None)];
+        let with = |marks: Vec<Marked>, trace: Trace| Comparison {
+            marks,
+            ..compared(trace, SETTLED)
+        };
+        let end = determined_end();
+        let decided = judge(
+            &record,
+            &with(vec![unsettled, killing], ended.clone()),
+            Some(&end),
+            false,
+        );
+        assert_eq!(decided.outcome, OracleOutcome::Distinguish, "{decided:?}");
+        assert_eq!(decided.position, position("b", 0, false));
+        let undecided = judge(
+            &record,
+            &with(vec![unsettled, unsettled], ended.clone()),
+            Some(&end),
+            false,
+        );
+        assert_eq!(undecided.outcome, OracleOutcome::Unknown, "{undecided:?}");
+        assert_eq!(
+            undecided.cause.as_deref(),
+            Some("the channel `a` differs at 0 in a state that is not decided")
+        );
+        // A pass-only mark 1 that kills is a count's, not the slot's.
+        let mut passing = ended.clone();
+        passing.pass_marks.insert(1);
+        let pass = with(vec![unsettled, killing], passing);
+        assert_eq!(pass.first_kill(), None);
+        assert_eq!(
+            judge(&record, &pass, Some(&end), false).outcome,
+            OracleOutcome::Unknown
+        );
+        // A proven return: the run's own when no mark kills, not when one does.
+        let mut returned = ended.clone();
+        returned.cycled = Some((1, 3));
+        assert!(with(vec![unsettled, unsettled], returned.clone()).diverged());
+        assert!(!with(vec![unsettled, killing], returned).diverged());
+        // Q3: a silent channel is closed by a cycle only at a proven return.
+        let mut silent = trace(vec![ChannelTrace {
+            silent: true,
+            ..emitted(&[1], false)
+        }]);
+        silent.cycled = Some((1, 3));
+        assert_eq!(
+            channel_count(&silent, 0, Some(&end), false, true),
+            (1, Some(Closure::Cycle))
+        );
+        assert_eq!(
+            channel_count(&silent, 0, Some(&end), false, false),
+            (1, None)
+        );
     }
 
     /// A log's channel is the concatenation of its items: two equal consecutive items are two

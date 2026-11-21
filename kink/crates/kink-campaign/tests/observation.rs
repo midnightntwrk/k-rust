@@ -1765,7 +1765,8 @@ mod several_paths {
     ///
     /// From 20 the baseline's lemma refutes the definedness of `f(20)`, so its one path is an
     /// undefined step at `build`, and its channel is closed by UNDEF with no element.
-    /// - The lemma is deleted: the definedness of `f(20)` is open, so the mutant's `build` splits
+    /// - The lemma is deleted (A2: the request goes on past that undecided difference, to no
+    ///   decision): the definedness of `f(20)` is open, so the mutant's `build` splits
     ///   into a successor under `⌈f(20)⌉` and an undefined step for the instances where it fails.
     ///   `clear` replaces `f(20)` by 0, so the successor's path holds a ground term of free
     ///   constructors and domain values from there on, and its finish reads 20 where the
@@ -1819,6 +1820,22 @@ mod several_paths {
                 Some("the channel `finished` differs at 0 in a state that is not decided"),
             );
             assert_eq!(open.mutants[0].report.status, MutantStatus::Unknown);
+            // A2: that undecided difference ends no request. The request is made again latching
+            // it and goes on, its marks killing none, to the run's end: its own evidence is that
+            // request's, which no difference at a point ended.
+            let notes = &open.mutants[0].evidence[0].notes;
+            let outcome = notes.outcome.as_deref().expect("an outcome record");
+            assert_eq!(
+                outcome.extent,
+                kink_campaign::Extent::Complete,
+                "{outcome:?}"
+            );
+            assert!(outcome.evidence.is_none(), "{outcome:?}");
+            assert_eq!(
+                outcome.channels[0].difference.and_then(|d| d.mark),
+                Some(0),
+                "{outcome:?}"
+            );
 
             let valued = run(
                 &discarding,
