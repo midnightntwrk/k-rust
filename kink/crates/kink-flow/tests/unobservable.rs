@@ -4046,6 +4046,141 @@ fn a_count_is_decided_where_it_passes_the_baselines_and_a_cut_past_the_first_dif
     );
 }
 
+/// A definition whose rule `mk` writes `pf(I)` into `<scratch>`, where `pf` is defined at 0 only.
+/// The baseline's `go(1)` emits 1 and ends at `val(1)`, never reaching `mk`.
+const UNDECIDED_DEFINITION: &str = r#"module PD-SYNTAX
+  imports INT-SYNTAX
+  syntax Prog ::= go(Int) [symbol(go)]
+                | mk(Int) [symbol(mk)]
+                | emit(Int) [symbol(emit)]
+                | "fin" [symbol(fin)]
+                | val(Int) [symbol(val)]
+  syntax Int ::= pf(Int) [function, symbol(pf)]
+endmodule
+
+module PD
+  imports PD-SYNTAX
+  imports INT
+  configuration <k> $PGM:Prog </k> <out> 0 </out> <scratch> 0 </scratch>
+  rule [pfeq]: pf(0) => 1
+  rule [go]: <k> go(I) => emit(I) ~> val(I) ... </k>
+  rule [emit]: <k> emit(I) => .K ... </k> <out> _ => I </out>
+  rule [mk]: <k> mk(I) => emit(I) ~> val(0) ... </k> <scratch> _ => pf(I) </scratch>
+endmodule
+"#;
+
+/// Foldiboy round 3, A2 (rule (ii)): an undecided difference ends no request. `go-mk` makes `go`
+/// run `mk(I +Int 1)`: its channel `emits` differs at its first element (2 against 1) in a state
+/// holding `pf(2)`, which is not shown to exist, so that difference is not decided. The request
+/// goes on past it in every flow, to the run's end. That end holds `pf(2)` too, no value kink
+/// compares, so nothing past the difference decides either, and every projection is `unknown`,
+/// the same way in a flow listing `default` alone, `default` with `em` (a trace projection
+/// reading only the channel) and `outem`, and those with `out` (an `end` projection reading no
+/// channel, so the program's stop set is empty).
+#[test]
+fn an_undecided_difference_ends_no_request() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-unobservable-{}", std::process::id()))
+        .join("undecided");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("pd.k"), UNDECIDED_DEFINITION).unwrap();
+    let manifest = |projections: &str| {
+        format!(
+            "[spec]\nentry = \"pd.k\"\nmain_module = \"PD\"\nsyntax_module = \"PD-SYNTAX\"\n\n\
+             [[observe.point]]\nname = \"emits\"\nafter = [\"PD.emit\"]\ncells = [\"out\"]\n\
+             stutter = \"count\"\n\n\
+             [[projection]]\nname = \"default\"\ncompare = [\"out\"]\n\
+             channels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"em\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"outem\"\ncompare = [\"out\"]\nchannels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+             [run]\nprojections = [{projections}]\n\n\
+             [[program]]\nid = \"go\"\ntext = \"go(1)\"\n"
+        )
+    };
+    let list = dir.join("MUTATIONS.toml");
+    fs::write(
+        &list,
+        "[[mutation]]\nid = \"go-mk\"\nmisunderstanding = \"go runs mk\"\n\n  \
+         [[mutation.edit]]\n  rule = \"go\"\n  find = \"emit(I) ~> val(I)\"\n  \
+         replace = \"mk(I +Int 1)\"\n",
+    )
+    .unwrap();
+    let flow = |name: &str, projections: &str| {
+        let path = dir.join(format!("FLOW-{name}.toml"));
+        fs::write(&path, manifest(projections)).unwrap();
+        run(
+            &FlowManifest::read(&path).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions {
+                cache: Some(dir.join(format!("cache-{name}"))),
+                ..RunOptions::default()
+            },
+        )
+        .0
+    };
+    // `default` alone: its request is the one without a stop set, whose first difference is
+    // undecided, so it is made again latching it and goes on to the run's end (depth 3; `mk`
+    // splits on the open definedness of `pf(2)` into its successor and an undefined step); unit
+    // A's request ended at the difference.
+    let alone = flow("default", "\"default\"");
+    assert_eq!(
+        statuses(&alone),
+        pairs(&[("go-mk", "unknown")]),
+        "{alone:#}"
+    );
+    let entry = &alone["mutations"][0]["executed"][0];
+    assert_eq!(
+        entry["slots"]["observations"]["cause"],
+        "the channel `emits` differs at 0 in a state that is not decided",
+        "{alone:#}"
+    );
+    let cause = entry["cause"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{alone:#}"));
+    assert!(
+        cause.ends_with("k-rust returned 2 leaves (stuck 1, trivial 1), the deepest at depth 3"),
+        "{cause}"
+    );
+    // Every projection is decided the same way whatever else the flow lists: `outem` reads the
+    // run's own observation (`<out>`, the record's cells, and every channel), as `default` does.
+    let unknown = |projection: &str| quad("go-mk", projection, "unknown", None);
+    let reasons = |document: &Value| {
+        document["mutations"][0]["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|status| (status["name"].clone(), status["reason"].clone()))
+            .collect::<Vec<_>>()
+    };
+    let narrow = flow("narrow", "\"default\", \"em\", \"outem\"");
+    assert_eq!(
+        projection_statuses(&narrow),
+        vec![unknown("default"), unknown("em"), unknown("outem")],
+        "{}",
+        projection_entries(&narrow)
+    );
+    let wide = flow("wide", "\"default\", \"em\", \"outem\", \"out\"");
+    assert_eq!(
+        projection_statuses(&wide),
+        vec![
+            unknown("default"),
+            unknown("em"),
+            unknown("outem"),
+            unknown("out")
+        ],
+        "{}",
+        projection_entries(&wide)
+    );
+    assert_eq!(reasons(&wide)[..3], reasons(&narrow)[..], "{wide:#}");
+    assert_eq!(
+        reasons(&wide)[3].1,
+        "the exit-stop slot of the mutant's request past its first difference is `unknown`",
+        "{wide:#}"
+    );
+}
+
 /// Every outcome record under `dir`'s cache, in path and program order.
 fn outcome_records(dir: &Path) -> Vec<Value> {
     outcome_records_in(&dir.join(".kink-flow/outcomes"))

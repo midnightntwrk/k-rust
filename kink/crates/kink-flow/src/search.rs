@@ -4131,8 +4131,10 @@ fn request_of(
     stops: Option<&BTreeSet<String>>,
 ) -> Option<projected::Request> {
     evidence
-        .and_then(|evidence| evidence.notes.outcome.as_deref())
-        .map(projected::Request::of)
+        .and_then(|evidence| {
+            let outcome = evidence.notes.outcome.as_deref()?;
+            Some(projected::Request::of(outcome, &evidence.notes))
+        })
         .filter(|request| stops.is_some() || !request.differs())
 }
 
@@ -5626,7 +5628,7 @@ fn executed_entries(
                 if let Some(past) = notes
                     .outcome
                     .as_deref()
-                    .and_then(projected::PastEnd::of)
+                    .and_then(|outcome| projected::PastEnd::of(outcome, notes))
                     .filter(projected::PastEnd::is_cut)
                 {
                     entry["cut_past"] = past.value();

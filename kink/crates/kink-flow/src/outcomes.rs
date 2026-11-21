@@ -770,11 +770,11 @@ pub fn record_extent(notes: &RunNotes, stops: Option<&BTreeSet<String>>) -> Opti
         .iter()
         .all(|channel| decided(&channel.verdict.outcome));
     if complete {
-        record(Extent::Complete, Some(Request::of(outcome)), None)
+        record(Extent::Complete, Some(Request::of(outcome, notes)), None)
     } else if !narrow {
         record(Extent::Cut, None, None)
     } else if outcome.extent == Extent::Cut && channels_decided {
-        record(Extent::Cut, Some(Request::of(outcome)), stops)
+        record(Extent::Cut, Some(Request::of(outcome, notes)), stops)
     } else {
         None
     }

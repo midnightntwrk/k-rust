@@ -324,12 +324,33 @@ pub enum PastEnd {
 }
 
 impl PastEnd {
-    /// What ended the request of `outcome` past the run's first decided difference, from the
-    /// request's own evidence (present only where it went past a mark).
+    /// What ended the request of `outcome` past its first difference, from the request's own
+    /// evidence where it went past a mark that kills ([`Outcome::evidence`]); where no mark of it
+    /// kills (A2: an undecided difference ends nothing) the run's own evidence is the request's,
+    /// whose notes are `own`, and only what they say (the work bound, the clock in an end slot)
+    /// is read, where some channel's first difference was latched at a mark.
     #[must_use]
-    pub fn of(outcome: &Outcome) -> Option<Self> {
+    pub fn of(outcome: &Outcome, own: &kink_campaign::RunNotes) -> Option<Self> {
         use kink_campaign::{ExecutionFailureKind, MutantStatus, SideRun};
-        let request = outcome.evidence.as_ref()?;
+        let Some(request) = outcome.evidence.as_ref() else {
+            let latched = outcome
+                .channels
+                .iter()
+                .any(|channel| channel.difference.is_some_and(|d| d.mark.is_some()));
+            if !latched {
+                return None;
+            }
+            if outcome.outcomes.contains(&OracleOutcome::Timeout) {
+                return Some(Self::Clock);
+            }
+            return own.poll_bound.then(|| {
+                let bound = own.max_polls.unwrap_or_default();
+                Self::WorkBound {
+                    polls: own.polls.unwrap_or(bound),
+                    bound,
+                }
+            });
+        };
         if let SideRun::Failed(kind) = &request.run {
             let name = crate::results::kebab(&format!("{kind:?}"));
             return Some(match kind {
@@ -446,9 +467,10 @@ pub struct ChannelReading {
 }
 
 impl Request {
-    /// The request of a mutant's run as kink-campaign's outcome record states it.
+    /// The request of a mutant's run as kink-campaign's outcome record states it, the run's own
+    /// notes being `own`.
     #[must_use]
-    pub fn of(outcome: &Outcome) -> Self {
+    pub fn of(outcome: &Outcome, own: &kink_campaign::RunNotes) -> Self {
         Self {
             slots: outcome.outcomes.clone(),
             diverged: outcome.diverged,
@@ -474,7 +496,7 @@ impl Request {
                     }
                 })
                 .collect(),
-            past: PastEnd::of(outcome),
+            past: PastEnd::of(outcome, own),
         }
     }
 
