@@ -1,0 +1,626 @@
+pair c3-anywhere-ctor / c3-anywhere-ctor-base (differs_from): text +2 -1, Semantics +0 -1 (ctor +0 -1): modifier
+    E2 OVERLOAD(overload)@frontend
+    E2 SYMBOL_OVERLOAD(symbol-overload)@any
+    C3 anywhere rule x constructor
+pair c3-cells-opt / e2-cells-plain (differs_from): text +6 -3, Semantics +1 -0 (ctor +1 -0): modifier
+    E2 MULTIPLICITY(multiplicity)=?@frontend
+pair c3-cells-star / c3-cells-star-base (differs_from): text +92 -73, Semantics +33 -12 (clause +7 -0, ctor +6 -9, fn +7 -0, param +10 -0, sort +3 -3): modifier
+    C3 multiplicity=* x type
+pair c3-ctor-assoc / c3-ctor-law-base (differs_from): text +2 -4, Semantics +1 -1 (ctor +0 -1, param +1 -0): modifier
+    C3 assoc x constructor production
+pair c3-ctor-comm / c3-ctor-law-base (differs_from): text +1 -4, Semantics +1 -1 (ctor +0 -1, param +1 -0): modifier
+    C3 comm x constructor production
+pair c3-ctor-idem / c3-ctor-law-base (differs_from): text +2 -4, Semantics +1 -1 (ctor +0 -1, param +1 -0): modifier
+    C3 idem x constructor production
+pair c3-ctor-unit / c3-ctor-law-base (differs_from): text +1 -1, Semantics +0 -0: modifier
+    C3 unit x constructor production
+pair c3-eq-concrete / c3-eq-plain (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 CONCRETE(concrete)@equation
+    E2 CONCRETE(concrete)@equation
+pair c3-eq-cool-req / c3-eq-kres-req (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-eq-cool-req): modifier
+    C3 cool x requires, case 'an equation, f(X) => X requires X >Int 0 [cool]'
+pair c3-eq-ens-owise / c3-eq-ens-owise-base (differs_from): text +1 -0, Semantics +2 -1 (clause +1 -0, fn +1 -1): modifier
+    C3 equation ensures x equation owise
+pair c3-eq-ens-prio / c3-eq-only-ens (differs_from): text +1 -1, Semantics +1 -1 (clause +1 -1): modifier
+    C3 equation ensures x equation priority
+pair c3-eq-ens-total / c3-eq-only-ens (differs_from): text +2 -1, Semantics +1 -1 (fn +1 -1): modifier
+    C3 equation ensures x equation total
+pair c3-eq-heat-req / c3-eq-kres-req (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-eq-heat-req): modifier
+    C3 heat x requires, case 'an equation, f(X) => X requires X >Int 0 [heat]'
+pair c3-eq-nonexec-prio-below / c3-eq-nonexec-prio-below-plain (differs_from): text +1 -1, Semantics +1 -1 (clause +1 -1): modifier
+    C3 equation priority x equation non-executable
+pair c3-eq-owise-owise / c3-eq-owise-owise-one (differs_from): text +2 -2, Semantics +1 -1 (clause +1 -1): modifier
+    E5 convertRule:axiom#1, case 'B33 several [owise] equations of one function'
+    C3 equation owise x equation owise
+pair c3-eq-owise-prio200 / c3-eq-req-owise (differs_from): text +1 -1, Semantics +0 -0: modifier
+    C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation'
+pair c3-eq-owise-prio40-sib / c3-eq-req-owise (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-eq-owise-prio40-sib): modifier
+    C3 equation priority x equation owise, case 'priority(n) and [owise] on one equation, n other than 200, beside a sibling the exclusion names'
+pair c3-eq-owise-sib-nonexec-prio250 / c3-eq-owise-sib-prio250 (differs_from): text +2 -2, Semantics not compared (the reader refuses c3-eq-owise-sib-nonexec-prio250 and c3-eq-owise-sib-prio250): modifier
+    C3 equation priority x equation non-executable, case 'a non-executable equation of priority 200 or more beside an [owise] equation'
+pair c3-eq-owise-sib-prio200 / c3-eq-only-owise (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-eq-owise-sib-prio200): modifier
+    C3 equation priority x equation owise, case '[owise] equation beside another equation of the function of priority 200 or more'
+pair c3-eq-owise-sib-prio250 / c3-eq-only-owise (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-eq-owise-sib-prio250): modifier
+    E5 convertRule:axiom#1, case 'B34 [owise] beside an equation of priority >= 200'
+    C3 equation priority x equation owise, case '[owise] equation beside another equation of the function of priority 200 or more'
+pair c3-eq-owise-total / c3-eq-only-owise (differs_from): text +2 -1, Semantics +1 -1 (fn +1 -1): modifier
+    C3 equation owise x equation total
+pair c3-eq-pdef / c3-eq-plain (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 PRESERVES_DEFINEDNESS(preserves-definedness)@equation
+pair c3-eq-prio-nonexec / c3-eq-prio-nonexec-plain (differs_from): text +1 -1, Semantics +1 -1 (clause +1 -1): modifier
+    C3 equation priority x equation non-executable, case 'the non-executable equation of the larger priority'
+pair c3-eq-prio-owise / c3-eq-only-prio-plain (differs_from): text +1 -1, Semantics +1 -1 (clause +1 -1): modifier
+    C3 equation priority x equation owise
+pair c3-eq-prio-owise-one / c3-eq-only-prio (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-eq-prio-owise-one): modifier
+    C3 equation priority x equation owise, case 'priority(n) and [owise] on one equation, n other than 200'
+pair c3-eq-prio-total / c3-eq-only-prio (differs_from): text +2 -1, Semantics +1 -1 (fn +1 -1): modifier
+    C3 equation priority x equation total
+pair c3-eq-prio200-owise-pair / c3-eq-prio200-owise-pair-owise (differs_from): text +1 -1, Semantics +0 -0: modifier
+    C3 equation priority x equation owise, case "priority(200) on an equation in place of [owise] (the user manual's equivalence, rule foo(_) => 1 [priority(200)] f
+pair c3-eq-req-ens / c3-eq-only-req (differs_from): text +1 -1, Semantics +1 -1 (clause +1 -1): modifier
+    E5 convertRule:axiom#1, case 'B30 B31 B32 B35 B37 B40 B43 B45'
+    E5 convertRule:axiom#1, case 'B36 ensures'
+    C3 equation requires x equation ensures
+pair c3-eq-req-owise / c3-eq-only-req-plain (differs_from): text +1 -1, Semantics +1 -1 (clause +1 -1): modifier
+    C3 equation requires x equation owise
+pair c3-eq-req-prio / c3-eq-only-req (differs_from): text +1 -1, Semantics +1 -1 (clause +1 -1): modifier
+    C3 equation requires x equation priority
+pair c3-eq-req-total / c3-eq-only-req (differs_from): text +2 -1, Semantics +1 -1 (fn +1 -1): modifier
+    C3 equation requires x equation total
+pair c3-eq-symbolic / c3-eq-plain (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 SYMBOLIC(symbolic)@equation
+    E2 SYMBOLIC(symbolic)@equation
+pair c3-fn-comm / c3-fn-law-base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E5 genCommAxiom:axiom#1
+    C3 comm x function
+pair c3-hook-eq / c3-hook-only (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 hook x equation
+pair c3-hook-eq-coll / c3-hook-only-coll (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 hook x equation
+pair c3-hook-eq-false / c3-hook-only-lib (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)"
+pair c3-hook-eq-ground / c3-hook-only (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 hook x equation
+pair c3-hook-eq-lib / c3-hook-only-lib (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)"
+pair c3-hook-eq-owise / c3-hook-only (differs_from): text +2 -0, Semantics +0 -0: modifier
+    C3 hook x equation
+pair c3-hook-eq-param / c3-hook-only-param (differs_from): text +1 -0, Semantics +2 -1 (clause +1 -0, fn +1 -0, param +0 -1): modifier
+    C3 hook x equation, case 'hook x equation: an equation of a hooked symbol of the text whose hook no registry hook interprets (lg [hook(INT.rand)], lg(1) => 0)'
+pair c3-hook-eq-req / c3-hook-only (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 hook x equation
+pair c3-macro-rule / c3-macro-rule-nomacro (differs_from): text +3 -7, Semantics +1 -3 (clause +1 -1, ctor +0 -1, rule +0 -1): modifier
+    C3 macro x rule of the macro symbol
+pair c3-macro-rule-expanded / c3-macro-rule (differs_from): text +1 -1, Semantics +0 -0: modifier
+    C3 macro x use
+pair c3-module-att-conc-only / e2-module-att (same_as): text +0 -0, Semantics +0 -0: no difference
+    E2 HASKELL(haskell)@frontend
+    E2 SYMBOLIC(symbolic)@module
+pair c3-owise-simp / c3-eq-req-owise (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 owise x simplification
+pair c3-rule-cool-req / c3-rule-kres-req (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-rule-cool-req): modifier
+    C3 cool x requires
+pair c3-rule-ens-owise / c3-rule-ens-owise-base (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
+    C3 rule ensures x rule owise
+pair c3-rule-ens-prio / c3-rule-only-ens (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
+    C3 rule ensures x rule priority
+pair c3-rule-heat-req / c3-rule-kres-req (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-rule-heat-req): modifier
+    C3 heat x requires
+pair c3-rule-owise-prio200 / c3-rule-owise-prio200-base (differs_from): text +1 -1, Semantics +0 -0: modifier
+    C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom"
+pair c3-rule-prio-owise / c3-rule-only-prio-plain (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
+    E5 convertRule:axiom#2, case 'B46 B47 B52'
+    C3 rule priority x rule owise
+pair c3-rule-prio-owise-one / c3-rule-only-prio (differs_from): text +1 -1, Semantics not compared (the reader refuses c3-rule-prio-owise-one): modifier
+    C3 rule priority x rule owise, case "priority(n) and [owise] on one rule, n other than 200, the text's only rewrite axiom"
+pair c3-rule-req-ens / c3-rule-only-req (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
+    C3 rule requires x rule ensures
+pair c3-rule-req-owise / c3-rule-only-req-plain (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
+    C3 rule requires x rule owise
+pair c3-rule-req-prio / c3-rule-only-req (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
+    C3 rule requires x rule priority
+pair c3-seqstrict-order / c3-strict-base (differs_from): text +1 -1, Semantics +1 -1 (rule +1 -1): modifier
+    C3 seqstrict x argument order
+pair c3-simp-comm / c3-simp-comm-base (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 simplification comm x symbol comm
+pair c3-simp-comm-nosym / c3-simp-comm-base (same_as): text +0 -0, Semantics +0 -0: no difference
+    C3 simplification comm x symbol comm, case 'comm on a simplification of a symbol that is not comm'
+pair c3-simp-cool-req / c3-simp-kres-req (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 COOL(cool)@simplification
+    C3 cool x requires, case 'a simplification, f(f(X)) => f(X) requires X >Int 0 [simplification, cool]'
+pair c3-simp-ens / c3-simp-prio (differs_from): text +1 -1, Semantics +0 -0: modifier
+pair c3-simp-ens-true / c3-simp-prio (differs_from): text +1 -1, Semantics +0 -0: modifier
+    C3 simplification x ensures
+pair c3-simp-prio / c3-eq-only-prio (differs_from): text +1 -0, Semantics +0 -0: modifier
+    C3 simplification x priority
+pair c3-simp-req / c3-simp-prio (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E5 convertRule:axiom#1, case 'B41 simplification'
+    C3 simplification x requires
+pair c3-strict-alias / c3-strict-base (differs_from): text +2 -2, Semantics +0 -0: modifier
+    C3 strict x context alias
+pair c3-strict-alias-ctx / c3-strict-alias-ctx-base (differs_from): text +2 -2, Semantics +2 -2 (rule +2 -2): modifier
+    C3 strict x context alias, case 'an alias with a context other than the default (context alias [c]: <k> HERE:K ... </k> <m> 1 </m>, a second cell <m> in the con
+pair c3-strict-hybrid / c3-strict-base (differs_from): text +2 -1, Semantics +4 -0 (clause +3 -0, fn +1 -0): modifier
+    E2 HYBRID(hybrid)@frontend
+    C3 strict x hybrid
+pair c3-strict-result / c3-strict-base (differs_from): text +2 -2, Semantics +2 -2 (rule +2 -2): modifier
+    E2 RESULT(result)@frontend
+    C3 strict x result
+pair e1-block-plain / e1-syntax (same_as): text +0 -0, Semantics +0 -0: no difference
+    E1 PriorityBlock:kw:left
+    E1 PriorityBlock:kw:right
+    E1 PriorityBlock:kw:non-assoc
+    E1 PriorityBlock:lit::
+pair e1-imports-private / e1-module (same_as): text +0 -0, Semantics +0 -0: no difference
+    E1 Import:token:IMPORTSPRIVATE
+pair e1-imports-public / e1-module (same_as): text +0 -0, Semantics +0 -0: no difference
+    E1 Import:token:IMPORTSPUBLIC
+pair e1-lexical-inlined / e1-lexical (same_as): text +0 -0, Semantics +0 -0: no difference
+    E1 Sentence:lit:=
+    E1 Sentence:kw:lexical
+    E1 Sentence:node:SyntaxLexical
+pair e1-lexical-synonym / e1-lexical (same_as): text +0 -0, Semantics +0 -0: no difference
+    E1 Sentence:lit:=
+    E1 Sentence:node:SortSynonym
+pair e1-priority-none / e1-priority (same_as): text +0 -0, Semantics +0 -0: no difference
+    E1 Sentence:lit:>
+    E1 Sentence:kw:priority
+    E1 Sentence:kw:left
+    E1 Sentence:kw:right
+    E1 Sentence:kw:non-assoc
+    E1 Sentence:node:PriorityBlockExtended
+    E1 Sentence:node:PriorityExtended
+    E1 Sentence:node:PriorityExtendedAssoc
+pair e2-cells-attrs / e2-cells-plain (same_as): text +0 -0, Semantics +0 -0: no difference
+    E2 MAINCELL(maincell)@frontend
+    E2 MULTIPLICITY(multiplicity)=1@frontend
+pair e2-cells-exit / e2-cells-plain (differs_from): text +2 -0, Semantics +2 -0 (clause +1 -0, fn +1 -0): modifier
+    E2 EXIT(exit)@frontend
+pair e2-clause-genless-arg / c3-unbound-eq-nokey (same_as): text +0 -0, Semantics +0 -0: no difference
+    C3 unboundVariables x requires variable, case 'an equation, f(_) => 1 requires isC(H:S) [unboundVariables(H)] beside an [owise] equation'
+pair e2-concrete-rule / c3-attr-rule-base (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 CONCRETE(concrete)@rule
+pair e2-fn-assoc / c3-fn-law-base (differs_from): text +1 -0, Semantics +1 -0 (law +1 -0): modifier
+    C3 assoc x function
+pair e2-fn-assoc-unit / c3-fn-assoc-zero (differs_from): text +3 -1, Semantics +2 -0 (law +2 -0): modifier
+    C3 unit x function
+pair e2-fn-idem / c3-fn-idem-base (differs_from): text +2 -1, Semantics +1 -0 (law +1 -0): modifier
+    C3 idem x function
+pair e2-frontend / e2-frontend-none (same_as): text +0 -0, Semantics +0 -0: no difference
+    E2 APPLY_PRIORITY(applyPriority)@frontend
+    E2 AVOID(avoid)@frontend
+    E2 BRACKET(bracket)@symbol
+    E2 COLOR(color)@frontend
+    E2 COLORS(colors)@symbol
+    E2 FORMAT(format)@symbol
+    E2 GROUP(group)@frontend
+    E2 INTERNAL(internal)@frontend
+    E2 LATEX(latex)@frontend
+    E2 LEFT(left)@frontend
+    E2 LOCATIONS(locations)@frontend
+    E2 NON_ASSOC(non-assoc)@frontend
+    E2 NOT_LR1(not-lr1)@frontend
+    E2 PREC(prec)@frontend
+    E2 PREFER(prefer)@frontend
+    E2 PRIVATE(private)@frontend
+    E2 PUBLIC(public)@frontend
+    E2 RETURNS_UNIT(returnsUnit)@frontend
+    E2 RIGHT(right)@frontend
+    E2 UNPARSE_AVOID(unparseAvoid)@frontend
+    E2 UNUSED(unused)@frontend
+pair e2-index / e2-cells-plain (same_as): text +0 -0, Semantics +0 -0: no difference
+    E2 INDEX(index)@frontend
+pair e2-initial / c3-cells-opt (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 INITIAL(initial)@frontend
+pair e2-initial-coll / c3-cells-star (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable'
+pair e2-module-att / c3-module-att-noconc (same_as): text +0 -0, Semantics +0 -0: no difference
+    E2 CONCRETE(concrete)@module
+    E2 HASKELL(haskell)@frontend
+    E2 SYMBOLIC(symbolic)@module
+    E7 parse:Kompile:remove modules based on attributes
+pair e2-module-att / c3-module-att-plain (differs_from): text +0 -2, Semantics +0 -2 (clause +0 -1, fn +0 -1): modifier
+    E2 CONCRETE(concrete)@module
+    E2 HASKELL(haskell)@frontend
+    E2 SYMBOLIC(symbolic)@module
+    E7 parse:Kompile:remove modules based on attributes
+pair e2-open-genless / c3-unbound-req-nokey (same_as): text +0 -0, Semantics +0 -0: no difference
+    C3 unboundVariables x requires variable
+pair e2-parser / e2-cells-plain (same_as): text +0 -0, Semantics +0 -0: no difference
+    E2 PARSER(parser)@frontend
+pair e2-sym-concrete / c3-sym-attr-base (differs_from): text +2 -2, Semantics +0 -0: modifier
+    E2 CONCRETE(concrete)@symbol
+    E2 SYMBOLIC(symbolic)@symbol
+pair e2-symbolic-rule / c3-attr-rule-base (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 SYMBOLIC(symbolic)@rule
+pair e2-unit-ctor / c3-ctor-assoc (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E2 UNIT(unit)@symbol, case 'on a production that is no collection\'s concatenation and no function, beside assoc (Exp "+" Exp [assoc, unit(.E)]: an open generat
+    C3 unit x constructor production, case 'beside assoc, Exp "+" Exp [assoc, unit(.E), symbol(plus)] (e2-unit-ctor against c3-ctor-assoc)'
+pair e3-layout-comments / e3-layout (same_as): text +0 -0, Semantics +0 -0: no difference
+    E3 DEFAULT-LAYOUT:#Layout::=r"(\\/\\*([^\\*]|(\\*+([^\\*\\/])))*\\*+\\/)"
+    E3 DEFAULT-LAYOUT:#Layout::=r"(\\/\\/[^\\n\\r]*)"
+    E3 DEFAULT-LAYOUT:#Layout::=r"([\\ \\n\\r\\t])"
+pair e6-mod-array / e6-mod-array-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:ARRAY-SYNTAX
+    E6 module:ARRAY-IN-K
+    E6 module:ARRAY
+    E6 sort:ARRAY-SYNTAX:SortArray
+    E6 symbol:ARRAY-SYNTAX:Lbl'UndsLSqBUnds-LT-'-'UndsRSqB'
+    E6 symbol:ARRAY-SYNTAX:Lbl'UndsLSqBUnds-LT-'-undef'RSqBUnds'ARRAY-SYNTAX'Unds'Array'Unds'Array'Unds'Int
+    E6 symbol:ARRAY-SYNTAX:Lbl'UndsLSqBUndsRSqBUnds'ARRAY-SYNTAX'Unds'KItem'Unds'Array'Unds'Int
+    E6 symbol:ARRAY-SYNTAX:Lbl'Unds'in'Unds'keys'LParUndsRParUnds'ARRAY-SYNTAX'Unds'Bool'Unds'Int'Unds'Array
+    E6 symbol:ARRAY-IN-K:Lblarr'LParUndsCommUndsCommUndsRParUnds'ARRAY-IN-K'Unds'Array'Unds'List'Unds'Int'Unds'KItem
+    E6 symbol:ARRAY-IN-K:LblensureOffsetList'LParUndsCommUndsCommUndsRParUnds'ARRAY-IN-K'Unds'List'Unds'List'Unds'Int'Unds'KItem
+    E6 symbol:ARRAY-SYNTAX:LblfillArray'LParUndsCommUndsCommUndsCommUndsRParUnds'ARRAY-SYNTAX'Unds'Array'Unds'Array'Unds'Int'Unds'Int'Unds'KItem
+    E6 symbol:ARRAY-IN-K:LblmakeArray'LParUndsCommUndsRParUnds'ARRAY-IN-K'Unds'Array'Unds'Int'Unds'KItem
+    E6 symbol:ARRAY-SYNTAX:LblupdateArray'LParUndsCommUndsCommUndsRParUnds'ARRAY-SYNTAX'Unds'Array'Unds'Array'Unds'Int'Unds'List
+    E6 axiom:ARRAY-IN-K:177:8
+    E6 axiom:ARRAY-IN-K:179:8
+    E6 axiom:ARRAY-IN-K:170:8
+    E6 axiom:ARRAY-IN-K:171:8
+    E6 axiom:ARRAY-IN-K:185:8
+    E6 axiom:ARRAY-IN-K:174:8
+    E6 axiom:ARRAY-IN-K:175:8
+    E6 axiom:ARRAY-IN-K:183:8
+    E6 axiom:ARRAY-IN-K:168:8
+    E6 axiom:ARRAY-IN-K:181:8
+pair e6-mod-array-kore / e6-mod-array-symbolic-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:ARRAY-KORE
+pair e6-mod-array-symbolic / e6-mod-array-symbolic-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:ARRAY-SYMBOLIC
+pair e6-mod-auto-casts / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:AUTO-CASTS
+pair e6-mod-auto-follow / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:AUTO-FOLLOW
+pair e6-mod-bool / e6-mod-bool-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:BOOL
+pair e6-mod-bool-syntax / e6-mod-bool-syntax-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:BOOL-SYNTAX
+pair e6-mod-builtin-id-tokens / base (differs_from): text +12 -0, Semantics +2 -0 (sort +2 -0): modifier
+    E6 module:BUILTIN-ID-TOKENS
+pair e6-mod-bytes-concrete / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:BYTES-CONCRETE
+pair e6-mod-bytes-kore / e6-mod-bytes-kore-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:BYTES-KORE
+    E6 symbol:BYTES-HOOKED:LblInt2BytesNoLen
+    E6 symbol:BYTES-HOOKED:LblbigEndianBytes
+    E6 symbol:BYTES-HOOKED:LbllittleEndianBytes
+    E6 symbol:BYTES-HOOKED:LblsignedBytes
+    E6 symbol:BYTES-HOOKED:LblunsignedBytes
+pair e6-mod-domains / e6-mod-domains-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:DOMAINS
+pair e6-mod-domains-syntax / e6-mod-domains-syntax-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:DOMAINS-SYNTAX
+pair e6-mod-id / e6-mod-id-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:ID
+    E6 symbol:ID-COMMON:LblfreshId'LParUndsRParUnds'ID-COMMON'Unds'Id'Unds'Int
+    E6 axiom:ID-COMMON:2299:8
+pair e6-mod-int-syntax / e6-mod-int-syntax-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:INT-SYNTAX
+pair e6-mod-kstring / base (differs_from): text +6 -0, Semantics +1 -0 (sort +1 -0): modifier
+    E6 module:KSTRING
+pair e6-mod-kvar / e6-mod-kvar-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:KVAR
+pair e6-mod-map-symbolic / e6-mod-map-symbolic-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:MAP-SYMBOLIC
+pair e6-mod-ml-syntax / e6-mod-sort-k (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:ML-SYNTAX
+pair e6-mod-program-lists / e6-mod-sort-k (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:PROGRAM-LISTS
+pair e6-mod-record-productions / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:RECORD-PRODUCTIONS
+pair e6-mod-rule-lists / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:RULE-LISTS
+pair e6-mod-set-symbolic / e6-mod-set-symbolic-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:SET-SYMBOLIC
+pair e6-mod-sort-k / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:SORT-K
+pair e6-mod-sort-predicates / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:SORT-PREDICATES
+pair e6-mod-string / e6-mod-string-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:STRING
+    E6 symbol:STRING-COMMON:LblBool2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Bool
+    E6 symbol:STRING-COMMON:LblString2Bool'LParUndsRParUnds'STRING-COMMON'Unds'Bool'Unds'String
+    E6 axiom:STRING-COMMON:1788:8
+    E6 axiom:STRING-COMMON:1787:8
+    E6 axiom:STRING-COMMON:1794:8
+    E6 axiom:STRING-COMMON:1793:8
+    E6 axiom:STRING-COMMON:1887:8
+    E6 axiom:STRING-COMMON:1867:8
+    E6 axiom:STRING-COMMON:1889:8
+    E6 axiom:STRING-COMMON:1888:8
+    E6 axiom:STRING-COMMON:1898:8
+    E6 axiom:STRING-COMMON:1896:8
+    E6 axiom:STRING-COMMON:1891:8
+    E6 axiom:STRING-COMMON:1892:8
+    E6 axiom:STRING-COMMON:1911:8
+    E6 axiom:STRING-COMMON:1915:8
+    E6 axiom:STRING-COMMON:1917:8
+    E6 axiom:STRING-COMMON:1901:8
+    E6 axiom:STRING-COMMON:1904:8
+    E6 axiom:STRING-COMMON:1893:8
+    E6 axiom:STRING-COMMON:1894:8
+pair e6-mod-string-buffer / e6-mod-string-buffer-imports (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:STRING-BUFFER
+    E6 symbol:STRING-BUFFER-IN-K:Lbl'Stop'StringBuffer'Unds'STRING-BUFFER-IN-K'Unds'StringBuffer
+    E6 symbol:STRING-BUFFER-IN-K:LblStringBuffer2String'LParUndsRParUnds'STRING-BUFFER-IN-K'Unds'String'Unds'StringBuffer
+    E6 symbol:STRING-BUFFER-IN-K:Lbl'UndsPlus'String'UndsUnds'STRING-BUFFER-IN-K'Unds'StringBuffer'Unds'StringBuffer'Unds'String
+    E6 axiom:STRING-BUFFER-IN-K:1964:8
+    E6 axiom:STRING-BUFFER-IN-K:1965:8
+    E6 axiom:STRING-BUFFER-IN-K:1963:8
+pair e6-mod-string-buffer-hooked / base (same_as): text +0 -0, Semantics +0 -0: no difference
+    E6 module:STRING-BUFFER-HOOKED
+pair e8-O1 / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 -O1
+pair e8-O2 / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 -O2
+pair e8-O3 / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 -O3
+pair e8-W / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 -W
+pair e8-Wno / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 -Wno
+pair e8-allow-anywhere-eq-norule / e8-allow-anywhere-eq (same_as): text +0 -0, Semantics +0 -0: no difference
+pair e8-allow-anywhere-norule / e8-allow-anywhere (same_as): text +0 -0, Semantics +0 -0: no difference
+    E7 30:removeAnywhereRules
+pair e8-backend-llvm / e8-ref (differs_from): text +12 -64, Semantics +0 -0: modifier
+    E8 --backend
+pair e8-bison-file / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --bison-file
+pair e8-bison-lists / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --bison-lists
+pair e8-bison-parser-library / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --bison-parser-library
+pair e8-bison-stack-max-depth / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --bison-stack-max-depth
+pair e8-cache-file / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E7 parse:DefinitionParsing:load cached bubbles
+    E8 --cache-file
+pair e8-ccopt / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 -ccopt
+pair e8-debug / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --debug
+pair e8-debug-type-inference / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --debug-type-inference
+pair e8-debug-warnings / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --debug-warnings
+pair e8-disable-ceil-simplification-rules / e8-ref (differs_from): text +0 -6, Semantics +0 -0: modifier
+    E8 --disable-ceil-simplification-rules
+pair e8-emit-json / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --emit-json
+pair e8-enable-kore-antileft / e8-ref (differs_from): text +4 -2, Semantics not compared (the reader refuses e8-enable-kore-antileft): modifier
+    E4 grammar:<keyword>::="alias"
+    E4 grammar:<keyword>::="where"
+    E4 grammar:<sentence>::=<sentence-alias>
+    E4 grammar:<sentence-alias>::="alias" <alias> "(" <sorts> ")" ":" <sort> "where" <application-pattern> ":=" <pattern> "[" <attributes> "]"
+    E4 grammar:<alias>::=<symbol-or-alias>
+    E4 tree:Sentence.alias
+    E5 genAliasForSemanticsRuleLHS:alias#1
+    E5 genPriorityGroups:alias#1
+    E8 --enable-kore-antileft
+pair e8-enable-llvm-debug / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --enable-llvm-debug
+pair e8-enable-search / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --enable-search
+pair e8-gen-bison-parser / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --gen-bison-parser
+pair e8-gen-glr-bison-parser / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --gen-glr-bison-parser
+pair e8-haskell-backend-command / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --haskell-backend-command
+pair e8-heuristic / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --heuristic
+pair e8-hook-namespaces / e8-ref (differs_from): text +1 -1, Semantics +0 -0: modifier
+    E5 translateSymbol:hooked-#1
+    E8 --hook-namespaces
+pair e8-include / e1-module (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 -I
+pair e8-iterated / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --iterated
+pair e8-iterated-threshold / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --iterated-threshold
+pair e8-kore-backend-steps / e7-constfold (differs_from): text +2 -2, Semantics +2 -2 (rule +2 -2): modifier
+    E8 --kore-backend-steps
+pair e8-llvm-hidden-visibility / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --llvm-hidden-visibility
+pair e8-llvm-kompile-output / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --llvm-kompile-output
+pair e8-llvm-kompile-type / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --llvm-kompile-type
+pair e8-llvm-mutable-bytes / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --llvm-mutable-bytes
+pair e8-llvm-proof-hint-debugging / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --llvm-proof-hint-debugging
+pair e8-llvm-proof-hint-instrumentation / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --llvm-proof-hint-instrumentation
+pair e8-main-module / e8-ref (differs_from): text +13 -245, Semantics +2 -18 (clause +0 -2, ctor +2 -7, fn +0 -1, param +0 -1, rule +0 -2, sort +0 -5): modifier
+    E8 --main-module
+pair e8-md-selector / e8-md (differs_from): text +1 -4, Semantics +0 -1 (ctor +0 -1): modifier
+    E8 --md-selector
+pair e8-no-exc-wrap / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --no-exc-wrap
+pair e8-no-haskell-binary / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --no-haskell-binary
+pair e8-no-llvm-kompile / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --no-llvm-kompile
+pair e8-output-definition / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --output-definition
+pair e8-post-process / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --post-process
+pair e8-profile-rule-parsing / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --profile-rule-parsing
+pair e8-shutdown-wait-time / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --shutdown-wait-time
+pair e8-smt / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --smt
+pair e8-smt-prelude / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --smt-prelude
+pair e8-smt-timeout / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --smt-timeout
+pair e8-syntax-module / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --syntax-module
+pair e8-temp-dir / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --temp-dir
+pair e8-timeout / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --timeout
+pair e8-top-cell / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --top-cell
+pair e8-type-inference-mode / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --type-inference-mode
+pair e8-verbose / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --verbose
+pair e8-warnings / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --warnings
+pair e8-warnings-to-errors / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
+    E8 --warnings-to-errors
+pair kk-concrete-rule / e2-concrete-rule (same_as): text +0 -0, Semantics +0 -0: no difference
+modifier set: 102 entries; 1 differing fixtures that no entry names
+  E2 OVERLOAD(overload)@frontend
+  E2 SYMBOL_OVERLOAD(symbol-overload)@any
+  C3 anywhere rule x constructor
+  E2 MULTIPLICITY(multiplicity)=?@frontend
+  C3 multiplicity=* x type
+  C3 assoc x constructor production
+  C3 comm x constructor production
+  C3 idem x constructor production
+  C3 unit x constructor production
+  E2 CONCRETE(concrete)@equation
+  C3 cool x requires, case 'an equation, f(X) => X requires X >Int 0 [cool]'
+  C3 equation ensures x equation owise
+  C3 equation ensures x equation priority
+  C3 equation ensures x equation total
+  C3 heat x requires, case 'an equation, f(X) => X requires X >Int 0 [heat]'
+  C3 equation priority x equation non-executable
+  E5 convertRule:axiom#1, case 'B33 several [owise] equations of one function'
+  C3 equation owise x equation owise
+  C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation'
+  C3 equation priority x equation owise, case 'priority(n) and [owise] on one equation, n other than 200, beside a sibling the exclusion names'
+  C3 equation priority x equation non-executable, case 'a non-executable equation of priority 200 or more beside an [owise] equation'
+  C3 equation priority x equation owise, case '[owise] equation beside another equation of the function of priority 200 or more'
+  E5 convertRule:axiom#1, case 'B34 [owise] beside an equation of priority >= 200'
+  C3 equation owise x equation total
+  E2 PRESERVES_DEFINEDNESS(preserves-definedness)@equation
+  C3 equation priority x equation non-executable, case 'the non-executable equation of the larger priority'
+  C3 equation priority x equation owise
+  C3 equation priority x equation owise, case 'priority(n) and [owise] on one equation, n other than 200'
+  C3 equation priority x equation total
+  C3 equation priority x equation owise, case "priority(200) on an equation in place of [owise] (the user manual's equivalence, rule foo(_) => 1 [priority(200)] f
+  E5 convertRule:axiom#1, case 'B30 B31 B32 B35 B37 B40 B43 B45'
+  E5 convertRule:axiom#1, case 'B36 ensures'
+  C3 equation requires x equation ensures
+  C3 equation requires x equation owise
+  C3 equation requires x equation priority
+  C3 equation requires x equation total
+  E2 SYMBOLIC(symbolic)@equation
+  C3 hook x equation
+  C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)"
+  C3 hook x equation, case 'hook x equation: an equation of a hooked symbol of the text whose hook no registry hook interprets (lg [hook(INT.rand)], lg(1) => 0)'
+  C3 macro x rule of the macro symbol
+  C3 macro x use
+  C3 owise x simplification
+  C3 cool x requires
+  C3 rule ensures x rule owise
+  C3 rule ensures x rule priority
+  C3 heat x requires
+  C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom"
+  E5 convertRule:axiom#2, case 'B46 B47 B52'
+  C3 rule priority x rule owise
+  C3 rule priority x rule owise, case "priority(n) and [owise] on one rule, n other than 200, the text's only rewrite axiom"
+  C3 rule requires x rule ensures
+  C3 rule requires x rule owise
+  C3 rule requires x rule priority
+  C3 seqstrict x argument order
+  C3 simplification comm x symbol comm
+  E2 COOL(cool)@simplification
+  C3 cool x requires, case 'a simplification, f(f(X)) => f(X) requires X >Int 0 [simplification, cool]'
+  C3 simplification x ensures
+  C3 simplification x priority
+  E5 convertRule:axiom#1, case 'B41 simplification'
+  C3 simplification x requires
+  C3 strict x context alias
+  C3 strict x context alias, case 'an alias with a context other than the default (context alias [c]: <k> HERE:K ... </k> <m> 1 </m>, a second cell <m> in the con
+  E2 HYBRID(hybrid)@frontend
+  C3 strict x hybrid
+  E2 RESULT(result)@frontend
+  C3 strict x result
+  E2 EXIT(exit)@frontend
+  E2 CONCRETE(concrete)@rule
+  C3 assoc x function
+  C3 unit x function
+  C3 idem x function
+  E2 INITIAL(initial)@frontend
+  E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable'
+  E2 CONCRETE(concrete)@module
+  E2 HASKELL(haskell)@frontend
+  E2 SYMBOLIC(symbolic)@module
+  E7 parse:Kompile:remove modules based on attributes
+  E2 CONCRETE(concrete)@symbol
+  E2 SYMBOLIC(symbolic)@symbol
+  E2 SYMBOLIC(symbolic)@rule
+  E2 UNIT(unit)@symbol, case 'on a production that is no collection\'s concatenation and no function, beside assoc (Exp "+" Exp [assoc, unit(.E)]: an open generat
+  C3 unit x constructor production, case 'beside assoc, Exp "+" Exp [assoc, unit(.E), symbol(plus)] (e2-unit-ctor against c3-ctor-assoc)'
+  E6 module:BUILTIN-ID-TOKENS
+  E6 module:KSTRING
+  E8 --backend
+  E8 --disable-ceil-simplification-rules
+  E4 grammar:<keyword>::="alias"
+  E4 grammar:<keyword>::="where"
+  E4 grammar:<sentence>::=<sentence-alias>
+  E4 grammar:<sentence-alias>::="alias" <alias> "(" <sorts> ")" ":" <sort> "where" <application-pattern> ":=" <pattern> "[" <attributes> "]"
+  E4 grammar:<alias>::=<symbol-or-alias>
+  E4 tree:Sentence.alias
+  E5 genAliasForSemanticsRuleLHS:alias#1
+  E5 genPriorityGroups:alias#1
+  E8 --enable-kore-antileft
+  E5 translateSymbol:hooked-#1
+  E8 --hook-namespaces
+  E8 --kore-backend-steps
+  E8 --main-module
+  E8 --md-selector
+  (fixture c3-simp-ens: no entry)
+text difference with no Semantics difference: 32
+  c3-ctor-unit / c3-ctor-law-base: C3 unit x constructor production [inert]
+  c3-eq-concrete / c3-eq-plain: E2 CONCRETE(concrete)@equation [inert]; E2 CONCRETE(concrete)@equation [inert]
+  c3-eq-owise-prio200 / c3-eq-req-owise: C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation' [supported]
+  c3-eq-pdef / c3-eq-plain: E2 PRESERVES_DEFINEDNESS(preserves-definedness)@equation [inert]
+  c3-eq-prio200-owise-pair / c3-eq-prio200-owise-pair-owise: C3 equation priority x equation owise, case "priority(200) on an equation in place of [owise] (the user manual's equivalence, rule foo(_) => 1 [priority(200)] f [supported]
+  c3-eq-symbolic / c3-eq-plain: E2 SYMBOLIC(symbolic)@equation [inert]; E2 SYMBOLIC(symbolic)@equation [inert]
+  c3-hook-eq / c3-hook-only: C3 hook x equation [supported]
+  c3-hook-eq-coll / c3-hook-only-coll: C3 hook x equation [supported]
+  c3-hook-eq-false / c3-hook-only-lib: C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)" [supported]
+  c3-hook-eq-ground / c3-hook-only: C3 hook x equation [supported]
+  c3-hook-eq-lib / c3-hook-only-lib: C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)" [supported]
+  c3-hook-eq-owise / c3-hook-only: C3 hook x equation [supported]
+  c3-hook-eq-req / c3-hook-only: C3 hook x equation [supported]
+  c3-macro-rule-expanded / c3-macro-rule: C3 macro x use [inert]
+  c3-owise-simp / c3-eq-req-owise: C3 owise x simplification [inert]
+  c3-rule-owise-prio200 / c3-rule-owise-prio200-base: C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom" [supported]
+  c3-simp-comm / c3-simp-comm-base: C3 simplification comm x symbol comm [inert]
+  c3-simp-cool-req / c3-simp-kres-req: E2 COOL(cool)@simplification [inert]; C3 cool x requires, case 'a simplification, f(f(X)) => f(X) requires X >Int 0 [simplification, cool]' [inert]
+  c3-simp-ens / c3-simp-prio: no entry
+  c3-simp-ens-true / c3-simp-prio: C3 simplification x ensures [inert]
+  c3-simp-prio / c3-eq-only-prio: C3 simplification x priority [inert]
+  c3-simp-req / c3-simp-prio: E5 convertRule:axiom#1, case 'B41 simplification' [inert]; C3 simplification x requires [inert]
+  c3-strict-alias / c3-strict-base: C3 strict x context alias [inert]
+  e2-concrete-rule / c3-attr-rule-base: E2 CONCRETE(concrete)@rule [inert]
+  e2-initial / c3-cells-opt: E2 INITIAL(initial)@frontend [supported]
+  e2-initial-coll / c3-cells-star: E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable' [supported]
+  e2-sym-concrete / c3-sym-attr-base: E2 CONCRETE(concrete)@symbol [inert]; E2 SYMBOLIC(symbolic)@symbol [inert]
+  e2-symbolic-rule / c3-attr-rule-base: E2 SYMBOLIC(symbolic)@rule [inert]
+  e2-unit-ctor / c3-ctor-assoc: E2 UNIT(unit)@symbol, case 'on a production that is no collection\'s concatenation and no function, beside assoc (Exp "+" Exp [assoc, unit(.E)]: an open generat [inert]; C3 unit x constructor production, case 'beside assoc, Exp "+" Exp [assoc, unit(.E), symbol(plus)] (e2-unit-ctor against c3-ctor-assoc)' [inert]
+  e8-backend-llvm / e8-ref: E8 --backend [refused]
+  e8-disable-ceil-simplification-rules / e8-ref: E8 --disable-ceil-simplification-rules [supported]
+  e8-hook-namespaces / e8-ref: E5 translateSymbol:hooked-#1 [parameter]; E8 --hook-namespaces [parameter]
+  of their entries, neither inert nor erased: 11
+    C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation' [supported]
+    C3 equation priority x equation owise, case "priority(200) on an equation in place of [owise] (the user manual's equivalence, rule foo(_) => 1 [priority(200)] f [supported]
+    C3 hook x equation [supported]
+    C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)" [supported]
+    C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom" [supported]
+    E2 INITIAL(initial)@frontend [supported]
+    E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable' [supported]
+    E8 --backend [refused]
+    E8 --disable-ceil-simplification-rules [supported]
+    E5 translateSymbol:hooked-#1 [parameter]
+    E8 --hook-namespaces [parameter]
+entries whose fixture has no companion (not computable here): 1196; pairs not computable: 0

@@ -91,6 +91,7 @@ python3 -I test/constructs/kfix.py check || rc=1
 python3 -I test/constructs/units.py || rc=1
 python3 -I test/constructs/closed.py || rc=1
 python3 -I test/constructs/modifiers.py check || rc=1
+python3 -I test/constructs/modifiers.py run --check || rc=1
 python3 -I test/constructs/kklink.py || rc=1
 python3 -I test/constructs/provisional.py || rc=1
 python3 -I test/constructs/silentkeys.py || rc=1
