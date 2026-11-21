@@ -13,8 +13,14 @@
 #   axioms      test/Axioms.lean: every declaration of the library within propext, Classical.choice, Quot.sound
 #   axioms-tests  the same of the declarations of every test/X file (test/Guards.lean and the fixture
 #               modules among them): each test/X row runs its file with `#axioms_here`
-#               (KcoreSpec/AxiomsCheck.lean) appended, and this row, after them, requires that line's
-#               verdict in every row's log (a run killed or timed out before it fails the row)
+#               (KcoreSpec/AxiomsCheck.lean) appended, and this row, after them, requires of every
+#               row both that its file elaborated and that line's verdict in its log (a run killed or
+#               timed out before it fails the row). Elaborated: the row's .res says ok, that is its
+#               rc was 0 (a `sorry` makes it 99); where no .res was written, its log holds no `error`
+#               message. The verdict alone does not show it: AxiomsCheck prints it after earlier
+#               errors, and an error that leaves no declaration (a failing `example`, a command)
+#               leaves it clean. The row's last line names the failing files.
+#               `test/integration.sh --regrade-axioms-tests [DIR]` grades a finished run again (below)
 #   axioms-packages  the same of every declaration of each row package (ROWPKGS: ref-kimp and ref-kk),
 #               after the user row has built both in this run: every module of its modules.txt (which
 #               must list every module of the package's library) and of its User/ imported,
@@ -91,8 +97,71 @@
 # (`free -g` at start) over 12 GiB, between 1 and 8, or $INTEGRATION_JOBS. Every Lean and `kcore`
 # process runs under its own 12 GiB memory scope, one thread.
 # Usage: test/integration.sh
+#        test/integration.sh --regrade-axioms-tests [DIR]
+# The second runs nothing and writes nothing: it grades the axioms-tests row again over the logs and
+# .res files of the run in DIR/.lake/integration (DIR a kcore-spec directory, by default this one,
+# possibly of a tree at another revision), its test/X rows those of DIR/test/*.lean as testxFiles
+# lists them; it reports a test/X row of that run outside that list, and exits as the row would.
 set -u
+# DIR resolved from the caller's directory, before the cd
+RG=""; [ "${1:-}" = --regrade-axioms-tests ] && { RG=$(cd "${2:-$(dirname "$0")/..}" && pwd) || exit 2; }
 K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
+# testxFiles DIR: the test/X rows of the kcore-spec directory DIR, as test/NAME (the header's test/X;
+# test/constructs/rest.py reads the skip list from this `case $(basename "$f" .lean) in` line's form)
+testxFiles() {
+  local f
+  for f in "$1"/test/*.lean; do
+    case $(basename "$f" .lean) in
+      Pins|PinsPeano|PinsKimp|PinsKk|Axioms|Witnesses|ConeV|ReviewCone|PrintNames|Member|PredSorted|TieKimpHints|TieKimpAtValues|TieKimpRefuted|TieKimpReach|TieKkAtValues|TieKkRefuted|TieKkCountEmpty) continue;;
+    esac
+    echo "test/$(basename "$f" .lean)"
+  done
+}
+# axiomsTests ROW...: of each test/X row, from its files in $R, that its file elaborated and that its
+# log holds `#axioms_here`'s verdict line. Elaborated: the .res `check` wrote says ok (rc 0, no
+# `sorry`; otherwise its note gives the rc); with no .res, the log holds no `error` message (the rc
+# is not recorded anywhere else). Prints each file's count (the last verdict, the appended one's,
+# where the file states `#axioms_here` itself) or what fails, then one line: the total, or the
+# number of failing files and their names.
+axiomsTests() {
+  local f b v e vd note rc bad="" n=0 m=$#
+  for f in "$@"; do
+    b=$R/${f//\//_}; e=""
+    if [ -f "$b.res" ]; then
+      IFS='|' read -r _ _ vd _ note < "$b.res"
+      if [ "$vd" != ok ]; then
+        rc=$(sed -n 's/^exit \([0-9]*\):.*/\1/p' <<< "$note")
+        if [ -z "$rc" ]; then e="elaboration failed ($vd)"
+        elif [ "$rc" = 99 ]; then e="elaboration failed (exit 99: a sorry)"
+        else e="elaboration failed (exit $rc)"; fi
+      fi
+    elif grep -qE '^(.*:[0-9]+:[0-9]+: )?error[:(]' "$b.log" 2>/dev/null; then
+      e="elaboration failed (an error in its log; no .res, the rc is not recorded)"
+    fi
+    v=$(grep -o 'axioms: [0-9]* declarations of this file, each within propext, Classical.choice, Quot.sound' "$b.log" 2>/dev/null | tail -1)
+    if [ -z "$e" ] && [ -n "$v" ]; then echo "$f: ${v#axioms: }"; n=$((n + ${v//[^0-9]/})); continue; fi
+    [ -n "$e" ] && { echo "$f: $e"; grep -m3 -E '^(.*:[0-9]+:[0-9]+: )?error[:(]' "$b.log" 2>/dev/null | cut -c1-240; }
+    [ -z "$v" ] && { echo "$f: no verdict"; grep -A3 'depend on other axioms' "$b.log" 2>/dev/null; }
+    bad="$bad $f"
+  done
+  if [ -n "$bad" ]; then
+    set -- $bad
+    echo "axioms-tests: $# of $m fail:$bad"; return 1
+  fi
+  echo "axioms: $n declarations of $m test files, each within propext, Classical.choice, Quot.sound"
+}
+if [ -n "$RG" ]; then
+  D=$RG
+  R=$D/.lake/integration
+  [ -d "$R" ] || { echo "regrade: no run in $R"; exit 2; }
+  rows=$(testxFiles "$D")
+  for s in "$R"/test_*.res; do
+    [ -f "$s" ] || continue
+    IFS='|' read -r a _ < "$s"
+    case $a in test/*) grep -qxF "$a" <<< "$rows" || echo "regrade: $a, a row of the run, is not a test/X row of $D (not graded)";; esac
+  done
+  axiomsTests $rows; exit
+fi
 TC=$HOME/.elan/toolchains/leanprover--lean4---v4.34.0
 R=.lake/integration; mkdir -p "$R"; rm -f "$R"/*.res "$R"/*.log
 avail=$(free -g | awk '/^Mem:/ {print $7}')
@@ -127,19 +196,6 @@ leanAx() {
   mkdir -p .lake/axioms-tests
   { echo "import KcoreSpec.AxiomsCheck"; cat "$1"; printf '\n#axioms_here\n'; } > "$w"
   lean1 "$w"
-}
-# axiomsTests FILE...: each test/X row's log holds `#axioms_here`'s verdict line; prints each count
-# (the last verdict, the appended one's, where the file states `#axioms_here` itself)
-axiomsTests() {
-  local f l v bad=0 n=0
-  for f in "$@"; do
-    l=$R/${f//\//_}.log
-    v=$(grep -o 'axioms: [0-9]* declarations of this file, each within propext, Classical.choice, Quot.sound' "$l" 2>/dev/null | tail -1)
-    if [ -n "$v" ]; then echo "$f: ${v#axioms: }"; n=$((n + ${v//[^0-9]/}))
-    else echo "$f: no verdict"; grep -A3 'depend on other axioms' "$l" 2>/dev/null; bad=1; fi
-  done
-  [ $bad -eq 0 ] || { echo "axioms-tests: a file without a verdict"; return 1; }
-  echo "axioms: $n declarations of $# test files, each within propext, Classical.choice, Quot.sound"
 }
 # the row packages: those of DONE-0's two rows
 ROWPKGS="ref-kimp ref-kk"
@@ -245,12 +301,9 @@ pool pins required lean1 test/Pins.lean
 pool axioms required lean1 test/Axioms.lean
 pool witnesses required lean1 test/Witnesses.lean
 pool cone required cone
-for f in test/*.lean; do
-  case $(basename "$f" .lean) in
-    Pins|PinsPeano|PinsKimp|PinsKk|Axioms|Witnesses|ConeV|ReviewCone|PrintNames|Member|PredSorted|TieKimpHints|TieKimpAtValues|TieKimpRefuted|TieKimpReach|TieKkAtValues|TieKkRefuted|TieKkCountEmpty) continue;;
-  esac
-  order="$order ${f%.lean}"; testx="$testx ${f%.lean}"
-  pool "${f%.lean}" scoreboard leanAx "$f"
+for f in $(testxFiles "$K"); do
+  order="$order $f"; testx="$testx $f"
+  pool "$f" scoreboard leanAx "$f.lean"
 done
 wait
 order="$order axioms-tests axioms-packages"

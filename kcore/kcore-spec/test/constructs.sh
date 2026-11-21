@@ -39,7 +39,9 @@
 # ../core-manifest.toml (DONE-0 C11). Then kk/coverage.py check: kk/COVERAGE.toml's rows
 # table is what kk/coverage.py gen writes (each supported or parameter row's verdict from
 # `kcore encodable`), KK.encodable of ref-kimp's text is true, and every entry has an evidence text
-# and a verdict. Then test/provenance.sh: the
+# and a verdict. Then test/constructs/totalsgen.py check: the committed test/TotalsAgreeGen*.lean are
+# what the generator writes (AttrsAgree.totals stated per text the test files read; DONE-0 C2's check),
+# so a stale, missing or extra one fails. Then test/provenance.sh: the
 # evidence theorems the rows name (`derived`, DONE-0 C7 check 1). Needs E6's kompiled text
 # (test/constructs/kompile-e6.sh; exit 77 without it).
 set -u
@@ -98,5 +100,6 @@ python3 -I test/constructs/rest.py check --fresh --list .lake/constructs/rest.tx
 python3 -I test/constructs/e4e5.py check || rc=1
 python3 -I test/constructs/coverage.py check || rc=1
 python3 -I kk/coverage.py check || rc=1
+python3 -I test/constructs/totalsgen.py check || rc=1
 test/provenance.sh || rc=1
 exit $rc
