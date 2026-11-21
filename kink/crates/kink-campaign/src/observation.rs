@@ -118,9 +118,9 @@
 //!
 //! # Cycles
 //!
-//! A path that returns to an earlier state of itself with nothing new observed runs forever and
-//! adds no element: each channel that is neither open nor past the baseline's horizon there is
-//! complete, closed by the cycle ([`Closure::Cycle`]). This proves that the path diverges, which
+//! A path that returns to an earlier state of itself with nothing new observed that a later answer
+//! rests on runs forever: each channel that is neither open nor past the baseline's horizon nor
+//! settled there adds no element, and is complete, closed by the cycle ([`Closure::Cycle`]). This proves that the path diverges, which
 //! a bound never does: the slot reads it as a fact of the path, not as the end of a budget.
 //!
 //! k-rust recognizes the return (k-rust-backend `rewrite::probe`, "Cycles"). The run keeps, up to
@@ -136,11 +136,23 @@
 //! `rewrite::unread_cells`), since the step is a function of the state without it, except the
 //! cells the declaration reads (`Resolved::cells`), which the probe names to k-rust
 //! ([`Probe::read_cells`]): a cell the probe reads is compared as it is. The probe's progress
-//! ([`Probe::progress`]) only grows with what it keeps
-//! (elements, items read, opened or reached channels, undecided elements, an answer), so an equal
-//! progress at both states says that no channel changed between them, and so none changes on any
-//! later pass: each point of a pass is asked in the probe state and of the observed state it was
-//! asked in and of on the first. Each log is read once more at the state of the return, which
+//! ([`Probe::progress`]) only grows with what it keeps that its later answers rest on (elements,
+//! items read, opened or reached channels, undecided elements, differences, passed counts, an
+//! answer), so an equal progress at both states says that no channel a later answer rests on
+//! changed between them, and so none changes on any later pass: each point of a pass is asked in
+//! the probe state and of the observed state it was asked in and of on the first, but for what
+//! settled channels hold.
+//!
+//! A *settled* channel (Foldiboy round 3, R3-4; `ChannelTrace::settled`) differs from the
+//! baseline's closed channel and its count is decided to differ (`ChannelTrace::passed`): every
+//! judgement of it is made, and each further element is one more difference against the closed
+//! channel, past its first, which decides nothing. So its further elements and items are no part
+//! of the progress (it counts what the channel held where it settled), and a loop that emits only
+//! on settled channels returns with an equal progress. At the return, such a channel may have
+//! emitted inside the loop, so it has unboundedly many elements: it is not closed by the cycle,
+//! and its count stays the one decided at the pass. Every other channel is closed by the return
+//! as before, a channel silent in the loop included. The probe's history (merging, "Several
+//! paths") keeps a settled channel's elements: a merged path's prefixes are its record. Each log is read once more at the state of the return, which
 //! holds every item the path appends, ever. A return to a state reached past the room is not
 //! recognized, and no cycle is claimed for it.
 //!
@@ -390,6 +402,10 @@ use k_rust::definition::configuration::CellMultiplicity;
 /// baseline's closed channel (`ChannelTrace::passed`), where the mutant's count is decided to
 /// differ; an undecided difference ends no request (A2: the run is judged at its first mark that
 /// kills, else as far as its request went), and a return closes a count only where it is proven.
+/// Also (Foldiboy round 3, R3-4): a return is recognized up to the content of a cell no step of
+/// the definition reads that no channel, log or observer function reads, and a settled channel's
+/// further elements are no part of the probe's progress, so a loop that emits only on settled
+/// channels returns, its run then having no end, where v5 ran it to its bound.
 pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v6";
 
 /// The domain of a prefix's chain ([`ChannelSets`]).
@@ -1089,7 +1105,11 @@ pub(crate) struct Resolved {
     channels: Vec<Resolution>,
     /// Every point class's rules on their sides: the probe's rules.
     rules: ProbeRules,
-    /// Every cell read, as its path of KORE cell symbols.
+    /// Every cell read at the probe's points, as its path of KORE cell symbols: the point
+    /// classes' content cells, the logs' cells and the cells of the front end's observer
+    /// functions (contents, filters, log elements). Nothing an end projection's views read is
+    /// here: views are applied to a run's ends after the run, so they protect no cell during it
+    /// (Foldiboy round 3, R3-4; `Probe::read_cells`).
     cells: Vec<Vec<String>>,
     /// The room a run keeps to recognize a return of its path ([`Observe::cycle_states`]).
     cycle_states: usize,
@@ -2054,6 +2074,10 @@ pub(crate) struct ChannelTrace {
     /// until then, on a path compared by prefix sets, and where the count first passed at the
     /// path's end or at a return, whose closure decides the count.
     passed: Option<Latched>,
+    /// Where [`Self::passed`] was set, the channel's elements and items read then: what the
+    /// probe's progress counts of a settled channel from there on ([`Self::settled`],
+    /// `trace_progress`).
+    settled_progress: usize,
 }
 
 /// A channel's first difference on a mutant's path ([`ChannelTrace::differs`]).
@@ -2072,6 +2096,45 @@ struct Latched {
 }
 
 impl ChannelTrace {
+    /// Whether every judgement of the channel is settled (Foldiboy round 3, R3-4): it differs
+    /// from the baseline's closed channel at its first difference, and its count is decided to
+    /// differ at the pass ([`Self::passed`], which only a channel whose element at the baseline's
+    /// count differed from the closed channel has, so it implies [`Self::differs`]). No later
+    /// answer of the probe rests on what the channel holds from then on: each further element is
+    /// a difference against the closed channel, and a channel decides nothing past its first
+    /// difference; its count is decided; the probe answers nothing else by it.
+    const fn settled(&self) -> bool {
+        self.differs.is_some() && self.passed.is_some()
+    }
+
+    /// What the probe's progress counts of the channel (`trace_progress`): its elements and
+    /// items read, frozen where it settled, and whether it opened, passed the baseline's horizon,
+    /// met an undecided element, differed and passed the baseline's count. Each part only grows.
+    fn progress(&self) -> usize {
+        let kept = if self.settled() {
+            self.settled_progress
+        } else {
+            self.elements.len() + self.read
+        };
+        kept + usize::from(self.open.is_some())
+            + usize::from(self.reached)
+            + usize::from(self.unknown.is_some())
+            + usize::from(self.differs.is_some())
+            + usize::from(self.passed.is_some())
+    }
+
+    /// Everything the channel keeps that what the probe keeps of a path rests on (`trace_changes`),
+    /// a settled channel's elements included.
+    fn changes(&self) -> usize {
+        self.elements.len()
+            + self.read
+            + usize::from(self.open.is_some())
+            + usize::from(self.reached)
+            + usize::from(self.unknown.is_some())
+            + usize::from(self.differs.is_some())
+            + usize::from(self.passed.is_some())
+    }
+
     /// The number of elements before the first undecided one: a prefix's chain is known only up
     /// to there.
     fn decided(&self) -> usize {
@@ -3045,7 +3108,9 @@ impl<'a> ObservationProbe<'a> {
             // A pass at the same point rests on the same facts: the mark this answer makes, or
             // the request's own leaf where the answer ends the request.
             for (channel, baseline) in &passing {
-                self.trace.channels[*channel].passed = Some(latched(*baseline));
+                let trace = &mut self.trace.channels[*channel];
+                trace.passed = Some(latched(*baseline));
+                trace.settled_progress = trace.elements.len() + trace.read;
             }
             let reason = format!(
                 "the channel `{}` differs at {index}",
@@ -3077,7 +3142,9 @@ impl<'a> ObservationProbe<'a> {
                 by_sets: false,
             };
             for (channel, _) in &passing {
-                self.trace.channels[*channel].passed = Some(passed);
+                let trace = &mut self.trace.channels[*channel];
+                trace.passed = Some(passed);
+                trace.settled_progress = trace.elements.len() + trace.read;
             }
             self.latched.push((first, passed, None));
             self.pass_marks.insert(self.latches);
@@ -3226,7 +3293,10 @@ impl<'a> ObservationProbe<'a> {
             }
         }
         for (channel, trace) in self.trace.channels.iter_mut().enumerate() {
-            if trace.open.is_some() || trace.reached {
+            // A settled channel may have emitted inside the loop, which the progress does not
+            // count (R3-4): its elements are then unbounded, so it is not closed by the return.
+            // Its first difference and its count were decided before (`ChannelTrace::settled`).
+            if trace.open.is_some() || trace.reached || trace.settled() {
                 continue;
             }
             trace.silent = true;
@@ -3547,7 +3617,7 @@ impl Probe for ObservationProbe<'_> {
         let Some(trace) = self.live.get(&path) else {
             return [0; 32];
         };
-        let progress = trace_progress(trace);
+        let progress = trace_changes(trace);
         let mut histories = self.histories.borrow_mut();
         match histories.get(&path) {
             Some((read, history)) if *read == progress => *history,
@@ -3572,12 +3642,14 @@ impl Probe for ObservationProbe<'_> {
         self.resolved.cells.clone()
     }
 
-    /// The sum of what the probe keeps that its answers rest on, over its live paths (a return
-    /// is recognized only before the run splits, so there is one): each channel's elements, items
-    /// read and whether it opened, passed the baseline's horizon or met an undecided element, and
-    /// whether the probe answered or refused. Each only grows, so an equal sum is an equal state:
-    /// the last element kept, which collapse compares with, changes only with the elements, and
-    /// the handles held only spare conversions.
+    /// The sum of what the probe keeps that its later answers rest on, over its live paths (a
+    /// return is recognized only before the run splits, so there is one): each channel's
+    /// elements and items read (a settled channel's as they stood where it settled, R3-4, since
+    /// no later answer rests on the rest), whether it opened, passed the baseline's horizon, met
+    /// an undecided element, differed or passed the baseline's count, and whether the probe
+    /// answered or refused. Each only grows, so an equal sum is an equal state of everything a
+    /// later answer rests on: the last element kept, which collapse compares with, changes only
+    /// with the elements, and the handles held only spare conversions.
     fn progress(&self) -> u64 {
         self.live
             .values()
@@ -3595,25 +3667,35 @@ impl Probe for ObservationProbe<'_> {
     }
 }
 
-/// The progress of one path's trace ([`Probe::progress`]).
+/// The progress of one path's trace ([`Probe::progress`]): what its later answers rest on
+/// (`ChannelTrace::progress`). A settled channel's further elements and items are left out
+/// (Foldiboy round 3, R3-4): none of the probe's later answers rests on them, so a loop that
+/// emits only on settled channels shows an equal progress at both states of a return.
 fn trace_progress(trace: &Trace) -> u64 {
     let channels = trace
         .channels
         .iter()
-        .map(|channel| {
-            channel.elements.len()
-                + channel.read
-                + usize::from(channel.open.is_some())
-                + usize::from(channel.reached)
-                + usize::from(channel.unknown.is_some())
-                + usize::from(channel.differs.is_some())
-                + usize::from(channel.passed.is_some())
-        })
+        .map(ChannelTrace::progress)
         .sum::<usize>();
-    let answered = usize::from(trace.answer.is_some())
+    u64::try_from(channels + trace_answered(trace)).unwrap_or(u64::MAX)
+}
+
+/// A count of every change to what one path's trace keeps (`ChannelTrace::changes`), settled
+/// channels' elements included: [`Probe::history`] recomputes the path's digest where it moved.
+fn trace_changes(trace: &Trace) -> u64 {
+    let channels = trace
+        .channels
+        .iter()
+        .map(ChannelTrace::changes)
+        .sum::<usize>();
+    u64::try_from(channels + trace_answered(trace)).unwrap_or(u64::MAX)
+}
+
+/// Whether the path's trace answered, refused or read a difference where it ended, as a count.
+fn trace_answered(trace: &Trace) -> usize {
+    usize::from(trace.answer.is_some())
         + usize::from(trace.refusal.is_some())
-        + usize::from(trace.end_difference.is_some());
-    u64::try_from(channels + answered).unwrap_or(u64::MAX)
+        + usize::from(trace.end_difference.is_some())
 }
 
 /// The history of a path ([`Probe::history`]): a digest of every field of its trace that what the
@@ -3623,6 +3705,13 @@ fn trace_progress(trace: &Trace) -> u64 {
 /// undecided element, and the reads where the path ended or a return; and the path's answer,
 /// refusal and difference. The handles and the cells' texts are left out: they only spare
 /// conversions. Two paths with equal histories at equal states therefore answer alike from there.
+///
+/// A settled channel's elements stay in (Foldiboy round 3, R3-4), though no later answer rests
+/// on them and the progress leaves them out: the history serves merging, and a merged path's
+/// prefixes are its record. Several paths are compared by their prefix sets ("Several paths"), so
+/// merging two paths whose prefixes of a settled channel differ would drop one path's prefixes
+/// from the mutant's set, and a baseline prefix the dropped path holds could then read as one no
+/// path of the mutant has.
 fn trace_digest(trace: &Trace) -> [u8; 32] {
     let channels = trace
         .channels
@@ -3643,6 +3732,7 @@ fn trace_digest(trace: &Trace) -> [u8; 32] {
                 chain: _,
                 differs,
                 passed,
+                settled_progress: _,
             } = channel;
             let mut value = json!({
                 "elements": elements

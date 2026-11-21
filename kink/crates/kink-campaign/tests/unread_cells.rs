@@ -30,6 +30,7 @@ use kink_pattern::ExecutionTerminalKind;
 
 const JUMP: &str = "BUSLOG.jump";
 const FINISH: &str = "BUSLOG.finish";
+const STEP: &str = "BUSLOG.step";
 
 fn normal(_: &Pattern) -> ExecutionTerminalKind {
     ExecutionTerminalKind::Normal
@@ -172,6 +173,18 @@ fn run(
     generation: &CandidateGeneration<'_>,
     points: Vec<PointClass>,
 ) -> CampaignRun {
+    run_observing(
+        campaign,
+        generation,
+        Observe::new(points, Vec::new()).unwrap(),
+    )
+}
+
+fn run_observing(
+    campaign: &Campaign<'_>,
+    generation: &CandidateGeneration<'_>,
+    observe: Observe,
+) -> CampaignRun {
     run_campaign_with(
         campaign,
         generation,
@@ -180,7 +193,7 @@ fn run(
             selection: Sel::None,
             share_evidence: true,
             run: RunOptions {
-                observe: Observe::new(points, Vec::new()).unwrap(),
+                observe,
                 ..RunOptions::default()
             },
             compile_workers: 1,
@@ -246,5 +259,87 @@ fn a_mutant_looping_while_it_appends_to_an_unread_log_is_killed_by_its_return() 
         let verdict_ = verdict(&reading);
         assert_eq!(verdict_.outcome, OracleOutcome::Unknown);
         assert_eq!(verdict_.cycle, None);
+    });
+}
+
+/// The point class `stepped`: `<pc>` after each `step` and each `jump`, every event an element
+/// (`count`). The baseline's channel holds 1, 2, 3, 4, 5, closed by its end.
+fn stepped() -> PointClass {
+    PointClass {
+        name: "stepped".into(),
+        before: BTreeSet::new(),
+        after: BTreeSet::from([STEP.to_owned(), JUMP.to_owned()]),
+        cells: vec!["pc".into()],
+        stutter: Stutter::Count,
+    }
+}
+
+/// Foldiboy round 3, R3-4: a loop that emits only on settled channels returns. The mutant emits
+/// 1, 2, 3, 1, 2, 3, ... on `stepped` while its `<bus>` grows. Under an empty stop set (a
+/// judgement that reads the run's end, as an `end` projection reading no channel or a count
+/// does), its request goes on past `stepped`'s first difference (1 against 4 at index 3, mark 0)
+/// and past its count (its sixth element passes the baseline's five, mark 1, R3-1): from there
+/// every judgement of `stepped` is settled, its further elements are no part of the probe's
+/// progress, and with `<bus>` blanked the path returns to an earlier state of itself. The
+/// return proves the run has no end: its end slot compares the empty set of ends with the
+/// baseline's end and distinguishes. `stepped`, which emits inside the loop, is not closed by the
+/// return (its count stays the one decided at the pass); `finished`, silent in the loop, is,
+/// with no element against the baseline's 5. Without the progress change the elements of
+/// `stepped` would keep the progress moving, and the request would run to its depth bound with
+/// its end unknown.
+#[test]
+fn a_loop_that_emits_only_on_settled_channels_returns() {
+    on_a_big_stack(|| {
+        let validator = validator();
+        let tests = tests();
+        let campaign = campaign(&validator, &tests);
+        let generation = jumps_back(validator.baseline());
+        let observe = Observe::new(vec![finished("finished", &["pc"]), stepped()], Vec::new())
+            .unwrap()
+            .with_test_stops("bus", Vec::new());
+        let settled = run_observing(&campaign, &generation, observe);
+        let mutant = &settled.mutants[0];
+        assert_eq!(mutant.report.status, MutantStatus::Killed);
+        let outcome = mutant.evidence[0]
+            .notes
+            .outcome
+            .as_deref()
+            .expect("an outcome record");
+        assert!(outcome.diverged, "{outcome:?}");
+        assert_eq!(
+            outcome.outcomes,
+            [OracleOutcome::Distinguish],
+            "{outcome:?}"
+        );
+        assert!(outcome.evidence.is_some(), "the request went past mark 0");
+        let channel = |name: &str| {
+            outcome
+                .channels
+                .iter()
+                .find(|channel| channel.name == name)
+                .unwrap_or_else(|| panic!("{outcome:?}"))
+        };
+        let stepped = channel("stepped");
+        assert_eq!(
+            stepped
+                .difference
+                .map(|difference| (difference.index, difference.mark)),
+            Some((3, Some(0)))
+        );
+        assert_eq!(
+            stepped.passed,
+            Some(kink_campaign::CountPassed {
+                baseline: 5,
+                mark: Some(1),
+                decided: true,
+            })
+        );
+        assert_eq!(stepped.count.map(|(_, closure)| closure), Some(None));
+        let finished_ = channel("finished");
+        assert_eq!(
+            finished_.count,
+            Some((0, Some(kink_campaign::Closure::Cycle)))
+        );
+        assert_eq!(finished_.verdict.outcome, OracleOutcome::Distinguish);
     });
 }

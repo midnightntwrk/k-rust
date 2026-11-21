@@ -56,9 +56,12 @@ use serde_json::Value;
 /// its own level and evaluates the condition in its observer definition.
 pub trait StopOracle: Send + Sync {
     /// Each cell the condition reads, as the KORE cell symbols from the configuration's top down
-    /// to the cell (k-rust `StopArrival::cell`'s path). A mutant is admitted only where it
+    /// to the cell (k-rust `StopArrival::cell`'s path): its answer at an arrival rests on these
+    /// cells of the stop state and on nothing else of it. A mutant is admitted only where it
     /// declares no sort or symbol these cells' sorts reach otherwise than the baseline (module
-    /// documentation, "Reading a mutant's cells").
+    /// documentation, "Reading a mutant's cells"), and k-rust blanks none of them where it
+    /// recognizes a return up to a cell no step reads (Foldiboy round 3, R3-4; k-rust-backend
+    /// `rewrite::probe`, "Cycles").
     fn cells(&self) -> &[Vec<String>];
 
     /// The KORE symbols of the functions the condition evaluates, as the symbols of the
@@ -140,6 +143,7 @@ impl StopWhen {
                 let mut recording = Recording {
                     inner: condition,
                     undecided: None,
+                    cells: self.oracle.cells().to_vec(),
                 };
                 answer = Some(body(&mut recording));
                 undecided = recording.undecided;
@@ -186,10 +190,12 @@ impl fmt::Debug for StopWhen {
     }
 }
 
-/// A condition that records the reason of the last arrival it left undecided.
+/// A condition that records the reason of the last arrival it left undecided, and declares the
+/// cells the oracle reads ([`StopOracle::cells`]).
 struct Recording<'c> {
     inner: &'c mut dyn StopCondition,
     undecided: Option<String>,
+    cells: Vec<Vec<String>>,
 }
 
 impl StopCondition for Recording<'_> {
@@ -203,6 +209,14 @@ impl StopCondition for Recording<'_> {
             ));
         }
         decision
+    }
+
+    /// The oracle's cells (Foldiboy round 3, R3-4): the condition is evaluated on those cells of
+    /// a stop state alone ([`StopOracle::cells`]), so k-rust may recognize a return up to the
+    /// content of a cell no step reads that neither the condition nor the probe reads
+    /// (k-rust-backend `rewrite::probe`, "Cycles").
+    fn read_cells(&self) -> Option<Vec<Vec<String>>> {
+        Some(self.cells.clone())
     }
 }
 
