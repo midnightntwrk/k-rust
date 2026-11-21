@@ -5,9 +5,6 @@ use k::{KResult, Term};
 
 k::sorts! {
     Nat;
-    Val;
-    impl Val for Nat;
-    State;
 }
 
 /// The datatype: numbers built from zero and successor.
@@ -17,15 +14,6 @@ pub enum NatSyntax {
     Z(),
     #[k::syntax("s({n})")]
     S { n: Nat },
-}
-
-/// The machine's two states.
-#[k::constructors(sort = State, result = KResult)]
-pub enum StateSyntax {
-    #[k::syntax("run({n})")]
-    Run { n: Nat },
-    #[k::syntax("done({v})")]
-    Done { v: Val },
 }
 
 /// The predecessor of a number.
@@ -39,6 +27,21 @@ k::equations! {
     pred_s:     (S(n)) => n;
     #[k::equation(owise)]
     pred_other: _      => Z();
+}
+
+k::sorts! {
+    State;
+    Val;
+    impl Val for Nat;
+}
+
+/// The machine's two states.
+#[k::constructors(sort = State, result = KResult)]
+pub enum StateSyntax {
+    #[k::syntax("run({n})")]
+    Run { n: Nat },
+    #[k::syntax("done({v})")]
+    Done { v: Val },
 }
 
 #[k::configuration]

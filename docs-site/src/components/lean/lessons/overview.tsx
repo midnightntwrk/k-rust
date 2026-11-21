@@ -85,7 +85,7 @@ export const overview: Lesson = {
       panes: [{ id: 'k', label: 'The running example', source: k, lang: 'krs' }],
       frames: [
         { notes: [note('k', lineOf(k, '//! Peano numbers'), "As the common example for this guide, we use a specification of the natural numbers in the style of the [Peano axioms](https://mathworld.wolfram.com/PeanosAxioms.html), zero and successor, for its simplicity. It is written in KRS, a Rust-shaped language for definitions.")] },
-        { hl: { k: span(k, 'pub enum NatSyntax', 'S { n: Nat },') }, notes: [note('k', lineOf(k, 'pub enum NatSyntax'), "The datatype: numbers built from `z` (zero) and `s` (successor).")] },
+        { hl: { k: span(k, 'k::sorts! {', 'S { n: Nat },') }, notes: [note('k', lineOf(k, 'Nat;'), "`Nat`, a sort: a type of the definition", 'Nat;'), note('k', lineOf(k, 'pub enum NatSyntax'), "The datatype: numbers built from `z` (zero) and `s` (successor).", 'NatSyntax')] },
       ],
     },
     {
@@ -107,7 +107,8 @@ export const overview: Lesson = {
         { hl: { k: span(k, '#[k::function', 'pub fn Pred') }, notes: [note('k', predFn, "`pred` (predecessor) takes a `Nat` and returns a `Nat`.", 'Pred(n: Term<Nat>) -> Term<Nat>')] },
         { hl: { k: [predS] }, notes: [note('k', predS, "Its first case: the predecessor of `s(n)` is `n`.", '(S(n)) => n')] },
         { hl: { k: span(k, '#[k::equation(owise)]', 'pred_other:') }, notes: [note('k', lineOf(k, '#[k::equation(owise)]'), "Its other case applies when the first does not: here, to `z`, whose predecessor is taken to be `z`.", 'owise')] },
-        { hl: { k: [...span(k, 'pub enum StateSyntax', 'Done { v: Val },'), lineOf(k, 'pub k: KSequence')] }, notes: [note('k', lineOf(k, 'pub enum StateSyntax'), "The machine's two states: `run(n)` while it counts down, `done(v)` when it has finished."), note('k', lineOf(k, 'pub k: KSequence'), "The `k` cell is the instruction tape. In this definition it holds the whole machine state.")] },
+        { hl: { k: span(k, 'k::sorts! {', 'Done { v: Val },', predFn) }, notes: [note('k', lineOf(k, 'impl Val for Nat;'), "`Val`, what a run finishes with; every `Nat` is a `Val`", 'impl Val for Nat;'), note('k', lineOf(k, 'pub enum StateSyntax'), "The machine's two states: `run(n)` while it counts down, `done(v)` when it has finished.", 'StateSyntax')] },
+        { hl: { k: span(k, '#[k::configuration]', 'pub k: KSequence') }, notes: [note('k', lineOf(k, 'pub k: KSequence'), "The `k` cell is the instruction tape. In this definition it holds the whole machine state.")] },
         { hl: { k: [...span(k, 'count_down: {', '};'), ...span(k, 'finish: {', '};', countDown)] }, notes: [note('k', countDownTo, "While there is an `s`, count down.", 'Run(Pred(S(n)))'), note('k', lineOf(k, 'k: [Done(Z())],'), "At `z`, finish.", 'Done(Z())')] },
       ],
     },
