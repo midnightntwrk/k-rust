@@ -91,13 +91,13 @@ const complete = (f: number) => (
 
 // The scene "Beside the headline": the other pinned statements.
 const others = [
-  { key: 'local', name: '`sound_at`, `complete_at`', says: 'the same entailments at one step, or at one configuration, without `FnHyp`: `sound_at` asks the open conditions of the clauses, and of the rules of a smaller priority that match, to be decided; `complete_at` asks that the evaluations the step at that configuration reads have results (`StepDecided`), and the clauses\' open conditions decided' },
+  { key: 'local', name: '`sound_at`, `complete_at`', says: 'the same entailments at one step, or at one state, without `FnHyp`: `sound_at` asks the open conditions of the clauses, and of the rules of a smaller priority that match, to be decided; `complete_at` asks that the evaluations the step at that state reads have results (`StepDecided`), and the clauses\' open conditions decided' },
   { key: 'cons', name: '`consistent_of`', says: '`Γc ∪ Γstep` has a model, from `coreOK` and five other hypotheses (`FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`, `OpenLaws`), not `FnHyp`' },
   { key: 'choice', name: '`has_model_choice`', says: 'any choice of edges that keeps every step by a rule without `∃` and one instance of each other application is exactly the edges of some model' },
   { key: 'closed', name: '`famEx_closed`, `completeC_closed`', says: 'for a rule without `∃`, the family is the successor itself; for rules that bind every variable, `CompleteC` lists values only' },
   { key: 'exec', name: '`CExec.run_exact`, `CExec.step_iff_at`', says: 'for a definition the executor accepts (`execReady`: among others, every rule\'s left side binds every variable) and whose functions are deterministic (`FnDet`): at a fuel where nothing ran out, its list is exactly `Step`\'s successors, and the soundness and completeness entailments hold for it, over `Γ`' },
   { key: 'reg', name: '`registry_conservative`, `exact_own`', says: 'drop the axioms that name the library sorts and hooks a decided check passes: each model of what is left extends to a model of the whole theory, and `Step` is still exactly its possible edges; from `coreOK` and `FnHyp`, and only where every clause\'s premise predicate is `⊤` (`clausesPreTop`)' },
-  { key: 'imp', name: 'row imp (PinsKimp.lean)', says: 'K\'s IMP, for every interpretation of its hooks: a model exists, `sound_at`, `complete_at`, `run_exact`, and the claim `sum-spec` as an all-path statement, proved' },
+  { key: 'imp', name: 'row imp (PinsKimp.lean)', says: 'IMP, for every interpretation of its hooks: a model exists, `sound_at`, `complete_at`, `run_exact`, and the claim `sum-spec` as an all-path statement, proved' },
   { key: 'kk', name: 'row KORE in K (PinsKk.lean)', says: 'kore.k\'s `succs` function against `Step`: `succs_sound`, `succs_stuck`, `succs_complete`' },
 ] as const
 
@@ -113,7 +113,7 @@ const limits = [
   { key: 'text', text: 'They are about Γc, built from c, not about the KORE text. The text meets c through the tie, sentence by sentence, in a stated direction.' },
   { key: 'exact', text: 'ExactC: an edge is possible in some model, not present in every model.' },
   { key: 'algo', text: 'CompleteC: whatever ref meets OutIs is complete. It does not compute ref, and says nothing of termination.' },
-  { key: 'undef', text: 'An undefined result, a stuck configuration, and a run that never ends are three different things.' },
+  { key: 'undef', text: 'An undefined result, a stuck state, and a run that never ends are three different things.' },
   { key: 'paths', text: 'An all-path claim speaks of complete paths: finite, ending where no step applies. A run that goes on forever is no such path, and the claim says nothing of it.' },
   { key: 'hyp', text: 'FnHyp is sufficient, not necessary. A definition that fails it is not shown wrong; the theorems say nothing of it.' },
 ] as const
@@ -134,10 +134,10 @@ export const claims1: Lesson = {
       visual: readings,
       frames: [
         { say: 'The overview ended on a question: how do we know something of ==every== run? KCore answers with theorems about every definition at once. Each names a Lean value `c` of type `Semantics`: the sorts, constructors, functions and rules of one definition.' },
-        { say: 'From `c`, Lean defines one step, a relation `Step c x y` between configurations. This is the operational reading: what a run does.' },
+        { say: 'From `c`, Lean defines one step, a relation `Step c x y` between two states `x` and `y` of the machine. Lean calls a state `Config c`: any value of the top cell sort, not only the one a run starts from. This is the operational reading: what a run does.' },
         { say: 'From the same `c`, Lean builds a theory `Γc c` in matching logic: axioms for its constructors, functions, rules and more. This is the logical reading: what the definition says.' },
         { say: 'The headline theorems say that the two readings agree.' },
-        { say: 'Where does `c` come from? A reader produces it from a KORE text, and a separate account ties it back to that text, sentence by sentence (a later lesson). The theorems themselves are about `c` and `Γc c`.' },
+        { say: 'Where does `c` come from? From a ==KORE== text. KORE is an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic. Definitions written in higher-level languages compile to it. A reader produces `c` from such a text, and a separate account ties `c` back to it, sentence by sentence (a later lesson). The theorems themselves are about `c` and `Γc c`.' },
       ],
     },
     {
@@ -150,7 +150,7 @@ export const claims1: Lesson = {
         { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'a check Lean computes on `c`: five decidable conditions', 'c.coreOK = true')] },
         { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'a statement about the functions of `c`: a proposition, which Lean does not compute', 'FnHyp c')] },
         { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'what `Step` does, `Γc` entails', 'SoundC c')] },
-        { hl: { p: [at(theorems, 'CompleteC c ref := @complete_hyp')] }, notes: [note('p', at(theorems, 'CompleteC c ref := @complete_hyp'), 'for every `ref`: a list of outcomes at each configuration', '(ref : OutFn)'), note('p', at(theorems, 'CompleteC c ref := @complete_hyp'), 'if `ref` lists the outcomes, nothing else is a successor', 'CompleteC c ref')] },
+        { hl: { p: [at(theorems, 'CompleteC c ref := @complete_hyp')] }, notes: [note('p', at(theorems, 'CompleteC c ref := @complete_hyp'), 'for every `ref`: a list of outcomes at each state', '(ref : OutFn)'), note('p', at(theorems, 'CompleteC c ref := @complete_hyp'), 'if `ref` lists the outcomes, nothing else is a successor', 'CompleteC c ref')] },
         { hl: { p: [at(theorems, 'ExactC c := @exact_hyp')] }, notes: [note('p', at(theorems, 'ExactC c := @exact_hyp'), 'a step exists exactly where some model allows it', 'ExactC c')] },
       ],
     },
@@ -165,7 +165,7 @@ export const claims1: Lesson = {
         { hl: { p: [at(soundC, 'KoreAML.sNext (famEx c r σ)')] }, notes: [note('p', at(soundC, 'KoreAML.sNext (famEx c r σ)'), '`•φ`: has a successor in `φ`', 'KoreAML.sNext'), note('p', at(soundC, 'KoreAML.sNext (famEx c r σ)'), 'the instances of `r`\'s right side, each variable fixed to its value under `σ` except those the right side binds by `∃`', 'famEx c r σ')] },
         { hl: { p: [at(soundC, '(den c y.val ⇒ famEx c r σ)')] }, notes: [note('p', at(soundC, '(den c y.val ⇒ famEx c r σ)'), 'and `y` is one of those instances', 'den c y.val ⇒ famEx c r σ')] },
         { say: 'Why a family and not `y` itself? A rule may bind a variable of its right side by an existential (`?X` in K), and then any value of the family is a correct result. For a rule without one, `famEx_closed` (also pinned) proves the family is `y` alone, so the claim reads `Γc ⊧ x ⇒ •y`. It needs a side condition on clauses that `FnHyp` provides.' },
-        { say: 'Note the theory: both entailments are from `Γc` alone. Soundness does not need `Γstep`, the axiom that a configuration has no successors beyond those the rules give.' },
+        { say: 'Note the theory: both entailments are from `Γc` alone. Soundness does not need `Γstep`, the axiom that a state has no successors beyond those the rules give.' },
       ],
     },
     {
@@ -176,7 +176,7 @@ export const claims1: Lesson = {
       frames: [
         { hl: { p: span(completeC, 'CompleteC c ref =', 'KoreAML.allNext') }, notes: [note('p', at(completeC, 'OutIs c ref →'), 'a conditional: only for a `ref` that lists exactly the right outcomes', 'OutIs c ref →')] },
         { hl: { p: [at(completeC, 'KoreAML.allNext')] }, notes: [note('p', at(completeC, 'KoreAML.allNext'), '`◦φ`: every successor is in `φ`', 'KoreAML.allNext'), note('p', at(completeC, 'KoreAML.allNext'), 'the disjunction of the outcomes `ref` lists at `x`', 'KoreAML.disjList')] },
-        { say: 'Here the theory is `Γc ∪ Γstep`. Without the closure axiom, `Γc` says which successors `x` has, but not that it has no others. With an empty list the disjunction is `⊥`: `x` has no successor in any model. That is how `CompleteC` says a configuration is stuck.' },
+        { say: 'Here the theory is `Γc ∪ Γstep`. Without the closure axiom, `Γc` says which successors `x` has, but not that it has no others. With an empty list the disjunction is `⊥`: `x` has no successor in any model. That is how `CompleteC` says a state is stuck.' },
         { hl: { p: span(completeC, '(∀ y, .val y ∈ ref x.val', 'r.opens = [] ∧ StepBy c r σ x ⟨y, hy⟩) ∧') }, notes: [note('p', at(completeC, '(∀ y, .val y ∈ ref x.val'), 'the values in the list: exactly `Step`\'s successors by the rules whose left side binds every variable', '.val y ∈ ref x.val')] },
         { hl: { p: span(completeC, '(∀ r σ, .fam r σ ∈ ref x.val', '.fam r σ\' ∈ ref x.val)) := rfl') }, notes: [note('p', at(completeC, '(∀ r ∈ c.rules, r.opens ≠ []'), 'a rule whose left side leaves a variable open may have infinitely many successors: the list holds one family per match that no rule of a smaller priority blocks', 'r.opens ≠ []')] },
         { say: '`CompleteC` is not an algorithm. It does not say that such a `ref` can be computed, or that a run ends. It says that a `ref` meeting `OutIs` is complete. For definitions whose rules bind every variable there are no families, and the executor below computes the list wherever its fuel does not run out.' },
@@ -218,8 +218,8 @@ export const claims1: Lesson = {
         { say: 'Two more show where the families are not needed: for a rule without an existential, and for definitions whose rules bind every variable.' },
         { say: 'The executor\'s theorem connects a program to `Step`: where its fuel did not run out, its successor list is exact. Note its theory is `Γ`, not `Γc`.' },
         { say: 'The registry family: some axioms of `Γc ∪ Γstep` name library sorts and hooks. Removing those that pass a decided check loses nothing. This is proved only where every clause\'s premise predicate is `⊤`.' },
-        { say: 'Two rows apply all this to real definitions. Row imp is K\'s own IMP, read from kompile\'s output, with a proved all-path claim.' },
-        { say: 'Row KORE in K is the KORE semantics written in K, whose step function is proved against `Step`.' },
+        { say: 'Two rows apply all this to real definitions. Row imp is a small imperative language, IMP, read from its KORE text, with a proved all-path claim.' },
+        { say: 'Row KORE in K is a semantics of KORE itself, written as a definition, whose step function is proved against `Step`.' },
         { say: 'Not in the set: the declarations named with `₀` in Pins.lean. These are the forms for plain definitions; no root of the review cone reaches them.' },
       ],
     },
@@ -231,8 +231,8 @@ export const claims1: Lesson = {
         { say: 'The theorems are about `Γc`, which Lean builds from `c`. Whether `Γc` says what the KORE text says is the job of the tie, a later lesson. The tie assigns each class of sentence a direction, and some are only entailed or read more weakly.' },
         { say: 'Possible edges, not forced ones.' },
         { say: 'A specification of a list, not a program that computes it.' },
-        { say: 'A function call can be undefined. A configuration where no rule applies is stuck: it has no successor. A run can go on forever. Each theorem is precise about which of these it speaks of.' },
-        { say: 'Row imp\'s claim (`AllPath`) says that every complete path from the left side passes through the right side. A complete path (`CPath`) is a finite list of configurations that ends at one with no successor. A run that never ends gives no complete path, so the claim does not constrain it.' },
+        { say: 'A function call can be undefined. A state where no rule applies is stuck: it has no successor. A run can go on forever. Each theorem is precise about which of these it speaks of.' },
+        { say: 'Row imp\'s claim (`AllPath`) says that every complete path from the left side passes through the right side. A complete path (`CPath`) is a finite list of states that ends at one with no successor. A run that never ends gives no complete path, so the claim does not constrain it.' },
         { say: 'And everything rests on the hypotheses. Where they fail, the theorems are silent, not refuted.' },
       ],
     },
