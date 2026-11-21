@@ -3512,6 +3512,82 @@ fn a_cut_record_never_serves_a_request_that_goes_on_and_a_complete_one_serves_bo
     }
 }
 
+/// Feedback round 2, R2-1: a complete request is the same whatever narrower stop set it ran
+/// under, which is what lets a complete record serve every request. `note-offset` differs only
+/// on `notes` (its `<scratch>`); with `out` listed the program's stop set is empty, with only the
+/// trace `t` of `emits` beside `default` it is `{emits}`: either way `notes` is latched and the
+/// request runs to its end, and the two caches hold the same record but for the writer's memory
+/// allowance. With every channel (`default` alone) the difference on `notes` ends the request,
+/// whose record is `cut`. `--verify` re-proves each cache.
+#[test]
+fn a_complete_request_is_the_same_under_every_narrower_stop_set() {
+    let traced = |runs: &str| {
+        plain_projected(&format!(
+            "[[observe.point]]\nname = \"emits\"\nafter = [\"UNOBS.emit\"]\ncells = [\"out\"]\n\
+             stutter = \"count\"\n\n\
+             [[observe.point]]\nname = \"notes\"\nafter = [\"UNOBS.note\"]\ncells = [\"scratch\"]\n\
+             stutter = \"count\"\n\n\
+             [[projection]]\nname = \"default\"\nchannels = [\"emits\", \"notes\"]\n\n\
+             [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+             [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n{runs}"
+        ))
+    };
+    let dir = fixture(
+        "complete-under-every-set",
+        &[
+            ("empty", &traced("")),
+            (
+                "emits",
+                &traced("[run]\nprojections = [\"default\", \"t\"]\n\n"),
+            ),
+            ("every", &traced("[run]\nprojections = [\"default\"]\n\n")),
+        ],
+    );
+    let list = dir.join("NOTE-OFFSET.toml");
+    fs::write(
+        &list,
+        "[[mutation]]\nid = \"note-offset\"\n\
+         misunderstanding = \"note records its argument plus one\"\n\n  [[mutation.edit]]\n  \
+         rule = \"note\"\n  find = \"_ => I </scratch>\"\n  replace = \"_ => I +Int 1 </scratch>\"\n",
+    )
+    .unwrap();
+    let records = |name: &str| {
+        let cache = dir.join(format!("cache-{name}"));
+        let options = RunOptions {
+            cache: Some(cache.clone()),
+            ..RunOptions::default()
+        };
+        let manifest = FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap();
+        let list = MutationList::read(&list).unwrap();
+        let (document, _) = run(&manifest, &list, &options);
+        assert_eq!(
+            statuses(&document),
+            pairs(&[("note-offset", "killed")]),
+            "{document:#}"
+        );
+        let (verified, ok) = kink_flow::search::run_with(
+            &manifest,
+            &list,
+            &options,
+            kink_flow::search::RunMode::Verify,
+        );
+        assert!(ok, "{name}: {verified:#}");
+        assert_eq!(verified["mismatches"], json!([]), "{name}: {verified:#}");
+        let mut found = outcome_records_in(&cache.join("outcomes"));
+        for record in &mut found {
+            record.as_object_mut().unwrap().remove("allowance_bytes");
+        }
+        found
+    };
+    let empty = records("empty");
+    assert_eq!(empty.len(), 1, "{empty:#?}");
+    assert_eq!(empty[0]["extent"], "complete", "{empty:#?}");
+    assert_eq!(records("emits"), empty);
+    let every = records("every");
+    assert_eq!(every[0]["extent"], "cut", "{every:#?}");
+    assert_eq!(every[0].get("request"), None, "{every:#?}");
+}
+
 /// A definition whose `td` is declared `total` but is undefined at `-1` (`10 /Int 0`), and whose
 /// program `go(1)` emits its argument (the point channel `emits`, after each `emit`) and then
 /// evaluates `td` of it: the baseline ends at `val(5)` with `<out>` 1.
@@ -3610,8 +3686,13 @@ fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
 
 /// Every outcome record under `dir`'s cache, in path and program order.
 fn outcome_records(dir: &Path) -> Vec<Value> {
+    outcome_records_in(&dir.join(".kink-flow/outcomes"))
+}
+
+/// Every outcome record under the tier-1 directory `outcomes`, in path and program order.
+fn outcome_records_in(outcomes: &Path) -> Vec<Value> {
     let mut files = Vec::new();
-    let mut stack = vec![dir.join(".kink-flow/outcomes")];
+    let mut stack = vec![outcomes.to_path_buf()];
     while let Some(path) = stack.pop() {
         for entry in fs::read_dir(&path).into_iter().flatten() {
             let path = entry.unwrap().path();

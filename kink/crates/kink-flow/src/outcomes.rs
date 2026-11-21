@@ -158,11 +158,15 @@
 //! decided difference only where every projection judged on the program is decided there (the
 //! program's stop set, `search`'s `stop_sets`); elsewhere it goes on, and a narrower projection
 //! is judged from the run past that difference. So a record names how far its request went,
-//! `extent`: `cut` where a decided difference ended it at a point, `complete` where it went as far
-//! as its paths, a return or a bound of polls let it. Which record serves which request:
+//! `extent`: `cut` where it stopped reading its channels at a difference (a decided difference of
+//! its stop set ended it at a point, or, with every channel in its set, it found one where a path
+//! ended or at a return, where a request without a set stops reading the other channels),
+//! `complete` where it went as far as its paths, a return or a bound of polls let it and read
+//! every channel there. Which record serves which request:
 //! - a `complete` record serves every request of its key. A complete request is the same request
-//!   whatever stop set it ran under (no difference on a channel of its set ended it, and every
-//!   difference on a channel outside it was latched, as under the empty set), and the run's own
+//!   whatever stop set it ran under (no difference on a channel of its set ended it, every
+//!   difference on a channel outside it was latched, and a set, or the absence of any difference,
+//!   closes every channel at its end, as under the empty set), and the run's own
 //!   slots it gives are those of its first decided difference, judged on the facts the most
 //!   complete record knows: they are the cut request's, except where a contradicted claim the
 //!   request found past that difference withdraws its kill (kink-campaign `Outcome::withdrawn`),
@@ -171,7 +175,8 @@
 //!   go on past its first difference, which the record does not hold.
 //!
 //! A `cut` record is written only from a request with every channel in its stop set, whose run
-//! is the one every such request makes; a request under a narrower set is recorded only where it
+//! is the one every such request makes (one that found no difference is `complete`); a request
+//! under a narrower set is recorded only where it
 //! is complete and its part past the first difference is a function of the key (no side or slot
 //! of it timed out or failed, its judgement was not refused, it contradicted no claim), since one
 //! a channel of its set cut is not the request every channel gives, and one the clock stopped
@@ -593,9 +598,13 @@ pub fn with_extent(report: &mut Value, extent: Extent, request: Option<&Request>
 /// - A request that went on to its end, whose part past the run's first difference is a function
 ///   of the key (its sides are there, none timed out or failed, its judgement was not refused,
 ///   it contradicted no claim and counted no short-circuit reading, no end slot or channel is
-///   `timeout`, `error` or `incomparable`): `complete`, with its request. A complete request is
-///   the same whatever the stop set it ran under: no difference of a channel in its set ended it,
-///   and every difference of one outside its set was latched, as under the empty set.
+///   `timeout`, `error` or `incomparable`), made under a narrower set or, with every channel,
+///   finding no difference: `complete`, with its request. A complete request is the same
+///   whatever narrower set it ran under, and the same as under the empty set: no difference of a
+///   channel in its set ended it, and every difference of one outside its set was latched. A
+///   request with every channel is so only where it found no difference: one that found a
+///   difference where its path ended or at a return stops reading the other channels there, as
+///   a request without a set does, where a request under a set closes them all.
 /// - Any other request, made with every channel in its stop set: `cut`, with no request. Its own
 ///   slots are what the request with every channel gives, a function of the key.
 /// - Any other request, made under a narrower set: no record. A request a channel of the set
@@ -632,8 +641,17 @@ pub fn record_extent(notes: &RunNotes, narrow: bool) -> Option<(Extent, Option<R
             judged && sides && !outcome.outcomes.is_empty() && outcome.outcomes.iter().all(decided)
         }
     };
+    // A request with every channel in its set that found a difference (where a path ended, or
+    // at a return, which ends it whatever the set) reads its channels as a request without a set
+    // does, stopping at that difference, where a request under a set closes every channel: it is
+    // not the request the empty set makes, so it is recorded `cut`. One that found none is.
+    let found = outcome
+        .channels
+        .iter()
+        .any(|channel| channel.difference.is_some());
     let complete = outcome.extent == Extent::Complete
         && past
+        && (narrow || !found)
         && outcome
             .channels
             .iter()

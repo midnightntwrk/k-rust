@@ -3335,6 +3335,62 @@ identity_sha256 = "aa"
         );
     }
 
+    /// Foldiboy round 2, R2-1: a program whose request the clock stopped past the run's first
+    /// difference (`stopped_past`) is a stopped run for an entry under a projection that does not
+    /// kill there: the recorded survival under `p`, which this host gives `unknown` because the
+    /// request of `t2` the projection reads past `t2`'s first difference was stopped, is kept,
+    /// unverified. The row's own entry, killed by `t2` at that difference, rests on no stopped
+    /// run, and neither does `q`, which `t2` kills.
+    #[test]
+    fn an_entry_reading_a_request_the_clock_stopped_past_its_first_difference_is_kept() {
+        let dir = scratch("run-projections-clock-past");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let decided = projected_document(&[(
+            "m1",
+            "killed",
+            Some("t2"),
+            &[
+                ("p", "survived", None, None),
+                ("q", "killed", Some("t2"), None),
+            ],
+        )]);
+        let (value, _) = Lock::read(&path).unwrap().settle(&store, &decided, WRITE);
+        assert_eq!(value["status"], "created", "{value:#}");
+        let mut stopped = projected_document(&[(
+            "m1",
+            "killed",
+            Some("t2"),
+            &[
+                (
+                    "p",
+                    "unknown",
+                    None,
+                    Some("the exit-stop slot is `timeout`"),
+                ),
+                ("q", "killed", Some("t2"), None),
+            ],
+        )]);
+        stopped["mutations"][0]["executed"] = json!([
+            {"program": "t2", "outcome": "distinguish", "stopped_past": true,
+             "projections": {"p": "unknown", "q": "killed"}},
+        ]);
+        let (value, _) = Lock::read(&path).unwrap().settle(&store, &stopped, LOCKED);
+        assert_eq!(value["status"], "undecided", "{value:#}");
+        assert_eq!(
+            value["clock_stopped"],
+            json!([{"program": "t2", "run": "mutant", "mutation": "m1", "projection": "p"}]),
+            "{value:#}"
+        );
+        assert_eq!(
+            value["kept"],
+            json!([{"mutation": "m1", "projection": "p",
+                    "recorded": {"name": "p", "status": "survived", "killer": null},
+                    "now": {"name": "p", "status": "unknown", "killer": null}}]),
+            "{value:#}"
+        );
+    }
+
     /// A run of a flow that declares projections whose rows judge none (`--verify`) neither
     /// confirms nor contradicts the recorded entries (FX1): a row its programs decide is given
     /// them, each decided one named in `failed`, so `--locked` is `undecided` (exit 3) where
