@@ -3,7 +3,7 @@
     "definition-ir.json": "c5ff31dd949cb4d422270e523cc8f9958fd7f22713502077156ac4108819977b",
     "definition.k": "987ad196c2e3bfd09d60b045293d99a7c32c67e9e05c7326b2d6959448eb5eae",
     "descriptor-bundle.json": "b393fdcda562be84a88e051215079a010d165dadc20dc23cd7592cef6c4046f3",
-    "native-source.txt": "c7155e1734bdb10f22a172e151839158808a035182b708a4e13fcf3c2f7302ee",
+    "native-source.txt": "07c61e75e6c6d8273ed35cd9d7f9aaf257d187b7eb10d6104ebda2e6ad8a39c2",
     "semantic-ir.json": "c5453434aca94a6cb0bdbd931541f57639c62fbfe46a0b384d49134072125eee",
     "sources.json": "c18f0b07d209c40f8651bc95a64694b47c0ad3831dc223d098cc7eb8e9e67e9e",
     "symbols.json": "346dffca039bbafe5de1d1839c4eb385142b3be241b315566f17d9ab9dfc4ccb",
@@ -2053,7 +2053,7 @@
     "source-definitions": "88cd105143f346ddc27efb0d3934458edd8a22c85188e03917eed39d1b820da0",
     "native-claims": "59069d0a8b093cb8257ba03868f7784732c0b118e75207d5729d013a719dc9ef",
     "behavior": "287b59718da1fcebcddd482578867761e5b0a916001628c21185aeb1bd1ed9f9",
-    "proofs": "035c0112cc25920f9b42616b20fb28db0446c50e01447029781e0a88066f1c64",
+    "proofs": "7411babd14df3d4ecd6602d26abc705b9c52a856597493e6a35027eac08ddb33",
     "frontend-diagnostic": "ade44fedc6dffac1dc809ac02268ba0a93d6bf93215537578f4f6de75616df63"
   },
   "native_proof_divergences": {
