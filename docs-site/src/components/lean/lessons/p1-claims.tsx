@@ -80,17 +80,22 @@ const conditions = (f: number) => {
     <Svg viewBox="0 0 600 210" label="coreOK checks, for example, that every rule respects the sorts, that no two symbols share a name, and that overloads agree. FnHyp: for example, cases f(x) = 1 and f(z) = 2, which both apply at z, would give 1 = 2; it asks that every call has a result, a total function has a value, and cases that both apply agree">
       {panel(10, f === 1)}
       <Label x={28} y={40} text="coreOK" weight={600} isMono />
-      {line(28, 80, 'every rule respects the sorts', f >= 1)}
-      {line(28, 106, 'no two symbols share a name', f >= 1)}
-      {line(28, 132, 'overloads agree', f >= 1)}
+      {line(28, 66, 'for example:', f >= 1, 'var(--muted)')}
+      {line(36, 94, '• every rule respects the sorts', f >= 1)}
+      {line(36, 120, '• no two symbols share a name', f >= 1)}
+      {line(36, 146, '• overloads agree', f >= 1)}
+      {line(36, 172, '…', f >= 1, 'var(--muted)')}
       {panel(305, f >= 2)}
       <Label x={323} y={40} text="FnHyp" weight={600} isMono />
-      {line(323, 80, 'f(x) = 1', f === 2 || f === 3, 'var(--ink)', true)}
-      {line(323, 106, 'f(z) = 2', f === 2 || f === 3, 'var(--ink)', true)}
-      {line(323, 146, '⇒ 1 = 2', f === 3, 'var(--bad)', true)}
-      {line(323, 80, 'every call has a result', f >= 4)}
-      {line(323, 106, 'a total function has a value', f >= 4)}
-      {line(323, 132, 'cases that both apply agree', f >= 4)}
+      {line(323, 66, 'a function that breaks it:', f === 2 || f === 3, 'var(--muted)')}
+      {line(331, 94, 'f(x) = 1', f === 2 || f === 3, 'var(--ink)', true)}
+      {line(331, 120, 'f(z) = 2', f === 2 || f === 3, 'var(--ink)', true)}
+      {line(331, 158, '⇒ 1 = 2', f === 3, 'var(--bad)', true)}
+      {line(323, 66, 'for example:', f >= 4, 'var(--muted)')}
+      {line(331, 94, '• every call has a result', f >= 4)}
+      {line(331, 120, '• a total function has a value', f >= 4)}
+      {line(331, 146, '• cases that both apply agree', f >= 4)}
+      {line(331, 172, '…', f >= 4, 'var(--muted)')}
     </Svg>
   )
 }
