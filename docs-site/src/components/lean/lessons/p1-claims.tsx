@@ -147,7 +147,7 @@ export const claims1: Lesson = {
         { say: 'Where does `c` come from? A definition is first written in a higher-level language, such as KRS.' },
         { say: 'It compiles to ==KORE==, an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic.' },
         { say: 'A reader produces `c` from the KORE text.' },
-        { say: 'Lean then compares `c` with the KORE text, sentence by sentence, in a proof it checks: the [tie](/lean/tie).' },
+        { say: 'Lean then compares `c` with the KORE text, sentence by sentence, in a proof it checks. This comparison is called the ==tie== (covered in more detail in [its own lesson](/lean/tie)).' },
       ],
     },
     {
