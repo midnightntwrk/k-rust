@@ -496,7 +496,11 @@ pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
 /// Still 28 (branch-only) since a program row states a baseline's undefined step
 /// (`undefined_steps`, only where a path of its run takes one; FX1): a corpus none of whose
 /// baseline runs takes one gives the document it gave.
-pub const COVERAGE_VERSION: u64 = 28;
+/// 29 (Foldiboy round 2, R2-2) since `--locked` that finds the whole section stale gives
+/// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
+/// values are written ("The corpus record"); every other document is version 28's but for its
+/// version.
+pub const COVERAGE_VERSION: u64 = 29;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";

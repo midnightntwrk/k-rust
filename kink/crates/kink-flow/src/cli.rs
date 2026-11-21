@@ -884,7 +884,7 @@ const ADMIT_OPTIONS: &[VerbOption] = &[
 const ACCEPT_OPTIONS: &[VerbOption] = &[
     option(
         "--projection NAME",
-        "the snapshot projection whose values are accepted (required)",
+        "the snapshot or metric projection whose values are accepted (required)",
     ),
     option(
         "--only CASE",
@@ -1165,10 +1165,13 @@ impl Verb {
             }
             Self::Accept => {
                 "Write the value each case's implementation states under a snapshot projection \
-                 (relation = \"snapshot\") as the case's snapshot, \
+                 (relation = \"snapshot\", or a metric's baseline {metric, value} under kind = \
+                 \"metric\"; a host-dependent metric has none) as the case's snapshot, \
                  snapshots/<projection>/<case id>.json beside FLOW.toml: the value compare \
                  judges, from compare's own run of the implementation whose view names the \
-                 projection. Lists each file created or replaced (a file that holds the value is \
+                 projection, or, for a metric with source = \"definition\", the count of the \
+                 definition's own run on the case, read from its result record as check reads \
+                 it (metric = \"channel:NAME\"). Lists each file created or replaced (a file that holds the value is \
                  left as it is), each case with no value (could-not-apply, a failure, a case \
                  compare does not ask), whose file is left as it is, and each stale file, the \
                  snapshot of no case of the projection's domain, which is never removed. The \

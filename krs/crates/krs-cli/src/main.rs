@@ -386,13 +386,17 @@ case is kept, and the kink.lock rows each removal would move; under --locked it 
 definition.k. admit reads each FILE, a case document under the corpus root that another tool
 or a person found, and reports whether today's admission refuses each of its cases, or whether
 the definition accepts or rejects it (or neither is known), and which obligations its baseline
-run would newly discharge (no kill or flip, which need mutant runs); it prints each admitted case
-as a case document carrying provenance from --found-by and --reason, and writes no case file,
-lock or cache entry. accept --projection NAME writes the value each case's implementation states
-under a snapshot projection of FLOW.toml (relation = \"snapshot\", or a metric's baseline under
-kind = \"metric\"; a host-dependent metric has none) as the case's snapshot,
-snapshots/<projection>/<case id>.json in the corpus, from compare's own run of the implementation
-whose view names it (--only CASE accepts only those cases); it lists the files it created or
+run would newly discharge (no flip, which needs mutant runs; with --mutations PATH, each mutation
+of the list each case would kill under every projection run judges, and which of those kills no
+corpus case gives today, read from --lock's [run] section or from run's own search); it prints
+each admitted case as a case document carrying provenance from --found-by and --reason, and
+writes no case file, lock or cache entry. accept --projection NAME writes the value each case's
+implementation states under a snapshot projection of FLOW.toml (relation = \"snapshot\", or a
+metric's baseline under kind = \"metric\"; a host-dependent metric has none) as the case's
+snapshot, snapshots/<projection>/<case id>.json in the corpus, from compare's own run of the
+implementation whose view names it, or, for a metric with source = \"definition\", the count of
+the definition's own run on the case, from its result record (--only CASE accepts only those
+cases); it lists the files it created or
 replaced, each case with no value (could-not-apply, a failure), whose file it leaves as it is,
 and each stale file, the snapshot of no case of the projection's domain, which it never
 removes; it is the only command that writes a snapshot, and it writes no lock.

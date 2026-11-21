@@ -291,9 +291,12 @@ pub const VERDICTS_SCHEMA: &str = "kink-flow-verdicts";
 /// line, its `protocols` line and its comments), every row being the bytes it was.
 /// A `[compare]` section's `[[compare.view]]` rows, each (implementation, view)'s `compared` and
 /// `agreeing` programs counted from its verdict rows, were added at 29 without a new version:
-/// they add rows to the compare section alone, which no committed record had, and a section
-/// written before them is `stale` under `--locked` as one with a moved row is, while a new
-/// version would refuse every committed `[run]` and `[coverage]` section until rewritten.
+/// they add rows to the compare section alone, and a new version would refuse every committed
+/// `[run]` and `[coverage]` section until rewritten. A compare section written before them
+/// (committed by a downstream corpus, Foldiboy round 2) is `stale` under `--locked`, exit 1,
+/// with every verdict unchanged: `lock.rendering_only` says so and `--locked` prints that no
+/// verdict moved ([`crate::lock`], R2-2), so the one rewrite it needs is told apart from a
+/// moved verdict.
 /// A snapshot view's rows (the verdict `pending`, the reason `snapshot-unreadable`, no
 /// `difference`) and the `[[compare.snapshot]]` counts after the
 /// `[[compare.view]]` rows (projections PJ-20) were added at 29 for the same reason: they occur

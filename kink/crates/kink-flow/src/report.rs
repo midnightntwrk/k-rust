@@ -368,7 +368,11 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// `error` (`no-comparable-program`), and the document has `projection_domains_undecided`, by
 /// projection name `[{program, detail, clock_stopped}]`, where any listed projection leaves one
 /// undecided. A flow whose domains name no pattern gives the document 47 gave before.
-pub const RUN_VERSION: u64 = 47;
+/// 48 (Foldiboy round 2, R2-2) since `--locked` that finds the whole section stale gives
+/// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
+/// values are written ("The corpus record"); every other document is version 47's but for its
+/// version.
+pub const RUN_VERSION: u64 = 48;
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots
 /// ([`crate::observed::ResultProjection::slots`]), under `[observe]`.

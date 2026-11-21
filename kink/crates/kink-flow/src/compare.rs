@@ -230,7 +230,11 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// `clock_stopped` is `domain` where such a membership rests on a pattern's search the clock
 /// stopped. A flow whose domains name no pattern gives version 12's document but for its
 /// version.
-pub const COMPARE_VERSION: u64 = 13;
+/// 14 (Foldiboy round 2, R2-2) since `--locked` that finds the whole section stale gives
+/// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
+/// values are written ("The corpus record"); every other document is version 13's but for its
+/// version.
+pub const COMPARE_VERSION: u64 = 14;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
