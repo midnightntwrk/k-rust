@@ -82,10 +82,11 @@
 //! cannot be named, tier 1 is off (`search::tier1_refusal`).
 //!
 //! `<cache>/outcomes/<context digest>/<mutation identity>.json` holds one mutation's records:
-//! `{schema: "kink-flow-outcomes", version: 7, context, context_sha256, mutation_identity,
+//! `{schema: "kink-flow-outcomes", version: 8, context, context_sha256, mutation_identity,
 //! mutation_id, removed_claims, witness, records: {<program digest>: {program_id,
 //! baseline_run_sha256, outcome, slots, mutant_run_sha256, difference, cause, open_application,
-//! smt_unknowns, decider_smt_unknowns, allowance_bytes, observation?, polls, record_sha256}}}`.
+//! smt_unknowns, decider_smt_unknowns, allowance_bytes, observation?, polls, extent, request?,
+//! record_sha256}}}`.
 //!
 //! `removed_claims` is the row's (`report::claims_value`):
 //! the claims the mutant every record ran on does not carry (re-pin R0c-fix-2).
@@ -153,6 +154,36 @@
 //! no stored file has a context that names `observe`. A record under such a context has one slot
 //! more, the observation slot, after the end slots.
 //!
+//! **Extent** (Foldiboy round 2, R2-1). A mutant's request of a program ends at its first
+//! decided difference only where every projection judged on the program is decided there (the
+//! program's stop set, `search`'s `stop_sets`); elsewhere it goes on, and a narrower projection
+//! is judged from the run past that difference. So a record names how far its request went,
+//! `extent`: `cut` where a decided difference ended it at a point, `complete` where it went as far
+//! as its paths, a return or a bound of polls let it. Which record serves which request:
+//! - a `complete` record serves every request of its key. A complete request is the same request
+//!   whatever stop set it ran under (no difference on a channel of its set ended it, and every
+//!   difference on a channel outside it was latched, as under the empty set), and the run's own
+//!   slots it gives are those of its first decided difference, judged on the facts the most
+//!   complete record knows: they are the cut request's, except where a contradicted claim the
+//!   request found past that difference withdraws its kill (kink-campaign `Outcome::withdrawn`),
+//!   and such a run, excluded, is never recorded;
+//! - a `cut` record serves only a request whose stop set has every channel, never one that must
+//!   go on past its first difference, which the record does not hold.
+//!
+//! A `cut` record is written only from a request with every channel in its stop set, whose run
+//! is the one every such request makes; a request under a narrower set is recorded only where it
+//! is complete and its part past the first difference is a function of the key (no side or slot
+//! of it timed out or failed, its judgement was not refused, it contradicted no claim), since one
+//! a channel of its set cut is not the request every channel gives, and one the clock stopped
+//! past its first difference rests on the host there ([`record_extent`]). A complete record
+//! under `[observe]` keeps the request past the run's first difference (`request`: its end slots,
+//! whether it proved the mutant's run never ends, each channel judged alone with its first
+//! difference, its count and how it closed), which the judgement under a narrower projection
+//! reads ([`crate::projected::Request`]); its ends are in the mutant ends store. A `cut` record
+//! does not replace a `complete` one of the same run. Both are inside the record digest, as
+//! members of its report, so `run --verify` re-derives them: it re-proves a complete record by a
+//! request with the empty stop set and a cut one by a request with every channel.
+//!
 //! [`OutcomeStore::read`] returns only the records that pass every check that needs no corpus
 //! (schema, version, context, record digest, outcome consistent with its slots, a cause exactly
 //! on an `unknown` record, `open_application` true only on one);
@@ -160,8 +191,8 @@
 //! whose result record has the record's `baseline_run_sha256`.
 //! Anything else is ignored, never trusted, and deleting `outcomes/` is always safe.
 
-use crate::{digest::context_sha256, results::ORACLE_SLOTS};
-use kink_campaign::{OracleOutcome, RunNotes, TestRun};
+use crate::{digest::context_sha256, projected::Request, results::ORACLE_SLOTS};
+use kink_campaign::{Extent, OracleOutcome, RunNotes, TestRun};
 use kink_corpus::{Store, StoreError};
 use kink_patch::{Sha256Digest, canonical_json, payload_digest};
 use serde_json::{Map, Value, json};
@@ -181,12 +212,17 @@ pub const OUTCOMES_SCHEMA: &str = "kink-flow-outcomes";
 /// is an open application of an edited function (`open_application`); 7 since every record keeps
 /// the polls of the mutant's run (`polls`: its count, the bound it ran under and whether it ended
 /// there, FB45-KINK), which decide the bounds the record serves, and the context no longer names
-/// the work budget.
-pub const OUTCOMES_VERSION: u64 = 7;
+/// the work budget; 8 (Foldiboy round 2, R2-1) since every record names how far the mutant's
+/// request went (`extent`, `cut` or `complete`), which decides the needs it serves, and a
+/// `complete` record under `[observe]` keeps the request past the run's first difference
+/// (`request`: its end slots, whether it diverged, each channel judged alone).
+pub const OUTCOMES_VERSION: u64 = 8;
 /// Domain of a record's integrity digest: v2 since CF-16 added `difference` to the digest; v3
 /// since CF-33d added the record's report (`cause`, `smt_unknowns`, `decider_smt_unknowns`); v4
-/// since the report holds `open_application`; v5 since the digest holds `polls`.
-pub const RECORD_DOMAIN: &str = "kink-flow/outcome-record/v5";
+/// since the report holds `open_application`; v5 since the digest holds `polls`; v6 (Foldiboy
+/// round 2, R2-1) since the report holds `extent` and, on a `complete` record under `[observe]`,
+/// `request`.
+pub const RECORD_DOMAIN: &str = "kink-flow/outcome-record/v6";
 
 /// The polls of a recorded mutant run (FB45-KINK, `[budget] work_factor`): what it counted
 /// (k-rust `polls`), the bound it ran under (`max_polls`, `max(work_factor × P, P_max)` when it
@@ -342,7 +378,8 @@ pub const fn slot_name(outcome: OracleOutcome) -> &'static str {
     }
 }
 
-fn parse_slot(text: &str) -> Option<OracleOutcome> {
+/// The slot outcome a run document or an outcome record names `text` ([`slot_name`]).
+pub(crate) fn parse_slot(text: &str) -> Option<OracleOutcome> {
     [
         OracleOutcome::Agree,
         OracleOutcome::Distinguish,
@@ -402,9 +439,28 @@ pub struct OutcomeRecord {
     /// which the kill search reads before it reads the record ([`RunPolls::serves`]). Outside the
     /// key, inside the record digest.
     pub polls: RunPolls,
+    /// How far the mutant's request went (Foldiboy round 2, R2-1; module doc, "Extent"): `cut`
+    /// where a decided difference ended it at a point, `complete` where it went as far as its
+    /// paths, a return or a bound of polls let it. Which needs the record serves
+    /// ([`Self::serves`]). Inside the record digest, as a member of the report.
+    pub extent: Extent,
+    /// A `complete` record's request past the run's first difference ([`Request`]): its end
+    /// slots, whether it diverged, each channel judged alone, which the judgement under a
+    /// narrower projection reads; `None` on a `cut` record (whose own slots are all it tells) and
+    /// without `[observe]` (whose own slots are the whole run). Inside the record digest, as a
+    /// member of the report where present.
+    pub request: Option<Request>,
 }
 
 impl OutcomeRecord {
+    /// Whether the record serves a program whose request must go on past its first difference
+    /// (`complete`: its stop set names fewer channels than `[observe]` has, R2-1) or need not: a
+    /// `complete` record serves both, a `cut` one only a request its first difference may end.
+    #[must_use]
+    pub fn serves(&self, complete: bool) -> bool {
+        !complete || self.extent == Extent::Complete
+    }
+
     /// The record's slot outcomes as a compared test run.
     pub fn test_run(&self) -> TestRun {
         TestRun::Compared(self.slots.clone())
@@ -447,6 +503,7 @@ impl OutcomeRecord {
         if !self.observation.is_null() {
             report["observation"] = self.observation.clone();
         }
+        with_extent(&mut report, self.extent, self.request.as_ref());
         report
     }
 
@@ -482,6 +539,10 @@ impl OutcomeRecord {
         if let Some(observation) = record.get("observation").filter(|value| !value.is_null()) {
             report["observation"] = observation.clone();
         }
+        report["extent"] = record["extent"].clone();
+        if let Some(request) = record.get("request").filter(|value| !value.is_null()) {
+            report["request"] = request.clone();
+        }
         report
     }
 
@@ -499,6 +560,7 @@ impl OutcomeRecord {
             "decider_smt_unknowns": self.decider_smt_unknowns,
             "allowance_bytes": self.allowance_bytes,
             "polls": self.polls.value(),
+            "extent": self.extent.name(),
             "record_sha256": self
                 .digest(context_sha256, mutation_identity, program_digest)
                 .to_string(),
@@ -506,14 +568,90 @@ impl OutcomeRecord {
         if !self.observation.is_null() {
             value["observation"] = self.observation.clone();
         }
+        if let Some(request) = &self.request {
+            value["request"] = request.value();
+        }
         value
     }
 }
 
-/// `record_sha256 = payload_digest("kink-flow/outcome-record/v5", canonical JSON of
+/// `report` (a record's, [`OutcomeRecord::report`]) with the record's `extent` and, where
+/// present, its `request` ([`Request::value`]): what `run --verify` compares a live run's with.
+pub fn with_extent(report: &mut Value, extent: Extent, request: Option<&Request>) {
+    report["extent"] = json!(extent.name());
+    if let Some(request) = request {
+        report["request"] = request.value();
+    }
+}
+
+/// The extent and the request an outcome record of a test's mutant run keeps (R2-1, module doc
+/// "Extent"), from the mutant's evidence notes; `None` where no record is written. `narrow`:
+/// whether the program's stop set names fewer channels than `[observe]` has.
+///
+/// - Without kink-campaign's outcome record (no `[observe]`, or no comparison), nothing cut the
+///   request: `complete`, with no request (the run's own slots are its whole run).
+/// - A request that went on to its end, whose part past the run's first difference is a function
+///   of the key (its sides are there, none timed out or failed, its judgement was not refused,
+///   it contradicted no claim and counted no short-circuit reading, no end slot or channel is
+///   `timeout`, `error` or `incomparable`): `complete`, with its request. A complete request is
+///   the same whatever the stop set it ran under: no difference of a channel in its set ended it,
+///   and every difference of one outside its set was latched, as under the empty set.
+/// - Any other request, made with every channel in its stop set: `cut`, with no request. Its own
+///   slots are what the request with every channel gives, a function of the key.
+/// - Any other request, made under a narrower set: no record. A request a channel of the set
+///   ended is not the one every channel gives (an earlier difference was latched), so its record
+///   would depend on the set, which no key names; one the clock or a failure stopped past its
+///   first difference rests on the host past that point.
+#[must_use]
+pub fn record_extent(notes: &RunNotes, narrow: bool) -> Option<(Extent, Option<Request>)> {
+    let Some(outcome) = notes.outcome.as_deref() else {
+        return Some((Extent::Complete, None));
+    };
+    let decided = |slot: &OracleOutcome| {
+        !matches!(
+            slot,
+            OracleOutcome::Timeout | OracleOutcome::Error | OracleOutcome::Incomparable
+        )
+    };
+    let past = match &outcome.evidence {
+        // The request is the run's own, whose cacheable slots the caller checked.
+        None => true,
+        Some(request) => {
+            let judged = !request.notes.unjudged
+                && request.notes.contradicted_claims.is_empty()
+                && request.notes.short_circuit_readings.is_empty();
+            let sides = match &request.run {
+                kink_campaign::SideRun::Sides { sides } => sides.iter().all(|side| {
+                    !matches!(
+                        side,
+                        kink_campaign::OracleSide::Timeout | kink_campaign::OracleSide::Error
+                    )
+                }),
+                kink_campaign::SideRun::Failed(_) => false,
+            };
+            judged && sides && !outcome.outcomes.is_empty() && outcome.outcomes.iter().all(decided)
+        }
+    };
+    let complete = outcome.extent == Extent::Complete
+        && past
+        && outcome
+            .channels
+            .iter()
+            .all(|channel| decided(&channel.verdict.outcome));
+    if complete {
+        Some((Extent::Complete, Some(Request::of(outcome))))
+    } else if narrow {
+        None
+    } else {
+        Some((Extent::Cut, None))
+    }
+}
+
+/// `record_sha256 = payload_digest("kink-flow/outcome-record/v6", canonical JSON of
 /// {context_sha256, mutation_identity, program_digest, baseline_run_sha256, outcome, slots,
 /// mutant_run_sha256, difference, report, polls})`, where `report` is `{cause, open_application,
-/// smt_unknowns, decider_smt_unknowns}` and `polls` `{count, bound, cut}`. It detects corruption
+/// smt_unknowns, decider_smt_unknowns, extent, observation?, request?}` and `polls` `{count,
+/// bound, cut}`. It detects corruption
 /// and a record moved under another key, not forgery (README 7.5.1).
 #[allow(clippy::too_many_arguments)]
 pub fn record_sha256(
@@ -674,7 +812,20 @@ impl OutcomeStore {
             allowance_bytes: value.get("allowance_bytes").and_then(Value::as_u64),
             observation: value.get("observation").cloned().unwrap_or(Value::Null),
             polls: RunPolls::from_value(value.get("polls")?)?,
+            extent: match value.get("extent")?.as_str()? {
+                "cut" => Extent::Cut,
+                "complete" => Extent::Complete,
+                _ => return None,
+            },
+            request: match value.get("request") {
+                None | Some(Value::Null) => None,
+                Some(request) => Some(Request::from_value(request)?),
+            },
         };
+        // Only a complete record keeps a request.
+        if record.request.is_some() && record.extent != Extent::Complete {
+            return None;
+        }
         let digest = record.digest(&self.context_sha256, &identity.to_string(), program);
         (field("record_sha256")? == digest.to_string()).then_some(record)
     }
@@ -701,7 +852,17 @@ impl OutcomeStore {
             witness
         };
         for (program, record) in records {
-            all.insert(program.clone(), record.clone());
+            // The most complete record decides (R2-1): a `cut` record does not replace a
+            // `complete` one of the same run, which serves every need the cut one serves.
+            let kept = all.get(program).is_some_and(|stored| {
+                stored.extent == Extent::Complete
+                    && record.extent == Extent::Cut
+                    && stored.baseline_run_sha256 == record.baseline_run_sha256
+                    && stored.polls.serves(record.polls.bound)
+            });
+            if !kept {
+                all.insert(program.clone(), record.clone());
+            }
         }
         let identity_text = identity.to_string();
         let values = all

@@ -385,7 +385,13 @@ pub const PRUNE_SCHEMA: &str = "kink-flow-prune";
 /// (`refused.flow`). A flow named by its manifest alone reads the lists `[mutations] lists`
 /// names (`families[].list.declared`). A prune of one flow given its list gives version 6's
 /// document but for its version.
-pub const PRUNE_VERSION: u64 = 7;
+/// Version 8 (Foldiboy round 2, R2-1) reads each kill cell as the run document's version 49
+/// gives it: a cell under a projection that reads less than the search's slots is judged from
+/// the mutant's run past its first decided difference, so it may be a kill or an agreement where
+/// it was unknown, and a cell of a mutant whose one path returns to an earlier state of itself
+/// with nothing new observed is a kill where its baseline has ends. A flow without `[observe]`
+/// gives version 7's document but for its version.
+pub const PRUNE_VERSION: u64 = 8;
 
 /// The order the removable set is built in (`removable.order`, module docs).
 pub const REVERSE_MANIFEST_ORDER: &str = "reverse-manifest";

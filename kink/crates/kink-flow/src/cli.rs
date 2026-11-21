@@ -258,6 +258,10 @@ pub fn execute(args: Vec<OsString>) -> u8 {
     for line in crate::report::expectation_lines(&document) {
         eprintln!("kink-flow: {line}");
     }
+    // A kill a contradicted claim found past the first difference withdraws: one line each.
+    for line in crate::report::withdrawn_lines(&document) {
+        eprintln!("kink-flow: {line}");
+    }
     let text = match output {
         OutputFormat::Json => format!("{}\n", render(&document)),
         OutputFormat::Text => match text(&document) {

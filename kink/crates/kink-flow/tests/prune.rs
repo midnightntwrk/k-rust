@@ -250,7 +250,7 @@ fn the_report_keeps_claims_unknowns_and_one_of_two_alternatives() {
     );
     assert_eq!(document["unanswered"]["complete"], true);
     assert_eq!(document["schema"], "kink-flow-prune");
-    assert_eq!(document["version"], 7);
+    assert_eq!(document["version"], 8);
     assert_eq!(document["cases"], 6);
     let redundant = document["redundant"]
         .as_array()
@@ -922,7 +922,7 @@ fn a_kill_obligation_is_a_mutation_under_a_projection() {
     let (full, status) = prune(&dir, mutations_only(&dir), &["--full"]);
     assert_eq!(status, EXIT_YES, "{full:#}");
     assert_eq!(decisions(&lazy), decisions(&full));
-    assert_eq!(full["version"], 7);
+    assert_eq!(full["version"], 8);
     assert_eq!(
         ids(&full["removable"]["cases"]),
         ["emitted", "emitted2"],
@@ -1250,7 +1250,7 @@ fn a_case_is_removable_only_when_every_flow_given_lets_it_go() {
     let (code, stdout, stderr) = kink_flow(&dir, &["prune", "add/FLOW.toml"]);
     assert_eq!(code, Some(0), "{stdout}{stderr}");
     let alone: Value = serde_json::from_str(&stdout).unwrap();
-    assert_eq!(alone["version"], 7, "{alone:#}");
+    assert_eq!(alone["version"], 8, "{alone:#}");
     assert_eq!(alone["removable"]["cases"], json!(["a2.calc"]), "{alone:#}");
     assert_eq!(
         family(&alone, "mutations")["list"],

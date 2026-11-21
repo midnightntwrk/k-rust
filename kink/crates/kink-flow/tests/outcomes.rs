@@ -508,6 +508,8 @@ fn an_outcome_written_under_another_identity_is_ignored() {
             bound: 0,
             cut: false,
         },
+        extent: kink_campaign::Extent::Complete,
+        request: None,
     };
     let records = [(program.clone(), record)];
     let here = OutcomeStore::new(&cache, context.clone());
@@ -592,6 +594,8 @@ fn the_outcome_file_keeps_the_compiled_edit() {
                     bound: 0,
                     cut: false,
                 },
+                extent: kink_campaign::Extent::Complete,
+                request: None,
             },
         )
     };
@@ -753,6 +757,8 @@ fn an_unknown_record_says_why_and_no_other_record_has_a_cause() {
             bound: 0,
             cut: false,
         },
+        extent: kink_campaign::Extent::Complete,
+        request: None,
     };
     let unknown = record(
         CachedOutcome::Unknown,
@@ -1055,6 +1061,9 @@ fn forge_agreements(
             .as_str()
             .unwrap()
             .to_owned();
+        // A run that went to its end (R2-1: `complete`), so the record serves every request.
+        let mut report = kink_flow::outcomes::OutcomeRecord::no_report();
+        kink_flow::outcomes::with_extent(&mut report, kink_campaign::Extent::Complete, None);
         let sealed = record_sha256(
             &context,
             &identity,
@@ -1064,7 +1073,7 @@ fn forge_agreements(
             &["agree", "agree"],
             &baseline,
             &Value::Null,
-            &kink_flow::outcomes::OutcomeRecord::no_report(),
+            &report,
             // A run that ended at no poll: it serves every bound.
             kink_flow::outcomes::RunPolls {
                 count: 0,
@@ -1086,6 +1095,7 @@ fn forge_agreements(
                 "smt_unknowns": 0,
                 "decider_smt_unknowns": 0,
                 "polls": {"count": 0, "bound": 0, "cut": false},
+                "extent": "complete",
                 "record_sha256": sealed.to_string(),
             }),
         );

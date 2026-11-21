@@ -3230,8 +3230,10 @@ fn metric_rows(check: &Value) -> Vec<(String, String, Value, Value, Value)> {
 /// definition's run. `note-emits` ends where the baseline does and its `emits` channel has two
 /// elements against the baseline's one: it is killed under the default projection (by the
 /// channel) and under `emits`, where the baseline's channel closes at 1 and the mutant's holds an
-/// element there, and not under `out`, which reads no channel (`unknown`: the mutant's run ends at
-/// the channel's difference, before its end); `note-offset` changes only `<scratch>`, so it
+/// element there, and survives under `out`, which reads no channel (R2-1: `out` and `emits` empty
+/// the program's stop set, so the mutant's request goes on past the channel's difference to its
+/// end, whose `<out>` is the baseline's; it was `unknown` while the request ended at the
+/// difference); `note-offset` changes only `<scratch>`, so it
 /// survives under both; `seq-drops-first` closes the channel at its end with no element, a count
 /// of 0 against 1, so it is killed under `emits` too (and under `out`, whose `<out>` it leaves at
 /// 0). A second run is decided by tier 1 and the mutant ends
@@ -3255,9 +3257,9 @@ fn a_channel_count_is_judged_by_run() {
         quad("note-offset", "out", "survived", None),
         quad("note-offset", "emits", "survived", None),
         quad("note-emits", "default", "killed", Some("both")),
-        // The probe ends the mutant's run at the channel's first difference, so its end, all
-        // `out` reads, is not observed: not killed, and not shown to survive.
-        quad("note-emits", "out", "unknown", None),
+        // R2-1: the mutant's request goes on past the channel's first difference to its end,
+        // whose `<out>` agrees (it was `unknown` while the request ended at the difference).
+        quad("note-emits", "out", "survived", None),
         quad("note-emits", "emits", "killed", Some("both")),
         quad("seq-drops-first", "default", "killed", Some("both")),
         quad("seq-drops-first", "out", "killed", Some("both")),
@@ -3328,31 +3330,47 @@ fn projection_entries(document: &Value) -> String {
 
 /// Feedback round 2, R2-1 (red at dda1007b0): a projection that reads less than the run's slots
 /// is decided past the observation slot's first difference. Both mutants are killed by the run's
-/// channels, each at a channel's first element, where the mutant's request ends today, so its
-/// end and its later elements are not observed: `out` (no channel) is `unknown` under both
-/// ("the exit-stop slot is `unknown`"), and so is the metric `emits` ("whether the mutant's count
-/// differs is not recorded" after `emits` differs at 0, "the mutant's count of channel `emits` is
-/// not recorded" after `notes` does).
-/// Once the mutant's run goes on to its end where the stop set needs it, each is decided:
-/// `emit-doubles` is killed under `out` (its `<out>` ends at 2) and survives under `emits` (one
-/// element, as the baseline's); `note-offset-emits` survives under `out` (its trace differs, its
-/// end cells agree: the change decides rather than turns unknowns into kills) and is killed under
-/// `emits` (two elements against one). An `accepts` projection is not here: this definition
-/// declares no `finished` end, so it observes nothing.
+/// channels, each at a channel's first element. At dda1007b0 the mutant's request ended there,
+/// so its end and its later elements were not observed: `out` (no channel) was `unknown` under
+/// both ("the exit-stop slot is `unknown`"), and so was the metric `emits` ("whether the mutant's
+/// count differs is not recorded" after `emits` differs at 0, "the mutant's count of channel
+/// `emits` is not recorded" after `notes` does).
+/// `out` and `emits` read no difference the run can end at (the stop set of `both` is empty), so
+/// the mutant's request goes on to its end, and each is decided: `emit-doubles` is killed under
+/// `out` (its `<out>` ends at 2) and survives under `emits` (one element, as the baseline's);
+/// `note-offset-emits` survives under `out` (its trace differs, its end cells agree: the change
+/// decides rather than turns unknowns into kills) and is killed under `emits` (two elements
+/// against one). The run's own status and killer are those of the first difference, as before.
+/// The records say the request went on (`extent` `complete`, with the request past the first
+/// difference), a second run reads every program from them, and `--verify` re-proves them. An
+/// `accepts` projection is not here: this definition declares no `finished` end, so it observes
+/// nothing (krs-cli `tests/kink_declared_ends.rs` has one).
 #[test]
-#[ignore = "R2-1: a mutant's request still ends at its first decided difference"]
 fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
     let dir = fixture("read-less", &[("less", &read_less())]);
     let manifest = dir.join("FLOW-less.toml");
     let list = dir.join("READ-LESS.toml");
     fs::write(&list, READ_LESS_MUTATIONS).unwrap();
-    let started = std::time::Instant::now();
-    let (document, _) = run(
-        &FlowManifest::read(&manifest).unwrap(),
-        &MutationList::read(&list).unwrap(),
-        &RunOptions::default(),
-    );
-    eprintln!("read-less run: {:?}", started.elapsed());
+    let read = || {
+        let started = std::time::Instant::now();
+        let (document, _) = run(
+            &FlowManifest::read(&manifest).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions::default(),
+        );
+        eprintln!("read-less run: {:?}", started.elapsed());
+        document
+    };
+    let expected = vec![
+        quad("emit-doubles", "default", "killed", Some("both")),
+        quad("emit-doubles", "out", "killed", Some("both")),
+        quad("emit-doubles", "emits", "survived", None),
+        quad("note-offset-emits", "default", "killed", Some("both")),
+        quad("note-offset-emits", "out", "survived", None),
+        quad("note-offset-emits", "emits", "killed", Some("both")),
+    ];
+    let document = read();
+    assert_eq!(document["version"], 49, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]),
@@ -3360,17 +3378,283 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
     );
     assert_eq!(
         projection_statuses(&document),
-        vec![
-            quad("emit-doubles", "default", "killed", Some("both")),
-            quad("emit-doubles", "out", "killed", Some("both")),
-            quad("emit-doubles", "emits", "survived", None),
-            quad("note-offset-emits", "default", "killed", Some("both")),
-            quad("note-offset-emits", "out", "survived", None),
-            quad("note-offset-emits", "emits", "killed", Some("both")),
-        ],
+        expected,
         "{}",
         projection_entries(&document)
     );
+    assert_eq!(document.get("withdrawn_kills"), None, "{document:#}");
+    // The request went on past the first difference: both records are complete and keep it, and
+    // the first difference, on `emits` (`emit-doubles`) or `notes` (`note-offset-emits`), was
+    // latched at the request's first mark (`note-offset-emits` latches `emits` at a second one,
+    // where its extra element differs).
+    let records = outcome_records(&dir);
+    assert_eq!(records.len(), 2, "{records:#?}");
+    for record in &records {
+        assert_eq!(record["extent"], "complete", "{record:#}");
+        let first = record["observation"]["position"]["channel"].clone();
+        let channel = record["request"]["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|channel| channel["name"] == first)
+            .unwrap_or_else(|| panic!("{record:#}"));
+        assert_eq!(
+            (&channel["outcome"], &channel["mark"]),
+            (&json!("distinguish"), &json!(0)),
+            "{record:#}"
+        );
+    }
+    let again = read();
+    assert_eq!(projection_statuses(&again), expected, "{again:#}");
+    assert_cached(&again);
+    let (verified, ok) = kink_flow::search::run_with(
+        &FlowManifest::read(&manifest).unwrap(),
+        &MutationList::read(&list).unwrap(),
+        &RunOptions::default(),
+        kink_flow::search::RunMode::Verify,
+    );
+    assert!(ok, "{verified:#}");
+    assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+    assert_eq!(statuses(&verified), statuses(&document), "{verified:#}");
+}
+
+/// Feedback round 2, R2-1, the outcome cache: a record names how far its request went. Two
+/// manifests with the same `[[projection]]` tables share a tier-1 context; `default-only` lists
+/// only `default` (every channel: each request ends at its first difference, `cut`), `less` lists
+/// every projection (the program's stop set is empty: its request goes on, `complete`). A cut
+/// record never serves the narrower need: `less` runs both programs again and writes complete
+/// records over the cut ones. A complete record serves the cut need: `default-only` then reads
+/// both from the cache with the statuses it gave live. `--verify` re-proves a complete record
+/// under either manifest (by a request with the empty stop set).
+#[test]
+fn a_cut_record_never_serves_a_request_that_goes_on_and_a_complete_one_serves_both() {
+    let dir = fixture(
+        "read-less-cache",
+        &[
+            ("less", &read_less()),
+            (
+                "default-only",
+                &read_less().replace(
+                    "[[program]]",
+                    "[run]\nprojections = [\"default\"]\n\n[[program]]",
+                ),
+            ),
+        ],
+    );
+    let list = dir.join("READ-LESS.toml");
+    fs::write(&list, READ_LESS_MUTATIONS).unwrap();
+    let run_of = |name: &str| {
+        run(
+            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions::default(),
+        )
+        .0
+    };
+    let verify_of = |name: &str| {
+        kink_flow::search::run_with(
+            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions::default(),
+            kink_flow::search::RunMode::Verify,
+        )
+    };
+    let cut = run_of("default-only");
+    let killed = pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]);
+    assert_eq!(statuses(&cut), killed, "{cut:#}");
+    let extents = |dir: &Path| {
+        outcome_records(dir)
+            .iter()
+            .map(|record| record["extent"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(extents(&dir), ["cut", "cut"]);
+    let (verified, ok) = verify_of("default-only");
+    assert!(ok && verified["mismatches"] == json!([]), "{verified:#}");
+    // The cut records do not serve `less`: both programs run again, and are decided past the
+    // first difference.
+    let less = run_of("less");
+    assert_eq!(statuses(&less), killed, "{less:#}");
+    for row in less["mutations"].as_array().unwrap() {
+        assert!(
+            row["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|entry| entry["cached"] == false),
+            "{row:#}"
+        );
+    }
+    assert_eq!(
+        projection_statuses(&less)
+            .into_iter()
+            .filter(|(_, projection, _, _)| projection == "out")
+            .map(|(_, _, status, _)| status)
+            .collect::<Vec<_>>(),
+        ["killed", "survived"],
+        "{less:#}"
+    );
+    assert_eq!(extents(&dir), ["complete", "complete"]);
+    // The complete records serve the cut need, with the statuses the cut requests gave.
+    let warm = run_of("default-only");
+    assert_eq!(statuses(&warm), killed, "{warm:#}");
+    assert_cached(&warm);
+    assert_eq!(
+        projection_statuses(&warm),
+        projection_statuses(&cut),
+        "{warm:#}"
+    );
+    assert_eq!(extents(&dir), ["complete", "complete"]);
+    for name in ["default-only", "less"] {
+        let (verified, ok) = verify_of(name);
+        assert!(ok, "{name}: {verified:#}");
+        assert_eq!(verified["mismatches"], json!([]), "{name}: {verified:#}");
+    }
+}
+
+/// A definition whose `td` is declared `total` but is undefined at `-1` (`10 /Int 0`), and whose
+/// program `go(1)` emits its argument (the point channel `emits`, after each `emit`) and then
+/// evaluates `td` of it: the baseline ends at `val(5)` with `<out>` 1.
+const WITHDRAWN_DEFINITION: &str = r"module WD-SYNTAX
+  imports INT-SYNTAX
+  syntax Prog ::= go(Int) [symbol(go)]
+                | emit(Int) [symbol(emit)]
+                | calc(Int) [symbol(calc)]
+                | val(Int) [symbol(val)]
+  syntax Int ::= td(Int) [function, total, symbol(td)]
+endmodule
+
+module WD
+  imports WD-SYNTAX
+  imports INT
+  configuration <k> $PGM:Prog </k> <out> 0 </out>
+  rule [tdeq]: td(I) => 10 /Int (I +Int 1)
+  rule [go]: <k> go(I) => emit(I) ~> calc(I) ... </k>
+  rule [emit]: <k> emit(I) => .K ... </k> <out> _ => I </out>
+  rule [calc]: <k> calc(I) => val(td(I)) ... </k>
+endmodule
+";
+
+/// Feedback round 2, R2-1, a withdrawn kill: `go-offset` emits `I +Int 1` and then evaluates
+/// `td(I -Int 2)`, so on `go(1)` its channel `emits` differs at its first element (2 against 1),
+/// and past that point it evaluates `td(-1)`, which contradicts `td`'s `total` claim (the edit
+/// does not reach `td`, so the mutant keeps the claim). Listing `default` alone, the request ends
+/// at the difference, before the claim: killed. Listing `out` too (an `end` projection reading no
+/// channel, so the program's stop set is empty), the request goes on, completes and finds the
+/// claim: a fact of the definition, which any step up to the difference may have used, so the
+/// kill's premise is false and the kill is withdrawn. The row says so (`withdrawn`,
+/// `withdrawn_kills`), and the run is excluded as one that contradicts a claim.
+#[test]
+fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-unobservable-{}", std::process::id()))
+        .join("withdrawn");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("wd.k"), WITHDRAWN_DEFINITION).unwrap();
+    let manifest = |projections: &str| {
+        format!(
+            "[spec]\nentry = \"wd.k\"\nmain_module = \"WD\"\nsyntax_module = \"WD-SYNTAX\"\n\n\
+             [[observe.point]]\nname = \"emits\"\nafter = [\"WD.emit\"]\ncells = [\"out\"]\n\
+             stutter = \"count\"\n\n\
+             [[projection]]\nname = \"default\"\nchannels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n{projections}\
+             [[program]]\nid = \"go\"\ntext = \"go(1)\"\n"
+        )
+    };
+    fs::write(
+        dir.join("FLOW-default.toml"),
+        manifest("[run]\nprojections = [\"default\"]\n\n"),
+    )
+    .unwrap();
+    fs::write(dir.join("FLOW-out.toml"), manifest("")).unwrap();
+    let list = dir.join("MUTATIONS.toml");
+    fs::write(
+        &list,
+        "[[mutation]]\nid = \"go-offset\"\nmisunderstanding = \"go emits one more and computes \
+         two less\"\n\n  [[mutation.edit]]\n  rule = \"go\"\n  find = \"emit(I) ~> calc(I)\"\n  \
+         replace = \"emit(I +Int 1) ~> calc(I -Int 2)\"\n",
+    )
+    .unwrap();
+    let run_of = |name: &str| {
+        run(
+            &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions {
+                cache: Some(dir.join(format!("cache-{name}"))),
+                ..RunOptions::default()
+            },
+        )
+        .0
+    };
+    let cut = run_of("default");
+    assert_eq!(statuses(&cut), pairs(&[("go-offset", "killed")]), "{cut:#}");
+    assert_eq!(cut.get("withdrawn_kills"), None, "{cut:#}");
+    let complete = run_of("out");
+    let row = &complete["mutations"][0];
+    assert_ne!(row["status"], "killed", "{complete:#}");
+    assert_eq!(row["executed"][0]["withdrawn"], true, "{complete:#}");
+    assert_eq!(
+        complete["withdrawn_kills"],
+        json!([{"mutation": "go-offset", "program": "go", "search": "row"}]),
+        "{complete:#}"
+    );
+    assert_eq!(
+        kink_flow::report::withdrawn_lines(&complete),
+        [
+            "go-offset: the kill by go at its first difference is withdrawn: the run past it found \
+          a contradicted claim of the definition (withdrawn_kills)"
+        ]
+    );
+}
+
+/// Every outcome record under `dir`'s cache, in path and program order.
+fn outcome_records(dir: &Path) -> Vec<Value> {
+    let mut files = Vec::new();
+    let mut stack = vec![dir.join(".kink-flow/outcomes")];
+    while let Some(path) = stack.pop() {
+        for entry in fs::read_dir(&path).into_iter().flatten() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "json")
+            {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    files
+        .iter()
+        .flat_map(|path| {
+            let file: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+            file["records"]
+                .as_object()
+                .unwrap()
+                .values()
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Every row of `document` read every program from the outcome cache and made no call for its
+/// projections.
+#[track_caller]
+fn assert_cached(document: &Value) {
+    for row in document["mutations"].as_array().unwrap() {
+        assert!(
+            row["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|entry| entry["cached"] == true),
+            "{row:#}"
+        );
+        assert!(row.get("projection_search").is_none(), "{row:#}");
+    }
 }
 
 /// Feedback R4: `check` reads each case's count from its result record and judges it against
@@ -3485,7 +3769,7 @@ fn behavioral(name: &str, extra: &str, patterns: bool) -> PathBuf {
 fn a_behavioral_domain_holds_the_cases_whose_baseline_hits_its_patterns() {
     let manifest = behavioral("behavioral", BEHAVIORAL, true);
     let (document, _) = dispatched(&manifest, "run");
-    assert_eq!(document["version"], 48, "{document:#}");
+    assert_eq!(document["version"], 49, "{document:#}");
     assert_eq!(
         document["projection_domains"],
         json!({"one": ["both"], "broken": ["bad"]}),

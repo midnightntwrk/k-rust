@@ -210,7 +210,9 @@ use crate::{
         EditedRule, Expected, InvalidMutation, Mutation, MutationList, ResolvedMutation, resolve,
         rule_texts,
     },
-    outcomes::{CachedOutcome, OutcomeRecord, OutcomeStore, RunPolls, cacheable, slot_name},
+    outcomes::{
+        CachedOutcome, OutcomeRecord, OutcomeStore, RunPolls, cacheable, record_extent, slot_name,
+    },
     projected::{self, Judge, ProjectionStatus, Verdict},
     reparse,
     report::{
@@ -590,6 +592,16 @@ struct Search<'a, 's> {
     /// row's search, while that search runs in a flow that declares `[[projection]]`
     /// ([`Search::search_grammar`], [`GrammarJudge`]); `None` otherwise.
     grammar: Option<GrammarJudge>,
+    /// Each candidate's stop set ([`stop_sets`]), by candidate; a candidate it does not hold has
+    /// every channel. Computed from the manifest's listed projections in `run` and `run
+    /// --verify` alike, so `--verify` makes the requests `run` makes; empty in a search that
+    /// judges under no projection (a derived search).
+    stops: BTreeMap<usize, BTreeSet<String>>,
+    /// `run --verify`'s stop sets for the programs of one row while it re-proves them
+    /// ([`Search::verify_one`]): the empty set for each program whose valid record is
+    /// `complete`, so that the cold request is the complete one the record holds; `None` (every
+    /// channel) for one whose record is `cut`. Empty otherwise.
+    stop_override: BTreeMap<usize, Option<BTreeSet<String>>>,
 }
 
 impl Search<'_, '_> {
@@ -747,6 +759,15 @@ impl Search<'_, '_> {
         (millis(started.elapsed()), result)
     }
 
+    /// Candidate `c`'s stop set ([`stop_sets`], or `run --verify`'s for the row it re-proves,
+    /// [`Search::stop_override`]); `None` for every channel.
+    fn stops_of(&self, c: usize) -> Option<&BTreeSet<String>> {
+        match self.stop_override.get(&c) {
+            Some(set) => set.as_ref(),
+            None => self.stops.get(&c),
+        }
+    }
+
     /// The options of every campaign call of the search, a run alone's included.
     fn call_options(&self) -> CampaignOptions {
         CampaignOptions {
@@ -807,12 +828,20 @@ impl Search<'_, '_> {
             .filter(|(id, _)| tests.iter().any(|test| &test.id == *id))
             .map(|(id, start)| (id.clone(), start.clone()))
             .collect();
+        let stops = order
+            .iter()
+            .filter_map(|&c| {
+                self.stops_of(c)
+                    .map(|set| (self.candidates[c].id.to_owned(), set.clone()))
+            })
+            .collect();
         let run = self.runner.call_ordered(
             &tests,
             std::slice::from_ref(generation),
             &options,
             &mut first,
             &starts,
+            &stops,
         );
         let mut run = run.map_err(|failure| CorpusError {
             reason: "campaign-refused".into(),
@@ -1034,8 +1063,12 @@ impl Search<'_, '_> {
                 // FB45-KINK: a record serves the program's bound of polls now: a cut run's at
                 // exactly the bound it was cut at, a run that ended at every bound it ends under
                 // (`outcomes::RunPolls::serves`).
+                // R2-1: a `complete` record serves every request; a `cut` one only a request
+                // whose stop set has every channel, since one with a narrower set goes on past
+                // the first difference, which the cut record does not hold.
                 (candidate.run_sha256 == Some(record.baseline_run_sha256.as_str())
-                    && record.polls.serves(self.poll_bound(candidate)))
+                    && record.polls.serves(self.poll_bound(candidate))
+                    && record.serves(self.stops.contains_key(&c)))
                 .then(|| (c, record.clone()))
             })
             .collect();
@@ -1432,7 +1465,9 @@ impl Search<'_, '_> {
                     .map(|evidence| &evidence.notes);
                 let (outcome, slots) = cacheable(&test.run, notes)?;
                 let polls = RunPolls::of(notes?)?;
-                let candidate = &self.candidates[self.position(&test.test_id)?];
+                let c = self.position(&test.test_id)?;
+                let candidate = &self.candidates[c];
+                let (extent, request) = record_extent(notes?, self.stops_of(c).is_some())?;
                 let cause = match outcome {
                     CachedOutcome::Unknown => Some(causes.get(&test.test_id)?.clone()),
                     CachedOutcome::Killed | CachedOutcome::Agree => None,
@@ -1466,6 +1501,8 @@ impl Search<'_, '_> {
                             .and_then(observation_verdict)
                             .map_or(Value::Null, observation_slot),
                         polls,
+                        extent,
+                        request,
                     },
                 ))
             })
@@ -1491,7 +1528,7 @@ impl Search<'_, '_> {
                 let candidate = &self.candidates[self.position(&test.test_id)?];
                 Some((
                     candidate.digest.to_string(),
-                    MutantEnds::of(candidate.id, &test.run, evidence)?,
+                    MutantEnds::of_request(candidate.id, &test.run, evidence)?,
                 ))
             })
             .collect()
@@ -3426,8 +3463,40 @@ impl Search<'_, '_> {
     /// live ones. In a flow that declares `[[projection]]`, whose run reads the mutant ends store
     /// (`identity` is the mutation's directory in it), each valid record's ends record is
     /// re-derived too ([`Search::ends_mismatch`]).
+    ///
+    /// Each valid `complete` record is re-proved by a request with the empty stop set, which goes
+    /// on past every difference as the request the record holds did (R2-1: a complete request is
+    /// the same whatever set it ran under), and each `cut` one by a request with every channel,
+    /// whatever the program's stop set is ([`Search::stop_override`]).
     #[allow(clippy::too_many_arguments)]
     fn verify_one(
+        &mut self,
+        row: Map<String, Value>,
+        mutation: &Mutation,
+        generation: &CandidateGeneration<'_>,
+        order: &[usize],
+        records: &[(usize, OutcomeRecord)],
+        stored: Option<&EditWitness>,
+        identity: Option<Sha256Digest>,
+    ) -> (Value, bool) {
+        self.stop_override = records
+            .iter()
+            .map(|(c, record)| {
+                (
+                    *c,
+                    (record.extent == kink_campaign::Extent::Complete).then(BTreeSet::new),
+                )
+            })
+            .collect();
+        let verified =
+            self.verify_records(row, mutation, generation, order, records, stored, identity);
+        self.stop_override.clear();
+        verified
+    }
+
+    /// [`Search::verify_one`] under its stop sets.
+    #[allow(clippy::too_many_arguments)]
+    fn verify_records(
         &mut self,
         mut row: Map<String, Value>,
         mutation: &Mutation,
@@ -3722,6 +3791,13 @@ impl Search<'_, '_> {
                     report["observation"] = observation;
                 }
             }
+            // The extent and the request a record of it keeps (R2-1), so `--verify` re-derives
+            // them too.
+            if let Some((extent, request)) =
+                notes.and_then(|notes| record_extent(notes, self.stops_of(c).is_some()))
+            {
+                crate::outcomes::with_extent(&mut report, extent, request.as_ref());
+            }
             live.insert(
                 c,
                 Live::Ran(
@@ -3754,7 +3830,7 @@ impl Search<'_, '_> {
                 .evidence
                 .iter()
                 .find(|evidence| evidence.test_id == test.test_id)
-                .and_then(|evidence| MutantEnds::of(&test.test_id, &test.run, evidence));
+                .and_then(|evidence| MutantEnds::of_request(&test.test_id, &test.run, evidence));
             ends.insert(c, record);
         }
     }
@@ -3886,28 +3962,8 @@ impl<'a> Projected<'a> {
         if manifest.projections.is_empty() {
             return None;
         }
-        // Whether the definition declares a `finished` end, asked of the front end once and only
-        // where an `accepts` projection is listed: without one, acceptance is observed nowhere.
-        let mut finished = None;
-        let listed = manifest
-            .run_projections()
-            .into_iter()
-            .map(|projection| {
-                let judge = match Judge::of(&projection, manifest) {
-                    Judge::Accepts
-                        if !*finished.get_or_insert_with(|| {
-                            vocabulary.is_some_and(|v| v.declares_finished_end())
-                        }) =>
-                    {
-                        Judge::Unobservable(projected::NO_FINISHED_END)
-                    }
-                    judge => judge,
-                };
-                (projection, judge)
-            })
-            .collect();
         Some(Self {
-            listed,
+            listed: listed_judges(manifest, vocabulary),
             vocabulary,
             execution,
             cache: cache.to_path_buf(),
@@ -3915,6 +3971,119 @@ impl<'a> Projected<'a> {
             recorded,
         })
     }
+}
+
+/// The projections `run` lists (`[run] projections`), each with how it is judged
+/// ([`Judge::of`]); an `accepts` projection observes nothing where the definition declares no
+/// `finished` end ([`projected::NO_FINISHED_END`]), which the front end (`vocabulary`) is asked
+/// once and only where one is listed. Empty for a flow that declares no projection.
+fn listed_judges(
+    manifest: &FlowManifest,
+    vocabulary: Option<&(dyn Vocabulary + Sync)>,
+) -> Vec<(ProjectionSection, Judge)> {
+    if manifest.projections.is_empty() {
+        return Vec::new();
+    }
+    let mut finished = None;
+    manifest
+        .run_projections()
+        .into_iter()
+        .map(|projection| {
+            let judge = match Judge::of(&projection, manifest) {
+                Judge::Accepts
+                    if !*finished.get_or_insert_with(|| {
+                        vocabulary.is_some_and(Vocabulary::declares_finished_end)
+                    }) =>
+                {
+                    Judge::Unobservable(projected::NO_FINISHED_END)
+                }
+                judge => judge,
+            };
+            (projection, judge)
+        })
+        .collect()
+}
+
+/// Each candidate's stop set (Foldiboy round 2, R2-1): the channels of `[observe]` a decided
+/// difference on which decides every projection judged on its program, so that the mutant's
+/// request of it may end there ([`crate::results::BaselineRunner::call_ordered`]); a candidate
+/// absent from the map has every channel, and its request ends at its first decided difference,
+/// as before stop sets existed.
+///
+/// The projections judged on a program are the row's own search, which reads every channel, and
+/// each listed projection whose domain holds the program and that observes something (`listed`,
+/// [`listed_judges`]; a program of undecided membership is judged as one outside the domain, so
+/// no projection judged there reads it). A decided difference on a channel `c` kills under the
+/// run's own judgement and under every `end` or `trace` projection reading `c`, whatever the
+/// mutant does next: a kill rests on facts of a prefix of the mutant's path. It decides nothing
+/// under a projection that does not read `c`: an `end` projection reads the mutant's ends, which
+/// only the run past the difference reaches, and another channel may still differ; an `accepts`
+/// projection reads the ends alone; a definition metric reads its channel's count, which only
+/// the channel's closure fixes. So the stop set is the channels read by every projection judged
+/// on the program, and it is empty where one of them is an `accepts` projection, a definition
+/// metric, or an `end` projection reading no channel. A `trace` projection reading no channel
+/// reads nothing a run decides, and constrains nothing. A set naming every channel is no set:
+/// such a program's requests are the ones a flow without projections makes.
+fn stop_sets(
+    manifest: &FlowManifest,
+    listed: &[(ProjectionSection, Judge)],
+    candidates: &[Candidate<'_>],
+) -> BTreeMap<usize, BTreeSet<String>> {
+    let every = manifest
+        .observe
+        .as_ref()
+        .map(|observe| {
+            observe
+                .channel_names()
+                .map(str::to_owned)
+                .collect::<BTreeSet<_>>()
+        })
+        .unwrap_or_default();
+    if every.is_empty() {
+        return BTreeMap::new();
+    }
+    candidates
+        .iter()
+        .enumerate()
+        .filter_map(|(c, candidate)| {
+            program_stops(&every, listed, &manifest.programs[candidate.index]).map(|set| (c, set))
+        })
+        .collect()
+}
+
+/// [`stop_sets`] of one program, whose `[observe]` has the channels `every`: `None` where the set
+/// is every channel.
+fn program_stops(
+    every: &BTreeSet<String>,
+    listed: &[(ProjectionSection, Judge)],
+    program: &Program,
+) -> Option<BTreeSet<String>> {
+    let mut set = every.clone();
+    for (projection, judge) in listed {
+        if !projection.holds(program) {
+            continue;
+        }
+        match judge {
+            Judge::Run | Judge::Unobservable(_) => {}
+            Judge::Accepts | Judge::Count(_) => set.clear(),
+            Judge::Flow(flow) => match &flow.channels {
+                projected::Channels::Some(names) => {
+                    set.retain(|channel| names.contains(channel));
+                }
+                projected::Channels::None if flow.stop => set.clear(),
+                projected::Channels::All | projected::Channels::None => {}
+            },
+        }
+    }
+    (set != *every).then_some(set)
+}
+
+/// What the mutant's request of a live test tells past the run's own slots (R2-1,
+/// [`projected::Request`]), where its run compared channels (kink-campaign `RunNotes::outcome`).
+fn request_of(evidence: Option<&TestEvidence>) -> Option<projected::Request> {
+    evidence
+        .and_then(|evidence| evidence.notes.outcome.as_deref())
+        .map(projected::Request::of)
 }
 
 /// The mutant's observation verdict in `evidence`, where its run compared channels.
@@ -4174,6 +4343,37 @@ fn note_stopped(stopped: &mut BTreeSet<usize>, sources: &[&(usize, Executed<'_>)
     }
 }
 
+/// Notes in `stopped` each of `sources` whose mutant request the clock stopped past the run's
+/// first difference (R2-1: a request a narrower projection needed past it, whose end slots are
+/// `timeout` or whose part past it failed by the clock), a later run of a program replacing an
+/// earlier. Such a run is not stopped for the run's own slots, which its first difference
+/// decided, but it is for a projection that reads past it.
+fn note_stopped_past(stopped: &mut BTreeSet<usize>, sources: &[&(usize, Executed<'_>)]) {
+    for (c, source) in sources.iter().copied() {
+        let clock = match source {
+            Executed::Live(TestRun::SkippedAfterKill, _) => continue,
+            Executed::Live(_, Some(evidence)) => {
+                evidence.notes.outcome.as_deref().is_some_and(|outcome| {
+                    outcome.outcomes.contains(&OracleOutcome::Timeout)
+                        || outcome.evidence.as_ref().is_some_and(|request| {
+                            matches!(
+                                &request.run,
+                                kink_campaign::SideRun::Failed(kind)
+                                    if kind.status() == MutantStatus::Timeout
+                            )
+                        })
+                })
+            }
+            Executed::Live(_, None) | Executed::Cached(_) => false,
+        };
+        if clock {
+            stopped.insert(*c);
+        } else {
+            stopped.remove(c);
+        }
+    }
+}
+
 /// An entry's `projections` from its verdict names, in listed order.
 fn names_value(names: &[(String, &'static str)]) -> Value {
     projected::entry_value(
@@ -4297,6 +4497,8 @@ impl Search<'_, '_> {
         // The programs whose run on the mutant the clock stopped, among those judged.
         let mut stopped = BTreeSet::new();
         note_stopped(&mut stopped, &sources);
+        let mut stopped_past = BTreeSet::new();
+        note_stopped_past(&mut stopped_past, &sources);
         let mut search = input.search.clone();
         let mut calls = Calls::new();
         let mut live = Vec::<(usize, Value)>::new();
@@ -4399,6 +4601,7 @@ impl Search<'_, '_> {
                 &mut judged,
             );
             note_stopped(&mut stopped, &tests);
+            note_stopped_past(&mut stopped_past, &tests);
             // A projection's search entry: no KORE, its kill is not the row's. A test the call
             // skipped after its kill is judged under no projection and listed nowhere.
             for mut entry in executed_entries(
@@ -4467,13 +4670,16 @@ impl Search<'_, '_> {
                         search.as_deref(),
                         mutation,
                     );
-                    // The clock's rule over the programs judged under it (`crate::clock`).
+                    // The clock's rule over the programs judged under it (`crate::clock`); a
+                    // projection judged flow-side reads the request past the first difference
+                    // too.
+                    let past = !matches!(judge, Judge::Run);
                     let clock = ids
                         .iter()
                         .find(|c| {
                             domains[index].contains(c)
                                 && judged[index].contains_key(c)
-                                && stopped.contains(c)
+                                && (stopped.contains(c) || (past && stopped_past.contains(c)))
                         })
                         .map(|c| {
                             format!(
@@ -4661,7 +4867,7 @@ impl Search<'_, '_> {
             (Judge::Accepts, Executed::Live(run @ TestRun::Compared(_), evidence)) => self
                 .accepts_verdict(c, || {
                     evidence
-                        .and_then(|evidence| MutantEnds::of(id, run, evidence))
+                        .and_then(|evidence| MutantEnds::of_request(id, run, evidence))
                         .map_or_else(
                             || {
                                 EndsAt::Unusable(
@@ -4696,20 +4902,28 @@ impl Search<'_, '_> {
             (Judge::Count(count), Executed::Live(run @ TestRun::Compared(outcomes), evidence)) => {
                 let position =
                     observation_verdict_of(*evidence).and_then(|verdict| verdict.position.as_ref());
-                let slot = projected::ObservationSlot {
-                    outcome: outcomes.get(2).copied(),
-                    channel: position.map(|position| position.channel.clone()),
-                    index: position.map(|position| position.index),
-                    at_end: position.is_some_and(|position| position.at_end),
-                    of_sets: position.is_some_and(|position| position.outside.is_some()),
-                    horizon: observation_verdict_of(*evidence)
-                        .is_some_and(|verdict| verdict.horizon.contains_key(count.channel())),
-                    log: self.counts_a_log(count),
-                    undefined: None,
-                };
+                let request = request_of(*evidence);
+                let read = request
+                    .as_ref()
+                    .and_then(|request| request.channel(count.channel()));
+                let slot = read.map_or_else(
+                    || projected::ObservationSlot {
+                        outcome: outcomes.get(2).copied(),
+                        channel: position.map(|position| position.channel.clone()),
+                        index: position.map(|position| position.index),
+                        at_end: position.is_some_and(|position| position.at_end),
+                        of_sets: position.is_some_and(|position| position.outside.is_some()),
+                        horizon: observation_verdict_of(*evidence)
+                            .is_some_and(|verdict| verdict.horizon.contains_key(count.channel())),
+                        log: self.counts_a_log(count),
+                        undefined: None,
+                        count: None,
+                    },
+                    |read| projected::ObservationSlot::of_channel(read, self.counts_a_log(count)),
+                );
                 self.count_verdict(c, count, slot, || {
                     evidence
-                        .and_then(|evidence| MutantEnds::of(id, run, evidence))
+                        .and_then(|evidence| MutantEnds::of_request(id, run, evidence))
                         .map_or_else(
                             || {
                                 EndsAt::Unusable(
@@ -4724,20 +4938,28 @@ impl Search<'_, '_> {
             }
             (Judge::Count(count), Executed::Cached(record)) => {
                 let position = &record.observation["position"];
-                let slot = projected::ObservationSlot {
-                    outcome: record.slots.get(2).copied(),
-                    channel: position["channel"].as_str().map(str::to_owned),
-                    index: position["index"]
-                        .as_u64()
-                        .and_then(|index| usize::try_from(index).ok()),
-                    at_end: position["at_end"] == true,
-                    of_sets: position
-                        .get("outside")
-                        .is_some_and(|outside| !outside.is_null()),
-                    horizon: record.observation["horizon"].get(count.channel()).is_some(),
-                    log: self.counts_a_log(count),
-                    undefined: None,
-                };
+                let read = record
+                    .request
+                    .as_ref()
+                    .and_then(|request| request.channel(count.channel()));
+                let slot = read.map_or_else(
+                    || projected::ObservationSlot {
+                        outcome: record.slots.get(2).copied(),
+                        channel: position["channel"].as_str().map(str::to_owned),
+                        index: position["index"]
+                            .as_u64()
+                            .and_then(|index| usize::try_from(index).ok()),
+                        at_end: position["at_end"] == true,
+                        of_sets: position
+                            .get("outside")
+                            .is_some_and(|outside| !outside.is_null()),
+                        horizon: record.observation["horizon"].get(count.channel()).is_some(),
+                        log: self.counts_a_log(count),
+                        undefined: None,
+                        count: None,
+                    },
+                    |read| projected::ObservationSlot::of_channel(read, self.counts_a_log(count)),
+                );
                 self.count_verdict(c, count, slot, || self.stored_ends(identity, c))
             }
             (Judge::Flow(flow), Executed::Live(run @ TestRun::Compared(outcomes), evidence)) => {
@@ -4745,9 +4967,10 @@ impl Search<'_, '_> {
                     .and_then(|evidence| observation_verdict(&evidence.notes))
                     .and_then(|verdict| verdict.position.as_ref())
                     .map(|position| position.channel.clone());
-                projected::verdict(flow, outcomes, channel.as_deref(), || {
+                let request = request_of(*evidence);
+                projected::verdict_of(flow, outcomes, channel.as_deref(), request.as_ref(), || {
                     let ends = evidence
-                        .and_then(|evidence| MutantEnds::of(id, run, evidence))
+                        .and_then(|evidence| MutantEnds::of_request(id, run, evidence))
                         .map_or_else(
                             || {
                                 EndsAt::Unusable(
@@ -4763,10 +4986,16 @@ impl Search<'_, '_> {
             }
             (Judge::Flow(flow), Executed::Cached(record)) => {
                 let channel = record.observation["position"]["channel"].as_str();
-                projected::verdict(flow, &record.slots, channel, || {
-                    let ends = self.stored_ends(identity, c);
-                    self.cells_verdict(projected, projection, c, ends)
-                })
+                projected::verdict_of(
+                    flow,
+                    &record.slots,
+                    channel,
+                    record.request.as_ref(),
+                    || {
+                        let ends = self.stored_ends(identity, c);
+                        self.cells_verdict(projected, projection, c, ends)
+                    },
+                )
             }
         }
     }
@@ -5252,6 +5481,25 @@ fn executed_entries(
                     entry["short_circuit_readings"] =
                         crate::exclusion::readings_value(&notes.short_circuit_readings);
                 }
+                // R2-1: a kill at the run's first difference that a contradicted claim the
+                // request found past it withdraws (kink-campaign `Outcome::withdrawn`).
+                if notes
+                    .outcome
+                    .as_ref()
+                    .is_some_and(|outcome| outcome.withdrawn)
+                {
+                    entry["withdrawn"] = json!(true);
+                }
+                // R2-1: the clock stopped the request past the run's first difference, which a
+                // projection reading past it depends on (`crate::clock`).
+                if let Some(found) = found {
+                    let source = (0, Executed::Live(&test.run, Some(found)));
+                    let mut stopped = BTreeSet::new();
+                    note_stopped_past(&mut stopped, &[&source]);
+                    if !stopped.is_empty() {
+                        entry["stopped_past"] = json!(true);
+                    }
+                }
             }
             Some(entry)
         })
@@ -5665,6 +5913,13 @@ pub(crate) fn run_session(
         update.rows.iter().map(|row| row.row.clone()).collect(),
         &spec.data,
     );
+    // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
+    // `--verify` re-proves the requests `run` makes (R2-1).
+    let stops = stop_sets(
+        manifest,
+        &listed_judges(manifest, front.implementations),
+        &candidates,
+    );
     let mut search = Search {
         spec: &spec,
         manifest,
@@ -5692,6 +5947,8 @@ pub(crate) fn run_session(
         within_case: None,
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling: front.spelling,
+        stops,
+        stop_override: BTreeMap::new(),
         projected: (mode == RunMode::Search)
             .then(|| {
                 // Each (mutation, projection)'s recorded killer (decision U2, per projection):
@@ -6353,6 +6610,10 @@ pub(crate) fn search_derived(
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling,
         projected: None,
+        // A derived search judges under no projection, so every request is cut at its first
+        // decided difference, as without projections.
+        stops: BTreeMap::new(),
+        stop_override: BTreeMap::new(),
     };
     let mut rows = Vec::new();
     let mut stopped = None;
@@ -7459,6 +7720,14 @@ fn document(
     ) {
         document["grammar_targets"] = targets;
     }
+    // Absent where no kill is withdrawn, so such a document is the one it was before (R2-1).
+    if let Some(withdrawn) = crate::report::withdrawn_kills(
+        document["mutations"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice),
+    ) {
+        document["withdrawn_kills"] = withdrawn;
+    }
     document
 }
 
@@ -7511,6 +7780,102 @@ pub fn report_path(manifest: &FlowManifest, cache: Option<&Path>) -> PathBuf {
 mod tests {
     use super::*;
     use kink_patch::{Claim, SentenceOrigin, UNREAD_EQUATION_CLAIM};
+
+    /// Foldiboy round 2, R2-1: a program's stop set is the channels every projection judged on it
+    /// reads; an `accepts` projection, a definition metric or an `end` projection reading no
+    /// channel empties it; a `trace` projection reading none, a projection with the search's own
+    /// observation and one that observes nothing constrain nothing; a projection whose domain
+    /// does not hold the program is not judged there; a set of every channel is no set.
+    #[test]
+    fn a_programs_stop_set_is_what_every_projection_judged_on_it_reads() {
+        let stops = |projections: &str, accepts: bool| {
+            let manifest = FlowManifest::decode(
+                &format!(
+                    "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n\
+                     [[observe.point]]\nname = \"a\"\nafter = [\"CALC.a\"]\nstutter = \"count\"\n\n\
+                     [[observe.point]]\nname = \"b\"\nafter = [\"CALC.b\"]\nstutter = \"count\"\n\n\
+                     [[observe.point]]\nname = \"c\"\nafter = [\"CALC.c\"]\nstutter = \"count\"\n\n\
+                     {projections}\
+                     [[program]]\nid = \"p\"\ntext = \"1\"\n\n[[program]]\nid = \"q\"\ntext = \"2\"\n"
+                ),
+                Path::new("corpus"),
+            )
+            .unwrap();
+            let listed = manifest
+                .run_projections()
+                .into_iter()
+                .map(|projection| {
+                    let judge = match Judge::of(&projection, &manifest) {
+                        Judge::Accepts if !accepts => {
+                            Judge::Unobservable(projected::NO_FINISHED_END)
+                        }
+                        judge => judge,
+                    };
+                    (projection, judge)
+                })
+                .collect::<Vec<_>>();
+            let every = ["a", "b", "c"].map(str::to_owned).into_iter().collect();
+            manifest
+                .programs
+                .iter()
+                .map(|program| {
+                    program_stops(&every, &listed, program)
+                        .map(|set| set.into_iter().collect::<Vec<_>>())
+                })
+                .collect::<Vec<_>>()
+        };
+        let set = |channels: &[&str]| Some(channels.iter().map(|c| (*c).to_owned()).collect());
+        // The search's own observation alone: every channel, no set.
+        assert_eq!(
+            stops(
+                "[[projection]]\nname = \"d\"\nchannels = [\"a\", \"b\", \"c\"]\n\n",
+                true
+            ),
+            [None, None]
+        );
+        // Channel subsets meet; a trace reading none constrains nothing.
+        assert_eq!(
+            stops(
+                "[[projection]]\nname = \"d\"\nchannels = [\"a\", \"b\", \"c\"]\n\n\
+                 [[projection]]\nname = \"x\"\nchannels = [\"a\", \"b\"]\n\n\
+                 [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"b\", \"c\"]\n\n",
+                true
+            ),
+            [set(&["b"]), set(&["b"])]
+        );
+        // An `end` projection reading no channel, a metric, an `accepts`: the empty set; an
+        // `accepts` the definition gives no `finished` end observes nothing.
+        for (projection, accepts) in [
+            ("[[projection]]\nname = \"o\"\ncompare = [\"k\"]\n\n", true),
+            (
+                "[[projection]]\nname = \"m\"\nkind = \"metric\"\nsource = \"definition\"\n\
+                 count = { channel = \"a\" }\ndirection = \"lower\"\n\n",
+                true,
+            ),
+            ("[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n", true),
+        ] {
+            assert_eq!(
+                stops(projection, accepts),
+                [set(&[]), set(&[])],
+                "{projection}"
+            );
+        }
+        assert_eq!(
+            stops(
+                "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n",
+                false
+            ),
+            [None, None]
+        );
+        // A domain: the projection is judged only on the programs it holds.
+        assert_eq!(
+            stops(
+                "[[projection]]\nname = \"o\"\ncompare = [\"k\"]\ndomain = [\"p\"]\n\n",
+                true
+            ),
+            [set(&[]), None]
+        );
+    }
 
     /// An executed entry carries each count of undecided solver answers, k-rust's and kink's,
     /// exactly when it is not zero, whatever the other count is.
@@ -7845,6 +8210,8 @@ mod tests {
                 bound: 0,
                 cut: false,
             },
+            extent: kink_campaign::Extent::Complete,
+            request: None,
         };
         let killed = |c| (c, record(CachedOutcome::Killed));
         let agree = |c| (c, record(CachedOutcome::Agree));

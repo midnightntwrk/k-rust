@@ -6,7 +6,10 @@
 //! record is decided as without it. It is evidence beside tier 1 ([`crate::outcomes`]), written
 //! at the same sites, for a later reader.
 //!
-//! **What is stored.** For one test of one mutant: the run's ends, as kink-campaign's evidence
+//! **What is stored.** For one test of one mutant: the ends of the mutant's request (Foldiboy round
+//! 2, R2-1: under a stop set it goes on past its first decided difference, and its evidence is
+//! kink-campaign's `Outcome::evidence`, [`MutantEnds::of_request`]; a request proven never to end
+//! has the empty set of ends, complete), as kink-campaign's evidence
 //! holds them (`TestEvidence::ends`: the terminals of the run's complete paths that are not
 //! undefined steps, each in its own definition's canonical form, before any slot projects it, so
 //! with the generated counter and every cell's content as the run left them), as KORE text in the
@@ -70,8 +73,11 @@ use std::{
 /// The `schema` field of a mutant ends record.
 pub const MUTANT_ENDS_SCHEMA: &str = "kink-flow-mutant-ends";
 /// The format and meaning of a mutant ends record: the `version` of every record and the
-/// `ends_schema` of every context, so a change moves the directory too.
-pub const MUTANT_ENDS_VERSION: &str = "kink-flow/mutant-ends/v1";
+/// `ends_schema` of every context, so a change moves the directory too. v2 (Foldiboy round 2,
+/// R2-1): a record holds the ends of the mutant's request, which goes on past its first decided
+/// difference where its program's stop set needs it ([`MutantEnds::of_request`]), and a request
+/// proven never to end has the empty set of ends, complete.
+pub const MUTANT_ENDS_VERSION: &str = "kink-flow/mutant-ends/v2";
 /// Domain of a mutant ends record's integrity digest.
 pub const MUTANT_ENDS_DOMAIN: &str = "kink-flow/mutant-ends-record/v1";
 /// The store's directory in the cache directory.
@@ -211,6 +217,52 @@ impl MutantEnds {
             return None;
         }
         Self::of_evidence(program_id, evidence)
+    }
+
+    /// The record of the mutant's request of a test (Foldiboy round 2, R2-1): under a stop set
+    /// the request goes on past a difference on a channel outside the set, and its ends are those
+    /// of the run past that difference (kink-campaign `Outcome::evidence`, read by the rules
+    /// [`Self::of`] reads a pair's mutant evidence by, the request's own end slots in place of the
+    /// run's); a request that proved the mutant's run never ends (`Outcome::diverged`) has the
+    /// empty set of ends, every end it has. Where the request is the run's own (no mark, or no
+    /// outcome record), [`Self::of`] of the run, with the empty set of a proven divergence.
+    #[must_use]
+    pub fn of_request(program_id: &str, run: &TestRun, evidence: &TestEvidence) -> Option<Self> {
+        let outcome = evidence.notes.outcome.as_deref();
+        let latched = outcome.and_then(|outcome| {
+            outcome
+                .evidence
+                .as_ref()
+                .map(|request| (request, &outcome.outcomes))
+        });
+        let mut record = match latched {
+            Some((request, slots)) => {
+                if slots.is_empty()
+                    || slots.iter().any(|slot| {
+                        matches!(
+                            slot,
+                            OracleOutcome::Timeout
+                                | OracleOutcome::Error
+                                | OracleOutcome::Incomparable
+                        )
+                    })
+                {
+                    return None;
+                }
+                Self::of_evidence(program_id, request)?
+            }
+            None => Self::of(program_id, run, evidence)?,
+        };
+        if outcome.is_some_and(|outcome| outcome.diverged) {
+            record.ends.clear();
+            record.stop_ends.clear();
+            record.one_sided_ends.clear();
+            record.undefined_steps = false;
+            record.complete = true;
+            // No end is left to judge under the baseline's definition.
+            record.across.mutant = None;
+        }
+        Some(record)
     }
 
     /// The record of a test the mutant ran alone, with no baseline run beside it (kink-campaign
@@ -609,7 +661,7 @@ mod tests {
             digest: kink_patch::sha256(b"definition"),
         };
         let outcome = json!({
-            "outcome_schema": "kink-flow/outcome/v4",
+            "outcome_schema": "kink-flow/outcome/v5",
             "kink_build": "b",
             "kink": {"one_sided": 5},
             "profile": "portable",

@@ -969,7 +969,12 @@ impl<'a> BaselineRunner<'a> {
     /// (kink-campaign `run_campaign_multi_ordered`; the kill search's witness order). The mutant
     /// side of each test `starts` names runs from its start there (kink-campaign
     /// `run_campaign_multi_started`: a grammar mutant's own term of a program, PJ-34); with no
-    /// start every mutant side runs its test.
+    /// start every mutant side runs its test. `stops` names, by test id, the channels of
+    /// `[observe]` a decided difference on which may end the mutant's request of that test
+    /// (kink-campaign `Observe::with_test_stops`, Foldiboy round 2, R2-1): a test it does not name
+    /// has every channel, and its request ends at its first decided difference, as before stop
+    /// sets existed. No baseline run reads a stop set.
+    #[allow(clippy::too_many_arguments)]
     pub fn call_ordered(
         &self,
         tests: &[TestCase],
@@ -977,6 +982,7 @@ impl<'a> BaselineRunner<'a> {
         options: &CampaignOptions,
         first: &mut FirstTests<'_>,
         starts: &kink_campaign::MutantStarts,
+        stops: &BTreeMap<String, BTreeSet<String>>,
     ) -> Result<CampaignRun, CampaignFailure> {
         let mut options = options.clone();
         options.run.baseline_max_work = self.baseline_max_work;
@@ -985,7 +991,11 @@ impl<'a> BaselineRunner<'a> {
         // would write an outcome its key does not name (CF-33d review).
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
-        options.run.observe = self.observe;
+        options.run.observe = stops
+            .iter()
+            .fold(self.observe, |observe, (test, channels)| {
+                observe.with_test_stops(test, channels.iter().cloned())
+            });
         let campaign = Campaign {
             validator: &self.spec.validator,
             module: &self.module,

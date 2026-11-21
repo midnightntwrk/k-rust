@@ -105,7 +105,13 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// listed projection, [`mutation_kills`]), and `families.mutations` is computed, naming the list
 /// (`list`) and where the corpus's verdicts were read (`corpus`: `lock` or `run`); a command that
 /// names no list writes version 2's document but for its version.
-pub const ADMIT_VERSION: u64 = 3;
+/// v4 (Foldiboy round 2, R2-1): each mutation's cells on a candidate are judged as the run
+/// document's version 49 judges them: under a projection that reads less than the search's slots
+/// from the mutant's run past its first decided difference, so `kills` may hold a cell and
+/// `kills_undecided` lose one where it was undecided, and a mutant whose one path returns to an
+/// earlier state of itself with nothing new observed is killed where the baseline has ends. A
+/// flow without `[observe]` writes version 3's document but for its version.
+pub const ADMIT_VERSION: u64 = 4;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).

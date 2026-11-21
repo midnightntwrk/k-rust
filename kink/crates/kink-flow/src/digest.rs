@@ -195,8 +195,11 @@ pub const EXECUTION_DIGEST_KIND: &str = EXECUTION_DOMAIN;
 /// cause. v4 (FB45-KINK): the context no longer names the mutants' work budget; it is a bound of
 /// polls, `max(work_factor × P, P_max)`, and each record names the polls of its run and serves
 /// exactly the bounds under which a request makes that run (`outcomes::RunPolls::serves`), so a
-/// record of a run that ended serves every `work_factor` it ends under.
-pub const OUTCOME_SCHEMA_VERSION: &str = "kink-flow/outcome/v4";
+/// record of a run that ended serves every `work_factor` it ends under. v5 (Foldiboy round 2,
+/// R2-1): a mutant's request may go on past its first decided difference (its program's stop
+/// set), and each record names its extent (`cut` or `complete`): a complete record serves every
+/// request, a cut one only a request its first difference may end (`crate::outcomes`, "Extent").
+pub const OUTCOME_SCHEMA_VERSION: &str = "kink-flow/outcome/v5";
 /// Domain of the digest of a tier-1 context, which names its directory under `outcomes/`.
 pub const OUTCOME_CONTEXT_DOMAIN: &str = "kink-flow/outcome-context/v1";
 /// Domain of a mutation's position-free identity (flow README 7.5.4).

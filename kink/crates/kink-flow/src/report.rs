@@ -372,7 +372,20 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
 /// values are written ("The corpus record"); every other document is version 47's but for its
 /// version.
-pub const RUN_VERSION: u64 = 48;
+/// 49 (Foldiboy round 2, R2-1) since a mutant's request of a program goes on past its first
+/// decided difference where a projection judged on the program needs the run past it (the
+/// program's stop set: the channels every projection judged there reads, "Kills under each
+/// projection"), and a projection that reads less than the search's slots is judged from that
+/// run (its end slots, each channel alone, its ends, its count), so it is decided where it was
+/// `unknown`, the run's own status, killer and reason staying those of its first difference; a
+/// mutant whose one path returns to an earlier state of itself with nothing new observed has the
+/// empty set of ends, which differs from a baseline's ends, so such a row is killed where it was
+/// `unknown`; an executed entry has `withdrawn` (true) where a contradicted claim the request
+/// found past the first difference withdraws the kill there, which the document lists in
+/// `withdrawn_kills` (`{mutation, program, search}`), and `stopped_past` (true) where the clock
+/// stopped the request past that difference. A flow without `[observe]` gives version 48's
+/// document but for its version.
+pub const RUN_VERSION: u64 = 49;
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots
 /// ([`crate::observed::ResultProjection::slots`]), under `[observe]`.
@@ -440,6 +453,60 @@ pub fn with_observation(slots: &mut Value, observation: &Value) {
     for (name, value) in members {
         slot.insert(name.clone(), value.clone());
     }
+}
+
+/// The run document's `withdrawn_kills` (Foldiboy round 2, R2-1): each program whose run on a
+/// mutant would kill at its first decided difference on the facts known there, but whose request
+/// went on past it (a narrower projection needed the run past it), completed, and found a
+/// contradicted claim of the definition after it, so the kill's premise is false and the run's
+/// own slot does not kill (kink-campaign `Outcome::withdrawn`): `[{mutation, program, search}]`,
+/// in row order, `search` `row` for an entry of the row's own `executed` and `projections` for one
+/// of its `projection_search`; `None` where there is none. A request cut at the first difference
+/// (no narrower projection holds the program) stops before seeing such a claim, so the same kill
+/// stands in a flow that lists none: the row is a finding about the definition's claims.
+#[must_use]
+pub fn withdrawn_kills(rows: &[Value]) -> Option<Value> {
+    let entries = rows
+        .iter()
+        .flat_map(|row| {
+            let listed = |entries: &Value, search: &'static str| {
+                entries
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|entry| entry["withdrawn"] == true)
+                    .map(|entry| {
+                        json!({"mutation": row["id"], "program": entry["program"],
+                               "search": search})
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let mut found = listed(&row["executed"], "row");
+            found.extend(listed(&row["projection_search"]["executed"], "projections"));
+            found
+        })
+        .collect::<Vec<_>>();
+    (!entries.is_empty()).then_some(Value::Array(entries))
+}
+
+/// One line per entry of the run document's `withdrawn_kills` ([`withdrawn_kills`]), for
+/// stderr: the run's kill of the mutation by the program at its first difference that a
+/// contradicted claim the request found past it withdraws.
+#[must_use]
+pub fn withdrawn_lines(document: &Value) -> Vec<String> {
+    document["withdrawn_kills"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|entry| {
+            format!(
+                "{}: the kill by {} at its first difference is withdrawn: the run past it found a \
+                 contradicted claim of the definition (withdrawn_kills)",
+                entry["mutation"].as_str().unwrap_or("?"),
+                entry["program"].as_str().unwrap_or("?"),
+            )
+        })
+        .collect()
 }
 
 /// The agreements up to a horizon of a survivor's executed entries: `[{program, horizon}]`, each

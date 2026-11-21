@@ -500,7 +500,13 @@ pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
 /// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
 /// values are written ("The corpus record"); every other document is version 28's but for its
 /// version.
-pub const COVERAGE_VERSION: u64 = 29;
+/// 30 (Foldiboy round 2, R2-1) since a flip's mutant whose one path returns to an earlier state
+/// of itself with nothing new observed (kink-campaign's observation probe, "Cycles") has the
+/// empty set of ends, which differs from a baseline's ends, so such a flip is killed where it was
+/// `unknown` (a flip's search judges under no projection, so its requests still end at their
+/// first decided difference). A flow without `[observe]` gives version 29's document but for its
+/// version.
+pub const COVERAGE_VERSION: u64 = 30;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";

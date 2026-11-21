@@ -358,6 +358,9 @@ fn keep_projections(
             }
             continue;
         }
+        // A program the projection did not kill, whose request the clock stopped past the run's
+        // first difference (`stopped_past`, R2-1), is a run the clock stopped for a projection
+        // that reads past that difference: such an entry is read as a `timeout` here.
         let under = json!({
             "status": entry["status"],
             "killer": entry["killer"],
@@ -369,7 +372,15 @@ fn keep_projections(
                         .as_str()
                         .is_some_and(|verdict| !crate::projected::unjudged_verdict(verdict))
                 })
-                .cloned()
+                .map(|executed| {
+                    let mut executed = executed.clone();
+                    if executed["stopped_past"] == true
+                        && executed["projections"][&name] != "killed"
+                    {
+                        executed["outcome"] = json!("timeout");
+                    }
+                    executed
+                })
                 .collect::<Vec<_>>(),
         });
         let killer = before.and_then(|before| before.killer.as_deref());

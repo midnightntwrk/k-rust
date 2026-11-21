@@ -1768,6 +1768,8 @@ mod tests {
                 bound: 0,
                 cut: false,
             },
+            extent: kink_campaign::Extent::Complete,
+            request: None,
         };
         outcomes
             .write(

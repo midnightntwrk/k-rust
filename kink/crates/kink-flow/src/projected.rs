@@ -19,17 +19,33 @@
 //!   The implicit `default` of a flow that declares no projection is judged by nothing in this
 //!   module: such a flow's rows carry no `projections` member at all.
 //! - Any other `end` or `trace` projection is judged flow-side per executed program
-//!   ([`verdict`]), from the run's slot outcomes and, where the run's cells slot distinguished
-//!   and the projection reads cells, from the two sides' ends: the baseline's as its record keeps
-//!   them, the mutant's as the live call's evidence or the mutant ends store holds them
+//!   ([`verdict_of`]). The mutant's request of the program went on past its first decided
+//!   difference wherever a projection judged there does not read that difference's channel
+//!   (Foldiboy round 2, R2-1: the program's stop set, `crate::search`'s `stop_sets`), so the
+//!   projection reads the request ([`Request`], kink-campaign `Outcome`): its end slots (the exit
+//!   stop, which every `end` projection reads, and the cells slot) and each channel it reads,
+//!   judged alone. A decided difference on a channel it reads kills, on the facts of the point it
+//!   was found at (the mark kink-campaign latched it at, or the leaf the request ended at),
+//!   whatever the request met after it; an agreement of every slot and channel it reads is an
+//!   agreement; a difference on a channel it does not read decides nothing by itself, and the end
+//!   slots the request reached decide. Where the request's cells slot distinguished and the
+//!   projection reads cells, the two sides' ends decide: the baseline's as its record keeps them,
+//!   the mutant's request's as the live call's evidence or the mutant ends store holds them
 //!   ([`crate::mutant_ends`]), compared under the projection's cells and views by the front end
 //!   ([`crate::compare::Vocabulary::compare_ends`]), or, in a K flow, natively by the
-//!   projection's own cell projection ([`crate::admit::AdmittedSpec::projections`]).
+//!   projection's own cell projection ([`crate::admit::AdmittedSpec::projections`]). A mutant
+//!   whose request proved its run never ends (a settled return of its one path) has the empty set
+//!   of ends, which differs from a baseline with ends. A work bound, the clock or a failure past
+//!   the first difference leaves what the request did not reach `unknown`.
 //!   The mutant's ends are compared only where they are every end of its run ([`mutant_side`]),
 //!   so a one-sided kill (a run its work budget cut, kink-campaign `OneSided`) is never re-judged
 //!   through the projection's cells or views: a one-sided difference of the cells slot is
 //!   `unknown` under it. A one-sided difference of the exit stop slot kills under every `end`
 //!   projection, which reads that slot as the search does, with no view applied.
+//!   Where no request is at hand (a flow without `[observe]`, whose run's own slots are its whole
+//!   run, or an outcome record of a request its first difference ended, `cut`, which serves only
+//!   a program every projection judged on which reads every channel) the run's own slots are
+//!   read.
 //! - An `accepts` projection ([`Judge::Accepts`]) is judged per executed program from the two
 //!   sides' ends, whatever the slots say: a program kills under it where the baseline and the
 //!   mutant differ in whether they accept it ([`accepts_verdict`]), each side's acceptance by
@@ -38,23 +54,27 @@
 //!   a gap, is rejected). The class of each end is read by the baseline definition's own
 //!   declared-end functions (the front end's renderer, `crate::evidence::EndRenderer::
 //!   declared_ends`) for both sides, one fixed observer, so an edit of a declared end's function
-//!   changes no class. Where the definition declares no `finished` end the projection observes
+//!   changes no class. The mutant's ends are its request's, which went on to its end (an
+//!   `accepts` projection empties the program's stop set); a request proven never to end has the
+//!   empty set of ends, whose acceptance no rule defines, so the program is `unknown` there.
+//!   Where the definition declares no `finished` end the projection observes
 //!   nothing ([`Judge::Unobservable`], reason [`NO_FINISHED_END`]): every status under it is
 //!   `unknown`.
 //! - A definition-sourced `metric` projection ([`Judge::Count`]) counts the elements of an
 //!   `[observe]` channel of the definition's run (`crate::metric`), so a mutant may be killed
 //!   under it where the slots it does not read agree: it is judged per executed program
 //!   ([`count_verdict`]), killed where both counts are decided to differ. The baseline's count is
-//!   its result record's ([`crate::metric::definition_value`]); the mutant's channels are not
-//!   recorded past the observation slot's first difference, where its probe ends the run, so its
-//!   count is read from that slot: an agreement is an agreement of the counts; a first
+//!   its result record's ([`crate::metric::definition_value`]). A metric empties the program's
+//!   stop set, so the mutant's request goes on past its first difference and the counted channel
+//!   is judged alone: where the request is one path and closed the channel by its end or a cycle,
+//!   the mutant's count is decided, equal or not; otherwise its count is read from the channel's
+//!   verdict as from the observation slot: an agreement is an agreement of the counts; a first
 //!   difference on the channel, a content of the mutant at the index where the baseline's channel
 //!   closes, is a kill (the mutant's count exceeds the baseline's), and so is a point channel's
 //!   closure on the mutant's path before the baseline's count by its end or a cycle (the mutant's
-//!   count is the index; a closure by an undefined step, which the mutant's ends record tells,
-//!   decides no count); every other difference leaves the count undecided. The slot is the same
-//!   live and in an outcome record; only a closure below the baseline's count reads the mutant's
-//!   ends record.
+//!   count is the index; a closure by an undefined step decides no count); every other difference
+//!   leaves the count undecided. Without a request the run's own observation slot is read so, and
+//!   only a closure below the baseline's count reads the mutant's ends record.
 //! - A snapshot projection and an implementation's `metric` projection are `compare`'s alone and
 //!   are never listed ([`crate::FlowManifest::run_projections`]).
 //!
@@ -64,7 +84,8 @@
 //! runs the programs it needs (`crate::search`, the search under the projections).
 //!
 //! Nothing is cached: a verdict under a projection is recomputed from each side's stored raw
-//! result on every run (projections package README, "Storage"), so no key names a projection.
+//! result on every run (projections package README, "Storage"), so no key names a projection;
+//! an outcome record names only how far its request went (`crate::outcomes`, "Extent").
 
 use crate::compare::{Acceptance, NotCompared, ends_acceptance_of};
 use crate::evidence::DeclaredEnd;
@@ -74,7 +95,7 @@ use crate::observed::ResultProjection;
 use crate::outcomes::slot_name;
 use crate::results::ResultClass;
 use k_rust::kore::ast::Pattern;
-use kink_campaign::OracleOutcome;
+use kink_campaign::{Closure, OracleOutcome, Outcome};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
@@ -155,8 +176,9 @@ pub enum Channels {
     None,
     /// Every channel: the observation slot's verdict is its verdict.
     All,
-    /// Some channels, by name: a difference the slot locates on one of them kills, one it locates
-    /// elsewhere decides nothing.
+    /// Some channels, by name: a decided difference on one of them kills; one on another channel
+    /// decides nothing by itself (the mutant's request goes on past it where the projection is
+    /// judged, [`Request`]).
     Some(Vec<String>),
 }
 
@@ -263,18 +285,246 @@ impl Verdict {
 /// The slot names of the reasons, by slot index.
 const SLOTS: [&str; 3] = ["exit-stop", "cells", "observations"];
 
+/// What a mutant's request of a program tells past the run's own slots (Foldiboy round 2, R2-1):
+/// kink-campaign's [`Outcome`], as a live call's evidence holds it (any extent) or a `complete`
+/// outcome record keeps it ([`crate::outcomes`]). Under a stop set the request goes on past a
+/// difference on a channel outside the set (kink-campaign latches it), so its end slots, its
+/// channels and its ends are what the run past that difference reached; the run's own slots
+/// stay those of its first decided difference.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Request {
+    /// The request's end slots (exit stop, then cells or the whole term) as the pair compares a
+    /// run's ([`Outcome::outcomes`]: a prefix program's agree, a one-sided difference counts, a
+    /// mutant proven to diverge has the empty set of ends); empty where the request gave no sides
+    /// to compare (a bound, the clock or a failure ended it past its first difference).
+    pub slots: Vec<OracleOutcome>,
+    /// Whether the request proved that the mutant's run never ends ([`Outcome::diverged`]).
+    pub diverged: bool,
+    /// Each channel of `[observe]` judged alone ([`Outcome::channels`]).
+    pub channels: Vec<ChannelReading>,
+}
+
+/// One channel of a [`Request`], judged alone (kink-campaign `ChannelOutcome`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChannelReading {
+    pub name: String,
+    /// The channel's verdict alone: `Distinguish` at its first decided difference (on the facts
+    /// of the mark it was latched at, or of the leaf it was read at), `Agree` to its end or to
+    /// the baseline's horizon, `Unknown` (open: the request did not reach where it closes, or the
+    /// difference rests on an unsettled point).
+    pub outcome: OracleOutcome,
+    /// The first difference, on `Distinguish`: its index, whether it was read where the mutant's
+    /// path ended, whether it is a difference of prefix sets.
+    pub index: Option<usize>,
+    pub at_end: bool,
+    pub of_sets: bool,
+    /// The mark the first difference was latched at, where it was.
+    pub mark: Option<usize>,
+    /// Whether the channel's agreement rests on the baseline's horizon.
+    pub horizon: bool,
+    /// On `Unknown`, why, where the slot says.
+    pub cause: Option<String>,
+    /// Where the request is one path: the mutant's number of elements on the channel and how its
+    /// path closed it, where it did (kink-campaign `ChannelOutcome::count`).
+    pub count: Option<(usize, Option<Closure>)>,
+}
+
+impl Request {
+    /// The request of a mutant's run as kink-campaign's outcome record states it.
+    #[must_use]
+    pub fn of(outcome: &Outcome) -> Self {
+        Self {
+            slots: outcome.outcomes.clone(),
+            diverged: outcome.diverged,
+            channels: outcome
+                .channels
+                .iter()
+                .map(|channel| {
+                    let position = channel.verdict.position.as_ref();
+                    ChannelReading {
+                        name: channel.name.clone(),
+                        outcome: channel.verdict.outcome,
+                        index: position.map(|position| position.index),
+                        at_end: position.is_some_and(|position| position.at_end),
+                        of_sets: position.is_some_and(|position| position.outside.is_some()),
+                        mark: channel.difference.and_then(|difference| difference.mark),
+                        horizon: !channel.verdict.horizon.is_empty(),
+                        cause: channel.verdict.cause.clone(),
+                        count: channel.count,
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// The request as a `complete` outcome record keeps it: `{slots, diverged, channels: [{name,
+    /// outcome, index?, at_end?, of_sets?, mark?, horizon?, cause?, count?, closure?}]}`, each
+    /// optional member only where it holds.
+    #[must_use]
+    pub fn value(&self) -> Value {
+        let channels = self
+            .channels
+            .iter()
+            .map(|channel| {
+                let mut value =
+                    json!({"name": channel.name, "outcome": slot_name(channel.outcome)});
+                if let Some(index) = channel.index {
+                    value["index"] = json!(index);
+                    value["at_end"] = json!(channel.at_end);
+                    value["of_sets"] = json!(channel.of_sets);
+                }
+                if let Some(mark) = channel.mark {
+                    value["mark"] = json!(mark);
+                }
+                if channel.horizon {
+                    value["horizon"] = json!(true);
+                }
+                if let Some(cause) = &channel.cause {
+                    value["cause"] = json!(cause);
+                }
+                if let Some((count, closure)) = channel.count {
+                    value["count"] = json!(count);
+                    value["closure"] = json!(closure.map(Closure::name));
+                }
+                value
+            })
+            .collect::<Vec<_>>();
+        json!({
+            "slots": self.slots.iter().map(|slot| slot_name(*slot)).collect::<Vec<_>>(),
+            "diverged": self.diverged,
+            "channels": channels,
+        })
+    }
+
+    /// The request a record's `value` ([`Self::value`]) holds; `None` where it is not one.
+    #[must_use]
+    pub fn from_value(value: &Value) -> Option<Self> {
+        let slot = |value: &Value| crate::outcomes::parse_slot(value.as_str()?);
+        let slots = value
+            .get("slots")?
+            .as_array()?
+            .iter()
+            .map(slot)
+            .collect::<Option<Vec<_>>>()?;
+        let channels = value
+            .get("channels")?
+            .as_array()?
+            .iter()
+            .map(|channel| {
+                let index = match channel.get("index") {
+                    None => None,
+                    Some(index) => Some(usize::try_from(index.as_u64()?).ok()?),
+                };
+                let flag = |key: &str| match channel.get(key) {
+                    None => Some(false),
+                    Some(Value::Bool(flag)) => Some(*flag),
+                    Some(_) => None,
+                };
+                let count = match channel.get("count") {
+                    None => None,
+                    Some(count) => {
+                        let count = usize::try_from(count.as_u64()?).ok()?;
+                        let closure = match channel.get("closure")? {
+                            Value::Null => None,
+                            Value::String(name) => Some(
+                                [Closure::End, Closure::Undefined, Closure::Cycle]
+                                    .into_iter()
+                                    .find(|closure| closure.name() == name)?,
+                            ),
+                            _ => return None,
+                        };
+                        Some((count, closure))
+                    }
+                };
+                Some(ChannelReading {
+                    name: channel.get("name")?.as_str()?.to_owned(),
+                    outcome: slot(channel.get("outcome")?)?,
+                    index,
+                    at_end: flag("at_end")?,
+                    of_sets: flag("of_sets")?,
+                    mark: match channel.get("mark") {
+                        None => None,
+                        Some(mark) => Some(usize::try_from(mark.as_u64()?).ok()?),
+                    },
+                    horizon: flag("horizon")?,
+                    cause: match channel.get("cause") {
+                        None => None,
+                        Some(cause) => Some(cause.as_str()?.to_owned()),
+                    },
+                    count,
+                })
+            })
+            .collect::<Option<Vec<_>>>()?;
+        Some(Self {
+            slots,
+            diverged: value.get("diverged")?.as_bool()?,
+            channels,
+        })
+    }
+
+    /// The channel `name`'s reading, where the request judged it.
+    #[must_use]
+    pub fn channel(&self, name: &str) -> Option<&ChannelReading> {
+        self.channels.iter().find(|channel| channel.name == name)
+    }
+
+    /// The verdict under a projection reading the channels `names` (none of which may be
+    /// missing from the request): killed where one of them differs, decided (on the facts of the
+    /// mark or leaf it was found at, whatever the request met later); agree where every one
+    /// agrees; else the first undecided one's reason.
+    fn channels_verdict(&self, names: &[String]) -> Verdict {
+        let read = names
+            .iter()
+            .map(|name| match self.channel(name) {
+                Some(channel) => match channel.outcome {
+                    OracleOutcome::Distinguish => Verdict::Killed,
+                    OracleOutcome::Agree => Verdict::Agree,
+                    other => Verdict::Unknown(match &channel.cause {
+                        Some(cause) => format!(
+                            "the observations slot is `{}` on channel `{name}`: {cause}",
+                            slot_name(other)
+                        ),
+                        None => format!(
+                            "the observations slot is `{}` on channel `{name}`",
+                            slot_name(other)
+                        ),
+                    }),
+                },
+                None => {
+                    Verdict::Unknown(format!("the mutant's request judged no channel `{name}`"))
+                }
+            })
+            .collect();
+        fold(read)
+    }
+}
+
 /// The verdict under `judge` of a test whose slot outcomes are `outcomes` (the end slots, then
 /// the observation slot under `[observe]`), whose observation slot, where it distinguished,
-/// located the first difference on `channel`; `cells` re-judges the cells slot under the
-/// projection from the two sides' ends, asked only where that slot distinguished and nothing else
-/// the projection reads kills, and is `None` where the mutant's ends are not at hand (a program
-/// tier 1 decided with no ends record): the program is then not judged under the projection.
-pub fn verdict(
+/// located the first difference on `channel`, and whose request past that difference is
+/// `request` (Foldiboy round 2, R2-1), where it is at hand; `cells` re-judges the cells slot
+/// under the projection from the two sides' ends (the request's, where it went on), asked only
+/// where that slot distinguished and nothing else the projection reads kills, and is `None` where
+/// the mutant's ends are not at hand (a program tier 1 decided with no ends record): the program
+/// is then not judged under the projection.
+///
+/// With the request, the end slots read are the request's, and each channel is read alone: a
+/// projection is killed by a decided difference on a channel it reads, wherever the run's first
+/// difference was, and agrees where every channel and end slot it reads agrees. Without it (a
+/// run under no `[observe]`, whose own slots are its whole run, or a record of a request cut at
+/// its first difference, whose own slots are what it tells) the run's own slots are read: a
+/// difference the observation slot locates on a channel the projection does not read leaves it
+/// `unknown`, since the request ended there.
+pub fn verdict_of(
     judge: &FlowJudge,
     outcomes: &[OracleOutcome],
     channel: Option<&str>,
+    request: Option<&Request>,
     cells: impl FnOnce() -> Option<Verdict>,
 ) -> Option<Verdict> {
+    if let Some(request) = request {
+        return request_verdict(judge, outcomes, request, cells);
+    }
     let slot = |index: usize| outcomes.get(index).copied();
     let unknown = |index: usize, outcome: Option<OracleOutcome>| {
         Verdict::Unknown(match outcome {
@@ -319,6 +569,83 @@ pub fn verdict(
     Some(fold(read))
 }
 
+/// [`verdict_of`] with no request: the run's own slots alone.
+pub fn verdict(
+    judge: &FlowJudge,
+    outcomes: &[OracleOutcome],
+    channel: Option<&str>,
+    cells: impl FnOnce() -> Option<Verdict>,
+) -> Option<Verdict> {
+    verdict_of(judge, outcomes, channel, None, cells)
+}
+
+/// [`verdict_of`] from the mutant's request past its first difference.
+fn request_verdict(
+    judge: &FlowJudge,
+    outcomes: &[OracleOutcome],
+    request: &Request,
+    cells: impl FnOnce() -> Option<Verdict>,
+) -> Option<Verdict> {
+    let slot = |index: usize| request.slots.get(index).copied();
+    let plain = |index: usize| match slot(index) {
+        Some(OracleOutcome::Agree) => Verdict::Agree,
+        Some(OracleOutcome::Distinguish) => Verdict::Killed,
+        // Worded as the run's own slot is, so a live request and an outcome record that keeps
+        // only the run's slots give one reason where they read one slot.
+        Some(outcome) => Verdict::Unknown(format!(
+            "the {} slot is `{}`",
+            SLOTS[index],
+            slot_name(outcome)
+        )),
+        None => Verdict::Unknown(format!(
+            "the mutant's request gave no {} slot past its first difference (a bound, the \
+             clock or a failure ended it, or it gave no sides)",
+            SLOTS[index]
+        )),
+    };
+    let mut read = Vec::new();
+    if judge.stop {
+        read.push(plain(0));
+    }
+    match &judge.channels {
+        Channels::None => {}
+        // Every channel: the run's own observation slot is its verdict, and a decided
+        // difference on any channel the request went on to find is a kill too.
+        Channels::All => {
+            let every = request
+                .channels
+                .iter()
+                .map(|channel| channel.name.clone())
+                .collect::<Vec<_>>();
+            read.push(
+                if outcomes.get(2) == Some(&OracleOutcome::Distinguish)
+                    || request.channels_verdict(&every) == Verdict::Killed
+                {
+                    Verdict::Killed
+                } else {
+                    match outcomes.get(2).copied() {
+                        Some(OracleOutcome::Agree) => Verdict::Agree,
+                        Some(outcome) => Verdict::Unknown(format!(
+                            "the observations slot is `{}`",
+                            slot_name(outcome)
+                        )),
+                        None => Verdict::Unknown("the run has no observations slot".to_owned()),
+                    }
+                },
+            );
+        }
+        Channels::Some(names) => read.push(request.channels_verdict(names)),
+    }
+    if judge.cells && !read.contains(&Verdict::Killed) {
+        read.push(match slot(1) {
+            Some(OracleOutcome::Agree) => Verdict::Agree,
+            Some(OracleOutcome::Distinguish) => cells()?,
+            _ => plain(1),
+        });
+    }
+    Some(fold(read))
+}
+
 /// What the observation slot of a mutant's run says of a channel, for a channel count
 /// ([`count_verdict`]): the slot's outcome, its first difference where it distinguished (the
 /// channel, the index, whether it was read where the mutant's path ended, `at_end`, and whether
@@ -338,9 +665,41 @@ pub struct ObservationSlot {
     pub horizon: bool,
     pub log: bool,
     pub undefined: Option<bool>,
+    /// Where the mutant's request went on past its first difference and is one path (R2-1): the
+    /// mutant's number of elements on the channel, where its path closed it by its end or a cycle
+    /// (kink-campaign `ChannelOutcome::count`), which decides its count.
+    pub count: Option<usize>,
 }
 
 impl ObservationSlot {
+    /// What the mutant's request says of the counted channel `channel` (`log`: whether it is a
+    /// log of `[observe]`), judged alone: its verdict and first difference, its horizon, its
+    /// count where its path closed it by its end or a cycle, and whether it closed by an undefined
+    /// step.
+    #[must_use]
+    pub fn of_channel(channel: &ChannelReading, log: bool) -> Self {
+        let decided =
+            |closure: &Option<Closure>| matches!(closure, Some(Closure::End | Closure::Cycle));
+        Self {
+            outcome: Some(channel.outcome),
+            channel: (channel.outcome == OracleOutcome::Distinguish).then(|| channel.name.clone()),
+            index: channel.index,
+            at_end: channel.at_end,
+            of_sets: channel.of_sets,
+            horizon: channel.horizon,
+            log,
+            undefined: channel.count.and_then(|(_, closure)| match closure {
+                Some(Closure::Undefined) => Some(true),
+                Some(Closure::End | Closure::Cycle) => Some(false),
+                None => None,
+            }),
+            count: channel
+                .count
+                .filter(|(_, closure)| decided(closure))
+                .map(|(count, _)| count),
+        }
+    }
+
     /// Whether the slot's first difference is a point channel `name`'s closure on the mutant's
     /// one path below the baseline's count `baseline` ([`count_verdict`]), whose kind (by the
     /// path's end or a cycle, or by an undefined step) the slot does not keep.
@@ -396,6 +755,15 @@ pub fn count_verdict(
         Err(why) => return Verdict::Unknown(why),
     };
     let name = count.channel();
+    // The mutant's count, where its request went on and its one path closed the channel by its
+    // end or a cycle (R2-1): each keeps its elements for good, so the counts are decided.
+    if let Some(mutant) = slot.count {
+        return if u64::try_from(mutant).ok() == Some(baseline) {
+            Verdict::Agree
+        } else {
+            Verdict::Killed
+        };
+    }
     match slot.outcome {
         Some(OracleOutcome::Agree) if !slot.horizon => Verdict::Agree,
         Some(OracleOutcome::Distinguish)
@@ -744,6 +1112,149 @@ mod tests {
             cells: true,
             channels,
         }
+    }
+
+    fn reading(name: &str, outcome: OracleOutcome) -> ChannelReading {
+        ChannelReading {
+            name: name.to_owned(),
+            outcome,
+            index: (outcome == Distinguish).then_some(0),
+            at_end: false,
+            of_sets: false,
+            mark: (outcome == Distinguish).then_some(0),
+            horizon: false,
+            cause: (outcome == Unknown).then(|| "open".to_owned()),
+            count: None,
+        }
+    }
+
+    /// Foldiboy round 2, R2-1: with the mutant's request past its first difference, a projection
+    /// reads the request's end slots and each channel it reads alone: a decided difference on a
+    /// channel it reads kills, wherever the run's first difference was; one on a channel it does
+    /// not read decides nothing by itself, and the end slots decide; an open channel it reads
+    /// leaves it unknown. A work bound past the first difference (no end slot) leaves an `end`
+    /// projection unknown. The run's own slots are what it reads without the request.
+    #[test]
+    fn a_projection_reads_the_request_past_the_first_difference() {
+        let never = || -> Option<Verdict> { panic!("asked") };
+        // The run's first difference is on `notes`, which `out` and `emits-trace` do not read.
+        let run = [Unknown, Unknown, Distinguish];
+        let request = |slots: Vec<OracleOutcome>, emits: OracleOutcome| Request {
+            slots,
+            diverged: false,
+            channels: vec![reading("emits", emits), reading("notes", Distinguish)],
+        };
+        let out = end(Channels::None);
+        // Without the request, the end slots are the run's own: unknown.
+        assert!(matches!(
+            verdict(&out, &run, Some("notes"), never),
+            Some(Verdict::Unknown(reason)) if reason == "the exit-stop slot is `unknown`"
+        ));
+        // The request reached its end: the end slots decide.
+        let agree = request(vec![Agree, Agree], Agree);
+        assert_eq!(
+            verdict_of(&out, &run, Some("notes"), Some(&agree), never),
+            Some(Verdict::Agree)
+        );
+        let cells = request(vec![Agree, Distinguish], Agree);
+        assert_eq!(
+            verdict_of(&out, &run, Some("notes"), Some(&cells), || Some(
+                Verdict::Killed
+            )),
+            Some(Verdict::Killed)
+        );
+        assert_eq!(
+            verdict_of(&out, &run, Some("notes"), Some(&cells), || Some(
+                Verdict::Agree
+            )),
+            Some(Verdict::Agree)
+        );
+        // A work bound past the first difference: no end slot, unknown.
+        let cut = request(Vec::new(), Unknown);
+        assert!(matches!(
+            verdict_of(&out, &run, Some("notes"), Some(&cut), never),
+            Some(Verdict::Unknown(_))
+        ));
+        // A trace of `emits`: killed by a decided difference on it, agree where it agrees,
+        // unknown where it is open, whatever the end slots are.
+        let trace = FlowJudge {
+            stop: false,
+            cells: false,
+            channels: Channels::Some(vec!["emits".into()]),
+        };
+        for (emits, expected) in [
+            (Distinguish, Some(Verdict::Killed)),
+            (Agree, Some(Verdict::Agree)),
+        ] {
+            assert_eq!(
+                verdict_of(
+                    &trace,
+                    &run,
+                    Some("notes"),
+                    Some(&request(Vec::new(), emits)),
+                    never
+                ),
+                expected
+            );
+        }
+        assert!(matches!(
+            verdict_of(&trace, &run, Some("notes"), Some(&cut), never),
+            Some(Verdict::Unknown(reason)) if reason.contains("channel `emits`: open")
+        ));
+        // Every channel: the run's own slot or any channel of the request.
+        let all = FlowJudge {
+            channels: Channels::All,
+            ..trace
+        };
+        assert_eq!(
+            verdict_of(&all, &[Agree, Agree, Unknown], None, Some(&agree), never),
+            Some(Verdict::Killed)
+        );
+    }
+
+    /// R2-1: the request's reading of a counted channel decides the mutant's count where its one
+    /// path closed the channel by its end or a cycle; a closure by an undefined step or an open
+    /// channel falls back to the channel's verdict; a record keeps the request as it reads it.
+    #[test]
+    fn a_count_is_decided_where_the_request_closed_its_channel() {
+        let channel = Count::Channel("emits".into());
+        let closed = |count: usize, closure: Option<Closure>| ChannelReading {
+            count: Some((count, closure)),
+            ..reading("emits", Agree)
+        };
+        let judged = |reading: &ChannelReading| {
+            count_verdict(
+                &channel,
+                Ok(1),
+                &ObservationSlot::of_channel(reading, false),
+            )
+        };
+        assert_eq!(judged(&closed(1, Some(Closure::End))), Verdict::Agree);
+        assert_eq!(judged(&closed(2, Some(Closure::End))), Verdict::Killed);
+        assert_eq!(judged(&closed(0, Some(Closure::Cycle))), Verdict::Killed);
+        // Undefined: no count; the channel agreed, which agrees.
+        assert_eq!(judged(&closed(1, Some(Closure::Undefined))), Verdict::Agree);
+        let open = ChannelReading {
+            count: Some((1, None)),
+            ..reading("emits", Unknown)
+        };
+        assert!(matches!(judged(&open), Verdict::Unknown(_)));
+        // A record keeps the request whole.
+        let request = Request {
+            slots: vec![Agree, Distinguish],
+            diverged: true,
+            channels: vec![
+                closed(2, Some(Closure::Cycle)),
+                open,
+                reading("notes", Distinguish),
+                ChannelReading {
+                    horizon: true,
+                    ..reading("bus", Agree)
+                },
+            ],
+        };
+        assert_eq!(Request::from_value(&request.value()), Some(request));
+        assert_eq!(Request::from_value(&json!({"slots": ["agree"]})), None);
     }
 
     /// R2-1, cycle reading B: a mutant whose run is proven never to end (kink-campaign's

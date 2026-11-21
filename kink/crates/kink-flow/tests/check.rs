@@ -1039,7 +1039,7 @@ fn run_parses_each_case_again_under_a_grammar_mutant() {
     let (check, _) = check_list(&manifest, &mutations, None);
     assert_eq!(row(&check, "plus-literal")["outcome"], "ok", "{check:#}");
     let (document, _) = flow_support::corpus_run(&manifest, &mutations);
-    assert_eq!(document["version"], 48, "{document:#}");
+    assert_eq!(document["version"], 49, "{document:#}");
     let plus = row(&document, "plus-literal");
     assert_eq!(
         (&plus["status"], &plus["reason"], &plus["direction"]),
