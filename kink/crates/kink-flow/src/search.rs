@@ -2316,11 +2316,7 @@ impl Search<'_, '_> {
         let mut undecided = false;
         for case in alone.cases.iter_mut().filter(|case| reparse::pending(case)) {
             if let Some(failure) = run.failure {
-                reparse::not_alone(
-                    case,
-                    &kebab(&format!("{failure:?}")),
-                    failure == MutantScopeFailure::EquivalentCompilation,
-                );
+                reparse::not_alone(case, &kebab(&format!("{failure:?}")));
                 undecided = true;
                 continue;
             }

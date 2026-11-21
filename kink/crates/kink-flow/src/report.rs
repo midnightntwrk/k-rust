@@ -353,7 +353,11 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// holds; a grammar row's `projection_search` may list runs alone (`alone` true) made only for its
 /// projections; a full grammar row has the first-kill row's status and killer, `killed_by` every
 /// case whose cell kills, and the cells of every program of O both grammars parse. A list that
-/// edits no grammar writes version 46's document but for its version.
+/// edits no grammar writes version 46's document but for its version. Also in 47 (reply W6): a
+/// grammar mutant that compiles to the baseline's definition runs its stated programs alone on
+/// that definition (kink-campaign `run_mutant_alone`), so such a row may be killed
+/// `mutant-accepts` (or a stated case agree or be undecided by its run) where it was `unknown`
+/// (`grammar-run-not-supported`); no key changes.
 pub const RUN_VERSION: u64 = 47;
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots

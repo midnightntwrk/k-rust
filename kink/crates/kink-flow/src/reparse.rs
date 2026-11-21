@@ -72,7 +72,8 @@ pub const SOURCE_ALONE: &str = "alone";
 pub const ACCEPTANCE_NOT_DECIDED: &str = "grammar-acceptance-not-decided";
 /// Reason: a case's verdict needs a run of the mutant kink does not make: for a mutant that
 /// compiles to the baseline's definition (which the runner runs no test of), its run of a case
-/// parsed to another term, or its run alone of a case the baseline rejects at parse.
+/// parsed to another term. Its run alone of a case the baseline rejects at parse is made, on the
+/// baseline's definition, which is its own (kink-campaign `run_mutant_alone`).
 pub const RUN_NOT_SUPPORTED: &str = "grammar-run-not-supported";
 /// Reason: the mutant parses a case the baseline rejects at parse, and whether the mutant's
 /// pipeline accepts it is not decided by its run alone (the reason in the detail).
@@ -324,21 +325,14 @@ pub(crate) fn alone(case: &mut Case, acceptance: Result<Acceptance, String>) {
 }
 
 /// The verdict of a stated case the mutant ran no case alone for: `failure` the mutant-scope
-/// failure that refused it (kebab-case), `equivalent` whether it is its compilation to the
-/// baseline's definition, which runs no test.
-pub(crate) fn not_alone(case: &mut Case, failure: &str, equivalent: bool) {
-    if equivalent {
-        case.verdict = Verdict::Unknown(RUN_NOT_SUPPORTED);
-        "the mutant compiles to the baseline's definition, so it runs no test, and a case the \
-         baseline rejects at parse and its grammar parses is judged only by its run alone"
-            .clone_into(&mut case.detail);
-    } else {
-        case.verdict = Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED);
-        case.detail = format!(
-            "the baseline rejects the case at parse and the mutant's grammar parses it, and the \
-             mutant runs no case alone (`{failure}`)"
-        );
-    }
+/// failure that refused it (kebab-case). A mutant that compiles to the baseline's definition is
+/// no such failure: its run alone is made on that definition (kink-campaign `run_mutant_alone`).
+pub(crate) fn not_alone(case: &mut Case, failure: &str) {
+    case.verdict = Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED);
+    case.detail = format!(
+        "the baseline rejects the case at parse and the mutant's grammar parses it, and the \
+         mutant runs no case alone (`{failure}`)"
+    );
 }
 
 /// The verdict of a stated case left to the mutant's run alone that the run gave no evidence
@@ -704,7 +698,7 @@ mod tests {
 
     /// A stated case's verdict from the mutant's run alone: accepted kills, rejected agrees,
     /// anything else (not decided, no side) is unknown with the reason; a mutant that runs no
-    /// case alone leaves it unknown, `grammar-run-not-supported` for an equivalent compilation.
+    /// case alone leaves it unknown.
     #[test]
     fn a_stated_case_run_alone_kills_only_where_the_mutant_accepts_it() {
         let parsed = stated("s", Reassembly::Assembled(int("1")));
@@ -731,11 +725,8 @@ mod tests {
             no_side.verdict,
             Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED)
         );
-        let mut equivalent = parsed.clone();
-        not_alone(&mut equivalent, "equivalent-compilation", true);
-        assert_eq!(equivalent.verdict, Verdict::Unknown(RUN_NOT_SUPPORTED));
         let mut rejected = parsed;
-        not_alone(&mut rejected, "rejected", false);
+        not_alone(&mut rejected, "rejected");
         assert_eq!(
             rejected.verdict,
             Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED)

@@ -2073,6 +2073,14 @@ pub struct AloneRun {
 /// definition as a pair's mutant ends are ([`judge_across`]). Nothing is compared, folded or
 /// scored: the caller reads the evidence.
 ///
+/// A mutant that compiles to the baseline's definition ([`MutantScopeFailure::EquivalentCompilation`],
+/// decided on the mutant as written, with the baseline's claims) is its tests' run on that
+/// definition: its compiled semantics is the baseline's, so it withdraws no claim and runs every
+/// start as the baseline's definition does. Its tests run on a runtime of the compiled baseline,
+/// prepared as a mutant side is ([`ready_mutant_runtime`]), and the run is no refusal. Only its
+/// program parser can differ from the specification's (a token's regex, say), which the caller
+/// read when it gave the starts.
+///
 /// Refused before anything runs (`InvalidDeclaration`): other than one candidate, evidence
 /// sharing, a test with a pattern oracle (its stepped run reads a baseline side) and a test with
 /// a free variable.
@@ -2115,15 +2123,27 @@ pub fn run_mutant_alone(
         ));
     };
     let observe = runtime.observe.clone();
-    let (mut sides, claims) = match mutant_sides(
+    let (mut mutant_runtime, claims) = match mutant_sides(
         campaign,
         &candidate.patch,
         &baseline,
         options,
         &admission,
-        observe,
+        observe.clone(),
     ) {
-        Ok(prepared) => prepared,
+        Ok((sides, claims)) => (sides.runtime, claims),
+        Err(refusal) if refusal.failure == MutantScopeFailure::EquivalentCompilation => {
+            match equivalent_runtime(campaign, &baseline, options, &admission, observe) {
+                Ok(equivalent) => (equivalent, Withdrawal::default()),
+                Err(failure) => {
+                    return Ok(AloneRun {
+                        failure: Some(failure),
+                        claims: refusal.claims,
+                        evidence: Vec::new(),
+                    });
+                }
+            }
+        }
         Err(refusal) => {
             return Ok(AloneRun {
                 failure: Some(refusal.failure),
@@ -2147,11 +2167,12 @@ pub fn run_mutant_alone(
                 stop_ends: BTreeSet::new(),
                 payloads: BTreeMap::new(),
             };
-            if validate_test_initial_state(&mut sides.runtime.backend, &test.initial_state).is_err()
+            if validate_test_initial_state(&mut mutant_runtime.backend, &test.initial_state)
+                .is_err()
             {
                 return failed(ExecutionFailureKind::InputGate);
             }
-            let (mut mutant, _) = sides.runtime.run_compared(
+            let (mut mutant, _) = mutant_runtime.run_compared(
                 campaign,
                 test,
                 RunBounds {
@@ -2170,7 +2191,7 @@ pub fn run_mutant_alone(
                 &mut mutant,
                 &mut Vec::new(),
                 &mut runtime,
-                &mut sides.runtime,
+                &mut mutant_runtime,
             );
             mutant.one_sided_ends = BTreeSet::new();
             mutant
@@ -3561,14 +3582,29 @@ fn mutant_sides(
             options.run.stop.when().is_some() || !options.run.observe.is_none(),
         ),
     }?;
-    sides.runtime.modality = options.run.result_modality;
-    sides.runtime.one_sided = options.run.one_sided;
-    sides.runtime.stop = options.run.stop;
+    match ready_mutant_runtime(&mut sides.runtime, options, admission, observe) {
+        Some(failure) => Err(MutantRefusal::new(failure, claims)),
+        None => Ok((sides, claims)),
+    }
+}
+
+/// Make `runtime`, a mutant side's, run under the call's options: its modality, one-sided rule
+/// and stop, the stop and the observation `observe` resolved on it; or the mutant-scope failure
+/// that keeps the mutant from running under them ([`mutant_sides`], [`equivalent_runtime`]).
+fn ready_mutant_runtime(
+    runtime: &mut Runtime,
+    options: &CampaignOptions,
+    admission: &MutantAdmission,
+    observe: Option<Arc<Observing>>,
+) -> Option<MutantScopeFailure> {
+    runtime.modality = options.run.result_modality;
+    runtime.one_sided = options.run.one_sided;
+    runtime.stop = options.run.stop;
     // The stop names the observation on this side too: a name that labels no rewrite rule of the
     // claim-free mutant leaves it undefined there, and the mutant is not run without it.
-    let failure = match resolve_stop(options.run.stop, &mut sides.runtime.backend) {
+    let failure = match resolve_stop(options.run.stop, &mut runtime.backend) {
         Ok(unresolved) if unresolved.is_empty() => {
-            condition_incompatible(options.run.stop, admission, &sides.runtime)
+            condition_incompatible(options.run.stop, admission, runtime)
                 .then_some(MutantScopeFailure::StopConditionIncompatible)
         }
         Ok(_) => Some(MutantScopeFailure::StopUnresolved),
@@ -3576,15 +3612,36 @@ fn mutant_sides(
     };
     // The observation names its positions on this side too, and reads its cells with the
     // baseline's declarations: a mutant on which either fails is not run under it.
-    let failure = failure.or_else(|| {
+    failure.or_else(|| {
         let observing = observe?;
-        let refusal = observation_refusal(&observing, admission, &mut sides.runtime);
-        sides.runtime.observe = Some(observing);
+        let refusal = observation_refusal(&observing, admission, runtime);
+        runtime.observe = Some(observing);
         refusal
-    });
-    match failure {
-        Some(failure) => Err(MutantRefusal::new(failure, claims)),
-        None => Ok((sides, claims)),
+    })
+}
+
+/// The mutant side of a mutant that compiles to the baseline's definition, for its run alone
+/// ([`run_mutant_alone`]): a runtime of `baseline`, the compiled baseline, with the baseline's data
+/// facts (the mutant's are the baseline's, its definition being the baseline's), made ready as a
+/// mutant side is ([`ready_mutant_runtime`]); or the failure that keeps it from running.
+fn equivalent_runtime(
+    campaign: &Campaign<'_>,
+    baseline: &ValidatedDefinition,
+    options: &CampaignOptions,
+    admission: &MutantAdmission,
+    observe: Option<Arc<Observing>>,
+) -> Result<Runtime, MutantScopeFailure> {
+    let mut runtime = Runtime::prepare_with(
+        campaign,
+        baseline,
+        admission.solver,
+        options.run.stop.when().is_some() || !options.run.observe.is_none(),
+    )
+    .map_err(|_| MutantScopeFailure::Infrastructure)?;
+    runtime.data = admission.data.as_ref().ok().cloned();
+    match ready_mutant_runtime(&mut runtime, options, admission, observe) {
+        Some(failure) => Err(failure),
+        None => Ok(runtime),
     }
 }
 

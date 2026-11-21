@@ -4034,6 +4034,200 @@ fn run_judges_grammar_mutants_of_a_text_parsing_definition() {
     );
 }
 
+/// A text-parsing definition whose word token (`w[a-z]*`) is read by a rule: `named {word}`
+/// rewrites to `count(0)`, and `stop`, which the corpus's `[stop]` counts, ends it, so a text that
+/// parses to `named` is accepted by the definition's whole pipeline.
+const WIDENED: &str = r#"use k::builtin::{Int, KSequence, int};
+use k::{KItem, Term};
+
+k::sorts! {
+    Exp: KItem;
+}
+
+#[k::token(regex = r"w[a-z]*")]
+pub struct Word(pub String);
+
+#[k::constructors(sort = Exp, result = k::KResult)]
+#[rustfmt::skip]
+pub enum ExpSyntax {
+    #[k::syntax("count({value})")] Count { value: Int },
+    #[k::syntax("done")] Done(),
+    #[k::syntax("named {word}")] Named { word: Word },
+}
+
+#[k::rule]
+fn name(k::term![ExpSyntax::Named { word: _ }]: Term<Exp>) -> Term<Exp> {
+    ExpSyntax::Count(0)
+}
+
+#[k::rule]
+#[k::requires(int::le(value, 0))]
+fn stop(k::term![ExpSyntax::Count { value }]: Term<Exp>) -> Term<Exp> {
+    ExpSyntax::Done()
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(pgm: Exp) -> Self {
+        Self { k: k::k![pgm] }
+    }
+}
+"#;
+
+/// Reply W6: a `[[program]]` that states `expect = { rejected = "parse" }` kills a grammar mutant
+/// that widens the language. The mutant loosens the word token's regex (`w[a-z]*` to
+/// `w[a-z0-9]*`, kink-patch's `loosen-regex` form, written as an edit): the accepted case
+/// `named wabc` parses alike under both grammars, so the mutant survives the accepted cases; the
+/// negative case `named w1`, which the specification's grammar does not parse, parses to `named`
+/// under the mutant's, whose run reaches the `[stop]`, so the mutant's whole pipeline accepts it
+/// and the row is killed `mutant-accepts`, by the negative case run on the mutant alone. In a
+/// flow that declares projections the row is judged alike, and each projection over the cases
+/// its domain holds: one holding the negative case is killed by it, one holding only the
+/// accepted case survives.
+///
+/// The path failed before reply W6: a token's regex is read by the program parser alone, so the
+/// mutant compiles to the specification's definition (kink-campaign `equivalent-compilation`),
+/// and `run_mutant_alone` ran no case of such a mutant, leaving the row `unknown`
+/// (`grammar-run-not-supported`). Its compiled semantics being the specification's, its run alone
+/// is now made on that definition. Nothing here is KRS's: the same mutant of a K definition took
+/// the same path.
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "Three runs of one flow: the accepted case alone, the negative case, and projections."
+)]
+fn a_negative_case_kills_a_widening_grammar_mutant_of_a_text_parsing_definition() {
+    let flow = |negative: bool| {
+        let mut flow = "[spec]\nkrs = { definition = \"main\" }\n\n[stop]\nafter = [\"crate::stop\"]\ncount = 1\n\n\
+             [[program]]\nid = \"word\"\nfile = \"cases/word.spelt\"\n"
+            .to_owned();
+        if negative {
+            flow.push_str(
+                "\n[[program]]\nid = \"digit\"\nfile = \"cases/digit.spelt\"\nexpect = { rejected = \"parse\" }\n",
+            );
+        }
+        flow
+    };
+    let project = project_of(
+        "krs-cli-kink-widened",
+        "WIDENED",
+        &[
+            ("src/lib.rs".to_owned(), WIDENED.as_bytes().to_vec()),
+            ("kink/cases/word.spelt".to_owned(), b"named wabc\n".to_vec()),
+            ("kink/cases/digit.spelt".to_owned(), b"named w1\n".to_vec()),
+            ("kink/FLOW.toml".to_owned(), flow(false).into_bytes()),
+        ],
+    );
+    project.write(
+        "kink/MUTATIONS.toml",
+        grammar_mutation("word-digits", None, "r\"w[a-z]*\"", "r\"w[a-z0-9]*\""),
+    );
+    // The accepted case alone: it parses alike, and the mutant's compilation is the
+    // specification's, so no test runs and every case agrees.
+    let output = project.kink("run", &["--cache", "kink/run-cache"]);
+    let document = json(&output);
+    let survived = row(&document, "word-digits");
+    assert_eq!(
+        (&survived["status"], &survived["reason"]),
+        (
+            &json!("survived"),
+            &json!("same-parse-equivalent-compilation")
+        ),
+        "{survived:#}"
+    );
+    // The negative case: the specification rejects it at parse, the mutant accepts it.
+    project.write("kink/FLOW.toml", flow(true));
+    let output = project.kink("run", &["--cache", "kink/run-cache"]);
+    let document = json(&output);
+    let digit = document["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|program| program["id"] == "digit")
+        .unwrap_or_else(|| panic!("{document:#}"));
+    assert_eq!(digit["class"], "rejected", "{document:#}");
+    let killed = row(&document, "word-digits");
+    assert_eq!(
+        (
+            &killed["status"],
+            &killed["direction"],
+            &killed["killer"],
+            &killed["killer_source"]
+        ),
+        (
+            &json!("killed"),
+            &json!("mutant-accepts"),
+            &json!("digit"),
+            &json!("alone")
+        ),
+        "{killed:#}"
+    );
+    let case = killed["grammar"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{killed:#}"))
+        .iter()
+        .find(|case| case["program"] == "digit")
+        .unwrap_or_else(|| panic!("{killed:#}"));
+    assert_eq!(
+        (&case["stated"], &case["verdict"]),
+        (&json!("parse"), &json!("killed")),
+        "{killed:#}"
+    );
+
+    // Under projections (R3): `whole`, with no domain, is killed by the negative case as the row
+    // is; `word-only`, whose domain holds the accepted case alone, survives.
+    let mut projected = flow(true);
+    projected.push_str(
+        "\n[[projection]]\nname = \"whole\"\n\n[[projection]]\nname = \"word-only\"\ndomain = [\"word\"]\n",
+    );
+    project.write("kink/FLOW.toml", projected);
+    let output = project.kink("run", &["--cache", "kink/run-cache"]);
+    let document = json(&output);
+    let row = row(&document, "word-digits");
+    assert_eq!(
+        (&row["status"], &row["killer"], &row["direction"]),
+        (&json!("killed"), &json!("digit"), &json!("mutant-accepts")),
+        "{row:#}"
+    );
+    let entries = row["projections"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{row:#}"))
+        .iter()
+        .map(|entry| {
+            (
+                entry["name"].clone(),
+                entry["status"].clone(),
+                entry["killer"].clone(),
+                entry["direction"].clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        entries,
+        [
+            (
+                json!("whole"),
+                json!("killed"),
+                json!("digit"),
+                json!("mutant-accepts")
+            ),
+            (
+                json!("word-only"),
+                json!("survived"),
+                Value::Null,
+                Value::Null
+            ),
+        ],
+        "{row:#}"
+    );
+}
+
 /// A text-parsing language with declared ends (an integer is finished): `+` and `-` strict in
 /// both operands, `&&` strict in its left one and keeping it (a short circuit), `twice`
 /// evaluated by its rule, `boom` stuck, and `half` whose condition divides.
