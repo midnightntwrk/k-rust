@@ -696,13 +696,17 @@ mutual
       rw [trSort_owiRen s (h.sub fun k hk => by owi_vmem), trSort_owiRen s' (h.sub fun k hk => by owi_vmem),
         tr_owiRen h0 hg hal p (h.sub fun k hk => by owi_vmem), tr_owiRen h0 hg hal q (h.sub fun k hk => by owi_vmem)]; rfl
     | .leftAssoc hd ss ps, h => by
-      simp only [tr]
-      rw [← owiRen_sym, trSortApp_owiRen ss _ (h.sub fun k hk => by owi_vmem),
-        trLeftAssoc_owiRen h0 hg hal ps _ (h.sub fun k hk => by owi_vmem)]; rfl
+      simp only [tr, hal]
+      split
+      · rfl
+      · rw [← owiRen_sym, trSortApp_owiRen ss _ (h.sub fun k hk => by owi_vmem),
+          trLeftAssoc_owiRen h0 hg hal ps _ (h.sub fun k hk => by owi_vmem)]; rfl
     | .rightAssoc hd ss ps, h => by
-      simp only [tr]
-      rw [← owiRen_sym, trSortApp_owiRen ss _ (h.sub fun k hk => by owi_vmem),
-        trRightAssoc_owiRen h0 hg hal ps _ (h.sub fun k hk => by owi_vmem)]; rfl
+      simp only [tr, hal]
+      split
+      · rfl
+      · rw [← owiRen_sym, trSortApp_owiRen ss _ (h.sub fun k hk => by owi_vmem),
+          trRightAssoc_owiRen h0 hg hal ps _ (h.sub fun k hk => by owi_vmem)]; rfl
   theorem trArgs_owiRen (h0 : f topVar = topVar) (hg : Function.Injective g) (hal : c'.aliases = c.aliases) :
       ∀ (ps : List Kore.Pattern) (acc : P), OwiAt f g c.vars c'.vars (varsOfList ps) →
       trArgs c' (owiRen f g acc) ps = owiRen f g (trArgs c acc ps)

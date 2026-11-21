@@ -15,7 +15,13 @@
   `SetVarsAtMostOne`, `symbolsOf`, the heads `appHeadsOf`, `gammaHead`, `gammaHeads`,
   `gammaHasHead`, `surplusItem`, `attrsAgree` with the checks it is made of, the classes of an
   account with their directions (`tieClasses`, `tieClassesOvl`), and what the classes owe on the
-  interpretation (`ParamsTotal`, `OvlFnTotal`, `OvlFnInj`, `OvlFnDist`). The registry family's two
+  interpretation (`ParamsTotal`, `OvlFnTotal`, `OvlFnInj`, `OvlFnDist`). Outside the cone and
+  restated by body all the same (kcore/core-manifest.toml, [tree].left_out): the `total` flag
+  against the text (`AttrsAgree.totals`, `AttrsAgree.fnlHead`), and the conditions on the
+  interpretation that C14 part 2 puts in place of "for every H" where a sentence reads it
+  (`Semantics.silentTotal` with `totalSilentKeys`; `Semantics.libAdmitted` with its six sentences'
+  conditions, `Semantics.hv`, `Semantics.rootAt2` and `libRootFloat`), with the theorem that one
+  interpretation meets them in every semantics with `coreOK` (`libAdmitted_lib_of_coreOK`). The registry family's two
   statements at the decided check (`RegistryConservative`, `ExactOwn`, with `Γown`, `Detached`,
   `RegistryItem`, `psyms`, `detachedB` and the checks it is made of, `DetachedB.names` and
   `Semantics.clausesPreTop`). The rows' statements: `kore.k`'s three (`KK.SuccsSound`,
@@ -646,6 +652,77 @@ example (c : Semantics) (o : OvlSig) (k : CtorSig) : OvlFnDist c o k =
     (∀ us ws, c.sortsOf us = some o.sig.args → c.sortsOf ws = some k.args →
       ¬ OvlFnRes c o us (some (.ctor k.name ws))) := rfl
 
+/-! The conditions on the interpretation that C14 part 2 (amended 2026-11-21) puts in place of
+"for every H" for a sentence whose truth reads the interpretation at a silent point:
+`Semantics.silentTotal` (KcoreSpec/ParamsTotal.lean) and `Semantics.libAdmitted`
+(KcoreSpec/LibAdmitted.lean), with the declarations they are made of. They are not in the cone
+(kcore/core-manifest.toml, [tree].left_out); a body asking more of H would make the statements
+taken under them say less with every file green, which these restatements exclude. -/
+section LibAdmittedPins
+
+example : totalSilentKeys =
+    [stringSubstr, bytes2Int, int2Bytes, floatIsInfinite, floatNeg, floatAbs,
+     floatFloor, floatCeil, floatTrunc, stringCountAll, stringReplaceAll] := rfl
+
+example (c : Semantics) : c.silentTotal =
+    (∀ k ∈ hookSigs, k.name ∈ totalSilentKeys → ∀ vs, c.sortsOf vs = some k.args →
+      hook k.name vs = some none → silent k.name vs = true → (c.fallback k.name vs).isSome = true) := rfl
+
+example : libRootFloat = 235 := rfl
+example : regSymNames[libRootFloat]? =
+    some "LblrootFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Float'Unds'Int" := libRootFloat_name
+
+example (c : Semantics) (f : Sym) (vs : List GroundTerm) : c.hv f vs = (c.hookRes f vs).join := rfl
+
+example (c : Semantics) (F : GroundTerm) : c.rootAt2 F =
+    (c.hooks.app libRootFloat [F, int 2]).filter fun v => c.sortOf v == some Srt.float := rfl
+
+example (c : Semantics) : c.isInfiniteEq =
+    (∀ F, c.sortOf F = some Srt.float → hook floatIsInfinite [F] = some none →
+      c.hv floatIsInfinite [F] =
+        (c.hv floatPrecision [F]).bind fun p => (c.hv floatExponentBits [F]).bind fun e =>
+        (c.hv floatMaxValue [p, e]).bind fun m => (c.hv floatGt [F, m]).bind fun g =>
+        (c.hv floatNeg [m]).bind fun m' => (c.hv floatLt [F, m']).bind fun l => c.hv boolOr [g, l]) := rfl
+
+example (c : Semantics) : c.rfindCharEq =
+    (∀ s1 s2 i, c.sortsOf [s1, s2, i] = some [Srt.string, Srt.string, Srt.int] →
+      c.hv stringNe [s2, strV []] = some (bool true) → hook stringRfindChar [s1, s2, i] = some none →
+      c.hv stringRfindChar [s1, s2, i] =
+        (c.hv stringSubstr [s2, int 0, int 1]).bind fun h => (c.hv stringLength [s2]).bind fun n =>
+        (c.hv stringSubstr [s2, int 1, n]).bind fun t =>
+        (c.hv stringRfind [s1, h, i]).bind fun a => (c.hv stringRfindChar [s1, t, i]).bind fun b =>
+        c.hv intMax [a, b]) := rfl
+
+example (c : Semantics) : c.findCharEq =
+    (∀ s1 s2 i, c.sortsOf [s1, s2, i] = some [Srt.string, Srt.string, Srt.int] →
+      c.hv stringNe [s2, strV []] = some (bool true) → hook stringFindChar [s1, s2, i] = some none →
+      c.hv stringFindChar [s1, s2, i] =
+        (c.hv stringSubstr [s2, int 0, int 1]).bind fun h => (c.hv stringLength [s2]).bind fun n =>
+        (c.hv stringSubstr [s2, int 1, n]).bind fun t =>
+        (c.hv stringFind [s1, h, i]).bind fun a => (c.hv stringFindChar [s1, t, i]).bind fun b =>
+        (c.hv intEq [a, int (-1)]).bind fun ea => (c.hv intEq [b, int (-1)]).bind fun eb =>
+        (c.hv intMin [a, b]).bind fun m => (c.hv kIte [eb, a, m]).bind fun r => c.hv kIte [ea, b, r]) := rfl
+
+example (c : Semantics) : c.sqrtFloatEq =
+    (∀ F, c.sortOf F = some Srt.float → c.rootAt2 F = c.hv floatSqrt [F]) := rfl
+
+example (c : Semantics) : c.replaceAllEq =
+    (∀ s n r, c.sortsOf [s, n, r] = some [Srt.string, Srt.string, Srt.string] →
+      hook stringReplaceAll [s, n, r] = some none →
+      c.hv stringReplaceAll [s, n, r] =
+        (c.hv stringCountAll [s, n]).bind fun k => c.hv stringReplace [s, n, r, k]) := rfl
+
+example (c : Semantics) : c.rangeMapAssocEq =
+    (∀ m n p, c.sortsOf [m, n, p] = some [Srt.rangeMap, Srt.rangeMap, Srt.rangeMap] →
+      ((c.hv rmConcat [m, n]).bind fun x => c.hv rmConcat [x, p]) =
+        ((c.hv rmConcat [n, p]).bind fun y => c.hv rmConcat [m, y])) := rfl
+
+example (c : Semantics) : c.libAdmitted =
+    (c.silentTotal ∧ c.isInfiniteEq ∧ c.rfindCharEq ∧ c.findCharEq ∧ c.sqrtFloatEq ∧
+      c.replaceAllEq ∧ c.rangeMapAssocEq) := rfl
+
+end LibAdmittedPins
+
 section TranslatePins
 open KoreAML
 
@@ -867,7 +944,7 @@ example {α : Type} (r : α → α → Prop) (P Q : α → Prop) : Reachability.
 /-- What the rows' statements are written with: a definition under an interpretation (`withHooks`),
 `Total` and `CExec.execReady` (C9 parts 1 to 4), the terms of a sort the consumer's statement and
 its instance write configurations with (`Tm`, its constructors and the four sorts they name), and
-`eventually`, the conclusion of the claim in matching logic. -/
+`eventually` with its binder `evVar`, the conclusion of the claim in matching logic. -/
 example (c : Semantics) (H : HookParams) : c.withHooks H = { c with hooks := H } := rfl
 
 example (c : Semantics) (f : Sym) : Total c f =
@@ -987,7 +1064,15 @@ example (c : Semantics) (x y : Config c) : Step c x y ↔
    fun ⟨r, σ, mem, hσ, hmatch, hreq, hpre, heval, hens, hpost, hprio⟩ =>
     .rule r mem σ hσ hmatch hreq hpre heval hens hpost hprio⟩
 
-example (φ : KoreAML.P) : eventually φ = .mu evVar (φ ⋁ KoreAML.sNext (.svar evVar)) := rfl
+example (x : EVar) (X : SVar) (σ : KoreAML.Sym) (φ ψ : KoreAML.P) :
+    evVar (.svar X) = ⟨X.val + 1⟩ ∧ evVar (.mu X φ) = ⟨max (X.val + 1) (evVar φ).val⟩ ∧
+    evVar (.existential x φ) = evVar φ ∧
+    evVar (.application φ ψ) = ⟨max (evVar φ).val (evVar ψ).val⟩ ∧
+    evVar (.implication φ ψ) = ⟨max (evVar φ).val (evVar ψ).val⟩ ∧
+    evVar (.evar x) = ⟨0⟩ ∧ evVar .bottom = ⟨0⟩ ∧ evVar (.symbol σ) = ⟨0⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+example (φ : KoreAML.P) : eventually φ = .mu (evVar φ) (φ ⋁ KoreAML.sNext (.svar (evVar φ))) := rfl
 
 /-! ## The theorems (each `example : <the type, written out> := @name`) -/
 
@@ -1141,6 +1226,11 @@ example : ∀ (c : Semantics) (hpreTop : c.clausesPreTop = true) (ss : List Srt)
 example : ∀ (c : Semantics) (ss : List Srt) (ks : List Sym) (h : c.coreOK = true)
     (hd : detachedB c ss ks = true), Detached c (DetachedB.names c ss ks) := @detached_of_decided
 
+/-- One interpretation meets the conditions of `libAdmitted` in every semantics with `coreOK`: a
+statement taken under them is not vacuous for want of an admitted H. -/
+example : ∀ {c : Semantics}, c.coreOK = true → (c.withHooks HookParams.lib).libAdmitted :=
+  @libAdmitted_lib_of_coreOK
+
 /-! ## Their axioms: `#guard_msgs in #print axioms`, the list exactly -/
 
 /-- info: 'KCore.sound_hyp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -1259,5 +1349,8 @@ example : ∀ (c : Semantics) (ss : List Srt) (ks : List Sym) (h : c.coreOK = tr
 
 /-- info: 'KCore.detached_of_decided' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KCore.detached_of_decided
+
+/-- info: 'KCore.libAdmitted_lib_of_coreOK' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.libAdmitted_lib_of_coreOK
 
 end KCore.Pins

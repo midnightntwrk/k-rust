@@ -1,0 +1,11 @@
+command: kompile --backend haskell e3-eq-exists-noens-one-ml.k -o out  (cwd: the fixture directory)
+exit: 0
+seconds: 2.3
+definition.kore bytes: 125820
+definition.kore sha256: fee6748cd772d8d5b1f971f40a23f3064f6b8a73f55b1473933d9961bc57a707
+stripped sha256: 6186c0fbff51d7ce8ac03f503c6f9dadfbe36ce31ce1f43f4c1a1544eec56526
+main module: 293 sentences, 25 not in base's, in kore.txt
+output:
+  [Warning] Compiler: Could not find main syntax module with name
+  E3-EQ-EXISTS-NOENS-ONE-ML-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using E3-EQ-EXISTS-NOENS-ONE-ML as default.

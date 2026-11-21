@@ -1,0 +1,6 @@
+# Hand-written KORE: the kompiled text of fixture parsel-int (K 7.1.337, sha256
+# df0c298b98ea5af480bdee2247cced98b877d1f11374ae16ed14fccff7289a0d), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute added: madeUpKey{}() after function on the sort-parametric declaration of
+# Lblsel. Read before as unread parametricUnused (its attributes are read at each instance).
+# Expected: refused symbolAttrUnkeyed (Lblsel: madeUpKey: ...), Parse.symAttrFault? (findings/work/decision-c4-attr-classes.md section 6).
+kore = "test/constructs/fixtures/hw-parametric-attr/hw-parametric-attr.kore"

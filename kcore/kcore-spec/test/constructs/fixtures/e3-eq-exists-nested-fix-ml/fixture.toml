@@ -1,0 +1,2 @@
+# a binder in the body of another under an application, the outer binder fixed by a conjunct: f(X) => #Exists B:Bool. (notBool(#Exists C:Bool. (C #And {C #Equals B})) #And {B #Equals X}), f not total (e3-eq-exists-nested-ml with {B #Equals X})
+# from the sentence: f(x) = {notBool x}

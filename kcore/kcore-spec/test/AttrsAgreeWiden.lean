@@ -8,8 +8,10 @@
   - `prios` is the comparison over `formerEqnsOf` less those sentences (`prios_eq_former`);
   - `fns` and `hooks` read the list only as "the text states no equation of n", so they hold
     wherever the variants over `formerEqnsOf` hold (`fns_of_former`, `hooks_of_former`).
-  On `hw-simp-owise` and `hw-simp-priority` (the one equation of `half` carries `simplification`,
-  so `half` is a parameter without implementation) the five parts are true.
+  On `f2-examples/ens.kompile.kore` with `simplification{}("")` on the one equation of `half` (so
+  `half` is a parameter without implementation) the five parts are true. (`hw-simp-owise` and
+  `hw-simp-priority`, which carried `owise` or `priority` beside it, are refused `attrOutsideE2`:
+  findings/work/decision-c4-attr-classes.md.)
   A function of the semantics may be declared with a `hook` attribute that names no registry hook:
   - `fns` holds wherever the variant that asks a function to be declared without `hook` holds
     (`fns_of_hookless`), and wherever the one over `formerEqnsOf` does (`fns_of_former`);
@@ -197,12 +199,12 @@ def attrsParts (path : String) (edit : String → String := id) : IO String := d
 
 /--
 info: [true, true, true, true, true]; fns []; params without impl [(Lblhalf, false)]
-[true, true, true, true, true]; fns []; params without impl [(Lblhalf, false)]
 -/
 #guard_msgs in
 #eval show IO Unit from do
-  IO.println (← attrsParts "test/constructs/fixtures/hw-simp-owise/hw-simp-owise.kore")
-  IO.println (← attrsParts "test/constructs/fixtures/hw-simp-priority/hw-simp-priority.kore")
+  IO.println (← attrsParts "f2-examples/ens.kompile.kore" fun s =>
+    s.replace "  [UNIQUE'Unds'ID{}(\"2d846f4b7f5bd951f211e5a4a1c70c8876d404b54a034a682c3da12848533b75\"), "
+      "  [simplification{}(\"\"), UNIQUE'Unds'ID{}(\"2d846f4b7f5bd951f211e5a4a1c70c8876d404b54a034a682c3da12848533b75\"), ")
 
 /--
 info: [true, true, true, true, true]; fns [(Lblhalf, 1)]; params without impl []

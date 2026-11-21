@@ -366,7 +366,10 @@ def prios (k : Kore.Definition) (d : Definition) : Bool :=
 end AttrsAgree
 
 /-- **The attributes agree**: what the definition `d` holds that the text `k` states by attribute
-only is what the attributes say (`AttrsAgree.ctors`, `fns`, `hooks`, `colls`, `prios`). -/
+only is what the attributes say (`AttrsAgree.ctors`, `fns`, `hooks`, `colls`, `prios`). It does
+not read `Fn.total`: that a function of the semantics is `total` exactly where the text declares it
+so, by its `functional` sentence at no sort argument or by `total{}` or `functional{}` on its
+declaration, is `AttrsAgree.totals` (KcoreSpec/TieTotals.lean), a check of its own. -/
 def attrsAgree (k : Kore.Definition) (d : Definition) : Bool :=
   AttrsAgree.ctors k d.sem && AttrsAgree.fns k d.sem && AttrsAgree.hooks k d.sem &&
     AttrsAgree.colls k d.sem && AttrsAgree.prios k d

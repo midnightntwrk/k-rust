@@ -5,7 +5,7 @@
 #   opaque KCore.CExec.outOfFuel: a hypothesis of run_exact at one configuration and fuel: a body true too often makes run_exact say less, never something false; where it is true at every fuel tried run_exact says nothing (findings/ROOTS-run-exact-decision.md 1.3)
 # computed by #review_cone (KcoreSpec/ReviewCone.lean); rule: types of reached declarations, values of reached non-theorem definitions, proofs not entered, Init/Std/Lean trusted
 # written by kcore-spec/test/ConeV.lean to kcore-spec/.lake/cone-v.txt and by kcore-spec/test/ReviewCone.lean to kcore-spec/.lake/review-cone-core-hyp.txt; kcore-spec/test/cone.py compares either with this file
-# computed at git 4e0ca1f3105e4b1cf96c8c4d060661c8fadb962d (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
+# computed at git a9534f9ab329a9d74f2806372e11ea84a4a4d8c8 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
 
 ## KcoreSpec.Kore.Base  (9 declarations, 39 lines)
   12-17      structure  KoreAML.CtorSig                              via KoreAML.Gen.argSorts
@@ -185,7 +185,7 @@
   155-156    def        KoreAML.sortGuard                            via KoreAML.guardOf
   158-159    def        KoreAML.notEqual                             via KoreAML.nonemptyItem
 
-## KcoreSpec.Kore.Translate  (59 declarations, 365 lines)
+## KcoreSpec.Kore.Translate  (59 declarations, 369 lines)
   23-27      inductive  KoreAML.VarKey                               via KoreAML.trAxiom
   27-27      instance   KoreAML.instDecidableEqVarKey                via KoreAML.trAxiom
   27-27      def        KoreAML.instDecidableEqVarKey.decEq          via KoreAML.instDecidableEqVarKey
@@ -206,45 +206,45 @@
   106-109    def        KoreAML.trSort                               via KoreAML.trAxiom
   110-113    def        KoreAML.trSortApp                            via KoreAML.trSort
   118-122    structure  KoreAML.Ctx                                  via KoreAML.trAxiom
-  125-165    def        KoreAML.tr                                   via KoreAML.trAxiom
-  166-170    def        KoreAML.trArgs                               via KoreAML.tr
-  171-177    def        KoreAML.trAndList                            via KoreAML.tr
-  178-184    def        KoreAML.trOrList                             via KoreAML.tr
-  185-190    def        KoreAML.trLeftAssoc                          via KoreAML.tr
-  191-194    def        KoreAML.trLeftAssocRest                      via KoreAML.tr
-  195-201    def        KoreAML.trRightAssoc                         via KoreAML.tr
-  206-210    structure  KoreAML.SortDecl                             via KoreAML.Theory.ofDefinition
-  212-219    structure  KoreAML.SymbolDecl                           via KoreAML.trAxiom
-  221-225    structure  KoreAML.AxiomDecl                            via KoreAML.trAxiom
-  227-227    def        KoreAML.attrNames                            via KoreAML.trAxiom
-  229-233    def        Kore.Definition.sortDecls                    via KoreAML.Theory.ofDefinition
-  235-241    def        Kore.Definition.symbolDecls                  via KoreAML.Theory.ofDefinition
-  243-246    def        Kore.Definition.aliasNames                   via KoreAML.Theory.ofDefinition
-  248-252    def        Kore.Definition.axiomDecls                   via KoreAML.Theory.ofDefinition
-  257-260    def        KoreAML.substSort                            via KoreAML.sortOfApp
-  261-264    def        KoreAML.substSortList                        via KoreAML.substSort
-  267-270    def        KoreAML.sortOfApp                            via KoreAML.sortOf
-  272-281    def        KoreAML.sortOf                               via KoreAML.trAxiom
-  285-292    structure  KoreAML.Item                                 via KoreAML.trAxiom
-  294-298    def        KoreAML.VarKey.name                          via KoreAML.trAxiom
-  300-305    def        KoreAML.guardOf                              via KoreAML.trAxiom
-  307-322    def        KoreAML.trAxiom                              root
-  324-325    def        KoreAML.paramTable                           via KoreAML.sortConstantItem
-  327-338    def        KoreAML.sortConstantItem                     via KoreAML.Theory.ofDefinition
-  340-345    def        KoreAML.nonemptyItem                         via KoreAML.Theory.ofDefinition
-  347-352    def        KoreAML.sortsItem                            via KoreAML.Theory.ofDefinition
-  354-362    def        KoreAML.arityItem                            via KoreAML.Theory.ofDefinition
-  364-366    def        KoreAML.definednessItem                      via KoreAML.Theory.ofDefinition
-  368-373    def        KoreAML.ceilArityItem                        via KoreAML.Theory.ofDefinition
-  375-380    def        KoreAML.ceilDefItem                          via KoreAML.Theory.ofDefinition
-  383-392    def        KoreAML.nextSortsOf                          via KoreAML.Theory.ofDefinition
-  393-396    def        KoreAML.nextSortsOfList                      via KoreAML.nextSortsOf
-  400-409    def        KoreAML.dvLitsOf                             via KoreAML.Theory.ofDefinition
-  410-413    def        KoreAML.dvLitsOfList                         via KoreAML.dvLitsOf
-  416-422    def        KoreAML.nextArityItem                        via KoreAML.Theory.ofDefinition
-  424-428    def        KoreAML.dvArityItem                          via KoreAML.Theory.ofDefinition
-  430-436    structure  KoreAML.Theory                               via KoreAML.Theory.ofDefinition
-  440-458    def        KoreAML.Theory.ofDefinition                  root
+  125-169    def        KoreAML.tr                                   via KoreAML.trAxiom
+  170-174    def        KoreAML.trArgs                               via KoreAML.tr
+  175-181    def        KoreAML.trAndList                            via KoreAML.tr
+  182-188    def        KoreAML.trOrList                             via KoreAML.tr
+  189-194    def        KoreAML.trLeftAssoc                          via KoreAML.tr
+  195-198    def        KoreAML.trLeftAssocRest                      via KoreAML.tr
+  199-205    def        KoreAML.trRightAssoc                         via KoreAML.tr
+  210-214    structure  KoreAML.SortDecl                             via KoreAML.Theory.ofDefinition
+  216-223    structure  KoreAML.SymbolDecl                           via KoreAML.trAxiom
+  225-229    structure  KoreAML.AxiomDecl                            via KoreAML.trAxiom
+  231-231    def        KoreAML.attrNames                            via KoreAML.trAxiom
+  233-237    def        Kore.Definition.sortDecls                    via KoreAML.Theory.ofDefinition
+  239-245    def        Kore.Definition.symbolDecls                  via KoreAML.Theory.ofDefinition
+  247-250    def        Kore.Definition.aliasNames                   via KoreAML.Theory.ofDefinition
+  252-256    def        Kore.Definition.axiomDecls                   via KoreAML.Theory.ofDefinition
+  261-264    def        KoreAML.substSort                            via KoreAML.sortOfApp
+  265-268    def        KoreAML.substSortList                        via KoreAML.substSort
+  271-274    def        KoreAML.sortOfApp                            via KoreAML.sortOf
+  276-285    def        KoreAML.sortOf                               via KoreAML.trAxiom
+  289-296    structure  KoreAML.Item                                 via KoreAML.trAxiom
+  298-302    def        KoreAML.VarKey.name                          via KoreAML.trAxiom
+  304-309    def        KoreAML.guardOf                              via KoreAML.trAxiom
+  311-326    def        KoreAML.trAxiom                              root
+  328-329    def        KoreAML.paramTable                           via KoreAML.sortConstantItem
+  331-342    def        KoreAML.sortConstantItem                     via KoreAML.Theory.ofDefinition
+  344-349    def        KoreAML.nonemptyItem                         via KoreAML.Theory.ofDefinition
+  351-356    def        KoreAML.sortsItem                            via KoreAML.Theory.ofDefinition
+  358-366    def        KoreAML.arityItem                            via KoreAML.Theory.ofDefinition
+  368-370    def        KoreAML.definednessItem                      via KoreAML.Theory.ofDefinition
+  372-377    def        KoreAML.ceilArityItem                        via KoreAML.Theory.ofDefinition
+  379-384    def        KoreAML.ceilDefItem                          via KoreAML.Theory.ofDefinition
+  387-396    def        KoreAML.nextSortsOf                          via KoreAML.Theory.ofDefinition
+  397-400    def        KoreAML.nextSortsOfList                      via KoreAML.nextSortsOf
+  404-413    def        KoreAML.dvLitsOf                             via KoreAML.Theory.ofDefinition
+  414-417    def        KoreAML.dvLitsOfList                         via KoreAML.dvLitsOf
+  420-426    def        KoreAML.nextArityItem                        via KoreAML.Theory.ofDefinition
+  428-432    def        KoreAML.dvArityItem                          via KoreAML.Theory.ofDefinition
+  434-440    structure  KoreAML.Theory                               via KoreAML.Theory.ofDefinition
+  444-462    def        KoreAML.Theory.ofDefinition                  root
 
 ## KcoreSpec.Kore.Print  (5 declarations, 28 lines)
   25-31      def        KoreAML.Print.kCodes                         via KoreAML.Print.decodeSegment.go
@@ -1185,9 +1185,9 @@
 ## KcoreSpec.ParamsTotal  (1 declarations, 6 lines)
   51-56      def        KCore.ParamsTotal                            root
 
-## KcoreSpec.RunsSound  (2 declarations, 4 lines)
-  16-17      def        KCore.evVar                                  via KCore.eventually
-  19-20      def        KCore.eventually                             root
+## KcoreSpec.RunsSound  (2 declarations, 11 lines)
+  16-24      def        KCore.evVar                                  via KCore.eventually
+  26-27      def        KCore.eventually                             root
 
 ## KcoreSpec.Tm  (7 declarations, 14 lines)
   18-20      structure  KCore.Tm                                     root
@@ -1213,7 +1213,7 @@
   518-520    def        KCore.CExec.readyL                           via KCore.CExec.execReady
   522-536    def        KCore.CExec.execReady                        root
 
-## KcoreSpec.TieDefs  (38 declarations, 401 lines)
+## KcoreSpec.TieDefs  (38 declarations, 404 lines)
   22-29      def        KCore.AtValues                               root
   31-37      def        KCore.EntailsAtValues                        root
   39-46      def        KCore.SetVarsAtValues                        root
@@ -1249,9 +1249,9 @@
   337-338    def        KCore.AttrsAgree.uidOf                       via KCore.AttrsAgree.prios
   340-343    def        KCore.AttrsAgree.rewritePrioOf               via KCore.AttrsAgree.prios
   345-364    def        KCore.AttrsAgree.prios                       via KCore.attrsAgree
-  368-372    def        KCore.attrsAgree                             root
-  376-399    inductive  KCore.TieDir                                 via KCore.tieClasses
-  401-488    def        KCore.tieClasses                             root
+  368-375    def        KCore.attrsAgree                             root
+  379-402    inductive  KCore.TieDir                                 via KCore.tieClasses
+  404-491    def        KCore.tieClasses                             root
 
 ## KcoreSpec.TieHeads  (5 declarations, 33 lines)
   18-28      def        KCore.appHeadsOf                             root
@@ -1311,7 +1311,7 @@
   15     6     -      MatchingLogic.Definedness
   39     7     -      MatchingLogic.Semantics
   100    41    161    KcoreSpec.Kore.Signature
-  365    59    468    KcoreSpec.Kore.Translate
+  369    59    472    KcoreSpec.Kore.Translate
   28     5     303    KcoreSpec.Kore.Print
   150    24    216    KcoreSpec.Kore.Gamma
   225    5     240    KcoreSpec.BuiltinNames
@@ -1350,17 +1350,17 @@
   66     12    643    KcoreSpec.DetachedB
   10     3     154    KcoreSpec.Reachability
   6      1     468    KcoreSpec.ParamsTotal
-  4      2     82     KcoreSpec.RunsSound
+  11     2     127    KcoreSpec.RunsSound
   14     7     55     KcoreSpec.Tm
   115    13    574    KcoreSpec.CollExec
-  401    38    509    KcoreSpec.TieDefs
+  404    38    512    KcoreSpec.TieDefs
   33     5     166    KcoreSpec.TieHeads
   56     13    207    KcoreSpec.KKStatements
   7      1     424    KcoreSpec.TieOvlEq
   5      1     320    KcoreSpec.LibEvSortPred
   27     4     975    KcoreSpec.TieOvlFnCov
   48     9     218    KcoreSpec.TieInstArity
-  7128   1169  22631  total
+  7142   1169  22683  total
 
 ## roots, as elaborated (type of a theorem, value of a definition)
   KCore.SoundC :=
@@ -1518,7 +1518,7 @@
   KCore.topCellSort :=
     KCore.Srt.top
   KCore.eventually :=
-    fun φ => μ KCore.evVar (φ ⋁ KoreAML.sNext (ML.Pattern.svar KCore.evVar))
+    fun φ => μ (KCore.evVar φ) (φ ⋁ KoreAML.sNext (ML.Pattern.svar (KCore.evVar φ)))
   KCore.KK.SuccsSound :=
     fun S =>
       ∀ {d : KCore.Semantics} {E : KCore.KK.D},
@@ -1855,9 +1855,9 @@
 
 ## theorems met, not entered (0)
 
-## generated declarations folded into their parent: 934
+## generated declarations folded into their parent: 938
 
-## trusted library (Init, Std, Lean): 308 declarations, by first name component
+## trusted library (Init, Std, Lean): 309 declarations, by first name component
   1    Alternative              Alternative.toApplicative
   1    And                      And
   1    Applicative              Applicative.toPure
@@ -1897,7 +1897,7 @@
   3    Membership               Membership Membership.mem Membership.mk
   1    Min                      Min.min
   2    Monad                    Monad.toApplicative Monad.toBind
-  15   Nat                      Nat Nat.below Nat.brecOn Nat.casesOn Nat.cast Nat.decLe Nat.decLt Nat.hasNotBit Nat.instDiv Nat.instMod Nat.log2 Nat.repeat Nat.repr Nat.sqrt Nat.succ
+  16   Nat                      Nat Nat.below Nat.brecOn Nat.casesOn Nat.cast Nat.decLe Nat.decLt Nat.hasNotBit Nat.instDiv Nat.instMax Nat.instMod Nat.log2 Nat.repeat Nat.repr Nat.sqrt Nat.succ
   1    Ne                       Ne
   1    Neg                      Neg.neg
   1    Not                      Not

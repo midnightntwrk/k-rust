@@ -65,9 +65,11 @@ mutual
     | .rewrites s p q => sRewrites (trSortPadIx ix s) (trPadIx ix aliases p) (trPadIx ix aliases q)
     | .dv s lit => sym (.dv lit) ⬝ trSortPadIx ix s
     | .leftAssoc h ss ps =>
-      trLeftAssocPadIx ix aliases (trSortAppPadIx ix (sym (.symbol h.ident.name)) ss) ps
+      if aliases.contains h.ident.name then sym (.untranslated s!"alias {h.ident.name}")
+      else trLeftAssocPadIx ix aliases (trSortAppPadIx ix (sym (.symbol h.ident.name)) ss) ps
     | .rightAssoc h ss ps =>
-      trRightAssocPadIx ix aliases (trSortAppPadIx ix (sym (.symbol h.ident.name)) ss) ps
+      if aliases.contains h.ident.name then sym (.untranslated s!"alias {h.ident.name}")
+      else trRightAssocPadIx ix aliases (trSortAppPadIx ix (sym (.symbol h.ident.name)) ss) ps
     termination_by structural p => p
   def trArgsPadIx (ix : VarKey → Nat) (aliases : List String) (acc : P) : List Kore.Pattern → P
     | [] => acc

@@ -1,0 +1,7 @@
+# Hand-written KORE: the kompiled text of fixture c3-anywhere-ctor (K 7.1.337, sha256
+# cf91f04b3e696d818aca5991d40e288c04748c7af2f8976eb717235584f0841a), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute added: simplification{}() after symbol-overload on the overload axiom of sumEE and
+# sumEI. Read before as inert simplification, the text refused only by consequence (inertMismatch of two
+# other sentences, naming no attribute).
+# Expected: refused attrOutsideE2 (symbol-overload: ...), Parse.simpAttrFault? (findings/work/decision-c4-attr-classes.md section 6).
+kore = "test/constructs/fixtures/hw-simp-overload/hw-simp-overload.kore"

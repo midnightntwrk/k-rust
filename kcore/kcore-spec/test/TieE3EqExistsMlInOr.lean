@@ -26,7 +26,8 @@
     (`noRaw`). It owes the match independence of a clause (`match_named`).
     The consistency section, written by hand, refutes the match independence it owes: for the clause
     `(clB Srt.bool tNot)` it is false for every H (`f_not_matchIndependent`), and so is `FnHyp`
-    (`not_fnHypH`). Of the other clause `match_named` names, tiegen reads no statement. `OpenDecided`
+    (`not_fnHypH`). Of the other clause `match_named` names, fx's, tiegen reads no statement; the
+    consistency section proves its match independence for every H (`fx_matchIndependent`). `OpenDecided`
     holds for every H (`openDecidedH`). `Γc` with the step's closure has a model for every H all the
     same (`consistent`), outside the value model, whose construction reads `FnHyp`
     (`consistent_of_fnHyp`) or the named facts (`consistent_of_fnFacts`), the refuted one among them.
@@ -334,8 +335,11 @@ functional sentence of either.
   (`f_not_matchIndependent`): at `[true]` the clause decides, and its instances at B, #Or0 := true
   and at B, #Or0 := false give `true` and `false` (`notBool true` is `false`), so it has no result
   there (`InOrFx.not_mi`). So `FnHyp` is false for every H (`not_fnHypH`: `f` has no result at
-  `true`, `FnMany.f_no_result`). Of `fx`'s clause, which `match_named` names too, nothing is stated
-  here but its results: `fx(b)` is b alone (`FnMany.fx_value`, `FnMany.fx_alone`).
+  `true`, `FnMany.f_no_result`). The match independence `match_named` names for `fx`'s clause holds
+  for every H (`fx_matchIndependent`): two matches at one argument give X one value x and every
+  result of the clause there is x (`FnMany.coh_clB`), and at a match where it decides x is a result,
+  every instance giving x or nothing (`InOrFx.inst_all`); its results: `fx(b)` is b alone
+  (`FnMany.fx_value`, `FnMany.fx_alone`).
 - Every function has at most one result, for every H (`fnDetH`, by `fnDet_of_coherent`): a result
   of either clause at a match giving X the value x is x (`FnMany.resEx_x`).
 - Evaluation solves `fx`'s equation, for every H (`fx_solves`): `fx(x)` is x, the one value its
@@ -939,6 +943,18 @@ theorem fx_solves (H : HookParams) : FnSolvesAt (cH H) (fnB fX Srt.bool tX) := b
     obtain rfl := postVal_same e.symm
     exact value (tX_is _) (lookupXH H) hx
 
+/-- **The owed fact the package names for fx's clause, `MatchIndependent`, holds, for every H.** Two
+matches at one argument give X one value x and every result of the clause there is x (`coh_clB`, by
+`resEx_x`); at a match where the clause decides, x is a result: the instance at B, #Or0 := x gives x
+and every instance gives x or nothing (`inst_all`). -/
+theorem fx_matchIndependent (H : HookParams) : MatchIndependent (cH H) (clB Srt.bool tX) := by
+  refine ⟨coh_clB H (.inr rfl), fun _ f fn vs σ _ _ hdec => ?_⟩
+  obtain ⟨x, rfl, h0, hx⟩ := match0 (d := cH H) (cl := clB Srt.bool tX) rfl (by decide) rfl hdec.1
+  exact ⟨some x, .inr ⟨exs_clB, .inl ⟨set12 σ x, x, agree_set12 σ x x, set12_sorted h0 hx hx,
+    ⟨set12_2 σ x ▸ .var, (fun t ht => nomatch ht),
+      holds_cast (post_holds (tX_is x) (set12_0 h0 x) (set12_1 σ x) (set12_2 σ x)) (postVal_x x x x)⟩,
+    fun σ' ha hw => inst_all (tX_is x) ((agree_x ha).trans h0) hw, rfl⟩⟩⟩
+
 /-- **Γc with the step's closure has a model, for every H** (`consistent_of_fnMany_agree` at f). -/
 theorem consistent (H : HookParams) : Consistent (cH H) := by
   have hfns : (cH H).fns = [fnB fF Srt.bool tNot, fnB fX Srt.bool tX] := read
@@ -1457,6 +1473,7 @@ end KCore.TieE3EqExistsMlInOr
 #print axioms KCore.TieE3EqExistsMlInOr.decls_entailed
 #print axioms KCore.TieE3EqExistsMlInOr.consistent
 #print axioms KCore.TieE3EqExistsMlInOr.f_not_matchIndependent
+#print axioms KCore.TieE3EqExistsMlInOr.fx_matchIndependent
 #print axioms KCore.TieE3EqExistsMlInOr.not_fnHypH
 #print axioms KCore.TieE3EqExistsMlInOr.text_nextless
 #print axioms KCore.TieE3EqExistsMlInOr.nojunk_trivial_entailed

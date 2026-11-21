@@ -34,7 +34,7 @@
     values (`EntailsAtSetValues`); and 795 (`replaceAll`, 1917) and 802 (`rfindChar`, 1893), for
     every H meeting `libAdmitted` (`libA_entailed`; `ev795_lib`, `ev802_lib` at `HookParams.lib`).
     The 101st, 521 (`countAllOccurrences`' second equation, 1898), is refuted with the class's 202
-    for every H (test/TieKkRefuted.lean `s521_202_refuted`).
+    for every H (test/TieKkCountEmpty.lean `s521_202_refuted`).
 -/
 import RefKk.CoreOK
 

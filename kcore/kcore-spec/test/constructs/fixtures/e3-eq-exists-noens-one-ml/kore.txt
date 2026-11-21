@@ -1,0 +1,132 @@
+//@ 0
+module E3-EQ-EXISTS-NOENS-ONE-ML
+//@ 13
+  sort SortOne{} []
+//@ 56
+  symbol Lblf{}(SortBool{}) : SortOne{} [function{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(4,18,4,47)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(FIXTURE/e3-eq-exists-noens-one-ml.k)"), symbol'Kywd'{}("f")]
+//@ 76
+  symbol LblisOne{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 84
+  symbol Lblone{}() : SortOne{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,18,3,37)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(FIXTURE/e3-eq-exists-noens-one-ml.k)"), symbol'Kywd'{}("one")]
+//@ 97
+  symbol Lblproject'Coln'One{}(SortK{}) : SortOne{} [function{}()]
+//@ 121
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortOne{}, SortKItem{}} (From:SortOne{}))) [subsort{SortOne{}, SortKItem{}}()] // subsort
+//@ 143
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsSlshEqls'Bool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 144
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsEqls'Bool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 157
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'andBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 158
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'andThenBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 159
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'impliesBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 162
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'orBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 163
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'orElseBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 164
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'xorBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 182
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisOne{}(K0:SortK{}))) [functional{}()] // functional
+//@ 187
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblnotBool'Unds'{}(K0:SortBool{}))) [functional{}()] // functional
+//@ 188
+  axiom{R} \exists{R} (Val:SortOne{}, \equals{SortOne{}, R} (Val:SortOne{}, Lblone{}())) [functional{}()] // functional
+//@ 204
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (Val:SortBool{}, inj{SortBool{}, SortKItem{}} (Val:SortBool{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCell{}, inj{SortGeneratedCounterCell{}, SortKItem{}} (Val:SortGeneratedCounterCell{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCellOpt{}, inj{SortGeneratedCounterCellOpt{}, SortKItem{}} (Val:SortGeneratedCounterCellOpt{})), \exists{SortKItem{}} (Val:SortGeneratedTopCell{}, inj{SortGeneratedTopCell{}, SortKItem{}} (Val:SortGeneratedTopCell{})), \exists{SortKItem{}} (Val:SortGeneratedTopCellFragment{}, inj{SortGeneratedTopCellFragment{}, SortKItem{}} (Val:SortGeneratedTopCellFragment{})), \exists{SortKItem{}} (Val:SortInt{}, inj{SortInt{}, SortKItem{}} (Val:SortInt{})), \exists{SortKItem{}} (Val:SortKCell{}, inj{SortKCell{}, SortKItem{}} (Val:SortKCell{})), \exists{SortKItem{}} (Val:SortKCellOpt{}, inj{SortKCellOpt{}, SortKItem{}} (Val:SortKCellOpt{})), \exists{SortKItem{}} (Val:SortKConfigVar{}, inj{SortKConfigVar{}, SortKItem{}} (Val:SortKConfigVar{})), \exists{SortKItem{}} (Val:SortList{}, inj{SortList{}, SortKItem{}} (Val:SortList{})), \exists{SortKItem{}} (Val:SortMap{}, inj{SortMap{}, SortKItem{}} (Val:SortMap{})), \exists{SortKItem{}} (Val:SortOne{}, inj{SortOne{}, SortKItem{}} (Val:SortOne{})), \exists{SortKItem{}} (Val:SortSet{}, inj{SortSet{}, SortKItem{}} (Val:SortSet{})), \bottom{SortKItem{}}()) [constructor{}()] // no junk
+//@ 205
+  axiom{} \or{SortOne{}} (Lblone{}(), \bottom{SortOne{}}()) [constructor{}()] // no junk
+//@ 240
+// rule f(_Gen0)=>#Exists{One,One}(B,B) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(a0c0ee7165d93de09b8c0306d2ee80a84d085be059b405c6be508bd331171a8e), org.kframework.attributes.Location(Location(5,8,5,32)), org.kframework.attributes.Source(Source(FIXTURE/e3-eq-exists-noens-one-ml.k)), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)])]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortBool{}, R} (
+            X0:SortBool{},
+            Var'Unds'Gen0:SortBool{}
+          ),
+          \top{R} ()
+        )),
+    \equals{SortOne{},R} (
+      Lblf{}(X0:SortBool{}),
+     \and{SortOne{}} (
+       \exists{SortOne{}}(VarB:SortOne{},VarB:SortOne{}),
+        \top{SortOne{}}())))
+  [UNIQUE'Unds'ID{}("a0c0ee7165d93de09b8c0306d2ee80a84d085be059b405c6be508bd331171a8e"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(5,8,5,32)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(FIXTURE/e3-eq-exists-noens-one-ml.k)")]
+//@ 270
+// rule isOne(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(25419d3bd2fe31b1b6a46e818cf897e71df9c3fd6defe69eb70a0843695cb1a4), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen1:SortOne{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortOne{}, SortKItem{}}(Var'Unds'Gen1:SortOne{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisOne{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("25419d3bd2fe31b1b6a46e818cf897e71df9c3fd6defe69eb70a0843695cb1a4"), owise{}()]
+//@ 271
+// rule isOne(inj{One,KItem}(One))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(a8d236bffaa8c30ecfc3c7532c98e4361f54b16f8f1e819b9ecf363b5a68fd11)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortOne{}, SortKItem{}}(VarOne:SortOne{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisOne{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("a8d236bffaa8c30ecfc3c7532c98e4361f54b16f8f1e819b9ecf363b5a68fd11")]
+//@ 288
+// rule `project:One`(inj{One,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(6726e590a823f105348d6752951b685de34ab9045966890d7c2e0f322c2ab722), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortOne{}, SortKItem{}}(VarK:SortOne{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortOne{},R} (
+      Lblproject'Coln'One{}(X0:SortK{}),
+     \and{SortOne{}} (
+       VarK:SortOne{},
+        \top{SortOne{}}())))
+  [UNIQUE'Unds'ID{}("6726e590a823f105348d6752951b685de34ab9045966890d7c2e0f322c2ab722")]
+//@ 292
+endmodule [org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(1,1,6,10)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(FIXTURE/e3-eq-exists-noens-one-ml.k)")]

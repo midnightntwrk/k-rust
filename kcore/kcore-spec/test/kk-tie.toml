@@ -1,6 +1,6 @@
 # Row KORE in K, tied (DONE-0 C14 part 3 and closure (a); [goal] column "tied"): kore.k's text as
-# kompile wrote it (examples/ref-kk/RefKk/definition.kore, the pinned text of kk/PIN.toml), user
-# module KORE, 834 sentences. Per class of the account (test/TieKk.lean `classes`, `account`,
+# kompile wrote it (examples/ref-kk/RefKk/definition.kore, the text whose SHA-256 test/kk-kompile.toml
+# records, kompiled from the kore.k that kk/PIN.toml pins as kk.k), user module KORE, 834 sentences. Per class of the account (test/TieKk.lean `classes`, `account`,
 # `account_sizes`), in the order of `tieClasses`: its count, its direction, and how many of its
 # sentences are kernel-checked on this text in that direction (`proved`), entailed at values for
 # every H (`at_values`), entailed at values for every H meeting a named condition on H
@@ -26,6 +26,9 @@ attrs_file = "test/TieKkAttrs.lean"
 attrs_theorems = ["attrs_ctors", "attrs_fns", "attrs_hooks", "attrs_colls", "attrs_prios", "attrs_agree"]
 sig_file = "test/TieKkSig.lean"
 sig_theorems = ["sig_origin", "sig_sizes"]
+totals_file = "test/TotalsAgreeKk.lean"
+totals_theorems = ["totals_eq", "totals_agree", "examples/ref-kk/RefKk/CoreOK.lean::fns_length"]
+totals_note = "AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeKk.lean's totals_agree. On this text it ranges over the 72 functions of c.fns (fns_length), and none is total. Counted from the text, not stated in the kernel: module KORE declares 72 function symbols whose label is KORE's own (Lbl…KORE…, [function{}()]), none with total{}() or functional{}(), and none of the 72 heads a functional sentence of the text (the 32 of the class function functional are the sort predicates'); that these 72 are c.fns rests on the equal count (fns_length). With that, totals_agree gives every total flag of c.fns false"
 registry_file = "test/TieKkRegistry.lean"
 registry_theorems = ["registry_detached", "registry_names_detached", "surplus_registry", "kk_registry_everyH"]
 note = "the package is generated with --core: coreOK_defn (decided in the kernel), not wf; the registry family's guard detachedB is decided on the text (registry_detached), and kk_registry_everyH gives the family's conservativity at every H meeting FnHyp"
@@ -119,7 +122,7 @@ at_values = 32
 file = "test/TieKkAtValues.lean"
 theorems = ["fnFun_checked", "fnFun_trS", "fnFun_clauses", "fnFun_at_values", "fnFun_indices"]
 indices = ["fnFun_indices"]
-note = "the 32 are the functional sentences of the sort predicates isX; each holds at values in every model of Gamma-c (EntailsAtValuesΓc, Gamma with the closure item of Bool), for every H, from the sort predicates' own results and without FnHyp (LibEv.sortPredFun_evC_withHooks)"
+note = "the 32 are the functional sentences of the sort predicates isX; each holds at values in every model of Gamma-c (EntailsAtValuesΓc), which is Gamma on this text (readsConfined = false, test/TieKkRefuted.lean readsConfined_c; Γc_plain), for every H, from the sort predicates' own results and without FnHyp (LibEv.sortPredFun_evC_withHooks)"
 
 [[class]]
 name = "hooked functional"
@@ -228,4 +231,12 @@ direction = "none"
 no_direction = 50
 file = "test/TieKk.lean"
 theorems = ["account_absent", "absent_closed", "absent_proj_below"]
-note = "the sentences that apply a symbol Gamma does not have (account_absent, absent_closed): among them 281 (ite{Sort}'s functional sentence), 686 and 687 (the equations of ite{K}) and 549 (findChar's equation, which applies ite{Int}); the 31 equations of a projection project:X are of sorts X that are K, KItem or below KItem in Gamma (absent_proj_below)"
+note = "the sentences that apply a symbol Gamma does not have (account_absent, absent_closed); the 31 equations of a projection project:X are of sorts X that are K, KItem or below KItem in Gamma (absent_proj_below)"
+groups = [
+  "functional of a hooked symbol Gamma does not have: 62 (Float2String), 70 (&Int), 75 (-Map), 79 (<=Map), 116 (xorInt), 118 (|Int), 345 (updateMap), 350 (~Int)",
+  "library sentences over a hooked symbol Gamma does not have: 423 (&Int, domains.md 1428), 460 (dividesInt, domains.md 1454)",
+  "the counter cell's initialiser's functional: 247",
+  "the counter getter's equation and the cell initialisers' equations: 559 (getGeneratedCounterCell), 596 (initGeneratedCounterCell), 597 (initGeneratedTopCell), 598 (initKCell, which also applies project:Pgm)",
+  "projections: 757 to 787 (31 equations of project:X)",
+  "instances of ite at a sort Gamma does not apply it at (Gamma's kIte is applied at no sort argument): 281 (functional of ite{Sort}), 549 (findChar's equation, domains.md 1891, which applies ite{Int}), 686, 687 (the equations of ite{K}, domains.md 2357, 2358)",
+]

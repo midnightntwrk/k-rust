@@ -64,7 +64,7 @@ theorem star_eventually_sumML (H : HookParams) {x z : Config (defn.sem.withHooks
   induction h with
   | refl =>
     intro M _ I _ e m hm
-    exact eventually_base (Faithful.den_closed _ _) e m hm
+    exact eventually_base e m hm
   | @cons x y z hxy _ ih =>
     intro M _ I hI e m hm
     obtain ⟨a, b, ha, hb, hab⟩ := KoreAML.interp_app.mp ((sound_at H x y hxy).2 hI e m hm)

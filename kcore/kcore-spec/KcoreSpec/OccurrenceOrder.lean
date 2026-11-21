@@ -287,11 +287,11 @@ mutual
         tr_renVars hal p (h.sub fun k hk => by occ_vmem),
         tr_renVars hal q (h.sub fun k hk => by occ_vmem)]
     | .leftAssoc hd ss ps, h => by
-      simp only [renVars, tr]
+      simp only [renVars, tr, hal]
       rw [trSortApp_sameIndex ss _ (h.sub fun k hk => by occ_vmem),
         trLeftAssoc_renVars hal ps _ (h.sub fun k hk => by occ_vmem)]
     | .rightAssoc hd ss ps, h => by
-      simp only [renVars, tr]
+      simp only [renVars, tr, hal]
       rw [trSortApp_sameIndex ss _ (h.sub fun k hk => by occ_vmem),
         trRightAssoc_renVars hal ps _ (h.sub fun k hk => by occ_vmem)]
   theorem trArgs_renVars (hal : c'.aliases = c.aliases) : ∀ (ps : List Kore.Pattern) (acc : P),

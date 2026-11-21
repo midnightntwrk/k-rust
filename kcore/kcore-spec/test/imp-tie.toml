@@ -21,15 +21,18 @@ wf_file = "test/TieKimpWf.lean"
 wf_theorems = ["wf_defn"]
 sig_file = "test/TieKimpSig.lean"
 sig_theorems = ["sig_origin", "sig_sizes"]
+totals_file = "test/TotalsAgreeGen01.lean"
+totals_theorems = ["totals_agree", "test/TieKimpReach.lean::fns_count"]
+totals_note = "AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeGen01.lean's totals_agree in namespace t_examples_ref_kimp_RefKimp_definition (the file states one per text; the name is checked here by text only). On this text it is a statement about an empty list: c.fns = [] (fns_count), so no function's total flag is read; the 20 functions of allFns are the sort predicates, whose functional sentences are tied directly (class function functional)"
 
 # Row 19: the declarations, which are not sentences of the account.
 [declarations]
 file = "test/TieKimpDecls.lean"
-theorems = ["decl_counts", "decl_params", "decls_in_sig", "decls_entailed"]
+theorems = ["decl_counts", "decl_params", "declPos_length", "decls_in_sig", "decls_entailed"]
 sorts = 21
 symbols = 187
-proved = 155
-note = "the item of each of the 20 sort declarations without sort parameters and of the 135 symbol declarations without sort parameters of a symbol Gamma has is one of sigItems c, so Gamma entails it for every H; the other 53 have no direction: SortMInt{Width}, the 5 symbol declarations with sort parameters (inj, List:getMInt, List:setMInt, ite, sizeMInt) and 47 of symbols Gamma does not have"
+proved = 163
+note = "the item of each of the 20 sort declarations without sort parameters and of the 143 symbol declarations without sort parameters of a symbol Gamma has is one of sigItems c, so Gamma entails it for every H (decl_counts = (21, 20, 187, 143, 5, 39); declPos_length: 163 items); the other 45 have no direction: SortMInt{Width}, the 5 symbol declarations with sort parameters (inj, List:getMInt, List:setMInt, ite, sizeMInt) and 39 of symbols Gamma does not have"
 
 # Consistent at every H, so every H is one at which a layer-2 entailment counts.
 [consistent]
@@ -109,7 +112,7 @@ at_values = 20
 file = "test/TieKimpAtValues.lean"
 theorems = ["fnFun_checked", "fnFun_trS", "fnFun_clauses", "fnFun_at_values", "fnFun_indices"]
 indices = ["fnFun_indices"]
-note = "the 20 are the functional sentences of the sort predicates isX; each holds at values in every model of Gamma-c (EntailsAtValuesΓc, Gamma with the closure item of Bool), for every H, from the sort predicates' own results and without FnHyp (LibEv.sortPredFun_evC_withHooks)"
+note = "the 20 are the functional sentences of the sort predicates isX; each holds at values in every model of Gamma-c (EntailsAtValuesΓc), which is Gamma on this text (readsConfined = false, test/TieKimpRefuted.lean readsConfined_c; Γc_plain), for every H, from the sort predicates' own results and without FnHyp (LibEv.sortPredFun_evC_withHooks)"
 
 [[class]]
 name = "hooked functional"

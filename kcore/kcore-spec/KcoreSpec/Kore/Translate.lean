@@ -159,9 +159,13 @@ mutual
     | .rewrites s p q => sRewrites (trSort c.vars s) (tr c p) (tr c q)
     -- T-dv (CHOICE)
     | .dv s lit => sym (.dv lit) ⬝ trSort c.vars s
-    -- T-assoc
-    | .leftAssoc h ss ps => trLeftAssoc c (trSortApp c.vars (sym (.symbol h.ident.name)) ss) ps
-    | .rightAssoc h ss ps => trRightAssoc c (trSortApp c.vars (sym (.symbol h.ident.name)) ss) ps
+    -- T-assoc; T-alias for an alias head, at any number of operands
+    | .leftAssoc h ss ps =>
+      if c.aliases.contains h.ident.name then sym (.untranslated s!"alias {h.ident.name}")
+      else trLeftAssoc c (trSortApp c.vars (sym (.symbol h.ident.name)) ss) ps
+    | .rightAssoc h ss ps =>
+      if c.aliases.contains h.ident.name then sym (.untranslated s!"alias {h.ident.name}")
+      else trRightAssoc c (trSortApp c.vars (sym (.symbol h.ident.name)) ss) ps
     termination_by structural p => p
   /-- `σ s̄ φ₁ … φₙ`: the arguments of an application, left-nested. -/
   def trArgs (c : Ctx) (acc : P) : List Kore.Pattern → P

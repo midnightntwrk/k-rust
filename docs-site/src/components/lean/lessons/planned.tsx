@@ -5,6 +5,7 @@
 
 import { coreCommit } from '../data'
 import type { Lesson } from '../lesson'
+import { subs } from '../sub'
 import { Board } from '../viz'
 
 function planned(id: string, number: number, title: string, covers: readonly string[]): Lesson {
@@ -17,7 +18,7 @@ function planned(id: string, number: number, title: string, covers: readonly str
       {
         id: 'planned',
         title: 'Not written yet',
-        visual: () => <Board big cols={1} columns={[{ title: 'This lesson will cover', items: covers.map((c, i) => ({ key: String(i), text: c })) }]} />,
+        visual: () => <Board big cols={1} columns={[{ title: 'This lesson will cover', items: covers.map((c, i) => ({ key: String(i), text: subs(c) })) }]} />,
         frames: [{ say: 'This lesson is not written yet. The list shows what it will cover.' }],
       },
     ],
@@ -40,13 +41,14 @@ export const step3 = planned('step', 3, 'What a step is', [
 export const theory4 = planned('theory', 4, 'The theory Γ', [
   'Matching logic, as far as the statements use it: patterns, models, Γ ⊧ φ.',
   'Every KORE connective and the matching-logic pattern it becomes, with binders, sorts and fixed points.',
-  'The seven parts of Γ; Γc and the step\'s closure Γstep.',
+  'The seven parts of Γ; Γ_c and the step\'s closure Γ_step.',
 ])
 
 export const statements5 = planned('statements', 5, 'The headline statements in depth', [
-  'SoundC, CompleteC with OutIs, ExactC, read line by line.',
-  'has_model_choice and Consistent.',
-  'coreOK and FnHyp, each conjunct in words.',
+  'Each headline statement in its exact Lean text, as the library\'s tests pin it, read line by line.',
+  'SoundC and the results a rule allows (famEx), CompleteC and the list it is given (OutIs), ExactC.',
+  'coreOK and FnHyp, each condition in words.',
+  'The other pinned statements: the local forms, consistency from other hypotheses, the choice of models, the executor, the registry.',
 ])
 
 export const tie6 = planned('tie', 6, 'The tie: c and the KORE text', [

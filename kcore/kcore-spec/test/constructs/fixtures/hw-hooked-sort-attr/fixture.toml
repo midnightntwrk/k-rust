@@ -1,0 +1,6 @@
+# Hand-written KORE: the kompiled text of fixture e2-collection (K 7.1.337, sha256
+# ff152741a44251a4061c88321793dc0e041b7de72f505a80c767c2715f163dc7), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute added: madeUpKey{}() after hook on the user's collection sort MySet. Read before
+# (classify's hooked-sort arm read it, sortAttrOK being applied to a sort declaration only).
+# Expected: refused sortAttribute (SortMySet: madeUpKey), Parse.hookedSortAttrOK (findings/work/decision-c4-attr-classes.md section 6).
+kore = "test/constructs/fixtures/hw-hooked-sort-attr/hw-hooked-sort-attr.kore"

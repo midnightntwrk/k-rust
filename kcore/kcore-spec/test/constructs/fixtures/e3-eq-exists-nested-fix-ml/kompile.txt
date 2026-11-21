@@ -1,0 +1,11 @@
+command: kompile --backend haskell e3-eq-exists-nested-fix-ml.k -o out  (cwd: the fixture directory)
+exit: 0
+seconds: 2.4
+definition.kore bytes: 122682
+definition.kore sha256: 7deaf5cdd3c9a08c6e30bfeeace2dd6cf10ef6296f0906c7cae2ea43d637f389
+stripped sha256: 0d2fdfa9e49d8ef9dbc10822731324da00fc09f0f8862f33fd4d655ac0e88c4d
+main module: 282 sentences, 13 not in base's, in kore.txt
+output:
+  [Warning] Compiler: Could not find main syntax module with name
+  E3-EQ-EXISTS-NESTED-FIX-ML-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using E3-EQ-EXISTS-NESTED-FIX-ML as default.

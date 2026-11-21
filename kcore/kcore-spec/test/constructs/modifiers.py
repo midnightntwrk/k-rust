@@ -10,19 +10,28 @@ and the same text without one modifier (its companion). For each such pair `run`
              sets;
   Semantics  the lines `kcore sem-fields` prints of each (every field of `Fn`, `Clause` and `Rule`,
              and one line per sort, constructor and parameter symbol, the symbols read with no
-             clause, with the registry hook that interprets each or none; symbols and sorts by
-             name), the main module's name replaced where a label holds it (kfix.py's `unmodule`),
-             as sets; a text the reader refuses prints its refusal. A Semantics difference is
-             printed with its count per kind of line (fn, clause, rule, sort, ctor, param).
+             clause, with the registry hook that interprets each or none; one line per law of
+             `Definition.laws`, the laws the text writes for its functions, with its symbol, its
+             sentence's law attributes and its two sides; symbols and sorts by name), the main
+             module's name replaced where a label holds it (kfix.py's `unmodule`), as sets; a text
+             the reader refuses prints its refusal. A Semantics difference is printed with its
+             count per kind of line (fn, clause, rule, sort, ctor, param, law).
 The modifier is a modifier when either differs; where the reader refuses one of the two texts the
 Semantics are not compared and the text alone decides. `run` prints, per pair, the counts on each side and
 the entries of rows.toml (rows of E1 to E8 and of C3, and their `cases`) whose fixture is the
 pair's text, or one of their `also_fixtures` (further fixtures whose texts the entry's evidence
 cites as showing the same thing, so that a pair of such a text is printed with the entry); then the modifier set (the entries of a pair that differs); then every pair whose text
 differs and whose Semantics does not ("text difference with no Semantics difference": such an
-entry is inert with a reason, or a finding); then the count of entries whose fixture has no
-companion (not computable here). It needs each fixture's kompiled text under .lake/kfix/NAME/src/out
-(kfix.py run NAME) and the built kcore; a pair without them is printed as not computable.
+entry is inert with a reason, or a finding), each entry with its status, and those of their entries
+that are neither inert nor erased; then the count of entries whose fixture has no companion (not
+computable here). It reads each fixture's kompiled text as kompile.txt records it (kfix.py's
+`recorded_text`: this tree's run, else kfix.py's cache; no kompile) and needs the built kcore; a
+pair whose text neither holds is printed as not computable. `run` of all pairs writes what it
+prints to test/constructs/modifiers.txt (committed); `run --check` computes all pairs and fails on
+a pair not computable or on any line that differs from that file (test/constructs.sh runs it), so
+the modifier set and the list of text differences with no Semantics difference are the computed
+ones. A change to rows.toml's entries or statuses, to a fixture or to the reader changes the file:
+re-record it with `run`.
 
 [C3] has one entry per unordered pair of modifiers, keyed "A x B". An entry has status (rows.toml's
 statuses, or `independent`), and either fixture and sentence (or no_sentence) as a row of E2 has, or,
@@ -35,10 +44,12 @@ that is not in its fixture's kore.txt or kompile.txt; and, for an entry of any l
 `also_fixtures` that is no fixture directory or that the entry's evidence does not name.
 
 Usage (from kcore-spec):
-  python3 -I test/constructs/modifiers.py run [FIXTURE...]   compute (all pairs without names)
+  python3 -I test/constructs/modifiers.py run [FIXTURE...]   compute (all pairs without names, and
+                                                            then write test/constructs/modifiers.txt)
+  python3 -I test/constructs/modifiers.py run --check        compute all pairs, compare with that file
   python3 -I test/constructs/modifiers.py check [ROWS.toml]  check [C3] (default test/constructs/rows.toml)
 """
-import importlib.util, os, subprocess, sys, tomllib
+import difflib, importlib.util, os, subprocess, sys, tomllib
 
 sys.dont_write_bytecode = True
 
@@ -48,6 +59,8 @@ kfix = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(kfix)
 FX, ROWS = kfix.FX, os.path.join(K, "test/constructs/rows.toml")
 CACHE = os.path.join(K, ".lake/modifiers")
+# what `run` (all pairs) writes and `run --check` compares with
+RECORD = os.path.join(K, "test/constructs/modifiers.txt")
 ST = {"supported", "parameter", "inert", "erased", "refused", "pending-fixture", "not-handled",
       "independent"}
 # DONE-0 C3's core pairs: the ten among requires, ensures, priority, [owise], [total] for
@@ -60,31 +73,44 @@ CORE = ([f"equation {a} x equation {b}" for i, a in enumerate(_EQ) for b in _EQ[
            "anywhere rule x constructor"])
 
 
-def kompiled(name):
-    p = os.path.join(kfix.WORK, name, "src/out/definition.kore")
-    return p if os.path.exists(p) else None
+def text(name):
+    """The fixture's kompiled text as kompile.txt records it (kfix.recorded_text: this tree's run of
+    it, else kfix.py's cache; paths replaced: FIXTURE/, BUILTIN/), or None when neither holds it."""
+    return kfix.recorded_text(name)
 
 
 def text_of(name):
     """The user module's sentences of the fixture's kompiled text, stripped, as a set."""
-    kore = open(kompiled(name)).read()
+    kore = text(name)
     return set(kfix.sentences(kfix.stripped("\n".join(kfix.main_module(kore))).split("\n"))[1:-1])
 
 
 def sem_of(name):
-    """`kcore sem-fields` of the fixture's kompiled text, the main module's name replaced where a
-    label holds it (kfix.unmodule), as a set of lines (cached as printed, by the text's size and
-    modification time)."""
-    p = kompiled(name)
-    os.makedirs(CACHE, exist_ok=True)
-    key = f"{os.path.getsize(p)}-{int(os.path.getmtime(p))}-{int(os.path.getmtime(kfix.KCORE))}"
+    """`kcore sem-fields` of the fixture's kompiled text, read as kompiled at .lake/modifiers/NAME
+    (FIXTURE/ restored as that directory, BUILTIN/ as kfix.FAKE_BUILTIN: the reader tells a builtin
+    Source by its include/kframework/builtin/ suffix alone, so no K installation is needed), paths
+    in its output replaced back, the main module's name replaced where a label holds it
+    (kfix.unmodule), as a set of lines (cached as printed, by the text's sha256 and the kcore
+    binary's size and modification time)."""
+    kore = text(name)
+    src = os.path.join(CACHE, name)
+    os.makedirs(src, exist_ok=True)
+    st = os.stat(kfix.KCORE)
+    key = f"{kfix.sha(kore)}-{st.st_size}-{int(st.st_mtime)}"
     c = os.path.join(CACHE, name + ".sem")
-    mn = kfix.main_name(open(p).read())
+    mn = kfix.main_name(kore)
     if os.path.exists(c) and open(c).readline().strip() == key:
         return set(kfix.unmodule(open(c).read(), mn).split("\n")[1:]) - {""}
-    r = subprocess.run([*kfix.WRAP, "timeout", "300", kfix.KCORE, "sem-fields", p], capture_output=True,
-                       text=True, env={**os.environ, "LEAN_NUM_THREADS": "1"})
-    out = r.stdout if r.returncode == 0 else f"refused-or-failed\t{r.returncode}\t{r.stderr.strip()}\n"
+    bd = kfix.FAKE_BUILTIN
+    raw = kore.replace("BUILTIN/", bd + "/").replace("FIXTURE/", src + "/").replace("FIXTURE", src)
+    if kfix.norm(raw, src).replace(bd + "/", "BUILTIN/") != kore:
+        raise SystemExit(f"modifiers: {name}: the recorded text's paths cannot be restored")
+    os.makedirs(os.path.join(src, "out"), exist_ok=True)
+    open(os.path.join(src, "out/definition.kore"), "w").write(raw)
+    r = subprocess.run([*kfix.WRAP, "timeout", "300", kfix.KCORE, "sem-fields", "out/definition.kore"],
+                       cwd=src, capture_output=True, text=True, env={**os.environ, "LEAN_NUM_THREADS": "1"})
+    back = lambda t: kfix.norm(t, src).replace(bd + "/", "BUILTIN/")
+    out = back(r.stdout) if r.returncode == 0 else f"refused-or-failed\t{r.returncode}\t{back(r.stderr).strip()}\n"
     open(c, "w").write(key + "\n" + out)
     return set(kfix.unmodule(out, mn).split("\n")) - {""}
 
@@ -122,40 +148,69 @@ def companions(names=None):
     return out
 
 
-def run(names):
+def compute(names):
+    """The lines `run` prints, and the pairs not computable (a text neither this tree nor kfix.py's
+    cache holds)."""
     rows = tomllib.load(open(ROWS, "rb"))
-    by_fx = {}
+    by_fx, status = {}, {}
     for w, e in entries(rows):
+        status[w] = e.get("status")
         for f in [e.get("fixture"), *e.get("also_fixtures", [])]:
             by_fx.setdefault(f, []).append(w)
-    mods, visible, nocomp, pairs = [], [], [], companions(names)
+    out, mods, visible, nocomp, pairs = [], [], [], [], companions(names)
     for f, g, rel in pairs:
-        if not (kompiled(f) and kompiled(g)):
-            nocomp.append(f); print(f"pair {f} / {g}: not computable (no kompiled text; kfix.py run)"); continue
+        if text(f) is None or text(g) is None:
+            nocomp.append(f)
+            out.append(f"pair {f} / {g}: not computable (kompiled text in neither .lake/kfix nor kfix.py's cache)")
+            continue
         tf, tg, sf, sg = text_of(f), text_of(g), sem_of(f), sem_of(g)
         td, sd = (len(tf - tg), len(tg - tf)), (len(sf - sg), len(sg - sf))
         verdict = "modifier" if td != (0, 0) or sd != (0, 0) else "no difference"
         refused = [x for x, sx in ((f, sf), (g, sg)) if any(l.startswith("refused-or-failed") for l in sx)]
         sem = f"Semantics +{sd[0]} -{sd[1]}{per_kind(sf, sg)}" if not refused else "Semantics not compared (the reader refuses " + " and ".join(refused) + ")"
-        print(f"pair {f} / {g} ({rel}): text +{td[0]} -{td[1]}, {sem}: {verdict}")
-        for w in by_fx.get(f, []):
-            print(f"    {w}")
+        out.append(f"pair {f} / {g} ({rel}): text +{td[0]} -{td[1]}, {sem}: {verdict}")
+        out += [f"    {w}" for w in by_fx.get(f, [])]
         if verdict == "modifier":
             mods += by_fx.get(f, []) or [f"(fixture {f}: no entry)"]
         if td != (0, 0) and sd == (0, 0) and not refused:
             visible.append((f, g, by_fx.get(f, [])))
     unnamed = [w for w in mods if w.startswith("(fixture ")]
     mods = list(dict.fromkeys(w for w in mods if not w.startswith("(fixture ")))
-    print(f"modifier set: {len(mods)} entries; {len(unnamed)} differing fixtures that no entry names")
-    for w in mods + unnamed:
-        print(f"  {w}")
-    print(f"text difference with no Semantics difference: {len(visible)}")
-    for f, g, ws in visible:
-        print(f"  {f} / {g}: " + ("; ".join(ws) if ws else "no entry"))
+    out.append(f"modifier set: {len(mods)} entries; {len(unnamed)} differing fixtures that no entry names")
+    out += [f"  {w}" for w in mods + unnamed]
+    out.append(f"text difference with no Semantics difference: {len(visible)}")
+    out += [f"  {f} / {g}: " + ("; ".join(f"{w} [{status[w]}]" for w in ws) if ws else "no entry")
+            for f, g, ws in visible]
+    other = list(dict.fromkeys(w for _, _, ws in visible for w in ws if status[w] not in ("inert", "erased")))
+    out.append(f"  of their entries, neither inert nor erased: {len(other)}")
+    out += [f"    {w} [{status[w]}]" for w in other]
     paired = {f for f, _, _ in companions()}
     lone = [w for w, e in entries(rows) if e.get("fixture") not in paired | {None, "none"}
             and not paired & set(e.get("also_fixtures", []))]
-    print(f"entries whose fixture has no companion (not computable here): {len(lone)}; pairs not computable: {len(nocomp)}")
+    out.append(f"entries whose fixture has no companion (not computable here): {len(lone)}; pairs not computable: {len(nocomp)}")
+    return out, nocomp
+
+
+def run(names, mode):
+    """Print the computation; with no names write it to RECORD (mode "write") or compare it with
+    RECORD (mode "check": exit 1 on a pair not computable or on any difference, printed as a diff)."""
+    out, nocomp = compute(names)
+    if mode == "check":
+        old = open(RECORD).read().split("\n")[:-1] if os.path.exists(RECORD) else []
+        if nocomp:
+            print(f"modifiers: {len(nocomp)} pairs not computable (kfix.py run, or cache-import): " + " ".join(nocomp))
+        diff = list(difflib.unified_diff(old, out, os.path.relpath(RECORD, K), "computed now", n=0, lineterm=""))
+        for l in diff:
+            print(l)
+        print(f"modifiers: {len(companions())} pairs; computed " + ("equal to" if not diff else "differs from")
+              + f" {os.path.relpath(RECORD, K)}"
+              + ("" if not diff else " (re-record: python3 -I test/constructs/modifiers.py run)"))
+        return 1 if diff or nocomp else 0
+    for l in out:
+        print(l)
+    if not names:
+        open(RECORD, "w").write("".join(l + "\n" for l in out))
+        print(f"modifiers: written {os.path.relpath(RECORD, K)}")
     return 0
 
 
@@ -226,8 +281,10 @@ def check(path=ROWS):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:3] == ["run", "--check"]:
+        sys.exit(run([], "check"))
     if sys.argv[1:2] == ["run"]:
-        sys.exit(run(sys.argv[2:]))
+        sys.exit(run(sys.argv[2:], "write"))
     if sys.argv[1:2] == ["check"]:
         sys.exit(check(*sys.argv[2:3]))
     raise SystemExit(__doc__)

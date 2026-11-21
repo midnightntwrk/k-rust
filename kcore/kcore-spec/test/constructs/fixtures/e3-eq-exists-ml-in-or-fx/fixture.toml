@@ -1,0 +1,2 @@
+# a binder of Bool (confined) in an alternative of \or, fixed inside it by the universal variable: fx(X) => X #Or (#Exists B:Bool. (B #And {B #Equals X})), fx not total (e3-eq-exists-ml-in-or's fx without its f)
+# from the sentence: fx(x) = {x}, by either alternative

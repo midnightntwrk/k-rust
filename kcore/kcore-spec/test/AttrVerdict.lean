@@ -250,6 +250,16 @@ example : classifyShape (.claim ⟨[], .string "p", [KoreAML.attr "owise"]⟩) =
     classifyShape (.claim ⟨[], .string "p", [KoreAML.attr "trusted", KoreAML.attrStr "label" "c"]⟩) = .inert .claim ∧
     classifyShape (.claim ⟨[], .string "p", [KoreAML.attr "foo"]⟩) = .refused .attrOutsideE2 := by decide +kernel
 
+-- an axiom carrying simplification (`simpAttrFault?`): `owise`, a name that is no key (`subsort`,
+-- `madeUpKey`) and `symbol-overload` (a declaration's key) refused attrOutsideE2; `concrete` and
+-- `label` not
+example : (attrFault? .simplification .outsideE2 [KoreAML.attrStr "simplification" "", KoreAML.attr "owise"]).map (·.1) = some .attrOutsideE2 ∧
+    (attrFault? .simplification .outsideE2 [KoreAML.attr "subsort"]).map (·.1) = some .attrOutsideE2 ∧
+    (attrFault? .simplification .outsideE2 [KoreAML.attr "symbol-overload"]).map (·.1) = some .attrOutsideE2 ∧
+    (attrFault? .simplification .outsideE2 [KoreAML.attr "madeUpKey"]).map (·.1) = some .attrOutsideE2 ∧
+    attrFault? .simplification .outsideE2 [KoreAML.attrStr "simplification" "", KoreAML.attr "concrete",
+      KoreAML.attrStr "label" "l"] = none := by decide +kernel
+
 -- a symbol declaration (`symAttrFault?`): `assoc` and `comm` on a function's declaration are
 -- refused attrOutsideE2 (kompile writes neither there), on another symbol's openGenerator as the
 -- verdict gives; the other keys as `attrFault?` at class symbol
