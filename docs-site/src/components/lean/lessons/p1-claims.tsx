@@ -66,6 +66,38 @@ const levels = (f: number) => (
   </Svg>
 )
 
+// The scene "Two conditions": what coreOK and FnHyp ask, and why the agreement needs them. The bad
+// function f is made up; it is not part of the running example.
+const conditions = (f: number) => {
+  const panel = (x: number, on: boolean) => (
+    <rect x={x} y={10} width={285} height={230} rx={10} fill={on ? 'var(--accent-tint)' : 'none'} stroke={on ? 'var(--accent)' : 'var(--faint)'} />
+  )
+  const line = (x: number, y: number, text: string, show: boolean, tone = 'var(--ink)', mono = false) => (
+    <A show={show}><Label x={x} y={y} text={text} size={12} tone={tone} isMono={mono} /></A>
+  )
+  return (
+    <Svg viewBox="0 0 600 250" label="coreOK: c fits together; finite checks, which Lean computes. FnHyp: every function gives one answer per call; for example, cases f(x) = 1 and f(z) = 2 that both apply at z would make Γ_c say 1 = 2, a contradiction. It speaks of every argument, so it needs a proof">
+      {panel(10, f === 1)}
+      <Label x={28} y={40} text="coreOK: c fits together" weight={600} />
+      {line(28, 80, 'sorts and shapes match', f >= 1)}
+      {line(28, 106, 'names and numbering are consistent', f >= 1)}
+      {line(28, 132, 'overloads agree', f >= 1)}
+      {line(28, 158, 'the theory is kept satisfiable', f >= 1)}
+      {line(28, 216, 'finite checks: Lean computes it', f >= 1, 'var(--muted)')}
+      {panel(305, f >= 2)}
+      <Label x={323} y={40} text="FnHyp: one answer per call" weight={600} />
+      {line(323, 80, 'f(x) = 1', f === 2 || f === 3, 'var(--ink)', true)}
+      {line(323, 106, 'f(z) = 2', f === 2 || f === 3, 'var(--ink)', true)}
+      {line(323, 132, 'both apply at z', f === 2 || f === 3, 'var(--muted)')}
+      {line(323, 172, 'Γ_c says 1 = 2: a contradiction', f === 3, 'var(--bad)')}
+      {line(323, 80, 'every call has a result', f >= 4)}
+      {line(323, 106, 'a total function has a value', f >= 4)}
+      {line(323, 132, 'cases that both apply agree', f >= 4)}
+      {line(323, 216, 'every argument: needs a proof', f >= 4, 'var(--muted)')}
+    </Svg>
+  )
+}
+
 // The scene "What the theorems are for": on top, what is proved once for every definition; below,
 // the three things done for each definition, which together let the theorems apply to it.
 const split = (f: number) => (
@@ -194,14 +226,26 @@ export const claims1: Lesson = {
       ],
     },
     {
+      id: 'conditions',
+      title: 'Two conditions',
+      visual: conditions,
+      frames: [
+        { say: 'Levels 2 and 3 cannot agree for every definition. Some definitions are broken in ways that make Γ_c say something other than what running them does. The theorems rule these out with two conditions on `c`.' },
+        { say: 'The first, `coreOK`, asks that the definition fit together: sorts and shapes match, names and numbering are consistent, overloads agree, and conditions hold that keep the theory satisfiable. Each is a finite check on `c`, so Lean computes it: true or false.' },
+        { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Suppose a function `f` had two cases, `f(x) = 1` and `f(z) = 2`, both applying at `z`.' },
+        { say: 'Then Γ_c would say `1 = 2`: it would be contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
+        { say: '`FnHyp` rules this out: every call has a result (possibly "undefined"), a function declared total has a value, and cases that both apply give one answer. It speaks of every possible argument, infinitely many, so Lean cannot compute it: each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
+      ],
+    },
+    {
       id: 'why',
       title: 'What is proved once, and what for each definition',
       visual: split,
       frames: [
-        { say: 'The theorems are proved once, in Lean, for every definition `c`, whatever language it describes. Each has the same form: ==if== `c` meets two conditions, `coreOK` and `FnHyp`, then the two readings agree.' },
+        { say: 'The theorems are proved once, in Lean, for every definition `c`, whatever language it describes. Each has the same form: ==if== `c` meets `coreOK` and `FnHyp`, then levels 2 and 3 agree.' },
         { say: 'The rest is done for each definition. First, a reader produces `c` from its KORE text, and the tie compares `c` with the text. Lean checks that comparison for each text.' },
-        { say: 'Second, the condition `coreOK`. Lean computes it on `c` and gets true or false. It checks that sorts and shapes fit, names and numbering are consistent, overloads agree, and that conditions hold which keep the theory satisfiable.' },
-        { say: 'Third, the condition `FnHyp`, about the functions of `c`: every call has a result (possibly "undefined"), a function declared total has a value, and cases that both apply agree. Lean does not compute it: each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
+        { say: 'Second, check `coreOK`: Lean computes it on `c`.' },
+        { say: 'Third, prove `FnHyp` for the functions of `c`.' },
         { say: 'With these three done, the theorems hold for that definition, with no further proof. The rest of this lesson reads the three theorems one by one.' },
       ],
     },
