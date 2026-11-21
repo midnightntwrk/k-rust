@@ -148,15 +148,12 @@ const complete = (f: number) => (
 
 // The scene "Exactness": Step on one side, the models on the other.
 const exact = (f: number) => (
-  <Svg viewBox="0 0 520 220" label="Step takes x to y exactly when some model of the theory, with the closure axiom, allows x to step to y">
+  <Svg viewBox="0 0 520 220" label="Step takes x to y exactly when the theory, with the extra axiom, does not disallow the step">
     <Box x={120} y={90} text="Step c x y" tone={f === 0 ? 'on' : 'plain'} />
     <Label x={120} y={130} anchor="middle" text="what a run does" tone="var(--muted)" />
     <Label x={260} y={96} anchor="middle" text="⟺" size={22} weight={600} />
-    <Box x={400} y={90} text="some model allows x → y" sans tone={f === 0 ? 'on' : 'plain'} />
+    <Box x={400} y={90} text="the theory allows x → y" sans tone={f === 0 ? 'on' : 'plain'} />
     <Label x={400} y={130} anchor="middle" text="what the definition says" tone="var(--muted)" />
-    <A show={f >= 1}>
-      <Label x={400} y={180} anchor="middle" text="some model, not every model" weight={600} />
-    </A>
   </Svg>
 )
 
@@ -256,11 +253,11 @@ export const claims1: Lesson = {
     },
     {
       id: 'exact',
-      title: 'Exactness: Step is what the models allow',
+      title: 'Exactness: Step is what the theory allows',
       visual: exact,
       frames: [
-        { say: 'The third theorem, ==exactness== (`ExactC`), puts the two readings side by side: `Step` takes `x` to `y` exactly when some model of the theory, with the extra axiom of completeness, allows `x` to step to `y`.' },
-        { say: 'Note: given some results are open, many models are possible, each picking a different choice for the result. So each step is allowed by ==some== (not every) model.' },
+        { say: 'The third theorem, ==exactness== (`ExactC`), says `Step` takes `x` to `y` exactly when the theory, with the extra axiom, does not disallow the step.' },
+        { say: 'That is to say, every step is possible in some model, and no model allows a step that `Step` does not take. A single model can even pick, for every open result, whichever of the allowed results you want ([lesson 5](/lean/statements)).' },
       ],
     },
     {
