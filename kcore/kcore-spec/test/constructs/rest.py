@@ -59,6 +59,10 @@ Usage (from kcore-spec):
       count (the part of it with an owed fact) and whose groups open and false are counted apart,
       then how many of the entries of group open or false name a second fixture and how many say
       that none exists and why (no third form: an entry recording the clause as owed fails)
+      Then the `reader_tests` fields (rows-header.toml), on any table: exit 1 on one that is not a
+      non-empty list of names, on a name declared neither in a file of the entry's `tie` nor in
+      test/N.lean for N a part of the name, on such a file that test/integration.sh does not build,
+      and on a name that is among the entry's tie_theorems too; one line with the count.
       Then, where an entry carries `match_refuted` (rows-header.toml), one line naming those entries
       and their fixtures (an owed MatchIndependent refuted on a text whose reading has a model)
       Then the entries without a status: exit 1 (--report or not) on one that NO_STATUS does not pin
@@ -1229,6 +1233,55 @@ def print_no_status(t):
     return 1 if bad else 0
 
 
+def reader_tests(t):
+    """[(where, name, failure or None)] for every name of a `reader_tests` field of any table of rows.toml
+    (rows-header.toml): the field is a list of full names, each declared in a file of the entry's `tie`
+    or, where none declares it, in test/N.lean for N a part of the name (KCore.InertSemPairs.E8.sem_eq:
+    test/InertSemPairs.lean), a file test/integration.sh builds; no name is also among the entry's
+    tie_theorems (a reader test is no evidence of the status)."""
+    out = []
+
+    def walk(node, where):
+        if isinstance(node, dict):
+            if "reader_tests" in node:
+                yield where, node
+            for k, v in node.items():
+                yield from walk(v, f"{where} {k}" if where else k)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                yield from walk(v, f"{where}[{i}]")
+
+    for where, e in walk(t, ""):
+        rt = e["reader_tests"]
+        if not (isinstance(rt, list) and rt and all(isinstance(n, str) and n for n in rt)):
+            out.append((where, None, "`reader_tests` is not a non-empty list of names")); continue
+        ts = e.get("tie")
+        ts = [f for f in (ts if isinstance(ts, list) else [ts] if ts else []) if isinstance(f, str)]
+        for n in rt:
+            if n in (e.get("tie_theorems") or []):
+                out.append((where, n, f"{n} is among tie_theorems too (a reader test is no evidence)")); continue
+            fs = [f for f in ts if n in (file_decls(f) or ())]
+            fs = fs or [f for f in (f"test/{part}.lean" for part in n.split(".")[:-1]) if n in (file_decls(f) or ())]
+            if not fs:
+                out.append((where, n, f"{n} is declared in no file of `tie` and in no test/N.lean of its name"))
+            else:
+                bad = tie_file_ok(fs[0])
+                out.append((where, n, f"{n}: {bad}" if bad else None))
+    return out
+
+
+def print_reader_tests(t):
+    """The names of the `reader_tests` fields, each declared; returns the exit code."""
+    rs = reader_tests(t)
+    bad = [r for r in rs if r[2]]
+    print(f"reader-tests: {sum(1 for r in rs if r[1])} names on {len({r[0] for r in rs})} entries, each declared in a"
+          f" file of the entry's `tie` or in the test file of its name, which test/integration.sh builds, and none"
+          f" among tie_theorems; {len(bad)} failing")
+    for where, _, why in bad:
+        print(f"    {where}: FAILS: {why}")
+    return 1 if bad else 0
+
+
 def print_match_refuted(t):
     """The entries recording an owed MatchIndependent refuted on a text with a model, on a line of
     their own (nothing where none does); they stay on the c2-evidence line. A match_refuted fact is
@@ -1911,6 +1964,7 @@ def main(argv):
     rc = print_owed_state(t, fx) or rc
     print_match_refuted(t)
     rc = print_no_status(t) or rc
+    rc = print_reader_tests(t) or rc
     return rc
 
 
@@ -3260,11 +3314,28 @@ def self_test():
             h, b_ = no_status({"E4": rows}, nsp)
             if (len(h), len(b_)) != (nh, nb):
                 bad.append(f"no_status case {i}: held {len(h)}, failing {b_}, expected {nh} held and {nb} failing")
+        # reader_tests: each name declared in a file of `tie` or in the test file of its name, built by
+        # integration.sh, and none among tie_theorems
+        isp, sa_ = "test/InertSemPairs.lean", "KCore.InertSemPairs.StrictAlias.sem_eq"
+        rtcases = [  # (entry, the failure expected, named by a substring, or None)
+            ({"tie": [isp], "reader_tests": [sa_]}, None),
+            ({"reader_tests": [sa_]}, None),
+            ({"cases": [{"case": "c", "reader_tests": [sa_]}]}, None),
+            ({"tie": [isp], "reader_tests": ["KCore.InertSemPairs.StrictAlias.no_such"]}, "is declared in no file"),
+            ({"reader_tests": ["KCore.NoSuchFile.x"]}, "is declared in no file"),
+            ({"tie": [isp], "tie_theorems": [sa_], "reader_tests": [sa_]}, "is among tie_theorems too"),
+            ({"reader_tests": sa_}, "is not a non-empty list of names"),
+            ({"reader_tests": []}, "is not a non-empty list of names"),
+        ]
+        for i, (e, want) in enumerate(rtcases):
+            got = [why for _, _, why in reader_tests({"E2": {"A": {"status": "supported", **e}}}) if why]
+            if (want is None and got) or (want is not None and (len(got) != 1 or want not in got[0])):
+                bad.append(f"reader_tests case {i}: failures {got}, expected {want!r}")
         for b in bad:
             print(f"rest self-test: FAILS: {b}")
         print(f"rest self-test: {len(cases)} entries, {len(ncases)} nested in a hook: row, the core predicate and"
               f" {len(ocases)} owed_state tables, {len(sfcases)} second_fixture cases, {len(mrcases) + 2}"
-              f" match_refuted cases, 4 no-status cases,"
+              f" match_refuted cases, 4 no-status cases, {len(rtcases)} reader_tests cases,"
               f" {len(bad)} failing")
         return 1 if bad else 0
     finally:
