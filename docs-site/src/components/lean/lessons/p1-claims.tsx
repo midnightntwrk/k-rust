@@ -40,34 +40,60 @@ const readings = (f: number) => (
   </Svg>
 )
 
+// The scene "Three levels": matching logic itself, one definition's theory and its models, and what
+// running the definition does. The headline theorems relate the last two.
+const level = (y: number, title: string, sub: string, on: boolean, show: boolean) => (
+  <A show={show}>
+    <rect x={20} y={y - 44} width={400} height={88} rx={10} fill={on ? 'var(--accent-tint)' : 'none'} stroke={on ? 'var(--accent)' : 'var(--faint)'} />
+    <Label x={40} y={y - 8} text={title} weight={600} />
+    <Label x={40} y={y + 18} text={sub} size={11} tone="var(--muted)" />
+  </A>
+)
+
+const levels = (f: number) => (
+  <Svg viewBox="0 0 600 420" label="Three levels: matching logic itself, with no definition; the theory Γ_c of one definition and its models, what it says without running it; and Step c, what running it does. The headline theorems say the last two agree">
+    {level(64, '1. Matching logic', 'patterns, models, Γ ⊧ φ: no definition involved', f === 0, true)}
+    {level(214, '2. The theory Γ_c and its models', 'what the definition says, without running it', f === 1, f >= 1)}
+    {level(354, '3. Step c', 'what running the definition does, one step at a time', f === 2, f >= 2)}
+    <A show={f >= 1}>
+      <Arrow x1={220} y1={110} x2={220} y2={168} label="written in" />
+    </A>
+    <A show={f >= 3}>
+      <path d="M432 214 H452 V354 H432" fill="none" stroke="var(--gold)" strokeWidth={2.2} />
+      <Label x={464} y={278} text="the theorems:" weight={600} />
+      <Label x={464} y={298} text="2 and 3 agree" weight={600} />
+    </A>
+  </Svg>
+)
+
 // The scene "What the theorems are for": on top, what is proved once for every definition; below,
 // the three things done for each definition, which together let the theorems apply to it.
 const split = (f: number) => (
   <Svg viewBox="0 0 580 500" label="Proved once, in Lean, for every definition c: if coreOK c and FnHyp c, then Step c and Γ_c agree. Done for each definition: the reader produces c from the KORE text and Lean checks the tie; Lean computes coreOK c; FnHyp c needs a proof. Together they make the theorems apply to that c">
     <rect x={10} y={10} width={560} height={150} rx={10} fill="none" stroke="var(--faint)" />
     <Label x={26} y={34} text="Proved once, in Lean, for every definition c" weight={600} />
-    <Box x={290} y={86} text="Step c  ⟺  Γ_c" tone={f === 0 || f === 1 || f === 5 ? 'on' : 'plain'} />
-    <Label x={290} y={130} anchor="middle" text="if coreOK c and FnHyp c" tone={f === 1 ? 'var(--ink)' : 'var(--muted)'} weight={f === 1 ? 600 : 400} />
-    <A show={f >= 2}>
+    <Box x={290} y={86} text="Step c  ⟺  Γ_c" tone={f === 0 || f === 4 ? 'on' : 'plain'} />
+    <Label x={290} y={130} anchor="middle" text="if coreOK c and FnHyp c" tone={f === 0 ? 'var(--ink)' : 'var(--muted)'} weight={f === 0 ? 600 : 400} />
+    <A show={f >= 1}>
       <rect x={10} y={200} width={560} height={290} rx={10} fill="none" stroke="var(--faint)" />
       <Label x={26} y={224} text="Done for each definition" weight={600} />
-      <Box x={100} y={270} text="KORE text" w={120} tone={f === 2 ? 'on' : 'plain'} />
-      <Arrow x1={100} y1={286} x2={100} y2={334} label="reader" on={f === 2} />
-      <Box x={100} y={352} text="c" w={60} tone={f === 2 ? 'on' : 'plain'} />
+      <Box x={100} y={270} text="KORE text" w={120} tone={f === 1 ? 'on' : 'plain'} />
+      <Arrow x1={100} y1={286} x2={100} y2={334} label="reader" on={f === 1} />
+      <Box x={100} y={352} text="c" w={60} tone={f === 1 ? 'on' : 'plain'} />
       <Label x={100} y={400} anchor="middle" text="the tie: Lean checks" size={11} tone="var(--muted)" />
       <Label x={100} y={416} anchor="middle" text="c against the text" size={11} tone="var(--muted)" />
     </A>
-    <A show={f >= 3}>
-      <Box x={290} y={352} text="coreOK c" tone={f === 3 ? 'on' : 'plain'} />
+    <A show={f >= 2}>
+      <Box x={290} y={352} text="coreOK c" tone={f === 2 ? 'on' : 'plain'} />
       <Label x={290} y={400} anchor="middle" text="Lean computes it:" size={11} tone="var(--muted)" />
       <Label x={290} y={416} anchor="middle" text="true or false" size={11} tone="var(--muted)" />
     </A>
-    <A show={f >= 4}>
-      <Box x={480} y={352} text="FnHyp c" tone={f === 4 ? 'on' : 'plain'} />
+    <A show={f >= 3}>
+      <Box x={480} y={352} text="FnHyp c" tone={f === 3 ? 'on' : 'plain'} />
       <Label x={480} y={400} anchor="middle" text="about its functions:" size={11} tone="var(--muted)" />
       <Label x={480} y={416} anchor="middle" text="needs a proof" size={11} tone="var(--muted)" />
     </A>
-    <A show={f >= 5}>
+    <A show={f >= 4}>
       <Arrow x1={290} y1={198} x2={290} y2={163} on />
       <Label x={302} y={186} text="the theorems apply to this c" weight={600} />
     </A>
@@ -157,12 +183,22 @@ export const claims1: Lesson = {
       ],
     },
     {
+      id: 'levels',
+      title: 'Three levels',
+      visual: levels,
+      frames: [
+        { say: 'Three different things are in play. The first is matching logic itself: patterns, models, and what it means for a theory to entail a pattern (Γ ⊧ φ). It involves no definition at all. Lean has it once, as a library.' },
+        { say: 'The second is what one definition says, read without running it: the theory Γ_c, written in matching logic, and its models. What Γ_c entails holds in every one of them.' },
+        { say: 'The third is what happens when the definition runs: `Step c`, the steps an interpreter takes, one at a time.' },
+        { say: 'The headline theorems connect the second and the third: running the definition and its models agree. Matching logic is the language they are stated in, not what they are about.' },
+      ],
+    },
+    {
       id: 'why',
       title: 'What is proved once, and what for each definition',
       visual: split,
       frames: [
-        { say: 'Why prove that the two readings agree? A KORE text means what its axioms say, while tools that run a definition apply its rules, one step at a time. The theorems show that, for `c`, the two give the same answer.' },
-        { say: 'They are proved once, in Lean, for every definition `c`, whatever language it describes. Each has the same form: ==if== `c` meets two conditions, `coreOK` and `FnHyp`, then the two readings agree.' },
+        { say: 'The theorems are proved once, in Lean, for every definition `c`, whatever language it describes. Each has the same form: ==if== `c` meets two conditions, `coreOK` and `FnHyp`, then the two readings agree.' },
         { say: 'The rest is done for each definition. First, a reader produces `c` from its KORE text, and the tie compares `c` with the text. Lean checks that comparison for each text.' },
         { say: 'Second, the condition `coreOK`. Lean computes it on `c` and gets true or false. It checks that sorts and shapes fit, names and numbering are consistent, overloads agree, and that conditions hold which keep the theory satisfiable.' },
         { say: 'Third, the condition `FnHyp`, about the functions of `c`: every call has a result (possibly "undefined"), a function declared total has a value, and cases that both apply agree. Lean does not compute it: each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
