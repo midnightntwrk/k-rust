@@ -4905,7 +4905,9 @@ impl Search<'_, '_> {
     /// difference (the work bound, the clock, a failure, or an exclusion of its run past that
     /// point) gives that as its reason, with, under a metric, the count the request reached and
     /// the baseline's (Foldiboy round 3, R3-2, [`projected::Request::past_reason`]): live and
-    /// cached alike, since both read the request's members.
+    /// cached alike, since both read the request's members. Where that is not why the verdict is
+    /// undecided (a metric whose baseline has no count, a point the request reached that is not
+    /// decided, [`projected::Request::past_explains`]) the verdict keeps its own reason.
     fn judge(
         &self,
         projected: &mut Projected<'_>,
@@ -4931,17 +4933,23 @@ impl Search<'_, '_> {
         let Some(request) = request else {
             return Some(verdict);
         };
+        let baseline = match judge {
+            Judge::Count(count) => self.rows[self.candidates[c].index]
+                .record
+                .as_ref()
+                .and_then(|record| crate::metric::definition_value(count, record).ok()),
+            _ => None,
+        };
+        if !request.past_explains(judge, baseline.is_some()) {
+            return Some(verdict);
+        }
         let then = match judge {
             Judge::Count(count) => {
                 let reached = request
                     .channel(count.channel())
                     .and_then(|channel| channel.count)
                     .map(|(reached, _)| format!("count {reached}"));
-                let baseline = self.rows[self.candidates[c].index]
-                    .record
-                    .as_ref()
-                    .and_then(|record| crate::metric::definition_value(count, record).ok())
-                    .map(|baseline| format!("baseline {baseline}"));
+                let baseline = baseline.map(|baseline| format!("baseline {baseline}"));
                 let parts = reached.into_iter().chain(baseline).collect::<Vec<_>>();
                 (!parts.is_empty()).then(|| parts.join(", "))
             }

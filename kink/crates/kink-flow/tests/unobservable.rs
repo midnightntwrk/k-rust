@@ -3382,7 +3382,11 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
         "{}",
         projection_entries(&document)
     );
-    assert_eq!(document.get("withdrawn_kills"), None, "{document:#}");
+    assert_eq!(
+        document.get("kills_contradicted_later"),
+        None,
+        "{document:#}"
+    );
     // The request went on past the first difference: both records are complete and keep it, and
     // the first difference, on `emits` (`emit-doubles`) or `notes` (`note-offset-emits`), was
     // latched at the request's first mark (`note-offset-emits` latches `emits` at a second one,
@@ -4014,6 +4018,32 @@ fn a_count_is_decided_where_it_passes_the_baselines_and_a_cut_past_the_first_dif
     let again = read();
     assert_cached(&again);
     assert_eq!(check(&again), live, "{again:#}");
+    // `--verify` re-proves the records, each holding the request's `past` and, for `go-loops`,
+    // the pass at a mark of its own.
+    let (verified, ok) = kink_flow::search::run_with(
+        &FlowManifest::read(&manifest).unwrap(),
+        &MutationList::read(&list).unwrap(),
+        &RunOptions::default(),
+        kink_flow::search::RunMode::Verify,
+    );
+    assert!(ok, "{verified:#}");
+    assert_eq!(verified["mismatches"], json!([]), "{verified:#}");
+    assert_eq!(statuses(&verified), statuses(&document), "{verified:#}");
+    let records = outcome_records(&dir);
+    assert_eq!(records.len(), 2, "{records:#?}");
+    let passed = records
+        .iter()
+        .filter_map(|record| {
+            record["request"]["channels"][0]
+                .get("passed")
+                .map(|passed| (passed.clone(), record["request"]["past"]["by"].clone()))
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        passed,
+        [(json!({"baseline": 1, "decided": true}), json!("work-bound"))],
+        "{records:#?}"
+    );
 }
 
 /// Every outcome record under `dir`'s cache, in path and program order.

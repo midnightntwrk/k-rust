@@ -613,6 +613,45 @@ impl Request {
         self.channels.iter().any(|channel| channel.mark.is_some())
     }
 
+    /// Whether what ended the request past its first difference ([`Self::past`]) is why an
+    /// `unknown` verdict under `judge` is not decided, so its reason names it
+    /// ([`Self::past_reason`]): not where nothing ended it, not under a metric whose baseline has
+    /// no count (`counted` false: no longer run would decide it), and not where the projection
+    /// reads a point the request reached that is not decided (a channel's first difference at a
+    /// mark whose leaf is not settled, a metric's pass at such a point), which the verdict's own
+    /// reason names.
+    #[must_use]
+    pub fn past_explains(&self, judge: &Judge, counted: bool) -> bool {
+        if self.past.is_none() {
+            return false;
+        }
+        let undecided_mark = |channel: &ChannelReading| {
+            channel.mark.is_some()
+                && !matches!(
+                    channel.outcome,
+                    OracleOutcome::Distinguish | OracleOutcome::Agree
+                )
+        };
+        match judge {
+            Judge::Run | Judge::Unobservable(_) => false,
+            Judge::Accepts => true,
+            Judge::Count(count) => {
+                counted
+                    && !self
+                        .channel(count.channel())
+                        .is_some_and(|channel| matches!(channel.passed, Some((_, false))))
+            }
+            Judge::Flow(flow) => match &flow.channels {
+                Channels::None => true,
+                Channels::All => !self.channels.iter().any(undecided_mark),
+                Channels::Some(names) => !names
+                    .iter()
+                    .filter_map(|name| self.channel(name))
+                    .any(undecided_mark),
+            },
+        }
+    }
+
     /// The reason of an `unknown` verdict judged from this request where something ended it past
     /// the run's first difference ([`Self::past`], Foldiboy round 3, R3-2): what ended it, the
     /// program `program`, and the first difference (the channel latched at the first mark, with
@@ -2133,5 +2172,51 @@ mod tests {
             "{reason}"
         );
         assert!(!reason.contains("not recorded"), "{reason}");
+    }
+
+    /// Foldiboy round 3, R3-2: a cut past the first difference is named only where it is why the
+    /// verdict is undecided: not under a metric whose baseline has no count, not where the point a
+    /// projection reads (a channel's first difference at a mark, a count's pass) is not decided.
+    #[test]
+    fn a_cut_past_the_first_difference_is_named_only_where_it_is_why() {
+        let cut = |channels: Vec<ChannelReading>| Request {
+            slots: Vec::new(),
+            diverged: false,
+            channels,
+            past: Some(PastEnd::WorkBound { polls: 9, bound: 9 }),
+        };
+        let metric = Judge::Count(Count::Channel("emits".into()));
+        let latched = reading("emits", Distinguish);
+        let request = cut(vec![latched.clone()]);
+        assert!(request.past_explains(&metric, true));
+        assert!(!request.past_explains(&metric, false), "no baseline count");
+        let pass_undecided = cut(vec![ChannelReading {
+            passed: Some((1, false)),
+            ..latched.clone()
+        }]);
+        assert!(!pass_undecided.past_explains(&metric, true));
+        let out = Judge::Flow(end(Channels::None));
+        assert!(request.past_explains(&out, true));
+        let unsettled = ChannelReading {
+            mark: Some(0),
+            ..reading("emits", Unknown)
+        };
+        let trace = Judge::Flow(end(Channels::Some(vec!["emits".into()])));
+        assert!(!cut(vec![unsettled]).past_explains(&trace, true));
+        assert!(request.past_explains(&Judge::Accepts, true));
+        assert!(!request.past_explains(&Judge::Run, true));
+        let whole = Request {
+            past: None,
+            ..request.clone()
+        };
+        assert!(!whole.past_explains(&out, true), "nothing ended it");
+        assert_eq!(
+            request.past_reason("go", Some("count 3, baseline 1")),
+            Some(
+                "the work bound (9 polls) cut the mutant's run of `go` past its first difference \
+                 at `emits` 0; count 3, baseline 1"
+                    .to_owned()
+            )
+        );
     }
 }
