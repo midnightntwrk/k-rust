@@ -1,6 +1,7 @@
-//! `kink-flow admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR]`: what the
-//! flow says of each candidate case found elsewhere (an implementation-side fuzzer, a person), and
-//! what it would add to the corpus. It writes nothing (PJ-22).
+//! `kink-flow admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR]
+//! [--mutations MUTATIONS [--lock FILE]]`: what the flow says of each candidate case found
+//! elsewhere (an implementation-side fuzzer, a person), and what it would add to the corpus. It
+//! writes nothing (PJ-22).
 //!
 //! # Candidates
 //!
@@ -35,9 +36,9 @@
 //!
 //! An obligation is one of the corpus's existential obligations, as `prune` reads them
 //! ([`crate::prune`]), among those a baseline run decides: the tier-1 coverage families, the
-//! argued items' evidence (`arguments`) and the declared patterns (`patterns`). Kills of a
-//! mutation list and condition flips need mutant runs, so they are not computed, and the document
-//! says so. A candidate newly discharges an obligation when its decided cell discharges it and no
+//! argued items' evidence (`arguments`) and the declared patterns (`patterns`). Condition flips
+//! need mutant runs, so they are not computed, and the document says so; the kills of a mutation
+//! list are computed only where `--mutations` names one (below, "Kills"). A candidate newly discharges an obligation when its decided cell discharges it and no
 //! case of the corpus does. The corpus is the flow's programs without the cases of the
 //! candidates' own documents, and each candidate is judged against the corpus alone, so the
 //! answer does not depend on the other candidates or their order. A pair obligation (a
@@ -45,6 +46,22 @@
 //! discharges it and no pair over the corpus does. Corpus cases whose cell is unknown, a case of
 //! an undecided baseline among them, are named beside the entry (`corpus_unknown`), since they
 //! may discharge it too.
+//!
+//! # Kills
+//!
+//! With `--mutations MUTATIONS`, each admitted candidate whose baseline is `comparable` (the
+//! programs a mutant runs on) is judged on every mutation of the list as `run` judges a case
+//! added to the corpus: the mutation's cell on the candidate alone, under every `[run] projections`
+//! projection whose domain holds it ([`mutation_kills`]). Its row lists `kills` (`{mutation,
+//! projection, direction}`), `newly_killed`, those of its kills whose mutation no corpus case
+//! kills under that projection today (each with `corpus`, the corpus's status there, read from
+//! `--lock`'s `[run]` section or computed by `run`'s first-kill search of the corpus), and
+//! `kills_undecided`, the cells neither a kill nor an agreement (`unknown`, `timeout`, `error`
+//! with its reason). A candidate whose met statement says the specification rejects it at parse
+//! is judged too: a grammar mutant whose grammar parses it runs it alone, so it can kill it
+//! (`mutant-accepts`), and no other mutant runs it. Every other admitted candidate is run by no
+//! mutant, so it kills nothing and its lists are empty. A flow that declares no projection names
+//! its one projection `default`.
 //!
 //! # Writing nothing
 //!
@@ -60,11 +77,14 @@ use crate::{
     cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, FrontEnd, exit_join},
     compare::{Acceptance, row_acceptance},
     coverage::{CoverageOptions, Tier},
+    lock::Lock,
     manifest::{FlowManifest, Program, Provenance},
+    mutation::MutationList,
     pattern::{PatternExpect, PatternList},
     prune::{Cells, PairCells, Reading},
     query::QueryOptions,
     results::{ResultClass, cache_directory},
+    search::{KillCells, Recorded, RunMode, RunOptions},
 };
 use serde_json::{Value, json};
 use std::{
@@ -80,7 +100,12 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// runs (a K case document), so `rejected` may have the stage `parse` or `input` (with the
 /// refusal's `reason` and `detail`, and no `ends`) and `accepted` may be an unmet statement (its
 /// `expectation` unmet, exit 1); both rows carry `provenance` and `fragment`.
-pub const ADMIT_VERSION: u64 = 2;
+/// v3 (reply W5): with `--mutations`, each admitted candidate's row has `kills`, `newly_killed`
+/// and `kills_undecided` (each mutation of the list judged on the candidate alone under every
+/// listed projection, [`mutation_kills`]), and `families.mutations` is computed, naming the list
+/// (`list`) and where the corpus's verdicts were read (`corpus`: `lock` or `run`); a command that
+/// names no list writes version 2's document but for its version.
+pub const ADMIT_VERSION: u64 = 3;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).
@@ -110,6 +135,12 @@ pub struct AdmitOptions {
     /// The cache directory whose records are read (never written); default
     /// `<directory of FLOW.toml>/.kink-flow`.
     pub cache: Option<PathBuf>,
+    /// `--mutations MUTATIONS`: the mutation list each admitted candidate's kills are judged
+    /// on ([`mutation_kills`]); none, no kill is computed.
+    pub mutations: Option<PathBuf>,
+    /// `--lock FILE` (with `--mutations` only): the corpus record whose `[run]` section states
+    /// what the corpus kills today; none, a `run` of the corpus computes it.
+    pub lock: Option<PathBuf>,
 }
 
 /// A scratch cache directory, removed when dropped.
@@ -289,6 +320,22 @@ pub fn command(
         );
         return (document, EXIT_UNASKED);
     }
+    // The mutation list and the corpus record are read before anything runs: one that cannot be
+    // read refuses the command, as it refuses `run`.
+    let kill_list = match options
+        .mutations
+        .as_deref()
+        .map(|path| KillList::read(manifest, path, options.lock.as_deref()))
+        .transpose()
+    {
+        Ok(list) => list,
+        Err((stage, detail)) => {
+            return (
+                refused(stage, &detail, None, ordered(Vec::new(), &unread)),
+                EXIT_UNASKED,
+            );
+        }
+    };
     let scratch = match Scratch::new().and_then(|scratch| {
         scratch
             .mirror(&cache_directory(manifest, options.cache.as_deref()))
@@ -407,6 +454,50 @@ pub fn command(
                 .flatten()
                 .any(|end| end["declared"] == "finished")
         });
+    // The kills of the mutation list, judged on each candidate a mutant runs: one whose baseline
+    // is comparable, and one whose met statement says the specification rejects it at parse
+    // (a grammar mutant that parses it runs it alone).
+    let mut kills = match &kill_list {
+        None => BTreeMap::new(),
+        Some(list) => {
+            let comparable: Vec<&Candidate> = candidates
+                .iter()
+                .map(|(_, candidate)| candidate)
+                .filter(|candidate| {
+                    rows.get(&candidate.program.id).is_some_and(|row| {
+                        row["class"] == ResultClass::Comparable.as_str()
+                            || (row["class"] == ResultClass::Rejected.as_str()
+                                && candidate.program.rejected == Some(RejectedStage::Parse))
+                    })
+                })
+                .collect();
+            match mutation_kills(manifest, front, &corpus, &comparable, &scratch.0, list) {
+                Ok(kills) => kills,
+                Err((stage, detail)) => {
+                    return (
+                        refused(
+                            stage,
+                            &detail,
+                            Some(&coverage["spec"]),
+                            ordered(Vec::new(), &unread),
+                        ),
+                        EXIT_UNASKED,
+                    );
+                }
+            }
+        }
+    };
+    if let Some(list) = &kill_list {
+        families.insert(
+            "mutations".into(),
+            json!({
+                "computed": true,
+                "reason": null,
+                "list": list.path,
+                "corpus": if list.lock.is_some() { "lock" } else { "run" },
+            }),
+        );
+    }
     let mut out = Vec::new();
     for (index, candidate) in &candidates {
         let row = rows
@@ -420,6 +511,12 @@ pub fn command(
                 with_undecided(entry, &undecided);
             }
             value["newly_discharged"] = Value::Array(entries);
+            if kill_list.is_some() {
+                let judged = kills.remove(&candidate.program.id).unwrap_or_default();
+                value["kills"] = Value::Array(judged.kills);
+                value["newly_killed"] = Value::Array(judged.newly_killed);
+                value["kills_undecided"] = Value::Array(judged.undecided);
+            }
         }
         status = exit_join(status, row_status);
         out.push((*index, value));
@@ -888,6 +985,363 @@ fn pattern_newly(
     Ok((newly, json!({"computed": true, "reason": null})))
 }
 
+/// The mutation list `--mutations` names, read and checked against the flow, with the corpus
+/// record `--lock` names, if any ([`mutation_kills`]).
+struct KillList {
+    list: MutationList,
+    /// The list's path as the command line gives it.
+    path: String,
+    lock: Option<Lock>,
+}
+
+impl KillList {
+    /// Read the list at `path` and the record at `lock`. A list that does not decode or names a
+    /// projection the flow does not have is refused at `mutations`, as `run` refuses it; a record
+    /// that does not decode, is another definition's or records no `[run]` section, at `lock`.
+    fn read(
+        manifest: &FlowManifest,
+        path: &Path,
+        lock: Option<&Path>,
+    ) -> Result<Self, (&'static str, String)> {
+        let list = MutationList::read(path)
+            .and_then(|list| list.check_projections(manifest).map(|()| list))
+            .map_err(|error| ("mutations", error.to_string()))?;
+        let lock = lock
+            .map(|file| {
+                let lock = Lock::read(file)
+                    .and_then(|lock| lock.for_definition(manifest.definition.as_deref()))
+                    .map_err(|detail| ("lock", detail))?;
+                if lock.records() {
+                    Ok(lock)
+                } else {
+                    Err((
+                        "lock",
+                        format!(
+                            "{}: it records no [run] section, so it states nothing the corpus \
+                             kills; run the flow's `run` with this --lock first, or leave --lock \
+                             out to compute it",
+                            file.display()
+                        ),
+                    ))
+                }
+            })
+            .transpose()?;
+        Ok(Self {
+            list,
+            path: path.display().to_string(),
+            lock,
+        })
+    }
+}
+
+/// The projection name of a flow that declares none: its one projection is the run's own row
+/// (prune reads `expect = { default = .. }` so).
+const DEFAULT_PROJECTION: &str = "default";
+
+/// One verdict of a run row under one projection: its `(projection, status, reason, direction)`.
+type Verdict = (String, String, Value, Value);
+
+/// The verdicts of a `run` row under each projection the run judged: the entries of its
+/// `projections` in a flow that declares `[[projection]]` (`declares`; none where every
+/// projection is a snapshot), else the row's own under [`DEFAULT_PROJECTION`]. A row with no
+/// `projections` in such a flow is one no program decides (a refusal before any run, such as an
+/// invalid mutation's), which has its status under every projection the run lists: those `listed`
+/// names. A direction is the entry's where it states one, the row's in a flow that declares none
+/// (a grammar row's), and null otherwise (a rule mutant's kill has none).
+fn row_verdicts(row: &Value, declares: bool, listed: &[String]) -> Vec<Verdict> {
+    let text = |value: &Value| value.as_str().unwrap_or_default().to_owned();
+    let direction = |value: &Value| value.get("direction").cloned().unwrap_or(Value::Null);
+    if declares {
+        let Some(entries) = row["projections"].as_array() else {
+            return listed
+                .iter()
+                .map(|name| {
+                    (
+                        name.clone(),
+                        text(&row["status"]),
+                        row["reason"].clone(),
+                        Value::Null,
+                    )
+                })
+                .collect();
+        };
+        entries
+            .iter()
+            .map(|entry| {
+                (
+                    text(&entry["name"]),
+                    text(&entry["status"]),
+                    entry["reason"].clone(),
+                    direction(entry),
+                )
+            })
+            .collect()
+    } else {
+        vec![(
+            DEFAULT_PROJECTION.to_owned(),
+            text(&row["status"]),
+            row["reason"].clone(),
+            direction(row),
+        )]
+    }
+}
+
+/// What the corpus kills today: each (mutation, projection)'s status, and the killers a candidate's
+/// search starts from.
+struct CorpusVerdicts {
+    statuses: BTreeMap<(String, String), String>,
+    recorded: Recorded,
+}
+
+impl CorpusVerdicts {
+    /// As the record `lock`'s `[run]` section states them, read as recorded: a row's status in a
+    /// flow that declares no projection (`declares`), else its entry's under each projection.
+    fn of_lock(lock: &Lock, declares: bool) -> Self {
+        let mut statuses = BTreeMap::new();
+        for row in &lock.rows {
+            if declares {
+                for entry in row.projections.iter().flatten() {
+                    if let Some(status) = &entry.status {
+                        statuses.insert((row.id.clone(), entry.name.clone()), status.clone());
+                    }
+                }
+            } else if let Some(status) = &row.status {
+                statuses.insert(
+                    (row.id.clone(), DEFAULT_PROJECTION.to_owned()),
+                    status.clone(),
+                );
+            }
+        }
+        Self {
+            statuses,
+            recorded: Recorded {
+                killers: lock.killers(),
+                projections: lock.projection_killers(),
+            },
+        }
+    }
+
+    /// As a `run` of the corpus, whose document is `document`, gives them.
+    fn of_run(document: &Value, declares: bool) -> Self {
+        let mut statuses = BTreeMap::new();
+        let mut recorded = Recorded::default();
+        for row in document["mutations"].as_array().into_iter().flatten() {
+            let id = row["id"].as_str().unwrap_or_default().to_owned();
+            for (projection, status, _, _) in row_verdicts(row, declares, &[]) {
+                statuses.insert((id.clone(), projection), status);
+            }
+            if let Some(killer) = row["killer"].as_str() {
+                recorded.killers.insert(id.clone(), killer.to_owned());
+            }
+            for entry in row["projections"].as_array().into_iter().flatten() {
+                if let (Some(name), Some(killer)) =
+                    (entry["name"].as_str(), entry["killer"].as_str())
+                {
+                    recorded
+                        .projections
+                        .entry(id.clone())
+                        .or_default()
+                        .insert(name.to_owned(), killer.to_owned());
+                }
+            }
+        }
+        Self { statuses, recorded }
+    }
+}
+
+/// What the mutation list says of one candidate ([`mutation_kills`]): its `kills`,
+/// `newly_killed` and `kills_undecided` entries.
+#[derive(Default)]
+struct CandidateKills {
+    kills: Vec<Value>,
+    newly_killed: Vec<Value>,
+    undecided: Vec<Value>,
+}
+
+/// The refusal of a `run` document whose search did not judge the list: a refused specification
+/// (`specification`), or a corpus error that stopped it (`mutations`).
+fn run_refusal(document: &Value) -> Option<(&'static str, String)> {
+    if document["spec"]["outcome"] == "refused" {
+        return Some((
+            "specification",
+            document["spec"]["detail"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned(),
+        ));
+    }
+    let stopped = &document["stopped"];
+    (!stopped.is_null()).then(|| {
+        (
+            "mutations",
+            format!(
+                "a corpus error stopped the kill search at `{}` ({})",
+                stopped["mutation"].as_str().unwrap_or_default(),
+                stopped["reason"].as_str().unwrap_or("no reason")
+            ),
+        )
+    })
+}
+
+/// The kills of `list` on each candidate of `judged` (module docs, "Kills"), by candidate id.
+///
+/// Each candidate is judged by one `run` session (first-kill, no lock, no stored report, in the
+/// scratch cache `cache`) over the corpus and that candidate, which asks each mutation's cell on
+/// the candidate ([`KillCells::cell_row`]): the mutation's row over an O that holds the candidate
+/// alone, under every listed projection, as `run --full` judges it; for a candidate that states
+/// its rejection at parse, a grammar mutant's row over that case alone, judged by its run alone
+/// (no other mutant runs it, and has no cell of it). The session holds the corpus
+/// because a mutant's bound of polls has the corpus's largest baseline polls as its floor
+/// (`run`'s work budget), and it holds no other candidate so that none moves that floor: each
+/// candidate is judged as `run` judges it once it alone is added. A projection whose domain does
+/// not hold the candidate gives it no cell (the session document's `projection_domains`).
+///
+/// What the corpus kills today is read from the record's `[run]` section, or computed by a
+/// first-kill `run` session of the corpus alone, and its killers are each candidate session's
+/// recorded killers, so that its own search starts from them; a candidate session's rows are
+/// never read for it, since the candidate may kill first there.
+fn mutation_kills(
+    manifest: &FlowManifest,
+    front: &FrontEnd<'_>,
+    corpus: &[Program],
+    judged: &[&Candidate],
+    cache: &Path,
+    kills: &KillList,
+) -> Result<BTreeMap<String, CandidateKills>, (&'static str, String)> {
+    if judged.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let declares = !manifest.projections.is_empty();
+    let options = RunOptions {
+        cache: Some(cache.to_path_buf()),
+        ..RunOptions::default()
+    };
+    let session = |programs: Vec<Program>,
+                   recorded: Option<Recorded>,
+                   then: Option<&mut crate::search::RunThen<'_>>| {
+        let mut overlay = manifest.clone();
+        overlay.programs = programs;
+        let (document, _) = crate::search::run_session(
+            &overlay,
+            &kills.list,
+            &options,
+            RunMode::Search,
+            front,
+            false,
+            recorded,
+            then,
+        );
+        document
+    };
+    let corpus_verdicts = match &kills.lock {
+        Some(lock) => CorpusVerdicts::of_lock(lock, declares),
+        None => {
+            let document = session(corpus.to_vec(), None, None);
+            if let Some(refusal) = run_refusal(&document) {
+                return Err(refusal);
+            }
+            CorpusVerdicts::of_run(&document, declares)
+        }
+    };
+    let mut out = BTreeMap::new();
+    for candidate in judged {
+        let id = candidate.program.id.as_str();
+        let mut judged = CandidateKills::default();
+        let mut failed = None;
+        let mut then = |document: &Value, _: bool, cells: &mut dyn KillCells| {
+            let held = |projection: &str| match &document["projection_domains"][projection] {
+                Value::Array(ids) => ids.iter().any(|held| held == id),
+                _ => true,
+            };
+            for (index, own) in document["mutations"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                let mutation = own["id"].as_str().unwrap_or_default();
+                let row = match cells.cell_row(index, id) {
+                    Ok(Some(row)) if row["id"] == mutation => row,
+                    Ok(Some(row)) => {
+                        failed = Some((
+                            "mutations",
+                            format!(
+                                "the cell asked of `{mutation}` is the row of `{}`",
+                                row["id"].as_str().unwrap_or_default()
+                            ),
+                        ));
+                        return;
+                    }
+                    Ok(None) => continue,
+                    Err(row) => {
+                        failed = Some((
+                            "mutations",
+                            format!(
+                                "a corpus error met judging `{mutation}` on `{id}`: {}",
+                                row["reason"].as_str().unwrap_or("no reason")
+                            ),
+                        ));
+                        return;
+                    }
+                };
+                // The session's own row lists the projections the run judges under.
+                let listed = own["projections"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|entry| entry["name"].as_str().map(str::to_owned))
+                    .collect::<Vec<_>>();
+                for (projection, status, reason, direction) in row_verdicts(&row, declares, &listed)
+                {
+                    if !held(&projection) {
+                        continue;
+                    }
+                    match status.as_str() {
+                        "killed" => {
+                            let corpus = corpus_verdicts
+                                .statuses
+                                .get(&(mutation.to_owned(), projection.clone()))
+                                .map_or("not-recorded", String::as_str);
+                            let entry = json!({
+                                "mutation": mutation,
+                                "projection": projection,
+                                "direction": direction,
+                            });
+                            if corpus != "killed" {
+                                let mut newly = entry.clone();
+                                newly["corpus"] = json!(corpus);
+                                judged.newly_killed.push(newly);
+                            }
+                            judged.kills.push(entry);
+                        }
+                        "unknown" | "timeout" | "error" | "undecided" => {
+                            judged.undecided.push(json!({
+                                "mutation": mutation,
+                                "projection": projection,
+                                "status": status,
+                                "reason": reason,
+                            }));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        };
+        let mut programs = corpus.to_vec();
+        programs.push(candidate.program.clone());
+        let document = session(
+            programs,
+            Some(corpus_verdicts.recorded.clone()),
+            Some(&mut then),
+        );
+        if let Some(refusal) = run_refusal(&document).or(failed) {
+            return Err(refusal);
+        }
+        out.insert(id.to_owned(), judged);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1008,11 +1462,7 @@ mod tests {
             },
             table: Table::new(),
         };
-        let options = AdmitOptions {
-            candidates: Vec::new(),
-            provenance: Provenance::default(),
-            cache: None,
-        };
+        let options = AdmitOptions::default();
         let met = json!({"verdict": "met", "detail": "d", "difference": null});
         let (value, status) = candidate_row(
             &candidate,

@@ -224,7 +224,8 @@ A found input enters the corpus in five steps.
    | `unknown` | Neither is known, with the `reason`: an end with no declared class, `undecided` or `overlap`, ends of both kinds, `no-finished-end`, or a baseline that is not `comparable`. | Read `reason` and `detail` before keeping it. |
 
    `newly_discharged` lists the obligations the candidate's baseline run would discharge that no case of the corpus discharges, each `{family, item}`, with `corpus_unknown` naming corpus cases whose cell on it is unknown and may discharge it too.
-   The document's `families` says which families were computed: the tier-1 coverage families, argued evidence and declared patterns are; kills of a mutation list and condition flips are not (`computed: false`, with the reason), since they need mutant runs and `admit` runs only the baseline.
+   The document's `families` says which families were computed: the tier-1 coverage families, argued evidence and declared patterns are; condition flips are not (`computed: false`, with the reason), since they need mutant runs, and the kills of a mutation list are computed only with `--mutations` (below).
+   With `--mutations MUTATIONS` (`krs kink admit ... --mutations PATH`), each candidate is also judged on the list as `run` judges a case added to the corpus, the mutation's cell on the candidate alone under each projection `[run] projections` lists: `kills` (`{mutation, projection, direction}`), `newly_killed` (the kills no corpus case makes today, each with the corpus's status; read from `--lock FILE`'s `[run]` section where given, else computed by `run`'s search of the corpus) and `kills_undecided`; a K case that states `expect = { rejected = "parse" }` is judged by each grammar mutant that parses it, which can kill it `mutant-accepts`.
    Each candidate is judged against the corpus alone, never against the other candidates, so two candidates of one command can each newly discharge the same obligation; admit the second again after saving the first.
    The command exits 1 where a candidate's expectation is `unmet`, else 3 where an outcome is `unknown` or an expectation `inconclusive`, else 0; it exits 2 where a question could not be asked: a FILE that is no case document, a refused specification, or a candidate whose baseline is `error`.
    A refused candidate decides no exit status.
@@ -250,7 +251,7 @@ A found input enters the corpus in five steps.
 Once saved, the case is a case of the corpus for every command, and is measured under each projection whose `domain` holds it:
 
 - `coverage` counts what its baseline discharges, and checks its `expect` where it states one;
-- `run` tries it as a killer of every mutation, which `admit` did not judge: its search compares on one slot over the union of the cells the flow's projections compare, on every case, and then judges each projection `[run] projections` lists on the cases of its domain ("Kills under each projection" in kink-flow's README); in a flow that declares projections, the case's entry names each listed projection's verdict on it, `killed`, `agree`, `unknown`, or `outside-domain` where the projection's domain does not hold it, which is then neither judged nor counted under that projection;
+- `run` tries it as a killer of every mutation (what `admit --mutations` previewed): its search compares on one slot over the union of the cells the flow's projections compare, on every case, and then judges each projection `[run] projections` lists on the cases of its domain ("Kills under each projection" in kink-flow's README); in a flow that declares projections, the case's entry names each listed projection's verdict on it, `killed`, `agree`, `unknown`, or `outside-domain` where the projection's domain does not hold it, which is then neither judged nor counted under that projection;
 - `query` checks the declared patterns on it;
 - `compare` runs each declared implementation on it and compares its answer with the definition's ends under each of the implementation's views, so the implementation is held to the specification on the input its own fuzzer found; a view that names a projection whose domain does not hold the case is `not-compared` there, reason `outside-domain`, which decides no exit status;
 - tier-2 `coverage` asks which condition flips it kills.
@@ -266,7 +267,7 @@ A flow that declares no `[[projection]]` has one projection, `default`, which ho
 - It takes no `[[program]]` of `FLOW.toml`, which carries no `provenance`: a candidate is a case of a case document under the corpus root.
   On a K flow, `kink-flow admit FLOW.toml FILE...` reads a case's `[inputs]` as K texts by configuration variable (`PGM = { "$file" = "found.imp" }`, `IN = "3"`), parsed by the grammar as a `[[program]]`'s `file` and `variables` are, and refuses a typed value (`inputs`/`typed-inputs`), since kink-flow's own front end has no decoder.
   It reads no declared end, so without `[stop]` every comparable candidate is `unknown`; a case that states `expect = { rejected = "parse" }` is decided before it runs.
-- It discharges no kill or flip: those need mutant runs, which `run` and tier-2 `coverage` make once the case is saved.
+- It discharges no flip, which needs tier-2 `coverage`'s mutant runs once the case is saved, and it judges kills only with `--mutations`, where it runs the mutants but records nothing: `run` records the kills once the case is saved.
 - It writes no case file, lock or cache entry (`krs kink admit` keeps `definition.k` fresh, as every verb but `report` does), and it does not search: an input reaches it from a tool or a person.
 
 ## Checklist for an agent
@@ -281,6 +282,6 @@ A flow that declares no `[[projection]]` has one projection, `default`, which ho
 
 ## How this page is checked
 
-- No output on this page is recorded: the package `my-cpu` and the crate `my_cpu_impl` are examples, not fixtures, and the document fields named are those of `kink-flow-admit` version 2 (kink-flow `src/candidates.rs`).
+- No output on this page is recorded: the package `my-cpu` and the crate `my_cpu_impl` are examples, not fixtures, and the document fields named are those of `kink-flow-admit` version 3 (kink-flow `src/candidates.rs`).
 - The counting allocator was compiled and run with `rustc`; the LibAFL feedback was checked against LibAFL 0.16.1's documented `Feedback`, `StateInitializer`, `Named` and `HasTargetBytes`, not compiled.
 - `bun run check` checks the page's internal links and anchors.

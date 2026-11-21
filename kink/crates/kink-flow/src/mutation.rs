@@ -88,9 +88,9 @@
 //! The rows show the declaration before and after ([`EditedKind::Grammar`]), and each edited
 //! rule as a rule mutation's rows do. `run`'s search judges a grammar mutation after it parses
 //! each case again under the mutant's grammar (`crate::reparse`,
-//! [`ResolvedMutation::grammar_generation`]), first-kill or `--full`, under projections or not; a
-//! `fuzz` kill job, coverage flips and a kill cell asked alone refuse one
-//! ([`ResolvedMutation::run_refusal`]).
+//! [`ResolvedMutation::grammar_generation`]), first-kill or `--full`, under projections or not,
+//! and so does a kill cell asked alone (one case's); a `fuzz` kill job and coverage flips refuse
+//! one ([`ResolvedMutation::run_refusal`]).
 
 use crate::{
     admit::corpus_source,
@@ -942,8 +942,7 @@ pub enum InvalidReason {
     /// grammar or a macro rule, [`ResolvedMutation::reparses`]): only `run`'s search (first-kill
     /// or `--full`, with or without `--verify` and `[[projection]]`) parses each case again under
     /// the mutant (`crate::reparse`), and running the mutant on the baseline's parsed cases would
-    /// judge another mutant. A kill cell asked alone, coverage flips and a `fuzz` kill job give
-    /// it. It is kink's
+    /// judge another mutant. Coverage flips and a `fuzz` kill job give it. It is kink's
     /// limit, neither a fault of the mutation nor a verdict, so the row's status is `error`;
     /// `check` resolves the mutation.
     GrammarNotRun,
@@ -1355,8 +1354,8 @@ impl ResolvedMutation {
     /// [`InvalidReason::GrammarNotRun`]), `None` for a rule mutation whose input pipeline is the
     /// specification's. Only `run`'s search judges such a mutation (`crate::reparse`), in search
     /// mode or under `--verify`, first-kill or `--full`, in a flow with or without
-    /// `[[projection]]`; a `fuzz` kill job, coverage flips and a kill cell asked alone (prune's
-    /// lazy cells, which read a grammar row whole and ask none of its cells) give this refusal.
+    /// `[[projection]]`, and a kill cell asked alone of one case (`admit --mutations`); a `fuzz`
+    /// kill job and coverage flips give this refusal.
     #[must_use]
     pub fn run_refusal(&self) -> Option<InvalidMutation> {
         self.reparses().then(|| {

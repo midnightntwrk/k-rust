@@ -85,7 +85,7 @@ macro_rules! usage_line {
          [--locked]] [--cache DIR] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
-         [--reason TEXT] [--cache DIR] | kink-flow accept FLOW.toml --projection NAME [--only \
+         [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE]] | kink-flow accept FLOW.toml --projection NAME [--only \
          CASE]... [--cache DIR] [--output json|text]; --help (or -h), anywhere, prints the loop, \
          the mutation format and the exit statuses"
     };
@@ -869,6 +869,16 @@ const ADMIT_OPTIONS: &[VerbOption] = &[
         "--cache DIR",
         "the cache whose records are read, never written (default: .kink-flow beside FLOW.toml)",
     ),
+    option(
+        "--mutations MUTATIONS",
+        "also judge each admitted candidate on this mutation list: which mutations it kills, \
+         under each [run] projections projection, and which of them no corpus case kills today",
+    ),
+    option(
+        "--lock FILE",
+        "with --mutations: read what the corpus kills today from this corpus record's [run] \
+         section (read only) instead of running the corpus's kill search",
+    ),
 ];
 
 const ACCEPT_OPTIONS: &[VerbOption] = &[
@@ -1063,7 +1073,8 @@ impl Verb {
                  FILE] [--compile-workers N] [--progress] [--cache DIR] [--output json|text]"
             }
             Self::Admit => {
-                "admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR]"
+                "admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR] \
+                 [--mutations MUTATIONS [--lock FILE]]"
             }
             Self::Accept => {
                 "accept FLOW.toml --projection NAME [--only CASE]... [--cache DIR] [--output \
@@ -1146,8 +1157,9 @@ impl Verb {
                  root found elsewhere (an implementation-side fuzzer, a person): refused by \
                  today's admission (with its reason), accepted, rejected (with the stage), or \
                  unknown; the obligations its baseline run would newly discharge (coverage's \
-                 tier-1 families, argued evidence, declared patterns; no kill or flip, which \
-                 need mutant runs), each against the corpus alone; and each admitted candidate \
+                 tier-1 families, argued evidence, declared patterns; no flip, which needs \
+                 mutant runs), each against the corpus alone; with --mutations, the mutations \
+                 it kills and those of them no corpus case kills; and each admitted candidate \
                  as a case document fragment carrying provenance = { found_by, reason } from \
                  --found-by and --reason. It writes nothing: no case file, lock or cache entry."
             }
@@ -1595,7 +1607,12 @@ impl FlowCommand {
                 if options.candidates.is_empty() {
                     return Err("admit needs a FILE, a case document of a candidate".to_owned());
                 }
-                if let Some(file) = options.candidates.iter().find(|file| !file.is_file()) {
+                if let Some(file) = options
+                    .candidates
+                    .iter()
+                    .chain(&options.mutations)
+                    .find(|file| !file.is_file())
+                {
                     return Err(not_file(file));
                 }
                 Ok(Self::Admit(options))
@@ -3093,8 +3110,9 @@ fn fuzz_options(args: &[String], files: &CommandFiles) -> Result<FuzzRequest, St
 }
 
 /// `admit`'s options: `--found-by TEXT`, `--reason TEXT` (each a nonempty string, the rule of a
-/// case document's `provenance` member) and `--cache DIR`; every other argument that does not
-/// begin with `-` is a candidate FILE, in order.
+/// case document's `provenance` member), `--cache DIR`, `--mutations MUTATIONS` and `--lock FILE`
+/// (only beside `--mutations`); every other argument that does not begin with `-` is a candidate
+/// FILE, in order.
 fn admit_options(args: &[String]) -> Result<crate::candidates::AdmitOptions, String> {
     let mut options = crate::candidates::AdmitOptions::default();
     let mut args = args.iter();
@@ -3122,8 +3140,23 @@ fn admit_options(args: &[String]) -> Result<crate::candidates::AdmitOptions, Str
                 let directory = args.next().ok_or("--cache needs a directory")?;
                 options.cache = Some(PathBuf::from(directory));
             }
+            "--mutations" if options.mutations.is_none() => {
+                let list = args.next().ok_or("--mutations needs a mutation list")?;
+                options.mutations = Some(PathBuf::from(list));
+            }
+            "--lock" if options.lock.is_none() => {
+                let file = args.next().ok_or("--lock needs a file")?;
+                options.lock = Some(PathBuf::from(file));
+            }
             _ => return Err(repeated(arg)),
         }
+    }
+    if options.lock.is_some() && options.mutations.is_none() {
+        return Err(
+            "--lock needs --mutations: the corpus record is read for what the corpus \
+                    kills of a mutation list"
+                .to_owned(),
+        );
     }
     Ok(options)
 }

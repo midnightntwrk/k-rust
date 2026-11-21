@@ -725,3 +725,85 @@ fn run_judges_acceptance_at_the_stop_where_no_slot_differs() {
         locked["lock"]
     );
 }
+
+/// An implementation of `kink-implementation/3` that declares no trace view, and whose answers
+/// state `metrics` and no `observations`: `n <= 0` ends (`final`, its `n`), `n = 1` is rejected
+/// naming the definition's refusal (`crate::trapped`, reason 1); it appends each request to
+/// `requests.log`.
+const METERED: &str = r#"#!/bin/sh
+request=$(cat)
+printf '%s\n' "$request" >> requests.log
+n=$(printf '%s' "$request" | sed -n 's/.*"inputs":{"n":\(-\{0,1\}[0-9]*\)}.*/\1/p')
+if [ "$n" -le 0 ]; then
+  printf '{"end":"final","cells":{"n":%s},"metrics":{"steps":1}}\n' "$n"
+else
+  printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":1},"metrics":{"steps":2}}\n'
+fi
+"#;
+
+/// Reply W5 (6b): a `kink-implementation/3` request carries `observe` only for a trace view, so an
+/// implementation that declares none is never asked for a trace, even in a flow that declares
+/// `[observe]`, and its answers, which state no `observations`, are read and compared under its
+/// end, acceptance and metric views.
+#[test]
+fn a_third_protocol_answer_with_no_trace_view_states_no_observations() {
+    let package = Package::new(None, &[("halt", "[inputs]\nn = 0\n")]);
+    package.write(
+        "metered/FLOW.toml",
+        &format!(
+            "[spec]\nkrs = {{ package = \"{PACKAGE}\", definition = \"main\" }}\n\n[budget]\n\
+             time_ms = 600000\n\n[[program]]\ncases = \"cases/*.toml\"\n\n\
+             [[observe.point]]\nname = \"starts\"\nbefore = [\"crate::halt\", \"crate::trap\"]\n\
+             stutter = \"count\"\ncells = [\"n\"]\n\n\
+             [[projection]]\nname = \"default\"\n\n\
+             [[projection]]\nname = \"steps\"\nkind = \"metric\"\nmetric = \"steps\"\n\
+             direction = \"lower\"\n\n\
+             [[implementation]]\nname = \"metered\"\nprotocol = \"kink-implementation/3\"\n\
+             command = [\"sh\", \"metered.sh\"]\ngiven = \"inputs\"\nomits = [\"k\"]\n\
+             views = [{{ name = \"whole\", required = true }}, {{ name = \"accepts\", kind = \
+             \"accepts\", required = true }}, {{ projection = \"steps\" }}]\n"
+        ),
+    );
+    package.write("metered/metered.sh", METERED);
+    package.write("metered/cases/halt.toml", "[inputs]\nn = 0\n");
+    package.write("metered/cases/trap.toml", "[inputs]\nn = 1\n");
+    let output = package.kink("compare", &["--corpus", "metered"]);
+    let document = json_of(&output);
+    let requests = package.read("metered/requests.log");
+    let requests = requests
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(requests.len(), 2, "{requests:#?}");
+    for request in &requests {
+        assert_eq!(request["protocol"], "kink-implementation/3", "{request:#}");
+        assert_eq!(request.get("observe"), None, "{request:#}");
+    }
+    let rows = document["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"));
+    assert_eq!(rows.len(), 2, "{document:#}");
+    for row in rows {
+        assert_eq!(row["failure"], Value::Null, "{row:#}");
+        let verdicts = row["views"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{row:#}"))
+            .iter()
+            .map(|entry| {
+                (
+                    entry["view"].as_str().unwrap().to_owned(),
+                    entry["verdict"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect::<std::collections::BTreeMap<_, _>>();
+        let expected = [
+            ("accepts".to_owned(), "equal".to_owned()),
+            ("steps".to_owned(), "pending".to_owned()),
+            ("whole".to_owned(), "equal".to_owned()),
+        ];
+        assert_eq!(verdicts, expected.into_iter().collect(), "{row:#}");
+    }
+    // No required view disagrees and no answer failed (the metric view, pending, is required by
+    // none).
+    assert_status(&output, 0);
+}

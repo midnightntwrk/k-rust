@@ -1146,9 +1146,10 @@ fn shown_lists(document: &mut Value, lock: &(String, String)) {
     }
 }
 
-/// The mutations of the list `command` runs (`run`, a `fuzz` kill job) that the front end's
-/// checks over `baseline` refuse, by id: none for another command or a list that does not
-/// decode, which kink-flow refuses; `None` when the check thread panicked.
+/// The mutations of the list `command` runs (`run`, a `fuzz` kill job, `prune`, `admit
+/// --mutations`) that the front end's checks over `baseline` refuse, by id: none for another
+/// command or a list that does not decode, which kink-flow refuses; `None` when the check thread
+/// panicked.
 fn front_refusals(
     command: &FlowCommand,
     baseline: Option<&checks::Baseline<'_>>,
@@ -1172,8 +1173,13 @@ fn front_refusals(
     );
     measurement.timings.span("kink.krs-checks", |_| {
         kink_flow::on_stack(|| {
-            judged_checks(baseline, manifest, command_cache(command))
-                .refusals(manifest, &list, &run)
+            // `admit` writes nothing, so its checks keep no judge cache.
+            let checks = if matches!(command, FlowCommand::Admit(_)) {
+                checks::KrsChecks::new(baseline)
+            } else {
+                judged_checks(baseline, manifest, command_cache(command))
+            };
+            checks.refusals(manifest, &list, &run)
         })
     })
 }

@@ -8706,8 +8706,8 @@ fn files_under(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 /// of a candidate document under the corpus is reported: one the front end's decoder refuses is
 /// `refused` (`inputs`/`input-value`), and one whose ends the definition declares no class of is
 /// `unknown`, printed as a case document with the `--found-by` provenance. Nothing under the
-/// corpus changes, its cache and kink.lock included. An option admit does not take is refused
-/// before anything is built.
+/// corpus changes, its cache and kink.lock included, also with `--mutations` (reply W5), whose
+/// kills it reports. An option admit does not take is refused before anything is built.
 #[test]
 fn krs_kink_admit_reports_candidates_and_writes_nothing() {
     let project = project_of("krs-cli-kink-admit", "ADMIT", &expectation_files());
@@ -8755,6 +8755,36 @@ fn krs_kink_admit_reports_candidates_and_writes_nothing() {
         ),
         "{document:#}"
     );
+
+    // Reply W5: with `--mutations`, the front end checks the list (without its judge cache) and
+    // kink-flow judges each admitted candidate on it: `two` kills `twice`, which the corpus's
+    // `met` case kills today, so nothing is newly killed. Nothing under the corpus changes.
+    let output = project.kink(
+        "admit",
+        &[
+            "kink/cand/found.toml",
+            "--mutations",
+            "kink/mutations/finish.toml",
+        ],
+    );
+    assert_eq!(files_under(&project.path().join("kink")), before);
+    assert_status(&output, 3);
+    let document = json(&output);
+    let two = &document["candidates"][0];
+    assert_eq!(
+        (&two["kills"], &two["newly_killed"], &two["kills_undecided"]),
+        (
+            &serde_json::json!([{"mutation": "twice", "projection": "default", "direction": null}]),
+            &serde_json::json!([]),
+            &serde_json::json!([])
+        ),
+        "{document:#}"
+    );
+    assert_eq!(
+        document["families"]["mutations"]["corpus"], "run",
+        "{document:#}"
+    );
+    assert_eq!(document["candidates"][1].get("kills"), None, "{document:#}");
 
     let output = project.kink("admit", &["kink/cand/found.toml", "--bogus"]);
     assert_status(&output, 2);

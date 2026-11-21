@@ -2799,3 +2799,167 @@ fn admit_takes_a_k_case_document() {
         "{coverage:#}"
     );
 }
+
+/// Reply W5: `admit --mutations MUTATIONS` judges each admitted candidate on the list as `run`
+/// judges a case added to the corpus, its cell alone under every listed projection. Under
+/// `[stop] after VARS.add`, `1 + 2` is accepted (its run reaches the stop): it kills the rule
+/// mutants `add-sub` and `add-second`, and the grammar mutant `plus-literal` (`mutant-rejects`:
+/// the mutant does not parse it). Of those the corpus (`1`, `2 + 0`) kills `add-second` and
+/// `plus-literal` today, so `add-sub` alone is newly killed, with the corpus's status. The
+/// candidate `1 plus 2`, which states that the specification rejects it at parse, is judged by
+/// the grammar mutant's run alone: `plus-literal` parses it to `1 + 2`, whose run reaches the
+/// stop, so it kills it `mutant-accepts`; no rule mutant runs it. What the corpus kills is
+/// computed by its `run`, or read from `--lock`'s `[run]` section, with the same answer. Under
+/// projections, a projection whose domain does not hold the candidate gives it no cell. Nothing
+/// under the flow's directory changes, its lock and cache included; a lock that records no
+/// `[run]` section refuses the command.
+#[test]
+fn admit_judges_each_candidate_on_a_mutation_list() {
+    use serde_json::json;
+    let dir = scratch("admit-kills");
+    write(&dir.join("vars.k"), VARS_K);
+    let flow = |projections: &str| {
+        write(
+            &dir.join("FLOW.toml"),
+            &format!(
+                "{VARS_SPEC}\n[stop]\nafter = [\"VARS.add\"]\ncount = 1\n\n[[program]]\nid = \"one\"\ntext = \"1\"\nvariables = {{ N = \"0\" }}\n\n\
+                 [[program]]\nid = \"two\"\ntext = \"2 + 0\"\nvariables = {{ N = \"0\" }}\n{projections}"
+            ),
+        );
+    };
+    flow("");
+    write(
+        &dir.join("cand/found.toml"),
+        "[inputs]\nPGM = \"1 + 2\"\nN = \"3\"\n",
+    );
+    write(
+        &dir.join("cand/bad.toml"),
+        "expect = { rejected = \"parse\" }\n[inputs]\nPGM = \"1 plus 2\"\nN = \"3\"\n",
+    );
+    let mutations = dir.join("MUTATIONS.toml");
+    write(
+        &mutations,
+        "[[mutation]]\nid = \"add-sub\"\nmisunderstanding = \"add subtracts\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"+Int\"\n  replace = \"-Int\"\n\n\
+         [[mutation]]\nid = \"add-second\"\nmisunderstanding = \"add keeps its second operand\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I2\"\n\n\
+         [[mutation]]\nid = \"plus-literal\"\nmisunderstanding = \"`+` is spelt `plus`\"\n\n  [[mutation.edit]]\n  production = \"add\"\n  find = \"\\\"+\\\"\"\n  replace = \"\\\"plus\\\"\"\n",
+    );
+    let admit = |extra: &[String]| {
+        let mut args = vec![
+            dir.join("cand/found.toml").display().to_string(),
+            "--mutations".to_owned(),
+            mutations.display().to_string(),
+        ];
+        args.extend_from_slice(extra);
+        let command =
+            kink_flow::FlowCommand::parse("admit", kink_flow::cli::CommandFiles::default(), &args)
+                .unwrap();
+        let manifest = read(&dir).unwrap();
+        on_stack(move || {
+            kink_flow::cli::run_command(&manifest, &command, &kink_flow::FrontEnd::default())
+        })
+    };
+    let kills = |document: &Value, key: &str| document["candidates"][0][key].clone();
+    let killed = |projection: &str| {
+        json!([
+            {"mutation": "add-sub", "projection": projection, "direction": null},
+            {"mutation": "add-second", "projection": projection, "direction": null},
+            {"mutation": "plus-literal", "projection": projection, "direction": "mutant-rejects"},
+        ])
+    };
+    let newly = |projection: &str| {
+        json!([{"mutation": "add-sub", "projection": projection, "direction": null,
+                "corpus": "survived"}])
+    };
+    let accepted = |projection: &str| {
+        json!([{"mutation": "plus-literal", "projection": projection,
+                "direction": "mutant-accepts"}])
+    };
+
+    // What the corpus kills, computed by its `run`.
+    let before = tree(&dir);
+    let (document, status) = admit(&[dir.join("cand/bad.toml").display().to_string()]);
+    assert_eq!(tree(&dir), before, "admit wrote under the flow's directory");
+    // `1 + 2` is accepted at the stop and `1 plus 2` rejected at parse, as stated; no kill
+    // decides the status.
+    assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
+    assert_eq!(document["version"], 3, "{document:#}");
+    assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
+    assert_eq!(
+        kills(&document, "newly_killed"),
+        newly("default"),
+        "{document:#}"
+    );
+    assert_eq!(
+        kills(&document, "kills_undecided"),
+        json!([]),
+        "{document:#}"
+    );
+    assert_eq!(
+        document["families"]["mutations"],
+        json!({"computed": true, "reason": null, "list": mutations.display().to_string(),
+               "corpus": "run"}),
+        "{document:#}"
+    );
+    // The stated rejection: killed by the grammar mutant's run alone, which the corpus's
+    // `2 + 0` kills already (`mutant-rejects`).
+    let bad = &document["candidates"][1];
+    assert_eq!(
+        (&bad["outcome"], &bad["stage"]),
+        (&json!("rejected"), &json!("parse")),
+        "{document:#}"
+    );
+    assert_eq!(bad["kills"], accepted("default"), "{document:#}");
+    assert_eq!(bad["newly_killed"], json!([]), "{document:#}");
+    assert_eq!(bad["kills_undecided"], json!([]), "{document:#}");
+
+    // Read from the corpus record: the same answer.
+    let lock = dir.join("kink.lock");
+    let list = kink_flow::mutation::MutationList::read(&mutations).unwrap();
+    let manifest = read(&dir).unwrap();
+    let options = kink_flow::search::RunOptions {
+        lock: Some(lock.clone()),
+        ..kink_flow::search::RunOptions::default()
+    };
+    let (run, _) = on_stack(move || kink_flow::search::run(&manifest, &list, &options));
+    assert_eq!(run["lock"]["status"], "created", "{:#}", run["lock"]);
+    let before = tree(&dir);
+    let (document, _) = admit(&["--lock".to_owned(), lock.display().to_string()]);
+    assert_eq!(tree(&dir), before, "admit wrote under the flow's directory");
+    assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
+    assert_eq!(
+        kills(&document, "newly_killed"),
+        newly("default"),
+        "{document:#}"
+    );
+    assert_eq!(document["families"]["mutations"]["corpus"], "lock");
+
+    // A record with no `[run]` section states nothing the corpus kills.
+    let empty = dir.join("empty.lock");
+    write(&empty, "schema = \"kink-flow-verdicts\"\n");
+    let (document, status) = admit(&["--lock".to_owned(), empty.display().to_string()]);
+    assert_eq!(status, kink_flow::cli::EXIT_UNASKED, "{document:#}");
+    assert_eq!(document["refusal"]["stage"], "lock", "{document:#}");
+
+    // Under projections: `one-only`'s domain does not hold the candidate, so it has no cell there.
+    flow(
+        "\n[[projection]]\nname = \"all\"\n\n\
+         [[projection]]\nname = \"one-only\"\ndomain = [\"one\"]\n",
+    );
+    let (document, _) = admit(&[dir.join("cand/bad.toml").display().to_string()]);
+    assert_eq!(kills(&document, "kills"), killed("all"), "{document:#}");
+    assert_eq!(
+        kills(&document, "newly_killed"),
+        newly("all"),
+        "{document:#}"
+    );
+    assert_eq!(
+        kills(&document, "kills_undecided"),
+        json!([]),
+        "{document:#}"
+    );
+    assert_eq!(
+        document["candidates"][1]["kills"],
+        accepted("all"),
+        "{document:#}"
+    );
+}

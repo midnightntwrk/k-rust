@@ -266,7 +266,7 @@ Usage:
                    [--full] [--lock FILE] [--compile-workers N] [--progress] [--cache DIR]
                    [--output json|text] [--locked]
   krs kink admit   --package P --definition D [--corpus DIR] FILE... [--found-by TEXT]
-                   [--reason TEXT] [--cache DIR] [--locked]
+                   [--reason TEXT] [--cache DIR] [--mutations PATH [--lock FILE]] [--locked]
   krs kink accept  --package P --definition D [--corpus DIR] --projection NAME [--only CASE]...
                    [--cache DIR] [--output json|text] [--locked]
 
@@ -492,7 +492,7 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     (
         "admit",
         "krs kink admit --package P --definition D [--corpus DIR] FILE... [--found-by TEXT] \
-         [--reason TEXT] [--cache DIR] [--locked]",
+         [--reason TEXT] [--cache DIR] [--mutations PATH [--lock FILE]] [--locked]",
     ),
     (
         "accept",

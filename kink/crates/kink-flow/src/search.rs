@@ -188,7 +188,9 @@
 //! The search judges it in search mode and under `--verify`, first-kill or `--full` (a full row
 //! has the first-kill row's status and every case's cell), and in a flow that declares
 //! `[[projection]]` each listed projection judges the cases its domain holds by the row's rule
-//! (R3, `GrammarJudge`); a kill cell asked alone refuses it.
+//! (R3, `GrammarJudge`). A kill cell asked alone ([`KillCells::cell_row`], `admit --mutations`)
+//! judges it on that one case: a program of O, or a stated program judged by its run alone
+//! ([`Search::within_case`]).
 
 use crate::evidence::EndReader;
 use crate::{
@@ -560,6 +562,12 @@ struct Search<'a, 's> {
     /// ([`KillCells::cell`]); `None` for the search, whose O is every candidate. It changes only
     /// which programs O holds, never the floor of the bound of polls, which is the corpus's.
     within: Option<usize>,
+    /// The program a cell of the kill matrix is asked of ([`KillCells::cell_row`]): the
+    /// candidate [`Search::within`] names, or a program whose met statement says the
+    /// specification rejects it at parse (no candidate: O is then empty), which a grammar
+    /// mutant's run alone judges. A grammar mutation's cases are then that program's alone
+    /// ([`Search::grammar_cases`]); `None` for the search.
+    within_case: Option<String>,
     /// The baseline's claim support, for each row's `removed_claims` (the runner builds every
     /// mutant with the same function, re-pin R0c-fix-2).
     support: ClaimSupport,
@@ -921,6 +929,21 @@ impl Search<'_, '_> {
         order.iter().map(|&c| self.candidates[c].id).collect()
     }
 
+    /// Whether the manifest's program `id` is one whose met statement says the specification
+    /// rejects it at parse (`expect = { rejected = "parse" }`, class `rejected`): a case of a
+    /// grammar mutation judged by the mutant's run alone ([`Search::grammar_cases`]).
+    fn stated_at_parse(&self, id: &str) -> bool {
+        self.manifest
+            .programs
+            .iter()
+            .zip(self.rows)
+            .any(|(program, row)| {
+                program.id == id
+                    && program.rejected == Some(RejectedStage::Parse)
+                    && row.row["class"] == ResultClass::Rejected.as_str()
+            })
+    }
+
     fn position(&self, id: &str) -> Option<usize> {
         self.candidates.iter().position(|c| c.id == id)
     }
@@ -1119,9 +1142,11 @@ impl Search<'_, '_> {
     /// compiled edit ([`Search::call_untimed`]); what is decided before any compile (tier 1, the
     /// compiles ahead) depends only on the set of programs, not on their order.
     fn program_order(&self) -> Vec<usize> {
-        match self.within {
-            Some(candidate) => vec![candidate],
-            None => (0..self.candidates.len())
+        match (self.within, &self.within_case) {
+            (Some(candidate), _) => vec![candidate],
+            // A cell of a stated program: no candidate is in O.
+            (None, Some(_)) => Vec::new(),
+            (None, None) => (0..self.candidates.len())
                 .filter(|c| !self.excluded.contains(c))
                 .collect(),
         }
@@ -1579,8 +1604,8 @@ impl Search<'_, '_> {
     /// where the lock records one of them as the killer.
     ///
     /// `run`'s search judges one in search mode and under `--verify` (whose calls take the same
-    /// starts), under either schedule, in a flow with or without `[[projection]]` (R3); a cell
-    /// asked alone ([`Search::within`]) refuses it ([`ResolvedMutation::run_refusal`]). Under
+    /// starts), under either schedule, in a flow with or without `[[projection]]` (R3), and so
+    /// does a cell asked alone ([`Search::within_case`]: its cases are that one case's). Under
     /// `Full` the row's status, killer and reason are the first-kill row's, so both write one
     /// lock, and every case has its cell ([`Self::full_decided_grammar_row`],
     /// [`full_grammar_cells`]). In a flow that declares `[[projection]]`, nothing judged under a
@@ -1608,8 +1633,7 @@ impl Search<'_, '_> {
         resolved: &ResolvedMutation,
     ) -> (Value, bool) {
         let digest = json!(resolved.digest.to_string());
-        let judged =
-            matches!(self.mode, RunMode::Search | RunMode::Verify) && self.within.is_none();
+        let judged = matches!(self.mode, RunMode::Search | RunMode::Verify);
         if !judged && let Some(refusal) = resolved.run_refusal() {
             return (invalid(row, refusal, digest), false);
         }
@@ -1653,9 +1677,16 @@ impl Search<'_, '_> {
         let facts = self.facts(resolved, &generation);
         let identity = facts.identity;
         // An empty O, and a baseline whose findings leave no end data, are the search's to report
-        // (`no-comparable-program`, `baseline-findings`), as for a rule mutation.
-        let open = order.is_empty() || self.gated();
-        let recorded = self.recorded.get(&mutation.id).cloned();
+        // (`no-comparable-program`, `baseline-findings`), as for a rule mutation. A cell of a
+        // stated program has an empty O and is judged by its run alone, under the corpus's floor
+        // of polls ([`Search::floor`], which no cell changes). A cell names no recorded killer:
+        // its one case is the only one it judges.
+        let open = (order.is_empty() && self.within_case.is_none()) || self.gated();
+        let recorded = if self.within_case.is_some() {
+            None
+        } else {
+            self.recorded.get(&mutation.id).cloned()
+        };
         // The stated cases' runs alone: made once per mutation, read after O is decided.
         let mut alone = Alone {
             cases: cases.clone(),
@@ -2551,6 +2582,10 @@ impl Search<'_, '_> {
         for (index, program) in manifest.programs.iter().enumerate() {
             if program.rejected == Some(RejectedStage::Parse)
                 && rows[index].row["class"] == ResultClass::Rejected.as_str()
+                && self
+                    .within_case
+                    .as_ref()
+                    .is_none_or(|within| *within == program.id)
             {
                 let outcome = parse_again(self.inputs, program, None);
                 cases.push(reparse::stated(&program.id, outcome));
@@ -5448,6 +5483,7 @@ pub(crate) fn run_session(
         mismatches: Vec::new(),
         schedule: options.schedule,
         within: None,
+        within_case: None,
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling: front.spelling,
         projected: (mode == RunMode::Search)
@@ -5875,84 +5911,10 @@ pub(crate) trait KillCells {
         &mut self,
         mutation: usize,
         program: &str,
-    ) -> Result<(KillCell, ProjectedCells, bool), Value>;
-
-    /// The run document's `outcome_cache` as it stands, every cell asked so far counted.
-    fn outcome_cache(&self) -> Value;
-
-    /// The run document's `baseline_runs` as they stand, every cell asked so far counted.
-    fn baseline_runs(&self) -> Value;
-}
-
-/// The open search of a command [`run_session`] hands its continuation.
-struct Session<'x, 'a, 's> {
-    search: &'x mut Search<'a, 's>,
-    list: &'x MutationList,
-    resolutions: &'x [Resolution],
-    /// The live resolution of each mutation whose row the search built from the memo's facts,
-    /// resolved when one of its cells is first asked.
-    live: BTreeMap<usize, Result<ResolvedMutation, InvalidMutation>>,
-    /// The command's compile workers.
-    workers: usize,
-    /// The mutant of the mutation whose cells are being asked, compiled ahead where the command
-    /// has more than one worker, so that its one-program calls compile it once: it only saves
-    /// time ([`RunOptions::compile_workers`]).
-    ahead: Option<(usize, kink_native::AheadChunk<'a>)>,
-    tier1_reason: Option<&'x str>,
-}
-
-impl KillCells for Session<'_, '_, '_> {
-    fn cell(
-        &mut self,
-        mutation: usize,
-        program: &str,
     ) -> Result<(KillCell, ProjectedCells, bool), Value> {
-        let Some(candidate) = self.search.position(program) else {
+        let Some(row) = self.cell_row(mutation, program)? else {
             return Ok((KillCell::Agree, Vec::new(), false));
         };
-        let entry = &self.list.mutations[mutation];
-        let (manifest, spec) = (self.search.manifest, self.search.spec);
-        let resolution = match &self.resolutions[mutation] {
-            Resolution::Live(resolution) => resolution,
-            Resolution::Memo(_) => self
-                .live
-                .entry(mutation)
-                .or_insert_with(|| resolve(manifest, &spec.loaded, entry)),
-        };
-        if self.workers > 1
-            && self.ahead.as_ref().map(|(at, _)| *at) != Some(mutation)
-            && let Ok(resolved) = resolution
-        {
-            let identity = crate::digest::resolved_identity(&spec.loaded.baseline, resolved);
-            let (records, _) = self
-                .search
-                .valid_records(identity, &[candidate], &mut Map::new());
-            if records.is_empty() {
-                // Dropping the last mutation's mutant first.
-                self.ahead = None;
-                let baseline = spec.validator.baseline();
-                let patches =
-                    kink_campaign::mutant_compiles(baseline, &self.search.support, &resolved.patch);
-                let uses = self.search.candidates.len();
-                let patches = patches
-                    .iter()
-                    .flat_map(|patch| std::iter::repeat_n(patch.clone(), uses))
-                    .collect::<Vec<_>>();
-                self.ahead = Some((
-                    mutation,
-                    spec.validator.compile_ahead(&patches, self.workers),
-                ));
-            }
-        }
-        let (schedule, within) = (self.search.schedule, self.search.within);
-        self.search.schedule = ScheduleMode::Full;
-        self.search.within = Some(candidate);
-        let (row, corpus_error) = self.search.search_one(entry, resolution);
-        self.search.schedule = schedule;
-        self.search.within = within;
-        if corpus_error || row.get("cache_error").is_some() {
-            return Err(row);
-        }
         let entry = row["executed"]
             .as_array()
             .into_iter()
@@ -5982,6 +5944,103 @@ impl KillCells for Session<'_, '_, '_> {
             })
             .collect();
         Ok((cell, projections, cached))
+    }
+
+    /// The row [`Self::cell`] reads: the full row of the list's mutation at `mutation` over an O
+    /// that holds `program` alone, judged under each listed projection (its `projections`), as
+    /// `run --full` gives it; `None` for a program that is no candidate, which has no cell and
+    /// is asked nothing.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::cell`].
+    fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value>;
+
+    /// The run document's `outcome_cache` as it stands, every cell asked so far counted.
+    fn outcome_cache(&self) -> Value;
+
+    /// The run document's `baseline_runs` as they stand, every cell asked so far counted.
+    fn baseline_runs(&self) -> Value;
+}
+
+/// The open search of a command [`run_session`] hands its continuation.
+struct Session<'x, 'a, 's> {
+    search: &'x mut Search<'a, 's>,
+    list: &'x MutationList,
+    resolutions: &'x [Resolution],
+    /// The live resolution of each mutation whose row the search built from the memo's facts,
+    /// resolved when one of its cells is first asked.
+    live: BTreeMap<usize, Result<ResolvedMutation, InvalidMutation>>,
+    /// The command's compile workers.
+    workers: usize,
+    /// The mutant of the mutation whose cells are being asked, compiled ahead where the command
+    /// has more than one worker, so that its one-program calls compile it once: it only saves
+    /// time ([`RunOptions::compile_workers`]).
+    ahead: Option<(usize, kink_native::AheadChunk<'a>)>,
+    tier1_reason: Option<&'x str>,
+}
+
+impl KillCells for Session<'_, '_, '_> {
+    fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value> {
+        let candidate = self.search.position(program);
+        let stated = candidate.is_none() && self.search.stated_at_parse(program);
+        if candidate.is_none() && !stated {
+            return Ok(None);
+        }
+        let entry = &self.list.mutations[mutation];
+        let (manifest, spec) = (self.search.manifest, self.search.spec);
+        let resolution = match &self.resolutions[mutation] {
+            Resolution::Live(resolution) => resolution,
+            Resolution::Memo(_) => self
+                .live
+                .entry(mutation)
+                .or_insert_with(|| resolve(manifest, &spec.loaded, entry)),
+        };
+        // A stated program is judged only by a mutant whose cases are parsed again (a grammar
+        // mutant): every other mutant has the specification's input pipeline, rejects it alike
+        // and never runs it, so it has no cell of it.
+        if stated && !resolution.as_ref().is_ok_and(ResolvedMutation::reparses) {
+            return Ok(None);
+        }
+        if let Some(candidate) = candidate
+            && self.workers > 1
+            && self.ahead.as_ref().map(|(at, _)| *at) != Some(mutation)
+            && let Ok(resolved) = resolution
+            && !resolved.reparses()
+        {
+            let identity = crate::digest::resolved_identity(&spec.loaded.baseline, resolved);
+            let (records, _) = self
+                .search
+                .valid_records(identity, &[candidate], &mut Map::new());
+            if records.is_empty() {
+                // Dropping the last mutation's mutant first.
+                self.ahead = None;
+                let baseline = spec.validator.baseline();
+                let patches =
+                    kink_campaign::mutant_compiles(baseline, &self.search.support, &resolved.patch);
+                let uses = self.search.candidates.len();
+                let patches = patches
+                    .iter()
+                    .flat_map(|patch| std::iter::repeat_n(patch.clone(), uses))
+                    .collect::<Vec<_>>();
+                self.ahead = Some((
+                    mutation,
+                    spec.validator.compile_ahead(&patches, self.workers),
+                ));
+            }
+        }
+        let (schedule, within) = (self.search.schedule, self.search.within);
+        self.search.schedule = ScheduleMode::Full;
+        self.search.within = candidate;
+        self.search.within_case = Some(program.to_owned());
+        let (row, corpus_error) = self.search.search_one(entry, resolution);
+        self.search.schedule = schedule;
+        self.search.within = within;
+        self.search.within_case = None;
+        if corpus_error || row.get("cache_error").is_some() {
+            return Err(row);
+        }
+        Ok(Some(row))
     }
 
     fn outcome_cache(&self) -> Value {
@@ -6079,6 +6138,7 @@ pub(crate) fn search_derived(
         mismatches: Vec::new(),
         schedule: ScheduleMode::FirstKill,
         within: None,
+        within_case: None,
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling,
         projected: None,
