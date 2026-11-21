@@ -44,9 +44,10 @@ export const theory4 = planned('theory', 4, 'The theory Γ', [
 ])
 
 export const statements5 = planned('statements', 5, 'The headline statements in depth', [
-  'SoundC, CompleteC with OutIs, ExactC, read line by line.',
-  'has_model_choice and Consistent.',
-  'coreOK and FnHyp, each conjunct in words.',
+  'Each headline statement in its exact Lean text, as the library\'s tests pin it, read line by line.',
+  'SoundC and the results a rule allows (famEx), CompleteC and the list it is given (OutIs), ExactC.',
+  'coreOK and FnHyp, each condition in words.',
+  'The other pinned statements: the local forms, consistency from other hypotheses, the choice of models, the executor, the registry.',
 ])
 
 export const tie6 = planned('tie', 6, 'The tie: c and the KORE text', [
