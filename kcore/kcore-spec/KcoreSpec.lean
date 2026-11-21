@@ -472,3 +472,4 @@ import KcoreSpec.TieInstArity
 import KcoreSpec.InertEvBool
 import KcoreSpec.DetachedBHooks
 import KcoreSpec.NameCodesReg
+import KcoreSpec.TieTotals
