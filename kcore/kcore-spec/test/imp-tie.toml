@@ -28,7 +28,7 @@ totals_note = "AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test
 # Row 19: the declarations, which are not sentences of the account.
 [declarations]
 file = "test/TieKimpDecls.lean"
-theorems = ["decl_counts", "decl_params", "decls_in_sig", "decls_entailed"]
+theorems = ["decl_counts", "decl_params", "declPos_length", "decls_in_sig", "decls_entailed"]
 sorts = 21
 symbols = 187
 proved = 163
