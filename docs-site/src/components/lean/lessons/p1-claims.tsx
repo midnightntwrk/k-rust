@@ -56,7 +56,7 @@ const levels = (f: number) => (
     {level(214, '2. The theory Γ_c and its models', 'what the definition says, without running it', f === 1, f >= 1)}
     {level(354, '3. Step c', 'what running the definition does, one step at a time', f === 2, f >= 2)}
     <A show={f >= 1}>
-      <Arrow x1={220} y1={110} x2={220} y2={168} label="written in" />
+      <Arrow x1={220} y1={168} x2={220} y2={110} label="written in" />
     </A>
     <A show={f >= 3}>
       <path d="M432 214 H452 V354 H432" fill="none" stroke="var(--gold)" strokeWidth={2.2} />
