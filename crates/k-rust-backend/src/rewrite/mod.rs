@@ -23,6 +23,7 @@ mod roles;
 mod state_match;
 mod step;
 mod stop_condition;
+pub(crate) mod unread_cells;
 mod work;
 
 use apply::{

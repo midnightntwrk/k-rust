@@ -613,11 +613,28 @@ impl<'a> Execution<'a> {
         };
         let merge = merging.then(ExplorationMerge::default);
         // Under strategy `any` a state the path leaves by one successor may have others in the
-        // definition, so no return is recognized there (`probe`, "Cycles").
+        // definition, so no return is recognized there (`probe`, "Cycles"). The comparison blanks
+        // the contents of the definition's unread cells, except those the probe reads; a stop
+        // condition, asked at the arrivals of the stop rules, declares nothing it reads, so where
+        // it is asked nothing is blanked.
+        let conditioned = condition.is_some()
+            && !(options.cut_point_rules.is_empty() && options.terminal_rules.is_empty());
         let cycles = probe
             .as_deref()
             .filter(|_| options.mode == ExecutionMode::All)
-            .and_then(|probe| CycleWatch::new(probe::isolated(|| probe.cycle_states())));
+            .and_then(|probe| {
+                let room = probe::isolated(|| probe.cycle_states());
+                if room == 0 {
+                    return None;
+                }
+                let blanked = if conditioned {
+                    Vec::new()
+                } else {
+                    let read = probe::isolated(|| probe.read_cells());
+                    definition.unread_cells().unread_by(&read)
+                };
+                CycleWatch::new(room, blanked)
+            });
         let follows_paths = probe
             .as_deref()
             .is_some_and(|probe| probe::isolated(|| probe.follows_paths()));
