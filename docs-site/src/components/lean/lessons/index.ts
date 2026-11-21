@@ -2,8 +2,9 @@
 
 import { type Lesson, sourceAt } from '../lesson'
 import { overview } from './overview'
+import { claims1 } from './p1-claims'
 
-export const course: readonly Lesson[] = [overview]
+export const course: readonly Lesson[] = [overview, claims1]
 
 // A note names a line and perhaps a token by value. Only a lesson's first frame is rendered when the
 // site is built, so they are checked here: a stale annotation fails the build, not one frame of a page.

@@ -83,6 +83,7 @@ export default defineConfig({
       collapsed: false,
       items: [
         { text: 'Overview', link: '/lean' },
+        { text: '1. What is claimed', link: '/lean/claims' },
         { text: 'State of the core', link: '/lean/state-of-the-core' },
       ],
     },

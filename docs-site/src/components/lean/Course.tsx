@@ -387,7 +387,7 @@ function Rail({ current, done }: { current: Lesson; done: Readonly<Record<string
       <div className={styles.railFoot}>
         <p>
           Each lesson names the kcore-spec commit it was written against.
-          The package is not yet part of this repository.
+          It lives in this repository under <code>kcore/kcore-spec</code>.
         </p>
         <p><Link to="/lean/state-of-the-core">State of the core →</Link> what is settled, what is trusted, and the open decisions.</p>
         <p>Space plays or pauses. ← and → step.</p>

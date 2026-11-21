@@ -18,6 +18,7 @@ type Page =
   | { path: '/k-rust/compatibility'; render: 'static' }
   | { path: '/k-rust/fuzzing'; render: 'static' }
   | { path: '/k-rust'; render: 'static' }
+  | { path: '/lean/claims'; render: 'static' }
   | { path: '/lean'; render: 'static' }
   | { path: '/lean/state-of-the-core'; render: 'static' }
   | { path: '/lessons/tour-minimal'; render: 'static' }
