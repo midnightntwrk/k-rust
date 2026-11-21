@@ -282,11 +282,30 @@ selfTests() {
   echo "self-tests: $n of $n as expected (provenance.sh, rest.py, e4e5.py, nodirgen.py, tiegen.py)"
 }
 table() {
-  local order=$1 fail=0 l
+  # table ORDER: one line per row (name, kind, verdict, seconds, note; $1 the name and $3 the
+  # verdict, one word each), the rows of ORDER first, then every required row ORDER does not list;
+  # exit 1 when a required row is not ok. Required: declared so by a `check NAME required` or
+  # `pool NAME required` line of this script, or by the row's .res. A required row without a .res
+  # (its check never ran, or was killed before writing it) is FAIL: a required check does not pass
+  # by its absence. A scoreboard row without a .res shows `not-run` and does not fail the table.
+  local order=$1 fail=0 l n a b c d e req extra=""
+  req=$(awk '($1 == "check" || $1 == "pool") && $3 == "required" { print $2 }' "$K/test/integration.sh")
+  for l in "$R"/*.res; do
+    [ -f "$l" ] && IFS='|' read -r a b _ < "$l" && [ "$b" = required ] && req="$req"$'\n'"$a"
+  done
+  for n in $(printf '%s\n' "$req" | awk 'NF && !s[$0]++'); do
+    case " $order " in *" $n "*) ;; *) extra="$extra $n";; esac
+  done
   printf '%-26s %-10s %-7s %7s  %s\n' check kind verdict seconds note
-  for n in $order; do
-    l=$(cat "$R/${n//\//_}.res" 2>/dev/null) || l="$n|?|not run|-|"
+  for n in $order $extra; do
+    l=$(cat "$R/${n//\//_}.res" 2>/dev/null) || l=""
     IFS='|' read -r a b c d e <<< "$l"
+    if grep -qxF -- "$n" <<< "$req"; then
+      if [ -z "$l" ]; then a=$n b=required c=FAIL d=- e="no result: its check did not run or wrote no .res"
+      else a=$n b=required c=${c:-FAIL}; fi
+    elif [ -z "$l" ]; then a=$n b=scoreboard c=not-run d=- e="no result"
+    fi
+    case " $extra " in *" $n "*) e="not in the table's order; $e";; esac
     printf '%-26s %-10s %-7s %7s  %s\n' "$a" "$b" "$c" "$d" "$e"
     [ "$b" = required ] && [ "$c" != ok ] && fail=1
   done
