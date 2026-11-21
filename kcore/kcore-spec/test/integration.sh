@@ -263,7 +263,7 @@ table() {
   return $fail
 }
 
-order="library kcore"
+order="library kcore silent-keys"
 check library required test/lake-serial.sh
 check kcore required cap 1800 lake build kcore
 check silent-keys required python3 -I test/constructs/silentkeys.py
