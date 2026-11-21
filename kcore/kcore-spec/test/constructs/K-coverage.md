@@ -181,7 +181,7 @@ Exceptions inside the layers:
 Not core:
 
 - every proof
-- the reader (Parse) and each text's tie to its KORE text, a proof per text: the reader is trusted only when a definition is read without the tie. What a tie states is in the cone: the theory and the translation of a text and the definitions the tie's statements are written with are roots (test/roots.toml, C14)
+- the reader (Parse) and each text's tie to its KORE text, a proof per text: the reader is trusted only when a definition is read without the tie. What a tie states is in the cone or named: the theory and the translation of a text and the definitions the tie's statements are written with are roots (test/roots.toml, C14), but for those [tree].left\_out names with their reason, each restated by body in test/Pins.lean (the check of the total flags, AttrsAgree.totals; the conditions on H, Semantics.silentTotal and Semantics.libAdmitted)
 - the generator and every generated package
 - the test system: test/integration.sh per merged batch (pins of the statements, axioms of every declaration, cone diff, witnesses, corpus, round trip, agreement with reference backends on cases) and test/release.sh (the integration run, then the committed example packages built as they stand with their user's modules, the pins of C10's statements on kore.k's package, the axioms of the examples' statements and the tripwire; no step builds a KEVM or mir package)
 - the deciders and the executable evaluators (the one for collection patterns is proved to list exactly Step's successors under CExec.execReady and FnDet: KCore.CExec.step\_iff). Of them the cone holds CExec.execReady, a decided hypothesis of the rows' statements, by its value, and successorsN and outOfFuel by their types ([tree].left\_out)
