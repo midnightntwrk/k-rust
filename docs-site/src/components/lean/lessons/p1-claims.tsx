@@ -248,7 +248,7 @@ export const claims1: Lesson = {
       title: 'Completeness: no other steps',
       visual: complete,
       frames: [
-        { say: 'The second theorem, ==completeness== (`CompleteC`), goes the other way. Suppose we have a correct list of the results at `x`: every state `Step` allows from `x`. A rule that leaves part of its result open may allow endlessly many results, so the list gives it one entry: its result with the open part left blank, which describes them all at once.' },
+        { say: 'The second theorem, ==completeness== (`CompleteC`), goes the other way. Suppose we have a correct list of the results at `x`: every state `Step` allows from `x`. A rule that leaves part of its result open may allow endlessly many results, so the list gives it one pattern that matches them all.' },
         { say: 'Then the theory proves that `x` has no successor outside the list.' },
         { say: 'For this, Γ_c needs one more axiom: a state has no steps except those the rules give. Without it, the theory says which steps exist, but not that there are no others.' },
         { say: 'If the list is empty, completeness says that `x` has no successor at all: `x` is stuck.' },
