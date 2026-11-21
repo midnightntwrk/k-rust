@@ -935,12 +935,25 @@ impl MarkedExecution {
     /// are what is known.
     #[must_use]
     pub fn facts_at(&self, mark: &AdaptedMark) -> RunFacts {
-        match &self.execution {
+        mark.facts_given(&self.execution)
+    }
+}
+
+impl AdaptedMark {
+    /// The facts a kill at this mark rests on, where the request that made it ended with
+    /// `execution` ([`MarkedExecution::facts_at`], which reads it of its own execution): for a
+    /// caller that keeps the execution and the marks apart.
+    #[must_use]
+    pub fn facts_given(
+        &self,
+        execution: &Result<AdaptedExecution, ExecutionAdapterFailure>,
+    ) -> RunFacts {
+        match execution {
             Ok(execution) if !execution.timed_out() => RunFacts {
                 contradicted_claims: execution.facts.contradicted_claims.clone(),
-                ..mark.facts.clone()
+                ..self.facts.clone()
             },
-            _ => mark.facts.clone(),
+            _ => self.facts.clone(),
         }
     }
 }

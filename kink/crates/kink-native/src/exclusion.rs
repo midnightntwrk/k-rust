@@ -1584,26 +1584,47 @@ impl DefinitionExclusions {
     }
 
     /// The exclusion of `execution`, a run on this definition, if any (see the module
-    /// documentation), in this order: the definition's own; a stack stop; a contradicted claim (a
-    /// leaf's, [`Self::contradicts_a_claim`], or any record on the run's list); a value the
-    /// definition leaves open on the run's list; a short-circuit reading that counts on the run's
-    /// list, on a definition whose analysis flags a rule ([`Self::short_circuit_excludes`]; CF-03,
-    /// which replaced the leaf check [`Self::short_circuit_step`] it subsumes); an allowance
-    /// refusal (on a leaf or on the run's list); an unsupported hook on the run's list (re-pin
-    /// adoption A-1 added the lists); and a stop rule the run went on past, on its `passedStops`
-    /// list (CF-21). A timed-out run is a timeout before it is anything else, and
-    /// is not asked. The run's initial state is judged on its own ([`Self::state_exclusion`]).
+    /// documentation): [`Self::exclusion_of`] its facts, its stack stops and its leaves. A
+    /// timed-out run is a timeout before it is anything else, and is not asked. The run's initial
+    /// state is judged on its own ([`Self::state_exclusion`]).
     #[must_use]
     pub fn run_exclusion(&self, execution: &AdaptedExecution) -> Option<Exclusion> {
+        self.exclusion_of(
+            execution.facts(),
+            execution.stack_stops(),
+            execution.leaves(),
+        )
+    }
+
+    /// The exclusion of a run on this definition, or of a part of one, judged from `facts`, the
+    /// run's facts ([`RunFacts`]), `stack_stops`, its count of stops for lack of native stack, and
+    /// `leaves`, the leaves those facts stand beside, if any, in this order: the definition's own;
+    /// a stack stop; a contradicted claim (a leaf's, [`Self::contradicts_a_claim`], or any record
+    /// on the facts' list); a value the definition leaves open on the list; a short-circuit
+    /// reading that counts on the list, on a definition whose analysis flags a rule
+    /// ([`Self::short_circuit_excludes`]; CF-03, which replaced the leaf check
+    /// [`Self::short_circuit_step`] it subsumes); an allowance refusal (on a leaf or on the list);
+    /// an unsupported hook on the list (re-pin adoption A-1 added the lists); and a stop rule the
+    /// run went on past, on its `passedStops` list (CF-21).
+    ///
+    /// One judgement for a whole run ([`Self::run_exclusion`]) and for the prefix of a run a kill
+    /// at a probe's mark rests on (kink-campaign: the mark's facts with the claims known when the
+    /// request ended, `crate::execution::MarkedExecution::facts_at`, the mark's stack stops, and
+    /// the mark's leaf with the leaves the run had made before its point).
+    #[must_use]
+    pub fn exclusion_of(
+        &self,
+        facts: &RunFacts,
+        stack_stops: usize,
+        leaves: &[AdaptedLeaf],
+    ) -> Option<Exclusion> {
         if let Some(exclusion) = self.definition_exclusion() {
             return Some(exclusion);
         }
-        if execution.stack_stops() > 0 {
+        if stack_stops > 0 {
             return Some(Exclusion::StackStop);
         }
-        let leaves = execution.leaves();
-        let facts: &RunFacts = execution.facts();
-        if self.contradiction_on_a_leaf(execution) || !facts.contradicted_claims.is_empty() {
+        if self.contradiction_on_leaves(leaves) || !facts.contradicted_claims.is_empty() {
             return Some(Exclusion::ContradictedClaim);
         }
         if !facts.implementation_chosen_values.is_empty() {
@@ -1633,10 +1654,13 @@ impl DefinitionExclusions {
     /// list moves a baseline only toward a refusal, never out of one.
     #[must_use]
     pub fn contradiction_on_a_leaf(&self, execution: &AdaptedExecution) -> bool {
-        execution
-            .leaves()
-            .iter()
-            .any(|leaf| self.contradicts_a_claim(leaf))
+        self.contradiction_on_leaves(execution.leaves())
+    }
+
+    /// Whether one of `leaves` contradicts a trusted claim ([`Self::contradicts_a_claim`]).
+    #[must_use]
+    pub fn contradiction_on_leaves(&self, leaves: &[AdaptedLeaf]) -> bool {
+        leaves.iter().any(|leaf| self.contradicts_a_claim(leaf))
     }
 
     /// Whether `leaf` is an undefined step that falsifies a trusted claim: k-rust names a
