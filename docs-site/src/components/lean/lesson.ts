@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 
 import type { Source } from './data'
 
-export type Lang = 'k' | 'kore' | 'lean' | 'goal' | 'none'
+export type Lang = 'k' | 'krs' | 'kore' | 'lean' | 'goal' | 'none'
 
 export type Pane = {
   id: string

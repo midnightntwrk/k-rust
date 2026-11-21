@@ -8,6 +8,7 @@
 import raw from '../../generated/lean-lessons.json'
 import coreRaw from '../../generated/lean-core.json'
 import checksRaw from '../../generated/lean-checks.json'
+import peanoKrsRaw from '../../../lean-examples/peano/src/lib.rs?raw'
 
 /** A ground term, with symbols and sorts by their KORE names. */
 export type Ground =
@@ -108,6 +109,8 @@ export function textSource(file: string, text: string): Source {
 }
 
 export const peanoK = textSource('peano.k', lean.peanoK)
+/** The running example in KRS (lean-examples/peano), which `krs check` accepts and `krs run` runs. */
+export const peanoKrs = textSource('lean-examples/peano/src/lib.rs', peanoKrsRaw.replace(/\n$/, ''))
 export const peanoLines = lean.peanoK.split('\n').length
 
 export function koreAxiom(kind: 'rule' | 'equation', index: number): Source {

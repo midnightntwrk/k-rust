@@ -2,15 +2,17 @@
 
 // The overview: the running example and one run of it.
 
-import { lineOf, peanoK, span } from '../data'
+import { coreCommit, lineOf, peanoKrs, span } from '../data'
 import { type Lesson, note } from '../lesson'
 import { A, Arrow, Box, Label, Svg } from '../viz'
 
-const k = peanoK
+const k = peanoKrs
 
-const countDown = lineOf(k, 'rule <k> run(s(N))')
-const finish = lineOf(k, 'rule <k> run(z)')
-const predS = lineOf(k, 'rule pred(s(N))')
+const countDown = lineOf(k, 'k: [Run(S(n))],')
+const countDownTo = lineOf(k, 'k: [Run(Pred(S(n)))],')
+const finish = lineOf(k, 'k: [Run(Z())],')
+const predS = lineOf(k, 'pred_s:')
+const predFn = lineOf(k, 'pub fn Pred')
 
 // The scene "Numbers as terms": how 0, 1 and 2 are written.
 const numerals = [
@@ -75,50 +77,50 @@ const oneRun = (at: number) => {
 export const overview: Lesson = {
   id: 'overview',
   title: 'Overview: why a run is not enough',
-  against: 'cb071587',
+  against: coreCommit,
   scenes: [
     {
       id: 'o1',
       title: 'One definition, every lesson',
-      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'k' }],
+      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'krs' }],
       frames: [
-        { notes: [note('k', lineOf(k, 'module PEANO'), "As the common example for this guide, we use a specification of the natural numbers in the style of the [Peano axioms](https://mathworld.wolfram.com/PeanosAxioms.html), zero and successor, for its simplicity.")] },
-        { hl: { k: span(k, 'syntax Nat ::= "z"', '| s(Nat)') }, notes: [note('k', lineOf(k, 'syntax Nat ::= "z"'), "The datatype: numbers built from `z` (zero) and `s` (successor).")] },
+        { notes: [note('k', lineOf(k, '//! Peano numbers'), "As the common example for this guide, we use a specification of the natural numbers in the style of the [Peano axioms](https://mathworld.wolfram.com/PeanosAxioms.html), zero and successor, for its simplicity. It is written in KRS, a Rust-shaped language for definitions.")] },
+        { hl: { k: span(k, 'pub enum NatSyntax', 'S { n: Nat },') }, notes: [note('k', lineOf(k, 'pub enum NatSyntax'), "The datatype: numbers built from `z` (zero) and `s` (successor).")] },
       ],
     },
     {
       id: 'nums',
       title: 'Numbers as terms',
-      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'k' }],
+      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'krs' }],
       visual: numberRows,
       frames: [
-        { hl: { k: [lineOf(k, 'syntax Nat ::= "z"')] }, notes: [note('k', lineOf(k, 'syntax Nat ::= "z"'), "zero", '"z"')] },
-        { hl: { k: [lineOf(k, '| s(Nat)')] }, notes: [note('k', lineOf(k, '| s(Nat)'), "`s(n)` is one more than `n`", 's(Nat)')] },
-        { hl: { k: [lineOf(k, '| s(Nat)')] }, notes: [note('k', lineOf(k, '| s(Nat)'), "applied twice to `z`: 2", 's(Nat)')] },
+        { hl: { k: span(k, '#[k::syntax("z")]', 'Z(),') }, notes: [note('k', lineOf(k, '#[k::syntax("z")]'), "zero", '"z"')] },
+        { hl: { k: span(k, '#[k::syntax("s({n})")]', 'S { n: Nat },') }, notes: [note('k', lineOf(k, '#[k::syntax("s({n})")]'), "`s(n)` is one more than `n`", 's({n})')] },
+        { hl: { k: span(k, '#[k::syntax("s({n})")]', 'S { n: Nat },') }, notes: [note('k', lineOf(k, '#[k::syntax("s({n})")]'), "applied twice to `z`: 2", 's({n})')] },
       ],
     },
     {
       id: 'rules',
       title: 'A function and two rules',
-      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'k' }],
+      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'krs' }],
       frames: [
-        { hl: { k: span(k, 'syntax Nat ::= pred', 'rule pred(_)') }, notes: [note('k', lineOf(k, 'syntax Nat ::= pred'), "`pred` (predecessor) takes a `Nat` and returns its predecessor, also a `Nat`. It has two cases."), note('k', lineOf(k, 'rule pred(_)'), "applies when the first case does not (the base case)", 'owise')] },
-        { hl: { k: [...span(k, 'syntax State', '| done(Val)'), lineOf(k, 'configuration')] }, notes: [note('k', lineOf(k, 'syntax State'), "The machine's two states: `run(n)` while it counts down, `done(v)` when it has finished."), note('k', lineOf(k, 'configuration'), "The `k` cell is the instruction tape. In this definition it holds the whole machine state.")] },
-        { hl: { k: [lineOf(k, 'rule <k> run(s(N))'), lineOf(k, 'rule <k> run(z)')] }, notes: [note('k', lineOf(k, 'rule <k> run(s(N))'), "While there is an `s`, count down.", 'run(pred(s(N)))'), note('k', lineOf(k, 'rule <k> run(z)'), "At `z`, finish.", 'done(z)')] },
+        { hl: { k: span(k, '#[k::function', 'pred_other:') }, notes: [note('k', predFn, "`pred` (predecessor) takes a `Nat` and returns its predecessor, also a `Nat`. It has two cases."), note('k', lineOf(k, '#[k::equation(owise)]'), "applies when the first case does not (the base case)", 'owise')] },
+        { hl: { k: [...span(k, 'pub enum StateSyntax', 'Done { v: Val },'), lineOf(k, 'pub k: KSequence')] }, notes: [note('k', lineOf(k, 'pub enum StateSyntax'), "The machine's two states: `run(n)` while it counts down, `done(v)` when it has finished."), note('k', lineOf(k, 'pub k: KSequence'), "The `k` cell is the instruction tape. In this definition it holds the whole machine state.")] },
+        { hl: { k: [...span(k, 'count_down: {', '};'), ...span(k, 'finish: {', '};', countDown)] }, notes: [note('k', countDownTo, "While there is an `s`, count down.", 'Run(Pred(S(n)))'), note('k', lineOf(k, 'k: [Done(Z())],'), "At `z`, finish.", 'Done(Z())')] },
       ],
     },
     {
       id: 'run',
       title: 'One run',
-      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'k' }],
+      panes: [{ id: 'k', label: 'The running example', source: k, lang: 'krs' }],
       visual: oneRun,
       frames: [
-        { hl: { k: [lineOf(k, 'configuration')] }, notes: [note('k', lineOf(k, 'configuration'), "Start the machine on 2: the `k` cell holds `run(s(s(z)))`.", '$PGM:State')] },
-        { hl: { k: [countDown] }, notes: [note('k', countDown, "`run(s(s(z)))` matches, with `N` = `s(z)`", 'run(s(N))'), note('k', countDown, "and is rewritten to `run(pred(s(s(z))))`", 'run(pred(s(N)))')] },
-        { hl: { k: [predS] }, notes: [note('k', predS, "`pred(s(s(z)))` is `s(z)`"), note('k', lineOf(k, 'syntax Nat ::= pred'), "A function is evaluated within the step that wrote it, so this is still step 1.", 'function')] },
-        { hl: { k: [countDown] }, notes: [note('k', countDown, "`run(s(z))` matches, with `N` = `z`", 'run(s(N))')] },
+        { hl: { k: [lineOf(k, 'Self { k: k::k![pgm] }')] }, notes: [note('k', lineOf(k, 'Self { k: k::k![pgm] }'), "Start the machine on 2: the `k` cell holds `run(s(s(z)))`.", 'pgm')] },
+        { hl: { k: [countDown, countDownTo] }, notes: [note('k', countDown, "`run(s(s(z)))` matches, with `n` = `s(z)`", 'Run(S(n))'), note('k', countDownTo, "and is rewritten to `run(pred(s(s(z))))`", 'Run(Pred(S(n)))')] },
+        { hl: { k: [predS] }, notes: [note('k', predS, "`pred(s(s(z)))` is `s(z)`"), note('k', lineOf(k, '#[k::function'), "A function is evaluated within the step that wrote it, so this is still step 1.", 'k::function')] },
+        { hl: { k: [countDown] }, notes: [note('k', countDown, "`run(s(z))` matches, with `n` = `z`", 'Run(S(n))')] },
         { hl: { k: [predS] }, notes: [note('k', predS, "`pred(s(z))` is `z`")] },
-        { hl: { k: [finish] }, notes: [note('k', finish, "`run(z)` matches", 'run(z)')] },
+        { hl: { k: [finish] }, notes: [note('k', finish, "`run(z)` matches", 'Run(Z())')] },
         { say: 'This run establishes one fact: started on 2, the machine stops at `done(z)` after three steps.' },
         { say: 'How can we prove something holds for ==every== run?' },
       ],

@@ -79,7 +79,7 @@ export default defineConfig({
       ],
     },
     {
-      text: 'A K definition in Lean',
+      text: 'A definition in Lean',
       collapsed: false,
       items: [
         { text: 'Overview', link: '/lean' },

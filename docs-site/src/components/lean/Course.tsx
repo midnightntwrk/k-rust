@@ -47,10 +47,11 @@ export function Md({ text }: { text: string }): ReactNode {
   return out
 }
 
-// ---- a small highlighter: K and KORE have no grammar in the site's highlighter ---------------
+// ---- a small highlighter: K, KRS and KORE have no grammar in the site's highlighter ---------------
 
 const keywords: Partial<Record<Lang, ReadonlySet<string>>> = {
   k: new Set(['module', 'endmodule', 'syntax', 'rule', 'configuration', 'imports', 'requires', 'context', 'owise', 'function', 'symbol']),
+  krs: new Set(['pub', 'fn', 'enum', 'struct', 'impl', 'use', 'for', 'self', 'Self', 'let', 'match', 'where']),
   kore: new Set(['module', 'endmodule', 'sort', 'symbol', 'axiom', 'hooked-sort', 'hooked-symbol', 'import']),
   lean: new Set([
     'def', 'theorem', 'inductive', 'structure', 'where', 'abbrev', 'private', 'noncomputable', 'by', 'fun', 'match', 'with', 'if', 'then', 'else', 'let', 'have',
@@ -68,7 +69,7 @@ function tokens(line: string, lang: Lang, inBlock: boolean): { nodes: ReactNode[
     return { nodes: [line.slice(0, turn), <span key="t" className={styles.tkTurn}>{line.slice(turn)}</span>], inBlock: false }
   }
   const words = keywords[lang]!
-  const comment = lang === 'lean' ? '--' : lang === 'k' ? '//' : '\u0000'
+  const comment = lang === 'lean' ? '--' : lang === 'k' || lang === 'krs' ? '//' : '\u0000'
   let i = 0
   let plain = ''
   const flush = () => {
@@ -366,8 +367,8 @@ function Rail({ current, done }: { current: Lesson; done: Readonly<Record<string
           <path d="M8 6v12M8 12h9" fill="none" stroke="#EDB100" strokeWidth="2.2" strokeLinecap="round" />
         </svg>
         <div>
-          <strong>A K definition in Lean</strong>
-          <span>From a K rule to a checked proof</span>
+          <strong>A definition in Lean</strong>
+          <span>From a definition to a checked proof</span>
         </div>
       </Link>
       <ol className={styles.lessons}>
