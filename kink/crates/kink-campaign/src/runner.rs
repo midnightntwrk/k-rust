@@ -57,6 +57,9 @@
 //!   A mutant's run of a ground test whose initial configuration k-rust decided to have no value
 //!   (every leaf `Vacuous` at depth 0) computes no start, an end undefined after 0 steps,
 //!   and is compared as such an end is: the empty set in every state slot ([`no_start`]).
+//!   So is a mutant's run that an observation probe proved never to end (its one path returns to
+//!   an earlier state of itself at a settled leaf; `crate::observation`, "Cycles"): it has no
+//!   end at all, and every state slot compares the empty set ([`compared_run`]).
 //!   A baseline's such run stays a failed side: it computes no expected result.
 //! - Every compared end is data under both definitions (fz26 KINK-OVERLOAD-VALUE; kink-native
 //!   [`data_ends`]): a run's terminals are judged under its own definition and facts when the
@@ -523,13 +526,13 @@ pub struct RunNotes {
 pub struct Outcome {
     /// How far the request went ([`Extent`]).
     pub extent: Extent,
-    /// The request's own evidence, judged as any run of the side is ([`Runtime::judge_with`]):
+    /// The request's own evidence, judged as any run of the side is (`Runtime::judge_with`):
     /// its sides, ends, exclusions and observation, and on a pair's mutant evidence the ends
-    /// judged under the other definition ([`judge_across`]). Present only where the request went
+    /// judged under the other definition (`judge_across`). Present only where the request went
     /// on past the run's first decided difference (a mark), whose evidence the run's own is;
     /// `None` where the run's own evidence is the request's.
     pub evidence: Option<TestEvidence>,
-    /// The request's one-sided terminals ([`RunCache::one_sided`]) where `evidence` is present,
+    /// The request's one-sided terminals (`RunCache::one_sided`) where `evidence` is present,
     /// before the pair judged them.
     pub one_sided: Vec<ExecutionTerminal>,
     /// The end slots (every slot of the test but the observation slot) compared on the request's
@@ -537,7 +540,7 @@ pub struct Outcome {
     /// proven divergence compares the empty set of ends); empty where the request gave no sides
     /// to compare. Filled by the pairing.
     pub outcomes: Vec<OracleOutcome>,
-    /// Whether the request proved the mutant's run has no end ([`Comparison::cycle_proven`]),
+    /// Whether the request proved the mutant's run has no end (`Comparison::cycle_proven`),
     /// with sides, on a baseline that is no prefix program: its set of ends is empty. Filled by
     /// the pairing.
     pub diverged: bool,
@@ -4339,7 +4342,7 @@ fn run_tests(
             prefix,
             &one_sided,
             observed,
-            false,
+            diverged(&mutant, prefix),
         );
         complete_outcome(
             test,

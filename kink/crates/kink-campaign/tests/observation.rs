@@ -2889,3 +2889,156 @@ mod latch {
         });
     }
 }
+
+/// R2-1, cycle reading B: a mutant's request whose one path returns to an earlier state of itself
+/// at a settled leaf proves that the run never ends, so its set of ends is empty, and every state
+/// slot compares that empty set, in the run's own slots and in its outcome record. From 999999 the
+/// baseline ticks twice and halts (`done`, a clean ground end, no prefix program); idle's -1000
+/// becomes 1000000, so after its first tick the mutant idles forever (phase 7, then 7 again).
+mod no_end {
+    use super::*;
+    use kink_campaign::{Closure, Extent};
+
+    fn outcomes(run: &CampaignRun) -> &[OracleOutcome] {
+        match &run.mutants[0].plan.tests[0].run {
+            TestRun::Compared(outcomes) => outcomes,
+            other => panic!("not compared: {other:?}"),
+        }
+    }
+
+    fn idles(validator: &NativeValidator) -> CandidateGeneration<'_> {
+        replaced(validator.baseline(), IDLE, "-1000", "1000000")
+    }
+
+    /// The clock is silent after one element where the baseline's holds two and END: the
+    /// observation slot kills at the return, as before, and the whole-term slot, which v4 left
+    /// unknown, now distinguishes the empty set of ends from the baseline's `done`.
+    #[test]
+    fn a_return_is_the_empty_set_of_ends_in_the_runs_own_slots() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let tests = [test_from("t", 999_999, CrashPolicy::Reject)];
+            let campaign = campaign(&validator, &tests, DEPTH);
+            let killed = run(
+                &campaign,
+                &idles(&validator),
+                observe(vec![clock(Stutter::Collapse)], Vec::new()),
+            );
+            assert_eq!(killed.mutants[0].report.status, MutantStatus::Killed);
+            let verdict = verdict(&killed);
+            assert_eq!(verdict.position, position("clock", 1, false));
+            assert!(verdict.cycle.is_some());
+            assert_eq!(
+                outcomes(&killed),
+                [OracleOutcome::Distinguish, OracleOutcome::Distinguish]
+            );
+            let outcome = killed.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .unwrap();
+            assert_eq!(outcome.extent, Extent::Complete);
+            assert!(outcome.diverged);
+            assert_eq!(outcome.outcomes, [OracleOutcome::Distinguish]);
+            assert_eq!(outcome.channels[0].count, Some((1, Some(Closure::Cycle))));
+        });
+    }
+
+    /// Under an observer that gives no request an evaluator, the clock's filter is unknown at
+    /// every tick: both sides' clocks open at their first point, so the return finds no
+    /// difference on any channel, and the observation slot agrees up to the horizon 0. v4 left
+    /// the mutant `unknown` (its end slot undecided); the empty set of ends now distinguishes from
+    /// the baseline's end, and the mutant is killed by its end slot alone.
+    #[test]
+    fn a_cycling_mutant_with_no_channel_difference_is_killed_by_its_ends() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let tests = [test_from("t", 999_999, CrashPolicy::Reject)];
+            let campaign = campaign(&validator, &tests, DEPTH);
+            let options = with_functions(
+                observe(vec![clock(Stutter::Count)], Vec::new()),
+                serde_json::json!({"unloaded": {"filtered": true}}),
+                Unloaded {
+                    cells: Vec::new(),
+                    filtered: true,
+                },
+            );
+            let killed = run(&campaign, &idles(&validator), options);
+            let verdict = verdict(&killed);
+            assert_eq!(verdict.outcome, OracleOutcome::Agree, "{verdict:?}");
+            assert!(verdict.cycle.is_some(), "{verdict:?}");
+            assert_eq!(
+                outcomes(&killed),
+                [OracleOutcome::Distinguish, OracleOutcome::Agree]
+            );
+            assert_eq!(killed.mutants[0].report.status, MutantStatus::Killed);
+        });
+    }
+
+    /// The point class `idled`: `<phase>` before each idle, collapsed (1, then 7 for good).
+    fn idled() -> PointClass {
+        PointClass {
+            name: "idled".into(),
+            before: BTreeSet::from([IDLE.to_owned()]),
+            after: BTreeSet::new(),
+            cells: vec!["phase".into()],
+            stutter: Stutter::Collapse,
+        }
+    }
+
+    /// The baseline never idles, so `idled` differs at its first element, before the return.
+    /// Without a stop set the request ends there: the run is killed at `idled` 0 with its end
+    /// slot unknown. With the stop set `clock` the difference latches and the request goes on to
+    /// the return: the run's own slots are the cut request's (the return comes after the run's
+    /// first decided difference, so they read no end), and the record holds the divergence, its
+    /// end slot distinguishing, `clock` closed by the return after 1 element (a difference at the
+    /// request's own leaf) and `idled` after 2 (latched at mark 0).
+    #[test]
+    fn a_return_after_a_latch_is_in_the_record_only() {
+        on_a_big_stack(|| {
+            let validator = validator();
+            let tests = [test_from("t", 999_999, CrashPolicy::Reject)];
+            let campaign = campaign(&validator, &tests, DEPTH);
+            let generation = idles(&validator);
+            let options = observe(vec![clock(Stutter::Collapse), idled()], Vec::new());
+            let plain = run(&campaign, &generation, options);
+            assert_eq!(plain.mutants[0].report.status, MutantStatus::Killed);
+            assert_eq!(verdict(&plain).position, position("idled", 0, false));
+            assert_eq!(
+                outcomes(&plain),
+                [OracleOutcome::Unknown, OracleOutcome::Distinguish]
+            );
+            let narrow = run(
+                &campaign,
+                &generation,
+                RunOptions {
+                    observe: options.observe.with_test_stops("t", ["clock".to_owned()]),
+                    ..options
+                },
+            );
+            assert_eq!(narrow.mutants[0].plan, plain.mutants[0].plan);
+            assert_eq!(narrow.mutants[0].report, plain.mutants[0].report);
+            assert_eq!(
+                format!("{:?}", verdict(&narrow)),
+                format!("{:?}", verdict(&plain))
+            );
+            let outcome = narrow.mutants[0].evidence[0]
+                .notes
+                .outcome
+                .as_deref()
+                .unwrap();
+            assert_eq!(outcome.extent, Extent::Complete);
+            assert!(outcome.diverged, "{outcome:?}");
+            assert_eq!(outcome.outcomes, [OracleOutcome::Distinguish]);
+            let [clock, idled] = &outcome.channels[..] else {
+                panic!("two channels: {outcome:?}");
+            };
+            assert_eq!(clock.verdict.position, position("clock", 1, false));
+            assert_eq!(clock.difference.map(|at| at.mark), Some(None));
+            assert_eq!(clock.count, Some((1, Some(Closure::Cycle))));
+            assert_eq!(idled.verdict.position, position("idled", 0, false));
+            assert_eq!(idled.difference.map(|at| at.mark), Some(Some(0)));
+            assert_eq!(idled.count, Some((2, Some(Closure::Cycle))));
+        });
+    }
+}

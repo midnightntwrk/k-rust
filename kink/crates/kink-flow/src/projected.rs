@@ -746,6 +746,46 @@ mod tests {
         }
     }
 
+    /// R2-1, cycle reading B: a mutant whose run is proven never to end (kink-campaign's
+    /// `Outcome::diverged`) has the empty set of ends, complete, with no undefined step. No rule
+    /// defines the acceptance of a run with no end: the ends' summaries decide nothing
+    /// (`ends_acceptance_of` of none is `None`), the mutant's side is no acceptance, and an
+    /// `accepts` projection stays unknown against either answer of the baseline.
+    #[test]
+    fn a_run_with_no_end_has_no_acceptance() {
+        use crate::mutant_ends::{Across, MutantEnds};
+        use crate::outcomes::RunPolls;
+        assert_eq!(ends_acceptance_of(&[], "the mutant's run", "several"), None);
+        let none = MutantEnds {
+            program_id: "p".into(),
+            ends: Vec::new(),
+            stop_ends: Vec::new(),
+            one_sided_ends: Vec::new(),
+            undefined_steps: false,
+            complete: true,
+            across: Across::default(),
+            polls: RunPolls {
+                count: 10,
+                bound: 100,
+                cut: false,
+            },
+        };
+        let whole = ResultProjection {
+            state: kink_campaign::StateProjection::WholeTerm,
+            compared: None,
+            not_compared: Vec::new(),
+            unobservable: Vec::new(),
+        };
+        let mutant = || mutant_acceptance(&none, &whole, false, |_: &[Pattern]| Some(Vec::new()));
+        assert!(mutant().is_err());
+        for baseline in [Acceptance::Accepted, Acceptance::Rejected] {
+            assert!(matches!(
+                accepts_verdict(&baseline, mutant()),
+                Verdict::Unknown(_)
+            ));
+        }
+    }
+
     /// The cells re-judgement is asked only where the cells slot distinguished and nothing else
     /// the projection reads kills; an agreement of every slot is an agreement under every
     /// projection.

@@ -557,11 +557,19 @@ fn the_identity_is_an_object_of_its_components() {
     // v1 differs too. T8: v3 compares a run that splits by its channels' prefix sets where v2
     // opened every channel at the first branch, so one written under v2 differs as well.
     // v4 closes every channel of a mutant's run with no start by UNDEF at 0,
-    // so one written under v3 differs too.
+    // so one written under v3 differs too. v5 (R2-1) reads a settled return of a mutant's one
+    // path as the empty set of ends in every state slot, and latches a difference outside a
+    // test's stop set, so one written under v4 differs as well.
     assert_eq!(identity["observation"], kink_campaign::OBSERVATION_VERSION);
     assert_eq!(
         kink_campaign::OBSERVATION_VERSION,
-        "kink-campaign/observation/v4"
+        "kink-campaign/observation/v5"
+    );
+    let mut cycle_unknown = identity.clone();
+    cycle_unknown["observation"] = json!("kink-campaign/observation/v4");
+    assert_eq!(
+        identity_difference(&cycle_unknown).as_deref(),
+        Some("observation")
     );
     let mut opened_at_no_start = identity.clone();
     opened_at_no_start["observation"] = json!("kink-campaign/observation/v3");

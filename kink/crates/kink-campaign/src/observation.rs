@@ -145,7 +145,16 @@
 //! a diagnostic.
 //! - On a mutant, a channel closed by a cycle has no element at its length, ever: a baseline element
 //!   there, or the baseline's END or UNDEF there, is a decided difference, and the request ends at
-//!   the first one; otherwise nothing more can be learned and the path ends.
+//!   the first one; otherwise nothing more can be learned and the path ends. Where the run never
+//!   split and the return is its one leaf, settled, the return also proves that the run has no
+//!   end: every state up to it left one successor and no leaf, so every instance of the initial
+//!   state follows the path forever. The run's set of ends is then empty, and every state slot
+//!   compares that empty set, as it compares a run whose every path takes an undefined step
+//!   (`Comparison::diverged`, the runner's `compared_run`): against a baseline with ends it
+//!   distinguishes, against one whose ends are empty it agrees. The two empty sets are told apart
+//!   by the channels (a return closes a channel with no element, an undefined step with UNDEF),
+//!   not by the end slots, which observe final configurations, and neither run has one. A
+//!   prefix program's end slots compare nothing, so its mutants' returns decide nothing there.
 //! - On the baseline, the run goes on as without the probe, which heeds nothing more of it, so its
 //!   leaves, coverage and work are those of the run without a probe; its channels are recorded
 //!   closed by the cycle. A mutant element past one is a difference, a mutant END or UNDEF there
@@ -249,7 +258,7 @@
 //!
 //! A kill at a mark rests on what a kill at the leaf of the `Differs` request ending at the same
 //! point rests on: the mark's leaf is that leaf (k-rust builds it by the same code, halt aside,
-//! [`LeafFacts::of`] reads it alike), the run's facts of a step are those up to the point, and the
+//! `LeafFacts::of` reads it alike), the run's facts of a step are those up to the point, and the
 //! definition's facts are those known when the request ended (kink-native
 //! `MarkedExecution::facts_at`: the whole run's contradicted claims where it completed, which a
 //! claim found after the point then withdraws the kill by, and those seen up to the point where it
@@ -266,7 +275,7 @@
 //! depend on the set. What the request found past the mark (its ends, end slots and channels)
 //! goes only into the outcome record a reader judges narrower observations on
 //! ([`crate::Outcome`]): each channel judged alone, a latched channel on its own mark's facts
-//! ([`judge_channels`]).
+//! (`judge_channels`).
 //!
 //! # The slot
 //!
@@ -332,7 +341,13 @@ use k_rust::definition::configuration::CellMultiplicity;
 /// closes every channel by UNDEF at 0 and keeps nothing its probe read at its vacuous leaf
 /// ([`Comparison::without_start`]),
 /// where v3 left its channels open, the run's end undecided.
-pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v4";
+/// v5 (R2-1): a mutant's request whose one path returns to an earlier state at a settled leaf,
+/// with sides, on a baseline that is no prefix program, has the empty set of ends, which every
+/// state slot compares (`Comparison::diverged`, the runner's `compared_run`), so a cycling
+/// mutant v4 left `unknown` is killed against a baseline with ends; and a test's stop set
+/// ([`Observe::with_test_stops`]) makes its mutant's probe latch a difference outside the set at
+/// a mark and go on (module documentation, "Stop sets and latches"), the run judged at the mark.
+pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v5";
 
 /// The domain of a prefix's chain ([`ChannelSets`]).
 const CHAIN_DOMAIN: &str = "kink-campaign/observation/chain/v1";
@@ -3050,6 +3065,7 @@ impl<'a> ObservationProbe<'a> {
     /// difference given is the first, in the order without a set.
     fn close_silent(&mut self, state: &ProbeState<'_>) -> Option<(usize, usize)> {
         let latching = self.stops.is_some();
+        let by_sets = self.by_sets();
         let mut difference = None;
         for channel in 0..self.resolved.channels.len() {
             if matches!(self.resolved.channels[channel], Resolution::Log { .. })
@@ -3060,7 +3076,7 @@ impl<'a> ObservationProbe<'a> {
                     index,
                     at_end: false,
                     mark: None,
-                    by_sets: false,
+                    by_sets,
                 });
                 if !latching {
                     return Some((channel, index));
@@ -3088,7 +3104,7 @@ impl<'a> ObservationProbe<'a> {
                     index: length,
                     at_end: false,
                     mark: None,
-                    by_sets: false,
+                    by_sets,
                 });
                 difference.get_or_insert((channel, length));
             }
@@ -4194,11 +4210,11 @@ fn judge_sets(
     }
 }
 
-/// One channel of a mutant's request, judged alone ([`judge_channels`], [`crate::Outcome::channels`]).
+/// One channel of a mutant's request, judged alone (`judge_channels`, [`crate::Outcome::channels`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChannelOutcome {
     pub name: String,
-    /// The slot's verdict of this channel alone ([`judge_channels`]): `Distinguish` at its first
+    /// The slot's verdict of this channel alone (`judge_channels`): `Distinguish` at its first
     /// difference where that is decided, `Agree` (with its horizon where it rests on the
     /// baseline's prefix), or `Unknown` with why. Its `element` is not kept.
     pub verdict: ObservationVerdict,
