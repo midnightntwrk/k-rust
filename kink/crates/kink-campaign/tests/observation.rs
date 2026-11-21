@@ -2657,7 +2657,7 @@ mod latch {
             assert_eq!(complete.extent, Extent::Complete, "{complete:?}");
             let request = complete.evidence.as_ref().expect("the request latched");
             assert!(matches!(request.run, SideRun::Sides { .. }), "{request:?}");
-            assert!(!complete.withdrawn);
+            assert!(!complete.contradicted_later);
             assert_eq!(request.ends.len(), 3, "{request:?}");
 
             // left's item 1 becomes 3: its path's item is found at its finish, the second arrival

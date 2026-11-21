@@ -559,11 +559,19 @@ fn the_identity_is_an_object_of_its_components() {
     // v4 closes every channel of a mutant's run with no start by UNDEF at 0,
     // so one written under v3 differs too. v5 (R2-1) reads a settled return of a mutant's one
     // path as the empty set of ends in every state slot, and latches a difference outside a
-    // test's stop set, so one written under v4 differs as well.
+    // test's stop set, so one written under v4 differs as well. v6 (Foldiboy round 3) judges a
+    // mark on the facts known at its point and latches where a count passes the baseline's, so
+    // one written under v5 differs too.
     assert_eq!(identity["observation"], kink_campaign::OBSERVATION_VERSION);
     assert_eq!(
         kink_campaign::OBSERVATION_VERSION,
-        "kink-campaign/observation/v5"
+        "kink-campaign/observation/v6"
+    );
+    let mut withdrawing = identity.clone();
+    withdrawing["observation"] = json!("kink-campaign/observation/v5");
+    assert_eq!(
+        identity_difference(&withdrawing).as_deref(),
+        Some("observation")
     );
     let mut cycle_unknown = identity.clone();
     cycle_unknown["observation"] = json!("kink-campaign/observation/v4");

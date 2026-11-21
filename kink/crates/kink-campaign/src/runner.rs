@@ -518,9 +518,9 @@ pub struct RunNotes {
 /// of the ends through views, of acceptance, or a count of one channel) decides on.
 ///
 /// The run's own slots are judged at its first decided difference, since every difference
-/// decides them: their verdict, killer and reason are those of the request without a stop set
-/// ([`Observe::with_test_stops`]), but for the facts of the definition the most complete record
-/// knows ([`Self::withdrawn`]). A difference on a channel outside the set latches instead of
+/// decides them, on the facts known at that point: their verdict, killer and reason are those of
+/// the request without a stop set ([`Observe::with_test_stops`]), whatever the request found
+/// later (Foldiboy round 3, R3-3; [`Self::contradicted_later`]). A difference on a channel outside the set latches instead of
 /// ending the request (`crate::observation`, "Stop sets and latches"), and this record holds
 /// what the request found past it, to its paths' ends, a return, its bounds or its clock.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -548,14 +548,13 @@ pub struct Outcome {
     /// Each channel judged alone (`crate::observation::judge_channels`), with its count, how it
     /// closed and its first difference with its mark. Filled by the pairing.
     pub channels: Vec<ChannelOutcome>,
-    /// Whether the run's own kill was withdrawn by a fact of the definition found after its
-    /// first decided difference: judged on the facts known at that point (what the request
-    /// without a stop set, cut there, knows), the difference latched at the first mark would
-    /// kill, but the request went on, completed, and found a contradicted claim after the point,
-    /// so the kill's premise is false and the run's own slot, which reads this record, does not
-    /// kill. The most complete record decides: a reader that serves the run's own slots from a
-    /// cut record lists such a row as one the complete record withdraws. `false` everywhere else.
-    pub withdrawn: bool,
+    /// Whether a kill at a mark of the request, judged on the facts known at its point (Foldiboy
+    /// round 3, R3-3), rests on a premise a claim the request found contradicted after the point
+    /// denies: the request completed, and judged with the whole run's contradicted claims that
+    /// mark would not kill. A warning, read by no verdict: each judgement is decided on the facts
+    /// known at its own point, so that it does not depend on how far other judgements made the
+    /// request go (the claims are in [`Self::evidence`]'s notes). `false` everywhere else.
+    pub contradicted_later: bool,
 }
 
 /// One mutant's operator, written baseline sentences, plan, report and runs. A coupled
@@ -4591,12 +4590,11 @@ struct JudgedMark {
     /// What the observation slot reads of the mark ([`Comparison::marks`]).
     marked: Marked,
     /// The evidence of the request a `Differs` answer at the point ends, as the mark gives its
-    /// execution, judged as any run of the side is, with the facts the most complete record of
-    /// the request knows.
+    /// execution, judged as any run of the side is, on the facts known at the point.
     evidence: TestEvidence,
-    /// For the first mark: whether a kill at it, judged on the facts known at the point, is
-    /// withdrawn by a contradicted claim the completed request found after it ([`Outcome::withdrawn`]).
-    withdrawn: bool,
+    /// Whether the mark kills there and a contradicted claim the completed request found after
+    /// the point denies its premise ([`Outcome::contradicted_later`]).
+    contradicted_later: bool,
 }
 
 /// Stepped evidence retained from the primary run, its rule coverage when the side records
@@ -5845,15 +5843,16 @@ impl Runtime {
                 outcomes: Vec::new(),
                 diverged: false,
                 channels: Vec::new(),
-                withdrawn: false,
+                contradicted_later: false,
             }));
             return (request, terminals);
         }
+        let contradicted_later = marks.iter().any(|mark| mark.contradicted_later);
         let first = marks.swap_remove(0);
         // The run's first decided difference is its first mark: the request without a stop set
         // ends there, and the run is judged there, on that request's execution (the mark's)
-        // with the facts the most complete record knows (`crate::observation`, "Stop sets and
-        // latches"). What the request met past the point goes into the outcome record.
+        // with the facts known at the point (`crate::observation`, "Stop sets and latches").
+        // What the request met past the point goes into the outcome record.
         let mut own = first.evidence;
         own.notes.observation.clone_from(&request.notes.observation);
         // The census of the session's recording is the request's, whose leaves are not the
@@ -5869,24 +5868,25 @@ impl Runtime {
             outcomes: Vec::new(),
             diverged: false,
             channels: Vec::new(),
-            withdrawn: first.withdrawn,
+            contradicted_later,
         }));
         (own, Vec::new())
     }
 
     /// The judgement of each mark of `executed`, a mutant's request of `test` ([`Self::judge_with`]
     /// with `producing`): the execution of the request a `Differs` answer at the mark's point
-    /// ends (kink-native `AdaptedMark::execution_given`: that request's leaves as k-rust lists
-    /// them at the mark, with the facts the most complete record knows) judged by
+    /// ends (kink-native `AdaptedMark::execution`: that request's leaves as k-rust lists them at
+    /// the mark, with the facts known at the point, Foldiboy round 3, R3-3) judged by
     /// [`Self::judge_with`] itself, as that request's own execution would be: its bridging, its
     /// exclusions, its sides and the facts of the leaf its `Differs` answer makes. The run and a
     /// mark share one judgement.
     ///
     /// Each is a judgement of its own, so a request that failed or timed out after its marks keeps
-    /// them judged. For the first mark, where the request completed and found a contradicted
-    /// claim after the point, the kill at it is also judged on the claims known at the point, to
-    /// say whether that claim withdrew it ([`Outcome::withdrawn`]). Empty for every run that is no
-    /// mutant's compared run, and for one whose probe latched nothing.
+    /// them judged. For a mark that kills, where the request completed and found contradicted
+    /// claims the mark's facts do not hold, the mark is also judged with the whole run's claims
+    /// (`AdaptedMark::execution_given`), to report whether a later claim denies the kill's premise
+    /// ([`Outcome::contradicted_later`]); that judgement decides nothing. Empty for every run that
+    /// is no mutant's compared run, and for one whose probe latched nothing.
     fn judge_marks(
         &mut self,
         campaign: &Campaign<'_>,
@@ -5922,27 +5922,27 @@ impl Runtime {
         };
         let completed = matches!(&executed.execution, Ok(execution) if !execution.timed_out());
         let mut judged = Vec::with_capacity(executed.marks.len());
-        for (index, mark) in executed.marks.iter().enumerate() {
-            let (evidence, _) = self.judge_with(
-                campaign,
-                test,
-                &at(mark.execution_given(&executed.execution)),
-                producing,
-            );
+        for mark in &executed.marks {
+            let (evidence, _) =
+                self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
             let known = marked(&evidence);
             let later_claims = completed
                 && executed.execution.as_ref().is_ok_and(|execution| {
                     execution.facts().contradicted_claims != mark.facts.contradicted_claims
                 });
-            let withdrawn = index == 0 && later_claims && !known.kills() && {
-                let (at_point, _) =
-                    self.judge_with(campaign, test, &at(mark.execution.clone()), producing);
-                marked(&at_point).kills()
+            let contradicted_later = later_claims && known.kills() && {
+                let (given, _) = self.judge_with(
+                    campaign,
+                    test,
+                    &at(mark.execution_given(&executed.execution)),
+                    producing,
+                );
+                !marked(&given).kills()
             };
             judged.push(JudgedMark {
                 marked: known,
                 evidence,
-                withdrawn,
+                contradicted_later,
             });
         }
         judged

@@ -30,8 +30,8 @@ pub use identity::{
 pub use kink_native::execution::StopSide;
 pub use observation::{
     BaselineRecord, CYCLE_STATES, ChannelDifference, ChannelEnd, ChannelOutcome, ChannelRecord,
-    ChannelSets, ChannelValues, Closure, Comparison, Element, Evaluated, Extent, Horizon, Log,
-    OBSERVATION_VERSION, Observation, ObservationEvaluator, ObservationFunctions,
+    ChannelSets, ChannelValues, Closure, Comparison, CountPassed, Element, Evaluated, Extent,
+    Horizon, Log, OBSERVATION_VERSION, Observation, ObservationEvaluator, ObservationFunctions,
     ObservationVerdict, Observe, ObserveFunctions, Opened, Opening, Outside, PathRecord,
     PointClass, Position, PrefixChain, Stutter, ValueElement, ValuesEnd,
 };

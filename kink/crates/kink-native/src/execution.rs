@@ -885,8 +885,9 @@ pub struct AdaptedMark {
     /// ([`RunFacts`], recorded as the run was): the facts of a step met up to the point, and the
     /// contradicted claims the load and the run had observed by then, the definition's facts
     /// known at the point. Its `decider_smt_unknowns` are the undecided answers the solver gave
-    /// the question of the mark's own feasibility. A kill at the mark rests on these facts with
-    /// the claims a caller knows ([`MarkedExecution::facts_at`]).
+    /// the question of the mark's own feasibility. A kill at the mark rests on these facts, the
+    /// facts known at its point; the claims known when the request ended
+    /// ([`MarkedExecution::facts_at`]) tell a caller whether a later claim denies its premise.
     pub facts: RunFacts,
     /// k-rust's count of the stops for lack of native stack the run had met by the point.
     pub stack_stops: usize,
@@ -898,7 +899,8 @@ pub struct AdaptedMark {
     /// known at the point ([`Self::facts`], undecided answers those of its leaves' feasibility).
     /// It never timed out, holds no coverage, effects or state matches, and counts no work or
     /// polls: none is known at the point. A caller judges a kill at the mark on it as on that
-    /// request's execution ([`Self::execution_given`]).
+    /// request's execution; [`Self::execution_given`] is the same with the claims known when the
+    /// request ended.
     pub execution: AdaptedExecution,
 }
 
@@ -910,8 +912,8 @@ pub struct AdaptedMark {
 /// A mark is a fact of a prefix of one path of the run, so it holds whatever became of the
 /// request after its point: a request that failed after the latch (a refused stop condition, an
 /// infrastructure failure) or timed out still has its marks. Whether the request *completed*
-/// ([`Self::completed`]) says which facts of the definition a caller knows: those of the whole
-/// run where it did, those known at each mark's point where it did not
+/// ([`Self::completed`]) says which facts of the definition are known when it ended: those of
+/// the whole run where it did, those known at each mark's point where it did not
 /// ([`Self::facts_at`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MarkedExecution {
@@ -934,15 +936,15 @@ impl MarkedExecution {
         matches!(&self.execution, Ok(execution) if !execution.timed_out())
     }
 
-    /// The facts a kill at `mark`, one of [`Self::marks`], rests on: the mark's facts of a step,
-    /// and the contradicted claims known when the request ended.
+    /// The mark's facts of a step, with the contradicted claims known when the request ended.
     ///
     /// A contradicted claim is a fact of the definition: it bears on every step that may have
     /// used it, the mark's prefix included, whichever step revealed it. Where the request
     /// completed, the whole run is known, and the run's claims, which hold the mark's, are
-    /// read, so a claim found after the point withdraws a kill at the mark. Where it did not,
-    /// nothing past the failure is known, and the claims seen up to the point, the mark's own,
-    /// are what is known.
+    /// read. Where it did not, nothing past the failure is known, and the claims seen up to the
+    /// point, the mark's own, are what is known. A verdict decided at the mark reads the facts
+    /// known at its point ([`AdaptedMark::facts`]), so that it does not depend on how far the
+    /// request went; a caller reads these to report a later claim that denies its premise.
     #[must_use]
     pub fn facts_at(&self, mark: &AdaptedMark) -> RunFacts {
         mark.facts_given(&self.execution)
@@ -950,9 +952,9 @@ impl MarkedExecution {
 }
 
 impl AdaptedMark {
-    /// [`Self::execution`] with the facts a kill at this mark rests on where its request ended
-    /// with `execution` ([`Self::facts_given`]): the request's contradicted claims where it
-    /// completed, the claims seen up to the point otherwise.
+    /// [`Self::execution`] with the claims known where its request ended with `execution`
+    /// ([`Self::facts_given`]): the request's contradicted claims where it completed, the claims
+    /// seen up to the point otherwise.
     #[must_use]
     pub fn execution_given(
         &self,
@@ -967,7 +969,7 @@ impl AdaptedMark {
         at
     }
 
-    /// The facts a kill at this mark rests on, where the request that made it ended with
+    /// The mark's facts with the claims known where the request that made it ended with
     /// `execution` ([`MarkedExecution::facts_at`], which reads it of its own execution): for a
     /// caller that keeps the execution and the marks apart.
     #[must_use]
