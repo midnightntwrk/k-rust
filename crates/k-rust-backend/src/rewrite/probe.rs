@@ -234,6 +234,28 @@
 //! are real, are facts of the leaf the probe's answer makes, or of the mark a `Latch` answer
 //! makes ("Marks"), which the probe's caller reads.
 //!
+//! ## Cells no step reads
+//!
+//! A state's step can rest on less than the whole state. A cell no step of the definition reads
+//! (`unread_cells`) is a `List` cell that every rewrite rule holds as a variable, at the cell's
+//! content or at the cell or an ancestor, and puts back in place, at most with items written
+//! before or after it (`[..log, e]`), never testing it, naming it in a condition or handing it to
+//! a function, and at no node above which an equation is rooted. Its content only accumulates
+//! what the rules write there, and the step of a state is a function of the state with that
+//! content blanked (`unread_cells`, "Soundness"). The run compares states with the content of
+//! each such cell replaced by the empty list, except a cell the probe reads
+//! ([`Probe::read_cells`]): one a path the probe names, one inside it, or one holding it. A stop
+//! condition is asked of the whole configuration of a stop state and declares nothing it reads,
+//! so a run that asks one (it has a cut-point or terminal rule) blanks nothing. So a path that
+//! loops while it appends to a log no rule reads, a bus log for one, returns; with every other
+//! condition above, two states are one where their blanked configurations are the same ground
+//! term. A blanked comparison rebuilds the applications from the root to each blanked cell and
+//! shares every other subterm, whose stored hashes it reuses. The state the probe is told of and
+//! every leaf are the state itself, never blanked.
+//!
+//! The probe's answers at a point must rest on nothing a blanked cell holds, so a probe names
+//! every cell it reads at its points; by default it names none.
+//!
 //! The probe's progress ([`Probe::progress`]) stands for everything its later answers rest on
 //! besides the states it observes. It is read at each compared state, after the points of the step
 //! into it and before those of the step out of it, and the kept states are those reached since
@@ -246,6 +268,14 @@
 //! full is compared but not kept. So a return to a state reached past the room is not recognized,
 //! and no cycle is claimed for it. The room bounds the memory, and a state costs a lookup by its
 //! configuration's stored hash.
+//!
+//! The run keeps a table rather than one state renewed at power-of-two distances (Brent's
+//! algorithm), which would need no room but recognizes a return up to about three loop lengths
+//! after the loop is entered, where the table recognizes it at the first repetition of a state it
+//! keeps. On a loop that appends to an unread log (the measurement
+//! `unread_cells::tests::brent_against_the_table`) a state cost the table less than a
+//! microsecond more than Brent's comparison, a small part of a step's cost, and a full table a
+//! few MiB at most.
 //!
 //! The probe is told of a return at most once, isolated as at a point, with the state, the depth
 //! of the earlier equal state, and the rule whose step reached the state. Its answer is read as
@@ -263,12 +293,12 @@
 //! from a position on ([`ProbeState::list_len`], [`ProbeState::list_items`]), so a log is read
 //! by what was appended since the last read.
 
-use std::collections::BTreeSet;
+use std::{borrow::Cow, collections::BTreeSet};
 
 use k_rust_kore::kore::ast as kore;
 use rustc_hash::FxHashMap;
 
-use super::{ExecutionLeaf, HaltReason, PassedStop, StopSide};
+use super::{ExecutionLeaf, HaltReason, PassedStop, StopSide, unread_cells::UnreadCell};
 use crate::builtin::ChosenValue;
 use crate::path_facts::{ContradictedClaim, ShortCircuitReading, UnevaluatedHook};
 use crate::term::{Term, TermKind};
@@ -386,6 +416,18 @@ pub trait Probe {
     /// and the run does no work for it.
     fn cycle_states(&self) -> usize {
         0
+    }
+
+    /// The cells the probe reads at its points, each by its path of cell symbols from the
+    /// configuration's top cell down, as [`ProbeState::cell`] names it ([module
+    /// documentation](self), "Cycles"). The run recognizes a return up to the content of a cell no
+    /// step of the definition reads, and never blanks a cell the probe reads: one a path names, one
+    /// inside it, or one holding it. A probe that reads the whole configuration names the top
+    /// cell. Read once, when the run starts, and only of a probe that keeps states
+    /// ([`Self::cycle_states`]). The default names none: a probe that reads a cell at a point
+    /// names it, as its progress and history state what its answers rest on.
+    fn read_cells(&self) -> Vec<Vec<String>> {
+        Vec::new()
     }
 
     /// The probe's progress: a number that changes whenever anything its later answers and its
@@ -675,9 +717,12 @@ impl<'a> std::ops::Deref for ProbeCycle<'a> {
 pub(super) struct CycleWatch {
     /// The most states kept ([`Probe::cycle_states`]).
     room: usize,
+    /// The cells whose contents the comparison blanks: the definition's unread cells that neither
+    /// the probe nor a stop condition reads ([module documentation](self), "Cycles").
+    blanked: Vec<UnreadCell>,
     /// The probe's progress when the kept states were reached; `None` before the first state.
     progress: Option<u64>,
-    /// The kept states, by configuration.
+    /// The kept states, by configuration, each blanked cell's content blanked.
     kept: FxHashMap<Term, Vec<Kept>>,
     len: usize,
 }
@@ -715,10 +760,12 @@ pub(super) struct Watched<'s> {
 }
 
 impl CycleWatch {
-    /// A watch keeping at most `room` states, or `None` where `room` is 0.
-    pub(super) fn new(room: usize) -> Option<Self> {
+    /// A watch keeping at most `room` states and comparing them with the contents of `blanked`
+    /// blanked, or `None` where `room` is 0.
+    pub(super) fn new(room: usize, blanked: Vec<UnreadCell>) -> Option<Self> {
         (room > 0).then(|| Self {
             room,
+            blanked,
             progress: None,
             kept: FxHashMap::default(),
             len: 0,
@@ -736,15 +783,16 @@ impl CycleWatch {
             self.progress = Some(progress);
         }
         debug_assert!(state.term.attributes().variables.is_empty());
+        let key = self.key(state.term);
         if let Some(earlier) = self
             .kept
-            .get(state.term)
+            .get(&*key)
             .and_then(|kept| kept.iter().find(|kept| kept.alike(state)))
         {
             return Some(earlier.depth);
         }
         if self.len < self.room {
-            self.kept.entry(state.term.clone()).or_default().push(Kept {
+            self.kept.entry(key.into_owned()).or_default().push(Kept {
                 depth: state.depth,
                 stops: state.stops,
                 effects: state.effects.clone(),
@@ -753,6 +801,18 @@ impl CycleWatch {
             self.len += 1;
         }
         None
+    }
+
+    /// `term` as the watch compares it: each blanked cell's content blanked, which rebuilds only
+    /// the applications from the root to the cell; `term` itself where there is none.
+    fn key<'t>(&self, term: &'t Term) -> Cow<'t, Term> {
+        let mut key = Cow::Borrowed(term);
+        for cell in &self.blanked {
+            if let Some(blanked) = cell.blanked(&key) {
+                key = Cow::Owned(blanked);
+            }
+        }
+        key
     }
 }
 

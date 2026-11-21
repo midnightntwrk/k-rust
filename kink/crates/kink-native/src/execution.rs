@@ -1103,6 +1103,10 @@ impl Probe for Recording<'_> {
         self.probe.cycle_states()
     }
 
+    fn read_cells(&self) -> Vec<Vec<String>> {
+        self.probe.read_cells()
+    }
+
     fn progress(&self) -> u64 {
         self.probe.progress()
     }

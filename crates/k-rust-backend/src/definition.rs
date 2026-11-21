@@ -1363,6 +1363,9 @@ pub struct BackendDefinition {
     pub(crate) map_observations: OnceLock<BTreeMap<Sort, crate::observation::maps::Operations>>,
     pub(crate) list_observations: OnceLock<BTreeMap<Sort, crate::observation::lists::Operations>>,
     pub(crate) product_observations: OnceLock<crate::observation::products::Products>,
+    /// The cells whose content no step reads (`rewrite::unread_cells`); computed on first use by
+    /// [`Self::unread_cells`], from the theories, which are fixed from then on.
+    unread_cells: OnceLock<crate::rewrite::unread_cells::UnreadCells>,
     finite_sort_constructors: BTreeMap<Sort, FiniteConstructorDomain>,
     /// [`domain_kind_in`] of the sorts table at each builtin sort, in the order of
     /// `BuiltinSort::ALL`, computed once at load: [`Self::domain_kind`] answers from it for a
@@ -3160,6 +3163,7 @@ impl BackendDefinition {
             map_observations: OnceLock::new(),
             list_observations: OnceLock::new(),
             product_observations: OnceLock::new(),
+            unread_cells: OnceLock::new(),
             finite_sort_constructors: BTreeMap::new(),
             builtin_domain_kinds,
             kvar_sorts: OnceLock::new(),
@@ -3409,6 +3413,40 @@ impl BackendDefinition {
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
         copy
+    }
+
+    /// The cells of a configuration whose content no step of the definition reads
+    /// (`rewrite::unread_cells`), computed once, on first use.
+    pub(crate) fn unread_cells(&self) -> &crate::rewrite::unread_cells::UnreadCells {
+        self.unread_cells
+            .get_or_init(|| crate::rewrite::unread_cells::analyze(self))
+    }
+
+    /// The paths of cell symbols, from the configuration's top cell down, of the cells whose
+    /// content no step of the definition reads, as a probe names a cell
+    /// ([`crate::rewrite::ProbeState::cell`]): the cells a probe's return is recognized up to
+    /// where neither the probe nor a stop condition reads them ([`crate::rewrite::Probe`],
+    /// "Cycles").
+    pub fn unread_cell_paths(&self) -> Vec<Vec<String>> {
+        self.unread_cells()
+            .cells()
+            .iter()
+            .map(|cell| cell.path().map(str::to_owned).collect())
+            .collect()
+    }
+
+    /// The `List` collection of `sort`, where `sort` is a `List` collection sort.
+    pub(crate) fn list_collection(&self, sort: Sort) -> Option<Arc<ListDefinition>> {
+        let SortNode::Application { name, .. } = sort.node() else {
+            return None;
+        };
+        let Some(CollectionSort::List(names)) = &self.sorts.get(name)?.collection else {
+            return None;
+        };
+        match &self.symbols.get(&names.unit)?.attributes.collection {
+            Some(CollectionMetadata::List(list)) => Some(list.clone()),
+            _ => None,
+        }
     }
 
     /// Returns the equations for function applications.

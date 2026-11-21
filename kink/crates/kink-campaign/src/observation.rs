@@ -131,7 +131,12 @@
 //! every model, and a symbolic state is never compared, so an equality not decided in every model
 //! is never a return. The definition's step of a state is a function of the state, and the path
 //! left the earlier state by one successor at each state up to the later one, so it repeats those
-//! steps forever. The probe's progress ([`Probe::progress`]) only grows with what it keeps
+//! steps forever. The configurations are compared with the content of each cell no step of the
+//! definition reads blanked (a log the rules only append to, k-rust-backend
+//! `rewrite::unread_cells`), since the step is a function of the state without it, except the
+//! cells the declaration reads (`Resolved::cells`), which the probe names to k-rust
+//! ([`Probe::read_cells`]): a cell the probe reads is compared as it is. The probe's progress
+//! ([`Probe::progress`]) only grows with what it keeps
 //! (elements, items read, opened or reached channels, undecided elements, an answer), so an equal
 //! progress at both states says that no channel changed between them, and so none changes on any
 //! later pass: each point of a pass is asked in the probe state and of the observed state it was
@@ -3412,6 +3417,15 @@ impl Probe for ObservationProbe<'_> {
 
     fn cycle_states(&self) -> usize {
         self.resolved.cycle_states
+    }
+
+    /// Every cell the declaration reads (`Resolved::cells`): each point class's content cells,
+    /// each log's cell and the cells of the front end's functions. k-rust recognizes a return up
+    /// to the content of a cell no step of the definition reads only where the probe reads none
+    /// of it, so a log the probe reads at a point stays as it is (module documentation,
+    /// "Cycles").
+    fn read_cells(&self) -> Vec<Vec<String>> {
+        self.resolved.cells.clone()
     }
 
     /// The sum of what the probe keeps that its answers rest on, over its live paths (a return
