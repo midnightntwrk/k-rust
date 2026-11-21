@@ -7,7 +7,7 @@
 
 import { coreCommit, textSource } from '../data'
 import { type Lesson, note } from '../lesson'
-import { A, Arrow, Board, Box, Label, Svg } from '../viz'
+import { A, Arrow, Box, Label, Svg } from '../viz'
 
 // The scene "Two readings of one definition".
 const readings = (f: number) => (
@@ -157,18 +157,6 @@ const exact = (f: number) => (
   </Svg>
 )
 
-// The scene "What they do not say".
-const limits = [
-  { key: 'text', text: 'They are about c and the theory built from it. That c matches the KORE text is the job of the tie.' },
-  { key: 'exact', text: 'A step is possible in some model, not forced in every model.' },
-  { key: 'list', text: 'Completeness checks a list of results; it does not compute one, and says nothing of whether a run ends.' },
-  { key: 'hyp', text: 'Where c fails coreOK or FnHyp, the theorems say nothing about it.' },
-] as const
-
-const limitsBoard = (f: number) => (
-  <Board big cols={1} columns={[{ title: 'What they do not say', items: limits.map((l) => ({ key: l.key, text: l.text })) }]} lit={f >= 0 && f < limits.length ? [limits[f].key] : []} />
-)
-
 export const claims1: Lesson = {
   id: 'claims',
   title: 'What is claimed',
@@ -260,17 +248,6 @@ export const claims1: Lesson = {
         { say: 'That is to say, every step is possible with some model, and no model allows any other step (and you can pick a single model that works for all steps you care to allow) ([lesson 5](/lean/statements)).' },
       ],
     },
-    {
-      id: 'not',
-      title: 'What they do not say',
-      visual: limitsBoard,
-      frames: [
-        { say: 'The theorems are about `c` and the theory built from it. That `c` says what the KORE text says is the job of the [tie](/lean/tie).' },
-        { say: 'Exactness speaks of possible steps.' },
-        { say: 'Completeness starts from a correct list of results. Finding that list, and asking whether a run ends, are separate questions.' },
-        { say: 'Where a definition fails `coreOK` or `FnHyp`, the theorems are silent about it.' },
-      ],
-    },
   ],
   quiz: [
     {
@@ -281,7 +258,7 @@ export const claims1: Lesson = {
     },
     {
       q: 'A correct list of the results at `x` is empty. What does completeness give?',
-      options: ['x has no successor: it is stuck', 'the run from x never ends', 'nothing: the list must be computed first'],
+      options: ['x has no steps: it is either stuck or done', 'the run from x never ends', 'nothing: the list must be computed first'],
       answer: 0,
       why: 'Completeness says `x` has no successor outside the list. With an empty list, it has none.',
     },
