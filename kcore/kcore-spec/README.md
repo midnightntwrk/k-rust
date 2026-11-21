@@ -1,6 +1,7 @@
 # kcore-spec: the core of K's semantics (`KCore`), and KORE to applicative matching logic
 
-State: milestone 1, step M1.2 ([../milestone-1/README.md](../milestone-1/README.md)), 2026-11-05, for Sebastien's review.
+State (2026-11-21): at T_DONE (`6b3b8c916`) the review cone is frozen at `a9534f9ab` (`../core-manifest.toml`, `../core-cone.txt`); what KCore states is the manifest's layers, and what each K construct becomes is `test/constructs/K-coverage.md`.
+The next two paragraphs and the review documents below are milestone 1's (step M1.2, 2026-11-05; M1.3, 2026-11-06) and are history; the milestone-1 directory they cite is not in this tree.
 This package translates a KORE definition (read by [../kore-lean](../kore-lean)) into a theory of applicative matching logic over [../aml-port](../aml-port)'s `Pattern`, and builds Γ_D for `../milestone-1/kore/definition.kore`.
 M1.3 (2026-11-06) adds the specification: the fragment F0, the curated Γ_D with Γ_cons, the closure axiom, and the statements (soundness and completeness, step equivalence), reviewed in [STATEMENTS.md](STATEMENTS.md). F0 is a typed structure `F0Def` = (semantic core, KORE presentation, termination certificate) with a generator `emit` to kompile's KORE and an exact round-trip check (decision `Q-f0-shape`, STATEMENTS.md §1).
 
@@ -14,7 +15,8 @@ Review documents:
 
 ## Layout (P1.4, 2026-11-09: one core, `KCore`; P2.1: the generator)
 
-F0 and F1 were removed and F2 became `KCore` (../findings/P1.4-invariants-certificates-kcore.md). The specification is [KCORE-SPEC.md](KCORE-SPEC.md) with its audit [KCORE-AUDIT.md](KCORE-AUDIT.md); F1-SPEC.md, F1-AUDIT.md, STATEMENTS.md and the M1 documents above describe removed code and are history.
+F0 and F1 were removed and F2 became `KCore` (../findings/P1.4-invariants-certificates-kcore.md). The specification of 2026-11-09 is [KCORE-SPEC.md](KCORE-SPEC.md) with its audit [KCORE-AUDIT.md](KCORE-AUDIT.md) (history at T_DONE: its dated header says which sections still hold; the current statement of meaning is `../core-manifest.toml`'s layers and `test/constructs/K-coverage.md`); F1-SPEC.md, F1-AUDIT.md, STATEMENTS.md and the M1 documents above describe removed code and are history.
+The table is of 2026-11-09 with later additions: its labels frozen, reviewed, unreviewed and checked are the layers of that date, not the freeze of 2026-11-21, which is of the declarations listed in `../core-cone.txt`.
 
 | Path | Content |
 |---|---|
@@ -23,11 +25,11 @@ F0 and F1 were removed and F2 became `KCore` (../findings/P1.4-invariants-certif
 | `KcoreSpec/ReviewCone.lean` | `#review_cone`, the review-cone meta program |
 | `GammaD.lean` | `lake exe gammad [file] [--axioms i,j,…] [--raw i,j,…]` |
 | `KcoreSpec/Tables.lean`, `TablesChecked.lean` | a definition's derived tables as an argument of the checked decisions (A5, P2.1) |
-| `KcoreGen.lean`, `gen/` | the generator, `kcore gen definition.kore OUTDIR NAME [--tie]` (`lake build kcore`; `gen/gen.sh`): the package without the tie, its tie with `--tie`; it prints each sentence class's count and stops with the reader's refusals; and the generic build of a package (`gen/build.sh`) (P2.1) |
-| `examples/` | the example definitions' generated packages (`peano` with its tie; `prio`, `kink-imp`, `kimp`, `imp-sec`, `imp-sec-leaky`, `ph`, `kryp`, `vault`, `vault-leaky`, `colls-list`, `lazy`, `fprio`, `colls`, `ref-peano`, `ref-fprio`, `ref-kimp` with `--wf`), each with its user's modules (`User/`), and kimp's noninterference over several packages (`kimp-ni`); `examples/run.sh` regenerates and builds them (`--build-only`: builds them as committed) |
+| `KcoreGen.lean`, `gen/` | the generator, `kcore gen definition.kore OUTDIR NAME [FLAG]`, FLAG one of `--tie`, `--wf`, `--core` (with `--core`, also `--no-syntax`) (`lake build kcore`; `gen/gen.sh`): the package without the tie, its tie with `--tie`; with `--wf`, no tie but `wf defn` decided in the kernel and soundness and completeness from it; with `--core`, neither the tie nor `wf` but `coreOK` decided by its conjuncts, and `sound_hyp`, `complete_hyp` (`--no-syntax`: without the `Syntax` module); it prints each sentence class's count and stops with the reader's refusals; and the generic build of a package (`gen/build.sh`) (P2.1) |
+| `examples/` | the example definitions' generated packages (`peano` with its tie; `prio`, `kink-imp`, `kimp`, `imp-sec`, `imp-sec-leaky`, `ph`, `kryp`, `vault`, `vault-leaky`, `colls-list`, `lazy`, `fprio`, `colls`, `ref-peano`, `ref-fprio`, `ref-kimp` with `--wf`; `ref-kk`, kore.k's text, with `--core`), each with its user's modules (`User/`), and kimp's noninterference over several packages (`kimp-ni`); `examples/run.sh` regenerates and builds them (`--build-only`: builds them as committed) |
 | `test/Member.lean`, `test/member.sh`, `test/ni-kore.sh` | why each KORE text is or is not in KCore, and the registry hooks checked against the builtin texts; kimp's and its checker's KORE compiled |
 | `test/ReviewCone.lean`, `test/OpaqueAudit.lean`, `test/PrintNames.lean` | the review cones, the opaque-constant audit, the numbering printer |
-| `../findings/work/p14/tie/` | F1's tie of 34 definitions over KCore (`run.sh`) |
+| `../findings/work/p14/tie/` (not in this tree; history) | F1's tie of 34 definitions over KCore (`run.sh`) |
 
 ## Running
 
@@ -39,7 +41,7 @@ test/release.sh                     # the release run: integration, every exampl
 examples/run.sh                     # the example packages (generated), peano's tie, their users' modules
 test/member.sh                      # membership diagnostics and the registry hooks
 lake env lean test/ReviewCone.lean  # the review cones
-../findings/work/p14/tie/run.sh     # F1's 34 definitions tied over KCore
+# ../findings/work/p14/tie/run.sh   # F1's 34 definitions tied over KCore (history; not in this tree)
 ```
 
 ## Results of M1.2 (history; 2026-11-05, shared host, load average 50–98)

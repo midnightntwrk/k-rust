@@ -57,7 +57,7 @@ item = "ens"
 status = "covered"
 rules = ["ev-en", "ensure-holds", "ensure-fails", "inst-en", "try-holds"]
 cases = ["c50-fn-ensures", "c51-fn-ensures-owise"]
-note = "the field REVIEW-FA D1 decides (not yet in kcore-merge's Core.lean, whose Clause has vars, pats, req, rhs, prio); encoded in the right side as en(R, E); mutation ensures-as-requires, killed by c51"
+note = "the field REVIEW-FA D1 decides (Clause.ens, KcoreSpec/Core.lean); encoded in the right side as en(R, E); mutation ensures-as-requires, killed by c51"
 
 [[row]]
 type = "Clause"

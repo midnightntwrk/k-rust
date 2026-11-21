@@ -1,7 +1,8 @@
 # The translation of a KORE definition into applicative matching logic
 
-State: M1.2 output for review, 2026-11-05. Nothing here is decided until Sebastien reviews it.
-Code: `KcoreSpec/Signature.lean` (signature, sorted notations), `KcoreSpec/Translate.lean` (the translation and Γ_D); the rule ids below appear in both.
+State: M1.2 output for review, 2026-11-05.
+State at T_DONE (2026-11-21): `KoreAML.trAxiom` and `KoreAML.Theory.ofDefinition` (`KcoreSpec/Kore/Translate.lean`) are roots of the review cone frozen at `a9534f9ab` (`../core-cone.txt`), so the translation they compute is decided, by its code; this file is the M1.2 record of its rules, and the code cites its rule ids. The counts, the subject's numbers (the subject is peano, Γ_D of M1.2) and the checks attributed to `Checks.lean` (at T-in and in "What kompile emitted") are M1.2's: the present `KcoreSpec/Checks.lean` holds none of them. The rule table was not re-read rule by rule against the code at T_DONE.
+Code: `KcoreSpec/Kore/Signature.lean` (signature, sorted notations), `KcoreSpec/Kore/Translate.lean` (the translation, `Theory`; the subject's Γ_D is `ΓD` of `KcoreSpec/Kore/Subject.lean`); the rule ids below appear in both.
 The subject's Γ_D is in [GAMMA_D.txt](GAMMA_D.txt); [SAMPLE.md](SAMPLE.md) puts 15 axioms beside their KORE.
 
 Status of a rule: SOURCE (transcribed from the cited definition), CHOICE (not dictated by a source; alternatives listed), GAP (not translated).
@@ -23,7 +24,7 @@ Two backend documents are cited as evidence only, never as the reason for a rule
 ## Shape of Γ_D
 
 [Thesis] §7.2 translates a matching μ-logic (MmL) theory Γ into the AML theory `Γ^AML ∪ AML(Γ)`, and Prop. 7.2 states that this preserves and reflects semantic consequence.
-Γ_D has that shape (`Theory` in `Translate.lean`):
+Γ_D has that shape (`Theory` in `Kore/Translate.lean`):
 
 - `Γ^AML` (`ΓD.signature`, 141 axioms for the subject): the encoding's axioms, the G-rules below.
 - `AML(Γ)` (`ΓD.axioms`, 202 axioms): one translated axiom per KORE axiom, in text order (T-axiom).
@@ -100,7 +101,7 @@ Rules marked with an equation number transcribe [Thesis] §7.2, p. 163; rules ma
 | T-ceil | `\ceil{s,r}(φ)` | `ceil s' r' φ'`, printed `⌈φ'⌉[s',r']` | SOURCE: [Thesis] Def. 2.49 (2.98) (the MmL symbol `⌈_⌉^r_s`) and (7.14), with S-args. It is not AML's own `⌈_⌉` (G-def): the two agree on patterns contained in `⟦s'⟧` (inference from G-ceil-arity, G-ceil-def and propagation), and the thesis keeps both in Σ^AML. |
 | T-floor | `\floor{s,r}(φ)` | `¬[r'] ⌈¬[s'] φ'⌉[s',r']` | SOURCE: (2.100). Unused. |
 | T-equals | `\equals{s,r}(φ, ψ)` | `⌊φ' ↔[s'] ψ'⌋[s',r']`, printed `φ' =[s',r'] ψ'` | SOURCE: (2.101) |
-| T-in | `\in{s,r}(x:s, ψ)` | `⌈x ∧ ψ'⌉[s',r']`, printed `x ∈[s',r'] ψ'` | SOURCE: (2.102), stated for a variable `x`; all 80 `\in` of the subject have one (`Checks.lean`) |
+| T-in | `\in{s,r}(x:s, ψ)` | `⌈x ∧ ψ'⌉[s',r']`, printed `x ∈[s',r'] ψ'` | SOURCE: (2.102), stated for a variable `x`; all 80 `\in` of the subject have one (`Checks.lean` at M1.2; no longer checked there) |
 | T-in-nonvar | `\in{s,r}(φ, ψ)`, `φ` not a variable | `⌈φ' ∧ ψ'⌉[s',r']` | CHOICE: (2.102) defines membership of a variable only. Unused. |
 | T-next | `\next{s}(φ)` | `• AML2(φ)` | SOURCE: [FoSSaCS] p. 206; [AML-TR] §8. `•` is one unsorted symbol, as both write it (its sorts come from G-next-arity). Unused (only inside T-rewrites). |
 | T-rewrites | `\rewrites{s}(φ, ψ)` | `φ' →[s'] •ψ'` | SOURCE: [FoSSaCS] p. 206 ("A rewrite rule … is a pattern of the form ϕ → •ϕ′"); [AML-TR] §8 (Semantics) `ϕ_lhs → •ϕ_rhs`. See the note below. |
@@ -128,7 +129,7 @@ The sorted `→[S]` agrees with the papers' unsorted `→`: under the guard, `lh
 
 ## What kompile emitted for the declared attributes
 
-Read from the subject (`Checks.lean` and the attribute scan recorded here); none of these axioms comes from the translation.
+Read from the subject (`Checks.lean` at M1.2, which no longer holds these checks, and the attribute scan recorded here); none of these axioms comes from the translation.
 
 - `functional` / `total`: one `[functional]` axiom `∃Val:s. Val = σ(K0,…)` for each such symbol (55), except `kseq`, `dotk` (module KSEQ) and `append`.
 - `subsort`: one `[subsort]` axiom, functionality of `inj{A,B}` on `⟦A⟧`, per declared subsort (18). No inclusion `⟦A⟧ ⊆ ⟦B⟧` ([Thesis] (7.25)) and no injectivity of `inj`.
