@@ -561,7 +561,10 @@ theorem headsP_tr (ctx : Ctx) (okP : String × List P → Prop) (hst : SubstStab
   | .leftAssoc hd ss ps, hk, h, hh => by
     have hk0 := hk _ (List.mem_cons_self ..)
     have hrest : KHeadsOK ctx.vars okP (appHeadsOfList ps) := fun x hx => hk x (List.mem_cons_of_mem _ hx)
-    rw [tr, trSortApp_appListG] at hh
+    rw [tr] at hh
+    split at hh
+    · exact absurd hh List.not_mem_nil
+    rw [trSortApp_appListG] at hh
     cases ps with
     | nil =>
       rw [trLeftAssoc] at hh
@@ -577,7 +580,10 @@ theorem headsP_tr (ctx : Ctx) (okP : String × List P → Prop) (hst : SubstStab
     rw [appHeadsOf] at hk
     have hk0 := hk _ (List.mem_cons_self ..)
     have hrest : KHeadsOK ctx.vars okP (appHeadsOfList ps) := fun x hx => hk x (List.mem_cons_of_mem _ hx)
-    rw [tr, trSortApp_appListG] at hh
+    rw [tr] at hh
+    split at hh
+    · exact absurd hh List.not_mem_nil
+    rw [trSortApp_appListG] at hh
     exact headsP_trRightAssoc ctx okP hd.ident.name ss hk0 ps (headsP_trL ctx okP hst ps hrest) h hh
   termination_by structural p _ _ _ => p
 theorem headsP_trL (ctx : Ctx) (okP : String × List P → Prop) (hst : SubstStable okP) :
