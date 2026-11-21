@@ -40,26 +40,38 @@ const readings = (f: number) => (
   </Svg>
 )
 
-// The scene "What the theorems are for": what is proved once, and what is done for each definition.
-const split = [
-  { key: 'thm', col: 0, text: 'Soundness, completeness and exactness: the two readings agree.' },
-  { key: 'all', col: 0, text: 'For every definition c that meets two conditions, not for one language.' },
-  { key: 'read', col: 1, text: 'Read its KORE text into c, and tie c back to the text.' },
-  { key: 'cond', col: 1, text: 'Show that c meets the two conditions.' },
-] as const
-
-const splitLit: Record<number, readonly string[]> = { 1: ['thm', 'all'], 2: ['read', 'cond'], 3: ['thm', 'all', 'read', 'cond'] }
-
-const splitBoard = (f: number) => (
-  <Board
-    big
-    cols={2}
-    columns={[0, 1].map((col) => ({
-      title: col === 0 ? 'Proved once, in Lean' : 'Done for each definition',
-      items: split.filter((i) => i.col === col).map((i) => ({ key: i.key, text: i.text })),
-    }))}
-    lit={splitLit[f] ?? []}
-  />
+// The scene "What the theorems are for": on top, what is proved once for every definition; below,
+// the three things done for each definition, which together let the theorems apply to it.
+const split = (f: number) => (
+  <Svg viewBox="0 0 580 500" label="Proved once, in Lean, for every definition c: if coreOK c and FnHyp c, then Step c and Γ_c agree. Done for each definition: the reader produces c from the KORE text and Lean checks the tie; Lean computes coreOK c; FnHyp c needs a proof. Together they make the theorems apply to that c">
+    <rect x={10} y={10} width={560} height={150} rx={10} fill="none" stroke="var(--faint)" />
+    <Label x={26} y={34} text="Proved once, in Lean, for every definition c" weight={600} />
+    <Box x={290} y={86} text="Step c  ⟺  Γ_c" tone={f === 0 || f === 1 || f === 5 ? 'on' : 'plain'} />
+    <Label x={290} y={130} anchor="middle" text="if coreOK c and FnHyp c" tone={f === 1 ? 'var(--ink)' : 'var(--muted)'} weight={f === 1 ? 600 : 400} />
+    <A show={f >= 2}>
+      <rect x={10} y={200} width={560} height={290} rx={10} fill="none" stroke="var(--faint)" />
+      <Label x={26} y={224} text="Done for each definition" weight={600} />
+      <Box x={100} y={270} text="KORE text" w={120} tone={f === 2 ? 'on' : 'plain'} />
+      <Arrow x1={100} y1={286} x2={100} y2={334} label="reader" on={f === 2} />
+      <Box x={100} y={352} text="c" w={60} tone={f === 2 ? 'on' : 'plain'} />
+      <Label x={100} y={400} anchor="middle" text="the tie: Lean checks" size={11} tone="var(--muted)" />
+      <Label x={100} y={416} anchor="middle" text="c against the text" size={11} tone="var(--muted)" />
+    </A>
+    <A show={f >= 3}>
+      <Box x={290} y={352} text="coreOK c" tone={f === 3 ? 'on' : 'plain'} />
+      <Label x={290} y={400} anchor="middle" text="Lean computes it:" size={11} tone="var(--muted)" />
+      <Label x={290} y={416} anchor="middle" text="true or false" size={11} tone="var(--muted)" />
+    </A>
+    <A show={f >= 4}>
+      <Box x={480} y={352} text="FnHyp c" tone={f === 4 ? 'on' : 'plain'} />
+      <Label x={480} y={400} anchor="middle" text="about its functions:" size={11} tone="var(--muted)" />
+      <Label x={480} y={416} anchor="middle" text="needs a proof" size={11} tone="var(--muted)" />
+    </A>
+    <A show={f >= 5}>
+      <Arrow x1={290} y1={198} x2={290} y2={163} on />
+      <Label x={302} y={186} text="the theorems apply to this c" weight={600} />
+    </A>
+  </Svg>
 )
 
 // The scene "Soundness": a step from x to y, and, for a rule that leaves part of its result open,
@@ -110,22 +122,12 @@ const exact = (f: number) => (
   </Svg>
 )
 
-// The scene "What they assume".
-const assumptions = [
-  { key: 'core', text: 'coreOK: a check Lean computes on c. Sorts and shapes fit, names and numbering are consistent, overloads agree, and conditions hold that keep the theory satisfiable.' },
-  { key: 'fn', text: 'FnHyp: a statement about the functions of c. Every call has a result, which may be "undefined"; a function declared total has a value; cases that both apply give one answer. Two more conditions are read in lesson 5.' },
-] as const
-
-const assumptionsBoard = (f: number) => (
-  <Board big cols={1} columns={[{ title: 'Two conditions on c', items: assumptions.map((a) => ({ key: a.key, text: a.text })) }]} lit={f >= 1 && f <= assumptions.length ? [assumptions[f - 1].key] : []} />
-)
-
 // The scene "What they do not say".
 const limits = [
   { key: 'text', text: 'They are about c and the theory built from it. That c matches the KORE text is the job of the tie.' },
   { key: 'exact', text: 'A step is possible in some model, not forced in every model.' },
   { key: 'list', text: 'Completeness checks a list of results; it does not compute one, and says nothing of whether a run ends.' },
-  { key: 'hyp', text: 'Where c fails the two conditions, the theorems say nothing about it.' },
+  { key: 'hyp', text: 'Where c fails coreOK or FnHyp, the theorems say nothing about it.' },
 ] as const
 
 const limitsBoard = (f: number) => (
@@ -156,13 +158,15 @@ export const claims1: Lesson = {
     },
     {
       id: 'why',
-      title: 'What the theorems are for',
-      visual: splitBoard,
+      title: 'What is proved once, and what for each definition',
+      visual: split,
       frames: [
-        { say: 'Why prove that the readings agree? A KORE text is, by definition, a theory: its meaning is what its axioms say. Tools that run a definition use the other reading: they apply its rules, one step at a time. The theorems show that, for `c`, the two readings agree step by step.' },
-        { say: 'They are proved once, in Lean, for every definition `c` that meets two conditions. They are not about one language, and not about matching logic in general: they are about `Step` and Γ_c, for any `c`.' },
-        { say: 'What is left for each definition: read its KORE text into `c`, tie `c` back to the text, and show that `c` meets the two conditions.' },
-        { say: 'Then the three theorems hold for that definition, with no further proof. The rest of this lesson reads the theorems one by one, then the two conditions.' },
+        { say: 'Why prove that the two readings agree? A KORE text means what its axioms say, while tools that run a definition apply its rules, one step at a time. The theorems show that, for `c`, the two give the same answer.' },
+        { say: 'They are proved once, in Lean, for every definition `c`, whatever language it describes. Each has the same form: ==if== `c` meets two conditions, `coreOK` and `FnHyp`, then the two readings agree.' },
+        { say: 'The rest is done for each definition. First, a reader produces `c` from its KORE text, and the tie compares `c` with the text. Lean checks that comparison for each text.' },
+        { say: 'Second, the condition `coreOK`. Lean computes it on `c` and gets true or false. It checks that sorts and shapes fit, names and numbering are consistent, overloads agree, and that conditions hold which keep the theory satisfiable.' },
+        { say: 'Third, the condition `FnHyp`, about the functions of `c`: every call has a result (possibly "undefined"), a function declared total has a value, and cases that both apply agree. Lean does not compute it: each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
+        { say: 'With these three done, the theorems hold for that definition, with no further proof. The rest of this lesson reads the three theorems one by one.' },
       ],
     },
     {
@@ -197,16 +201,6 @@ export const claims1: Lesson = {
       ],
     },
     {
-      id: 'hyp',
-      title: 'What they assume',
-      visual: assumptionsBoard,
-      frames: [
-        { say: 'The three theorems hold for every definition `c` that meets two conditions.' },
-        { say: 'The first, `coreOK`, Lean checks by computing it on `c`.' },
-        { say: 'The second, `FnHyp`, is a statement about the functions of `c`, which Lean does not compute. [Lesson 5](/lean/statements) reads both in full.' },
-      ],
-    },
-    {
       id: 'not',
       title: 'What they do not say',
       visual: limitsBoard,
@@ -214,7 +208,7 @@ export const claims1: Lesson = {
         { say: 'The theorems are about `c` and the theory built from it. That `c` says what the KORE text says is the job of the [tie](/lean/tie).' },
         { say: 'Exactness speaks of possible steps.' },
         { say: 'Completeness starts from a correct list of results. Finding that list, and asking whether a run ends, are separate questions.' },
-        { say: 'Where a definition does not meet the two conditions, the theorems are silent about it.' },
+        { say: 'Where a definition fails `coreOK` or `FnHyp`, the theorems are silent about it.' },
       ],
     },
   ],
