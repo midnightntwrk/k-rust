@@ -38,14 +38,13 @@ Usage (from kcore-spec):
       fixture printing `CondDecided open` that no entry's `owed_state` keys; and on an entry none
       of whose states is proved where no state ends `; no fixture of this shape has it proved:
       REASON` (rows-header.toml: why no fixture of the entry's shape has the fact proved) and the
-      entry has none of `second_fixture`, `second_fixture_none`, `second_fixture_owed`, or where a
-      state so ends beside
+      entry has neither `second_fixture` nor `second_fixture_none`, or where a state so ends beside
       a proved state. Then DONE-0 C2's second-fixture clause over every entry whose group (below)
       is open or false, whatever its owed facts are (an owed_state state, a form (r) table's
       owed_refuted, a match_refuted table): exit 1 (--report or not) on such an entry with none
-      of `second_fixture`, `second_fixture_none`, `second_fixture_owed` and that ending, or with
-      more than one; on any of the three fields on an entry with no owed fact or of group proved;
-      on a `second_fixture_none` or `second_fixture_owed` that is not a non-empty text; and on a
+      of `second_fixture`, `second_fixture_none` and that ending, or with
+      more than one; on either field on an entry with no owed fact or of group proved;
+      on a `second_fixture_none` that is not a non-empty text; and on a
       `second_fixture` that is not a table of exactly `fixture`,
       `theorem`, `file`, `shape` (rows-header.toml), whose fixture is no directory of the fixtures
       with an account.txt or is one the entry's open or false owed facts are of, whose file is not
@@ -58,10 +57,12 @@ Usage (from kcore-spec):
       refuted state, a form (r) table's owed_refuted and a match_refuted table are false states),
       and the same groups of the entries of status supported, whose group proved is C2's headline
       count (the part of it with an owed fact) and whose groups open and false are counted apart,
-      then how many of the entries of group open or false name a second fixture, how many say
-      that none exists and why, and, named, those whose clause is owed and unmet
-      (`second_fixture_owed`: the shape admits the fact and no fixture of the directory has it
-      proved), which do not fail the check: the record is the clause's state
+      then how many of the entries of group open or false name a second fixture and how many say
+      that none exists and why (no third form: an entry recording the clause as owed fails)
+      Then the `reader_tests` fields (rows-header.toml), on any table: exit 1 on one that is not a
+      non-empty list of names, on a name declared neither in a file of the entry's `tie` nor in
+      test/N.lean for N a part of the name, on such a file that test/integration.sh does not build,
+      and on a name that is among the entry's tie_theorems too; one line with the count.
       Then, where an entry carries `match_refuted` (rows-header.toml), one line naming those entries
       and their fixtures (an owed MatchIndependent refuted on a text whose reading has a model)
       Then the entries without a status: exit 1 (--report or not) on one that NO_STATUS does not pin
@@ -1232,6 +1233,55 @@ def print_no_status(t):
     return 1 if bad else 0
 
 
+def reader_tests(t):
+    """[(where, name, failure or None)] for every name of a `reader_tests` field of any table of rows.toml
+    (rows-header.toml): the field is a list of full names, each declared in a file of the entry's `tie`
+    or, where none declares it, in test/N.lean for N a part of the name (KCore.InertSemPairs.E8.sem_eq:
+    test/InertSemPairs.lean), a file test/integration.sh builds; no name is also among the entry's
+    tie_theorems (a reader test is no evidence of the status)."""
+    out = []
+
+    def walk(node, where):
+        if isinstance(node, dict):
+            if "reader_tests" in node:
+                yield where, node
+            for k, v in node.items():
+                yield from walk(v, f"{where} {k}" if where else k)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                yield from walk(v, f"{where}[{i}]")
+
+    for where, e in walk(t, ""):
+        rt = e["reader_tests"]
+        if not (isinstance(rt, list) and rt and all(isinstance(n, str) and n for n in rt)):
+            out.append((where, None, "`reader_tests` is not a non-empty list of names")); continue
+        ts = e.get("tie")
+        ts = [f for f in (ts if isinstance(ts, list) else [ts] if ts else []) if isinstance(f, str)]
+        for n in rt:
+            if n in (e.get("tie_theorems") or []):
+                out.append((where, n, f"{n} is among tie_theorems too (a reader test is no evidence)")); continue
+            fs = [f for f in ts if n in (file_decls(f) or ())]
+            fs = fs or [f for f in (f"test/{part}.lean" for part in n.split(".")[:-1]) if n in (file_decls(f) or ())]
+            if not fs:
+                out.append((where, n, f"{n} is declared in no file of `tie` and in no test/N.lean of its name"))
+            else:
+                bad = tie_file_ok(fs[0])
+                out.append((where, n, f"{n}: {bad}" if bad else None))
+    return out
+
+
+def print_reader_tests(t):
+    """The names of the `reader_tests` fields, each declared; returns the exit code."""
+    rs = reader_tests(t)
+    bad = [r for r in rs if r[2]]
+    print(f"reader-tests: {sum(1 for r in rs if r[1])} names on {len({r[0] for r in rs})} entries, each declared in a"
+          f" file of the entry's `tie` or in the test file of its name, which test/integration.sh builds, and none"
+          f" among tie_theorems; {len(bad)} failing")
+    for where, _, why in bad:
+        print(f"    {where}: FAILS: {why}")
+    return 1 if bad else 0
+
+
 def print_match_refuted(t):
     """The entries recording an owed MatchIndependent refuted on a text with a model, on a line of
     their own (nothing where none does); they stay on the c2-evidence line. A match_refuted fact is
@@ -1914,6 +1964,7 @@ def main(argv):
     rc = print_owed_state(t, fx) or rc
     print_match_refuted(t)
     rc = print_no_status(t) or rc
+    rc = print_reader_tests(t) or rc
     return rc
 
 
@@ -2291,7 +2342,7 @@ def owed_state(t, fx):
 
 # DONE-0 C2's second-fixture clause (rows-header.toml): an entry none of whose fixtures has its owed fact
 # proved names a fixture of the same shape where the fact is proved, or says that none exists and why.
-SF_KEYS = ("second_fixture", "second_fixture_none", "second_fixture_owed")
+SF_KEYS = ("second_fixture", "second_fixture_none")
 SF_FIELDS = ("fixture", "theorem", "file", "shape")
 # the head of a statement proving an owed fact (a clause's MatchIndependent, a function's ClausesAgree, a
 # condition's CondDecided, or the whole of FnHyp or OpenDecided that holds it)
@@ -2334,9 +2385,9 @@ def second_fixture_items(fx, d, e):
 
 def second_fixture(t, fx):
     """[(where, form, failure or None)] over the entries of group open or false and those carrying a
-    field of the clause: form "fixture" (second_fixture), "none" (second_fixture_none), "owed"
-    (second_fixture_owed), "ending" (an owed_state state ending NONE_PROVED) or None (none given). An entry with owed_state and no form
-    is owed_state's failure, not repeated here."""
+    field of the clause: form "fixture" (second_fixture), "none" (second_fixture_none), "ending"
+    (an owed_state state ending NONE_PROVED) or None (none given). An entry with owed_state and no
+    form is owed_state's failure, not repeated here."""
     import coverage
     out = []
     for _, _, where, e, _ in entries(t):
@@ -2350,7 +2401,7 @@ def second_fixture(t, fx):
                             + ("with no owed fact" if mark is None else "of group proved")))
             continue
         forms = given + (["ending"] if ending else [])
-        form = {"second_fixture": "fixture", "second_fixture_none": "none", "second_fixture_owed": "owed",
+        form = {"second_fixture": "fixture", "second_fixture_none": "none",
                 "ending": "ending"}.get(forms[0]) if forms else None
         if len(forms) > 1:
             out.append((where, form, f"more than one of {', '.join(SF_KEYS)} and an owed_state state ending"
@@ -2361,10 +2412,10 @@ def second_fixture(t, fx):
                 out.append((where, None, f"group {mark}: the entry names no second fixture where its owed fact is"
                             f" proved and does not say that none exists ({' or '.join(SF_KEYS)})"))
             continue
-        if form in ("none", "owed"):
-            k = "second_fixture_" + form
-            v = e[k]
-            out.append((where, form, None if isinstance(v, str) and v.strip() else f"{k} is not a non-empty text"))
+        if form == "none":
+            v = e["second_fixture_none"]
+            out.append((where, form, None if isinstance(v, str) and v.strip()
+                        else "second_fixture_none is not a non-empty text"))
         elif form == "fixture":
             why = second_fixture_items(fx, e["second_fixture"], e)
             out.append((where, form, "; ".join(why) if why else None))
@@ -2402,11 +2453,10 @@ def print_owed_state(t, fx):
     print(f"second-fixture: {sum(1 for _, m in marks if m in ('open', 'false'))} entries of group open or false"
           f" (DONE-0 C2): {forms['fixture']} name a second fixture of the same shape where the owed fact is proved"
           f" (second_fixture), {forms['none'] + forms['ending']} say that none exists and why (second_fixture_none"
-          f" {forms['none']}, an owed_state state ending {forms['ending']}), {forms['owed']} owe it, unmet (the shape"
-          f" admits the fact and no fixture has it proved: second_fixture_owed); {len(sbad)} failing")
+          f" {forms['none']}, an owed_state state ending {forms['ending']}); {len(sbad)} failing")
     for where, f, why in sf:
-        if why or f == "owed":
-            print(f"    {where}: " + (f"FAILS: {why}" if why else "owed, unmet (second_fixture_owed)"))
+        if why:
+            print(f"    {where}: FAILS: {why}")
     return 1 if bad or sbad else 0
 
 
@@ -3226,10 +3276,8 @@ def self_test():
             ({"A": sfm(second_fixture_none="the shape's instances differ at every argument")}, []),
             ({"A": sfm()}, ["names no second fixture"]),
             ({"A": sfm(second_fixture_none="")}, ["not a non-empty text"]),
-            ({"A": sfm(second_fixture_owed="no fixture of the directory is such a text")}, []),
-            ({"A": sfm(second_fixture_owed=" ")}, ["second_fixture_owed is not a non-empty text"]),
-            ({"A": sfm(second_fixture_owed="r", second_fixture_none="r")}, ["more than one"]),
-            ({"A": {"status": "supported", "second_fixture_owed": "r"}}, ["with no owed fact"]),
+            # the clause recorded as owed is no form of it: such an entry names no second fixture
+            ({"A": sfm(second_fixture_owed="no fixture of the directory is such a text")}, ["names no second fixture"]),
             ({"A": sfm(second_fixture=mx, second_fixture_none="r")}, ["more than one"]),
             ({"A": a(owed_state={"ow": f"refuted: {f5} ({tie})" + np}, second_fixture_none="r")}, ["more than one"]),
             ({"A": a(owed_state={"ow": f"refuted: {f5} ({tie})"}, second_fixture_none="r")}, []),
@@ -3266,11 +3314,28 @@ def self_test():
             h, b_ = no_status({"E4": rows}, nsp)
             if (len(h), len(b_)) != (nh, nb):
                 bad.append(f"no_status case {i}: held {len(h)}, failing {b_}, expected {nh} held and {nb} failing")
+        # reader_tests: each name declared in a file of `tie` or in the test file of its name, built by
+        # integration.sh, and none among tie_theorems
+        isp, sa_ = "test/InertSemPairs.lean", "KCore.InertSemPairs.StrictAlias.sem_eq"
+        rtcases = [  # (entry, the failure expected, named by a substring, or None)
+            ({"tie": [isp], "reader_tests": [sa_]}, None),
+            ({"reader_tests": [sa_]}, None),
+            ({"cases": [{"case": "c", "reader_tests": [sa_]}]}, None),
+            ({"tie": [isp], "reader_tests": ["KCore.InertSemPairs.StrictAlias.no_such"]}, "is declared in no file"),
+            ({"reader_tests": ["KCore.NoSuchFile.x"]}, "is declared in no file"),
+            ({"tie": [isp], "tie_theorems": [sa_], "reader_tests": [sa_]}, "is among tie_theorems too"),
+            ({"reader_tests": sa_}, "is not a non-empty list of names"),
+            ({"reader_tests": []}, "is not a non-empty list of names"),
+        ]
+        for i, (e, want) in enumerate(rtcases):
+            got = [why for _, _, why in reader_tests({"E2": {"A": {"status": "supported", **e}}}) if why]
+            if (want is None and got) or (want is not None and (len(got) != 1 or want not in got[0])):
+                bad.append(f"reader_tests case {i}: failures {got}, expected {want!r}")
         for b in bad:
             print(f"rest self-test: FAILS: {b}")
         print(f"rest self-test: {len(cases)} entries, {len(ncases)} nested in a hook: row, the core predicate and"
               f" {len(ocases)} owed_state tables, {len(sfcases)} second_fixture cases, {len(mrcases) + 2}"
-              f" match_refuted cases, 4 no-status cases,"
+              f" match_refuted cases, 4 no-status cases, {len(rtcases)} reader_tests cases,"
               f" {len(bad)} failing")
         return 1 if bad else 0
     finally:

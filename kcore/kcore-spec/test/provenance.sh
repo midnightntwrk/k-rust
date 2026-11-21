@@ -139,11 +139,15 @@
 #   entails at one interpretation, at a parsed `defn.sem` with no H or at one named H such as
 #   HookParams.none, is never a row's evidence: its for-every-H form goes in `derived` or
 #   `tie_theorems`, and a statement at one H showing that an owed fact or sentence fails there, which
-#   is no expectation, goes in `reader_tests`; rows-header.toml, tie_theorems). A statement applying
-#   none of them (an account, a decision on the text, `Consistent`, an owed fact's hypothesis at one
-#   named H, such as the witness H the class parameter lemma asks for) is not read for H. The names
-#   read are counted on a line of their own, with those declared in no file of `tie` (or twice),
-#   which are rest.py check's.
+#   is no expectation, goes in `reader_tests`; rows-header.toml, tie_theorems). So is a statement
+#   applying paramVal, hookRes or hookResWith (a value the interpretation gives: at one H it is a
+#   reader test), and one applying FnHyp, OpenDecided, CondDecided, MatchIndependent, ClausesAgree
+#   or SoundC (an owed fact, or soundness) at a parsed definition with no H or negated at one
+#   interpretation; an owed fact stated, not negated, at one named H (HookParams.none, a `def` of
+#   the file of type HookParams: the witness H the class parameter lemma asks for) is not read for
+#   H. A statement applying none of these (an account, a decision on the text, `Consistent`, a
+#   hypothesis on H the file defines) is not read for H. The names read are counted on a line of
+#   their own, with those declared in no file of `tie` (or twice), which are rest.py check's.
 # Prints the entries by form and kind (the counts C7 asks for: forms (b), (r) and "through the
 # reading" counted apart), the fixtures of the form (r) entries (a text without a model, one without a
 # model with the reading's families, or a sentence against the reading: the table's `fixture`, else
@@ -176,6 +180,10 @@ TP_KEY = "tie_premise"
 TT_KEY = "tie_theorems"
 TT_UNREAD = "tie_theorems unread"
 JUDGEMENTS = ("Step", "Eval", "EvalTerm", "Holds", "StepBy", "famEx", "Γ", "Γc")
+# a value the interpretation gives, and an owed fact or soundness: heads of `tie_theorems` read for H too
+TT_VALUES = ("paramVal", "hookRes", "hookResWith")
+TT_OWED = ("FnHyp", "OpenDecided", "CondDecided", "MatchIndependent", "ClausesAgree", "SoundC")
+TT_WIDE = "tie_theorems values and owed facts"
 HP = r"(?:KCore\.)?HookParams"
 SEMT = r"(?:KCore\.)?Semantics"
 SEM_READERS = ("Γ", "Γc", "Γstep", "Γcl", "Eval", "EvalTerm", "Step", "Holds", "hookRes", "sortOf", "sortsOf",
@@ -359,7 +367,7 @@ def entries(node, where):
 
 def check(rows, base):
     t = tomllib.load(open(rows, "rb"))
-    cache, fixed, bad, counts, nomodel = {}, {}, [], {}, []
+    cache, fixed, named, bad, counts, nomodel = {}, {}, {}, [], {}, []
     MR_SEEN.clear()
     hookrows = {f"E6 {k}" for k, v in (t.get("E6") or {}).items()
                 if k.startswith("hook:") and isinstance(v, dict) and v.get("status") == "supported"}
@@ -763,23 +771,37 @@ def check(rows, base):
             if "AtNone" in fl or any("AtNone" in p for p in ns):
                 bad.append(f"{at} is in a file or namespace named AtNone: never a row's evidence"); continue
             js = [j for j in JUDGEMENTS if reads(j, stmt)]
-            if not js:
+            vs = [j for j in TT_VALUES if reads(j, stmt)]
+            ow = [j for j in TT_OWED if reads(j, stmt)]
+            if not (js or vs or ow):
                 continue
-            counts[TT_KEY] = counts.get(TT_KEY, 0) + 1
-            if path not in fixed:
-                fixed[path] = re.findall(r"^[ \t]*(?:noncomputable\s+)?(?:abbrev|def)\s+(\S+)\s*:\s*" + SEMT + r"\b",
-                                         strip_comments(open(path, encoding="utf-8").read()), re.M)
-            if every_h(stmt, var, fixed[path], svar) is None:
+            counts[TT_KEY if js else TT_WIDE] = counts.get(TT_KEY if js else TT_WIDE, 0) + 1
+            if path not in fixed or path not in named:
+                src = strip_comments(open(path, encoding="utf-8").read())
+                fixed[path] = re.findall(r"^[ \t]*(?:noncomputable\s+)?(?:abbrev|def)\s+(\S+)\s*:\s*" + SEMT + r"\b", src, re.M)
+                named[path] = re.findall(r"^[ \t]*(?:noncomputable\s+)?(?:abbrev|def)\s+(\S+)\s*:\s*" + HP + r"\b", src, re.M)
+            if every_h(stmt, var, fixed[path], svar) is not None:
+                continue
+            if js:
                 bad.append(f"{at}: its statement applies {', '.join(js)} and is not for every H (no name of type"
                            " HookParams it uses; not over every Semantics): a statement at one interpretation is"
                            " never a row's evidence")
+            elif vs:
+                bad.append(f"{at}: its statement applies {', '.join(vs)} and is not for every H: a value at one"
+                           " interpretation is never a row's evidence (reader_tests)")
+            elif "¬" in stmt or not (reads("HookParams", stmt) or any(mentions(h, stmt) for h in named[path])):
+                # an owed fact stated, not negated, at one named H (the witness H of the class parameter
+                # lemma) is not read for H; at a parsed definition with no H, or negated, it is
+                bad.append(f"{at}: its statement applies {', '.join(ow)} and is not for every H (at a parsed"
+                           " definition with no H, or negated at one interpretation): its for-every-H form is the"
+                           " row's evidence, and a failure at one interpretation goes in reader_tests")
     return counts, bad, nomodel
 
 
 def report(rows, base):
     counts, bad, nomodel = check(rows, base)
     tp = counts.pop(TP_KEY, 0)
-    tt, tu = counts.pop(TT_KEY, 0), counts.pop(TT_UNREAD, 0)
+    tt, tu, tw = counts.pop(TT_KEY, 0), counts.pop(TT_UNREAD, 0), counts.pop(TT_WIDE, 0)
     total = sum(counts.values())
     print(f"provenance: {total} derivations named" + (": " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) if total else ""))
     if MR_SEEN:
@@ -794,6 +816,8 @@ def report(rows, base):
         print(f"provenance: {tp} tie_premise table{'s' if tp > 1 else ''} (a sentence tied under a premise no sentence of the text is shown to state)")
     print(f"provenance: {tt} tie_theorems name{'s' if tt != 1 else ''} whose statement applies one of {', '.join(JUDGEMENTS)}"
           " (each for every H, in no AtNone file or namespace)"
+          + f", {tw} more one of {', '.join(TT_VALUES + TT_OWED)} (each for every H, or an owed fact stated, not"
+            " negated, at one named H)"
           + (f"; {tu} declared in no file of the entry's `tie`, or more than once, not read (rest.py check's)" if tu else ""))
     for b in bad[:40]:
         print(f"  {b}")
@@ -892,6 +916,15 @@ theorem hypAtNamed : ¬ OvlFnHyp57 HookParams.none ∧ Consistent (cH HookParams
 theorem stepAtSem : Step defn.sem x y := sorry
 theorem evalQual : KCore.Eval c e v := sorry
 theorem accountAtC : cFix.coreOK = true := sorry
+def Hwit : HookParams := default
+theorem fnAtC : FnHyp cFix := sorry
+theorem fnH (H : HookParams) : FnHyp (cH H) ∧ OpenDecided (cH H) := sorry
+theorem fnAtWit : FnHyp (cH Hwit) ∧ Consistent (cH Hwit) := sorry
+theorem owedFalseAtC : ¬ cl.CondDecided cFix := sorry
+theorem owedFalseAtNamed : ¬ FnHyp (cH HookParams.none) := sorry
+theorem notSoundAtC : ¬ SoundC cFix := sorry
+theorem valAtNamed : (cFix.withHooks Hwit).paramVal f vs = some v ∧
+    hookResWith tbl (cFix.withHooks Hwit) f vs = some none := sorry
 section SV
 variable {c : Semantics} (hr : c.rules = [])
 theorem stepSecVar (x y : Config c) : Step c x y ↔ Step c x y := sorry
@@ -1141,6 +1174,19 @@ end KCore.ProvT
          {"cases": [{"case": "n", "status": "supported", "derived": [good], **tt("gammaAtNone")}]}),
         (sa("stepSecVar"), None),
         (sa("afterMutual"), None),
+        # a value the interpretation gives (paramVal, hookRes, hookResWith) and an owed fact or SoundC: for
+        # every H, read; an owed fact stated, not negated, at one named H (the witness H), not read for H;
+        # at a parsed definition with no H, negated at one interpretation, or a value at one H, refused
+        (good, None, tt("fnH", "fnAtWit", "keyCovered", "refuted", "notFn")),
+        (good, "tie_theorems KCore.ProvT.fnAtC: its statement applies FnHyp and is not for every H", tt("fnAtC")),
+        (good, "tie_theorems KCore.ProvT.owedFalseAtC: its statement applies CondDecided and is not for every H",
+         tt("good", "owedFalseAtC")),
+        (good, "tie_theorems KCore.ProvT.owedFalseAtNamed: its statement applies FnHyp and is not for every H",
+         tt("owedFalseAtNamed")),
+        (good, "tie_theorems KCore.ProvT.notSoundAtC: its statement applies SoundC and is not for every H",
+         tt("notSoundAtC")),
+        (good, "tie_theorems KCore.ProvT.valAtNamed: its statement applies paramVal, hookResWith and is not for every H:"
+               " a value at one interpretation", tt("valAtNamed")),
     ]
     # a table's `fixture` (fixtures of test/constructs/fixtures, read by name; the text by its Source in S.kore)
     sk = os.path.relpath(os.path.join(d, "S.kore"), K)

@@ -129,6 +129,7 @@ pair c3-simp-cool-req / c3-simp-kres-req (differs_from): text +1 -1, Semantics +
     E2 COOL(cool)@simplification
     C3 cool x requires, case 'a simplification, f(f(X)) => f(X) requires X >Int 0 [simplification, cool]'
 pair c3-simp-ens / c3-simp-prio (differs_from): text +1 -1, Semantics +0 -0: modifier
+    C3 simplification x ensures
 pair c3-simp-ens-true / c3-simp-prio (differs_from): text +1 -1, Semantics +0 -0: modifier
     C3 simplification x ensures
 pair c3-simp-prio / c3-eq-only-prio (differs_from): text +1 -0, Semantics +0 -0: modifier
@@ -474,7 +475,7 @@ pair e8-warnings / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
 pair e8-warnings-to-errors / e8-ref (same_as): text +0 -0, Semantics +0 -0: no difference
     E8 --warnings-to-errors
 pair kk-concrete-rule / e2-concrete-rule (same_as): text +0 -0, Semantics +0 -0: no difference
-modifier set: 102 entries; 1 differing fixtures that no entry names
+modifier set: 102 entries; 0 differing fixtures that no entry names
   E2 OVERLOAD(overload)@frontend
   E2 SYMBOL_OVERLOAD(symbol-overload)@any
   C3 anywhere rule x constructor
@@ -577,7 +578,6 @@ modifier set: 102 entries; 1 differing fixtures that no entry names
   E8 --kore-backend-steps
   E8 --main-module
   E8 --md-selector
-  (fixture c3-simp-ens: no entry)
 text difference with no Semantics difference: 32
   c3-ctor-unit / c3-ctor-law-base: C3 unit x constructor production [inert]
   c3-eq-concrete / c3-eq-plain: E2 CONCRETE(concrete)@equation [inert]; E2 CONCRETE(concrete)@equation [inert]
@@ -597,7 +597,7 @@ text difference with no Semantics difference: 32
   c3-rule-owise-prio200 / c3-rule-owise-prio200-base: C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom" [supported]
   c3-simp-comm / c3-simp-comm-base: C3 simplification comm x symbol comm [inert]
   c3-simp-cool-req / c3-simp-kres-req: E2 COOL(cool)@simplification [inert]; C3 cool x requires, case 'a simplification, f(f(X)) => f(X) requires X >Int 0 [simplification, cool]' [inert]
-  c3-simp-ens / c3-simp-prio: no entry
+  c3-simp-ens / c3-simp-prio: C3 simplification x ensures [inert]
   c3-simp-ens-true / c3-simp-prio: C3 simplification x ensures [inert]
   c3-simp-prio / c3-eq-only-prio: C3 simplification x priority [inert]
   c3-simp-req / c3-simp-prio: E5 convertRule:axiom#1, case 'B41 simplification' [inert]; C3 simplification x requires [inert]
@@ -623,4 +623,4 @@ text difference with no Semantics difference: 32
     E8 --disable-ceil-simplification-rules [supported]
     E5 translateSymbol:hooked-#1 [parameter]
     E8 --hook-namespaces [parameter]
-entries whose fixture has no companion (not computable here): 1196; pairs not computable: 0
+entries whose fixture has no companion (not computable here): 1210; pairs not computable: 0

@@ -6,8 +6,13 @@
 # pairs DONE-0 C3 names, which are never independent and each have a fixture; checked by
 # test/constructs/modifiers.py check, which also checks the sentences of its `cases`.
 # modifiers.py run computes which fixtures differ from their companions (same_as, differs_from) in
-# the user module's sentences or in a field of Fn, Clause or Rule (`kcore sem-fields`), and prints
-# each text difference with no Semantics difference.
+# the user module's sentences or in a field of Fn, Clause or Rule, or a law of Definition.laws
+# (`kcore sem-fields`), and prints each text difference with no Semantics difference; its output is
+# the committed test/constructs/modifiers.txt, which modifiers.py run --check compares
+# (test/constructs.sh). DONE-0 C3 asks that such an entry be inert with a reason, or a finding: an
+# entry listed there that is neither inert nor erased is a finding, recorded in the entry (its
+# reason, note or fixture_note says where the text difference lies and why no line of sem-fields
+# differs); the record does not make it inert and no script checks it.
 #
 # A row: status, evidence, and optionally note, kimp, kore; a row of E1, E2, E3, E7, E8 also
 # fixture and either sentence or no_sentence, and optionally fixture_note.
@@ -245,9 +250,14 @@
 #             (`defn.sem`, with no H) or at one named H (HookParams.none, a `def` of the file), is
 #             never in tie_theorems: its for-every-H form is, or is a `derived` table's theorem; one
 #             at one H showing that an owed fact or a sentence fails there, which is no expectation,
-#             is named in `reader_tests`. A statement applying none of those heads (an account, a
-#             decision on the text, Consistent, an owed fact's hypothesis at one named H such as the
-#             witness H of the class parameter lemma, owed-sentence rule item 3) is not read for H.
+#             is named in `reader_tests`. The same holds of a value the interpretation gives (a
+#             statement applying paramVal, hookRes or hookResWith) and of an owed fact or soundness
+#             (FnHyp, OpenDecided, CondDecided, MatchIndependent, ClausesAgree, SoundC) stated at a
+#             parsed definition with no H or negated at one interpretation: the for-every-H form is
+#             the evidence, the statement at one interpretation a reader test. An owed fact stated,
+#             not negated, at one named H (the witness H of the class parameter lemma, owed-sentence
+#             rule item 1) is not read for H; nor is a statement applying none of these heads (an
+#             account, a decision on the text, Consistent, a hypothesis on H the file defines).
 #   node_sentence  on a supported E4 or E5 row or `cases` entry whose node is a sentence kore.txt
 #             leaves out (a builtin file's sentence, whose Source is K's): a substring of the first
 #             line of that sentence in the fixture's kompiled definition (the text kompile.txt's
@@ -383,7 +393,12 @@
 #             a test of the reader on the entry (a pair's sem_eq: the reader builds one semantics from
 #             both texts), or a statement at one interpretation (one named H) showing that an owed fact
 #             or a sentence of the text fails there (owed-sentence rule items 3 and 4: such an H shows
-#             the sentence is a hypothesis on H, not an expectation of the row; tie_theorems above).
+#             the sentence is a hypothesis on H, not an expectation of the row; tie_theorems above),
+#             or a value the interpretation gives there (a guard's companion, the values a law is
+#             read at). test/constructs/rest.py check reads the field: a non-empty list of full
+#             names, each declared in a file of the entry's `tie` or, where none declares it, in
+#             test/N.lean for N a part of the name, a file test/integration.sh builds, and none
+#             among the entry's tie_theorems.
 #   removed   on a row whose option removes sentences of a reference text: per sentence (its index,
 #             counted from 1 over the reference text's axioms as AxiomDecl.index counts them, of a
 #             sentence of its user module), its tie class and direction there, the theorem and its
@@ -475,7 +490,7 @@
 # test/constructs/rest.py check): an entry none of whose fixtures has its owed fact proved, its group
 # open or false (owed_state above: an open or refuted state, a form (r) table's owed_refuted, a
 # match_refuted table), names a second fixture of the same shape where the fact is proved, or says that
-# none exists and why; exactly one of the three fields below, or an owed_state state ending "; no
+# none exists and why; exactly one of the two fields below, or an owed_state state ending "; no
 # fixture of this shape has it proved: REASON", which stands for second_fixture_none:
 #   second_fixture  a table { fixture, theorem, file, shape }:
 #               fixture  a directory of test/constructs/fixtures with an account.txt, none of the
@@ -494,15 +509,11 @@
 #   second_fixture_none  a text: why no fixture of the entry's shape can have the fact proved, from
 #             the semantics of the construct and the text, not from a run (every text of the shape
 #             holds the sentences that refute it, or gives two results at one argument list).
-#   second_fixture_owed  a text: the shape admits the fact and no fixture of the directory has it
-#             proved, why the entry's own fixture fails it (a property of its text, not of the shape),
-#             and the fixture or theorem that would be the second fixture. The clause is then owed and
-#             unmet for the entry (DONE-0 C2, amended 2026-11-21): the record is its state, not its
-#             discharge; rest.py prints the entry as owed, and K-coverage.md as "owed, unmet".
-#   rest.py check fails on an entry of group open or false with none of the three fields and no such
-#   ending (but an entry with owed_state, which owed_state's check fails), on one with more than one,
-#   and on any of the three on an entry with no owed fact or of group proved. K-coverage.md lists the
-#   entries of group open or false with what each names, counted by kind.
+#   rest.py check fails on an entry of group open or false with neither field and no such ending
+#   (but an entry with owed_state, which owed_state's check fails), on one with more than one, and on
+#   either on an entry with no owed fact or of group proved. No field records the clause as owed and
+#   unmet: an entry of group open or false names its second fixture or says why none exists.
+#   K-coverage.md lists the entries of group open or false with what each names, counted by kind.
 # The rule for a sentence of the text that the reader does not put in Γ (decision owed-sentence,
 # findings/work/review-no-fable-window.md section 15 items 1 to 5; DONE-0 C2, C6, C8, C14):
 #   1. it is owed: entailed by Γ (the inert lemma classes, C14 direction entailed or at values; for a

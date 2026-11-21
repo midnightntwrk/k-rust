@@ -16,6 +16,9 @@
 # keys (Parse.AttrKeyE2) are the names of E2's rows that reach KORE, and Parse.attrVerdict at each
 # row is the row's status (DONE-0 C4 part 2). Then
 # test/constructs/modifiers.py check: the pair table [C3] (DONE-0 C3). Then
+# test/constructs/modifiers.py run --check: the modifier computation over every same_as /
+# differs_from pair (the texts from kfix.py's cache, `kcore sem-fields`, no kompile) equals the
+# committed test/constructs/modifiers.txt. Then
 # test/constructs/kklink.py: every Kore-in-K entry id a row or a fixture names (kk) is an entry of
 # krs/semantics/kore, and every row's kk_sha is that entry's present ruling hash (a row whose hash
 # is not current is reported stale, not failed). Then
