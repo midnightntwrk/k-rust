@@ -15,13 +15,21 @@ import '@fontsource/ibm-plex-mono/500.css'
 import '@fontsource/ibm-plex-mono/600.css'
 
 import { type CSSProperties, Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'vocs'
+import { Link as WakuLink } from 'waku'
 
 import type { Source } from './data'
 import { course } from './lessons'
 import { spoken, subs } from './sub'
 import { type Ask, type Frame, type Lang, type Lesson, type Note, type Pane, type Scene, sourceAt } from './lesson'
 import styles from './Course.module.css'
+
+// The `vocs` entry re-exports every vocs component, among them Cards (which imports the whole
+// lucide, simple-icons and vscode-icons sets) and Sandbox (Sandpack, CodeMirror, sucrase); a client
+// component that imports from it loads all of them in the browser under the dev server, which does
+// not tree-shake. Every link here is an absolute site path, which waku's Link serves directly.
+function Link(props: { to: string; className?: string; children: ReactNode; 'aria-current'?: 'page' }): ReactNode {
+  return <WakuLink {...props} to={props.to as never} unstable_prefetchOnEnter />
+}
 
 // ---- narration markup ------------------------------------------------------------------------
 
