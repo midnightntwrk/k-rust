@@ -1,0 +1,7 @@
+# Hand-written KORE: the kompiled text of fixture c3-owise-simp (K 7.1.337, sha256
+# 61319cf114ffc7900713a4a480e676c9db5467b8461c17c0d625e0e93663989b), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute added: simplification{}("") last on the user's [owise] equation of f (f(_) => 0), so
+# that f keeps another clause (f(X) => X requires X >Int 0). Read before as inert simplification beside a
+# function f of one clause (parse: ok): owise and simplification select two readings of the sentence.
+# Expected: refused attrOutsideE2 (owise: ...), Parse.simpAttrFault? (findings/work/decision-c4-attr-classes.md section 6).
+kore = "test/constructs/fixtures/hw-simp-owise-clause/hw-simp-owise-clause.kore"

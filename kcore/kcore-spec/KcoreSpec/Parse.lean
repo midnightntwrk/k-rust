@@ -214,7 +214,9 @@ inductive RefusalReason where
   | lawAxiom
   /-- A sort declaration with an attribute that is neither its place, `hasDomainValues`, `token`
   (a token sort), nor `label` (a name, which says nothing of the sort's values): an attribute whose
-  meaning for the sort the reader does not read (`sortAttrOK`). The detail names it. -/
+  meaning for the sort the reader does not read (`sortAttrOK`); or a hooked sort of the user's text
+  read by `classify` with an attribute that is none of the eight kompile writes on a hooked sort
+  (`hookedSortAttrOK`). The detail names it. -/
   | sortAttribute
   /-- A hooked sort of the user's text whose hook is no collection's (`MAP.Map`, `SET.Set`,
   `LIST.List`) and that is no library sort's declaration (`placelessModule?`), no sort hooked to a
@@ -397,11 +399,14 @@ inductive RefusalReason where
   equations are not its `sortPreds` clauses is read as the function they define instead,
   `predCoreOfPR`), the others by the account (`Account.unconsumed`). -/
   | generatedEquation
-  /-- An attribute of a symbol declaration, of an axiom carrying `simplification`, of a claim or of
-  the module that no kompiled text carries there: a key the frontend erases, a key whose K text
-  the frontend refuses, or a key K admits at no sentence of that class (`attrVerdict`, the construct
-  table's E2 rows). Only a KORE text written by hand carries it, and no text gives it a meaning
-  there. The detail names the attribute and the class. -/
+  /-- An attribute of a symbol declaration, of an axiom carrying `simplification` (`simpAttrFault?`),
+  of a claim or of the module that no kompiled text carries there: a key the frontend erases, a key
+  whose K text the frontend refuses, a key K admits at no sentence of that class, or a name that is
+  no key (`attrVerdict`, the construct table's E2 rows); an attribute beside the key of a generated
+  axiom (`constructor`, `functional`, `subsort`, a law's), which kompile writes alone and the reader
+  matches by its whole attribute list (`genAttrBeside?`); or an attribute of an import, which
+  kompile writes with none. Only a KORE text written by hand carries it, and no text gives it a
+  meaning there. The detail names the attribute. -/
   | attrOutsideE2
   /-- A form of KORE pattern that no text kompile 7.1.337 writes: `\mu`, `\nu`, `\next`, `\iff`,
   `\left-assoc`, `\right-assoc`, or a string pattern (a string literal outside `\dv`)
@@ -491,7 +496,10 @@ inductive InertReason where
   | claim
   /-- A `[simplification]` axiom other than a `\rewrites` axiom: a lemma, which K's semantics
   requires to follow from the definition's other sentences; it defines nothing. (A `\rewrites`
-  axiom carrying the key states a step and is refused, `RefusalReason.ruleAttribute`.) -/
+  axiom carrying the key states a step and is refused, `RefusalReason.ruleAttribute`.) Only where
+  `attrVerdict` at class `simplification` refuses none of its attributes (`simpAttrFault?`): a key
+  such as `owise` or `priority` would give the sentence a part in the definition that the key
+  denies, and the reading would choose between the two (`RefusalReason.attrOutsideE2`). -/
   | simplification
   /-- `\not(\and(c(x̄), d(ȳ)))` [constructor]: two constructors build distinct values, as KCore's
   values, the free terms over the constructors, do. -/
@@ -6762,28 +6770,89 @@ def reqConjFault? (a : Kore.Axiom) : Option String :=
     | _ => none
   | _ => none
 
+/-- Whether `as` is exactly the one attribute `n{}()`, without sort arguments or arguments: the
+attribute list kompile writes on a generated axiom of that key (`[constructor{}()]` on a
+constructor axiom, `[assoc{}()]` on a law). `classifyAxiom` matches a generated axiom by its whole
+attribute list, as `scanEvent` matches a `subsort` or `functional` axiom: an attribute beside the
+key is one that no verdict rules on at the sentence. -/
+def onlyAttr (n : String) (as : List Kore.AppPattern) : Bool :=
+  match as with
+  | [⟨⟨⟨m⟩⟩, [], []⟩] => m == n
+  | _ => false
+
+/-- The attribute list of a law axiom kompile generates: exactly one of `assoc{}()`, `comm{}()`,
+`unit{}()`, `idem{}()` (`onlyAttr`). -/
+def isLawAttrs (as : List Kore.AppPattern) : Bool :=
+  onlyAttr "assoc" as || onlyAttr "comm" as || onlyAttr "unit" as || onlyAttr "idem" as
+
+/-- The keys of the axioms kompile generates beside a definition's declarations, each written alone
+as the axiom's attribute list: a constructor axiom's, a `functional` or `subsort` axiom's, a law's. -/
+def genAxiomKeys : List String := ["constructor", "functional", "subsort", "assoc", "comm", "unit", "idem"]
+
+/-- Of an attribute list, a key of a generated axiom (`genAxiomKeys`) and the name of another
+attribute beside it, the first of each. `classifyAxiom` refuses an axiom no arm reads that carries
+them (`attrOutsideE2`): kompile writes the key alone, and the reader recognises the generated axioms
+by their whole attribute list, so the other attribute is one that no verdict rules on there. -/
+def genAttrBeside? (as : List Kore.AppPattern) : Option (String × String) := do
+  let g ← as.find? fun ap => genAxiomKeys.contains ap.head.ident.name
+  let o ← as.find? fun ap => ap.head.ident.name != g.head.ident.name
+  pure (g.head.ident.name, o.head.ident.name)
+
+/-- Why an attribute `o` beside the key `g` of a generated axiom is refused (`genAttrBeside?`). -/
+def genAttrWhy (g o : String) : String :=
+  s!"{o}: beside {g}, the key of a generated axiom, on an axiom no arm of the reader reads: kompile writes {g} alone as the attribute list of the axioms it generates with that key, and the reader recognises them by that whole list; only a KORE text written by hand carries another attribute there, and no text gives it a meaning on the sentence, so that reading the sentence with it dropped states no more than the text cannot be shown"
+
+/-- Why an attribute of an import is refused. -/
+def importAttrWhy : String :=
+  "an attribute of an import, which kompile writes with none; no text gives it a meaning there, so that reading the import with it dropped states no more than the text cannot be shown"
+
+/-- The first attribute of an axiom carrying `simplification` and no `\rewrites` (a lemma,
+`InertReason.simplification`) that `attrVerdict` at class `simplification` refuses (`owise`,
+`priority`, a declaration's or a generated axiom's key, a name that is no key), as the reason
+(`attrOutsideE2`) and the attribute's name with why; none for another axiom. -/
+def simpAttrFault? (a : Kore.Axiom) : Option (RefusalReason × String) :=
+  if hasAttr a.attributes "simplification" && (scanRewrite (.axiom a)).isNone then
+    attrFault? .simplification .outsideE2 a.attributes
+  else none
+
 def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
   let s := Kore.Sentence.axiom a
+  -- a class other than `refused` where `attrFault?` at class `c` refuses no attribute
+  let attrsOr := fun (c : AttrClassE2) (r : AttrRefusalE2) (k : SentenceClass) =>
+    match attrFault? c r a.attributes with
+    | some (r', _) => SentenceClass.refused r'
+    | none => k
   if (sortAboveKOf? a).isSome then .refused .sortAboveK
   else if isBuiltinSource a.attributes then .read
-  else if isNoPredSentence s then .unread .noSortPredicate
+  -- the predicate's `functional` axiom is `scanEvent`'s whole attribute list; its equation is
+  -- checked as an equation is
+  else if isNoPredSentence s then
+    if (scanEvent s).isSome then .unread .noSortPredicate
+    else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
   -- a sentence of a K installation's file about names of its own is read as a user's file's
   else if let some c := (if isKBuiltin a.attributes then classifyKBuiltin s else none) then c
   else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
   -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
   -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
-  else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then .inert .simplification
+  else if hasAttr a.attributes "simplification" && (scanRewrite s).isNone then
+    match simpAttrFault? a with
+    | some (r, _) => .refused r
+    | none => .inert .simplification
   -- an equation applying its function to a set variable on the left side (`lhsSetVar?`)
   else if (lhsSetVar? a).isSome then .refused .setVariable
   else if hasAttr a.attributes "symbol-overload" then
     if (overloadEqn? a).isSome then .read else .refused .overloadAxiom
-  else if (source? a.attributes).isNone && (projectionDomain? a).isSome then .readAs .projectionDomainAsClause
+  -- read as a clause of the projection, so checked as an equation is
+  else if (source? a.attributes).isNone && (projectionDomain? a).isSome then
+    attrsOr .equation .equationAttribute (.readAs .projectionDomainAsClause)
+  -- a rewrite axiom that holds whatever its attributes say; they are checked as a rule's are, so that
+  -- no sentence is inert with an attribute no verdict rules on
   else if (match a.pattern with
       | .rewrites _ (.and _ [l, _]) _ => vacuous l
-      | _ => false) then .inert .vacuousLeft
+      | _ => false) then attrsOr .rule .ruleAttribute (.inert .vacuousLeft)
   else if (match a.pattern with
       | .rewrites _ (.and _ [l, _]) _ => vacuousAtBool l
-      | _ => false) then .inert .vacuousLeftAtBool
+      | _ => false) then attrsOr .rule .ruleAttribute (.inert .vacuousLeftAtBool)
   -- the conjunction of an equation's or a rewrite axiom's right side with its `ensures`, of another
   -- sort than KORE gives it or with an operand of another sort (`bodyConjFault?`), and likewise
   -- the conjunction of a rewrite axiom's left side or an equation's arguments with the `requires`
@@ -6792,20 +6861,33 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
       ((scanRewrite s).isSome || (scanEqn s).isSome) then
     .refused .rhsOperandSort
   else if (scanRewrite s).isSome || (scanEqn s).isSome then
-    match connNote? N a with
-    | some n => .readAs n
-    | none => if (keyCutFns N a).isEmpty then .read else .readAs .keyFunctionAsMember
-  else if (scanEvent s).isSome || (scanOr s).isSome then .read
-  else if (source? a.attributes).isNone && hasAttr a.attributes "constructor" then
+    let k := match connNote? N a with
+      | some n => .readAs n
+      | none => if (keyCutFns N a).isEmpty then .read else .readAs .keyFunctionAsMember
+    -- an equation kompile generates (no `Source`: a sort predicate's, a projection's, a cell's
+    -- getter or initializer) is accounted for by the reader's own tests of its shape
+    -- (`predCoreOfPR`, `getterEqnOK`, `initEqnOK`, `Presentation.libProjs`), which do not check its
+    -- attributes as `clauseBody` checks a user's equation's (`eqnAttrFault?`; test/AttrClosure.lean
+    -- found them accepted); so it is checked here as an equation is
+    if (source? a.attributes).isNone && (scanEqn s).isSome then attrsOr .equation .equationAttribute k
+    else k
+  -- the generated axioms by their whole attribute list (`onlyAttr`, `isLawAttrs`; `scanEvent` and
+  -- `isParametricFunctional` match theirs): KItem's no-junk axiom, a constructor axiom, a law
+  else if (scanEvent s).isSome || ((scanOr s).isSome && onlyAttr "constructor" a.attributes) then .read
+  else if onlyAttr "constructor" a.attributes then
     match ctorAxiomClass a with
     | some r => .inert r
     | none => .refused .axiomShape
-  else if (source? a.attributes).isNone && isIdemLaw a then .unread .setIdempotence
-  else if (source? a.attributes).isNone && isCollectionLaw a then .inert .collectionLaw
+  else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
+  else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
   else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
   else if (existentialAxiom? a).isSome then .refused .existentialAxiom
   else if isParametricSubsort a then .refused .parametricSort
   else if isUnkompiledForm a.pattern then .refused .unkompiledForm
+  -- a generated axiom's key beside another attribute, on an axiom no arm reads (`genAttrBeside?`);
+  -- only here, after every arm that reads a sentence: `comm` and `assoc` are also keys a rule, an
+  -- equation or a lemma may carry beside its place
+  else if (genAttrBeside? a.attributes).isSome then .refused .attrOutsideE2
   else .refused .axiomShape
 
 /-- An attribute of a sort declaration that is no refusal: `attrVerdict` at class `sort` rules it
@@ -6818,6 +6900,19 @@ def sortAttrOK (a : Kore.AppPattern) : Bool :=
   | .refused .. => false
   | .inert _ => true
   | .read => isPlaceAttr a || isTokenSortAttr a
+
+/-- An attribute of a hooked sort's declaration that `classify` reads (a user's collection sort, a
+cell's, a sort hooked to a library carrier, a builtin file's own token sort): one of the eight names
+kompile writes there, `hook`, `concat`, `element`, `unit`, `update`, `hasDomainValues` and its place
+(`Source`, `Location`); `sortAttribute` otherwise. Not `attrVerdict` at class `sort`, which refuses
+`unit`, `element` and `update`: no plain sort declaration carries them and every collection sort's
+does. The sentence of a K installation's file is not checked so (its own token sort carries `token`
+and `label`, `ownTokenHookedSort?` reads them). -/
+def hookedSortAttrOK (a : Kore.AppPattern) : Bool :=
+  match AttrKeyE2.ofName? a.head.ident.name with
+  | some .hook | some .concat | some .element | some .unit | some .update | some .hasDomainValues
+  | some .source | some .location => true
+  | _ => false
 
 /-- Why `assoc` or `comm` on the declaration of a function is refused: kompile writes neither key
 on a function's declaration. It writes a function production's `assoc` as the associativity axiom,
@@ -6848,34 +6943,49 @@ whether a map key of a rule's left side applying a function of the definition is
 fresh variable (`keyFunctionAsMember`, `keyCutFns`), and whether a subsort or no-junk axiom is a
 cell collection's injection (`Names.cellPairs`, `isCellCollAxiom`). -/
 def classify (N : Names) : Kore.Sentence → SentenceClass
-  | .import _ => .inert .import
+  | .import i => if i.attributes.isEmpty then .inert .import else .refused .attrOutsideE2
   | .claim c => match attrFault? .claim .outsideE2 c.attributes with
       | some (r, _) => .refused r
       | none => .inert .claim
   | .alias _ => .refused .aliasDeclaration
-  | .symbol s => if isMacroDecl s.attributes then .unread .macroUnused
+  -- an unread declaration (a macro, a sort-parametric symbol, a K-REFLECTION symbol, a predicate
+  -- of no registry sort) is checked as a read declaration is (`symAttrFault?`)
+  | .symbol s =>
+      let unreadOr := fun (c : SentenceClass) => match symAttrFault? s.attributes with
+        | some (r, _) => SentenceClass.refused r
+        | none => c
+      if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
       else if let some c := (if isKBuiltin s.attributes && !isDefaultConfig (.symbol s) then
-          classifyKBuiltin (.symbol s) else none) then c
+          classifyKBuiltin (.symbol s) else none) then
+        match c with
+        | .readAs .reflectionAsOwn | .unread .parametricUnused => unreadOr c
+        | _ => c
       else if !s.symbol.sortVars.isEmpty && (isUserSource s.attributes || ownBuiltinNamed (.symbol s)) then
-        .unread .parametricUnused
+        unreadOr (.unread .parametricUnused)
       -- an open generator is read where the text declares it `functional`: a parameter symbol
       -- that is a generator of its sort (`ParamSig.raw`)
       else if isOpenGenerator s && !hasAttr s.attributes "functional" then .refused .openGenerator
-      else if isNoPredSentence (.symbol s) then .unread .noSortPredicate
-      else match symAttrFault? s.attributes with
-        | some (r, _) => .refused r
-        | none => .read
-  | .hookedSymbol s => if isMacroDecl s.attributes then .unread .macroUnused
-      else if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSymbol s) else none) then c
-      else match symAttrFault? s.attributes with
-        | some (r, _) => .refused r
-        | none => .read
+      else if isNoPredSentence (.symbol s) then unreadOr (.unread .noSortPredicate)
+      else unreadOr .read
+  | .hookedSymbol s =>
+      let unreadOr := fun (c : SentenceClass) => match symAttrFault? s.attributes with
+        | some (r, _) => SentenceClass.refused r
+        | none => c
+      if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
+      else if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSymbol s) else none) then
+        match c with
+        | .readAs .reflectionAsOwn | .unread .parametricUnused => unreadOr c
+        | _ => c
+      else unreadOr .read
   | .sort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.sort s) else none) then c
       else if (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
   | .hookedSort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSort s) else none) then c
-      else if isBuiltinSource s.attributes || ((attrStr? s.attributes "hook").bind collKind?).isSome ||
-        (placelessModule? (.hookedSort s)).isSome || (scanCarrier (.hookedSort s)).isSome ||
-        (ownTokenHookedSort? (.hookedSort s)).isSome then .read
+      -- a krust library sentence, or a library sort declared again (compared as a whole with the
+      -- library's text)
+      else if isBuiltinSource s.attributes || (placelessModule? (.hookedSort s)).isSome then .read
+      else if ((attrStr? s.attributes "hook").bind collKind?).isSome || (scanCarrier (.hookedSort s)).isSome ||
+        (ownTokenHookedSort? (.hookedSort s)).isSome then
+        if isKBuiltin s.attributes || s.attributes.all hookedSortAttrOK then .read else .refused .sortAttribute
       else .refused .userHookedSort
   | .axiom a => classifyAxiom N a
 
@@ -8762,7 +8872,9 @@ for a set variable on an equation's left side (`setVariable`, `lhsSetVar?`), the
 function and why; for the conjunction of a right side with its `ensures` (`rhsOperandSort`,
 `bodyConjFault?`, `reqConjFault?`), the operand of another sort; for an attribute of a declaration (`symAttrFault?`, also an `openGenerator`
 refusal of a symbol that is no open generator) or of a claim (`attrFault?`), the attribute and
-why; "" for the other reasons. -/
+why; for an attribute of an axiom (`simpAttrFault?`, `genAttrBeside?`, `attrFault?` at class rule
+or equation), of an import or of a hooked sort (`hookedSortAttrOK`), the attribute (and why);
+"" for the other reasons. -/
 def classDetail (m : Kore.Module) (s : Kore.Sentence) (r : RefusalReason) : String :=
   match r, s with
   | .openGenerator, .symbol x =>
@@ -8792,6 +8904,16 @@ def classDetail (m : Kore.Module) (s : Kore.Sentence) (r : RefusalReason) : Stri
   | .sortAboveK, .axiom a => match sortAboveKOf? a with
     | some b => s!"{b}: the axiom states K < {b}, inj\{K, {b}} total"
     | none => ""
+  | .attrOutsideE2, .axiom a => match simpAttrFault? a with
+    | some (_, d) => d
+    | none => ((genAttrBeside? a.attributes).map fun (g, o) => genAttrWhy g o).getD ""
+  | .ruleAttribute, .axiom a => ((attrFault? .rule .ruleAttribute a.attributes).map (·.2)).getD ""
+  | .equationAttribute, .axiom a => ((attrFault? .equation .equationAttribute a.attributes).map (·.2)).getD ""
+  | .attrOutsideE2, .import i => match i.attributes with
+    | ap :: _ => s!"{ap.head.ident.name}: {importAttrWhy}"
+    | [] => ""
+  | .sortAttribute, .hookedSort x =>
+    s!"{x.sort.ident.name}: {", ".intercalate ((x.attributes.filter (!hookedSortAttrOK ·)).map (·.head.ident.name))}"
   | _, _ => ""
 
 /-- The first sentence of the user module that `classify` refuses, as a refusal. -/

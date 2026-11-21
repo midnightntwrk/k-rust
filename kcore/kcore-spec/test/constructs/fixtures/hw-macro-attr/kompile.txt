@@ -1,0 +1,3 @@
+command: none: fixture.toml kore = 'test/constructs/fixtures/hw-macro-attr/hw-macro-attr.kore', a KORE text kompile does not write; account.txt is `kcore account test/constructs/fixtures/hw-macro-attr/hw-macro-attr.kore` (cwd: kcore-spec)
+definition.kore bytes: 236063
+definition.kore sha256: eee0c7a05dcf4c36aa3b35c77780a829e97d170dea2e661165110e8ae998a4ed

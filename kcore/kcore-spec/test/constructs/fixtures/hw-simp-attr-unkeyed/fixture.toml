@@ -1,0 +1,7 @@
+# Hand-written KORE: the kompiled text of fixture c3-owise-simp (K 7.1.337, sha256
+# 61319cf114ffc7900713a4a480e676c9db5467b8461c17c0d625e0e93663989b), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute added: madeUpKey{}() last on the user's simplification axiom (f(f(X)) => f(X)). A name that
+# is no attribute key of E2's rows (Parse.AttrKeyE2), which no kompiled text carries on an axiom carrying
+# simplification; read before as inert simplification (parse: ok).
+# Expected: refused attrOutsideE2 (madeUpKey: ...), Parse.simpAttrFault? (findings/work/decision-c4-attr-classes.md section 6).
+kore = "test/constructs/fixtures/hw-simp-attr-unkeyed/hw-simp-attr-unkeyed.kore"

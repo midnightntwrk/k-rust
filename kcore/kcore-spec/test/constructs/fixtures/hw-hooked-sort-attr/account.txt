@@ -1,0 +1,20 @@
+test/constructs/fixtures/hw-hooked-sort-attr/hw-hooked-sort-attr.kore: 5 modules; prelude agrees
+user module E2-COLLECTION: 330 sentences
+  1 inert import [generated]
+  179 read [generated]
+  109 read [builtin]
+  1 refused sortAttribute [user]
+      e.g. hooked-sort SortMySet{} [concat{}(Lbl'Unds'MySet'Unds'{}()), element{}(LblMySetItem{}()), hook{}("SET.Set"), madeUpKey{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(4,3,4,31)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(kcore-spec/test/constructs/fixtures/e2-collection/e2-collection.k)"), unit{}(Lbl'Stop'MySet{}())]
+  8 read [user]
+  4 inert injectivity [generated]
+  15 inert collectionLaw [generated]
+  2 unread setIdempotence [generated]
+  1 inert parametricFunctional [generated]
+  9 inert noJunk [generated]
+  1 inert simplification [generated]
+stage refusals (of sentences classified read): 1
+  1 unknownSort
+      sentence 34 (Lbl'Stop'MySet): unknownSort (MySet)
+        [user] (no label) at e2-collection.k:6: hooked-symbol Lbl'Stop'MySet{}() : SortMySet{} [function{}(), functional{}(), hook{}("SET.unit"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(6,20,6,103)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(kcore-spec/test/constructs/fixtures/e2-collection/e2-collection.k)"), symbol'Kywd'{}(".MySet"), total{}()]
+finish: sentence 34 (Lbl'Stop'MySet): unknownSort (MySet)
+(exit 0)
