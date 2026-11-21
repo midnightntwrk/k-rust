@@ -584,6 +584,10 @@ pub fn leaf_stop(leaf: &AdaptedLeaf) -> Result<Option<PathStop>, BridgeFailure> 
 /// latch's point and answer is the leaf a `ProbeDifference` answer would have made at the point,
 /// read as that leaf is ([`probed_halt_stop`]): a path the probe cut,
 /// [`PathStop::ResultLimit`]. Any other halt, or a mark's leaf without its latch, is not a mark.
+///
+/// # Errors
+///
+/// [`BridgeFailure::ContractViolation`] with the leaf's halt where the leaf is not a mark's.
 pub fn mark_stop(leaf: &AdaptedLeaf) -> Result<Option<PathStop>, BridgeFailure> {
     if leaf.halt != HaltClass::ProbeMark || leaf.probe.is_none() {
         return Err(BridgeFailure::ContractViolation(leaf.halt));

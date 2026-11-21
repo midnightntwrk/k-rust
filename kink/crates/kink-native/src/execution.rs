@@ -868,10 +868,10 @@ pub struct ProbeEnd {
 /// k-rust builds a mark's leaf by the code that builds that `Differs` leaf, halt aside, and gives
 /// it the diagnostics that leaf would carry (k-rust `rewrite::probe`, "Marks"). So whatever is
 /// read of the `Differs` leaf is read of the mark's: its feasibility is the adapter's question
-/// about its state ([`leaf_feasibility`]), asked whatever became of the request, since the state
-/// is one the run reached before anything that ended it; its point and answer are the latch's,
-/// with the latch's reason ([`AdaptedLeaf::probe`]); and the bridge reads it as it reads a
-/// probe's leaf, a path the probe cut (`crate::bridge::mark_paths`). Its halt
+/// about its state (`crate::feasibility::leaf_feasibility`), asked whatever became of the
+/// request, since the state is one the run reached before anything that ended it; its point and
+/// answer are the latch's, with the latch's reason ([`AdaptedLeaf::probe`]); and the bridge reads
+/// it as it reads a probe's leaf, a path the probe cut ([`crate::bridge::mark_paths`]). Its halt
 /// ([`HaltClass::ProbeMark`]) is never a leaf's, so nothing reads the mark as an end of the
 /// request or of its path.
 #[derive(Clone, Debug, PartialEq)]
@@ -983,7 +983,8 @@ struct ProbeAnswer {
 /// marks (`ExecutionMark::of` with the request's `counted` and `asked`, the flags k-rust's
 /// facade converts the result with). A request that ends without a result (a refused stop
 /// condition, a cancellation answered with an error) has told the probe of every mark it made,
-/// and the result is then gone, so these are the only copy ([`ExecutionAdapter::execute_result_marked`]).
+/// and the result is then gone, so these are the only copy
+/// ([`ExecutionAdapter::execute_result_marked`]).
 struct Recording<'p> {
     probe: &'p mut dyn Probe,
     answers: Vec<ProbeAnswer>,
@@ -2286,7 +2287,7 @@ impl ExecutionAdapter {
     /// answer and the result lists the same number; where the request ended without one, the
     /// probe was told of every mark the run made, and an answer past the last of them made no
     /// mark. A mark of any other halt than `probe-mark`, or reporting arrivals the request cannot
-    /// yield ([`Requested::admits_arrivals`], read as for any leaf), or a pairing that fails any
+    /// yield (`Requested::admits_arrivals`, read as for any leaf), or a pairing that fails any
     /// of these, is outside k-rust's contract
     /// ([`ExecutionAdapterFailure::ContractViolation`] with [`HaltClass::ProbeMark`]).
     #[expect(
@@ -5240,6 +5241,118 @@ mod tests {
         }
     }
 
+    /// Answers `answer` at the point of `rule` on `side` and `at_return` at a return of its path
+    /// (keeping states to be told of one exactly then), continues elsewhere, sleeps `hold` at
+    /// every later point once it has been told of a mark, and follows paths where `follows`.
+    struct Latching {
+        rule: &'static str,
+        side: StopSide,
+        answer: ProbeDecision,
+        at_return: Option<ProbeDecision>,
+        hold: Option<Duration>,
+        follows: bool,
+        told: usize,
+    }
+
+    impl Latching {
+        fn new(rule: &'static str, side: StopSide, answer: ProbeDecision) -> Self {
+            Self {
+                rule,
+                side,
+                answer,
+                at_return: None,
+                hold: None,
+                follows: false,
+                told: 0,
+            }
+        }
+    }
+
+    impl Probe for Latching {
+        fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
+            if point.rule() == self.rule && point.side() == self.side {
+                return self.answer.clone();
+            }
+            if let Some(hold) = self.hold.filter(|_| self.told > 0) {
+                thread::sleep(hold);
+            }
+            ProbeDecision::Continue
+        }
+
+        fn ended(&mut self, _: &ProbeLeaf<'_>) {}
+
+        fn follows_paths(&self) -> bool {
+            self.follows
+        }
+
+        fn cycle_states(&self) -> usize {
+            if self.at_return.is_some() { 4 } else { 0 }
+        }
+
+        fn cycled(&mut self, _: &ProbeCycle<'_>) -> ProbeDecision {
+            self.at_return.clone().unwrap_or(ProbeDecision::Continue)
+        }
+
+        fn latched(&mut self, _: &ProbeMark) {
+            self.told += 1;
+        }
+    }
+
+    /// The leaf a `Differs` answer made in `marked`, its facts, its stack stops and its path.
+    fn difference(
+        marked: MarkedExecution,
+        context: &crate::bridge::BridgeContext<'_>,
+    ) -> (AdaptedLeaf, RunFacts, usize, crate::bridge::BridgedPaths) {
+        assert_eq!(marked.marks, Vec::new());
+        let execution = marked.execution.expect("the difference is adapted");
+        let [leaf] = execution.leaves() else {
+            panic!("one leaf: {execution:?}");
+        };
+        assert_eq!(leaf.halt, HaltClass::ProbeDifference);
+        let path =
+            crate::bridge::paths_from_execution(&execution, context, &|_| true).expect("bridged");
+        (
+            leaf.clone(),
+            execution.facts().clone(),
+            execution.stack_stops(),
+            path,
+        )
+    }
+
+    /// `marked`'s one mark is the difference `differed` read at its point ([`difference`]):
+    /// halt aside the same leaf, the same facts and stack stops, and the same path but for its
+    /// key. Gives the mark's feasibility.
+    fn mark_is_difference(
+        marked: &MarkedExecution,
+        differed: &(AdaptedLeaf, RunFacts, usize, crate::bridge::BridgedPaths),
+        context: &crate::bridge::BridgeContext<'_>,
+    ) -> LeafFeasibility {
+        let (leaf, facts, stack_stops, path) = differed;
+        let [mark] = marked.marks.as_slice() else {
+            panic!("one mark: {marked:?}");
+        };
+        assert_eq!(mark.index, 0);
+        assert_eq!(mark.leaf.halt, HaltClass::ProbeMark);
+        assert_eq!(
+            AdaptedLeaf {
+                halt: HaltClass::ProbeDifference,
+                ..mark.leaf.clone()
+            },
+            *leaf
+        );
+        assert_eq!(mark.leaf.feasibility, leaf.feasibility);
+        assert_eq!(mark.facts, *facts);
+        assert_eq!(mark.stack_stops, *stack_stops);
+        let read = crate::bridge::mark_paths(mark, context, &|term| Some(term.clone()), &|_| false)
+            .expect("the mark is read");
+        let (mut read_path, mut cut_path) = (read.paths[0].clone(), path.paths[0].clone());
+        assert_eq!(read_path.path_key.as_deref(), Some("mark:0"));
+        (read_path.path_key, cut_path.path_key) = (None, None);
+        assert_eq!(read_path, cut_path);
+        assert_eq!(read.collection, path.collection);
+        mark.leaf.feasibility
+    }
+
     /// R2-1 step 2: a probe's `Latch` answers reach kink-native's outcome
     /// ([`ExecutionAdapter::execute_result_marked`]), each mark adapted as the `Differs` leaf of
     /// its point is: halt aside, the same leaf (its state, depth, diagnostics, feasibility and
@@ -5257,36 +5370,8 @@ mod tests {
     /// A request whose probe never latches lists no mark.
     #[test]
     fn a_probes_marks_reach_the_outcome_whatever_ends_the_request() {
-        use crate::bridge::{BridgeContext, mark_paths, paths_from_execution};
+        use crate::bridge::BridgeContext;
         use kink_pattern::{ExecutionTerminalKind, SymbolSorts};
-
-        /// Answers `answer` at the point of `rule` on `side`, continues elsewhere, sleeping
-        /// `hold` at every later point once it has been told of a mark.
-        struct Latching {
-            rule: &'static str,
-            side: StopSide,
-            answer: ProbeDecision,
-            hold: Option<Duration>,
-            told: usize,
-        }
-        impl Probe for Latching {
-            fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
-                if point.rule() == self.rule && point.side() == self.side {
-                    return self.answer.clone();
-                }
-                if let Some(hold) = self.hold.filter(|_| self.told > 0) {
-                    thread::sleep(hold);
-                }
-                ProbeDecision::Continue
-            }
-
-            fn ended(&mut self, _: &ProbeLeaf<'_>) {}
-
-            fn latched(&mut self, _: &ProbeMark) {
-                self.told += 1;
-            }
-        }
-
         let (mut backend, kore) = probe_fixture();
         let sorts = SymbolSorts::from_definition(&kore);
         let context = BridgeContext {
@@ -5327,66 +5412,14 @@ mod tests {
                 None,
             )
         };
-        let latching = |rule, side| Latching {
-            rule,
-            side,
-            answer: ProbeDecision::Latch("seen".to_owned()),
-            hold: None,
-            told: 0,
-        };
-        let differing = |rule, side| Latching {
-            answer: ProbeDecision::Differs("seen".to_owned()),
-            ..latching(rule, side)
-        };
-        let continuing = || Latching {
-            answer: ProbeDecision::Continue,
-            ..latching("a-b", StopSide::Before)
-        };
-        // The leaf a `Differs` answer made, its facts and stack stops, and its path.
-        let difference = |marked: MarkedExecution| {
-            assert!(marked.marks.is_empty());
-            let execution = marked.execution.expect("the difference is adapted");
-            let [leaf] = execution.leaves() else {
-                panic!("one leaf: {execution:?}");
-            };
-            assert_eq!(leaf.halt, HaltClass::ProbeDifference);
-            let path = paths_from_execution(&execution, &context, &|_| true).expect("bridged");
-            (
-                leaf.clone(),
-                execution.facts().clone(),
-                execution.stack_stops(),
-                path,
-            )
-        };
-        // `marked`'s one mark is the difference `differed` read at its point.
-        let check = |marked: &MarkedExecution, differed: &(AdaptedLeaf, RunFacts, usize, _)| {
-            let (leaf, facts, stack_stops, path): &(_, _, _, crate::bridge::BridgedPaths) =
-                differed;
-            let [mark] = marked.marks.as_slice() else {
-                panic!("one mark: {marked:?}");
-            };
-            assert_eq!(mark.index, 0);
-            assert_eq!(mark.leaf.halt, HaltClass::ProbeMark);
-            assert_eq!(
-                AdaptedLeaf {
-                    halt: HaltClass::ProbeDifference,
-                    ..mark.leaf.clone()
-                },
-                *leaf
-            );
-            assert_eq!(mark.leaf.feasibility, leaf.feasibility);
-            assert_eq!(mark.facts, *facts);
-            assert_eq!(mark.stack_stops, *stack_stops);
-            let read = mark_paths(mark, &context, &|term| Some(term.clone()), &|_| false)
-                .expect("the mark is read");
-            let (mut read_path, mut cut_path) = (read.paths[0].clone(), path.paths[0].clone());
-            assert_eq!(read_path.path_key.as_deref(), Some("mark:0"));
-            (read_path.path_key, cut_path.path_key) = (None, None);
-            assert_eq!(read_path, cut_path);
-            assert_eq!(read.collection, path.collection);
-            mark.leaf.feasibility
-        };
-
+        let latching =
+            |rule, side| Latching::new(rule, side, ProbeDecision::Latch("seen".to_owned()));
+        let differing =
+            |rule, side| Latching::new(rule, side, ProbeDecision::Differs("seen".to_owned()));
+        let continuing = || Latching::new("a-b", StopSide::Before, ProbeDecision::Continue);
+        let check =
+            |marked: &MarkedExecution, differed: &_| mark_is_difference(marked, differed, &context);
+        let difference = |marked: MarkedExecution| difference(marked, &context);
         let constrained = k_rust::kore::parser::parse_pattern(
             r"\and{SortS{}}(Lbla{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(V:SortS{}, Lblx{}())))",
         )
@@ -5396,7 +5429,7 @@ mod tests {
         for (start, ground) in [(constant("a"), true), (constrained, false)] {
             let shown = |feasibility| (feasibility == LeafFeasibility::Syntactic) == ground;
             let plain = run(&start, long, &StopRules::NONE, None, &mut continuing());
-            assert!(plain.marks.is_empty());
+            assert_eq!(plain.marks, Vec::new());
             for (rule, side) in [("a-b", StopSide::Before), ("b-c", StopSide::After)] {
                 let id = format!("{start} {rule} {side:?}");
                 let differed = difference(run(
@@ -5462,12 +5495,12 @@ mod tests {
                 &mut differing("a-b", StopSide::Before),
             ));
             let mut holding = Latching {
-                hold: Some(Duration::from_millis(1_500)),
+                hold: Some(Duration::from_secs(3)),
                 ..latching("a-b", StopSide::Before)
             };
             let timed_out = run(
                 &start,
-                Duration::from_millis(200),
+                Duration::from_secs(1),
                 &StopRules::NONE,
                 None,
                 &mut holding,
@@ -5482,5 +5515,272 @@ mod tests {
             assert!(!timed_out.completed());
             assert!(shown(check(&timed_out, &differed)));
         }
+    }
+
+    /// A backend of `constructors` (each `Lbl<name>`) and `axioms`, with its KORE; each rule
+    /// `from-to` from [`rule`].
+    fn fixture_of(
+        constructors: &[&str],
+        axioms: &[String],
+    ) -> (Backend, k_rust::kore::ast::Definition) {
+        use k_rust::backend::BackendOptions;
+        let source = format!(
+            "[]\nmodule MAIN\n    sort SortS{{}} []\n    {}\n    {}\nendmodule []",
+            constructors
+                .iter()
+                .map(|name| format!(
+                    "symbol Lbl{name}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]"
+                ))
+                .collect::<Vec<_>>()
+                .join("\n    "),
+            axioms.join("\n    "),
+        );
+        let kore = k_rust::kore::parser::parse_definition(&source).expect("KORE");
+        let backend = Backend::from_definition(kore.clone(), "MAIN", BackendOptions::default())
+            .expect("backend");
+        (backend, kore)
+    }
+
+    /// The rule `label` from the state `from` (a constructor) to the term `to`.
+    fn rule(from: &str, to: &str, label: &str) -> String {
+        format!(
+            r#"axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(Lbl{from}{{}}(), \top{{SortS{{}}}}()), {to}) [label{{}}("{label}"), UNIQUE'Unds'ID{{}}("id-{label}")]"#
+        )
+    }
+
+    /// R2-1 step 2 (Q5): a kill at a mark rests on the contradicted claims known when its
+    /// request ended ([`MarkedExecution::facts_at`]). On `a -> b -> c -> d`, `a` and `c` each also
+    /// step to an application of a `total` function whose equation reduces it to `\bottom`, a
+    /// contradicted claim the run notes while it expands that state, and the candidate vanishes
+    /// beside the defined one. A mark at a point of `b-c`, asked while the run expands `b`, holds
+    /// the claim found at `a` and not the one found later at `c`, as the request a `Differs`
+    /// answer ends there lists:
+    /// - where the request completes, a kill at the mark reads the run's two claims;
+    /// - where it then fails (the stop condition refuses at the terminal arrival at `d`, after
+    ///   the run met `c`'s claim) or times out, it reads the mark's one.
+    #[test]
+    fn a_kill_at_a_mark_reads_the_claims_known_when_the_request_ended() {
+        use crate::bridge::BridgeContext;
+        use kink_pattern::{ExecutionTerminalKind, SymbolSorts};
+        let dead = |name: &str| {
+            format!(
+                r#"symbol {name}{{}}(SortS{{}}) : SortS{{}} [function{{}}(), total{{}}()]
+    axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortS{{}}, R}}({name}{{}}(X:SortS{{}}), \and{{SortS{{}}}}(Lbldead{{}}(), \bottom{{SortS{{}}}}()))) [label{{}}("{name}"), simplification{{}}()]"#
+            )
+        };
+        let (mut backend, kore) = fixture_of(
+            &["a", "b", "c", "d", "dead"],
+            &[
+                dead("deada"),
+                dead("deadc"),
+                rule("a", "deada{}(Lbla{}())", "vanish-a"),
+                rule("a", "Lblb{}()", "a-b"),
+                rule("b", "Lblc{}()", "b-c"),
+                rule("c", "deadc{}(Lblc{}())", "vanish-c"),
+                rule("c", "Lbld{}()", "c-d"),
+            ],
+        );
+        let sorts = SymbolSorts::from_definition(&kore);
+        let context = BridgeContext {
+            test_id: "t",
+            classify: &|_| ExecutionTerminalKind::Normal,
+            sorts: &sorts,
+        };
+        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
+        let mut tables = DefinitionTables::new();
+        let after_d = StopRules {
+            before: Vec::new(),
+            after: vec!["c-d".to_owned()],
+        };
+        let mut run = |time: Duration,
+                       stop: &StopRules,
+                       condition: Option<&mut dyn StopCondition>,
+                       probe: &mut Latching| {
+            adapter.execute_result_marked(
+                &mut backend,
+                &mut tables,
+                &constant("a"),
+                ExecutionBudget {
+                    time,
+                    max_simplification_iterations: 100,
+                    max_depth: None,
+                    max_breadth: None,
+                },
+                ResultRun::default(),
+                stop,
+                NonZeroU64::MIN,
+                condition,
+                Some(RequestProbe {
+                    rules: probe_rules(&["b-c"], &["b-c"]),
+                    probe,
+                }),
+                None,
+            )
+        };
+        let long = Duration::from_secs(30);
+        let claims = |facts: &RunFacts| facts.contradicted_claims.len();
+        // The vanishing candidates split the path where they stand, so the probe follows paths.
+        let following = |side, answer| Latching {
+            follows: true,
+            ..Latching::new("b-c", side, answer)
+        };
+        for side in [StopSide::Before, StopSide::After] {
+            let latch = || following(side, ProbeDecision::Latch("seen".to_owned()));
+            let differs = || following(side, ProbeDecision::Differs("seen".to_owned()));
+            let differed = difference(run(long, &StopRules::NONE, None, &mut differs()), &context);
+            assert_eq!(claims(&differed.1), 1, "{side:?}");
+
+            let completed = run(long, &StopRules::NONE, None, &mut latch());
+            assert!(completed.completed(), "{side:?}");
+            mark_is_difference(&completed, &differed, &context);
+            let mark = &completed.marks[0];
+            let whole = completed.execution.as_ref().unwrap().facts();
+            assert_eq!(claims(whole), 2, "{side:?}");
+            assert_eq!(
+                whole.contradicted_claims[..1],
+                mark.facts.contradicted_claims[..],
+                "{side:?}"
+            );
+            assert_eq!(
+                completed.facts_at(mark),
+                RunFacts {
+                    contradicted_claims: whole.contradicted_claims.clone(),
+                    ..mark.facts.clone()
+                },
+                "{side:?}"
+            );
+
+            let mut refusing = |_: &StopArrival<'_>| StopDecision::Refused("no value".to_owned());
+            let mut unasked = |_: &StopArrival<'_>| StopDecision::Refused("no value".to_owned());
+            let differed = difference(
+                run(long, &after_d, Some(&mut unasked), &mut differs()),
+                &context,
+            );
+            let refused = run(long, &after_d, Some(&mut refusing), &mut latch());
+            assert!(
+                matches!(
+                    refused.execution,
+                    Err(ExecutionAdapterFailure::StopCondition(_))
+                ),
+                "{side:?} {refused:?}"
+            );
+            mark_is_difference(&refused, &differed, &context);
+            assert_eq!(claims(&refused.facts_at(&refused.marks[0])), 1, "{side:?}");
+            assert_eq!(
+                refused.facts_at(&refused.marks[0]),
+                refused.marks[0].facts,
+                "{side:?}"
+            );
+        }
+
+        // Held past its clock at the after point of `b-c`, once the latch at its before point
+        // made a mark.
+        let differed = difference(
+            run(
+                long,
+                &StopRules::NONE,
+                None,
+                &mut following(StopSide::Before, ProbeDecision::Differs("seen".to_owned())),
+            ),
+            &context,
+        );
+        let mut holding = Latching {
+            hold: Some(Duration::from_secs(3)),
+            ..following(StopSide::Before, ProbeDecision::Latch("seen".to_owned()))
+        };
+        let timed_out = run(Duration::from_secs(1), &StopRules::NONE, None, &mut holding);
+        assert!(
+            timed_out
+                .execution
+                .as_ref()
+                .is_ok_and(AdaptedExecution::timed_out),
+            "{timed_out:?}"
+        );
+        assert!(!timed_out.completed());
+        mark_is_difference(&timed_out, &differed, &context);
+        assert_eq!(
+            timed_out.facts_at(&timed_out.marks[0]),
+            timed_out.marks[0].facts
+        );
+        assert_eq!(claims(&timed_out.marks[0].facts), 1);
+    }
+
+    /// R2-1 step 2: a `Latch` answer at a return of the path to an earlier state of itself
+    /// (k-rust `Probe::cycled`) marks the state of the return, paired with that answer: on the
+    /// loop `p -> q -> p` from `p`, the return is told at `q` at depth 3, back to its state at
+    /// depth 1, and the mark is the `Differs` leaf of that return, its point the rule `p-q` after
+    /// the step with the earlier state's depth; the run goes on to its depth bound.
+    #[test]
+    fn a_latch_at_a_return_marks_the_state_of_the_return() {
+        use crate::bridge::BridgeContext;
+        use kink_pattern::{ExecutionTerminalKind, SymbolSorts};
+        let (mut backend, kore) = fixture_of(
+            &["p", "q"],
+            &[rule("p", "Lblq{}()", "p-q"), rule("q", "Lblp{}()", "q-p")],
+        );
+        let sorts = SymbolSorts::from_definition(&kore);
+        let context = BridgeContext {
+            test_id: "t",
+            classify: &|_| ExecutionTerminalKind::Normal,
+            sorts: &sorts,
+        };
+        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
+        let mut tables = DefinitionTables::new();
+        let mut run = |answer: &str| {
+            let at_return = if answer == "latch" {
+                ProbeDecision::Latch("returned".to_owned())
+            } else {
+                ProbeDecision::Differs("returned".to_owned())
+            };
+            let mut probe = Latching {
+                at_return: Some(at_return),
+                ..Latching::new("none", StopSide::Before, ProbeDecision::Continue)
+            };
+            adapter.execute_result_marked(
+                &mut backend,
+                &mut tables,
+                &constant("p"),
+                ExecutionBudget {
+                    time: Duration::from_secs(30),
+                    max_simplification_iterations: 100,
+                    max_depth: Some(6),
+                    max_breadth: None,
+                },
+                ResultRun::default(),
+                &StopRules::NONE,
+                NonZeroU64::MIN,
+                None,
+                Some(RequestProbe {
+                    rules: ProbeRules::default(),
+                    probe: &mut probe,
+                }),
+                None,
+            )
+        };
+        let differed = difference(run("differs"), &context);
+        let marked = run("latch");
+        assert!(marked.completed());
+        mark_is_difference(&marked, &differed, &context);
+        let mark = &marked.marks[0];
+        assert_eq!(mark.leaf.branch.state, constant("q"));
+        assert_eq!(mark.leaf.branch.depth, 3);
+        assert_eq!(
+            mark.leaf.probe,
+            Some(ProbeEnd {
+                rule: "p-q".to_owned(),
+                side: StopSide::After,
+                reason: Some("returned".to_owned()),
+                cycle: Some(1),
+            })
+        );
+        let execution = marked.execution.as_ref().unwrap();
+        assert_eq!(
+            execution
+                .leaves()
+                .iter()
+                .map(|leaf| (leaf.halt, leaf.branch.depth))
+                .collect::<Vec<_>>(),
+            [(HaltClass::DepthBound, 6)]
+        );
     }
 }
