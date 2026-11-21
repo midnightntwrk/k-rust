@@ -1,7 +1,7 @@
 'use client'
 
 // Part 1: what is claimed, in words. It uses only what its first scene introduces (c, Step, the
-// theory Γc c, KORE, the tie); the exact Lean text of each statement is lesson 5's (statements).
+// theory Γ_c, KORE, the tie); the exact Lean text of each statement is lesson 5's (statements).
 // Its sentences paraphrase kcore-spec's test/Pins.lean (SoundC, CompleteC, ExactC, coreOK, FnHyp);
 // keep each one true of that text, in particular for rules that leave part of their result open.
 
@@ -11,7 +11,7 @@ import { A, Arrow, Board, Box, Label, Svg } from '../viz'
 
 // The scene "Two readings of one definition".
 const readings = (f: number) => (
-  <Svg viewBox="0 0 520 470" label="A definition is written in KRS and compiled to a KORE text; a reader produces c, a Lean value, from the KORE text, and an account ties c back to it. c has two readings: the relation Step c, and the theory Γc c. The theorems relate them">
+  <Svg viewBox="0 0 520 470" label="A definition is written in KRS and compiled to a KORE text; a reader produces c, a Lean value, from the KORE text, and an account ties c back to it. c has two readings: the relation Step c, and the theory Γ_c. The theorems relate them">
     <A show={f >= 4}>
       <Box x={260} y={24} text="KRS" tone={f === 4 ? 'on' : 'ghost'} dash={f !== 4} w={110} />
     </A>
@@ -30,7 +30,7 @@ const readings = (f: number) => (
     </A>
     <A show={f >= 2}>
       <Arrow x1={300} y1={221} x2={390} y2={294} />
-      <Box x={400} y={314} text="Γc c" tone={f === 2 ? 'on' : 'plain'} />
+      <Box x={400} y={314} text="Γ_c" tone={f === 2 ? 'on' : 'plain'} />
       <Label x={400} y={350} anchor="middle" text="what the definition says" tone="var(--muted)" />
     </A>
     <A show={f >= 3}>
@@ -48,7 +48,7 @@ const sound = (f: number) => (
     <Arrow x1={112} y1={150} x2={240} y2={150} on={f === 0} />
     <Label x={176} y={176} anchor="middle" text="a step" size={11} tone="var(--muted)" />
     <A show={f === 1}>
-      <Label x={176} y={124} anchor="middle" text="Γc c proves it" weight={600} />
+      <Label x={176} y={124} anchor="middle" text="Γ_c proves it" weight={600} />
     </A>
     <A show={f >= 2}>
       <ellipse cx={340} cy={150} rx={95} ry={95} fill="var(--accent-tint)" stroke="var(--accent)" strokeDasharray="5 4" />
@@ -124,7 +124,7 @@ export const claims1: Lesson = {
       frames: [
         { say: 'The overview ended on a question: how do we know something of ==every== run? KCore answers with theorems about every definition at once. Each names a Lean value `c` of type `Semantics`: the sorts, constructors, functions and rules of one definition.' },
         { say: 'From `c`, Lean defines one step, a relation `Step c x y` between two states `x` and `y` of the machine. Lean calls a state `Config c`: any value of the top cell sort, not only the one a run starts from. This is the operational reading: what a run does.' },
-        { say: 'From the same `c`, Lean builds a theory `Γc c` in matching logic: axioms for its constructors, functions, rules and more. This is the logical reading: what the definition says.' },
+        { say: 'From the same `c`, Lean builds a theory Γ_c in matching logic (written `Γc c` in Lean): axioms for its constructors, functions, rules and more. This is the logical reading: what the definition says.' },
         { say: 'The headline theorems say that the two readings agree.' },
         { say: 'Where does `c` come from? A definition is first written in a higher-level language, such as KRS.' },
         { say: 'It compiles to ==KORE==, an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic.' },
@@ -138,7 +138,7 @@ export const claims1: Lesson = {
       visual: sound,
       frames: [
         { say: 'The first theorem, ==soundness== (`SoundC` in Lean), starts from what a run does. Take any step that `Step` allows, from a state `x` to a state `y`.' },
-        { say: 'For a rule that fixes its whole result, soundness says that the theory `Γc c` proves that `x` can step to `y`.' },
+        { say: 'For a rule that fixes its whole result, soundness says that the theory Γ_c proves that `x` can step to `y`.' },
         { say: 'Some rules leave part of their result open: any value of the right shape is a correct result. For those, the theory proves that `x` steps to one of the results the rule allows, and that `y` is one of them.' },
         { say: 'Soundness also says that the theory has a ==model==: a mathematical structure in which every axiom of the theory is true. So the theory is not contradictory, and what it proves means something.' },
       ],
@@ -150,7 +150,7 @@ export const claims1: Lesson = {
       frames: [
         { say: 'The second theorem, ==completeness== (`CompleteC`), goes the other way. Suppose we have a correct list of the results at `x`: every state `Step` allows from `x`. For a rule that leaves part of its result open, one entry stands for all the results it allows.' },
         { say: 'Then the theory proves that `x` has no successor outside the list.' },
-        { say: 'For this, `Γc c` needs one more axiom: a state has no steps except those the rules give. Without it, the theory says which steps exist, but not that there are no others.' },
+        { say: 'For this, Γ_c needs one more axiom: a state has no steps except those the rules give. Without it, the theory says which steps exist, but not that there are no others.' },
         { say: 'If the list is empty, completeness says that `x` has no successor at all: `x` is stuck.' },
       ],
     },
