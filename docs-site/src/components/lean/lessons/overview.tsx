@@ -104,7 +104,9 @@ export const overview: Lesson = {
       title: 'A function and two rules',
       panes: [{ id: 'k', label: 'The running example', source: k, lang: 'krs' }],
       frames: [
-        { hl: { k: span(k, '#[k::function', 'pred_other:') }, notes: [note('k', predFn, "`pred` (predecessor) takes a `Nat` and returns its predecessor, also a `Nat`. It has two cases."), note('k', lineOf(k, '#[k::equation(owise)]'), "applies when the first case does not (the base case)", 'owise')] },
+        { hl: { k: span(k, '#[k::function', 'pub fn Pred') }, notes: [note('k', predFn, "`pred` (predecessor) takes a `Nat` and returns a `Nat`.", 'Pred(n: Term<Nat>) -> Term<Nat>')] },
+        { hl: { k: [predS] }, notes: [note('k', predS, "Its first case: the predecessor of `s(n)` is `n`.", '(S(n)) => n')] },
+        { hl: { k: span(k, '#[k::equation(owise)]', 'pred_other:') }, notes: [note('k', lineOf(k, '#[k::equation(owise)]'), "Its other case applies when the first does not: here, to `z`, whose predecessor is taken to be `z`.", 'owise')] },
         { hl: { k: [...span(k, 'pub enum StateSyntax', 'Done { v: Val },'), lineOf(k, 'pub k: KSequence')] }, notes: [note('k', lineOf(k, 'pub enum StateSyntax'), "The machine's two states: `run(n)` while it counts down, `done(v)` when it has finished."), note('k', lineOf(k, 'pub k: KSequence'), "The `k` cell is the instruction tape. In this definition it holds the whole machine state.")] },
         { hl: { k: [...span(k, 'count_down: {', '};'), ...span(k, 'finish: {', '};', countDown)] }, notes: [note('k', countDownTo, "While there is an `s`, count down.", 'Run(Pred(S(n)))'), note('k', lineOf(k, 'k: [Done(Z())],'), "At `z`, finish.", 'Done(Z())')] },
       ],

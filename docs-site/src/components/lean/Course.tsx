@@ -214,12 +214,29 @@ function useLeaving(notes: readonly Note[]): readonly Note[] {
 function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; lines: readonly number[]; notes: readonly Note[] }) {
   const box = useRef<HTMLDivElement>(null)
   const first = lines.length ? Math.min(...lines) : undefined
+  // The last line the frame is about, highlighted or annotated: its notes must be in view too.
+  const last = lines.length || notes.length ? Math.max(...lines, ...notes.map((n) => n.line)) : undefined
+  const noteSig = notes.map(noteKey).join('\n')
   useEffect(() => {
     const el = box.current
-    if (!el || first === undefined) return
-    const row = el.querySelector<HTMLElement>(`[data-line="${first}"]`)
-    if (row) el.scrollTo({ top: Math.max(0, row.offsetTop - 80), behavior: reduced() ? 'auto' : 'smooth' })
-  }, [first, source, notes.length])
+    if (!el || first === undefined || last === undefined) return
+    // From just below the line before the first (so a caption above it counts) to just above the
+    // line after the last (so the notes under it count). Notes open their height as they appear,
+    // so this is measured again once they have opened.
+    const fit = (behavior: ScrollBehavior) => {
+      const at = (line: number) => el.querySelector<HTMLElement>(`[data-line="${line}"]`)
+      const before = at(first - 1)
+      const top = before ? before.offsetTop + before.offsetHeight : (at(first)?.offsetTop ?? 0)
+      const after = at(last + 1)
+      const bottom = after ? after.offsetTop : el.scrollHeight
+      let target = top - 80
+      if (target + el.clientHeight < bottom + 16) target = Math.min(top - 8, bottom + 16 - el.clientHeight)
+      el.scrollTo({ top: Math.max(0, target), behavior })
+    }
+    fit(reduced() ? 'auto' : 'smooth')
+    const timer = window.setTimeout(() => fit(reduced() ? 'auto' : 'smooth'), closeMs + 60)
+    return () => window.clearTimeout(timer)
+  }, [first, last, source, noteSig])
   const rows = useMemo(() => source.text.split('\n'), [source])
   const states = useMemo(() => {
     let inBlock = false
