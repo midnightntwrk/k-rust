@@ -895,7 +895,9 @@ Line numbers are domains.md's (K 7.1.337).
 - `ordChar`, `chrChar`: a string of one code point (1738-1739), a code point 0 … 0x10ffff (1702-1703);
   another string or Int is not described; at a surrogate the string is not a value here.
 - `substrString`: "only defined on valid indices" (1753-1755), declared `total` (1758): a value exists
-  and none is given off `0 ≤ start < end ≤ length`, nor at an empty range strictly inside.
+  and none is given off `0 ≤ start ≤ end ≤ length`, nor at an empty range strictly inside
+  (`0 < start = end < length`); at an empty range at 0 or at the length the value is the empty
+  string (`KStr.substrString`).
 - `findString`, `rfindString`, `findChar`, `rfindChar`: a search "starting at a certain `index`"
   (1763-1765, 1774-1776); an index that is no position of the string is not described.
 - `String2Int`, `String2Base`: INT's syntax (1820-1822), a radix 2 … 36 (1825-1829); other strings

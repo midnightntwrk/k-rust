@@ -4733,7 +4733,7 @@ def tieClassRows : List (String × GuardEntry) :=
    ("hooked functional",
     { status := .guarded,
       guard := [.decl ``KCore.Guards.Fam.hookedFunctional_everyH, .test "test/TieKimpAtValues.lean" "fun_entailed"],
-      note := "at values, no reading note: the reader reads the sentence as the library's text and Γ states the symbol's graph (the piece domHookGraph); for every H the sentence holds at values in every model of Γ (hookedFunctional_everyH); at values because the graph speaks of values only. On kimp's account the 47 sentences of the class are entailed so (fun_entailed)" }),
+      note := "at values, no reading note: the reader reads the sentence as the library's text and Γ states the symbol's graph (the piece domHookGraph); for every H the sentence holds at values in every model of Γ (hookedFunctional_everyH); for a symbol the text declares total that has silent points (totalSilentKeys), for every H meeting silentTotal (the theorem's second disjunct), and at an H that does not meet it the sentence can fail (test/TieKkCountEmpty.lean s202_none_refuted); at values because the graph speaks of values only. On kimp's account the 47 sentences of the class are entailed so (fun_entailed)" }),
    ("collection law",
     { status := .guarded,
       guard := [.decl ``KCore.Guards.inertListLaw_everyH, .test "test/TieKimpAtValues.lean" "laws_entailed"],

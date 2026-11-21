@@ -1,0 +1,3 @@
+command: none: fixture.toml kore = 'test/constructs/fixtures/hw-float-literal-refusals/hw-float-literal-refusals.kore', a KORE text kompile does not write; account.txt is `kcore account test/constructs/fixtures/hw-float-literal-refusals/hw-float-literal-refusals.kore` (cwd: kcore-spec)
+definition.kore bytes: 307699
+definition.kore sha256: f718ced3822da7c9cefc52ffbbe3b6deb6eef482d358c271e2650a420e698a3c

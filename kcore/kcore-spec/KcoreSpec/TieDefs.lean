@@ -449,6 +449,13 @@ class more, and an account lists apart the sentences that are in no class (both 
   to values (`EntailsAtValues`), because it rests on an interpreted symbol's graph;
 - no direction: a sentence that applies a symbol `Γ` does not have.
 
+A sentence of the classes hooked functional and library whose truth at values reads the
+interpretation at a silent point (the `functional` sentence of a symbol of `totalSilentKeys`; a
+sentence of `libSentences`) is shown at values for the interpretations meeting its condition
+(`Semantics.silentTotal`; its conjunct of `Semantics.libAdmitted`), not for every one, and an
+account counts it apart; the second equation of `countAllOccurrences` (domains.md 1898-1899) is
+refuted and recorded.
+
 The account of a text with an overload axiom, `f(lift K̄) = lift(g(K̄))` for an overloading symbol
 `f` and a symbol `g` it overloads, lists these classes with one more before no direction (the list
 `tieClassesOvl`): overload equation, of direction `entailed`. `Γ`'s overload item states the

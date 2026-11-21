@@ -99,6 +99,10 @@ example : Parse.floatLit? "Infinity" = some (.float 53 11 0x7FF0000000000000) �
     Parse.floatLit? "1e400" = none ∧
     Parse.floatLit? "4.9e-324" = some (.float 53 11 1) ∧
     Parse.floatLit? "1e-400" = none := by decide +kernel
+/-- A decimal halfway between two data of its format is refused (K's text names no tie rule):
+`1.25` is halfway between `1` and `1.5`, the two data of `p2x2` nearest it, each read. -/
+example : Parse.floatLit? "1.25p2x2" = none ∧ (Parse.floatLit? "1.0p2x2").isSome ∧
+    (Parse.floatLit? "1.5p2x2").isSome := by decide +kernel
 /-- Not a Float literal: no digit, a format without a model. -/
 example : Parse.floatLit? "." = none ∧ Parse.floatLit? "1.0p1x8" = none ∧ Parse.floatLit? "abc" = none := by
   decide +kernel
