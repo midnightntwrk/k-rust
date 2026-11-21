@@ -41,8 +41,22 @@
 //!   changes no class. Where the definition declares no `finished` end the projection observes
 //!   nothing ([`Judge::Unobservable`], reason [`NO_FINISHED_END`]): every status under it is
 //!   `unknown`.
-//! - A snapshot projection and a `metric` projection are `compare`'s alone and are never listed
-//!   ([`crate::FlowManifest::run_projections`]).
+//! - A definition-sourced `metric` projection ([`Judge::Count`]) counts the elements of an
+//!   `[observe]` channel of the definition's run (`crate::metric`), so a mutant may be killed
+//!   under it where the slots it does not read agree: it is judged per executed program
+//!   ([`count_verdict`]), killed where both counts are decided to differ. The baseline's count is
+//!   its result record's ([`crate::metric::definition_value`]); the mutant's channels are not
+//!   recorded past the observation slot's first difference, where its probe ends the run, so its
+//!   count is read from that slot: an agreement is an agreement of the counts; a first
+//!   difference on the channel, a content of the mutant at the index where the baseline's channel
+//!   closes, is a kill (the mutant's count exceeds the baseline's), and so is a point channel's
+//!   closure on the mutant's path before the baseline's count by its end or a cycle (the mutant's
+//!   count is the index; a closure by an undefined step, which the mutant's ends record tells,
+//!   decides no count); every other difference leaves the count undecided. The slot is the same
+//!   live and in an outcome record; only a closure below the baseline's count reads the mutant's
+//!   ends record.
+//! - A snapshot projection and an implementation's `metric` projection are `compare`'s alone and
+//!   are never listed ([`crate::FlowManifest::run_projections`]).
 //!
 //! The killer under a projection judged per program is its recorded killer while it kills under
 //! it, else the first program of its domain in the search order that kills under it (decision U2,
@@ -54,7 +68,7 @@
 
 use crate::compare::{Acceptance, NotCompared, ends_acceptance_of};
 use crate::evidence::DeclaredEnd;
-use crate::manifest::{FlowManifest, ProjectionKind, ProjectionSection};
+use crate::manifest::{Count, FlowManifest, ProjectionKind, ProjectionSection};
 use crate::mutant_ends::MutantEnds;
 use crate::observed::ResultProjection;
 use crate::outcomes::slot_name;
@@ -103,6 +117,9 @@ pub enum Judge {
     /// An `accepts` projection: judged per executed program from both sides' ends
     /// ([`accepts_verdict`]).
     Accepts,
+    /// A definition-sourced `metric` projection: judged per executed program from both sides'
+    /// counts ([`count_verdict`]).
+    Count(Count),
     /// It observes nothing of the flow's runs: every status under it is `unknown` with this
     /// reason, no program is judged or run for it.
     Unobservable(&'static str),
@@ -156,7 +173,11 @@ impl Judge {
             ProjectionKind::Accepts => Self::Accepts,
             // Never listed (`FlowManifest::run_projections`, the `[run] projections` refusal):
             // a metric is an implementation's, and no side of `run` states one.
-            ProjectionKind::Metric => Self::Unobservable(METRIC_NOT_OBSERVED),
+            ProjectionKind::Metric => projection
+                .definition_count()
+                .map_or(Self::Unobservable(METRIC_NOT_OBSERVED), |count| {
+                    Self::Count(count.clone())
+                }),
             ProjectionKind::Trace => Self::Flow(FlowJudge {
                 stop: false,
                 cells: false,
@@ -283,6 +304,128 @@ pub fn verdict(
         });
     }
     Some(fold(read))
+}
+
+/// What the observation slot of a mutant's run says of a channel, for a channel count
+/// ([`count_verdict`]): the slot's outcome, its first difference where it distinguished (the
+/// channel, the index, whether it was read where the mutant's path ended, `at_end`, and whether
+/// it is a difference of prefix sets, `outside`), whether the channel's agreement rests on the
+/// baseline's horizon, whether the counted channel is a log (`[[observe.log]]`), which is read
+/// again where a path ends, and, where a closure below the baseline's count is read
+/// ([`ObservationSlot::reads_closure`]), whether the mutant's every path takes an undefined step
+/// (`undefined`, from its ends record: the closure is then UNDEF, which is no end), `None` where
+/// that was not read.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ObservationSlot {
+    pub outcome: Option<OracleOutcome>,
+    pub channel: Option<String>,
+    pub index: Option<usize>,
+    pub at_end: bool,
+    pub of_sets: bool,
+    pub horizon: bool,
+    pub log: bool,
+    pub undefined: Option<bool>,
+}
+
+impl ObservationSlot {
+    /// Whether the slot's first difference is a point channel `name`'s closure on the mutant's
+    /// one path below the baseline's count `baseline` ([`count_verdict`]), whose kind (by the
+    /// path's end or a cycle, or by an undefined step) the slot does not keep.
+    #[must_use]
+    pub fn reads_closure(&self, name: &str, baseline: u64) -> bool {
+        self.outcome == Some(OracleOutcome::Distinguish)
+            && self.channel.as_deref() == Some(name)
+            && !self.of_sets
+            && self.at_end
+            && !self.log
+            && self
+                .index
+                .is_some_and(|index| u64::try_from(index).unwrap_or(u64::MAX) < baseline)
+    }
+}
+
+/// The verdict of one executed program under a definition-sourced metric counting `count`: the
+/// baseline's count (`baseline`, [`crate::metric::definition_value`], or why it is not decided)
+/// and what the mutant's observation slot says of the channel (`slot`).
+///
+/// The mutant's run keeps no record of its channels past the slot's first difference (its probe
+/// ends the run there), so its count is read from the slot, given the baseline's count `c` (its
+/// record of one path, its channel closed by the path's end):
+/// - the slot agreeing on the channel to its end is agree: every path of the mutant closes the
+///   channel as the baseline's does, after the same elements, so the counts are equal;
+/// - a first difference on the channel, of the two sides' one paths (no prefix sets), at index
+///   `c`, where the mutant's path holds a content (a difference read during the run, not at the
+///   path's end) is killed: the baseline's channel closes there, so the mutant's path has more
+///   than `c` elements, and whether or where it ends, its count is decided to differ;
+/// - a first difference on a point class's channel, of the two sides' one paths, at an index
+///   `k < c` read where the mutant's path ended is the mutant's channel closed after `k`
+///   elements (a point class is read only at the run's steps; a path a bound or the clock cut
+///   leaves its channel open, which is no difference): killed where the closure is by the path's
+///   end or by a cycle that observes nothing new (each keeps `k` elements for good, so the
+///   mutant's count is `k`), unknown where the mutant's path takes an undefined step (`undefined`:
+///   an undefined step is no end in kink's record, and the definition does not say what the run
+///   does there, so the count is not decided by it, as the baseline's count needs a closure by
+///   its end);
+/// - any other outcome is unknown: a difference below `c` read during the run is a content (the
+///   count unknown); a log's difference read where the path ended may be a content of the log's
+///   last read rather than its closure (an outcome record keeps the position, not the element);
+///   one at index `c` read where the path ended may be another closure after the same `c`
+///   elements; one on another channel says nothing of this one; and a difference of prefix sets
+///   compares no one path's count.
+#[must_use]
+pub fn count_verdict(
+    count: &Count,
+    baseline: Result<u64, String>,
+    slot: &ObservationSlot,
+) -> Verdict {
+    let baseline = match baseline {
+        Ok(baseline) => baseline,
+        Err(why) => return Verdict::Unknown(why),
+    };
+    let name = count.channel();
+    match slot.outcome {
+        Some(OracleOutcome::Agree) if !slot.horizon => Verdict::Agree,
+        Some(OracleOutcome::Distinguish)
+            if slot.channel.as_deref() == Some(name)
+                && !slot.of_sets
+                && !slot.at_end
+                && slot
+                    .index
+                    .is_some_and(|index| u64::try_from(index).ok() == Some(baseline)) =>
+        {
+            Verdict::Killed
+        }
+        _ if slot.reads_closure(name, baseline) => match slot.undefined {
+            Some(false) => Verdict::Killed,
+            Some(true) => Verdict::Unknown(format!(
+                "the mutant's channel `{name}` closes where its path takes an undefined step, \
+                 which is no end: its count is not decided"
+            )),
+            None => Verdict::Unknown(format!(
+                "the mutant's channel `{name}` closes below the baseline's count, and how it \
+                 closes (an end or an undefined step) was not read"
+            )),
+        },
+        Some(OracleOutcome::Distinguish) => Verdict::Unknown(match &slot.channel {
+            Some(at) if at == name => format!(
+                "the observations slot differs first on channel `{name}` at {} of the \
+                 baseline's {baseline} element(s): whether the mutant's count differs is not \
+                 recorded",
+                slot.index
+                    .map_or_else(|| "a position".to_owned(), |index| index.to_string())
+            ),
+            Some(at) => format!(
+                "the observations slot differs first on channel `{at}`: the mutant's count of \
+                 channel `{name}` is not recorded"
+            ),
+            None => "the observations slot differs at no recorded channel".to_owned(),
+        }),
+        Some(OracleOutcome::Agree) => Verdict::Unknown(format!(
+            "the observations slot agrees on channel `{name}` only up to a horizon"
+        )),
+        Some(other) => Verdict::Unknown(format!("the observations slot is `{}`", slot_name(other))),
+        None => Verdict::Unknown("the run has no observations slot".to_owned()),
+    }
 }
 
 /// Killed when one is, else the first unknown, else agree.
@@ -1065,6 +1208,78 @@ mod tests {
         assert_eq!(
             accepts_verdict(&baseline_acceptance(&finished), Ok(Acceptance::Rejected)),
             Verdict::Killed
+        );
+    }
+
+    /// Feedback R4: a channel count kills where the counts are decided to differ; the mutant's
+    /// count is read from its observation slot, which keeps no element past its first difference.
+    #[test]
+    fn a_count_kills_where_both_sides_are_decided_and_differ() {
+        let channel = Count::Channel("out".into());
+        let agree = |horizon| ObservationSlot {
+            outcome: Some(OracleOutcome::Agree),
+            horizon,
+            ..ObservationSlot::default()
+        };
+        let differs = |at: &str, index, at_end, of_sets| ObservationSlot {
+            outcome: Some(OracleOutcome::Distinguish),
+            channel: Some(at.to_owned()),
+            index: Some(index),
+            at_end,
+            of_sets,
+            undefined: Some(false),
+            ..ObservationSlot::default()
+        };
+        let judged = |slot: &ObservationSlot| count_verdict(&channel, Ok(2), slot);
+        // Both channels close after the same elements.
+        assert_eq!(judged(&agree(false)), Verdict::Agree);
+        // The baseline closes at 2 where the mutant holds a content.
+        let at_close = differs("out", 2, false, false);
+        assert_eq!(judged(&at_close), Verdict::Killed);
+        // The mutant's point channel closes after 1 element where the baseline holds a second.
+        let closed_early = differs("out", 1, true, false);
+        assert_eq!(judged(&closed_early), Verdict::Killed);
+        assert_eq!(judged(&differs("out", 0, true, false)), Verdict::Killed);
+        for undecided in [
+            // Closed by an undefined step, which is no end; or how it closed is not read.
+            ObservationSlot {
+                undefined: Some(true),
+                ..closed_early.clone()
+            },
+            ObservationSlot {
+                undefined: None,
+                ..closed_early.clone()
+            },
+            // A log's difference read where the path ended may be a content of its last read.
+            ObservationSlot {
+                log: true,
+                ..closed_early.clone()
+            },
+            // Below the baseline's count, read during the run: a content.
+            differs("out", 1, false, false),
+            // At the baseline's count, read where the path ended: maybe another closure.
+            differs("out", 2, true, false),
+            // On another channel first.
+            differs("log", 2, false, false),
+            // Differences of prefix sets.
+            differs("out", 2, false, true),
+            differs("out", 1, true, true),
+            // An agreement up to a horizon.
+            agree(true),
+            ObservationSlot {
+                outcome: Some(OracleOutcome::Unknown),
+                ..ObservationSlot::default()
+            },
+        ] {
+            assert!(
+                matches!(judged(&undecided), Verdict::Unknown(_)),
+                "{undecided:?}"
+            );
+        }
+        // The baseline's count undecided decides nothing, whatever the slot says.
+        assert_eq!(
+            count_verdict(&channel, Err("open".into()), &at_close),
+            Verdict::Unknown("open".into())
         );
     }
 }

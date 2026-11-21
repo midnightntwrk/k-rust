@@ -13,8 +13,19 @@
 //!
 //! A value is a non-negative integer no greater than [`METRIC_MAX`], so that every change of one
 //! value from another, and its sign, is exact as an `i64`.
+//!
+//! A definition-sourced metric (`source = "definition"`, [`Count`]) counts the definition's run
+//! on a case instead: the elements of an `[observe]` channel. Its value is a fact of the
+//! definition's run, read from the case's result record ([`definition_value`]), and decided only
+//! where the baseline is comparable, its record of the channels is of one path (the observation
+//! probe saw the run split nowhere, which k-rust's merge of equal final leaves does not hide), and
+//! the channel is closed by that path's end. `check` judges it against the baseline a user
+//! accepted, as an implementation's metric is judged, and `run` kills a mutant under it where both
+//! sides' counts are decided and differ (`crate::projected`). A step count is refused at decoding
+//! (`crate::manifest::projection::STEPS_REFUSED`): the depth of a run's leaf can be the
+//! exploration order's choice among merged paths of different lengths.
 
-use crate::manifest::{Direction, MetricSection};
+use crate::manifest::{Count, Direction, MetricSection};
 use crate::snapshot::SnapshotValue;
 use serde_json::{Map, Value, json};
 
@@ -99,6 +110,58 @@ pub fn baseline_of(accepted: &SnapshotValue, metric: &str) -> Result<u64, String
     value_of(members.get("value").unwrap_or(&Value::Null)).map_err(|why| format!("its value {why}"))
 }
 
+/// The value of a definition-sourced metric counting `count` of a case's baseline run, from the
+/// case's result record (`record`, with or without its ends, `crate::results`): the number of
+/// elements its `observations` summary holds for the channel, where the record is of one path and
+/// the channel is closed by that path's end.
+///
+/// # Errors
+///
+/// Why the record decides no count: the run is not `comparable` (no end), its record of the
+/// channels is of several paths, or the channel is open or closed otherwise than by an end (an
+/// undefined step, a cycle).
+pub fn definition_value(count: &Count, record: &Value) -> Result<u64, String> {
+    let class = record["class"].as_str().unwrap_or("error");
+    if class != crate::results::ResultClass::Comparable.as_str() {
+        return Err(format!(
+            "the baseline's run of the case is `{class}`: it reaches no end, so it has no count"
+        ));
+    }
+    let name = count.channel();
+    let observations = record.get("observations").filter(|value| value.is_object());
+    let Some(observations) = observations else {
+        return Err("the baseline's record holds no observation channels".to_owned());
+    };
+    if observations.get("paths").is_some() {
+        return Err(
+            "the baseline's record of the channels is of several paths: no one path's count is \
+             the run's"
+                .to_owned(),
+        );
+    }
+    let channel = observations["channels"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|channel| channel["name"] == name);
+    let Some(channel) = channel else {
+        return Err(format!("the baseline's record has no channel `{name}`"));
+    };
+    let elements = channel["elements"].as_u64().unwrap_or_default();
+    match channel["closed"].as_str() {
+        Some("end") => Ok(elements),
+        Some(closed) => Err(format!(
+            "the channel `{name}` is closed by `{closed}`, not by the path's end: its count is \
+             not decided"
+        )),
+        None => Err(format!(
+            "the channel `{name}` is open after {elements} element(s) ({}): its count is not \
+             decided",
+            channel["open"]["opening"].as_str().unwrap_or("open")
+        )),
+    }
+}
+
 /// A value judged against its baseline.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Judged {
@@ -146,6 +209,7 @@ mod tests {
             direction,
             max_regression,
             host_dependent: false,
+            source: crate::manifest::MetricSource::Implementation,
         }
     }
 
@@ -233,5 +297,44 @@ mod tests {
         let zero = metric(Direction::Lower, Some(MaxRegression::Percent(50)));
         assert_eq!(judge(&zero, 1, 0).exceeded, Some(true));
         assert_eq!(judge(&zero, 0, 0).exceeded, Some(false));
+    }
+
+    /// Feedback R4: a definition metric's value is read from the case's result record, decided
+    /// only for a comparable run whose record of the channels is of one path, where the channel
+    /// is closed by that path's end.
+    #[test]
+    fn a_definition_value_is_decided_by_one_path_to_one_end() {
+        let channels = json!({"channels": [
+            {"name": "out", "elements": 2, "closed": "end", "open": null},
+            {"name": "log", "elements": 1, "closed": null,
+             "open": {"index": 1, "opening": "bound", "reason": null}},
+        ], "horizon": {}});
+        let record = json!({"class": "comparable", "observations": channels});
+        let out = Count::Channel("out".into());
+        assert_eq!(definition_value(&out, &record), Ok(2));
+        let log = definition_value(&Count::Channel("log".into()), &record).unwrap_err();
+        assert!(log.contains("open after 1 element(s) (bound)"), "{log}");
+        let missing = definition_value(&Count::Channel("x".into()), &record).unwrap_err();
+        assert!(missing.contains("no channel `x`"), "{missing}");
+        let undefined = json!({"class": "comparable", "undefined_steps": true, "observations":
+            {"channels": [{"name": "out", "elements": 1, "closed": "undefined", "open": null}],
+             "horizon": {}}});
+        let several = json!({"class": "comparable", "observations": {
+            "paths": 2, "real": true, "channels": [], "horizon": {}}});
+        for (record, why) in [
+            (
+                json!({"class": "comparable-prefix"}),
+                "is `comparable-prefix`",
+            ),
+            (
+                json!({"class": "comparable"}),
+                "holds no observation channels",
+            ),
+            (undefined, "closed by `undefined`"),
+            (several, "several paths"),
+        ] {
+            let error = definition_value(&out, &record).unwrap_err();
+            assert!(error.contains(why), "{record}: {error}");
+        }
     }
 }

@@ -87,13 +87,14 @@ use crate::{
     admit::{AdmittedSpec, FlowAdmission, InputSession, ProgramAdmission, admit_spec},
     cli::{CommandSpelling, Verb},
     digest::execution_digest,
-    manifest::{FlowManifest, ManifestFile},
+    manifest::{FlowManifest, ManifestFile, ProjectionSection},
     mutation::{
         EditedKind, InvalidMutation, Mutation, MutationList, ResolvedMutation, addressed_item,
         resolve,
     },
     report::rules_value,
     results::{ResultClass, cache_directory, current_record, no_coverage_signal, result_store},
+    snapshot,
 };
 use kink_corpus::LoadedSource;
 use kink_patch::SentenceRef;
@@ -357,9 +358,10 @@ pub fn admit_checked(manifest: &FlowManifest, cache: Option<&Path>) -> FlowAdmis
             observe: manifest.observe_value(),
             projections: manifest.projections_value(),
             with: None,
+            definition_metrics: None,
         };
     };
-    let programs = {
+    let (programs, definition_metrics) = {
         let mut session = inputs.session(&spec);
         let mut programs = manifest
             .programs
@@ -368,7 +370,8 @@ pub fn admit_checked(manifest: &FlowManifest, cache: Option<&Path>) -> FlowAdmis
             .collect::<Vec<_>>();
         let cache = cache_directory(manifest, cache);
         expect_recorded(&spec, manifest, &session, &cache, &mut programs);
-        programs
+        let metrics = definition_metrics(&spec, manifest, &session, &cache, &programs);
+        (programs, metrics)
     };
     FlowAdmission {
         record,
@@ -378,7 +381,241 @@ pub fn admit_checked(manifest: &FlowManifest, cache: Option<&Path>) -> FlowAdmis
         observe: manifest.observe_value(),
         projections: manifest.projections_value(),
         with: None,
+        definition_metrics,
     }
+}
+
+/// The reason of a definition metric's row whose case has no current result record.
+pub const NO_RECORD_REASON: &str = "no-record";
+/// The reason of a definition metric's row whose case's record decides no count.
+pub const VALUE_UNDECIDED_REASON: &str = "value-undecided";
+/// The reason of a definition metric's row whose case is rejected before it runs, as its entry
+/// states: it has no run to count, as `compare` leaves a view of such a case
+/// (`rejected-before-run`).
+pub const REJECTED_BEFORE_RUN_REASON: &str = "rejected-before-run";
+
+/// The rows of each definition-sourced metric projection of `manifest` (`source =
+/// "definition"`, in declared order), `None` where it declares none: each case of the
+/// projection's domain judged against the baseline a user accepted for it
+/// (`snapshots/<projection>/<case id>.json`, `{metric, value}`), its value read from the case's
+/// current result record in `cache` without running anything, as expectations are read
+/// ([`expect_recorded`]; `crate::metric::definition_value`).
+///
+/// Each row is `compare`'s metric view row for the case, with its `status`: `improved`,
+/// `regressed` or `stayed` in the projection's direction (`crate::metric::judge`, `exceeded`
+/// where the projection has `max_regression`), 0, or 1 for a regression beyond it; `pending`
+/// where no baseline is accepted, 3; or `not-compared` with `snapshot-unreadable` (the file is no
+/// baseline of the count), 2, `value-undecided` (the record decides no count: no end, several
+/// paths, an open channel), 3, as `compare` gives a view whose baseline has no end or several
+/// paths, `no-record` (no current record: `compare` would run the baseline, `check` runs nothing,
+/// so there is no answer), 3, a refused case, 2, as `compare` refuses one, or
+/// `rejected-before-run` (a case its entry states is rejected before it runs), 0. Each entry is
+/// `{projection, count, direction, max_regression, cases, counts}`; only an entry with
+/// `max_regression` decides `check`'s status ([`definition_metric_status`]), as only such a
+/// projection's view may be `required` in `compare`.
+pub fn definition_metrics(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &InputSession<'_>,
+    cache: &Path,
+    programs: &[ProgramAdmission],
+) -> Option<Value> {
+    let projections = manifest
+        .projections
+        .iter()
+        .filter(|projection| projection.is_definition_metric())
+        .collect::<Vec<_>>();
+    if projections.is_empty() {
+        return None;
+    }
+    let execution = execution_digest(manifest, spec);
+    let records = manifest
+        .programs
+        .iter()
+        .zip(programs)
+        .map(|(program, admission)| match &admission.outcome {
+            Err(_) if admission.rejected.is_some() => Err(NoValue {
+                reason: REJECTED_BEFORE_RUN_REASON,
+                detail: "the case's entry states that the definition rejects it before it runs, \
+                         so it has no run to count"
+                    .to_owned(),
+                status: crate::cli::EXIT_YES,
+            }),
+            Err(_) => Err(NoValue {
+                reason: NO_RECORD_REASON,
+                detail: "the case is refused, so it has no baseline run".to_owned(),
+                status: crate::cli::EXIT_UNASKED,
+            }),
+            Ok(_) => inputs
+                .admitted_inputs(program)
+                .ok()
+                .and_then(|case| current_record(manifest, execution, program, &case, cache))
+                .ok_or_else(|| NoValue {
+                    reason: NO_RECORD_REASON,
+                    detail: METRIC_NO_RECORD.to_owned(),
+                    status: crate::cli::EXIT_UNANSWERED,
+                }),
+        })
+        .collect::<Vec<_>>();
+    Some(Value::Array(
+        projections
+            .into_iter()
+            .map(|projection| {
+                let cases = manifest
+                    .programs
+                    .iter()
+                    .zip(&records)
+                    .filter(|(program, _)| projection.holds(program))
+                    .map(|(program, record)| {
+                        definition_metric_row(manifest, projection, &program.id, record.as_ref())
+                    })
+                    .collect::<Vec<_>>();
+                definition_metric_entry(projection, cases)
+            })
+            .collect(),
+    ))
+}
+
+/// Why a definition metric's case has no record to read its value from, with the row's reason
+/// and status.
+struct NoValue {
+    reason: &'static str,
+    detail: String,
+    status: u8,
+}
+
+/// Why a definition metric's case has no value to judge: no current record.
+const METRIC_NO_RECORD: &str = "the case has no current result record to read its count from: it \
+     has not run under this specification and build (run `coverage`, or `accept`), or its result \
+     is never cached (a timeout, an error, or an unknown the host caused)";
+
+/// The entry of `projection` with its `cases` rows and their counts per verdict.
+fn definition_metric_entry(projection: &ProjectionSection, cases: Vec<Value>) -> Value {
+    let count = |verdict: &str| {
+        cases
+            .iter()
+            .filter(|case| case["verdict"] == verdict)
+            .count()
+    };
+    let metric = projection.metric.as_ref();
+    json!({
+        "projection": projection.name,
+        "count": projection.definition_count().map(crate::manifest::Count::value),
+        "direction": metric.map(|metric| metric.direction.as_str()),
+        "max_regression": metric
+            .and_then(|metric| metric.max_regression)
+            .map(crate::manifest::MaxRegression::value),
+        "counts": {
+            "improved": count("improved"),
+            "regressed": count("regressed"),
+            "stayed": count("stayed"),
+            "pending": count("pending"),
+            "not_compared": count("not-compared"),
+            "exceeded": cases
+                .iter()
+                .filter(|case| case["metric"]["exceeded"] == true)
+                .count(),
+        },
+        "cases": cases,
+    })
+}
+
+/// The row of `case` under the definition metric `projection`, its record `record` (or why it
+/// has none): module documentation of [`definition_metrics`].
+fn definition_metric_row(
+    manifest: &FlowManifest,
+    projection: &ProjectionSection,
+    case: &str,
+    record: Result<&Value, &NoValue>,
+) -> Value {
+    let mut row = json!({
+        "case": case,
+        "snapshot": snapshot::relative(&projection.name, case),
+        "verdict": "not-compared",
+        "reason": null,
+        "detail": null,
+        "status": crate::cli::EXIT_UNASKED,
+        "metric": null,
+    });
+    let (Some(metric), Some(count)) = (&projection.metric, projection.definition_count()) else {
+        return row;
+    };
+    let value = match record {
+        Err(none) => {
+            row["reason"] = json!(none.reason);
+            row["detail"] = json!(none.detail);
+            row["status"] = json!(none.status);
+            return row;
+        }
+        Ok(record) => match crate::metric::definition_value(count, record) {
+            Ok(value) => value,
+            Err(why) => {
+                row["reason"] = json!(VALUE_UNDECIDED_REASON);
+                row["detail"] = json!(why);
+                row["status"] = json!(crate::cli::EXIT_UNANSWERED);
+                return row;
+            }
+        },
+    };
+    row["metric"] = json!({
+        "value": value,
+        "baseline": null,
+        "change": null,
+        "exceeded": null,
+    });
+    match snapshot::read(&snapshot::path(&manifest.directory, &projection.name, case)) {
+        snapshot::Reference::Missing => {
+            row["verdict"] = json!("pending");
+            row["status"] = json!(crate::cli::EXIT_UNANSWERED);
+        }
+        snapshot::Reference::Unreadable(why) => {
+            row["reason"] = json!("snapshot-unreadable");
+            row["detail"] = json!(format!("the baseline file {why}"));
+        }
+        snapshot::Reference::Value(accepted) => {
+            match crate::metric::baseline_of(&accepted, &metric.name) {
+                Ok(baseline) => {
+                    let judged = crate::metric::judge(metric, value, baseline);
+                    row["verdict"] = json!(judged.verdict);
+                    row["metric"]["baseline"] = json!(baseline);
+                    row["metric"]["change"] = json!(judged.change);
+                    row["metric"]["exceeded"] = json!(judged.exceeded);
+                    row["status"] = json!(if judged.exceeded == Some(true) {
+                        crate::cli::EXIT_NO
+                    } else {
+                        crate::cli::EXIT_YES
+                    });
+                }
+                Err(why) => {
+                    row["reason"] = json!("snapshot-unreadable");
+                    row["detail"] = json!(format!("the baseline file: {why}"));
+                }
+            }
+        }
+    }
+    row
+}
+
+/// The status the definition metric rows of `entries` (the check document's
+/// `definition_metrics`) add to `check`'s: the join of the rows' statuses
+/// (`crate::cli::exit_join`) of every projection with `max_regression`, the gate that makes a
+/// metric decide a status (in `compare`, only such a projection's view may be `required`); 0 where
+/// there is none.
+#[must_use]
+pub fn definition_metric_status(entries: Option<&Value>) -> u8 {
+    entries
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|entry| !entry["max_regression"].is_null())
+        .flat_map(|entry| entry["cases"].as_array().into_iter().flatten())
+        .map(|case| {
+            case["status"]
+                .as_u64()
+                .and_then(|status| u8::try_from(status).ok())
+                .unwrap_or(crate::cli::EXIT_UNASKED)
+        })
+        .fold(crate::cli::EXIT_YES, crate::cli::exit_join)
 }
 
 /// Why the check document has no baseline to check a case's expectation against.

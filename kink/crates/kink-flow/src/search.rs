@@ -3885,6 +3885,13 @@ impl<'a> Projected<'a> {
     }
 }
 
+/// The mutant's observation verdict in `evidence`, where its run compared channels.
+fn observation_verdict_of(
+    evidence: Option<&TestEvidence>,
+) -> Option<&kink_campaign::ObservationVerdict> {
+    evidence.and_then(|evidence| observation_verdict(&evidence.notes))
+}
+
 /// One program a row's status reads, for the judgement under projections: a valid outcome record
 /// (its mutant's ends in the ends store, if anywhere), or a live test with the mutant's evidence.
 enum Executed<'r> {
@@ -4371,7 +4378,7 @@ impl Search<'_, '_> {
                         .map(|(status, _)| status.clone())
                         .expect("a decided O part")
                 }
-                Judge::Run | Judge::Flow(_) | Judge::Accepts => {
+                Judge::Run | Judge::Flow(_) | Judge::Accepts | Judge::Count(_) => {
                     let (decision, _) = self.projection_decision(
                         projected,
                         projection,
@@ -4591,6 +4598,53 @@ impl Search<'_, '_> {
                 }
                 self.stored_ends(identity, c)
             }),
+            (Judge::Count(count), Executed::Live(run @ TestRun::Compared(outcomes), evidence)) => {
+                let position =
+                    observation_verdict_of(*evidence).and_then(|verdict| verdict.position.as_ref());
+                let slot = projected::ObservationSlot {
+                    outcome: outcomes.get(2).copied(),
+                    channel: position.map(|position| position.channel.clone()),
+                    index: position.map(|position| position.index),
+                    at_end: position.is_some_and(|position| position.at_end),
+                    of_sets: position.is_some_and(|position| position.outside.is_some()),
+                    horizon: observation_verdict_of(*evidence)
+                        .is_some_and(|verdict| verdict.horizon.contains_key(count.channel())),
+                    log: self.counts_a_log(count),
+                    undefined: None,
+                };
+                self.count_verdict(c, count, slot, || {
+                    evidence
+                        .and_then(|evidence| MutantEnds::of(id, run, evidence))
+                        .map_or_else(
+                            || {
+                                EndsAt::Unusable(
+                                    "the mutant's run gave no record of its ends (a slot or side \
+                                     timed out or failed, or its judgement was refused)"
+                                        .to_owned(),
+                                )
+                            },
+                            EndsAt::Record,
+                        )
+                })
+            }
+            (Judge::Count(count), Executed::Cached(record)) => {
+                let position = &record.observation["position"];
+                let slot = projected::ObservationSlot {
+                    outcome: record.slots.get(2).copied(),
+                    channel: position["channel"].as_str().map(str::to_owned),
+                    index: position["index"]
+                        .as_u64()
+                        .and_then(|index| usize::try_from(index).ok()),
+                    at_end: position["at_end"] == true,
+                    of_sets: position
+                        .get("outside")
+                        .is_some_and(|outside| !outside.is_null()),
+                    horizon: record.observation["horizon"].get(count.channel()).is_some(),
+                    log: self.counts_a_log(count),
+                    undefined: None,
+                };
+                self.count_verdict(c, count, slot, || self.stored_ends(identity, c))
+            }
             (Judge::Flow(flow), Executed::Live(run @ TestRun::Compared(outcomes), evidence)) => {
                 let channel = evidence
                     .and_then(|evidence| observation_verdict(&evidence.notes))
@@ -4667,7 +4721,7 @@ impl Search<'_, '_> {
         let mut run = BTreeSet::new();
         for (index, (projection, judge)) in listed.iter().enumerate() {
             let searched = match judge {
-                Judge::Flow(_) | Judge::Accepts => true,
+                Judge::Flow(_) | Judge::Accepts | Judge::Count(_) => true,
                 Judge::Run => projection.domain.is_some(),
                 Judge::Unobservable(_) => false,
             };
@@ -4821,6 +4875,50 @@ impl Search<'_, '_> {
             EndsAt::Missing => return None,
         };
         Some(projected::accepts_verdict(&baseline, mutant))
+    }
+
+    /// Whether the channel `count` counts is a log of `[observe]` (read again where a path
+    /// ends, `projected::ObservationSlot::log`).
+    fn counts_a_log(&self, count: &crate::manifest::Count) -> bool {
+        self.manifest
+            .observe
+            .as_ref()
+            .is_some_and(|observe| observe.logs.iter().any(|log| log.name == count.channel()))
+    }
+
+    /// The verdict of candidate `c` under a definition-sourced metric counting `count`
+    /// ([`projected::count_verdict`]): the baseline's count from the program's current result
+    /// record, and the mutant's observation slot (`slot`), which a live run and an outcome record
+    /// state alike; where the slot reads a closure below the baseline's count
+    /// ([`projected::ObservationSlot::reads_closure`]), whether the mutant's every path takes an
+    /// undefined step, from its ends record (`ends`; the runner closes the channel by UNDEF
+    /// exactly where the run's ends are empty and a path takes one). `None` where that record is
+    /// not at hand (a cached program with no ends record), so the program runs again where the
+    /// projection needs it.
+    fn count_verdict(
+        &self,
+        c: usize,
+        count: &crate::manifest::Count,
+        mut slot: projected::ObservationSlot,
+        ends: impl FnOnce() -> EndsAt,
+    ) -> Option<Verdict> {
+        let baseline = self.rows[self.candidates[c].index]
+            .record
+            .as_ref()
+            .ok_or_else(|| "the baseline's run of the program has no result record".to_owned())
+            .and_then(|record| crate::metric::definition_value(count, record));
+        if let Ok(value) = &baseline
+            && slot.reads_closure(count.channel(), *value)
+        {
+            match ends() {
+                EndsAt::Record(ends) => {
+                    slot.undefined = Some(ends.undefined_steps && ends.ends.is_empty());
+                }
+                EndsAt::Unusable(reason) => return Some(Verdict::Unknown(reason)),
+                EndsAt::Missing => return None,
+            }
+        }
+        Some(projected::count_verdict(count, baseline, &slot))
     }
 
     /// The verdict under `projection` of candidate `c`'s cells slot, which distinguished the
@@ -6776,10 +6874,11 @@ fn alone_entry(case: &reparse::Case, evidence: &TestEvidence, label: Option<&str
 }
 
 /// Whether `run` judges `projection` per program (`judge`): an `end` or `trace` projection judged
-/// flow-side, an `accepts` projection, or one judged as the run's own that has a `domain`.
+/// flow-side, an `accepts` projection, a definition-sourced metric (`Judge::Count`), or one judged
+/// as the run's own that has a `domain`.
 fn per_program(projection: &ProjectionSection, judge: &Judge) -> bool {
     match judge {
-        Judge::Flow(_) | Judge::Accepts => true,
+        Judge::Flow(_) | Judge::Accepts | Judge::Count(_) => true,
         Judge::Run => projection.domain.is_some(),
         Judge::Unobservable(_) => false,
     }

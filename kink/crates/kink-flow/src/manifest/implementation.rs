@@ -643,6 +643,20 @@ pub(super) fn resolve_views(
                     ),
                 ));
             };
+            // A definition-sourced metric counts the definition's run: nothing an implementation
+            // answers is measured by it.
+            if projection.is_definition_metric() {
+                return Err(ManifestError::new(
+                    key,
+                    format!(
+                        "the projection `{name}` counts the definition's run (`source = \
+                         \"definition\"`), which measures nothing of the implementation: `run` \
+                         judges mutants under it and `check` judges its values against their \
+                         accepted baselines; a view names a projection of what the \
+                         implementation answers"
+                    ),
+                ));
+            }
             if projection.is_snapshot()
                 && let Some(first) = snapshot_producers.get(&name).copied()
                 && first != index

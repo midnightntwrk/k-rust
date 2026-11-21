@@ -695,8 +695,8 @@ pub const OUTSIDE_IDENTITY: [Outside; 54] = [
     Outside {
         krate: "kink-flow",
         constant: "CHECK_VERSION",
-        reason: "the check document's format: no command reads a check document back; check \
-                 decides no status, since `run` proves each mutation it reports (cli.rs)",
+        reason: "the check document's format: no command reads a check document back; check's \
+                 status decides no verdict, since `run` proves each mutation it reports (cli.rs)",
     },
     Outside {
         krate: "kink-flow",

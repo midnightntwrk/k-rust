@@ -357,7 +357,10 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// grammar mutant that compiles to the baseline's definition runs its stated programs alone on
 /// that definition (kink-campaign `run_mutant_alone`), so such a row may be killed
 /// `mutant-accepts` (or a stated case agree or be undecided by its run) where it was `unknown`
-/// (`grammar-run-not-supported`); no key changes.
+/// (`grammar-run-not-supported`); no key changes. Also in 47 (feedback R4): `[run] projections`
+/// may list a definition-sourced metric (`kind = "metric"`, `source = "definition"`), listed by
+/// default, whose rows and executed entries carry its verdicts as any listed projection's
+/// (`crate::projected::Judge::Count`); a flow without one writes the document it wrote.
 pub const RUN_VERSION: u64 = 47;
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots

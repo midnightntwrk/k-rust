@@ -475,6 +475,11 @@ pub struct FlowAdmission {
     /// The other flows a `check` names (`check FLOW.toml FLOW.toml...`), each read or refused ([`crate::check::FlowsGiven`]);
     /// `None` when the command names none.
     pub with: Option<crate::check::FlowsGiven>,
+    /// Each definition-sourced metric projection's cases judged against their accepted
+    /// baselines, as the check document names them (`crate::check::definition_metrics`); `None`
+    /// where the flow declares none, or where the command reads none (every command but
+    /// `check`).
+    pub definition_metrics: Option<serde_json::Value>,
 }
 
 impl FlowAdmission {
@@ -523,6 +528,7 @@ pub fn admit(manifest: &FlowManifest) -> FlowAdmission {
             observe: manifest.observe_value(),
             projections: manifest.projections_value(),
             with: None,
+            definition_metrics: None,
         };
     };
     let mut session = inputs.session(&spec);
@@ -539,6 +545,7 @@ pub fn admit(manifest: &FlowManifest) -> FlowAdmission {
         observe: manifest.observe_value(),
         projections: manifest.projections_value(),
         with: None,
+        definition_metrics: None,
     }
 }
 

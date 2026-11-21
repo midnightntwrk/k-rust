@@ -3709,7 +3709,7 @@ fn compared_selected(
 
 /// Whether a program's record could not be written (its row's `cache_error`), which fails the
 /// command as it fails `coverage`.
-fn programs_failed(update: &crate::results::ResultsUpdate) -> bool {
+pub(crate) fn programs_failed(update: &crate::results::ResultsUpdate) -> bool {
     update.rows.iter().any(|row| {
         row.row["cache_error"]
             .as_str()

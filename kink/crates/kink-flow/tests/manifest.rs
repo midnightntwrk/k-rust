@@ -1088,6 +1088,7 @@ fn a_metric_projection_is_decoded_and_named() {
             direction: Direction::Lower,
             max_regression: Some(MaxRegression::Percent(5)),
             host_dependent: false,
+            source: kink_flow::MetricSource::Implementation,
         })
     );
     assert_eq!(alloc.relation, Relation::Snapshot);
@@ -1480,5 +1481,140 @@ fn a_premise_that_is_no_name_is_refused_at_decode() {
             "[spec]\nkrs = {{ package = \"plus\", definition = \"main\" }}\nassume_joined = [{premise:?}]\n"
         ))
         .unwrap_or_else(|error| panic!("{premise}: {error}"));
+    }
+}
+
+/// A `metric` projection with `source = "definition"` counts the elements of an `[observe]`
+/// channel of the definition's run (feedback R4). `run` judges it, so it is listed by default and
+/// a mutation's `expect` may name it; its relation is the snapshot of its accepted baseline,
+/// whose `metric` names the count; it takes no `metric` and no `host_dependent`, no
+/// implementation's view may name it, and a step count is refused.
+#[test]
+fn a_definition_metric_projection_is_decoded_and_named() {
+    let d = "[[projection]]\nname = \"d\"\nkind = \"metric\"\nsource = \"definition\"\n";
+    let manifest = decode(&format!(
+        "{SPEC}{OBSERVE}{d}count = {{ channel = \"writes\" }}\ndirection = \"lower\"\n\
+         max_regression = {{ absolute = 2 }}\n\n\
+         [[projection]]\nname = \"alloc\"\nkind = \"metric\"\nsource = \"implementation\"\n\
+         metric = \"bytes\"\ndirection = \"lower\"\n"
+    ))
+    .unwrap();
+    let writes = manifest.projection("d").unwrap();
+    assert_eq!(
+        writes.metric,
+        Some(MetricSection {
+            name: "channel:writes".into(),
+            direction: Direction::Lower,
+            max_regression: Some(MaxRegression::Absolute(2)),
+            host_dependent: false,
+            source: kink_flow::MetricSource::Definition(kink_flow::Count::Channel("writes".into())),
+        })
+    );
+    assert_eq!(writes.relation, Relation::Snapshot);
+    assert!(writes.is_definition_metric());
+    assert!(!manifest.projection("alloc").unwrap().is_definition_metric());
+    // `run` lists the definition's metrics, never an implementation's.
+    assert_eq!(
+        manifest
+            .run_projections()
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
+        ["d"]
+    );
+    let counted = format!("{d}count = {{ channel = \"ticks\" }}\ndirection = \"lower\"\n");
+    decode(&format!(
+        "{SPEC}{OBSERVE}[run]\nprojections = [\"d\"]\n\n{counted}"
+    ))
+    .unwrap();
+    let list = kink_flow::MutationList::decode(
+        "[[mutation]]\nid = \"m\"\nmisunderstanding = \"m\"\nexpect = { d = \"kill\" }\n\n  \
+         [[mutation.edit]]\n  rule = \"r\"\n  find = \"a\"\n  replace = \"b\"\n",
+    )
+    .unwrap();
+    list.check_projections(&manifest).unwrap();
+    let named = manifest.projections_value().unwrap();
+    assert_eq!(
+        named[0],
+        serde_json::json!({"name": "d", "kind": "metric", "source": "definition", "count":
+            {"channel": "writes"}, "direction": "lower", "max_regression": {"absolute": 2},
+            "relation": "snapshot"})
+    );
+    // An implementation's metric keeps the document it had: no `source`.
+    assert_eq!(
+        named[1],
+        serde_json::json!({"name": "alloc", "kind": "metric", "metric": "bytes", "direction":
+            "lower", "relation": "snapshot"})
+    );
+    for (text, key, message) in [
+        (
+            format!("{d}direction = \"lower\"\n"),
+            "projection[0].count",
+            "missing",
+        ),
+        (
+            format!("{OBSERVE}{counted}metric = \"m\"\n"),
+            "projection[0].metric",
+            "a definition-sourced metric counts what `count` names",
+        ),
+        (
+            format!("{OBSERVE}{counted}host_dependent = false\n"),
+            "projection[0].host_dependent",
+            "a fact of the definition",
+        ),
+        (
+            format!("{d}count = \"steps\"\ndirection = \"lower\"\n"),
+            "projection[0].count",
+            "a run's step count is not a fact of the definition: k-rust merges equal final \
+             leaves reached at different depths",
+        ),
+        (
+            format!("{d}count = \"leaves\"\ndirection = \"lower\"\n"),
+            "projection[0].count",
+            "expected `{ channel = NAME }`",
+        ),
+        (
+            format!("{d}count = {{ channel = \"ticks\", log = 1 }}\ndirection = \"lower\"\n"),
+            "projection[0].count",
+            "expected `{ channel = NAME }`",
+        ),
+        (
+            format!("{OBSERVE}{d}count = {{ channel = \"tocks\" }}\ndirection = \"lower\"\n"),
+            "projection[0].count.channel",
+            "`tocks` is no channel of [observe]",
+        ),
+        (
+            counted.clone(),
+            "projection[0].count.channel",
+            "the flow declares none",
+        ),
+        (
+            "[[projection]]\nname = \"m\"\nkind = \"metric\"\nmetric = \"b\"\n\
+             count = { channel = \"ticks\" }\ndirection = \"lower\"\n"
+                .to_owned(),
+            "projection[0].count",
+            "is a definition-sourced metric's key",
+        ),
+        (
+            "[[projection]]\nname = \"m\"\nkind = \"metric\"\nsource = \"spec\"\n".to_owned(),
+            "projection[0].source",
+            "expected `implementation`",
+        ),
+        (
+            "[[projection]]\nname = \"e\"\nsource = \"definition\"\n".to_owned(),
+            "projection[0].source",
+            "is a `metric` projection's key",
+        ),
+        (
+            format!(
+                "{OBSERVE}{counted}\n[[implementation]]\nname = \"cli\"\ngiven = \"inputs\"\n\
+                 command = [\"cli\"]\nprotocol = \"kink-implementation/3\"\nviews = [{{ \
+                 projection = \"d\" }}]\n"
+            ),
+            "implementation[0].views[0].projection",
+            "measures nothing of the implementation",
+        ),
+    ] {
+        assert_error(&format!("{SPEC}{text}"), key, message);
     }
 }

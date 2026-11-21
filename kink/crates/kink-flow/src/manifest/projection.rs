@@ -35,6 +35,14 @@
 //! snapshot (its relation is `snapshot`, written or not); a metric declared `host_dependent` is
 //! reported only ([`Relation::Reported`]): no baseline, no gate, no cache, no lock.
 //!
+//! A `metric` projection with `source = "definition"` ([`MetricSource::Definition`], feedback
+//! R4) counts the definition's run on the case instead ([`Count`]: the elements of an `[observe]`
+//! channel; a step count is refused, [`STEPS_REFUSED`]), a fact of the definition
+//! (`crate::metric`): it takes no
+//! `metric` and no `host_dependent`, its relation is the snapshot of its accepted baseline, which
+//! `check` judges, and `run` judges mutants under it (`crate::projected`). No implementation's
+//! view may name it, since it measures nothing an implementation answers.
+//!
 //! kink-flow reads the declaration's shape and its own keys (`name`, `kind`, `compare`,
 //! `channels`, `domain`, `relation`); `views` and `observer` are the front end's, as a view's are
 //! ([`super::ViewSection::front_end`]), and kink-flow's own K front end refuses a projection that
@@ -167,10 +175,12 @@ impl ProjectionDomain {
     }
 }
 
-/// What a `metric` projection measures: one metric of an implementation's answer.
+/// What a `metric` projection measures: one metric of an implementation's answer, or a count
+/// of the definition's run on the case ([`MetricSource`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MetricSection {
-    /// `metric`: the name the answer's `metrics` states the value under.
+    /// `metric`: the name the answer's `metrics` states the value under; for a definition-sourced
+    /// metric, the count's name ([`Count::name`]), which its baseline file's `metric` holds.
     pub name: String,
     /// `direction`: which way the value is better.
     pub direction: Direction,
@@ -180,7 +190,63 @@ pub struct MetricSection {
     /// `host_dependent = true`: the value depends on the host (wall time, resident memory), so
     /// it is reported only: never cached, locked, compared with a baseline or gated.
     pub host_dependent: bool,
+    /// `source`: whose run the value is a count of.
+    pub source: MetricSource,
 }
+
+/// `source`: whose run a metric's value is a count of.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum MetricSource {
+    /// `source = "implementation"` (the default): the metric an implementation's answer states
+    /// (`metrics`, `kink-implementation/3`), by its name, `metric`.
+    #[default]
+    Implementation,
+    /// `source = "definition"`: a count of the definition's run on the case, `count`.
+    Definition(Count),
+}
+
+/// `count`: what a definition-sourced metric counts of the definition's run on a case
+/// (`crate::metric::definition_value`). `count = "steps"` is refused at decoding
+/// ([`STEPS_REFUSED`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Count {
+    /// `count = { channel = NAME }`: the number of elements of the `[observe]` channel `NAME` in
+    /// the run's record, after its stutter rule.
+    Channel(String),
+}
+
+impl Count {
+    /// The count's name, as its baseline file's `metric` holds it: `channel:NAME`.
+    #[must_use]
+    pub fn name(&self) -> String {
+        let Self::Channel(channel) = self;
+        format!("channel:{channel}")
+    }
+
+    /// The channel counted.
+    #[must_use]
+    pub fn channel(&self) -> &str {
+        let Self::Channel(channel) = self;
+        channel
+    }
+
+    /// The count as documents name it, as written: `{channel: NAME}`.
+    #[must_use]
+    pub fn value(&self) -> serde_json::Value {
+        serde_json::json!({"channel": self.channel()})
+    }
+}
+
+/// Why `count = "steps"` is refused (feedback R4, the orchestrator's decision of 2026-11-21):
+/// k-rust's state-set result merges equal final leaves reached at different depths into the
+/// first one explored (k-rust-backend `merge_final_leaves`), so the depth kink reads of a run's
+/// leaf can be the exploration order's choice among paths of different lengths, not a fact of
+/// the definition.
+pub const STEPS_REFUSED: &str = "a run's step count is not a fact of the definition: k-rust \
+     merges equal final leaves reached at different depths into the first one explored, so the \
+     steps kink could read depend on the order the paths are explored in; declare an \
+     [observe] log or point channel that records what you want to count, and count its \
+     elements with `count = { channel = NAME }`";
 
 /// `direction`: which way a metric's value is better.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -333,6 +399,23 @@ impl ProjectionSection {
         self.relation == Relation::Snapshot
     }
 
+    /// What a definition-sourced metric projection counts of the definition's run; `None` for
+    /// every other projection.
+    #[must_use]
+    pub fn definition_count(&self) -> Option<&Count> {
+        match &self.metric.as_ref()?.source {
+            MetricSource::Definition(count) => Some(count),
+            MetricSource::Implementation => None,
+        }
+    }
+
+    /// Whether the projection is a metric of the definition's run (`source = "definition"`):
+    /// `run` judges mutants under it and `check` judges its values against their baselines.
+    #[must_use]
+    pub fn is_definition_metric(&self) -> bool {
+        self.definition_count().is_some()
+    }
+
     /// Whether the projection measures a metric that depends on the host, reported only.
     #[must_use]
     pub fn is_host_dependent(&self) -> bool {
@@ -363,7 +446,15 @@ impl ProjectionSection {
             value.insert("relation".into(), serde_json::json!("snapshot"));
         }
         if let Some(metric) = &self.metric {
-            value.insert("metric".into(), serde_json::json!(metric.name));
+            match &metric.source {
+                MetricSource::Implementation => {
+                    value.insert("metric".into(), serde_json::json!(metric.name));
+                }
+                MetricSource::Definition(count) => {
+                    value.insert("source".into(), serde_json::json!("definition"));
+                    value.insert("count".into(), count.value());
+                }
+            }
             value.insert(
                 "direction".into(),
                 serde_json::json!(metric.direction.as_str()),
@@ -572,6 +663,8 @@ fn projection(
             "direction",
             "max_regression",
             "host_dependent",
+            "source",
+            "count",
         ],
     )?;
     let name = required_string(entry, prefix, "name")?;
@@ -650,11 +743,18 @@ fn projection(
     };
     let domain = domain(entry, prefix)?;
     let metric = if kind == ProjectionKind::Metric {
-        Some(metric(entry, prefix)?)
+        Some(metric(entry, prefix, observe)?)
     } else {
-        if let Some(key) = ["metric", "direction", "max_regression", "host_dependent"]
-            .into_iter()
-            .find(|key| entry.contains_key(*key))
+        if let Some(key) = [
+            "metric",
+            "direction",
+            "max_regression",
+            "host_dependent",
+            "source",
+            "count",
+        ]
+        .into_iter()
+        .find(|key| entry.contains_key(*key))
         {
             return Err(ManifestError::new(
                 join(prefix, key),
@@ -743,15 +843,60 @@ fn patterns(section: &toml::Table, prefix: &str, name: &str) -> Result<Vec<Strin
     Ok(patterns)
 }
 
-/// A `metric` projection's own keys: `metric` (required, nonblank), `direction` (required),
-/// `max_regression` (exactly one of `absolute` and `percent`, a non-negative integer) and
-/// `host_dependent` (a boolean); a host-dependent metric has no gate, since its value is a fact of
-/// the host.
-fn metric(entry: &toml::Table, prefix: &str) -> Result<MetricSection, ManifestError> {
-    let name = required_string(entry, prefix, "metric")?;
-    if name.trim().is_empty() {
-        return Err(ManifestError::new(join(prefix, "metric"), "is blank"));
-    }
+/// A `metric` projection's own keys: `source` (`implementation`, the default, or `definition`);
+/// for an implementation's metric `metric` (required, nonblank), for a definition's `count`
+/// (required, [`count`]); `direction` (required), `max_regression` (exactly one of `absolute` and
+/// `percent`, a non-negative integer) and `host_dependent` (a boolean, an implementation's metric
+/// only); a host-dependent metric has no gate, since its value is a fact of the host.
+fn metric(
+    entry: &toml::Table,
+    prefix: &str,
+    observe: Option<&ObserveSection>,
+) -> Result<MetricSection, ManifestError> {
+    let source = match entry.get("source") {
+        None => MetricSource::Implementation,
+        Some(Value::String(source)) if source == "implementation" => MetricSource::Implementation,
+        Some(Value::String(source)) if source == "definition" => {
+            if entry.contains_key("metric") {
+                return Err(ManifestError::new(
+                    join(prefix, "metric"),
+                    "a definition-sourced metric counts what `count` names of the definition's \
+                     run; `metric` names a metric an implementation's answer states",
+                ));
+            }
+            if entry.contains_key("host_dependent") {
+                return Err(ManifestError::new(
+                    join(prefix, "host_dependent"),
+                    "a definition-sourced metric is a count of the definition's run on the case, \
+                     a fact of the definition, never of the host",
+                ));
+            }
+            MetricSource::Definition(count(entry, prefix, observe)?)
+        }
+        Some(_) => {
+            return Err(ManifestError::new(
+                join(prefix, "source"),
+                "expected `implementation` (a metric an implementation's answer states) or \
+                 `definition` (a count of the definition's run, `count`)",
+            ));
+        }
+    };
+    let name = match &source {
+        MetricSource::Definition(count) => count.name(),
+        MetricSource::Implementation => {
+            if entry.contains_key("count") {
+                return Err(ManifestError::new(
+                    join(prefix, "count"),
+                    "is a definition-sourced metric's key: declare `source = \"definition\"`",
+                ));
+            }
+            let name = required_string(entry, prefix, "metric")?;
+            if name.trim().is_empty() {
+                return Err(ManifestError::new(join(prefix, "metric"), "is blank"));
+            }
+            name
+        }
+    };
     let direction = match required_string(entry, prefix, "direction")?.as_str() {
         "lower" => Direction::Lower,
         "higher" => Direction::Higher,
@@ -790,7 +935,44 @@ fn metric(entry: &toml::Table, prefix: &str) -> Result<MetricSection, ManifestEr
         direction,
         max_regression,
         host_dependent,
+        source,
     })
+}
+
+/// A definition-sourced metric's `count`: `{ channel = NAME }` with `NAME` a channel of
+/// `observe`; `"steps"` is refused ([`STEPS_REFUSED`]).
+fn count(
+    entry: &toml::Table,
+    prefix: &str,
+    observe: Option<&ObserveSection>,
+) -> Result<Count, ManifestError> {
+    const SHAPE: &str = "expected `{ channel = NAME }`: the number of elements of an [observe] \
+                         channel of the definition's run";
+    let key = join(prefix, "count");
+    match entry.get("count") {
+        None => Err(ManifestError::new(
+            key,
+            "missing: a definition-sourced metric counts the elements of an [observe] channel of \
+             the definition's run, `{ channel = NAME }`",
+        )),
+        Some(Value::String(count)) if count == "steps" => {
+            Err(ManifestError::new(key, STEPS_REFUSED))
+        }
+        Some(Value::Table(table)) => {
+            let mut entries = table.iter();
+            let (Some((which, Value::String(channel))), None) = (entries.next(), entries.next())
+            else {
+                return Err(ManifestError::new(key, SHAPE));
+            };
+            if which != "channel" {
+                return Err(ManifestError::new(key, SHAPE));
+            }
+            channels_declared(std::slice::from_ref(channel), prefix, observe)
+                .map_err(|error| ManifestError::new(join(&key, "channel"), error.message))?;
+            Ok(Count::Channel(channel.clone()))
+        }
+        Some(_) => Err(ManifestError::new(key, SHAPE)),
+    }
 }
 
 /// `max_regression = { absolute = N }` or `{ percent = P }`.

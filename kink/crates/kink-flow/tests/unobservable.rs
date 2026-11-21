@@ -124,7 +124,7 @@ fn a_change_only_to_an_unobservable_cell_survives_and_every_document_names_the_c
 
     let (document, status) = check(&manifest);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 21);
+    assert_eq!(document["version"], 22);
     assert_eq!(document["result"], expected);
     // A flow that declares no projection names none: its `default` is what `result` names.
     assert_eq!(document.get("projections"), None, "{document:#}");
@@ -3152,4 +3152,205 @@ fn a_metric_view_needs_the_third_protocol() {
             && detail.contains("declare `protocol = \"kink-implementation/3\"`"),
         "{detail}"
     );
+}
+
+/// `FLOW-plain.toml` with an `[observe]` channel of `emit`'s steps (`emits`, counting), the
+/// default projection (every cell and the channel), an `end` projection of `<out>` alone (`out`, which reads no channel) and a
+/// definition-sourced metric counting the channel's elements (`emits`, feedback R4); `extra` goes
+/// into the metric's table.
+fn counted(extra: &str) -> String {
+    plain_projected(&format!(
+        "[[observe.point]]\nname = \"emits\"\nafter = [\"UNOBS.emit\"]\ncells = [\"out\"]\n\
+         stutter = \"count\"\n\n\
+         [[projection]]\nname = \"default\"\nchannels = [\"emits\"]\n\n\
+         [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+         [[projection]]\nname = \"emits\"\nkind = \"metric\"\nsource = \"definition\"\n\
+         count = {{ channel = \"emits\" }}\ndirection = \"lower\"\n{extra}\n"
+    ))
+}
+
+/// `note-offset` changes only `<scratch>`; `note-emits` makes `note` go on to `emit(0)`, which
+/// leaves `<out>` as it is and the end unchanged, and adds one element to `emits`;
+/// `seq-drops-first` runs only a sequence's second statement, so `emits` gets no element.
+const COUNTED_MUTATIONS: &str = "[[mutation]]\nid = \"note-offset\"\n\
+    misunderstanding = \"note records its argument plus one\"\n\n  [[mutation.edit]]\n  \
+    rule = \"note\"\n  find = \"_ => I </scratch>\"\n  replace = \"_ => I +Int 1 </scratch>\"\n\n\
+    [[mutation]]\nid = \"note-emits\"\n\
+    misunderstanding = \"note goes on to emit nothing: the same end, one more emit\"\n\n  \
+    [[mutation.edit]]\n  rule = \"note\"\n  find = \"note(I:Int) => .K\"\n  \
+    replace = \"note(I:Int) => emit(0)\"\n\n\
+    [[mutation]]\nid = \"seq-drops-first\"\n\
+    misunderstanding = \"a sequence runs its second statement only: no emit\"\n\n  \
+    [[mutation.edit]]\n  rule = \"seq\"\n  find = \"=> S1 ~> S2\"\n  replace = \"=> S2\"\n";
+
+fn counted_run(manifest: &Path) -> Value {
+    let list = manifest.with_file_name("COUNTED.toml");
+    fs::write(&list, COUNTED_MUTATIONS).unwrap();
+    let (document, _) = run(
+        &FlowManifest::read(manifest).unwrap(),
+        &MutationList::read(&list).unwrap(),
+        &RunOptions::default(),
+    );
+    document
+}
+
+fn accept_definition(manifest: &Path, projection: &str) -> (Value, u8) {
+    kink_flow::accept::command(
+        &FlowManifest::read(manifest).unwrap(),
+        &kink_flow::accept::AcceptOptions {
+            projection: projection.to_owned(),
+            ..kink_flow::accept::AcceptOptions::default()
+        },
+        None,
+    )
+}
+
+/// The definition metric's rows of a check document, `(case, verdict, status, value,
+/// baseline)`.
+fn metric_rows(check: &Value) -> Vec<(String, String, Value, Value, Value)> {
+    check["definition_metrics"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{check:#}"))
+        .iter()
+        .flat_map(|entry| {
+            entry["cases"].as_array().unwrap().iter().map(|case| {
+                (
+                    case["case"].as_str().unwrap().to_owned(),
+                    case["verdict"].as_str().unwrap().to_owned(),
+                    case["status"].clone(),
+                    case["metric"]["value"].clone(),
+                    case["metric"]["baseline"].clone(),
+                )
+            })
+        })
+        .collect()
+}
+
+/// Feedback R4: a definition-sourced metric counting a channel is a projection of the
+/// definition's run. `note-emits` ends where the baseline does and its `emits` channel has two
+/// elements against the baseline's one: it is killed under the default projection (by the
+/// channel) and under `emits`, where the baseline's channel closes at 1 and the mutant's holds an
+/// element there, and not under `out`, which reads no channel (`unknown`: the mutant's run ends at
+/// the channel's difference, before its end); `note-offset` changes only `<scratch>`, so it
+/// survives under both; `seq-drops-first` closes the channel at its end with no element, a count
+/// of 0 against 1, so it is killed under `emits` too (and under `out`, whose `<out>` it leaves at
+/// 0). A second run is decided by tier 1 and the mutant ends
+/// store: every program is read from the cache and no call is made for the projections.
+#[test]
+fn a_channel_count_is_judged_by_run() {
+    let dir = fixture("definition-metric-run", &[("counted", &counted(""))]);
+    let manifest = dir.join("FLOW-counted.toml");
+    let document = counted_run(&manifest);
+    assert_eq!(
+        statuses(&document),
+        pairs(&[
+            ("note-offset", "killed"),
+            ("note-emits", "killed"),
+            ("seq-drops-first", "killed")
+        ]),
+        "{document:#}"
+    );
+    let expected = vec![
+        quad("note-offset", "default", "killed", Some("both")),
+        quad("note-offset", "out", "survived", None),
+        quad("note-offset", "emits", "survived", None),
+        quad("note-emits", "default", "killed", Some("both")),
+        // The probe ends the mutant's run at the channel's first difference, so its end, all
+        // `out` reads, is not observed: not killed, and not shown to survive.
+        quad("note-emits", "out", "unknown", None),
+        quad("note-emits", "emits", "killed", Some("both")),
+        quad("seq-drops-first", "default", "killed", Some("both")),
+        quad("seq-drops-first", "out", "killed", Some("both")),
+        // The mutant's channel closes at its end after 0 elements, where the baseline has one.
+        quad("seq-drops-first", "emits", "killed", Some("both")),
+    ];
+    assert_eq!(projection_statuses(&document), expected, "{document:#}");
+    assert_eq!(
+        document["projections"][2],
+        json!({"name": "emits", "kind": "metric", "source": "definition",
+               "count": {"channel": "emits"}, "direction": "lower", "relation": "snapshot"}),
+    );
+    let again = counted_run(&manifest);
+    assert_eq!(projection_statuses(&again), expected, "{again:#}");
+    for row in again["mutations"].as_array().unwrap() {
+        assert!(
+            row["executed"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|entry| entry["cached"] == true),
+            "{row:#}"
+        );
+        assert!(row.get("projection_search").is_none(), "{row:#}");
+    }
+}
+
+/// Feedback R4: `check` reads each case's count from its result record and judges it against
+/// the baseline `accept` writes, by `compare`'s metric view statuses. Without `max_regression` no
+/// row decides the status; with it, a case with no record is no answer (3), one within the gate
+/// an answer (0), and a regression beyond it a finding (1).
+#[test]
+fn a_channel_count_is_judged_by_check_against_its_accepted_baseline() {
+    let dir = fixture(
+        "definition-metric-check",
+        &[
+            ("counted", &counted("")),
+            ("gated", &counted("max_regression = { absolute = 0 }\n")),
+        ],
+    );
+    let manifest = dir.join("FLOW-counted.toml");
+    let gated = dir.join("FLOW-gated.toml");
+    // No record yet: `no-record`, no answer, which decides nothing without the gate.
+    let (cold, status) = check(&manifest);
+    assert_eq!(status, EXIT_YES, "{cold:#}");
+    assert_eq!(cold["version"], 22);
+    assert_eq!(
+        cold["definition_metrics"][0]["cases"][0]["reason"],
+        "no-record"
+    );
+    let (gated_cold, status) = check(&gated);
+    assert_eq!(status, kink_flow::cli::EXIT_UNANSWERED, "{gated_cold:#}");
+    // `accept` brings the records up to date and writes the baseline.
+    let (accepted, status) = accept_definition(&manifest, "emits");
+    assert_eq!(status, EXIT_YES, "{accepted:#}");
+    assert_eq!(accepted["implementation"], Value::Null);
+    assert_eq!(accepted["cases"][0]["outcome"], "created", "{accepted:#}");
+    assert_eq!(
+        fs::read_to_string(dir.join("snapshots/emits/both.json")).unwrap(),
+        "{\n  \"metric\": \"channel:emits\",\n  \"value\": 1\n}\n"
+    );
+    let (after, status) = check(&manifest);
+    assert_eq!(status, EXIT_YES, "{after:#}");
+    assert_eq!(
+        metric_rows(&after),
+        [("both".into(), "stayed".into(), json!(0), json!(1), json!(1))]
+    );
+    let (within, status) = check(&gated);
+    assert_eq!(status, EXIT_YES, "{within:#}");
+    // A baseline of 0 elements: 1 is a regression of 1, beyond `absolute = 0`.
+    fs::write(
+        dir.join("snapshots/emits/both.json"),
+        "{\"metric\": \"channel:emits\", \"value\": 0}",
+    )
+    .unwrap();
+    let (beyond, status) = check(&gated);
+    assert_eq!(
+        metric_rows(&beyond),
+        [(
+            "both".into(),
+            "regressed".into(),
+            json!(1),
+            json!(1),
+            json!(0)
+        )]
+    );
+    assert_eq!(
+        beyond["definition_metrics"][0]["cases"][0]["metric"]["exceeded"],
+        true
+    );
+    assert_eq!(status, kink_flow::cli::EXIT_NO, "{beyond:#}");
+    // Without the gate the regression is reported and decides no status.
+    let (ungated, status) = check(&manifest);
+    assert_eq!(metric_rows(&ungated)[0].1, "regressed");
+    assert_eq!(status, EXIT_YES, "{ungated:#}");
 }

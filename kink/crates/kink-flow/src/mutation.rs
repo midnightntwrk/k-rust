@@ -442,7 +442,8 @@ impl MutationList {
     /// Whether every projection a mutation's `expect` names ([`Expected::Projections`]) is one
     /// `manifest` declares ([`FlowManifest::projections`]: `default` alone for a flow that declares
     /// none) and no snapshot projection, which `run` never judges
-    /// ([`FlowManifest::run_projections`]): the list decodes without its flow, so a command that
+    /// ([`FlowManifest::run_projections`]; a definition-sourced metric, whose relation is a
+    /// snapshot of its baseline, counts the definition's run, which `run` judges): the list decodes without its flow, so a command that
     /// reads both checks it, and either name is an error naming its key, since its claim could
     /// never be checked.
     pub fn check_projections(&self, manifest: &FlowManifest) -> Result<(), ManifestError> {
@@ -467,6 +468,8 @@ impl MutationList {
                             ),
                         ));
                     }
+                    // A definition-sourced metric is judged by `run` (`crate::projected`).
+                    Some(projection) if projection.is_definition_metric() => {}
                     Some(projection) if projection.is_snapshot() => {
                         return Err(ManifestError::new(
                             key(),

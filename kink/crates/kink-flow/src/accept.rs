@@ -22,6 +22,15 @@
 //! none is `not-accepted` (`metric-unstated`). A host-dependent metric has no baseline: `accept`
 //! refuses its projection (`host-dependent`).
 //!
+//! Under a definition-sourced metric (`source = "definition"`) the value is a count of the
+//! definition's run on the case, which no implementation states, so it has no producer
+//! ([`definition`]): `accept` admits the specification, brings the result cache up to date for
+//! the selected cases (as `compare` does before it asks an implementation), and writes each case's
+//! count read from its result record ([`crate::metric::definition_value`]), the value `check`
+//! reads from the same record, so a `check` after `accept` finds the case `stayed`. A case whose
+//! record decides no count (several paths, no end, an open channel) is `not-accepted`
+//! (`value-undecided`), and the document's `implementation` is null.
+//!
 //! # Cases without a value
 //!
 //! A case whose run gives no value is `not-accepted`, with the verdict, reason and detail
@@ -181,6 +190,12 @@ pub fn command(
     options: &AcceptOptions,
     vocabulary: Option<&dyn Vocabulary>,
 ) -> (Value, u8) {
+    if let Some(projection) = manifest
+        .projection(&options.projection)
+        .filter(ProjectionSection::is_definition_metric)
+    {
+        return definition(manifest, options, &projection);
+    }
     let (projection, producer) = match selection(manifest, options) {
         Ok(selected) => selected,
         Err(refused) => return (refused, EXIT_UNASKED),
@@ -266,6 +281,150 @@ pub fn command(
         cases.push(case);
     }
     let stale = stale(manifest, &projection);
+    document["summary"] = summary(&cases, stale.len());
+    document["changed"] = cases
+        .iter()
+        .filter(|case| matches!(case["outcome"].as_str(), Some("created" | "replaced")))
+        .map(|case| case["snapshot"].clone())
+        .collect();
+    document["cases"] = json!(cases);
+    document["stale"] = json!(stale);
+    (document, status)
+}
+
+/// `accept` of the definition-sourced metric `projection` (module documentation): each selected
+/// case's count of the definition's run, read from its result record once the cache is up to
+/// date, written as its baseline.
+fn definition(
+    manifest: &FlowManifest,
+    options: &AcceptOptions,
+    projection: &ProjectionSection,
+) -> (Value, u8) {
+    if let Some(case) = options
+        .only
+        .iter()
+        .find(|case| !manifest.programs.iter().any(|program| &program.id == *case))
+    {
+        return (
+            refused(
+                options,
+                "accept",
+                "unknown-case",
+                &format!("--only {case}: the flow has no case of this id"),
+            ),
+            EXIT_UNASKED,
+        );
+    }
+    let (Some(metric), Some(count)) = (&projection.metric, projection.definition_count()) else {
+        unreachable!("a definition metric has a metric and a count");
+    };
+    let mut selected = manifest.clone();
+    if !options.only.is_empty() {
+        selected
+            .programs
+            .retain(|program| options.only.contains(&program.id));
+    }
+    let mut document = json!({
+        "schema": ACCEPT_SCHEMA,
+        "version": ACCEPT_VERSION,
+        "k_rust_revision": crate::k_rust_revision(),
+        "projection": projection.name,
+        "implementation": null,
+        "spec": null,
+        "refusal": null,
+        "cases": [],
+        "changed": [],
+        "stale": [],
+        "summary": null,
+    });
+    let spec_value = |record: &kink_corpus::admission::AdmissionRecord, digest: Option<String>| {
+        let refusal = record.refusal.as_ref();
+        json!({
+            "outcome": if refusal.is_some() { "refused" } else { "admitted" },
+            "stage": refusal.map(|r| &r.stage),
+            "reason": refusal.map(|r| &r.reason),
+            "detail": refusal.map(|r| &r.detail),
+            "digest": digest,
+        })
+    };
+    let (mut record, admitted) = crate::admit::admit_spec(&selected);
+    let Some((spec, mut inputs)) = admitted else {
+        document["spec"] = spec_value(&record, None);
+        return (document, EXIT_UNASKED);
+    };
+    let mut inputs = inputs.session(&spec);
+    let cache = crate::results::cache_directory(&selected, options.cache.as_deref());
+    let runner = match crate::results::BaselineRunner::new(&spec, &selected) {
+        Ok(runner) => runner,
+        Err(error) => {
+            record.refusal = Some(crate::results::runner_refusal(error));
+            document["spec"] = spec_value(&record, None);
+            return (document, EXIT_UNASKED);
+        }
+    };
+    let update =
+        crate::results::update_results(&spec, &selected, &mut inputs, &runner, &cache, false, None);
+    document["spec"] = spec_value(&record, Some(update.spec_digest.to_string()));
+    let mut status = EXIT_YES;
+    if crate::compare::programs_failed(&update) {
+        document["cache_error"] = json!(true);
+        status = EXIT_UNASKED;
+    }
+    let mut cases = Vec::new();
+    for (program, row) in selected.programs.iter().zip(&update.rows) {
+        if !projection.holds(program) && !options.only.contains(&program.id) {
+            continue;
+        }
+        let case = if projection.holds(program) {
+            let value = row
+                .record
+                .as_ref()
+                .ok_or_else(|| match row.row["class"].as_str() {
+                    Some(class) => format!(
+                        "the baseline's run of the case is `{class}` and has no result record \
+                         to read its count from"
+                    ),
+                    None => "the case is refused or rejected before it runs, so it has no \
+                             baseline run"
+                        .to_owned(),
+                })
+                .and_then(|record| crate::metric::definition_value(count, record))
+                .map(|value| crate::metric::baseline(&metric.name, value));
+            let mut case = case_row(
+                manifest,
+                &projection.name,
+                &program.id,
+                value.as_ref().ok(),
+                None,
+                None,
+            );
+            if let Err(why) = value {
+                case["reason"] = json!(crate::check::VALUE_UNDECIDED_REASON);
+                case["detail"] = json!(why);
+            }
+            case
+        } else {
+            // Named by `--only` outside the domain: no snapshot.
+            json!({
+                "case": program.id,
+                "snapshot": null,
+                "outcome": "not-accepted",
+                "verdict": null,
+                "reason": crate::compare::OUTSIDE_DOMAIN_REASON,
+                "detail": "the case is outside the projection's domain, so it has no snapshot",
+            })
+        };
+        status = exit_join(
+            status,
+            match case["outcome"].as_str() {
+                Some("not-accepted") => EXIT_UNANSWERED,
+                Some("unwritten") => EXIT_UNASKED,
+                _ => EXIT_YES,
+            },
+        );
+        cases.push(case);
+    }
+    let stale = stale(manifest, projection);
     document["summary"] = summary(&cases, stale.len());
     document["changed"] = cases
         .iter()

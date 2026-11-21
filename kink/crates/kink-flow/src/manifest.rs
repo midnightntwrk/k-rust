@@ -78,8 +78,9 @@ pub use implementation::{Given, IdentitySection, ImplementationSection, Protocol
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
 pub use projection::{
-    DEFAULT_PROJECTION, Direction, MaxRegression, MetricSection, ProjectionDomain, ProjectionKind,
-    ProjectionSection, RecordCell, Relation, compare_cells, default_projection,
+    Count, DEFAULT_PROJECTION, Direction, MaxRegression, MetricSection, MetricSource,
+    ProjectionDomain, ProjectionKind, ProjectionSection, RecordCell, Relation, compare_cells,
+    default_projection,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -1287,11 +1288,12 @@ impl ManifestFile {
 }
 
 /// `[run]`: its `projections` (`None` when absent), each a name of `projections` (the flow's
-/// projections, the implicit `default` included) that is no snapshot or metric projection,
-/// nonempty and without repeats. A snapshot projection relates an implementation's answer to a
-/// value a user accepted, and a metric projection measures what an implementation's answer
-/// states (`compare`'s alone); `run` judges mutants of the definition, which give no such
-/// answer.
+/// projections, the implicit `default` included) that is no snapshot projection and no metric
+/// an implementation states, nonempty and without repeats. A snapshot projection relates an
+/// implementation's answer to a value a user accepted, and an implementation's metric measures
+/// what its answer states (`compare`'s alone); `run` judges mutants of the definition, which give
+/// no such answer. A definition-sourced metric counts the definition's run, which a mutant has,
+/// so it may be listed.
 fn run_section(
     value: &Value,
     projections: &[ProjectionSection],
@@ -1309,10 +1311,11 @@ fn run_section(
         ));
     }
     for (index, name) in listed.iter().enumerate() {
-        if projections
-            .iter()
-            .any(|projection| &projection.name == name && projection.kind == ProjectionKind::Metric)
-        {
+        if projections.iter().any(|projection| {
+            &projection.name == name
+                && projection.kind == ProjectionKind::Metric
+                && !projection.is_definition_metric()
+        }) {
             return Err(ManifestError::new(
                 format!("run.projections[{index}]"),
                 format!(
@@ -1322,10 +1325,11 @@ fn run_section(
                 ),
             ));
         }
-        if projections
-            .iter()
-            .any(|projection| &projection.name == name && projection.is_snapshot())
-        {
+        if projections.iter().any(|projection| {
+            &projection.name == name
+                && projection.is_snapshot()
+                && !projection.is_definition_metric()
+        }) {
             return Err(ManifestError::new(
                 format!("run.projections[{index}]"),
                 format!(
@@ -1438,8 +1442,10 @@ impl FlowManifest {
 
     /// The projections `run` judges every mutation under (`[run] projections`), in the order
     /// written; when the flow does not say, every projection of [`Self::projections`] but the
-    /// snapshot and metric projections, which `compare` alone judges (`default` alone for a flow
-    /// that declares none; none for a flow whose every projection is one of those).
+    /// snapshot projections and an implementation's metrics, which `compare` alone judges
+    /// (`default` alone for a flow that declares none; none for a flow whose every projection is
+    /// one of those). A definition-sourced metric is a projection of the definition's run, so
+    /// `run` judges it (`crate::projected`).
     #[must_use]
     pub fn run_projections(&self) -> Vec<ProjectionSection> {
         let all = self.projections();
@@ -1447,7 +1453,8 @@ impl FlowManifest {
             None => all
                 .into_iter()
                 .filter(|projection| {
-                    !projection.is_snapshot() && projection.kind != ProjectionKind::Metric
+                    projection.is_definition_metric()
+                        || (!projection.is_snapshot() && projection.kind != ProjectionKind::Metric)
                 })
                 .collect(),
             Some(names) => names

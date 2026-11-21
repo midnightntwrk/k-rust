@@ -3418,13 +3418,14 @@ pub fn check_corpus_mutations(
                 observe: manifest.observe_value(),
                 projections: manifest.projections_value(),
                 with: None,
+                definition_metrics: None,
             },
             list,
             mutations: None,
             coverage: None,
         };
     };
-    let (programs, coverage) = {
+    let (programs, coverage, definition_metrics) = {
         let mut session = inputs.session(&spec);
         let programs = manifest
             .programs
@@ -3434,7 +3435,13 @@ pub fn check_corpus_mutations(
         let cache = cache_directory(manifest, cache);
         let mut programs = programs;
         crate::check::expect_recorded(&spec, manifest, &session, &cache, &mut programs);
-        (programs, corpus_coverage(&spec, manifest, &session, &cache))
+        let metrics =
+            crate::check::definition_metrics(&spec, manifest, &session, &cache, &programs);
+        (
+            programs,
+            corpus_coverage(&spec, manifest, &session, &cache),
+            metrics,
+        )
     };
     let mutations = list
         .as_ref()
@@ -3449,6 +3456,7 @@ pub fn check_corpus_mutations(
             observe: manifest.observe_value(),
             projections: manifest.projections_value(),
             with: None,
+            definition_metrics,
         },
         list,
         mutations,
@@ -3505,7 +3513,9 @@ pub fn check_mutations_document(
 /// ([`crate::check::admit_checked`]), the other flows the command line names read
 /// ([`crate::check::with_flows`]), and the exit status of the admission ([`admission_status`]);
 /// an expectation and a warning decide no exit status, since `check` runs nothing and asks only
-/// whether verdicts are possible.
+/// whether verdicts are possible; the rows of a definition-sourced metric with `max_regression`
+/// are the one part read from records that adds a status, `compare`'s metric view statuses
+/// ([`crate::check::definition_metric_status`]).
 fn check_admission(manifest: &FlowManifest, options: &CheckOptions) -> (Value, u8) {
     let mut admission = crate::check::admit_checked(manifest, options.cache.as_deref());
     crate::check::with_flows(manifest, &options.with, &mut admission);
@@ -3517,7 +3527,11 @@ fn check_admission(manifest: &FlowManifest, options: &CheckOptions) -> (Value, u
 /// is possible before any mutant runs. A refused specification or program, or a refused other
 /// flow the command line names, could not be asked about ([`EXIT_UNASKED`]: fix it); a program every baseline run
 /// of which is excluded, or a baseline with no data under `[spec] assume_joined`, is the finding
-/// that says no ([`EXIT_NO`]); else [`EXIT_YES`] ([`FlowAdmission::verdicts_possible`]).
+/// that says no ([`EXIT_NO`]); else [`EXIT_YES`] ([`FlowAdmission::verdicts_possible`]). Joined
+/// with it ([`exit_join`]), the rows of each definition-sourced metric with `max_regression`, by
+/// `compare`'s metric view statuses ([`crate::check::definition_metric_status`]): 1 for a
+/// regression beyond the gate, 3 for a case with no baseline or no value, 2 for an unreadable
+/// baseline; no other part of `check` decides a status from a record it reads.
 fn admission_status(admission: &FlowAdmission) -> u8 {
     if !admission.all_admitted()
         || admission
@@ -3526,10 +3540,15 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
             .is_some_and(crate::check::FlowsGiven::refused)
     {
         EXIT_UNASKED
-    } else if admission.verdicts_possible() {
-        EXIT_YES
     } else {
-        EXIT_NO
+        exit_join(
+            if admission.verdicts_possible() {
+                EXIT_YES
+            } else {
+                EXIT_NO
+            },
+            crate::check::definition_metric_status(admission.definition_metrics.as_ref()),
+        )
     }
 }
 
@@ -3630,7 +3649,16 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// declarations: it resolves where it was refused `rule-and-grammar-edits` (removed), its `rules`
 /// list each edited rule beside the grammar entries, in sentence order; a list of rule mutations
 /// gives the document it gave.
-pub const CHECK_VERSION: u64 = 21;
+/// 22 (feedback R4) adds `definition_metrics`, absent without a definition-sourced metric
+/// projection (`kind = "metric"`, `source = "definition"`): per such projection
+/// `{projection, count, direction, max_regression, cases, counts}`, each case of its domain
+/// `{case, snapshot, verdict, reason, detail, metric}` judged against the baseline a user
+/// accepted (`improved`, `regressed`, `stayed`, `pending`, or `not-compared` with `no-record`,
+/// `value-undecided` or `snapshot-unreadable`), its value read from the case's current result
+/// record ([`crate::check::definition_metrics`]); a regression beyond the projection's
+/// `max_regression` is a finding (exit 1). A flow without one gives version 21's document but for
+/// its version.
+pub const CHECK_VERSION: u64 = 22;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it
@@ -3808,6 +3836,10 @@ pub fn check_document(admission: &FlowAdmission) -> Value {
     // The projections the flow declares; absent without `[[projection]]`.
     if let Some(projections) = &admission.projections {
         document["projections"] = projections.clone();
+    }
+    // Each definition-sourced metric's cases against their baselines; absent without one.
+    if let Some(metrics) = &admission.definition_metrics {
+        document["definition_metrics"] = metrics.clone();
     }
     document
 }
