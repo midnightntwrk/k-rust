@@ -4181,6 +4181,92 @@ fn an_undecided_difference_ends_no_request() {
     );
 }
 
+/// A machine whose `<bus>` log only grows (as kink's `testdata/k/unread/buslog.k`): `step`
+/// moves `<pc>` up to 5, appending each value it leaves to `<bus>`, `jump` goes from 3 on to 4,
+/// and `finish` ends the run at 5. No rule reads `<bus>`.
+const BUSLOG_DEFINITION: &str = r#"module BL-SYNTAX
+  imports INT-SYNTAX
+  syntax Cmd ::= "run" [symbol(run)]
+               | "done" [symbol(done)]
+endmodule
+
+module BL
+  imports BL-SYNTAX
+  imports INT
+  imports BOOL
+  imports LIST
+  configuration <k> $PGM:Cmd </k> <pc> 0 </pc> <bus> .List </bus>
+  rule [step]: <k> run </k> <pc> P => P +Int 1 </pc> <bus> L => L ListItem(P) </bus> requires P <Int 5
+  rule [jump]: <k> run </k> <pc> 3 => 4 </pc> <bus> L => L ListItem(3) </bus> [priority(10)]
+  rule [finish]: <k> run => done </k> <pc> 5 </pc>
+endmodule
+"#;
+
+/// Foldiboy round 3, R3-4: a mutant that loops while it emits on a channel per instruction
+/// (`boundary`, `<pc>` after each `step` and `jump`) and appends to a log no rule reads. The
+/// baseline's `boundary` holds 1, 2, 3, 4, 5, closed by its end. `jumps-back` makes jump go from 3
+/// back to 1: `boundary` differs at index 3 (1 against 4) and passes the baseline's count at its
+/// sixth element, after which every judgement of it is settled. Its further elements then add
+/// nothing to the probe's progress, and with `<bus>` blanked the path returns: its run has no end.
+/// - `default` is killed at the channel's first difference;
+/// - `pc` (an `end` projection reading `<pc>` and no channel) is killed: the empty set of ends
+///   against the baseline's end (unknown, cut by the work bound, before R3-4);
+/// - the metric `boundary` is killed at the pass (R3-1).
+#[test]
+fn a_loop_that_emits_only_on_settled_channels_is_killed_under_an_end_projection() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-unobservable-{}", std::process::id()))
+        .join("settled");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("bl.k"), BUSLOG_DEFINITION).unwrap();
+    let manifest = dir.join("FLOW.toml");
+    fs::write(
+        &manifest,
+        "[spec]\nentry = \"bl.k\"\nmain_module = \"BL\"\nsyntax_module = \"BL-SYNTAX\"\n\n\
+         [[observe.point]]\nname = \"boundary\"\nafter = [\"BL.step\", \"BL.jump\"]\n\
+         cells = [\"pc\"]\nstutter = \"count\"\n\n\
+         [[projection]]\nname = \"default\"\nchannels = [\"boundary\"]\n\n\
+         [[projection]]\nname = \"pc\"\ncompare = [\"pc\"]\n\n\
+         [[projection]]\nname = \"boundary\"\nkind = \"metric\"\nsource = \"definition\"\n\
+         count = { channel = \"boundary\" }\ndirection = \"lower\"\n\n\
+         [[program]]\nid = \"run\"\ntext = \"run\"\n",
+    )
+    .unwrap();
+    let list = dir.join("MUTATIONS.toml");
+    fs::write(
+        &list,
+        "[[mutation]]\nid = \"jumps-back\"\nmisunderstanding = \"jump goes back to 1\"\n\n  \
+         [[mutation.edit]]\n  rule = \"jump\"\n  find = \"3 => 4\"\n  replace = \"3 => 1\"\n",
+    )
+    .unwrap();
+    let read = || {
+        run(
+            &FlowManifest::read(&manifest).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions::default(),
+        )
+        .0
+    };
+    let expected = vec![
+        quad("jumps-back", "default", "killed", Some("run")),
+        quad("jumps-back", "pc", "killed", Some("run")),
+        quad("jumps-back", "boundary", "killed", Some("run")),
+    ];
+    let document = read();
+    assert_eq!(
+        projection_statuses(&document),
+        expected,
+        "{}",
+        projection_entries(&document)
+    );
+    let entry = &document["mutations"][0]["executed"][0];
+    assert_eq!(entry.get("cut_past"), None, "{document:#}");
+    let again = read();
+    assert_cached(&again);
+    assert_eq!(projection_statuses(&again), expected, "{again:#}");
+}
+
 /// Every outcome record under `dir`'s cache, in path and program order.
 fn outcome_records(dir: &Path) -> Vec<Value> {
     outcome_records_in(&dir.join(".kink-flow/outcomes"))
