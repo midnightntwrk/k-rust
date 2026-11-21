@@ -302,6 +302,115 @@ pub struct Request {
     pub diverged: bool,
     /// Each channel of `[observe]` judged alone ([`Outcome::channels`]).
     pub channels: Vec<ChannelReading>,
+    /// What ended the request past the run's first decided difference, where that was not its
+    /// paths' ends or a return (Foldiboy round 3, R3-2): a cut (the work bound, the clock, a
+    /// failure) or an exclusion of the run past the point. `None` where the request did not go
+    /// past its first difference or went to its end.
+    pub past: Option<PastEnd>,
+}
+
+/// What ended a mutant's request past its first decided difference ([`Request::past`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PastEnd {
+    /// The work bound (`[budget] work_factor`): the request's polls and the bound.
+    WorkBound { polls: u64, bound: u64 },
+    /// The clock (`budget.time_ms`).
+    Clock,
+    /// A failure that left no value (`indeterminate`, `resource-limit`, `infrastructure`).
+    Failure(String),
+    /// The request ran on, but its run is excluded (`contradicted-claim`, `stack-stop`, ...): no
+    /// end slot past the point is judged.
+    Excluded(String),
+}
+
+impl PastEnd {
+    /// What ended the request of `outcome` past the run's first decided difference, from the
+    /// request's own evidence (present only where it went past a mark).
+    #[must_use]
+    pub fn of(outcome: &Outcome) -> Option<Self> {
+        use kink_campaign::{ExecutionFailureKind, MutantStatus, SideRun};
+        let request = outcome.evidence.as_ref()?;
+        if let SideRun::Failed(kind) = &request.run {
+            let name = crate::results::kebab(&format!("{kind:?}"));
+            return Some(match kind {
+                _ if kind.status() == MutantStatus::Timeout => Self::Clock,
+                ExecutionFailureKind::Indeterminate
+                | ExecutionFailureKind::ResourceLimit
+                | ExecutionFailureKind::Infrastructure => Self::Failure(name),
+                _ => Self::Excluded(name),
+            });
+        }
+        if outcome.outcomes.contains(&OracleOutcome::Timeout) {
+            return Some(Self::Clock);
+        }
+        request.notes.poll_bound.then(|| {
+            let bound = request.notes.max_polls.unwrap_or_default();
+            Self::WorkBound {
+                polls: request.notes.polls.unwrap_or(bound),
+                bound,
+            }
+        })
+    }
+
+    /// Whether it is a cut of the request (not an exclusion of its run).
+    #[must_use]
+    pub fn is_cut(&self) -> bool {
+        !matches!(self, Self::Excluded(_))
+    }
+
+    /// As a record and an executed entry (`cut_past`) keep it: `{by: work-bound, polls, bound}`,
+    /// `{by: clock}`, `{by: <failure>}` or `{excluded: <failure>}`.
+    #[must_use]
+    pub fn value(&self) -> Value {
+        match self {
+            Self::WorkBound { polls, bound } => {
+                json!({"by": "work-bound", "polls": polls, "bound": bound})
+            }
+            Self::Clock => json!({"by": "clock"}),
+            Self::Failure(kind) => json!({"by": kind}),
+            Self::Excluded(kind) => json!({"excluded": kind}),
+        }
+    }
+
+    /// The end [`Self::value`] gives; `None` where it is not one.
+    #[must_use]
+    pub fn from_value(value: &Value) -> Option<Self> {
+        if let Some(kind) = value.get("excluded") {
+            return Some(Self::Excluded(kind.as_str()?.to_owned()));
+        }
+        Some(match value.get("by")?.as_str()? {
+            "work-bound" => Self::WorkBound {
+                polls: value.get("polls")?.as_u64()?,
+                bound: value.get("bound")?.as_u64()?,
+            },
+            "clock" => Self::Clock,
+            kind => Self::Failure(kind.to_owned()),
+        })
+    }
+
+    /// The subject of a reason: `the work bound (195 polls) cut`, `the clock (budget.time_ms)
+    /// cut`, `a failure (`infrastructure`) cut`, or for an exclusion `the run past it is excluded
+    /// (`contradicted-claim`), which ends`.
+    fn clause(&self, program: &str, at: &str) -> String {
+        match self {
+            Self::WorkBound { bound, .. } => format!(
+                "the work bound ({bound} polls) cut the mutant's run of `{program}` past its first \
+                 difference{at}"
+            ),
+            Self::Clock => format!(
+                "the clock (budget.time_ms) cut the mutant's run of `{program}` past its first \
+                 difference{at}"
+            ),
+            Self::Failure(kind) => format!(
+                "a failure (`{kind}`) cut the mutant's run of `{program}` past its first \
+                 difference{at}"
+            ),
+            Self::Excluded(kind) => format!(
+                "the mutant's run of `{program}` past its first difference{at} is excluded \
+                 (`{kind}`), so nothing past that point is judged"
+            ),
+        }
+    }
 }
 
 /// One channel of a [`Request`], judged alone (kink-campaign `ChannelOutcome`).
@@ -330,6 +439,10 @@ pub struct ChannelReading {
     /// Where the request is one path: the mutant's number of elements on the channel and how its
     /// path closed it, where it did (kink-campaign `ChannelOutcome::count`).
     pub count: Option<(usize, Option<Closure>)>,
+    /// Where the request is one path: the baseline's closed count the mutant's path first held
+    /// more elements than, and whether that point is decided on the facts known there (Foldiboy
+    /// round 3, R3-1; kink-campaign `ChannelOutcome::passed`).
+    pub passed: Option<(usize, bool)>,
 }
 
 impl Request {
@@ -355,15 +468,20 @@ impl Request {
                         horizon: !channel.verdict.horizon.is_empty(),
                         cause: channel.verdict.cause.clone(),
                         count: channel.count,
+                        passed: channel
+                            .passed
+                            .map(|passed| (passed.baseline, passed.decided)),
                     }
                 })
                 .collect(),
+            past: PastEnd::of(outcome),
         }
     }
 
     /// The request as a `complete` outcome record keeps it: `{slots, diverged, channels: [{name,
-    /// outcome, index?, at_end?, of_sets?, mark?, horizon?, cause?, count?, closure?}]}`, each
-    /// optional member only where it holds.
+    /// outcome, index?, at_end?, of_sets?, mark?, horizon?, cause?, count?, closure?, passed?}],
+    /// past?}` (`passed`: `{baseline, decided}`; `past`: [`PastEnd::value`]), each optional
+    /// member only where it holds.
     #[must_use]
     pub fn value(&self) -> Value {
         let channels = self
@@ -393,14 +511,21 @@ impl Request {
                     value["count"] = json!(count);
                     value["closure"] = json!(closure.map(Closure::name));
                 }
+                if let Some((baseline, decided)) = channel.passed {
+                    value["passed"] = json!({"baseline": baseline, "decided": decided});
+                }
                 value
             })
             .collect::<Vec<_>>();
-        json!({
+        let mut value = json!({
             "slots": self.slots.iter().map(|slot| slot_name(*slot)).collect::<Vec<_>>(),
             "diverged": self.diverged,
             "channels": channels,
-        })
+        });
+        if let Some(past) = &self.past {
+            value["past"] = past.value();
+        }
+        value
     }
 
     /// The request a record's `value` ([`Self::value`]) holds; `None` where it is not one.
@@ -460,6 +585,13 @@ impl Request {
                         Some(cause) => Some(cause.as_str()?.to_owned()),
                     },
                     count,
+                    passed: match channel.get("passed") {
+                        None => None,
+                        Some(passed) => Some((
+                            usize::try_from(passed.get("baseline")?.as_u64()?).ok()?,
+                            passed.get("decided")?.as_bool()?,
+                        )),
+                    },
                 })
             })
             .collect::<Option<Vec<_>>>()?;
@@ -467,6 +599,46 @@ impl Request {
             slots,
             diverged: value.get("diverged")?.as_bool()?,
             channels,
+            past: match value.get("past") {
+                None => None,
+                Some(past) => Some(PastEnd::from_value(past)?),
+            },
+        })
+    }
+
+    /// Whether the request went on past the run's first decided difference: some channel's
+    /// first difference was latched at a mark.
+    #[must_use]
+    pub fn past_a_mark(&self) -> bool {
+        self.channels.iter().any(|channel| channel.mark.is_some())
+    }
+
+    /// The reason of an `unknown` verdict judged from this request where something ended it past
+    /// the run's first difference ([`Self::past`], Foldiboy round 3, R3-2): what ended it, the
+    /// program `program`, and the first difference (the channel latched at the first mark, with
+    /// its index where it was decided), followed by `then` (for a metric, the count reached and
+    /// the baseline's). `None` where nothing ended the request past its first difference.
+    #[must_use]
+    pub fn past_reason(&self, program: &str, then: Option<&str>) -> Option<String> {
+        let past = self.past.as_ref()?;
+        let first = self
+            .channels
+            .iter()
+            .filter(|channel| channel.mark.is_some())
+            .min_by_key(|channel| channel.mark);
+        let at = match first {
+            Some(ChannelReading {
+                name,
+                index: Some(index),
+                ..
+            }) => format!(" at `{name}` {index}"),
+            Some(ChannelReading { name, .. }) => format!(" on `{name}`"),
+            None => String::new(),
+        };
+        let clause = past.clause(program, &at);
+        Some(match then {
+            Some(then) => format!("{clause}; {then}"),
+            None => clause,
         })
     }
 
@@ -602,11 +774,19 @@ fn request_verdict(
     cells: impl FnOnce() -> Option<Verdict>,
 ) -> Option<Verdict> {
     let slot = |index: usize| request.slots.get(index).copied();
+    let past = request.past_a_mark();
     let plain = |index: usize| match slot(index) {
         Some(OracleOutcome::Agree) => Verdict::Agree,
         Some(OracleOutcome::Distinguish) => Verdict::Killed,
-        // Worded as the run's own slot is, so a live request and an outcome record that keeps
-        // only the run's slots give one reason where they read one slot.
+        // Past a mark, the slot is the request's past the run's first difference (R3-2: not the
+        // reason of a request cut there). Otherwise worded as the run's own slot is, so a live
+        // request and an outcome record that keeps only the run's slots give one reason where
+        // they read one slot.
+        Some(outcome) if past => Verdict::Unknown(format!(
+            "the {} slot of the mutant's request past its first difference is `{}`",
+            SLOTS[index],
+            slot_name(outcome)
+        )),
         Some(outcome) => Verdict::Unknown(format!(
             "the {} slot is `{}`",
             SLOTS[index],
@@ -684,6 +864,13 @@ pub struct ObservationSlot {
     /// mutant's number of elements on the channel, where its path closed it by its end or a cycle
     /// (kink-campaign `ChannelOutcome::count`), which decides its count.
     pub count: Option<usize>,
+    /// Where the mutant's request is one path: the baseline's closed count its path first held
+    /// more elements than at a point, and whether that point is decided (Foldiboy round 3, R3-1).
+    pub passed: Option<(usize, bool)>,
+    /// Where the mutant's request went on past its first difference and is one path: the number
+    /// of elements its channel holds where the request ended, closed or not (R3-2: a count read
+    /// from such a request is never "not recorded").
+    pub reached: Option<usize>,
 }
 
 impl ObservationSlot {
@@ -712,6 +899,8 @@ impl ObservationSlot {
                 .count
                 .filter(|(_, closure)| decided(closure))
                 .map(|(count, _)| count),
+            passed: channel.passed,
+            reached: channel.count.map(|(count, _)| count),
         }
     }
 
@@ -779,6 +968,31 @@ pub fn count_verdict(
             Verdict::Killed
         };
     }
+    // The mutant's one path held element `c + 1` at a point (Foldiboy round 3, R3-1): its count,
+    // if it has one, exceeds `c`, and if it has none its channel is not closed at `c`, so the
+    // counts differ whatever later ended the request, on the facts known at that point.
+    if let Some((passed, decided)) = slot.passed
+        && u64::try_from(passed).ok() == Some(baseline)
+    {
+        return if decided {
+            Verdict::Killed
+        } else {
+            Verdict::Unknown(format!(
+                "the mutant's channel `{name}` holds more than the baseline's {baseline} \
+                 element(s) at a point that is not decided"
+            ))
+        };
+    }
+    // A request past its first difference holds the mutant's count where it ended (R3-2): a count
+    // not decided there is named, never "not recorded".
+    let reached = |otherwise: String| {
+        Verdict::Unknown(slot.reached.map_or(otherwise, |reached| {
+            format!(
+                "the mutant's request ended with {reached} element(s) on channel `{name}`, which \
+                 it did not close, against the baseline's {baseline}: its count is not decided"
+            )
+        }))
+    };
     match slot.outcome {
         Some(OracleOutcome::Agree) if !slot.horizon => Verdict::Agree,
         Some(OracleOutcome::Distinguish)
@@ -802,7 +1016,7 @@ pub fn count_verdict(
                  closes (an end or an undefined step) was not read"
             )),
         },
-        Some(OracleOutcome::Distinguish) => Verdict::Unknown(match &slot.channel {
+        Some(OracleOutcome::Distinguish) => reached(match &slot.channel {
             Some(at) if at == name => format!(
                 "the observations slot differs first on channel `{name}` at {} of the \
                  baseline's {baseline} element(s): whether the mutant's count differs is not \
@@ -816,10 +1030,10 @@ pub fn count_verdict(
             ),
             None => "the observations slot differs at no recorded channel".to_owned(),
         }),
-        Some(OracleOutcome::Agree) => Verdict::Unknown(format!(
+        Some(OracleOutcome::Agree) => reached(format!(
             "the observations slot agrees on channel `{name}` only up to a horizon"
         )),
-        Some(other) => Verdict::Unknown(format!("the observations slot is `{}`", slot_name(other))),
+        Some(other) => reached(format!("the observations slot is `{}`", slot_name(other))),
         None => Verdict::Unknown("the run has no observations slot".to_owned()),
     }
 }
@@ -1141,6 +1355,7 @@ mod tests {
             horizon: false,
             cause: (outcome == Unknown).then(|| "open".to_owned()),
             count: None,
+            passed: None,
         }
     }
 
@@ -1159,6 +1374,7 @@ mod tests {
             slots,
             diverged: false,
             channels: vec![reading("emits", emits), reading("notes", Distinguish)],
+            past: None,
         };
         let out = end(Channels::None);
         // Without the request, the end slots are the run's own: unknown.
@@ -1267,9 +1483,24 @@ mod tests {
                     horizon: true,
                     ..reading("bus", Agree)
                 },
+                ChannelReading {
+                    passed: Some((1, true)),
+                    ..reading("boundary", Distinguish)
+                },
             ],
+            past: Some(PastEnd::WorkBound {
+                polls: 195,
+                bound: 195,
+            }),
         };
         assert_eq!(Request::from_value(&request.value()), Some(request));
+        for past in [
+            PastEnd::Clock,
+            PastEnd::Failure("infrastructure".into()),
+            PastEnd::Excluded("contradicted-claim".into()),
+        ] {
+            assert_eq!(PastEnd::from_value(&past.value()), Some(past));
+        }
         assert_eq!(Request::from_value(&json!({"slots": ["agree"]})), None);
     }
 
@@ -1861,5 +2092,46 @@ mod tests {
             count_verdict(&channel, Err("open".into()), &at_close),
             Verdict::Unknown("open".into())
         );
+    }
+
+    /// Foldiboy round 3, R3-1: a count is decided where the mutant's one path passes the
+    /// baseline's closed count, on the facts at that point, whatever later ended the request; an
+    /// undecided count read from a request past its first difference names the count reached
+    /// (R3-2), never "not recorded".
+    #[test]
+    fn a_count_is_decided_where_the_mutants_path_passes_the_baselines() {
+        let channel = Count::Channel("out".into());
+        // The first difference, a content below the baseline's count 2, latched; the request is
+        // then cut with no closure.
+        let early = ObservationSlot {
+            outcome: Some(OracleOutcome::Distinguish),
+            channel: Some("out".to_owned()),
+            index: Some(0),
+            reached: Some(5),
+            ..ObservationSlot::default()
+        };
+        let judged = |slot: &ObservationSlot| count_verdict(&channel, Ok(2), slot);
+        let passed = |at, decided| ObservationSlot {
+            passed: Some((at, decided)),
+            ..early.clone()
+        };
+        assert_eq!(judged(&passed(2, true)), Verdict::Killed);
+        assert!(
+            matches!(judged(&passed(2, false)), Verdict::Unknown(reason) if reason.contains("not decided")),
+            "an undecided point decides nothing"
+        );
+        // A pass of another count than the record's is not this count's.
+        assert!(matches!(judged(&passed(1, true)), Verdict::Unknown(_)));
+        let Verdict::Unknown(reason) = judged(&ObservationSlot {
+            reached: Some(1),
+            ..early.clone()
+        }) else {
+            panic!("an open count is not decided");
+        };
+        assert!(
+            reason.contains("ended with 1 element(s)") && reason.contains("baseline's 2"),
+            "{reason}"
+        );
+        assert!(!reason.contains("not recorded"), "{reason}");
     }
 }

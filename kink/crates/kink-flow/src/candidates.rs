@@ -111,7 +111,11 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// `kills_undecided` lose one where it was undecided, and a mutant whose one path returns to an
 /// earlier state of itself with nothing new observed is killed where the baseline has ends. A
 /// flow without `[observe]` writes version 3's document but for its version.
-pub const ADMIT_VERSION: u64 = 4;
+/// v5 (Foldiboy round 3, R3-1 and R3-3): the cells are judged as the run document's version 50
+/// judges them: a kill at a mark stands on the facts known at its point, and a cell under a
+/// definition metric is a kill where the mutant's one path passes the baseline's closed count. A
+/// flow without `[observe]` writes version 4's document but for its version.
+pub const ADMIT_VERSION: u64 = 5;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).

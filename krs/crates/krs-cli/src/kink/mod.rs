@@ -1847,9 +1847,9 @@ fn finish(
             .into_iter()
             .map(|line| format!("krs kink: {line}")),
     );
-    // A kill a contradicted claim found past the first difference withdraws: one line each.
+    // A kill whose premise a claim found contradicted past its point denies: one line each.
     outcome.notes.extend(
-        kink_flow::report::withdrawn_lines(document)
+        kink_flow::report::contradicted_later_lines(document)
             .into_iter()
             .map(|line| format!("krs kink: {line}")),
     );

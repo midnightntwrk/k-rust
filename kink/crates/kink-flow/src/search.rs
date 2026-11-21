@@ -1016,6 +1016,15 @@ impl Search<'_, '_> {
             "baseline_reused": null,
         });
         with_observation(&mut entry["slots"], &record.observation);
+        // R3-2: what cut the recorded request past the run's first difference.
+        if let Some(past) = record
+            .request
+            .as_ref()
+            .and_then(|request| request.past.as_ref())
+            .filter(|past| past.is_cut())
+        {
+            entry["cut_past"] = past.value();
+        }
         if record.smt_unknowns > 0 {
             entry["smt_unknowns"] = json!(record.smt_unknowns);
         }
@@ -1068,8 +1077,9 @@ impl Search<'_, '_> {
                 // R2-1: a `complete` record serves every request; a `cut` one exactly the stop
                 // set it was made under (every channel where it names none), since a request
                 // under another set stops elsewhere or goes on. The most complete one decides.
-                // A withdrawn complete request is excluded, so it is never a record: no record
-                // makes a flow whose own request is cut read a withdrawal.
+                // A complete request whose run past its first difference contradicts a claim is
+                // excluded there, so it is never a record (R3-3: the claim is a warning in the
+                // flow that went past the difference, never read by another flow).
                 let serving = stored
                     .records
                     .iter()
@@ -4722,8 +4732,14 @@ impl Search<'_, '_> {
                                 && (stopped.contains(c) || (past && stopped_past.contains(c)))
                         })
                         .map(|c| {
+                            // R3-2: a request the clock stopped past its first difference says so.
+                            let past = if stopped.contains(c) {
+                                ""
+                            } else {
+                                " past its first difference"
+                            };
                             format!(
-                                "the clock (budget.time_ms) stopped the mutant's run of {}",
+                                "the clock (budget.time_ms) stopped the mutant's run of {}{past}",
                                 self.candidates[*c].id
                             )
                         });
@@ -4884,7 +4900,63 @@ impl Search<'_, '_> {
     /// The verdict of candidate `c` under `projection` from `source`; `None` where it is not
     /// judged (a projection that observes nothing, a test skipped after the run's kill, a cells
     /// difference or an acceptance whose mutant ends no store holds).
+    ///
+    /// An `unknown` verdict judged from a request that something ended past the run's first
+    /// difference (the work bound, the clock, a failure, or an exclusion of its run past that
+    /// point) gives that as its reason, with, under a metric, the count the request reached and
+    /// the baseline's (Foldiboy round 3, R3-2, [`projected::Request::past_reason`]): live and
+    /// cached alike, since both read the request's members.
     fn judge(
+        &self,
+        projected: &mut Projected<'_>,
+        projection: &ProjectionSection,
+        judge: &Judge,
+        c: usize,
+        source: &Executed<'_>,
+        identity: Option<Sha256Digest>,
+    ) -> Option<Verdict> {
+        let verdict = self.judge_source(projected, projection, judge, c, source, identity)?;
+        if !matches!(verdict, Verdict::Unknown(_))
+            || matches!(judge, Judge::Run | Judge::Unobservable(_))
+        {
+            return Some(verdict);
+        }
+        let request = match source {
+            Executed::Live(TestRun::Compared(_), evidence) => {
+                request_of(*evidence, self.stops_of(c))
+            }
+            Executed::Cached(record) => record.request_for(self.stops_of(c)).cloned(),
+            Executed::Live(..) => None,
+        };
+        let Some(request) = request else {
+            return Some(verdict);
+        };
+        let then = match judge {
+            Judge::Count(count) => {
+                let reached = request
+                    .channel(count.channel())
+                    .and_then(|channel| channel.count)
+                    .map(|(reached, _)| format!("count {reached}"));
+                let baseline = self.rows[self.candidates[c].index]
+                    .record
+                    .as_ref()
+                    .and_then(|record| crate::metric::definition_value(count, record).ok())
+                    .map(|baseline| format!("baseline {baseline}"));
+                let parts = reached.into_iter().chain(baseline).collect::<Vec<_>>();
+                (!parts.is_empty()).then(|| parts.join(", "))
+            }
+            _ => None,
+        };
+        Some(
+            request
+                .past_reason(self.candidates[c].id, then.as_deref())
+                .map_or(verdict, Verdict::Unknown),
+        )
+    }
+
+    /// [`Self::judge`] before an `unknown` reason names what ended the request past its first
+    /// difference.
+    fn judge_source(
         &self,
         projected: &mut Projected<'_>,
         projection: &ProjectionSection,
@@ -4958,6 +5030,8 @@ impl Search<'_, '_> {
                         log: self.counts_a_log(count),
                         undefined: None,
                         count: None,
+                        passed: None,
+                        reached: None,
                     },
                     |read| projected::ObservationSlot::of_channel(read, self.counts_a_log(count)),
                 );
@@ -4996,6 +5070,8 @@ impl Search<'_, '_> {
                         log: self.counts_a_log(count),
                         undefined: None,
                         count: None,
+                        passed: None,
+                        reached: None,
                     },
                     |read| projected::ObservationSlot::of_channel(read, self.counts_a_log(count)),
                 );
@@ -5523,14 +5599,29 @@ fn executed_entries(
                     entry["short_circuit_readings"] =
                         crate::exclusion::readings_value(&notes.short_circuit_readings);
                 }
-                // R2-1: a kill at the run's first difference that a contradicted claim the
-                // request found past it withdraws (kink-campaign `Outcome::withdrawn`).
-                if notes
+                // R3-3: a kill at a mark whose premise a claim the completed request found
+                // contradicted after the point denies (kink-campaign `Outcome::contradicted_later`):
+                // a warning beside the verdict, with the claims the request found.
+                if let Some(outcome) = notes
                     .outcome
-                    .as_ref()
-                    .is_some_and(|outcome| outcome.withdrawn)
+                    .as_deref()
+                    .filter(|outcome| outcome.contradicted_later)
                 {
-                    entry["withdrawn"] = json!(true);
+                    entry["contradicted_later"] = specification_diagnostics_value(
+                        outcome
+                            .evidence
+                            .as_ref()
+                            .map_or(&[][..], |request| &request.notes.contradicted_claims),
+                    );
+                }
+                // R3-2: what cut the request past the run's first difference.
+                if let Some(past) = notes
+                    .outcome
+                    .as_deref()
+                    .and_then(projected::PastEnd::of)
+                    .filter(projected::PastEnd::is_cut)
+                {
+                    entry["cut_past"] = past.value();
                 }
                 // R2-1: the clock stopped the request past the run's first difference, which a
                 // projection reading past it depends on (`crate::clock`).
@@ -7762,13 +7853,14 @@ fn document(
     ) {
         document["grammar_targets"] = targets;
     }
-    // Absent where no kill is withdrawn, so such a document is the one it was before (R2-1).
-    if let Some(withdrawn) = crate::report::withdrawn_kills(
+    // Absent where no kill's premise is contradicted later, so such a document is the one it
+    // was before (R3-3).
+    if let Some(contradicted) = crate::report::kills_contradicted_later(
         document["mutations"]
             .as_array()
             .map_or(&[][..], Vec::as_slice),
     ) {
-        document["withdrawn_kills"] = withdrawn;
+        document["kills_contradicted_later"] = contradicted;
     }
     document
 }

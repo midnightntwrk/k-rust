@@ -197,10 +197,10 @@
 //! gives exactly what that request would: the most complete record decides within a flow,
 //! whose projections fix how far its requests go, and across flows only where the answers are
 //! equal. A complete request that finds a contradicted claim past the run's first difference
-//! withdraws the kill there (kink-campaign `Outcome::withdrawn`); its run is excluded, and, as
-//! every excluded run, it writes no record. A flow whose own request is cut before the claim keeps
-//! its kill, whatever other flows sharing the cache found: the withdrawal surfaces in the flow
-//! that went past the difference (`withdrawn_kills`), never as a record another flow reads.
+//! keeps the kill there, decided on the facts known at its point (Foldiboy round 3, R3-3), but its
+//! run past the point is excluded, and, as every excluded run, it writes no record: the claim is
+//! a warning in the flow that went past the difference (`kills_contradicted_later`), never a
+//! record another flow reads.
 //!
 //! [`OutcomeStore::read`] returns only the records that pass every check that needs no corpus
 //! (schema, version, context, record digest, outcome consistent with its slots, a cause exactly
@@ -238,16 +238,20 @@ pub const OUTCOMES_SCHEMA: &str = "kink-flow-outcomes";
 /// (`stops`, and a record key `<program digest>@<set digest>`) and serves exactly that set, and
 /// the file kept known withdrawals; 10 (R2-1 step 4c) since the file keeps no withdrawal (a cache
 /// never changes an answer) and a request's channel says whether the probe found a difference on
-/// it (`differs`), which decides whether the request serves a request with every channel.
-pub const OUTCOMES_VERSION: u64 = 10;
+/// it (`differs`), which decides whether the request serves a request with every channel; 11
+/// (Foldiboy round 3, R3-1 and R3-2) since a request's channel keeps where the mutant's path
+/// passed the baseline's closed count (`passed`) and the request what ended it past its first
+/// difference (`past`).
+pub const OUTCOMES_VERSION: u64 = 11;
 /// Domain of a record's integrity digest: v2 since CF-16 added `difference` to the digest; v3
 /// since CF-33d added the record's report (`cause`, `smt_unknowns`, `decider_smt_unknowns`); v4
 /// since the report holds `open_application`; v5 since the digest holds `polls`; v6 (Foldiboy
 /// round 2, R2-1) since the report holds `extent` and, on a `complete` record under `[observe]`,
 /// `request`; v7 (R2-1 step 4b) since the report holds a narrower set's `stops` and the digest
 /// takes the record's key in place of the program digest; v8 (R2-1 step 4c) since a request's
-/// channel may hold `differs`.
-pub const RECORD_DOMAIN: &str = "kink-flow/outcome-record/v8";
+/// channel may hold `differs`; v9 (Foldiboy round 3) since a request's channel may hold `passed`
+/// and the request `past`.
+pub const RECORD_DOMAIN: &str = "kink-flow/outcome-record/v9";
 
 /// The polls of a recorded mutant run (FB45-KINK, `[budget] work_factor`): what it counted
 /// (k-rust `polls`), the bound it ran under (`max_polls`, `max(work_factor × P, P_max)` when it
@@ -1209,12 +1213,14 @@ mod tests {
             horizon: false,
             cause: None,
             count: None,
+            passed: None,
         };
         let complete = |differs| OutcomeRecord {
             request: Some(Request {
                 slots: vec![OracleOutcome::Agree, OracleOutcome::Agree],
                 diverged: false,
                 channels: vec![channel(differs)],
+                past: None,
             }),
             ..record(Extent::Complete, None)
         };

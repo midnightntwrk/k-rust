@@ -391,7 +391,12 @@ pub const PRUNE_SCHEMA: &str = "kink-flow-prune";
 /// it was unknown, and a cell of a mutant whose one path returns to an earlier state of itself
 /// with nothing new observed is a kill where its baseline has ends. A flow without `[observe]`
 /// gives version 7's document but for its version.
-pub const PRUNE_VERSION: u64 = 8;
+/// Version 9 (Foldiboy round 3, R3-1 and R3-3) reads each kill cell as the run document's version
+/// 50 gives it: a kill at a mark stands on the facts known at its point (a claim the request found
+/// contradicted past it no longer makes the cell unknown), and a cell under a definition metric
+/// is a kill where the mutant's one path passes the baseline's closed count. A flow without
+/// `[observe]` gives version 8's document but for its version.
+pub const PRUNE_VERSION: u64 = 9;
 
 /// The order the removable set is built in (`removable.order`, module docs).
 pub const REVERSE_MANIFEST_ORDER: &str = "reverse-manifest";

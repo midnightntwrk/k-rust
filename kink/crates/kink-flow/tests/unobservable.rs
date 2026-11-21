@@ -3370,7 +3370,7 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
         quad("note-offset-emits", "emits", "killed", Some("both")),
     ];
     let document = read();
-    assert_eq!(document["version"], 49, "{document:#}");
+    assert_eq!(document["version"], 50, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]),
@@ -3715,19 +3715,26 @@ module WD
 endmodule
 ";
 
-/// Feedback round 2, R2-1, a withdrawn kill: `go-offset` emits `I +Int 1` and then evaluates
+/// Feedback round 2, R2-1, and round 3, R3-3: `go-offset` emits `I +Int 1` and then evaluates
 /// `td(I -Int 2)`, so on `go(1)` its channel `emits` differs at its first element (2 against 1),
 /// and past that point it evaluates `td(-1)`, which contradicts `td`'s `total` claim (the edit
-/// does not reach `td`, so the mutant keeps the claim). Listing `default` alone, the request ends
-/// at the difference, before the claim: killed. Listing `out` too (an `end` projection reading no
-/// channel, so the program's stop set is empty), the request goes on, completes and finds the
-/// claim: a fact of the definition, which any step up to the difference may have used, so the
-/// kill's premise is false and the kill is withdrawn. The row says so (`withdrawn`,
-/// `withdrawn_kills`), and the run is excluded as one that contradicts a claim, which writes no
-/// record. Each flow's verdict is a function of the flow (step 4c): the same on a cold cache and
-/// over a cache the two flows share, in either order.
+/// does not reach `td`, so the mutant keeps the claim). Every verdict is decided on the facts known
+/// at its own decision point, so it does not depend on which other projections the flow lists:
+/// - listing `default` alone, the request ends at the difference, before the claim: killed;
+/// - listing the trace projection `em` too (it reads `emits`, every channel, so the request still
+///   ends there): killed under both;
+/// - listing `out` too (an `end` projection reading no channel, so the program's stop set is
+///   empty), the request goes on, completes and finds the claim. `default` and `em` stay killed:
+///   their decision point is the difference, where the claim was not yet seen (round 2 withdrew
+///   the kill here). `out`'s decision point is the run's end, whose facts include the claim: the
+///   run past the difference is excluded, so `out` is `unknown`, and its reason says so (R3-2).
+///   The row reports the claim as a warning (`contradicted_later`, `kills_contradicted_later`, one
+///   stderr line); the excluded request writes no record.
+///
+/// Each flow's verdict is a function of the flow (step 4c): the same on a cold cache and over a
+/// cache the flows share, in either order.
 #[test]
-fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
+fn a_claim_contradicted_past_the_first_difference_never_moves_a_kill() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("kink-flow-unobservable-{}", std::process::id()))
         .join("withdrawn");
@@ -3740,6 +3747,7 @@ fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
              [[observe.point]]\nname = \"emits\"\nafter = [\"WD.emit\"]\ncells = [\"out\"]\n\
              stutter = \"count\"\n\n\
              [[projection]]\nname = \"default\"\nchannels = [\"emits\"]\n\n\
+             [[projection]]\nname = \"em\"\nkind = \"trace\"\nchannels = [\"emits\"]\n\n\
              [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n{projections}\
              [[program]]\nid = \"go\"\ntext = \"go(1)\"\n"
         )
@@ -3747,6 +3755,11 @@ fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
     fs::write(
         dir.join("FLOW-default.toml"),
         manifest("[run]\nprojections = [\"default\"]\n\n"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("FLOW-em.toml"),
+        manifest("[run]\nprojections = [\"default\", \"em\"]\n\n"),
     )
     .unwrap();
     fs::write(dir.join("FLOW-out.toml"), manifest("")).unwrap();
@@ -3758,9 +3771,6 @@ fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
          replace = \"emit(I +Int 1) ~> calc(I -Int 2)\"\n",
     )
     .unwrap();
-    // Step 4c: a cache never changes an answer. Each flow gives the same verdict on a cold cache
-    // of its own and over one cache it shares with the other, in both orders: `default` alone
-    // keeps its kill (its own request is cut before the claim), and `out` lists the withdrawal.
     let run_in = |name: &str, cache: &Path| {
         run(
             &FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap(),
@@ -3772,52 +3782,85 @@ fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
         )
         .0
     };
-    let killed = |document: &Value| {
+    let expect = |name: &str, document: &Value| {
         assert_eq!(
             statuses(document),
             pairs(&[("go-offset", "killed")]),
-            "{document:#}"
+            "{name}: {document:#}"
         );
-        assert_eq!(document["mutations"][0]["killer"], "go", "{document:#}");
-        assert_eq!(document.get("withdrawn_kills"), None, "{document:#}");
-    };
-    let withdrawn = |document: &Value| {
         let row = &document["mutations"][0];
-        assert_eq!(
-            (&row["status"], &row["reason"]),
-            (&json!("unknown"), &json!("contradicted-claim")),
-            "{document:#}"
-        );
-        assert_eq!(row["executed"][0]["withdrawn"], true, "{document:#}");
-        assert_eq!(
-            document["withdrawn_kills"],
-            json!([{"mutation": "go-offset", "program": "go", "search": "row"}]),
-            "{document:#}"
-        );
-    };
-    let expect = |name: &str, document: &Value| {
-        if name == "default" {
-            killed(document);
-        } else {
-            withdrawn(document);
+        assert_eq!(row["killer"], "go", "{name}: {document:#}");
+        let killed = |projection: &str| quad("go-offset", projection, "killed", Some("go"));
+        // `--verify` judges no projection.
+        if row.get("projections").is_none() && name != "default" {
+            assert!(document.get("mismatches").is_some(), "{document:#}");
+            return;
         }
+        match name {
+            // A flow listing only the search's own observation names no projection in its rows.
+            "default" => {}
+            "em" => {
+                assert_eq!(
+                    projection_statuses(document),
+                    vec![killed("default"), killed("em")],
+                    "{document:#}"
+                );
+            }
+            _ => {
+                let reason = "the mutant's run of `go` past its first difference at `emits` 0 is \
+                              excluded (`contradicted-claim`), so nothing past that point is \
+                              judged";
+                assert_eq!(
+                    projection_statuses(document),
+                    vec![
+                        killed("default"),
+                        killed("em"),
+                        quad("go-offset", "out", "unknown", None),
+                    ],
+                    "{document:#}"
+                );
+                assert_eq!(row["projections"][2]["reason"], reason, "{document:#}");
+                let claims = row["executed"][0]["contradicted_later"]
+                    .as_array()
+                    .unwrap_or_else(|| panic!("{document:#}"));
+                assert!(!claims.is_empty(), "{document:#}");
+                assert_eq!(
+                    document["kills_contradicted_later"],
+                    json!([{"mutation": "go-offset", "program": "go", "search": "row"}]),
+                    "{document:#}"
+                );
+                return;
+            }
+        }
+        assert_eq!(
+            row["executed"][0].get("contradicted_later"),
+            None,
+            "{document:#}"
+        );
+        assert_eq!(
+            document.get("kills_contradicted_later"),
+            None,
+            "{document:#}"
+        );
     };
-    for name in ["default", "out"] {
+    let names = ["default", "em", "out"];
+    for name in names {
         let cold = dir.join(format!("cold-{name}"));
         let _ = fs::remove_dir_all(&cold);
         expect(name, &run_in(name, &cold));
     }
     let complete = run_in("out", &dir.join("cold-out"));
     assert_eq!(
-        kink_flow::report::withdrawn_lines(&complete),
+        kink_flow::report::contradicted_later_lines(&complete),
         [
-            "go-offset: the kill by go at its first difference is withdrawn: the run past it \
-             found a contradicted claim of the definition (withdrawn_kills)"
+            "go-offset: the kill by go stands on the facts known at its point, but the run past \
+             it found a contradicted claim of the definition that denies its premise \
+             (kills_contradicted_later)"
         ]
     );
     for (order, shared) in [
-        (["default", "out"], "shared-a"),
-        (["out", "default"], "shared-b"),
+        (["default", "em", "out"], "shared-a"),
+        (["out", "em", "default"], "shared-b"),
     ] {
         let shared = dir.join(shared);
         let _ = fs::remove_dir_all(&shared);
@@ -3839,6 +3882,138 @@ fn a_claim_contradicted_past_the_first_difference_withdraws_its_kill() {
             expect(name, &verified);
         }
     }
+}
+
+/// A definition whose program `go(1)` emits its argument (the point channel `emits`, after each
+/// `emit`) and ends at `val(1)`: the baseline's channel holds one element, closed by its end. It
+/// also has a loop that emits a growing counter (`loop`) and one that only counts (`spin`), which
+/// the baseline never reaches; neither returns to an earlier state, so a run of either is cut by
+/// the work bound.
+const LOOP_DEFINITION: &str = r"module LP-SYNTAX
+  imports INT-SYNTAX
+  syntax Prog ::= go(Int) [symbol(go)]
+                | emit(Int) [symbol(emit)]
+                | loop(Int) [symbol(loop)]
+                | spin(Int) [symbol(spin)]
+                | val(Int) [symbol(val)]
+endmodule
+
+module LP
+  imports LP-SYNTAX
+  imports INT
+  configuration <k> $PGM:Prog </k> <out> 0 </out>
+  rule [go]: <k> go(I) => emit(I) ~> val(I) ... </k>
+  rule [emit]: <k> emit(I) => .K ... </k> <out> _ => I </out>
+  rule [loop]: <k> loop(I) => emit(I) ~> loop(I +Int 1) ... </k>
+  rule [spin]: <k> spin(I) => spin(I +Int 1) ... </k>
+endmodule
+";
+
+/// Foldiboy round 3, R3-1 and R3-2: a mutant whose run differs early and then runs to the work
+/// bound. `go-loops` emits 2 (a difference at the channel's first element, against 1) and then
+/// loops emitting 1, 2, ...: its second element passes the baseline's count 1, closed by the
+/// baseline's end, so whatever its run does next its count differs, and the metric `emits` is
+/// killed there (round 2 left it `unknown`: "whether the mutant's count differs is not recorded").
+/// `go-spins` emits 2 and then spins without emitting: its count stays at the baseline's, and the
+/// work bound cuts the request with the channel open, so the metric is `unknown`, and its reason
+/// names the cut, the program, the first difference, the count reached and the baseline's. The
+/// `end` projection `out` is `unknown` under both, with the cut as its reason. Each executed
+/// entry carries the cut (`cut_past`). A second run reads both programs from their records and
+/// gives the same statuses and reasons.
+#[test]
+fn a_count_is_decided_where_it_passes_the_baselines_and_a_cut_past_the_first_difference_is_named() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-unobservable-{}", std::process::id()))
+        .join("loops");
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("lp.k"), LOOP_DEFINITION).unwrap();
+    let manifest = dir.join("FLOW.toml");
+    fs::write(
+        &manifest,
+        "[spec]\nentry = \"lp.k\"\nmain_module = \"LP\"\nsyntax_module = \"LP-SYNTAX\"\n\n\
+         [[observe.point]]\nname = \"emits\"\nafter = [\"LP.emit\"]\ncells = [\"out\"]\n\
+         stutter = \"count\"\n\n\
+         [[projection]]\nname = \"default\"\nchannels = [\"emits\"]\n\n\
+         [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+         [[projection]]\nname = \"emits\"\nkind = \"metric\"\nsource = \"definition\"\n\
+         count = { channel = \"emits\" }\ndirection = \"lower\"\n\n\
+         [[program]]\nid = \"go\"\ntext = \"go(1)\"\n",
+    )
+    .unwrap();
+    let list = dir.join("MUTATIONS.toml");
+    fs::write(
+        &list,
+        "[[mutation]]\nid = \"go-loops\"\nmisunderstanding = \"go emits one more, then loops\"\n\n  \
+         [[mutation.edit]]\n  rule = \"go\"\n  find = \"emit(I) ~> val(I)\"\n  \
+         replace = \"emit(I +Int 1) ~> loop(I)\"\n\n\
+         [[mutation]]\nid = \"go-spins\"\nmisunderstanding = \"go emits one more, then spins\"\n\n  \
+         [[mutation.edit]]\n  rule = \"go\"\n  find = \"emit(I) ~> val(I)\"\n  \
+         replace = \"emit(I +Int 1) ~> spin(I)\"\n",
+    )
+    .unwrap();
+    let read = || {
+        run(
+            &FlowManifest::read(&manifest).unwrap(),
+            &MutationList::read(&list).unwrap(),
+            &RunOptions::default(),
+        )
+        .0
+    };
+    let check = |document: &Value| {
+        assert_eq!(
+            projection_statuses(document),
+            vec![
+                quad("go-loops", "default", "killed", Some("go")),
+                quad("go-loops", "out", "unknown", None),
+                quad("go-loops", "emits", "killed", Some("go")),
+                quad("go-spins", "default", "killed", Some("go")),
+                quad("go-spins", "out", "unknown", None),
+                quad("go-spins", "emits", "unknown", None),
+            ],
+            "{}",
+            projection_entries(document)
+        );
+        let cut = "polls) cut the mutant's run of `go` past its first difference at `emits` 0";
+        let reasons = document["mutations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                let entry = &row["executed"][0];
+                let past = &entry["cut_past"];
+                assert_eq!(past["by"], "work-bound", "{row:#}");
+                assert_eq!(past["polls"], past["bound"], "{row:#}");
+                let reason = |index: usize| row["projections"][index]["reason"].clone();
+                (reason(1), reason(2))
+            })
+            .collect::<Vec<_>>();
+        for (index, (out, emits)) in reasons.iter().enumerate() {
+            let out = out.as_str().unwrap_or_else(|| panic!("{document:#}"));
+            assert!(out.starts_with("the work bound ("), "{out}");
+            assert!(out.ends_with(cut), "{out}");
+            if index == 1 {
+                let emits = emits.as_str().unwrap_or_else(|| panic!("{document:#}"));
+                assert!(emits.starts_with("the work bound ("), "{emits}");
+                assert!(
+                    emits.ends_with(&format!("{cut}; count 1, baseline 1")),
+                    "{emits}"
+                );
+            }
+        }
+        reasons
+    };
+    let document = read();
+    assert_eq!(document["version"], 50, "{document:#}");
+    assert_eq!(
+        statuses(&document),
+        pairs(&[("go-loops", "killed"), ("go-spins", "killed")]),
+        "{document:#}"
+    );
+    let live = check(&document);
+    let again = read();
+    assert_cached(&again);
+    assert_eq!(check(&again), live, "{again:#}");
 }
 
 /// Every outcome record under `dir`'s cache, in path and program order.
@@ -4007,7 +4182,7 @@ fn behavioral(name: &str, extra: &str, patterns: bool) -> PathBuf {
 fn a_behavioral_domain_holds_the_cases_whose_baseline_hits_its_patterns() {
     let manifest = behavioral("behavioral", BEHAVIORAL, true);
     let (document, _) = dispatched(&manifest, "run");
-    assert_eq!(document["version"], 49, "{document:#}");
+    assert_eq!(document["version"], 50, "{document:#}");
     assert_eq!(
         document["projection_domains"],
         json!({"one": ["both"], "broken": ["bad"]}),

@@ -199,7 +199,11 @@ pub const EXECUTION_DIGEST_KIND: &str = EXECUTION_DOMAIN;
 /// R2-1): a mutant's request may go on past its first decided difference (its program's stop
 /// set), and each record names its extent (`cut` or `complete`): a complete record serves every
 /// request, a cut one only a request its first difference may end (`crate::outcomes`, "Extent").
-pub const OUTCOME_SCHEMA_VERSION: &str = "kink-flow/outcome/v5";
+/// v6 (Foldiboy round 3, R3-1 to R3-3): what a record's verdicts rest on moves (a kill at a mark
+/// stands on the facts known at its point, so a run whose request later finds a contradicted
+/// claim is no longer excluded on its own slots; a channel's count is decided where the mutant's
+/// path passes the baseline's closed count), and a record's request keeps `passed` and `past`.
+pub const OUTCOME_SCHEMA_VERSION: &str = "kink-flow/outcome/v6";
 /// Domain of the digest of a tier-1 context, which names its directory under `outcomes/`.
 pub const OUTCOME_CONTEXT_DOMAIN: &str = "kink-flow/outcome-context/v1";
 /// Domain of a mutation's position-free identity (flow README 7.5.4).
