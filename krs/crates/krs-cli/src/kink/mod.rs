@@ -1847,6 +1847,12 @@ fn finish(
             .into_iter()
             .map(|line| format!("krs kink: {line}")),
     );
+    // A kill a contradicted claim found past the first difference withdraws: one line each.
+    outcome.notes.extend(
+        kink_flow::report::withdrawn_lines(document)
+            .into_iter()
+            .map(|line| format!("krs kink: {line}")),
+    );
     match output {
         OutputFormat::Json => outcome.json(document, status),
         OutputFormat::Text => match kink_flow::cli::text(document) {
