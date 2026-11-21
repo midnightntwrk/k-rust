@@ -132,12 +132,13 @@ export const claims1: Lesson = {
       id: 'two',
       title: 'Two readings of one definition',
       visual: readings,
+      // KRS: link to the KRS part of the docs once it exists (the current KRS pages are deprecated).
       frames: [
         { say: 'The overview ended on a question: how do we know something of ==every== run? KCore answers with theorems about every definition at once. Each names a Lean value `c` of type `Semantics`: the sorts, constructors, functions and rules of one definition.' },
         { say: 'From `c`, Lean defines one step, a relation `Step c x y` between two states `x` and `y` of the machine. Lean calls a state `Config c`: any value of the top cell sort, not only the one a run starts from. This is the operational reading: what a run does.' },
         { say: 'From the same `c`, Lean builds a theory `Γc c` in matching logic: axioms for its constructors, functions, rules and more. This is the logical reading: what the definition says.' },
         { say: 'The headline theorems say that the two readings agree.' },
-        { say: 'Where does `c` come from? From a ==KORE== text. KORE is an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic. Definitions written in higher-level languages compile to it. A reader produces `c` from such a text, and a separate account ties `c` back to it, sentence by sentence (a later lesson). The theorems themselves are about `c` and `Γc c`.' },
+        { say: 'Where does `c` come from? From a ==KORE== text. KORE is an intermediate representation for language definitions: a plain-text file of sorts, symbols and axioms, written in the syntax of matching logic. Definitions written in higher-level languages (such as KRS) compile to it. A reader produces `c` from such a text, and a separate account ties `c` back to it, sentence by sentence (a later lesson). The theorems themselves are about `c` and `Γc c`.' },
       ],
     },
     {
