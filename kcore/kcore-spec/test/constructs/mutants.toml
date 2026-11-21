@@ -802,20 +802,29 @@ patch = '''
 '''
 
 # Kernel mutants (DONE-0 C8 part 1, "Only kernel mutants (a change of `Eval`, `Step`) are shown by
-# argument, through the refutation instance"): each a named change of a constructor or a premise of
-# `Eval` (KcoreSpec/Evaluation.lean) or of `Step.rule` (KcoreSpec/Step.lean). A kernel mutant is
-# not built: the library's proofs are about the kernel as written. It is shown by the refutation
-# instance: a kernel-checked statement about `c.withHooks H`, at an interpretation H other than
-# `HookParams.none` (one for every H holds at each such H), that the changed definition makes
-# false; `argument` says what the changed definition derives there. `test/mutants.sh --kernel`
-# lists the entries and checks that each named file holds each named theorem; it runs no mutant.
+# argument, through the refutation instance"): each a named change of `Eval`, `Step` or of a premise
+# Γ adds. A change of `Eval` or `Step` is one of a constructor or a premise of `Eval`
+# (KcoreSpec/Evaluation.lean) or of `Step.rule` (KcoreSpec/Step.lean). A premise Γ adds is one the
+# text's sentence does not write and `Faithful` builds into Γ's item from the reading's data (a
+# rule's ⌈rhs ∧ ens⌉, `ReadingNote.ruleRightDefined`; the injection of a sort read below KItem in
+# KItem's no-junk item, `ReadingNote.tokKItem`): no change of the reader's files reaches it, since
+# the reader gives the data and not the item. A kernel mutant is not built: the library's proofs
+# are about the kernel and Γ as written. It is shown by the refutation instance, a kernel-checked
+# statement that the changed definition makes false; `argument` says what the changed definition
+# derives there. For a change of `Eval` or `Step`, a statement about `c.withHooks H`, at an
+# interpretation H other than `HookParams.none` (one for every H holds at each such H). For a change
+# of a premise Γ adds, that Γ has a model at a definition at which the changed Γ has none (one
+# for every H, or at a hand-built semantics as written, `at` says which), with the kernel-checked
+# statement that the changed Γ has none. `test/mutants.sh --kernel` lists the entries and checks
+# that each named file holds each named theorem; it runs no mutant.
 #
 # [kernel."NAME"]
-#   summary    the change, by constructor and premise
+#   summary    the change, by constructor and premise, or by the premise of Γ's item
 #   breaks     what the constructor or premise states, and what K's text says there
-#   refutation the statements the change makes false, "FILE: Declaration" (a test file relative to
-#              kcore-spec and the declaration's full name)
-#   at         the interpretation of the instance: a named H other than HookParams.none, or "every H"
+#   refutation the statements the change makes false, and those showing it, "FILE: Declaration" (a
+#              Lean file relative to kcore-spec and the declaration's full name)
+#   at         the interpretation of the instance: a named H other than HookParams.none, "every H",
+#              or for a premise of Γ the semantics the instance is stated at
 #   argument   what the mutant derives at the instance, against the statement
 
 [kernel."rest-none"]
@@ -887,6 +896,20 @@ breaks = "Step.rule's premise hpre: a requires read conjunct by conjunct has its
 refutation = ["test/Guards.lean: KCore.Guards.DevAndBool.and_steps"]
 at = "every H"
 argument = "on K 7.1.337's mlreqv text (go(B) => done requires true #And B, the text's only rule) the rule's req is true and its pre is B = true; at go(false) the left side matches with B false, req evaluates to true, and only pre is false. The changed Step.rule's premises there are those the kernel as written has on DevAndBool.c1, the same rules with pre read as \\top (evaluation and matching read no rules, test/EnsBridge.lean's evalTerm_rules and patVal_rules), where and_first_steps derives the step from go(false) to done for every H; so the changed kernel steps go(false) to done for every H, against and_steps' second conjunct. Its first conjunct, the step from go(true), holds in both."
+
+[kernel."rule-right-defined-dropped"]
+summary = "prioRuleK loses its conjunct rightDef: Γ's item of a rule is its axiom as the text writes it, \\rewrites(lhs ∧ ⌈req = true⌉ ∧ ¬ ⋁ competitors, rhs ∧ ens), without the premise ⌈rhs ∧ ens⌉ (ReadingNote.ruleRightDefined; UndefRhsWitness.textRuleK)"
+breaks = "the premise ⌈rhs ∧ ens⌉ of Γ's item of a rule (Faithful.prioRuleK, ReadingNote.ruleRightDefined): where a rule matches with its requires true and its right side has no element (an /Int by a matched variable that is zero, an ensures that is not true), the text's axiom states that the configuration has a successor in the empty set, which no model gives an element of a sort; the read item states nothing there, and Step gives that configuration no successor by the rule. The text's axiom entails the read item, for every interpretation of the parameters, so Γ states no more than the text; read without the premise, Γ states the text's axiom, which has no model as soon as a configuration is of that kind"
+refutation = ["KcoreSpec/ModelHas.lean: KCore.Faithful.UndefRhsWitness.has_model", "KcoreSpec/ModelHas.lean: KCore.Faithful.UndefRhsWitness.hypModel", "KcoreSpec/ModelUndefRhsWitness.lean: KCore.Faithful.UndefRhsWitness.not_model_text", "KcoreSpec/ModelUndefRhsWitness.lean: KCore.Faithful.UndefRhsWitness.heval"]
+at = "the hand-built semantics UndefRhsWitness.c as written (its hooks HookParams.none, lib {}): no statement at another H is written. The right side's undefined application N /Int 0 is of a symbol off the keys of silentTable, so its result is the hook's, none, at every H (Semantics.hookRes_of_notKey): the right side has no value at any H, though HypModel and the model are stated at c only"
+argument = "UndefRhsWitness.c has the configuration <k> K </k> with the generated counter and one rule, <k> X </k> <generatedCounter> N </generatedCounter> => <k> X </k> <generatedCounter> N /Int 0 </generatedCounter>, with no requires and no competitor: its left side matches every configuration and its right side has no value (heval: EvalTerm c σ rule.rhs none). c meets HypModel (hypModel), and Γ c with the step's closure has a model (has_model, from Model.has_model). With the change Γ's item of the rule is textRuleK c rule, so the changed Γ is ΓText c (ΓRulesText in place of ΓRules), and not_model_text shows it has no model: the configuration x0 matches the left side, so the item puts it in the set of predecessors of rhs, and rhs denotes nothing (not_model_text's hypothesis clausesPreTop is about c's functions, of which it has none). So the changed definition makes has_model false at a definition meeting HypModel."
+
+[kernel."tok-kitem-item-omitted"]
+summary = "Γ's no-junk item of KItem is read over the generators the text's no-junk sentence lists: the injection inj{X, KItem} of a sort X the reading holds below KItem and the sentence leaves out (ReadingNote.tokKItem) is not one of the item's generators, X kept below KItem"
+breaks = "Γ's no-junk item of KItem over every generator of KItem (Faithful's consItemsK, Semantics.gens; ReadingNote.tokKItem): every sort of the definition is below KItem, so inj{X, KItem} is a generator of KItem, which the text itself applies (in the equations of the sort predicate isX). The text's sentence, over fewer generators, entails Γ's item (noJunkItem_of_subset), not conversely: where X has an element w, inj{X, KItem}(w) is an element of KItem (Cons-Fun) apart from the image of each injection the sentence lists (Cons-Dist), so the sentence with Γ has no model"
+refutation = ["test/TokKItem.lean: KCore.TokKItem.consistent", "test/TokKItem.lean: KCore.TokKItem.tok_refuted", "test/TokKItem.lean: KCore.TokKItem.text_entails_item", "KcoreSpec/TieTokKItem.lean: KCore.Faithful.noJunk_omitted_refuted"]
+at = "every H"
+argument = "on f2-examples/hashsort.kompile.kore (syntax #Tok [token], syntax Exp ::= Int | tok(#Tok)) the text's KItem no-junk sentence (axiom 125) lists 13 injections and not inj{#Tok, KItem}, while the reading holds #Tok below KItem (tok_sub) and Γ's item lists 14 generators (item_in_gamma). With the change Γ's item of KItem is sentence 125. A model of the changed Γ satisfies sentence 125, hence the 14-generator item (text_entails_item, from definedness, which the changed Γ keeps), so it is a model of Γ as written; tok_refuted (from noJunk_omitted_refuted: inj{#Tok, KItem}(\\dv{#Tok}(\"x\")) is an element of KItem apart from the images of the 13 injections, by Cons-Fun and Cons-Dist) says no model of Γ satisfies sentence 125. So the changed Γ has no model at any H, and the changed definition makes consistent false: Γ (c.withHooks H) has a model with the step's closure, for every H."
 
 # Reader mutants of the held entries whose constructors no mutant above reads, second half: the
 # constructors of the E3 rows KSEQ-SYMBOLIC #existential-? and #set-@, of the E6 rows and of the C3
@@ -1328,7 +1351,8 @@ patch = '''
 # constructor or decides the reading it names (for Account.unconsumed also the same line of
 # unconsumedIdx, the form the compiled code runs), on a fixture whose account names the
 # constructor. No reader mutant is given for ruleRightDefined (its premise ⌈rhs ∧ ens⌉ is Γ's,
-# Faithful.prioRuleK) or
+# Faithful.prioRuleK; shown by the kernel mutant rule-right-defined-dropped, as tokKItem by
+# tok-kitem-item-omitted) or
 # overloadFunction (the restriction to uncovered arguments is Γ's, KoreAML.Cons.funUncItem,
 # injUncItem, distUncItem): a change of the reader cannot reach either. manyValuedRightSide's
 # mutant is at manyValued?'s \not arm: no fixture and no f2-examples text reaches its \exists
