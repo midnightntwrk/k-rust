@@ -621,6 +621,10 @@ pub fn flow_definition(corpus: &Path) -> Result<(String, String), String> {
 
 /// A kink-flow verb: parse its options, read the corpus manifest, build the package, keep
 /// `definition.k` fresh, and run the verb.
+#[expect(
+    clippy::too_many_lines,
+    reason = "One verb's path from its options to its run, each step a guard the next relies on."
+)]
 fn flow_command(
     request: &KinkRequest,
     planned: crate::command::PlannedCollection,
