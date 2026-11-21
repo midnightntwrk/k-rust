@@ -64,17 +64,23 @@
 //! mark of index `n` ([`ProbeMark::index`]), and the probe is told of the marks in that order;
 //! the result lists them in that order too.
 //!
-//! A mark also carries the run's facts of a step as they stand at the point ([`MarkFacts`]): the
-//! run-level lists and counts of what arose at some step of some path (a stop for lack of native
-//! stack, an undecided solver answer, a value the definition leaves open read, an allowance
-//! refusal, an unsupported hook, a short-circuit reading, a passed stop). Such a fact bears only
-//! on the steps it arose at and those after, so one arising after the point bears on nothing the
-//! mark rests on. The run explores paths one after another, so the facts up to the point include
-//! those of paths explored earlier: a mark carries more than its own path's, never less. A fact
-//! of the definition, which holds or fails whatever step reveals it (a contradicted claim, and
-//! every fact the load of the definition observed), bears on every step that may have used it,
-//! earlier ones included; a mark carries no snapshot of those, and a caller reads the whole
-//! run's.
+//! A mark also carries the run's facts as they stand at the point ([`MarkFacts`]): the run-level
+//! lists and counts the result would hold had the run ended there. Most are facts of a step, of
+//! what arose at some step of some path (a stop for lack of native stack, an undecided solver
+//! answer, a value the definition leaves open read, an allowance refusal, an unsupported hook, a
+//! short-circuit reading, a passed stop). Such a fact bears only on the steps it arose at and
+//! those after, so one arising after the point bears on nothing the mark rests on. The run
+//! explores paths one after another, so the facts up to the point include those of paths
+//! explored earlier: a mark carries more than its own path's, never less.
+//!
+//! A fact of the definition, which holds or fails whatever step reveals it (a contradicted claim,
+//! and every fact the load of the definition observed), bears on every step that may have used
+//! it, earlier ones included, so one revealed after the point bears on the mark too. What a mark
+//! carries of those is what is known of them at the point, the contradicted claims the load and
+//! the run had observed by then ([`MarkFacts::contradicted_claims`]): where the run goes on to
+//! its result, the result's list is what is known, and it holds the mark's
+//! ([`ExecutionResult::contradicted_claims`](super::ExecutionResult::contradicted_claims)); where
+//! the request ends without a result, the mark's list is all that is known of the run.
 //!
 //! A `Latch` answer changes the run as a `Continue` answer does, not at all: the mark is built
 //! beside the run from what the run already holds, and the successor is matched and merged as
@@ -256,7 +262,8 @@ use k_rust_kore::kore::ast as kore;
 use rustc_hash::FxHashMap;
 
 use super::{ExecutionLeaf, HaltReason, PassedStop, StopSide};
-use crate::path_facts::UnevaluatedHook;
+use crate::builtin::ChosenValue;
+use crate::path_facts::{ContradictedClaim, ShortCircuitReading, UnevaluatedHook};
 use crate::term::{Term, TermKind};
 use crate::transition::{EffectJournal, ExecutionIoState};
 
@@ -403,7 +410,7 @@ pub trait Probe {
 }
 
 /// A mark: the leaf a [`ProbeDecision::Differs`] answer would have made at a point where the
-/// probe answered [`ProbeDecision::Latch`], and the run's facts of a step as they stood there
+/// probe answered [`ProbeDecision::Latch`], and the run's facts as they stood there
 /// ([module documentation](self), "Marks").
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProbeMark {
@@ -414,16 +421,20 @@ pub struct ProbeMark {
     /// The leaf a `Differs` answer would have made at the point, with the halt
     /// [`HaltReason::ProbeMark`] naming the point's rule and side and the answer's reason.
     pub leaf: ExecutionLeaf,
-    /// The run's facts of a step as they stood at the point.
+    /// The run's facts as they stood at the point.
     pub facts: MarkFacts,
 }
 
-/// The run-level facts of a step as they stood at a mark's point ([`ProbeMark::facts`]): what
-/// the result's lists and counts held there ([module documentation](self), "Marks"). A count and
-/// a list that only grows in the order the run meets its entries is given by its length, the
-/// entries of the result's list up to it; a list that does not only grow is given whole. The
-/// facts of the definition (the contradicted claims) have no snapshot: a caller reads the whole
-/// run's ([`ExecutionResult::contradicted_claims`](super::ExecutionResult::contradicted_claims)).
+/// The run-level facts as they stood at a mark's point ([`ProbeMark::facts`]): what the result's
+/// lists and counts would have held had the run ended there ([module documentation](self),
+/// "Marks"). Each list holds its entries in the result's order; where a list only grows in the
+/// order the run meets its entries, it is the first entries of the result's.
+///
+/// Every field but [`Self::contradicted_claims`] is a fact of a step, which bears only on the
+/// steps it arose at and those after. The contradicted claims are facts of the definition, and
+/// the list is those known at the point: a caller whose request went on to its result reads the
+/// result's list, which holds this one and every claim found after the point, and a caller whose
+/// request ended without a result knows only this one.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MarkFacts {
     /// The stops for lack of native stack the run had met
@@ -432,27 +443,29 @@ pub struct MarkFacts {
     /// The undecided solver answers the run's decisions had received
     /// ([`ExecutionResult::smt_unknowns`](super::ExecutionResult::smt_unknowns)).
     pub smt_unknowns: usize,
-    /// How many of the result's values the definition leaves open the run had read, the first
-    /// ones of
+    /// The values the definition leaves open the run had read, the first ones of
     /// [`ExecutionResult::implementation_chosen_values`](super::ExecutionResult::implementation_chosen_values).
-    pub implementation_chosen_values: usize,
-    /// How many of the result's allowance refusals had been met, the first ones of
-    /// [`ExecutionResult::allowance_refusals`](super::ExecutionResult::allowance_refusals),
-    /// the load's included.
-    pub allowance_refusals: usize,
-    /// How many of the result's short-circuit readings had been met, the first ones of
-    /// [`ExecutionResult::short_circuit_readings`](super::ExecutionResult::short_circuit_readings),
-    /// the load's included.
-    pub short_circuit_readings: usize,
+    pub implementation_chosen_values: Vec<ChosenValue>,
+    /// The contradicted claims the load of the definition and the run had observed, the first
+    /// ones of
+    /// [`ExecutionResult::contradicted_claims`](super::ExecutionResult::contradicted_claims): the
+    /// definition's facts known at the point.
+    pub contradicted_claims: Vec<ContradictedClaim>,
+    /// The allowance refusals met, the load's included, the first ones of
+    /// [`ExecutionResult::allowance_refusals`](super::ExecutionResult::allowance_refusals).
+    pub allowance_refusals: Vec<UnevaluatedHook>,
+    /// The short-circuit readings met, the load's included, the first ones of
+    /// [`ExecutionResult::short_circuit_readings`](super::ExecutionResult::short_circuit_readings).
+    pub short_circuit_readings: Vec<ShortCircuitReading>,
     /// The unsupported hooks met, the load's included, as
     /// [`ExecutionResult::unsupported_hooks`](super::ExecutionResult::unsupported_hooks) would
-    /// list them had the run ended there. Given whole: a hook later refused by the allowance
-    /// leaves the result's list for the list of refusals.
+    /// list them had the run ended there. Not always the result's first entries: a hook later
+    /// refused by the allowance leaves the result's list for the list of refusals.
     pub unsupported_hooks: Vec<UnevaluatedHook>,
     /// The stop rules passed, as
     /// [`ExecutionResult::passed_stops`](super::ExecutionResult::passed_stops) would list them
-    /// had the run ended there. Given whole: a later pass at a shallower depth moves a rule's
-    /// entry.
+    /// had the run ended there. Not always the result's first entries: a later pass at a
+    /// shallower depth moves a rule's entry.
     pub passed_stops: Vec<PassedStop>,
 }
 

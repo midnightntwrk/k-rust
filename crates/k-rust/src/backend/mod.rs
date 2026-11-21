@@ -1309,7 +1309,7 @@ pub struct ExecutionResult<K, S = K> {
 /// A mark of an in-process probe ([`ExecutionResult::marks`], [`ExecutionMark::of`]): the leaf a
 /// `Differs` answer would have made at a point where the probe answered
 /// [`ProbeDecision::Latch`], converted as a leaf of the result is, with the halt
-/// [`HaltReasonOutput::ProbeMark`], and the run's facts of a step as they stood there
+/// [`HaltReasonOutput::ProbeMark`], and the run's facts as they stood there
 /// (docs/compatibility.md, "Probes (in-process)").
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -1318,35 +1318,66 @@ pub struct ExecutionMark<K = Value, S = K> {
     /// The mark's position among the run's marks: the `index`th `Latch` answer made it.
     pub index: usize,
     pub leaf: ExecutionLeaf<K, S>,
-    pub facts: MarkFactsOutput,
+    pub facts: MarkFactsOutput<K>,
 }
 
-/// The run-level facts of a step as they stood at a mark's point
-/// (`k_rust_backend::rewrite::MarkFacts`): a count, or the length of a result list that only
-/// grows (its first entries), or a whole list where the list does not only grow. The facts of
-/// the definition (the contradicted claims) have no snapshot: a reader takes the whole result's.
-#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+/// The run-level facts as they stood at a mark's point (`k_rust_backend::rewrite::MarkFacts`):
+/// each count, and each list of [`ExecutionResult`] as the result would have held it had the run
+/// ended there, in the result's order. A list that only grows in the order the run meets its
+/// entries is the first entries of the result's.
+///
+/// Every field but [`Self::contradicted_claims`] is a fact of a step, which bears only on the
+/// steps it arose at and those after. The contradicted claims are facts of the definition, and
+/// the list is those known at the point: a reader whose request went on to its result reads the
+/// result's [`ExecutionResult::contradicted_claims`], which holds this list and every claim found
+/// after the point, and a reader whose request ended without a result knows only this one.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct MarkFactsOutput {
+#[serde(bound(deserialize = "K: Deserialize<'de>"))]
+pub struct MarkFactsOutput<K = Value> {
     /// The stops for lack of native stack met so far ([`ExecutionResult::stack_stops`]).
     pub stack_stops: usize,
     /// The undecided solver answers received so far ([`ExecutionResult::smt_unknowns`]).
     pub smt_unknowns: usize,
-    /// How many of [`ExecutionResult::implementation_chosen_values`] had been read: its first
-    /// ones.
-    pub implementation_chosen_values: usize,
-    /// How many of [`ExecutionResult::allowance_refusals`] had been met: its first ones.
-    pub allowance_refusals: usize,
-    /// How many of [`ExecutionResult::short_circuit_readings`] had been met: its first ones.
-    pub short_circuit_readings: usize,
+    /// The values left open read so far, the first ones of
+    /// [`ExecutionResult::implementation_chosen_values`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub implementation_chosen_values: Vec<ChosenValueOutput>,
+    /// The contradicted claims the load and the run had observed, the first ones of
+    /// [`ExecutionResult::contradicted_claims`]: the definition's facts known at the point.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contradicted_claims: Vec<wire::ContradictedClaimOutput<K>>,
+    /// The allowance refusals met so far, the load's included, the first ones of
+    /// [`ExecutionResult::allowance_refusals`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowance_refusals: Vec<UnevaluatedHookOutput>,
     /// The unsupported hooks met so far, as [`ExecutionResult::unsupported_hooks`] would list
-    /// them had the run ended there.
+    /// them had the run ended there (a later allowance refusal of a hook moves it out).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsupported_hooks: Vec<UnevaluatedHookOutput>,
+    /// The short-circuit readings met so far, the load's included, the first ones of
+    /// [`ExecutionResult::short_circuit_readings`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub short_circuit_readings: Vec<wire::ShortCircuitReadingOutput<K>>,
     /// The stop rules passed so far, as [`ExecutionResult::passed_stops`] would list them had
-    /// the run ended there.
+    /// the run ended there (a later pass at a shallower depth moves an entry).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub passed_stops: Vec<PassedStopOutput>,
+}
+
+impl<K> Default for MarkFactsOutput<K> {
+    fn default() -> Self {
+        Self {
+            stack_stops: 0,
+            smt_unknowns: 0,
+            implementation_chosen_values: Vec::new(),
+            contradicted_claims: Vec::new(),
+            allowance_refusals: Vec::new(),
+            unsupported_hooks: Vec::new(),
+            short_circuit_readings: Vec::new(),
+            passed_stops: Vec::new(),
+        }
+    }
 }
 
 /// A selected stop rule the run went on past ([`ExecutionResult::passed_stops`]): at some step

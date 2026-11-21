@@ -2113,7 +2113,7 @@ impl<'a> Execution<'a> {
     /// Record a mark for a `Latch` answer at the point of `rule` on `side` of the path `path`,
     /// whose `Differs` answer would have made the leaf of `point` (`probe`, "Marks"): that leaf,
     /// built by [`ExecutionState::leaf`] as the `Differs` leaf is, with the halt
-    /// [`HaltReason::ProbeMark`], and the run's facts of a step as they stand now. Where the
+    /// [`HaltReason::ProbeMark`], and the run's facts as they stand now. Where the
     /// `Differs` leaf would rest on every path, the mark carries every path fact the run noted up
     /// to now, as the run gives them to that leaf at its end (`SpreadFacts`). The probe is told of
     /// the mark at once, or, `in_expansion`, when the expansion returns
@@ -2162,13 +2162,14 @@ impl<'a> Execution<'a> {
         }
     }
 
-    /// The run's facts of a step as they stand now (`probe::MarkFacts`), given `noted`, the run's
-    /// record so far (`path_facts::run_so_far`). The lists the run builds from its record follow
-    /// the record's order, the load's first (`path_facts::RunRecord`), so a list built from
-    /// the record so far is the first entries of the result's, except the unsupported hooks,
-    /// from which a later allowance refusal of the same hook removes it. The stack stops are
-    /// those of the run's own count (`execute_asking`): a point is asked between two phases of an
-    /// expansion, where no count is open within the run's.
+    /// The run's facts as they stand now (`probe::MarkFacts`), given `noted`, the run's record
+    /// so far (`path_facts::run_so_far`), read as the result reads the whole record when the run
+    /// ends (`execute_counted`): the values left open in the order first read, and the other lists
+    /// by `path_facts::RunRecord` of the load's record and then the run's. The record only grows,
+    /// so each list built from it is the first entries of the result's, except the unsupported
+    /// hooks, from which a later allowance refusal of the same hook removes it. The stack stops
+    /// are those of the run's own count (`execute_asking`): a point is asked between two phases
+    /// of an expansion, where no count is open within the run's.
     fn mark_facts(&self, noted: &[crate::path_facts::PathFact]) -> MarkFacts {
         let record =
             crate::path_facts::RunRecord::of(self.definition.load_record().iter().chain(noted));
@@ -2179,10 +2180,12 @@ impl<'a> Execution<'a> {
                 .map_or(0, crate::smt::UndecidedCounting::undecided),
             implementation_chosen_values: noted
                 .iter()
-                .filter(|fact| fact.chosen_value().is_some())
-                .count(),
-            allowance_refusals: record.allowance_refusals.len(),
-            short_circuit_readings: record.short_circuit_readings.len(),
+                .filter_map(crate::path_facts::PathFact::chosen_value)
+                .cloned()
+                .collect(),
+            contradicted_claims: record.contradicted_claims,
+            allowance_refusals: record.allowance_refusals,
+            short_circuit_readings: record.short_circuit_readings,
             unsupported_hooks: record.unsupported_hooks,
             passed_stops: passed_stops_in_order(self.passed_stops.clone()),
         }
@@ -9981,6 +9984,22 @@ mod tests {
                 }
             }
 
+            /// The run-level facts of `result` in the form a mark carries them: what a mark at the
+            /// point a `Differs` answer ended the request at must carry, since that request's
+            /// result holds the run's facts up to the point.
+            fn facts_of(result: &ExecutionResult) -> MarkFacts {
+                MarkFacts {
+                    stack_stops: result.stack_stops,
+                    smt_unknowns: result.smt_unknowns,
+                    implementation_chosen_values: result.implementation_chosen_values.clone(),
+                    contradicted_claims: result.contradicted_claims.clone(),
+                    allowance_refusals: result.allowance_refusals.clone(),
+                    unsupported_hooks: result.unsupported_hooks.clone(),
+                    short_circuit_readings: result.short_circuit_readings.clone(),
+                    passed_stops: result.passed_stops.clone(),
+                }
+            }
+
             /// The leaf the `Differs` answer made.
             fn difference(result: &ExecutionResult) -> &ExecutionLeaf {
                 let mut differences = result
@@ -10082,6 +10101,7 @@ mod tests {
                                 value == "6",
                                 "{context}"
                             );
+                            assert_eq!(mark.facts, facts_of(&differed), "{context}");
                             assert_eq!(probe.asked, continuing.asked, "{context}");
                             assert_eq!(
                                 ExecutionResult {
@@ -10228,6 +10248,7 @@ mod tests {
                                 *difference(&differed),
                                 "{context}"
                             );
+                            assert_eq!(mark.facts, facts_of(&differed), "{context}");
                             assert_eq!(ends(&latched), [("3".into(), 3, "terminal")], "{context}");
                             assert_eq!(latched.leaves, continued.leaves, "{context}");
                         }
@@ -10280,6 +10301,7 @@ mod tests {
                     let [mark] = latched.marks.as_slice() else {
                         panic!("{context}: one mark: {:?}", latched.marks);
                     };
+                    assert_eq!(mark.facts, facts_of(&differed), "{context}");
                     assert_eq!(
                         as_difference(&mark.leaf),
                         *difference(&differed),
@@ -10407,8 +10429,88 @@ mod tests {
                             "{context}"
                         );
                         assert_eq!(latched.passed_stops.len(), 1, "{context}");
-                        assert_eq!(mark.facts.passed_stops, differed.passed_stops, "{context}");
+                        // The mark's facts are those the request a `Differs` answer ends there
+                        // lists, the claims known at the point included: one claim at the first
+                        // point, both at the others, of the run's two.
+                        assert_eq!(mark.facts, facts_of(&differed), "{context}");
+                        assert_eq!(mark.facts.contradicted_claims.len(), noted, "{context}");
+                        assert_eq!(
+                            mark.facts.contradicted_claims[..],
+                            latched.contradicted_claims[..noted],
+                            "{context}"
+                        );
                     }
+                }
+            }
+
+            /// `1` also steps, by `hook-a` and beside `work-a`, to an application of a `total`
+            /// function hooked to a hook k-rust does not implement, which the run leaves
+            /// unevaluated and notes as an unsupported hook. `hook-a` is declared first, so the run
+            /// explores its successor before `2`'s. A mark at a point the run asks before that
+            /// (the after point of `tick-a`'s step into `1`) lists no unsupported hook; one at a
+            /// point it asks after it (the before point of `tick-b`'s step from `2`) lists it, as
+            /// the run's result does. Each mark's facts are those of the request a `Differs`
+            /// answer ends at its point.
+            #[test]
+            fn a_mark_lists_the_unsupported_hooks_met_before_its_point() {
+                let step = |from: &str, to: &str, label: &str| {
+                    format!(
+                        r#"axiom{{}} \rewrites{{SortS{{}}}}(
+                            \and{{SortS{{}}}}(\dv{{SortS{{}}}}("{from}"), \top{{SortS{{}}}}()),
+                            {to}
+                        ) [label{{}}("{label}")]"#
+                    )
+                };
+                let dv = |value: &str| format!(r#"\dv{{SortS{{}}}}("{value}")"#);
+                let definition = definition(
+                    &[
+                        r#"hooked-symbol unimplemented{}(SortS{}) : SortS{}
+                            [function{}(), total{}(), hook{}("KRUST-TEST.unimplemented")]"#
+                            .to_owned(),
+                        step("0", &dv("1"), "tick-a"),
+                        step("1", r#"unimplemented{}(\dv{SortS{}}("9"))"#, "hook-a"),
+                        step("1", &dv("2"), "work-a"),
+                        step("2", &dv("3"), "tick-b"),
+                        step("3", &dv("4"), "work-b"),
+                    ]
+                    .join("\n"),
+                );
+                let options = || ExecutionOptions {
+                    result_modality: ResultModality::PathSet,
+                    ..probing(&["tick-b"], &["tick-a"])
+                };
+                let run = |value: &str, side: StopSide, answer: ProbeDecision| {
+                    latching(&definition, options(), &[(value, side, answer)], true, None)
+                        .0
+                        .unwrap()
+                };
+                let whole = run("none", StopSide::Before, ProbeDecision::Continue);
+                let [hook] = whole.unsupported_hooks.as_slice() else {
+                    panic!("one unsupported hook: {:?}", whole.unsupported_hooks);
+                };
+                assert_eq!(hook.hook, "KRUST-TEST.unimplemented");
+                for (value, side, met) in
+                    [("1", StopSide::After, false), ("2", StopSide::Before, true)]
+                {
+                    let latched = run(value, side, latch());
+                    let differed = run(value, side, differs());
+                    let [mark] = latched.marks.as_slice() else {
+                        panic!("{value}: one mark: {:?}", latched.marks);
+                    };
+                    assert_eq!(
+                        latched.unsupported_hooks, whole.unsupported_hooks,
+                        "{value}"
+                    );
+                    assert_eq!(
+                        mark.facts.unsupported_hooks,
+                        if met {
+                            whole.unsupported_hooks.clone()
+                        } else {
+                            Vec::new()
+                        },
+                        "{value}"
+                    );
+                    assert_eq!(mark.facts, facts_of(&differed), "{value}");
                 }
             }
 

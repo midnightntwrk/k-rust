@@ -2281,10 +2281,23 @@ fn mark_output<K: WireKore, S: WireState<K>>(
         facts: MarkFactsOutput {
             stack_stops: facts.stack_stops,
             smt_unknowns: facts.smt_unknowns,
-            implementation_chosen_values: facts.implementation_chosen_values,
-            allowance_refusals: facts.allowance_refusals,
-            short_circuit_readings: facts.short_circuit_readings,
+            implementation_chosen_values: facts
+                .implementation_chosen_values
+                .iter()
+                .map(Into::into)
+                .collect(),
+            contradicted_claims: facts
+                .contradicted_claims
+                .iter()
+                .map(contradicted_claim_output)
+                .collect::<Result<_, _>>()?,
+            allowance_refusals: facts.allowance_refusals.iter().map(Into::into).collect(),
             unsupported_hooks: facts.unsupported_hooks.iter().map(Into::into).collect(),
+            short_circuit_readings: facts
+                .short_circuit_readings
+                .iter()
+                .map(short_circuit_reading_output)
+                .collect::<Result<_, _>>()?,
             passed_stops: facts
                 .passed_stops
                 .into_iter()
