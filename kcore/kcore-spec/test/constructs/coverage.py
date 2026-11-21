@@ -54,7 +54,8 @@ The document holds, in this order:
              theorem or the reason; then each entry of group open or false with what DONE-0 C2's
              second-fixture clause asks of it (rows-header.toml): the second fixture and its theorem
              (`second_fixture`), or why none exists (`second_fixture_none`, or the reason of an
-             `owed_state` state ending "; no fixture of this shape has it proved: REASON"). Such an
+             `owed_state` state ending "; no fixture of this shape has it proved: REASON"), or that
+             the clause is owed and unmet (`second_fixture_owed`), with the count of each. Such an
              entry's status cell reads "STATUS (owed fact proved)",
              "STATUS (owed fact open)" or "STATUS (owed fact false)", its group. An entry with a
              `tie_premise` table (rows-header.toml: its sentences tied under a premise no sentence
@@ -298,12 +299,15 @@ def model_mark(e):
 def second_cells(e):
     """The second-fixture cells of an entry of group open or false: [fixture, theorem (file), and why it is
     of the shape] for `second_fixture`, ["none", why] for `second_fixture_none` or an owed_state state
-    ending "; no fixture of this shape has it proved: REASON", ["", ""] for none of them."""
+    ending "; no fixture of this shape has it proved: REASON", ["owed, unmet", what is known] for
+    `second_fixture_owed`, ["", ""] for none of them."""
     d = e.get("second_fixture")
     if isinstance(d, dict):
         return [text(d.get("fixture", "")), text(f"{d.get('theorem', '')} ({d.get('file', '')}): {d.get('shape', '')}", CUT)]
     if isinstance(e.get("second_fixture_none"), str):
         return ["none", text(e["second_fixture_none"], CUT)]
+    if isinstance(e.get("second_fixture_owed"), str):
+        return ["owed, unmet", text(e["second_fixture_owed"], CUT)]
     st = e.get("owed_state")
     for v in (st.values() if isinstance(st, dict) else []):
         if isinstance(v, str) and NONE_PROVED in v:
@@ -533,8 +537,9 @@ def generate(rows_path, manifest_path):
           "counted by its best fixture: proved where one of its fixtures' facts is proved, else open "
           "where one is open, else false. An entry of group open or false names a second fixture of the same "
           "shape where the fact is proved (`second_fixture`) or says why none exists (`second_fixture_none`, or a "
-          "state of its `owed_state` ending \"no fixture of this shape has it proved: …\"); `rest.py check` fails "
-          "one with neither, and the second table below lists them. The status stays "
+          "state of its `owed_state` ending \"no fixture of this shape has it proved: …\"), or records the clause as "
+          "owed and unmet (`second_fixture_owed`: the shape admits the fact and no fixture of the directory has it "
+          "proved); `rest.py check` fails one with none of these, and the second table below lists them. The status stays "
           "the reading's: where the owed fact is false, the headline statements, whose hypothesis "
           "holds it, state nothing of the step at that text, and the fixture is a recorded limit of "
           "that hypothesis. The list prints the entry's group beside the "
@@ -553,9 +558,13 @@ def generate(rows_path, manifest_path):
             for l, key, w, e, f in shown])
     unproved = [(l, key, w, e) for l, key, w, e in owed if owed_mark(e) != "proved"]
     if unproved:
+        sk = collections.Counter(second_cells(e)[0] if second_cells(e)[0] in ("none", "none (owed_state)", "owed, unmet", "")
+                                 else "fixture" for _, _, _, e in unproved)
         o += ["", f"Entries of group open or false ({len(unproved)}) and DONE-0 C2's second fixture: the fixture "
-              "of the same shape where the owed fact is proved, with its theorem and why it is of the shape, or "
-              "\"none\" and why none exists.", ""]
+              "of the same shape where the owed fact is proved, with its theorem and why it is of the shape "
+              f"({sk['fixture']}); \"none\" and why none exists ({sk['none'] + sk['none (owed_state)']}); or \"owed, "
+              f"unmet\": the shape admits the fact and no fixture of the directory has it proved, so the clause is "
+              f"not met for the entry ({sk['owed, unmet']})" + (f"; nothing given ({sk['']})" if sk[''] else "") + ".", ""]
         o += table(["list", "row", "entry", "status", "group", "second fixture", "theorem, or why none exists"], [
             [l, code(key), text(w) if w else "row", text(e.get("status", "")), text(owed_mark(e))]
             + second_cells(e) for l, key, w, e in unproved])

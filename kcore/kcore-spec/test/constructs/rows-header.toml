@@ -428,7 +428,7 @@
 #             whose states is proved names, as a further key, a fixture of the same shape whose fact
 #             is proved (a companion its text names, with the theorem), or one of its states ends
 #             "; no fixture of this shape has it proved: REASON", REASON saying why none exists, or
-#             it carries second_fixture or second_fixture_none (below); rest.py check fails on an
+#             it carries a field of the second-fixture clause (below); rest.py check fails on an
 #             entry with none of these, and on that ending beside a proved state. The second-fixture
 #             clause holds of every entry of group open or false, whatever its owed facts (below).
 #             K-coverage.md prints "(owed fact proved)", "(owed fact open)" or "(owed fact false)",
@@ -475,8 +475,8 @@
 # test/constructs/rest.py check): an entry none of whose fixtures has its owed fact proved, its group
 # open or false (owed_state above: an open or refuted state, a form (r) table's owed_refuted, a
 # match_refuted table), names a second fixture of the same shape where the fact is proved, or says that
-# none exists and why; exactly one of the two fields, or an owed_state state ending "; no fixture of
-# this shape has it proved: REASON", which stands for second_fixture_none:
+# none exists and why; exactly one of the three fields below, or an owed_state state ending "; no
+# fixture of this shape has it proved: REASON", which stands for second_fixture_none:
 #   second_fixture  a table { fixture, theorem, file, shape }:
 #               fixture  a directory of test/constructs/fixtures with an account.txt, none of the
 #                        fixtures the entry's open or false owed facts are of;
@@ -491,15 +491,18 @@
 #                        the same way (the account's class and owed fact), and what differs.
 #             The field names where the fact is proved; it does not make a fixture of the entry's
 #             own proved, so the entry stays in its group (K-coverage.md's counts are unchanged by it).
-#   second_fixture_none  a text: why no fixture of the entry's shape has the fact proved, from the
-#             semantics of the construct and the text, not from a run: either the shape forces the
-#             fact false (every text of the shape gives two results at one argument list, or holds
-#             the sentences that refute it), or the shape admits the fact and no fixture of the
-#             directory has it proved, said so, with the fixture that would.
-#   rest.py check fails on an entry of group open or false with neither field and no such ending
-#   (but an entry with owed_state, which owed_state's check fails), on one with more than one, and on
-#   either field on an entry with no owed fact or of group proved. K-coverage.md lists the entries of
-#   group open or false with what each names.
+#   second_fixture_none  a text: why no fixture of the entry's shape can have the fact proved, from
+#             the semantics of the construct and the text, not from a run (every text of the shape
+#             holds the sentences that refute it, or gives two results at one argument list).
+#   second_fixture_owed  a text: the shape admits the fact and no fixture of the directory has it
+#             proved, why the entry's own fixture fails it (a property of its text, not of the shape),
+#             and the fixture or theorem that would be the second fixture. The clause is then owed and
+#             unmet for the entry (DONE-0 C2, amended 2026-11-21): the record is its state, not its
+#             discharge; rest.py prints the entry as owed, and K-coverage.md as "owed, unmet".
+#   rest.py check fails on an entry of group open or false with none of the three fields and no such
+#   ending (but an entry with owed_state, which owed_state's check fails), on one with more than one,
+#   and on any of the three on an entry with no owed fact or of group proved. K-coverage.md lists the
+#   entries of group open or false with what each names, counted by kind.
 # The rule for a sentence of the text that the reader does not put in Γ (decision owed-sentence,
 # findings/work/review-no-fable-window.md section 15 items 1 to 5; DONE-0 C2, C6, C8, C14):
 #   1. it is owed: entailed by Γ (the inert lemma classes, C14 direction entailed or at values; for a
