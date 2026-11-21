@@ -44,6 +44,8 @@ lake env lean test/ReviewCone.lean  # the review cones
 
 ## Results of M1.2 (history; 2026-11-05, shared host, load average 50–98)
 
+The checks named here were those of `KcoreSpec/Checks.lean` at M1.2; the present `Checks.lean` holds none of them (`ΓD_noUntranslated` and `ΓD_sizes` among them).
+
 - Γ_D: 343 axioms, 141 of the encoding (Γ^AML: 1 definedness, 18 sort, 18 nonempty, 1 sorts, 96 arity, 2 sorted definedness, 1 `•` arity, 4 `\dv` arity) and 202 translated axioms, one per KORE axiom.
   As a tree it has 154,838 AML pattern nodes for the KORE's 2,374: about 65 times as many, because KORE's connectives are expanded through the MmL notations they abbreviate and through AML's own derived connectives (TRANSLATION.md, "Shape of Γ_D").
 - Elaboration: `KcoreSpec/Subject.lean` (read the 107 kB KORE, parse, build the AST term, add and compile it, define Γ_D) takes 2.2 s and 1.67 GB peak, of which `import Lean` alone takes 1.0 s and 1.60 GB.
