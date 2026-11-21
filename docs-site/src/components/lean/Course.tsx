@@ -213,9 +213,11 @@ function useLeaving(notes: readonly Note[]): readonly Note[] {
 
 function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; lines: readonly number[]; notes: readonly Note[] }) {
   const box = useRef<HTMLDivElement>(null)
-  const first = lines.length ? Math.min(...lines) : undefined
-  // The last line the frame is about, highlighted or annotated: its notes must be in view too.
-  const last = lines.length || notes.length ? Math.max(...lines, ...notes.map((n) => n.line)) : undefined
+  // The first and last lines the frame is about, highlighted or annotated: their notes must be in
+  // view too (a frame may annotate without highlighting).
+  const about = [...lines, ...notes.map((n) => n.line)]
+  const first = about.length ? Math.min(...about) : undefined
+  const last = about.length ? Math.max(...about) : undefined
   const noteSig = notes.map(noteKey).join('\n')
   useEffect(() => {
     const el = box.current
@@ -226,7 +228,7 @@ function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; 
     const fit = (behavior: ScrollBehavior) => {
       const at = (line: number) => el.querySelector<HTMLElement>(`[data-line="${line}"]`)
       const before = at(first - 1)
-      const top = before ? before.offsetTop + before.offsetHeight : (at(first)?.offsetTop ?? 0)
+      const top = before ? before.offsetTop + before.offsetHeight : 0
       const after = at(last + 1)
       const bottom = after ? after.offsetTop : el.scrollHeight
       let target = top - 80
