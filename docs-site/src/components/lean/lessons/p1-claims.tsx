@@ -229,8 +229,8 @@ export const claims1: Lesson = {
       title: 'Two conditions',
       visual: conditions,
       frames: [
-        { say: 'Not every definition can be proved to have its models and its step interpreter agree: some are broken in ways that make Γ_c say something other than what running them does. So the theorems restrict which definitions they cover, to those that meet two conditions under which the agreement can be proved.' },
-        { say: 'The first, `coreOK`, asks that `c` be ==well formed==, the kind of check a compiler makes. Every rule and every function case fits the sorts and binds its variables; every sort and symbol has its own name, and constructors, functions and values are kept apart; overloaded symbols are coherent. These are static checks on `c`, so Lean computes them: true or false.' },
+        { say: 'We need to constrain the semantics the theorems cover to a set where it is possible to prove the connection between the model and the step interpreter.' },
+        { say: 'The first, `coreOK`, checks that `c` is well formed, much like a type checker: for example, that every rule respects the sorts, and that no two symbols share a name. Lean computes it.' },
         { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Suppose a function `f` had two cases, `f(x) = 1` and `f(z) = 2`, both applying at `z`.' },
         { say: 'Then Γ_c would say `1 = 2`: it would be contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
         { say: '`FnHyp` rules this out: every call has a result (possibly "undefined"), a function declared total has a value, and cases that both apply give one answer. It speaks of every possible argument, infinitely many, so Lean cannot compute it: each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
