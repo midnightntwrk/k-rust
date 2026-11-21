@@ -4431,10 +4431,15 @@ partial def semFieldsCond (c : Semantics) : Cond → String
 rules (`Rule`), one line per function, clause and rule; one line per sort of `Semantics.userSorts`,
 per constructor of `Semantics.ctors` (its argument and result sorts) and per parameter symbol of
 `Semantics.params` (every `ParamSig` field: its signature, the registry hook that interprets it or
-`none`, and `raw`, `assoc`, `idem`); symbols and sorts by name, the lines sorted (the order of these
-lists carries no meaning). Two texts whose lines are equal have equal `Fn`, `Clause`, `Rule`,
-`userSorts`, `ctors` and `params` up to that naming. Not printed: `lib`, `userSubsorts`, `pgmSort`,
-`colls`, `ovls`, and the hook names of the text (`ParamPres`, the presentation, not `Semantics`). -/
+`none`, and `raw`, `assoc`, `idem`); and one line per law of `Definition.laws` (the laws the text
+writes for its functions, which `Semantics` does not hold and the statements take at values,
+`FnLaws`): the law's symbol and the law attributes of its sentence (`Parse.fnLawSentences`, paired
+with `Definition.laws` by position as the account pairs them; not the sentence's index, which
+moves with the text around it), then every `LawEq` field (`vars`, `lhs`, `rhs`). Symbols and sorts
+by name, the lines sorted (the order of these lists carries no meaning). Two texts whose lines are
+equal have equal `Fn`, `Clause`, `Rule`, `userSorts`, `ctors`, `params` and `Definition.laws` up to
+that naming. Not printed: `lib`, `userSubsorts`, `pgmSort`, `colls`, `ovls`, and the rest of the
+presentation (`ParamPres`'s hook names among it). -/
 def semFieldsCmd (koreFile : String) : IO UInt32 := do
   let .ok k := Kore.parseDefinition (← IO.FS.readFile koreFile) | IO.eprintln s!"{koreFile}: KORE read error"; return 1
   let d ← match Parse.parse k with
@@ -4463,6 +4468,15 @@ def semFieldsCmd (koreFile : String) : IO UInt32 := do
     let impl := match p.impl with | some g => c.symName g | none => "none"
     out := out.push (s!"param\t{c.symName p.sig.name}\targs={srts p.sig.args}\tresult={c.sortName p.sig.result}" ++
       s!"\timpl={impl}\traw={p.raw}\tassoc={p.assoc}\tidem={p.idem}")
+  -- each law sentence is one law of `Definition.laws`, in the same order (`fnLawAxioms`)
+  let fl := Parse.fnLawSentences k d
+  for (l, j) in d.laws.zipIdx do
+    let (h, ks) := match fl[j]? with
+      | some (_, h, ls) => (h, ", ".intercalate ls)
+      | none => ("?", "?")
+    out := out.push s!"law\t{h}\tkeys=[{ks}]\tvars={srts l.vars}\tlhs={t l.lhs}\trhs={t l.rhs}"
+  unless fl.length == d.laws.length do
+    out := out.push s!"law-count\tlaws={d.laws.length}\tsentences={fl.length}"
   for l in out.qsort (· < ·) do IO.println l
   return 0
 
