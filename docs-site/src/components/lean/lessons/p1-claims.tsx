@@ -71,13 +71,20 @@ const levels = (f: number) => (
 // The bad function f is made up; it is not part of the running example.
 const conditions = (f: number) => {
   const panel = (x: number, on: boolean) => (
-    <rect x={x} y={10} width={285} height={226} rx={10} fill={on ? 'var(--accent-tint)' : 'none'} stroke={on ? 'var(--accent)' : 'var(--faint)'} />
+    <rect x={x} y={10} width={285} height={256} rx={10} fill={on ? 'var(--accent-tint)' : 'none'} stroke={on ? 'var(--accent)' : 'var(--faint)'} />
   )
   const line = (x: number, y: number, text: string, show: boolean, tone = 'var(--ink)', mono = false) => (
     <A show={show}><Label x={x} y={y} text={text} size={12} tone={tone} isMono={mono} /></A>
   )
+  // An inline annotation: how the condition is established, lit on its own frame.
+  const tag = (x: number, y: number, text: string, show: boolean, on: boolean) => (
+    <A show={show}>
+      <rect x={x} y={y - 14} width={text.length * 6.7 + 20} height={24} rx={12} fill={on ? 'var(--gold-tint)' : 'none'} stroke={on ? 'var(--gold)' : 'var(--faint)'} />
+      <Label x={x + 10} y={y + 2} text={text} size={12} weight={on ? 600 : 400} />
+    </A>
+  )
   return (
-    <Svg viewBox="0 0 600 246" label="coreOK, is the definition c OK: c is well formed, like a type check; for example, every rule respects the sorts, no two symbols share a name, overloads agree. FnHyp, the hypothesis on functions: every call gives one answer. A function with cases f(n) = 1 for every number n and f(z) = 2 for zero breaks it: at zero, f(z) = 1 and f(z) = 2, so 1 = 2. For example, it asks that every call has a result, a total function has a value, and cases that both apply agree">
+    <Svg viewBox="0 0 600 276" label="coreOK, is the definition c OK: c is well formed, like a type check; for example, every rule respects the sorts, no two symbols share a name, overloads agree; Lean computes it. FnHyp, the hypothesis on functions: every call gives one answer. A function with cases f(n) = 1 for every number n and f(0) = 2 for zero breaks it: at zero, f(0) = 1 and f(0) = 2, so 1 = 2. For example, it asks that every call has a result, a total function has a value, and cases that both apply agree; it needs a proof, like termination">
       {panel(10, f === 1)}
       <Label x={28} y={40} text="coreOK" weight={600} isMono />
       <Label x={92} y={40} text="“is c OK?”" tone="var(--muted)" />
@@ -87,6 +94,7 @@ const conditions = (f: number) => {
       {line(36, 150, '• no two symbols share a name', f >= 1)}
       {line(36, 176, '• overloads agree', f >= 1)}
       {line(36, 202, '…', f >= 1, 'var(--muted)')}
+      {tag(28, 236, 'Lean computes it: true or false', f >= 1, f === 1)}
       {panel(305, f >= 2)}
       <Label x={323} y={40} text="FnHyp" weight={600} isMono />
       <Label x={378} y={40} text="“function hypothesis”" tone="var(--muted)" />
@@ -94,16 +102,17 @@ const conditions = (f: number) => {
       {line(323, 98, 'a function that breaks it:', f === 2 || f === 3, 'var(--muted)')}
       {line(331, 124, 'f(n) = 1', f === 2 || f === 3, 'var(--ink)', true)}
       {line(410, 124, 'for every number n', f === 2 || f === 3, 'var(--muted)')}
-      {line(331, 150, 'f(z) = 2', f === 2 || f === 3, 'var(--ink)', true)}
+      {line(331, 150, 'f(0) = 2', f === 2 || f === 3, 'var(--ink)', true)}
       {line(410, 150, 'for zero', f === 2 || f === 3, 'var(--muted)')}
       {line(331, 184, 'at zero:', f === 3, 'var(--muted)')}
-      {line(386, 184, 'f(z) = 1 and f(z) = 2', f === 3, 'var(--ink)', true)}
+      {line(386, 184, 'f(0) = 1 and f(0) = 2', f === 3, 'var(--ink)', true)}
       {line(331, 210, '⇒ 1 = 2', f === 3, 'var(--bad)', true)}
       {line(323, 98, 'for example:', f >= 4, 'var(--muted)')}
       {line(331, 124, '• every call has a result', f >= 4)}
       {line(331, 150, '• a total function has a value', f >= 4)}
       {line(331, 176, '• cases that both apply agree', f >= 4)}
       {line(331, 202, '…', f >= 4, 'var(--muted)')}
+      {tag(323, 236, 'needs a proof, like termination', f >= 4, f === 4)}
     </Svg>
   )
 }
@@ -241,10 +250,10 @@ export const claims1: Lesson = {
       visual: conditions,
       frames: [
         { say: 'We need to constrain the semantics the theorems cover to a set where it is possible to prove the connection between the model and the step interpreter.\nNote: this is a subset of the specifications that can be written, and, because of the halting problem, we cannot generically know whether a specification is in it.' },
-        { say: 'The first, `coreOK`, is a check Lean computes for any `c`: true or false.' },
+        {},
         { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Take a function with these two cases. The first applies to every number, including zero, so at zero both apply.' },
         { say: 'Read as equations, both cases hold at zero, and Γ_c becomes contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
-        { say: '`FnHyp` rules this out. Like proving that a program terminates, this cannot be checked automatically in general, so each definition needs a proof of it. [Lesson 5](/lean/statements) reads both conditions in full.' },
+        { say: '[Lesson 5](/lean/statements) reads both conditions in full.' },
       ],
     },
     {
