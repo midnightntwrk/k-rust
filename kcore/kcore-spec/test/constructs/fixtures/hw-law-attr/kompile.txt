@@ -1,0 +1,3 @@
+command: none: fixture.toml kore = 'test/constructs/fixtures/hw-law-attr/hw-law-attr.kore', a KORE text kompile does not write; account.txt is `kcore account test/constructs/fixtures/hw-law-attr/hw-law-attr.kore` (cwd: kcore-spec)
+definition.kore bytes: 353485
+definition.kore sha256: 3501ceedf4efae5bf1fae2833cb1dcd2e9908df8c4659f03fd31f149c10f00ea

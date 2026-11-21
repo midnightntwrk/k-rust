@@ -332,12 +332,13 @@ def printedForm : String :=
 def productionName : String :=
   "the name of the production the rule is generated from: kompile copies the production's attributes onto the heating and cooling rules of a strict production (c3-strict-result/kore.txt:283); a name says nothing of where or how the rule applies; the axiom states the rule"
 
-/-- Why a key of a declaration is refused on a rewrite axiom or an equation. -/
+/-- Why a key of a declaration is refused on a rewrite axiom, an equation or an axiom carrying
+`simplification`. -/
 def declarationKey : String :=
   "the key states a property of a symbol or sort declaration (a collection's concatenation, a sort's domain values, a symbol's overload), where the reader reads it; no text gives it a meaning on this sentence, so that reading the sentence with the key dropped states no more than the text cannot be shown"
 
 /-- The verdict on key `k` at a sentence of class `c`: what the E2 row of `k` at `c` decides, else
-the row of `k` at class `any`, else refused. Every class and key is an arm. Four exceptions, where
+the row of `k` at class `any`, else refused. Every class and key is an arm. Five exceptions, where
 a row's verdict would not be the reader's:
 - at a rewrite axiom, `format`, `colors` and `symbol` are inert, which no row admits there: the
   production's attributes that kompile copies onto the heating and cooling rules it generates;
@@ -350,7 +351,11 @@ a row's verdict would not be the reader's:
   texts), and the reader reads it (an overloading symbol, `Parse.isOpenGenerator`);
 - at an equation, `anywhere` is refused as its row decides, with a why of its own: the row's is the
   frontend's refusal under the haskell backend, while kompile writes the key on an equation under
-  another backend. -/
+  another backend;
+- at an axiom carrying `simplification`, `concat`, `hasDomainValues` and `symbol-overload` are
+  refused, where the rows at class `any` read them: the reader reads them at a declaration (and
+  `symbol-overload` at an overload equation, which a lemma is not), and no text gives them a meaning
+  on a lemma (findings/work/decision-c4-attr-classes.md 4.1). -/
 def attrVerdict : AttrClassE2 → AttrKeyE2 → AttrVerdict
   -- symbol
   -- a macro key: the reader reads it (`Parse.isMacroDecl`: the declaration is not read, and an
@@ -494,8 +499,9 @@ def attrVerdict : AttrClassE2 → AttrKeyE2 → AttrVerdict
     .refused .outsideE2 unwritten
   | .simplification, .anywhere => .refused .outsideE2 (unkompiled "ANYWHERE(anywhere)@simplification")
   | .simplification, .comm => .inert (ruled "COMM(comm)@simplification")
-  | .simplification, .concat | .simplification, .hasDomainValues | .simplification, .label
-  | .simplification, .location | .simplification, .source | .simplification, .symbolOverload
+  | .simplification, .concat | .simplification, .hasDomainValues | .simplification, .symbolOverload =>
+    .refused .outsideE2 declarationKey
+  | .simplification, .label | .simplification, .location | .simplification, .source
   | .simplification, .uniqueId =>
     .read
   | .simplification, .concrete => .inert (ruled "CONCRETE(concrete)@simplification")

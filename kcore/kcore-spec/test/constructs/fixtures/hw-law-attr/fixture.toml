@@ -1,0 +1,6 @@
+# Hand-written KORE: the kompiled text of fixture c3-cells-star (K 7.1.337, sha256
+# fd83ac2a09f9dfcc6acdec704e6957b50effb1593008eeae9e4b44ddb49d5f03), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute added: madeUpKey{}() after unit{}() on the right unit axiom of the cell list
+# LtCellList. Kompile writes [unit{}()] alone on it; read before as inert collectionLaw.
+# Expected: refused attrOutsideE2 (madeUpKey: beside unit ...), Parse.genAttrBeside? (findings/work/decision-c4-attr-classes.md section 6).
+kore = "test/constructs/fixtures/hw-law-attr/hw-law-attr.kore"

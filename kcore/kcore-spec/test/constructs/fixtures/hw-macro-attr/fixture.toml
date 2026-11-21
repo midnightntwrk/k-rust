@@ -1,0 +1,6 @@
+# Hand-written KORE: the kompiled text of fixture e2-macro (K 7.1.337, sha256
+# 4c194af42d453084377b5a4b5a95b627f21a4ac91d34840ca49e1a9face21170), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute added: madeUpKey{}() after macro on the declaration of the macro symbol Lblm1. Read
+# before as unread macroUnused.
+# Expected: refused symbolAttrUnkeyed (Lblm1: madeUpKey: ...), Parse.symAttrFault? (findings/work/decision-c4-attr-classes.md section 6).
+kore = "test/constructs/fixtures/hw-macro-attr/hw-macro-attr.kore"

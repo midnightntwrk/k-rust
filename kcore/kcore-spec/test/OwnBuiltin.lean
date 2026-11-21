@@ -13,7 +13,9 @@
     sort declaration is not affected.
   - Each kind of axiom, from a K installation's `domains.md` and from a user's file: an own sort's
     subsort axiom, no-junk, no-confusion, injectivity and functional axiom, an own function's
-    equation (hand-written forms, each refused `axiomShape` in a user's file), each classified as
+    equation (hand-written forms, each refused in a user's file: the axioms carrying a generated
+    axiom's key beside their place `attrOutsideE2`, `Parse.genAttrBeside?`, the equation
+    `axiomShape`), each classified as
     the same sentence of a user's file; a subsort axiom into a library
     sort, a no-junk axiom of a library sort, an equation of a library symbol refused (`builtinText`).
   - KVAR-SYNTAX's hooked sort `KVar` (`hasDomainValues`, `token`, `hook(KVAR.KVar)`, a hook no
@@ -107,13 +109,13 @@ def axiomsOf (src : String) : List Kore.Sentence :=
 
 /--
 info: 9 sentences
-(refused axiomShape, (refused axiomShape, true))
-(refused builtinText, (refused axiomShape, false))
-(refused axiomShape, (refused axiomShape, true))
-(refused builtinText, (refused axiomShape, false))
-(refused axiomShape, (refused axiomShape, true))
-(refused axiomShape, (refused axiomShape, true))
-(refused axiomShape, (refused axiomShape, true))
+(refused attrOutsideE2, (refused attrOutsideE2, true))
+(refused builtinText, (refused attrOutsideE2, false))
+(refused attrOutsideE2, (refused attrOutsideE2, true))
+(refused builtinText, (refused attrOutsideE2, false))
+(refused attrOutsideE2, (refused attrOutsideE2, true))
+(refused attrOutsideE2, (refused attrOutsideE2, true))
+(refused attrOutsideE2, (refused attrOutsideE2, true))
 (refused axiomShape, (refused axiomShape, true))
 (refused builtinText, (refused axiomShape, false))
 -/

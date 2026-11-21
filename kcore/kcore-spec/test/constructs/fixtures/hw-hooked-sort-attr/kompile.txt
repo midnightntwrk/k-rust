@@ -1,0 +1,3 @@
+command: none: fixture.toml kore = 'test/constructs/fixtures/hw-hooked-sort-attr/hw-hooked-sort-attr.kore', a KORE text kompile does not write; account.txt is `kcore account test/constructs/fixtures/hw-hooked-sort-attr/hw-hooked-sort-attr.kore` (cwd: kcore-spec)
+definition.kore bytes: 165142
+definition.kore sha256: e528cb2434bbc85ea55d89c1bbadb918c1021596c208f826b90af1a2751c218a
