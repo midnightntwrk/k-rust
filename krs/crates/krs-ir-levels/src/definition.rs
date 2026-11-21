@@ -445,7 +445,7 @@ impl Serialize for DefinitionIr {
 pub type DefinitionFailure = ValidationFailure<DefinitionValidationError>;
 
 /// The item a sentence was lowered from, as its origin's Definition-IR frame records it.
-fn sentence_item(origin: &NodeOrigin) -> Option<&StableItemId> {
+pub(crate) fn sentence_item(origin: &NodeOrigin) -> Option<&StableItemId> {
     match origin.origin().frames().last() {
         Some(krs_ir::OriginFrame::Transformation {
             kind: krs_ir::TransformationOriginKind::DefinitionIr,

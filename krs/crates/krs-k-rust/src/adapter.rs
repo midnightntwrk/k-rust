@@ -16,7 +16,7 @@ use k_rust::{
     kast::Sort as NativeSort,
 };
 use krs_diagnostic::{Diagnostic, Location, ToDiagnostic, codes};
-use krs_ir::{NodeOrigin, OriginFrame, ProductionGroupId, SemanticId, SourceMapKey, StableItemId};
+use krs_ir::{NodeOrigin, ProductionGroupId, SemanticId, SourceMapKey, StableItemId};
 use krs_ir_levels::{
     DefinitionIr, DefinitionProductionAttribute, DefinitionSentence, DefinitionSortRef, SymbolId,
     k_surface::{
@@ -131,11 +131,13 @@ pub enum SentenceProducer {
 /// A native source definition structurally adapted from Definition IR.
 ///
 /// This value is intentionally not a [`LoadedDefinition`](crate::LoadedDefinition). Its origin sidecar
-/// retains exact byte ranges and transformation stacks. Native source
-/// attributes retain a portable package-relative source name; a native
-/// line/column location is omitted because Definition IR has byte ranges but
-/// not source contents from which line/column coordinates could be derived
-/// honestly.
+/// retains exact byte ranges and transformation stacks. A sentence the author
+/// wrote at an item ([`krs_ir_levels::place`]) has a native `Source`, its
+/// portable package-relative source name; a derived sentence has none. A
+/// native line/column location is omitted because Definition IR has byte
+/// ranges but not source contents from which line/column coordinates could be
+/// derived honestly, and each sentence's authored range is its item's name,
+/// not the item's extent.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AdaptedDefinition {
     pub(super) definition: NativeDefinition,
@@ -490,7 +492,7 @@ impl<'a> Adapter<'a> {
                 .map(|name| FlatImport { name, public: true })
                 .collect(),
             local_sentences,
-            attributes: attributes_for_origin(module.origin()),
+            attributes: module_attributes(module.origin()),
         })
     }
 
@@ -699,23 +701,30 @@ fn is_claim(sentence: &DefinitionSentence) -> bool {
     }
 }
 
-fn attributes_for_origin(origin: &NodeOrigin) -> NativeAttributes {
+/// The attribute that says where the author wrote a sentence: `Source`, the package-relative
+/// path of its origin's authored file, when the sentence has a place (`placed`,
+/// [`krs_ir_levels::place`]); none for a sentence KRS derives, which no item of the author's is.
+fn place_attributes(origin: &NodeOrigin, placed: bool) -> NativeAttributes {
     let mut attributes = NativeAttributes::default();
-    if let Some(source) = origin
-        .origin()
-        .frames()
-        .iter()
-        .find_map(|frame| match frame {
-            OriginFrame::Ranged { range, .. } => Some(range.file.package_relative_path()),
-            OriginFrame::Transformation { .. } | OriginFrame::Inserted { .. } => None,
-        })
-    {
-        attributes.insert(native_definition::SOURCE_ATTRIBUTE, json!(source));
+    if placed && let Some(range) = krs_ir_levels::place::authored_range(origin) {
+        attributes.insert(
+            native_definition::SOURCE_ATTRIBUTE,
+            json!(range.file.package_relative_path()),
+        );
     }
     attributes
 }
 
+/// A module's attributes: `Source`, the authored file of the module's origin. A module is no
+/// sentence the author wrote at an item; its origin is that of the first item it holds, so the
+/// file is that item's.
+fn module_attributes(origin: &NodeOrigin) -> NativeAttributes {
+    place_attributes(origin, true)
+}
+
 #[cfg(test)]
 mod catalog_tests;
+#[cfg(test)]
+mod place_tests;
 #[cfg(test)]
 mod tests;

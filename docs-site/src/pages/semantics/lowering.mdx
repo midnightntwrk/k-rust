@@ -188,6 +188,10 @@ A production's emitted symbol depends only on its own declaration (`Op::Add` is 
 `#[k::symbol]` can pin the public symbol of a sort, a standalone constructor, or a family variant where external compatibility requires it; inferred identities are preferred elsewhere.
 
 Source maps preserve authored ranges through generated artifacts.
+In the KORE `krs build` writes, a sentence the author wrote at an item (a rule, equation, simplification, context or claim, the configuration, a declared constructor or function, a sort, a subsort, a precedence or associativity declaration, a lexical or layout regex, a context alias) carries `Source(<file>)`, the package-relative path of the file it was written in.
+A sentence KRS derives from other syntax (a token or bracket production it generates for a sort, a syntactic list's cons and terminator, the production of a function lifted out of a `let` block or `k::matches!`, a `__krs` helper) carries none, since no item of the author's is that sentence.
+The emitted K's `// KRS` line names the item of the same sentences, for the rules, the configuration and the productions.
+The native KORE carries no `Location`: Definition IR records each sentence's authored bytes as its item's name, not the item's extent, and holds no source text from which lines and columns could be counted.
 A failure should be reported at the stage that discovered it: Rust expansion, KRS analysis, the K frontend, or the native definition checks.
 Not every stage currently has the same structured diagnostic fidelity, so the workflow and boundaries pages name the gaps.
 

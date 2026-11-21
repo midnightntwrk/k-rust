@@ -21,8 +21,8 @@ use krs_ir_levels::{
 use serde_json::json;
 
 use super::{
-    Adapter, AdapterError, NativeNodePlace, SentenceNodeRole, SentenceProducer,
-    attributes_for_origin, term::TermContext,
+    Adapter, AdapterError, NativeNodePlace, SentenceNodeRole, SentenceProducer, place_attributes,
+    term::TermContext,
 };
 
 impl Adapter<'_> {
@@ -55,11 +55,12 @@ impl Adapter<'_> {
             },
             producer,
         );
+        let placed = sentence.has_place();
         match sentence {
             DefinitionSentence::SyntaxSort(sentence) => Ok(NativeSentence::SyntaxSort {
                 parameters: Vec::new(),
                 sort: NativeSort::new(sentence.symbol().emitted_name()),
-                attributes: attributes_for_origin(sentence.origin()),
+                attributes: place_attributes(sentence.origin(), placed),
             }),
             DefinitionSentence::Subsort(sentence) => Ok(NativeSentence::Production {
                 label: None,
@@ -69,7 +70,7 @@ impl Adapter<'_> {
                     sort: self.sort(sentence.subsort(), sentence.origin())?,
                     name: None,
                 }],
-                attributes: attributes_for_origin(sentence.origin()),
+                attributes: place_attributes(sentence.origin(), placed),
             }),
             DefinitionSentence::Production(sentence) => {
                 self.production(sentence, module, sentence_index)
@@ -79,7 +80,7 @@ impl Adapter<'_> {
                     self.tags(sentence.higher(), sentence.origin())?,
                     self.tags(sentence.lower(), sentence.origin())?,
                 ],
-                attributes: attributes_for_origin(sentence.origin()),
+                attributes: place_attributes(sentence.origin(), placed),
             }),
             DefinitionSentence::Associativity(sentence) => {
                 Ok(NativeSentence::SyntaxAssociativity {
@@ -91,7 +92,7 @@ impl Adapter<'_> {
                         }
                     },
                     tags: self.tags(sentence.groups(), sentence.origin())?,
-                    attributes: attributes_for_origin(sentence.origin()),
+                    attributes: place_attributes(sentence.origin(), placed),
                 })
             }
             DefinitionSentence::Configuration(sentence) => {
@@ -110,10 +111,10 @@ impl Adapter<'_> {
             DefinitionSentence::Lexical(sentence) => Ok(NativeSentence::SyntaxLexical {
                 name: sentence.name().to_owned(),
                 regex: sentence.regex().to_owned(),
-                attributes: attributes_for_origin(sentence.origin()),
+                attributes: place_attributes(sentence.origin(), placed),
             }),
             DefinitionSentence::Layout(sentence) => {
-                let mut attributes = attributes_for_origin(sentence.origin());
+                let mut attributes = place_attributes(sentence.origin(), placed);
                 attributes.insert("token", json!(""));
                 Ok(NativeSentence::Production {
                     label: None,
@@ -147,7 +148,10 @@ impl Adapter<'_> {
         module: &str,
         sentence_index: usize,
     ) -> Result<NativeSentence, AdapterError> {
-        let mut attributes = attributes_for_origin(sentence.origin());
+        let mut attributes = place_attributes(
+            sentence.origin(),
+            krs_ir_levels::place::production_has_place(sentence),
+        );
         for (index, attribute) in sentence.attributes().iter().enumerate() {
             let index = u32::try_from(index).unwrap_or(u32::MAX);
             self.map_sentence_origin(
@@ -546,7 +550,10 @@ impl Adapter<'_> {
         Ok(NativeSentence::Configuration {
             body,
             ensures: truth(),
-            attributes: attributes_for_origin(configuration.origin()),
+            attributes: place_attributes(
+                configuration.origin(),
+                krs_ir_levels::place::configuration_item(configuration.origin()).is_some(),
+            ),
         })
     }
 
@@ -704,7 +711,8 @@ impl Adapter<'_> {
             TermContext::ContextAlias,
         )?;
         self.context_here = None;
-        let mut attributes = attributes_for_origin(sentence.origin());
+        // A context alias is always an item of the author's ([`DefinitionSentence::has_place`]).
+        let mut attributes = place_attributes(sentence.origin(), true);
         attributes.insert("label", json!(sentence.name()));
         // `result = S`, K's `result(S)` (KF-021).
         if let Some(result) = sentence.result() {
@@ -762,7 +770,10 @@ impl Adapter<'_> {
                 )
             },
         )?;
-        let mut attributes = attributes_for_origin(sentence.origin());
+        let mut attributes = place_attributes(
+            sentence.origin(),
+            krs_ir_levels::place::rule_has_place(sentence.origin()),
+        );
         attributes.insert("label", json!(native_rule_label(module, sentence)));
         if let Some(result) = sentence.evaluation().and_then(|step| step.result()) {
             attributes.insert(
@@ -922,7 +933,10 @@ impl Adapter<'_> {
                 self.condition(condition, module, sentence_index, SentenceNodeRole::Ensures)
             },
         )?;
-        let mut attributes = attributes_for_origin(sentence.origin());
+        let mut attributes = place_attributes(
+            sentence.origin(),
+            krs_ir_levels::place::rule_has_place(sentence.origin()),
+        );
         attributes.insert("label", json!(native_rule_label(module, sentence)));
         if sentence.anywhere().is_some() {
             attributes.insert("anywhere", json!(""));

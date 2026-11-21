@@ -19,6 +19,7 @@ pub mod failure_site;
 pub mod ir_level;
 mod ir_validation;
 pub mod k_surface;
+pub mod place;
 pub mod semantic;
 mod stable_text;
 

@@ -14,10 +14,7 @@ use std::{
     fmt,
 };
 
-use krs_ir::{
-    ApplicationRef, GrammarProductionItemKind, ItemKind, OriginFrame, ProductionAttribute,
-    RangedOriginKind, SentenceKind, StableItemId,
-};
+use krs_ir::{ApplicationRef, GrammarProductionItemKind, ProductionAttribute, SentenceKind};
 use krs_ir_levels::{
     DefinitionIr, DefinitionSentence, DefinitionTerm, DefinitionTermKind, ModuleRole,
     ProductionSentence, RuleBodyRef, RuleSentence, SymbolId,
@@ -205,6 +202,11 @@ impl<'a> SentenceSources<'a> {
     /// written at; [`production_source`] says which productions name one.
     #[must_use]
     pub fn source(&self, sentence: &DefinitionSentence) -> Option<SentenceSource> {
+        // A sentence the author wrote at no item has no place, so no line
+        // ([`krs_ir_levels::place`], which the native route's `Source` asks too).
+        if !sentence.has_place() {
+            return None;
+        }
         if let DefinitionSentence::Production(production) = sentence {
             return production_source(sentence, production);
         }
@@ -217,7 +219,7 @@ impl<'a> SentenceSources<'a> {
         let (package, file) = authored_file(sentence)?;
         let id = match sentence {
             DefinitionSentence::Configuration(_) => {
-                sentence.item().or_else(|| latest_item(sentence))?
+                krs_ir_levels::place::configuration_item(sentence.origin())?
             }
             _ => sentence.item()?,
         };
@@ -237,7 +239,7 @@ impl<'a> SentenceSources<'a> {
             claim_helper,
         };
         if id.is_generated_production() {
-            local_function_host(sentence)?
+            krs_ir_levels::place::local_function_host(sentence.origin())?
                 .item_name()
                 .clone_into(&mut source.item);
             source.local_function = true;
@@ -277,37 +279,22 @@ impl<'a> SentenceSources<'a> {
     }
 }
 
-/// The Rust source of a production: the constructor or function its Definition-IR frame names,
-/// as the author declared it (`Enum::Variant`, `Struct`, `Function`), with a constructor's
-/// named fields in production order, so that `flags(_, _, _, _)` reads as `Flags { z, n, h, c }`.
-///
-/// A derived production names no item the author wrote, so it has no line: one whose frame
-/// names no constructor or a generated one (a token or bracket production KRS generates for a
-/// sort, the production of a lifted local function, a `__krs_` helper), and a syntactic list's
-/// cons and terminator, which stand for the `List{..}` family K generates from the list's whole
-/// enum rather than for the variant whose name they carry. A function's fields are its
-/// parameters, which the Definition IR records alike for a `fn` and for a struct, so a function
-/// is named without them.
+/// The Rust source of a production the author declared ([`krs_ir_levels::place::production_has_place`]
+/// says which; a derived one names no item the author wrote, so it has no line): the constructor
+/// or function its Definition-IR frame names, as the author declared it (`Enum::Variant`,
+/// `Struct`, `Function`), with a constructor's named fields in production order, so that
+/// `flags(_, _, _, _)` reads as `Flags { z, n, h, c }`. A function's fields are its parameters,
+/// which the Definition IR records alike for a `fn` and for a struct, so a function is named
+/// without them.
 fn production_source(
     sentence: &DefinitionSentence,
     production: &ProductionSentence,
 ) -> Option<SentenceSource> {
+    if !krs_ir_levels::place::production_has_place(production) {
+        return None;
+    }
     let id = sentence.item()?;
-    if id.item_kind() != ItemKind::Constructor
-        || id.is_generated_production()
-        || id.item_name().starts_with("__krs")
-    {
-        return None;
-    }
     let attributes = production.attributes();
-    if attributes.iter().any(|attribute| {
-        matches!(
-            attribute,
-            ProductionAttribute::ListCons { .. } | ProductionAttribute::ListTerminator { .. }
-        )
-    }) {
-        return None;
-    }
     let (package, file) = authored_file(sentence)?;
     let function = attributes
         .iter()
@@ -353,51 +340,12 @@ fn branch(item_name: &str, function: &str) -> Option<String> {
 /// The Cargo package and package-relative path of the sentence's authored file: the range of
 /// its origin's first frame, which every origin stack begins with.
 fn authored_file(sentence: &DefinitionSentence) -> Option<(String, String)> {
-    match sentence.origin().origin().frames().first()? {
-        OriginFrame::Ranged {
-            kind: RangedOriginKind::Authored,
-            range,
-            ..
-        } => Some((
+    krs_ir_levels::place::authored_range(sentence.origin()).map(|range| {
+        (
             range.file.package().cargo_name().to_owned(),
             range.file.package_relative_path().to_owned(),
-        )),
-        _ => None,
-    }
-}
-
-/// The item of the latest frame of `sentence`'s origin that names one.
-fn latest_item(sentence: &DefinitionSentence) -> Option<&StableItemId> {
-    sentence
-        .origin()
-        .origin()
-        .frames()
-        .iter()
-        .rev()
-        .find_map(|frame| match frame {
-            OriginFrame::Ranged { item, .. } | OriginFrame::Transformation { item, .. } => {
-                item.as_ref()
-            }
-            OriginFrame::Inserted { .. } => None,
-        })
-}
-
-/// The item a lifted local function's equation was lifted out of: the item of the first macro
-/// invocation of its origin, the host's.
-fn local_function_host(sentence: &DefinitionSentence) -> Option<&StableItemId> {
-    sentence
-        .origin()
-        .origin()
-        .frames()
-        .iter()
-        .find_map(|frame| match frame {
-            OriginFrame::Ranged {
-                kind: RangedOriginKind::MacroInvocation,
-                item: Some(item),
-                ..
-            } => Some(item),
-            _ => None,
-        })
+        )
+    })
 }
 
 /// The function an equation defines: the declared production at the root of its left-hand
