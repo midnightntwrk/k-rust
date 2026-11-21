@@ -6,7 +6,9 @@
 //! regex, a context alias, or `raw_k!` text. A sentence KRS derives from other syntax has none,
 //! since no item of the author's is the sentence: a token or bracket production KRS generates for
 //! a sort, a syntactic list's cons and terminator, the production of a function lifted out of a
-//! `let` block or a `k::matches!`, and a `__krs` helper.
+//! `let` block or a `k::matches!`, and a `__krs` helper. Nor does a sentence of KRS's framework
+//! package (`KRS-FRAMEWORK`'s `KItem`, `KResult` and their subsort): it is KRS's own scaffolding,
+//! which the definition's author did not write.
 //!
 //! The emitted K's `// KRS` line (krs-compiler's `emit::annotation`) and the native definition's
 //! `Source` attribute (krs-k-rust's adapter) both ask [`DefinitionSentence::has_place`], so the
@@ -25,15 +27,13 @@ impl DefinitionSentence {
     /// without an authored first frame has none, whatever its kind.
     #[must_use]
     pub fn has_place(&self) -> bool {
-        if authored_range(self.origin()).is_none() {
+        if !authored_by_definition(self.origin()) {
             return false;
         }
         match self {
             Self::Production(production) => production_has_place(production),
             Self::Rule(_) => rule_has_place(self.origin()),
-            Self::Configuration(configuration) => {
-                configuration_item(configuration.origin()).is_some()
-            }
+            Self::Configuration(configuration) => configuration_has_place(configuration.origin()),
             Self::SyntaxSort(_)
             | Self::Subsort(_)
             | Self::Precedence(_)
@@ -60,6 +60,13 @@ pub fn authored_range(origin: &NodeOrigin) -> Option<&SourceRange> {
     }
 }
 
+/// Whether `origin`'s first frame is authored in a package of the definition's authors: not in
+/// KRS's framework package (`cargo_source` `framework`), whose items are KRS's own.
+#[must_use]
+pub fn authored_by_definition(origin: &NodeOrigin) -> bool {
+    authored_range(origin).is_some_and(|range| range.file.package().cargo_source() != "framework")
+}
+
 /// Whether the author declared `production`: its Definition-IR frame names a constructor the
 /// author wrote, and it is not a syntactic list's cons or terminator, which stand for the
 /// `List{..}` family K generates from the list's whole enum rather than for the variant whose
@@ -68,6 +75,9 @@ pub fn authored_range(origin: &NodeOrigin) -> Option<&SourceRange> {
 /// `__krs` helper) is derived.
 #[must_use]
 pub fn production_has_place(production: &ProductionSentence) -> bool {
+    if !authored_by_definition(production.origin()) {
+        return false;
+    }
     let Some(id) = crate::definition::sentence_item(production.origin()) else {
         return false;
     };
@@ -91,11 +101,21 @@ pub fn production_has_place(production: &ProductionSentence) -> bool {
 /// ([`local_function_host`]) is known.
 #[must_use]
 pub fn rule_has_place(origin: &NodeOrigin) -> bool {
+    if !authored_by_definition(origin) {
+        return false;
+    }
     match crate::definition::sentence_item(origin) {
         None => false,
         Some(id) if id.is_generated_production() => local_function_host(origin).is_some(),
         Some(_) => true,
     }
+}
+
+/// Whether the configuration with `origin` was written by the definition's author, at its
+/// struct ([`configuration_item`]).
+#[must_use]
+pub fn configuration_has_place(origin: &NodeOrigin) -> bool {
+    authored_by_definition(origin) && configuration_item(origin).is_some()
 }
 
 /// The item of the configuration with `origin`: the item of its Definition-IR frame, or, since

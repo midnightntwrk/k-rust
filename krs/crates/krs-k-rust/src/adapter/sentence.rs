@@ -552,7 +552,7 @@ impl Adapter<'_> {
             ensures: truth(),
             attributes: place_attributes(
                 configuration.origin(),
-                krs_ir_levels::place::configuration_item(configuration.origin()).is_some(),
+                krs_ir_levels::place::configuration_has_place(configuration.origin()),
             ),
         })
     }
@@ -711,8 +711,11 @@ impl Adapter<'_> {
             TermContext::ContextAlias,
         )?;
         self.context_here = None;
-        // A context alias is always an item of the author's ([`DefinitionSentence::has_place`]).
-        let mut attributes = place_attributes(sentence.origin(), true);
+        // A context alias is an item of whoever wrote it ([`DefinitionSentence::has_place`]).
+        let mut attributes = place_attributes(
+            sentence.origin(),
+            krs_ir_levels::place::authored_by_definition(sentence.origin()),
+        );
         attributes.insert("label", json!(sentence.name()));
         // `result = S`, K's `result(S)` (KF-021).
         if let Some(result) = sentence.result() {

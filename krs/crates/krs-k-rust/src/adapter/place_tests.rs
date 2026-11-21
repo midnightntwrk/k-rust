@@ -1,7 +1,7 @@
 //! A native sentence's place (`Source`) says where the author wrote it, and nothing else.
 
 use k_rust::{
-    definition::{SOURCE_ATTRIBUTE, Sentence},
+    definition::{ProductionItem, SOURCE_ATTRIBUTE, Sentence},
     kore::{
         ast::{Attributes, Pattern, Sentence as KoreSentence},
         parser::parse_definition,
@@ -12,7 +12,7 @@ use krs_ir::{
     FixedInitializerCell, ItemKind, ModuleId, NodeOrigin, OriginFrame, OriginStack,
     RangedOriginKind, SentenceKind, SourceFileId, SourceMapKey, SourceRange, StableItemId,
     TransformationOriginKind,
-    testing::{digest, digest_with, item, smoke_package},
+    testing::{digest, digest_with, item, item_in, package_with, smoke_package},
 };
 use krs_ir_levels::{
     DefinitionIr, DefinitionModule, DefinitionSentence, DefinitionSortRef, DefinitionTerm, LabelId,
@@ -29,6 +29,8 @@ use crate::{
 /// in the revision with shift zero: a whitespace-only edit before every item.
 struct Revision {
     file: SourceFileId,
+    /// A file of KRS's framework package, whose sentences are KRS's own.
+    framework: SourceFileId,
     shift: u32,
 }
 
@@ -40,7 +42,8 @@ impl Revision {
             digest_with("fedcba9876543210".repeat(4))
         };
         Self {
-            file: SourceFileId::new(smoke_package(), "src/lib.rs", digest).unwrap(),
+            file: SourceFileId::new(smoke_package(), "src/lib.rs", digest.clone()).unwrap(),
+            framework: SourceFileId::new(framework_package(), "src/lib.rs", digest).unwrap(),
             shift,
         }
     }
@@ -55,6 +58,24 @@ impl Revision {
         stack.push(OriginFrame::Transformation {
             kind: TransformationOriginKind::DefinitionIr,
             item: id,
+            label: None,
+        });
+        NodeOrigin::new(SourceMapKey::new(key).unwrap(), stack)
+    }
+
+    /// An origin in the framework package's file whose Definition-IR frame names the framework
+    /// sort `name`.
+    fn framework(&self, key: &str, start: u32, name: &str) -> NodeOrigin {
+        let range = SourceRange::new(
+            self.framework.clone(),
+            start + self.shift,
+            start + 5 + self.shift,
+        )
+        .unwrap();
+        let mut stack = OriginStack::authored(range);
+        stack.push(OriginFrame::Transformation {
+            kind: TransformationOriginKind::DefinitionIr,
+            item: Some(item_in(framework_package(), "krs", name, ItemKind::Sort)),
             label: None,
         });
         NodeOrigin::new(SourceMapKey::new(key).unwrap(), stack)
@@ -85,6 +106,10 @@ impl Revision {
             OriginStack::authored(self.range(start, end)),
         )
     }
+}
+
+fn framework_package() -> krs_ir::PackageId {
+    package_with("KRS-FRAMEWORK", "krs", "0.1.0", "framework")
 }
 
 const SYNTAX: &str = "PLACE-SYNTAX";
@@ -170,16 +195,24 @@ fn placed_definition(revision: &Revision) -> DefinitionIr {
                 "__krs_helper_Value",
                 120,
             ),
-            sort("def.sort.kitem", "sort.kitem", "KItem", 10),
-            sort("def.sort.kresult", "sort.kresult", "KResult", 20),
+            // The framework's sorts and subsort, KRS's own scaffolding.
+            DefinitionSentence::SyntaxSort(
+                SyntaxSortSentence::new(
+                    revision.framework("def.sort.kitem", 10, "KItem"),
+                    symbol("sort.kitem", "KItem", SymbolKind::Sort),
+                )
+                .unwrap(),
+            ),
+            DefinitionSentence::SyntaxSort(
+                SyntaxSortSentence::new(
+                    revision.framework("def.sort.kresult", 20, "KResult"),
+                    symbol("sort.kresult", "KResult", SymbolKind::Sort),
+                )
+                .unwrap(),
+            ),
             sort("def.sort.value", "sort.value", "Value", 30),
             DefinitionSentence::Subsort(SubsortSentence::new(
-                revision.lowered(
-                    "def.subsort.kresult-kitem",
-                    40,
-                    45,
-                    Some(item("smoke", "KResult", ItemKind::Sort)),
-                ),
+                revision.framework("def.subsort.kresult-kitem", 40, "KResult"),
                 DefinitionSortRef::declared(k_result.clone()),
                 DefinitionSortRef::declared(k_item.clone()),
             )),
@@ -360,14 +393,26 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
         ),
         here
     );
+    let subsort = |child: &'static str| {
+        move |sentence: &Sentence| {
+            matches!(sentence, Sentence::Production { label: None, items, .. }
+                if matches!(items.as_slice(), [ProductionItem::NonTerminal { sort, .. }] if sort.name == child))
+        }
+    };
     assert_eq!(
-        source(SYNTAX, &|sentence| matches!(
-            sentence,
-            Sentence::Production { label: None, .. }
-        )),
+        source(SYNTAX, &subsort("Value")),
         here,
         "a subsort the author declared has a place"
     );
+    // The framework package's sentences are KRS's own: no place.
+    assert_eq!(
+        source(
+            SYNTAX,
+            &|sentence| matches!(sentence, Sentence::SyntaxSort { sort, .. } if sort.name == "KResult")
+        ),
+        None
+    );
+    assert_eq!(source(SYNTAX, &subsort("KResult")), None);
     assert_eq!(
         source(MAIN, &|sentence| matches!(
             sentence,
@@ -388,6 +433,7 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
     assert_eq!(compiled_source(kore, "Lblbar"), here);
     assert_eq!(compiled_source(kore, "foo-to-bar"), here);
     assert_eq!(compiled_source(kore, "LblkrsHelper"), None);
+    assert_eq!(compiled_source(kore, "SortKResult"), None);
 
     // The K text's `// KRS` line asks the same predicate: of the sentences it annotates, it
     // names exactly those with a place.
