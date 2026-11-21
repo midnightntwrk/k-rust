@@ -64,11 +64,11 @@ use k_rust::backend::{
     ChainCompletionOutput, ChainMatchesOutput, ChainStepMatchOutput, ChainUndecidedOutput,
     ChosenValueOutput, ContradictedClaimOutput, ContradictedTotalOutput, EffectOutput,
     ExecuteRequest, ExecutionStrategy, GuardCollection, HaltReasonOutput, InProcess,
-    KoreExecutionLeaf, KoreExecutionResult, ObservationEventOutput, ObservedInOutput,
-    ObservedRequest, PassedStopOutput, ResultModalityOutput, RunCoverageOutput,
-    SearchFailureOutput, ShortCircuitReadingOutput, StateMatchOutput, StateMatchesOutput,
-    TraceEntry, TransitionClassOutput, TransitionIdOutput, UndecidedStateMatchesOutput,
-    UnevaluatedHookOutput,
+    KoreExecutionLeaf, KoreExecutionMark, KoreExecutionResult, MarkFactsOutput,
+    ObservationEventOutput, ObservedInOutput, ObservedRequest, PassedStopOutput,
+    ResultModalityOutput, RunCoverageOutput, SearchFailureOutput, ShortCircuitReadingOutput,
+    StateMatchOutput, StateMatchesOutput, TraceEntry, TransitionClassOutput, TransitionIdOutput,
+    UndecidedStateMatchesOutput, UnevaluatedHookOutput,
 };
 pub use k_rust::backend::{
     BinderSelection, BindingCollection, BindingsOutput, CellHandle, ChainPartOutput, ChainRequest,
@@ -132,7 +132,9 @@ pub enum HaltClass {
     /// k-rust's `probe-mark` halt: the halt of a mark an in-process probe's latch made (k-rust
     /// `ProbeDecision::Latch`, `ExecutionResult::marks`), the leaf a `probe-difference` would
     /// have made at the point while the path went on. It is never a leaf's halt, so the adapter
-    /// admits no leaf with it.
+    /// admits no leaf with it, and it is no probe halt in [`Self::is_probe`]'s sense; the adapter
+    /// reads it only on a mark's own leaf ([`AdaptedMark::leaf`]), which carries the point and
+    /// the answer as a probe's leaf does.
     ProbeMark,
 }
 
@@ -205,7 +207,10 @@ impl HaltClass {
     }
 
     /// Whether this is one of a probe's halts ([`Self::ProbeDifference`], [`Self::ProbeDone`]):
-    /// the halts only a request with a probe has, each a leaf the probe's answer made.
+    /// the halts only a request with a probe has, each a leaf the probe's answer made. A mark's
+    /// halt ([`Self::ProbeMark`]) is not one: it is never a leaf's, so a leaf that has it is
+    /// outside the contract wherever a leaf is read, and a mark is read on its own
+    /// ([`AdaptedMark`], `crate::bridge::mark_paths`).
     #[must_use]
     pub const fn is_probe(self) -> bool {
         matches!(self, Self::ProbeDifference | Self::ProbeDone)
@@ -721,6 +726,37 @@ impl RunFacts {
         }
     }
 
+    /// The facts a mark carries (k-rust `MarkFactsOutput`), as `recorded` was recorded, and the
+    /// count of stack stops, which [`RunFacts`] does not hold: each list as the run's result
+    /// would have held it had the run ended at the mark's point, read as [`Self::take`] reads
+    /// the result's.
+    fn of_mark(facts: MarkFactsOutput<Pattern>, recorded: RecordedRun) -> (Self, usize) {
+        let MarkFactsOutput {
+            stack_stops,
+            smt_unknowns,
+            implementation_chosen_values,
+            contradicted_claims,
+            allowance_refusals,
+            unsupported_hooks,
+            short_circuit_readings,
+            passed_stops,
+        } = facts;
+        let facts = Self {
+            smt_unknowns,
+            decider_smt_unknowns: 0,
+            implementation_chosen_values,
+            contradicted_claims,
+            allowance_refusals,
+            unsupported_hooks,
+            short_circuit_readings: recorded
+                .short_circuit_readings
+                .then_some(short_circuit_readings),
+            passed_stops,
+            ground: recorded.ground,
+        };
+        (facts, stack_stops)
+    }
+
     /// The contradicted-claim records the definition's load observed (`observedIn: load`): facts
     /// about the definition, on every run's list (decision D-6).
     pub fn load_records(&self) -> impl Iterator<Item = &ContradictedClaimOutput<Pattern>> {
@@ -758,9 +794,48 @@ pub struct AdaptedLeaf {
     /// The step a `CutPoint` leaf stopped before, exactly for that halt ([`StopRules::before`]).
     pub proposal: Option<StopProposal>,
     /// The point and answer of the probe that ended a `ProbeDifference` or `ProbeDone` leaf,
-    /// exactly for those halts ([`ExecutionAdapter::execute_result_probed`]); the leaf's state is
-    /// the point's observed state.
+    /// exactly for those halts ([`ExecutionAdapter::execute_result_probed`]), and of the latch
+    /// that made a mark, on the mark's own leaf of halt `ProbeMark` ([`AdaptedMark::leaf`]); the
+    /// leaf's state is the point's observed state.
     pub probe: Option<ProbeEnd>,
+}
+
+impl AdaptedLeaf {
+    /// `leaf`, a leaf of halt `halt` the request admits, with `feasibility`. A probe's leaf
+    /// gets its point from the probe's own answer ([`attach_probe_ends`], [`adapt_marks`]); the
+    /// result does not carry it.
+    fn of(
+        leaf: KoreExecutionLeaf,
+        halt: HaltClass,
+        feasibility: LeafFeasibility,
+    ) -> Result<Self, ExecutionAdapterFailure> {
+        let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
+        Ok(Self {
+            halt,
+            feasibility,
+            proposal,
+            probe: None,
+            undefined_rule: UndefinedStepRule::of(halt, leaf.rule_id, leaf.rule_label),
+            contradicted_total: leaf.contradicted_total,
+            cause: leaf.cause,
+            diagnostics: leaf.diagnostics,
+            candidate_diagnostics: leaf
+                .candidates
+                .unwrap_or_default()
+                .into_iter()
+                .map(|candidate| candidate.diagnostics)
+                .collect(),
+            remainder_diagnostics: leaf
+                .remainder
+                .map_or_else(Vec::new, |remainder| remainder.diagnostics),
+            branch: AdaptedBranch {
+                identity: leaf.branch,
+                state: leaf.state,
+                depth: leaf.depth,
+                trace: leaf.trace,
+            },
+        })
+    }
 }
 
 /// The point at which a probe's answer ended a path ([`AdaptedLeaf::probe`]), as the probe was
@@ -779,10 +854,95 @@ pub struct ProbeEnd {
     pub rule: String,
     /// Whether the observed state is before the rule's step or its normalized successor.
     pub side: StopSide,
-    /// The probe's reason for a difference: present exactly on a `probe-difference` leaf.
+    /// The probe's reason for a difference: present exactly on a `probe-difference` leaf and on
+    /// a mark's leaf (`probe-mark`), whose latch gave the reason a difference would have.
     pub reason: Option<String>,
     /// The depth of the earlier state the path returned to, where the probe answered at a return.
     pub cycle: Option<u64>,
+}
+
+/// A mark of a run's in-process probe (k-rust `ProbeDecision::Latch`, `ProbeMark`), adapted as
+/// the leaf a `Differs` answer would have made at its point is adapted
+/// ([`ExecutionAdapter::execute_result_marked`]).
+///
+/// k-rust builds a mark's leaf by the code that builds that `Differs` leaf, halt aside, and gives
+/// it the diagnostics that leaf would carry (k-rust `rewrite::probe`, "Marks"). So whatever is
+/// read of the `Differs` leaf is read of the mark's: its feasibility is the adapter's question
+/// about its state ([`leaf_feasibility`]), asked whatever became of the request, since the state
+/// is one the run reached before anything that ended it; its point and answer are the latch's,
+/// with the latch's reason ([`AdaptedLeaf::probe`]); and the bridge reads it as it reads a
+/// probe's leaf, a path the probe cut (`crate::bridge::mark_paths`). Its halt
+/// ([`HaltClass::ProbeMark`]) is never a leaf's, so nothing reads the mark as an end of the
+/// request or of its path.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AdaptedMark {
+    /// The mark's position among the run's marks: the `index`th `Latch` answer made it.
+    pub index: usize,
+    /// The leaf a `Differs` answer would have made at the point, of halt
+    /// [`HaltClass::ProbeMark`], with its feasibility and the latch's point and reason.
+    pub leaf: AdaptedLeaf,
+    /// The run's facts as they stood at the point (k-rust `MarkFacts`), in the form a run's are
+    /// ([`RunFacts`], recorded as the run was): the facts of a step met up to the point, and the
+    /// contradicted claims the load and the run had observed by then, the definition's facts
+    /// known at the point. Its `decider_smt_unknowns` are the undecided answers the solver gave
+    /// the question of the mark's own feasibility. A kill at the mark rests on these facts with
+    /// the claims a caller knows ([`MarkedExecution::facts_at`]).
+    pub facts: RunFacts,
+    /// k-rust's count of the stops for lack of native stack the run had met by the point.
+    pub stack_stops: usize,
+}
+
+/// A request with an in-process probe that may latch, and the marks its probe made
+/// ([`ExecutionAdapter::execute_result_marked`]): the adapted execution or the failure, as
+/// [`ExecutionAdapter::execute_result_probed`] answers it, and beside it, whatever that is, every
+/// mark the probe was told of, in order.
+///
+/// A mark is a fact of a prefix of one path of the run, so it holds whatever became of the
+/// request after its point: a request that failed after the latch (a refused stop condition, an
+/// infrastructure failure) or timed out still has its marks. Whether the request *completed*
+/// ([`Self::completed`]) says which facts of the definition a caller knows: those of the whole
+/// run where it did, those known at each mark's point where it did not
+/// ([`Self::facts_at`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarkedExecution {
+    /// The adapted execution, or why there is none.
+    pub execution: Result<AdaptedExecution, ExecutionAdapterFailure>,
+    /// The marks the probe was told of, in the order of the `Latch` answers; empty when it
+    /// answered none, and when the marks could not be read (a mark k-rust's facade cannot
+    /// convert, a mark the probe's answers do not account for, or a failure of the question of
+    /// a mark's feasibility), in which case `execution` is a failure.
+    pub marks: Vec<AdaptedMark>,
+}
+
+impl MarkedExecution {
+    /// Whether the request completed: the adapter returned an execution that did not time out,
+    /// so its facts are the whole run's ([`AdaptedExecution::facts`]). A request that failed,
+    /// and one whose execution timed out (a timed-out execution has no facts), did not, even
+    /// where k-rust returned a result before kink discarded it.
+    #[must_use]
+    pub fn completed(&self) -> bool {
+        matches!(&self.execution, Ok(execution) if !execution.timed_out())
+    }
+
+    /// The facts a kill at `mark`, one of [`Self::marks`], rests on: the mark's facts of a step,
+    /// and the contradicted claims known when the request ended.
+    ///
+    /// A contradicted claim is a fact of the definition: it bears on every step that may have
+    /// used it, the mark's prefix included, whichever step revealed it. Where the request
+    /// completed, the whole run is known, and the run's claims, which hold the mark's, are
+    /// read, so a claim found after the point withdraws a kill at the mark. Where it did not,
+    /// nothing past the failure is known, and the claims seen up to the point, the mark's own,
+    /// are what is known.
+    #[must_use]
+    pub fn facts_at(&self, mark: &AdaptedMark) -> RunFacts {
+        match &self.execution {
+            Ok(execution) if !execution.timed_out() => RunFacts {
+                contradicted_claims: execution.facts.contradicted_claims.clone(),
+                ..mark.facts.clone()
+            },
+            _ => mark.facts.clone(),
+        }
+    }
 }
 
 /// An in-process probe a result run carries ([`ExecutionAdapter::execute_result_probed`]): the
@@ -817,32 +977,79 @@ struct ProbeAnswer {
 /// path: k-rust's leaf names the halt and the observed state, and the point and the reason are
 /// the probe's own answer, which the wrapper keeps. Every question is passed on unchanged and
 /// every answer returned unchanged, so the run is the run the caller's probe alone would give.
+///
+/// It also keeps the run's marks (k-rust `ProbeDecision::Latch`, `Probe::latched`): the point of
+/// each `Latch` answer, and each mark as k-rust tells it, converted as the result converts its
+/// marks (`ExecutionMark::of` with the request's `counted` and `asked`, the flags k-rust's
+/// facade converts the result with). A request that ends without a result (a refused stop
+/// condition, a cancellation answered with an error) has told the probe of every mark it made,
+/// and the result is then gone, so these are the only copy ([`ExecutionAdapter::execute_result_marked`]).
 struct Recording<'p> {
     probe: &'p mut dyn Probe,
     answers: Vec<ProbeAnswer>,
+    /// The point of each `Latch` answer, in the order given: the `n`th made mark `n`.
+    latches: Vec<ProbeAnswer>,
+    /// The marks told, in order, or the failure to convert one, after which none is kept.
+    marks: Result<Vec<KoreExecutionMark>, BackendError>,
+    /// Whether the request counts arrivals at a stop (it sends `stop_count` or has a stop
+    /// condition), as k-rust's facade reads it.
+    counted: bool,
+    /// Whether the request has a stop condition.
+    asked: bool,
+}
+
+impl<'p> Recording<'p> {
+    fn new(probe: &'p mut dyn Probe, counted: bool, asked: bool) -> Self {
+        Self {
+            probe,
+            answers: Vec::new(),
+            latches: Vec::new(),
+            marks: Ok(Vec::new()),
+            counted,
+            asked,
+        }
+    }
+
+    /// Keep what `decision`, the probe's answer at a point of `rule` on `side` at `depth`, says
+    /// of the run: an answer that ends a path, or a latch, with the depth of the earlier state of
+    /// a return (`cycle`).
+    fn record(
+        &mut self,
+        decision: &ProbeDecision,
+        rule: &str,
+        side: StopSide,
+        depth: u64,
+        cycle: Option<u64>,
+    ) {
+        let (halt, reason) = match decision {
+            ProbeDecision::Continue => return,
+            ProbeDecision::Differs(reason) => (HaltClass::ProbeDifference, Some(reason)),
+            ProbeDecision::Done => (HaltClass::ProbeDone, None),
+            ProbeDecision::Latch(reason) => (HaltClass::ProbeMark, Some(reason)),
+        };
+        let answer = ProbeAnswer {
+            halt,
+            depth,
+            end: ProbeEnd {
+                rule: rule.to_owned(),
+                side,
+                reason: reason.cloned(),
+                cycle,
+            },
+        };
+        // A latch ends nothing: the run tells the probe of its mark (`Probe::latched`).
+        if halt == HaltClass::ProbeMark {
+            self.latches.push(answer);
+        } else {
+            self.answers.push(answer);
+        }
+    }
 }
 
 impl Probe for Recording<'_> {
     fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
         let decision = self.probe.observe(point);
-        // A latch ends nothing: the run tells the probe of its mark (`Probe::latched`).
-        let ended = match &decision {
-            ProbeDecision::Continue | ProbeDecision::Latch(_) => None,
-            ProbeDecision::Differs(reason) => Some((HaltClass::ProbeDifference, Some(reason))),
-            ProbeDecision::Done => Some((HaltClass::ProbeDone, None)),
-        };
-        if let Some((halt, reason)) = ended {
-            self.answers.push(ProbeAnswer {
-                halt,
-                depth: point.depth(),
-                end: ProbeEnd {
-                    rule: point.rule().to_owned(),
-                    side: point.side(),
-                    reason: reason.cloned(),
-                    cycle: None,
-                },
-            });
-        }
+        self.record(&decision, point.rule(), point.side(), point.depth(), None);
         decision
     }
 
@@ -856,24 +1063,13 @@ impl Probe for Recording<'_> {
 
     fn cycled(&mut self, cycle: &ProbeCycle<'_>) -> ProbeDecision {
         let decision = self.probe.cycled(cycle);
-        // A latch ends nothing: the run tells the probe of its mark (`Probe::latched`).
-        let ended = match &decision {
-            ProbeDecision::Continue | ProbeDecision::Latch(_) => None,
-            ProbeDecision::Differs(reason) => Some((HaltClass::ProbeDifference, Some(reason))),
-            ProbeDecision::Done => Some((HaltClass::ProbeDone, None)),
-        };
-        if let Some((halt, reason)) = ended {
-            self.answers.push(ProbeAnswer {
-                halt,
-                depth: cycle.depth(),
-                end: ProbeEnd {
-                    rule: cycle.rule().to_owned(),
-                    side: StopSide::After,
-                    reason: reason.cloned(),
-                    cycle: Some(cycle.first()),
-                },
-            });
-        }
+        self.record(
+            &decision,
+            cycle.rule(),
+            StopSide::After,
+            cycle.depth(),
+            Some(cycle.first()),
+        );
         decision
     }
 
@@ -906,6 +1102,12 @@ impl Probe for Recording<'_> {
     }
 
     fn latched(&mut self, mark: &ProbeMark) {
+        if let Ok(marks) = &mut self.marks {
+            match KoreExecutionMark::of(mark, self.counted, self.asked) {
+                Ok(converted) => marks.push(converted),
+                Err(error) => self.marks = Err(error),
+            }
+        }
         self.probe.latched(mark);
     }
 }
@@ -2005,6 +2207,8 @@ impl ExecutionAdapter {
     /// - `Differs`: the request ends with a `probe-difference` leaf at the observed state.
     /// - `Done`: the path ends with a `probe-done` leaf at the observed state: the probe's own end
     ///   of the path, never an end of the system.
+    /// - `Latch`: nothing ends; the run records a mark of the point and goes on as under
+    ///   `Continue`. This method drops the marks; [`Self::execute_result_marked`] returns them.
     ///
     /// Each such leaf carries the point and the answer ([`AdaptedLeaf::probe`]). A run that
     /// answers either is one path up to the point, so its leaf is the run's only leaf; a result
@@ -2055,9 +2259,65 @@ impl ExecutionAdapter {
         probe: Option<RequestProbe<'_>>,
         matching: Option<&StateMatchRequest>,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
-        self.check_profile(backend)?;
+        self.execute_result_marked(
+            backend, tables, state, budget, run, stop, count, condition, probe, matching,
+        )
+        .execution
+    }
+
+    /// [`Self::execute_result_probed`], with the marks the probe made beside the execution or
+    /// the failure ([`MarkedExecution`]): one per `Latch` answer, in order, each the leaf a
+    /// `Differs` answer would have made at its point, adapted as that leaf would be
+    /// ([`AdaptedMark`]), with the run's facts as they stood there.
+    ///
+    /// The request is [`Self::execute_result_probed`]'s, and so is the execution or the failure.
+    /// The marks are kept as k-rust tells the probe of them (`Probe::latched`), so they outlive
+    /// a request that ends without a result: a refused stop condition, a cancellation, an
+    /// infrastructure failure. Each mark's state is one the run reached before whatever ended it,
+    /// so its feasibility is asked whatever became of the request, each mark with its own count
+    /// of undecided answers; where it cannot be asked (the host refuses the stack), the marks are
+    /// not read and the request is that failure. A request whose probe answered no `Latch` has no
+    /// mark, asks nothing more of the backend, and is [`Self::execute_result_probed`]'s call for
+    /// call.
+    ///
+    /// A mark is paired with the probe's own `Latch` answer that made it, by index, which gives
+    /// its point and reason ([`AdaptedLeaf::probe`]): the mark must be at that answer's depth.
+    /// Where k-rust returned the result, the probe was told of exactly one mark per `Latch`
+    /// answer and the result lists the same number; where the request ended without one, the
+    /// probe was told of every mark the run made, and an answer past the last of them made no
+    /// mark. A mark of any other halt than `probe-mark`, or reporting arrivals the request cannot
+    /// yield ([`Requested::admits_arrivals`], read as for any leaf), or a pairing that fails any
+    /// of these, is outside k-rust's contract
+    /// ([`ExecutionAdapterFailure::ContractViolation`] with [`HaltClass::ProbeMark`]).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Self::execute_result_probed's inputs"
+    )]
+    pub fn execute_result_marked(
+        &self,
+        backend: &mut Backend,
+        tables: &mut DefinitionTables,
+        state: &Pattern,
+        budget: ExecutionBudget,
+        run: ResultRun,
+        stop: &StopRules,
+        count: NonZeroU64,
+        condition: Option<&mut dyn StopCondition>,
+        probe: Option<RequestProbe<'_>>,
+        matching: Option<&StateMatchRequest>,
+    ) -> MarkedExecution {
+        let unmarked = |execution| MarkedExecution {
+            execution,
+            marks: Vec::new(),
+        };
+        if let Err(failure) = self.check_profile(backend) {
+            return unmarked(Err(failure));
+        }
         let condition = condition.filter(|_| !stop.is_none());
-        let (built, bindings, depth) = tables.of(backend)?;
+        let (built, bindings, depth) = match tables.of(backend) {
+            Ok(tables) => tables,
+            Err(failure) => return unmarked(Err(failure)),
+        };
         let requested = Requested {
             run,
             stop,
@@ -2071,16 +2331,23 @@ impl ExecutionAdapter {
             depth: depth.filter(|_| run.bindings),
             matching,
         };
-        stops_listed(requested, backend.capabilities())?;
-        guards_order_free(requested, backend.capabilities())?;
-        with_definition(backend, |definition| {
-            match uninhabited_variable(definition, &built.inhabitation, state) {
-                Ok(None) => Ok(()),
-                Ok(Some(variable)) => Err(ExecutionAdapterFailure::UninhabitedVariable(variable)),
-                Err(error) => Err(ExecutionAdapterFailure::InvalidState(error)),
-            }
-        })?;
-        self.result_once(
+        let checked = stops_listed(requested, backend.capabilities())
+            .and_then(|()| guards_order_free(requested, backend.capabilities()))
+            .and_then(|()| {
+                with_definition(backend, |definition| {
+                    match uninhabited_variable(definition, &built.inhabitation, state) {
+                        Ok(None) => Ok(()),
+                        Ok(Some(variable)) => {
+                            Err(ExecutionAdapterFailure::UninhabitedVariable(variable))
+                        }
+                        Err(error) => Err(ExecutionAdapterFailure::InvalidState(error)),
+                    }
+                })
+            });
+        if let Err(failure) = checked {
+            return unmarked(Err(failure));
+        }
+        Self::result_once(
             backend,
             state,
             budget,
@@ -2097,7 +2364,6 @@ impl ExecutionAdapter {
         reason = "Self::execute_result_counted's request with the definition's tables it read"
     )]
     fn result_once(
-        &self,
         backend: &mut Backend,
         state: &Pattern,
         budget: ExecutionBudget,
@@ -2106,30 +2372,31 @@ impl ExecutionAdapter {
         probe: Option<RequestProbe<'_>>,
         inhabitation: &Inhabitation,
         rewrites: &BTreeSet<String>,
-    ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
+    ) -> MarkedExecution {
         let recorded = RecordedRun::of(backend, state);
+        // The flags k-rust's facade converts the result, and so each mark, with.
+        let asked = condition.is_some();
+        let counted = requested.stop_count().is_some() || asked;
         let mut answers = None;
-        let (result, timed_out) = match (condition, probe) {
+        let mut told = None;
+        let outcome = match (condition, probe) {
             (None, None) => execute_with_watchdog(
                 backend,
                 state.clone(),
                 budget,
                 requested,
                 Backend::execute_kore,
-            )?,
+            ),
             (Some(condition), None) => execute_with_watchdog(
                 backend,
                 state.clone(),
                 budget,
                 requested,
                 |backend, request| backend.execute_kore_with_condition(request, condition),
-            )?,
+            ),
             (condition, Some(RequestProbe { rules, probe })) => {
                 let several = probe.follows_paths();
-                let mut recording = Recording {
-                    probe,
-                    answers: Vec::new(),
-                };
+                let mut recording = Recording::new(probe, counted, asked);
                 let outcome = execute_with_watchdog(
                     backend,
                     state.clone(),
@@ -2147,11 +2414,78 @@ impl ExecutionAdapter {
                             },
                         )
                     },
-                )?;
+                );
                 answers = Some((recording.answers, several));
+                told = Some((recording.latches, recording.marks));
                 outcome
             }
         };
+        // Where k-rust returned the result (and the watchdog did not fire), how many marks it
+        // lists.
+        let listed = match &outcome {
+            Ok((result, false)) => Some(result.marks.len()),
+            _ => None,
+        };
+        let execution = outcome.and_then(|(result, timed_out)| {
+            Self::adapt_returned(
+                backend,
+                result,
+                timed_out,
+                &budget,
+                requested,
+                inhabitation,
+                rewrites,
+                recorded,
+                answers,
+            )
+        });
+        let Some((latches, marks)) = told else {
+            return MarkedExecution {
+                execution,
+                marks: Vec::new(),
+            };
+        };
+        let marks = marks
+            .map_err(ExecutionAdapterFailure::from)
+            .and_then(|marks| {
+                adapt_marks(
+                    backend,
+                    inhabitation,
+                    requested,
+                    recorded,
+                    &latches,
+                    marks,
+                    listed,
+                )
+            });
+        match (execution, marks) {
+            (execution, Ok(marks)) => MarkedExecution { execution, marks },
+            (Ok(_), Err(failure)) | (Err(failure), Err(_)) => MarkedExecution {
+                execution: Err(failure),
+                marks: Vec::new(),
+            },
+        }
+    }
+
+    /// The adapted execution of `result`, which k-rust returned for a request of `budget` and
+    /// `requested` (or [`settle`] made of a cancellation), `timed_out` as [`settle`] says, each
+    /// leaf's feasibility asked unless it timed out, and each probe leaf paired with the probe's
+    /// `answers` that ended a path ([`attach_probe_ends`], [`attach_followed_probe_ends`]).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Self::result_once's request and tables, with the result and the probe's answers"
+    )]
+    fn adapt_returned(
+        backend: &mut Backend,
+        result: KoreExecutionResult,
+        timed_out: bool,
+        budget: &ExecutionBudget,
+        requested: Requested<'_>,
+        inhabitation: &Inhabitation,
+        rewrites: &BTreeSet<String>,
+        recorded: RecordedRun,
+        answers: Option<(Vec<ProbeAnswer>, bool)>,
+    ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
         let undecided = Cell::new(0);
         let feasibility = if timed_out {
             vec![LeafFeasibility::Unknown; result.leaves.len()]
@@ -2170,7 +2504,7 @@ impl ExecutionAdapter {
         let mut adapted = Self::adapt(
             result,
             timed_out,
-            &budget,
+            budget,
             requested,
             feasibility,
             rewrites,
@@ -2398,34 +2732,7 @@ impl ExecutionAdapter {
                 {
                     return Err(ExecutionAdapterFailure::ContractViolation(halt));
                 }
-                let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
-                Ok(AdaptedLeaf {
-                    halt,
-                    feasibility,
-                    proposal,
-                    // A probe's leaf gets its point from the probe's own answer
-                    // ([`attach_probe_ends`]); the result does not carry it.
-                    probe: None,
-                    undefined_rule: UndefinedStepRule::of(halt, leaf.rule_id, leaf.rule_label),
-                    contradicted_total: leaf.contradicted_total,
-                    cause: leaf.cause,
-                    diagnostics: leaf.diagnostics,
-                    candidate_diagnostics: leaf
-                        .candidates
-                        .unwrap_or_default()
-                        .into_iter()
-                        .map(|candidate| candidate.diagnostics)
-                        .collect(),
-                    remainder_diagnostics: leaf
-                        .remainder
-                        .map_or_else(Vec::new, |remainder| remainder.diagnostics),
-                    branch: AdaptedBranch {
-                        identity: leaf.branch,
-                        state: leaf.state,
-                        depth: leaf.depth,
-                        trace: leaf.trace,
-                    },
-                })
+                AdaptedLeaf::of(leaf, halt, feasibility)
             })
             .collect::<Result<Vec<_>, ExecutionAdapterFailure>>()?;
         Ok(AdaptedExecution {
@@ -2634,6 +2941,84 @@ fn attach_followed_probe_ends(
         Some(extra) => Err(ExecutionAdapterFailure::ContractViolation(extra.halt)),
         None => Ok(()),
     }
+}
+
+/// The marks the run's probe was told of, `marks`, adapted ([`AdaptedMark`],
+/// [`ExecutionAdapter::execute_result_marked`]): each paired with the `Latch` answer of its index
+/// in `latches`, its leaf admitted as a leaf of the request is (halt `probe-mark` and the
+/// arrivals the request can yield), its state's feasibility asked, and its facts read as the
+/// run's are, `recorded` as the run was recorded. `listed` is how many marks k-rust's result
+/// lists where it returned one (the watchdog not having fired): then every answer made a mark
+/// and the result lists each, so the three counts are equal; otherwise a `Latch` answer past the
+/// last mark told made none. Anything else is outside k-rust's contract.
+///
+/// Without a mark nothing is asked of the backend, so a request whose probe never latched is
+/// the request without marks, call for call.
+fn adapt_marks(
+    backend: &mut Backend,
+    inhabitation: &Inhabitation,
+    requested: Requested<'_>,
+    recorded: RecordedRun,
+    latches: &[ProbeAnswer],
+    marks: Vec<KoreExecutionMark>,
+    listed: Option<usize>,
+) -> Result<Vec<AdaptedMark>, ExecutionAdapterFailure> {
+    let violation = || ExecutionAdapterFailure::ContractViolation(HaltClass::ProbeMark);
+    let accounted = match listed {
+        Some(listed) => listed == marks.len() && latches.len() == marks.len(),
+        None => marks.len() <= latches.len(),
+    };
+    if !accounted {
+        return Err(violation());
+    }
+    if marks.is_empty() {
+        return Ok(Vec::new());
+    }
+    for (position, (mark, latch)) in marks.iter().zip(latches).enumerate() {
+        let halt = HaltClass::from_output(mark.leaf.reason);
+        if mark.index != position
+            || halt != HaltClass::ProbeMark
+            || !requested.admits_arrivals(halt, mark.leaf.stops, mark.leaf.arrivals)
+            || mark.leaf.depth != latch.depth
+        {
+            return Err(violation());
+        }
+    }
+    // Each mark's own count of undecided answers, as a run's leaves are counted together.
+    let feasibility = backend.with_solver(None, |definition, solver| {
+        marks
+            .iter()
+            .map(|mark| {
+                let undecided = Cell::new(0);
+                leaf_feasibility(
+                    definition,
+                    solver,
+                    inhabitation,
+                    &mark.leaf.state,
+                    &undecided,
+                )
+                .map(|feasibility| (feasibility, undecided.get()))
+                .map_err(host_stack_refused)
+            })
+            .collect::<Result<Vec<_>, _>>()
+    })?;
+    marks
+        .into_iter()
+        .zip(latches)
+        .zip(feasibility)
+        .map(|((mark, latch), (feasibility, undecided))| {
+            let mut leaf = AdaptedLeaf::of(mark.leaf, HaltClass::ProbeMark, feasibility)?;
+            leaf.probe = Some(latch.end.clone());
+            let (mut facts, stack_stops) = RunFacts::of_mark(mark.facts, recorded);
+            facts.decider_smt_unknowns = undecided;
+            Ok(AdaptedMark {
+                index: mark.index,
+                leaf,
+                facts,
+                stack_stops,
+            })
+        })
+        .collect()
 }
 
 /// Refuses stop rules `stop` on a backend whose `capabilities` do not list passed stops
@@ -4852,6 +5237,250 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// R2-1 step 2: a probe's `Latch` answers reach kink-native's outcome
+    /// ([`ExecutionAdapter::execute_result_marked`]), each mark adapted as the `Differs` leaf of
+    /// its point is: halt aside, the same leaf (its state, depth, diagnostics, feasibility and
+    /// point, the latch's reason in place of the difference's), the facts that request lists, the
+    /// same stack stops, and, through the bridge, the same path. On `a -> b -> c`, from `a` and
+    /// from `a` under a path condition, at the before point of `a-b` and the after point of
+    /// `b-c`:
+    /// - a completed request lists the mark beside the execution the request without a latch
+    ///   gives, and reads the whole run's claims;
+    /// - a request whose stop condition refuses at the terminal arrival at `c`, after the latch
+    ///   at `a`, fails and still lists the mark;
+    /// - a request whose probe holds the run past its clock after the latch at `a` times out and
+    ///   still lists the mark.
+    ///
+    /// A request whose probe never latches lists no mark.
+    #[test]
+    fn a_probes_marks_reach_the_outcome_whatever_ends_the_request() {
+        use crate::bridge::{BridgeContext, mark_paths, paths_from_execution};
+        use kink_pattern::{ExecutionTerminalKind, SymbolSorts};
+
+        /// Answers `answer` at the point of `rule` on `side`, continues elsewhere, sleeping
+        /// `hold` at every later point once it has been told of a mark.
+        struct Latching {
+            rule: &'static str,
+            side: StopSide,
+            answer: ProbeDecision,
+            hold: Option<Duration>,
+            told: usize,
+        }
+        impl Probe for Latching {
+            fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
+                if point.rule() == self.rule && point.side() == self.side {
+                    return self.answer.clone();
+                }
+                if let Some(hold) = self.hold.filter(|_| self.told > 0) {
+                    thread::sleep(hold);
+                }
+                ProbeDecision::Continue
+            }
+
+            fn ended(&mut self, _: &ProbeLeaf<'_>) {}
+
+            fn latched(&mut self, _: &ProbeMark) {
+                self.told += 1;
+            }
+        }
+
+        let (mut backend, kore) = probe_fixture();
+        let sorts = SymbolSorts::from_definition(&kore);
+        let context = BridgeContext {
+            test_id: "t",
+            classify: &|_| ExecutionTerminalKind::Normal,
+            sorts: &sorts,
+        };
+        let budget = |time| ExecutionBudget {
+            time,
+            max_simplification_iterations: 100,
+            max_depth: None,
+            max_breadth: None,
+        };
+        let adapter = ExecutionAdapter::with_profile(SolverProfile::BUILD);
+        let mut tables = DefinitionTables::new();
+        let after_c = StopRules {
+            before: Vec::new(),
+            after: vec!["b-c".to_owned()],
+        };
+        let mut run = |start: &Pattern,
+                       time: Duration,
+                       stop: &StopRules,
+                       condition: Option<&mut dyn StopCondition>,
+                       probe: &mut Latching| {
+            adapter.execute_result_marked(
+                &mut backend,
+                &mut tables,
+                start,
+                budget(time),
+                ResultRun::default(),
+                stop,
+                NonZeroU64::MIN,
+                condition,
+                Some(RequestProbe {
+                    rules: probe_rules(&["a-b"], &["b-c"]),
+                    probe,
+                }),
+                None,
+            )
+        };
+        let latching = |rule, side| Latching {
+            rule,
+            side,
+            answer: ProbeDecision::Latch("seen".to_owned()),
+            hold: None,
+            told: 0,
+        };
+        let differing = |rule, side| Latching {
+            answer: ProbeDecision::Differs("seen".to_owned()),
+            ..latching(rule, side)
+        };
+        let continuing = || Latching {
+            answer: ProbeDecision::Continue,
+            ..latching("a-b", StopSide::Before)
+        };
+        // The leaf a `Differs` answer made, its facts and stack stops, and its path.
+        let difference = |marked: MarkedExecution| {
+            assert!(marked.marks.is_empty());
+            let execution = marked.execution.expect("the difference is adapted");
+            let [leaf] = execution.leaves() else {
+                panic!("one leaf: {execution:?}");
+            };
+            assert_eq!(leaf.halt, HaltClass::ProbeDifference);
+            let path = paths_from_execution(&execution, &context, &|_| true).expect("bridged");
+            (
+                leaf.clone(),
+                execution.facts().clone(),
+                execution.stack_stops(),
+                path,
+            )
+        };
+        // `marked`'s one mark is the difference `differed` read at its point.
+        let check = |marked: &MarkedExecution, differed: &(AdaptedLeaf, RunFacts, usize, _)| {
+            let (leaf, facts, stack_stops, path): &(_, _, _, crate::bridge::BridgedPaths) =
+                differed;
+            let [mark] = marked.marks.as_slice() else {
+                panic!("one mark: {marked:?}");
+            };
+            assert_eq!(mark.index, 0);
+            assert_eq!(mark.leaf.halt, HaltClass::ProbeMark);
+            assert_eq!(
+                AdaptedLeaf {
+                    halt: HaltClass::ProbeDifference,
+                    ..mark.leaf.clone()
+                },
+                *leaf
+            );
+            assert_eq!(mark.leaf.feasibility, leaf.feasibility);
+            assert_eq!(mark.facts, *facts);
+            assert_eq!(mark.stack_stops, *stack_stops);
+            let read = mark_paths(mark, &context, &|term| Some(term.clone()), &|_| false)
+                .expect("the mark is read");
+            let (mut read_path, mut cut_path) = (read.paths[0].clone(), path.paths[0].clone());
+            assert_eq!(read_path.path_key.as_deref(), Some("mark:0"));
+            (read_path.path_key, cut_path.path_key) = (None, None);
+            assert_eq!(read_path, cut_path);
+            assert_eq!(read.collection, path.collection);
+            mark.leaf.feasibility
+        };
+
+        let constrained = k_rust::kore::parser::parse_pattern(
+            r"\and{SortS{}}(Lbla{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(V:SortS{}, Lblx{}())))",
+        )
+        .expect("pattern");
+        let long = Duration::from_secs(30);
+        // A ground state is shown to exist by its form; the path condition is not.
+        for (start, ground) in [(constant("a"), true), (constrained, false)] {
+            let shown = |feasibility| (feasibility == LeafFeasibility::Syntactic) == ground;
+            let plain = run(&start, long, &StopRules::NONE, None, &mut continuing());
+            assert!(plain.marks.is_empty());
+            for (rule, side) in [("a-b", StopSide::Before), ("b-c", StopSide::After)] {
+                let id = format!("{start} {rule} {side:?}");
+                let differed = difference(run(
+                    &start,
+                    long,
+                    &StopRules::NONE,
+                    None,
+                    &mut differing(rule, side),
+                ));
+                let mut probe = latching(rule, side);
+                let marked = run(&start, long, &StopRules::NONE, None, &mut probe);
+                assert_eq!(probe.told, 1, "{id}");
+                assert!(marked.completed(), "{id}");
+                assert_eq!(marked.execution, plain.execution, "{id}");
+                assert!(shown(check(&marked, &differed)), "{id}");
+                assert_eq!(
+                    marked.facts_at(&marked.marks[0]).contradicted_claims,
+                    plain
+                        .execution
+                        .as_ref()
+                        .unwrap()
+                        .facts()
+                        .contradicted_claims,
+                    "{id}"
+                );
+            }
+
+            // A refused stop condition at the arrival at `c`, after the latch at `a`.
+            let mut refusing = |_: &StopArrival<'_>| StopDecision::Refused("no value".to_owned());
+            let mut unasked = |_: &StopArrival<'_>| StopDecision::Refused("no value".to_owned());
+            let differed = difference(run(
+                &start,
+                long,
+                &after_c,
+                Some(&mut unasked),
+                &mut differing("a-b", StopSide::Before),
+            ));
+            let refused = run(
+                &start,
+                long,
+                &after_c,
+                Some(&mut refusing),
+                &mut latching("a-b", StopSide::Before),
+            );
+            assert!(
+                matches!(
+                    refused.execution,
+                    Err(ExecutionAdapterFailure::StopCondition(_))
+                ),
+                "{refused:?}"
+            );
+            assert!(!refused.completed());
+            assert!(shown(check(&refused, &differed)));
+            assert_eq!(refused.facts_at(&refused.marks[0]), refused.marks[0].facts);
+
+            // The probe holds the run past its clock after the latch at `a`: the request times
+            // out, whether k-rust then answers the cancellation or returns first.
+            let differed = difference(run(
+                &start,
+                long,
+                &StopRules::NONE,
+                None,
+                &mut differing("a-b", StopSide::Before),
+            ));
+            let mut holding = Latching {
+                hold: Some(Duration::from_millis(1_500)),
+                ..latching("a-b", StopSide::Before)
+            };
+            let timed_out = run(
+                &start,
+                Duration::from_millis(200),
+                &StopRules::NONE,
+                None,
+                &mut holding,
+            );
+            assert!(
+                timed_out
+                    .execution
+                    .as_ref()
+                    .is_ok_and(AdaptedExecution::timed_out),
+                "{timed_out:?}"
+            );
+            assert!(!timed_out.completed());
+            assert!(shown(check(&timed_out, &differed)));
         }
     }
 }

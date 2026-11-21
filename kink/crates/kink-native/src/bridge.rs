@@ -74,6 +74,13 @@
 //! with a probe yields one, so a probe halt without an answer, or an answer on another halt, is
 //! outside the contract.
 //!
+//! A mark ([`crate::execution::AdaptedMark`]: k-rust's record of a point where the probe latched
+//! and the path went on) is never a leaf, so a leaf of halt `ProbeMark` is outside the contract
+//! wherever leaves are read ([`halt_stop`], [`leaf_stop`]). A mark is read on its own
+//! ([`mark_paths`]): its leaf is the leaf a `ProbeDifference` answer would have made at its
+//! point, so it is read as that leaf is, a path the probe cut at the point
+//! ([`PathStop::ResultLimit`] under the same conditions), its one path.
+//!
 //! An `Indeterminate` leaf whose step needed an SMT solver that the build lacks
 //! (`SearchFailureOutput::solver_unavailable` of its cause) is `SolverUnknown`; any other
 //! indeterminate leaf is `BackendLimit`. Either way the path is incomplete.
@@ -572,6 +579,18 @@ pub fn leaf_stop(leaf: &AdaptedLeaf) -> Result<Option<PathStop>, BridgeFailure> 
     probed_halt_stop(leaf.halt, probed)
 }
 
+/// The stop of a mark's leaf ([`crate::execution::AdaptedMark::leaf`]) before its state is read,
+/// or the contract violation it is: a leaf of halt [`HaltClass::ProbeMark`] that carries its
+/// latch's point and answer is the leaf a `ProbeDifference` answer would have made at the point,
+/// read as that leaf is ([`probed_halt_stop`]): a path the probe cut,
+/// [`PathStop::ResultLimit`]. Any other halt, or a mark's leaf without its latch, is not a mark.
+pub fn mark_stop(leaf: &AdaptedLeaf) -> Result<Option<PathStop>, BridgeFailure> {
+    if leaf.halt != HaltClass::ProbeMark || leaf.probe.is_none() {
+        return Err(BridgeFailure::ContractViolation(leaf.halt));
+    }
+    Ok(Some(PathStop::ResultLimit))
+}
+
 /// The stop of an `Indeterminate` leaf with `cause`: `SolverUnknown` when the stopped step needed
 /// an SMT solver that the build lacks, and `BackendLimit` for any other cause or none.
 #[must_use]
@@ -611,7 +630,26 @@ pub(crate) fn leaf_path(
     complete_term: Option<Pattern>,
     classify: &dyn Fn(&Pattern) -> ExecutionTerminalKind,
 ) -> Result<LeafPath, BridgeFailure> {
-    let stop = probed_halt_stop(halt, probed)?;
+    stopped_leaf_path(
+        halt,
+        probed_halt_stop(halt, probed)?,
+        decided,
+        feasible,
+        complete_term,
+        classify,
+    )
+}
+
+/// [`leaf_path`] of a leaf whose stop before its state is read is `stop` ([`leaf_stop`],
+/// [`mark_stop`]).
+fn stopped_leaf_path(
+    halt: HaltClass,
+    stop: Option<PathStop>,
+    decided: Option<Pattern>,
+    feasible: bool,
+    complete_term: Option<Pattern>,
+    classify: &dyn Fn(&Pattern) -> ExecutionTerminalKind,
+) -> Result<LeafPath, BridgeFailure> {
     Ok(match (stop, decided.or(complete_term)) {
         (Some(stop), decided) => {
             LeafPath::Incomplete(decided_stop(stop, decided.is_some() || feasible))
@@ -1013,19 +1051,32 @@ impl<'a, 'e> PathSet<'a, 'e> {
         value: &dyn Fn(&Pattern) -> Option<Pattern>,
         exists: &dyn Fn(&Pattern) -> bool,
     ) -> Result<(), BridgeFailure> {
+        // Check the contract before anything is dropped.
+        let stop = leaf_stop(leaf)?;
+        self.push_stopped(leaf, stop, key, value, exists)
+    }
+
+    /// [`Self::push`] of a leaf whose stop before its state is read is `stop`, its contract
+    /// checked ([`leaf_stop`], [`mark_stop`]).
+    fn push_stopped(
+        &mut self,
+        leaf: &'e crate::execution::AdaptedLeaf,
+        stop: Option<PathStop>,
+        key: String,
+        value: &dyn Fn(&Pattern) -> Option<Pattern>,
+        exists: &dyn Fn(&Pattern) -> bool,
+    ) -> Result<(), BridgeFailure> {
         let branch = &leaf.branch;
         let halt = leaf.halt;
-        // Check the contract before anything is dropped.
-        leaf_stop(leaf)?;
         if discarded(leaf).is_some() {
             return Ok(());
         }
         let split = split_state(&branch.state, self.context.sorts)?;
         let feasible = split.feasible(leaf.feasibility);
         let completed = complete_term(halt, &split, feasible, value, exists);
-        let mapped = match leaf_path(
+        let mapped = match stopped_leaf_path(
             halt,
-            leaf.probe.is_some(),
+            stop,
             split.decided_term(value),
             feasible,
             completed,
@@ -1171,6 +1222,38 @@ pub fn paths_from_execution_existing(
     for (leaf, key) in execution.leaves.iter().zip(leaf_keys(&execution.leaves)) {
         paths.push(leaf, key, value, exists)?;
     }
+    Ok(paths.finish())
+}
+
+/// Reads a mark ([`crate::execution::AdaptedMark`]) as the one path of the run its probe would
+/// have cut at the mark's point with a `Differs` answer: its leaf is that run's one leaf, halt
+/// aside, so it is read as that leaf is ([`paths_from_execution_existing`], [`mark_stop`]), with
+/// the key `mark:<index>`. The path keeps a real prefix ([`PathStop::ResultLimit`]) when the
+/// mark's state has a terminal value (`value`) or the adapter showed it feasible, is
+/// `SolverUnknown` otherwise, and `BackendLimit` when the leaf carries a diagnostic; a caller
+/// reads whether the mark's state is vouched for as it reads it for that run's one path.
+///
+/// The mark is read alone, not through the execution beside it: the request may have failed or
+/// timed out after the point, which says nothing of the prefix the mark is a fact of.
+///
+/// # Errors
+///
+/// A leaf that is not a mark's ([`mark_stop`]), or a state with no decided sort.
+pub fn mark_paths(
+    mark: &crate::execution::AdaptedMark,
+    context: &BridgeContext<'_>,
+    value: &dyn Fn(&Pattern) -> Option<Pattern>,
+    exists: &dyn Fn(&Pattern) -> bool,
+) -> Result<BridgedPaths, BridgeFailure> {
+    let stop = mark_stop(&mark.leaf)?;
+    let mut paths = PathSet::new(context);
+    paths.push_stopped(
+        &mark.leaf,
+        stop,
+        format!("mark:{}", mark.index),
+        value,
+        exists,
+    )?;
     Ok(paths.finish())
 }
 
@@ -2385,6 +2468,131 @@ mod tests {
                 "{halt:?}"
             );
             assert_eq!(probed_halt_stop(halt, true), halt_stop(halt), "{halt:?}");
+        }
+    }
+
+    /// R2-1 step 2: a mark ([`crate::execution::AdaptedMark`]) is read alone as the one leaf of
+    /// the run a `Differs` answer would have cut at its point: for every state and feasibility a
+    /// probe leaf is read with, diagnosed or not, its path is that leaf's path but for its key
+    /// (`mark:<index>`), and so is the collection. A mark's leaf without its latch, a leaf of
+    /// another halt read as a mark, and a mark's halt read as a leaf, with its latch or without,
+    /// are outside the contract.
+    #[test]
+    fn a_mark_is_read_as_the_difference_leaf_of_its_point() {
+        use LeafFeasibility::{Solver as Z, Unsat as N};
+        let answer = || crate::execution::ProbeEnd {
+            rule: "r".to_owned(),
+            side: crate::execution::StopSide::Before,
+            reason: Some("seen".to_owned()),
+            cycle: None,
+        };
+        let sorts = sorts();
+        let context = bridge_context(&sorts);
+        let value = |term: &Pattern| independent(term).then(|| term.clone());
+        let execution = |leaf: AdaptedLeaf| AdaptedExecution {
+            leaves: vec![leaf],
+            effects: Vec::new(),
+            timed_out: false,
+            stack_stops: 0,
+            modality: crate::execution::ResultModality::PathSet,
+            work: 0,
+            polls: 0,
+            coverage: None,
+            facts: crate::execution::RunFacts::default(),
+            state_matches: None,
+        };
+        let mark = |leaf: AdaptedLeaf| crate::execution::AdaptedMark {
+            index: 3,
+            leaf,
+            facts: crate::execution::RunFacts::default(),
+            stack_stops: 0,
+        };
+        for (state, feasibility) in [
+            (GROUND, U),
+            (CRASH, U),
+            (SYMBOLIC, U),
+            (SYMBOLIC, F),
+            (CONSTRAINED, Z),
+            (CONSTRAINED, N),
+        ] {
+            for diagnosed in [false, true] {
+                let id = format!("{state} {feasibility:?} diagnosed={diagnosed}");
+                let mut cut = leaf(H::ProbeDifference, state, feasibility, 2);
+                cut.probe = Some(answer());
+                if diagnosed {
+                    cut.diagnostics.push(
+                        k_rust::backend::BackendDiagnosticOutput::UnsupportedHookUnevaluated {
+                            hook: "TEST.hook".into(),
+                            reason: "unavailable".into(),
+                        },
+                    );
+                }
+                let marked = mark(AdaptedLeaf {
+                    halt: H::ProbeMark,
+                    ..cut.clone()
+                });
+                let cut =
+                    paths_from_execution_existing(&execution(cut), &context, &value, &|_| false)
+                        .unwrap_or_else(|failure| panic!("{id}: {failure:?}"));
+                let read = mark_paths(&marked, &context, &value, &|_| false)
+                    .unwrap_or_else(|failure| panic!("{id}: {failure:?}"));
+                let ([cut_path], [read_path]) = (cut.paths.as_slice(), read.paths.as_slice())
+                else {
+                    panic!("{id}: one path each: {cut:?} {read:?}");
+                };
+                assert_eq!(read_path.path_key.as_deref(), Some("mark:3"), "{id}");
+                assert_eq!(
+                    PathInput {
+                        path_key: None,
+                        ..read_path.clone()
+                    },
+                    PathInput {
+                        path_key: None,
+                        ..cut_path.clone()
+                    },
+                    "{id}"
+                );
+                assert_eq!(read.collection, cut.collection, "{id}");
+                assert_eq!(
+                    read_path.stop,
+                    match (diagnosed, state, feasibility) {
+                        (true, ..) => P::BackendLimit,
+                        (false, SYMBOLIC, U) | (false, CONSTRAINED, N) => P::SolverUnknown,
+                        _ => P::ResultLimit,
+                    },
+                    "{id}"
+                );
+            }
+        }
+        let mut unlatched = leaf(H::ProbeMark, GROUND, U, 2);
+        assert_eq!(
+            mark_paths(&mark(unlatched.clone()), &context, &value, &|_| false),
+            Err(BridgeFailure::ContractViolation(H::ProbeMark))
+        );
+        assert_eq!(
+            leaf_stop(&unlatched),
+            Err(BridgeFailure::ContractViolation(H::ProbeMark))
+        );
+        unlatched.probe = Some(answer());
+        assert_eq!(
+            leaf_stop(&unlatched),
+            Err(BridgeFailure::ContractViolation(H::ProbeMark))
+        );
+        assert_eq!(
+            paths_from_execution_existing(&execution(unlatched), &context, &value, &|_| false),
+            Err(BridgeFailure::ContractViolation(H::ProbeMark))
+        );
+        for halt in HaltClass::ALL
+            .into_iter()
+            .filter(|halt| *halt != H::ProbeMark)
+        {
+            let mut other = leaf(halt, GROUND, U, 2);
+            other.probe = Some(answer());
+            assert_eq!(
+                mark_paths(&mark(other), &context, &value, &|_| false),
+                Err(BridgeFailure::ContractViolation(halt)),
+                "{halt:?}"
+            );
         }
     }
 
