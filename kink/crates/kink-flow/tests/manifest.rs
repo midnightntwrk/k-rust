@@ -867,6 +867,55 @@ fn projection_errors_name_the_key() {
             "projection[0].domain[1]",
             "matches no program of the flow",
         ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = {}\n",
+            "projection[0].domain",
+            "names neither include nor exclude",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { include = [] }\n",
+            "projection[0].domain.include",
+            "names no case",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { exclude = [] }\n",
+            "projection[0].domain.exclude",
+            "names no case",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { exclude = \"x\" }\n",
+            "projection[0].domain.exclude",
+            "expected an array of case patterns",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { exclude = [\"a//b\"] }\n",
+            "projection[0].domain.exclude[0]",
+            "empty component",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { only = [\"x\"] }\n",
+            "projection[0].domain.only",
+            "unknown key",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { include = [\"one\", \"cases/*\"] }\n\n\
+             [[program]]\nid = \"one\"\ntext = \"1\"\n",
+            "projection[0].domain.include[1]",
+            "matches no program of the flow",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { include = [\"one\"], exclude = \
+             [\"two\"] }\n\n[[program]]\nid = \"one\"\ntext = \"1\"\n\n[[program]]\nid = \
+             \"two\"\ntext = \"2\"\n",
+            "projection[0].domain.exclude[0]",
+            "removes nothing",
+        ),
+        (
+            "[[projection]]\nname = \"p\"\ndomain = { exclude = [\"one\"] }\n\n\
+             [[program]]\nid = \"one\"\ntext = \"1\"\n",
+            "projection[0].domain.exclude",
+            "removes every program",
+        ),
     ] {
         assert_error(&format!("{SPEC}{text}"), key, message);
     }
@@ -884,6 +933,49 @@ fn projection_errors_name_the_key() {
         &format!("{SPEC}{OBSERVE}{p}kind = \"trace\"\nchannels = []\n"),
         "projection[0].channels",
         "names no channel",
+    );
+}
+
+/// A projection's `domain` written as a table `{ include, exclude }` holds what some include
+/// pattern holds (every case without `include`) and no exclude pattern holds; documents name it
+/// as written, and a domain written as an array is named as before.
+#[test]
+fn a_domain_table_is_decoded_and_named_as_written() {
+    let manifest = decode(&format!(
+        "{SPEC}[[projection]]\nname = \"most\"\ndomain = {{ include = [\"cases/*\"], exclude = \
+         [\"cases/slow\"] }}\n\n[[projection]]\nname = \"rest\"\ndomain = {{ exclude = \
+         [\"cases/*\"] }}\n\n[[projection]]\nname = \"listed\"\ndomain = [\"cases/*\"]\n\n\
+         [[program]]\nid = \"cases/fast\"\ntext = \"1\"\n\n[[program]]\nid = \"cases/slow\"\n\
+         text = \"2\"\n\n[[program]]\nid = \"sum\"\ntext = \"3\"\n"
+    ))
+    .unwrap();
+    let held = |name: &str| {
+        let projection = manifest.projection(name).unwrap();
+        manifest
+            .programs
+            .iter()
+            .filter(|program| projection.holds(program))
+            .map(|program| program.id.as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(held("most"), ["cases/fast"]);
+    assert_eq!(held("rest"), ["sum"]);
+    assert_eq!(held("listed"), ["cases/fast", "cases/slow"]);
+    let domains = manifest
+        .projections_value()
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|projection| projection["domain"].clone())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        domains,
+        [
+            serde_json::json!({"include": ["cases/*"], "exclude": ["cases/slow"]}),
+            serde_json::json!({"exclude": ["cases/*"]}),
+            serde_json::json!(["cases/*"]),
+        ]
     );
 }
 

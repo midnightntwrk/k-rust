@@ -127,7 +127,7 @@ use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
     FlowManifest, Given, ImplementationSection, MetricSection, ObserveSection, Program,
-    ProjectionSection, Protocol, RejectedStage, ViewSection,
+    ProjectionDomain, ProjectionSection, Protocol, RejectedStage, ViewSection,
 };
 use crate::results::{
     BaselineRunner, ProgramRow, ResultClass, cache_directory, current_record,
@@ -323,12 +323,10 @@ pub enum NotCompared {
     /// has no end there. `carried`: the same implementation declares a required trace view,
     /// which then carries the program's requirement (0); otherwise the question is open (3).
     NoEnd { detail: String, carried: bool },
-    /// A view naming a projection whose `domain` (its case patterns) does not hold the program:
+    /// A view naming a projection whose `domain` (its case patterns, as
+    /// [`crate::manifest::ProjectionDomain::describe`] names them) does not hold the program:
     /// the projection does not apply to it, so the view asks and decides nothing there (0).
-    OutsideDomain {
-        projection: String,
-        domain: Vec<String>,
-    },
+    OutsideDomain { projection: String, domain: String },
     /// A snapshot view whose snapshot file cannot be read as a value of its kind: fix the file
     /// (2).
     SnapshotUnreadable(String),
@@ -398,13 +396,8 @@ impl NotCompared {
             | Self::RejectedBeforeRun(detail)
             | Self::MetricUnstated(detail) => detail.clone(),
             Self::OutsideDomain { projection, domain } => format!(
-                "the program is outside the domain of the projection `{projection}` ({}): the \
-                 projection does not apply to it",
-                domain
-                    .iter()
-                    .map(|pattern| format!("`{pattern}`"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                "the program is outside the domain of the projection `{projection}` ({domain}): \
+                 the projection does not apply to it"
             ),
         }
     }
@@ -2974,7 +2967,11 @@ fn applying_views(
                         &mut row,
                         &NotCompared::OutsideDomain {
                             projection: projection.name.clone(),
-                            domain: projection.domain.clone().unwrap_or_default(),
+                            domain: projection
+                                .domain
+                                .as_ref()
+                                .map(ProjectionDomain::describe)
+                                .unwrap_or_default(),
                         },
                     );
                     row

@@ -142,6 +142,19 @@ impl CasePattern {
         let components = path.split('/').collect::<Vec<_>>();
         matched(&self.components, &components)
     }
+
+    /// Whether the pattern holds `program`: it matches the program's id or, for a case of a case
+    /// document, the document's path as matched ([`super::Program::case`]), so a pattern written
+    /// as a document's path holds every case of the document and one written as a named case's
+    /// id (`cases/a.toml#b`) holds that case alone. The one rule a projection's `domain` and a
+    /// `[[program]]` entry's `exclude` select programs by.
+    pub(super) fn holds(&self, program: &super::Program) -> bool {
+        self.matches_path(&program.id)
+            || program
+                .case
+                .as_deref()
+                .is_some_and(|document| self.matches_path(document))
+    }
 }
 
 /// Whether `parts` match the whole of `components` ([`CasePattern::matches_path`]).

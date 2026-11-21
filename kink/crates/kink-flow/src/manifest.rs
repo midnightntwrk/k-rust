@@ -19,7 +19,10 @@
 //! corpus; an id that a listed program or another match also gives is an error (`duplicate
 //! program id`). The case documents are read here,
 //! inside the manifest's directory by the program-file rule, so the decoded programs are the
-//! whole corpus for both front ends.
+//! whole corpus for both front ends. An entry's `exclude` drops each program a pattern of it
+//! holds, by the rule a projection's `domain` selects by (`Excludes`): a case document it drops
+//! whole is not read; a pattern that removes nothing, and an entry left with no program, are
+//! errors.
 //!
 //! `[corpus] root` names the tree the cases are read from ([`CorpusSection`], [`CaseRoot`]), a
 //! path relative to the manifest's directory that may climb above it: a `[[program]]`'s `file`
@@ -75,8 +78,8 @@ pub use implementation::{Given, IdentitySection, ImplementationSection, Protocol
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
 pub use projection::{
-    DEFAULT_PROJECTION, Direction, MaxRegression, MetricSection, ProjectionKind, ProjectionSection,
-    RecordCell, Relation, compare_cells, default_projection,
+    DEFAULT_PROJECTION, Direction, MaxRegression, MetricSection, ProjectionDomain, ProjectionKind,
+    ProjectionSection, RecordCell, Relation, compare_cells, default_projection,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -2764,6 +2767,7 @@ fn files_entry(
         position,
         &[
             "files",
+            "exclude",
             "start_sort",
             "variables",
             "inputs",
@@ -2772,12 +2776,16 @@ fn files_entry(
         ],
     )?;
     let key = join(position, "files");
+    let mut excludes = Excludes::read(entry, position, cases)?;
     let rejected = rejected(entry, position)?;
     let start_sort = optional_string(entry, position, "start_sort")?;
     let stop_count = stop_count(entry, position)?;
     let variables = variables(entry, position)?;
     let inputs = inputs(entry, position)?;
-    Ok(pattern_matches(pattern, &key, cases, Matches::Texts)?
+    let mut matches = pattern_matches(pattern, &key, cases, Matches::Texts)?;
+    matches.retain(|id| !excludes.drop(id));
+    excludes.removed_something(matches.is_empty())?;
+    Ok(matches
         .into_iter()
         .map(|id| {
             let program = Program {
@@ -2812,33 +2820,141 @@ fn cases_entry(
 ) -> Result<Vec<(Program, String)>, ManifestError> {
     no_id(entry, position)?;
     // The count of stop events is how the corpus observes a program, not part of the case, so
-    // it is the one key beside the pattern; it applies to every matched case.
+    // it is one key beside the pattern; it applies to every matched case. `exclude` is the other:
+    // it selects among the matches, and is no part of a case either.
     if let Some(key) = entry
         .keys()
-        .find(|key| *key != "cases" && *key != "stop_count")
+        .find(|key| !["cases", "exclude", "stop_count"].contains(&key.as_str()))
     {
         return Err(ManifestError::new(
             join(position, key),
             "a case document states its whole case, so an entry with `cases` has no other key \
-             but `stop_count` (share a value between cases through a file the documents include)",
+             but `exclude` and `stop_count` (share a value between cases through a file the \
+             documents include)",
         ));
     }
+    let mut excludes = Excludes::read(entry, position, cases)?;
     let stop_count = stop_count(entry, position)?;
     let key = join(position, "cases");
-    let matches = pattern_matches(pattern, &key, cases, Matches::CaseDocuments)?;
+    let mut matches = pattern_matches(pattern, &key, cases, Matches::CaseDocuments)?;
+    // A document an exclude holds whole is no part of the corpus, so it is not read.
+    matches.retain(|document| !excludes.drop(document));
     let root = cases
         .canonical()
         .map_err(|e| ManifestError::new(&key, format!("cannot resolve {}: {e}", cases.name)))?;
     let mut programs = Vec::new();
     for document in matches {
         for case in case_document::case_document(&root, &document, level)? {
-            programs.push((
-                document_program(&document, case, scope, stop_count),
-                key.clone(),
-            ));
+            let program = document_program(&document, case, scope, stop_count);
+            if !excludes.drop(&program.id) {
+                programs.push((program, key.clone()));
+            }
         }
     }
+    excludes.removed_something(programs.is_empty())?;
     Ok(programs)
+}
+
+/// The `exclude` patterns of a `files` or `cases` entry: a program the entry would give is
+/// dropped where one of them holds it ([`CasePattern::holds`], the rule a projection's `domain`
+/// selects by: its id, or the path of the case document it is a case of). Each must remove some
+/// program, judged against the entry's matches before any exclude, and the entry must keep one.
+struct Excludes {
+    /// Each pattern with its key and whether it has dropped a program yet.
+    patterns: Vec<(String, CasePattern, bool)>,
+    /// `<position>.exclude`.
+    key: String,
+}
+
+impl Excludes {
+    /// `exclude` of the entry at `position`: absent, a pattern, or a nonempty array of patterns
+    /// without repeats, each in the `files` grammar under the case root (no wildcard needed, no suffix: it names
+    /// programs, and reads no file).
+    fn read(entry: &Table, position: &str, cases: &CaseRoot) -> Result<Self, ManifestError> {
+        let key = join(position, "exclude");
+        let written = match entry.get("exclude") {
+            None => Vec::new(),
+            Some(Value::String(pattern)) => vec![(key.clone(), pattern.clone())],
+            Some(Value::Array(patterns)) => {
+                if patterns.is_empty() {
+                    return Err(ManifestError::new(
+                        key,
+                        "names no pattern: leave `exclude` out to exclude none",
+                    ));
+                }
+                patterns
+                    .iter()
+                    .enumerate()
+                    .map(|(index, pattern)| {
+                        let at = format!("{key}[{index}]");
+                        match pattern {
+                            Value::String(pattern) => Ok((at, pattern.clone())),
+                            _ => Err(ManifestError::new(at, "expected a string")),
+                        }
+                    })
+                    .collect::<Result<_, _>>()?
+            }
+            Some(_) => {
+                return Err(ManifestError::new(
+                    key,
+                    "expected a pattern or an array of patterns",
+                ));
+            }
+        };
+        if let Some(at) = (1..written.len()).find(|at| {
+            written[..*at]
+                .iter()
+                .any(|(_, text)| *text == written[*at].1)
+        }) {
+            return Err(ManifestError::new(
+                key,
+                format!("names `{}` twice", written[at].1),
+            ));
+        }
+        let patterns = written
+            .into_iter()
+            .map(|(at, text)| {
+                let pattern = CasePattern::parse(&text, &cases.name)
+                    .map_err(|message| ManifestError::new(&at, message))?;
+                Ok((at, pattern, false))
+            })
+            .collect::<Result<_, ManifestError>>()?;
+        Ok(Self { patterns, key })
+    }
+
+    /// Whether some pattern matches `path` (a match's id, a document's path, or a case's id),
+    /// marking every pattern that does as having removed a program.
+    fn drop(&mut self, path: &str) -> bool {
+        let mut dropped = false;
+        for (_, pattern, removed) in &mut self.patterns {
+            if pattern.matches_path(path) {
+                *removed = true;
+                dropped = true;
+            }
+        }
+        dropped
+    }
+
+    /// Every pattern removed some program, and `empty`, whether the entry kept none, is false.
+    /// A pattern that matches only cases of a document another pattern drops whole removes
+    /// nothing: that document is not read.
+    fn removed_something(&self, empty: bool) -> Result<(), ManifestError> {
+        if let Some((at, _, _)) = self.patterns.iter().find(|(_, _, removed)| !removed) {
+            return Err(ManifestError::new(
+                at,
+                "holds no program the entry gives (a match's id, a case document's path, or a \
+                 named case's id), so it removes nothing; an exclude pattern that removes \
+                 nothing is a mistake, as a pattern that matches nothing is",
+            ));
+        }
+        if empty && !self.patterns.is_empty() {
+            return Err(ManifestError::new(
+                &self.key,
+                "removes every program the entry gives: an entry gives at least one program",
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// `case` as a document of one case states it: `provenance`, `inputs`, `start_sort`, `expect`

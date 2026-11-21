@@ -371,6 +371,172 @@ fn pattern_errors_name_the_entry() {
     }
 }
 
+/// `exclude` drops from a `files` entry the matches a pattern of it holds, by the `files` grammar
+/// matched against the match's id without the file system (a wildcard skips names that start
+/// with `.`); a pattern or an array of patterns. A pattern that removes nothing, an entry left
+/// empty, and an exclude on a listed program are refused.
+#[test]
+fn an_exclude_drops_the_matches_it_holds() {
+    let files = &[
+        "programs/add.calc",
+        "programs/sub.calc",
+        "programs/slow/mul.calc",
+        "programs/slow/div.calc",
+    ];
+    let dir = corpus(
+        "exclude-files",
+        files,
+        "[[program]]\nfiles = \"programs/**/*.calc\"\nexclude = [\"programs/slow/**\", \
+         \"programs/sub.calc\"]\n",
+    );
+    assert_eq!(ids(&read(&dir).unwrap()), ["programs/add.calc"]);
+    let dir = corpus(
+        "exclude-one",
+        files,
+        "[[program]]\nfiles = \"programs/**/*.calc\"\nexclude = \"programs/slow/d*\"\n",
+    );
+    assert_eq!(
+        ids(&read(&dir).unwrap()),
+        [
+            "programs/add.calc",
+            "programs/slow/mul.calc",
+            "programs/sub.calc"
+        ]
+    );
+    // An exclude lets two entries give disjoint programs of one tree.
+    let dir = corpus(
+        "exclude-disjoint",
+        files,
+        "[[program]]\nfiles = \"programs/**/*.calc\"\nexclude = \"programs/slow/*\"\n\n\
+         [[program]]\nfiles = \"programs/slow/*.calc\"\nvariables = { N = \"1\" }\n",
+    );
+    let manifest = read(&dir).unwrap();
+    assert_eq!(
+        ids(&manifest),
+        [
+            "programs/add.calc",
+            "programs/sub.calc",
+            "programs/slow/div.calc",
+            "programs/slow/mul.calc"
+        ]
+    );
+    let refusals: &[(&str, &str, &str)] = &[
+        (
+            "files = \"programs/*.calc\"\nexclude = [\"programs/slow/*\"]",
+            "program[0].exclude[0]",
+            "removes nothing",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = [\"programs/add.calc\", \"programs/.*\"]",
+            "program[0].exclude[1]",
+            "removes nothing",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = \"programs/*.k\"",
+            "program[0].exclude",
+            "removes nothing",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = [\"programs/add.calc\", \"programs/s*\"]",
+            "program[0].exclude",
+            "removes every program",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = []",
+            "program[0].exclude",
+            "names no pattern",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = 1",
+            "program[0].exclude",
+            "expected a pattern or an array of patterns",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = [\"programs/add.calc\", \"programs/add.calc\"]",
+            "program[0].exclude",
+            "names `programs/add.calc` twice",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = [1]",
+            "program[0].exclude[0]",
+            "expected a string",
+        ),
+        (
+            "files = \"programs/*.calc\"\nexclude = [\"../x\"]",
+            "program[0].exclude[0]",
+            "a `..` component",
+        ),
+        (
+            "id = \"p\"\ntext = \"1\"\nexclude = \"p\"",
+            "program \"p\".exclude",
+            "unknown key",
+        ),
+    ];
+    for (entry, key, message) in refusals {
+        let dir = corpus("exclude-errors", files, &format!("[[program]]\n{entry}\n"));
+        let error = read(&dir).expect_err(entry);
+        assert_eq!(error.key, *key, "{entry}: {error}");
+        assert!(error.message.contains(message), "{entry}: {error}");
+    }
+}
+
+/// A `cases` entry's `exclude` drops a document whose path a pattern matches, unread, and a named
+/// case whose id one matches: the rule a projection's `domain` selects by.
+#[test]
+fn an_exclude_drops_documents_and_named_cases() {
+    let dir = corpus(
+        "exclude-cases",
+        &[],
+        "[[program]]\ncases = \"cases/*.toml\"\nexclude = [\"cases/broken.toml\", \
+         \"cases/runs.toml#second\"]\n",
+    );
+    write(&dir.join("cases/one.toml"), "[inputs]\nn = 1\n");
+    write(
+        &dir.join("cases/runs.toml"),
+        "[[case]]\nname = \"first\"\ninputs = { n = 2 }\n\n\
+         [[case]]\nname = \"second\"\ninputs = { n = 3 }\n",
+    );
+    // Not a case document: excluded, so never read.
+    write(&dir.join("cases/broken.toml"), "this is no TOML [");
+    let manifest = read(&dir).unwrap();
+    assert_eq!(ids(&manifest), ["cases/one.toml", "cases/runs.toml#first"]);
+    let refused = |name: &str, exclude: &str, key: &str, message: &str| {
+        let dir = corpus(
+            name,
+            &[],
+            &format!("[[program]]\ncases = \"cases/*.toml\"\nexclude = {exclude}\n"),
+        );
+        write(&dir.join("cases/one.toml"), "[inputs]\nn = 1\n");
+        write(
+            &dir.join("cases/runs.toml"),
+            "[[case]]\nname = \"first\"\ninputs = { n = 2 }\n",
+        );
+        let error = read(&dir).expect_err(exclude);
+        assert_eq!(error.key, key, "{exclude}: {error}");
+        assert!(error.message.contains(message), "{exclude}: {error}");
+    };
+    refused(
+        "exclude-cases-nothing",
+        "[\"cases/runs.toml#third\"]",
+        "program[0].exclude[0]",
+        "removes nothing",
+    );
+    // A case of a document another pattern drops whole is not read, so the pattern of its id
+    // removes nothing.
+    refused(
+        "exclude-cases-unread",
+        "[\"cases/runs.toml\", \"cases/runs.toml#first\"]",
+        "program[0].exclude[1]",
+        "removes nothing",
+    );
+    refused(
+        "exclude-cases-every",
+        "[\"cases/one.toml\", \"cases/runs.toml#*\"]",
+        "program[0].exclude",
+        "removes every program",
+    );
+}
+
 /// An id that a listed program or another entry's match also gives is refused, naming both
 /// entries; a file two entries match is the same case twice.
 #[test]

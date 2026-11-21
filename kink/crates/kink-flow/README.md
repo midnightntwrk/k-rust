@@ -174,7 +174,7 @@ What each owns:
 
 What is relative to the root, and must stay inside it:
 
-- a `[[program]]`'s `file`, and its `files` and `cases` patterns ("Programs from a pattern");
+- a `[[program]]`'s `file`, and its `files`, `cases` and `exclude` patterns ("Programs from a pattern");
 - a case document, the files it includes and the files its inputs and its expectation name;
 - a file the `inputs` of a listed `[[program]]` name.
 
@@ -232,8 +232,25 @@ A match is a regular file, links followed, or a link that does not resolve, whic
 A name that is not UTF-8 is an error when the pattern matches a path through it, since no id can name that match, and is ignored otherwise.
 A pattern that matches nothing is an error, not an empty corpus: a typo or a run in the wrong directory would otherwise judge every mutation by no program.
 
-`files` takes `start_sort`, `variables` and `inputs` beside it (`file` and `text` are the matches').
-`cases` takes no other key but `stop_count`: a match is a case document, the document `krs run --case` reads, so the document is the whole case in every tool.
+A `files` or `cases` entry takes `exclude`, a pattern or an array of patterns: a program the entry would give is dropped where an exclude pattern holds it.
+
+```toml
+[[program]]
+cases = "cases/**/*.toml"
+exclude = ["cases/slow/**", "cases/boot.toml#reset"]
+```
+
+An exclude pattern has the grammar of `files` (above) and is matched by that grammar alone, without the file system, as a projection's `domain` is ("Projections"): it holds a program whose id it matches or, for a case of a case document, whose document's path it matches, and a wildcard matches no name that starts with `.`.
+So a pattern of a document's path drops every case of the document, and a pattern of a named case's id (`cases/boot.toml#reset`) drops that case alone; it needs no wildcard and no `.toml` suffix.
+A document an exclude pattern drops whole is not read: it is no part of the corpus.
+An array of exclude patterns names each once.
+Each exclude pattern must remove some program the entry gives, judged against the entry's matches before any exclude, as a pattern that matches nothing must not: a pattern that selects nothing is a mistake (refused at `program[i].exclude[j]`, or `program[i].exclude` for one pattern).
+A pattern that holds only cases of a document another pattern drops whole removes nothing, since that document is not read.
+An entry whose excludes remove every program it gives is refused (`program[i].exclude`), as an empty pattern is.
+A listed program (`id`) has no `exclude`.
+
+`files` takes `exclude`, `start_sort`, `variables` and `inputs` beside it (`file` and `text` are the matches').
+`cases` takes no other key but `exclude` and `stop_count`: a match is a case document, the document `krs run --case` reads, so the document is the whole case in every tool.
 A document of one case holds the case's inputs under `[inputs]` by input name, the end it expects under `[expect]` and of a named definition under `[expect_for.<definition>]` ("Expectations", below) and who found it under `provenance` ("Provenance", below), and no other top-level key; in a flow with a K declaration it may also give `start_sort` (below).
 A document of named cases holds only `case`, the list of its cases: an array (`[[case]]` tables) of named cases, each a table of `name`, `inputs`, `expect`, `expect_for` and `provenance` (and `start_sort` in a flow with a K declaration), and of includes, `{ "$data-file" = "path" }`, each naming a `.toml` or `.json` file whose document is such a list (an array, or a table whose one key is `case`), whose cases stand at the include's place; `case` may itself be an include.
 A name is a nonempty string that no other case of the document has, the included files' cases included, so that the document's path and the name identify the case; the cases are programs in document order.
@@ -406,6 +423,7 @@ Defaults:
 | `program.variables` | none | Every configuration variable other than `$PGM` must be given, here or under `inputs`, unless a front end gives it a default (above); streams default to empty (`$IO` to `"off"`, `$STDIN` to `""`). A variable's text is read with the rule every tool reads it with (k-rust `variable_reading_modules`): with the syntax module's grammar first wherever that module has the variable's sort, then with the main module's, so one text denotes one term in kink, krs-exec, krun's `-c` and a `fuzz` campaign. On a definition with stream cells a program may not bind `$IO` (refused at `inputs`, reason `stream-mode`): with IO off the stream cells hold the text printed and the input not yet read, so a final configuration states the program's output. |
 | `program.inputs` | none | Typed inputs, read only by a front end's decoder (above). |
 | `program.files`, `program.cases` | none | A pattern of program texts or of case documents (above, "Programs from a pattern"); at most one, in place of `id`. |
+| `program.exclude` | none | With `files` or `cases`: a pattern or an array of patterns; a program the entry would give that one holds is dropped (above, "Programs from a pattern"). |
 | `projection` | absent | The flow's projections (below, "Projections"). Absent: one projection, `default`, every observable cell and every `[observe]` channel. The cells the projections compare narrow the programs' second slot ("Which cells are compared"), in the specification digest when they narrow it. |
 
 ### Projections
@@ -421,7 +439,7 @@ A flow that declares projections has exactly those; one of them may be named `de
 | `compare` | every observable cell | `end` only: the cells compared, by the front end's names (a K name here, a Rust path through `krs kink`); a nonempty array without repeats. |
 | `views`, `observer` | none | `end` only: functions of the cells' values, as a view's ("Comparing implementations"). Only a front end that reads values resolves them: kink-flow's own front end refuses a projection with either at stage `projection`, reason `unsupported-front-end`. |
 | `channels` | none | Channels of `[observe]` by name, each one the flow declares; required for `trace`, optional for `end`, refused for `accepts`. |
-| `domain` | every case | The cases the projection applies to, as `[[program]] files` patterns, each matching some program of the flow (below); `compare` and `run` apply it. |
+| `domain` | every case | The cases the projection applies to: an array of `[[program]] files` patterns, each matching some program of the flow, or a table `{ include = [...], exclude = [...] }` (below); `compare` and `run` apply it. |
 | `relation` | the definition | What the observed values are judged against: absent, each side's against the definition's; `snapshot`, an implementation's against the value a user accepted for the case ("Snapshots"). A `metric` projection's is `snapshot`, written or not, and a host-dependent one has none ("Metrics"). |
 | `metric`, `direction` | required for `metric` | `metric` only: the name of the metric in the answer's `metrics`, and which way its value is better, `lower` or `higher` ("Metrics"). |
 | `max_regression` | none | `metric` only: `{ absolute = N }` or `{ percent = P }` (non-negative integers): a regression from the baseline beyond it is a finding ("Metrics"). |
@@ -430,13 +448,25 @@ A flow that declares projections has exactly those; one of them may be named `de
 A projection's `domain` holds a program when one of its patterns matches the program's id or, for a case of a case document, the path of that document: the id of a `files` match and of a document's one case is the path the pattern matched, relative to the case root (the corpus root under `[corpus] root`), so a domain written as a `[[program]]` entry's pattern holds every program that entry gives, a document's named cases (`<document>#<name>`) included, and a pattern of a named case's id (`cases/a.toml#b`) holds that case alone; a listed program is matched by its `id`.
 A pattern is matched by its grammar alone, without the file system, and a wildcard matches no name that starts with `.`, as when it walks a directory.
 A pattern that matches no program of the flow is refused (`projection[i].domain[j]`), as a `[[program]]` pattern that matches nothing is: a projection measured on no case measures nothing.
+
+`domain` may also be a table of `include` and `exclude`, each an array of patterns, at least one of the two given:
+
+```toml
+[[projection]]
+name = "registers"
+compare = ["regs"]
+domain = { include = ["cases/**"], exclude = ["cases/io/**"] }
+```
+
+The domain holds a program when some `include` pattern holds it (every program, without `include`) and no `exclude` pattern holds it, each by the rule above; the array form is the table of its `include`.
+An `include` pattern that matches no program is refused (`projection[i].domain.include[j]`); an `exclude` pattern that holds no program the `include` patterns hold removes nothing and is refused (`projection[i].domain.exclude[j]`), as a `[[program]]` exclude that removes nothing is; a domain its excludes leave empty is refused (`projection[i].domain.exclude`); and `{}`, an empty `include` and an empty `exclude` are refused.
 `run`'s search judges its kills on one second slot over the union of the cells the projections compare, and on every channel of `[observe]` ("Which cells are compared"), on every program whatever the projections' domains, and then judges each projection `[run] projections` lists on the programs of its domain ("Kills under each projection"): a program outside it is neither judged nor counted under the projection.
 An implementation's view may name a projection ("Comparing implementations"), and is then compared on the programs of its domain only.
 A front end that reads values resolves each projection's `views` and `observer` once per command, before anything runs, whether or not a view names the projection (`krs kink`: stage `projection`, reason `projection-unresolved` for one that does not resolve).
 Every projection's `compare` is checked against the configuration, also where another projection keeps every cell in the record and the record does not narrow to it: kink-flow's own front end checks it as the narrowing of a record of its own, refused at stage `result` with the reason a flow whose only projection it is would get (`result-cell-unknown`, `result-cell-unobservable`, `map-key-left-out`, or `cell-layout` where the configuration's cells cannot be placed), and `krs kink` checks an unknown, repeated or unobservable cell.
 
 Every document of a flow that declares projections names them, `projections`: the `check`, `coverage`, `run` (and so `report`), `query`, `compare`, `fuzz` and `prune` documents, a refused one's too once the manifest decodes.
-It lists each declared projection in the order written, `{name, kind, compare?, views?, observer?, channels?, domain?, relation?, metric?, direction?, max_regression?, host_dependent?}`, its keys as the manifest writes them (a deterministic `metric` projection's `relation` is `snapshot` whether written or not, and `host_dependent` is there where it is true).
+It lists each declared projection in the order written, `{name, kind, compare?, views?, observer?, channels?, domain?, relation?, metric?, direction?, max_regression?, host_dependent?}`, its keys as the manifest writes them (a deterministic `metric` projection's `relation` is `snapshot` whether written or not, and `host_dependent` is there where it is true; `domain` is the array, or the table with the keys written).
 A projection with `views` or `observer` also has `observation`: the identity of the functions those keys name, as the front end that resolved them states it (`FlowManifest::with_projection_observation`), so that a changed observer or view function is a changed projection on the document's face, as `observe.functions` is for `[observe]`; it is null where the front end states none, and `krs kink` states none yet (its observer's Definition IR digest is to come).
 A projection that names no function has no `observation`: its keys are its whole observation, and its channels' functions are identified by `observe.functions`.
 A flow that declares no projection has no `projections` member: its projection, `default`, is every observable cell (`result`) and every channel of `[observe]` (`observe`), which the document names already, so its documents are the ones it wrote before projections existed but for their versions.

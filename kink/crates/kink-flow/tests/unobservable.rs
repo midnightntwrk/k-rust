@@ -980,8 +980,21 @@ impl kink_flow::compare::Vocabulary for Equal {
 /// under that view: its row is `not-compared` (`outside-domain`, status 0), the implementation is
 /// not asked where no view applies to the program, the summary counts the view on the programs
 /// of its domain only, and the lock holds the row and counts the view from the rows it holds.
+/// A domain written as the table `{ exclude = ["two"] }` holds the same program, and is judged
+/// alike; the reason names its patterns as written.
 #[test]
 fn a_view_compares_only_the_programs_of_its_projection_s_domain() {
+    views_within("domain", "[\"both\"]", "projection `p` (`both`)");
+    views_within(
+        "domain-table",
+        "{ exclude = [\"two\"] }",
+        "projection `p` (exclude `two`)",
+    );
+}
+
+/// [`a_view_compares_only_the_programs_of_its_projection_s_domain`] with the projection's
+/// `domain` written `domain`, whose outside-domain reason names it as `detail` does.
+fn views_within(name: &str, domain: &str, named: &str) {
     let answer = |log: &str| {
         format!(
             "[\"sh\", \"-c\", \"cat >> {log}; echo >> {log}; echo '{{\\\"end\\\": \\\"final\\\", \
@@ -992,7 +1005,7 @@ fn a_view_compares_only_the_programs_of_its_projection_s_domain() {
         .unwrap()
         .replace(
             "[[program]]",
-            "[[projection]]\nname = \"p\"\ndomain = [\"both\"]\n\n[[program]]",
+            &format!("[[projection]]\nname = \"p\"\ndomain = {domain}\n\n[[program]]"),
         )
         + &format!(
             "\n[[program]]\nid = \"two\"\ntext = \"emit(2)\"\n\n\
@@ -1003,8 +1016,8 @@ fn a_view_compares_only_the_programs_of_its_projection_s_domain() {
             answer("wide.log"),
             answer("narrow.log")
         );
-    let dir = fixture("domain", &[("domain", &manifest)]);
-    let read = FlowManifest::read(&dir.join("FLOW-domain.toml")).unwrap();
+    let dir = fixture(name, &[(name, &manifest)]);
+    let read = FlowManifest::read(&dir.join(format!("FLOW-{name}.toml"))).unwrap();
     let lock = dir.join("kink.lock");
     let options = kink_flow::compare::CompareOptions {
         lock: Some(lock.clone()),
@@ -1065,10 +1078,7 @@ fn a_view_compares_only_the_programs_of_its_projection_s_domain() {
             .clone()
     };
     let detail = &row("narrow", "two")["views"][0]["detail"];
-    assert!(
-        detail.as_str().unwrap().contains("projection `p` (`both`)"),
-        "{detail}"
-    );
+    assert!(detail.as_str().unwrap().contains(named), "{detail}");
     // No view of `narrow` applies to `two`: it was not asked, and its row requires nothing.
     assert_eq!(row("narrow", "two")["request_sha256"], Value::Null);
     assert_eq!(row("narrow", "two")["required"], false);

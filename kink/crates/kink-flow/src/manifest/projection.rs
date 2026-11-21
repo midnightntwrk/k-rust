@@ -17,9 +17,10 @@
 //! nothing: an `[[implementation]]` is no input of the definition's runs.
 //!
 //! A projection's `domain` is the programs it applies to ([`ProjectionSection::holds`]): those
-//! whose id, or whose case document's path, one of its case patterns matches. `compare` measures
-//! a view naming the projection on those programs only, and `run` judges a mutation under it on
-//! those programs only (`crate::projected`).
+//! whose id, or whose case document's path, one of its case patterns matches and none of its
+//! `exclude` patterns matches ([`ProjectionDomain`]). `compare` measures a view naming the
+//! projection on those programs only, and `run` judges a mutation under it on those programs only
+//! (`crate::projected`).
 //!
 //! A projection's `relation` says what its observed values are judged against: absent, each
 //! side's against the definition's; `snapshot`, an implementation's against the value a user
@@ -67,10 +68,9 @@ pub struct ProjectionSection {
     /// nonempty and without repeats: a `trace` projection's (required) or an `end` projection's
     /// besides its cells; `None`: no channel.
     pub channels: Option<Vec<String>>,
-    /// `domain`: the cases the projection applies to, as case patterns
-    /// ([`super::Program`]'s `files` grammar), as written, each matching some program of the
-    /// flow; `None`: every case ([`Self::holds`]).
-    pub domain: Option<Vec<String>>,
+    /// `domain`: the cases the projection applies to ([`ProjectionDomain`]); `None`: every case
+    /// ([`Self::holds`]).
+    pub domain: Option<ProjectionDomain>,
     /// `relation`: what the observed values are judged against; [`Relation::Definition`] by
     /// default, [`Relation::Snapshot`] for a deterministic metric, [`Relation::Reported`] for a
     /// host-dependent one.
@@ -78,6 +78,93 @@ pub struct ProjectionSection {
     /// A `metric` projection's metric (`metric`, `direction`, `max_regression`,
     /// `host_dependent`); `None` for every other kind.
     pub metric: Option<MetricSection>,
+}
+
+/// A projection's `domain`: the programs some `include` pattern holds and no `exclude` pattern
+/// holds, each a case pattern ([`super::Program`]'s `files` grammar) matched by the rule
+/// [`ProjectionSection::holds`] states. Written as an array of patterns (its `include`) or as a table
+/// `{ include, exclude }`; documents carry it as written ([`Self::value`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProjectionDomain {
+    /// `include` (the array itself in the array form): nonempty, each pattern matching some
+    /// program of the flow; `None`: every case.
+    pub include: Option<Vec<String>>,
+    /// `exclude`: each pattern holding some program `include` holds; empty: none.
+    pub exclude: Vec<String>,
+    /// Whether `domain` is written as a table (`{ include, exclude }`) rather than as an array.
+    pub table: bool,
+}
+
+impl ProjectionDomain {
+    /// The domain of the array form `patterns`: `{ include = patterns }`.
+    #[must_use]
+    pub const fn patterns(patterns: Vec<String>) -> Self {
+        Self {
+            include: Some(patterns),
+            exclude: Vec::new(),
+            table: false,
+        }
+    }
+
+    /// Whether the domain holds `program`: some `include` pattern holds it (every program
+    /// without `include`) and no `exclude` pattern does.
+    #[must_use]
+    pub fn holds(&self, program: &Program) -> bool {
+        self.includes(program)
+            && !self
+                .exclude
+                .iter()
+                .any(|pattern| pattern_holds(pattern, program))
+    }
+
+    /// Whether some `include` pattern holds `program` (every program without `include`).
+    fn includes(&self, program: &Program) -> bool {
+        self.include.as_ref().is_none_or(|patterns| {
+            patterns
+                .iter()
+                .any(|pattern| pattern_holds(pattern, program))
+        })
+    }
+
+    /// The domain as written: the array of patterns, or the table with the keys written.
+    #[must_use]
+    pub fn value(&self) -> serde_json::Value {
+        if !self.table {
+            return serde_json::json!(self.include.as_deref().unwrap_or_default());
+        }
+        let mut table = serde_json::Map::new();
+        if let Some(include) = &self.include {
+            table.insert("include".into(), serde_json::json!(include));
+        }
+        if !self.exclude.is_empty() {
+            table.insert("exclude".into(), serde_json::json!(self.exclude));
+        }
+        serde_json::Value::Object(table)
+    }
+
+    /// The domain as a reason names it: its patterns, each in backticks, the array form as a
+    /// list, a table by key (`include ...; exclude ...`).
+    #[must_use]
+    pub fn describe(&self) -> String {
+        let list = |patterns: &[String]| {
+            patterns
+                .iter()
+                .map(|pattern| format!("`{pattern}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        if !self.table {
+            return list(self.include.as_deref().unwrap_or_default());
+        }
+        let mut parts = Vec::new();
+        if let Some(include) = &self.include {
+            parts.push(format!("include {}", list(include)));
+        }
+        if !self.exclude.is_empty() {
+            parts.push(format!("exclude {}", list(&self.exclude)));
+        }
+        parts.join("; ")
+    }
 }
 
 /// What a `metric` projection measures: one metric of an implementation's answer.
@@ -227,18 +314,17 @@ impl ProjectionSection {
     }
 
     /// Whether `program` is in the projection's domain: always without `domain`; otherwise
-    /// where one of its patterns matches the program's id or, for a case of a case document, the
-    /// document's path as matched (`Program::case`), so a pattern written as a `[[program]]`
-    /// entry's holds every program that entry gives, a document's named cases
-    /// (`<document>#<name>`) included. The id of a `files` match or of a document's one case is
-    /// the path the pattern matched, relative to the case root; a listed program's is its `id`.
+    /// where one of its `include` patterns (every program without one) and none of its `exclude`
+    /// patterns matches the program's id or, for a case of a case document, the document's path
+    /// as matched (`Program::case`), so a pattern written as a `[[program]]` entry's holds every
+    /// program that entry gives, a document's named cases (`<document>#<name>`) included. The id
+    /// of a `files` match or of a document's one case is the path the pattern matched, relative
+    /// to the case root; a listed program's is its `id`.
     #[must_use]
     pub fn holds(&self, program: &Program) -> bool {
-        self.domain.as_ref().is_none_or(|patterns| {
-            patterns
-                .iter()
-                .any(|pattern| pattern_holds(pattern, program))
-        })
+        self.domain
+            .as_ref()
+            .is_none_or(|domain| domain.holds(program))
     }
 
     /// Whether the projection's relation is a snapshot ([`Relation::Snapshot`]).
@@ -258,7 +344,9 @@ impl ProjectionSection {
     /// The projection as documents name it: `{name, kind}` with the keys it has (`compare`,
     /// `views`, `observer`, `channels`, `domain`, `relation`; a metric projection's `metric`,
     /// `direction`, `max_regression` and, where true, `host_dependent`). A deterministic metric
-    /// projection names `relation = "snapshot"` whether written or not.
+    /// projection names `relation = "snapshot"` whether written or not. `domain` is as written
+    /// ([`ProjectionDomain::value`]): an array of patterns, or a table `{include?, exclude?}`, so a
+    /// domain written as an array gives the entry it gave before the table form.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
         let mut value = self.front_end.clone();
@@ -269,7 +357,7 @@ impl ProjectionSection {
             value.insert("channels".into(), serde_json::json!(channels));
         }
         if let Some(domain) = &self.domain {
-            value.insert("domain".into(), serde_json::json!(domain));
+            value.insert("domain".into(), domain.value());
         }
         if self.is_snapshot() {
             value.insert("relation".into(), serde_json::json!("snapshot"));
@@ -336,13 +424,7 @@ pub fn record_cells(declared: &[ProjectionSection]) -> Option<Vec<RecordCell>> {
 /// Whether the case pattern `pattern` holds `program` ([`ProjectionSection::holds`]); a pattern
 /// that does not parse holds nothing (decoding refuses one).
 fn pattern_holds(pattern: &str, program: &Program) -> bool {
-    CasePattern::parse(pattern, "the corpus root").is_ok_and(|pattern| {
-        pattern.matches_path(&program.id)
-            || program
-                .case
-                .as_deref()
-                .is_some_and(|document| pattern.matches_path(document))
-    })
+    CasePattern::parse(pattern, "the corpus root").is_ok_and(|pattern| pattern.holds(program))
 }
 
 /// The `compare` of each declared `end` projection that has one, each cell with the projection,
@@ -366,22 +448,35 @@ pub fn compare_cells(declared: &[ProjectionSection]) -> Vec<Vec<RecordCell>> {
         .collect()
 }
 
-/// Every pattern of every projection's `domain` holds some program of `programs`, or the
-/// manifest is refused at the pattern (`projection[i].domain[j]`): a pattern that matches nothing
-/// is an error, as a `[[program]]` pattern's is, since a projection measured on no case measures
-/// nothing.
+/// Every projection's `domain` selects by each of its patterns and holds some program of
+/// `programs`, or the manifest is refused: an `include` pattern that matches no program
+/// (`projection[i].domain[j]`, `projection[i].domain.include[j]` in the table form), as a
+/// `[[program]]` pattern that matches nothing is; an `exclude` pattern that holds no program the
+/// `include` patterns hold (`projection[i].domain.exclude[j]`), which removes nothing; and a
+/// domain its excludes leave empty (`projection[i].domain.exclude`). A pattern that selects
+/// nothing is a mistake, and a projection measured on no case measures nothing.
 pub(super) fn domains_hold(
     projections: &[ProjectionSection],
     programs: &[Program],
 ) -> Result<(), ManifestError> {
     for (index, projection) in projections.iter().enumerate() {
-        for (at, pattern) in projection.domain.iter().flatten().enumerate() {
+        let Some(domain) = &projection.domain else {
+            continue;
+        };
+        let at = |key: &str| {
+            if domain.table {
+                format!("projection[{index}].domain.{key}")
+            } else {
+                format!("projection[{index}].domain")
+            }
+        };
+        for (position, pattern) in domain.include.iter().flatten().enumerate() {
             if !programs
                 .iter()
                 .any(|program| pattern_holds(pattern, program))
             {
                 return Err(ManifestError::new(
-                    format!("projection[{index}].domain[{at}]"),
+                    format!("{}[{position}]", at("include")),
                     format!(
                         "pattern {pattern:?} matches no program of the flow (a program's id, or \
                          the path of the case document a case is in); a domain that holds no \
@@ -389,6 +484,32 @@ pub(super) fn domains_hold(
                     ),
                 ));
             }
+        }
+        let included = programs
+            .iter()
+            .filter(|program| domain.includes(program))
+            .collect::<Vec<_>>();
+        for (position, pattern) in domain.exclude.iter().enumerate() {
+            if !included
+                .iter()
+                .any(|program| pattern_holds(pattern, program))
+            {
+                return Err(ManifestError::new(
+                    format!("{}[{position}]", at("exclude")),
+                    format!(
+                        "pattern {pattern:?} holds no program the domain includes, so it removes \
+                         nothing; an exclude pattern that removes nothing is a mistake, as a \
+                         pattern that matches nothing is"
+                    ),
+                ));
+            }
+        }
+        if !domain.exclude.is_empty() && !programs.iter().any(|program| domain.holds(program)) {
+            return Err(ManifestError::new(
+                at("exclude"),
+                "removes every program the domain includes; a domain that holds no case \
+                 measures nothing",
+            ));
         }
     }
     Ok(())
@@ -527,30 +648,7 @@ fn projection(
     } else {
         None
     };
-    let domain = match entry.get("domain") {
-        None => None,
-        Some(Value::Array(_)) => {
-            let patterns = names(entry, prefix, "domain", "case patterns")?;
-            if patterns.is_empty() {
-                return Err(ManifestError::new(
-                    join(prefix, "domain"),
-                    "names no case: leave `domain` out to apply the projection to every case",
-                ));
-            }
-            for (index, pattern) in patterns.iter().enumerate() {
-                CasePattern::parse(pattern, "the corpus root").map_err(|reason| {
-                    ManifestError::new(format!("{}[{index}]", join(prefix, "domain")), reason)
-                })?;
-            }
-            Some(patterns)
-        }
-        Some(_) => {
-            return Err(ManifestError::new(
-                join(prefix, "domain"),
-                "expected an array of case patterns",
-            ));
-        }
-    };
+    let domain = domain(entry, prefix)?;
     let metric = if kind == ProjectionKind::Metric {
         Some(metric(entry, prefix)?)
     } else {
@@ -579,6 +677,70 @@ fn projection(
         relation,
         metric,
     })
+}
+
+/// `domain` of `entry` (the projection at `prefix`): an array of case patterns (its `include`), or
+/// a table of `include` and `exclude`, each an array of case patterns, at least one of the two
+/// given; every array given is nonempty, without repeats, and each pattern parses. Whether each
+/// pattern selects a program is decided once the programs are known ([`domains_hold`]).
+fn domain(entry: &toml::Table, prefix: &str) -> Result<Option<ProjectionDomain>, ManifestError> {
+    let key = join(prefix, "domain");
+    match entry.get("domain") {
+        None => Ok(None),
+        Some(Value::Array(_)) => Ok(Some(ProjectionDomain::patterns(patterns(
+            entry, prefix, "domain",
+        )?))),
+        Some(Value::Table(table)) => {
+            known_keys(table, &key, &["include", "exclude"])?;
+            if table.is_empty() {
+                return Err(ManifestError::new(
+                    key,
+                    "names neither include nor exclude: leave `domain` out to apply the \
+                     projection to every case",
+                ));
+            }
+            let include = table
+                .contains_key("include")
+                .then(|| patterns(table, &key, "include"))
+                .transpose()?;
+            let exclude = table
+                .contains_key("exclude")
+                .then(|| patterns(table, &key, "exclude"))
+                .transpose()?
+                .unwrap_or_default();
+            Ok(Some(ProjectionDomain {
+                include,
+                exclude,
+                table: true,
+            }))
+        }
+        Some(_) => Err(ManifestError::new(
+            key,
+            "expected an array of case patterns, or a table `{ include = [...], exclude = [...] }`",
+        )),
+    }
+}
+
+/// The key `name` of `section` (at `prefix`): a nonempty array of case patterns without repeats,
+/// each parsing.
+fn patterns(section: &toml::Table, prefix: &str, name: &str) -> Result<Vec<String>, ManifestError> {
+    let key = join(prefix, name);
+    let patterns = names(section, prefix, name, "case patterns")?;
+    if patterns.is_empty() {
+        return Err(ManifestError::new(
+            key,
+            if name == "exclude" {
+                "names no case: leave `exclude` out to exclude none".to_owned()
+            } else {
+                format!("names no case: leave `{name}` out to apply the projection to every case")
+            },
+        ));
+    }
+    for (index, pattern) in patterns.iter().enumerate() {
+        CasePattern::parse(pattern, "the corpus root")
+            .map_err(|reason| ManifestError::new(format!("{key}[{index}]"), reason))?;
+    }
+    Ok(patterns)
 }
 
 /// A `metric` projection's own keys: `metric` (required, nonblank), `direction` (required),
@@ -798,9 +960,28 @@ mod tests {
         }
     }
 
+    fn strings(patterns: &[&str]) -> Vec<String> {
+        patterns
+            .iter()
+            .map(|pattern| (*pattern).to_owned())
+            .collect()
+    }
+
     fn within(domain: &[&str]) -> ProjectionSection {
         ProjectionSection {
-            domain: Some(domain.iter().map(|pattern| (*pattern).to_owned()).collect()),
+            domain: Some(ProjectionDomain::patterns(strings(domain))),
+            ..default_projection(None)
+        }
+    }
+
+    /// A projection whose domain is the table `{ include?, exclude }`.
+    fn table(include: Option<&[&str]>, exclude: &[&str]) -> ProjectionSection {
+        ProjectionSection {
+            domain: Some(ProjectionDomain {
+                include: include.map(strings),
+                exclude: strings(exclude),
+                table: true,
+            }),
             ..default_projection(None)
         }
     }
@@ -845,5 +1026,92 @@ mod tests {
         assert!(error.message.contains("\"cases/*.k\""), "{error}");
         assert_eq!(domains_hold(&projections[..1], &programs), Ok(()));
         assert_eq!(domains_hold(&[default_projection(None)], &[]), Ok(()));
+    }
+
+    /// A table domain holds what some `include` pattern holds (every program without
+    /// `include`) and no `exclude` pattern holds, by the one matching rule: an exclude written as
+    /// a document's path removes every case of it, one written as a named case's id that case.
+    #[test]
+    fn a_domain_table_excludes_what_its_exclude_patterns_hold() {
+        let listed = program("sum", None);
+        let file = program("cases/io/read.imp", None);
+        let slow = program("cases/io/slow.imp", None);
+        let named = program("cases/static/many.toml#b", Some("cases/static/many.toml"));
+        let other = program("cases/static/many.toml#c", Some("cases/static/many.toml"));
+        let all = [&listed, &file, &slow, &named, &other];
+        let but_slow = table(Some(&["cases/**"]), &["cases/io/slow.imp"]);
+        assert_eq!(
+            all.map(|program| but_slow.holds(program)),
+            [false, true, false, true, true]
+        );
+        let every_but = table(None, &["cases/static/many.toml", "sum"]);
+        assert_eq!(
+            all.map(|program| every_but.holds(program)),
+            [false, true, true, false, false]
+        );
+        let one_case = table(None, &["cases/static/*.toml#c"]);
+        assert_eq!(
+            all.map(|program| one_case.holds(program)),
+            [true, true, true, true, false]
+        );
+        // The array form is the table of its `include`, and documents carry each as written.
+        let array = within(&["cases/**"]);
+        let include = table(Some(&["cases/**"]), &[]);
+        assert_eq!(
+            all.map(|program| array.holds(program)),
+            all.map(|program| include.holds(program))
+        );
+        assert_eq!(array.value()["domain"], serde_json::json!(["cases/**"]));
+        assert_eq!(
+            include.value()["domain"],
+            serde_json::json!({"include": ["cases/**"]})
+        );
+        assert_eq!(
+            but_slow.value()["domain"],
+            serde_json::json!({"include": ["cases/**"], "exclude": ["cases/io/slow.imp"]})
+        );
+        assert_eq!(
+            every_but.value()["domain"],
+            serde_json::json!({"exclude": ["cases/static/many.toml", "sum"]})
+        );
+        assert_eq!(array.domain.as_ref().unwrap().describe(), "`cases/**`");
+        assert_eq!(
+            but_slow.domain.as_ref().unwrap().describe(),
+            "include `cases/**`; exclude `cases/io/slow.imp`"
+        );
+    }
+
+    /// An include pattern of a table that matches no program is refused at
+    /// `domain.include[j]`; an exclude pattern that holds no program the include holds removes
+    /// nothing and is refused at `domain.exclude[j]`; a domain its excludes leave empty is refused
+    /// at `domain.exclude`.
+    #[test]
+    fn an_exclude_that_removes_nothing_or_everything_is_refused() {
+        let programs = [
+            program("sum", None),
+            program("cases/a.imp", None),
+            program("cases/b.imp", None),
+        ];
+        let refused = |projection: ProjectionSection| {
+            domains_hold(&[default_projection(None), projection], &programs).unwrap_err()
+        };
+        let error = refused(table(Some(&["cases/*.imp", "cases/*.k"]), &["cases/a.imp"]));
+        assert_eq!(error.key, "projection[1].domain.include[1]", "{error}");
+        // `sum` is a program of the flow, but not one the domain includes.
+        let error = refused(table(Some(&["cases/*.imp"]), &["cases/a.imp", "sum"]));
+        assert_eq!(error.key, "projection[1].domain.exclude[1]", "{error}");
+        assert!(error.message.contains("removes nothing"), "{error}");
+        let error = refused(table(None, &["nothing"]));
+        assert_eq!(error.key, "projection[1].domain.exclude[0]", "{error}");
+        let error = refused(table(Some(&["cases/*.imp"]), &["cases/a.imp", "cases/b.*"]));
+        assert_eq!(error.key, "projection[1].domain.exclude", "{error}");
+        assert!(error.message.contains("removes every program"), "{error}");
+        let error = refused(table(None, &["**"]));
+        assert_eq!(error.key, "projection[1].domain.exclude", "{error}");
+        // Overlapping excludes each remove something.
+        assert_eq!(
+            domains_hold(&[table(None, &["cases/*", "cases/a.imp"])], &programs),
+            Ok(())
+        );
     }
 }
