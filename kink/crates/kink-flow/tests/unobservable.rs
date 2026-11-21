@@ -3285,6 +3285,94 @@ fn a_channel_count_is_judged_by_run() {
     }
 }
 
+/// `FLOW-plain.toml` with two counting `[observe]` channels, `emits` (`<out>` after each emit)
+/// and `notes` (`<scratch>` after each note), the default projection (every cell and both
+/// channels), the `end` projection `out` (`<out>` alone, no channel) and the definition metric
+/// `emits` counting `emits` (feedback round 2, R2-1).
+fn read_less() -> String {
+    plain_projected(
+        "[[observe.point]]\nname = \"emits\"\nafter = [\"UNOBS.emit\"]\ncells = [\"out\"]\n\
+         stutter = \"count\"\n\n\
+         [[observe.point]]\nname = \"notes\"\nafter = [\"UNOBS.note\"]\ncells = [\"scratch\"]\n\
+         stutter = \"count\"\n\n\
+         [[projection]]\nname = \"default\"\nchannels = [\"emits\", \"notes\"]\n\n\
+         [[projection]]\nname = \"out\"\ncompare = [\"out\"]\n\n\
+         [[projection]]\nname = \"emits\"\nkind = \"metric\"\nsource = \"definition\"\n\
+         count = { channel = \"emits\" }\ndirection = \"lower\"\n\n",
+    )
+}
+
+/// `emit-doubles` adds its argument twice: `emits` differs at its first element (2 against 1),
+/// `<out>` ends at 2, and the channel keeps one element. `note-offset-emits` makes `note` write
+/// its argument plus one and go on to `emit(0)`: `notes` differs at its first element (3 against
+/// 2), `<out>` ends at 1 as the baseline's, and `emits` gets a second element.
+const READ_LESS_MUTATIONS: &str = "[[mutation]]\nid = \"emit-doubles\"\n\
+    misunderstanding = \"emit adds its argument twice\"\n\n  [[mutation.edit]]\n  \
+    rule = \"emit\"\n  find = \"O => O +Int I\"\n  replace = \"O => O +Int I +Int I\"\n\n\
+    [[mutation]]\nid = \"note-offset-emits\"\n\
+    misunderstanding = \"note records its argument plus one, then emits nothing\"\n\n  \
+    [[mutation.edit]]\n  rule = \"note\"\n  \
+    find = \"note(I:Int) => .K ... </k> <scratch> _ => I </scratch>\"\n  \
+    replace = \"note(I:Int) => emit(0) ... </k> <scratch> _ => I +Int 1 </scratch>\"\n";
+
+/// Each row's `projections` entries, for a failure message.
+fn projection_entries(document: &Value) -> String {
+    document["mutations"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .map(|row| format!("{}: {:#}", row["id"], row["projections"]))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Feedback round 2, R2-1 (red at dda1007b0): a projection that reads less than the run's slots
+/// is decided past the observation slot's first difference. Both mutants are killed by the run's
+/// channels, each at a channel's first element, where the mutant's request ends today, so its
+/// end and its later elements are not observed: `out` (no channel) is `unknown` under both
+/// ("the exit-stop slot is `unknown`"), and so is the metric `emits` ("whether the mutant's count
+/// differs is not recorded" after `emits` differs at 0, "the mutant's count of channel `emits` is
+/// not recorded" after `notes` does).
+/// Once the mutant's run goes on to its end where the stop set needs it, each is decided:
+/// `emit-doubles` is killed under `out` (its `<out>` ends at 2) and survives under `emits` (one
+/// element, as the baseline's); `note-offset-emits` survives under `out` (its trace differs, its
+/// end cells agree: the change decides rather than turns unknowns into kills) and is killed under
+/// `emits` (two elements against one). An `accepts` projection is not here: this definition
+/// declares no `finished` end, so it observes nothing.
+#[test]
+#[ignore = "R2-1: a mutant's request still ends at its first decided difference"]
+fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
+    let dir = fixture("read-less", &[("less", &read_less())]);
+    let manifest = dir.join("FLOW-less.toml");
+    let list = dir.join("READ-LESS.toml");
+    fs::write(&list, READ_LESS_MUTATIONS).unwrap();
+    let started = std::time::Instant::now();
+    let (document, _) = run(
+        &FlowManifest::read(&manifest).unwrap(),
+        &MutationList::read(&list).unwrap(),
+        &RunOptions::default(),
+    );
+    eprintln!("read-less run: {:?}", started.elapsed());
+    assert_eq!(
+        statuses(&document),
+        pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]),
+        "{document:#}"
+    );
+    assert_eq!(
+        projection_statuses(&document),
+        vec![
+            quad("emit-doubles", "default", "killed", Some("both")),
+            quad("emit-doubles", "out", "killed", Some("both")),
+            quad("emit-doubles", "emits", "survived", None),
+            quad("note-offset-emits", "default", "killed", Some("both")),
+            quad("note-offset-emits", "out", "survived", None),
+            quad("note-offset-emits", "emits", "killed", Some("both")),
+        ],
+        "{}",
+        projection_entries(&document)
+    );
+}
+
 /// Feedback R4: `check` reads each case's count from its result record and judges it against
 /// the baseline `accept` writes, by `compare`'s metric view statuses. Without `max_regression` no
 /// row decides the status; with it, a case with no record is no answer (3), one within the gate
