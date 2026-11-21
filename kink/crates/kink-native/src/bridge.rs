@@ -529,13 +529,14 @@ pub const fn halt_stop(halt: HaltClass) -> Result<Option<PathStop>, BridgeFailur
         // that ends undecided makes it no evidence, kink-campaign's `stop-condition`), so a
         // bridge given one was given a run outside that contract. A probe's leaf is outside the
         // contract of a request without a probe; one with a probe reads it by
-        // [`probed_halt_stop`].
+        // [`probed_halt_stop`]. A mark's halt is never a leaf's.
         HaltClass::Branch
         | HaltClass::Timeout
         | HaltClass::Cancelled
         | HaltClass::StopUndecided
         | HaltClass::ProbeDifference
-        | HaltClass::ProbeDone => {
+        | HaltClass::ProbeDone
+        | HaltClass::ProbeMark => {
             return Err(BridgeFailure::ContractViolation(halt));
         }
     }))
@@ -2177,7 +2178,7 @@ mod tests {
         use Expected::{Complete, Discarded, Incomplete, Violation};
         use LeafFeasibility::{Solver as Z, Unsat as N};
         #[rustfmt::skip]
-        let rows: [Row; 65] = [
+        let rows: [Row; 66] = [
             // Halts without solver facts.
             (H::Stuck, GROUND, U, 1, Complete(Normal, GROUND)),
             (H::Stuck, CRASH, U, 1, Complete(SemanticCrash, CRASH)),
@@ -2278,6 +2279,8 @@ mod tests {
             // the contract (`a_probe_leaf_is_a_path_the_probe_cut` reads one with its answer).
             (H::ProbeDifference, CONSTRAINED, N, 0, Violation),
             (H::ProbeDone, CONSTRAINED, N, 0, Violation),
+            // A mark's halt is never a leaf's.
+            (H::ProbeMark, CONSTRAINED, N, 0, Violation),
         ];
         let covered = rows
             .iter()
@@ -2747,7 +2750,8 @@ mod tests {
         };
         // No wire request asks a stop condition or a probe, so no budget or stop rule admits a
         // stop-undecided leaf or a probe's leaf; only the in-process request that asks one does
-        // (kink-native `Requested::admits`), and a request without one refuses them.
+        // (kink-native `Requested::admits`), and a request without one refuses them. No request
+        // admits a leaf with a mark's halt.
         let always_excluded = [
             H::Branch,
             H::Timeout,
@@ -2755,6 +2759,7 @@ mod tests {
             H::StopUndecided,
             H::ProbeDifference,
             H::ProbeDone,
+            H::ProbeMark,
         ]
         .into_iter()
         .collect::<std::collections::BTreeSet<_>>();

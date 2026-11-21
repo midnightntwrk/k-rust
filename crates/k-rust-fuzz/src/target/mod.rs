@@ -693,6 +693,7 @@ fn no_path_ends_naturally(result: &CaseResult) -> bool {
             | HaltReasonOutput::StopUndecided
             | HaltReasonOutput::ProbeDifference
             | HaltReasonOutput::ProbeDone
+            | HaltReasonOutput::ProbeMark
             | HaltReasonOutput::DepthBound
             | HaltReasonOutput::BreadthBound
             | HaltReasonOutput::WorkBound

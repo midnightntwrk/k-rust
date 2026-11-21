@@ -2066,6 +2066,7 @@ impl ProofState {
             | HaltReason::StopUndecided { .. }
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
+            | HaltReason::ProbeMark { .. }
             | HaltReason::DepthBound
             | HaltReason::BreadthBound
             | HaltReason::WorkBound

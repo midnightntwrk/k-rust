@@ -1401,6 +1401,14 @@ pub(crate) fn run_left_hook_unsupported(load: &[PathFact]) -> bool {
     })
 }
 
+/// The facts the open run record holds ([`run`]): every distinct fact the run noted so far
+/// outside a suspension, in first-observed order, as `run` would return them had the run ended
+/// now; empty where no record is open. The record only grows, each fact appended once when it is
+/// first noted, so what this returns is the first entries of what `run` returns.
+pub(crate) fn run_so_far() -> Vec<PathFact> {
+    STATE.with_borrow(|state| state.run.clone().unwrap_or_default())
+}
+
 /// A point in the notes of this thread, for [`since`] and [`noted_since`].
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Marker(u64);

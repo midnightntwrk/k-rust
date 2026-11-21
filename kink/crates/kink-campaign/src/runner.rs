@@ -6679,6 +6679,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    marks: Vec::new(),
                 };
                 let executed = |result: k_rust::backend::KoreExecutionResult| {
                     let feasibility = vec![LeafFeasibility::Syntactic; result.leaves.len()];
@@ -6971,6 +6972,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    marks: Vec::new(),
                 };
                 let reading = |rule: Option<&str>, observed_in| ShortCircuitReadingOutput {
                     operator: Some("BOOL.andThen".into()),
@@ -7334,6 +7336,7 @@ mod tests {
                     short_circuit_readings: Vec::new(),
                     passed_stops: Vec::new(),
                     state_matches: None,
+                    marks: Vec::new(),
                 };
                 let feasibility = execution
                     .leaves()

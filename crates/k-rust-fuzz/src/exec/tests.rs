@@ -943,7 +943,8 @@ fn every_halt_has_a_class() {
             | H::Terminal
             | H::StopUndecided
             | H::ProbeDifference
-            | H::ProbeDone => None,
+            | H::ProbeDone
+            | H::ProbeMark => None,
         };
         let leaf = if halt == H::Stuck {
             abnormal()

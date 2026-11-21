@@ -415,7 +415,8 @@ fn halt_condition(leaf: &super::LeafReport) -> Option<ComparableCondition> {
         | H::CutPoint
         | H::StopUndecided
         | H::ProbeDifference
-        | H::ProbeDone => C::Halt,
+        | H::ProbeDone
+        | H::ProbeMark => C::Halt,
     })
 }
 

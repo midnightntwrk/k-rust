@@ -921,8 +921,11 @@ impl RpcService {
                     HaltReason::StopUndecided { .. } => {
                         unreachable!("an RPC request has no stop condition")
                     }
-                    // Only an in-process request with a probe has them.
-                    HaltReason::ProbeDifference { .. } | HaltReason::ProbeDone { .. } => {
+                    // Only an in-process request with a probe has them, and a mark's halt is
+                    // never a leaf's.
+                    HaltReason::ProbeDifference { .. }
+                    | HaltReason::ProbeDone { .. }
+                    | HaltReason::ProbeMark { .. } => {
                         unreachable!("an RPC request has no probe")
                     }
                 };
@@ -1824,6 +1827,7 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
         | HaltReason::StopUndecided { .. }
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeMark { .. }
         | HaltReason::Trivial { .. }
         | HaltReason::Vacuous { .. }
         | HaltReason::Branch { .. }

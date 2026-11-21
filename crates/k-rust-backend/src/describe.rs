@@ -223,6 +223,11 @@ impl Display for AtSort<'_, HaltReason> {
                 "the probe needs nothing more of the path at the point {} {rule}",
                 side_word(*side)
             ),
+            HaltReason::ProbeMark { rule, side, reason } => write!(
+                formatter,
+                "the probe latched a difference at the point {} {rule}: {reason}",
+                side_word(*side)
+            ),
             HaltReason::DepthBound => formatter.write_str("the depth bound was reached"),
             HaltReason::BreadthBound => formatter.write_str("the breadth bound was exceeded"),
             HaltReason::WorkBound => formatter.write_str("the work budget was reached"),

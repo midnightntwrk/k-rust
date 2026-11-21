@@ -7,16 +7,16 @@ use serde_json::{Value, value::RawValue};
 
 use super::{
     BackendError, ConditionAtomOutput, ConditionNodeOutput, ConditionRecordOutput,
-    ExecutionCandidateOutput, ExecutionLeaf, ExecutionRemainderOutput, ExecutionResult,
-    RecordedBindingOutput, RecordedValueOutput, RuleConditionsOutput, RunCoverageOutput,
-    TraceEntry, halt_reason, trace_entry,
+    ExecutionCandidateOutput, ExecutionLeaf, ExecutionMark, ExecutionRemainderOutput,
+    ExecutionResult, MarkFactsOutput, RecordedBindingOutput, RecordedValueOutput,
+    RuleConditionsOutput, RunCoverageOutput, TraceEntry, halt_reason, trace_entry,
 };
 use crate::kore::{ast::Pattern as KorePattern, json as kore_json};
 use k_rust_backend::{
     builtin::{BuiltinEffect, BuiltinError},
     diagnostic::{self, BackendDiagnostic},
     externalize,
-    rewrite::{AppliedRule, HaltReason, IndeterminateReason, RemainderBranch},
+    rewrite::{AppliedRule, HaltReason, IndeterminateReason, ProbeMark, RemainderBranch},
     rule::RuleOrigin,
     search::{
         IncompleteSearch, PathSearchResult as BackendPathSearchResult, PathWitness,
@@ -1868,6 +1868,7 @@ fn execution_candidates_output<K: WireKore>(
         | HaltReason::StopUndecided { .. }
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeMark { .. }
         | HaltReason::DepthBound
         | HaltReason::BreadthBound
         | HaltReason::WorkBound
@@ -2171,106 +2172,21 @@ pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
     counted: bool,
     asked: bool,
 ) -> Result<ExecutionResult<K, S>, BackendError> {
+    let poll = || {
+        if polled {
+            k_rust_backend::stop::check().map_err(|stop| BackendError::from(stop.into_cause()))
+        } else {
+            Ok(())
+        }
+    };
     Ok(ExecutionResult {
         modality: result.modality.into(),
         leaves: result
             .leaves
             .into_iter()
             .map(|leaf| {
-                if polled {
-                    k_rust_backend::stop::check()
-                        .map_err(|stop| BackendError::from(stop.into_cause()))?;
-                }
-                #[cfg(test)]
-                tests::CONVERTED_LEAVES.with(|converted| converted.set(converted.get() + 1));
-                let (reason, detail) = halt_reason(&leaf.halt_reason, &leaf.pattern.term.sort())?;
-                let (rule_id, rule_label) = match &leaf.halt_reason {
-                    HaltReason::Trivial { rule_id, label, .. } => (rule_id.clone(), label.clone()),
-                    HaltReason::Stopped(_)
-                    | HaltReason::Stuck
-                    | HaltReason::Vacuous { .. }
-                    | HaltReason::Branch { .. }
-                    | HaltReason::CutPointRule { .. }
-                    | HaltReason::TerminalRule { .. }
-                    | HaltReason::StopUndecided { .. }
-                    | HaltReason::ProbeDifference { .. }
-                    | HaltReason::ProbeDone { .. }
-                    | HaltReason::DepthBound
-                    | HaltReason::BreadthBound
-                    | HaltReason::WorkBound
-                    | HaltReason::Indeterminate(_)
-                    | HaltReason::Simplification(_) => (None, None),
-                };
-                let contradicted_total = match &leaf.halt_reason {
-                    HaltReason::Trivial {
-                        contradicted_total: Some(contradicted),
-                        ..
-                    }
-                    | HaltReason::Vacuous {
-                        contradicted_total: Some(contradicted),
-                        ..
-                    } => Some(contradicted_total_output(contradicted)?),
-                    HaltReason::Stopped(_)
-                    | HaltReason::Stuck
-                    | HaltReason::Trivial { .. }
-                    | HaltReason::Vacuous { .. }
-                    | HaltReason::Branch { .. }
-                    | HaltReason::CutPointRule { .. }
-                    | HaltReason::TerminalRule { .. }
-                    | HaltReason::StopUndecided { .. }
-                    | HaltReason::ProbeDifference { .. }
-                    | HaltReason::ProbeDone { .. }
-                    | HaltReason::DepthBound
-                    | HaltReason::BreadthBound
-                    | HaltReason::WorkBound
-                    | HaltReason::Indeterminate(_)
-                    | HaltReason::Simplification(_) => None,
-                };
-                let result_sort = leaf.pattern.term.sort();
-                let cause = match &leaf.halt_reason {
-                    HaltReason::Indeterminate(reason) => {
-                        Some(indeterminate_failure_output(reason.clone(), &result_sort)?)
-                    }
-                    HaltReason::Simplification(error) => {
-                        Some(simplification_failure_output(error.clone(), &result_sort)?)
-                    }
-                    HaltReason::Stopped(StopCause::StackExhausted(_)) => {
-                        Some(SearchFailureOutput::StackExhausted)
-                    }
-                    HaltReason::Stopped(_)
-                    | HaltReason::Stuck
-                    | HaltReason::Trivial { .. }
-                    | HaltReason::Vacuous { .. }
-                    | HaltReason::Branch { .. }
-                    | HaltReason::CutPointRule { .. }
-                    | HaltReason::TerminalRule { .. }
-                    | HaltReason::StopUndecided { .. }
-                    | HaltReason::ProbeDifference { .. }
-                    | HaltReason::ProbeDone { .. }
-                    | HaltReason::DepthBound
-                    | HaltReason::BreadthBound
-                    | HaltReason::WorkBound => None,
-                };
-                let (candidates, remainder) = execution_candidates_output(leaf.halt_reason)?;
-                Ok(ExecutionLeaf {
-                    state: S::of_leaf(leaf.pattern)?,
-                    diagnostics: diagnostics_output(leaf.diagnostics, &result_sort)?,
-                    candidates,
-                    remainder,
-                    depth: leaf.depth,
-                    reason,
-                    rule_id,
-                    rule_label,
-                    contradicted_total,
-                    cause,
-                    detail,
-                    trace: leaf.trace.into_iter().map(trace_entry).collect(),
-                    branch: leaf.branch.into_iter().map(transition_id_output).collect(),
-                    effects: effects_output(leaf.effects),
-                    observations: observations_output(leaf.observations)?,
-                    stops: counted.then_some(leaf.stops),
-                    arrivals: asked.then_some(leaf.arrivals),
-                })
+                poll()?;
+                execution_leaf(leaf, counted, asked)
             })
             .collect::<Result<_, BackendError>>()?,
         effects: effects_output(result.effects),
@@ -2311,6 +2227,174 @@ pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
             })
             .collect(),
         state_matches: result.state_matches.map(state_matches_output).transpose()?,
+        marks: result
+            .marks
+            .into_iter()
+            .map(|mark| {
+                poll()?;
+                mark_output(mark, counted, asked)
+            })
+            .collect::<Result<_, BackendError>>()?,
+    })
+}
+
+impl ExecutionMark<KorePattern> {
+    /// A mark of an in-process probe in the form [`super::KoreExecutionResult::marks`] holds it:
+    /// its leaf converted as a leaf of the result is, with `counted` and `asked` as the
+    /// request's, and its facts.
+    ///
+    /// A probe's [`latched`](k_rust_backend::rewrite::Probe::latched) converts the mark it is
+    /// told of with this, as the result converts it: a request that ends without a result (a
+    /// refused stop condition, a cancellation answered with an error) gives no marks but those
+    /// the probe kept. `counted` is whether the request set `stopCount` or has a stop condition,
+    /// `asked` whether it has a stop condition.
+    ///
+    /// # Errors
+    ///
+    /// As the conversion of the result's leaves: a halt or diagnostic with no wire form.
+    pub fn of(mark: &ProbeMark, counted: bool, asked: bool) -> Result<Self, BackendError> {
+        mark_output(mark.clone(), counted, asked)
+    }
+}
+
+impl ExecutionMark<KorePattern, super::LeafState> {
+    /// [`ExecutionMark::<KorePattern>::of`] with the leaf's state held as the backend has it, as
+    /// in [`super::HeldExecutionResult::marks`].
+    ///
+    /// # Errors
+    ///
+    /// As [`ExecutionMark::<KorePattern>::of`].
+    pub fn held(mark: &ProbeMark, counted: bool, asked: bool) -> Result<Self, BackendError> {
+        mark_output(mark.clone(), counted, asked)
+    }
+}
+
+fn mark_output<K: WireKore, S: WireState<K>>(
+    mark: ProbeMark,
+    counted: bool,
+    asked: bool,
+) -> Result<ExecutionMark<K, S>, BackendError> {
+    let facts = mark.facts;
+    Ok(ExecutionMark {
+        index: mark.index,
+        leaf: execution_leaf(mark.leaf, counted, asked)?,
+        facts: MarkFactsOutput {
+            stack_stops: facts.stack_stops,
+            smt_unknowns: facts.smt_unknowns,
+            implementation_chosen_values: facts.implementation_chosen_values,
+            allowance_refusals: facts.allowance_refusals,
+            short_circuit_readings: facts.short_circuit_readings,
+            unsupported_hooks: facts.unsupported_hooks.iter().map(Into::into).collect(),
+            passed_stops: facts
+                .passed_stops
+                .into_iter()
+                .map(|passed| super::PassedStopOutput {
+                    rule: passed.rule,
+                    depth: passed.depth,
+                })
+                .collect(),
+        },
+    })
+}
+
+/// The wire form of one leaf of a backend execution result ([`execution_response`]).
+fn execution_leaf<K: WireKore, S: WireState<K>>(
+    leaf: k_rust_backend::rewrite::ExecutionLeaf,
+    counted: bool,
+    asked: bool,
+) -> Result<ExecutionLeaf<K, S>, BackendError> {
+    #[cfg(test)]
+    tests::CONVERTED_LEAVES.with(|converted| converted.set(converted.get() + 1));
+    let (reason, detail) = halt_reason(&leaf.halt_reason, &leaf.pattern.term.sort())?;
+    let (rule_id, rule_label) = match &leaf.halt_reason {
+        HaltReason::Trivial { rule_id, label, .. } => (rule_id.clone(), label.clone()),
+        HaltReason::Stopped(_)
+        | HaltReason::Stuck
+        | HaltReason::Vacuous { .. }
+        | HaltReason::Branch { .. }
+        | HaltReason::CutPointRule { .. }
+        | HaltReason::TerminalRule { .. }
+        | HaltReason::StopUndecided { .. }
+        | HaltReason::ProbeDifference { .. }
+        | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeMark { .. }
+        | HaltReason::DepthBound
+        | HaltReason::BreadthBound
+        | HaltReason::WorkBound
+        | HaltReason::Indeterminate(_)
+        | HaltReason::Simplification(_) => (None, None),
+    };
+    let contradicted_total = match &leaf.halt_reason {
+        HaltReason::Trivial {
+            contradicted_total: Some(contradicted),
+            ..
+        }
+        | HaltReason::Vacuous {
+            contradicted_total: Some(contradicted),
+            ..
+        } => Some(contradicted_total_output(contradicted)?),
+        HaltReason::Stopped(_)
+        | HaltReason::Stuck
+        | HaltReason::Trivial { .. }
+        | HaltReason::Vacuous { .. }
+        | HaltReason::Branch { .. }
+        | HaltReason::CutPointRule { .. }
+        | HaltReason::TerminalRule { .. }
+        | HaltReason::StopUndecided { .. }
+        | HaltReason::ProbeDifference { .. }
+        | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeMark { .. }
+        | HaltReason::DepthBound
+        | HaltReason::BreadthBound
+        | HaltReason::WorkBound
+        | HaltReason::Indeterminate(_)
+        | HaltReason::Simplification(_) => None,
+    };
+    let result_sort = leaf.pattern.term.sort();
+    let cause = match &leaf.halt_reason {
+        HaltReason::Indeterminate(reason) => {
+            Some(indeterminate_failure_output(reason.clone(), &result_sort)?)
+        }
+        HaltReason::Simplification(error) => {
+            Some(simplification_failure_output(error.clone(), &result_sort)?)
+        }
+        HaltReason::Stopped(StopCause::StackExhausted(_)) => {
+            Some(SearchFailureOutput::StackExhausted)
+        }
+        HaltReason::Stopped(_)
+        | HaltReason::Stuck
+        | HaltReason::Trivial { .. }
+        | HaltReason::Vacuous { .. }
+        | HaltReason::Branch { .. }
+        | HaltReason::CutPointRule { .. }
+        | HaltReason::TerminalRule { .. }
+        | HaltReason::StopUndecided { .. }
+        | HaltReason::ProbeDifference { .. }
+        | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeMark { .. }
+        | HaltReason::DepthBound
+        | HaltReason::BreadthBound
+        | HaltReason::WorkBound => None,
+    };
+    let (candidates, remainder) = execution_candidates_output(leaf.halt_reason)?;
+    Ok(ExecutionLeaf {
+        state: S::of_leaf(leaf.pattern)?,
+        diagnostics: diagnostics_output(leaf.diagnostics, &result_sort)?,
+        candidates,
+        remainder,
+        depth: leaf.depth,
+        reason,
+        rule_id,
+        rule_label,
+        contradicted_total,
+        cause,
+        detail,
+        trace: leaf.trace.into_iter().map(trace_entry).collect(),
+        branch: leaf.branch.into_iter().map(transition_id_output).collect(),
+        effects: effects_output(leaf.effects),
+        observations: observations_output(leaf.observations)?,
+        stops: counted.then_some(leaf.stops),
+        arrivals: asked.then_some(leaf.arrivals),
     })
 }
 

@@ -55,9 +55,12 @@ use k_rust_fuzz::report::{REPORT_VERSION, digest_hex};
 /// Version 13 (CF-33): the identity's
 /// `options.backend` is a solver budget of units or a clock (`smt-resource-limit` or
 /// `smt-timeout-ms`, never both), and `identity.z3` names the Z3 build (k-rust's `SolverBuild`).
+/// Re-pinned within version 13 by R2-1 (probe marks): k-rust's `HaltReasonOutput` gained
+/// `probe-mark`, the halt of an in-process probe's mark and never of a leaf, which only a request
+/// with a probe has, which the fuzzer never sends, so no report it writes changes.
 const REPORT_SHAPE: (u32, &str) = (
     13,
-    "0ab5437771672b03f0d00a91940f309ccf8ae377444495296dece016d51b20a5",
+    "ed0c0c1536c523c171c0a026dd7fce50c66c2eccc0746739033a7b44f7b884e8",
 );
 
 /// The witness file's shape at its version 2 (FZ-CRASH), less the report it holds. Re-pinned

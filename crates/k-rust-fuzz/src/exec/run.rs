@@ -1340,6 +1340,7 @@ impl Judge<'_> {
             | HaltReasonOutput::StopUndecided
             | HaltReasonOutput::ProbeDifference
             | HaltReasonOutput::ProbeDone
+            | HaltReasonOutput::ProbeMark
             | HaltReasonOutput::DepthBound
             | HaltReasonOutput::BreadthBound
             | HaltReasonOutput::WorkBound

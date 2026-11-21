@@ -1527,6 +1527,19 @@ impl AlphaComparable for ExecutionResult {
         {
             return Err("execution run-level records differ".into());
         }
+        // A mark's leaf is a leaf; its index, path and facts name no variable.
+        collect_slice(
+            &self.marks,
+            &other.marks,
+            context,
+            |left, right, context| {
+                if left.index != right.index || left.path != right.path || left.facts != right.facts
+                {
+                    return Err("execution marks' positions, paths or facts differ".into());
+                }
+                left.leaf.collect_alpha(&right.leaf, context)
+            },
+        )?;
         Ok(())
     }
 
@@ -1553,6 +1566,16 @@ impl AlphaComparable for ExecutionResult {
             passed_stops: self.passed_stops.clone(),
             // Its states are compared by the tests of `state_match`, not up to renaming here.
             state_matches: self.state_matches.clone(),
+            marks: self
+                .marks
+                .iter()
+                .map(|mark| {
+                    Ok(crate::rewrite::ProbeMark {
+                        leaf: mark.leaf.rename_alpha(context)?,
+                        ..mark.clone()
+                    })
+                })
+                .collect::<Result<_, String>>()?,
         })
     }
 }
@@ -1611,6 +1634,7 @@ fn result_with_transition(name: &str) -> ExecutionResult {
         short_circuit_readings: Vec::new(),
         passed_stops: Vec::new(),
         state_matches: None,
+        marks: Vec::new(),
         modality: crate::search::ResultModality::StateSet,
         leaves: vec![ExecutionLeaf {
             stops: 0,

@@ -768,6 +768,7 @@ mod tests {
                 stack_stops: 0,
                 chain: None,
             }),
+            marks: Vec::new(),
         }
     }
 

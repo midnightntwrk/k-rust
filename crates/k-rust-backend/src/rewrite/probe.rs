@@ -1,5 +1,6 @@
 //! A probe: an in-process caller that observes the steps of selected rules along a run's path,
-//! and may end the request or the path there ([`ExecutionOptions::probe_rules`](super::ExecutionOptions::probe_rules)).
+//! and may end the request or the path there, or mark a point and go on
+//! ([`ExecutionOptions::probe_rules`](super::ExecutionOptions::probe_rules)).
 //!
 //! # Meaning
 //!
@@ -17,6 +18,10 @@
 //!   pending state is explored.
 //! - [`ProbeDecision::Done`]: the path ends, its leaf the observed state with the halt
 //!   [`HaltReason::ProbeDone`](super::HaltReason::ProbeDone).
+//! - [`ProbeDecision::Latch`]: the path goes on as under `Continue`, and the run records a
+//!   *mark* of the point ([`ProbeMark`], "Marks" below): the leaf a `Differs` answer would have
+//!   made there, which the probe is told of ([`Probe::latched`]) and the result lists
+//!   ([`ExecutionResult::marks`](super::ExecutionResult::marks)).
 //!
 //! Neither halt is an end of the system: each says where the probe stopped the run, never that
 //! the configuration is final. Neither is ever merged with another leaf, and only a request
@@ -27,6 +32,53 @@
 //! the successor's normalization added (a simplification budget spent before an equation that
 //! would have shown the successor undefined, a path fact). At an after point they are the
 //! observed state's own; at a before point the leaf is otherwise the state before the step.
+//! A mark carries them as that leaf does.
+//!
+//! # Marks
+//!
+//! A `Latch` answer says that the probe found at the point what a `Differs` answer would end the
+//! request at, but needs the path to go on. What a caller reads of such a point is what it would
+//! read of the leaf `Differs` makes there, so the run records exactly that leaf as the mark's
+//! ([`ProbeMark::leaf`]): built from the observed state by the code that builds the `Differs`
+//! leaf, with the successor's diagnostics at a before point, and with the halt
+//! [`HaltReason::ProbeMark`](super::HaltReason::ProbeMark) in place of `ProbeDifference`, so that
+//! nothing reads it as an end of the request or of the path. Its state is the observed state as
+//! the run normalized it; nothing normalizes a probe's leaf further. Where the run gives the
+//! `Differs` leaf diagnostics after it is built, it gives the mark the same ones, as they stand
+//! at the point:
+//! - Where a leaf's existence rests on the exploration of every path (a bound that counts the
+//!   whole run's work, `max_work` or `max_breadth`), the run adds to the leaf every path fact it
+//!   noted. The `Differs` leaf is the run's last, so it gets those noted up to the point, and so
+//!   does the mark: whether the run reached the point rests on what it explored before it, never
+//!   on what it explores after.
+//! - A terminal rule's points are asked within the expansion of the state its step leaves, and
+//!   where that expansion's halt rests on how many of the step's candidates survive, the run adds
+//!   the expansion's path facts to what it leaves. A mark made there gets them as the `Differs`
+//!   leaf would, when that expansion returns.
+//!
+//! The probe is told of each mark once ([`Probe::latched`]), isolated as at a point: at once, or,
+//! for a terminal rule's point, when the expansion that asked it returns, before the run does
+//! anything else. It is told even where a later answer of that expansion ended the request. So a
+//! request that ends without a result (a refused stop condition, a cancellation answered with an
+//! error) has told the probe of every mark it made. The `n`th `Latch` answer of a run makes the
+//! mark of index `n` ([`ProbeMark::index`]), and the probe is told of the marks in that order;
+//! the result lists them in that order too.
+//!
+//! A mark also carries the run's facts of a step as they stand at the point ([`MarkFacts`]): the
+//! run-level lists and counts of what arose at some step of some path (a stop for lack of native
+//! stack, an undecided solver answer, a value the definition leaves open read, an allowance
+//! refusal, an unsupported hook, a short-circuit reading, a passed stop). Such a fact bears only
+//! on the steps it arose at and those after, so one arising after the point bears on nothing the
+//! mark rests on. The run explores paths one after another, so the facts up to the point include
+//! those of paths explored earlier: a mark carries more than its own path's, never less. A fact
+//! of the definition, which holds or fails whatever step reveals it (a contradicted claim, and
+//! every fact the load of the definition observed), bears on every step that may have used it,
+//! earlier ones included; a mark carries no snapshot of those, and a caller reads the whole
+//! run's.
+//!
+//! A `Latch` answer changes the run as a `Continue` answer does, not at all: the mark is built
+//! beside the run from what the run already holds, and the successor is matched and merged as
+//! under `Continue`.
 //!
 //! Whether a step's successor is defined is shown by the successor's own normalization, so the
 //! points of a step are asked once that normalization shows it defined, before anything else
@@ -78,7 +130,7 @@
 //! successor's path, so a step's points are always asked after the split of its state is told.
 //!
 //! An answer of a path is that path's: `Done` ends that path only, and the run goes on with the
-//! others; `Differs` ends the request. A path the run stops exploring without a leaf of its own
+//! others; `Differs` ends the request; `Latch` marks a point of that path, which goes on. A path the run stops exploring without a leaf of its own
 //! (the work budget reached on another path, a stop that ends the run, a difference) is told
 //! nothing more: what the probe holds of it is where the run left it. Such a path's state is
 //! pending, never normalized, and was forked where its parent split, since the run expands a
@@ -122,9 +174,9 @@
 //!
 //! # Continue changes nothing
 //!
-//! A probe that always continues, and whose history is the same on every path where it follows
-//! paths ("Merging"), leaves the run as it is without the probe: the same leaves, coverage, traces
-//! and work. The probe is asked at a point of the successor's normalization
+//! A probe that always continues or latches, and whose history is the same on every path where
+//! it follows paths ("Merging"), leaves the run as it is without the probe: the same leaves,
+//! coverage, traces and work, and, for a probe that latches, the marks beside them. The probe is asked at a point of the successor's normalization
 //! the run reaches anyway and costs the run no state visit; nothing the probe does is the run's
 //! (below).
 //!
@@ -166,7 +218,8 @@
 //! earlier one again, forever. This rests on the definition's step of a state being a function of
 //! the state and on the run having decided each of those steps, not on what the run would decide
 //! on a second pass. Whether each step was decided without a diagnostic, and whether the states
-//! are real, are facts of the leaf the probe's answer makes, which the probe's caller reads.
+//! are real, are facts of the leaf the probe's answer makes, or of the mark a `Latch` answer
+//! makes ("Marks"), which the probe's caller reads.
 //!
 //! The probe's progress ([`Probe::progress`]) stands for everything its later answers rest on
 //! besides the states it observes. It is read at each compared state, after the points of the step
@@ -185,6 +238,7 @@
 //! of the earlier equal state, and the rule whose step reached the state. Its answer is read as
 //! at an after point of that rule, whose observed state is the state:
 //! - `Differs` ends the request, and `Done` the path, each with a leaf of the state.
+//! - `Latch` makes a mark of the state, and the run goes on as under `Continue`.
 //! - `Continue` lets the run go on as without the probe, which is not told of a return again.
 //!
 //! # Reading a state
@@ -201,7 +255,8 @@ use std::collections::BTreeSet;
 use k_rust_kore::kore::ast as kore;
 use rustc_hash::FxHashMap;
 
-use super::{HaltReason, StopSide};
+use super::{ExecutionLeaf, HaltReason, PassedStop, StopSide};
+use crate::path_facts::UnevaluatedHook;
 use crate::term::{Term, TermKind};
 use crate::transition::{EffectJournal, ExecutionIoState};
 
@@ -250,6 +305,9 @@ pub enum ProbeDecision {
     Differs(String),
     /// The path ends at the observed state, `probe-done`.
     Done,
+    /// The path goes on as under [`Self::Continue`], and the run records a mark of the point
+    /// with this reason ([`ProbeMark`], [module documentation](self), "Marks").
+    Latch(String),
 }
 
 /// An in-process observer of a run's path ([module documentation](self)).
@@ -333,6 +391,69 @@ pub trait Probe {
         let _ = cycle;
         ProbeDecision::Continue
     }
+
+    /// The run recorded `mark` for a [`ProbeDecision::Latch`] answer ([module
+    /// documentation](self), "Marks"): told once of each mark, in the order of the answers, at
+    /// once or, for a terminal rule's point, when the expansion that asked it returns. The result
+    /// lists the same mark ([`ExecutionResult::marks`](super::ExecutionResult::marks)); a caller
+    /// that must keep marks of a request that ends without a result keeps them here.
+    fn latched(&mut self, mark: &ProbeMark) {
+        let _ = mark;
+    }
+}
+
+/// A mark: the leaf a [`ProbeDecision::Differs`] answer would have made at a point where the
+/// probe answered [`ProbeDecision::Latch`], and the run's facts of a step as they stood there
+/// ([module documentation](self), "Marks").
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProbeMark {
+    /// The mark's position among the run's marks: the `index`th `Latch` answer made it.
+    pub index: usize,
+    /// The path of the point ([`ProbePath::ROOT`] for a probe that does not follow paths).
+    pub path: ProbePath,
+    /// The leaf a `Differs` answer would have made at the point, with the halt
+    /// [`HaltReason::ProbeMark`] naming the point's rule and side and the answer's reason.
+    pub leaf: ExecutionLeaf,
+    /// The run's facts of a step as they stood at the point.
+    pub facts: MarkFacts,
+}
+
+/// The run-level facts of a step as they stood at a mark's point ([`ProbeMark::facts`]): what
+/// the result's lists and counts held there ([module documentation](self), "Marks"). A count and
+/// a list that only grows in the order the run meets its entries is given by its length, the
+/// entries of the result's list up to it; a list that does not only grow is given whole. The
+/// facts of the definition (the contradicted claims) have no snapshot: a caller reads the whole
+/// run's ([`ExecutionResult::contradicted_claims`](super::ExecutionResult::contradicted_claims)).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct MarkFacts {
+    /// The stops for lack of native stack the run had met
+    /// ([`ExecutionResult::stack_stops`](super::ExecutionResult::stack_stops)).
+    pub stack_stops: usize,
+    /// The undecided solver answers the run's decisions had received
+    /// ([`ExecutionResult::smt_unknowns`](super::ExecutionResult::smt_unknowns)).
+    pub smt_unknowns: usize,
+    /// How many of the result's values the definition leaves open the run had read, the first
+    /// ones of
+    /// [`ExecutionResult::implementation_chosen_values`](super::ExecutionResult::implementation_chosen_values).
+    pub implementation_chosen_values: usize,
+    /// How many of the result's allowance refusals had been met, the first ones of
+    /// [`ExecutionResult::allowance_refusals`](super::ExecutionResult::allowance_refusals),
+    /// the load's included.
+    pub allowance_refusals: usize,
+    /// How many of the result's short-circuit readings had been met, the first ones of
+    /// [`ExecutionResult::short_circuit_readings`](super::ExecutionResult::short_circuit_readings),
+    /// the load's included.
+    pub short_circuit_readings: usize,
+    /// The unsupported hooks met, the load's included, as
+    /// [`ExecutionResult::unsupported_hooks`](super::ExecutionResult::unsupported_hooks) would
+    /// list them had the run ended there. Given whole: a hook later refused by the allowance
+    /// leaves the result's list for the list of refusals.
+    pub unsupported_hooks: Vec<UnevaluatedHook>,
+    /// The stop rules passed, as
+    /// [`ExecutionResult::passed_stops`](super::ExecutionResult::passed_stops) would list them
+    /// had the run ended there. Given whole: a later pass at a shallower depth moves a rule's
+    /// entry.
+    pub passed_stops: Vec<PassedStop>,
 }
 
 /// A state as a probe reads it: its depth and its configuration.

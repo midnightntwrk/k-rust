@@ -42,8 +42,8 @@ pub(crate) use predicates::{
     quantify_introduced_variables, violates_finite_constructor_domain,
 };
 pub use probe::{
-    CellHandle, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbePath, ProbeRules,
-    ProbeState,
+    CellHandle, MarkFacts, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbeMark,
+    ProbePath, ProbeRules, ProbeState,
 };
 use recover::{
     GeneralUnificationRecovery, freshen_unbound_rule_variables, recover_boolean_matches,
@@ -973,6 +973,16 @@ pub enum HaltReason {
         rule: String,
         side: StopSide,
     },
+    /// The halt of a mark (`probe`, [`ProbeDecision::Latch`], [`ProbeMark`]): an in-process probe
+    /// latched a difference at a point of `rule` on `side`, with `reason`, and the path went on.
+    /// The mark's leaf is the leaf a [`ProbeDecision::Differs`] answer would have made there,
+    /// with this halt in place of [`Self::ProbeDifference`]. It is never a leaf of the run: only
+    /// a mark has it ([`ExecutionResult::marks`]).
+    ProbeMark {
+        rule: String,
+        side: StopSide,
+        reason: String,
+    },
     DepthBound,
     BreadthBound,
     /// The request's `ExecutionOptions::max_work` was reached before this state was visited: the
@@ -1246,6 +1256,10 @@ pub struct ExecutionResult {
     /// them, `None` otherwise. A run that a stop, a bound or the work budget cut short reports
     /// the states it matched before it ended.
     pub state_matches: Option<StateMatches>,
+    /// The marks the run's probe made, one per [`ProbeDecision::Latch`] answer, in the order of
+    /// the answers (`probe`, "Marks"); empty for a run without a probe. A mark is never a leaf:
+    /// its path went on, and [`Self::leaves`] holds where it ended.
+    pub marks: Vec<ProbeMark>,
 }
 
 /// A selected stop rule the run went on past ([`ExecutionResult::passed_stops`]): at some step

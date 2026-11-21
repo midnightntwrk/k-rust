@@ -98,8 +98,8 @@ use crate::{
 };
 
 use super::probe::{
-    self, CycleWatch, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbePath,
-    ProbeState, Watched,
+    self, CycleWatch, MarkFacts, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf,
+    ProbeMark, ProbePath, ProbeState, Watched,
 };
 use super::refutation_memo::RefutationMemo;
 use super::stop_condition::{
@@ -218,7 +218,7 @@ fn execute_counted(
     definition: &BackendDefinition,
     initial: Vec<Pattern>,
     options: ExecutionOptions,
-    solver: &dyn SmtSolver,
+    solver: &crate::smt::UndecidedCounting<'_>,
     match_solver: &dyn SmtSolver,
     initial_io: Option<ExecutionIoState>,
     observation: Option<&ObservationOptions>,
@@ -249,12 +249,7 @@ fn execute_counted(
     let collect_guards = options.collect_guards.clone();
     let collect_bindings = options.collect_bindings.clone();
     let collect_committed = options.collect_committed;
-    // Whether a bound that counts the whole run's exploration can end it: then every leaf rests
-    // on the work of every path, off its own included.
-    let bounded_by_run = options.max_work.is_some() || options.max_breadth.is_some();
-    // Under state-set, the standing of every halt a leaf of the run can have.
-    let replaceable_halts =
-        (options.result_modality == ResultModality::StateSet).then(|| Standing::possible(&options));
+    let spread = SpreadFacts::of(&options);
     // The condition's refusal, which fails the run: its leaves are no result.
     let refused = std::cell::RefCell::new(None);
     // The rule windows the run took, when it collects them (`coverage::windows`).
@@ -274,6 +269,7 @@ fn execute_counted(
             reading,
             probe.map(|probe| -> &mut dyn Probe { &mut *probe }),
         );
+        execution.undecided = Some(solver);
         if execution.options.max_breadth == Some(0) {
             *windows.borrow_mut() = execution.windows.take().map(WindowCollection::finish);
             return execution.collect_at_breadth_zero();
@@ -298,21 +294,10 @@ fn execute_counted(
         result.allowance_refusals = record.allowance_refusals;
         result.unsupported_hooks = record.unsupported_hooks;
         result.short_circuit_readings = record.short_circuit_readings;
-        // `max_work` and `max_breadth` count the states of every path: whether either bound
-        // fires, and where, rests on exploration off a leaf's path, so in another model a leaf
-        // may be cut elsewhere or not at all. Every leaf of such a run carries every mark the
-        // run noted.
-        //
-        // Under state-set, the final merge lets the first leaf of a configuration it meets stand
-        // for a later one whose halt it may absorb, and the first can come from a path that
-        // exists only in another model: a leaf whose halt another class can absorb rests on
-        // every path, and carries every mark the run noted (`replaceable_in_state_set`).
-        let rests_on_every_path = |leaf: &ExecutionLeaf| {
-            bounded_by_run
-                || replaceable_halts
-                    .as_deref()
-                    .is_some_and(|possible| replaceable_in_state_set(possible, &leaf.halt_reason))
-        };
+        // A leaf that rests on every path carries every mark the run noted
+        // (`SpreadFacts::rests_on_every_path`).
+        let rests_on_every_path =
+            |leaf: &ExecutionLeaf| spread.rests_on_every_path(&leaf.halt_reason);
         if !facts.is_empty() && result.leaves.iter().any(rests_on_every_path) {
             let facts = crate::path_facts::diagnostics(
                 &facts
@@ -360,6 +345,56 @@ fn execute_counted(
 /// moved through the collection scopes around the phases (`crate::path_facts::observed_by`,
 /// `collect_with_diagnostics`, ...), and an unboxed leaf made each of them hundreds of bytes.
 type Phase<T> = Result<T, Box<ExecutionLeaf>>;
+
+/// Which leaves of a run rest on the exploration of every path, and so carry every path fact the
+/// run noted ([`Self::rests_on_every_path`]).
+struct SpreadFacts {
+    /// Whether a bound that counts the whole run's exploration can end it: then every leaf rests
+    /// on the work of every path, off its own included.
+    bounded_by_run: bool,
+    /// Under state-set, the standing of every halt a leaf of the run can have.
+    replaceable_halts: Option<Vec<Standing>>,
+}
+
+impl SpreadFacts {
+    fn of(options: &ExecutionOptions) -> Self {
+        Self {
+            bounded_by_run: options.max_work.is_some() || options.max_breadth.is_some(),
+            replaceable_halts: (options.result_modality == ResultModality::StateSet)
+                .then(|| Standing::possible(options)),
+        }
+    }
+
+    /// Whether a leaf of halt `halt` rests on every path.
+    ///
+    /// `max_work` and `max_breadth` count the states of every path: whether either bound fires,
+    /// and where, rests on exploration off a leaf's path, so in another model a leaf may be cut
+    /// elsewhere or not at all. Every leaf of such a run carries every mark the run noted.
+    ///
+    /// Under state-set, the final merge lets the first leaf of a configuration it meets stand
+    /// for a later one whose halt it may absorb, and the first can come from a path that exists
+    /// only in another model: a leaf whose halt another class can absorb rests on every path,
+    /// and carries every mark the run noted (`replaceable_in_state_set`).
+    fn rests_on_every_path(&self, halt: &HaltReason) -> bool {
+        self.bounded_by_run
+            || self
+                .replaceable_halts
+                .as_deref()
+                .is_some_and(|possible| replaceable_in_state_set(possible, halt))
+    }
+}
+
+/// A mark made within the expansion of the state a terminal rule's step leaves, held until that
+/// expansion returns (`probe`, "Marks"): the expansion may still add its path facts to it, as it
+/// would to the `Differs` leaf of the point.
+struct DeferredMark {
+    path: ProbePath,
+    leaf: ExecutionLeaf,
+    facts: MarkFacts,
+    /// The path facts the run noted up to the point, where the `Differs` leaf of the point would
+    /// rest on every path and carry them; empty otherwise.
+    spread: Vec<BackendDiagnostic>,
+}
 
 /// What enqueueing the successors of one state did to the worklist.
 enum Expansion {
@@ -438,6 +473,14 @@ struct Execution<'a> {
     /// The number of leaves before the expansion of the state being expanded: a leaf pushed
     /// since is the expansion's own, so the state has split once its step leaves another path.
     expansion_leaves: usize,
+    /// The marks the probe's `Latch` answers made, in their order (`probe`, "Marks").
+    marks: Vec<ProbeMark>,
+    /// The marks made within the expansion of the state being expanded at a terminal rule's
+    /// point, which the probe is told of when the expansion returns.
+    deferred_marks: Vec<DeferredMark>,
+    /// The run's counting solver, whose count of undecided answers a mark reads; `None` for an
+    /// execution seeded outside [`execute_counted`].
+    undecided: Option<&'a crate::smt::UndecidedCounting<'a>>,
     /// After each expansion: the merge table's size, its shallowest recorded depth, and the
     /// depth of the back of `pending`.
     #[cfg(test)]
@@ -612,6 +655,9 @@ impl<'a> Execution<'a> {
             forked: None,
             cycles,
             expansion_leaves: 0,
+            marks: Vec::new(),
+            deferred_marks: Vec::new(),
+            undecided: None,
             #[cfg(test)]
             merge_census: Vec::new(),
         }
@@ -651,6 +697,7 @@ impl<'a> Execution<'a> {
                 short_circuit_readings: Vec::new(),
                 passed_stops: passed_stops_in_order(self.passed_stops),
                 state_matches: finish_matches(self.matcher, self.chain),
+                marks: self.marks,
             },
             InitialSimplificationStatus {
                 simplified_to_bottom: false,
@@ -718,7 +765,11 @@ impl<'a> Execution<'a> {
             measure::bump(Counter::RewriteSteps);
             let mut step_timer = timeout_controller.begin_step();
             self.arrival = None;
-            match self.expand(state) {
+            let expanded = self.expand(state);
+            // A terminal rule's marks are told once the expansion that asked them returns, before
+            // anything else (`probe`, "Marks").
+            self.tell_deferred_marks();
+            match expanded {
                 Ok(mut successors) => {
                     // A merged arrival took no rewrite step: its time is not a step's time.
                     let merged = std::mem::take(&mut self.merged_arrival);
@@ -1173,6 +1224,11 @@ impl<'a> Execution<'a> {
         for leaf in &mut self.leaves[leaves_from..] {
             extend_distinct(&mut leaf.diagnostics, &facts);
         }
+        // A mark made within this expansion gets them as its point's `Differs` leaf would
+        // (`probe`, "Marks").
+        for mark in &mut self.deferred_marks {
+            extend_distinct(&mut mark.leaf.diagnostics, &facts);
+        }
         match expanded {
             Ok(mut successors) => {
                 for successor in &mut successors {
@@ -1535,7 +1591,7 @@ impl<'a> Execution<'a> {
         }
         // The step's points, now that its successor is shown defined (`probe`).
         let mut state = match state.probing.take() {
-            Some(probing) => self.probe_step(state, *probing)?,
+            Some(probing) => self.probe_step(state, *probing, false)?,
             None => state,
         };
         if state.depth >= self.options.max_depth {
@@ -1940,7 +1996,7 @@ impl<'a> Execution<'a> {
                 next.probe_path = forked;
                 self.forked = Some(forked);
             }
-            next = self.probe_step(next, *probing)?;
+            next = self.probe_step(next, *probing, true)?;
         }
         if let Some(decision) = deferred {
             return self.deferred_answer(next, rule, StopSide::After, decision);
@@ -1997,10 +2053,16 @@ impl<'a> Execution<'a> {
     /// successor's normalization added (a spent simplification budget, a path fact): what the
     /// point rests on. A before point's leaf is otherwise the state before the step. The
     /// successor is reached either way, so it is matched (`state_match`) before the path ends.
+    ///
+    /// A `Latch` answer makes a mark of the leaf a `Differs` answer would have made, and the
+    /// successor goes on as under `Continue` ([`Self::mark`]). `in_expansion` says that the
+    /// points are asked within the expansion of the state the step leaves (a terminal rule's
+    /// step), whose marks are told when that expansion returns.
     fn probe_step(
         &mut self,
         mut successor: ExecutionState,
         probing: Probing,
+        in_expansion: bool,
     ) -> Result<ExecutionState, Box<ExecutionLeaf>> {
         if !self.probing {
             return Ok(successor);
@@ -2014,7 +2076,13 @@ impl<'a> Execution<'a> {
                 before.depth,
                 &before.pattern.term,
             );
-            if let Some(halt) = self.probe_end(rule, StopSide::Before, decision) {
+            if let ProbeDecision::Latch(reason) = decision {
+                let point = ExecutionState {
+                    diagnostics: successor.diagnostics.clone(),
+                    ..before
+                };
+                self.mark(point, rule, StopSide::Before, reason, path, in_expansion);
+            } else if let Some(halt) = self.probe_end(rule, StopSide::Before, decision) {
                 self.match_reached(&mut successor);
                 let before = ExecutionState {
                     diagnostics: successor.diagnostics,
@@ -2031,12 +2099,122 @@ impl<'a> Execution<'a> {
                 successor.depth,
                 &successor.pattern.term,
             );
-            if let Some(halt) = self.probe_end(rule, StopSide::After, decision) {
+            if let ProbeDecision::Latch(reason) = decision {
+                let point = successor.clone();
+                self.mark(point, rule, StopSide::After, reason, path, in_expansion);
+            } else if let Some(halt) = self.probe_end(rule, StopSide::After, decision) {
                 self.match_reached(&mut successor);
                 return Err(Box::new(successor.leaf(halt, &self.observation_log)));
             }
         }
         Ok(successor)
+    }
+
+    /// Record a mark for a `Latch` answer at the point of `rule` on `side` of the path `path`,
+    /// whose `Differs` answer would have made the leaf of `point` (`probe`, "Marks"): that leaf,
+    /// built by [`ExecutionState::leaf`] as the `Differs` leaf is, with the halt
+    /// [`HaltReason::ProbeMark`], and the run's facts of a step as they stand now. Where the
+    /// `Differs` leaf would rest on every path, the mark carries every path fact the run noted up
+    /// to now, as the run gives them to that leaf at its end (`SpreadFacts`). The probe is told of
+    /// the mark at once, or, `in_expansion`, when the expansion returns
+    /// ([`Self::tell_deferred_marks`]).
+    ///
+    /// Nothing here is the run's: the mark is built from a state the run holds, and the facts are
+    /// read without noting any.
+    fn mark(
+        &mut self,
+        point: ExecutionState,
+        rule: String,
+        side: StopSide,
+        reason: String,
+        path: ProbePath,
+        in_expansion: bool,
+    ) {
+        let rests_on_every_path =
+            SpreadFacts::of(&self.options).rests_on_every_path(&HaltReason::ProbeDifference {
+                rule: rule.clone(),
+                side,
+                reason: reason.clone(),
+            });
+        let leaf = point.leaf(
+            HaltReason::ProbeMark { rule, side, reason },
+            &self.observation_log,
+        );
+        let noted = crate::path_facts::run_so_far();
+        let facts = self.mark_facts(&noted);
+        let spread = if rests_on_every_path && !noted.is_empty() {
+            crate::path_facts::diagnostics(
+                &noted.into_iter().collect::<crate::path_facts::FactSet>(),
+            )
+        } else {
+            Vec::new()
+        };
+        let mark = DeferredMark {
+            path,
+            leaf,
+            facts,
+            spread,
+        };
+        if in_expansion {
+            self.deferred_marks.push(mark);
+        } else {
+            self.tell_mark(mark);
+        }
+    }
+
+    /// The run's facts of a step as they stand now (`probe::MarkFacts`), given `noted`, the run's
+    /// record so far (`path_facts::run_so_far`). The lists the run builds from its record follow
+    /// the record's order, the load's first (`path_facts::RunRecord`), so a list built from
+    /// the record so far is the first entries of the result's, except the unsupported hooks,
+    /// from which a later allowance refusal of the same hook removes it. The stack stops are
+    /// those of the run's own count (`execute_asking`): a point is asked between two phases of an
+    /// expansion, where no count is open within the run's.
+    fn mark_facts(&self, noted: &[crate::path_facts::PathFact]) -> MarkFacts {
+        let record =
+            crate::path_facts::RunRecord::of(self.definition.load_record().iter().chain(noted));
+        MarkFacts {
+            stack_stops: crate::stop::stack_stops_so_far(),
+            smt_unknowns: self
+                .undecided
+                .map_or(0, crate::smt::UndecidedCounting::undecided),
+            implementation_chosen_values: noted
+                .iter()
+                .filter(|fact| fact.chosen_value().is_some())
+                .count(),
+            allowance_refusals: record.allowance_refusals.len(),
+            short_circuit_readings: record.short_circuit_readings.len(),
+            unsupported_hooks: record.unsupported_hooks,
+            passed_stops: passed_stops_in_order(self.passed_stops.clone()),
+        }
+    }
+
+    /// Give `mark` the path facts its point's `Differs` leaf would carry at the run's end, list
+    /// it, and tell the probe of it, isolated as at a point.
+    fn tell_mark(&mut self, mark: DeferredMark) {
+        let DeferredMark {
+            path,
+            mut leaf,
+            facts,
+            spread,
+        } = mark;
+        extend_distinct(&mut leaf.diagnostics, &spread);
+        let mark = ProbeMark {
+            index: self.marks.len(),
+            path,
+            leaf,
+            facts,
+        };
+        if let Some(probe) = self.probe.as_deref_mut() {
+            probe::isolated(|| probe.latched(&mark));
+        }
+        self.marks.push(mark);
+    }
+
+    /// Tell the marks made within the expansion that just returned ([`Self::mark`]).
+    fn tell_deferred_marks(&mut self) {
+        for mark in std::mem::take(&mut self.deferred_marks) {
+            self.tell_mark(mark);
+        }
     }
 
     /// Match `successor`, a step's normalized and defined successor at which a probe's answer
@@ -2119,6 +2297,11 @@ impl<'a> Execution<'a> {
                 },
             })
         });
+        if let ProbeDecision::Latch(reason) = decision {
+            let path = state.probe_path;
+            self.mark(state.clone(), rule, StopSide::After, reason, path, false);
+            return Ok(state);
+        }
         match self.probe_end(rule, StopSide::After, decision) {
             Some(halt) => Err(Box::new(state.leaf(halt, &self.observation_log))),
             None => Ok(state),
@@ -2136,7 +2319,9 @@ impl<'a> Execution<'a> {
         decision: ProbeDecision,
     ) -> Option<HaltReason> {
         let halt = match decision {
-            ProbeDecision::Continue => return None,
+            // A latch's mark is made by the caller, which reads the observed state; the path goes
+            // on.
+            ProbeDecision::Continue | ProbeDecision::Latch(_) => return None,
             ProbeDecision::Differs(reason) => {
                 self.pending.clear();
                 HaltReason::ProbeDifference { rule, side, reason }
@@ -3757,6 +3942,7 @@ impl<'a> Execution<'a> {
                 short_circuit_readings: Vec::new(),
                 passed_stops: passed_stops_in_order(self.passed_stops),
                 state_matches: finish_matches(self.matcher, self.chain),
+                marks: self.marks,
             },
             InitialSimplificationStatus {
                 simplified_to_bottom: self.initial_input_count != 0
@@ -3993,7 +4179,8 @@ enum MergeClass {
     StopUndecided,
     /// A probe's answer ended the path or the request (`ProbeDifference`, `ProbeDone`): the
     /// leaf says where the probe stopped the run, nothing about the configuration, so it is
-    /// never merged.
+    /// never merged. A mark's leaf (`ProbeMark`) is never a leaf of the run, and is of this
+    /// class as the leaf a difference would have made there is.
     ProbeAnswer,
 }
 
@@ -4029,9 +4216,9 @@ fn merge_class(halt: &HaltReason) -> MergeClass {
         }
         HaltReason::TerminalRule { .. } => MergeClass::ByArrival,
         HaltReason::StopUndecided { .. } => MergeClass::StopUndecided,
-        HaltReason::ProbeDifference { .. } | HaltReason::ProbeDone { .. } => {
-            MergeClass::ProbeAnswer
-        }
+        HaltReason::ProbeDifference { .. }
+        | HaltReason::ProbeDone { .. }
+        | HaltReason::ProbeMark { .. } => MergeClass::ProbeAnswer,
     }
 }
 
@@ -9693,6 +9880,510 @@ mod tests {
         }
 
         /// A probe that follows paths (`probe`, "Several paths"), on the same runs.
+        /// A probe's `Latch` answer (`probe`, "Marks"): the run records the leaf a `Differs`
+        /// answer would have made at the point, tells the probe of it, lists it, and goes on.
+        mod marks {
+            use super::*;
+            use crate::rewrite::{ProbeMark, StopConditionRefusal};
+
+            /// Answers `answers` (by the observed state's value, or every value for `*`, and
+            /// side), else continues; follows paths where `follows`. Keeps the points it is asked
+            /// and the marks it is told of.
+            struct Latching {
+                answers: Vec<(String, StopSide, ProbeDecision)>,
+                follows: bool,
+                asked: Vec<(String, StopSide)>,
+                latched: Vec<ProbeMark>,
+            }
+
+            impl Probe for Latching {
+                fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
+                    let value = value(point);
+                    self.asked.push((value.clone(), point.side()));
+                    self.answers
+                        .iter()
+                        .find(|(answer, side, _)| {
+                            (*answer == value || answer == "*") && *side == point.side()
+                        })
+                        .map_or(ProbeDecision::Continue, |(_, _, decision)| decision.clone())
+                }
+
+                fn ended(&mut self, _: &ProbeLeaf<'_>) {}
+
+                fn follows_paths(&self) -> bool {
+                    self.follows
+                }
+
+                fn latched(&mut self, mark: &ProbeMark) {
+                    self.latched.push(mark.clone());
+                }
+            }
+
+            /// A run from `0` under `options` with a [`Latching`] probe and `condition`.
+            fn latching(
+                definition: &BackendDefinition,
+                options: ExecutionOptions,
+                answers: &[(&str, StopSide, ProbeDecision)],
+                follows: bool,
+                condition: Option<&mut dyn StopCondition>,
+            ) -> (Result<ExecutionResult, StopConditionRefusal>, Latching) {
+                let mut probe = Latching {
+                    answers: answers
+                        .iter()
+                        .map(|(value, side, decision)| {
+                            ((*value).to_owned(), *side, decision.clone())
+                        })
+                        .collect(),
+                    follows,
+                    asked: Vec::new(),
+                    latched: Vec::new(),
+                };
+                let result = execute_with_condition(
+                    definition,
+                    vec![state(definition, "0")],
+                    options,
+                    &crate::smt::NoSolver,
+                    None,
+                    InProcess {
+                        // Reborrowed for the run alone.
+                        condition: condition
+                            .map(|condition| -> &mut dyn StopCondition { &mut *condition }),
+                        reading: None,
+                        probe: Some(&mut probe),
+                    },
+                );
+                (result, probe)
+            }
+
+            fn latch() -> ProbeDecision {
+                ProbeDecision::Latch("latched".to_owned())
+            }
+
+            fn differs() -> ProbeDecision {
+                ProbeDecision::Differs("latched".to_owned())
+            }
+
+            /// `leaf`, a mark's, with the halt the `Differs` answer of its point would give.
+            fn as_difference(leaf: &ExecutionLeaf) -> ExecutionLeaf {
+                let HaltReason::ProbeMark { rule, side, reason } = &leaf.halt_reason else {
+                    panic!(
+                        "a mark's leaf has the halt probe-mark: {:?}",
+                        leaf.halt_reason
+                    );
+                };
+                ExecutionLeaf {
+                    halt_reason: HaltReason::ProbeDifference {
+                        rule: rule.clone(),
+                        side: *side,
+                        reason: reason.clone(),
+                    },
+                    ..leaf.clone()
+                }
+            }
+
+            /// The leaf the `Differs` answer made.
+            fn difference(result: &ExecutionResult) -> &ExecutionLeaf {
+                let mut differences = result
+                    .leaves
+                    .iter()
+                    .filter(|leaf| matches!(leaf.halt_reason, HaltReason::ProbeDifference { .. }));
+                let leaf = differences.next().expect("a probe-difference leaf");
+                assert!(differences.next().is_none(), "one probe-difference leaf");
+                leaf
+            }
+
+            /// [`steps_then`] with [`super::a_probe_leaf_carries_the_diagnostics_of_its_successors_normalization`]'s
+            /// `tick-d` from `6` to `g(7)`, which a budget of one simplification spends.
+            fn budget_steps() -> BackendDefinition {
+                let simplifies = |from: &str, to: &str| {
+                    format!(
+                        r#"axiom{{R}} \implies{{R}}(
+                            \top{{R}}(),
+                            \equals{{SortS{{}}, R}}(
+                                {from}{{}}(X:SortS{{}}),
+                                \and{{SortS{{}}}}({to}{{}}(X:SortS{{}}), \top{{SortS{{}}}}())
+                            )
+                        ) [label{{}}("{from}"), simplification{{}}()]"#
+                    )
+                };
+                steps_then(
+                    false,
+                    &format!(
+                        r#"symbol g{{}}(SortS{{}}) : SortS{{}} [function{{}}(), total{{}}()]
+                        symbol g2{{}}(SortS{{}}) : SortS{{}} [function{{}}(), total{{}}()]
+                        symbol g3{{}}(SortS{{}}) : SortS{{}} [function{{}}(), total{{}}()]
+                        {g}
+                        {g2}
+                        axiom{{}} \rewrites{{SortS{{}}}}(
+                            \and{{SortS{{}}}}(\dv{{SortS{{}}}}("6"), \top{{SortS{{}}}}()),
+                            g{{}}(\dv{{SortS{{}}}}("7"))
+                        ) [label{{}}("tick-d")]"#,
+                        g = simplifies("g", "g2"),
+                        g2 = simplifies("g2", "g3"),
+                    ),
+                )
+            }
+
+            /// At a before point, an after point, and a before point whose successor's
+            /// normalization spent the simplification budget, under both modalities and with
+            /// and without a work bound: the mark is the leaf `Differs` makes there, halt aside,
+            /// its diagnostics included; the probe is told of it once, as the result lists it;
+            /// and the run is the run of a probe that continues, every point after the latch
+            /// asked, but for the mark.
+            #[test]
+            fn a_mark_is_the_leaf_a_difference_makes_there_and_the_path_goes_on() {
+                let definition = budget_steps();
+                let exhausted = BackendDiagnostic::SimplificationBudgetExhausted {
+                    limit: 1,
+                    subject: crate::simplify::BudgetSubject::Term,
+                };
+                for (value, side) in [
+                    ("2", StopSide::Before),
+                    ("4", StopSide::After),
+                    ("6", StopSide::Before),
+                ] {
+                    for result_modality in [ResultModality::PathSet, ResultModality::StateSet] {
+                        for max_work in [None, Some(1000)] {
+                            let options = ExecutionOptions {
+                                result_modality,
+                                max_work,
+                                max_simplification_iterations: 1,
+                                retain_trace: true,
+                                collect_coverage: true,
+                                ..probing(&["tick-b", "tick-d"], &["work-b"])
+                            };
+                            let context =
+                                format!("{value} {side:?} {result_modality:?} {max_work:?}");
+                            let run = |answer: ProbeDecision| {
+                                let (result, probe) = latching(
+                                    &definition,
+                                    options.clone(),
+                                    &[(value, side, answer)],
+                                    false,
+                                    None,
+                                );
+                                (result.unwrap(), probe)
+                            };
+                            let (latched, probe) = run(latch());
+                            let (continued, continuing) = run(ProbeDecision::Continue);
+                            let (differed, _) = run(differs());
+                            let [mark] = latched.marks.as_slice() else {
+                                panic!("{context}: one mark: {:?}", latched.marks);
+                            };
+                            assert_eq!(mark.index, 0, "{context}");
+                            assert_eq!(probe.latched, latched.marks, "{context}");
+                            assert_eq!(
+                                as_difference(&mark.leaf),
+                                *difference(&differed),
+                                "{context}"
+                            );
+                            assert_eq!(
+                                mark.leaf.diagnostics.contains(&exhausted),
+                                value == "6",
+                                "{context}"
+                            );
+                            assert_eq!(probe.asked, continuing.asked, "{context}");
+                            assert_eq!(
+                                ExecutionResult {
+                                    marks: Vec::new(),
+                                    ..latched.clone()
+                                },
+                                continued,
+                                "{context}"
+                            );
+                            assert!(continued.marks.is_empty(), "{context}");
+                        }
+                    }
+                }
+            }
+
+            /// A probe that latches at every point leaves the run as one that continues, but
+            /// for one mark per point, under every strategy, branch mode, modality and stop rule,
+            /// with coverage, traces and state matching on.
+            #[test]
+            fn a_latching_probe_leaves_the_run_as_continue_does() {
+                let all = [
+                    "tick-a", "tick-b", "tick-c", "tick-x", "work-a", "work-b", "work-c", "work-x",
+                ];
+                let stops: [(&[&str], &[&str], u64); 4] = [
+                    (&[], &[], 1),
+                    (&["tick-b"], &[], 1),
+                    (&[], &["tick-b"], 1),
+                    (&["tick-a", "tick-b", "tick-c"], &[], 2),
+                ];
+                for choice in [false, true] {
+                    let definition = steps(choice);
+                    for follows in [false, true] {
+                        for mode in [ExecutionMode::All, ExecutionMode::Any] {
+                            for branch_mode in [
+                                ExecutionBranchMode::ExploreAll,
+                                ExecutionBranchMode::StopAtBranch,
+                            ] {
+                                for result_modality in
+                                    [ResultModality::StateSet, ResultModality::PathSet]
+                                {
+                                    for (cut, terminal, count) in stops {
+                                        let options = ExecutionOptions {
+                                            mode,
+                                            branch_mode,
+                                            result_modality,
+                                            cut_point_rules: names(cut),
+                                            terminal_rules: names(terminal),
+                                            stop_count: NonZeroU64::new(count).unwrap(),
+                                            retain_trace: true,
+                                            collect_coverage: true,
+                                            collect_counts: true,
+                                            collect_committed: true,
+                                            match_states: Some(StateMatchOptions {
+                                                target: state(&definition, "3"),
+                                                proof_agreement: false,
+                                                chain: None,
+                                            }),
+                                            ..probing(&all, &all)
+                                        };
+                                        let context = format!(
+                                            "choice={choice} follows={follows} {mode:?} \
+                                             {branch_mode:?} {result_modality:?} cut={cut:?} \
+                                             terminal={terminal:?} count={count}"
+                                        );
+                                        let every = [
+                                            ("*", StopSide::Before, latch()),
+                                            ("*", StopSide::After, latch()),
+                                        ];
+                                        let (latched, probe) = latching(
+                                            &definition,
+                                            options.clone(),
+                                            &every,
+                                            follows,
+                                            None,
+                                        );
+                                        let latched = latched.unwrap();
+                                        let (continued, continuing) =
+                                            latching(&definition, options, &[], follows, None);
+                                        assert_eq!(
+                                            ExecutionResult {
+                                                marks: Vec::new(),
+                                                ..latched.clone()
+                                            },
+                                            continued.unwrap(),
+                                            "{context}"
+                                        );
+                                        assert_eq!(probe.asked, continuing.asked, "{context}");
+                                        assert_eq!(
+                                            latched.marks.len(),
+                                            probe.asked.len(),
+                                            "{context}"
+                                        );
+                                        assert_eq!(probe.latched, latched.marks, "{context}");
+                                        assert!(
+                                            latched
+                                                .marks
+                                                .iter()
+                                                .enumerate()
+                                                .all(|(index, mark)| mark.index == index),
+                                            "{context}"
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            /// A terminal rule's points are asked within the expansion of the state its step
+            /// leaves, so its marks are told when that expansion returns; each is the leaf
+            /// `Differs` makes there, and the path still ends at the terminal rule.
+            #[test]
+            fn a_mark_at_a_terminal_rules_point_is_the_leaf_a_difference_makes_there() {
+                let definition = steps(false);
+                for (value, side) in [("2", StopSide::Before), ("3", StopSide::After)] {
+                    for follows in [false, true] {
+                        for max_work in [None, Some(1000)] {
+                            let options = ExecutionOptions {
+                                terminal_rules: names(&["tick-b"]),
+                                max_work,
+                                ..probing(&["tick-b"], &["tick-b"])
+                            };
+                            let context = format!("{value} {side:?} {follows} {max_work:?}");
+                            let run = |answer: ProbeDecision| {
+                                let (result, probe) = latching(
+                                    &definition,
+                                    options.clone(),
+                                    &[(value, side, answer)],
+                                    follows,
+                                    None,
+                                );
+                                (result.unwrap(), probe)
+                            };
+                            let (latched, probe) = run(latch());
+                            let (continued, _) = run(ProbeDecision::Continue);
+                            let (differed, _) = run(differs());
+                            let [mark] = latched.marks.as_slice() else {
+                                panic!("{context}: one mark: {:?}", latched.marks);
+                            };
+                            assert_eq!(probe.latched, latched.marks, "{context}");
+                            assert_eq!(
+                                as_difference(&mark.leaf),
+                                *difference(&differed),
+                                "{context}"
+                            );
+                            assert_eq!(ends(&latched), [("3".into(), 3, "terminal")], "{context}");
+                            assert_eq!(latched.leaves, continued.leaves, "{context}");
+                        }
+                    }
+                }
+            }
+
+            /// `1` and `4` each also step to an application of a `total` function whose own
+            /// equation reduces it to `\bottom`, a contradicted claim the run notes where that
+            /// successor's normalization finds it, first, and the successor vanishes beside the
+            /// defined one; `3` passes the cut-point rule `tick-x` beside `work-b`. Under a work bound,
+            /// where the leaf a `Differs` answer makes carries every path fact the run noted, a
+            /// mark carries those noted up to its point and no other, and its facts are the run's
+            /// as they stood there: the passed stop at `3` is in the facts of a point after `3`'s
+            /// step and not in those of a point before it.
+            #[test]
+            fn a_mark_carries_the_runs_facts_up_to_its_point() {
+                let dead = |name: &str, from: &str, label: &str| {
+                    format!(
+                        r#"symbol {name}{{}}(SortS{{}}) : SortS{{}} [function{{}}(), total{{}}()]
+                        axiom{{R}} \implies{{R}}(
+                            \top{{R}}(),
+                            \equals{{SortS{{}}, R}}(
+                                {name}{{}}(X:SortS{{}}),
+                                \and{{SortS{{}}}}(\dv{{SortS{{}}}}("dead"), \bottom{{SortS{{}}}}())
+                            )
+                        ) [label{{}}("{name}"), simplification{{}}()]
+                        axiom{{}} \rewrites{{SortS{{}}}}(
+                            \and{{SortS{{}}}}(\dv{{SortS{{}}}}("{from}"), \top{{SortS{{}}}}()),
+                            {name}{{}}(\dv{{SortS{{}}}}("9"))
+                        ) [label{{}}("{label}")]"#
+                    )
+                };
+                let step = |from: &str, to: &str, label: &str| {
+                    format!(
+                        r#"axiom{{}} \rewrites{{SortS{{}}}}(
+                            \and{{SortS{{}}}}(\dv{{SortS{{}}}}("{from}"), \top{{SortS{{}}}}()),
+                            \dv{{SortS{{}}}}("{to}")
+                        ) [label{{}}("{label}")]"#
+                    )
+                };
+                // [`steps`] with a choice, each vanishing step before its state's other one, so
+                // that its successor is expanded first.
+                let definition = definition(
+                    &[
+                        step("0", "1", "tick-a"),
+                        dead("deada", "1", "vanish-a"),
+                        step("1", "2", "work-a"),
+                        step("2", "3", "tick-b"),
+                        step("3", "4", "work-b"),
+                        step("3", "4x", "tick-x"),
+                        step("4x", "5", "work-x"),
+                        dead("deadc", "4", "vanish-c"),
+                        step("4", "5", "tick-c"),
+                        step("5", "6", "work-c"),
+                    ]
+                    .join("\n"),
+                );
+                let options = |max_work| ExecutionOptions {
+                    result_modality: ResultModality::PathSet,
+                    cut_point_rules: names(&["tick-x"]),
+                    max_work,
+                    ..probing(&["tick-b", "tick-c"], &["work-b"])
+                };
+                let claims = |diagnostics: &[BackendDiagnostic]| {
+                    diagnostics
+                        .iter()
+                        .filter(|diagnostic| {
+                            matches!(diagnostic, BackendDiagnostic::ContradictedClaim(_))
+                        })
+                        .count()
+                };
+                for (value, side, passed, noted) in [
+                    ("2", StopSide::Before, false, 1),
+                    ("4", StopSide::After, true, 1),
+                    ("4", StopSide::Before, true, 2),
+                ] {
+                    for max_work in [Some(1000), None] {
+                        let context = format!("{value} {side:?} {max_work:?}");
+                        let run = |answer: ProbeDecision| {
+                            latching(
+                                &definition,
+                                options(max_work),
+                                &[(value, side, answer)],
+                                true,
+                                None,
+                            )
+                            .0
+                            .unwrap()
+                        };
+                        let latched = run(latch());
+                        let differed = run(differs());
+                        let [mark] = latched.marks.as_slice() else {
+                            panic!("{context}: one mark: {:?}", latched.marks);
+                        };
+                        let leaf = difference(&differed);
+                        assert_eq!(as_difference(&mark.leaf), *leaf, "{context}");
+                        // The run noted both claims; under the bound the mark has those noted up to its
+                        // point, as the difference's leaf has, and without it neither has any: `0`'s
+                        // path rests on no other.
+                        assert_eq!(latched.contradicted_claims.len(), 2, "{context}");
+                        assert_eq!(differed.contradicted_claims.len(), noted, "{context}");
+                        assert_eq!(
+                            claims(&mark.leaf.diagnostics),
+                            if max_work.is_some() { noted } else { 0 },
+                            "{context}"
+                        );
+                        assert_eq!(
+                            mark.facts.passed_stops,
+                            if passed {
+                                latched.passed_stops.clone()
+                            } else {
+                                Vec::new()
+                            },
+                            "{context}"
+                        );
+                        assert_eq!(latched.passed_stops.len(), 1, "{context}");
+                        assert_eq!(mark.facts.passed_stops, differed.passed_stops, "{context}");
+                    }
+                }
+            }
+
+            /// A request whose stop condition refuses after a latch fails with no result, and
+            /// the probe was told of the mark, the one a run whose condition fails there lists.
+            #[test]
+            fn a_mark_the_probe_was_told_of_outlives_a_later_failure_of_the_request() {
+                let definition = steps(false);
+                let options = || ExecutionOptions {
+                    cut_point_rules: names(&["tick-c"]),
+                    ..probing(&["tick-b"], &[])
+                };
+                // The only arrival is before `tick-c`'s step from `4`, after the latch at `2`.
+                let mut refusing =
+                    |_: &StopArrival<'_>| StopDecision::Refused("no value".to_owned());
+                let (refused, probe) = latching(
+                    &definition,
+                    options(),
+                    &[("2", StopSide::Before, latch())],
+                    false,
+                    Some(&mut refusing),
+                );
+                assert!(refused.is_err());
+                let mut failing = |_: &StopArrival<'_>| StopDecision::Fails;
+                let (completed, _) = latching(
+                    &definition,
+                    options(),
+                    &[("2", StopSide::Before, latch())],
+                    false,
+                    Some(&mut failing),
+                );
+                let completed = completed.unwrap();
+                assert_eq!(completed.marks.len(), 1);
+                assert_eq!(probe.latched, completed.marks);
+            }
+        }
+
         mod paths {
             use std::collections::BTreeMap;
             use std::hash::{Hash, Hasher};

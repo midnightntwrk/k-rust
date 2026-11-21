@@ -1164,6 +1164,20 @@ pub fn with_operation_record<T>(action: impl FnOnce() -> T) -> (T, OperationReco
     (value, record)
 }
 
+/// The stops for lack of native stack the innermost open [`OperationRecord`] of this thread
+/// counted so far, 0 where none is open: read inside [`counting_stack_stops`] where no record is
+/// open within it, the stops it has counted up to now. A record open within it adds its count
+/// only when it closes, so a reader inside one sees that one's.
+pub(crate) fn stack_stops_so_far() -> usize {
+    REGISTRY.with(|registry| {
+        registry
+            .borrow()
+            .record
+            .as_ref()
+            .map_or(0, |record| record.get().stack_stops)
+    })
+}
+
 /// Runs `action` and counts the stops for lack of native stack ([`StopCause::StackExhausted`])
 /// minted on this thread while it runs ([`OperationRecord::stack_stops`]); see
 /// [`with_operation_record`], whose record it opens.

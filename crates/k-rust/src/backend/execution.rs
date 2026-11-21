@@ -1859,6 +1859,7 @@ fn run_backend_in_execution(
             | HaltReason::StopUndecided { .. }
             | HaltReason::ProbeDifference { .. }
             | HaltReason::ProbeDone { .. }
+            | HaltReason::ProbeMark { .. }
             | HaltReason::DepthBound
             | HaltReason::BreadthBound
             | HaltReason::WorkBound => false,
@@ -2014,6 +2015,7 @@ fn run_backend_in_execution(
                 | HaltReason::StopUndecided { .. }
                 | HaltReason::ProbeDifference { .. }
                 | HaltReason::ProbeDone { .. }
+                | HaltReason::ProbeMark { .. }
                 | HaltReason::DepthBound
                 | HaltReason::BreadthBound
                 | HaltReason::WorkBound

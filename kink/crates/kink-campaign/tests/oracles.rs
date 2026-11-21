@@ -1384,7 +1384,7 @@ fn runner_mapping_is_exhaustive() {
     };
     let infrastructure = Err(ExecutionFailureKind::Infrastructure);
     #[rustfmt::skip]
-    let halts: [(HaltClass, Result<OracleSide, ExecutionFailureKind>); 18] = [
+    let halts: [(HaltClass, Result<OracleSide, ExecutionFailureKind>); 19] = [
         (H::Stuck, Ok(value(std::slice::from_ref(&done)))),
         // kink27 R1-UNDEF: an undefined step is a complete terminal but no end; its whole term is
         // the empty set. Before: its pre-step configuration.
@@ -1418,6 +1418,8 @@ fn runner_mapping_is_exhaustive() {
         // an observation probe reads them below).
         (H::ProbeDifference, infrastructure.clone()),
         (H::ProbeDone, infrastructure.clone()),
+        // A mark's halt is never a leaf's, with a probe or without: a contract violation.
+        (H::ProbeMark, infrastructure.clone()),
     ];
     assert_eq!(
         halts.iter().map(|(halt, _)| *halt).collect::<Vec<_>>(),

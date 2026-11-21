@@ -233,9 +233,9 @@ pub use k_rust_backend::definition::{
 pub use k_rust_backend::externalize::HeldState;
 pub use k_rust_backend::nesting::SegmentRefused;
 pub use k_rust_backend::rewrite::{
-    CellHandle, InProcess, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbePath,
-    ProbeRules, ProbeState, StopArrival, StopCondition, StopConditionRefusal, StopDecision,
-    StopSide, SuccessorCandidate, SuccessorReading,
+    CellHandle, InProcess, MarkFacts, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf,
+    ProbeMark, ProbePath, ProbeRules, ProbeState, StopArrival, StopCondition, StopConditionRefusal,
+    StopDecision, StopSide, SuccessorCandidate, SuccessorReading,
 };
 pub use k_rust_backend::stop::{
     CancellationToken, PreludeFailure, StackLimit, StopCause, StopScope,
@@ -1084,6 +1084,8 @@ pub type KoreExecutionResult = ExecutionResult<KorePattern>;
 pub type HeldExecutionResult = ExecutionResult<KorePattern, LeafState>;
 /// A leaf of a [`HeldExecutionResult`].
 pub type HeldExecutionLeaf = ExecutionLeaf<KorePattern, LeafState>;
+/// A mark of a [`HeldExecutionResult`] ([`ExecutionMark::held`]).
+pub type HeldExecutionMark = ExecutionMark<KorePattern, LeafState>;
 
 /// The state of a leaf of [`Backend::execute_kore_held`]: the state as the backend has it,
 /// which answers what its pattern holds without building it ([`HeldState`]), or the pattern,
@@ -1156,6 +1158,8 @@ impl<K, S> ExecutionLeaf<K, S> {
 }
 /// A leaf of a [`KoreExecutionResult`].
 pub type KoreExecutionLeaf = ExecutionLeaf<KorePattern>;
+/// A mark of a [`KoreExecutionResult`] ([`ExecutionMark::of`]).
+pub type KoreExecutionMark = ExecutionMark<KorePattern>;
 /// A search response whose KORE is held as patterns ([`Backend::search_kore`]).
 pub type KoreSearchResponse = SearchResponse<KorePattern>;
 /// A path search response whose KORE is held as patterns ([`Backend::search_paths_kore`]).
@@ -1294,6 +1298,55 @@ pub struct ExecutionResult<K, S = K> {
     /// matches").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state_matches: Option<StateMatchesOutput<K>>,
+    /// The marks the request's in-process probe made, one per [`ProbeDecision::Latch`] answer, in
+    /// the order of the answers ([`Backend::execute_kore_with_probe`],
+    /// `k_rust_backend::rewrite::ExecutionResult::marks`); absent when empty, and always empty
+    /// without a probe, which no wire request carries. A mark is never a leaf: its path went on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<ExecutionMark<K, S>>,
+}
+
+/// A mark of an in-process probe ([`ExecutionResult::marks`], [`ExecutionMark::of`]): the leaf a
+/// `Differs` answer would have made at a point where the probe answered
+/// [`ProbeDecision::Latch`], converted as a leaf of the result is, with the halt
+/// [`HaltReasonOutput::ProbeMark`], and the run's facts of a step as they stood there
+/// (docs/compatibility.md, "Probes (in-process)").
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[serde(bound(deserialize = "K: Deserialize<'de>, S: Deserialize<'de>"))]
+pub struct ExecutionMark<K = Value, S = K> {
+    /// The mark's position among the run's marks: the `index`th `Latch` answer made it.
+    pub index: usize,
+    pub leaf: ExecutionLeaf<K, S>,
+    pub facts: MarkFactsOutput,
+}
+
+/// The run-level facts of a step as they stood at a mark's point
+/// (`k_rust_backend::rewrite::MarkFacts`): a count, or the length of a result list that only
+/// grows (its first entries), or a whole list where the list does not only grow. The facts of
+/// the definition (the contradicted claims) have no snapshot: a reader takes the whole result's.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct MarkFactsOutput {
+    /// The stops for lack of native stack met so far ([`ExecutionResult::stack_stops`]).
+    pub stack_stops: usize,
+    /// The undecided solver answers received so far ([`ExecutionResult::smt_unknowns`]).
+    pub smt_unknowns: usize,
+    /// How many of [`ExecutionResult::implementation_chosen_values`] had been read: its first
+    /// ones.
+    pub implementation_chosen_values: usize,
+    /// How many of [`ExecutionResult::allowance_refusals`] had been met: its first ones.
+    pub allowance_refusals: usize,
+    /// How many of [`ExecutionResult::short_circuit_readings`] had been met: its first ones.
+    pub short_circuit_readings: usize,
+    /// The unsupported hooks met so far, as [`ExecutionResult::unsupported_hooks`] would list
+    /// them had the run ended there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsupported_hooks: Vec<UnevaluatedHookOutput>,
+    /// The stop rules passed so far, as [`ExecutionResult::passed_stops`] would list them had
+    /// the run ended there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passed_stops: Vec<PassedStopOutput>,
 }
 
 /// A selected stop rule the run went on past ([`ExecutionResult::passed_stops`]): at some step
@@ -2511,6 +2564,11 @@ pub enum HaltReasonOutput {
     /// state. It is no end of the run; only a request with a probe has it, and under
     /// `state-set` it is never merged.
     ProbeDone,
+    /// The halt of a mark ([`ExecutionMark`], [`ExecutionResult::marks`]): an in-process probe
+    /// latched a difference at a point ([`ProbeDecision::Latch`]) and the path went on. The
+    /// mark's leaf is the leaf a `probe-difference` would have made there, with this halt. It is
+    /// never a leaf's halt: only a mark has it.
+    ProbeMark,
     DepthBound,
     BreadthBound,
     /// The request's `max_work` was reached before this state was visited. The leaf's state is
@@ -2534,7 +2592,7 @@ pub enum HaltReasonOutput {
 }
 
 impl HaltReasonOutput {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Cancelled,
         Self::Stuck,
         Self::Trivial,
@@ -2545,6 +2603,7 @@ impl HaltReasonOutput {
         Self::StopUndecided,
         Self::ProbeDifference,
         Self::ProbeDone,
+        Self::ProbeMark,
         Self::DepthBound,
         Self::BreadthBound,
         Self::WorkBound,
@@ -3289,8 +3348,11 @@ impl Backend {
     /// successor is defined, of the state before the step for a before point and of the
     /// normalized successor for an after point (docs/compatibility.md, "Probes (in-process)").
     /// Its `Differs` answer ends the request with a `probe-difference` leaf, its `Done` answer
-    /// the path with a `probe-done` leaf. It is told once where the path splits and asked
-    /// nothing after, or else where the path ends. Without a probe the rules change nothing.
+    /// the path with a `probe-done` leaf, and its `Latch` answer lets the path go on and makes a
+    /// mark, the leaf `Differs` would have made there with the halt `probe-mark`, which the probe
+    /// is told of (`Probe::latched`, [`ExecutionMark::of`]) and the result lists
+    /// ([`ExecutionResult::marks`]). It is told once where the path splits and asked nothing
+    /// after, or else where the path ends. Without a probe the rules change nothing.
     ///
     /// In-process only: the probe is a callback, which no wire request carries. It is asked
     /// isolated from the run and off its clock, and a probe that always continues leaves the
@@ -4633,6 +4695,7 @@ fn halt_reason(
         HaltReason::StopUndecided { .. } => (HaltReasonOutput::StopUndecided, detail()),
         HaltReason::ProbeDifference { .. } => (HaltReasonOutput::ProbeDifference, detail()),
         HaltReason::ProbeDone { .. } => (HaltReasonOutput::ProbeDone, detail()),
+        HaltReason::ProbeMark { .. } => (HaltReasonOutput::ProbeMark, detail()),
         HaltReason::DepthBound => (HaltReasonOutput::DepthBound, None),
         HaltReason::BreadthBound => (HaltReasonOutput::BreadthBound, None),
         HaltReason::WorkBound => (HaltReasonOutput::WorkBound, None),
@@ -6945,6 +7008,110 @@ mod tests {
         assert!(probe.ended.is_empty());
         let (done, _) = run("a{}()", ProbeDecision::Done);
         assert_eq!(leaf(&done), ("probe-done".into(), 0, "a{}()".into()));
+    }
+
+    /// A probe's latch reaches the facade: the result lists the mark, the leaf a
+    /// `probe-difference` would have made at the point with the reason `probe-mark`, beside the
+    /// leaves of a probe that continues. Where a stop condition refuses after the latch, the
+    /// request fails, and the mark the probe converted when it was told of it is the one a
+    /// request whose condition fails there lists. On `a -> b -> c -> d`, `ab` a before point.
+    #[test]
+    fn a_probes_marks_reach_the_facade() {
+        struct Latching {
+            at: &'static str,
+            counted: bool,
+            asked: bool,
+            marks: Vec<KoreExecutionMark>,
+        }
+        impl Probe for Latching {
+            fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
+                if text(point.configuration()) == self.at {
+                    ProbeDecision::Latch("a".to_owned())
+                } else {
+                    ProbeDecision::Continue
+                }
+            }
+
+            fn ended(&mut self, _: &ProbeLeaf<'_>) {}
+
+            fn latched(&mut self, mark: &ProbeMark) {
+                self.marks
+                    .push(ExecutionMark::of(mark, self.counted, self.asked).unwrap());
+            }
+        }
+        let mut backend = Backend::new(CHAIN, "MAIN", BackendOptions::DEFAULT).unwrap();
+        let rules = || ProbeRules {
+            before: ["ab".to_owned()].into(),
+            after: BTreeSet::new(),
+        };
+        let probe = |counted, asked| Latching {
+            at: "a{}()",
+            counted,
+            asked,
+            marks: Vec::new(),
+        };
+        let mut latching = probe(false, false);
+        let latched = backend
+            .execute_kore_with_probe(
+                ExecuteRequest::new(kore("a{}()")),
+                rules(),
+                InProcess {
+                    probe: Some(&mut latching),
+                    ..InProcess::default()
+                },
+            )
+            .unwrap();
+        let mut latched = serde_json::to_value(latched).unwrap();
+        let [mark] = latched["marks"].as_array().unwrap().as_slice() else {
+            panic!("expected one mark: {latched}");
+        };
+        assert_eq!(mark["index"], 0);
+        assert_eq!(mark["leaf"]["reason"], "probe-mark");
+        assert_eq!(mark["leaf"]["depth"], 0);
+        assert_eq!(
+            text(kore_codec::from_value(&mark["leaf"]["state"]).unwrap()),
+            "a{}()"
+        );
+        assert_eq!(latching.marks.len(), 1);
+        assert_eq!(serde_json::to_value(&latching.marks[0]).unwrap(), *mark);
+        latched.as_object_mut().unwrap().remove("marks");
+        let plain = Backend::new(CHAIN, "MAIN", BackendOptions::DEFAULT)
+            .unwrap()
+            .execute_kore(ExecuteRequest::new(kore("a{}()")))
+            .unwrap();
+        assert_eq!(latched, serde_json::to_value(plain).unwrap());
+        // The only arrival at a stop is before `cd`, after the latch.
+        let mut run = |refuse: bool| {
+            let mut latching = probe(true, true);
+            let mut condition = |_: &StopArrival<'_>| {
+                if refuse {
+                    StopDecision::Refused("no value".to_owned())
+                } else {
+                    StopDecision::Fails
+                }
+            };
+            let result = backend.execute_kore_with_probe(
+                ExecuteRequest {
+                    cut_point_rules: vec!["cd".to_owned()],
+                    ..ExecuteRequest::new(kore("a{}()"))
+                },
+                rules(),
+                InProcess {
+                    condition: Some(&mut condition),
+                    probe: Some(&mut latching),
+                    ..InProcess::default()
+                },
+            );
+            (result, latching.marks)
+        };
+        let (refused, kept) = run(true);
+        assert_eq!(
+            refused.unwrap_err().kind(),
+            Some(BackendErrorKind::StopConditionRefused)
+        );
+        let (completed, _) = run(false);
+        let completed = serde_json::to_value(completed.unwrap()).unwrap();
+        assert_eq!(serde_json::to_value(&kept).unwrap(), completed["marks"]);
     }
 
     /// A chain of three steps, `a -> b -> c -> d`, labelled `ab`, `bc` and `cd`.

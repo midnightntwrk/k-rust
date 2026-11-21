@@ -72,9 +72,9 @@ use k_rust::backend::{
 };
 pub use k_rust::backend::{
     BinderSelection, BindingCollection, BindingsOutput, CellHandle, ChainPartOutput, ChainRequest,
-    ChainStepRequest, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbePath,
-    ProbeRules, ProbeState, StateMatchRequest, StopArrival, StopCondition, StopDecision, StopSide,
-    UndecidedMatchReasonOutput, UnlessRequest,
+    ChainStepRequest, Probe, ProbeArrival, ProbeCycle, ProbeDecision, ProbeLeaf, ProbeMark,
+    ProbePath, ProbeRules, ProbeState, StateMatchRequest, StopArrival, StopCondition, StopDecision,
+    StopSide, UndecidedMatchReasonOutput, UnlessRequest,
 };
 use k_rust::kore::ast::Pattern;
 use k_rust_backend::stop::{CancellationToken, StopCause};
@@ -129,10 +129,15 @@ pub enum HaltClass {
     /// recorded as [`Self::ProbeDifference`] is. It is the probe's own end of the path, no end
     /// of the system, and never completes a run.
     ProbeDone,
+    /// k-rust's `probe-mark` halt: the halt of a mark an in-process probe's latch made (k-rust
+    /// `ProbeDecision::Latch`, `ExecutionResult::marks`), the leaf a `probe-difference` would
+    /// have made at the point while the path went on. It is never a leaf's halt, so the adapter
+    /// admits no leaf with it.
+    ProbeMark,
 }
 
 impl HaltClass {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Stuck,
         Self::Trivial,
         Self::Vacuous,
@@ -151,6 +156,7 @@ impl HaltClass {
         Self::StopUndecided,
         Self::ProbeDifference,
         Self::ProbeDone,
+        Self::ProbeMark,
     ];
 
     /// Whether the adapter's request can yield this halt under `budget`, for a request without
@@ -193,7 +199,8 @@ impl HaltClass {
             | Self::Cancelled
             | Self::StopUndecided
             | Self::ProbeDifference
-            | Self::ProbeDone => false,
+            | Self::ProbeDone
+            | Self::ProbeMark => false,
         }
     }
 
@@ -226,6 +233,7 @@ impl HaltClass {
             HaltReasonOutput::StopUndecided => Self::StopUndecided,
             HaltReasonOutput::ProbeDifference => Self::ProbeDifference,
             HaltReasonOutput::ProbeDone => Self::ProbeDone,
+            HaltReasonOutput::ProbeMark => Self::ProbeMark,
         }
     }
 }
@@ -817,8 +825,9 @@ struct Recording<'p> {
 impl Probe for Recording<'_> {
     fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
         let decision = self.probe.observe(point);
+        // A latch ends nothing: the run tells the probe of its mark (`Probe::latched`).
         let ended = match &decision {
-            ProbeDecision::Continue => None,
+            ProbeDecision::Continue | ProbeDecision::Latch(_) => None,
             ProbeDecision::Differs(reason) => Some((HaltClass::ProbeDifference, Some(reason))),
             ProbeDecision::Done => Some((HaltClass::ProbeDone, None)),
         };
@@ -847,8 +856,9 @@ impl Probe for Recording<'_> {
 
     fn cycled(&mut self, cycle: &ProbeCycle<'_>) -> ProbeDecision {
         let decision = self.probe.cycled(cycle);
+        // A latch ends nothing: the run tells the probe of its mark (`Probe::latched`).
         let ended = match &decision {
-            ProbeDecision::Continue => None,
+            ProbeDecision::Continue | ProbeDecision::Latch(_) => None,
             ProbeDecision::Differs(reason) => Some((HaltClass::ProbeDifference, Some(reason))),
             ProbeDecision::Done => Some((HaltClass::ProbeDone, None)),
         };
@@ -893,6 +903,10 @@ impl Probe for Recording<'_> {
 
     fn history(&self, path: ProbePath) -> [u8; 32] {
         self.probe.history(path)
+    }
+
+    fn latched(&mut self, mark: &ProbeMark) {
+        self.probe.latched(mark);
     }
 }
 
@@ -2873,6 +2887,8 @@ fn settle(
                 short_circuit_readings: Vec::new(),
                 passed_stops: Vec::new(),
                 state_matches: None,
+                // The marks a probe was told of are its own (k-rust `Probe::latched`).
+                marks: Vec::new(),
             },
             true,
         )),
@@ -3734,6 +3750,7 @@ mod tests {
             short_circuit_readings: Vec::new(),
             passed_stops,
             state_matches: None,
+            marks: Vec::new(),
         };
         let budget = ExecutionBudget {
             time: Duration::from_secs(1),
@@ -4171,6 +4188,7 @@ mod tests {
             short_circuit_readings: Vec::new(),
             passed_stops: Vec::new(),
             state_matches: None,
+            marks: Vec::new(),
         };
         let one = NonZeroUsize::new(1).expect("nonzero");
         for (max_depth, max_breadth) in [

@@ -489,7 +489,8 @@ impl Halt {
             | HaltReasonOutput::WorkBound
             | HaltReasonOutput::PollBound
             | HaltReasonOutput::ProbeDifference
-            | HaltReasonOutput::ProbeDone => Self::Interrupted,
+            | HaltReasonOutput::ProbeDone
+            | HaltReasonOutput::ProbeMark => Self::Interrupted,
         }
     }
 

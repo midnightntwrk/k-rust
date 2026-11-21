@@ -574,7 +574,7 @@ export interface ExecutionLeaf {
    * state is as it stood when the bound stopped it, not a result, and the pending states were
    * not explored.
    * Under strategy 'all' without stops, bounds or diagnostics, the leaves' constraints cover the initial state.
-   * 'stop-undecided', 'probe-difference' and 'probe-done' come only from an in-process execution with a stop condition or a probe, which these bindings do not offer.
+   * 'stop-undecided', 'probe-difference' and 'probe-done' come only from an in-process execution with a stop condition or a probe, which these bindings do not offer; 'probe-mark' is the halt of an in-process probe's mark, never of a leaf.
    */
   reason:
     | 'cancelled'
@@ -587,6 +587,7 @@ export interface ExecutionLeaf {
     | 'stop-undecided'
     | 'probe-difference'
     | 'probe-done'
+    | 'probe-mark'
     | 'depth-bound'
     | 'breadth-bound'
     | 'work-bound'

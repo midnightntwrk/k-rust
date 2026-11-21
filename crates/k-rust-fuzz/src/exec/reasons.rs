@@ -630,7 +630,8 @@ impl UnjudgedReason {
             | H::CutPoint
             | H::StopUndecided
             | H::ProbeDifference
-            | H::ProbeDone => Self::HaltUnexpected,
+            | H::ProbeDone
+            | H::ProbeMark => Self::HaltUnexpected,
             H::Stuck | H::Trivial => return None,
         })
     }
@@ -921,6 +922,7 @@ pub fn halt_cause<K: Serialize>(
         | HaltReasonOutput::StopUndecided
         | HaltReasonOutput::ProbeDifference
         | HaltReasonOutput::ProbeDone
+        | HaltReasonOutput::ProbeMark
         | HaltReasonOutput::DepthBound
         | HaltReasonOutput::BreadthBound
         | HaltReasonOutput::WorkBound
