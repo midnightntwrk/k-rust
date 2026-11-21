@@ -320,6 +320,9 @@ pub struct ChannelReading {
     pub of_sets: bool,
     /// The mark the first difference was latched at, where it was.
     pub mark: Option<usize>,
+    /// Whether the probe found a difference on the channel at all (kink-campaign
+    /// `ChannelOutcome::difference`), decided or not (R2-1 step 4c).
+    pub differs: bool,
     /// Whether the channel's agreement rests on the baseline's horizon.
     pub horizon: bool,
     /// On `Unknown`, why, where the slot says.
@@ -348,6 +351,7 @@ impl Request {
                         at_end: position.is_some_and(|position| position.at_end),
                         of_sets: position.is_some_and(|position| position.outside.is_some()),
                         mark: channel.difference.and_then(|difference| difference.mark),
+                        differs: channel.difference.is_some(),
                         horizon: !channel.verdict.horizon.is_empty(),
                         cause: channel.verdict.cause.clone(),
                         count: channel.count,
@@ -375,6 +379,9 @@ impl Request {
                 }
                 if let Some(mark) = channel.mark {
                     value["mark"] = json!(mark);
+                }
+                if channel.differs {
+                    value["differs"] = json!(true);
                 }
                 if channel.horizon {
                     value["horizon"] = json!(true);
@@ -447,6 +454,7 @@ impl Request {
                         Some(mark) => Some(usize::try_from(mark.as_u64()?).ok()?),
                     },
                     horizon: flag("horizon")?,
+                    differs: flag("differs")?,
                     cause: match channel.get("cause") {
                         None => None,
                         Some(cause) => Some(cause.as_str()?.to_owned()),
@@ -460,6 +468,13 @@ impl Request {
             diverged: value.get("diverged")?.as_bool()?,
             channels,
         })
+    }
+
+    /// Whether the probe found a difference on some channel (R2-1 step 4c): a request with every
+    /// channel stops reading its channels at the first, so it is not this request there.
+    #[must_use]
+    pub fn differs(&self) -> bool {
+        self.channels.iter().any(|channel| channel.differs)
     }
 
     /// The channel `name`'s reading, where the request judged it.
@@ -1122,6 +1137,7 @@ mod tests {
             at_end: false,
             of_sets: false,
             mark: (outcome == Distinguish).then_some(0),
+            differs: outcome == Distinguish,
             horizon: false,
             cause: (outcome == Unknown).then(|| "open".to_owned()),
             count: None,

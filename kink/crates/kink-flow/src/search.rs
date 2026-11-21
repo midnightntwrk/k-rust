@@ -603,10 +603,6 @@ struct Search<'a, 's> {
     /// `complete`, so that the cold request is the complete one the record holds; `None` (every
     /// channel) for one whose record is `cut`. Empty otherwise.
     stop_override: BTreeMap<usize, Option<BTreeSet<String>>>,
-    /// The candidates whose complete request is known to be withdrawn for the mutation being
-    /// searched (R2-1 step 4b, [`Search::withdrawals`]): each is asked its complete request,
-    /// whatever its stop set, so a flow of any projections reads the withdrawal.
-    withdrawn: BTreeSet<usize>,
 }
 
 impl Search<'_, '_> {
@@ -767,11 +763,6 @@ impl Search<'_, '_> {
     /// Candidate `c`'s stop set ([`stop_sets`], or `run --verify`'s for the row it re-proves,
     /// [`Search::stop_override`]); `None` for every channel.
     fn stops_of(&self, c: usize) -> Option<&BTreeSet<String>> {
-        // R2-1 step 4b: a program with a known withdrawal is asked its complete request.
-        static EMPTY: BTreeSet<String> = BTreeSet::new();
-        if self.withdrawn.contains(&c) {
-            return Some(&EMPTY);
-        }
         match self.stop_override.get(&c) {
             Some(set) => set.as_ref(),
             None => self.stops.get(&c),
@@ -1066,10 +1057,8 @@ impl Search<'_, '_> {
                 self.unusable(row, program, SOURCE_OUTCOME_CACHE);
             }
         }
-        let withdrawn = self.withdrawn_of(&stored, order);
         let records = order
             .iter()
-            .filter(|c| !withdrawn.contains(c))
             .filter_map(|&c| {
                 let candidate = &self.candidates[c];
                 let program = candidate.digest.to_string();
@@ -1079,7 +1068,8 @@ impl Search<'_, '_> {
                 // R2-1: a `complete` record serves every request; a `cut` one exactly the stop
                 // set it was made under (every channel where it names none), since a request
                 // under another set stops elsewhere or goes on. The most complete one decides.
-                // A program with a known withdrawal (above) is served by none.
+                // A withdrawn complete request is excluded, so it is never a record: no record
+                // makes a flow whose own request is cut read a withdrawal.
                 let serving = stored
                     .records
                     .iter()
@@ -1099,37 +1089,6 @@ impl Search<'_, '_> {
             })
             .collect();
         (records, witness)
-    }
-
-    /// The candidates of `order` with a known withdrawal in `stored` that holds for the
-    /// program's current baseline run and bound of polls (R2-1 step 4b, `outcomes`,
-    /// "Withdrawals"): the complete request of each found a contradicted claim past its first
-    /// difference, so no record of it serves, and every request of it is made complete
-    /// ([`Search::stops_of`]), as the most complete fact of the run decides.
-    fn withdrawn_of(&self, stored: &crate::outcomes::Stored, order: &[usize]) -> BTreeSet<usize> {
-        order
-            .iter()
-            .copied()
-            .filter(|&c| {
-                let candidate = &self.candidates[c];
-                stored
-                    .withdrawals
-                    .get(&candidate.digest.to_string())
-                    .is_some_and(|withdrawal| {
-                        withdrawal.holds(candidate.run_sha256, self.poll_bound(candidate))
-                    })
-            })
-            .collect()
-    }
-
-    /// The candidates of `order` with a known withdrawal for mutation `identity` (R2-1 step 4b,
-    /// [`Search::withdrawn_of`]): what [`Search::withdrawn`] holds while the mutation's calls
-    /// run.
-    fn withdrawals(&self, identity: Option<Sha256Digest>, order: &[usize]) -> BTreeSet<usize> {
-        match (&self.tier1, identity) {
-            (Some(store), Some(identity)) => self.withdrawn_of(&store.stored(identity), order),
-            _ => BTreeSet::new(),
-        }
     }
 
     /// Report, once per row, a killer that names a program of the corpus whose class is not
@@ -1444,21 +1403,19 @@ impl Search<'_, '_> {
     /// are written, the mutant ends records `ends` ([`crate::mutant_ends`]) of the programs those
     /// records name, so every ends record has an outcome record beside it; a failed write is the
     /// row's `cache_error`.
-    #[allow(clippy::too_many_arguments)]
     fn write_records(
         &mut self,
         identity: Option<Sha256Digest>,
         mutation: &Mutation,
         row: &mut Map<String, Value>,
         records: &[(String, OutcomeRecord)],
-        withdrawals: &[(String, crate::outcomes::Withdrawal)],
         ends: &[(String, MutantEnds)],
         witness: Option<&EditWitness>,
     ) {
         let (Some(store), Some(identity)) = (&self.tier1, identity) else {
             return;
         };
-        if records.is_empty() && withdrawals.is_empty() {
+        if records.is_empty() {
             return;
         }
         let witness = witness.map_or(Value::Null, EditWitness::value);
@@ -1470,7 +1427,6 @@ impl Search<'_, '_> {
                 removed_claims: &row["removed_claims"],
                 witness: &witness,
                 records,
-                withdrawals,
             },
         ) {
             Ok(written) => {
@@ -1578,32 +1534,6 @@ impl Search<'_, '_> {
                         extent: extent.extent,
                         request: extent.request,
                         stops: extent.stops,
-                    },
-                ))
-            })
-            .collect()
-    }
-
-    /// The withdrawals a live call gives (R2-1 step 4b, `outcomes`, "Withdrawals"): one per test
-    /// whose complete request found a contradicted claim past its first difference, by program
-    /// digest, none when the call's plan carries a mutant-scope failure.
-    fn live_withdrawals(&self, run: &MutantRun) -> Vec<(String, crate::outcomes::Withdrawal)> {
-        if run.plan.mutant_failure.is_some() {
-            return Vec::new();
-        }
-        run.evidence
-            .iter()
-            .filter_map(|evidence| {
-                let (polls, claims) = crate::outcomes::withdrawal_of(&evidence.notes)?;
-                let candidate = &self.candidates[self.position(&evidence.test_id)?];
-                Some((
-                    candidate.digest.to_string(),
-                    crate::outcomes::Withdrawal {
-                        program_id: candidate.id.to_owned(),
-                        // Equal to the live baseline row's digest: the drift check passed.
-                        baseline_run_sha256: candidate.run_sha256?.to_owned(),
-                        polls,
-                        claims: specification_diagnostics_value(claims),
                     },
                 ))
             })
@@ -2084,7 +2014,6 @@ impl Search<'_, '_> {
         }
         self.set_grammar_inputs(cases, order);
         let runs = self.program_order();
-        self.withdrawn = self.withdrawals(identity, &runs);
         let (records, stored) = self.valid_records(identity, &runs, &mut Map::new());
         let search = stored.map(|witness| self.search_order(&runs, &witness));
         let error = self.project_row(
@@ -2943,7 +2872,6 @@ impl Search<'_, '_> {
                 false,
             ));
         }
-        self.withdrawn = self.withdrawals(identity, &order);
         let (records, stored) = self.valid_records(identity, &order, &mut row);
         let decision = self.tier1(&mutation.id, &order, &records, stored.as_ref());
         // A memo's facts carry no generation (re-pin L1-4): they are used only when tier 1
@@ -3284,16 +3212,11 @@ impl Search<'_, '_> {
             .collect::<BTreeMap<_, _>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let withdrawals = runs
-            .iter()
-            .flat_map(|(_, run, ..)| self.live_withdrawals(run))
-            .collect::<Vec<_>>();
         self.write_records(
             identity,
             mutation,
             &mut row,
             &records,
-            &withdrawals,
             &ends,
             witness.as_ref(),
         );
@@ -3463,13 +3386,11 @@ impl Search<'_, '_> {
             );
             let records = self.live_records(&live.mutant, &live.differences, &causes, &open);
             let ends = self.live_ends(&live.mutant);
-            let withdrawals = self.live_withdrawals(&live.mutant);
             self.write_records(
                 facts.identity,
                 mutation,
                 &mut row,
                 &records,
-                &withdrawals,
                 &ends,
                 witness.as_ref(),
             );
@@ -4191,11 +4112,18 @@ fn program_stops(
 }
 
 /// What the mutant's request of a live test tells past the run's own slots (R2-1,
-/// [`projected::Request`]), where its run compared channels (kink-campaign `RunNotes::outcome`).
-fn request_of(evidence: Option<&TestEvidence>) -> Option<projected::Request> {
+/// [`projected::Request`]), where its run compared channels (kink-campaign `RunNotes::outcome`),
+/// for a program whose stop set is `stops` (`None`: every channel): a request with every channel
+/// that found a difference stopped reading its channels there, and its own slots are what it
+/// tells, as an outcome record of it reads them (`OutcomeRecord::request_for`, step 4c).
+fn request_of(
+    evidence: Option<&TestEvidence>,
+    stops: Option<&BTreeSet<String>>,
+) -> Option<projected::Request> {
     evidence
         .and_then(|evidence| evidence.notes.outcome.as_deref())
         .map(projected::Request::of)
+        .filter(|request| stops.is_some() || !request.differs())
 }
 
 /// The mutant's observation verdict in `evidence`, where its run compared channels.
@@ -4693,13 +4621,11 @@ impl Search<'_, '_> {
             let opens = entry_opens(&call);
             let records = self.live_records(&call.mutant, &call.differences, &causes, &opens);
             let ends = self.live_ends(&call.mutant);
-            let withdrawals = self.live_withdrawals(&call.mutant);
             self.write_records(
                 input.identity,
                 mutation,
                 row.as_object_mut().expect("a row is an object"),
                 &records,
-                &withdrawals,
                 &ends,
                 call.witness.as_ref(),
             );
@@ -5016,7 +4942,7 @@ impl Search<'_, '_> {
             (Judge::Count(count), Executed::Live(run @ TestRun::Compared(outcomes), evidence)) => {
                 let position =
                     observation_verdict_of(*evidence).and_then(|verdict| verdict.position.as_ref());
-                let request = request_of(*evidence);
+                let request = request_of(*evidence, self.stops_of(c));
                 let read = request
                     .as_ref()
                     .and_then(|request| request.channel(count.channel()));
@@ -5053,8 +4979,7 @@ impl Search<'_, '_> {
             (Judge::Count(count), Executed::Cached(record)) => {
                 let position = &record.observation["position"];
                 let read = record
-                    .request
-                    .as_ref()
+                    .request_for(self.stops_of(c))
                     .and_then(|request| request.channel(count.channel()));
                 let slot = read.map_or_else(
                     || projected::ObservationSlot {
@@ -5081,7 +5006,7 @@ impl Search<'_, '_> {
                     .and_then(|evidence| observation_verdict(&evidence.notes))
                     .and_then(|verdict| verdict.position.as_ref())
                     .map(|position| position.channel.clone());
-                let request = request_of(*evidence);
+                let request = request_of(*evidence, self.stops_of(c));
                 projected::verdict_of(flow, outcomes, channel.as_deref(), request.as_ref(), || {
                     let ends = evidence
                         .and_then(|evidence| MutantEnds::of_request(id, run, evidence))
@@ -5100,16 +5025,19 @@ impl Search<'_, '_> {
             }
             (Judge::Flow(flow), Executed::Cached(record)) => {
                 let channel = record.observation["position"]["channel"].as_str();
-                projected::verdict_of(
-                    flow,
-                    &record.slots,
-                    channel,
-                    record.request.as_ref(),
-                    || {
-                        let ends = self.stored_ends(identity, c);
-                        self.cells_verdict(projected, projection, c, ends)
-                    },
-                )
+                let request = record.request_for(self.stops_of(c));
+                // A record whose request this program's own (cut) request does not reach holds
+                // ends that request does not reach either: the program is then judged live where
+                // a cells difference needs its ends (step 4c).
+                let reached = request.is_some() || record.request.is_none();
+                projected::verdict_of(flow, &record.slots, channel, request, || {
+                    let ends = if reached {
+                        self.stored_ends(identity, c)
+                    } else {
+                        EndsAt::Missing
+                    };
+                    self.cells_verdict(projected, projection, c, ends)
+                })
             }
         }
     }
@@ -6063,7 +5991,6 @@ pub(crate) fn run_session(
         spelling: front.spelling,
         stops,
         stop_override: BTreeMap::new(),
-        withdrawn: BTreeSet::new(),
         projected: (mode == RunMode::Search)
             .then(|| {
                 // Each (mutation, projection)'s recorded killer (decision U2, per projection):
@@ -6729,7 +6656,6 @@ pub(crate) fn search_derived(
         // decided difference, as without projections.
         stops: BTreeMap::new(),
         stop_override: BTreeMap::new(),
-        withdrawn: BTreeSet::new(),
     };
     let mut rows = Vec::new();
     let mut stopped = None;

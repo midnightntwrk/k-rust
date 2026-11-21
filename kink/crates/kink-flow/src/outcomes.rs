@@ -82,12 +82,11 @@
 //! cannot be named, tier 1 is off (`search::tier1_refusal`).
 //!
 //! `<cache>/outcomes/<context digest>/<mutation identity>.json` holds one mutation's records:
-//! `{schema: "kink-flow-outcomes", version: 9, context, context_sha256, mutation_identity,
+//! `{schema: "kink-flow-outcomes", version: 10, context, context_sha256, mutation_identity,
 //! mutation_id, removed_claims, witness, records: {<record key>: {program_id,
 //! baseline_run_sha256, outcome, slots, mutant_run_sha256, difference, cause, open_application,
 //! smt_unknowns, decider_smt_unknowns, allowance_bytes, observation?, polls, extent, request?,
-//! stops?, record_sha256}}, withdrawn?: {<program digest>: {program_id, baseline_run_sha256,
-//! polls, claims, record_sha256}}}`, a record key the program digest or, for a `cut` record made
+//! stops?, record_sha256}}}`, a record key the program digest or, for a `cut` record made
 //! under a narrower stop set, `<program digest>@<set digest>` ([`record_key`]).
 //!
 //! `removed_claims` is the row's (`report::claims_value`):
@@ -168,11 +167,11 @@
 //! - a `complete` record serves every request of its key. A complete request is the same request
 //!   whatever stop set it ran under (no difference on a channel of its set ended it, every
 //!   difference on a channel outside it was latched, and a set, or the absence of any difference,
-//!   closes every channel at its end, as under the empty set), and the run's own
-//!   slots it gives are those of its first decided difference, judged on the facts the most
-//!   complete record knows: they are the cut request's, except where a contradicted claim the
-//!   request found past that difference withdraws its kill (kink-campaign `Outcome::withdrawn`),
-//!   and such a run, excluded, is never recorded;
+//!   closes every channel at its end, as under the empty set), and the run's own slots it gives
+//!   are those of its first decided difference, judged on the facts known there: they are the
+//!   cut request's. Where it serves a request with every channel, a narrower projection reads
+//!   the run's own slots, not the request past them, wherever the request found a difference,
+//!   so it gives what the flow's own request (cut there) gives ([`OutcomeRecord::request_for`]);
 //! - a `cut` record serves exactly the stop set it was made under: one of a request with every
 //!   channel only such a request, one made under a narrower set (step 4b: it keeps that set,
 //!   `stops`, in its key, and its request at the cut) only a request under that set, since
@@ -194,21 +193,14 @@
 //! members of its report, so `run --verify` re-derives them: it re-proves a complete record by a
 //! request with the empty stop set and a cut one by a request with every channel.
 //!
-//! **Withdrawals** (R2-1 step 4b). A complete request that finds, past the run's first decided
-//! difference, a contradicted claim of the definition withdraws the kill that difference would
-//! give (kink-campaign `Outcome::withdrawn`): the run is excluded (`contradicted-claim`). That is
-//! a fact of the mutant and the program, its run reaching a false claim within its bound, not of
-//! the clock, so the file keeps it (`withdrawn`, by program digest, with the request's polls and
-//! the claims as diagnostics), and it supersedes every record of the same run (the same baseline
-//! run, a bound of polls its polls serve): writing it removes them, and no `cut` record of that run
-//! is written beside it. The withdrawal is not a record a status is read from: like every
-//! excluded run, the row's `reason` and its diagnostics come from a live call (the rule above),
-//! so a program with a known withdrawal is served by no record and its request is made complete,
-//! whatever its stop set, which gives the withdrawal again live. So a flow that lists no
-//! narrower projection, sharing the cache, reads the withdrawal too, and a cut `killed` record it
-//! contradicts never serves again. `run --verify` does not re-prove a withdrawal: it decides no
-//! status, only that the program's request is the complete one, the most complete request there
-//! is.
+//! **A cache never changes an answer** (R2-1 step 4c). A record serves a request only where it
+//! gives exactly what that request would: the most complete record decides within a flow,
+//! whose projections fix how far its requests go, and across flows only where the answers are
+//! equal. A complete request that finds a contradicted claim past the run's first difference
+//! withdraws the kill there (kink-campaign `Outcome::withdrawn`); its run is excluded, and, as
+//! every excluded run, it writes no record. A flow whose own request is cut before the claim keeps
+//! its kill, whatever other flows sharing the cache found: the withdrawal surfaces in the flow
+//! that went past the difference (`withdrawn_kills`), never as a record another flow reads.
 //!
 //! [`OutcomeStore::read`] returns only the records that pass every check that needs no corpus
 //! (schema, version, context, record digest, outcome consistent with its slots, a cause exactly
@@ -242,17 +234,20 @@ pub const OUTCOMES_SCHEMA: &str = "kink-flow-outcomes";
 /// request went (`extent`, `cut` or `complete`), which decides the needs it serves, and a
 /// `complete` record under `[observe]` keeps the request past the run's first difference
 /// (`request`: its end slots, whether it diverged, each channel judged alone); 9 (Foldiboy round
-/// 2, R2-1 step 4b) since a `cut` record made under a narrower stop set names it (`stops`, and a
-/// record key `<program digest>@<set digest>`) and serves exactly that set, and the file keeps
-/// the known withdrawals of the mutant (`withdrawn`), which supersede every cut record of the run.
-pub const OUTCOMES_VERSION: u64 = 9;
+/// 2, R2-1 step 4b, branch-only) since a `cut` record made under a narrower stop set names it
+/// (`stops`, and a record key `<program digest>@<set digest>`) and serves exactly that set, and
+/// the file kept known withdrawals; 10 (R2-1 step 4c) since the file keeps no withdrawal (a cache
+/// never changes an answer) and a request's channel says whether the probe found a difference on
+/// it (`differs`), which decides whether the request serves a request with every channel.
+pub const OUTCOMES_VERSION: u64 = 10;
 /// Domain of a record's integrity digest: v2 since CF-16 added `difference` to the digest; v3
 /// since CF-33d added the record's report (`cause`, `smt_unknowns`, `decider_smt_unknowns`); v4
 /// since the report holds `open_application`; v5 since the digest holds `polls`; v6 (Foldiboy
 /// round 2, R2-1) since the report holds `extent` and, on a `complete` record under `[observe]`,
 /// `request`; v7 (R2-1 step 4b) since the report holds a narrower set's `stops` and the digest
-/// takes the record's key in place of the program digest.
-pub const RECORD_DOMAIN: &str = "kink-flow/outcome-record/v7";
+/// takes the record's key in place of the program digest; v8 (R2-1 step 4c) since a request's
+/// channel may hold `differs`.
+pub const RECORD_DOMAIN: &str = "kink-flow/outcome-record/v8";
 
 /// The polls of a recorded mutant run (FB45-KINK, `[budget] work_factor`): what it counted
 /// (k-rust `polls`), the bound it ran under (`max_polls`, `max(work_factor × P, P_max)` when it
@@ -519,96 +514,12 @@ pub struct RecordExtent {
     pub stops: Option<BTreeSet<String>>,
 }
 
-/// A known withdrawal (R2-1 step 4b, module doc "Withdrawals"): the complete request of a
-/// mutation's mutant on a program found, past the run's first decided difference, a contradicted
-/// claim of the definition, which withdraws the kill that difference would give. A fact of the
-/// mutant and the program (its run reaches a false claim within its bound), so of the key.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Withdrawal {
-    /// The program's id when written (informational).
-    pub program_id: String,
-    /// The baseline run the request was compared with (the program's `run_sha256`).
-    pub baseline_run_sha256: String,
-    /// The polls of the request, which decide the bounds the withdrawal holds under.
-    pub polls: RunPolls,
-    /// The contradicted claims, as the specification diagnostics give them (informational:
-    /// a live complete request gives them again, with the row's reason).
-    pub claims: Value,
-}
-
-/// Domain of a withdrawal's integrity digest.
-pub const WITHDRAWAL_DOMAIN: &str = "kink-flow/outcome-withdrawal/v1";
-
-impl Withdrawal {
-    /// The withdrawal's integrity digest under its context, mutation and program.
-    #[must_use]
-    pub fn digest(
-        &self,
-        context_sha256: &str,
-        mutation_identity: &str,
-        program_digest: &str,
-    ) -> Sha256Digest {
-        payload_digest(
-            WITHDRAWAL_DOMAIN,
-            canonical_json(&json!({
-                "context_sha256": context_sha256,
-                "mutation_identity": mutation_identity,
-                "program_digest": program_digest,
-                "baseline_run_sha256": self.baseline_run_sha256,
-                "polls": self.polls.value(),
-                "claims": self.claims,
-            }))
-            .as_bytes(),
-        )
-    }
-
-    /// Whether it holds for a request compared with the baseline run `baseline_run_sha256` under
-    /// the bound of polls `bound` (as a record serves, [`RunPolls::serves`]).
-    #[must_use]
-    pub fn holds(&self, baseline_run_sha256: Option<&str>, bound: u64) -> bool {
-        baseline_run_sha256 == Some(self.baseline_run_sha256.as_str()) && self.polls.serves(bound)
-    }
-
-    fn value(&self, context_sha256: &str, mutation_identity: &str, program_digest: &str) -> Value {
-        json!({
-            "program_id": self.program_id,
-            "baseline_run_sha256": self.baseline_run_sha256,
-            "polls": self.polls.value(),
-            "claims": self.claims,
-            "record_sha256": self
-                .digest(context_sha256, mutation_identity, program_digest)
-                .to_string(),
-        })
-    }
-
-    fn from_value(
-        value: &Value,
-        context_sha256: &str,
-        mutation_identity: &str,
-        program_digest: &str,
-    ) -> Option<Self> {
-        Sha256Digest::parse(program_digest)?;
-        let withdrawal = Self {
-            program_id: value.get("program_id")?.as_str()?.to_owned(),
-            baseline_run_sha256: value.get("baseline_run_sha256")?.as_str()?.to_owned(),
-            polls: RunPolls::from_value(value.get("polls")?)?,
-            claims: value.get("claims")?.clone(),
-        };
-        (value.get("record_sha256")?.as_str()?
-            == withdrawal
-                .digest(context_sha256, mutation_identity, program_digest)
-                .to_string())
-        .then_some(withdrawal)
-    }
-}
-
 /// What a mutation's outcome file holds ([`OutcomeStore::stored`]): its valid records by key
-/// ([`record_key`]), its `witness`, and its valid withdrawals by program digest.
+/// ([`record_key`]) and its `witness`.
 #[derive(Clone, Debug, Default)]
 pub struct Stored {
     pub records: BTreeMap<String, OutcomeRecord>,
     pub witness: Value,
-    pub withdrawals: BTreeMap<String, Withdrawal>,
 }
 
 impl OutcomeRecord {
@@ -618,6 +529,19 @@ impl OutcomeRecord {
     #[must_use]
     pub fn serves(&self, stops: Option<&BTreeSet<String>>) -> bool {
         self.extent == Extent::Complete || self.stops.as_ref() == stops
+    }
+
+    /// The request a narrower projection reads of this record for a request of the program under
+    /// the stop set `stops` (`None`: every channel; R2-1 step 4c): the record's request, except
+    /// where a request with every channel would have stopped at a difference the record's request
+    /// found and went past (a `complete` record written under a narrower set, or one that found a
+    /// difference only where a path ended or at a return): that request reads the run's own slots
+    /// there, so this record does too, and gives exactly what the flow's own request gives.
+    #[must_use]
+    pub fn request_for(&self, stops: Option<&BTreeSet<String>>) -> Option<&Request> {
+        self.request
+            .as_ref()
+            .filter(|request| stops.is_some() || !request.differs())
     }
 
     /// The record's slot outcomes as a compared test run.
@@ -852,23 +776,6 @@ pub fn record_extent(notes: &RunNotes, stops: Option<&BTreeSet<String>>) -> Opti
     }
 }
 
-/// The withdrawal a test's mutant run gives (R2-1 step 4b, [`Withdrawal`]): where its request
-/// completed and found a contradicted claim past the run's first difference
-/// (kink-campaign `Outcome::withdrawn`), with the request's polls; `None` otherwise.
-#[must_use]
-pub fn withdrawal_of(
-    notes: &RunNotes,
-) -> Option<(
-    RunPolls,
-    &[k_rust::backend::ContradictedClaimOutput<k_rust::kore::ast::Pattern>],
-)> {
-    notes
-        .outcome
-        .as_deref()
-        .filter(|outcome| outcome.withdrawn)
-        .and_then(|_| Some((RunPolls::of(notes)?, notes.contradicted_claims.as_slice())))
-}
-
 /// `record_sha256 = payload_digest("kink-flow/outcome-record/v6", canonical JSON of
 /// {context_sha256, mutation_identity, program_digest, baseline_run_sha256, outcome, slots,
 /// mutant_run_sha256, difference, report, polls})`, where `report` is `{cause, open_application,
@@ -956,8 +863,8 @@ impl OutcomeStore {
         (stored.records, stored.witness)
     }
 
-    /// Everything valid the mutation's file holds ([`Stored`]): its records by key, its
-    /// `witness`, and its withdrawals (module doc, "Withdrawals") by program digest.
+    /// Everything valid the mutation's file holds ([`Stored`]): its records by key and its
+    /// `witness`.
     pub fn stored(&self, identity: Sha256Digest) -> Stored {
         let Some(mut file) = self.file(identity) else {
             return Stored {
@@ -972,23 +879,9 @@ impl OutcomeStore {
             .flatten()
             .filter_map(|(key, value)| Some((key.clone(), self.record(identity, key, value)?)))
             .collect();
-        let identity_text = identity.to_string();
-        let withdrawals = file
-            .get("withdrawn")
-            .and_then(Value::as_object)
-            .into_iter()
-            .flatten()
-            .filter_map(|(program, value)| {
-                Some((
-                    program.clone(),
-                    Withdrawal::from_value(value, &self.context_sha256, &identity_text, program)?,
-                ))
-            })
-            .collect();
         Stored {
             records,
             witness: file.remove("witness").unwrap_or(Value::Null),
-            withdrawals,
         }
     }
 
@@ -1111,19 +1004,16 @@ impl OutcomeStore {
                 removed_claims,
                 witness,
                 records,
-                withdrawals: &[],
             },
         )
         .map(|stored| stored.count)
     }
 
-    /// [`Self::write`] with the withdrawals a live call found (R2-1 step 4b, module doc
-    /// "Withdrawals"): each record goes under its key ([`record_key`]); the most complete fact of a
-    /// run decides, so a `cut` record is not written where a `complete` record or a withdrawal of
-    /// the same run (the same baseline run, a bound of polls it serves) is stored, and a
-    /// `complete` record or a withdrawal removes every `cut` record of the program's same run. A
-    /// withdrawal also removes a `complete` record of the same run, which no request can give
-    /// beside it. Returns the number of programs written and those whose new record was stored.
+    /// [`Self::write`], each record under its key ([`record_key`], R2-1 step 4b): a `cut` record
+    /// is not written where a `complete` record of the same run (the same baseline run, a bound of
+    /// polls it serves) is stored, and a `complete` record removes every `cut` record of the
+    /// program's same run, which it serves in their place. Returns the number of programs written
+    /// and those whose new record was stored.
     ///
     /// # Errors
     ///
@@ -1137,7 +1027,6 @@ impl OutcomeStore {
         let Stored {
             records: mut all,
             witness: stored_witness,
-            withdrawals: mut withdrawn,
         } = self.stored(identity);
         let witness = if written.witness.is_null() {
             &stored_witness
@@ -1147,24 +1036,10 @@ impl OutcomeStore {
         let same_run = |baseline: &str, polls: RunPolls, other: &str, bound: u64| {
             baseline == other && polls.serves(bound)
         };
-        for (program, withdrawal) in written.withdrawals {
-            all.retain(|key, stored| {
-                key_program(key) != program
-                    || stored.baseline_run_sha256 != withdrawal.baseline_run_sha256
-            });
-            withdrawn.insert(program.clone(), withdrawal.clone());
-        }
         let mut stored = BTreeSet::new();
         for (program, record) in written.records {
             let superseded = record.extent == Extent::Cut
-                && (withdrawn.get(program).is_some_and(|withdrawal| {
-                    same_run(
-                        &withdrawal.baseline_run_sha256,
-                        withdrawal.polls,
-                        &record.baseline_run_sha256,
-                        record.polls.bound,
-                    )
-                }) || all.iter().any(|(key, other)| {
+                && all.iter().any(|(key, other)| {
                     key_program(key) == program
                         && other.extent == Extent::Complete
                         && same_run(
@@ -1173,7 +1048,7 @@ impl OutcomeStore {
                             &record.baseline_run_sha256,
                             record.polls.bound,
                         )
-                }));
+                });
             if superseded {
                 continue;
             }
@@ -1183,7 +1058,6 @@ impl OutcomeStore {
                         || other.extent == Extent::Complete
                         || other.baseline_run_sha256 != record.baseline_run_sha256
                 });
-                withdrawn.remove(program);
             }
             all.insert(record_key(program, record.stops.as_ref()), record.clone());
             stored.insert(program.clone());
@@ -1198,23 +1072,13 @@ impl OutcomeStore {
                 )
             })
             .collect::<Map<_, _>>();
-        let withdrawals = withdrawn
-            .iter()
-            .map(|(program, withdrawal)| {
-                (
-                    program.clone(),
-                    withdrawal.value(&self.context_sha256, &identity_text, program),
-                )
-            })
-            .collect::<Map<_, _>>();
         let count = written
             .records
             .iter()
             .map(|(program, _)| program)
-            .chain(written.withdrawals.iter().map(|(program, _)| program))
             .collect::<BTreeSet<_>>()
             .len();
-        let mut file = json!({
+        let file = json!({
             "schema": OUTCOMES_SCHEMA,
             "version": OUTCOMES_VERSION,
             "context": self.context,
@@ -1225,22 +1089,18 @@ impl OutcomeStore {
             "witness": witness,
             "records": values,
         });
-        if !withdrawals.is_empty() {
-            file["withdrawn"] = Value::Object(withdrawals);
-        }
         store.write_json(&self.path(identity), &file)?;
         Ok(WriteOutcome { count, stored })
     }
 }
 
 /// What [`OutcomeStore::write_with`] writes: the row's `mutation_id`, `removed_claims` and
-/// `witness`, the records by program digest, the withdrawals by program digest.
+/// `witness`, and the records by program digest.
 pub struct Written<'w> {
     pub mutation_id: &'w str,
     pub removed_claims: &'w Value,
     pub witness: &'w Value,
     pub records: &'w [(String, OutcomeRecord)],
-    pub withdrawals: &'w [(String, Withdrawal)],
 }
 
 /// What [`OutcomeStore::write_with`] did: the number of programs written, and the programs whose
@@ -1257,8 +1117,7 @@ mod tests {
     /// R2-1 step 4b: a record goes under its key (a narrower set's cut one under
     /// `<program>@<set>`), and the most complete fact of a run decides what the file keeps: a
     /// complete record removes the cut records of its run and a cut record is not written beside
-    /// it; a withdrawal removes every record of its run and keeps a cut one from being written; a
-    /// record moved under another key is not read.
+    /// it; a record moved under another key is not read.
     #[test]
     fn the_most_complete_fact_of_a_run_decides_what_the_file_keeps() {
         let directory =
@@ -1291,7 +1150,7 @@ mod tests {
             request: None,
             stops: stops.map(|stops| stops.iter().map(|s| (*s).to_owned()).collect()),
         };
-        let write = |records: &[(String, OutcomeRecord)], withdrawals: &[(String, Withdrawal)]| {
+        let write = |records: &[(String, OutcomeRecord)]| {
             outcomes
                 .write_with(
                     &store,
@@ -1301,7 +1160,6 @@ mod tests {
                         removed_claims: &Value::Null,
                         witness: &Value::Null,
                         records,
-                        withdrawals,
                     },
                 )
                 .unwrap()
@@ -1311,13 +1169,10 @@ mod tests {
         let narrow = record_key(&program, Some(&set));
         assert!(narrow.starts_with(&format!("{program}@")));
         assert_eq!(key_program(&narrow), program);
-        write(
-            &[
-                (program.clone(), record(Extent::Cut, None)),
-                (program.clone(), record(Extent::Cut, Some(&["emits"]))),
-            ],
-            &[],
-        );
+        write(&[
+            (program.clone(), record(Extent::Cut, None)),
+            (program.clone(), record(Extent::Cut, Some(&["emits"]))),
+        ]);
         assert_eq!(keys(), [program.clone(), narrow.clone()]);
         let read = outcomes.read(identity);
         assert!(read[&narrow].serves(Some(&set)));
@@ -1330,37 +1185,42 @@ mod tests {
         let narrow_value = file["records"][&narrow].clone();
         file["records"][&program] = narrow_value;
         fs::write(&path, file.to_string()).unwrap();
-        assert_eq!(keys(), [narrow.clone()]);
+        assert_eq!(keys(), std::slice::from_ref(&narrow));
         fs::write(&path, written_file).unwrap();
         // A complete record of the run removes both and serves every set.
-        let written = write(&[(program.clone(), record(Extent::Complete, None))], &[]);
+        let written = write(&[(program.clone(), record(Extent::Complete, None))]);
         assert_eq!(written.stored, BTreeSet::from([program.clone()]));
-        assert_eq!(keys(), [program.clone()]);
+        assert_eq!(keys(), std::slice::from_ref(&program));
         assert!(outcomes.read(identity)[&program].serves(Some(&set)));
         // A cut record of the same run is not written beside it.
-        let written = write(
-            &[(program.clone(), record(Extent::Cut, Some(&["emits"])))],
-            &[],
-        );
+        let written = write(&[(program.clone(), record(Extent::Cut, Some(&["emits"])))]);
         assert!(written.stored.is_empty());
         assert_eq!(outcomes.read(identity)[&program].extent, Extent::Complete);
-        // A withdrawal removes every record of its run and keeps cut ones out.
-        let withdrawal = Withdrawal {
-            program_id: "p".into(),
-            baseline_run_sha256: "0".repeat(64),
-            polls,
-            claims: json!([]),
+        // Step 4c: a complete record whose request found a difference gives a request with every
+        // channel the run's own slots, as that request (cut there) reads them.
+        let channel = |differs| crate::projected::ChannelReading {
+            name: "emits".into(),
+            outcome: OracleOutcome::Agree,
+            index: None,
+            at_end: false,
+            of_sets: false,
+            mark: None,
+            differs,
+            horizon: false,
+            cause: None,
+            count: None,
         };
-        write(&[], &[(program.clone(), withdrawal.clone())]);
-        assert!(keys().is_empty());
-        assert_eq!(
-            outcomes.stored(identity).withdrawals.get(&program),
-            Some(&withdrawal)
-        );
-        assert!(withdrawal.holds(Some(&"0".repeat(64)), 100));
-        assert!(!withdrawal.holds(Some(&"2".repeat(64)), 100));
-        write(&[(program.clone(), record(Extent::Cut, None))], &[]);
-        assert!(keys().is_empty());
+        let complete = |differs| OutcomeRecord {
+            request: Some(Request {
+                slots: vec![OracleOutcome::Agree, OracleOutcome::Agree],
+                diverged: false,
+                channels: vec![channel(differs)],
+            }),
+            ..record(Extent::Complete, None)
+        };
+        assert!(complete(true).request_for(None).is_none());
+        assert!(complete(true).request_for(Some(&set)).is_some());
+        assert!(complete(false).request_for(None).is_some());
         let _ = fs::remove_dir_all(&directory);
     }
 
