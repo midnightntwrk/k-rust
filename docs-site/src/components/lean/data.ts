@@ -194,9 +194,11 @@ export function substText(σ: Binding[]): string {
 // with its commit.
 
 /** A file's text, or one axiom of a large file (key `path#label`) with the line it starts at. */
-const core = coreRaw as { commit: string; files: Record<string, string | { start: number; text: string }> }
+const core = coreRaw as { commit: string; frozenAt: string[]; files: Record<string, string | { start: number; text: string }> }
 
 export const coreCommit = core.commit
+/** The trees core-manifest.toml says the review cone was frozen at; empty before the release freeze. */
+export const coreFrozenAt = core.frozenAt
 
 /** A file of kcore-spec at `coreCommit`, its lines numbered as in the file. */
 export function coreFile(path: string): Source {

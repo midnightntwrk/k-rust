@@ -3,7 +3,7 @@
 // Part 1: what is claimed. Every pane quotes kcore-spec's test/Pins.lean, which restates each
 // headline statement and fails to compile when the library's differs.
 
-import { coreCommit, coreFile, lineOf, slice, span } from '../data'
+import { coreCommit, coreFile, coreFrozenAt, lineOf, slice, span } from '../data'
 import { type Lesson, note } from '../lesson'
 import { A, Arrow, Board, Box, Label, Rows, Svg } from '../viz'
 
@@ -17,6 +17,11 @@ const coreOK = slice(pins, 'example (c : Semantics) : c.coreOK =', '(c.sortedOK 
 const fnHyp = slice(pins, 'example (c : Semantics) : FnHyp c =', 'OpenDecided c ∧ OpenLaws c) := rfl')
 
 const at = (src: typeof pins, needle: string) => lineOf(src, needle)
+
+// Whether the statements below are the frozen ones, from core-manifest.toml's [tree].frozen_at.
+const freeze = coreFrozenAt.length === 0
+  ? `These are the statements at ${coreCommit}, before the release freeze: \`kcore/core-manifest.toml\` lists no frozen tree yet, so they may still change.`
+  : `These are the statements at ${coreCommit}; the review cone was last frozen at ${coreFrozenAt[coreFrozenAt.length - 1]}.`
 
 // The scene "Two readings of one definition".
 const readings = (f: number) => (
@@ -86,12 +91,12 @@ const complete = (f: number) => (
 
 // The scene "Beside the headline": the other pinned statements.
 const others = [
-  { key: 'local', name: '`sound_at`, `complete_at`', says: 'the same entailments at one step, or at one configuration, without `FnHyp`: they ask only what that step or configuration reads (`StepDecided`)' },
+  { key: 'local', name: '`sound_at`, `complete_at`', says: 'the same entailments at one step, or at one configuration, without `FnHyp`: `sound_at` asks the open conditions of the clauses, and of the rules of a smaller priority that match, to be decided; `complete_at` asks that the evaluations the step at that configuration reads have results (`StepDecided`), and the clauses\' open conditions decided' },
   { key: 'cons', name: '`consistent_of`', says: '`Γc ∪ Γstep` has a model, from `coreOK` and five other hypotheses (`FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`, `OpenLaws`), not `FnHyp`' },
   { key: 'choice', name: '`has_model_choice`', says: 'any choice of edges that keeps every step by a rule without `∃` and one instance of each other application is exactly the edges of some model' },
   { key: 'closed', name: '`famEx_closed`, `completeC_closed`', says: 'for a rule without `∃`, the family is the successor itself; for rules that bind every variable, `CompleteC` lists values only' },
-  { key: 'exec', name: '`CExec.run_exact`, `CExec.step_iff_at`', says: 'at a fuel where nothing ran out, the executor\'s list of successors is exactly `Step`\'s, and satisfies the completeness entailment (over `Γ`)' },
-  { key: 'reg', name: '`registry_conservative`, `exact_own`', says: 'drop the axioms that name the library sorts and hooks a decided check passes: each model of what is left extends to a model of the whole theory, and `Step` is still exactly its possible edges; only where every clause\'s premise predicate is `⊤` (`clausesPreTop`)' },
+  { key: 'exec', name: '`CExec.run_exact`, `CExec.step_iff_at`', says: 'for a definition the executor accepts (`execReady`: among others, every rule\'s left side binds every variable) and whose functions are deterministic (`FnDet`): at a fuel where nothing ran out, its list is exactly `Step`\'s successors, and the soundness and completeness entailments hold for it, over `Γ`' },
+  { key: 'reg', name: '`registry_conservative`, `exact_own`', says: 'drop the axioms that name the library sorts and hooks a decided check passes: each model of what is left extends to a model of the whole theory, and `Step` is still exactly its possible edges; from `coreOK` and `FnHyp`, and only where every clause\'s premise predicate is `⊤` (`clausesPreTop`)' },
   { key: 'imp', name: 'row imp (PinsKimp.lean)', says: 'K\'s IMP, for every interpretation of its hooks: a model exists, `sound_at`, `complete_at`, `run_exact`, and the claim `sum-spec` as an all-path statement, proved' },
   { key: 'kk', name: 'row KORE in K (PinsKk.lean)', says: 'kore.k\'s `succs` function against `Step`: `succs_sound`, `succs_stuck`, `succs_complete`' },
 ] as const
@@ -109,7 +114,7 @@ const limits = [
   { key: 'exact', text: 'ExactC: an edge is possible in some model, not present in every model.' },
   { key: 'algo', text: 'CompleteC: whatever ref meets OutIs is complete. It does not compute ref, and says nothing of termination.' },
   { key: 'undef', text: 'An undefined result, a stuck configuration, and a run that never ends are three different things.' },
-  { key: 'paths', text: 'An all-path claim speaks of runs that end. A run that goes on forever meets it.' },
+  { key: 'paths', text: 'An all-path claim speaks of complete paths: finite, ending where no step applies. A run that goes on forever is no such path, and the claim says nothing of it.' },
   { key: 'hyp', text: 'FnHyp is sufficient, not necessary. A definition that fails it is not shown wrong; the theorems say nothing of it.' },
 ] as const
 
@@ -140,10 +145,10 @@ export const claims1: Lesson = {
       title: 'Three theorems, two hypotheses',
       panes: [{ id: 'p', label: 'test/Pins.lean', source: theorems, lang: 'lean' }],
       frames: [
-        { say: 'This is the file to audit: `test/Pins.lean` writes out each statement in full. `example : T := @name` compiles only if the library\'s theorem `name` has exactly the type `T`, so a change to what a theorem says breaks this file.', hl: { p: span(theorems, 'SoundC c := @sound_hyp', 'ExactC c := @exact_hyp') } },
+        { say: `This is the file to audit: \`test/Pins.lean\` writes out each statement in full. \`example : T := @name\` compiles only if the library's theorem \`name\` has exactly the type \`T\`, so a change to what a theorem says breaks this file. ${freeze}`, hl: { p: span(theorems, 'SoundC c := @sound_hyp', 'ExactC c := @exact_hyp') } },
         { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'for every semantics `c`', '∀ (c : Semantics)')] },
         { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'a check Lean computes on `c`: five decidable conditions', 'c.coreOK = true')] },
-        { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'a statement about the functions of `c`, proved once per definition', 'FnHyp c')] },
+        { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'a statement about the functions of `c`: a proposition, which Lean does not compute', 'FnHyp c')] },
         { hl: { p: [at(theorems, 'SoundC c := @sound_hyp')] }, notes: [note('p', at(theorems, 'SoundC c := @sound_hyp'), 'what `Step` does, `Γc` entails', 'SoundC c')] },
         { hl: { p: [at(theorems, 'CompleteC c ref := @complete_hyp')] }, notes: [note('p', at(theorems, 'CompleteC c ref := @complete_hyp'), 'for every `ref`: a list of outcomes at each configuration', '(ref : OutFn)'), note('p', at(theorems, 'CompleteC c ref := @complete_hyp'), 'if `ref` lists the outcomes, nothing else is a successor', 'CompleteC c ref')] },
         { hl: { p: [at(theorems, 'ExactC c := @exact_hyp')] }, notes: [note('p', at(theorems, 'ExactC c := @exact_hyp'), 'a step exists exactly where some model allows it', 'ExactC c')] },
@@ -174,7 +179,7 @@ export const claims1: Lesson = {
         { say: 'Here the theory is `Γc ∪ Γstep`. Without the closure axiom, `Γc` says which successors `x` has, but not that it has no others. With an empty list the disjunction is `⊥`: `x` has no successor in any model. That is how `CompleteC` says a configuration is stuck.' },
         { hl: { p: span(completeC, '(∀ y, .val y ∈ ref x.val', 'r.opens = [] ∧ StepBy c r σ x ⟨y, hy⟩) ∧') }, notes: [note('p', at(completeC, '(∀ y, .val y ∈ ref x.val'), 'the values in the list: exactly `Step`\'s successors by the rules whose left side binds every variable', '.val y ∈ ref x.val')] },
         { hl: { p: span(completeC, '(∀ r σ, .fam r σ ∈ ref x.val', '.fam r σ\' ∈ ref x.val)) := rfl') }, notes: [note('p', at(completeC, '(∀ r ∈ c.rules, r.opens ≠ []'), 'a rule whose left side leaves a variable open may have infinitely many successors: the list holds one family per match that no rule of a smaller priority blocks', 'r.opens ≠ []')] },
-        { say: '`CompleteC` is not an algorithm. It does not say that such a `ref` can be computed, or that a run ends. It says that a `ref` meeting `OutIs` is complete. The executor\'s theorem, `CExec.run_exact` below, gives one such list wherever its fuel did not run out.' },
+        { say: '`CompleteC` is not an algorithm. It does not say that such a `ref` can be computed, or that a run ends. It says that a `ref` meeting `OutIs` is complete. For definitions whose rules bind every variable there are no families, and the executor below computes the list wherever its fuel does not run out.' },
       ],
     },
     {
@@ -199,7 +204,7 @@ export const claims1: Lesson = {
         { hl: { h: [at(fnHyp, 'fn.total = true')] }, notes: [note('h', at(fnHyp, 'fn.total = true'), 'a function declared `[total]` has a value', '(some v)')] },
         { hl: { h: span(fnHyp, 'ClausesAgree c fn', 'MatchIndependent c cl') }, notes: [note('h', at(fnHyp, 'ClausesAgree c fn'), 'two competing clauses that both decide give one result', 'ClausesAgree'), note('h', at(fnHyp, 'MatchIndependent c cl'), 'two matches of one clause give one result', 'MatchIndependent')] },
         { hl: { h: [at(fnHyp, 'OpenDecided c ∧ OpenLaws c')] }, notes: [note('h', at(fnHyp, 'OpenDecided c ∧ OpenLaws c'), 'a condition over variables the patterns leave open is met by some values or refuted by `Γc`; the interpretation obeys the laws the text writes for its open generators', 'OpenDecided c ∧ OpenLaws c')] },
-        { say: '`FnHyp` is not decidable. For each definition, a generated package proves it, or states the local forms instead (`sound_at`, `complete_at`), which ask only what one step reads. It is a sufficient condition, not a necessary one: a definition that fails it is not shown wrong.' },
+        { say: '`FnHyp` is a proposition, not a check Lean computes. A row may leave it as the hypothesis it is: row imp keeps `sound_hyp` and `complete_hyp` stated with `FnHyp`, and proves the local forms (`sound_at`, `complete_at`) outright, which ask less. `FnHyp` is a sufficient condition, not a necessary one: a definition that fails it is not shown wrong.' },
       ],
     },
     {
@@ -215,7 +220,7 @@ export const claims1: Lesson = {
         { say: 'The registry family: some axioms of `Γc ∪ Γstep` name library sorts and hooks. Removing those that pass a decided check loses nothing. This is proved only where every clause\'s premise predicate is `⊤`.' },
         { say: 'Two rows apply all this to real definitions. Row imp is K\'s own IMP, read from kompile\'s output, with a proved all-path claim.' },
         { say: 'Row KORE in K is the KORE semantics written in K, whose step function is proved against `Step`.' },
-        { say: 'Not in the set: the declarations named with `₀` in Pins.lean. These are the forms for plain definitions; no root of the frozen cone reaches them.' },
+        { say: 'Not in the set: the declarations named with `₀` in Pins.lean. These are the forms for plain definitions; no root of the review cone reaches them.' },
       ],
     },
     {
@@ -227,7 +232,7 @@ export const claims1: Lesson = {
         { say: 'Possible edges, not forced ones.' },
         { say: 'A specification of a list, not a program that computes it.' },
         { say: 'A function call can be undefined. A configuration where no rule applies is stuck: it has no successor. A run can go on forever. Each theorem is precise about which of these it speaks of.' },
-        { say: 'Row imp\'s claim says that every complete path from the left side passes through the right side. A path that never ends is not complete, so it meets the claim vacuously.' },
+        { say: 'Row imp\'s claim (`AllPath`) says that every complete path from the left side passes through the right side. A complete path (`CPath`) is a finite list of configurations that ends at one with no successor. A run that never ends gives no complete path, so the claim does not constrain it.' },
         { say: 'And everything rests on the hypotheses. Where they fail, the theorems are silent, not refuted.' },
       ],
     },
