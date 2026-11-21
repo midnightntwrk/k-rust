@@ -8,8 +8,12 @@ The document holds, in this order:
              class met); then the supported entries (rows and nested) with an owed fact, counted
              in three groups by their best fixture (below), the first, proved, named apart: the
              entries of status supported whose owed fact the headline statements' hypothesis
-             holds on a listed fixture; then the E6 library rows by their `e6_tie`: tied, of no
-             direction (counted apart), refuted, uncovered. Nested entries are the tables of a
+             holds on a listed fixture; then the supported entries tied only under a premise or a
+             hypothesis no sentence of the text states (`tie_premise`, `tie_hypothesis`), which DONE-0
+             C2 (amended 2026-11-21) puts outside the entries supported under the headline
+             statements, and the supported entries in neither those nor the groups open and false
+             (a set: an entry in both is subtracted once); then the E6 library rows by their
+             `e6_tie`: tied, of no direction (counted apart), refuted, uncovered. Nested entries are the tables of a
              row's `cases` (recursively), `also_refused` and `split`, walked as
              test/constructs/units.py walks them, so the class counts are units.py's.
   R-c        every entry (row or nested) of class R-c: its notion, the cone declaration that
@@ -47,12 +51,19 @@ The document holds, in this order:
              of entries by their best fixture (rows-header.toml: proved where one of its states is
              proved, else open where one is, else false; an owed_refuted is false), and each false
              or open owed fact, one line per fixture: the entry's group, the state, and the
-             theorem or the reason. Such an entry's status cell reads "STATUS (owed fact proved)",
+             theorem or the reason; then each entry of group open or false with what DONE-0 C2's
+             second-fixture clause asks of it (rows-header.toml): the second fixture and its theorem
+             (`second_fixture`), or why none exists (`second_fixture_none`, or the reason of an
+             `owed_state` state ending "; no fixture of this shape has it proved: REASON"). Such an
+             entry's status cell reads "STATUS (owed fact proved)",
              "STATUS (owed fact open)" or "STATUS (owed fact false)", its group. An entry with a
              `tie_premise` table (rows-header.toml: its sentences tied under a premise no sentence
              of the text is shown to state) has its status cell read "STATUS (tied under PREMISE)", the
              tables' premises; one with a `tie_hypothesis` table (a condition on the interpretation
              no sentence of the text states) "STATUS (tied under HYPOTHESIS)", its last name.
+  tied under every supported entry with a `tie_premise` or `tie_hypothesis` table, one line each:
+             the premise or hypothesis, the sentences tied under it, the fixture; set apart from the
+             entries supported under the headline statements (DONE-0 C2, amended 2026-11-21).
   teaches    every layer of the manifest in its order: id, status, `teaches`, declarations, and the
              status of each `except` entry; then the manifest's not_core items.
   cells      every `cell` entry of the manifest: the scoreboard row and column, the theorem named
@@ -111,6 +122,8 @@ CLASSES = ["R-a", "R-b", "R-c", "scope"]
 CUT, NCUT = 300, 120
 # the prefixes of an R-c entry's `cone` that name no declaration (decision-rc-cone.md section 1 (c))
 RC_DEBT, RC_ROW = "none (reader only)", "none at the row"
+# the ending of an owed_state state saying no fixture of the entry's shape has the fact proved (rest.py)
+NONE_PROVED = "; no fixture of this shape has it proved:"
 
 
 def text(s, cut=None):
@@ -282,6 +295,31 @@ def model_mark(e):
     return "; " + "; ".join(out)
 
 
+def second_cells(e):
+    """The second-fixture cells of an entry of group open or false: [fixture, theorem (file), and why it is
+    of the shape] for `second_fixture`, ["none", why] for `second_fixture_none` or an owed_state state
+    ending "; no fixture of this shape has it proved: REASON", ["", ""] for none of them."""
+    d = e.get("second_fixture")
+    if isinstance(d, dict):
+        return [text(d.get("fixture", "")), text(f"{d.get('theorem', '')} ({d.get('file', '')}): {d.get('shape', '')}", CUT)]
+    if isinstance(e.get("second_fixture_none"), str):
+        return ["none", text(e["second_fixture_none"], CUT)]
+    st = e.get("owed_state")
+    for v in (st.values() if isinstance(st, dict) else []):
+        if isinstance(v, str) and NONE_PROVED in v:
+            return ["none (owed_state)", text(v.split(NONE_PROVED, 1)[1].strip(), CUT)]
+    return ["", ""]
+
+
+def tied_sentences(e):
+    """The sentences of an entry's `tie_premise` tables, or of its `tie_hypothesis` table."""
+    tp = e.get("tie_premise")
+    ds = [d for d in tp if isinstance(d, dict)] if isinstance(tp, list) else []
+    th = e.get("tie_hypothesis")
+    ds += [th] if isinstance(th, dict) else []
+    return list(dict.fromkeys(x for d in ds if isinstance(d.get("sentences"), list) for x in d["sentences"]))
+
+
 def mark(v):
     return "" if v is None else ("yes" if v is True else "no" if v is False else text(v, 20))
 
@@ -334,7 +372,7 @@ def generate(rows_path, manifest_path):
         raise SystemExit(f"coverage: tables of rows.toml this script does not know: {extra}")
     st_rows, st_nest = {}, {}
     cl_rows, cl_nest = {}, {}
-    rc, undecided, nomodel, owed = [], collections.defaultdict(list), [], []
+    rc, undecided, nomodel, owed, tied = [], collections.defaultdict(list), [], [], []
     for l in LISTS:
         st_rows[l], st_nest[l] = collections.Counter(), collections.Counter()
         cl_rows[l], cl_nest[l] = collections.Counter(), collections.Counter()
@@ -355,6 +393,8 @@ def generate(rows_path, manifest_path):
                     nomodel.append((l, key, w, e, d))
                 if owed_mark(e):
                     owed.append((l, key, w, e))
+                if e.get("status") == "supported" and premise_mark(e):
+                    tied.append((l, key, w, e))
     seen_st = {s for c in list(st_rows.values()) + list(st_nest.values()) for s in c}
     stcols = STATUSES + sorted((s for s in seen_st if s not in STATUSES), key=str)
     seen_cl = {s for c in list(cl_rows.values()) + list(cl_nest.values()) for s in c}
@@ -400,6 +440,16 @@ def generate(rows_path, manifest_path):
           "fixture the entry names: these count as supported under the headline statements), "
           f"{sg['open']} open and {sg['false']} false (counted apart: the headline statements' hypothesis "
           f"is not shown on their fixtures). The other {sup - sum(sg.values())} have no owed fact."]
+    kinds = collections.Counter("premise" if e.get("tie_premise") else "hypothesis" for _, _, _, e in tied)
+    apart = {id(e) for _, _, _, e in owed if e.get("status") == "supported" and owed_mark(e) != "proved"}
+    both = sum(1 for _, _, _, e in tied if id(e) in apart)
+    apart |= {id(e) for _, _, _, e in tied}
+    o += ["", f"Of the supported entries, {len(tied)} are tied only under a premise or a hypothesis no sentence of "
+          f"the text states ({kinds['premise']} under a domain premise, `tie_premise`; {kinds['hypothesis']} under a "
+          "named hypothesis, `tie_hypothesis`; listed below): their tie does not hold for every H, so DONE-0 C2 "
+          "(amended 2026-11-21) puts them outside the entries supported under the headline statements. Supported "
+          f"entries neither in the groups open or false nor so tied: **{sup - len(apart)}** of {sup}"
+          + (f" ({both} of the {len(tied)} are also in those groups)" if both else "") + "."]
     e6t = collections.Counter(e6_state(r.get("e6_tie")) for r in t.get("E6", {}).values() if "e6_tie" in r)
     o += ["", f"E6 library rows by their `e6_tie` (test/constructs/e6map.py; rows-header.toml): {sum(e6t.values())}, "
           f"of which {e6t['tied']} tied, {e6t['no direction']} of no direction (the tie's no-direction class, "
@@ -481,8 +531,10 @@ def generate(rows_path, manifest_path):
           "of the same shape whose account owes none, a MatchIndependent proved on its text); an "
           "`owed_refuted` of form (r) is a refuted owed fact of the entry's fixture. An entry is "
           "counted by its best fixture: proved where one of its fixtures' facts is proved, else open "
-          "where one is open, else false. An entry with an `owed_state` and no proved fixture "
-          "says in a state why no fixture of its shape has the fact proved (`rest.py check`). The status stays "
+          "where one is open, else false. An entry of group open or false names a second fixture of the same "
+          "shape where the fact is proved (`second_fixture`) or says why none exists (`second_fixture_none`, or a "
+          "state of its `owed_state` ending \"no fixture of this shape has it proved: …\"); `rest.py check` fails "
+          "one with neither, and the second table below lists them. The status stays "
           "the reading's: where the owed fact is false, the headline statements, whose hypothesis "
           "holds it, state nothing of the step at that text, and the fixture is a recorded limit of "
           "that hypothesis. The list prints the entry's group beside the "
@@ -499,6 +551,28 @@ def generate(rows_path, manifest_path):
             [l, code(key), text(w) if w else "row", text(e.get("status", "")), text(owed_mark(e)),
              text(f[0]), text(f[1]), text(f[2], CUT)]
             for l, key, w, e, f in shown])
+    unproved = [(l, key, w, e) for l, key, w, e in owed if owed_mark(e) != "proved"]
+    if unproved:
+        o += ["", f"Entries of group open or false ({len(unproved)}) and DONE-0 C2's second fixture: the fixture "
+              "of the same shape where the owed fact is proved, with its theorem and why it is of the shape, or "
+              "\"none\" and why none exists.", ""]
+        o += table(["list", "row", "entry", "status", "group", "second fixture", "theorem, or why none exists"], [
+            [l, code(key), text(w) if w else "row", text(e.get("status", "")), text(owed_mark(e))]
+            + second_cells(e) for l, key, w, e in unproved])
+
+    o += ["", f"## Supported entries tied under a premise or hypothesis no sentence states ({len(tied)})", "",
+          "A `tie_premise` table ties the entry's sentences under a premise no sentence of the text is shown to "
+          "state; a `tie_hypothesis` table ties them in every model of each sentence at which a named condition on "
+          "the interpretation holds, which no sentence states (rows-header.toml). Neither tie is for every H, as "
+          "the `supported` row of DONE-0 C2's evidence asks, so these entries are counted apart from the entries "
+          "supported under the headline statements (DONE-0 C2, amended 2026-11-21: a recorded limit, not met).", ""]
+    if not tied:
+        o += ["None."]
+    else:
+        o += table(["list", "row", "entry", "tied under", "sentences", "fixture"], [
+            [l, code(key), text(w) if w else "row", text(premise_mark(e)[len("tied under "):]),
+             text(", ".join(str(x) for x in tied_sentences(e))), text(e.get("fixture", ""))]
+            for l, key, w, e in tied])
 
     o += ["", "## What the cone teaches", "",
           "The layers of `core-manifest.toml` in their order, each with its `teaches` field (DONE-0 "

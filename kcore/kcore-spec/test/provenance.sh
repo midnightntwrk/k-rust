@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # DONE-0 C7, check 1: the evidence theorems rows.toml names (field `derived`, rows-header.toml) carry
 # their form and kind, are stated for every hook interpretation, and are none of the AtNone ones; and
-# the theorems of field `tie_theorems` that state a step or a value (Step, Eval, EvalTerm, Holds) are
-# stated for every hook interpretation too, and no theorem it names is an AtNone one.
+# the theorems of field `tie_theorems` that state a step, a value, a rule's instances or an entailment
+# (Step, Eval, EvalTerm, Holds, StepBy, famEx, Γ, Γc) are stated for every hook interpretation too,
+# and no theorem it names is an AtNone one.
 #
 # An entry is any table of rows.toml with a key `derived`: a row of a list (E1 to E8, C3) or a table
 # nested in one (`cases`, `also_refused`, `split`). `derived` is a list of tables, one per derivation:
@@ -132,13 +133,17 @@
 #   the premise). The tables are counted on a line of their own.
 # - `tie_theorems` (rows-header.toml; rest.py checks that each is declared in a file of `tie`), on
 #   any table of rows.toml: a list; each name, read in the first file of the entry's `tie` declaring
-#   it once, is in no AtNone file or namespace, and where its statement applies Step, Eval, EvalTerm
-#   or Holds (JUDGEMENTS) it is for every H as above (C7: a theorem named as a row's evidence uses H;
-#   a statement of a step or a value at one interpretation, such as at a parsed `defn.sem` with no
-#   H, is never a row's evidence: its for-every-H form goes in `derived`). A statement applying none
-#   of them (an account, a decision on the text, `Consistent`, a refutation at one interpretation
-#   showing that an owed fact can fail) is not read for H. The names read are counted on a line of
-#   their own, with those declared in no file of `tie` (or twice), which are rest.py check's.
+#   it once, is in no AtNone file or namespace, and where its statement applies Step, Eval, EvalTerm,
+#   Holds, StepBy, famEx, Γ or Γc (JUDGEMENTS) it is for every H as above (C7: a theorem named as a
+#   row's evidence uses H; a statement of a step, a value, a rule's instances or what Γ or Γc
+#   entails at one interpretation, at a parsed `defn.sem` with no H or at one named H such as
+#   HookParams.none, is never a row's evidence: its for-every-H form goes in `derived` or
+#   `tie_theorems`, and a statement at one H showing that an owed fact or sentence fails there, which
+#   is no expectation, goes in `reader_tests`; rows-header.toml, tie_theorems). A statement applying
+#   none of them (an account, a decision on the text, `Consistent`, an owed fact's hypothesis at one
+#   named H, such as the witness H the class parameter lemma asks for) is not read for H. The names
+#   read are counted on a line of their own, with those declared in no file of `tie` (or twice),
+#   which are rest.py check's.
 # Prints the entries by form and kind (the counts C7 asks for: forms (b), (r) and "through the
 # reading" counted apart), the fixtures of the form (r) entries (a text without a model, one without a
 # model with the reading's families, or a sentence against the reading: the table's `fixture`, else
@@ -170,7 +175,7 @@ READING_PARTS = ("Γ", "Γc", "ΓDomains", "ΓCons", "ΓColls", "ΓFns", "ΓRule
 TP_KEY = "tie_premise"
 TT_KEY = "tie_theorems"
 TT_UNREAD = "tie_theorems unread"
-JUDGEMENTS = ("Step", "Eval", "EvalTerm", "Holds")
+JUDGEMENTS = ("Step", "Eval", "EvalTerm", "Holds", "StepBy", "famEx", "Γ", "Γc")
 HP = r"(?:KCore\.)?HookParams"
 SEMT = r"(?:KCore\.)?Semantics"
 SEM_READERS = ("Γ", "Γc", "Γstep", "Γcl", "Eval", "EvalTerm", "Step", "Holds", "hookRes", "sortOf", "sortsOf",
@@ -787,7 +792,7 @@ def report(rows, base):
               + "; ".join(f"{w} (fixture {fx or 'none'}, {th})" for w, fx, th in nomodel))
     if tp:
         print(f"provenance: {tp} tie_premise table{'s' if tp > 1 else ''} (a sentence tied under a premise no sentence of the text is shown to state)")
-    print(f"provenance: {tt} tie_theorems name{'s' if tt != 1 else ''} whose statement applies {', '.join(JUDGEMENTS)}"
+    print(f"provenance: {tt} tie_theorems name{'s' if tt != 1 else ''} whose statement applies one of {', '.join(JUDGEMENTS)}"
           " (each for every H, in no AtNone file or namespace)"
           + (f"; {tu} declared in no file of the entry's `tie`, or more than once, not read (rest.py check's)" if tu else ""))
     for b in bad[:40]:
@@ -876,6 +881,14 @@ theorem conv (H : HookParams) : Γ (cH H) ⊧ (trS U.ax157).pat := sorry
 theorem convFixed : Γ cFix ⊧ (trS U.ax157).pat := sorry
 theorem notWithCl (H : HookParams) : ¬ ∀ it ∈ ruleItems (cH H), TiePair.Texts [boolClosed (cH H)] ⊧ it.pat := sorry
 theorem stepAtC : Step cFix x y := sorry
+theorem stepByAtC : StepBy cFix r σ x y := sorry
+theorem stepByH (H : HookParams) : StepBy (cH H) r σ x y := sorry
+theorem famExAtC (y : Config cFix) : Γc cFix ⊧ (den cFix y.val ⇒ famEx cFix r σ) := sorry
+theorem famExH (H : HookParams) (y : Config (cH H)) : Γc (cH H) ⊧ (den (cH H) y.val ⇒ famEx (cH H) r σ) := sorry
+theorem gammaAtNone : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation Sym M),
+    I ⊧ᴵP Γ (cH HookParams.none) → ¬ (I ⊧ᴵ (trS ax).pat) := sorry
+theorem gammaCAtC : ¬ ((Γc cFix ∪ Γstep cFix) ⊧ (den cFix x ⇒ KoreAML.sNext (den cFix y))) := sorry
+theorem hypAtNamed : ¬ OvlFnHyp57 HookParams.none ∧ Consistent (cH HookParams.none) := sorry
 theorem stepAtSem : Step defn.sem x y := sorry
 theorem evalQual : KCore.Eval c e v := sorry
 theorem accountAtC : cFix.coreOK = true := sorry
@@ -1113,6 +1126,19 @@ end KCore.ProvT
         (good, "cases[0]: tie_theorems KCore.ProvT.stepAtC: its statement applies Step",
          {"cases": [{"case": "n", "status": "supported", "derived": [good], **tt("stepAtC")}]}),
         (good, "`tie_theorems` is not a list", {"tie": [f], "tie_theorems": "KCore.ProvT.good"}),
+        # the heads StepBy, famEx, Γ, Γc: at a parsed definition or at one named H, refused; for every H, read
+        (good, None, tt("stepByH", "famExH", "conv", "against", "hypAtNamed")),
+        (good, "tie_theorems KCore.ProvT.stepByAtC: its statement applies StepBy and is not for every H",
+         tt("stepByAtC")),
+        (good, "tie_theorems KCore.ProvT.famExAtC: its statement applies famEx, Γc and is not for every H",
+         tt("famExAtC")),
+        (good, "tie_theorems KCore.ProvT.gammaAtNone: its statement applies Γ and is not for every H",
+         tt("good", "gammaAtNone")),
+        (good, "tie_theorems KCore.ProvT.convFixed: its statement applies Γ and is not for every H", tt("convFixed")),
+        (good, "tie_theorems KCore.ProvT.gammaCAtC: its statement applies Γc and is not for every H",
+         tt("gammaCAtC")),
+        (good, "cases[0]: tie_theorems KCore.ProvT.gammaAtNone: its statement applies Γ",
+         {"cases": [{"case": "n", "status": "supported", "derived": [good], **tt("gammaAtNone")}]}),
         (sa("stepSecVar"), None),
         (sa("afterMutual"), None),
     ]

@@ -28,7 +28,11 @@
 # row's e6_tie is the tie its sentences have in the tie files. Then test/constructs/rest.py check: DONE-0 C2's
 # evidence per status over every row and nested entry (each failure in .lake/constructs/c2-evidence.txt),
 # failing on an entry that lacks an item of its form (but the entries rest.py pins to an owner's
-# answer, listed as missing their evidence on every run); with the
+# answer, listed as missing their evidence on every run), and on an entry none of whose fixtures has
+# its owed fact proved that names no second fixture of the same shape where it is proved and does not
+# say why none exists (DONE-0 C2's second-fixture clause; rest.py's c2-evidence line is its own tally of
+# entries with a status and evidence, not C2's count of entries supported under the headline
+# statements, which K-coverage.md gives); with the
 # entries FIX-core does not hold, by list, status and evidence form, with the evidence each has and
 # lacks (accounts compared with fresh ones; each entry in .lake/constructs/rest.txt). Then
 # test/constructs/e4e5.py check: every supported E4 and E5 row and `cases` entry naming a fixture
@@ -42,7 +46,8 @@
 # and a verdict. Then test/constructs/totalsgen.py check: the committed test/TotalsAgreeGen*.lean are
 # what the generator writes (AttrsAgree.totals stated per text the test files read; DONE-0 C2's check),
 # so a stale, missing or extra one fails. Then test/provenance.sh: the
-# evidence theorems the rows name (`derived`, DONE-0 C7 check 1). Needs E6's kompiled text
+# evidence theorems the rows name (`derived`, and the `tie_theorems` whose statement is of a step, a
+# value, a rule's instances or an entailment, each for every H; DONE-0 C7 check 1). Needs E6's kompiled text
 # (test/constructs/kompile-e6.sh; exit 77 without it).
 set -u
 K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
