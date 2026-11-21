@@ -5,7 +5,7 @@
 #   opaque KCore.CExec.outOfFuel: a hypothesis of run_exact at one configuration and fuel: a body true too often makes run_exact say less, never something false; where it is true at every fuel tried run_exact says nothing (findings/ROOTS-run-exact-decision.md 1.3)
 # computed by #review_cone (KcoreSpec/ReviewCone.lean); rule: types of reached declarations, values of reached non-theorem definitions, proofs not entered, Init/Std/Lean trusted
 # written by kcore-spec/test/ConeV.lean to kcore-spec/.lake/cone-v.txt and by kcore-spec/test/ReviewCone.lean to kcore-spec/.lake/review-cone-core-hyp.txt; kcore-spec/test/cone.py compares either with this file
-# computed at git 6dcda572fab568a9f04520f721f68268e2cc4c93 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
+# computed at git 4e0ca1f3105e4b1cf96c8c4d060661c8fadb962d (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
 
 ## KcoreSpec.Kore.Base  (9 declarations, 39 lines)
   12-17      structure  KoreAML.CtorSig                              via KoreAML.Gen.argSorts
@@ -789,7 +789,7 @@
   211-221    def        KCore.KFloat.tnQuot?                         via KCore.floatHooks
   223-231    def        KCore.KFloat.tnSqrt?                         via KCore.floatHooks
 
-## KcoreSpec.Hooks  (82 declarations, 734 lines)
+## KcoreSpec.Hooks  (82 declarations, 736 lines)
   81-81      def        KCore.hasKey                                 via KCore.mapHooks
   83-89      def        KCore.insertE                                via KCore.Tm.map
   91-93      def        KCore.eraseK                                 via KCore.mapHooks
@@ -870,8 +870,8 @@
   830-833    def        KCore.hookTable                              via KCore.hookTrie
   835-838    def        KCore.hookTrie                               via KCore.hook
   840-843    def        KCore.hook                                   via KCore.RegistryItem
-  860-985    def        KCore.silentTable                            via KCore.silent
-  987-991    def        KCore.silent                                 via KCore.RegistryItem
+  860-987    def        KCore.silentTable                            via KCore.silent
+  989-993    def        KCore.silent                                 via KCore.RegistryItem
 
 ## KcoreSpec.Evaluation  (33 declarations, 328 lines)
   41-41      abbrev     KCore.Subst                                  via KCore.SoundC
@@ -1213,7 +1213,7 @@
   518-520    def        KCore.CExec.readyL                           via KCore.CExec.execReady
   522-536    def        KCore.CExec.execReady                        root
 
-## KcoreSpec.TieDefs  (38 declarations, 394 lines)
+## KcoreSpec.TieDefs  (38 declarations, 401 lines)
   22-29      def        KCore.AtValues                               root
   31-37      def        KCore.EntailsAtValues                        root
   39-46      def        KCore.SetVarsAtValues                        root
@@ -1251,7 +1251,7 @@
   345-364    def        KCore.AttrsAgree.prios                       via KCore.attrsAgree
   368-372    def        KCore.attrsAgree                             root
   376-399    inductive  KCore.TieDir                                 via KCore.tieClasses
-  401-481    def        KCore.tieClasses                             root
+  401-488    def        KCore.tieClasses                             root
 
 ## KcoreSpec.TieHeads  (5 declarations, 33 lines)
   18-28      def        KCore.appHeadsOf                             root
@@ -1326,7 +1326,7 @@
   68     12    688    KcoreSpec.Emit
   163    38    351    KcoreSpec.StringDomain
   165    25    233    KcoreSpec.FloatThin
-  734    82    1053   KcoreSpec.Hooks
+  736    82    1055   KcoreSpec.Hooks
   328    33    703    KcoreSpec.Evaluation
   22     4     52     KcoreSpec.HasValue
   417    54    904    KcoreSpec.FaithOK
@@ -1353,14 +1353,14 @@
   4      2     82     KcoreSpec.RunsSound
   14     7     55     KcoreSpec.Tm
   115    13    574    KcoreSpec.CollExec
-  394    38    502    KcoreSpec.TieDefs
+  401    38    509    KcoreSpec.TieDefs
   33     5     166    KcoreSpec.TieHeads
   56     13    207    KcoreSpec.KKStatements
   7      1     424    KcoreSpec.TieOvlEq
   5      1     320    KcoreSpec.LibEvSortPred
   27     4     975    KcoreSpec.TieOvlFnCov
   48     9     218    KcoreSpec.TieInstArity
-  7119   1169  22622  total
+  7128   1169  22631  total
 
 ## roots, as elaborated (type of a theorem, value of a definition)
   KCore.SoundC :=
