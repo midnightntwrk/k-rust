@@ -84,7 +84,7 @@ const conditions = (f: number) => {
     </A>
   )
   return (
-    <Svg viewBox="0 0 600 276" label="coreOK, is the definition c OK: c is well formed, like a type check; for example, every rule respects the sorts, no two symbols share a name, overloads agree; Lean computes it. FnHyp, the hypothesis on functions: every call gives one answer. A function with cases f(n) = 1 for every number n and f(0) = 2 for zero breaks it: at zero, f(0) = 1 and f(0) = 2, so 1 = 2. For example, it asks that every call has a result, a total function has a value, and cases that both apply agree; it needs a proof, like termination">
+    <Svg viewBox="0 0 600 276" label="coreOK, is the definition c OK: c is well formed, like a type check; for example, every rule respects the sorts, no two symbols share a name, overloads agree; Lean computes it. FnHyp, the hypothesis on functions: every call gives one answer. A function with cases f(n) = 1 for every number n and f(0) = 2 for zero breaks it: both apply at zero, and in Γ_c, as equations, f(0) = 1 and f(0) = 2, so 1 = 2. For example, it asks that every call has a result, a total function has a value, and cases that both apply agree; it needs a proof, like termination">
       {panel(10, f === 1)}
       <Label x={28} y={40} text="coreOK" weight={600} isMono />
       <Label x={92} y={40} text="“is c OK?”" tone="var(--muted)" />
@@ -104,9 +104,9 @@ const conditions = (f: number) => {
       {line(410, 124, 'for every number n', f === 2 || f === 3, 'var(--muted)')}
       {line(331, 150, 'f(0) = 2', f === 2 || f === 3, 'var(--ink)', true)}
       {line(410, 150, 'for zero', f === 2 || f === 3, 'var(--muted)')}
-      {line(331, 184, 'at zero:', f === 3, 'var(--muted)')}
-      {line(386, 184, 'f(0) = 1 and f(0) = 2', f === 3, 'var(--ink)', true)}
-      {line(331, 210, '⇒ 1 = 2', f === 3, 'var(--bad)', true)}
+      {tag(331, 182, 'both apply at zero', f === 2 || f === 3, f === 2)}
+      {line(331, 214, 'in Γ_c, as equations:', f === 3, 'var(--muted)')}
+      {line(339, 238, 'f(0) = 1 and f(0) = 2  ⇒  1 = 2', f === 3, 'var(--bad)', true)}
       {line(323, 98, 'for example:', f >= 4, 'var(--muted)')}
       {line(331, 124, '• every call has a result', f >= 4)}
       {line(331, 150, '• a total function has a value', f >= 4)}
@@ -251,8 +251,8 @@ export const claims1: Lesson = {
       frames: [
         { say: 'We need to constrain the semantics the theorems cover to a set where it is possible to prove the connection between the model and the step interpreter.\nNote: this is a subset of the specifications that can be written, and, because of the halting problem, we cannot generically know whether a specification is in it.' },
         {},
-        { say: 'The second, `FnHyp`, is about functions. Running a definition computes a function call by its cases; Γ_c states each case as an equation. Take a function with these two cases. The first applies to every number, including zero, so at zero both apply.' },
-        { say: 'Read as equations, both cases hold at zero, and Γ_c becomes contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
+        {},
+        { say: 'So Γ_c is contradictory. A contradictory theory has no model and entails everything, so it no longer describes what running the definition does.' },
         { say: '[Lesson 5](/lean/statements) reads both conditions in full.' },
       ],
     },
