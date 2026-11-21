@@ -5609,7 +5609,8 @@ impl Runtime {
                 .as_ref()
                 .map_or(Observe::NONE, |observing| observing.declared);
             let capture = self.values.as_deref().filter(|_| against.is_none());
-            // A mutant's request under the test's stop set: by channel, whether it is in it.
+            // A mutant's request under the test's stop set: by channel, whether it is in it. A
+            // set of every channel ends the request at every difference, the request without one.
             let stops = observing.as_ref().and_then(|observing| {
                 let set = observing.declared.test_stops(&test.id)?;
                 Some(
@@ -5620,6 +5621,7 @@ impl Runtime {
                         .map(|name| set.contains(name))
                         .collect::<Vec<_>>(),
                 )
+                .filter(|stops| !stops.iter().all(|stop| *stop))
             });
             let (marked, asked, trace, kept) =
                 crate::observation::evaluating(declared, |evaluation| {

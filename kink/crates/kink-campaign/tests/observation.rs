@@ -2552,6 +2552,13 @@ mod latch {
             assert_eq!(verdict(&plain).position, position("clock", 1, false));
             cut(&plain);
             latched(&narrow);
+            // A stop set of every channel is no stop set: the requests are alike, evidence and all.
+            let every = run(
+                &long,
+                &faster,
+                stopping(collapsed, &["console"], &["clock"]),
+            );
+            assert_eq!(printed(&every.mutants), printed(&plain.mutants));
 
             // tick's count step 0: clock 1 counted, out 0 by the log.
             let idle = replaced(baseline, TICK, "1", "0");
