@@ -25,7 +25,8 @@
 #               after the user row has built both in this run: every module of its modules.txt (which
 #               must list every module of the package's library) and of its User/ imported,
 #               `#axioms_modules` over the library and User, with the other row packages' libraries on
-#               the path after its own (ref-kk's User.KimpInst imports ref-kimp's modules)
+#               the path after its own (ref-kk's User.KimpInst imports ref-kimp's modules); a package of
+#               ROWPKGS that is missing, not built or not listed whole fails the row
 #   witnesses   test/Witnesses.lean: the witness modules' theorems, and their axioms
 #   cone        the review cone (v) (test/ConeV.lean, computed from the root list test/roots.toml) against the
 #               committed one, kcore/core-cone.txt at the main revision the tree is on (or $KCORE_CONE), its
@@ -35,6 +36,26 @@
 #               count and each declaration's text (test/cone.py); never rewritten
 #   silent-keys  test/constructs/silentkeys.py: core-manifest.toml's rows and key counts for silentTable
 #               are the table's keys, read from the sources (the registry hook or KORE name of each)
+#   imp-account test/imp-account.sh: row imp, read (DONE-0 C9 parts 1 and 6): `kcore account` on ref-kimp's
+#               text refuses nothing, parse ok, wf, coreOK, no constructor the text does not declare, and
+#               the account equals test/imp-account.expected; prints the reading notes the text uses
+#   kk-account  test/kk-account.sh: row KORE in K, read (C10 part 1): `kcore account` on ref-kk's text (the
+#               `text` of test/kk-kompile.toml) refuses nothing, parse ok, wf, coreOK; prints its notes
+#   corpus-closed  `test/constructs/closed.py corpus` (C4 part 3) over the logs the corpus row writes
+#               (.lake/corpus/log): every refusal of the reader's stages or of the account maps to an
+#               entry of rows.toml, unaccounted 0, inertMismatch 0. It reads the corpus row's logs, so where
+#               the reference cache is absent (the corpus row red) this row fails too
+#   guards      test/guards.sh (C6): test/Guards.lean elaborates (every constructor of the reading
+#               inductives has an entry, each guard of C6's form), no wildcard arm in its tables, every
+#               pointer into a test file holds its text, no entry pending
+#   imp-tie-atvalues test/imp-tie-atvalues.sh: the files of row imp's tie record that import the generated
+#               package (TieKimpAtValues, TieKimpRefuted, TieKimpReach), over its own build of it, each
+#               with `#axioms_here` appended, whose verdict the script requires (C5 part 2, C14)
+#   kk-tie-atvalues test/kk-tie-atvalues.sh: the same of ref-kk's record (TieKkAtValues, TieKkRefuted,
+#               TieKkCountEmpty)
+#   open-gen    test/open-gen.sh: the generator's packages for the texts with an open generator and
+#               their user modules (test/open-gen/NS/User.lean), built; then `#axioms_modules NS` over
+#               each package with its user module (C5 part 2)
 # scoreboard (red allowed; each compares with its expected values, so a lane that changes them
 # updates one file):
 #   regen       every example package regenerated natively from its own NAME/definition.kore,
@@ -56,12 +77,9 @@
 #               is kompiled)
 #   imp-tie     test/imp-tie.sh: the record of ref-kimp's tie per class (test/imp-tie.toml) has the
 #               account's classes and counts, tieClasses' directions, and names stated theorems
-#               (nothing is run as Lean)
-#   imp-tie-atvalues test/imp-tie-atvalues.sh: the files of that record that import the generated
-#               package (TieKimpAtValues, TieKimpRefuted, TieKimpReach), over its own build of it
+#               (nothing is run as Lean; the files it names are elaborated by the test/X rows and by
+#               the required rows imp-tie-atvalues and kk-tie-atvalues)
 #   kk-tie      test/kk-tie.sh: the same of ref-kk's record (test/kk-tie.toml)
-#   kk-tie-atvalues test/kk-tie-atvalues.sh: the files of that record that import the generated
-#               package (TieKkAtValues, TieKkRefuted, TieKkCountEmpty), over its own build of it
 #   kk-kompile  test/kk-kompile.sh: the same of the command recorded for ref-kk's text, kore.k's
 #               kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled)
 #   member      test/member.sh: why each text is or is not tied, the frozen registry table
@@ -69,13 +87,14 @@
 #               theorem, so it has no axioms to check)
 #   not-plain   test/not-plain.sh: the generator's text for a definition that is not `plain`
 #               (`kcore gen --as-not-plain`), on peano (--core) and prio (--wf), built
-#   open-gen    test/open-gen.sh: the generator's packages for the texts with an open generator and
-#               their user modules (test/open-gen/NS/User.lean), built; then `#axioms_modules NS` over
-#               each package with its user module
 #   pred-sorted test/PredSorted.lean over the regenerated peano package, built without the tie, with
 #               `#axioms_here` appended (as a test/X row's file), whose verdict the row requires
 #   user        the hand-written modules over the committed packages (User.*, kimp-ni's NI.*):
 #               `examples/run.sh --build-only` over the packages that have them, and ref-peano
+#   self-tests  the `--self-test` mode of test/provenance.sh, test/constructs/rest.py, e4e5.py,
+#               nodirgen.py and tiegen.py: each check run on cases of its own, accepted or refused as
+#               expected (nodirgen's and tiegen's read fixtures' texts and the kfix cache). Scoreboard:
+#               no criterion of DONE-0 names them; they test the lints and generators, not the reader
 #   test/X      every other test/*.lean checked by `lean`: the kompiled text per K construct and the
 #               library's small cores (not ReviewCone, which writes the committed cones, nor
 #               PrintNames, a command-line tool, nor TieKimpHints, a generator that states no theorem
@@ -171,8 +190,9 @@ echo "integration: $avail GiB available, $J at once ($(date +%FT%T%z))"
 cap() { LEAN_NUM_THREADS=1 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 timeout "$@"; }
 
 # check NAME KIND CMD...: CMD's output in $R/NAME.log, its line in $R/NAME.res
-# (name|kind|verdict|seconds|note); the note is the log's last line. Exit status 77 is `skipped`:
-# the check's inputs are not present.
+# (name|kind|verdict|seconds|note); the note is the log's last line, cut at 160 characters (wide
+# enough for every row's summary line, imp-tie's and kk-tie's counts whole). Exit status 77 is
+# `skipped`: the check's inputs are not present.
 check() {
   local name=$1 kind=$2; shift 2
   local f=${name//\//_} t0 rc v note
@@ -181,7 +201,7 @@ check() {
   if [ $rc -eq 0 ] && grep -q "declaration uses 'sorry'" "$R/$f.log"; then rc=99; fi
   if [ $rc -eq 0 ]; then v=ok; elif [ $rc -eq 77 ] && [ "$kind" = scoreboard ]; then v=skipped
   elif [ "$kind" = required ]; then v=FAIL; else v=red; fi
-  note=$(grep -v '^\s*$' "$R/$f.log" | tail -1 | cut -c1-90 | tr '|' '/')
+  note=$(grep -v '^\s*$' "$R/$f.log" | tail -1 | cut -c1-160 | tr '|' '/')
   [ $rc -ne 0 ] && [ "$v" != skipped ] && note="exit $rc: $note"
   echo "$name|$kind|$v|$(( $(date +%s) - t0 ))|$note" > "$R/$f.res"
 }
@@ -203,7 +223,7 @@ axiomsPackages() {
   local p q d lib f m n=0 miss lp
   for p in $ROWPKGS; do
     d=examples/$p
-    [ -d "$d" ] || { echo "$p: no package"; continue; }
+    [ -d "$d" ] || { echo "$p: no package (every package of ROWPKGS is required)"; return 1; }
     lib=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$d/lakefile.toml" | head -1)
     miss=$( (cd "$d" && find "$lib" -name '*.lean' | sed 's/\.lean$//; s|/|.|g'; echo "$lib") | sort \
       | comm -23 - <(sort "$d/modules.txt"))
@@ -250,6 +270,17 @@ userModules() {
   examples/run.sh --build-only peano prio kink-imp kimp imp-sec imp-sec-leaky ph kimp-ni colls-list \
     lazy fprio colls ref-peano ref-fprio ref-kimp ref-kk vault-leaky
 }
+# the --self-test modes (header, self-tests); the last line counts them or names the failing ones
+selfTests() {
+  local s bad="" n=0
+  for s in test/provenance.sh test/constructs/rest.py test/constructs/e4e5.py test/constructs/nodirgen.py \
+      test/constructs/tiegen.py; do
+    n=$((n + 1)); echo "== $s --self-test"
+    case $s in *.py) python3 -I "$s" --self-test;; *) "$s" --self-test;; esac || bad="$bad $s"
+  done
+  [ -z "$bad" ] || { set -- $bad; echo "self-tests: $# of $n fail:$bad"; return 1; }
+  echo "self-tests: $n of $n as expected (provenance.sh, rest.py, e4e5.py, nodirgen.py, tiegen.py)"
+}
 table() {
   local order=$1 fail=0 l
   printf '%-26s %-10s %-7s %7s  %s\n' check kind verdict seconds note
@@ -273,30 +304,38 @@ fi
 LP=$(lake env printenv LEAN_PATH)
 
 # native checks
-order="$order regen roundtrip corpus agree agree-kore-in-k imp-kompile imp-tie kk-tie kk-kompile"
+order="$order regen roundtrip corpus corpus-closed agree agree-kore-in-k imp-kompile imp-tie kk-tie kk-kompile"
+order="$order imp-account kk-account"
 check regen scoreboard test/regen.sh -j "$J"
 check roundtrip scoreboard test/roundtrip.sh
 check corpus scoreboard python3 -I test/corpus.py -j "$J" --expected test/corpus.expected
+check corpus-closed required python3 -I -B test/constructs/closed.py corpus --log .lake/corpus/log \
+  --expected test/corpus.expected
 check agree scoreboard test/agree.sh
 check agree-kore-in-k scoreboard agreeKoreInK
 check imp-kompile scoreboard test/imp-kompile.sh
 check imp-tie scoreboard test/imp-tie.sh
 check kk-tie scoreboard test/kk-tie.sh
 check kk-kompile scoreboard test/kk-kompile.sh
+check imp-account required test/imp-account.sh
+check kk-account required test/kk-account.sh
 
 # Lean checks, the longest first
-order="$order pins pins-peano pins-kimp imp-tie-atvalues kk-tie-atvalues axioms witnesses cone member not-plain open-gen pred-sorted user"
+order="$order pins pins-peano pins-kimp imp-tie-atvalues kk-tie-atvalues axioms witnesses cone guards member not-plain"
+order="$order open-gen pred-sorted user self-tests"
 testx=""
 while [ "$(jobs -rp | wc -l)" -ge "$J" ]; do wait -n; done
 check user scoreboard userModules &
 pool pred-sorted scoreboard predSorted
 pool pins-peano required test/pins-peano.sh
 pool pins-kimp required test/pins-kimp.sh
-pool imp-tie-atvalues scoreboard test/imp-tie-atvalues.sh
-pool kk-tie-atvalues scoreboard test/kk-tie-atvalues.sh
+pool imp-tie-atvalues required test/imp-tie-atvalues.sh
+pool kk-tie-atvalues required test/kk-tie-atvalues.sh
 pool member scoreboard test/member.sh
 pool not-plain scoreboard test/not-plain.sh
-pool open-gen scoreboard openGen
+pool open-gen required openGen
+pool guards required test/guards.sh
+pool self-tests scoreboard selfTests
 pool pins required lean1 test/Pins.lean
 pool axioms required lean1 test/Axioms.lean
 pool witnesses required lean1 test/Witnesses.lean

@@ -11,13 +11,13 @@ syn30/syn100 and the ties of every example package but peano are retired (sectio
 | C10's statements (`KK.succs_sound : SuccsSound KK.sig`, `KK.succs_stuck`, `KK.succs_complete`, `KK.kk_step`) by their types, `KK.sig` equal to its seven fields by `rfl`, `KK.succs_name`, and `KK.enc_injective`, `KK.emb_injective`, `KK.embSt_injective`, `KK.emb_sorted`, `KK.embD_sorted`, `KK.encDef_isSome`, and `KK.consistent : Consistent (RefKk.defn.sem.withHooks HookParams.none)` (root namespace `KK`) by their types, with their axioms, on kore.k's text as kompile wrote it, generated with `--core`, with ref-kk's User modules up to User.KkThree and User.Consistent (run by test/release.sh) | `test/PinsKk.lean`, `test/pins-kk.sh` | `test/pins-kk.sh` | 420 s |
 | The generator's text for a definition that is not `plain` (no `plain_defn`, `obl_nil` or `obligations_nil`; `OpenDecided` and `OpenLaws` owed; `sound_at_of`, `complete_at_of` the general `KCore.sound_at`, `KCore.complete_at`; `sound`, `complete` taking `hob : Obligations defn`), built, on peano generated with `--core --as-not-plain` and prio with `--wf --as-not-plain` | `test/not-plain.sh` | `test/not-plain.sh` | 92 s |
 | Run certificates whose step is by a rule sharing its sentence's `UNIQUE_ID` with another (`requiresOrSplit`: f2-examples/mlreqorsplit at `go(-6)`; `orSplit`: f2-examples/mlvalue at `q(1)`; hand-built, test/certs): `kcore gen` gives the step the second rule's number and the kernel checks the run; where both rules of the id step (f2-examples/mlreqor at `go(5)`) the step is by the first, since each is a reading of the one sentence the id names, and the kernel checks it; a certificate no rule of the id justifies is refused with the step and the rules; the rules of an id are found by the id in the generated package (`kcore rule-ids` on its definition.kore), not by number; peano and prio, the example packages with certificates, regenerate identically | `test/cert-shared-uid.sh`, `test/certs/`, `kcore rule-ids` (KcoreGen.lean) | `test/cert-shared-uid.sh` | 30 s |
-| Everything below as one table, required rows and scoreboard (section "The integration run") | `test/integration.sh` | `test/integration.sh` | under 3 min |
+| Everything below as one table, required rows and scoreboard (section "The integration run") | `test/integration.sh` | `test/integration.sh` | 18,494 s (about 5 h; the q-final2 run at f3d5e6a58, 2026-11-21) |
 | Agreement with the reference backends' cached results (section "Agreement with K's results") | `kcore agree CASES.jsonl` (KcoreGen.lean), `test/agree-cases.py`, `test/agree.jsonl` | `test/agree.sh` against `test/agree.expected` | 1 s |
 | No text read clean with `wf` false and no stated reading: `kcore account` over the corpus's extracted texts, the f2-examples and any paths given; a text the reader and the account refuse nothing of whose `wf` is false is listed with its failing conjuncts and `coreOK`'s, except one whose only failing conjunct is `clausesPreTop` with `coreOK` true and its clauses listed by the account (listed as stated: C14 layer 1 (i)) | `test/wfclean.py` | `python3 -I test/wfclean.py -j 4 [PATH...]` (exit 1 when one is listed) | 1 min |
 | The native round trip: `parse`, `emit`, compared with the text up to sentence order (the tie's `Reordered defn.emit kore`), modulo exactly the sentences classified `readAs` or `unread` | `kcore roundtrip KORE` (KcoreGen.lean) | `.lake/build/bin/kcore roundtrip f2-examples/prio.kore`; all texts against `test/roundtrip.expected`: `test/roundtrip.sh` | 3.5 s for 60 texts |
 
-Now 141 texts: 24 `exact`, 96 `differs`, 21 `cannot` (`test/roundtrip.expected`; syn30's and syn100's
-inputs, two `exact`, left with their packages). The first measurement, over 60 texts (the
+Now 512 texts: 24 `exact`, 448 `differs`, 40 `cannot` (`test/roundtrip.expected`, one line a text;
+syn30's and syn100's inputs, two `exact`, left with their packages). The first measurement, over 60 texts (the
 f2-examples and every package's `NAME/definition.kore`):
 26 `exact` (krust's texts the ties are built from: colls-list, fprio, imp, imp-sec, imp-sec-leaky,
 kimp, lazy, ph, prio, vault, vault-leaky, and the package inputs of those plus peano, kink-imp,
@@ -43,38 +43,47 @@ from whatever `.lake/build` holds). It prints one table (check, kind, verdict, s
 keeps the logs in `.lake/integration/`. The exit status is 1 only when a `required` row is not `ok`;
 `scoreboard` rows may be `red`. Native checks run first, then the Lean checks, JOBS at once (the
 available memory of `free -g` at start over 12 GiB, between 1 and 8; `INTEGRATION_JOBS` overrides);
-each Lean and `kcore` process under its own 12 GiB scope, one thread.
+each Lean and `kcore` process under its own 12 GiB scope, one thread. A row's note in the table is
+its log's last line, cut at 160 characters (every row's summary line whole, imp-tie's and kk-tie's
+counts among them); the table stays readable by column (`$1` the row, `$3` the verdict).
+The column Seconds is the row's time in the q-final2 run (f3d5e6a58, 2026-11-21, 5 at once); a row
+added after that run gives the time of one run of its command alone.
 
-| Row | Kind | What | Expected values |
-|---|---|---|---|
-| library | required | `test/lake-serial.sh` (every KcoreSpec module) | builds |
-| kcore | required | `lake build kcore` | builds |
-| pins | required | `test/Pins.lean` | compiles |
-| pins-peano | required | `test/pins-peano.sh` | compiles |
-| pins-kimp | required | `test/pins-kimp.sh`: row imp's statements (`consistent`, `sound_at`, `complete_at`, `run_exact`) on kimp's text generated with `--wf`, and `User.SumSpecGen` regenerated by `k2lean kcore-claims`, equal to the committed file, to `ExpectedKore.«sum-spec»` as text and by `rfl` (`test/PinsKimp.lean`) | compiles; the regenerated file identical |
-| axioms | required | `test/Axioms.lean`: every declaration of every `KcoreSpec.*` module (16,224 on 1647896b) depends on no axiom but `propext`, `Classical.choice`, `Quot.sound` (so no `sorry`, no `axiom`, no `native_decide`), by `#axioms_modules KcoreSpec` (`KcoreSpec/AxiomsCheck.lean`) | none other |
-| axioms-tests | required | after the test/X rows: each row's elaboration succeeded (its `.res` verdict `ok`, rc 0; without a `.res`, no `error` line in its log) and its log holds the verdict of the `#axioms_here` its run appended (the file's own declarations, `test/Guards.lean` and the fixture modules among them); a file that does not elaborate, or a run killed or timed out before the verdict, fails the row, which names it. `test/integration.sh --regrade-axioms-tests DIR` grades an existing run's logs under `DIR/.lake/integration` without re-running. An `example` leaves no declaration, so its proof is not seen (release's tripwire covers it) | every file's line |
-| axioms-packages | required | each row package (`ROWPKGS`: `ref-kimp`; `ref-kk` once `examples/ref-kk` exists), after the user row built it: every module of its `modules.txt` (checked to list every module of its library) and of `User/` imported, `#axioms_modules` over the library and `User` | none other |
-| witnesses | required | `test/Witnesses.lean`: the ten `Model*Witness` modules, each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for `FnDet` and `FnSolves` (computed from the definitions), each naming a collected module or `none` |
-| cone | required | `test/ConeV.lean` writes cone (v) to `.lake/cone-v.txt`; `test/cone-row.sh` runs `test/cone.py`, which compares its declaration names, line count, each declaration's own line count and each declaration's text with `../core-cone.txt` (or `$KCORE_CONE`), whose texts are read at the revision its `# computed at git REV` line names, printing what was added, removed, resized or changed; never rewrites it (`test/cone-freeze.sh` writes it) | the committed cone |
-| silent-keys | required | `python3 -I test/constructs/silentkeys.py`: `core-manifest.toml`'s rows and key counts for `silentTable` are the table's keys, read from the sources (the registry hook or KORE name of each) | exits 0 |
-| regen | scoreboard | `test/regen.sh`: every package regenerated natively from its own `NAME/definition.kore` into `.lake/regen/NAME`, `diff -r -I 'Generated by .kcore gen'` without `User`, `.lake`, lake files | all 17 identical |
-| roundtrip | scoreboard | `test/roundtrip.sh` | `test/roundtrip.expected` |
-| corpus | scoreboard | `test/corpus.py`: the reference cache's kompiled texts, extracted once into `.lake/corpus/defs` (by sha256 prefix, `index.json` names the entries), each through `kcore gen TEXT PKG Cov --core`; `clean` when no refusal is printed, `coreOK` when `kcore gen` succeeds | `test/corpus.expected` (one line a text) |
-| agree | scoreboard | `test/agree.sh`: `kcore agree test/agree.jsonl` (after corpus: the cases' texts are its extraction) | `test/agree.expected` (one line a case) |
-| agree-kore-in-k | scoreboard | `test/agree.sh kk/agree-kore-in-k.jsonl kk/agree-kore-in-k.expected`: the kore-in-k corpus's cases (section "The kore-in-k corpus"); its kompiled texts in `.lake/kore-in-k`, built once by hand (that section); `skipped` (neither `ok` nor `red`) when `.lake/kore-in-k` is absent, the note `texts not built` | `kk/agree-kore-in-k.expected` (one line a case and backend) |
-| imp-kompile | scoreboard | `test/imp-kompile.sh`: the kompile command recorded for ref-kimp's text (`test/imp-kompile.toml`) is within the option set the rows are stated for, and the text has the recorded SHA-256 (nothing is kompiled) | exits 0 |
-| imp-tie | scoreboard | `test/imp-tie.sh`: the record of ref-kimp's tie per class (`test/imp-tie.toml`) has the account's classes and counts, `tieClasses`' directions, and names stated theorems (nothing is run as Lean) | exits 0 |
-| kk-tie | scoreboard | `test/kk-tie.sh`: `test/imp-tie.sh`'s checks on ref-kk's record (`test/kk-tie.toml`), the account read from the record's `[layer1]` file (nothing is run as Lean) | exits 0 |
-| kk-kompile | scoreboard | `test/kk-kompile.sh`: the same as imp-kompile of the command recorded for ref-kk's text (`test/kk-kompile.toml`), kore.k's kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled) | exits 0 |
-| imp-tie-atvalues | scoreboard | `test/imp-tie-atvalues.sh`: the files of imp-tie's record that import the generated package (`test/TieKimpAtValues.lean`, `test/TieKimpRefuted.lean`, `test/TieKimpReach.lean`), each over its own build of examples/ref-kimp in `.lake/pins/kimp-tie` with `#axioms_here` appended, whose verdict the row requires | every file checks, with its verdict |
-| kk-tie-atvalues | scoreboard | `test/kk-tie-atvalues.sh`: the same of kk-tie's record (`test/TieKkAtValues.lean`, `test/TieKkRefuted.lean`, `test/TieKkCountEmpty.lean`), over examples/ref-kk in `.lake/pins/kk-tie` | every file checks, with its verdict |
-| member | scoreboard | `test/member.sh` | exits 0 |
-| not-plain | scoreboard | `test/not-plain.sh`: the generator's text for a definition that is not `plain`, on peano (`--core`) and prio (`--wf`) | builds |
-| open-gen | scoreboard | `test/open-gen.sh`: the generator's packages for the texts with an open generator (commctor, openrule, idemctor, bandctor) and their user modules (`test/open-gen/NS/User.lean`), built in `.lake/open-gen`; then `#axioms_modules NS` over each package with its user module | builds; each package's axioms within the three |
-| pred-sorted | scoreboard | `test/PredSorted.lean` over `.lake/regen/peano` (regen's output) built without the tie (`gen/build.sh`), checked from a copy in `.lake/axioms-tests/` with `#axioms_here` appended (as a test/X row's file); the row fails without regenerated peano, when the package does not build, or when the file does not check | builds, checks, with its verdict |
-| user | scoreboard | the hand-written modules over the committed packages (`User.*`, kimp-ni's `NI.*`): `examples/run.sh --build-only` over peano, prio, kink-imp, kimp, imp-sec, imp-sec-leaky, ph, kimp-ni, colls-list, lazy, fprio, colls, ref-peano, ref-fprio, ref-kimp, ref-kk, vault-leaky | builds |
-| test/X | scoreboard | every other `test/*.lean` (not `ReviewCone`, which writes the committed cones, nor `PrintNames`, a command-line tool, nor `Member`, which member runs, nor `PredSorted`, which pred-sorted checks, nor `TieKimpHints`, a generator that states no theorem, nor the six files imp-tie-atvalues and kk-tie-atvalues check over the packages, nor the pin files `PinsPeano`, `PinsKimp` (rows pins-peano, pins-kimp) and `PinsKk` (test/release.sh's step pins-kk); `Pins`, `Axioms`, `Witnesses` and `ConeV` are their own rows): the kompiled text per K construct and the library's small cores; a new file is picked up by itself. Run from a copy in `.lake/axioms-tests/` with `import KcoreSpec.AxiomsCheck` first and `#axioms_here` last (row axioms-tests), so its messages' line numbers are the file's plus one | compiles, no `sorry` |
+| Row | Kind | What | Expected values | Seconds |
+|---|---|---|---|---|
+| library | required | `test/lake-serial.sh` (every KcoreSpec module) | builds | 71 |
+| kcore | required | `lake build kcore` | builds | 1 |
+| pins | required | `test/Pins.lean` | compiles | 2 |
+| pins-peano | required | `test/pins-peano.sh` | compiles | 55 |
+| pins-kimp | required | `test/pins-kimp.sh`: row imp's statements (`consistent`, `sound_at`, `complete_at`, `run_exact`) on kimp's text generated with `--wf`, and `User.SumSpecGen` regenerated by `k2lean kcore-claims`, equal to the committed file, to `ExpectedKore.«sum-spec»` as text and by `rfl` (`test/PinsKimp.lean`) | compiles; the regenerated file identical | about 100 (the rerun, job 20261121-204247; the run's own row failed at once: no k2lean in its checkout) |
+| axioms | required | `test/Axioms.lean`: every declaration of every `KcoreSpec.*` module (42,571 at f3d5e6a58) depends on no axiom but `propext`, `Classical.choice`, `Quot.sound` (so no `sorry`, no `axiom`, no `native_decide`), by `#axioms_modules KcoreSpec` (`KcoreSpec/AxiomsCheck.lean`) | none other | 3 |
+| axioms-tests | required | after the test/X rows: each row's elaboration succeeded (its `.res` verdict `ok`, rc 0; without a `.res`, no `error` line in its log) and its log holds the verdict of the `#axioms_here` its run appended (the file's own declarations, `test/Guards.lean` and the fixture modules among them); a file that does not elaborate, or a run killed or timed out before the verdict, fails the row, which names it. `test/integration.sh --regrade-axioms-tests DIR` grades an existing run's logs under `DIR/.lake/integration` without re-running. An `example` leaves no declaration, so its proof is not seen (release's tripwire covers it) | every file's line | 1 |
+| axioms-packages | required | each row package (`ROWPKGS`: `ref-kimp` and `ref-kk`), after the user row built it: every module of its `modules.txt` (checked to list every module of its library) and of `User/` imported, `#axioms_modules` over the library and `User`; a package of `ROWPKGS` that is missing, not built, or not listed whole in its `modules.txt` fails the row | none other (1,419 declarations of RefKimp and User, 5,919 of RefKk and User, at f3d5e6a58) | 10 |
+| witnesses | required | `test/Witnesses.lean`: the witness modules (the 26 files `KcoreSpec/Model*Witness.lean`), each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for each hypothesis (computed from the definitions), each naming a collected module, a witness test file or `none` with its ruling: 43 rows (39 leaf conjuncts of `coreOK`; `FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`), 20 naming a witness module, 1 a test file, 22 `none` | 1 |
+| cone | required | `test/ConeV.lean` writes cone (v) to `.lake/cone-v.txt`; `test/cone-row.sh` runs `test/cone.py`, which compares its declaration names, line count, each declaration's own line count and each declaration's text with `../core-cone.txt` (or `$KCORE_CONE`), whose texts are read at the revision its `# computed at git REV` line names, printing what was added, removed, resized or changed; never rewrites it (`test/cone-freeze.sh` writes it) | the committed cone | 2 |
+| silent-keys | required | `python3 -I test/constructs/silentkeys.py`: `core-manifest.toml`'s rows and key counts for `silentTable` are the table's keys, read from the sources (the registry hook or KORE name of each) | exits 0 | 0 |
+| imp-tie-atvalues | required | `test/imp-tie-atvalues.sh`: the files of imp-tie's record that import the generated package (`test/TieKimpAtValues.lean`, `test/TieKimpRefuted.lean`, `test/TieKimpReach.lean`), each over its own build of examples/ref-kimp in `.lake/pins/kimp-tie` with `#axioms_here` appended, whose verdict the row requires; required since 2026-11-21: these files hold C14 theorems of row imp, and their axioms are checked here only (C5 part 2) | every file checks, with its verdict | 111 |
+| kk-tie-atvalues | required | `test/kk-tie-atvalues.sh`: the same of kk-tie's record (`test/TieKkAtValues.lean`, `test/TieKkRefuted.lean`, `test/TieKkCountEmpty.lean`), over examples/ref-kk in `.lake/pins/kk-tie`; required for the same reason, row KORE in K | every file checks, with its verdict | 185 |
+| open-gen | required | `test/open-gen.sh`: the generator's packages for the texts with an open generator (commctor, openrule, idemctor, bandctor) and their user modules (`test/open-gen/NS/User.lean`), built in `.lake/open-gen`; then `#axioms_modules NS` over each package with its user module; required: the packages' axioms are checked here only (C5 part 2) | builds; each package's axioms within the three | 250 |
+| imp-account | required | `test/imp-account.sh`: row imp, read (DONE-0 C9 parts 1 and 6): `kcore account` on ref-kimp's text refuses nothing (no sentence classified refused, no stage refusal, nothing read and unaccounted, nothing refused by the account), `parse: ok; wf true`, `coreOK: true`, no constructor the text does not declare, and the account equals `test/imp-account.expected`; prints the reading notes the text uses | exits 0 | 1 |
+| kk-account | required | `test/kk-account.sh`: row KORE in K, read (C10 part 1): `kcore account` on ref-kk's text, the `text` of `test/kk-kompile.toml` (whose SHA-256 kk-kompile checks), refuses nothing, `parse: ok; wf true`, `coreOK: true`; no expected file (the conditions are the criterion's); prints the reading notes the text uses (ruleRightDefined 10, owiseAsPriority 9) | exits 0 | 1 |
+| corpus-closed | required | `python3 -I -B test/constructs/closed.py corpus` over the corpus row's logs (`.lake/corpus/log`) and `test/corpus.expected` (C4 part 3): every refusal of the reader's stages or of the account maps to an entry of `rows.toml`, `unaccounted` 0, `inertMismatch` 0. It reads the logs the scoreboard corpus row writes, so where the reference cache is absent (corpus red) this row fails too | exits 0 (381 texts, 14 with an item: `openRequires` 8, `registrySortName` 6, each mapped to an entry) | 0 |
+| guards | required | `test/guards.sh` (C6): `test/Guards.lean` elaborates (every constructor of the reading inductives has an entry, each guard quantified over `H` and about `withHooks H`, the minimum of REVIEW-RN section 3 present), no wildcard arm between its `table:begin` and `table:end` lines, every pointer into another test file names a file holding its text, no entry of the three tables pending. The test/X row of `Guards` checks its axioms; this row the table's own conditions | exits 0 (`guards: ok`) | 154 |
+| regen | scoreboard | `test/regen.sh`: every package regenerated natively from its own `NAME/definition.kore` into `.lake/regen/NAME`, `diff -r -I 'Generated by .kcore gen'` without `User`, `.lake`, lake files | all 18 identical (the 18 packages with a `definition.kore`; kimp-ni has none) | 31 |
+| roundtrip | scoreboard | `test/roundtrip.sh` | `test/roundtrip.expected` | 38 |
+| corpus | scoreboard | `test/corpus.py`: the reference cache's kompiled texts, extracted once into `.lake/corpus/defs` (by sha256 prefix, `index.json` names the entries), each through `kcore gen TEXT PKG Cov --core`; `clean` when no refusal is printed, `coreOK` when `kcore gen` succeeds | `test/corpus.expected` (one line a text) | 30 |
+| agree | scoreboard | `test/agree.sh`: `kcore agree test/agree.jsonl` (after corpus: the cases' texts are its extraction) | `test/agree.expected` (one line a case) | 1 |
+| agree-kore-in-k | scoreboard | `test/agree.sh kk/agree-kore-in-k.jsonl kk/agree-kore-in-k.expected`: the kore-in-k corpus's cases (section "The kore-in-k corpus"); its kompiled texts in `.lake/kore-in-k`, built once by hand (that section); `skipped` (neither `ok` nor `red`) when `.lake/kore-in-k` is absent, the note `texts not built` | `kk/agree-kore-in-k.expected` (one line a case and backend) | 4 |
+| imp-kompile | scoreboard | `test/imp-kompile.sh`: the kompile command recorded for ref-kimp's text (`test/imp-kompile.toml`) is within the option set the rows are stated for, and the text has the recorded SHA-256 (nothing is kompiled) | exits 0 | 0 |
+| imp-tie | scoreboard | `test/imp-tie.sh`: the record of ref-kimp's tie per class (`test/imp-tie.toml`) has the account's classes and counts, `tieClasses`' directions, and names stated theorems (nothing is run as Lean) | exits 0 | 0 |
+| kk-tie | scoreboard | `test/kk-tie.sh`: `test/imp-tie.sh`'s checks on ref-kk's record (`test/kk-tie.toml`), the account read from the record's `[layer1]` file (nothing is run as Lean) | exits 0 | 0 |
+| kk-kompile | scoreboard | `test/kk-kompile.sh`: the same as imp-kompile of the command recorded for ref-kk's text (`test/kk-kompile.toml`), kore.k's kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled) | exits 0 | 0 |
+| member | scoreboard | `test/member.sh` | exits 0 | 5 |
+| not-plain | scoreboard | `test/not-plain.sh`: the generator's text for a definition that is not `plain`, on peano (`--core`) and prio (`--wf`) | builds | 122 |
+| pred-sorted | scoreboard | `test/PredSorted.lean` over `.lake/regen/peano` (regen's output) built without the tie (`gen/build.sh`), checked from a copy in `.lake/axioms-tests/` with `#axioms_here` appended (as a test/X row's file); the row fails without regenerated peano, when the package does not build, or when the file does not check | builds, checks, with its verdict | 15 |
+| user | scoreboard | the hand-written modules over the committed packages (`User.*`, kimp-ni's `NI.*`): `examples/run.sh --build-only` over peano, prio, kink-imp, kimp, imp-sec, imp-sec-leaky, ph, kimp-ni, colls-list, lazy, fprio, colls, ref-peano, ref-fprio, ref-kimp, ref-kk, vault-leaky | builds | 1,304 |
+| self-tests | scoreboard | the `--self-test` mode of `test/provenance.sh`, `test/constructs/rest.py`, `e4e5.py`, `nodirgen.py` and `tiegen.py`: each check run on cases of its own (written under `.lake`, or the landed generated file regenerated byte for byte), accepted or refused as expected; nodirgen's runs a Lean probe under the 12 GiB scope, tiegen's reads the kfix cache. Scoreboard: no criterion of DONE-0 names them (they test the lints and generators, not the reader) | each exits 0 | 41 (provenance 0, rest 1, e4e5 0, nodirgen 15, tiegen 24) |
+| test/X | scoreboard | every other `test/*.lean` (not `ReviewCone`, which writes the committed cones, nor `PrintNames`, a command-line tool, nor `Member`, which member runs, nor `PredSorted`, which pred-sorted checks, nor `TieKimpHints`, a generator that states no theorem, nor the six files imp-tie-atvalues and kk-tie-atvalues check over the packages, nor the pin files `PinsPeano`, `PinsKimp` (rows pins-peano, pins-kimp) and `PinsKk` (test/release.sh's step pins-kk); `Pins`, `Axioms`, `Witnesses` and `ConeV` are their own rows): the kompiled text per K construct and the library's small cores; a new file is picked up by itself. Run from a copy in `.lake/axioms-tests/` with `import KcoreSpec.AxiomsCheck` first and `#axioms_here` last (row axioms-tests), so its messages' line numbers are the file's plus one | compiles, no `sorry` | 0 to 1,883 each (841 files; the longest TieE3Kast 1,883, TieE3Fragment 1,562, TieE3K 1,454) |
 
 What a lane that changes the reader or `emit` updates: `test/roundtrip.expected` (the verdict per
 text: `test/roundtrip.sh` prints the new lines), `test/corpus.expected` (`python3 -I test/corpus.py
@@ -467,6 +476,14 @@ except for the failures its allowance (`ALLOWANCE` in units.py) names as owed by
 each kind of failure with its ticket and an exact pinned count, printed on every run, failing when
 the count differs from the pin or the ticket is missing or done (GUARD.units-standing).
 
+`test/TotalsAgreeGen01.lean` to `TotalsAgreeGen07.lean` state DONE-0 C14 part 1's
+`AttrsAgree.totals kore defn.sem = true` (KcoreSpec/TieTotals.lean) of each of the 314 texts the
+test files read by `kore_term` (`theorem totals_agree` in a namespace per text), written by
+`python3 -I test/constructs/totalsgen.py` and checked to be what it writes by `totalsgen.py check`;
+ref-kk's text is stated by hand in `test/TotalsAgreeKk.lean` (its decision as generated does not
+fit the 12 GiB scope); each is a test/X row of the integration run. `test/TotalsG.lean` is
+another file: totality from termination on a small core, not these statements.
+
 `test/constructs/closed.py` (run by `constructs.sh` after `units.py`, and alone in about a second)
 is DONE-0 C4 part 1 on the committed evidence: the reader's reasons against the table. An entry (a
 row, or a table nested in its `cases`, `also_refused` or `split`) names the constructors of
@@ -484,7 +501,8 @@ shows, and, for each catch-all (`CATCHALL`: a reason given by an arm that takes 
 arms of its function did not match), the entries citing it with their fixture and reason sentence:
 the list DONE-0 C4 asks the gate to read.
 
-`python3 -I test/constructs/closed.py corpus` is DONE-0 C4 part 3, over the corpus. Run
+`python3 -I test/constructs/closed.py corpus` is DONE-0 C4 part 3, over the corpus; the integration
+run's required row corpus-closed runs it after its corpus row. Alone, run
 `test/corpus.py` first (a few minutes; `lake build kcore` before it, so that its logs are of a kcore
 built at the tree): it writes one log per text to `.lake/corpus/log`. The mode reads the log of each
 text of `test/corpus.expected` (options `--log DIR`, `--expected FILE`) and lists every refusal of the
@@ -535,8 +553,9 @@ under its full name in its file, its statement mentions H (a name of type `HookP
 uses, or a `variable` of that type it mentions), no file or namespace of it is named `AtNone`, and a
 form (a) statement does not mention `FnShape`. The checks read the Lean text, not its elaboration.
 It prints the derivations by form and kind (the counts C7 asks for) and each failure;
-`test/provenance.sh --self-test` runs the checks on sixteen cases written to a scratch directory
-under `.lake`, each accepted or refused as expected.
+`test/provenance.sh --self-test` runs the checks on 145 cases written to a scratch directory
+under `.lake`, each accepted or refused as expected (the integration run's scoreboard row self-tests
+runs it).
 
 The K-level rows (E1, E2, E3, E7, E8) point at fixtures in `test/constructs/fixtures/`: small K texts
 kompiled by `python3 -I test/constructs/kfix.py run [NAME...]` (K 7.1.337, `--backend haskell`, one
@@ -1359,10 +1378,12 @@ logs in `.lake/release/`; exit status 1 when a step is not `ok`. Steps, in order
 | Step | What |
 |---|---|
 | integration | `test/integration.sh` (`KCORE_CONE` passed through) |
-| examples | `examples/run.sh --build-only`: every example package as committed, built in the kernel with its user's modules: peano with its tie and User.Statements to User.Course; prio, kink-imp, kimp, imp-sec, imp-sec-leaky, ph, kryp, vault, vault-leaky, colls-list, lazy, fprio, colls, ref-peano, ref-fprio with theirs; kimp-ni's seven NI modules; ref-kimp with User.SumSpec (K's claim `sum-spec`), User.SumN, User.SumSpecStmt, User.SumSpecGen and User.RunInstance |
+| examples | `examples/run.sh --build-only`: every example package as committed, built in the kernel with its user's modules: peano with its tie and User.Statements to User.Course; prio, kink-imp, kimp, imp-sec, imp-sec-leaky, ph, kryp, vault, vault-leaky, colls-list, lazy, fprio, colls, ref-peano, ref-fprio with theirs; kimp-ni's seven NI modules; ref-kimp with User.SumSpec (K's claim `sum-spec`), User.SumN, User.SumSpecStmt, User.SumSpecGen, User.RunInstance, User.SumSpecHolds, User.SumSpecML and User.SumSpecInstance (the last three each check their theorems' axioms and that no hypothesis on the functions is among their constants); ref-kk with its User modules, User.KimpInst among them (built over ref-kk and ref-kimp) |
+| pins-kk | `test/pins-kk.sh`: C10's statements pinned in `test/PinsKk.lean` (`KK.succs_sound`, `succs_stuck`, `succs_complete`, `kk_step` at `KK.sig`, `sig`'s fields, `succs_name`, `enc_injective`, `emb_injective`, `embSt_injective`, `emb_sorted`, `embD_sorted`, `encDef_isSome`, `KK.consistent`) on the package `kcore gen --core` writes for kore.k, with ref-kk's User modules up to User.KkThree and User.Consistent (293 s at f3d5e6a58, 34 User modules) |
 | axioms-peano | `#print axioms` of `Peano.tied`, `sound_hyp`, `complete_hyp`, `sound`, `complete`, `coreOK_defn` |
-| axioms-sumspec | of `RefKimp.SumSpec.sum_spec`, `sum_spec_entailed`, `RefKimp.SumN.sum_N`, `RefKimp.sound_hyp`, `complete_hyp` |
+| axioms-sumspec | of `RefKimp.SumSpec.sum_spec`, `sum_spec_entailed`, `RefKimp.SumN.sum_N`, `RefKimp.sound_hyp`, `complete_hyp`, `RefKimp.RunInstance.run_instance`, `RefKimp.Claims.sum_spec_holds`, `sum_spec_kore`, `RefKimp.stepDecided_all`, `RefKimp.Claims.sum_spec_ml`, `sum_spec_ml_closure`, `sum_spec_ml_stuck`, `sum_spec_instance` (13) |
 | axioms-refkimp | of ref-kimp's row statements `RefKimp.coreOK_defn`, `consistent`, `sound_at`, `complete_at`, `run_exact`, `totals` (every `[total]` function is `Total`), `totals_withHooks` (the same at every hook interpretation `H`) |
+| axioms-refkk | of ref-kk's `KK.consistent` (kore.k's theory has a model at `HookParams.none`), `RefKk.coreOK_defn`, `sound_hyp`, `complete_hyp` |
 | axioms-kkinst | of C10 at kimp, `KCore.KK.KimpInst.encDef_kimp`, `succs_at`, `step_named` (User.KimpInst of ref-kk, built by the examples step over ref-kk and ref-kimp) |
 | axioms-ni | of the ten noninterference results over kimp, imp-sec, imp-sec-leaky, vault, vault-leaky (`NI.leaky_not_ni`, `NI.checkers_differ`, `NI.kimpNI_of_unwinding`, `Kimp.noninterference`, `NI.Keyed.not_noninterference`, `NI.Keyed.var_not_unwinds`, `Vault.noninterference`, `VaultLeaky.noninterference`, `VaultLeaky.not_noninterference`, `VaultLeaky.leak_not_unwinds`) |
 | tripwire | in the code (comments and strings removed) of `KcoreSpec`, `KcoreGen.lean`, `GammaD.lean`, `examples`, `test`: no `sorry`, `native_decide`, `decide +native`, `bv_decide`, `implemented_by`, `extern` attribute, `debug.skipKernelTC`, nor an `axiom` declaration; a tripwire beside the axioms rows of the integration run, covering what no declaration holds (an `example`'s proof) |
@@ -1546,10 +1567,12 @@ table above, on the tree before String and Bytes). Not investigated here.
   entails each of the 16 no-junk sentences (`nojunk_entailed`): four are logical truths, ten Γ's
   items pattern for pattern (`nojunk_items`), Expr's and KItem's Γ's items with their generators
   in another order (`nojunk_order`, `noJunkItem_of_subset`). 4.7 GiB, 112 s.
-- `test/TieKimpDecls.lean`: kimp's declarations (row 19): the item of each of the 155 declarations
-  without sort parameters of a sort or a symbol Γ has is an item of `sigItems c` at a place
-  `declPos` names (`decls_in_sig`, four ranges), so Γ entails it for every H (`decls_entailed`);
-  `decl_counts` accounts for the text's 21 sort and 187 symbol declarations. 6.1 GiB, 127 s.
+- `test/TieKimpDecls.lean`: kimp's declarations (row 19): the item of each of the 163 declarations
+  without sort parameters of a sort or a symbol Γ has (20 sorts, 143 symbols; `declPos_length`) is
+  an item of `sigItems c` at a place `declPos` names (`decls_in_sig`, four ranges), so Γ entails it
+  for every H (`decls_entailed`); `decl_counts` accounts for the text's 21 sort and 187 symbol
+  declarations: of the other 45, 1 sort and 5 symbols have sort parameters and 39 symbols are not
+  Γ's. 6.1 GiB, 127 s.
 - `test/TieKimpHints.lean`: the generator of the places the kimp tie files name, by `#eval`
   on KCore's parse of kimp's text: `consPairs` of test/TieKimpCons.lean (each
   constructor sentence's sort, generators and places in `consItemsK c`), `declPos` of
