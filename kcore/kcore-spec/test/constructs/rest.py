@@ -38,14 +38,13 @@ Usage (from kcore-spec):
       fixture printing `CondDecided open` that no entry's `owed_state` keys; and on an entry none
       of whose states is proved where no state ends `; no fixture of this shape has it proved:
       REASON` (rows-header.toml: why no fixture of the entry's shape has the fact proved) and the
-      entry has none of `second_fixture`, `second_fixture_none`, `second_fixture_owed`, or where a
-      state so ends beside
+      entry has neither `second_fixture` nor `second_fixture_none`, or where a state so ends beside
       a proved state. Then DONE-0 C2's second-fixture clause over every entry whose group (below)
       is open or false, whatever its owed facts are (an owed_state state, a form (r) table's
       owed_refuted, a match_refuted table): exit 1 (--report or not) on such an entry with none
-      of `second_fixture`, `second_fixture_none`, `second_fixture_owed` and that ending, or with
-      more than one; on any of the three fields on an entry with no owed fact or of group proved;
-      on a `second_fixture_none` or `second_fixture_owed` that is not a non-empty text; and on a
+      of `second_fixture`, `second_fixture_none` and that ending, or with
+      more than one; on either field on an entry with no owed fact or of group proved;
+      on a `second_fixture_none` that is not a non-empty text; and on a
       `second_fixture` that is not a table of exactly `fixture`,
       `theorem`, `file`, `shape` (rows-header.toml), whose fixture is no directory of the fixtures
       with an account.txt or is one the entry's open or false owed facts are of, whose file is not
@@ -58,10 +57,8 @@ Usage (from kcore-spec):
       refuted state, a form (r) table's owed_refuted and a match_refuted table are false states),
       and the same groups of the entries of status supported, whose group proved is C2's headline
       count (the part of it with an owed fact) and whose groups open and false are counted apart,
-      then how many of the entries of group open or false name a second fixture, how many say
-      that none exists and why, and, named, those whose clause is owed and unmet
-      (`second_fixture_owed`: the shape admits the fact and no fixture of the directory has it
-      proved), which do not fail the check: the record is the clause's state
+      then how many of the entries of group open or false name a second fixture and how many say
+      that none exists and why (no third form: an entry recording the clause as owed fails)
       Then, where an entry carries `match_refuted` (rows-header.toml), one line naming those entries
       and their fixtures (an owed MatchIndependent refuted on a text whose reading has a model)
       Then the entries without a status: exit 1 (--report or not) on one that NO_STATUS does not pin
@@ -2291,7 +2288,7 @@ def owed_state(t, fx):
 
 # DONE-0 C2's second-fixture clause (rows-header.toml): an entry none of whose fixtures has its owed fact
 # proved names a fixture of the same shape where the fact is proved, or says that none exists and why.
-SF_KEYS = ("second_fixture", "second_fixture_none", "second_fixture_owed")
+SF_KEYS = ("second_fixture", "second_fixture_none")
 SF_FIELDS = ("fixture", "theorem", "file", "shape")
 # the head of a statement proving an owed fact (a clause's MatchIndependent, a function's ClausesAgree, a
 # condition's CondDecided, or the whole of FnHyp or OpenDecided that holds it)
@@ -2334,9 +2331,9 @@ def second_fixture_items(fx, d, e):
 
 def second_fixture(t, fx):
     """[(where, form, failure or None)] over the entries of group open or false and those carrying a
-    field of the clause: form "fixture" (second_fixture), "none" (second_fixture_none), "owed"
-    (second_fixture_owed), "ending" (an owed_state state ending NONE_PROVED) or None (none given). An entry with owed_state and no form
-    is owed_state's failure, not repeated here."""
+    field of the clause: form "fixture" (second_fixture), "none" (second_fixture_none), "ending"
+    (an owed_state state ending NONE_PROVED) or None (none given). An entry with owed_state and no
+    form is owed_state's failure, not repeated here."""
     import coverage
     out = []
     for _, _, where, e, _ in entries(t):
@@ -2350,7 +2347,7 @@ def second_fixture(t, fx):
                             + ("with no owed fact" if mark is None else "of group proved")))
             continue
         forms = given + (["ending"] if ending else [])
-        form = {"second_fixture": "fixture", "second_fixture_none": "none", "second_fixture_owed": "owed",
+        form = {"second_fixture": "fixture", "second_fixture_none": "none",
                 "ending": "ending"}.get(forms[0]) if forms else None
         if len(forms) > 1:
             out.append((where, form, f"more than one of {', '.join(SF_KEYS)} and an owed_state state ending"
@@ -2361,10 +2358,10 @@ def second_fixture(t, fx):
                 out.append((where, None, f"group {mark}: the entry names no second fixture where its owed fact is"
                             f" proved and does not say that none exists ({' or '.join(SF_KEYS)})"))
             continue
-        if form in ("none", "owed"):
-            k = "second_fixture_" + form
-            v = e[k]
-            out.append((where, form, None if isinstance(v, str) and v.strip() else f"{k} is not a non-empty text"))
+        if form == "none":
+            v = e["second_fixture_none"]
+            out.append((where, form, None if isinstance(v, str) and v.strip()
+                        else "second_fixture_none is not a non-empty text"))
         elif form == "fixture":
             why = second_fixture_items(fx, e["second_fixture"], e)
             out.append((where, form, "; ".join(why) if why else None))
@@ -2402,11 +2399,10 @@ def print_owed_state(t, fx):
     print(f"second-fixture: {sum(1 for _, m in marks if m in ('open', 'false'))} entries of group open or false"
           f" (DONE-0 C2): {forms['fixture']} name a second fixture of the same shape where the owed fact is proved"
           f" (second_fixture), {forms['none'] + forms['ending']} say that none exists and why (second_fixture_none"
-          f" {forms['none']}, an owed_state state ending {forms['ending']}), {forms['owed']} owe it, unmet (the shape"
-          f" admits the fact and no fixture has it proved: second_fixture_owed); {len(sbad)} failing")
+          f" {forms['none']}, an owed_state state ending {forms['ending']}); {len(sbad)} failing")
     for where, f, why in sf:
-        if why or f == "owed":
-            print(f"    {where}: " + (f"FAILS: {why}" if why else "owed, unmet (second_fixture_owed)"))
+        if why:
+            print(f"    {where}: FAILS: {why}")
     return 1 if bad or sbad else 0
 
 
@@ -3226,10 +3222,8 @@ def self_test():
             ({"A": sfm(second_fixture_none="the shape's instances differ at every argument")}, []),
             ({"A": sfm()}, ["names no second fixture"]),
             ({"A": sfm(second_fixture_none="")}, ["not a non-empty text"]),
-            ({"A": sfm(second_fixture_owed="no fixture of the directory is such a text")}, []),
-            ({"A": sfm(second_fixture_owed=" ")}, ["second_fixture_owed is not a non-empty text"]),
-            ({"A": sfm(second_fixture_owed="r", second_fixture_none="r")}, ["more than one"]),
-            ({"A": {"status": "supported", "second_fixture_owed": "r"}}, ["with no owed fact"]),
+            # the clause recorded as owed is no form of it: such an entry names no second fixture
+            ({"A": sfm(second_fixture_owed="no fixture of the directory is such a text")}, ["names no second fixture"]),
             ({"A": sfm(second_fixture=mx, second_fixture_none="r")}, ["more than one"]),
             ({"A": a(owed_state={"ow": f"refuted: {f5} ({tie})" + np}, second_fixture_none="r")}, ["more than one"]),
             ({"A": a(owed_state={"ow": f"refuted: {f5} ({tie})"}, second_fixture_none="r")}, []),

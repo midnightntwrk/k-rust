@@ -475,7 +475,7 @@
 # test/constructs/rest.py check): an entry none of whose fixtures has its owed fact proved, its group
 # open or false (owed_state above: an open or refuted state, a form (r) table's owed_refuted, a
 # match_refuted table), names a second fixture of the same shape where the fact is proved, or says that
-# none exists and why; exactly one of the three fields below, or an owed_state state ending "; no
+# none exists and why; exactly one of the two fields below, or an owed_state state ending "; no
 # fixture of this shape has it proved: REASON", which stands for second_fixture_none:
 #   second_fixture  a table { fixture, theorem, file, shape }:
 #               fixture  a directory of test/constructs/fixtures with an account.txt, none of the
@@ -494,15 +494,11 @@
 #   second_fixture_none  a text: why no fixture of the entry's shape can have the fact proved, from
 #             the semantics of the construct and the text, not from a run (every text of the shape
 #             holds the sentences that refute it, or gives two results at one argument list).
-#   second_fixture_owed  a text: the shape admits the fact and no fixture of the directory has it
-#             proved, why the entry's own fixture fails it (a property of its text, not of the shape),
-#             and the fixture or theorem that would be the second fixture. The clause is then owed and
-#             unmet for the entry (DONE-0 C2, amended 2026-11-21): the record is its state, not its
-#             discharge; rest.py prints the entry as owed, and K-coverage.md as "owed, unmet".
-#   rest.py check fails on an entry of group open or false with none of the three fields and no such
-#   ending (but an entry with owed_state, which owed_state's check fails), on one with more than one,
-#   and on any of the three on an entry with no owed fact or of group proved. K-coverage.md lists the
-#   entries of group open or false with what each names, counted by kind.
+#   rest.py check fails on an entry of group open or false with neither field and no such ending
+#   (but an entry with owed_state, which owed_state's check fails), on one with more than one, and on
+#   either on an entry with no owed fact or of group proved. No field records the clause as owed and
+#   unmet: an entry of group open or false names its second fixture or says why none exists.
+#   K-coverage.md lists the entries of group open or false with what each names, counted by kind.
 # The rule for a sentence of the text that the reader does not put in Γ (decision owed-sentence,
 # findings/work/review-no-fable-window.md section 15 items 1 to 5; DONE-0 C2, C6, C8, C14):
 #   1. it is owed: entailed by Γ (the inert lemma classes, C14 direction entailed or at values; for a
