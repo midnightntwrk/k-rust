@@ -591,8 +591,12 @@ theorem complete_withHooks (ref : OutFn) (H : HookParams)
 theorem coreOK_defn : defn.sem.coreOK = true := KCore.Definition.coreOK_of_wf wf_defn
 
 /-- **Soundness of the semantics** (`KCore.SoundC`) for functions that meet the hypothesis
-`KCore.FnHyp` (each has a result at every argument list of its sorts, each `[total]` one a value,
-equations of one priority coherent, matches of a clause agreeing): from `coreOK_defn`, with no
+`KCore.FnHyp` (each function has a result at every argument list of its argument sorts, each `[total]` one
+a value there; any two equations of a function that compete, of one priority or the one of the smaller
+priority `aside`, coherent in both orders wherever both decide; each clause coherent with itself, and
+one with existential variables having a result at each match where it decides; every closed
+condition over variables the patterns do not bind decided by the text, `OpenDecided`; the
+interpretation satisfying the laws the text writes for its open generators, `OpenLaws`): from `coreOK_defn`, with no
 named obligation read. -/
 theorem sound_hyp (hf : FnHyp defn.sem) : SoundC defn.sem := KCore.sound_hyp defn.sem coreOK_defn hf
 
@@ -1512,8 +1516,12 @@ namespace {ns}
 open KCore
 
 /-- **Soundness of the semantics** (`KCore.SoundC`) for functions that meet the hypothesis
-`KCore.FnHyp` (each has a result at every argument list of its sorts, each `[total]` one a value,
-equations of one priority coherent, matches of a clause agreeing): from `coreOK_defn`. -/
+`KCore.FnHyp` (each function has a result at every argument list of its argument sorts, each `[total]` one
+a value there; any two equations of a function that compete, of one priority or the one of the smaller
+priority `aside`, coherent in both orders wherever both decide; each clause coherent with itself, and
+one with existential variables having a result at each match where it decides; every closed
+condition over variables the patterns do not bind decided by the text, `OpenDecided`; the
+interpretation satisfying the laws the text writes for its open generators, `OpenLaws`): from `coreOK_defn`. -/
 theorem sound_hyp (hf : FnHyp defn.sem) : SoundC defn.sem := KCore.sound_hyp defn.sem coreOK_defn hf
 
 /-- **Completeness of the semantics** (`KCore.CompleteC`), for an outcome function `ref` that lists
@@ -2862,10 +2870,7 @@ def account (koreFile : String) : IO UInt32 := do
     let cl := Parse.classify N s
     match s with
     | .axiom a =>
-      -- the `functional` axiom of a macro symbol is part of the reading as the macro's declaration
-      -- is, not at all: the definition carries it as written (`CarriedForm.macroFunctional`)
-      if (functionalAx? a).any (S.macros.contains ·.1) then (Parse.SentenceClass.unread .macroUnused).name
-      else if (Parse.rawEqn? a).any (Parse.regLemmaEqn S ·) then
+      if (Parse.rawEqn? a).any (Parse.regLemmaEqn S ·) then
         if dRead.any (fun (d : Definition) => appliesNoImplParam d.sem a.pattern) then paramLemmaClass else userLemmaValuesClass
       else if dRead.any (fun (d : Definition) => isParamLemma d.sem cl s || isLibParamLemma d.sem cl s) then paramLemmaClass else cl.name
     | _ => if dRead.any (fun (d : Definition) => isParamLemma d.sem cl s || isLibParamLemma d.sem cl s) then paramLemmaClass else cl.name
@@ -2902,7 +2907,7 @@ def account (koreFile : String) : IO UInt32 := do
       | some s => IO.println s!"      sentence {i}: {clip 300 (Kore.Printer.sentence s)}"
       | none => pure ()
   let rs := Parse.refusals k
-  let P := Parse.cellCollPairs m.sentences
+  let P := Parse.scanCtx m.sentences
   let classRefused := fun (i : Nat) => match m.sentences[i - off]? with
     | some s => match Parse.classifyShapeIn P s with | .refused _ => true | _ => false
     | none => false
@@ -3448,9 +3453,9 @@ import, a claim, a projection's selector-domain axiom and selector-inverse lemma
 `UNIQUE'Unds'ID`), a lemma (`simplification`), an equation of a symbol `d` has no function for (a
 library symbol's, a cell initializer's, a projection `d` does not read), the `functional` axiom of
 a function (read into `FnHyp`, not into Γ) or of a hooked symbol, a collection law, set
-idempotence, and a sentence of any other form. The class is the one at the text's cell-collection
-pairs `P` (`Parse.cellCollPairs`). -/
-def gapKind (P : List (String × String)) (d : Definition) (s : Kore.Sentence) : String × Bool :=
+idempotence, and a sentence of any other form. The class is the one at the text's context `P`
+(`Parse.scanCtx`: its cell-collection pairs and macro symbols). -/
+def gapKind (P : Parse.ScanCtx) (d : Definition) (s : Kore.Sentence) : String × Bool :=
   let c := d.sem
   let fnLabels := c.fns.map fun f => c.symName f.label
   let ctorNames := c.ctorSigs.map fun k => c.symName k.name
@@ -3517,7 +3522,7 @@ def gapCmd (koreFile : String) (all : Bool) : IO UInt32 := do
     | .ok d => pure d
     | .error r => IO.println s!"cannot {koreFile}: KCore's parse refuses it ({r.toText})"; return 3
   let e := d.emit
-  let P := (k.modules.getLast?.map fun m => Parse.cellCollPairs m.sentences).getD []
+  let P := (k.modules.getLast?.map fun m => Parse.scanCtx m.sentences).getD ⟨[], []⟩
   -- the text's sentences not emitted (module name, index in the module, sentence), the emitted not in the text
   let mut ts : Array (String × Nat × Kore.Sentence) := #[]
   let mut es : Array (String × Kore.Sentence) := #[]

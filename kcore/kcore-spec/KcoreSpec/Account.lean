@@ -76,7 +76,7 @@ def refusals (k : Kore.Definition) : List Refusal :=
   | some m =>
     let off := preludeLength k
     let pre := if k.modules.dropLast = preludeModules then [] else [preludeRefusal k]
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     let cls := m.sentences.zipIdx.filterMap fun (s, i) => match classifyShapeIn P s with
       | .refused r => some (⟨some (off + i), headOf s, r, classDetail m s r⟩ : Refusal)
       | _ => none
@@ -286,7 +286,8 @@ def consumedWith (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s : K
       (generated && (predProjAcc E.N E.src S.eqs c e pf || predInstAcc E.N E.src S.eqs c e ||
         (!isUserSource a.attributes && !isOwnBuiltin s && (genEqClassOK E d S.eqs e pf || kconfigOwnSentence E s))))
     | none => match scanEvent s with
-      -- a macro symbol's functional axiom: of a symbol that is not part of the reading
+      -- a macro symbol's functional axiom of another shape than `functionalAx?`'s (which is classified
+      -- `unread macroUnused` and carried): of a symbol that is not part of the reading
       | some (.inl f) => S.macros.contains f || c.ctors.any (fun k => c.symName k.name == f) ||
         (symHas f && (c.fns.all fun fn => c.symName fn.label != f || fn.total) && !paramNotTotal f) ||
         openGen f ||
@@ -377,7 +378,8 @@ def consumedWithArr (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s 
       (generated && (predProjAcc E.N E.src S.eqs c e pf || predInstAcc E.N E.src S.eqs c e ||
         (!isUserSource a.attributes && !isOwnBuiltin s && (genEqClassOK E d S.eqs e pf || kconfigOwnSentence E s))))
     | none => match scanEvent s with
-      -- a macro symbol's functional axiom: of a symbol that is not part of the reading
+      -- a macro symbol's functional axiom of another shape than `functionalAx?`'s (which is classified
+      -- `unread macroUnused` and carried): of a symbol that is not part of the reading
       | some (.inl f) => S.macros.contains f || c.ctors.any (fun k => c.symName k.name == f) ||
         (symHas f && (c.fns.all fun fn => symA fn.label != f || fn.total) && !paramNotTotal f) ||
         openGen f ||
@@ -415,7 +417,7 @@ def generatedEqs (k : Kore.Definition) (d : Definition) : List (Nat × String ×
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && consumed S E d s && !consumedWith false S E d s then
           match s with
@@ -436,7 +438,7 @@ def generatedEqsIdx (k : Kore.Definition) (d : Definition) : List (Nat × String
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       let pf := regProjFreeIdx (Thunk.mk fun _ => Std.HashSet.ofList (GenEqs.freeBlockNames d.sem)) d.sem
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && consumedWith true S E d s pf && !consumedWith false S E d s then
@@ -498,7 +500,7 @@ def unconsumed (k : Kore.Definition) (d : Definition) : List Refusal :=
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && !consumed S E d s then
           let (r, why) := unconsumedWhy s
@@ -518,7 +520,7 @@ def unconsumedIdx (k : Kore.Definition) (d : Definition) : List Refusal :=
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       let pf := regProjFreeIdx (Thunk.mk fun _ => Std.HashSet.ofList (GenEqs.freeBlockNames d.sem)) d.sem
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && !consumedWith true S E d s pf then
@@ -828,7 +830,7 @@ def cellCollUnmatched (k : Kore.Definition) (d : Definition) : List Refusal :=
       | _, .or _ ds => ds.filterMap fun dj => injSorts? (binders eqnFuel dj).2
       | _, _ => []
     let off := preludeLength k
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     m.sentences.zipIdx.filterMap fun (s, i) => match s, classifyShapeIn P s with
       | .axiom a, .unread .cellCollectionInjection =>
         if (sortsOf a).all pairs.contains then none
@@ -1207,8 +1209,8 @@ def kernelAbsent (k : Kore.Definition) (d : Definition) : List Kore.Sentence :=
     let held := m.sentences.map alphaKey
     (kernelText d.pres.simpArg (hasKconfig d.sem)).filter fun t => !held.contains (alphaKey t)
 
-/-- An inert constructor axiom's reason, at the cell-collection pairs `P` (`cellCollPairs`). -/
-def ctorInert? (P : List (String × String)) (s : Kore.Sentence) : Option InertReason :=
+/-- An inert constructor axiom's reason, at the module's context `P` (`scanCtx`). -/
+def ctorInert? (P : Parse.ScanCtx) (s : Kore.Sentence) : Option InertReason :=
   match classifyShapeIn P s with
   | .inert .distinctCtors => some .distinctCtors
   | .inert .injectivity => some .injectivity
@@ -1291,7 +1293,7 @@ def uninduced (k : Kore.Definition) (d : Definition) : List Refusal :=
     -- the no-junk axiom of an open generator's result sort is `openInduced`'s alone: `emit`'s,
     -- without the open generators, would take a text whose axiom does not list them
     let rawSorts := ((c.params.filter (·.raw)).map (·.sig.result)).map (srtOf c)
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     let emitted := (userModule d.sem d.pres).sentences.filter fun s => match s, ctorInert? P s with
       | .axiom a, some .noJunk => match a.pattern with
         | .or S _ => !rawSorts.any fun T => decide (S = T)
@@ -1315,7 +1317,7 @@ def overloadConfusions (k : Kore.Definition) (d : Definition) : List (Nat × Str
   | none => []
   | some m =>
     let off := preludeLength k
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     m.sentences.zipIdx.filterMap fun (s, i) => match s, ctorInert? P s with
       | .axiom a, some .distinctCtors => if ovlConfused d.sem a then some (off + i, headOf s) else none
       | _, _ => none
