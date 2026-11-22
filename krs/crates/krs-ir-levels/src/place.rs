@@ -14,10 +14,14 @@
 //! `Source` attribute (krs-k-rust's adapter) both ask [`DefinitionSentence::has_place`], so the
 //! two routes cannot place a sentence differently; the K text writes the line for the rule-like
 //! sentences, the configuration and the productions only.
+//!
+//! A place is a file, and the IR names a file by its package and its package-relative path
+//! ([`krs_ir::SourceFileId`]); [`file_name`] spells it `<cargo package name>/<path>`, as the
+//! `// KRS` line does. The path alone would name two files of two packages alike.
 
 use krs_ir::{
-    ItemKind, NodeOrigin, OriginFrame, ProductionAttribute, RangedOriginKind, SourceRange,
-    StableItemId,
+    ItemKind, NodeOrigin, OriginFrame, ProductionAttribute, RangedOriginKind, SourceFileId,
+    SourceRange, StableItemId,
 };
 
 use crate::{DefinitionSentence, ProductionSentence};
@@ -58,6 +62,18 @@ pub fn authored_range(origin: &NodeOrigin) -> Option<&SourceRange> {
         } => Some(range),
         _ => None,
     }
+}
+
+/// The name of `file`: its Cargo package's name and its package-relative path,
+/// `<package>/<path>` (`base-semantics/src/lib.rs`). A composition's packages have distinct
+/// names (the planner refuses two of one name), so the name is the file's in that composition.
+#[must_use]
+pub fn file_name(file: &SourceFileId) -> String {
+    format!(
+        "{}/{}",
+        file.package().cargo_name(),
+        file.package_relative_path()
+    )
 }
 
 /// Whether `origin`'s first frame is authored in a package of the definition's authors: not in

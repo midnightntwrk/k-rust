@@ -132,12 +132,14 @@ pub enum SentenceProducer {
 ///
 /// This value is intentionally not a [`LoadedDefinition`](crate::LoadedDefinition). Its origin sidecar
 /// retains exact byte ranges and transformation stacks. A sentence the author
-/// wrote at an item ([`krs_ir_levels::place`]) has a native `Source`, its
-/// portable package-relative source name; a derived sentence has none. A
-/// native line/column location is omitted because Definition IR has byte
-/// ranges but not source contents from which line/column coordinates could be
-/// derived honestly, and each sentence's authored range is its item's name,
-/// not the item's extent.
+/// wrote at an item ([`krs_ir_levels::place`]) has a native `Source`, the name
+/// of its file: the Cargo package's name and the package-relative path
+/// ([`krs_ir_levels::place::file_name`]); a derived sentence has none. No
+/// sentence has a native line/column `Location`: Definition IR has byte ranges
+/// but not source contents from which line/column coordinates could be derived
+/// honestly, and each sentence's authored range is its item's name, not the
+/// item's extent. A `raw_k!` sentence is no exception: its text is parsed in a
+/// wrapper module, whose coordinates are no place in the author's file.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AdaptedDefinition {
     pub(super) definition: NativeDefinition,
@@ -701,15 +703,16 @@ fn is_claim(sentence: &DefinitionSentence) -> bool {
     }
 }
 
-/// The attribute that says where the author wrote a sentence: `Source`, the package-relative
-/// path of its origin's authored file, when the sentence has a place (`placed`,
-/// [`krs_ir_levels::place`]); none for a sentence KRS derives, which no item of the author's is.
+/// The attribute that says where the author wrote a sentence: `Source`, the name of its
+/// origin's authored file (`<package>/<path>`, [`krs_ir_levels::place::file_name`]), when the
+/// sentence has a place (`placed`, [`krs_ir_levels::place`]); none for a sentence KRS derives,
+/// which no item of the author's is.
 fn place_attributes(origin: &NodeOrigin, placed: bool) -> NativeAttributes {
     let mut attributes = NativeAttributes::default();
     if placed && let Some(range) = krs_ir_levels::place::authored_range(origin) {
         attributes.insert(
             native_definition::SOURCE_ATTRIBUTE,
-            json!(range.file.package_relative_path()),
+            json!(krs_ir_levels::place::file_name(&range.file)),
         );
     }
     attributes

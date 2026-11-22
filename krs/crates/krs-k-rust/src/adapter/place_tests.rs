@@ -12,7 +12,7 @@ use krs_ir::{
     FixedInitializerCell, ItemKind, ModuleId, NodeOrigin, OriginFrame, OriginStack,
     RangedOriginKind, SentenceKind, SourceFileId, SourceMapKey, SourceRange, StableItemId,
     TransformationOriginKind,
-    testing::{digest, digest_with, item, item_in, package_with, smoke_package},
+    testing::{digest, digest_with, item, item_in, package, package_with, smoke_package},
 };
 use krs_ir_levels::{
     DefinitionIr, DefinitionModule, DefinitionSentence, DefinitionSortRef, DefinitionTerm, LabelId,
@@ -29,6 +29,8 @@ use crate::{
 /// in the revision with shift zero: a whitespace-only edit before every item.
 struct Revision {
     file: SourceFileId,
+    /// The file of the same path in a composed package, `base-semantics`.
+    dependency: SourceFileId,
     /// A file of KRS's framework package, whose sentences are KRS's own.
     framework: SourceFileId,
     shift: u32,
@@ -43,6 +45,7 @@ impl Revision {
         };
         Self {
             file: SourceFileId::new(smoke_package(), "src/lib.rs", digest.clone()).unwrap(),
+            dependency: SourceFileId::new(base_package(), "src/lib.rs", digest.clone()).unwrap(),
             framework: SourceFileId::new(framework_package(), "src/lib.rs", digest).unwrap(),
             shift,
         }
@@ -58,6 +61,23 @@ impl Revision {
         stack.push(OriginFrame::Transformation {
             kind: TransformationOriginKind::DefinitionIr,
             item: id,
+            label: None,
+        });
+        NodeOrigin::new(SourceMapKey::new(key).unwrap(), stack)
+    }
+
+    /// An origin in the composed package's file whose Definition-IR frame names its sort `name`.
+    fn dependency(&self, key: &str, start: u32, name: &str) -> NodeOrigin {
+        let range = SourceRange::new(
+            self.dependency.clone(),
+            start + self.shift,
+            start + 4 + self.shift,
+        )
+        .unwrap();
+        let mut stack = OriginStack::authored(range);
+        stack.push(OriginFrame::Transformation {
+            kind: TransformationOriginKind::DefinitionIr,
+            item: Some(item_in(base_package(), "base", name, ItemKind::Sort)),
             label: None,
         });
         NodeOrigin::new(SourceMapKey::new(key).unwrap(), stack)
@@ -106,6 +126,11 @@ impl Revision {
             OriginStack::authored(self.range(start, end)),
         )
     }
+}
+
+/// A package the root composes, whose file has the root's path.
+fn base_package() -> krs_ir::PackageId {
+    package("ORG-EXAMPLE-BASE", "base-semantics")
 }
 
 fn framework_package() -> krs_ir::PackageId {
@@ -211,6 +236,14 @@ fn placed_definition(revision: &Revision) -> DefinitionIr {
                 .unwrap(),
             ),
             sort("def.sort.value", "sort.value", "Value", 30),
+            // A sort the composed package declares, in its own `src/lib.rs`.
+            DefinitionSentence::SyntaxSort(
+                SyntaxSortSentence::new(
+                    revision.dependency("def.sort.base", 60, "Base"),
+                    symbol("sort.base", "Base", SymbolKind::Sort),
+                )
+                .unwrap(),
+            ),
             DefinitionSentence::Subsort(SubsortSentence::new(
                 revision.framework("def.subsort.kresult-kitem", 40, "KResult"),
                 DefinitionSortRef::declared(k_result.clone()),
@@ -383,8 +416,17 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
             .map(str::to_owned)
     };
     let production = |name: &'static str| move |sentence: &Sentence| matches!(sentence, Sentence::Production { label: Some(label), .. } if label.name == name);
-    let here = Some("src/lib.rs".to_owned());
+    // A place names the file's package and its package-relative path: the root's file and the
+    // composed package's file of the same path are two places.
+    let here = Some("smoke-semantics/src/lib.rs".to_owned());
     assert_eq!(source(SYNTAX, &production("bar")), here);
+    assert_eq!(
+        source(
+            SYNTAX,
+            &|sentence| matches!(sentence, Sentence::SyntaxSort { sort, .. } if sort.name == "Base")
+        ),
+        Some("base-semantics/src/lib.rs".to_owned())
+    );
     assert_eq!(source(SYNTAX, &production("krsHelper")), None);
     assert_eq!(
         source(
@@ -425,11 +467,25 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
         here
     );
 
+    // A module's file is named the same way.
+    for module in &adapted.definition().modules {
+        assert_eq!(
+            module.attributes.get_str(SOURCE_ATTRIBUTE),
+            Some("smoke-semantics/src/lib.rs"),
+            "{}",
+            module.name
+        );
+    }
+
     // The compiled KORE says the same of each sentence.
     let compiled = compile_definition(&definition, CompileOptions::default()).unwrap();
     let kore = &compiled.definition_kore;
-    let here = Some("Source(src/lib.rs)".to_owned());
+    let here = Some("Source(smoke-semantics/src/lib.rs)".to_owned());
     assert_eq!(compiled_source(kore, "SortValue"), here);
+    assert_eq!(
+        compiled_source(kore, "SortBase"),
+        Some("Source(base-semantics/src/lib.rs)".to_owned())
+    );
     assert_eq!(compiled_source(kore, "Lblbar"), here);
     assert_eq!(compiled_source(kore, "foo-to-bar"), here);
     assert_eq!(compiled_source(kore, "LblkrsHelper"), None);
@@ -446,11 +502,16 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
                     | DefinitionSentence::Configuration(_)
                     | DefinitionSentence::Production(_)
             ) {
-                assert_eq!(
-                    sources.source(sentence).is_some(),
-                    sentence.has_place(),
-                    "{sentence:?}"
-                );
+                let source = sources.source(sentence);
+                assert_eq!(source.is_some(), sentence.has_place(), "{sentence:?}");
+                // and spells its file as the native `Source` does.
+                if let Some(source) = source {
+                    assert_eq!(
+                        Some(format!("{}/{}", source.package(), source.file())),
+                        krs_ir_levels::place::authored_range(sentence.origin())
+                            .map(|range| krs_ir_levels::place::file_name(&range.file)),
+                    );
+                }
             }
         }
     }
