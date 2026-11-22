@@ -7,7 +7,7 @@ use serde::de::{Error as _, IgnoredAny, SeqAccess, Visitor};
 use serde::ser::SerializeTuple;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::provenance::FrameKind;
+use crate::provenance::{AUTHORED_ITEM_FRAME_CODE, FrameKind};
 use crate::{
     Descriptor, DescriptorBundle, DescriptorDeclaration, DescriptorNodeOrigin, DescriptorPayload,
     DescriptorProvenance, OriginFrame, OriginStack, PackageSettings, ProvenanceKey,
@@ -20,7 +20,7 @@ use crate::{
 /// The schema sample is pinned by `crates/krs-ir/tests/schema/collector-<version>.json`.
 /// A change to the wire shape or to a frame code must advance this version
 /// independently of the canonical descriptor schema.
-pub const VERSION: u32 = 89;
+pub const VERSION: u32 = 90;
 
 #[derive(Serialize)]
 struct CollectorRef<'a> {
@@ -72,6 +72,8 @@ struct OriginRef<'a> {
 enum FrameRef<'a> {
     Ranged((u8, usize, u32, u32, Option<usize>, Option<&'a str>)),
     Transformation((u8, Option<usize>, Option<&'a str>)),
+    /// `[8, file, start, end, start_line, start_column, end_line, end_column]`.
+    AuthoredItem((usize, [u32; 6])),
 }
 
 impl Serialize for FrameRef<'_> {
@@ -92,6 +94,15 @@ impl Serialize for FrameRef<'_> {
                 tuple.serialize_element(kind)?;
                 tuple.serialize_element(item)?;
                 tuple.serialize_element(label)?;
+                tuple.end()
+            }
+            Self::AuthoredItem((file, fields)) => {
+                let mut tuple = serializer.serialize_tuple(8)?;
+                tuple.serialize_element(&AUTHORED_ITEM_FRAME_CODE)?;
+                tuple.serialize_element(file)?;
+                for field in fields {
+                    tuple.serialize_element(field)?;
+                }
                 tuple.end()
             }
         }
@@ -147,6 +158,17 @@ fn encode(bundle: &DescriptorBundle) -> CollectorRef<'_> {
                             label.as_deref(),
                         ))
                     }
+                    OriginFrame::AuthoredItem { range, start, end } => FrameRef::AuthoredItem((
+                        intern(&range.file, &mut files, &mut file_indexes),
+                        [
+                            range.start_byte,
+                            range.end_byte,
+                            start.line(),
+                            start.scalar_column(),
+                            end.line(),
+                            end.scalar_column(),
+                        ],
+                    )),
                     OriginFrame::Inserted { .. } => unreachable!(
                         "descriptor provenance holds parser nodes only, which no pass has inserted (DescriptorProvenance::new refuses an inserted frame)"
                     ),
@@ -232,6 +254,7 @@ enum FrameOwned {
         ),
     ),
     Transformation((TransformationOriginKind, Option<usize>, Option<String>)),
+    AuthoredItem((usize, [u32; 6])),
 }
 
 impl<'de> Deserialize<'de> for FrameOwned {
@@ -252,6 +275,21 @@ impl<'de> Deserialize<'de> for FrameOwned {
                 let code: u8 = sequence
                     .next_element()?
                     .ok_or_else(|| A::Error::invalid_length(0, &self))?;
+                if code == AUTHORED_ITEM_FRAME_CODE {
+                    let file = sequence
+                        .next_element()?
+                        .ok_or_else(|| A::Error::invalid_length(1, &self))?;
+                    let mut fields = [0; 6];
+                    for (index, field) in fields.iter_mut().enumerate() {
+                        *field = sequence
+                            .next_element()?
+                            .ok_or_else(|| A::Error::invalid_length(index + 2, &self))?;
+                    }
+                    if sequence.next_element::<IgnoredAny>()?.is_some() {
+                        return Err(A::Error::custom("collector frame has extra fields"));
+                    }
+                    return Ok(Self::Value::AuthoredItem((file, fields)));
+                }
                 let frame = match FrameKind::from_code(code) {
                     Some(FrameKind::Ranged(kind)) => {
                         let file = sequence
@@ -354,6 +392,28 @@ pub(crate) fn decode(bytes: &[u8]) -> serde_json::Result<DescriptorBundle> {
                             item: item.map(item_at).transpose()?,
                             label,
                         }
+                    }
+                    FrameOwned::AuthoredItem((
+                        file,
+                        [start, end, start_line, start_column, end_line, end_column],
+                    )) => {
+                        let file = wire
+                            .files
+                            .get(file)
+                            .ok_or_else(|| invalid(format!("invalid file index {file}")))?
+                            .clone();
+                        let range = SourceRange::new(file, start, end)
+                            .map_err(|error| invalid(error.to_string()))?;
+                        let position = |line, column| {
+                            crate::Position::new(line, column)
+                                .map_err(|error| invalid(error.to_string()))
+                        };
+                        let start = position(start_line, start_column)?;
+                        let end = position(end_line, end_column)?;
+                        if start > end {
+                            return Err(invalid("collector authored item ends before it starts"));
+                        }
+                        OriginFrame::AuthoredItem { range, start, end }
                     }
                 };
                 frames.push(expanded);

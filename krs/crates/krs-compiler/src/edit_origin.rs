@@ -1816,7 +1816,7 @@ fn sentence_item(entry: &SourceMapEntry) -> Option<StableItemId> {
             OriginFrame::Ranged { item, .. } | OriginFrame::Transformation { item, .. } => {
                 item.as_ref().filter(|item| !item.is_generated_production())
             }
-            OriginFrame::Inserted { .. } => None,
+            OriginFrame::Inserted { .. } | OriginFrame::AuthoredItem { .. } => None,
         })
         .cloned()
 }

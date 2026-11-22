@@ -289,6 +289,9 @@ fn samples() -> Samples {
     tracer.trace_value(&mut samples, &file).unwrap();
     tracer.trace_value(&mut samples, &key).unwrap();
     tracer.trace_value(&mut samples, &range).unwrap();
+    tracer
+        .trace_value(&mut samples, &Position::new(1, 1).unwrap())
+        .unwrap();
     tracer.trace_value(&mut samples, &stack).unwrap();
     tracer
         .trace_value(
@@ -809,6 +812,7 @@ fn registry() -> Registry {
     trace!(SourceFileId: SourceFileId);
     trace!(SourceMapKey: SourceMapKey);
     trace!(SourceRange: SourceRange);
+    trace!(Position: Position);
     trace!(Span: Span);
     trace!(StableItemId: StableItemId);
     trace!(StrictnessKind: StrictnessKind);

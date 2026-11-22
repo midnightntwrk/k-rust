@@ -12,6 +12,7 @@ use krs_ir::{
 use krs_syntax::{ProvenanceRole, TokenRange};
 
 use super::PreparedContext;
+use super::extent::{ItemExtent, innermost};
 use super::invocation::{ParsedInvocation, validate_reparsed_payload};
 use super::source::{SourceDocument, load_source_document, normalize_display_file};
 use crate::{CollectionError, CollectionErrorKind};
@@ -87,6 +88,8 @@ struct LoadedSources {
     invocation_range: SourceRange,
     authored_documents: BTreeMap<ProvenanceKey, (usize, String)>,
     materialized: BTreeMap<ProvenanceKey, SourceRange>,
+    /// Each key's item: the innermost authored item its token is in ([`super::extent`]).
+    items: BTreeMap<ProvenanceKey, ItemExtent>,
 }
 
 fn document<'a>(
@@ -151,6 +154,7 @@ fn materialize_invocation(
         .or(initializer);
     let origins = build_origins(
         loaded.materialized,
+        &loaded.items,
         &loaded.invocation_range,
         context.id,
         context.label,
@@ -184,6 +188,7 @@ impl MaterializationContext<'_> {
         }
 
         let mut materialized = BTreeMap::new();
+        let mut items = BTreeMap::new();
         for authored in self.provenance.authored() {
             let authored_cache_key = authored_documents
                 .get(authored.key())
@@ -192,16 +197,18 @@ impl MaterializationContext<'_> {
                 .source_cache
                 .get(authored_cache_key)
                 .expect("every authored document remains cached");
-            materialized.insert(
-                authored.key().clone(),
-                source_range(document, authored.anchor())?,
-            );
+            let range = source_range(document, authored.anchor())?;
+            if let Some(item) = innermost(&document.items, &range) {
+                items.insert(authored.key().clone(), item.clone());
+            }
+            materialized.insert(authored.key().clone(), range);
         }
         Ok(LoadedSources {
             relative,
             invocation_range,
             authored_documents,
             materialized,
+            items,
         })
     }
 
@@ -385,8 +392,11 @@ impl MaterializationContext<'_> {
     }
 }
 
+/// Each key's origin: its authored token, the item it is written in when it is in one, the
+/// invocation, and the descriptor field.
 fn build_origins(
     materialized: BTreeMap<ProvenanceKey, SourceRange>,
+    items: &BTreeMap<ProvenanceKey, ItemExtent>,
     invocation_range: &SourceRange,
     id: &StableItemId,
     label: &str,
@@ -395,6 +405,13 @@ fn build_origins(
         .into_iter()
         .map(|(key, range)| {
             let mut origin = OriginStack::authored(range);
+            if let Some(item) = items.get(&key) {
+                origin.push(OriginFrame::AuthoredItem {
+                    range: item.range.clone(),
+                    start: item.start,
+                    end: item.end,
+                });
+            }
             origin.push(OriginFrame::Ranged {
                 kind: RangedOriginKind::MacroInvocation,
                 range: invocation_range.clone(),

@@ -21,6 +21,7 @@ use source::canonicalize_path;
 pub(crate) use source::{record_file, record_probe};
 
 mod cell_entries;
+mod extent;
 mod invocation;
 mod provenance;
 mod resolve;

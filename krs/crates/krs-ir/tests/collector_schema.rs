@@ -19,16 +19,25 @@ fn collector_origin(id: &StableItemId, populated: bool) -> OriginStack {
     let authored = krs_ir::testing::authored(0, 3);
     let range = match &authored.frames()[0] {
         OriginFrame::Ranged { range, .. } => range.clone(),
-        OriginFrame::Transformation { .. } | OriginFrame::Inserted { .. } => unreachable!(),
+        OriginFrame::Transformation { .. }
+        | OriginFrame::Inserted { .. }
+        | OriginFrame::AuthoredItem { .. } => unreachable!(),
     };
     let item = populated.then(|| id.clone());
     let label = populated.then(|| "collector schema sample".to_owned());
-    let mut frames = vec![OriginFrame::Ranged {
-        kind: RangedOriginKind::Authored,
-        range: range.clone(),
-        item: item.clone(),
-        label: label.clone(),
-    }];
+    let mut frames = vec![
+        OriginFrame::Ranged {
+            kind: RangedOriginKind::Authored,
+            range: range.clone(),
+            item: item.clone(),
+            label: label.clone(),
+        },
+        OriginFrame::AuthoredItem {
+            range: range.clone(),
+            start: krs_ir::Position::new(1, 1).unwrap(),
+            end: krs_ir::Position::new(1, 4).unwrap(),
+        },
+    ];
     for kind in [
         RangedOriginKind::MacroInvocation,
         RangedOriginKind::GeneratedArtifact,
@@ -142,7 +151,7 @@ fn collector_encoding_is_pinned() {
         .flat_map(|origin| origin["origin"].as_array().unwrap())
         .map(|frame| frame[0].as_u64().unwrap())
         .collect();
-    assert_eq!(frame_codes, (0..=6).collect());
+    assert_eq!(frame_codes, (0..=6).chain([8]).collect());
 
     let actual = format!("{}\n", serde_json::to_string_pretty(&encoded).unwrap());
     assert_versioned_pin(

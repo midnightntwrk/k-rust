@@ -5,7 +5,7 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{ByteRange, SourceFileId, StableItemId};
+use crate::{ByteRange, Position, SourceFileId, StableItemId};
 
 /// A half-open byte range in one exact source-file revision.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
@@ -175,6 +175,11 @@ impl TransformationOriginKind {
 /// [`TransformationOriginKind::code`], so no other kind may take it.
 pub(crate) const INSERTED_FRAME_CODE: u8 = 7;
 
+/// The kind code of an [`OriginFrame::AuthoredItem`] frame, in the code space of
+/// [`INSERTED_FRAME_CODE`]: the collector wire and every frame table write the frame as
+/// `[8, file, start, end, start_line, start_column, end_line, end_column]`.
+pub(crate) const AUTHORED_ITEM_FRAME_CODE: u8 = 8;
+
 /// Collector frame shape and its kind, derived from its wire code.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum FrameKind {
@@ -266,6 +271,21 @@ pub enum OriginFrame {
         #[serde(skip_serializing_if = "Option::is_none")]
         label: Option<String>,
     },
+    /// The authored item the stack's authored token was written in: the innermost
+    /// Rust item, enum variant, impl or trait item, outer attribute, or entry of a KRS
+    /// declaration macro (a `rules!` clause, an `equations!` row, a `sorts!` entry, ..)
+    /// whose tokens contain it, with the line and column of its two ends. The
+    /// collector, which alone reads the file's text, pushes it right after the
+    /// authored frame; a token in no item has none.
+    AuthoredItem {
+        /// The item's byte range: its first token's start to its last token's end.
+        range: SourceRange,
+        /// The item's first character: one-based line and Unicode-scalar column.
+        start: Position,
+        /// The position just after the item's last character (end exclusive, as the
+        /// range's end byte is).
+        end: Position,
+    },
     /// The insertion that produced this node, pushed by the pass that
     /// inserted it. The node keeps the authored frame it had, so its exact
     /// authored range is unchanged.
@@ -343,6 +363,20 @@ impl OriginStack {
         match frames.first() {
             None => Err(OriginStackError::Empty),
             Some(frame) if !frame.is_authored() => Err(OriginStackError::FirstFrameNotAuthored),
+            Some(_)
+                if frames.iter().any(|frame| match frame {
+                    OriginFrame::AuthoredItem { start, end, .. } => {
+                        start.line() == 0
+                            || start.scalar_column() == 0
+                            || end.line() == 0
+                            || end.scalar_column() == 0
+                            || start > end
+                    }
+                    _ => false,
+                }) =>
+            {
+                Err(OriginStackError::InvalidAuthoredItem)
+            }
             Some(_) => Ok(Self(frames)),
         }
     }
@@ -377,6 +411,16 @@ impl OriginStack {
         &self.0
     }
 
+    /// The authored item of the stack's authored token ([`OriginFrame::AuthoredItem`]): its
+    /// range and the line and column of its two ends; `None` when the token is in no item.
+    #[must_use]
+    pub fn authored_item(&self) -> Option<(&SourceRange, Position, Position)> {
+        self.0.iter().find_map(|frame| match frame {
+            OriginFrame::AuthoredItem { range, start, end } => Some((range, *start, *end)),
+            _ => None,
+        })
+    }
+
     /// The last inserted frame of the stack, the insertion that produced
     /// this node, with its anchor; `None` for a node that renders authored
     /// syntax.
@@ -406,6 +450,8 @@ pub enum OriginStackError {
     Empty,
     /// The first frame described a later transformation.
     FirstFrameNotAuthored,
+    /// An authored item has a zero coordinate or ends before it starts.
+    InvalidAuthoredItem,
 }
 
 impl fmt::Display for OriginStackError {
@@ -415,6 +461,9 @@ impl fmt::Display for OriginStackError {
             Self::FirstFrameNotAuthored => {
                 formatter.write_str("origin stack must begin with an authored frame")
             }
+            Self::InvalidAuthoredItem => formatter.write_str(
+                "an authored item's line and column are one-based and its end is not before its start",
+            ),
         }
     }
 }
@@ -586,7 +635,12 @@ mod tests {
             assert_eq!(RangedOriginKind::from_code(kind.code()), None);
         }
         assert_eq!(super::INSERTED_FRAME_CODE, 7);
-        for code in [super::INSERTED_FRAME_CODE, u8::MAX] {
+        assert_eq!(super::AUTHORED_ITEM_FRAME_CODE, 8);
+        for code in [
+            super::INSERTED_FRAME_CODE,
+            super::AUTHORED_ITEM_FRAME_CODE,
+            u8::MAX,
+        ] {
             assert_eq!(RangedOriginKind::from_code(code), None);
             assert_eq!(TransformationOriginKind::from_code(code), None);
             assert_eq!(FrameKind::from_code(code), None);

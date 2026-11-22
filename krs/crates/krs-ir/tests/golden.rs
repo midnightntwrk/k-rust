@@ -166,8 +166,15 @@ fn collector_wire_preserves_every_frame_kind_and_rejects_bad_references() {
     let mut stack = origin();
     let range = match &stack.frames()[0] {
         OriginFrame::Ranged { range, .. } => range.clone(),
-        OriginFrame::Transformation { .. } | OriginFrame::Inserted { .. } => unreachable!(),
+        OriginFrame::Transformation { .. }
+        | OriginFrame::Inserted { .. }
+        | OriginFrame::AuthoredItem { .. } => unreachable!(),
     };
+    stack.push(OriginFrame::AuthoredItem {
+        range: range.clone(),
+        start: krs_ir::Position::new(1, 1).unwrap(),
+        end: krs_ir::Position::new(2, 3).unwrap(),
+    });
     for kind in [
         RangedOriginKind::MacroInvocation,
         RangedOriginKind::GeneratedArtifact,
@@ -203,7 +210,7 @@ fn collector_wire_preserves_every_frame_kind_and_rejects_bad_references() {
 
     let mut wire: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let mut short = wire.clone();
-    short["descriptors"][0]["provenance"]["origins"][0]["origin"][1]
+    short["descriptors"][0]["provenance"]["origins"][0]["origin"][2]
         .as_array_mut()
         .unwrap()
         .pop();
@@ -212,7 +219,7 @@ fn collector_wire_preserves_every_frame_kind_and_rejects_bad_references() {
         "invalid length 5, expected a collector frame array",
     );
     let mut long = wire.clone();
-    long["descriptors"][0]["provenance"]["origins"][0]["origin"][1]
+    long["descriptors"][0]["provenance"]["origins"][0]["origin"][2]
         .as_array_mut()
         .unwrap()
         .push(serde_json::Value::Null);
@@ -220,27 +227,87 @@ fn collector_wire_preserves_every_frame_kind_and_rejects_bad_references() {
         DescriptorBundle::from_collector_protocol(&serde_json::to_vec(&long).unwrap()),
         "collector frame has extra fields",
     );
-    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][1][1] = 999.into();
+    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][2][1] = 999.into();
     let bad_file = serde_json::to_vec(&wire).unwrap();
     assert_rejects_with_message(
         DescriptorBundle::from_collector_protocol(&bad_file),
         "invalid file index 999",
     );
-    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][1][1] = 0.into();
-    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][1][4] = 999.into();
+    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][2][1] = 0.into();
+    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][2][4] = 999.into();
     let bad_item = serde_json::to_vec(&wire).unwrap();
     assert_rejects_with_message(
         DescriptorBundle::from_collector_protocol(&bad_item),
         "invalid item index 999",
     );
-    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][1][4] = 0.into();
-    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][1][0] = 99.into();
+    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][2][4] = 0.into();
+    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][2][0] = 99.into();
     let bad_code = serde_json::to_vec(&wire).unwrap();
     assert_rejects_with_message(
         DescriptorBundle::from_collector_protocol(&bad_code),
         "unknown collector frame code 99",
     );
-    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][1][0] = 1.into();
+    wire["descriptors"][0]["provenance"]["origins"][0]["origin"][2][0] = 1.into();
+}
+
+/// The collector writes an authored item as `[8, file, start, end, start_line, start_column,
+/// end_line, end_column]` and refuses one with a zero coordinate, an end before its start or a
+/// missing field.
+#[test]
+fn collector_wire_checks_an_authored_item() {
+    let mut descriptors = populated_bundle()
+        .descriptors()
+        .iter()
+        .cloned()
+        .map(krs_ir::testing::DescriptorInputs::from)
+        .collect::<Vec<_>>();
+    let descriptor = &mut descriptors[0];
+    let mut stack = origin();
+    let range = krs_ir::testing::authored(0, 3)
+        .exact_authored_range()
+        .unwrap();
+    stack.push(OriginFrame::AuthoredItem {
+        range,
+        start: krs_ir::Position::new(1, 1).unwrap(),
+        end: krs_ir::Position::new(2, 3).unwrap(),
+    });
+    let key = descriptor.provenance.primary_key().clone();
+    descriptor.provenance =
+        DescriptorProvenance::new(key.clone(), vec![DescriptorNodeOrigin::new(key, stack)])
+            .unwrap();
+    let bundle = krs_ir::testing::descriptor_bundle(descriptors).unwrap();
+    let bytes = bundle.to_collector_protocol_measured().unwrap().0;
+    assert_eq!(
+        DescriptorBundle::from_collector_protocol(&bytes).unwrap(),
+        bundle
+    );
+    let wire: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    // An authored item: `[8, file, start, end, start_line, start_column, end_line, end_column]`.
+    let item = &wire["descriptors"][0]["provenance"]["origins"][0]["origin"][1];
+    assert_eq!(item.as_array().unwrap().len(), 8);
+    assert_eq!(item[0], 8);
+    let mut reversed = wire.clone();
+    reversed["descriptors"][0]["provenance"]["origins"][0]["origin"][1][6] = 1.into();
+    reversed["descriptors"][0]["provenance"]["origins"][0]["origin"][1][7] = 1.into();
+    reversed["descriptors"][0]["provenance"]["origins"][0]["origin"][1][5] = 2.into();
+    assert_rejects_with_message(
+        DescriptorBundle::from_collector_protocol(&serde_json::to_vec(&reversed).unwrap()),
+        "collector authored item ends before it starts",
+    );
+    let mut zero = wire.clone();
+    zero["descriptors"][0]["provenance"]["origins"][0]["origin"][1][4] = 0.into();
+    assert!(
+        DescriptorBundle::from_collector_protocol(&serde_json::to_vec(&zero).unwrap()).is_err()
+    );
+    let mut short_item = wire;
+    short_item["descriptors"][0]["provenance"]["origins"][0]["origin"][1]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    assert!(
+        DescriptorBundle::from_collector_protocol(&serde_json::to_vec(&short_item).unwrap())
+            .is_err()
+    );
 }
 
 #[test]

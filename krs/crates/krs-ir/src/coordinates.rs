@@ -4,6 +4,8 @@ use std::error::Error;
 use std::fmt;
 use std::ops::Range;
 
+use serde::{Deserialize, Serialize};
+
 /// A normalized, slash-separated display path relative to a package root.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct DisplayPath(String);
@@ -199,9 +201,15 @@ impl TryFrom<Range<usize>> for ByteRange {
 }
 
 /// One-based line and one-based Unicode-scalar column.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+///
+/// Serialized as `{"line": L, "column": C}`. A deserialized position is checked where it is
+/// read: an origin stack refuses an authored item with a zero coordinate
+/// ([`crate::OriginStack::try_from_frames`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Position {
     line: u32,
+    #[serde(rename = "column")]
     scalar_column: u32,
 }
 

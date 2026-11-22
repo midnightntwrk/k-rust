@@ -2193,13 +2193,19 @@ impl Sample for OriginFrame {
                     kind: sample::<InsertedNode>(),
                     anchor: None,
                 },
+                Self::AuthoredItem {
+                    range: sample::<SourceRange>(),
+                    start: krs_ir::Position::new(1, 1).expect("a one-based position"),
+                    end: krs_ir::Position::new(2, 5).expect("a one-based position"),
+                },
             ],
-            3,
+            4,
             "OriginFrame",
             |value| match value {
                 Self::Ranged { .. } => 0,
                 Self::Transformation { .. } => 1,
                 Self::Inserted { .. } => 2,
+                Self::AuthoredItem { .. } => 3,
             },
         )
     }

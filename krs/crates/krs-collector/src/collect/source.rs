@@ -11,6 +11,7 @@ use krs_ir::{DisplayPath, Sha256Digest, SourceFileId};
 use sha2::{Digest, Sha256};
 
 use super::PreparedContext;
+use super::extent::{ItemExtent, item_extents};
 use super::invocation::{ParsedInvocation, collect_invocations};
 use super::trivia::validate_dsl_trivia;
 use crate::facade::AttributeResolver;
@@ -67,6 +68,9 @@ pub(super) struct SourceDocument {
     pub(super) line_index: LineIndex,
     pub(super) file: SourceFileId,
     pub(super) invocations: Vec<ParsedInvocation>,
+    /// The authored items of the file, each token's innermost one its item
+    /// ([`super::extent`]).
+    pub(super) items: Vec<ItemExtent>,
 }
 
 pub(super) fn load_source_document(
@@ -118,10 +122,12 @@ pub(super) fn load_source_document(
     let mut invocations = Vec::new();
     collect_invocations(&syntax, &discovered, &resolver, &mut invocations)
         .map_err(|error| error.with_source_file(&file))?;
+    let items = item_extents(&syntax, &discovered, &file, &line_index);
     Ok(SourceDocument {
         line_index,
         file,
         invocations,
+        items,
     })
 }
 

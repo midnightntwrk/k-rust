@@ -909,13 +909,20 @@ impl SourceMap {
                             return Err(SidecarError::AbsolutePath(entry.key.as_str().to_owned()));
                         }
                     }
-                    // An inserted frame's anchor is a source range, checked
-                    // as a ranged frame's is.
+                    // An inserted frame's anchor and an authored item's range are
+                    // source ranges, checked as a ranged frame's is.
                     OriginFrame::Inserted { anchor, .. } => {
                         if anchor.as_ref().is_some_and(|range| {
                             DisplayPath::is_absolute_spelling(range.file.package_relative_path())
                                 || package_has_path_leak(range.file.package())
                         }) {
+                            return Err(SidecarError::AbsolutePath(entry.key.as_str().to_owned()));
+                        }
+                    }
+                    OriginFrame::AuthoredItem { range, .. } => {
+                        if DisplayPath::is_absolute_spelling(range.file.package_relative_path())
+                            || package_has_path_leak(range.file.package())
+                        {
                             return Err(SidecarError::AbsolutePath(entry.key.as_str().to_owned()));
                         }
                     }

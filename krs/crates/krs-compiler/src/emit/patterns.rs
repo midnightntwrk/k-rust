@@ -344,17 +344,18 @@ fn chain(definition: &DefinitionIr, mut parts: Vec<Part<'_>>) -> Result<EmittedP
 impl Part<'_> {
     /// The Rust path of the part's item, from its crate.
     fn sentence_item(&self, definition: &DefinitionIr) -> Option<String> {
-        let id = self
-            .sentence
-            .origin()
-            .origin()
-            .frames()
-            .iter()
-            .find_map(|frame| match frame {
-                krs_ir::OriginFrame::Ranged { item, .. }
-                | krs_ir::OriginFrame::Transformation { item, .. } => item.as_ref(),
-                krs_ir::OriginFrame::Inserted { .. } => None,
-            })?;
+        let id =
+            self.sentence
+                .origin()
+                .origin()
+                .frames()
+                .iter()
+                .find_map(|frame| match frame {
+                    krs_ir::OriginFrame::Ranged { item, .. }
+                    | krs_ir::OriginFrame::Transformation { item, .. } => item.as_ref(),
+                    krs_ir::OriginFrame::Inserted { .. }
+                    | krs_ir::OriginFrame::AuthoredItem { .. } => None,
+                })?;
         let crate_name = krs_ir::crate_name_in(definition.crate_names(), id.package());
         let mut path = vec![crate_name];
         path.extend(id.module_path().iter().cloned());

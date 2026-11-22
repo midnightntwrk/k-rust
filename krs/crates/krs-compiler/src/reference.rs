@@ -215,7 +215,8 @@ fn authored_source_file(descriptor: &Descriptor) -> Option<&SourceFileId> {
             } => Some(&range.file),
             OriginFrame::Ranged { .. }
             | OriginFrame::Transformation { .. }
-            | OriginFrame::Inserted { .. } => None,
+            | OriginFrame::Inserted { .. }
+            | OriginFrame::AuthoredItem { .. } => None,
         })
 }
 

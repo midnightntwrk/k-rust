@@ -153,7 +153,7 @@ pub fn latest_item(origin: &NodeOrigin) -> Option<&StableItemId> {
             OriginFrame::Ranged { item, .. } | OriginFrame::Transformation { item, .. } => {
                 item.as_ref()
             }
-            OriginFrame::Inserted { .. } => None,
+            OriginFrame::Inserted { .. } | OriginFrame::AuthoredItem { .. } => None,
         })
 }
 

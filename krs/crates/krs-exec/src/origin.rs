@@ -196,7 +196,7 @@ fn origin_item(origin: &NodeOrigin) -> Option<&StableItemId> {
             OriginFrame::Ranged { item, .. } | OriginFrame::Transformation { item, .. } => item
                 .as_ref()
                 .filter(|item| !item.item_name().starts_with(krs_ir::ir::RESERVED_MARKER)),
-            OriginFrame::Inserted { .. } => None,
+            OriginFrame::Inserted { .. } | OriginFrame::AuthoredItem { .. } => None,
         })
 }
 
@@ -297,7 +297,7 @@ fn packages_of<'o>(
                 OriginFrame::Transformation { item, .. } => {
                     item.as_ref().map(krs_ir::StableItemId::package)
                 }
-                OriginFrame::Inserted { .. } => None,
+                OriginFrame::Inserted { .. } | OriginFrame::AuthoredItem { .. } => None,
             });
         if let Some(package) = package {
             packages

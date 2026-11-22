@@ -15,8 +15,9 @@
 //!   the frame's kind code: `[code, file, start, end, item, label]` for a
 //!   ranged frame (codes 0-3), `[code, item, label]` for a transformation
 //!   (codes 4-6), and `[7, kind]` or `[7, kind, file, start, end]` for an
-//!   inserted frame without or with its anchor. `item` and `label` are an
-//!   index or `null`.
+//!   inserted frame without or with its anchor, and `[8, file, start, end,
+//!   start_line, start_column, end_line, end_column]` for an authored item.
+//!   `item` and `label` are an index or `null`.
 //!
 //! Within the body an origin stack is the array of its frames' indexes. Each
 //! table lists its rows in the order the body first reaches them, so the
@@ -44,10 +45,10 @@ use serde::de::{
 use serde::ser::{Error as _, SerializeStruct, SerializeTuple};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::provenance::{FrameKind, INSERTED_FRAME_CODE};
+use crate::provenance::{AUTHORED_ITEM_FRAME_CODE, FrameKind, INSERTED_FRAME_CODE};
 use crate::{
-    InsertedNode, ItemKind, OriginFrame, PackageId, Sha256Digest, SourceFileId, SourceRange,
-    SourceRangeError, StableItemId,
+    InsertedNode, ItemKind, OriginFrame, PackageId, Position, Sha256Digest, SourceFileId,
+    SourceRange, SourceRangeError, StableItemId,
 };
 
 /// The field of an artifact root that holds its provenance tables.
@@ -232,6 +233,30 @@ fn current() -> Option<Scope> {
     SCOPE.with(|cell| cell.borrow().clone())
 }
 
+/// The authored item at `range` whose ends are `[start_line, start_column, end_line,
+/// end_column]`, refusing a zero coordinate and an end before the start.
+fn authored_item(range: SourceRange, positions: [u32; 4]) -> Result<OriginFrame, String> {
+    let [start_line, start_column, end_line, end_column] = positions;
+    let position = |line, column| Position::new(line, column).map_err(|error| error.to_string());
+    let start = position(start_line, start_column)?;
+    let end = position(end_line, end_column)?;
+    if start > end {
+        return Err(reversed_item(start, end));
+    }
+    Ok(OriginFrame::AuthoredItem { range, start, end })
+}
+
+/// The refusal of an authored item whose end is before its start.
+fn reversed_item(start: Position, end: Position) -> String {
+    format!(
+        "authored item starts at {}:{} but ends at {}:{}",
+        start.line(),
+        start.scalar_column(),
+        end.line(),
+        end.scalar_column()
+    )
+}
+
 #[derive(Default)]
 struct Interner {
     frames: Vec<OriginFrame>,
@@ -246,10 +271,17 @@ impl Interner {
             return Ok(*index);
         }
         let range = match frame {
-            OriginFrame::Ranged { range, .. } => Some(range),
+            OriginFrame::Ranged { range, .. } | OriginFrame::AuthoredItem { range, .. } => {
+                Some(range)
+            }
             OriginFrame::Inserted { anchor, .. } => anchor.as_ref(),
             OriginFrame::Transformation { .. } => None,
         };
+        if let OriginFrame::AuthoredItem { start, end, .. } = frame
+            && start > end
+        {
+            return Err(reversed_item(*start, *end));
+        }
         if let Some(range) = range
             && range.start_byte > range.end_byte
         {
@@ -325,6 +357,7 @@ enum FrameRow<'a> {
     Ranged([Option<u32>; 6]),
     Transformation([Option<u32>; 3]),
     Inserted(&'a InsertedNode, Option<[u32; 3]>),
+    AuthoredItem([u32; 8]),
 }
 
 impl Serialize for FrameRow<'_> {
@@ -332,6 +365,7 @@ impl Serialize for FrameRow<'_> {
         match self {
             Self::Ranged(fields) => fields.serialize(serializer),
             Self::Transformation(fields) => fields.serialize(serializer),
+            Self::AuthoredItem(fields) => fields.serialize(serializer),
             Self::Inserted(kind, anchor) => {
                 let mut tuple = serializer.serialize_tuple(if anchor.is_some() { 5 } else { 2 })?;
                 tuple.serialize_element(&INSERTED_FRAME_CODE)?;
@@ -439,6 +473,16 @@ impl<'a> TablesRef<'a> {
                         .as_ref()
                         .map(|range| [tables.file(&range.file), range.start_byte, range.end_byte]),
                 ),
+                OriginFrame::AuthoredItem { range, start, end } => FrameRow::AuthoredItem([
+                    u32::from(AUTHORED_ITEM_FRAME_CODE),
+                    tables.file(&range.file),
+                    range.start_byte,
+                    range.end_byte,
+                    start.line(),
+                    start.scalar_column(),
+                    end.line(),
+                    end.scalar_column(),
+                ]),
             })
             .collect();
         Self {
@@ -473,6 +517,7 @@ enum FrameWire {
     Ranged(u8, u32, u32, u32, Option<u32>, Option<u32>),
     Transformation(u8, Option<u32>, Option<u32>),
     Inserted(InsertedNode, Option<(u32, u32, u32)>),
+    AuthoredItem([u32; 7]),
 }
 
 impl<'de> Deserialize<'de> for FrameWire {
@@ -509,6 +554,12 @@ impl<'de> Deserialize<'de> for FrameWire {
                         }
                     };
                     FrameWire::Inserted(kind, anchor)
+                } else if code == AUTHORED_ITEM_FRAME_CODE {
+                    let mut fields = [0; 7];
+                    for (index, field) in fields.iter_mut().enumerate() {
+                        *field = next(&mut sequence, index + 1)?;
+                    }
+                    FrameWire::AuthoredItem(fields)
                 } else {
                     match FrameKind::from_code(code) {
                         Some(FrameKind::Ranged(_)) => FrameWire::Ranged(
@@ -636,6 +687,9 @@ impl TablesWire {
                             .map(|(file, start, end)| range(file, start, end))
                             .transpose()?,
                     },
+                    FrameWire::AuthoredItem([file, start, end, positions @ ..]) => {
+                        authored_item(range(file, start, end)?, positions)?
+                    }
                 })
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -851,6 +905,50 @@ mod tests {
         }
     }
 
+    /// An authored item is written `[8, file, start, end, start_line, start_column, end_line,
+    /// end_column]` and read back as it was.
+    #[test]
+    fn an_authored_item_round_trips_with_its_line_and_column() {
+        let mut stack = testing::authored(3, 8);
+        stack.push(OriginFrame::AuthoredItem {
+            range: range(&testing::authored(0, 20)),
+            start: crate::Position::new(1, 1).unwrap(),
+            end: crate::Position::new(3, 2).unwrap(),
+        });
+        let root = Root {
+            version: 1,
+            stacks: vec![stack.clone()],
+        };
+        let json = serde_json::to_value(&root).unwrap();
+        assert_eq!(
+            json["provenance"]["frames"][1],
+            serde_json::json!([8, 0, 0, 20, 1, 1, 3, 2])
+        );
+        let read = serde_json::from_value::<Root>(json).unwrap();
+        assert_eq!(read.stacks, vec![stack.clone()]);
+        assert_eq!(
+            stack.authored_item().map(|(range, start, end)| (
+                range.end_byte,
+                start.line(),
+                end.scalar_column()
+            )),
+            Some((20, 1, 2))
+        );
+        let reversed = Root {
+            version: 1,
+            stacks: vec![{
+                let mut stack = testing::authored(3, 8);
+                stack.push(OriginFrame::AuthoredItem {
+                    range: range(&testing::authored(0, 20)),
+                    start: crate::Position::new(2, 1).unwrap(),
+                    end: crate::Position::new(1, 1).unwrap(),
+                });
+                stack
+            }],
+        };
+        assert!(serde_json::to_value(&reversed).is_err());
+    }
+
     /// Every frame, file, item and label is written once, the stacks are index
     /// lists, the tables precede the body, and decoding yields the same value.
     #[test]
@@ -958,8 +1056,20 @@ mod tests {
             "starts at 8 but ends at 3",
         );
         refused(
+            &|json| json["provenance"]["frames"][0] = serde_json::json!([9, 0]),
+            "unknown provenance frame code 9",
+        );
+        refused(
             &|json| json["provenance"]["frames"][0] = serde_json::json!([8, 0]),
-            "unknown provenance frame code 8",
+            "invalid length 2",
+        );
+        refused(
+            &|json| json["provenance"]["frames"][0] = serde_json::json!([8, 0, 3, 8, 2, 1, 1, 5]),
+            "authored item starts at 2:1 but ends at 1:5",
+        );
+        refused(
+            &|json| json["provenance"]["frames"][0] = serde_json::json!([8, 0, 3, 8, 0, 1, 1, 5]),
+            "source lines are one-based",
         );
         refused(
             &|json| json["provenance"]["frames"][3] = serde_json::json!([6, 0, 0, 0]),
