@@ -415,8 +415,11 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// where version 51 made every status under such a projection `unknown` over a definition with
 /// no `finished` end. So a grammar row's stated case its mutant's run alone accepts at the stop
 /// kills under it (`mutant-accepts`), and a rule row's met stated rejection (`expect = {
-/// rejected = .. }`) is an agreement under it, so a domain of only such programs is `survived`
-/// where it was `error` (`no-comparable-program`). The same rule reads a grammar row's cases:
+/// rejected = .. }`) is an agreement under it, as a grammar row's met `input` rejection is (the
+/// decoder reads no grammar), so a domain of only such programs is `survived` where it was
+/// `error` (`no-comparable-program`). A program whose baseline's acceptance is undecided is
+/// `unknown` under it with no run: the search under the projections runs none for it, and it
+/// empties no stop set. The same rule reads a grammar row's cases:
 /// a baseline end, or an end of the mutant's run alone, of no declared class decides no
 /// acceptance without a `finished` end, so such a case is `unknown` (the row keeps its grammar
 /// reason, and an `accepts` projection names `no-finished-end`) where a definition declaring

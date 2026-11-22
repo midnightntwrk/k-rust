@@ -2518,6 +2518,12 @@ const VARS_SPEC: &str =
 /// - `every` (no domain): `add-sub` agrees on `2 + 1` (both at the stop) and on `bad`, and `1`
 ///   is `unknown` with the code `no-finished-end`, which is then the row's reason.
 /// - An `end` projection over the stated rejection alone still has no program to compare.
+/// - `typed` (domain `typed-bad`, whose input the decoder refuses, as it states): the decoder
+///   reads inputs before any parse and reads no grammar, so the grammar mutant rejects it at
+///   `input` as the specification does, as the rule mutant does: both rows are `survived`.
+/// - Under the first-kill search, `five` (`5`, an end of no class off the stop) is not run for
+///   `every`: its baseline's acceptance is undecided, so no mutant run decides it, and it is
+///   `unknown` (`no-finished-end`) with no call of the search under the projections.
 #[test]
 fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
     use serde_json::json;
@@ -2531,6 +2537,10 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
              [[program]]\nid = \"two\"\ntext = \"2 + 1\"\nvariables = {{ N = \"0\" }}\n\n\
              [[program]]\nid = \"bad\"\ntext = \"1 plus 2\"\nvariables = {{ N = \"0\" }}\n\
              expect = {{ rejected = \"parse\" }}\n\n\
+             [[program]]\nid = \"typed-bad\"\ntext = \"1 + 2\"\nexpect = {{ rejected = \"input\" }}\n\
+             [program.inputs]\nn = \"one\"\n\n\
+             [[program]]\nid = \"five\"\ntext = \"5\"\nvariables = {{ N = \"0\" }}\n\n\
+             [[projection]]\nname = \"typed\"\nkind = \"accepts\"\ndomain = [\"typed-bad\"]\n\n\
              [[projection]]\nname = \"spelling\"\nkind = \"accepts\"\ndomain = [\"bad\"]\n\n\
              [[projection]]\nname = \"every\"\nkind = \"accepts\"\n\n\
              [[projection]]\nname = \"ends\"\ndomain = [\"bad\"]\n"
@@ -2543,7 +2553,9 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
          [[mutation]]\nid = \"plus-literal\"\nmisunderstanding = \"`+` is spelt `plus`\"\n\n  [[mutation.edit]]\n  production = \"add\"\n  find = \"\\\"+\\\"\"\n  replace = \"\\\"plus\\\"\"\n",
     );
     let list = kink_flow::mutation::MutationList::read(&mutations).unwrap();
-    let manifest = read(&dir).unwrap();
+    let manifest = read(&dir)
+        .unwrap()
+        .with_input_decoder(std::sync::Arc::new(TestDecoder));
     let (document, _) = on_stack(move || {
         kink_flow::search::run(
             &manifest,
@@ -2609,7 +2621,13 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
         [
             (json!("one"), json!("unknown")),
             (json!("two"), json!("agree")),
+            (json!("five"), json!("unknown")),
         ],
+        "{rule:#}"
+    );
+    assert_eq!(
+        projection(&rule, "typed"),
+        json!({"name": "typed", "status": "survived", "killer": null, "reason": null}),
         "{rule:#}"
     );
 
@@ -2624,6 +2642,63 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
         (&json!("killed"), &json!("bad"), &json!("mutant-accepts")),
         "{grammar:#}"
     );
+    let typed = projection(&grammar, "typed");
+    assert_eq!(
+        (&typed["status"], &typed["reason"]),
+        (&json!("survived"), &Value::Null),
+        "{grammar:#}"
+    );
+
+    // The first-kill search: `add-sub` is killed at `two`, and `every` needs `one` and `five`
+    // only where it runs them; their baselines' acceptance is undecided, so they are judged
+    // `unknown` with no run, and no call is made for the projections.
+    // A fresh directory, so that no stored record of the `--full` run above is at hand.
+    let first = scratch("rtb1-accepts-first-kill");
+    for file in ["vars.k", "FLOW.toml", "MUTATIONS.toml"] {
+        fs::copy(dir.join(file), first.join(file)).unwrap();
+    }
+    let list = kink_flow::mutation::MutationList::read(&first.join("MUTATIONS.toml")).unwrap();
+    let manifest = read(&first)
+        .unwrap()
+        .with_input_decoder(std::sync::Arc::new(TestDecoder));
+    let (document, _) = on_stack(move || {
+        kink_flow::search::run(&manifest, &list, &kink_flow::search::RunOptions::default())
+    });
+    let rule = document["mutations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "add-sub")
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .clone();
+    assert_eq!(rule["killer"], "two", "{rule:#}");
+    assert_eq!(
+        projection(&rule, "every"),
+        json!({"name": "every", "status": "unknown", "killer": null,
+               "reason": "no-finished-end"}),
+        "{rule:#}"
+    );
+    let calls = rule["projection_search"]["calls"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    // Nothing is needed of `one` or `five`: no call, and nothing judged for the projections.
+    assert!(calls.is_empty(), "{rule:#}");
+    assert_eq!(
+        rule["projection_search"]["executed"]
+            .as_array()
+            .map_or(0, Vec::len),
+        0,
+        "{rule:#}"
+    );
+    assert!(
+        rule["executed"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|entry| entry["program"] != "five"),
+        "{rule:#}"
+    );
 
     // Stopping only after a second `add`, the grammar mutant's run alone of `1 plus 2` (one
     // `add`) ends on its own, an end of no class: its acceptance is undecided, so `spelling` is
@@ -2634,7 +2709,9 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
         &flow.replace("count = 1", "count = 2"),
     );
     let list = kink_flow::mutation::MutationList::read(&mutations).unwrap();
-    let manifest = read(&dir).unwrap();
+    let manifest = read(&dir)
+        .unwrap()
+        .with_input_decoder(std::sync::Arc::new(TestDecoder));
     let (document, _) = on_stack(move || {
         kink_flow::search::run(&manifest, &list, &kink_flow::search::RunOptions::default())
     });

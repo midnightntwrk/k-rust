@@ -63,9 +63,11 @@
 //!   empty set of ends, whose acceptance no rule defines, so the program is `unknown` there.
 //!   A program the definition rejects before it runs, as its met statement says (`expect =
 //!   { rejected = "parse" | "input" }`), is rejected by a rule mutant too, at the same stage,
-//!   since neither stage reads a rule: under an `accepts` projection it is an agreement of a
-//!   rule row (`crate::search`), and a grammar mutant's run alone of it decides it for a grammar
-//!   row (`crate::reparse`).
+//!   since neither stage reads a rule, and by a grammar mutant at `input`, since the decoder
+//!   reads no grammar: under an `accepts` projection it is an agreement there (`crate::search`),
+//!   and a grammar mutant's run alone of a `parse` rejection it parses decides it for a grammar
+//!   row (`crate::reparse`). A program whose baseline's acceptance is undecided is `unknown`
+//!   whatever the mutant does, so `crate::search` judges it with no run.
 //! - A definition-sourced `metric` projection ([`Judge::Count`]) counts the elements of an
 //!   `[observe]` channel of the definition's run (`crate::metric`), so a mutant may be killed
 //!   under it where the slots it does not read agree: it is judged per executed program

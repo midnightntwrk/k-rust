@@ -1914,22 +1914,23 @@ impl Search<'_, '_> {
             .is_some_and(|entry| projection.holds(entry))
     }
 
-    /// The met stated rejections a rule row's `accepts` projection judges beside O: each program
-    /// whose entry states it is rejected before it runs (`expect = { rejected = "parse" |
-    /// "input" }`) and whose baseline admission rejected it there (class `rejected`), in this
-    /// search's cell ([`Search::within_case`]). Neither stage reads a rule, so a rule mutant,
-    /// whose grammar and inputs are the specification's, rejects such a program at the same
-    /// stage: both sides reject it, an agreement under `accepts`, with no run. An end
-    /// projection compares ends, which such a program does not have, so it judges none of them.
-    /// A grammar row judges its stated cases by its reparse and its runs alone instead
-    /// ([`Self::judge_grammar_projections`]), so nothing is held there.
-    fn stated_agreements(&self, projection: &ProjectionSection) -> StatedAgreements {
+    /// The met stated rejections an `accepts` projection judges beside O: each program whose
+    /// entry states it is rejected before it runs (`expect = { rejected = "parse" | "input" }`)
+    /// and whose baseline admission rejected it there (class `rejected`), in this search's cell
+    /// ([`Search::within_case`]). Both sides reject such a program at the same stage, an
+    /// agreement under `accepts`, with no run, wherever the mutant's edit reads nothing that
+    /// stage reads: a rule mutant's grammar and inputs are the specification's, so neither stage
+    /// reads its edit; the input stage decodes a program's inputs before any parse and reads no
+    /// grammar, so a grammar mutant (`grammar`) rejects an `input` rejection as the
+    /// specification does. A grammar mutant may parse a `parse` rejection, which its reparse and
+    /// its run alone judge instead ([`Self::judge_grammar_projections`]), so it holds none of
+    /// those. An end projection compares ends, which such a program does not have, so it judges
+    /// none of them.
+    fn stated_agreements(&self, projection: &ProjectionSection, grammar: bool) -> StatedAgreements {
         let mut stated = StatedAgreements::default();
-        if self.grammar.is_some() {
-            return stated;
-        }
         for (index, program) in self.manifest.programs.iter().enumerate() {
             if program.rejected.is_none()
+                || (grammar && program.rejected != Some(RejectedStage::Input))
                 || self.rows[index].row["class"] != ResultClass::Rejected.as_str()
                 || self
                     .within_case
@@ -2001,10 +2002,19 @@ impl Search<'_, '_> {
                     .filter(|case| self.holds(projection, &case.program))
                     .cloned()
                     .collect::<Vec<_>>();
-                // A domain holding no case has nothing to judge, as a rule row's empty domain; one
-                // holding stated cases alone is judged on them (its O part kills nothing).
+                // A domain holding no case has nothing to judge, as a rule row's empty domain, but
+                // for an `accepts` projection's met `input` rejections, agreements of the grammar
+                // mutant (`Self::stated_agreements`); one holding stated cases alone is judged on
+                // them (its O part kills nothing).
                 if held.is_empty() {
-                    return Some((status("error", None, Some("no-comparable-program")), None));
+                    let empty = status("error", None, Some("no-comparable-program"));
+                    let stated = matches!(judge, Judge::Accepts)
+                        .then(|| self.stated_agreements(projection, true))
+                        .unwrap_or_default();
+                    return Some((
+                        undecided_domain(with_agreements(empty, stated.held), stated.undecided),
+                        None,
+                    ));
                 }
                 let recorded = projected
                     .recorded
@@ -4121,10 +4131,16 @@ impl<'a> Finished<'a> {
 /// metric, or an `end` projection reading no channel. A `trace` projection reading no channel
 /// reads nothing a run decides, and constrains nothing. A set naming every channel is no set:
 /// such a program's requests are the ones a flow without projections makes.
+///
+/// An `accepts` projection reads a program's run to its end only where the baseline's acceptance
+/// of it is decided (`rows`, `finished`): where it is not, no mutant run decides the verdict
+/// ([`Search::prejudge`]), so the projection asks nothing of that program's request.
 fn stop_sets(
     manifest: &FlowManifest,
     listed: &[(ProjectionSection, Judge)],
     candidates: &[Candidate<'_>],
+    rows: &[ProgramRow],
+    finished: &Finished<'_>,
 ) -> BTreeMap<usize, BTreeSet<String>> {
     let every = manifest
         .observe
@@ -4143,17 +4159,26 @@ fn stop_sets(
         .iter()
         .enumerate()
         .filter_map(|(c, candidate)| {
-            program_stops(&every, listed, &manifest.programs[candidate.index]).map(|set| (c, set))
+            let decided = || {
+                !matches!(
+                    projected::baseline_acceptance(&rows[candidate.index].row, finished.get()),
+                    crate::compare::Acceptance::NotCompared(_)
+                )
+            };
+            program_stops(&every, listed, &manifest.programs[candidate.index], decided)
+                .map(|set| (c, set))
         })
         .collect()
 }
 
 /// [`stop_sets`] of one program, whose `[observe]` has the channels `every`: `None` where the set
-/// is every channel.
+/// is every channel. `decided`: whether the baseline's acceptance of the program is decided,
+/// asked only where an `accepts` projection holds it; one that is not constrains nothing.
 fn program_stops(
     every: &BTreeSet<String>,
     listed: &[(ProjectionSection, Judge)],
     program: &Program,
+    decided: impl Fn() -> bool,
 ) -> Option<BTreeSet<String>> {
     let mut set = every.clone();
     for (projection, judge) in listed {
@@ -4162,6 +4187,7 @@ fn program_stops(
         }
         match judge {
             Judge::Run | Judge::Unobservable(_) => {}
+            Judge::Accepts if !decided() => {}
             Judge::Accepts | Judge::Count(_) => set.clear(),
             Judge::Flow(flow) => match &flow.channels {
                 projected::Channels::Some(names) => {
@@ -4635,6 +4661,7 @@ impl Search<'_, '_> {
             input.identity,
             &mut judged,
         );
+        self.prejudge(listed, &domains, &mut judged);
         // The programs whose run on the mutant the clock stopped, among those judged.
         let mut stopped = BTreeSet::new();
         note_stopped(&mut stopped, &sources);
@@ -4834,10 +4861,10 @@ impl Search<'_, '_> {
                                 self.candidates[*c].id
                             )
                         });
-                    // Under an `accepts` projection a rule row's met stated rejections are
-                    // agreements of the domain beside O (`Self::stated_agreements`).
+                    // Under an `accepts` projection a row's met stated rejections it reads nothing
+                    // of are agreements of the domain beside O (`Self::stated_agreements`).
                     let stated = matches!(judge, Judge::Accepts)
-                        .then(|| self.stated_agreements(projection))
+                        .then(|| self.stated_agreements(projection, self.grammar.is_some()))
                         .unwrap_or_default();
                     let undecided = input.order.iter().any(|c| {
                         projection
@@ -5339,12 +5366,44 @@ impl Search<'_, '_> {
             identity,
             &mut judged,
         );
+        self.prejudge(&listed, &domains, &mut judged);
         let need = !self
             .projection_round(&projected, &listed, &domains, &judged, search, mutation)
             .is_empty();
         projected.listed = listed;
         self.projected = Some(projected);
         need
+    }
+
+    /// Each program of an `accepts` projection's domain (`domains`) whose baseline acceptance is
+    /// not decided, judged with no run into `judged` where nothing judged it: an `accepts`
+    /// verdict needs both sides decided, so no mutant run decides it, and it is `unknown` with
+    /// the baseline's reason ([`Self::accepts_verdict`], [`projected::unknown_reason`]:
+    /// `no-finished-end` where the definition's missing `finished` end is why). So the search
+    /// under the projections runs no such program for it, and its stop set does not wait on it
+    /// ([`stop_sets`]).
+    fn prejudge(
+        &self,
+        listed: &[(ProjectionSection, Judge)],
+        domains: &[BTreeSet<usize>],
+        judged: &mut [BTreeMap<usize, Verdict>],
+    ) {
+        for (index, (_, judge)) in listed.iter().enumerate() {
+            if !matches!(judge, Judge::Accepts) {
+                continue;
+            }
+            for &c in &domains[index] {
+                if judged[index].contains_key(&c) {
+                    continue;
+                }
+                let row = &self.rows[self.candidates[c].index].row;
+                if let crate::compare::Acceptance::NotCompared(reason) =
+                    projected::baseline_acceptance(row, self.finished.get())
+                {
+                    judged[index].insert(c, Verdict::Unknown(projected::unknown_reason(&reason)));
+                }
+            }
+        }
     }
 
     /// The tests of a live call's run, each with the mutant's evidence of its pair, by candidate.
@@ -6156,7 +6215,14 @@ pub(crate) fn run_session(
     );
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
-    let stops = stop_sets(manifest, &listed_judges(manifest), &candidates);
+    let finished = Finished::new(front.implementations);
+    let stops = stop_sets(
+        manifest,
+        &listed_judges(manifest),
+        &candidates,
+        &update.rows,
+        &finished,
+    );
     let mut search = Search {
         spec: &spec,
         manifest,
@@ -6184,7 +6250,7 @@ pub(crate) fn run_session(
         within_case: None,
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling: front.spelling,
-        finished: Finished::new(front.implementations),
+        finished,
         stops,
         stop_override: BTreeMap::new(),
         projected: (mode == RunMode::Search)
@@ -8049,10 +8115,11 @@ mod tests {
     /// not judged there; a set of every channel is no set. An `accepts` projection empties it
     /// whatever the definition declares (RTB-1): a definition with no `finished` end still
     /// decides the acceptance of ends at the stop and of declared refusals, which needs the
-    /// mutant's run to its end.
+    /// mutant's run to its end; but over a program whose baseline acceptance is undecided it
+    /// constrains nothing, since no mutant run decides it there.
     #[test]
     fn a_programs_stop_set_is_what_every_projection_judged_on_it_reads() {
-        let stops = |projections: &str| {
+        let stops_of = |projections: &str, decided: bool| {
             let manifest = FlowManifest::decode(
                 &format!(
                     "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n\
@@ -8071,11 +8138,12 @@ mod tests {
                 .programs
                 .iter()
                 .map(|program| {
-                    program_stops(&every, &listed, program)
+                    program_stops(&every, &listed, program, || decided)
                         .map(|set| set.into_iter().collect::<Vec<_>>())
                 })
                 .collect::<Vec<_>>()
         };
+        let stops = |projections: &str| stops_of(projections, true);
         let set = |channels: &[&str]| Some(channels.iter().map(|c| (*c).to_owned()).collect());
         // The search's own observation alone: every channel, no set.
         assert_eq!(
@@ -8100,6 +8168,23 @@ mod tests {
         ] {
             assert_eq!(stops(projection), [set(&[]), set(&[])], "{projection}");
         }
+        // An `accepts` projection over a program whose baseline acceptance is undecided reads
+        // nothing of its request (no mutant run decides it); the other projections still do.
+        assert_eq!(
+            stops_of(
+                "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n",
+                false
+            ),
+            [None, None]
+        );
+        assert_eq!(
+            stops_of(
+                "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n\
+                 [[projection]]\nname = \"x\"\nchannels = [\"a\"]\n\n",
+                false
+            ),
+            [set(&["a"]), set(&["a"])]
+        );
         // A domain: the projection is judged only on the programs it holds.
         assert_eq!(
             stops("[[projection]]\nname = \"o\"\ncompare = [\"k\"]\ndomain = [\"p\"]\n\n"),
