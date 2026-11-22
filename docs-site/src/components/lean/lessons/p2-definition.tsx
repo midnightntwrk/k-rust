@@ -144,7 +144,8 @@ export const definition2: Lesson = {
           notes: [note('o', lineOf(symPred, 'function{}()'), 'a function: its value is given by equations', 'function{}()')],
         },
         {
-          say: 'Next, an equation of `pred`: `pred_s` says that when the argument of `pred` is `S(n)`, `pred` gives `n`. Its KORE uses more of KORE than a sort or a symbol, so the next scene builds it one piece at a time.',
+          text: { o: pieces(predS, [], 'pred_s becomes one axiom, built piece by piece in the next scene') },
+          say: 'Next, an equation of `pred`: `pred_s` says that when the argument of `pred` is `S(n)`, `pred` gives `n`. In KORE every equation becomes an ==axiom==: a formula of the theory, true for every value of its variables. It uses more of KORE than a sort or a symbol, so the next scene builds it one piece at a time.',
           hl: { k: [lineOf(k, 'pred_s:')] },
           notes: [
             note('k', lineOf(k, 'pred_s:'), 'the argument', '(S(n))'),
@@ -225,18 +226,27 @@ export const definition2: Lesson = {
           notes: [note('o', ax.match, '`S(n)`', 'LblnatSyntaxS{}(VarN:SortNat{})')],
         },
         {
-          text: { p: b5 },
-          say: 'A function is applied the same way. An equation of `pred` speaks of `pred` applied to a variable for its argument; KORE names a function’s arguments `X0`, `X1`, …, and `pred` has one.',
-          hl: { p: [at(b5, piece.app)] },
-          notes: [note('p', at(b5, piece.app), 'the argument, a variable named `X0`', 'X0:SortNat{}')],
+          say: 'Step back to the equation. Its left side is `pred(S(n))`, but KORE does not write `S(n)` inside `pred`. It splits the left side in two: `pred` applied to a plain variable for its argument, and a separate condition that the argument matches `S(n)`. KORE names a function’s arguments `X0`, `X1`, …; `pred` has one, `X0`.',
+          hl: { p: [lineOf(b4, intro)], o: [ax.app, ax.match] },
+          notes: [
+            note('p', lineOf(b4, intro), 'the left side, `pred(S(n))`', '(S(n))'),
+            note('o', ax.app, '`pred` of its argument `X0`', 'Lblpred{}(X0:SortNat{})'),
+            note('o', ax.match, 'and a condition: `X0` matches `S(n)`', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'),
+          ],
         },
         {
-          say: '`X0` appears twice in the axiom, once inside `pred(X0)`.',
-          hl: { p: [at(b5, piece.app)], o: [ax.app, ax.match] },
+          text: { p: b5 },
+          say: 'First the call. A function is applied like a symbol: `pred` applied to the variable `X0`.',
+          hl: { p: [at(b5, piece.app)] },
           notes: [
-            note('o', ax.app, '`pred(X0)`', 'Lblpred{}(X0:SortNat{})'),
-            note('o', ax.match, '`X0`', 'X0:SortNat{}'),
+            note('p', at(b5, piece.app), 'the function `pred`', 'Lblpred{}'),
+            note('p', at(b5, piece.app), 'the argument: a variable named `X0`, of sort `Nat`', 'X0:SortNat{}'),
           ],
+        },
+        {
+          say: '`pred(X0)` in the axiom. The condition on `X0` comes later.',
+          hl: { p: [at(b5, piece.app)], o: [ax.app] },
+          notes: [note('o', ax.app, '`pred(X0)`', 'Lblpred{}(X0:SortNat{})')],
         },
         {
           text: { p: b6 },
