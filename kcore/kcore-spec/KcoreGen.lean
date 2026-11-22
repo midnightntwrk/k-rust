@@ -2895,6 +2895,20 @@ def account (koreFile : String) : IO UInt32 := do
     IO.println s!"  {reasons.count n} {n}"
     for r in (stage.filter (·.reason.name == n)).take 400 do
       IO.println s!"      {r.toText}"
+      -- an unknown sort that a module declares: its declaration is refused, so the reading has no
+      -- such sort; say so, so that the refusal is not read as "no module declares it"
+      if r.reason == .unknownSort then
+        let decl := fun (s : Kore.Sentence) => match s with
+          | .sort x => x.sort.ident.name == "Sort" ++ r.detail
+          | .hookedSort x => x.sort.ident.name == "Sort" ++ r.detail
+          | _ => false
+        match (List.range m.sentences.length).find? (fun j => (m.sentences[j]?.map decl).getD false) with
+        | some j =>
+          let why := match m.sentences[j]?.map (Parse.classifyShapeIn P) with
+            | some (.refused rr) => s!", which the reader refuses ({rr.name})"
+            | _ => ""
+          IO.println s!"        the sort {r.detail} is declared by sentence {j + off}{why}: the reading has no such sort"
+        | none => pure ()
       match r.index.bind fun i => m.sentences[i - off]? with
       | some s =>
         let as := Parse.sentenceAttrs s

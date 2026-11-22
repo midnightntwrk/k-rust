@@ -7777,8 +7777,11 @@ def symProdBody (E : Env) (eqs : List RawEqn) (ov : List (String × List (List (
   let label := s.symbol.ident.ident.name
   let sig : CtorSig := ⟨← N.symE label, ← argNames.mapM N.srtE, ← N.srtE resName⟩
   -- a constructor declared without a source (a freezer, a cell collection's fragment or optional
-  -- cell) has no location
-  if (source? s.attributes).isNone && hasKey s.attributes .constructor then pure (Prod.ctor sig ⟨kywd, none, none⟩)
+  -- cell) has no location; one declared with a `Location` alone keeps it (`placeLoc?`), written
+  -- back without a `Source` (`srcOver`: `some ""`)
+  if (source? s.attributes).isNone && hasKey s.attributes .constructor then do
+    unless placesReadable s.attributes do fail .location
+    pure (Prod.ctor sig ⟨kywd, placeLoc? s.attributes, srcOver E.src s.attributes⟩)
   else do
     -- a declaration without a `Location` (a function declared without a source, a declaration
     -- with a `Source` alone) has `noLoc`; one whose places cannot be written back is refused

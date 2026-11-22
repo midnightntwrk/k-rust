@@ -9,6 +9,7 @@ Writes OUTDIR/NAME.kore for each variant:
              spanning them
   placeless  no `Source` at all (sentences, the module, the definition): every user sort, symbol
              and rule written without any place, KItem's and KResult's sorts among them
+  loconly    `located` without its `Source`s: every user sentence with a `Location` alone
   twoloc     `located` with a second `Location` on the first user sentence (a sort): a place
              written twice, which cannot be written back (refused)
 """
@@ -49,11 +50,13 @@ def locate(fixed):
 write("asis", text)
 write("located", locate(False))
 write("repeated", locate(True))
-t = text
-t = re.sub(r",\s*" + re.escape(SRC), "", t)
-t = re.sub(re.escape(SRC) + r",\s*", "", t)
-t = t.replace(SRC, "")
-write("placeless", t)
+def strip(t):
+    t = re.sub(r",\s*" + re.escape(SRC), "", t)
+    t = re.sub(re.escape(SRC) + r",\s*", "", t)
+    return t.replace(SRC, "")
+
+write("placeless", strip(text))
+write("loconly", strip(locate(False)))
 loc = locate(False).split("\n")
 for i, l in enumerate(loc):
     if i > mstart and ", " + SRC in l and not l.startswith("endmodule"):

@@ -6,7 +6,8 @@
 # `isKResult` of the user's sort KResult). Each is read in the variants of test/place/variants.py:
 #   asis, located (a `Location` beside each `Source`, nested in the module's), repeated (one
 #   `Location` repeated on every sentence), placeless (no `Source` anywhere: sorts, KResult's among
-#   them, symbols and rules written without any place), twoloc (one sort written with two
+#   them, symbols and rules written without any place), loconly (a `Location` and no `Source` on
+#   every user sentence), twoloc (one sort written with two
 #   `Location`s: a place that cannot be written back, refused at the declaration).
 # For each, one line: the text, the variant, `kcore roundtrip`'s verdict (`exact`: `emit` gives the
 # text back up to sentence order, the tie's `Reordered`), the account's parse line, and the refusals
@@ -23,7 +24,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 run() { LEAN_NUM_THREADS=1 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 timeout 600 .lake/build/bin/kcore "$@"; }
 for w in peano sources; do
   python3 -I test/place/variants.py "test/place/$w.kore" "$T/$w" || exit 2
-  for v in asis located repeated placeless twoloc; do
+  for v in asis located repeated placeless loconly twoloc; do
     f="$T/$w/$v.kore"
     run account "$f" > "$T/acc" 2>&1
     run roundtrip "$f" > "$T/rt" 2>&1
