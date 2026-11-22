@@ -385,6 +385,39 @@ pub fn admit_checked(manifest: &FlowManifest, cache: Option<&Path>) -> FlowAdmis
     }
 }
 
+/// The admission `check` gives a flow one of whose `[[implementation]]`s its front end cannot
+/// compare ([`crate::compare::front_end_compares`], the rule `compare` refuses by), `None` where
+/// it can compare every one: the specification refused before it is admitted, at the stage and
+/// with the reason and detail `compare` gives (stage `implementation`), and no program read. An
+/// implementation is a promise of `compare` verdicts, and `check` asks whether every verdict the
+/// corpus promises is possible before anything runs, so it refuses what `compare` would. `run`,
+/// `coverage` and `admit` read no implementation, so they refuse nothing for it.
+#[must_use]
+pub fn implementations_refused(
+    manifest: &FlowManifest,
+    vocabulary: Option<&dyn crate::compare::Vocabulary>,
+) -> Option<FlowAdmission> {
+    let refusal = manifest.implementations.iter().find_map(|implementation| {
+        crate::compare::front_end_compares(implementation, vocabulary).err()
+    })?;
+    let mut record = kink_corpus::admission::AdmissionRecord::new(&manifest.spec.entry);
+    record.refusal = Some(kink_corpus::admission::AdmissionRefusal {
+        stage: "implementation".to_owned(),
+        reason: refusal.reason.to_owned(),
+        detail: refusal.detail,
+    });
+    Some(FlowAdmission {
+        record,
+        spec: None,
+        programs: Vec::new(),
+        stop: manifest.stop_value(),
+        observe: manifest.observe_value(),
+        projections: manifest.projections_value(),
+        with: None,
+        definition_metrics: None,
+    })
+}
+
 /// The reason of a definition metric's row whose case has no current result record.
 pub const NO_RECORD_REASON: &str = "no-record";
 /// The reason of a definition metric's row whose case's record decides no count.

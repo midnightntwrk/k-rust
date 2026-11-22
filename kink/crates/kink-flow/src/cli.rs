@@ -1922,13 +1922,26 @@ pub fn run_command(
     let manifest = resolved.as_ref().unwrap_or(manifest);
     let (document, status) = match command {
         FlowCommand::Check(options) => match &options.mutations {
-            None => check_admission(manifest, options),
+            None => check_admission(manifest, options, front),
             Some(path) => {
-                let mut checked = check_corpus_mutations(
-                    manifest,
-                    MutationList::read(path),
-                    options.cache.as_deref(),
-                );
+                let vocabulary = front
+                    .implementations
+                    .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary);
+                let mut checked = match crate::check::implementations_refused(manifest, vocabulary)
+                {
+                    // Refused before the specification is admitted, as `compare` refuses it.
+                    Some(admission) => CorpusMutationCheck {
+                        admission,
+                        list: MutationList::read(path),
+                        mutations: None,
+                        coverage: None,
+                    },
+                    None => check_corpus_mutations(
+                        manifest,
+                        MutationList::read(path),
+                        options.cache.as_deref(),
+                    ),
+                };
                 crate::check::with_flows(manifest, &options.with, &mut checked.admission);
                 front.refuse(&mut checked);
                 check_mutations_document(&checked, front.spelling)
@@ -3564,7 +3577,9 @@ pub fn check_mutations_document(
     (document, status)
 }
 
-/// `kink-flow check FLOW.toml` without a mutation list: admission alone, each case's expectation
+/// `kink-flow check FLOW.toml` without a mutation list: admission alone (refused at stage
+/// `implementation` where the front end cannot compare a declared implementation,
+/// [`crate::check::implementations_refused`]), each case's expectation
 /// checked against its current result record in the cache `options` names
 /// ([`crate::check::admit_checked`]), the other flows the command line names read
 /// ([`crate::check::with_flows`]), and the exit status of the admission ([`admission_status`]);
@@ -3572,8 +3587,16 @@ pub fn check_mutations_document(
 /// whether verdicts are possible; the rows of a definition-sourced metric with `max_regression`
 /// are the one part read from records that adds a status, `compare`'s metric view statuses
 /// ([`crate::check::definition_metric_status`]).
-fn check_admission(manifest: &FlowManifest, options: &CheckOptions) -> (Value, u8) {
-    let mut admission = crate::check::admit_checked(manifest, options.cache.as_deref());
+fn check_admission(
+    manifest: &FlowManifest,
+    options: &CheckOptions,
+    front: &FrontEnd<'_>,
+) -> (Value, u8) {
+    let vocabulary = front
+        .implementations
+        .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary);
+    let mut admission = crate::check::implementations_refused(manifest, vocabulary)
+        .unwrap_or_else(|| crate::check::admit_checked(manifest, options.cache.as_deref()));
     crate::check::with_flows(manifest, &options.with, &mut admission);
     let status = admission_status(&admission);
     (check_document(&admission), status)
@@ -3720,7 +3743,16 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// (`crate::report::cycle_cells_value`): `check` is where an author asks why a return is or is
 /// not recognized up to a cell, before any run. A flow without `[observe]` gives version 22's
 /// document but for its version.
-pub const CHECK_VERSION: u64 = 23;
+/// 24 (KCore feedback kc1, R3 and R6): a flow one of whose `[[implementation]]`s the front end
+/// cannot compare is refused before its specification is admitted, at stage `implementation`
+/// with the reason and detail `compare` gives it (`unsupported-front-end` under kink-flow's own
+/// front end, [`crate::check::implementations_refused`]), with or without `--mutations`, where
+/// version 23 admitted it; and each form of a generated grammar set's summary has `no_rows`,
+/// null where the form gives a row, else why it gives none (`every-variant-rejected`,
+/// `no-variant`, `no-authored-site` or `no-site`, with a detail; `crate::grammar_set`). A flow
+/// with no implementation and a list with no grammar set give version 23's document but for its
+/// version.
+pub const CHECK_VERSION: u64 = 24;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it
