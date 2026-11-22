@@ -5,7 +5,8 @@
 //! which Rust's grammar makes part of the item; each enum variant, impl item and trait item, with
 //! its attributes; and each entry of a KRS declaration macro: the tokens of a `rules!`,
 //! `claims!` or `patterns!` clause, an `equations!` row, or a `sorts!`, `precedence!`,
-//! `associativity!`, `lexical!` or `layout!` entry, up to and including the `;` that ends it. A
+//! `associativity!` or `lexical!` entry, up to and including the `;` that ends it, or a
+//! `layout!` regex, which `,` separates. A
 //! clause's and a row's entry is the shared parser's `source_range` of it. An attribute is part
 //! of the item it is on and no item of its own: `#[k::rule(label = "..")]` is part of its `fn`,
 //! and a `#[k::precedence(..)]` declaration on an enum belongs to the enum. A `raw_k!` invocation
@@ -43,15 +44,15 @@ pub(super) fn item_extents(
         let InvocationKind::Function { entry, tokens, .. } = &invocation.kind else {
             continue;
         };
-        if declaration_macro(*entry)
-            && matches!(
-                invocation.node,
-                InvocationNode::Item(_)
-                    | InvocationNode::ImplItem(_)
-                    | InvocationNode::TraitItem(_)
-            )
-        {
-            entries(tokens.clone(), &mut ranges);
+        if matches!(
+            invocation.node,
+            InvocationNode::Item(_) | InvocationNode::ImplItem(_) | InvocationNode::TraitItem(_)
+        ) {
+            if matches!(entry, FunctionMacro::Layout) {
+                separated(tokens.clone(), &mut ranges);
+            } else if declaration_macro(*entry) {
+                entries(tokens.clone(), &mut ranges);
+            }
         }
     }
     let mut extents = ranges
@@ -78,7 +79,8 @@ pub(super) fn innermost<'a>(
         .min_by_key(|extent| extent.range.end_byte - extent.range.start_byte)
 }
 
-/// The function-like macros whose body is a list of declarations, each ended by `;`.
+/// The function-like macros whose body is a list of declarations, each ended by `;` (a
+/// `layout!` body is a list of regexes separated by `,`, [`separated`]).
 const fn declaration_macro(entry: FunctionMacro) -> bool {
     matches!(
         entry,
@@ -91,7 +93,6 @@ const fn declaration_macro(entry: FunctionMacro) -> bool {
             | FunctionMacro::Precedence
             | FunctionMacro::Associativity
             | FunctionMacro::Lexical
-            | FunctionMacro::Layout
     )
 }
 
@@ -147,6 +148,27 @@ fn entries(body: TokenStream, ranges: &mut Vec<TokenRange>) {
     }
 }
 
+/// Each `,`-separated run of `body`'s top-level tokens, the `,` excluded: a list's elements.
+fn separated(body: TokenStream, ranges: &mut Vec<TokenRange>) {
+    let mut run: Option<(proc_macro2::Span, proc_macro2::Span)> = None;
+    for tree in body {
+        if matches!(&tree, TokenTree::Punct(punct) if punct.as_char() == ',') {
+            if let Some((start, end)) = run.take() {
+                ranges.push(TokenRange::new(start, end));
+            }
+            continue;
+        }
+        let (open, close) = match &tree {
+            TokenTree::Group(group) => (group.span_open(), group.span_close()),
+            tree => (tree.span(), tree.span()),
+        };
+        run = Some(run.map_or((open, close), |(start, _)| (start, close)));
+    }
+    if let Some((start, end)) = run {
+        ranges.push(TokenRange::new(start, end));
+    }
+}
+
 fn extent(range: TokenRange, file: &SourceFileId, line_index: &LineIndex) -> Option<ItemExtent> {
     let start = Position::from_proc_macro2(range.start()).ok()?;
     let end = Position::from_proc_macro2(range.end()).ok()?;
@@ -198,6 +220,11 @@ k::rules! {
 k::associativity! {
     left: additive;
     right: seq;
+}
+
+k::layout! {
+    r\"(;[^\\n]*)\",
+    r\"([\\ \\n])\",
 }
 
 impl Machine {
@@ -277,7 +304,7 @@ fn go(k::term![Run(n)]: Term<State>) -> Term<State> {
             "a declaring attribute on a variant belongs to the variant"
         );
         let (span, text) = item_of("\"go\"", 0);
-        assert_eq!(span, (41, 1, 44, 2));
+        assert_eq!(span, (46, 1, 49, 2));
         assert!(
             text.starts_with("#[k::rule(label = \"go\")]\nfn go("),
             "{text}"
@@ -286,8 +313,12 @@ fn go(k::term![Run(n)]: Term<State>) -> Term<State> {
             item_of("left: additive", 0),
             ((30, 5, 30, 20), "left: additive;".to_owned())
         );
+        assert_eq!(
+            item_of("r\"([", 0),
+            ((36, 5, 36, 16), "r\"([\\ \\n])\"".to_owned())
+        );
         let (span, text) = item_of("init", 1);
-        assert_eq!(span, (35, 5, 38, 6));
+        assert_eq!(span, (40, 5, 43, 6));
         assert!(text.starts_with("#[k::init]\n    pub fn init"), "{text}");
         let (span, text) = item_of("NatSyntax", 0);
         assert_eq!(span, (8, 1, 15, 2));
