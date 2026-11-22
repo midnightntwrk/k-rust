@@ -5,7 +5,7 @@
 #   opaque KCore.CExec.outOfFuel: a hypothesis of run_exact at one configuration and fuel: a body true too often makes run_exact say less, never something false; where it is true at every fuel tried run_exact says nothing (findings/ROOTS-run-exact-decision.md 1.3)
 # computed by #review_cone (KcoreSpec/ReviewCone.lean); rule: types of reached declarations, values of reached non-theorem definitions, proofs not entered, Init/Std/Lean trusted
 # written by kcore-spec/test/ConeV.lean to kcore-spec/.lake/cone-v.txt and by kcore-spec/test/ReviewCone.lean to kcore-spec/.lake/review-cone-core-hyp.txt; kcore-spec/test/cone.py compares either with this file
-# computed at git a9534f9ab329a9d74f2806372e11ea84a4a4d8c8 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
+# computed at git 0ae2329ce7ed77448c7432af03a8bb751948d741 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
 
 ## KcoreSpec.Kore.Base  (9 declarations, 39 lines)
   12-17      structure  KoreAML.CtorSig                              via KoreAML.Gen.argSorts
@@ -55,7 +55,7 @@
   370-377    structure  Kore.SentenceAlias                           via Kore.Definition.aliasNames
   379-383    structure  Kore.Axiom                                   via KoreAML.trAxiom
   385-389    structure  Kore.Claim                                   via Kore.Sentence
-  391-400    inductive  Kore.Sentence                                via Kore.Definition.sortDecls
+  391-400    inductive  Kore.Sentence                                via KCore.Presentation
   402-406    structure  Kore.Module                                  via Kore.Definition
   408-411    structure  Kore.Definition                              via KoreAML.Theory.ofDefinition
 
@@ -550,24 +550,24 @@
   405-408    def        KCore.lookupSig                              via KCore.Semantics.overloadsOK
   416-419    def        KCore.Semantics.fnOvlSyms                    via KCore.Semantics.ovlPatsOK
 
-## KcoreSpec.Definition  (17 declarations, 167 lines)
-  28-28      abbrev     KCore.Loc                                    via KCore.Presentation
-  29-29      abbrev     KCore.Meta                                   via KCore.RulePres
-  30-30      abbrev     KCore.SortUids                               via KCore.Presentation
-  32-47      structure  KCore.ClausePres                             via KCore.FnPres
-  47-47      instance   KCore.instInhabitedClausePres                via KCore.Faithful.canonClausePres
-  49-57      structure  KCore.FnPres                                 via KCore.Presentation
-  59-65      structure  KCore.CtorPres                               via KCore.Presentation
-  67-82      structure  KCore.RulePres                               via KCore.Presentation
-  82-82      instance   KCore.instInhabitedRulePres                  via KCore.Faithful.canonRulePres
-  84-89      structure  KCore.LawEq                                  via KCore.FnLaws
-  91-103     structure  KCore.ParamPres                              via KCore.Presentation
-  113-123    structure  KCore.CellIds                                via KCore.Cell
-  125-135    inductive  KCore.Cell                                   via KCore.Presentation
-  267-271    inductive  KCore.ProdKind                               via KCore.Presentation
-  273-334    structure  KCore.Presentation                           via KCore.Definition
-  353-355    structure  KCore.Certificates                           via KCore.Definition
-  357-361    structure  KCore.Definition                             root
+## KcoreSpec.Definition  (17 declarations, 171 lines)
+  31-31      abbrev     KCore.Loc                                    via KCore.Presentation
+  32-32      abbrev     KCore.Meta                                   via KCore.RulePres
+  33-33      abbrev     KCore.SortUids                               via KCore.Presentation
+  35-50      structure  KCore.ClausePres                             via KCore.FnPres
+  50-50      instance   KCore.instInhabitedClausePres                via KCore.Faithful.canonClausePres
+  52-60      structure  KCore.FnPres                                 via KCore.Presentation
+  62-68      structure  KCore.CtorPres                               via KCore.Presentation
+  70-85      structure  KCore.RulePres                               via KCore.Presentation
+  85-85      instance   KCore.instInhabitedRulePres                  via KCore.Faithful.canonRulePres
+  87-92      structure  KCore.LawEq                                  via KCore.FnLaws
+  94-106     structure  KCore.ParamPres                              via KCore.Presentation
+  116-126    structure  KCore.CellIds                                via KCore.Cell
+  128-138    inductive  KCore.Cell                                   via KCore.Presentation
+  270-274    inductive  KCore.ProdKind                               via KCore.Presentation
+  276-341    structure  KCore.Presentation                           via KCore.Definition
+  360-362    structure  KCore.Certificates                           via KCore.Definition
+  364-368    structure  KCore.Definition                             root
 
 ## KcoreSpec.FloatDomain  (33 declarations, 247 lines)
   52-55      def        KCore.KFloat.spec?                           via KCore.KFloat.ok
@@ -659,48 +659,48 @@
   615-615    abbrev     KCore.Config                                 root
 
 ## KcoreSpec.DefinitionWf  (42 declarations, 205 lines)
-  36-36      def        KCore.Fn.sig                                 via KCore.Semantics.sortedOK
-  38-40      def        KCore.nodup                                  via KCore.Semantics.predsApart
-  42-44      def        KCore.pairs                                  via KCore.ClausesAgree
-  48-54      structure  KCore.TermCtx                                via KCore.Faithful.patHeadsOK
-  57-67      def        KCore.sortOfTerm                             via KCore.Semantics.clauseSorted
-  68-73      def        KCore.sortsOfTerms                           via KCore.Semantics.clauseSorted
-  188-194    def        KCore.varOccs                                via KCore.CExec.execReady
-  195-198    def        KCore.varOccsList                            via KCore.CExec.execReady
-  204-205    def        KCore.binds                                  via KCore.CExec.execReady
-  207-216    def        KCore.varOccsCond                            via KCore.Semantics.clauseSorted
-  218-219    def        KCore.Rule.condVars                          via KCore.Rule.leftVars
-  220-220    def        KCore.Rule.leftVars                          via KCore.StepDecided
-  221-223    def        KCore.Rule.opens                             via KCore.OutIs
-  224-224    def        KCore.Rule.openCondVars                      via KCore.Semantics.rulesPlain
-  225-226    def        KCore.Rule.reqOpen                           via KCore.Semantics.rulesPlain
-  227-228    def        KCore.Rule.reqClosed                         via KCore.Semantics.rulesPlain
-  230-231    def        KCore.Clause.condVars                        via KCore.Clause.leftVars
-  232-232    def        KCore.Clause.leftVars                        via KCore.ClausePreDecided
-  233-234    def        KCore.Clause.opens                           via KCore.Semantics.readsConfined
-  235-235    def        KCore.Clause.openCondVars                    via KCore.Semantics.clausesPlain
-  236-236    def        KCore.Clause.reqOpen                         via KCore.Semantics.clausesPlain
-  237-237    def        KCore.Clause.reqClosed                       via KCore.Semantics.clausesPlain
-  399-403    inductive  KCore.Gen                                    via KCore.Faithful.consItemsK
-  405-407    def        KCore.Gen.argSorts                           via KCore.Semantics.confinedAt
-  412-420    def        KCore.Semantics.gens                         via KCore.Faithful.consItemsK
-  422-425    def        KCore.Semantics.isOpenGen                    via KCore.Faithful.consItemsK
-  485-487    def        KCore.reqOK                                  via KCore.Semantics.clauseSorted
-  492-495    def        KCore.Semantics.libValueSorts                via KCore.Semantics.subsortsOK
-  497-499    def        KCore.Semantics.libCtorSorts                 via KCore.Faithful.consSorts
-  501-507    def        KCore.Semantics.libConsSorts                 via KCore.Semantics.subsortsOK
-  589-605    def        KCore.Semantics.subsortsOK                   via KCore.Semantics.sortedOK
-  607-615    def        KCore.Lib.ok                                 via KCore.Semantics.idsOK
-  617-631    def        KCore.Semantics.idsOK                        via KCore.Semantics.coreOK
-  657-657    def        KCore.Semantics.patCtx                       via KCore.Semantics.patCtxAll
-  659-666    def        KCore.Semantics.collPatSigs                  via KCore.Semantics.patCtxAll
-  668-670    def        KCore.Semantics.patCtxAll                    via KCore.Faithful.patHeadsOK
-  672-676    def        KCore.Semantics.patCtxNF                     via KCore.Semantics.clauseSorted
-  678-682    def        KCore.Semantics.rhsCtx                       via KCore.Semantics.clauseSorted
-  816-818    def        KCore.shapeSorts                             via KCore.Semantics.shapesOK
-  820-821    def        KCore.litShapeSorts                          via KCore.Semantics.shapesOK
-  823-835    def        KCore.Semantics.enumShapesOK                 via KCore.Semantics.shapesOK
-  837-849    def        KCore.Semantics.shapesOK                     via KCore.Semantics.paramsPlain
+  37-37      def        KCore.Fn.sig                                 via KCore.Semantics.sortedOK
+  39-41      def        KCore.nodup                                  via KCore.Semantics.predsApart
+  43-45      def        KCore.pairs                                  via KCore.ClausesAgree
+  49-55      structure  KCore.TermCtx                                via KCore.Faithful.patHeadsOK
+  58-68      def        KCore.sortOfTerm                             via KCore.Semantics.clauseSorted
+  69-74      def        KCore.sortsOfTerms                           via KCore.Semantics.clauseSorted
+  189-195    def        KCore.varOccs                                via KCore.CExec.execReady
+  196-199    def        KCore.varOccsList                            via KCore.CExec.execReady
+  205-206    def        KCore.binds                                  via KCore.CExec.execReady
+  208-217    def        KCore.varOccsCond                            via KCore.Semantics.clauseSorted
+  219-220    def        KCore.Rule.condVars                          via KCore.Rule.leftVars
+  221-221    def        KCore.Rule.leftVars                          via KCore.StepDecided
+  222-224    def        KCore.Rule.opens                             via KCore.OutIs
+  225-225    def        KCore.Rule.openCondVars                      via KCore.Semantics.rulesPlain
+  226-227    def        KCore.Rule.reqOpen                           via KCore.Semantics.rulesPlain
+  228-229    def        KCore.Rule.reqClosed                         via KCore.Semantics.rulesPlain
+  231-232    def        KCore.Clause.condVars                        via KCore.Clause.leftVars
+  233-233    def        KCore.Clause.leftVars                        via KCore.ClausePreDecided
+  234-235    def        KCore.Clause.opens                           via KCore.Semantics.readsConfined
+  236-236    def        KCore.Clause.openCondVars                    via KCore.Semantics.clausesPlain
+  237-237    def        KCore.Clause.reqOpen                         via KCore.Semantics.clausesPlain
+  238-238    def        KCore.Clause.reqClosed                       via KCore.Semantics.clausesPlain
+  400-404    inductive  KCore.Gen                                    via KCore.Faithful.consItemsK
+  406-408    def        KCore.Gen.argSorts                           via KCore.Semantics.confinedAt
+  413-421    def        KCore.Semantics.gens                         via KCore.Faithful.consItemsK
+  423-426    def        KCore.Semantics.isOpenGen                    via KCore.Faithful.consItemsK
+  486-488    def        KCore.reqOK                                  via KCore.Semantics.clauseSorted
+  493-496    def        KCore.Semantics.libValueSorts                via KCore.Semantics.subsortsOK
+  498-500    def        KCore.Semantics.libCtorSorts                 via KCore.Faithful.consSorts
+  502-508    def        KCore.Semantics.libConsSorts                 via KCore.Semantics.subsortsOK
+  590-606    def        KCore.Semantics.subsortsOK                   via KCore.Semantics.sortedOK
+  608-616    def        KCore.Lib.ok                                 via KCore.Semantics.idsOK
+  618-632    def        KCore.Semantics.idsOK                        via KCore.Semantics.coreOK
+  658-658    def        KCore.Semantics.patCtx                       via KCore.Semantics.patCtxAll
+  660-667    def        KCore.Semantics.collPatSigs                  via KCore.Semantics.patCtxAll
+  669-671    def        KCore.Semantics.patCtxAll                    via KCore.Faithful.patHeadsOK
+  673-677    def        KCore.Semantics.patCtxNF                     via KCore.Semantics.clauseSorted
+  679-683    def        KCore.Semantics.rhsCtx                       via KCore.Semantics.clauseSorted
+  817-819    def        KCore.shapeSorts                             via KCore.Semantics.shapesOK
+  821-822    def        KCore.litShapeSorts                          via KCore.Semantics.shapesOK
+  824-836    def        KCore.Semantics.enumShapesOK                 via KCore.Semantics.shapesOK
+  838-850    def        KCore.Semantics.shapesOK                     via KCore.Semantics.paramsPlain
 
 ## KcoreSpec.InstNameDecode  (4 declarations, 30 lines)
   31-34      def        KCore.instDecHead                            via KCore.instDecode?
@@ -709,18 +709,18 @@
   52-63      def        KCore.instDecode?                            via KCore.DetachedB.appOK
 
 ## KcoreSpec.Emit  (12 declarations, 68 lines)
-  36-37      def        KCore.srtOf                                  via KCore.AtValues
-  39-39      def        KCore.toK                                    via KCore.Faithful.consItemsK
-  41-43      def        KCore.Gen.toK                                via KCore.Faithful.consItemsK
-  91-94      def        KCore.reqPat                                 via KCore.Faithful.ruleRight
-  96-97      def        KCore.premise                                via KCore.Faithful.clauseEquation
-  108-120    def        KCore.Term.kore                              via KCore.Faithful.ruleRight
-  121-124    def        KCore.Term.koreList                          via KCore.Term.kore
-  127-128    def        KCore.Cond.binder                            via KCore.Cond.kore
-  130-151    def        KCore.Cond.kore                              via KCore.Cond.conj
-  153-155    def        KCore.Cond.conj                              via KCore.Faithful.ruleRight
-  233-236    def        KCore.withPre                                via KCore.Faithful.clauseEquation
-  247-254    def        KCore.exclusion                              via KCore.Faithful.competingEquation
+  39-40      def        KCore.srtOf                                  via KCore.AtValues
+  42-42      def        KCore.toK                                    via KCore.Faithful.consItemsK
+  44-46      def        KCore.Gen.toK                                via KCore.Faithful.consItemsK
+  94-97      def        KCore.reqPat                                 via KCore.Faithful.ruleRight
+  99-100     def        KCore.premise                                via KCore.Faithful.clauseEquation
+  111-123    def        KCore.Term.kore                              via KCore.Faithful.ruleRight
+  124-127    def        KCore.Term.koreList                          via KCore.Term.kore
+  130-131    def        KCore.Cond.binder                            via KCore.Cond.kore
+  133-154    def        KCore.Cond.kore                              via KCore.Cond.conj
+  156-158    def        KCore.Cond.conj                              via KCore.Faithful.ruleRight
+  245-248    def        KCore.withPre                                via KCore.Faithful.clauseEquation
+  259-266    def        KCore.exclusion                              via KCore.Faithful.competingEquation
 
 ## KcoreSpec.StringDomain  (38 declarations, 163 lines)
   17-18      def        KCore.KStr.occursAt                          via KCore.KStr.find
@@ -978,16 +978,16 @@
   19-26      def        KCore.Semantics.clausePlainEx                via KCore.Semantics.clausesPlain
 
 ## KcoreSpec.Tie  (10 declarations, 113 lines)
-  30-37      def        KCore.Semantics.predsApart                   via KCore.Semantics.coreOK
-  47-60      def        KCore.Semantics.rulesPlain                   via KCore.Semantics.sortedOK
-  65-86      def        KCore.Semantics.condOK                       via KCore.Semantics.clauseSorted
-  88-92      def        KCore.Semantics.clauseExOK                   via KCore.Semantics.clausesPlain
-  96-105     def        KCore.Semantics.clausesPlain                 via KCore.Semantics.sortedOK
-  117-120    def        KCore.Semantics.clausesPreTop                root
-  145-156    def        KCore.Semantics.paramsPlain                  via KCore.Semantics.sortedOK
-  171-186    def        KCore.Semantics.clauseSorted                 via KCore.Semantics.sortedOK
-  232-246    def        KCore.Semantics.ruleSorted                   via KCore.Semantics.sortedOK
-  248-254    def        KCore.Semantics.sortedOK                     via KCore.Semantics.coreOK
+  33-40      def        KCore.Semantics.predsApart                   via KCore.Semantics.coreOK
+  50-63      def        KCore.Semantics.rulesPlain                   via KCore.Semantics.sortedOK
+  68-89      def        KCore.Semantics.condOK                       via KCore.Semantics.clauseSorted
+  91-95      def        KCore.Semantics.clauseExOK                   via KCore.Semantics.clausesPlain
+  99-108     def        KCore.Semantics.clausesPlain                 via KCore.Semantics.sortedOK
+  120-123    def        KCore.Semantics.clausesPreTop                root
+  148-159    def        KCore.Semantics.paramsPlain                  via KCore.Semantics.sortedOK
+  174-189    def        KCore.Semantics.clauseSorted                 via KCore.Semantics.sortedOK
+  235-249    def        KCore.Semantics.ruleSorted                   via KCore.Semantics.sortedOK
+  251-257    def        KCore.Semantics.sortedOK                     via KCore.Semantics.coreOK
 
 ## KcoreSpec.Step  (7 declarations, 52 lines)
   30-35      inductive  KCore.RuleReqFails                           via KCore.NotApplies
@@ -1318,12 +1318,12 @@
   673    198   851    KcoreSpec.FixedSignature
   55     11    318    KcoreSpec.NatMap
   313    49    421    KcoreSpec.Core
-  167    17    370    KcoreSpec.Definition
+  171    17    377    KcoreSpec.Definition
   247    33    377    KcoreSpec.FloatDomain
   274    52    684    KcoreSpec.Value
-  205    42    1322   KcoreSpec.DefinitionWf
+  205    42    1325   KcoreSpec.DefinitionWf
   30     4     282    KcoreSpec.InstNameDecode
-  68     12    688    KcoreSpec.Emit
+  68     12    703    KcoreSpec.Emit
   163    38    351    KcoreSpec.StringDomain
   165    25    233    KcoreSpec.FloatThin
   736    82    1055   KcoreSpec.Hooks
@@ -1332,7 +1332,7 @@
   417    54    904    KcoreSpec.FaithOK
   9      2     26     KcoreSpec.OvlHeldDefs
   8      1     38     KcoreSpec.ClausePlainEx
-  113    10    802    KcoreSpec.Tie
+  113    10    805    KcoreSpec.Tie
   52     7     181    KcoreSpec.Step
   14     3     414    KcoreSpec.Exec
   16     2     2228   KcoreSpec.SubjectReduction
@@ -1360,7 +1360,7 @@
   5      1     320    KcoreSpec.LibEvSortPred
   27     4     975    KcoreSpec.TieOvlFnCov
   48     9     218    KcoreSpec.TieInstArity
-  7142   1169  22683  total
+  7146   1169  22711  total
 
 ## roots, as elaborated (type of a theorem, value of a definition)
   KCore.SoundC :=
