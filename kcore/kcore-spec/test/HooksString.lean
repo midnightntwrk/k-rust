@@ -261,11 +261,11 @@ theorem rfind_none (t n : String) (i : Int) : hook stringRfind [sv t, sv n, int 
   generalize KStr.lastOr ((KStr.positions t.toList).filter (KStr.occursAt n.toList t.toList)) = l
   by_cases h : 0 ≤ i ∧ i ≤ t.toList.length
   · by_cases h1 : l = -1
-    · simp [h, h1]; omega
+    · simp [h, h1] <;> omega
     · by_cases h2 : l = i
-      · simp [h, h1, h2]; omega
-      · simp [h, h1, h2]
-  · simp [h]; omega
+      · simp [h, h1, h2] <;> omega
+      · simp [h, h1, h2] <;> omega
+  · simp [h] <;> omega
 
 theorem findChar_none (t n : String) (i : Int) : hook stringFindChar [sv t, sv n, int i] = some none ↔
     (n.toList ≠ [] ∧ (i < 0 ∨ (t.toList.length : Int) < i)) := by
