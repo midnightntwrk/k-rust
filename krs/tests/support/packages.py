@@ -19,6 +19,7 @@ so its gate checks the probe's result instead of linting it.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 from typing import Mapping
@@ -65,6 +66,23 @@ PACKAGES = (
 )
 
 
+def workspace_members(manifest: Path, env: Mapping[str, str]) -> list[str]:
+    """The package names of the workspace `manifest` declares, without its dependencies."""
+
+    result = run(
+        ["cargo", "+stable", "metadata", "--format-version", "1", "--no-deps", "--offline",
+         "--manifest-path", os.fspath(manifest)],
+        timeout=300,
+        environment=env,
+    )
+    metadata = json.loads(result.stdout)
+    members = set(metadata["workspace_members"])
+    names = sorted(p["name"] for p in metadata["packages"] if p["id"] in members)
+    if not names:
+        raise GateError(f"{manifest} declares no workspace members to format")
+    return names
+
+
 def check_packages(gate: str, *, krs: Path, env: Mapping[str, str]) -> None:
     """Format-check every authored package that `gate` owns.
 
@@ -81,8 +99,11 @@ def check_packages(gate: str, *, krs: Path, env: Mapping[str, str]) -> None:
         manifest = ROOT / package.manifest
         command = ["cargo", "+stable", "fmt", "--check", "--manifest-path", os.fspath(manifest)]
         if "package" not in load_toml(manifest):
-            # A virtual manifest has no package of its own to format.
-            command.insert(3, "--all")
+            # A virtual manifest has no package of its own, so its members are named. `--all`
+            # would also check every path dependency (the repository's own crates), which this
+            # gate does not own: an unformatted crate elsewhere would fail it before its checks.
+            for member in workspace_members(manifest, env):
+                command[3:3] = ["-p", member]
         run(command, timeout=300, environment=env)
         run(
             [os.fspath(krs), "fmt", "--check", "--manifest-path", os.fspath(manifest)],
