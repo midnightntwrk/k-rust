@@ -415,7 +415,7 @@ fn assert_acceptance(package: &Package) {
     let document = json_of(&output);
     // `misnamed`'s malformed answer fails a required view.
     assert_status(&output, 2);
-    assert_eq!(document["version"], 14, "{document:#}");
+    assert_eq!(document["version"], 15, "{document:#}");
     let row = |implementation: &str, case: &str| {
         document["rows"]
             .as_array()
@@ -732,7 +732,7 @@ fn run_judges_acceptance_past_the_first_difference() {
     });
     for round in 0..2 {
         let document = json_of(&package.kink("run", &["--corpus", "past"]));
-        assert_eq!(document["version"], 51, "{document:#}");
+        assert_eq!(document["version"], 52, "{document:#}");
         let rows = document["mutations"]
             .as_array()
             .unwrap_or_else(|| panic!("{document:#}"));

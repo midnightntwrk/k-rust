@@ -115,7 +115,15 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// judges them: a kill at a mark stands on the facts known at its point, and a cell under a
 /// definition metric is a kill where the mutant's one path passes the baseline's closed count. A
 /// flow without `[observe]` writes version 4's document but for its version.
-pub const ADMIT_VERSION: u64 = 5;
+/// v6 (RTB-1): a candidate's outcome reads its ends by `compare`'s acceptance rule
+/// (`crate::compare::ends_acceptance_of`): every end of a declared `refused` class is
+/// `rejected` (stage `end`) whatever else the definition declares, where version 5 made it
+/// `unknown` (`no-finished-end`) over a definition with no `finished` end; an end off the stop
+/// of no declared class is still `unknown` there, now reason `no-finished-end` also where the
+/// definition declares no end at all (version 5: `undecided`). Each mutation's cells are judged
+/// as the run document's version 52 judges them. A definition that declares a `finished` end
+/// gives version 5's document but for its version.
+pub const ADMIT_VERSION: u64 = 6;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).
@@ -572,11 +580,13 @@ fn with_undecided(entry: &mut Value, undecided: &[String]) {
 }
 
 /// What the flow says of a candidate whose baseline row is `row` and that today's admission
-/// admitted: `(outcome, stage, reason, detail)`. A rejection read from a declared class (`none`,
-/// a gap, or `refused`) is one only where the definition declares a `finished` end
-/// (`declares_finished`): without one, an end it completes is not told from one it has no rule
-/// for, as `compare` refuses an acceptance view over it (`no-finished-end`). An end reached at
-/// the corpus's stop is accepted by the stop, whatever the definition declares.
+/// admitted: `(outcome, stage, reason, detail)`, by `compare`'s acceptance of the definition's
+/// ends (`crate::compare::ends_acceptance_of`, `declares_finished` whether the definition
+/// declares a `finished` end): an end reached at the corpus's stop is accepted by the stop and
+/// one of a declared `refused` class is rejected by the declaration, whatever else the
+/// definition declares; an end of no declared class (`none`, a gap) is rejected only where the
+/// definition declares a `finished` end, and without one it is not told from an end the run
+/// completed at, so the candidate is `unknown` (`no-finished-end`).
 fn outcome(
     row: &Value,
     declares_finished: bool,
@@ -600,19 +610,8 @@ fn outcome(
             row["cause"].as_str().map(str::to_owned),
         );
     }
-    match row_acceptance(row) {
+    match row_acceptance(row, declares_finished) {
         Acceptance::Accepted => ("accepted", None, None, None),
-        Acceptance::Rejected if !declares_finished => (
-            "unknown",
-            None,
-            Some("no-finished-end".to_owned()),
-            Some(
-                "every end is rejected by its declared class, and the definition declares no \
-                 `finished` end: without one an end it completes is not told from one it has no \
-                 rule for"
-                    .to_owned(),
-            ),
-        ),
         Acceptance::Rejected => ("rejected", Some("end"), None, None),
         Acceptance::NotCompared(why) => (
             "unknown",
@@ -1450,15 +1449,26 @@ mod tests {
         assert!(newly_by(&pairs(&[(&["a"], &["b"]), (&["c1"], &["c1"])]), &corpus).is_empty());
     }
 
-    /// A rejection read from a declared class needs a declared `finished` end; an end at the
-    /// stop is accepted whatever the definition declares; a baseline that is not comparable is
-    /// unknown with its class.
+    /// A rejection read from a gap (`none`) needs a declared `finished` end; one read from a
+    /// declared `refused` end is a rejection by the declaration whatever else the definition
+    /// declares (RTB-1); an end at the stop is accepted whatever the definition declares; a
+    /// baseline that is not comparable is unknown with its class.
     #[test]
     fn a_declared_rejection_needs_a_declared_finished_end() {
         let row = |ends: Value| json!({"class": "comparable", "ends": ends});
         let gap = row(json!([{"declared": "none"}]));
         assert_eq!(outcome(&gap, true), ("rejected", Some("end"), None, None));
         let (word, _, reason, _) = outcome(&gap, false);
+        assert_eq!(
+            (word, reason.as_deref()),
+            ("unknown", Some("no-finished-end"))
+        );
+        let refused = row(json!([{"declared": "refused"}]));
+        assert_eq!(
+            outcome(&refused, false),
+            ("rejected", Some("end"), None, None)
+        );
+        let (word, _, reason, _) = outcome(&row(json!([{"halt": "own"}])), false);
         assert_eq!(
             (word, reason.as_deref()),
             ("unknown", Some("no-finished-end"))

@@ -252,6 +252,7 @@ use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
+    sync::OnceLock,
     time::Instant,
 };
 
@@ -593,6 +594,10 @@ struct Search<'a, 's> {
     /// row's search, while that search runs in a flow that declares `[[projection]]`
     /// ([`Search::search_grammar`], [`GrammarJudge`]); `None` otherwise.
     grammar: Option<GrammarJudge>,
+    /// Whether the definition declares a `finished` end, which every reading of acceptance takes
+    /// (`crate::compare::ends_acceptance_of`): the accepts verdicts, a grammar mutant's reparse
+    /// and its runs alone.
+    finished: Finished<'a>,
     /// Each candidate's stop set ([`stop_sets`]), by candidate; a candidate it does not hold has
     /// every channel. Computed from the manifest's listed projections in `run` and `run
     /// --verify` alike, so `--verify` makes the requests `run` makes; empty in a search that
@@ -1909,6 +1914,39 @@ impl Search<'_, '_> {
             .is_some_and(|entry| projection.holds(entry))
     }
 
+    /// The met stated rejections a rule row's `accepts` projection judges beside O: each program
+    /// whose entry states it is rejected before it runs (`expect = { rejected = "parse" |
+    /// "input" }`) and whose baseline admission rejected it there (class `rejected`), in this
+    /// search's cell ([`Search::within_case`]). Neither stage reads a rule, so a rule mutant,
+    /// whose grammar and inputs are the specification's, rejects such a program at the same
+    /// stage: both sides reject it, an agreement under `accepts`, with no run. An end
+    /// projection compares ends, which such a program does not have, so it judges none of them.
+    /// A grammar row judges its stated cases by its reparse and its runs alone instead
+    /// ([`Self::judge_grammar_projections`]), so nothing is held there.
+    fn stated_agreements(&self, projection: &ProjectionSection) -> StatedAgreements {
+        let mut stated = StatedAgreements::default();
+        if self.grammar.is_some() {
+            return stated;
+        }
+        for (index, program) in self.manifest.programs.iter().enumerate() {
+            if program.rejected.is_none()
+                || self.rows[index].row["class"] != ResultClass::Rejected.as_str()
+                || self
+                    .within_case
+                    .as_ref()
+                    .is_some_and(|within| *within != program.id)
+            {
+                continue;
+            }
+            match projection.membership(program) {
+                membership if membership.is_undecided() => stated.undecided = true,
+                _ if projection.holds(program) => stated.held = true,
+                _ => {}
+            }
+        }
+        stated
+    }
+
     /// Whether `projection`'s behavioral domain leaves the membership of the program `program` (an
     /// id of the manifest) undecided (`crate::domain`): it is then not held ([`Self::holds`]).
     fn membership_undecided(&self, projection: &ProjectionSection, program: &str) -> bool {
@@ -1981,9 +2019,10 @@ impl Search<'_, '_> {
                         _ => unreachable!("a killing case has a killed verdict"),
                     },
                     reparse::Decision::Unknown(case) => match case.verdict {
-                        reparse::Verdict::Unknown(reason) => {
-                            Some((status("unknown", None, Some(reason)), None))
-                        }
+                        reparse::Verdict::Unknown(reason) => Some((
+                            status("unknown", None, Some(case_reason(judge, case, reason))),
+                            None,
+                        )),
                         _ => unreachable!("an undecided case has an unknown verdict"),
                     },
                     reparse::Decision::Agree => Some((status("survived", None, None), None)),
@@ -2377,7 +2416,7 @@ impl Search<'_, '_> {
                     })
                 {
                     let reason = match case.verdict {
-                        reparse::Verdict::Unknown(reason) => reason,
+                        reparse::Verdict::Unknown(reason) => case_reason(judge, case, reason),
                         _ => reparse::MUTANT_ACCEPTANCE_NOT_DECIDED,
                     };
                     entry["status"] = json!("unknown");
@@ -2526,6 +2565,7 @@ impl Search<'_, '_> {
             &ends,
             &self.spec.result,
             self.manifest.stop.is_some(),
+            self.finished.get(),
             |ends| {
                 self.manifest.end_renderer.get().and_then(|renderer| {
                     renderer.declared_ends(ends, &self.spec.result.not_compared)
@@ -2686,6 +2726,7 @@ impl Search<'_, '_> {
                 &program.id,
                 &test.initial_state,
                 &rows[index].row,
+                self.finished.get(),
                 outcome,
             ));
         }
@@ -4006,7 +4047,7 @@ impl<'a> Projected<'a> {
             return None;
         }
         Some(Self {
-            listed: listed_judges(manifest, vocabulary),
+            listed: listed_judges(manifest),
             vocabulary,
             execution,
             cache: cache.to_path_buf(),
@@ -4017,34 +4058,47 @@ impl<'a> Projected<'a> {
 }
 
 /// The projections `run` lists (`[run] projections`), each with how it is judged
-/// ([`Judge::of`]); an `accepts` projection observes nothing where the definition declares no
-/// `finished` end ([`projected::NO_FINISHED_END`]), which the front end (`vocabulary`) is asked
-/// once and only where one is listed. Empty for a flow that declares no projection.
-fn listed_judges(
-    manifest: &FlowManifest,
-    vocabulary: Option<&(dyn Vocabulary + Sync)>,
-) -> Vec<(ProjectionSection, Judge)> {
+/// ([`Judge::of`]). An `accepts` projection is judged per program whatever the definition
+/// declares: where it declares no `finished` end, a program whose ends are off the stop and of
+/// no declared `refused` class is `unknown` under it (`no-finished-end`), and every other
+/// program is decided ([`crate::projected`]). Empty for a flow that declares no projection.
+fn listed_judges(manifest: &FlowManifest) -> Vec<(ProjectionSection, Judge)> {
     if manifest.projections.is_empty() {
         return Vec::new();
     }
-    let mut finished = None;
     manifest
         .run_projections()
         .into_iter()
         .map(|projection| {
-            let judge = match Judge::of(&projection, manifest) {
-                Judge::Accepts
-                    if !*finished.get_or_insert_with(|| {
-                        vocabulary.is_some_and(Vocabulary::declares_finished_end)
-                    }) =>
-                {
-                    Judge::Unobservable(projected::NO_FINISHED_END)
-                }
-                judge => judge,
-            };
+            let judge = Judge::of(&projection, manifest);
             (projection, judge)
         })
         .collect()
+}
+
+/// Whether the definition declares a `finished` end, asked of the front end (`vocabulary`,
+/// `compare`'s, which reads the definition's declared ends) once, where a reading of acceptance
+/// first needs it; `false` without a front end that says so (kink-flow's own front end reads
+/// no declared end).
+struct Finished<'a> {
+    vocabulary: Option<&'a (dyn Vocabulary + Sync)>,
+    known: OnceLock<bool>,
+}
+
+impl<'a> Finished<'a> {
+    fn new(vocabulary: Option<&'a (dyn Vocabulary + Sync)>) -> Self {
+        Self {
+            vocabulary,
+            known: OnceLock::new(),
+        }
+    }
+
+    fn get(&self) -> bool {
+        *self.known.get_or_init(|| {
+            self.vocabulary
+                .is_some_and(Vocabulary::declares_finished_end)
+        })
+    }
 }
 
 /// Each candidate's stop set (Foldiboy round 2, R2-1): the channels of `[observe]` a decided
@@ -4300,6 +4354,41 @@ fn decision_status<'v>(
             Some(projected::PROJECTION_SEARCH),
         ),
     }
+}
+
+/// The reason a grammar row's projection (`judge`) gives for its case `case` left `unknown`
+/// with the case's own reason `reason`: under an `accepts` projection, `no-finished-end` where
+/// that is why the case is undecided ([`reparse::Case::no_finished_end`]), the code every
+/// `accepts` status undecided for that reason carries; the case's reason otherwise.
+fn case_reason(judge: &Judge, case: &reparse::Case, reason: &'static str) -> &'static str {
+    if matches!(judge, Judge::Accepts) && case.no_finished_end {
+        projected::NO_FINISHED_END
+    } else {
+        reason
+    }
+}
+
+/// What a rule row's `accepts` projection holds of the corpus's met stated rejections
+/// ([`Search::stated_agreements`]).
+#[derive(Clone, Copy, Debug, Default)]
+struct StatedAgreements {
+    /// Its domain holds one: an agreement.
+    held: bool,
+    /// Its behavioral domain leaves the membership of one undecided.
+    undecided: bool,
+}
+
+/// `status` with agreements beside the programs its decision read (`held`): an agreement adds
+/// no kill and no undecided program, so it moves only a domain that held no program of O
+/// (`error`, `no-comparable-program`), which is then `survived`: every program of the domain
+/// agrees.
+fn with_agreements(mut status: ProjectionStatus, held: bool) -> ProjectionStatus {
+    if held && status.status == "error" && status.reason.as_deref() == Some("no-comparable-program")
+    {
+        status.status = "survived".to_owned();
+        status.reason = None;
+    }
+    status
 }
 
 /// `status` under a projection some program of O of which has a membership of its behavioral
@@ -4745,23 +4834,26 @@ impl Search<'_, '_> {
                                 self.candidates[*c].id
                             )
                         });
+                    // Under an `accepts` projection a rule row's met stated rejections are
+                    // agreements of the domain beside O (`Self::stated_agreements`).
+                    let stated = matches!(judge, Judge::Accepts)
+                        .then(|| self.stated_agreements(projection))
+                        .unwrap_or_default();
                     let undecided = input.order.iter().any(|c| {
                         projection
                             .membership(&self.manifest.programs[self.candidates[*c].index])
                             .is_undecided()
-                    });
-                    undecided_domain(
-                        decision_status(
-                            &projection.name,
-                            &decision,
-                            ids.iter()
-                                .filter(|c| domains[index].contains(c))
-                                .filter_map(|c| judged[index].get(c)),
-                            clock.as_deref(),
-                            |c| self.candidates[c].id,
-                        ),
-                        undecided,
-                    )
+                    }) || stated.undecided;
+                    let status = decision_status(
+                        &projection.name,
+                        &decision,
+                        ids.iter()
+                            .filter(|c| domains[index].contains(c))
+                            .filter_map(|c| judged[index].get(c)),
+                        clock.as_deref(),
+                        |c| self.candidates[c].id,
+                    );
+                    undecided_domain(with_agreements(status, stated.held), undecided)
                 }
             })
             .collect::<Vec<_>>();
@@ -4920,8 +5012,11 @@ impl Search<'_, '_> {
         identity: Option<Sha256Digest>,
     ) -> Option<Verdict> {
         let verdict = self.judge_source(projected, projection, judge, c, source, identity)?;
+        // An acceptance the definition's missing `finished` end leaves undecided is undecided
+        // however far the request went.
         if !matches!(verdict, Verdict::Unknown(_))
             || matches!(judge, Judge::Run | Judge::Unobservable(_))
+            || verdict == Verdict::Unknown(projected::NO_FINISHED_END.to_owned())
         {
             return Some(verdict);
         }
@@ -5308,15 +5403,18 @@ impl Search<'_, '_> {
     /// classed by the front end's renderer, the baseline definition's functions of its ends.
     /// `None` where the mutant's ends are not at hand (a cached program with no ends record).
     fn accepts_verdict(&self, c: usize, ends: impl FnOnce() -> EndsAt) -> Option<Verdict> {
-        let baseline = projected::baseline_acceptance(&self.rows[self.candidates[c].index].row);
+        let finished = self.finished.get();
+        let baseline =
+            projected::baseline_acceptance(&self.rows[self.candidates[c].index].row, finished);
         if let crate::compare::Acceptance::NotCompared(reason) = &baseline {
-            return Some(Verdict::Unknown(reason.detail()));
+            return Some(Verdict::Unknown(projected::unknown_reason(reason)));
         }
         let mutant = match ends() {
             EndsAt::Record(ends) => projected::mutant_acceptance(
                 &ends,
                 &self.spec.result,
                 self.manifest.stop.is_some(),
+                finished,
                 |ends| {
                     self.manifest.end_renderer.get().and_then(|renderer| {
                         renderer.declared_ends(ends, &self.spec.result.not_compared)
@@ -6058,11 +6156,7 @@ pub(crate) fn run_session(
     );
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
-    let stops = stop_sets(
-        manifest,
-        &listed_judges(manifest, front.implementations),
-        &candidates,
-    );
+    let stops = stop_sets(manifest, &listed_judges(manifest), &candidates);
     let mut search = Search {
         spec: &spec,
         manifest,
@@ -6090,6 +6184,7 @@ pub(crate) fn run_session(
         within_case: None,
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling: front.spelling,
+        finished: Finished::new(front.implementations),
         stops,
         stop_override: BTreeMap::new(),
         projected: (mode == RunMode::Search)
@@ -6699,6 +6794,9 @@ pub(crate) struct DerivedContext<'a, 's> {
     pub mode: RunMode,
     pub recorded: BTreeMap<String, String>,
     pub spelling: &'a dyn CommandSpelling,
+    /// The front end's vocabulary, which says whether the definition declares a `finished` end
+    /// (`crate::cli::FrontEnd::implementations`).
+    pub vocabulary: Option<&'a (dyn Vocabulary + Sync)>,
 }
 
 /// The kill search of a list a front end derived ([`crate::cli::FrontEnd::derived`]), each
@@ -6728,6 +6826,7 @@ pub(crate) fn search_derived(
         mode,
         recorded,
         spelling,
+        vocabulary,
     } = context;
     let verify = mode == RunMode::Verify;
     let (tier1, tier1_reason) = match tier1_store(manifest, spec, cache, update.execution) {
@@ -6761,6 +6860,7 @@ pub(crate) fn search_derived(
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling,
         projected: None,
+        finished: Finished::new(vocabulary),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.
         stops: BTreeMap::new(),
@@ -7944,12 +8044,15 @@ mod tests {
 
     /// Foldiboy round 2, R2-1: a program's stop set is the channels every projection judged on it
     /// reads; an `accepts` projection, a definition metric or an `end` projection reading no
-    /// channel empties it; a `trace` projection reading none, a projection with the search's own
-    /// observation and one that observes nothing constrain nothing; a projection whose domain
-    /// does not hold the program is not judged there; a set of every channel is no set.
+    /// channel empties it; a `trace` projection reading none and a projection with the search's
+    /// own observation constrain nothing; a projection whose domain does not hold the program is
+    /// not judged there; a set of every channel is no set. An `accepts` projection empties it
+    /// whatever the definition declares (RTB-1): a definition with no `finished` end still
+    /// decides the acceptance of ends at the stop and of declared refusals, which needs the
+    /// mutant's run to its end.
     #[test]
     fn a_programs_stop_set_is_what_every_projection_judged_on_it_reads() {
-        let stops = |projections: &str, accepts: bool| {
+        let stops = |projections: &str| {
             let manifest = FlowManifest::decode(
                 &format!(
                     "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n\
@@ -7962,19 +8065,7 @@ mod tests {
                 Path::new("corpus"),
             )
             .unwrap();
-            let listed = manifest
-                .run_projections()
-                .into_iter()
-                .map(|projection| {
-                    let judge = match Judge::of(&projection, &manifest) {
-                        Judge::Accepts if !accepts => {
-                            Judge::Unobservable(projected::NO_FINISHED_END)
-                        }
-                        judge => judge,
-                    };
-                    (projection, judge)
-                })
-                .collect::<Vec<_>>();
+            let listed = listed_judges(&manifest);
             let every = ["a", "b", "c"].map(str::to_owned).into_iter().collect();
             manifest
                 .programs
@@ -7988,10 +8079,7 @@ mod tests {
         let set = |channels: &[&str]| Some(channels.iter().map(|c| (*c).to_owned()).collect());
         // The search's own observation alone: every channel, no set.
         assert_eq!(
-            stops(
-                "[[projection]]\nname = \"d\"\nchannels = [\"a\", \"b\", \"c\"]\n\n",
-                true
-            ),
+            stops("[[projection]]\nname = \"d\"\nchannels = [\"a\", \"b\", \"c\"]\n\n"),
             [None, None]
         );
         // Channel subsets meet; a trace reading none constrains nothing.
@@ -7999,41 +8087,22 @@ mod tests {
             stops(
                 "[[projection]]\nname = \"d\"\nchannels = [\"a\", \"b\", \"c\"]\n\n\
                  [[projection]]\nname = \"x\"\nchannels = [\"a\", \"b\"]\n\n\
-                 [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"b\", \"c\"]\n\n",
-                true
+                 [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"b\", \"c\"]\n\n"
             ),
             [set(&["b"]), set(&["b"])]
         );
-        // An `end` projection reading no channel, a metric, an `accepts`: the empty set; an
-        // `accepts` the definition gives no `finished` end observes nothing.
-        for (projection, accepts) in [
-            ("[[projection]]\nname = \"o\"\ncompare = [\"k\"]\n\n", true),
-            (
-                "[[projection]]\nname = \"m\"\nkind = \"metric\"\nsource = \"definition\"\n\
-                 count = { channel = \"a\" }\ndirection = \"lower\"\n\n",
-                true,
-            ),
-            ("[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n", true),
+        // An `end` projection reading no channel, a metric, an `accepts`: the empty set.
+        for projection in [
+            "[[projection]]\nname = \"o\"\ncompare = [\"k\"]\n\n",
+            "[[projection]]\nname = \"m\"\nkind = \"metric\"\nsource = \"definition\"\n\
+             count = { channel = \"a\" }\ndirection = \"lower\"\n\n",
+            "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n",
         ] {
-            assert_eq!(
-                stops(projection, accepts),
-                [set(&[]), set(&[])],
-                "{projection}"
-            );
+            assert_eq!(stops(projection), [set(&[]), set(&[])], "{projection}");
         }
-        assert_eq!(
-            stops(
-                "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n",
-                false
-            ),
-            [None, None]
-        );
         // A domain: the projection is judged only on the programs it holds.
         assert_eq!(
-            stops(
-                "[[projection]]\nname = \"o\"\ncompare = [\"k\"]\ndomain = [\"p\"]\n\n",
-                true
-            ),
+            stops("[[projection]]\nname = \"o\"\ncompare = [\"k\"]\ndomain = [\"p\"]\n\n"),
             [set(&[]), None]
         );
     }

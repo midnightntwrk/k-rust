@@ -1024,7 +1024,7 @@ fn views_within(name: &str, domain: &str, named: &str) {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
-    assert_eq!(document["version"], 14, "{document:#}");
+    assert_eq!(document["version"], 15, "{document:#}");
     let views = |implementation: &str, program: &str| -> Vec<(String, String, Value)> {
         let row = document["rows"]
             .as_array()
@@ -1267,7 +1267,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Accepting), "compare");
-    assert_eq!(document["version"], 14, "{document:#}");
+    assert_eq!(document["version"], 15, "{document:#}");
     assert!(document["refusal"].is_null(), "{document:#}");
     let class = |program: &str| {
         document["programs"]
@@ -1543,8 +1543,11 @@ fn a_projection_over_the_runs_cells_gives_the_runners_verdict() {
 
 /// `[run] projections` selects the projections `run` judges under, in its order; a projection's
 /// `domain` keeps the programs outside it out of its judgement and its count (an executed entry
-/// names them `outside-domain`, as `compare` does); an `accepts` projection observes nothing under
-/// kink-flow's own front end, which declares no `finished` end (`unknown`, `no-finished-end`);
+/// names them `outside-domain`, as `compare` does); an `accepts` projection is judged on every
+/// program (RTB-1), but kink-flow's own front end declares no end and this flow no `[stop]`, so
+/// every end is off the stop and of no declared class, which without a `finished` end decides
+/// no acceptance: each program is `unknown` under it and so is each row, reason
+/// `no-finished-end` (a code, not a sentence: the definition's missing `finished` end is why);
 /// a projection under which the search's first killing program agrees has the programs of its
 /// domain after it run (the search under the projections, `projection_search`), as has a
 /// projection that observes what the search does (`whole`) over its domain only. The corpus is
@@ -1592,7 +1595,7 @@ fn run_judges_the_listed_projections_within_their_domain() {
     assert_eq!(searched["executed"][0]["cached"], false, "{note:#}");
     assert_eq!(
         searched["executed"][0]["projections"],
-        json!({"mine": "outside-domain", "out": "agree", "whole": "agree"}),
+        json!({"mine": "outside-domain", "acc": "unknown", "out": "agree", "whole": "agree"}),
         "{note:#}"
     );
     let emit = &rows[1];
@@ -1609,7 +1612,7 @@ fn run_judges_the_listed_projections_within_their_domain() {
     );
     assert_eq!(
         emit["executed"][0]["projections"],
-        json!({"mine": "killed", "out": "killed", "whole": "outside-domain"})
+        json!({"mine": "killed", "acc": "unknown", "out": "killed", "whole": "outside-domain"})
     );
     assert_eq!(
         emit["projection_search"]["calls"],
@@ -1655,7 +1658,7 @@ fn run_judges_the_listed_projections_within_their_domain() {
         .unwrap_or_else(|| panic!("{note:#}"));
     assert_eq!(
         other["projections"],
-        json!({"mine": "outside-domain", "out": "agree", "whole": "agree"}),
+        json!({"mine": "outside-domain", "acc": "unknown", "out": "agree", "whole": "agree"}),
         "{other:#}"
     );
     assert_eq!(note["projections"][0]["status"], "survived", "{note:#}");
@@ -2911,7 +2914,7 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
     };
 
     let first = compare(false);
-    assert_eq!(first["version"], 14);
+    assert_eq!(first["version"], 15);
     assert_eq!(
         verdicts(&first, "meter", "alloc"),
         [
@@ -3370,7 +3373,7 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
         quad("note-offset-emits", "emits", "killed", Some("both")),
     ];
     let document = read();
-    assert_eq!(document["version"], 51, "{document:#}");
+    assert_eq!(document["version"], 52, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]),
@@ -4008,7 +4011,7 @@ fn a_count_is_decided_where_it_passes_the_baselines_and_a_cut_past_the_first_dif
         reasons
     };
     let document = read();
-    assert_eq!(document["version"], 51, "{document:#}");
+    assert_eq!(document["version"], 52, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("go-loops", "killed"), ("go-spins", "killed")]),
@@ -4445,7 +4448,7 @@ fn behavioral(name: &str, extra: &str, patterns: bool) -> PathBuf {
 fn a_behavioral_domain_holds_the_cases_whose_baseline_hits_its_patterns() {
     let manifest = behavioral("behavioral", BEHAVIORAL, true);
     let (document, _) = dispatched(&manifest, "run");
-    assert_eq!(document["version"], 51, "{document:#}");
+    assert_eq!(document["version"], 52, "{document:#}");
     assert_eq!(
         document["projection_domains"],
         json!({"one": ["both"], "broken": ["bad"]}),
@@ -4537,7 +4540,7 @@ fn compare_names_a_view_whose_domain_membership_is_undecided() {
     );
     let read = FlowManifest::read(&manifest).unwrap();
     let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal), "compare");
-    assert_eq!(document["version"], 14, "{document:#}");
+    assert_eq!(document["version"], 15, "{document:#}");
     let views = |program: &str| {
         document["rows"]
             .as_array()

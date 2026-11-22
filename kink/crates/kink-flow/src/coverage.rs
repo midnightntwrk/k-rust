@@ -1016,6 +1016,7 @@ pub fn coverage_front(
                     },
                     recorded: lock.map(Lock::killers).unwrap_or_default(),
                     spelling: front.spelling,
+                    vocabulary: front.implementations,
                 },
             );
             ok &= searched;

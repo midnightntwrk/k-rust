@@ -1227,12 +1227,16 @@ fn accept_writes_the_compared_values_as_snapshots() {
     assert_eq!(json_of(&refused)["refusal"]["reason"], "unknown-projection");
 }
 
-/// `krs kink run` over a definition that declares no `finished` end (projections PJ-11): an
-/// `accepts` projection observes nothing there, as `compare` refuses an acceptance view, so
-/// `tick-plus-2` is `unknown` under it (`no-finished-end`) and no program runs for it, while the
+/// `krs kink run` over a definition that declares no `finished` end (projections PJ-11, RTB-1):
+/// an `accepts` projection is judged per program, each end read by what decides it. `a` ends on
+/// its own (`final`), an end of no declared class that without a `finished` end is not told
+/// from one with no rule, so its acceptance is undecided on both sides (`no-finished-end`); `b`
+/// ends at the stop on both sides, which accepts whatever the definition declares, so it agrees.
+/// The search's killer `a` decides nothing under `accepts`, so `run` runs `b` for it, which
+/// agrees, and `tick-plus-2` is `unknown` under it with the reason `no-finished-end`, while the
 /// search and `acc` kill it.
 #[test]
-fn run_judges_no_acceptance_over_a_definition_with_no_finished_end() {
+fn run_judges_acceptance_over_a_definition_with_no_finished_end_where_its_ends_decide() {
     let package = Package::new();
     let corpus = "corpora/accepts";
     package.corpus(
@@ -1257,6 +1261,7 @@ fn run_judges_no_acceptance_over_a_definition_with_no_finished_end() {
     let document = json_of(&output);
     let row = &document["mutations"][0];
     assert_eq!(row["status"], "killed", "{document:#}");
+    assert_eq!(row["killer"], "cases/a/case.toml", "{row:#}");
     assert_eq!(
         row["projections"],
         json!([
@@ -1265,7 +1270,29 @@ fn run_judges_no_acceptance_over_a_definition_with_no_finished_end() {
         ]),
         "{row:#}"
     );
-    assert_eq!(row.get("projection_search"), None, "{row:#}");
+    let verdicts = |entries: &Value| {
+        entries
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|entry| {
+                (
+                    entry["program"].as_str().unwrap_or_default().to_owned(),
+                    entry["projections"]["accepts"].clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        verdicts(&row["executed"]),
+        [("cases/a/case.toml".to_owned(), json!("unknown"))],
+        "{row:#}"
+    );
+    assert_eq!(
+        verdicts(&row["projection_search"]["executed"]),
+        [("cases/b/case.toml".to_owned(), json!("agree"))],
+        "{row:#}"
+    );
 }
 
 /// A view naming a `metric` projection measures the metric the answer states against its

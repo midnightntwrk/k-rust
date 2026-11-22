@@ -2505,6 +2505,127 @@ endmodule
 const VARS_SPEC: &str =
     "[spec]\nentry = \"vars.k\"\nmain_module = \"VARS\"\nsyntax_module = \"VARS-SYNTAX\"\n";
 
+/// RTB-1: `run` judges an `accepts` projection over a definition that declares no `finished`
+/// end (kink-flow's own front end declares no end at all) wherever each side's ends read no
+/// missing class. Under `[stop] after VARS.add`, `2 + 1` reaches the stop on both sides of a
+/// rule mutant, `1` ends on its own (an end of no class, whose acceptance is undecided without
+/// a `finished` end), and `1 plus 2` states that the specification rejects it at parse.
+///
+/// - `spelling` (domain `bad`): the grammar mutant `plus-literal` parses `1 plus 2` to `1 + 2`,
+///   whose run alone reaches the stop, so it is killed there `mutant-accepts`; the rule mutant
+///   `add-sub` rejects `bad` at parse as the specification does (a rule edit reads no grammar),
+///   an agreement, so its only program agrees: `survived`, not `error` (`no-comparable-program`).
+/// - `every` (no domain): `add-sub` agrees on `2 + 1` (both at the stop) and on `bad`, and `1`
+///   is `unknown` with the code `no-finished-end`, which is then the row's reason.
+/// - An `end` projection over the stated rejection alone still has no program to compare.
+#[test]
+fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
+    use serde_json::json;
+    let dir = scratch("rtb1-accepts");
+    write(&dir.join("vars.k"), VARS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "{VARS_SPEC}\n[stop]\nafter = [\"VARS.add\"]\ncount = 1\n\n\
+             [[program]]\nid = \"one\"\ntext = \"1\"\nvariables = {{ N = \"0\" }}\n\n\
+             [[program]]\nid = \"two\"\ntext = \"2 + 1\"\nvariables = {{ N = \"0\" }}\n\n\
+             [[program]]\nid = \"bad\"\ntext = \"1 plus 2\"\nvariables = {{ N = \"0\" }}\n\
+             expect = {{ rejected = \"parse\" }}\n\n\
+             [[projection]]\nname = \"spelling\"\nkind = \"accepts\"\ndomain = [\"bad\"]\n\n\
+             [[projection]]\nname = \"every\"\nkind = \"accepts\"\n\n\
+             [[projection]]\nname = \"ends\"\ndomain = [\"bad\"]\n"
+        ),
+    );
+    let mutations = dir.join("MUTATIONS.toml");
+    write(
+        &mutations,
+        "[[mutation]]\nid = \"add-sub\"\nmisunderstanding = \"add subtracts\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"+Int\"\n  replace = \"-Int\"\n\n\
+         [[mutation]]\nid = \"plus-literal\"\nmisunderstanding = \"`+` is spelt `plus`\"\n\n  [[mutation.edit]]\n  production = \"add\"\n  find = \"\\\"+\\\"\"\n  replace = \"\\\"plus\\\"\"\n",
+    );
+    let list = kink_flow::mutation::MutationList::read(&mutations).unwrap();
+    let manifest = read(&dir).unwrap();
+    let (document, _) = on_stack(move || {
+        kink_flow::search::run(
+            &manifest,
+            &list,
+            &kink_flow::search::RunOptions {
+                schedule: kink_campaign::ScheduleMode::Full,
+                ..kink_flow::search::RunOptions::default()
+            },
+        )
+    });
+    assert_eq!(document["version"], 52, "{document:#}");
+    let row = |id: &str| {
+        document["mutations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == id)
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .clone()
+    };
+    let projection = |row: &Value, name: &str| {
+        row["projections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["name"] == name)
+            .unwrap_or_else(|| panic!("{row:#}"))
+            .clone()
+    };
+
+    let rule = row("add-sub");
+    assert_eq!(rule["status"], "killed", "{rule:#}");
+    assert_eq!(
+        projection(&rule, "spelling"),
+        json!({"name": "spelling", "status": "survived", "killer": null, "reason": null}),
+        "{rule:#}"
+    );
+    assert_eq!(
+        projection(&rule, "every"),
+        json!({"name": "every", "status": "unknown", "killer": null,
+               "reason": "no-finished-end"}),
+        "{rule:#}"
+    );
+    assert_eq!(
+        projection(&rule, "ends"),
+        json!({"name": "ends", "status": "error", "killer": null,
+               "reason": "no-comparable-program"}),
+        "{rule:#}"
+    );
+    let verdicts = rule["executed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["program"].clone(),
+                entry["projections"]["every"].clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        verdicts,
+        [
+            (json!("one"), json!("unknown")),
+            (json!("two"), json!("agree")),
+        ],
+        "{rule:#}"
+    );
+
+    let grammar = row("plus-literal");
+    let spelling = projection(&grammar, "spelling");
+    assert_eq!(
+        (
+            &spelling["status"],
+            &spelling["killer"],
+            &spelling["direction"]
+        ),
+        (&json!("killed"), &json!("bad"), &json!("mutant-accepts")),
+        "{grammar:#}"
+    );
+}
+
 /// PJ-36: at the K level a case document's `[inputs]` binds configuration variables to K texts,
 /// `PGM` the program text: a string, or `{ "$file" = path }` named relative to the file the case
 /// is written in (an included file's case relative to that file). Each is read as a
@@ -2721,7 +2842,9 @@ fn admit_takes_a_k_case_document() {
         "{document:#}"
     );
     assert_eq!(rows[0]["class"], "comparable", "{document:#}");
-    assert_eq!(rows[0]["reason"], "undecided", "{document:#}");
+    // Its end is off any stop and of no class (the definition declares no end, so no
+    // `finished` one): not told from an end the run completed at (RTB-1).
+    assert_eq!(rows[0]["reason"], "no-finished-end", "{document:#}");
     assert_eq!(rows[1]["reason"], "parse", "{document:#}");
     assert_eq!(rows[2]["expectation"]["verdict"], "unmet", "{document:#}");
     // The corpus's `1` applies no rule; the candidate's `1 + 2` applies `add`.
@@ -2882,7 +3005,7 @@ fn admit_judges_each_candidate_on_a_mutation_list() {
     // `1 + 2` is accepted at the stop and `1 plus 2` rejected at parse, as stated; no kill
     // decides the status.
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 5, "{document:#}");
+    assert_eq!(document["version"], 6, "{document:#}");
     assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
     assert_eq!(
         kills(&document, "newly_killed"),
