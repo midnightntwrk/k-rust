@@ -516,26 +516,32 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
     [symbolDecl "LblgetGeneratedCounterCell" ["GeneratedTopCell"] "GeneratedCounterCell" [attr "function"]]
    else [])
 
-/-- The initializer's equation: a leaf's initial value (`$PGM` projected to `pgmSort` for the leaf
-`pgmCell`, as a K where its content is K; 0 for the counter; the presentation's value otherwise),
-a node's children's initializers. -/
+/-- The right side of the initializer's equation as the presentation holds it: a leaf's initial
+value (`$PGM` projected to `pgmSort` for the leaf `pgmCell`, as a K where its content is K, and
+nothing beside it; 0 for the counter; the presentation's value otherwise), a node's children's
+initializers. `Parse.presOf` reads a text only where a leaf's initializer's equation has this right side
+(`Parse.initValueFaults`). -/
+def initBody (c : Semantics) (p : Presentation) (x : Cell) : Kore.Pattern :=
+  match x with
+  | .leaf n s _ =>
+    if p.pgmCell == some n then
+      let S := c.pgmSort
+      let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
+        injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
+      -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
+      -- has none) wraps it in `kseq`
+      let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
+      ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
+    else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
+    else ap (c.symName x.label)
+      [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
+  | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
+  | .coll _ => .top (srt "K")
+
+/-- The initializer's equation, its right side the presentation's (`initBody`). -/
 def initAx (c : Semantics) (p : Presentation) (x : Cell) : Kore.Sentence :=
   let uid := uidAttr ((p.cellInits.lookup x.name).getD "")
-  let body : Kore.Pattern := match x with
-    | .leaf n s _ =>
-      if p.pgmCell == some n then
-        let S := c.pgmSort
-        let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
-          injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
-        -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
-        -- has none) wraps it in `kseq`
-        let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
-        ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
-      else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
-      else ap (c.symName x.label)
-        [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
-    | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
-    | .coll _ => .top (srt "K")
+  let body := initBody c p x
   if x.readsInit p then
     equationAx (x.initLabel c) ["Map"] (c.sortName x.sort) (KoreAML.premise ["Map"] [ev "VarInit" (srt "Map")]) body
       (.top (srt (c.sortName x.sort))) [uid]

@@ -404,7 +404,10 @@ inductive RefusalReason where
   than `Γ` states; the detail names the symbol and the shape. A sort predicate's or a sort's
   projection's is refused by the reader (`coreOf`, `predEqnFaults`; an own sort's predicate whose
   equations are not its `sortPreds` clauses is read as the function they define instead,
-  `predCoreOfPR`), the others by the account (`Account.unconsumed`). -/
+  `predCoreOfPR`), the others by the account (`Account.unconsumed`). Also the equation of a leaf cell's
+  initializer whose right side is not the initial value `d` holds for the cell
+  (`initValueFaults`): the sentence states an initial value of which a part would be in no part
+  of `d`. -/
   | generatedEquation
   /-- An attribute of a symbol declaration, of an axiom carrying `simplification` (`simpAttrFault?`),
   of a claim or of the module that no kompiled text carries there: a key the frontend erases, a key
@@ -8720,6 +8723,30 @@ def initFaults (N : Names) (msrc : String) (sents : List Kore.Sentence) (eqs : L
     else none
   getter ++ inits ++ fns
 
+/-- **The cell values the definition does not hold**, as failures: a leaf of the tree `top`, the
+counter aside, whose initializer's equation's right side is not the one `p` holds for it (`Emit.initBody`: the projected
+`$PGM` and nothing beside it for `Presentation.pgmCell`, the leaf's `Presentation.cellValues` term
+otherwise, `\top` where `valueOf` read no term). `emit` writes the presentation's right side, so a
+part of the value the text gives the cell would be in no part of the definition:
+`generatedEquation`, at the equation, naming the cell.
+
+Not checked here, and so not held where the text differs from what `emit` writes: a node's
+initializer (the text of a configuration with an optional cell, `multiplicity="?"`, starts without
+it, `<t>(…, .OptCell, …)`, where `emit` writes `initOptCell()`), an initializer's arguments (a
+configuration with a fresh variable `!X` has `initXCell(Init, #Configuration)`), and the
+counter's start (1 there, where `emit` writes 0). The round trip reports each
+(`kcore roundtrip`: `differs`). -/
+def initValueFaults (eqs : List RawEqn) (c : Semantics) (p : Presentation) (top : Cell) : List Fault :=
+  top.all.filterMap fun x => match x with
+    | .leaf n _ _ =>
+      if n == "generatedCounter" then none else
+      match eqs.find? (·.fn == x.initLabel c) with
+      | none => none
+      | some e =>
+        if decide (e.rhs = initBody c p x) then none
+        else some ⟨.generatedEquation, s!"{e.fn}: the initial value of the cell {n} is not one the definition holds: {eqnShape e}", .attrs e.attrs⟩
+    | _ => none
+
 /-! ## The laws of functions
 
 An `[assoc]`, `[comm]`, `[unit]` or `[idem]` axiom whose symbol is a function of the definition or a
@@ -8870,7 +8897,8 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
   -- after the productions' and the generated ones, with the generated ones'
   let nFns := (prods.filterMap fun | .fn f _ => some f | _ => none).length + E.genFns.length
   let E := { E with genFns := E.genFns ++ (← predFnsOfPR S E ((core.fns.drop nFns).map (core.symName ·.label))) }
-  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← locOrNo m.attributes .moduleLocation
+  let p : Presentation :=
+       { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← locOrNo m.attributes .moduleLocation
          imports := E.imports, simpArg := E.simpArg
          sortUids := cp.sortUids
          order := prods.map prodKind
@@ -8889,6 +8917,10 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
          libProjs := E.libProjs
          generatedFns := E.genFns.map (·.1.label)
          laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a }
+  -- each leaf's initializer's equation states the value the definition holds for the cell
+  match initValueFaults eqs core p (Cell.top E.config) with
+  | f :: _ => .error f
+  | [] => pure p
 
 /-- The certificates: for each function, its first decreasing argument. -/
 def certOf (core : Semantics) : Certificates :=
