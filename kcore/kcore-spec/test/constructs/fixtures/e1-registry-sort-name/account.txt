@@ -14,6 +14,6 @@ user module E1-REGISTRY-SORT-NAME: 413 sentences
 stage refusals (of sentences classified read): 1
   1 registrySortName
       sentence 23 (SortBytes): registrySortName (Bytes)
-        [generated] (no label) at :0: sort SortBytes{} []
+        [generated] (no label) at no source location: sort SortBytes{} []
 finish: sentence 23 (SortBytes): registrySortName (Bytes)
 (exit 0)

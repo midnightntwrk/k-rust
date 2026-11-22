@@ -11,6 +11,6 @@ user module BASE: 226 sentences
 stage refusals (of sentences classified read): 1
   1 hookAttribute
       sentence 62 (Lblh): hookAttribute
-        [generated] (no label) at :0: hooked-symbol Lblh{}() : SortK{} []
+        [generated] (no label) at no source location: hooked-symbol Lblh{}() : SortK{} []
 finish: sentence 62 (Lblh): hookAttribute
 (exit 0)

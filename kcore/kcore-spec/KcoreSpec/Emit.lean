@@ -173,12 +173,21 @@ def prods (c : Semantics) (p : Presentation) : List Prod :=
   interleave p.order (withPres (userCtors c p) p.ctors)
     ((withPres c.fns p.fns).filter fun (f, _) => !p.generatedFns.contains f.label) (userSubsortsOf c p)
 
+/-- A sentence's place attributes as the text writes them: its `Location` and its `Source`, each
+only where the sentence has one. The presentation holds a missing `Location` as
+`Location(0,0,0,0)` and a missing `Source` as `""` (Parse.lean, section "Places"): both are
+written as no attribute, so a sentence is written back with exactly the places it was read with. A
+text that writes `Location(0,0,0,0)` or `Source()` itself is written back without it, and its tie
+(`Tied`) fails: a refusal. -/
+def placeAttrs (l : Loc) (src : String) : List Kore.AppPattern :=
+  (if l == ⟨0, 0, 0, 0⟩ then [] else [locAttr l]) ++ (if src == "" then [] else [srcAttr src])
+
 /-- kompile writes a sentence's attributes sorted by name. -/
 def sortAttrs (as : List Kore.AppPattern) : List Kore.AppPattern := sortBy (·.head.ident.name) as
 
 def metaAttrs (p : Presentation) (m : Meta) (label : Option String) (src : Option String := none) :
     List Kore.AppPattern :=
-  sortAttrs ([uidAttr m.uid, locAttr m.loc, srcAttr (src.getD p.source)] ++
+  sortAttrs ([uidAttr m.uid] ++ placeAttrs m.loc (src.getD p.source) ++
     (label.map fun l => [attrStr "label" l]).getD [])
 
 def kywdAttrs : Option String → List Kore.AppPattern
@@ -188,12 +197,12 @@ def kywdAttrs : Option String → List Kore.AppPattern
 def prodSymbol (c : Semantics) (p : Presentation) : Prod → List Kore.Sentence
   | .ctor k kp => [symbolDecl (c.symName k.name) (k.args.map c.sortName) (c.sortName k.result)
       ([attr "constructor", attr "functional", attr "injective"] ++
-       (match kp.loc with | some l => [locAttr l, srcAttr (kp.src.getD p.source)] | none => []) ++
+       (match kp.loc with | some l => placeAttrs l (kp.src.getD p.source) | none => []) ++
        kywdAttrs kp.kywd)]
   | .fn f fp => match fp.hook with
     | none => [symbolDecl (c.symName f.label) (f.args.map c.sortName) (c.sortName f.result)
       ([attr "function"] ++ (if f.total then [attr "functional"] else []) ++
-       [locAttr fp.loc, srcAttr (fp.src.getD p.source)] ++ kywdAttrs fp.kywd ++
+       placeAttrs fp.loc (fp.src.getD p.source) ++ kywdAttrs fp.kywd ++
        (if f.total then [attr "total"] else []))]
     -- a function declared `hooked-symbol`: the same attributes with its hook after `functional`
     | some h => [.hookedSymbol
@@ -201,7 +210,7 @@ def prodSymbol (c : Semantics) (p : Presentation) : Prod → List Kore.Sentence
         sorts := f.args.map fun s => KoreAML.srt (c.sortName s)
         sort := KoreAML.srt (c.sortName f.result)
         attributes := [attr "function"] ++ (if f.total then [attr "functional"] else []) ++
-          [attrStr "hook" h, locAttr fp.loc, srcAttr (fp.src.getD p.source)] ++ kywdAttrs fp.kywd ++
+          [attrStr "hook" h] ++ placeAttrs fp.loc (fp.src.getD p.source) ++ kywdAttrs fp.kywd ++
           (if f.total then [attr "total"] else []) }]
   | .subsort _ _ => []
 
@@ -215,7 +224,7 @@ def paramDecls (c : Semantics) (p : Presentation) : List Kore.Sentence :=
         sorts := k.sig.args.map fun s => KoreAML.srt (c.sortName s)
         sort := KoreAML.srt (c.sortName k.sig.result)
         attributes := [attr "function", attrStr "hook" pp.hook] ++
-          (match pp.loc with | some l => [locAttr l, srcAttr (pp.src.getD p.source)] | none => []) ++
+          (match pp.loc with | some l => placeAttrs l (pp.src.getD p.source) | none => []) ++
           kywdAttrs pp.kywd }
     .hookedSymbol hs
 
@@ -491,7 +500,7 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
     | .node _ cs _ => cs.map Cell.sort
     | .coll _ => []
   [symbolDecl (c.symName x.label) (args.map c.sortName) (c.sortName x.sort)
-    ([attr "cell"] ++ ctorAttrs ++ (if gen then [] else [locAttr p.configLoc, srcAttr p.configSource]))] ++
+    ([attr "cell"] ++ ctorAttrs ++ (if gen then [] else placeAttrs p.configLoc p.configSource))] ++
   (match x with
     | .node _ cs i =>
       let cs := if x.name == "generatedTop" && !Cell.counterOpt p.config then cs.dropLast else cs
@@ -633,10 +642,11 @@ def libBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
   ++ [c.lib.subsorts.map fun (a, b) => subsortAx (c.sortName a) (c.sortName b)]
   ++ [(ms.flatMap (·.totals)).map fun k => functionalAx (c.symName k.name) (k.args.map c.sortName) (c.sortName k.result)]
 
-/-- A user sort's declaration attributes: its location and source, when K writes them. -/
+/-- A user sort's declaration attributes: its location and source, where its declaration has them
+(`placeAttrs`). -/
 def sortLocAttrs (p : Presentation) (X : Srt) : List Kore.AppPattern :=
   match p.sortLocs.find? (·.1 == X) with
-  | some (_, l, src) => [locAttr l, srcAttr src]
+  | some (_, l, src) => placeAttrs l src
   | none => []
 
 /-- A user sort's declaration attributes: a token sort's are `hasDomainValues{}()`, its place and
@@ -677,10 +687,10 @@ def userBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
 def userModule (c : Semantics) (p : Presentation) : Kore.Module :=
   { name := ⟨⟨p.moduleName⟩⟩
     sentences := (userBlocks c p).flatten
-    attributes := [locAttr p.moduleLoc, srcAttr p.source] }
+    attributes := placeAttrs p.moduleLoc p.source }
 
 def emit (c : Semantics) (p : Presentation) : Kore.Definition :=
-  { attributes := [⟨⟨⟨"topCellInitializer"⟩⟩, [], [ap "LblinitGeneratedTopCell" []]⟩, srcAttr p.source]
+  { attributes := [⟨⟨⟨"topCellInitializer"⟩⟩, [], [ap "LblinitGeneratedTopCell" []]⟩] ++ placeAttrs ⟨0, 0, 0, 0⟩ p.source
     modules := preludeModules ++ [userModule c p] }
 
 def Definition.emit (d : Definition) : Kore.Definition := KCore.emit d.sem d.pres
