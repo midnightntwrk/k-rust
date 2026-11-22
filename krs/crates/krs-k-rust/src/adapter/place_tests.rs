@@ -119,6 +119,19 @@ impl Revision {
         NodeOrigin::new(SourceMapKey::new(key).unwrap(), stack)
     }
 
+    /// A `raw_k!` rule whose text literal starts at `start`; its invocation's line moves with
+    /// the edit, as the text does.
+    fn raw(&self, key: &str, start: u32, line: u32, text: &str) -> DefinitionSentence {
+        DefinitionSentence::Raw(krs_ir::RawSentence {
+            origin: self.node(key, start, start + u32::try_from(text.len()).unwrap()),
+            kind: krs_ir::RawSentenceKind::Rule,
+            text: text.to_owned(),
+            line: line + self.shift,
+            column: 1,
+            builtin_sorts: std::collections::BTreeSet::new(),
+        })
+    }
+
     /// A node inside a sentence, at `start..end`.
     fn node(&self, key: &str, start: u32, end: u32) -> NodeOrigin {
         NodeOrigin::new(
@@ -142,11 +155,16 @@ const MAIN: &str = "PLACE";
 
 /// A definition with one sentence of each placed kind and one derived production, every
 /// origin in `revision`.
+fn placed_definition(revision: &Revision) -> DefinitionIr {
+    placed_definition_with(revision, Vec::new())
+}
+
+/// [`placed_definition`] with `extra` sentences at the end of its main module.
 #[expect(
     clippy::too_many_lines,
     reason = "Builds one sentence of each kind the place rule distinguishes."
 )]
-fn placed_definition(revision: &Revision) -> DefinitionIr {
+fn placed_definition_with(revision: &Revision, extra: Vec<DefinitionSentence>) -> DefinitionIr {
     let k_item = SymbolId::new("sort.kitem").unwrap();
     let k_result = SymbolId::new("sort.kresult").unwrap();
     let value = SymbolId::new("sort.value").unwrap();
@@ -343,7 +361,20 @@ fn placed_definition(revision: &Revision) -> DefinitionIr {
         ModuleId::new(MAIN).unwrap(),
         vec![ModuleId::new(SYNTAX).unwrap()],
         Vec::new(),
-        vec![configuration, rule],
+        [
+            vec![
+                configuration,
+                rule,
+                revision.raw(
+                    "def.raw.foo-bar",
+                    500,
+                    30,
+                    "rule foo => bar [label(raw-foo-bar)]",
+                ),
+            ],
+            extra,
+        ]
+        .concat(),
     );
     DefinitionIr::new(ModuleId::new(MAIN).unwrap(), vec![main, syntax]).unwrap()
 }
@@ -534,4 +565,115 @@ fn a_whitespace_edit_changes_no_byte_of_the_native_definition() {
     assert_eq!(before.definition_kore, after.definition_kore);
     assert_eq!(before.syntax_definition_kore, after.syntax_definition_kore);
     assert_eq!(before.macros_kore, after.macros_kore);
+}
+
+fn main_sentence<'d>(
+    adapted: &'d crate::AdaptedDefinition,
+    pick: impl Fn(&Sentence) -> bool,
+) -> &'d Sentence {
+    adapted
+        .definition()
+        .modules
+        .iter()
+        .find(|module| module.name == MAIN)
+        .unwrap()
+        .local_sentences
+        .iter()
+        .find(|sentence| pick(sentence))
+        .expect("the sentence is adapted")
+}
+
+/// A `raw_k!` sentence says where its author wrote it and what the author wrote, nothing else:
+/// k-rust's reader parses the text in a wrapper module, whose name and coordinates are no place
+/// in the author's file.
+#[test]
+fn a_raw_sentence_has_its_place_and_its_own_attributes_only() {
+    let definition = placed_definition(&Revision::new(0));
+    let adapted = adapt_definition(&definition).unwrap();
+    let raw = main_sentence(&adapted, |sentence| {
+        matches!(sentence, Sentence::Bubble { .. })
+    });
+    assert_eq!(
+        raw.attributes().entries(),
+        std::collections::BTreeMap::from([
+            ("label".to_owned(), serde_json::json!("raw-foo-bar")),
+            (
+                SOURCE_ATTRIBUTE.to_owned(),
+                serde_json::json!("smoke-semantics/src/lib.rs")
+            ),
+        ])
+    );
+
+    let compiled = compile_definition(&definition, CompileOptions::default()).unwrap();
+    let kore = parse_definition(&compiled.definition_kore).unwrap();
+    let axiom = kore
+        .modules
+        .iter()
+        .find(|module| module.name == MAIN)
+        .unwrap()
+        .sentences
+        .iter()
+        .find_map(|sentence| match sentence {
+            KoreSentence::Axiom { attributes, .. }
+                if attributes.0.iter().any(|attribute| {
+                    matches!(attribute, Pattern::Application { symbol, arguments }
+                        if symbol.name == "label"
+                            && matches!(arguments.as_slice(), [Pattern::String(label)]
+                                if label.as_utf8().unwrap().ends_with("raw-foo-bar")))
+                }) =>
+            {
+                Some(attributes)
+            }
+            _ => None,
+        })
+        .expect("the raw rule is compiled");
+    let names = axiom
+        .0
+        .iter()
+        .filter_map(|attribute| match attribute {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        [
+            "UNIQUE'Unds'ID",
+            "label",
+            "org'Stop'kframework'Stop'attributes'Stop'Source"
+        ]
+    );
+    assert_eq!(
+        kore_source(axiom),
+        Some("Source(smoke-semantics/src/lib.rs)".to_owned())
+    );
+}
+
+/// The native loader names a rule whose text it cannot parse only by its attributes, and two
+/// `raw_k!` texts of one file share their place; the error still names the text that failed.
+#[test]
+fn a_parse_error_in_raw_text_names_that_text_though_its_file_holds_another() {
+    let revision = Revision::new(0);
+    let definition = placed_definition_with(
+        &revision,
+        vec![revision.raw("def.raw.broken", 600, 40, "rule foo => [label(raw-broken)]")],
+    );
+    let Err(crate::DefinitionCompileError::Preparation(error)) =
+        compile_definition(&definition, CompileOptions::default())
+    else {
+        panic!("the broken raw text fails the build");
+    };
+    let diagnostic = error
+        .diagnostics()
+        .iter()
+        .find(|diagnostic| diagnostic.code == krs_diagnostic::codes::native::RAW_K_PARSE)
+        .unwrap_or_else(|| panic!("{error}"));
+    assert_eq!(
+        diagnostic.source_map_key,
+        Some(SourceMapKey::new("def.raw.broken").unwrap())
+    );
+    assert_eq!(
+        diagnostic.source.as_deref(),
+        Some("src/lib.rs (raw_k! 40:1)")
+    );
 }

@@ -463,6 +463,29 @@ pub fn compile_spec_definition_with_context_timed(
     compile_ir(ir, Some(spec_module), options, timings)
 }
 
+/// `error`, or, when it is a parse error in a rule's text and the definition has `raw_k!`
+/// sentences, the same error from the copy whose raw sentences carry their message names
+/// ([`AdaptedDefinition::with_raw_message_names`]). The native loader names a sentence whose text
+/// it cannot parse only by the sentence's attributes, and a raw sentence's attributes say only its
+/// place, which another raw sentence of its file shares. The copy differs in those names alone,
+/// so its load fails at the same text, and names it.
+fn name_raw_parse_error(
+    adapted: &AdaptedDefinition,
+    error: PreparationError,
+    backend: Backend,
+) -> PreparationError {
+    if !error.is_rule_parse_error() {
+        return error;
+    }
+    let Some(named) = adapted.with_raw_message_names() else {
+        return error;
+    };
+    match prepare_definition(named, backend) {
+        Err(named) if named.is_rule_parse_error() => named,
+        Ok(_) | Err(_) => error,
+    }
+}
+
 fn compile_ir(
     ir: &DefinitionIr,
     spec_module: Option<&str>,
@@ -477,7 +500,8 @@ fn compile_ir(
         .map_err(DefinitionCompileError::Adapter)
     })?;
     let loaded = timings.try_span("native.prepare", |_| {
-        prepare_definition(adapted.definition.clone(), options.backend).map_err(|mut error| {
+        prepare_definition(adapted.definition.clone(), options.backend).map_err(|error| {
+            let mut error = name_raw_parse_error(&adapted, error, options.backend);
             error.resolve_diagnostics(adapted.origins());
             error.resolve_raw_parse_error(ir);
             DefinitionCompileError::Preparation(error)

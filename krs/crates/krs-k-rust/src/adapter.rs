@@ -148,6 +148,19 @@ pub struct AdaptedDefinition {
     /// Each defaulted input's default, by the input's K name without `$`, adapted as the
     /// initializer's terms are ([`InputDefault`]); no node of [`Self::definition`].
     pub(super) input_defaults: BTreeMap<String, InputDefault>,
+    /// Each `raw_k!` sentence's attributes as k-rust's reader gave them, under the name of
+    /// [`raw_source_name`]: what a parse error in its text needs to say which text and where
+    /// ([`Self::with_raw_message_names`]); no node of [`Self::definition`].
+    pub(super) raw_message_names: Vec<RawMessageName>,
+}
+
+/// The attributes under which a parse error in one `raw_k!` sentence's text names it: the
+/// sentence at `index` of `module`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(super) struct RawMessageName {
+    pub(super) module: String,
+    pub(super) index: usize,
+    pub(super) attributes: NativeAttributes,
 }
 
 /// An input's declared default, adapted as an initializer's term is, with the input's declared
@@ -167,6 +180,27 @@ impl AdaptedDefinition {
     #[must_use]
     pub const fn definition(&self) -> &NativeDefinition {
         &self.definition
+    }
+
+    /// The definition with each `raw_k!` sentence under its message name ([`raw_source_name`])
+    /// and the wrapper module's coordinates, in place of its place; `None` without one. The
+    /// native loader names a sentence whose text it cannot parse only by its `Source` and
+    /// `Location`, and two raw sentences of one file share their place, so only this copy says
+    /// which text failed; it serves that message and nothing else.
+    pub(crate) fn with_raw_message_names(&self) -> Option<NativeDefinition> {
+        if self.raw_message_names.is_empty() {
+            return None;
+        }
+        let mut definition = self.definition.clone();
+        for name in &self.raw_message_names {
+            let sentence = definition
+                .modules
+                .iter_mut()
+                .find(|module| module.name == name.module)
+                .and_then(|module| module.local_sentences.get_mut(name.index))?;
+            *std::sync::Arc::make_mut(sentence).attributes_mut() = name.attributes.clone();
+        }
+        Some(definition)
     }
 
     /// Returns the stable origin mapping in IR traversal order.
@@ -337,6 +371,7 @@ struct Adapter<'a> {
     /// K spellings of the variables of the sentence being adapted.
     variable_names: SentenceVariables,
     origins: Vec<OriginMapping>,
+    raw_message_names: Vec<RawMessageName>,
     keep_claims: bool,
     omitted_claims: usize,
     /// The spec module whose proof definition is adapted, if any (KF-041).
@@ -357,6 +392,7 @@ impl<'a> Adapter<'a> {
             naming: VariableNaming::new(ir),
             variable_names: SentenceVariables::default(),
             origins: Vec::new(),
+            raw_message_names: Vec::new(),
             keep_claims,
             omitted_claims: 0,
             spec_module: None,
@@ -423,6 +459,7 @@ impl<'a> Adapter<'a> {
             origins: self.origins,
             omitted_claims: self.omitted_claims,
             input_defaults: self.input_defaults,
+            raw_message_names: self.raw_message_names,
         })
     }
 

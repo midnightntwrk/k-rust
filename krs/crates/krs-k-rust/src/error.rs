@@ -293,6 +293,18 @@ impl PreparationError {
         }
     }
 
+    /// Whether the loader failed to parse the text of a rule-like sentence.
+    pub(super) fn is_rule_parse_error(&self) -> bool {
+        matches!(
+            self,
+            Self::Loader { error, .. }
+                if matches!(
+                    error.as_ref(),
+                    k_rust::outer::LoadError::RuleParsing(k_rust::inner::RuleError::Parse(_))
+                )
+        )
+    }
+
     /// Reports a K parse error in a `raw_k!` sentence at the `raw_k!` text
     /// (`krs::native::raw-k-parse`): k-rust names the sentence only by the
     /// source name the adapter gave it.

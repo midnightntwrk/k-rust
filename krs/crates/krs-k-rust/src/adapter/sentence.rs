@@ -21,8 +21,8 @@ use krs_ir_levels::{
 use serde_json::json;
 
 use super::{
-    Adapter, AdapterError, NativeNodePlace, SentenceNodeRole, SentenceProducer, place_attributes,
-    term::TermContext,
+    Adapter, AdapterError, NativeNodePlace, RawMessageName, SentenceNodeRole, SentenceProducer,
+    place_attributes, term::TermContext,
 };
 
 impl Adapter<'_> {
@@ -124,7 +124,15 @@ impl Adapter<'_> {
                     attributes,
                 })
             }
-            DefinitionSentence::Raw(sentence) => raw_sentence(sentence, module),
+            DefinitionSentence::Raw(sentence) => {
+                let lowered = raw_sentence(sentence, module)?;
+                self.raw_message_names.push(RawMessageName {
+                    module: module.to_owned(),
+                    index: sentence_index,
+                    attributes: lowered.attributes().clone(),
+                });
+                Ok(raw_placed(lowered, &sentence.origin, placed))
+            }
         }
     }
 
@@ -2112,9 +2120,30 @@ fn raw_sentence(raw: &krs_ir::RawSentence, module: &str) -> Result<NativeSentenc
     Ok(sentence.as_ref().clone())
 }
 
-/// The native source name of a raw sentence, `src/lib.rs (raw_k! 12:1)`: its
-/// file and invocation position, under which k-rust reports a parse error in
-/// it. Positions inside the text count from line 2 of a wrapper module.
+/// A lowered `raw_k!` sentence as the native definition holds it: the attributes
+/// the author wrote, and the sentence's place (`Source`, [`place_attributes`]).
+/// k-rust's reader gives the sentence the wrapper module's name and coordinates
+/// (`Source`, `Location`, the content and sentence offsets), which are no place
+/// in the author's file, so none is kept; [`raw_source_name`] keeps the
+/// position for the message that reports a parse error in the text.
+fn raw_placed(mut sentence: NativeSentence, origin: &NodeOrigin, placed: bool) -> NativeSentence {
+    let attributes = sentence.attributes_mut();
+    for key in native_definition::AttributeKey::ALL {
+        if key.is_source_position() || key.is_provenance_only() {
+            attributes.remove(key.as_str());
+        }
+    }
+    for (key, value) in place_attributes(origin, placed).entries() {
+        attributes.insert(key, value);
+    }
+    sentence
+}
+
+/// The name under which k-rust reports a parse error in a raw sentence's text,
+/// `src/lib.rs (raw_k! 12:1)`: its file and invocation position. It names the
+/// wrapper module the text is parsed in, whose positions inside the text count
+/// from line 2, so it is a message's name and never the sentence's `Source`
+/// ([`raw_placed`]).
 pub(crate) fn raw_source_name(raw: &krs_ir::RawSentence) -> String {
     let file = raw.origin.origin().exact_authored_range().map_or_else(
         || "<unknown>".to_owned(),
