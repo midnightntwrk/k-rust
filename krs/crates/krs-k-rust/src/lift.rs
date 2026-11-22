@@ -49,6 +49,10 @@
 //! position and scope rules, each a refusal: a function or builtin operation, a sort test or
 //! projection, a collection operation other than an item, the empty collection or a
 //! concatenation, `:=K` or `#let` in a pattern; `_`, `#Or`, `#as` or a rewrite outside one; a
+//! map's items joined with any other term outside a pattern, and in one with two or more other
+//! terms or with one other than a variable of sort Map or `_` (a pattern's map may be joined
+//! with one rest, `k::map![k -> v, rest @ ..]`, wherever the rest stands in the juxtaposition),
+//! or with a rest beside a cell frame that also stands for the cell's other entries; a
 //! name a condition or result reads that the sentence does not bind; a name written at another
 //! sort than the sentence binds it at; a name KRS made where KRS does not write it; an alias
 //! inside its own subpattern; a write of a Map instance's key other than as the sentence matched
@@ -96,9 +100,9 @@ use krs_ir::{
     SetOperation, SourceMapKey, StableItemId,
 };
 use krs_ir_levels::{
-    DefinitionTerm, IrCondition, IrRewrite, IrTermKind, ListOperands, MapEntry, MapOperands,
-    RuleBodyRef, RuleSentence, SemanticCondition, SemanticModule, SemanticRule,
-    SemanticRuleCondition, SemanticSortRef, SemanticTerm, SemanticVariable, SetOperands, SymbolId,
+    DefinitionTerm, IrCondition, IrRewrite, IrTermKind, ListOperands, MapOperands, RuleBodyRef,
+    RuleSentence, SemanticCondition, SemanticModule, SemanticRule, SemanticRuleCondition,
+    SemanticSortRef, SemanticTerm, SemanticVariable, SetOperands, SymbolId,
     k_surface::{DefinitionIndex, instance_key_holder, stepped_instance_layout, written_items},
 };
 
@@ -2794,6 +2798,7 @@ impl<'i> Lift<'i> {
         };
         let content = strip_named_frame(content, &frame, self)?;
         let (before, after) = self.cell_content(&content, clause.before(), guide_after, clause)?;
+        refuse_two_remainders(&frame, &before)?;
         Ok(FixedCellClause::new(
             clause.origin().clone(),
             clause.cell().clone(),
@@ -3538,10 +3543,16 @@ impl<'i> Lift<'i> {
                 _ => None,
             }
         };
-        // Maps: items and their concatenation flatten into one item list.
+        // Maps: items and their juxtaposition flatten into one item list. In a pattern, one
+        // other leaf, a variable of sort Map or `_`, is the rest the items are joined with
+        // (`k::map![k -> v, rest @ ..]`): juxtaposition is associative and commutative, so the
+        // rest may stand anywhere in it, and the map is the items joined with the rest. A
+        // juxtaposition with a rest is defined only on maps whose keys are disjoint, which only
+        // a match finds, so no result writes one.
         if name == MapOperation::Item.spec().k_label || name == MapOperation::CONCATENATION.k_label
         {
             let mut leaves = Vec::new();
+            let mut rests = Vec::new();
             let mut pending = vec![term];
             while let Some(next) = pending.pop() {
                 match next.unannotated() {
@@ -3556,36 +3567,89 @@ impl<'i> Lift<'i> {
                     {
                         leaves.push((&arguments[0], &arguments[1]));
                     }
-                    _ => {
-                        return Err(LiftRefusal::Shape(
-                            "a map joined with a term other than an item".into(),
-                        ));
-                    }
+                    _ => rests.push(next),
                 }
             }
+            let rest = match rests.as_slice() {
+                [] => None,
+                _ if position == Position::Value => {
+                    return Err(LiftRefusal::NotAdmitted(
+                        "a map joined with a term other than an item outside a pattern (only a \
+                         pattern joins a map's items with its rest)"
+                            .into(),
+                    ));
+                }
+                [rest] => {
+                    let named = |term: &Term| matches!(term.unannotated(), Term::Variable { .. });
+                    let admitted = match rest.unannotated() {
+                        Term::Variable { .. } => true,
+                        Term::Apply { label, arguments } => {
+                            cast_sort(&label.name).is_some()
+                                && matches!(arguments.as_slice(), [variable] if named(variable))
+                        }
+                        _ => false,
+                    };
+                    if !admitted {
+                        return Err(LiftRefusal::Shape(
+                            "a map joined with a term other than an item, a variable or `_`".into(),
+                        ));
+                    }
+                    Some(*rest)
+                }
+                _ => {
+                    return Err(LiftRefusal::Shape(
+                        "a map joined with two or more terms other than an item".into(),
+                    ));
+                }
+            };
+            if leaves.is_empty() {
+                return Err(LiftRefusal::Shape("a map juxtaposition of no item".into()));
+            }
             let guides = match guide.map(SemanticTerm::kind) {
-                Some(IrTermKind::Map(operands)) if matches!(operands.as_ref(), MapOperands::Items(entries) if entries.iter().count() == leaves.len()) => {
+                Some(IrTermKind::Map(operands))
+                    if match (operands.as_ref(), rest) {
+                        (MapOperands::Items(entries), None)
+                        | (MapOperands::ItemsWithRest { items: entries, .. }, Some(_)) => {
+                            entries.len() == leaves.len()
+                        }
+                        _ => false,
+                    } =>
+                {
                     guide_operands(guide)
                 }
                 _ => None,
             };
-            let mut entries = Vec::new();
-            for (index, (key, value)) in leaves.into_iter().enumerate() {
-                let key = self.term(
+            let mut operands = Vec::with_capacity(2 * leaves.len() + 1);
+            for (index, (key, value)) in leaves.iter().enumerate() {
+                operands.push(self.term(
                     key,
                     guides.as_ref().map(|guides| &guides[2 * index]),
                     position,
                     None,
-                )?;
-                let value = self.term(
+                )?);
+                operands.push(self.term(
                     value,
                     guides.as_ref().map(|guides| &guides[2 * index + 1]),
                     position,
                     None,
-                )?;
-                entries.push(MapEntry { key, value });
+                )?);
             }
-            let operands = MapOperands::items(entries)
+            if let Some(rest) = rest {
+                let map = SemanticSortRef::map();
+                let lifted = self.term(
+                    rest,
+                    guides.as_ref().map(|guides| &guides[2 * leaves.len()]),
+                    position,
+                    Some(&map),
+                )?;
+                if !matches!(lifted.kind(), IrTermKind::Variable { .. }) || *lifted.sort() != map {
+                    return Err(LiftRefusal::Shape(
+                        "a map joined with a term of a sort other than Map".into(),
+                    ));
+                }
+                operands.push(lifted);
+            }
+            let operands = MapOperands::from_operands(MapOperation::Item, operands)
                 .map_err(|error| LiftRefusal::Shape(error.to_string()))?;
             let origin = if guides.is_some() {
                 self.origin(guide, base)
@@ -3873,6 +3937,26 @@ fn collection_projected(term: &SemanticTerm) -> bool {
 /// A cell's content with the named frame KRS writes beside it removed: ` ~> Rest:K` after a
 /// K sequence, ` Rest:Map` after map items, on both sides of a rewrite (on the left only for a
 /// moved remainder).
+/// Refuses a map cell's content joined with a rest beside a frame that also stands for the
+/// cell's other entries: the map would have two remainders, which no source writes.
+fn refuse_two_remainders(frame: &CellContentFrame, before: &SemanticTerm) -> Result<(), Refusal> {
+    let joined = |term: &SemanticTerm| matches!(term.kind(), IrTermKind::Map(operands) if matches!(**operands, MapOperands::ItemsWithRest { .. }));
+    let pattern = match before.kind() {
+        IrTermKind::Rewrite { from, .. } => from,
+        _ => before,
+    };
+    if matches!(
+        frame,
+        CellContentFrame::MapRemainder { .. } | CellContentFrame::MovedMapRemainder { .. }
+    ) && joined(pattern)
+    {
+        return Err(Refusal::NotJudged(NotJudged::Skeleton(
+            "a map cell's frame beside the rest its pattern is joined with".into(),
+        )));
+    }
+    Ok(())
+}
+
 fn strip_named_frame(
     content: &Term,
     frame: &CellContentFrame,
