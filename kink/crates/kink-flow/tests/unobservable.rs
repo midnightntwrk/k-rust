@@ -2731,7 +2731,8 @@ fn accept_writes_the_compared_values_as_snapshots() {
     assert_eq!(
         text,
         "created snapshots/end/two.json\n\
-         accept end (ends): 1 created, 0 replaced, 1 unchanged, 0 not accepted, 0 stale\n"
+         accept end (ends): 1 created, 0 replaced, 1 unchanged, 0 not accepted, 0 skipped, 0 \
+         stale\n"
     );
 
     let after = compare();
