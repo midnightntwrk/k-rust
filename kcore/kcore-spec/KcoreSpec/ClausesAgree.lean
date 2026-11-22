@@ -1,7 +1,8 @@
 /-
   KCore. What a function's equations must satisfy for `Eval`, which reads no order among the
-  equations of one priority, to give one result: each two of one priority are coherent
-  (`ClausesAgree`, `Coherent`), in both orders. `Semantics.fnExclusiveOK` (DefinitionWf.lean)
+  equations of one priority, to give one result: each two that compete (of one priority, or the one
+  of the smaller priority `aside`, which no priority premise reads) are coherent, in both orders
+  (`ClausesAgree`, `Coherent`). `Semantics.fnExclusiveOK` (DefinitionWf.lean)
   decides it for many functions (`Det.fnExclusiveOK_sound`, FnExclusive.lean); for the others it is
   a named obligation (`Semantics.agreeObligations`, `Obligations` in Obligations.lean).
 -/

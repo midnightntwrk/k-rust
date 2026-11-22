@@ -14,7 +14,8 @@
 #
 # The roots after FnHyp are library definitions the statements of DONE-0 C9 (ref-kimp's
 # consistent, sound_at, complete_at, run_exact and totals_withHooks; the consumer's statement), C10
-# (kore.k's three) and C14 (the theory, the translation, the tie's statement definitions, and the
+# (kore.k's three, and encodable, the definitions they apply to) and C14 (the theory, the
+# translation, the tie's statement definitions, the total flag's check AttrsAgree.totals, and the
 # registry family's two statements at the decided check, registry_conservative and exact_own, with
 # detached_of_decided) mention: among them the hypotheses of consistent_of on the functions (FnDet,
 # FnSolves), eventually, and the facts the tie owes on the interpretation (OpenTotal, FnLaws,
@@ -84,6 +85,9 @@ roots = [
   "KCore.KK.SuccsSound",
   "KCore.KK.SuccsStuck",
   "KCore.KK.SuccsComplete",
+  # C10: which definitions the three statements apply to: encDef d is some exactly where encodable d
+  # (encDef_isSome, pinned in test/PinsKk.lean); its value holds the eleven conditions' bodies
+  "KCore.KK.encodable",
   # C14, the tie: the theory, the translation of a text, and the statement definitions
   "KCore.Faithful.Γ",
   "KoreAML.trAxiom",
@@ -101,6 +105,9 @@ roots = [
   "KCore.surplusItem",
   "KoreAML.instItem",
   "KCore.tieClasses",
+  # C14 part 1 as amended 2026-11-21: the total flag against the text, a check beside attrsAgree
+  "KCore.AttrsAgree.totals",
+  "KCore.AttrsAgree.fnlHead",
   # C14: the classes of an account with an overload axiom, and what tieClasses' text names as owed
   # on the interpretation
   "KCore.tieClassesOvl",

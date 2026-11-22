@@ -2,12 +2,17 @@
   KCore. Step soundness for the third stage: the functions a rule or a clause calls may be
   partial. Every pattern is plain, as in the first two stages.
 
-  A function has its result at an argument list in two ways (`Eval`): a clause applies (`Eval.clause`,
-  the result `none` where its right-hand side is undefined), or every clause fails (`Eval.rest`,
-  the interpretation's value, `fnRest`). The first is read through the clause's equation, as in the
-  second stage: the equation says `f(X̄) = rhs` where its premise holds, and the right-hand side
-  denotes what its result denotes. The second is read through the rest's graph in `ΓFallback`
-  (`rest_den`).
+  `Eval` has five constructors; here, where every variable of a clause is bound by its patterns, a
+  clause has no existential variables, so `Eval.clauseEx` and `Eval.exNone` do not occur
+  (`clause_exsNil`) and a function has its result at an argument list in three ways: a clause
+  decides and its `ensures` is `true` or absent (`Eval.clause`, the right-hand side's result,
+  `none` where it is undefined), a clause decides and its `ensures` evaluates to something other than `true`
+  (`Eval.ensFails`, the result `none`), or every clause fails (`Eval.rest`, the interpretation's
+  value, `fnRest`). The first two are read through the clause's equation, as in the second stage:
+  where its premise holds, the equation equates `f(X̄)` with the right-hand side, conjoined with the
+  `ensures` where there is one, and that denotes what the result denotes (`right_iff`), or nothing
+  where the `ensures` is not `true` (`right_empty`). The third is read through the rest's graph in
+  `ΓFallback` (`rest_den`).
 -/
 import KcoreSpec.FaithfulStage2
 

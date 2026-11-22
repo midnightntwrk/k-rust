@@ -1236,7 +1236,7 @@ theorem consSorts_numbered_ids (hids : c.idsOK = true) {N : Srt} (hN : N ∈ con
     have hids' := hids
     unfold Semantics.idsOK at hids'
     simp only [Bool.and_eq_true, beq_iff_eq] at hids'
-    have he : c.ownSorts = _ := hids'.1.1.1
+    have he : c.ownSorts = _ := hids'.1.1
     intro s hs
     by_cases hge : nRegSorts ≤ s
     · have hs' : s ∈ c.ownSorts := List.mem_filter.mpr ⟨hs, decide_eq_true hge⟩

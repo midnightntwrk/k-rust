@@ -29,7 +29,7 @@ variable {c : KCore.Semantics}
 theorem subsorts_trans_ofCEx (hids : c.idsOK = true) (hok : c.sortedOKEx = true) :
     ∀ a b e, (a, b) ∈ c.subsorts → (b, e) ∈ c.subsorts → (a, e) ∈ c.subsorts := by
   have hso := (KCore.Semantics.sortedOKEx_parts hok).1
-  obtain ⟨-, hk⟩ := sorts_facts hids
+  have hk := sorts_facts hids
   intro a b e hab hbe
   rw [mem_subsorts] at hab hbe ⊢
   rcases hab with hab | ⟨rfl, ha⟩
@@ -45,7 +45,7 @@ theorem subsorts_trans_ofCEx (hids : c.idsOK = true) (hok : c.sortedOKEx = true)
 theorem subsorts_irrefl_ofCEx (hids : c.idsOK = true) (hok : c.sortedOKEx = true) :
     ∀ a, (a, a) ∉ c.subsorts := by
   have hso := (KCore.Semantics.sortedOKEx_parts hok).1
-  obtain ⟨-, hk⟩ := sorts_facts hids
+  have hk := sorts_facts hids
   intro a h
   rw [mem_subsorts] at h
   rcases h with h | ⟨rfl, ha⟩

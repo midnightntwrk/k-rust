@@ -91,22 +91,13 @@ theorem nodup_of_filter (p : Srt → Bool) : ∀ (l : List Srt),
       exact List.nodup_cons.mpr ⟨fun hm => h1.1 (List.mem_filter.mpr ⟨hm, ha⟩),
         nodup_of_filter p l h1.2 h2⟩
 
-/-- What `idsOK` gives of the sorts: those of `userSorts` numbered from `nRegSorts` are numbered
-densely, each once; the others are the generated configuration's (17 to 20), each once. -/
-theorem own_sorts (h : c.idsOK = true) :
-    c.userSorts.Nodup ∧ ∀ s ∈ c.userSorts, nRegSorts ≤ s ∨ (17 ≤ s ∧ s ≤ 20) := by
+/-- What `idsOK` gives of the sorts: those of `userSorts` numbered below `nRegSorts` are the
+generated configuration's (17 to 20); the others are numbered from `nRegSorts`. -/
+theorem own_sorts (h : c.idsOK = true) : ∀ s ∈ c.userSorts, nRegSorts ≤ s ∨ (17 ≤ s ∧ s ≤ 20) := by
   unfold Semantics.idsOK at h
   simp only [Bool.and_eq_true, beq_iff_eq] at h
-  have he : c.ownSorts = _ := h.1.1.1
-  obtain ⟨⟨⟨hreg, hgen⟩, -⟩, -⟩ := h.2
-  unfold Semantics.ownSorts at he
-  have hown : (c.userSorts.filter fun s => decide (nRegSorts ≤ s)).Nodup := by
-    rw [he]; exact List.nodup_range' ..
-  have hreg' : (c.userSorts.filter fun s => !decide (nRegSorts ≤ s)).Nodup := by
-    have : (c.userSorts.filter fun s => !decide (nRegSorts ≤ s)) = c.userSorts.filter fun s => decide (s < nRegSorts) :=
-      List.filter_congr fun s _ => by by_cases hs : s < nRegSorts <;> simp [hs] <;> omega
-    rw [this]; exact (nodupB_iff _).mp hreg
-  refine ⟨nodup_of_filter (fun s => decide (nRegSorts ≤ s)) _ hown hreg', fun s hs => ?_⟩
+  have hgen := h.2.1
+  intro s hs
   by_cases hge : nRegSorts ≤ s
   · exact Or.inl hge
   · right
@@ -114,25 +105,17 @@ theorem own_sorts (h : c.idsOK = true) :
     simp only [genSorts, List.contains_iff_mem, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl <;> decide
 
-/-- The library's and the definition's sorts are apart and each without repetition; KItem is
-none of them. -/
-theorem sorts_facts (h : c.idsOK = true) :
-    (c.lib.sortsBelowKItem ++ c.userSorts).Nodup ∧ Srt.kitem ∉ c.sortsBelowKItem := by
-  obtain ⟨hnd, hge⟩ := own_sorts h
+/-- KItem is no sort below KItem: neither a library sort (`Lib.ok`) nor one of the definition's. -/
+theorem sorts_facts (h : c.idsOK = true) : Srt.kitem ∉ c.sortsBelowKItem := by
+  have hge := own_sorts h
   have hlt := lib_sorts_lt (lib_ok h)
-  refine ⟨List.nodup_append.mpr ⟨lib_sorts_nodup (lib_ok h), hnd, ?_⟩, ?_⟩
-  · intro a ha b hb he
-    subst he
-    rcases hge a hb with hb | hb
-    · have := (hlt a ha).1; somega
-    · exact (hlt a ha).2.1 hb
-  · intro hk
-    simp only [Semantics.sortsBelowKItem, List.mem_append] at hk
-    rcases hk with hk | hk
-    · exact (hlt _ hk).2.2 rfl
-    · rcases hge _ hk with hk | hk
-      · exact absurd hk (by decide)
-      · exact absurd hk.1 (by decide)
+  intro hk
+  simp only [Semantics.sortsBelowKItem, List.mem_append] at hk
+  rcases hk with hk | hk
+  · exact (hlt _ hk).2.2 rfl
+  · rcases hge _ hk with hk | hk
+    · exact absurd hk (by decide)
+    · exact absurd hk.1 (by decide)
 
 theorem mem_sortsBelowKItem {s : Srt} :
     s ∈ c.sortsBelowKItem ↔ s ∈ c.lib.sortsBelowKItem ∨ s ∈ c.userSorts := by
@@ -415,7 +398,7 @@ theorem mem_subsorts {a b : Srt} :
 /-- The definition's and the library's sorts are below KItem, and none is `KItem`. -/
 theorem ul_facts (hids : c.idsOK = true) {s : Srt}
     (hs : s ∈ c.userSorts ∨ s ∈ c.lib.sortsBelowKItem) : s ∈ c.sortsBelowKItem ∧ s ≠ Srt.kitem := by
-  obtain ⟨-, hk⟩ := sorts_facts hids
+  have hk := sorts_facts hids
   have hsb : s ∈ c.sortsBelowKItem := mem_sortsBelowKItem.mpr (by
     rcases hs with hs | hs
     · exact Or.inr hs
@@ -436,7 +419,7 @@ theorem sortedOK_subsortsOK {c : KCore.Semantics} (hok : c.sortedOK = true) : c.
 theorem subsorts_trans_of (hids : c.idsOK = true) (hok : c.sortedOK = true) :
     ∀ a b e, (a, b) ∈ c.subsorts → (b, e) ∈ c.subsorts → (a, e) ∈ c.subsorts := by
   have hso := sortedOK_subsortsOK hok
-  obtain ⟨-, hk⟩ := sorts_facts hids
+  have hk := sorts_facts hids
   intro a b e hab hbe
   rw [mem_subsorts] at hab hbe ⊢
   rcases hab with hab | ⟨rfl, ha⟩
@@ -453,7 +436,7 @@ theorem subsorts_trans_of (hids : c.idsOK = true) (hok : c.sortedOK = true) :
 theorem subsorts_irrefl_of (hids : c.idsOK = true) (hok : c.sortedOK = true) :
     ∀ a, (a, a) ∉ c.subsorts := by
   have hso := sortedOK_subsortsOK hok
-  obtain ⟨-, hk⟩ := sorts_facts hids
+  have hk := sorts_facts hids
   intro a h
   rw [mem_subsorts] at h
   rcases h with h | ⟨rfl, ha⟩
