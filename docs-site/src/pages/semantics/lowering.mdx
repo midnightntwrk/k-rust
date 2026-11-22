@@ -200,7 +200,7 @@ A module's `Source` is the file of its first item; a spec module's `Location` is
 A `raw_k!` sentence's `Source` is the file of its text; its `Location` is the span of its K sentence in the file when the text literal's content is the text byte for byte (no escapes or line continuations, as in a raw string), and otherwise the whole `k::raw_k!(..)` invocation.
 It keeps the other attributes its author wrote and no others, since the wrapper module K parses the text in is no place in the author's file.
 A sentence KRS derives from other syntax (a token or bracket production it generates for a sort, a syntactic list's cons and terminator, the production of a function lifted out of a `let` block or `k::matches!`, a `__krs` helper) gets neither attribute, since no item of the author's is that sentence; an equation of a lifted function keeps the file of the item it was lifted out of.
-The K frontend copies a sentence's `Source` and `Location` onto the sentences it generates from it, so the cell symbols and initializer of the configuration, and a strict production's heating and cooling rules, name the file and span of the sentence they come from.
+The K frontend copies a sentence's `Source` and `Location` onto the sentences it generates from it, so the configuration's cell symbols and a strict production's heating and cooling rules name the file and span of the sentence they come from.
 The emitted K's `// KRS <package>/<file>` line names the file the same way, and the item of the same sentences, for the rules, the configuration and the productions.
 The sentences of K's prelude keep their own `Location`s, positions in the prelude's text.
 A parse error in a `raw_k!` text is still reported at that text, with its position inside it.
