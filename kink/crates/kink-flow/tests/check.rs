@@ -5017,17 +5017,19 @@ fn admit_reads_its_candidates_from_the_command_line() {
     }
 }
 
-/// KCore feedback kc1, R3: `check` refuses an `[[implementation]]` its front end cannot compare,
-/// at the stage and with the reason `compare` refuses it (`implementation`,
-/// `unsupported-front-end`, exit 2), with or without a mutation list, so the two agree; a front
-/// end with a vocabulary is asked nothing here (`crate::compare::front_end_compares`). The same
-/// flow without the implementation is checked as before.
+/// KCore feedback kc1, R3: `check` reports an `[[implementation]]` its front end cannot compare,
+/// in its own entry (`implementations`), at the stage and with the reason and detail `compare`
+/// refuses it with (`implementation`, `unsupported-front-end`), exit 2, with or without a mutation
+/// list, so the two agree; it still admits the specification, parses the programs and resolves
+/// the mutations as without the implementation, as `run` reads them. The same flow without the
+/// implementation has no `implementations` and exits 0.
 #[test]
-fn check_refuses_an_implementation_compare_would_refuse() {
+fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
     let dir = calc_copy("check-implementation");
     let manifest = dir.join("FLOW.toml");
     let (plain, status) = check(&manifest);
     assert_eq!(status, EXIT_YES, "{plain:#}");
+    assert_eq!(plain.get("implementations"), None, "{plain:#}");
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str(
         "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
@@ -5038,24 +5040,28 @@ fn check_refuses_an_implementation_compare_would_refuse() {
     let (document, status) = check(&manifest);
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
     assert_eq!(document["version"], 24, "{document:#}");
-    let spec = &document["spec"];
+    assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");
+    assert_eq!(document["programs"], plain["programs"], "{document:#}");
+    let entries = document["implementations"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"));
+    assert_eq!(entries.len(), 1, "{document:#}");
+    let entry = &entries[0];
     assert_eq!(
-        (&spec["outcome"], &spec["stage"], &spec["reason"]),
         (
+            &entry["implementation"],
+            &entry["outcome"],
+            &entry["stage"],
+            &entry["reason"]
+        ),
+        (
+            &Value::from("diag"),
             &Value::from("refused"),
             &Value::from("implementation"),
             &Value::from("unsupported-front-end")
         ),
         "{document:#}"
     );
-    assert!(
-        spec["detail"]
-            .as_str()
-            .unwrap()
-            .starts_with("the implementation `diag`: "),
-        "{document:#}"
-    );
-    assert_eq!(document["programs"], serde_json::json!([]), "{document:#}");
     let compared = kink_flow::compare::command(
         &FlowManifest::read(&manifest).unwrap(),
         &kink_flow::compare::CompareOptions::default(),
@@ -5065,12 +5071,12 @@ fn check_refuses_an_implementation_compare_would_refuse() {
     assert_eq!(
         (
             &compared["refusal"]["stage"],
-            &compared["refusal"]["reason"]
+            &compared["refusal"]["reason"],
+            &compared["refusal"]["detail"]
         ),
-        (&spec["stage"], &spec["reason"]),
+        (&entry["stage"], &entry["reason"], &entry["detail"]),
         "{compared:#}"
     );
-    assert_eq!(compared["refusal"]["detail"], spec["detail"]);
     let mutations = dir.join("MUTATIONS.toml");
     write(
         &mutations,
@@ -5081,8 +5087,9 @@ fn check_refuses_an_implementation_compare_would_refuse() {
     );
     let (listed, status) = check_list(&manifest, &mutations, None);
     assert_eq!(status, EXIT_UNASKED, "{listed:#}");
-    assert_eq!(listed["spec"]["stage"], "implementation", "{listed:#}");
-    assert_eq!(listed["mutations"], Value::Null, "{listed:#}");
+    assert_eq!(listed["spec"]["outcome"], "admitted", "{listed:#}");
+    assert_eq!(row(&listed, "add-sub")["outcome"], "ok", "{listed:#}");
+    assert_eq!(listed["implementations"], document["implementations"]);
 }
 
 /// PJ-20: `kink-flow accept FLOW.toml --projection NAME` as a command line gives it. kink-flow's

@@ -385,37 +385,64 @@ pub fn admit_checked(manifest: &FlowManifest, cache: Option<&Path>) -> FlowAdmis
     }
 }
 
-/// The admission `check` gives a flow one of whose `[[implementation]]`s its front end cannot
-/// compare ([`crate::compare::front_end_compares`], the rule `compare` refuses by), `None` where
-/// it can compare every one: the specification refused before it is admitted, at the stage and
-/// with the reason and detail `compare` gives (stage `implementation`), and no program read. An
-/// implementation is a promise of `compare` verdicts, and `check` asks whether every verdict the
-/// corpus promises is possible before anything runs, so it refuses what `compare` would. `run`,
-/// `coverage` and `admit` read no implementation, so they refuse nothing for it.
+/// The check document's `implementations`, `None` where the flow declares none: per declared
+/// `[[implementation]]`, in the order written, `{implementation, outcome, stage, reason,
+/// detail}`, `outcome` `ok` where its front end can compare it, else `refused` with the stage,
+/// reason and detail `compare` refuses it with ([`crate::compare::front_end_compares`], the one
+/// rule both apply; stage `implementation`). An implementation is a promise of `compare` verdicts,
+/// and `check` asks whether the verdicts the corpus promises are possible, so it reports one
+/// `compare` cannot give as a question that cannot be asked (exit 2,
+/// [`implementations_status`]). It concerns `compare` and `accept` alone: `run`, `coverage` and
+/// `admit` read no implementation, so the specification is still admitted, the programs parsed
+/// and the mutations resolved as without it.
 #[must_use]
-pub fn implementations_refused(
+pub fn implementations_checked(
     manifest: &FlowManifest,
     vocabulary: Option<&dyn crate::compare::Vocabulary>,
-) -> Option<FlowAdmission> {
-    let refusal = manifest.implementations.iter().find_map(|implementation| {
-        crate::compare::front_end_compares(implementation, vocabulary).err()
-    })?;
-    let mut record = kink_corpus::admission::AdmissionRecord::new(&manifest.spec.entry);
-    record.refusal = Some(kink_corpus::admission::AdmissionRefusal {
-        stage: "implementation".to_owned(),
-        reason: refusal.reason.to_owned(),
-        detail: refusal.detail,
-    });
-    Some(FlowAdmission {
-        record,
-        spec: None,
-        programs: Vec::new(),
-        stop: manifest.stop_value(),
-        observe: manifest.observe_value(),
-        projections: manifest.projections_value(),
-        with: None,
-        definition_metrics: None,
-    })
+) -> Option<Value> {
+    if manifest.implementations.is_empty() {
+        return None;
+    }
+    Some(Value::Array(
+        manifest
+            .implementations
+            .iter()
+            .map(|implementation| {
+                match crate::compare::front_end_compares(implementation, vocabulary) {
+                    Ok(()) => json!({
+                        "implementation": implementation.name,
+                        "outcome": "ok",
+                        "stage": null,
+                        "reason": null,
+                        "detail": null,
+                    }),
+                    Err(refusal) => json!({
+                        "implementation": implementation.name,
+                        "outcome": "refused",
+                        "stage": "implementation",
+                        "reason": refusal.reason,
+                        "detail": refusal.detail,
+                    }),
+                }
+            })
+            .collect(),
+    ))
+}
+
+/// The status the check document's `implementations` adds: [`crate::cli::EXIT_UNASKED`] where
+/// one is refused (`compare` could not be asked about it), else [`crate::cli::EXIT_YES`].
+#[must_use]
+pub fn implementations_status(entries: Option<&Value>) -> u8 {
+    if entries
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .any(|entry| entry["outcome"] == "refused")
+    {
+        crate::cli::EXIT_UNASKED
+    } else {
+        crate::cli::EXIT_YES
+    }
 }
 
 /// The reason of a definition metric's row whose case has no current result record.

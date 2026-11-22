@@ -19,7 +19,7 @@
 //! field path, values as documents of the typed encoding) and views, functions of those values.
 //! kink-flow's own front end reads K terms and has neither, so it refuses the command (stage
 //! `implementation`, reason `unsupported-front-end`) for every implementation it selects
-//! ([`front_end_compares`], the rule `check` refuses the same declarations by).
+//! ([`front_end_compares`], the rule by which `check` reports the same declarations refused).
 //!
 //! Each (implementation, program, view) has one verdict: `equal`, `different` (with the first
 //! difference), `could-not-apply` (the implementation's own answer, a disagreement with a reason
@@ -2846,10 +2846,10 @@ pub struct FrontEndRefusal {
 
 /// Whether the front end whose cell vocabulary is `vocabulary` (`None`: it has none) can compare
 /// `implementation` with the definition: the one rule `compare` (and so `accept`, which runs
-/// compare's comparison) and `check` both apply, so `check` refuses exactly the declarations
-/// `compare` would. Every view and the request read the front end's vocabulary (an end view
-/// compares cells in it, a trace view asks channels in it, `start` is a document in it), so a
-/// front end with none compares nothing: `unsupported-front-end`.
+/// compare's comparison) and `check` both apply, so `check` reports refused exactly the
+/// declarations `compare` refuses. Every view and the request read the front end's vocabulary
+/// (an end view compares cells in it, a trace view asks channels in it, `start` is a document in
+/// it), so a front end with none compares nothing: `unsupported-front-end`.
 ///
 /// # Errors
 ///
