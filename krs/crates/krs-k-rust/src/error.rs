@@ -153,8 +153,10 @@ const fn native_kind(code: NativeDiagnosticCode) -> CodeKind {
     use NativeDiagnosticCode as C;
     match code {
         // Properties of the author's program that KRS delegates: a function or projection in a
-        // pattern, a hook the selected backend does not implement, an unused binder or
-        // constructor, the value claims' verdicts on the author's equations, the ill-formed
+        // pattern, a hook the selected backend does not implement, an unused constructor, an
+        // unused binder of a `raw_k!` text (on a lowered sentence k-rust counts occurrences in
+        // KRS's lowering, not the author's text, and `attribute_diagnostics` drops the warning:
+        // `counts_lowered_text`), the value claims' verdicts on the author's equations, the ill-formed
         // uses the load sees in them (a `Float` operation over two formats, a machine-integer
         // literal its width cannot hold), and an `smt_lemma` the solver's prelude leaves out
         // because its condition reads an operand whose domain the author's equations do not
@@ -500,10 +502,14 @@ fn display_diagnostics(
 /// kind by who wrote that sentence. Every native refusal of the author's verbatim `raw_k!` text is
 /// the author's, except a host limit; a diagnostic about a lowered sentence, the prelude or no
 /// sentence keeps its kind on lowered K ([`native_kind`]).
+///
+/// An unused-variable warning about lowered sentences only is dropped
+/// ([`counts_lowered_text`]); at a `raw_k!` sentence it stays, the author's.
 pub(super) fn attribute_diagnostics(
     origins: &[OriginMapping],
-    diagnostics: &mut [FrontendDiagnostic],
+    diagnostics: &mut Vec<FrontendDiagnostic>,
 ) {
+    diagnostics.retain(|diagnostic| !counts_lowered_text(origins, diagnostic));
     for diagnostic in diagnostics {
         let mapping = sentence_mapping(origins, diagnostic);
         diagnostic.source_map_key = mapping.map(|mapping| mapping.key.clone());
@@ -528,6 +534,24 @@ pub(super) fn attribute_diagnostics(
             diagnostic.code = Code::foreign(diagnostic.code.as_str().to_owned(), CodeKind::Author);
         }
     }
+}
+
+/// Whether `diagnostic` is k-rust's unused-variable warning about sentences KRS lowered, and no
+/// `raw_k!` sentence. k-rust counts a variable's occurrences in the K it reads, which on a lowered
+/// sentence is KRS's lowering, not the author's text: lowering can write two authored uses as one
+/// occurrence (a rest left outside a rewrite KRS writes inside a cell), so the warning, and its
+/// advice to prefix the name with an underscore, is not true of the author's source. A `raw_k!`
+/// text is the author's K, so there the count is the author's. A warning that names no KRS
+/// sentence is kept: it is about a sentence the native frontend read from no KRS input (the
+/// prelude's K, as written), and a sentence k-rust derives from a lowered one carries that one's
+/// input address, so it is named.
+fn counts_lowered_text(origins: &[OriginMapping], diagnostic: &FrontendDiagnostic) -> bool {
+    if diagnostic.code.as_str() != NativeDiagnosticCode::UnusedVariable.as_str() {
+        return false;
+    }
+    let mut mappings = sentence_mappings(origins, diagnostic).peekable();
+    mappings.peek().is_some()
+        && mappings.all(|mapping| mapping.producer == SentenceProducer::Lowered)
 }
 
 /// Resolve a native diagnostic's Structured sentence address to its KRS source key.

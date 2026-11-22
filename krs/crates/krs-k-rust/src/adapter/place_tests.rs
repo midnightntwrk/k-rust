@@ -880,6 +880,89 @@ fn a_raw_sentence_s_location_is_its_text_s_span_in_the_file() {
     assert_eq!(location("raw-foo-bar"), Some([50, 5, 51, 2]));
 }
 
+/// k-rust's unused-variable check counts occurrences in the K it reads. A lowered rule whose
+/// rest occurs once there (as a rest KRS leaves outside a rewrite it writes inside a cell) gives
+/// no warning, since the count is of KRS's lowering, not the author's text; a `raw_k!` rule's
+/// variable used once warns, the author's.
+#[test]
+fn an_unused_variable_is_the_author_s_in_raw_text_only() {
+    let revision = Revision::new(0);
+    let value = DefinitionSortRef::declared(SymbolId::new("sort.value").unwrap());
+    let k_item = DefinitionSortRef::declared(SymbolId::new("sort.kitem").unwrap());
+    let application = |key: &str, id: &str| {
+        DefinitionTerm::application(
+            revision.node(key, 600, 603),
+            value.clone(),
+            krs_ir::ApplicationRef::Declared(SymbolId::new(id).unwrap()),
+            Vec::new(),
+        )
+    };
+    let rest = DefinitionTerm::variable(
+        revision.node("def.term.rest.tail", 604, 606),
+        value.clone(),
+        semantic_id("tail"),
+    );
+    let lowered = DefinitionSentence::Rule(
+        RuleSentence::new(
+            revision.lowered(
+                "def.rule.drop-rest",
+                600,
+                610,
+                Some(item("smoke", "drop_rest", ItemKind::Rule)),
+            ),
+            LabelIdentity::new(LabelId::new("rule.drop-rest").unwrap(), "drop-rest").unwrap(),
+            SentenceKind::Transition,
+            vec![krs_ir_levels::DefinitionVariable::new(
+                semantic_id("tail"),
+                value.clone(),
+            )],
+            DefinitionTerm::rewrite(
+                revision.node("def.term.rest.rewrite", 600, 610),
+                DefinitionSortRef::k_sequence(),
+                DefinitionTerm::k_sequence(
+                    revision.node("def.term.rest.left", 600, 606),
+                    k_item.clone(),
+                    vec![application("def.term.rest.foo", "production.foo"), rest],
+                ),
+                DefinitionTerm::k_sequence(
+                    revision.node("def.term.rest.right", 607, 610),
+                    k_item,
+                    vec![application("def.term.rest.bar", "production.bar")],
+                ),
+            )
+            .unwrap(),
+        )
+        .unwrap(),
+    );
+    let raw = revision.raw(
+        "def.raw.unused",
+        700,
+        70,
+        "rule foo ~> Rest:K => bar [label(raw-unused)]",
+    );
+    let definition = placed_definition_with(&revision, vec![lowered, raw]);
+    let compiled = compile_definition(&definition, CompileOptions::default()).unwrap();
+    let unused = compiled
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic.code.as_str() == "UnusedVariable")
+        .collect::<Vec<_>>();
+    assert_eq!(unused.len(), 1, "{:?}", compiled.diagnostics);
+    assert_eq!(
+        unused[0].source_map_key,
+        Some(SourceMapKey::new("def.raw.unused").unwrap())
+    );
+    assert!(
+        unused[0].message.contains("'Rest'"),
+        "{}",
+        unused[0].message
+    );
+    assert_eq!(
+        unused[0].code.kind(),
+        krs_diagnostic::codes::CodeKind::Author
+    );
+}
+
 /// The native loader names a rule whose text it cannot parse only by its attributes, and two
 /// `raw_k!` texts of one file share their place; the error still names the text that failed.
 #[test]

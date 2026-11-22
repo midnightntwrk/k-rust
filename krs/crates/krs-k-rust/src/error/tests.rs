@@ -109,7 +109,7 @@ fn a_native_codes_kind_follows_who_wrote_the_sentence_it_names() {
                 .into_iter()
                 .collect(),
         });
-        super::attribute_diagnostics(&origins, std::slice::from_mut(&mut frontend));
+        frontend = attributed(&origins, frontend);
         assert_eq!(frontend.code.as_str(), code.as_str());
         assert_eq!(frontend.code.kind(), kind, "{code} at {sentence:?}");
         assert_eq!(frontend.source_map_key.is_some(), sentence.is_some());
@@ -128,7 +128,7 @@ fn a_native_codes_kind_follows_who_wrote_the_sentence_it_names() {
             InputAddress::new(InputSpace::Structured, "DIAG", 1),
         ],
     });
-    super::attribute_diagnostics(&origins, std::slice::from_mut(&mut merged));
+    merged = attributed(&origins, merged);
     assert_eq!(merged.code.kind(), CodeKind::Author);
     assert_eq!(merged.source_map_key, Some(origins[0].key.clone()));
 }
@@ -213,7 +213,7 @@ fn native_diagnostics_retain_authored_keys_and_generated_coordinates() {
         &mapping.module,
         u32::try_from(index).unwrap(),
     ));
-    super::attribute_diagnostics(adapted.origins(), std::slice::from_mut(&mut frontend));
+    frontend = attributed(adapted.origins(), frontend);
     assert_eq!(frontend.source_map_key, Some(mapping.key.clone()));
     let diagnostic = frontend.to_diagnostic();
     assert_eq!(diagnostic.severity, Severity::Warning);
@@ -235,7 +235,7 @@ fn native_diagnostics_retain_authored_keys_and_generated_coordinates() {
         &mapping.module,
         u32::try_from(index).unwrap(),
     ));
-    super::attribute_diagnostics(adapted.origins(), std::slice::from_mut(&mut placed));
+    placed = attributed(adapted.origins(), placed);
     assert_eq!(placed.location, None);
     let placed = placed.to_diagnostic();
     assert!(matches!(placed.primary.location, Location::Definition(key) if key == mapping.key));
@@ -246,7 +246,7 @@ fn native_diagnostics_retain_authored_keys_and_generated_coordinates() {
         &mapping.module,
         u32::try_from(index).unwrap(),
     );
-    super::attribute_diagnostics(adapted.origins(), std::slice::from_mut(&mut frontend));
+    frontend = attributed(adapted.origins(), frontend);
     assert!(frontend.source_map_key.is_none());
     let unlocated = frontend.to_diagnostic();
     assert!(matches!(unlocated.primary.location, Location::None));
@@ -331,4 +331,64 @@ fn preparation_and_reparse_errors_preserve_typed_details() {
         unreachable!()
     };
     assert_eq!(error, parse);
+}
+
+/// `diagnostic` as [`super::attribute_diagnostics`] leaves it, which must keep it.
+fn attributed(
+    origins: &[crate::OriginMapping],
+    diagnostic: super::FrontendDiagnostic,
+) -> super::FrontendDiagnostic {
+    let mut diagnostics = vec![diagnostic];
+    super::attribute_diagnostics(origins, &mut diagnostics);
+    diagnostics.pop().expect("the diagnostic is kept")
+}
+
+/// k-rust counts a variable's occurrences in the K it reads: on a lowered sentence that is KRS's
+/// lowering, which can write two authored uses as one, so the unused-variable warning about
+/// lowered sentences only is dropped; at a `raw_k!` sentence, the author's K, it stays the
+/// author's, and a warning that names no KRS sentence stays.
+#[test]
+fn an_unused_variable_is_reported_at_raw_text_only() {
+    use k_rust::diagnostic::{Diagnostic, DiagnosticCode, Severity};
+    use krs_diagnostic::codes::CodeKind;
+
+    use crate::{OriginMapping, SentenceProducer, test_fixtures::node};
+
+    let mapping = |index, producer| OriginMapping {
+        key: node("diag.sentence").key().clone(),
+        origin: node("diag.sentence"),
+        module: "DIAG".to_owned(),
+        place: NativeNodePlace::Sentence {
+            index,
+            role: SentenceNodeRole::Sentence,
+        },
+        producer,
+    };
+    let origins = [
+        mapping(0, SentenceProducer::Lowered),
+        mapping(1, SentenceProducer::Raw),
+    ];
+    let unused = |sentences: &[u32]| {
+        super::FrontendDiagnostic::from(&Diagnostic {
+            severity: Severity::Warning,
+            code: DiagnosticCode::UnusedVariable,
+            message: "Variable 'Tail' defined but not used.".to_owned(),
+            source: None,
+            location: None,
+            input_addresses: sentences
+                .iter()
+                .map(|index| InputAddress::new(InputSpace::Structured, "DIAG", *index))
+                .collect(),
+        })
+    };
+    let mut diagnostics = vec![unused(&[0]), unused(&[1]), unused(&[0, 1]), unused(&[])];
+    super::attribute_diagnostics(&origins, &mut diagnostics);
+    assert_eq!(diagnostics.len(), 3, "{diagnostics:?}");
+    assert!(
+        diagnostics[..2]
+            .iter()
+            .all(|diagnostic| diagnostic.source_map_key.is_some()
+                && diagnostic.code.kind() == CodeKind::Author)
+    );
+    assert!(diagnostics[2].source_map_key.is_none());
 }
