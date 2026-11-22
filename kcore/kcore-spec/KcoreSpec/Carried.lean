@@ -35,10 +35,10 @@ inductive CarriedForm where
   that applies it (`macroSymbol`), so Γ has no such symbol and no read sentence names it. A
   declaration adds a symbol to the signature and states nothing. -/
   | macroDecl
-  /-- The `functional` axiom `∃v. v = f(x₁, …, xₙ)` (its one attribute `functional`, the xᵢ element
-  variables other than v, v of f's result sort) of a symbol f that a carried macro declaration
-  declares, without sort parameters, with a result sort that has a value in the semantics
-  (`Semantics.valueSorts`). In every model of Γ that sort has an element (a value is a term of the
+  /-- The `functional` axiom `∃v. v = f(x₁, …, xₙ)` (its one attribute `functional` besides its
+  places, the xᵢ element variables other than v, v of f's result sort) of a symbol f that a carried
+  macro declaration declares, without sort parameters, with a result sort that has a value in the
+  semantics (`Semantics.valueSorts`). In every model of Γ that sort has an element (a value is a term of the
   constructors and injections, which Γ makes total), so interpreting f as the constant function onto
   one gives a model of the axiom: Γ with it states nothing more of Γ's own symbols. -/
   | macroFunctional
@@ -63,10 +63,17 @@ def lemmaAx (a : Kore.Axiom) : Bool :=
     | .rewrites .. => false
     | _ => true
 
-/-- The symbol f and v's sort of an axiom `∃v. v = f(x₁, …, xₙ)` whose one attribute is `functional`,
-f applied at no sort, each xᵢ an element variable other than v. -/
+/-- The attributes that say where a sentence was written (`Source`, `Location`), and nothing about
+what it states (`Parse.isPlaceAttr` is this test). -/
+def placeAttr (ap : Kore.AppPattern) : Bool :=
+  ap.head.ident.name == "org'Stop'kframework'Stop'attributes'Stop'Source" ||
+    ap.head.ident.name == "org'Stop'kframework'Stop'attributes'Stop'Location"
+
+/-- The symbol f and v's sort of an axiom `∃v. v = f(x₁, …, xₙ)` whose one attribute is `functional`
+besides its places (`placeAttr`: a place states nothing, so the axiom is this form wherever it was
+written), f applied at no sort, each xᵢ an element variable other than v. -/
 def functionalAx? (a : Kore.Axiom) : Option (String × Kore.KSort) :=
-  match a.attributes, a.pattern with
+  match a.attributes.filter (!placeAttr ·), a.pattern with
   | [⟨⟨⟨"functional"⟩⟩, [], []⟩], .exist _ v (.equals _ _ (.var (.evar w)) (.app f [] ps)) =>
     if decide (w = v) && ps.all (fun p => match p with
         | .var (.evar x) => !decide (x.var = v.var)

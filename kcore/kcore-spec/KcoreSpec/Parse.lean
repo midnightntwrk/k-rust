@@ -2883,9 +2883,7 @@ def pairExcl : List RawEqn → List Kore.Pattern → List (RawEqn × Option Kore
       | none => (e, some unexcluded) :: pairExcl es ds
 
 /-- The attributes that say where a sentence was written, and nothing about what it states. -/
-def isPlaceAttr (ap : Kore.AppPattern) : Bool :=
-  ap.head.ident.name == "org'Stop'kframework'Stop'attributes'Stop'Source" ||
-    ap.head.ident.name == "org'Stop'kframework'Stop'attributes'Stop'Location"
+def isPlaceAttr (ap : Kore.AppPattern) : Bool := placeAttr ap
 
 /-- An attribute list without its places (`isPlaceAttr`): what the reader matches when it tells a
 sentence by its whole attribute list (a generated axiom's key alone, `onlyAttr`, `scanEvent`), so
@@ -7034,9 +7032,6 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     if (scanEvent s).isSome then .unread .noSortPredicate
     else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
   else if isStreamRule a then .readAs .streamRule
-  -- the `functional` axiom of a macro symbol (`CarriedForm.macroFunctional`'s shape): of a symbol
-  -- that is part of the reading only through an application, as its declaration is
-  else if (functionalAx? a).any (N.macros.contains ·.1) then .unread .macroUnused
   else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
   -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
   -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
@@ -7044,6 +7039,9 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     match simpAttrFault? a with
     | some (r, _) => .refused r
     | none => .inert .simplification
+  -- the `functional` axiom of a macro symbol (`CarriedForm.macroFunctional`'s shape): of a symbol
+  -- that is part of the reading only through an application, as its declaration is
+  else if (functionalAx? a).any (N.macros.contains ·.1) then .unread .macroUnused
   -- an equation applying its function to a set variable on the left side (`lhsSetVar?`)
   else if (lhsSetVar? a).isSome then .refused .setVariable
   else if hasAttr a.attributes "symbol-overload" then
@@ -9028,14 +9026,47 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
            | _ => none
          pgmCell }
 
+/-- A sentence that is, up to its `Source` and `Location`, a sentence of the library's text in
+either of its forms (`libraryBare`), placed or not: `emit` writes it with its module
+(`Emit.libBlocks`). Wider than `isLibrarySentence`, which routes by `libraryPlaced`: the library's
+text also holds sentences without a place (MAP's definedness lemma among them), which `emit` writes
+all the same. -/
+def isLibraryText (s : Kore.Sentence) : Bool :=
+  let b := bare s
+  libraryBare.any fun (_, t) => decide (t = b)
+
+/-- The selector-inverse lemma `emit` writes beside a projection's selector-domain axiom
+(`Emit.projDomainAxs`, `Emit.fnEquations`), up to places: without its places `a` is the lemma
+`projDomainAxs arg X h` writes for the projection `project:X` its `\ceil` applies and the id
+`h.selector-inverse` it carries, and `doms` (the text's sentences, without their places) hold that
+projection's selector-domain axiom of id `h.selector-domain`, which the reader reads as the
+projection's clause (`projectionDomainAsClause`) and `emit` writes back with the lemma. -/
+def selectorInverseOf (arg : Bool) (doms : List Kore.Sentence) (a : Kore.Axiom) : Bool :=
+  let sfx := ".selector-inverse"
+  match a.pattern, attrStr? a.attributes "UNIQUE'Unds'ID" with
+  | .implies _ (.ceil _ _ (.app f [] [_])) _, some u =>
+    match dropPrefix? "Lblproject'Coln'" f.ident.name with
+    | some X =>
+      if nameEndsWith u sfx then
+        match projDomainAxs arg X (String.ofList (u.toList.take (u.length - sfx.length))) with
+        | [dom, inv] => decide (bare (.axiom a) = inv) && doms.any fun d => decide (d = dom)
+        | _ => false
+      else false
+    | none => false
+  | _, _ => false
+
 /-- The sentences of the user module that the definition carries as written
-(`Presentation.carried`, `CarriedForm`): its claims, its lemmas written in a user's file (`emit`
-writes the library's lemmas and the projections' selector-inverse lemmas, which no user's file
-holds, from its own data), its macro symbols' declarations, and the `functional` axioms of the
-macro symbols `macros` (`Scan.macros`). -/
-def carriedIn (macros : List String) : Kore.Sentence → Bool
+(`Presentation.carried`, `CarriedForm`), by their content and whatever their place: its claims,
+its lemmas that `emit` does not write from its own data (not the library's text, `isLibraryText`;
+not the `KERNEL` text every definition holds, `isKernelSentence`; not a projection's
+selector-inverse lemma beside its selector-domain axiom, `selectorInverseOf` at the text's form of
+the `simplification` attribute `arg` and the text's sentences without places `doms`), its macro
+symbols' declarations, and the `functional` axioms of the macro symbols `macros` (`Scan.macros`). -/
+def carriedIn (macros : List String) (arg : Bool) (doms : List Kore.Sentence) : Kore.Sentence → Bool
   | .claim _ => true
-  | .axiom a => (lemmaAx a && isUserSource a.attributes) || (functionalAx? a).any fun (f, _) => macros.contains f
+  | .axiom a =>
+    (lemmaAx a && !isLibraryText (.axiom a) && !isKernelSentence (.axiom a) && !selectorInverseOf arg doms a) ||
+      (functionalAx? a).any fun (f, _) => macros.contains f
   | s => (macroDecl? s).isSome
 
 /-- The presentation from the productions, the rules, the core and its cell parts. -/
@@ -9073,7 +9104,12 @@ def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules 
          libProjs := E.libProjs
          generatedFns := E.genFns.map (·.1.label)
          laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a
-         carried := m.sentences.filter (carriedIn S.macros) }
+         carried :=
+           -- the text's selector-domain axioms without their places (`selectorInverseOf`)
+           let doms := (m.sentences.filter fun t => match t with
+             | .axiom a => (projectionDomain? a).isSome
+             | _ => false).map bare
+           m.sentences.filter (carriedIn S.macros E.simpArg doms) }
 
 /-- The presentation (`presParts`), where each cell's initializer's equation is the one the
 presentation writes for the cell, or the initializer a function of `core` (`initValueFaults`). -/
