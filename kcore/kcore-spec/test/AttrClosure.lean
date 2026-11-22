@@ -185,7 +185,7 @@ end KCore.AttrClosure
 info: examples/ref-kimp/RefKimp/definition.kore: 1104 sentences: classify refuses 1025, parse refuses 79, krust's library 0, accepted 0
 examples/ref-kimp/claims/imp-sum-spec/spec.kore: 3 sentences: classify refuses 3, parse refuses 0, krust's library 0, accepted 0 (the text unedited is refused: preludeDiffers)
 f2-examples/mlempty.kompile.kore: 266 sentences: classify refuses 264, parse refuses 2, krust's library 0, accepted 0 (the text unedited is refused: unheldVariable)
-prelude/f1-none.kore: 162 sentences: classify refuses 111, parse refuses 0, krust's library 51, accepted 0 (the text unedited is refused: moduleSource)
+prelude/f1-none.kore: 162 sentences: classify refuses 111, parse refuses 0, krust's library 51, accepted 0 (the text unedited is refused: configuration)
 test/constructs/fixtures/hw-ex-unused-empty/hw-ex-unused-empty.kore: 324 sentences: classify refuses 320, parse refuses 4, krust's library 0, accepted 0
 f2-examples/c3-macro-rule-expanded.kompile.kore: 244 sentences: classify refuses 243, parse refuses 1, krust's library 0, accepted 0
 f2-examples/e3-ml-rule-rhs-and-var.kompile.kore: 245 sentences: classify refuses 244, parse refuses 1, krust's library 0, accepted 0
