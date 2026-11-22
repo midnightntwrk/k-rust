@@ -1,7 +1,11 @@
 #[path = "../../../testdata/k/support.rs"]
 mod support;
 
-use kink_patch::{SemanticInput, SemanticInputError, structure_sha256};
+use k_rust::definition::{AttributeKey, Attributes, Sentence};
+use k_rust::kast::Term;
+use kink_patch::{SemanticInput, SemanticInputError, sha256, structure_sha256};
+use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Re-pin R0a (finding E-07; k-rust 67b9f5c54 "write KRUST-PROVENANCE version 8"): the semantic
 /// input is KRUST-PROVENANCE version 8 at k-rust 501f18b9 (version 7 at 927b9ce6: an `anchors`
@@ -155,5 +159,140 @@ fn canonical_json_keys_are_sorted() {
     assert_eq!(
         serde_json::to_string(&serde_json::json!({"b":1,"a":2})).unwrap(),
         r#"{"a":2,"b":1}"#
+    );
+}
+
+/// The main module of fixture `name` of `testdata/k`: its last `module` line's name, as the
+/// catalogue sweep reads it.
+fn fixture_module(text: &str) -> String {
+    text.lines()
+        .filter_map(|line| line.trim().strip_prefix("module "))
+        .next_back()
+        .and_then(|rest| rest.split_whitespace().next())
+        .expect("a module")
+        .to_owned()
+}
+
+/// The structure digest of a definition without a context alias is the SHA-256 of its KAST v4
+/// definition JSON, as it was before aliases were digested: over every fixture of `testdata/k`
+/// but strictness.k, the one with an alias, so no recorded digest of an alias-free definition
+/// moves (`literal_digests` pins two of them).
+#[test]
+fn structure_digest_of_an_alias_free_definition_is_the_sha256_of_its_kast_json() {
+    let mut names: Vec<_> = std::fs::read_dir(support::DIR)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.ends_with(".k"))
+        .collect();
+    names.sort();
+    let mut with_alias = Vec::new();
+    for name in &names {
+        let path = std::path::Path::new(support::DIR).join(name);
+        let module = fixture_module(&std::fs::read_to_string(&path).unwrap());
+        let baseline = support::load_path(&path, &module);
+        let definition = baseline.definition();
+        let text = k_rust::definition::json::to_string(definition).unwrap();
+        let digest = structure_sha256(definition).unwrap();
+        if definition
+            .modules
+            .iter()
+            .flat_map(|module| &module.local_sentences)
+            .any(|sentence| matches!(**sentence, Sentence::ContextAlias { .. }))
+        {
+            with_alias.push(name.as_str());
+            assert_ne!(digest, sha256(text.as_bytes()), "{name}");
+        } else {
+            assert_eq!(digest, sha256(text.as_bytes()), "{name}");
+        }
+    }
+    assert!(names.len() > 1);
+    assert_eq!(with_alias, ["strictness.k"]);
+}
+
+/// KAST v4 writes a context alias as `badsentence`, so definitions that differ only in an
+/// alias's body, requires or attributes have equal definition JSON; their structure digests
+/// differ, and differ from that of the definition without the alias. An alias's attributes
+/// count as every other sentence's do, its location included.
+#[test]
+fn structure_digest_tells_apart_definitions_that_differ_in_a_context_alias() {
+    let baseline = support::load("strictness.k");
+    let original = baseline.definition();
+    let (module, index) = original
+        .modules
+        .iter()
+        .enumerate()
+        .find_map(|(m, module)| {
+            module
+                .local_sentences
+                .iter()
+                .position(|s| matches!(**s, Sentence::ContextAlias { .. }))
+                .map(|i| (m, i))
+        })
+        .expect("strictness.k has a context alias");
+    let Sentence::ContextAlias {
+        body,
+        requires,
+        attributes,
+    } = &*original.modules[module].local_sentences[index]
+    else {
+        unreachable!()
+    };
+    assert_ne!(body, requires);
+    assert!(attributes.location().is_some());
+    let with_alias = |edit: &dyn Fn(&mut Term, &mut Term, &mut Attributes)| {
+        let mut definition = original.clone();
+        let (mut body, mut requires, mut attributes) =
+            (body.clone(), requires.clone(), attributes.clone());
+        edit(&mut body, &mut requires, &mut attributes);
+        definition.modules[module].local_sentences[index] = Arc::new(Sentence::ContextAlias {
+            body,
+            requires,
+            attributes,
+        });
+        definition
+    };
+    let variants = [
+        ("as written", original.clone()),
+        (
+            "body",
+            with_alias(&|body, requires, _| *body = requires.clone()),
+        ),
+        (
+            "requires",
+            with_alias(&|body, requires, _| *requires = body.clone()),
+        ),
+        (
+            "attribute",
+            with_alias(&|_, _, attributes| {
+                attributes.insert("kink-test", serde_json::Value::String("x".into()));
+            }),
+        ),
+        (
+            "location",
+            with_alias(&|_, _, attributes| {
+                attributes.remove(AttributeKey::Location.as_str());
+            }),
+        ),
+    ];
+    let text = k_rust::definition::json::to_string(original).unwrap();
+    let mut digests = BTreeMap::new();
+    for (what, definition) in &variants {
+        assert_eq!(
+            k_rust::definition::json::to_string(definition).unwrap(),
+            text,
+            "{what}: KAST v4 does not write the alias"
+        );
+        let digest = structure_sha256(definition).unwrap();
+        if let Some(other) = digests.insert(digest, *what) {
+            panic!("{what} and {other} share a structure digest");
+        }
+    }
+    let mut removed = original.clone();
+    removed.modules[module].local_sentences.remove(index);
+    assert!(!digests.contains_key(&structure_sha256(&removed).unwrap()));
+    assert_eq!(
+        structure_sha256(support::load("strictness.k").definition()).unwrap(),
+        structure_sha256(original).unwrap(),
+        "the digest is a function of the definition"
     );
 }

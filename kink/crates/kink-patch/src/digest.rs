@@ -260,7 +260,6 @@ pub fn with_document_stack<T>(levels: usize, work: impl FnOnce() -> T) -> Result
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StructureError {
-    ContextAlias,
     Encode(String),
 }
 impl std::fmt::Display for StructureError {
@@ -270,19 +269,92 @@ impl std::fmt::Display for StructureError {
 }
 impl std::error::Error for StructureError {}
 
-/// Hashes metadata-free KAST bytes; refuses context aliases omitted by KAST v4.
+/// The domain of the structure digest of a definition that has a context alias
+/// ([`structure_sha256`]).
+pub const STRUCTURE_CONTEXT_ALIAS_DOMAIN: &str = "kink/structure-context-aliases/v1";
+
+/// The structure digest of `definition`: the SHA-256 of its KAST v4 definition JSON (k-rust's
+/// `definition::json::to_string`, every attribute but the input-address carrier) when no module
+/// has a context alias, so the digest of such a definition is that of the JSON bytes alone, as
+/// it always was.
+///
+/// KAST v4 has no context-alias sentence: k-rust writes one as `badsentence`, which holds none of
+/// its body, requires or attributes, so two definitions that differ only in an alias have equal
+/// JSON. A definition that has one is therefore digested as
+/// [`payload_digest`]`(`[`STRUCTURE_CONTEXT_ALIAS_DOMAIN`]`, framed)`, where `framed` is the
+/// definition JSON's length and bytes, the number of aliases, and then, for each alias in module
+/// and sentence order, its module's index, its index among the module's local sentences and its
+/// own KAST JSON's length and bytes (every number a big-endian `u64`). An alias's JSON is a
+/// one-sentence definition envelope (empty main module, one unnamed module, no attributes)
+/// holding a `KContext` with the alias's body, requires and attributes: the KAST v4 encoding of
+/// those three fields, attributes encoded as for every other sentence of the definition JSON
+/// (positions included, as theirs are); that it is an alias is said by the domain and the
+/// framing.
+///
+/// Distinct definitions get distinct preimages, so equal digests need a SHA-256 collision: the
+/// definition JSON fixes everything but each alias's three fields (an alias is the only sentence
+/// it writes as `badsentence`), the framing reads back unambiguously, and it adds those fields at
+/// their positions. An alias-free preimage is a JSON text, whose first byte is `{`; every other
+/// preimage starts with the domain's `k`, so no definition of one kind shares a preimage with one
+/// of the other.
+///
+/// # Errors
+/// [`StructureError::Encode`] when k-rust cannot write the definition or an alias as KAST JSON.
 pub fn structure_sha256(
     definition: &k_rust::definition::Definition,
 ) -> Result<Sha256Digest, StructureError> {
-    if definition
-        .modules
-        .iter()
-        .flat_map(|m| &m.local_sentences)
-        .any(|s| matches!(**s, k_rust::definition::Sentence::ContextAlias { .. }))
-    {
-        return Err(StructureError::ContextAlias);
+    use k_rust::definition::{Attributes, Definition, FlatModule, Sentence};
+    let encode = |definition: &Definition| {
+        k_rust::definition::json::to_string(definition)
+            .map_err(|e| StructureError::Encode(e.to_string()))
+    };
+    let text = encode(definition)?;
+    let mut aliases = Vec::new();
+    for (module_index, module) in definition.modules.iter().enumerate() {
+        for (sentence_index, sentence) in module.local_sentences.iter().enumerate() {
+            if let Sentence::ContextAlias {
+                body,
+                requires,
+                attributes,
+            } = &**sentence
+            {
+                let envelope = Definition {
+                    main_module: String::new(),
+                    modules: vec![FlatModule {
+                        name: String::new(),
+                        imports: Vec::new(),
+                        local_sentences: vec![std::sync::Arc::new(Sentence::Context {
+                            body: body.clone(),
+                            requires: requires.clone(),
+                            attributes: attributes.clone(),
+                        })],
+                        attributes: Attributes::default(),
+                    }],
+                    attributes: Attributes::default(),
+                };
+                aliases.push((module_index, sentence_index, encode(&envelope)?));
+            }
+        }
     }
-    let text = k_rust::definition::json::to_string(definition)
-        .map_err(|e| StructureError::Encode(e.to_string()))?;
-    Ok(sha256(text.as_bytes()))
+    if aliases.is_empty() {
+        return Ok(sha256(text.as_bytes()));
+    }
+    let number = |value: usize| {
+        u64::try_from(value)
+            .expect("a length fits u64")
+            .to_be_bytes()
+    };
+    let mut framed = Vec::with_capacity(
+        text.len() + 16 + aliases.iter().map(|(_, _, a)| a.len() + 24).sum::<usize>(),
+    );
+    framed.extend_from_slice(&number(text.len()));
+    framed.extend_from_slice(text.as_bytes());
+    framed.extend_from_slice(&number(aliases.len()));
+    for (module_index, sentence_index, alias) in &aliases {
+        framed.extend_from_slice(&number(*module_index));
+        framed.extend_from_slice(&number(*sentence_index));
+        framed.extend_from_slice(&number(alias.len()));
+        framed.extend_from_slice(alias.as_bytes());
+    }
+    Ok(payload_digest(STRUCTURE_CONTEXT_ALIAS_DOMAIN, &framed))
 }

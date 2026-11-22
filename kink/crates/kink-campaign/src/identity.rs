@@ -329,7 +329,7 @@ pub struct Outside {
 
 /// Every versioned constant outside [`KINK_IDENTITY`]. Each reason names the path that checks
 /// the constant, or says why nothing has to.
-pub const OUTSIDE_IDENTITY: [Outside; 54] = [
+pub const OUTSIDE_IDENTITY: [Outside; 55] = [
     Outside {
         krate: "kink-patch",
         constant: "TEST_MANIFEST_DOMAIN",
@@ -347,6 +347,15 @@ pub const OUTSIDE_IDENTITY: [Outside; 54] = [
                  verify_binding), replay regenerates the manifest and requires equal text, and \
                  kink-corpus summary and `definition` resume honour only an index entry whose \
                  `kink_build` is this build",
+    },
+    Outside {
+        krate: "kink-patch",
+        constant: "STRUCTURE_CONTEXT_ALIAS_DOMAIN",
+        reason: "the domain of the structure digest of a definition with a context alias \
+                 (structure_sha256): replay recomputes each mutant's and requires the recorded one \
+                 (replay.rs MutantDigest) and regenerates the manifest and requires equal text; \
+                 mutant identity (runner.rs mutant_identity) only compares two such digests of \
+                 one build, and every value of the domain groups the same definitions together",
     },
     Outside {
         krate: "kink-patch",
