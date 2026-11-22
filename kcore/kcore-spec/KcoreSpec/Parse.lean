@@ -1083,7 +1083,7 @@ structure Names where
   /-- the macro symbols, whose applications are refused by name (`macroSymbol`) -/
   macros : List String := []
   /-- the names the registry has that are the definition's own symbols: the library sorts'
-  projections read as functions -/
+  projections and `#unboxKConfigValue`, where read as functions -/
   own : List String := []
   /-- the definition's own functions, not its parameter symbols, with their result sorts' names
   (`keyCut`) -/
@@ -1307,16 +1307,21 @@ def instNameOf (f n : String) : Bool :=
   | some (h, _) => h == f
   | none => false
 
+/-- `#unboxKConfigValue`'s name. -/
+def unboxName : String := "Lbl'Hash'unboxKConfigValue"
+
 /-- The functions kompile generates and a user axiom may apply: K's `append`, the projections
-`project:X`, a collection cell's initializer `initXCell`. `envOf` numbers those its axioms apply. A
+`project:X`, a collection cell's initializer `initXCell`, krust's `#unboxKConfigValue`. `envOf`
+numbers those its axioms apply. A
 projection the text gives an equation, a library sort's or a user sort's, is a function with the
 text's equations as its clauses (`Presentation.libProjs`); an initializer outside the top cell
 tree with an equation is a function with it (`Env.genSyms`); so are `append`, with the prelude's
-equations (`appendEqns`), and an initializer of the top cell tree, with the text's equation
+equations (`appendEqns`), an initializer of the top cell tree, with the text's equation, and
+`#unboxKConfigValue`, with the text's equation `#unboxKConfigValue(#KConfigValue(K)) = K`
 (`Env.genFns`). A projection the text gives no equation is a parameter symbol without
 interpretation, of which the text states nothing. -/
 def isGenFn (n : String) : Bool :=
-  n == "append" || (dropPrefix? "Lblproject'Coln'" n).isSome ||
+  n == "append" || n == unboxName || (dropPrefix? "Lblproject'Coln'" n).isSome ||
     ((dropPrefix? "Lblinit" n).isSome && (n.toList.reverse.take 4 == "lleC".toList))
 
 def varIndex (vs : List Var) (x : Kore.EVar) : Rd (Nat × List Var) := do
@@ -7375,9 +7380,10 @@ structure Env where
   /-- the overloading symbols (`Semantics.ovls`), in that order -/
   ovls : List OvlSig
   /-- the generated functions a read sentence applies whose equations the text states outside the
-  user module's productions, with their presentations: K's `append` (`appendEqns`, the prelude's)
-  and the top cell tree's initializers (whose declarations and equations `emit` writes with the
-  cells, `Presentation.generatedFns`), after the functions of the productions -/
+  user module's productions, with their presentations: K's `append` (`appendEqns`, the prelude's),
+  `#unboxKConfigValue` (the kernel text's) and the top cell tree's initializers (whose declarations
+  and equations `emit` writes with the cells, `Presentation.generatedFns`), after the functions of
+  the productions -/
   genFns : List (Fn × FnPres)
   /-- the definition's sorts hooked to a library carrier, with the carrier (`scanCarrier`) -/
   carriers : List (Srt × Srt) := []
@@ -7543,8 +7549,13 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     match extraHeads e.rhs with
     | [] => none
     | hs => some hs
+  -- `#unboxKConfigValue`, where a sentence or such an initializer applies it and the text states an
+  -- equation of it: a function with the text's equation, numbered as the definition's own
+  -- (`Names.own`); the kernel text holds its declaration and equation (`Builtins.kernelText`)
+  let unboxFn := (heads.flatten).contains unboxName && S.eqs.any fun e => e.fn == unboxName && !e.dom
   -- `append`, where a sentence applies it: a function with the prelude's equations
-  let genFnNames := (if (heads.flatten).contains "append" then ["append"] else []) ++ treeFns
+  let genFnNames := (if (heads.flatten).contains "append" then ["append"] else []) ++
+    (if unboxFn then [unboxName] else []) ++ treeFns
   -- a sort's projection `project:X` that a user sentence or such an initializer applies: a function
   -- with the text's equation `project:X(kseq(inj{X,KItem}(V), dotk)) = V` (without an equation, a
   -- parameter: `genDecls`); a library sort's is numbered as the definition's own (`Names.own`)
@@ -7637,7 +7648,8 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
       else if fnDecls.contains f then pure ()
       else Rd.within (.attrs e.attrs) (fail .overloadAxiom f)
     | none => pure ()
-  let N₀ : Names := { sorts := ownSortNames, macros := S.macros, own := libProjNames, carriers := S.carriers
+  let N₀ : Names := { sorts := ownSortNames, macros := S.macros, carriers := S.carriers
+                      own := libProjNames ++ (if unboxFn then [unboxName] else [])
                       cellPairs := cellCollPairs m.sentences
                       boolLits := boolLitsOf S ovlDeclNames
                       syms := ownSortNames.map KoreAML.isLabel ++ RCell.symsList rconfig ++ ctorNames ++ fnNames ++
