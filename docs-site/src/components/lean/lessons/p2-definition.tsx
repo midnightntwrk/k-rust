@@ -100,11 +100,69 @@ export const definition2: Lesson = {
         },
         {
           text: { o: predS },
-          say: 'An equation becomes an ==axiom==: a formula of matching logic, the logic of lesson 1.',
-          hl: { k: [lineOf(k, 'pred_s:')], o: span(predS, '\\in{SortNat{}, R}', 'VarN:SortNat{}, \\top') },
+          say: 'An equation becomes an ==axiom==: a formula of matching logic, the logic of lesson 1. This one says: if the argument of `pred` matches `s(N)`, then `pred` of it equals `N`. The next steps take it apart.',
+          hl: { k: [lineOf(k, 'pred_s:')], o: span(predS, '\\implies{R}(', '\\and{SortNat{}}(VarN') },
           notes: [
-            note('o', lineOf(predS, '\\in{SortNat{}, R}'), 'if the argument `X0` matches `s(N)`', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'),
-            note('o', lineOf(predS, '\\equals{SortNat{}, R}('), 'then `pred(X0)` equals `N`', '\\equals{SortNat{}, R}('),
+            note('o', lineOf(predS, '\\implies{R}('), 'if the first part holds, then the second does', '\\implies'),
+            note('o', lineOf(predS, '\\and{R}('), 'the first part: the condition', '\\and{R}('),
+            note('o', lineOf(predS, '\\equals{SortNat{}, R}('), 'the second part: the conclusion', '\\equals{SortNat{}, R}('),
+          ],
+        },
+        {
+          text: { o: predS },
+          say: 'It has two variables. KORE writes a variable as its name, a colon and its sort. An axiom holds for every value of its variables.',
+          hl: { k: [lineOf(k, 'pred_s:')], o: [lineOf(predS, '\\in{SortNat{}, R}'), lineOf(predS, 'Lblpred{}(X0')] },
+          notes: [
+            note('o', lineOf(predS, '\\in{SortNat{}, R}'), 'the equation’s `n`: KRS puts `Var` before its name', 'VarN:SortNat{}'),
+            note('o', lineOf(predS, 'Lblpred{}(X0'), 'the argument of `pred`: KRS names the arguments `X0`, `X1`, …', 'X0:SortNat{}'),
+          ],
+        },
+        {
+          text: { o: predS },
+          say: 'In matching logic a formula is a ==pattern==, and a pattern stands for a set of values. For a given `N`, `s(N)` stands for one value: the successor of `N`.',
+          hl: { k: [lineOf(k, 'pred_s:')], o: [lineOf(predS, '\\in{SortNat{}, R}')] },
+          notes: [
+            note('o', lineOf(predS, '\\in{SortNat{}, R}'), '`s(N)`', 'LblnatSyntaxS{}(VarN:SortNat{})'),
+            note('o', lineOf(predS, '\\in{SortNat{}, R}'), '`X0` is in the set `s(N)` stands for: the argument matches `s(N)`', '\\in'),
+          ],
+        },
+        {
+          text: { o: predS },
+          say: '`\\equals` says its two sides stand for the same values.',
+          hl: { k: [lineOf(k, 'pred_s:')], o: span(predS, '\\equals{SortNat{}, R}(', '\\and{SortNat{}}(VarN') },
+          notes: [
+            note('o', lineOf(predS, 'Lblpred{}(X0'), '`pred(X0)`, the left side of the equation', 'Lblpred{}(X0:SortNat{})'),
+            note('o', lineOf(predS, '\\and{SortNat{}}(VarN'), '`n`, its right side', 'VarN:SortNat{}'),
+          ],
+        },
+        {
+          text: { o: predS },
+          say: 'The three `\\top`s are empty places. `\\top` stands for every value, so as a condition it is always true. `\\and` keeps the values in both of its parts, so an `\\and` with `\\top` keeps the other part as it is.',
+          hl: { k: [lineOf(k, 'pred_s:')], o: [lineOf(predS, '\\top{R}(),'), lineOf(predS, '\\in{SortNat{}, R}'), lineOf(predS, '\\and{SortNat{}}(VarN')] },
+          notes: [
+            note('o', lineOf(predS, '\\top{R}(),'), 'where a `requires` condition goes: this equation has none', '\\top{R}()'),
+            note('o', lineOf(predS, '\\in{SortNat{}, R}'), 'the end of the list of argument matches, one per argument', '\\top{R}()'),
+            note('o', lineOf(predS, '\\and{SortNat{}}(VarN'), 'where an `ensures` condition goes: none here either', '\\top{SortNat{}}()'),
+          ],
+        },
+        {
+          text: { o: predS },
+          say: 'A condition is true or false. In matching logic, true is every value and false is no value, of whichever sort the formula is used at. `R` names that sort, and `axiom{R}` says the axiom holds for every sort `R`.',
+          hl: { k: [lineOf(k, 'pred_s:')], o: [lineOf(predS, 'axiom{R}'), lineOf(predS, '\\equals{SortNat{}, R}('), lineOf(predS, 'Lblpred{}(X0')] },
+          notes: [
+            note('o', lineOf(predS, 'axiom{R}'), 'for every sort `R`', 'axiom{R}'),
+            note('o', lineOf(predS, '\\equals{SortNat{}, R}('), 'the sort of its two sides, `Nat`, then the sort of its answer, `R`', '{SortNat{}, R}'),
+            note('o', lineOf(predS, 'Lblpred{}(X0'), '`pred` has no sort like `R` to fill in, so its list is empty: `{}`', 'Lblpred{}'),
+          ],
+        },
+        {
+          text: { o: predS },
+          say: 'These attributes only name it: they do not change what it says.',
+          hl: { k: [lineOf(k, 'pred_s:')], o: span(predS, "UNIQUE'Unds'ID", 'Source(') },
+          notes: [
+            note('o', lineOf(predS, "UNIQUE'Unds'ID"), 'a fingerprint of the axiom’s content, for tools to refer to it', "UNIQUE'Unds'ID"),
+            note('o', lineOf(predS, 'label{}('), 'its label: the equation’s name `pred_s`, after `peano`', 'label{}("peano--pred_s")'),
+            note('o', lineOf(predS, 'Source('), 'the file it was written in, as for the sort', 'Source(lean-course-peano/src/lib.rs)'),
           ],
         },
         {
