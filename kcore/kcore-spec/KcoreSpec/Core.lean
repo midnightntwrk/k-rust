@@ -251,9 +251,10 @@ structure Semantics where
   /-- the definition's sorts below KItem besides the library's: its own (numbered from
   `nRegSorts`) and the registry's generated configuration sorts it has (`genSorts`) -/
   userSorts : List Srt
-  /-- the definition's constructors besides the fixed text's and the library's: its own and the
-  registry's generated configuration constructors it has (`genSyms`), each with its argument and
-  result sorts -/
+  /-- the definition's constructors besides the fixed text's and the library's, each with its
+  argument and result sorts: the reader lists its own and the registry's generated configuration
+  constructors it has (`genSyms`); `coreOK` does not ask that one numbered as a registry symbol
+  is one of these -/
   ctors : List CtorSig
   fns : List Fn
   /-- the declared subsorts besides the library's -/

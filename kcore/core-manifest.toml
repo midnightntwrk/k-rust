@@ -34,7 +34,7 @@
 # commit: T_DONE (DONE-0 section 0), the commit of main that holds the R2 freeze, every post-R2 closing
 # check, the final reader (the attribute closure, bf10ec702), the fixes of the C2 to C14 reviews (waves
 # A to E), the prose fixes of the completion gate (findings/GATE-DONE.md F2, F10, F12) and the synced
-# DONE-0. cone_size was computed at a9534f9ab, the last entry of frozen_at (the R2 freeze's tree, T_R2,
+# DONE-0. At T_DONE the cone was the one computed at a9534f9ab (the R2 freeze's tree, T_R2,
 # findings/GATE-R2.md "Verdict (2026-11-21)": PASS with stated limits). .lean files under kcore/ differ
 # between the two, none a cone declaration's text: test/cone.py at 7dfa88ce3, whose .lean files are
 # T_DONE's, against core-cone.txt (texts read at a9534f9ab) gives "same declarations, line count, texts
@@ -281,10 +281,10 @@ note = "okAll (which also checks that declarations are over declared sorts) and 
 # Checked by the kernel against the core; never taught as something to review.
 items = [
   "every proof",
-  "the reader (Parse) and each text's tie to its KORE text, a proof per text: the reader is trusted only when a definition is read without the tie. What a tie states is in the cone or named: the theory and the translation of a text and the definitions the tie's statements are written with are roots (test/roots.toml, C14), but for those [tree].left_out names with their reason: the lists Definition.laws and Definition.totalParams, which each tie writes out, and the check of the total flags (AttrsAgree.totals) and the conditions on H (Semantics.silentTotal, Semantics.libAdmitted), restated by body in test/Pins.lean",
+  "the reader (Parse) and each text's tie to its KORE text, a proof per text: the reader is trusted only when a definition is read without the tie. What a tie states is in the cone or named: the theory and the translation of a text and the definitions the tie's statements are written with are roots (test/roots.toml, C14), the check of the total flags (AttrsAgree.totals) among them, but for those [tree].left_out names with their reason: the lists Definition.laws and Definition.totalParams, which each tie writes out, and the conditions on H (Semantics.silentTotal, Semantics.libAdmitted), restated by body in test/Pins.lean",
   "the generator and every generated package",
   "the test system: test/integration.sh per merged batch (pins of the statements, axioms of every declaration, cone diff, witnesses, corpus, round trip, agreement with reference backends on cases) and test/release.sh (the integration run, then the committed example packages built as they stand with their user's modules, the pins of C10's statements on kore.k's package, the axioms of the examples' statements and the tripwire; no step builds a KEVM or mir package)",
-  "the deciders and the executable evaluators (the one for collection patterns is proved to list exactly Step's successors under CExec.execReady and FnDet: KCore.CExec.step_iff). Of them the cone holds CExec.execReady, a decided hypothesis of the rows' statements, by its value, and successorsN and outOfFuel by their types ([tree].left_out)",
+  "the deciders and the executable evaluators (the one for collection patterns is proved to list exactly Step's successors under CExec.execReady and FnDet: KCore.CExec.step_iff). Of them the cone holds CExec.execReady, a decided hypothesis of the rows' statements, and KK.encodable, where the encoder encDef of kore.k's statements answers (KK.encDef_isSome), by their values, and successorsN and outOfFuel by their types ([tree].left_out)",
   "theorem kinds (invariants, determinism, noninterference), certificates, the symbolic layer: taught later as uses of the core, each when its interface is stable. All-path reachability over Step (Reachability.AllPath) is in the cone, as the imp consumer's statement is written with it",
 ]
 
