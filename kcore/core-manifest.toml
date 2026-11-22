@@ -34,8 +34,9 @@
 # commit: T_DONE (DONE-0 section 0), the commit of main that holds the R2 freeze, every post-R2 closing
 # check, the final reader (the attribute closure, bf10ec702), the fixes of the C2 to C14 reviews (waves
 # A to E), the prose fixes of the completion gate (findings/GATE-DONE.md F2, F10, F12) and the synced
-# DONE-0. cone_size was computed at a9534f9ab, the last entry of frozen_at (the R2 freeze's tree, T_R2,
-# findings/GATE-R2.md "Verdict (2026-11-21)": PASS with stated limits). .lean files under kcore/ differ
+# DONE-0. cone_size was computed at a9534f9ab, the first entry of frozen_at (the R2 freeze's tree, T_R2,
+# findings/GATE-R2.md "Verdict (2026-11-21)": PASS with stated limits), and is the same at its last,
+# ae80eca49 (lane q-cells, CELLS: one declaration's text, the note of KCore.Presentation.generatedFns). .lean files under kcore/ differ
 # between the two, none a cone declaration's text: test/cone.py at 7dfa88ce3, whose .lean files are
 # T_DONE's, against core-cone.txt (texts read at a9534f9ab) gives "same declarations, line count, texts
 # and roots" (82 roots, 1169 declarations, 7142 lines; job 20261122-030910-q-prename). The run of record,
@@ -51,7 +52,7 @@ commit = "1e139fbf5"
 # `# computed at git REV` line, which kcore-spec/test/cone-row.sh (integration's cone row) checks
 # before comparing the cone by the text of its declarations, read at that tree. Empty while the cone
 # is not frozen: core-cone.txt is then a baseline, rewritten by kcore-spec/test/cone-freeze.sh.
-frozen_at = ["a9534f9ab"]
+frozen_at = ["a9534f9ab", "ae80eca49"]
 path = "kcore-spec"
 roots = [
   "KCore.SoundC",

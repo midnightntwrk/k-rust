@@ -438,7 +438,7 @@ differs f2-examples/pgmt.kompile.kore
 differs f2-examples/pgmtk.kompile.kore
 exact f2-examples/ph.kore
 exact f2-examples/prio.kore
-differs f2-examples/projapp.kore
+exact f2-examples/projapp.kore
 differs f2-examples/projuser.kompile.kore
 differs f2-examples/rdr-cell-star-sibling.kompile.kore
 differs f2-examples/rdr-cellcoll-own.kompile.kore

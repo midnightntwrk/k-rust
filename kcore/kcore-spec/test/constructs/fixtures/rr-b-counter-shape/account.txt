@@ -12,6 +12,6 @@ user module BASE: 225 sentences
 stage refusals (of sentences classified read): 1
   1 counterShape
       sentence 194 (LblgetGeneratedCounterCell): counterShape
-        [generated] (no label) at :0: axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortGeneratedTopCell{}, R}(X0:SortGeneratedTopCell{}, Lbl'-LT-'generatedTop'-GT-'{}(Var'Unds'DotVar0:SortKCell{}, VarCell:SortGeneratedCounterCell{})), \top{R}())), \equals{SortGeneratedCounterCell{}, R}(LblgetGeneratedCounterCell{}(X0:SortGeneratedTopCell{}), \and{SortGeneratedCounterCell{}}(Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")) …
+        [generated] (no label) at no source location: axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortGeneratedTopCell{}, R}(X0:SortGeneratedTopCell{}, Lbl'-LT-'generatedTop'-GT-'{}(Var'Unds'DotVar0:SortKCell{}, VarCell:SortGeneratedCounterCell{})), \top{R}())), \equals{SortGeneratedCounterCell{}, R}(LblgetGeneratedCounterCell{}(X0:SortGeneratedTopCell{}), \and{SortGeneratedCounterCell{}}(Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")) …
 finish: sentence 194 (LblgetGeneratedCounterCell): counterShape
 (exit 0)

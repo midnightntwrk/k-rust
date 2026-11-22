@@ -15,6 +15,7 @@ user module E6-USER-KVAR-HOOK: 398 sentences
 stage refusals (of sentences classified read): 1
   1 unknownSort
       sentence 98 (Lblgo): unknownSort (Name)
+        the sort Name is declared by sentence 29, which the reader refuses (userHookedSort): the reading has no such sort
         [user] (no label) at e6-user-kvar-hook.k:8: symbol Lblgo{}(SortName{}) : SortKItem{} [constructor{}(), functional{}(), injective{}(), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(8,20,8,41)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(FIXTURE/e6-user-kvar-hook.k)"), symbol'Kywd'{}("go")]
 finish: sentence 98 (Lblgo): unknownSort (Name)
 (exit 0)

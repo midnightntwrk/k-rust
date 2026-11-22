@@ -24,6 +24,17 @@
     non-injected value of T's weighs one more under its injection, so neither bound lifts.
   A map or a set still counts one: a frame variable of a map pattern can denote the whole map.
 
+  A self call in the right-hand side of a clause whose `ensures` is the literal `false`
+  (`Clause.ensFalse`) is not counted (`selfCallsL`): no result of the function rests on that
+  right-hand side. Of `Eval`'s rules, `clause` and `clauseEx` have a premise on it, and both ask
+  that the `ensures` evaluates to `true`, which the literal `false` does not (`ensFalse_not_true`).
+  A clause without existential variables, the only kind the deciders here read (`EvalCtxN.plain`),
+  then decides by `Eval.ensFails`, which has no premise on the right-hand side: where the clause
+  decides the function has the result `none` (`eval_resultRHD`). (One with existential variables
+  decides by `Eval.exNone`, each instance failing by its `ensures`, `InstFails.ens`; nothing here
+  reads such a clause.) The reader writes such a clause for a projection's selector-domain axiom,
+  `project:X(K) = project:X(K) ensures false` (`Parse.ReadingNote.projectionDomainAsClause`).
+
   `decObligationsL` names the functions with a self call no argument position shows decreasing;
   `terminates_of_rankL` (CallGroups.lean) gives every function's termination from the rank and these.
 -/
@@ -165,10 +176,27 @@ mutual
     termination_by structural ts => ts
 end
 
-/-- Self calls decrease at `dec` in weight: the argument there is strictly lighter than the
-clause's pattern there (`argLt`). -/
+/-- The clause's `ensures` is the literal `false`. Where such a clause without existential
+variables decides, the function has no value (`Eval.ensFails`, whose premises do not hold the
+right-hand side: `eval_resultRHD`). -/
+def _root_.KCore.Clause.ensFalse (cl : Clause) : Bool :=
+  match cl.ens with
+  | some (.dv _ (.bool false)) => true
+  | _ => false
+
+/-- The self calls of `f` that evaluating `f` can reach, each with the patterns of the clause it is
+in: those in the `requires` and the `ensures`, and those in the right-hand side of a clause whose
+`ensures` is not the literal `false` (`Clause.ensFalse`). `selfCalls` (DefinitionWf.lean) without
+the right-hand sides no rule of `Eval` evaluates. -/
+def _root_.KCore.selfCallsL (f : Fn) : List (List Term × List Term) :=
+  f.clauses.flatMap fun cl =>
+    ((if cl.ensFalse then [] else callsOf f.label cl.rhs) ++ (cl.req.map (callsOf f.label)).getD [] ++
+      (cl.ens.map (callsOf f.label)).getD []).map (cl.pats, ·)
+
+/-- Self calls (`selfCallsL`) decrease at `dec` in weight: the argument there is strictly lighter
+than the clause's pattern there (`argLt`). -/
 def decreasingOKL (f : Fn) (dec : Option Nat) : Bool :=
-  let calls := selfCalls f
+  let calls := selfCallsL f
   calls.isEmpty || match dec with
     | none => false
     | some i => calls.all fun (pats, args) => match args[i]?, pats[i]? with
@@ -621,22 +649,130 @@ mutual
     | _ :: _, [], _, _, _, ha, _, _ => by simp [Semantics.argLtList] at ha
 end
 
-/-- A self call in a clause of a function whose self calls decrease in weight at `dec`: its
-argument there is strictly lighter than the clause's pattern there. -/
+/-! ## A clause whose `ensures` is `false` -/
+
+/-- The literal `false` does not evaluate to `true`: the `ensures` of a clause with
+`Clause.ensFalse` satisfies neither `Eval.clause`'s nor `Eval.clauseEx`'s premise on it. -/
+theorem ensFalse_not_true {σ : Subst} {cl : Clause} (h : cl.ensFalse = true) {t : Term}
+    (ht : cl.ens = some t) : ¬ EvalTerm c σ t (some (bool true)) := by
+  intro he
+  unfold Clause.ensFalse at h
+  rw [ht] at h
+  split at h
+  · rename_i s heq
+    cases heq
+    generalize hq : Term.dv s (.bool false) = q at he
+    generalize hr : some (bool true) = r at he
+    cases he with
+    | dv => cases hq; cases hr
+    | _ => cases hq
+  · cases h
+
+/-- **The premise on the `ensures` that `Eval.clause`, `Eval.clauseEx` and `InstIs.gives` share
+(the three places of `Eval` that give a clause's right-hand side as a value) is false of a clause
+whose `ensures` is the literal `false`**: none of them applies to such a clause, at any σ. -/
+theorem eval_not_through_ensFalse {cl : Clause} {σ : Subst} (h : cl.ensFalse = true) :
+    ¬ (∀ t, cl.ens = some t → EvalTerm c σ t (some (bool true))) := by
+  intro hens
+  unfold Clause.ensFalse at h
+  cases he : cl.ens with
+  | none => rw [he] at h; cases h
+  | some t => exact ensFalse_not_true (c := c) (by unfold Clause.ensFalse; exact h) he (hens t he)
+
+/-- `eval_resultRH` (Terminates.lean) where the right-hand side of a clause whose `ensures` is the
+literal `false` (`Clause.ensFalse`) need have no result: such a clause, where it decides, gives
+`none` by `Eval.ensFails`, whose premises do not hold the right-hand side. -/
+theorem eval_resultRHD {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {vs : List GroundTerm}
+    (hx : ∀ cl ∈ fn.clauses, cl.exs = [] ∧ cl.post = .top)
+    (hbd : ∀ cl ∈ fn.clauses, c.HeldAt cl.vars cl.leftVars)
+    (hreq : ∀ cl ∈ fn.clauses, ∀ σ, c.WellSorted cl.vars σ → PatVals c σ cl.pats vs →
+      (∀ t, cl.req = some t → ∃ r, EvalTerm c σ t r) ∧ ∃ b, Holds c cl.vars.length σ cl.pre b)
+    (hrhs : ∀ cl ∈ fn.clauses, cl.ensFalse = false → ∀ σ, cl.AppliesAt c σ vs → ∃ r, EvalTerm c σ cl.rhs r)
+    (hens : ∀ cl ∈ fn.clauses, ∀ σ, cl.AppliesAt c σ vs → ∀ t, cl.ens = some t → ∃ r, EvalTerm c σ t r) :
+    ∃ r, Eval c f vs r := by
+  have hfail : ∀ cl ∈ fn.clauses, (¬ ∃ σ, cl.AppliesAt c σ vs) → Fails c vs cl := fun cl hcl hna =>
+    Clause.fails_of_not_appliesRH (hbd cl hcl) (hreq cl hcl) hna
+  have key : ∀ n p, p < n → (∃ cl ∈ fn.clauses, cl.prio = p ∧ ∃ σ, cl.AppliesAt c σ vs) →
+      ∃ r, Eval c f vs r := by
+    intro n
+    induction n with
+    | zero => intro p hp; omega
+    | succ n ih =>
+      intro p hp ⟨cl, hcl, hpr, σ, hσu, hm, hq, hp'⟩
+      have hσ : c.WellSorted cl.vars σ := (wellSortedAt_univ (hx cl hcl).1).mp hσu
+      by_cases hlow : ∃ cl' ∈ fn.clauses, cl'.prio < p ∧ ∃ σ', cl'.AppliesAt c σ' vs
+      · obtain ⟨cl', hcl', hlt, ha⟩ := hlow
+        exact ih cl'.prio (by omega) ⟨cl', hcl', rfl, ha⟩
+      · have hlowF : ∀ cl' ∈ fn.clauses, cl'.prio < cl.prio → Fails c vs cl' := fun cl' hcl' hlt =>
+          hfail cl' hcl' fun ha => hlow ⟨cl', hcl', by omega, ha⟩
+        cases he : cl.ens with
+        | none =>
+          obtain ⟨r, hr⟩ := hrhs cl hcl (by simp [Clause.ensFalse, he]) σ ⟨hσu, hm, hq, hp'⟩
+          exact ⟨r, Eval.clause hfn hcl hσ hm hq hp' (fun cl' h _ hlt => hlowF cl' h hlt) (hx cl hcl).1 hr
+            (fun t ht => by rw [he] at ht; cases ht) (Clause.holds_postTop (hx cl hcl).2 σ)⟩
+        | some t =>
+          obtain ⟨w, hw⟩ := hens cl hcl σ ⟨hσu, hm, hq, hp'⟩ t he
+          by_cases hb : w = some (bool true)
+          · subst hb
+            have hd : cl.ensFalse = false := by
+              cases hf : cl.ensFalse with
+              | false => rfl
+              | true => exact absurd hw (ensFalse_not_true hf he)
+            obtain ⟨r, hr⟩ := hrhs cl hcl hd σ ⟨hσu, hm, hq, hp'⟩
+            exact ⟨r, Eval.clause hfn hcl hσ hm hq hp' (fun cl' h _ hlt => hlowF cl' h hlt) (hx cl hcl).1 hr
+              (fun t' ht' => by rw [he] at ht'; cases ht'; exact hw) (Clause.holds_postTop (hx cl hcl).2 σ)⟩
+          · exact ⟨none, Eval.ensFails hfn hcl hσ hm hq hp' (fun cl' h _ hlt => hlowF cl' h hlt) (hx cl hcl).1 he hw hb⟩
+  by_cases hany : ∃ cl ∈ fn.clauses, ∃ σ, cl.AppliesAt c σ vs
+  · obtain ⟨cl, hcl, ha⟩ := hany
+    exact key (cl.prio + 1) cl.prio (by omega) ⟨cl, hcl, rfl, ha⟩
+  · exact ⟨_, Eval.rest hfn fun cl hcl => hfail cl hcl fun ha => hany ⟨cl, hcl, ha⟩⟩
+
+/-- `eval_of_callsN` (Terminates.lean) where the calls in the right-hand side of a clause whose
+`ensures` is the literal `false` need have no result (`eval_resultRHD`). -/
+theorem eval_of_callsND (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.allFns) (hb : c.HeldFn fn) {vs : List GroundTerm}
+    (hovl : ∀ g ∈ fn.callees, OvlTerminates c g)
+    (hcl : ∀ cl ∈ fn.clauses, ∀ σ, PatVals c σ cl.pats vs →
+      ∀ t, ((t = cl.rhs ∧ cl.ensFalse = false) ∨ cl.req = some t ∨ cl.ens = some t) →
+      ∀ g ts, ts ∈ callsOf g t → CallOK c σ g ts) :
+    ∃ r, Eval c fn.label vs r := by
+  obtain ⟨L, hL, hrs⟩ := hc.sort.fns fn hfn
+  obtain ⟨L', hL', hreqs⟩ := hc.reqs fn hfn
+  obtain ⟨L'', hL'', hens⟩ := hc.enss fn hfn
+  refine eval_resultRHD (lookupFn_of_memN hc hfn) (hc.plain fn hfn) hb
+    (fun cl hcl' σ hσ hm => ⟨fun t ht => ?_, true, Clause.holds_preTop (hc.pres fn hfn cl hcl') σ⟩)
+    (fun cl hcl' hd σ ha => ?_) (fun cl hcl' σ ha t ht => ?_)
+  · have hq := hreqs cl hcl'
+    rw [ht] at hq
+    simp only [reqOK, beq_iff_eq] at hq
+    exact evalTerm_result hc.sort hL' hσ t hq (fun g hg => hovl g (heads_req_callees hcl' ht hg))
+      (hcl cl hcl' σ hm t (Or.inr (Or.inl ht)))
+  · exact evalTerm_result hc.sort hL ((wellSortedAt_univ (hc.plain fn hfn cl hcl').1).mp ha.1) cl.rhs (hrs cl hcl') (fun g hg => hovl g (heads_rhs_callees hcl' hg))
+      (hcl cl hcl' σ ha.2.1 _ (Or.inl ⟨rfl, hd⟩))
+  · have hq := hens cl hcl'
+    rw [ht] at hq
+    simp only [reqOK, beq_iff_eq] at hq
+    exact evalTerm_result hc.sort hL'' ((wellSortedAt_univ (hc.plain fn hfn cl hcl').1).mp ha.1) t hq (fun g hg => hovl g (heads_ens_callees hcl' ht hg))
+      (hcl cl hcl' σ ha.2.1 t (Or.inr (Or.inr ht)))
+
+/-- A self call that evaluating the function can reach (`selfCallsL`: not in the right-hand side
+of a clause whose `ensures` is the literal `false`), in a clause of a function whose self calls
+decrease in weight at `dec`: its argument there is strictly lighter than the clause's pattern
+there. -/
 theorem decreasingOKL_clause {f : Fn} {dec : Option Nat} (h : c.decreasingOKL f dec = true)
-    {cl : Clause} (hcl : cl ∈ f.clauses) {t : Term} (ht : t = cl.rhs ∨ cl.req = some t ∨ cl.ens = some t)
+    {cl : Clause} (hcl : cl ∈ f.clauses) {t : Term}
+    (ht : (t = cl.rhs ∧ cl.ensFalse = false) ∨ cl.req = some t ∨ cl.ens = some t)
     {ts : List Term} (hts : ts ∈ callsOf f.label t) :
     ∃ i a p, dec = some i ∧ ts[i]? = some a ∧ cl.pats[i]? = some p ∧ c.argLt a p = true := by
-  have hmem : (cl.pats, ts) ∈ selfCalls f := by
-    simp only [selfCalls, List.mem_flatMap, List.mem_map]
+  have hmem : (cl.pats, ts) ∈ selfCallsL f := by
+    simp only [selfCallsL, List.mem_flatMap, List.mem_map]
     refine ⟨cl, hcl, ts, ?_, rfl⟩
-    rcases ht with rfl | ht | ht
-    · exact List.mem_append_left _ (List.mem_append_left _ hts)
+    rcases ht with ⟨rfl, hd⟩ | ht | ht
+    · rw [hd]; exact List.mem_append_left _ (List.mem_append_left _ hts)
     · rw [ht]; exact List.mem_append_left _ (List.mem_append_right _ hts)
     · rw [ht]; exact List.mem_append_right _ hts
   unfold Semantics.decreasingOKL at h
-  have hne : (selfCalls f).isEmpty = false := by
-    cases hs : selfCalls f with
+  have hne : (selfCallsL f).isEmpty = false := by
+    cases hs : selfCallsL f with
     | nil => rw [hs] at hmem; cases hmem
     | cons _ _ => rfl
   simp only [hne, Bool.false_or] at h
@@ -656,7 +792,9 @@ def decMeasureL (dec : Option Nat) (vs : List GroundTerm) : Nat :=
 
 /-- **A function whose self calls decrease in weight, and whose other callees terminate,
 terminates**: by induction on the weight of the argument at the decreasing position. The held variables are
-read of this function alone (`hb`). -/
+read of this function alone (`hb`). The self calls are `selfCallsL`'s: one in the right-hand side of
+a clause whose `ensures` is the literal `false` is asked nothing, because no result of the function
+rests on that right-hand side (`eval_of_callsND`). -/
 theorem terminates_of_decreasingLN (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.allFns) (hb : c.HeldFn fn)
     {dec : Option Nat}
     (hdec : c.decreasingOKL fn dec = true)
@@ -673,7 +811,8 @@ theorem terminates_of_decreasingLN (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.a
   | zero => intro _ _ h; exact absurd h (Nat.not_lt_zero _)
   | succ n ih =>
     intro vs hvs hlt
-    refine eval_of_callsN hc hfn hb hvs hovl (fun cl hcl σ hm t ht g ts hts gfn hg rs vs' hrs hall hsrt => ?_)
+    refine eval_of_callsND hc hfn hb hovl (fun cl hcl σ hm t ht g ts hts gfn hg rs vs' hrs hall hsrt => ?_)
+    have ht' : t = cl.rhs ∨ cl.req = some t ∨ cl.ens = some t := ht.imp_left And.left
     by_cases hgl : g = fn.label
     · subst hgl
       rw [hlook] at hg
@@ -687,7 +826,7 @@ theorem terminates_of_decreasingLN (hc : EvalCtxN c) {fn : Fn} (hfn : fn ∈ c.a
       have h1 : decMeasureL (some i) vs' = v'.weight := by simp [decMeasureL, hv'i]
       have h2 : decMeasureL (some i) vs = v.weight := by simp [decMeasureL, hvi]
       omega
-    · exact hcall g (heads_callees hcl ht (mem_heads_of_callsOf t hts)) hgl gfn hg vs' hsrt
+    · exact hcall g (heads_callees hcl ht' (mem_heads_of_callsOf t hts)) hgl gfn hg vs' hsrt
 
 /-- **A function whose self calls decrease in weight, and whose other callees terminate,
 terminates**: by induction on the weight of the argument at the decreasing position. -/

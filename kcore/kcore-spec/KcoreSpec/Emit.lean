@@ -173,12 +173,21 @@ def prods (c : Semantics) (p : Presentation) : List Prod :=
   interleave p.order (withPres (userCtors c p) p.ctors)
     ((withPres c.fns p.fns).filter fun (f, _) => !p.generatedFns.contains f.label) (userSubsortsOf c p)
 
+/-- A sentence's place attributes as the text writes them: its `Location` and its `Source`, each
+only where the sentence has one. The presentation holds a missing `Location` as
+`Location(0,0,0,0)` and a missing `Source` as `""` (Parse.lean, section "Places"): both are
+written as no attribute, so a sentence is written back with exactly the places it was read with. A
+text that writes `Location(0,0,0,0)` or `Source()` itself is written back without it, and its tie
+(`Tied`) fails: a refusal. -/
+def placeAttrs (l : Loc) (src : String) : List Kore.AppPattern :=
+  (if l == ⟨0, 0, 0, 0⟩ then [] else [locAttr l]) ++ (if src == "" then [] else [srcAttr src])
+
 /-- kompile writes a sentence's attributes sorted by name. -/
 def sortAttrs (as : List Kore.AppPattern) : List Kore.AppPattern := sortBy (·.head.ident.name) as
 
 def metaAttrs (p : Presentation) (m : Meta) (label : Option String) (src : Option String := none) :
     List Kore.AppPattern :=
-  sortAttrs ([uidAttr m.uid, locAttr m.loc, srcAttr (src.getD p.source)] ++
+  sortAttrs ([uidAttr m.uid] ++ placeAttrs m.loc (src.getD p.source) ++
     (label.map fun l => [attrStr "label" l]).getD [])
 
 def kywdAttrs : Option String → List Kore.AppPattern
@@ -188,12 +197,12 @@ def kywdAttrs : Option String → List Kore.AppPattern
 def prodSymbol (c : Semantics) (p : Presentation) : Prod → List Kore.Sentence
   | .ctor k kp => [symbolDecl (c.symName k.name) (k.args.map c.sortName) (c.sortName k.result)
       ([attr "constructor", attr "functional", attr "injective"] ++
-       (match kp.loc with | some l => [locAttr l, srcAttr (kp.src.getD p.source)] | none => []) ++
+       (match kp.loc with | some l => placeAttrs l (kp.src.getD p.source) | none => []) ++
        kywdAttrs kp.kywd)]
   | .fn f fp => match fp.hook with
     | none => [symbolDecl (c.symName f.label) (f.args.map c.sortName) (c.sortName f.result)
       ([attr "function"] ++ (if f.total then [attr "functional"] else []) ++
-       [locAttr fp.loc, srcAttr (fp.src.getD p.source)] ++ kywdAttrs fp.kywd ++
+       placeAttrs fp.loc (fp.src.getD p.source) ++ kywdAttrs fp.kywd ++
        (if f.total then [attr "total"] else []))]
     -- a function declared `hooked-symbol`: the same attributes with its hook after `functional`
     | some h => [.hookedSymbol
@@ -201,7 +210,7 @@ def prodSymbol (c : Semantics) (p : Presentation) : Prod → List Kore.Sentence
         sorts := f.args.map fun s => KoreAML.srt (c.sortName s)
         sort := KoreAML.srt (c.sortName f.result)
         attributes := [attr "function"] ++ (if f.total then [attr "functional"] else []) ++
-          [attrStr "hook" h, locAttr fp.loc, srcAttr (fp.src.getD p.source)] ++ kywdAttrs fp.kywd ++
+          [attrStr "hook" h] ++ placeAttrs fp.loc (fp.src.getD p.source) ++ kywdAttrs fp.kywd ++
           (if f.total then [attr "total"] else []) }]
   | .subsort _ _ => []
 
@@ -215,7 +224,7 @@ def paramDecls (c : Semantics) (p : Presentation) : List Kore.Sentence :=
         sorts := k.sig.args.map fun s => KoreAML.srt (c.sortName s)
         sort := KoreAML.srt (c.sortName k.sig.result)
         attributes := [attr "function", attrStr "hook" pp.hook] ++
-          (match pp.loc with | some l => [locAttr l, srcAttr (pp.src.getD p.source)] | none => []) ++
+          (match pp.loc with | some l => placeAttrs l (pp.src.getD p.source) | none => []) ++
           kywdAttrs pp.kywd }
     .hookedSymbol hs
 
@@ -491,7 +500,7 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
     | .node _ cs _ => cs.map Cell.sort
     | .coll _ => []
   [symbolDecl (c.symName x.label) (args.map c.sortName) (c.sortName x.sort)
-    ([attr "cell"] ++ ctorAttrs ++ (if gen then [] else [locAttr p.configLoc, srcAttr p.configSource]))] ++
+    ([attr "cell"] ++ ctorAttrs ++ (if gen then [] else placeAttrs p.configLoc p.configSource))] ++
   (match x with
     | .node _ cs i =>
       let cs := if x.name == "generatedTop" && !Cell.counterOpt p.config then cs.dropLast else cs
@@ -507,30 +516,51 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
     [symbolDecl "LblgetGeneratedCounterCell" ["GeneratedTopCell"] "GeneratedCounterCell" [attr "function"]]
    else [])
 
-/-- The initializer's equation: a leaf's initial value (`$PGM` projected to `pgmSort` for the leaf
-`pgmCell`, as a K where its content is K; 0 for the counter; the presentation's value otherwise),
-a node's children's initializers. -/
+/-- The right side of the initializer's equation as the presentation holds it: a leaf's initial
+value (`$PGM` projected to `pgmSort` for the leaf `pgmCell`, as a K where its content is K, and
+nothing beside it; 0 for the counter; the presentation's value otherwise), a node's children's
+initializers. `Parse.presOf` reads a text only where a leaf's initializer's equation has this right side
+(`Parse.initValueFaults`), or the initializer is a function of the semantics (`initAxs`). -/
+def initBody (c : Semantics) (p : Presentation) (x : Cell) : Kore.Pattern :=
+  match x with
+  | .leaf n s _ =>
+    if p.pgmCell == some n then
+      let S := c.pgmSort
+      let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
+        injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
+      -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
+      -- has none) wraps it in `kseq`
+      let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
+      ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
+    else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
+    else ap (c.symName x.label)
+      [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
+  | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
+  | .coll _ => .top (srt "K")
+
+/-- The initializer's equation, its right side the presentation's (`initBody`). -/
 def initAx (c : Semantics) (p : Presentation) (x : Cell) : Kore.Sentence :=
   let uid := uidAttr ((p.cellInits.lookup x.name).getD "")
-  let body : Kore.Pattern := match x with
-    | .leaf n s _ =>
-      if p.pgmCell == some n then
-        let S := c.pgmSort
-        let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
-          injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
-        -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
-        -- has none) wraps it in `kseq`
-        let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
-        ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
-      else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
-      else ap (c.symName x.label)
-        [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
-    | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
-    | .coll _ => .top (srt "K")
+  let body := initBody c p x
   if x.readsInit p then
     equationAx (x.initLabel c) ["Map"] (c.sortName x.sort) (KoreAML.premise ["Map"] [ev "VarInit" (srt "Map")]) body
       (.top (srt (c.sortName x.sort))) [uid]
   else equationAx (x.initLabel c) [] (c.sortName x.sort) (KoreAML.premise [] []) body (.top (srt (c.sortName x.sort))) [uid]
+
+/-- The initializer of `x` where it is a function of the semantics with the text's equation (one of
+`Presentation.generatedFns`: an initializer of the top cell tree that a read sentence applies, or
+the initializer of the leaf holding `$PGM` whose initial value holds more than the projected
+`$PGM`, `<k> $PGM ~> t </k>`), with its presentation. -/
+def initFn? (c : Semantics) (p : Presentation) (x : Cell) : Option (Fn × FnPres) :=
+  (withPres c.fns p.fns).find? fun (f, _) => p.generatedFns.contains f.label && c.symName f.label == x.initLabel c
+
+/-- The initializer's equations: its clauses' where it is a function of the semantics (`initFn?`),
+which hold the cell's whole initial value as the text states it; otherwise the one equation whose
+right side the presentation holds (`initAx`). -/
+def initAxs (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Sentence :=
+  match initFn? c p x with
+  | some (f, fp) => fnEquations c p f fp
+  | none => [initAx c p x]
 
 /-- `getGeneratedCounterCell(<generatedTop>(_, Cell)) = Cell`. -/
 def counterAx (c : Semantics) (p : Presentation) : Kore.Sentence :=
@@ -549,7 +579,7 @@ def cellSentences (c : Semantics) (p : Presentation) : List Kore.Sentence :=
   p.cellCtors.flatMap (fun k => KoreAML.ctorAxioms (toK c k) []) ++
   (cells.filter (initTotal c p)).map (fun x => functionalAx (x.initLabel c) [] (c.sortName x.sort)) ++
   p.cellSubsorts.map (fun (a, b) => subsortAx (c.sortName a) (c.sortName b)) ++
-  cells.map (initAx c p) ++ [counterAx c p]
+  cells.flatMap (initAxs c p) ++ [counterAx c p]
 
 /-! ## The definition -/
 
@@ -633,10 +663,11 @@ def libBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
   ++ [c.lib.subsorts.map fun (a, b) => subsortAx (c.sortName a) (c.sortName b)]
   ++ [(ms.flatMap (·.totals)).map fun k => functionalAx (c.symName k.name) (k.args.map c.sortName) (c.sortName k.result)]
 
-/-- A user sort's declaration attributes: its location and source, when K writes them. -/
+/-- A user sort's declaration attributes: its location and source, where its declaration has them
+(`placeAttrs`). -/
 def sortLocAttrs (p : Presentation) (X : Srt) : List Kore.AppPattern :=
   match p.sortLocs.find? (·.1 == X) with
-  | some (_, l, src) => [locAttr l, srcAttr src]
+  | some (_, l, src) => placeAttrs l src
   | none => []
 
 /-- A user sort's declaration attributes: a token sort's are `hasDomainValues{}()`, its place and
@@ -677,10 +708,10 @@ def userBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
 def userModule (c : Semantics) (p : Presentation) : Kore.Module :=
   { name := ⟨⟨p.moduleName⟩⟩
     sentences := (userBlocks c p).flatten
-    attributes := [locAttr p.moduleLoc, srcAttr p.source] }
+    attributes := placeAttrs p.moduleLoc p.source }
 
 def emit (c : Semantics) (p : Presentation) : Kore.Definition :=
-  { attributes := [⟨⟨⟨"topCellInitializer"⟩⟩, [], [ap "LblinitGeneratedTopCell" []]⟩, srcAttr p.source]
+  { attributes := [⟨⟨⟨"topCellInitializer"⟩⟩, [], [ap "LblinitGeneratedTopCell" []]⟩] ++ placeAttrs ⟨0, 0, 0, 0⟩ p.source
     modules := preludeModules ++ [userModule c p] }
 
 def Definition.emit (d : Definition) : Kore.Definition := KCore.emit d.sem d.pres
