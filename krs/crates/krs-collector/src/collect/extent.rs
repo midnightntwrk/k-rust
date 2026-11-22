@@ -3,11 +3,13 @@
 //! An authored token belongs to the innermost item the author wrote it in. The items of a file
 //! are its Rust items (through inline modules), with their outer attributes and doc comments,
 //! which Rust's grammar makes part of the item; each enum variant, impl item and trait item, with
-//! its attributes; each outer attribute on its own; and each entry of a KRS declaration macro:
-//! the tokens of a `rules!`, `claims!` or `patterns!` clause, an `equations!` row, or a `sorts!`,
-//! `precedence!`, `associativity!`, `lexical!` or `layout!` entry, up to and including the `;`
-//! that ends it. A clause's and a row's entry is the shared parser's `source_range` of it. A
-//! `raw_k!` invocation is one item: its text is one sentence, which the invocation holds whole.
+//! its attributes; and each entry of a KRS declaration macro: the tokens of a `rules!`,
+//! `claims!` or `patterns!` clause, an `equations!` row, or a `sorts!`, `precedence!`,
+//! `associativity!`, `lexical!` or `layout!` entry, up to and including the `;` that ends it. A
+//! clause's and a row's entry is the shared parser's `source_range` of it. An attribute is part
+//! of the item it is on and no item of its own: `#[k::rule(label = "..")]` is part of its `fn`,
+//! and a `#[k::precedence(..)]` declaration on an enum belongs to the enum. A `raw_k!` invocation
+//! is one item: its text is one sentence, which the invocation holds whole.
 //!
 //! [`OriginFrame::AuthoredItem`]: krs_ir::OriginFrame::AuthoredItem
 
@@ -15,7 +17,7 @@ use krs_ir::{ByteRange, LineIndex, Position, SourceFileId, SourceRange};
 use krs_syntax::TokenRange;
 use krs_syntax::surface::{FunctionMacro, Invocation, InvocationKind, InvocationNode};
 use proc_macro2::{TokenStream, TokenTree};
-use syn::{Attribute, ImplItem, Item, TraitItem};
+use syn::Item;
 
 /// One authored item of a file: its byte range and the line/column of its two ends.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -96,24 +98,20 @@ const fn declaration_macro(entry: FunctionMacro) -> bool {
 fn module_items(items: &[Item], ranges: &mut Vec<TokenRange>) {
     for item in items {
         ranges.extend(TokenRange::for_tokens(item).ok());
-        attributes(item_attributes(item), ranges);
         match item {
             Item::Enum(item) => {
                 for variant in &item.variants {
                     ranges.extend(TokenRange::for_tokens(variant).ok());
-                    attributes(&variant.attrs, ranges);
                 }
             }
             Item::Impl(item) => {
                 for member in &item.items {
                     ranges.extend(TokenRange::for_tokens(member).ok());
-                    attributes(impl_item_attributes(member), ranges);
                 }
             }
             Item::Trait(item) => {
                 for member in &item.items {
                     ranges.extend(TokenRange::for_tokens(member).ok());
-                    attributes(trait_item_attributes(member), ranges);
                 }
             }
             Item::Mod(module) => {
@@ -123,12 +121,6 @@ fn module_items(items: &[Item], ranges: &mut Vec<TokenRange>) {
             }
             _ => {}
         }
-    }
-}
-
-fn attributes(attributes: &[Attribute], ranges: &mut Vec<TokenRange>) {
-    for attribute in attributes {
-        ranges.extend(TokenRange::for_tokens(attribute).ok());
     }
 }
 
@@ -164,47 +156,6 @@ fn extent(range: TokenRange, file: &SourceFileId, line_index: &LineIndex) -> Opt
         SourceRange::from_byte_range(file.clone(), ByteRange::new(start_byte, end_byte).ok()?)
             .ok()?;
     Some(ItemExtent { range, start, end })
-}
-
-const fn item_attributes(item: &Item) -> &[Attribute] {
-    match item {
-        Item::Const(item) => item.attrs.as_slice(),
-        Item::Enum(item) => item.attrs.as_slice(),
-        Item::ExternCrate(item) => item.attrs.as_slice(),
-        Item::Fn(item) => item.attrs.as_slice(),
-        Item::ForeignMod(item) => item.attrs.as_slice(),
-        Item::Impl(item) => item.attrs.as_slice(),
-        Item::Macro(item) => item.attrs.as_slice(),
-        Item::Mod(item) => item.attrs.as_slice(),
-        Item::Static(item) => item.attrs.as_slice(),
-        Item::Struct(item) => item.attrs.as_slice(),
-        Item::Trait(item) => item.attrs.as_slice(),
-        Item::TraitAlias(item) => item.attrs.as_slice(),
-        Item::Type(item) => item.attrs.as_slice(),
-        Item::Union(item) => item.attrs.as_slice(),
-        Item::Use(item) => item.attrs.as_slice(),
-        _ => &[],
-    }
-}
-
-const fn impl_item_attributes(item: &ImplItem) -> &[Attribute] {
-    match item {
-        ImplItem::Const(item) => item.attrs.as_slice(),
-        ImplItem::Fn(item) => item.attrs.as_slice(),
-        ImplItem::Type(item) => item.attrs.as_slice(),
-        ImplItem::Macro(item) => item.attrs.as_slice(),
-        _ => &[],
-    }
-}
-
-const fn trait_item_attributes(item: &TraitItem) -> &[Attribute] {
-    match item {
-        TraitItem::Const(item) => item.attrs.as_slice(),
-        TraitItem::Fn(item) => item.attrs.as_slice(),
-        TraitItem::Type(item) => item.attrs.as_slice(),
-        TraitItem::Macro(item) => item.attrs.as_slice(),
-        _ => &[],
-    }
 }
 
 #[cfg(test)]
@@ -255,6 +206,11 @@ impl Machine {
         Self { k: k::k![pgm] }
     }
 }
+
+#[k::rule(label = \"go\")]
+fn go(k::term![Run(n)]: Term<State>) -> Term<State> {
+    Done
+}
 ";
 
     /// The item each token is in, as `(line, column, line, column)` and its text.
@@ -290,8 +246,8 @@ impl Machine {
     }
 
     /// A token's item is the innermost authored item holding it: a declaration macro's entry
-    /// (its `;` included, a clause's doc comment too), an enum variant with its attributes, a
-    /// KRS attribute that declares on its own, an impl item, or an item with its doc comment.
+    /// (its `;` included, a clause's doc comment too), an enum variant with its attributes, an
+    /// impl item, or an item with its doc comment and attributes.
     #[test]
     fn a_token_s_item_is_the_innermost_authored_item_holding_it() {
         assert_eq!(item_of("Nat", 0), ((4, 5, 4, 9), "Nat;".to_owned()));
@@ -314,9 +270,17 @@ impl Machine {
             item_of("Z", 0),
             ((11, 5, 12, 8), "#[k::syntax(\"z\")]\n    Z()".to_owned())
         );
+        // An attribute is part of what it is on: the variant here, the `fn` below.
         assert_eq!(
-            item_of("right (S)", 0),
-            ((13, 5, 13, 32), "#[k::precedence(right (S))]".to_owned())
+            item_of("right (S)", 0).0,
+            (13, 5, 14, 17),
+            "a declaring attribute on a variant belongs to the variant"
+        );
+        let (span, text) = item_of("\"go\"", 0);
+        assert_eq!(span, (41, 1, 44, 2));
+        assert!(
+            text.starts_with("#[k::rule(label = \"go\")]\nfn go("),
+            "{text}"
         );
         assert_eq!(
             item_of("left: additive", 0),

@@ -272,9 +272,9 @@ pub enum OriginFrame {
         label: Option<String>,
     },
     /// The authored item the stack's authored token was written in: the innermost
-    /// Rust item, enum variant, impl or trait item, outer attribute, or entry of a KRS
-    /// declaration macro (a `rules!` clause, an `equations!` row, a `sorts!` entry, ..)
-    /// whose tokens contain it, with the line and column of its two ends. The
+    /// Rust item, enum variant, or impl or trait item (each with its outer attributes),
+    /// or entry of a KRS declaration macro (a `rules!` clause, an `equations!` row, a
+    /// `sorts!` entry, ..) whose tokens contain it, with the line and column of its two ends. The
     /// collector, which alone reads the file's text, pushes it right after the
     /// authored frame; a token in no item has none.
     AuthoredItem {

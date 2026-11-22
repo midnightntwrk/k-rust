@@ -70,10 +70,11 @@ pub fn authored_range(origin: &NodeOrigin) -> Option<&SourceRange> {
 /// authored item of its first, authored frame ([`krs_ir::OriginFrame::AuthoredItem`]) when that
 /// item is in the frame's file, as `[start_line, start_column, end_line, end_column]` (one-based
 /// lines and Unicode-scalar columns, the end just after the item's last character). The item is
-/// the innermost the author wrote the sentence's token in: a rule's clause or row, a production's
-/// variant or struct, a function's item, a sort's or a subsort's entry, a declaration macro's
-/// entry or a declaring attribute; for a function-shorthand equation, the function, and for the
-/// equation of a lifted local function, its host's clause or function, which no item nearer
+/// the innermost the author wrote the sentence's token in: a rule's clause, row or `fn`, a
+/// production's variant or struct, a function's item, a sort's or a subsort's entry, a
+/// declaration macro's entry; for a function-shorthand equation, the function; for the equation
+/// of a lifted local function, its host's clause or function; for a declaration in an attribute
+/// (`#[k::precedence(..)]`, `result = ..`), the item the attribute is on, which no item nearer
 /// encloses. `None` for a token in no item.
 #[must_use]
 pub fn item_span(origin: &NodeOrigin) -> Option<[u32; 4]> {
