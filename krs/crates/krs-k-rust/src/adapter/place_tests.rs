@@ -26,7 +26,8 @@ use crate::{
 };
 
 /// Builds origins in one source revision whose authored bytes all lie `shift` bytes later than
-/// in the revision with shift zero: a whitespace-only edit before every item.
+/// in the revision with shift zero, and every line one later: a whitespace-only edit, a newline
+/// and spaces, before every item.
 struct Revision {
     file: SourceFileId,
     /// The file of the same path in a composed package, `base-semantics`.
@@ -55,9 +56,30 @@ impl Revision {
         SourceRange::new(self.file.clone(), start + self.shift, end + self.shift).unwrap()
     }
 
+    /// The lines the edit inserts before every item.
+    const fn lines(&self) -> u32 {
+        if self.shift == 0 { 0 } else { 1 }
+    }
+
+    /// The authored item of a token at byte `start` of `file`: bytes `start - 4 .. start + 20`,
+    /// from line `start / 10` column 5 to the next line's column 2 (the edit's line included).
+    fn item(&self, file: &SourceFileId, start: u32) -> OriginFrame {
+        OriginFrame::AuthoredItem {
+            range: SourceRange::new(
+                file.clone(),
+                start - 4 + self.shift,
+                start + 20 + self.shift,
+            )
+            .unwrap(),
+            start: krs_ir::Position::new(start / 10 + self.lines(), 5).unwrap(),
+            end: krs_ir::Position::new(start / 10 + 1 + self.lines(), 2).unwrap(),
+        }
+    }
+
     /// An origin whose authored frame is `start..end` and whose Definition-IR frame names `id`.
     fn lowered(&self, key: &str, start: u32, end: u32, id: Option<StableItemId>) -> NodeOrigin {
         let mut stack = OriginStack::authored(self.range(start, end));
+        stack.push(self.item(&self.file, start));
         stack.push(OriginFrame::Transformation {
             kind: TransformationOriginKind::DefinitionIr,
             item: id,
@@ -75,6 +97,7 @@ impl Revision {
         )
         .unwrap();
         let mut stack = OriginStack::authored(range);
+        stack.push(self.item(&self.dependency, start));
         stack.push(OriginFrame::Transformation {
             kind: TransformationOriginKind::DefinitionIr,
             item: Some(item_in(base_package(), "base", name, ItemKind::Sort)),
@@ -93,6 +116,7 @@ impl Revision {
         )
         .unwrap();
         let mut stack = OriginStack::authored(range);
+        stack.push(self.item(&self.framework, start));
         stack.push(OriginFrame::Transformation {
             kind: TransformationOriginKind::DefinitionIr,
             item: Some(item_in(framework_package(), "krs", name, ItemKind::Sort)),
@@ -105,6 +129,7 @@ impl Revision {
     /// macro-invocation frame names the configuration struct.
     fn configuration(&self, key: &str) -> NodeOrigin {
         let mut stack = OriginStack::authored(self.range(300, 307));
+        stack.push(self.item(&self.file, 300));
         stack.push(OriginFrame::Ranged {
             kind: RangedOriginKind::MacroInvocation,
             range: self.range(280, 299),
@@ -122,8 +147,11 @@ impl Revision {
     /// A `raw_k!` rule whose text literal starts at `start`; its invocation's line moves with
     /// the edit, as the text does.
     fn raw(&self, key: &str, start: u32, line: u32, text: &str) -> DefinitionSentence {
+        let mut origin =
+            OriginStack::authored(self.range(start, start + u32::try_from(text.len()).unwrap()));
+        origin.push(self.item(&self.file, start));
         DefinitionSentence::Raw(krs_ir::RawSentence {
-            origin: self.node(key, start, start + u32::try_from(text.len()).unwrap()),
+            origin: NodeOrigin::new(SourceMapKey::new(key).unwrap(), origin),
             kind: krs_ir::RawSentenceKind::Rule,
             text: text.to_owned(),
             line: line + self.shift,
@@ -380,10 +408,22 @@ fn placed_definition_with(revision: &Revision, extra: Vec<DefinitionSentence>) -
 }
 
 fn kore_source(attributes: &Attributes) -> Option<String> {
+    kore_attribute(
+        attributes,
+        "org'Stop'kframework'Stop'attributes'Stop'Source",
+    )
+}
+
+fn kore_location(attributes: &Attributes) -> Option<String> {
+    kore_attribute(
+        attributes,
+        "org'Stop'kframework'Stop'attributes'Stop'Location",
+    )
+}
+
+fn kore_attribute(attributes: &Attributes, name: &str) -> Option<String> {
     attributes.0.iter().find_map(|attribute| match attribute {
-        Pattern::Application { symbol, arguments }
-            if symbol.name == "org'Stop'kframework'Stop'attributes'Stop'Source" =>
-        {
+        Pattern::Application { symbol, arguments } if symbol.name == name => {
             match arguments.as_slice() {
                 [Pattern::String(value)] => Some(value.as_utf8().unwrap().to_owned()),
                 _ => None,
@@ -396,6 +436,19 @@ fn kore_source(attributes: &Attributes) -> Option<String> {
 /// The `Source` of the KORE sort, symbol or labelled axiom named `name` in the compiled
 /// definition `kore`, which must declare it.
 fn compiled_source(kore: &str, name: &str) -> Option<String> {
+    compiled_attributes(kore, name, kore_source)
+}
+
+/// The `Location` of the KORE sentence [`compiled_source`] finds.
+fn compiled_location(kore: &str, name: &str) -> Option<String> {
+    compiled_attributes(kore, name, kore_location)
+}
+
+fn compiled_attributes(
+    kore: &str,
+    name: &str,
+    read: fn(&Attributes) -> Option<String>,
+) -> Option<String> {
     let definition = parse_definition(kore).unwrap();
     definition
         .modules
@@ -406,10 +459,10 @@ fn compiled_source(kore: &str, name: &str) -> Option<String> {
                 name: sort,
                 attributes,
                 ..
-            } if sort == name => Some(kore_source(attributes)),
+            } if sort == name => Some(read(attributes)),
             KoreSentence::SymbolDeclaration {
                 symbol, attributes, ..
-            } if symbol.name == name => Some(kore_source(attributes)),
+            } if symbol.name == name => Some(read(attributes)),
             KoreSentence::Axiom { attributes, .. }
                 if attributes.0.iter().any(|attribute| {
                     matches!(attribute, Pattern::Application { symbol, arguments }
@@ -418,18 +471,24 @@ fn compiled_source(kore: &str, name: &str) -> Option<String> {
                                 if label.as_utf8().ok() == Some(name)))
                 }) =>
             {
-                Some(kore_source(attributes))
+                Some(read(attributes))
             }
             _ => None,
         })
         .unwrap_or_else(|| panic!("the compiled definition declares {name}"))
 }
 
+/// A placed sentence's `Source` names its file and its `Location` the span of the item it was
+/// written at ([`krs_ir_levels::place::item_span`]); a derived sentence has neither.
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One assertion per sentence kind the place rule distinguishes."
+)]
 fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
     let definition = placed_definition(&Revision::new(0));
     let adapted = adapt_definition(&definition).unwrap();
-    let source = |module: &str, pick: &dyn Fn(&Sentence) -> bool| {
+    let attributes = |module: &str, pick: &dyn Fn(&Sentence) -> bool| {
         let module = adapted
             .definition()
             .modules
@@ -441,11 +500,25 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
             .iter()
             .find(|sentence| pick(sentence))
             .expect("the sentence is adapted");
-        sentence
-            .attributes()
-            .get_str(SOURCE_ATTRIBUTE)
-            .map(str::to_owned)
+        (
+            sentence
+                .attributes()
+                .get_str(SOURCE_ATTRIBUTE)
+                .map(str::to_owned),
+            sentence.attributes().location().map(|location| {
+                [
+                    location.start_line,
+                    location.start_column,
+                    location.end_line,
+                    location.end_column,
+                ]
+            }),
+        )
     };
+    let source = |module: &str, pick: &dyn Fn(&Sentence) -> bool| attributes(module, pick).0;
+    let location = |module: &str, pick: &dyn Fn(&Sentence) -> bool| attributes(module, pick).1;
+    // The item of a token at byte `start` (`Revision::item`).
+    let item = |start: u32| Some([start / 10, 5, start / 10 + 1, 2]);
     let production = |name: &'static str| move |sentence: &Sentence| matches!(sentence, Sentence::Production { label: Some(label), .. } if label.name == name);
     // A place names the file's package and its package-relative path: the root's file and the
     // composed package's file of the same path are two places.
@@ -498,7 +571,47 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
         here
     );
 
-    // A module's file is named the same way.
+    // Each placed sentence's `Location` is its item's span; a derived or framework sentence has
+    // none.
+    assert_eq!(location(SYNTAX, &production("bar")), item(100));
+    assert_eq!(location(SYNTAX, &production("krsHelper")), None);
+    assert_eq!(
+        location(
+            SYNTAX,
+            &|sentence| matches!(sentence, Sentence::SyntaxSort { sort, .. } if sort.name == "Value")
+        ),
+        item(30)
+    );
+    assert_eq!(
+        location(
+            SYNTAX,
+            &|sentence| matches!(sentence, Sentence::SyntaxSort { sort, .. } if sort.name == "Base")
+        ),
+        item(60),
+        "a composed package's sentence has its span in its own file"
+    );
+    assert_eq!(location(SYNTAX, &subsort("Value")), item(50));
+    assert_eq!(location(SYNTAX, &subsort("KResult")), None);
+    assert_eq!(
+        location(
+            SYNTAX,
+            &|sentence| matches!(sentence, Sentence::SyntaxSort { sort, .. } if sort.name == "KResult")
+        ),
+        None
+    );
+    assert_eq!(
+        location(MAIN, &|sentence| matches!(
+            sentence,
+            Sentence::Configuration { .. }
+        )),
+        item(300)
+    );
+    assert_eq!(
+        location(MAIN, &|sentence| matches!(sentence, Sentence::Rule { .. })),
+        item(400)
+    );
+
+    // A module's file is named the same way; a package's module is no item, so it has no span.
     for module in &adapted.definition().modules {
         assert_eq!(
             module.attributes.get_str(SOURCE_ATTRIBUTE),
@@ -506,6 +619,7 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
             "{}",
             module.name
         );
+        assert_eq!(module.attributes.location(), None, "{}", module.name);
     }
 
     // The compiled KORE says the same of each sentence.
@@ -521,6 +635,20 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
     assert_eq!(compiled_source(kore, "foo-to-bar"), here);
     assert_eq!(compiled_source(kore, "LblkrsHelper"), None);
     assert_eq!(compiled_source(kore, "SortKResult"), None);
+    assert_eq!(
+        compiled_location(kore, "SortValue"),
+        Some("Location(3,5,4,2)".to_owned())
+    );
+    assert_eq!(
+        compiled_location(kore, "Lblbar"),
+        Some("Location(10,5,11,2)".to_owned())
+    );
+    assert_eq!(
+        compiled_location(kore, "foo-to-bar"),
+        Some("Location(40,5,41,2)".to_owned())
+    );
+    assert_eq!(compiled_location(kore, "LblkrsHelper"), None);
+    assert_eq!(compiled_location(kore, "SortKResult"), None);
 }
 
 /// The K text's `// KRS` line asks the same predicate as the native `Source`: of the sentences
@@ -552,10 +680,30 @@ fn the_krs_line_names_the_placed_sentences_and_their_files_alike() {
     }
 }
 
-/// Place is not identity: moving every item by whitespace changes the Definition IR's byte
-/// ranges and file digest, and not one byte of the compiled native definition.
+/// `text` with every `Location` attribute removed and every whitespace character dropped.
+fn without_locations(text: &str) -> String {
+    const LOCATION: &str = "org'Stop'kframework'Stop'attributes'Stop'Location{}(\"Location(";
+    let mut rest = text;
+    let mut kept = String::new();
+    while let Some(start) = rest.find(LOCATION) {
+        kept.push_str(&rest[..start]);
+        let after = &rest[start..];
+        let end = after.find(")\")").expect("a Location attribute closes") + 3;
+        rest = after[end..].trim_start().trim_start_matches(',');
+    }
+    kept.push_str(rest);
+    kept.replace(",]", "]")
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect::<String>()
+        .replace(",]", "]")
+}
+
+/// Place is not identity: moving every item by whitespace (bytes and lines) moves each placed
+/// sentence's `Location` and nothing else of the compiled native definition: every other
+/// attribute, every label and every `UNIQUE'Unds'ID` stay as they were.
 #[test]
-fn a_whitespace_edit_changes_no_byte_of_the_native_definition() {
+fn a_whitespace_edit_moves_location_and_nothing_else() {
     let before = compile_definition(
         &placed_definition(&Revision::new(0)),
         CompileOptions::default(),
@@ -566,9 +714,25 @@ fn a_whitespace_edit_changes_no_byte_of_the_native_definition() {
         CompileOptions::default(),
     )
     .unwrap();
-    assert_eq!(before.definition_kore, after.definition_kore);
-    assert_eq!(before.syntax_definition_kore, after.syntax_definition_kore);
-    assert_eq!(before.macros_kore, after.macros_kore);
+    assert_ne!(before.definition_kore, after.definition_kore);
+    for (before, after) in [
+        (&before.definition_kore, &after.definition_kore),
+        (
+            &before.syntax_definition_kore,
+            &after.syntax_definition_kore,
+        ),
+        (&before.macros_kore, &after.macros_kore),
+    ] {
+        assert_eq!(without_locations(before), without_locations(after));
+    }
+    assert_eq!(
+        compiled_location(&before.definition_kore, "foo-to-bar"),
+        Some("Location(40,5,41,2)".to_owned())
+    );
+    assert_eq!(
+        compiled_location(&after.definition_kore, "foo-to-bar"),
+        Some("Location(41,5,42,2)".to_owned())
+    );
 }
 
 fn main_sentence(
@@ -589,7 +753,7 @@ fn main_sentence(
 
 /// A `raw_k!` sentence says where its author wrote it and what the author wrote, nothing else:
 /// k-rust's reader parses the text in a wrapper module, whose name and coordinates are no place
-/// in the author's file.
+/// in the author's file. Without the text's position in the file, its span is the invocation's.
 #[test]
 fn a_raw_sentence_has_its_place_and_its_own_attributes_only() {
     let definition = placed_definition(&Revision::new(0));
@@ -604,6 +768,11 @@ fn a_raw_sentence_has_its_place_and_its_own_attributes_only() {
             (
                 SOURCE_ATTRIBUTE.to_owned(),
                 serde_json::json!("smoke-semantics/src/lib.rs")
+            ),
+            // No position in the text is known in the file: the whole invocation's span.
+            (
+                k_rust::definition::LOCATION_ATTRIBUTE.to_owned(),
+                serde_json::json!([50, 5, 51, 2])
             ),
         ])
     );
@@ -644,6 +813,7 @@ fn a_raw_sentence_has_its_place_and_its_own_attributes_only() {
         [
             "UNIQUE'Unds'ID",
             "label",
+            "org'Stop'kframework'Stop'attributes'Stop'Location",
             "org'Stop'kframework'Stop'attributes'Stop'Source"
         ]
     );

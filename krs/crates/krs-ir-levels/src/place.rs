@@ -15,9 +15,11 @@
 //! two routes cannot place a sentence differently; the K text writes the line for the rule-like
 //! sentences, the configuration and the productions only.
 //!
-//! A place is a file, and the IR names a file by its package and its package-relative path
-//! ([`krs_ir::SourceFileId`]); [`file_name`] spells it `<cargo package name>/<path>`, as the
-//! `// KRS` line does. The path alone would name two files of two packages alike.
+//! A place is a file and a span. The IR names a file by its package and its package-relative
+//! path ([`krs_ir::SourceFileId`]); [`file_name`] spells it `<cargo package name>/<path>`, as
+//! the `// KRS` line does. The path alone would name two files of two packages alike. The span
+//! is the authored item the sentence was written at ([`item_span`]), which the collector
+//! records with its line and column.
 
 use krs_ir::{
     ItemKind, NodeOrigin, OriginFrame, ProductionAttribute, RangedOriginKind, SourceFileId,
@@ -62,6 +64,29 @@ pub fn authored_range(origin: &NodeOrigin) -> Option<&SourceRange> {
         } => Some(range),
         _ => None,
     }
+}
+
+/// The span of the item a sentence with `origin` was written at, for its `Location`: the
+/// authored item of its first, authored frame ([`krs_ir::OriginFrame::AuthoredItem`]) when that
+/// item is in the frame's file, as `[start_line, start_column, end_line, end_column]` (one-based
+/// lines and Unicode-scalar columns, the end just after the item's last character). The item is
+/// the innermost the author wrote the sentence's token in: a rule's clause or row, a production's
+/// variant or struct, a function's item, a sort's or a subsort's entry, a declaration macro's
+/// entry or a declaring attribute; for a function-shorthand equation, the function, and for the
+/// equation of a lifted local function, its host's clause or function, which no item nearer
+/// encloses. `None` for a token in no item.
+#[must_use]
+pub fn item_span(origin: &NodeOrigin) -> Option<[u32; 4]> {
+    let token = authored_range(origin)?;
+    let (range, start, end) = origin.origin().authored_item()?;
+    (range.file == token.file).then(|| {
+        [
+            start.line(),
+            start.scalar_column(),
+            end.line(),
+            end.scalar_column(),
+        ]
+    })
 }
 
 /// The name of `file`: its Cargo package's name and its package-relative path,

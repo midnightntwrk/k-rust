@@ -134,12 +134,16 @@ pub enum SentenceProducer {
 /// retains exact byte ranges and transformation stacks. A sentence the author
 /// wrote at an item ([`krs_ir_levels::place`]) has a native `Source`, the name
 /// of its file: the Cargo package's name and the package-relative path
-/// ([`krs_ir_levels::place::file_name`]); a derived sentence has none. No
-/// sentence has a native line/column `Location`: Definition IR has byte ranges
-/// but not source contents from which line/column coordinates could be derived
-/// honestly, and each sentence's authored range is its item's name, not the
-/// item's extent. A `raw_k!` sentence is no exception: its text is parsed in a
-/// wrapper module, whose coordinates are no place in the author's file.
+/// ([`krs_ir_levels::place::file_name`]), and a native `Location(L1,C1,L2,C2)`,
+/// the span of that item in the file ([`krs_ir_levels::place::item_span`]):
+/// one-based lines and Unicode-scalar columns, `L2,C2` just after the item's last
+/// character. The collector computes the item and its line and column from the
+/// file's text and records them in the origin
+/// ([`krs_ir::OriginFrame::AuthoredItem`]), so the compile reads them from the
+/// Definition IR alone. A derived sentence has neither attribute. A `raw_k!`
+/// sentence's text is parsed in a wrapper module, whose coordinates are no place
+/// in the author's file; its `Location` is the text's span mapped into the file
+/// when the text's position there is exact, else the whole invocation's.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AdaptedDefinition {
     pub(super) definition: NativeDefinition,
@@ -533,7 +537,7 @@ impl<'a> Adapter<'a> {
                 .map(|name| FlatImport { name, public: true })
                 .collect(),
             local_sentences,
-            attributes: module_attributes(module.origin()),
+            attributes: module_attributes(module),
         })
     }
 
@@ -742,10 +746,12 @@ fn is_claim(sentence: &DefinitionSentence) -> bool {
     }
 }
 
-/// The attribute that says where the author wrote a sentence: `Source`, the name of its
-/// origin's authored file (`<package>/<path>`, [`krs_ir_levels::place::file_name`]), when the
-/// sentence has a place (`placed`, [`krs_ir_levels::place`]); none for a sentence KRS derives,
-/// which no item of the author's is.
+/// The attributes that say where the author wrote a sentence, when it has a place (`placed`,
+/// [`krs_ir_levels::place`]): `Source`, the name of its origin's authored file
+/// (`<package>/<path>`, [`krs_ir_levels::place::file_name`]), and `Location(L1,C1,L2,C2)`, the
+/// span of the item it was written at in that file ([`krs_ir_levels::place::item_span`]):
+/// one-based lines and Unicode-scalar columns, `L2,C2` just after the item's last character.
+/// None for a sentence KRS derives, which no item of the author's is.
 fn place_attributes(origin: &NodeOrigin, placed: bool) -> NativeAttributes {
     let mut attributes = NativeAttributes::default();
     if placed && let Some(range) = krs_ir_levels::place::authored_range(origin) {
@@ -753,15 +759,32 @@ fn place_attributes(origin: &NodeOrigin, placed: bool) -> NativeAttributes {
             native_definition::SOURCE_ATTRIBUTE,
             json!(krs_ir_levels::place::file_name(&range.file)),
         );
+        if let Some(span) = krs_ir_levels::place::item_span(origin) {
+            attributes.insert(native_definition::LOCATION_ATTRIBUTE, json!(span));
+        }
     }
     attributes
 }
 
-/// A module's attributes: `Source`, the authored file of the module's origin. A module is no
-/// sentence the author wrote at an item; its origin is that of the first item it holds, so the
-/// file is that item's.
-fn module_attributes(origin: &NodeOrigin) -> NativeAttributes {
-    place_attributes(origin, true)
+/// A module's attributes: `Source`, the authored file of the module's origin, and for a spec
+/// module `Location`, the span of its `mod` item. A Rust module lives in one file, so the file
+/// is true of every module. A spec module's origin is its `mod`'s name, whose item is the `mod`;
+/// a package's main module is no item (it holds the crate's items) and borrows its first item's
+/// origin, so it has no span of its own.
+fn module_attributes(module: &krs_ir_levels::DefinitionModule) -> NativeAttributes {
+    let mut attributes = NativeAttributes::default();
+    if let Some(range) = krs_ir_levels::place::authored_range(module.origin()) {
+        attributes.insert(
+            native_definition::SOURCE_ATTRIBUTE,
+            json!(krs_ir_levels::place::file_name(&range.file)),
+        );
+        if module.is_spec()
+            && let Some(span) = krs_ir_levels::place::item_span(module.origin())
+        {
+            attributes.insert(native_definition::LOCATION_ATTRIBUTE, json!(span));
+        }
+    }
+    attributes
 }
 
 #[cfg(test)]
