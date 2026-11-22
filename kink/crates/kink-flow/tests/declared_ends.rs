@@ -723,3 +723,39 @@ fn accept_writes_an_acceptance_snapshot_on_a_k_flow() {
         );
     }
 }
+
+/// A K flow's declared ends and its cases' K-pattern expectations (`expect = { ends = [..] }`)
+/// read one end each: the class beside the expectation's verdict. `print 3 ;` ends `finished`
+/// and meets `<k> .K </k> <out> 3 </out>`; `fail 4` ends `refused` and does not meet
+/// `<out> 4 </out>` (its `<out>` holds 0), which coverage's exit status reports (1).
+#[test]
+fn declared_ends_and_k_pattern_expectations_read_one_flow() {
+    let dir = flow(
+        "with-expectations",
+        &format!("{ENDS}\n[[program]]\ncases = \"cases/*.toml\"\n"),
+    );
+    let case = |name: &str, text: &str, pattern: &str| {
+        write(
+            &dir.join("cases").join(format!("{name}.toml")),
+            &format!("[inputs]\nPGM = \"{text}\"\n\n[expect]\nends = [\"{pattern}\"]\n"),
+        );
+    };
+    case("print", "print 3 ;", "<k> .K </k> <out> 3 </out>");
+    case("fail", "fail 4", "<out> 4 </out>");
+    let (document, status) = coverage(&dir);
+    let print = program_row(&document, "cases/print.toml");
+    assert_eq!(
+        declared(print),
+        json!(["finished", "done", null, null]),
+        "{document:#}"
+    );
+    assert_eq!(print["expectation"]["verdict"], "met", "{document:#}");
+    let fail = program_row(&document, "cases/fail.toml");
+    assert_eq!(
+        declared(fail),
+        json!(["refused", "failed", "\"fail 4\"", null]),
+        "{document:#}"
+    );
+    assert_eq!(fail["expectation"]["verdict"], "unmet", "{document:#}");
+    assert_eq!(status, EXIT_NO, "{document:#}");
+}

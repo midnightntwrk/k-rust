@@ -1,0 +1,548 @@
+//! Expectations of a K flow: a case's expected end stated as K patterns over the final
+//! configuration (`expect = { ends = ["<k> .K </k> <out> 3 </out>", ...] }`).
+//!
+//! A K flow's ends are configurations of the K definition kink judges, and no front end gives
+//! them values, so an expectation of a value (the krs front end's halt, cells by Rust field
+//! path, declared class) has nothing to be read against. What kink can read of an end is a K
+//! term, and it already reads K patterns over states: a query pattern ("Checking a pattern") is
+//! written as a rule's left-hand side, a configuration fragment with `...` and omitted cells
+//! completed as in a rule, variables and an optional `requires`. An expectation of a K flow is a
+//! list of such patterns, each a reading of the end the case is written to have: the run meets it
+//! when every end of the run matches one of them. The list is a set of acceptable ends, so a case
+//! whose run may end in one of several configurations (a nondeterministic definition, or a case
+//! whose author accepts either of two results) states each, and a case with one expected end
+//! states one.
+//!
+//! The patterns are lowered by the same lowering a query pattern is ([`Lowering`]), in the
+//! specification's main module, with the expectation's own `imports` beside it (as a pattern
+//! list's `imports`); a pattern that does not lower refuses the case at admission
+//! (`inputs`/`expectation-value`, naming the pattern), as a query refuses an invalid pattern
+//! before it asks it. Any key besides `ends` and `imports` is a front end's expectation of a
+//! value, which a K flow reads none of: the case keeps the refusal it had (`inputs`/
+//! `typed-expectation`), its detail naming the key and pointing to `ends`.
+//!
+//! Each end is matched against each pattern alone, by a search of depth 0 from the end
+//! ([`Searcher::match_end`]), whose answer is read by the answer rules of a query ([`judge`]):
+//! a decided match is a hit, a match refuted with every premise of a query's `no` (no undecided
+//! solver answer, no value the definition leaves open read, no exclusion, the definition's data)
+//! is a `no`, and anything else is undecided, with the query's own cause. So:
+//! - an end matches the expectation where some pattern hits it;
+//! - an end fails it where every pattern is a `no` at it;
+//! - otherwise whether it matches is undecided.
+//!
+//! The expectation is `met` when every end matches it, `unmet` when some end fails it (the first
+//! such end, in the order the row's `ends` lists them, with the patterns, is the difference), and
+//! `inconclusive` otherwise: an undecided end, a baseline with no end, or one that is not
+//! `comparable` (`crate::expect`). A match is of one configuration: under `[stop]` an end is where
+//! the case's run ends as the corpus observes it, at a stop event or at its own end, and the
+//! patterns are matched against that configuration, whichever it is; the depth-0 search asks
+//! of that state alone, so the successors a stop leaf has are no part of the question.
+//!
+//! An end is recorded as the second slot compares it: `<generatedCounter>`'s content erased, and,
+//! where the slot leaves cells out (`result`, "Which cells are compared"), each left-out cell's
+//! content replaced by `\top` of its sort, which states nothing about it. Each such placeholder is
+//! matched as a fresh variable of its sort, which stands for every content the cell can have: a
+//! decided match with no condition that matches the end itself (not an instance of it) holds of
+//! every content, so it is a hit. A match failure is a refutation only where the pattern leaves
+//! every such cell out ([`leaves_out`]): it then matches each placeholder by a variable of its own
+//! (an omitted cell, a frame, an anonymous variable) that nothing else constrains, which matches
+//! any content, so the failure is decided by the cells the pattern states. A pattern that states
+//! a left-out cell (or may: a collection on the way, a variable it names again) can fail at the
+//! placeholder, which says nothing of the content, so its failure is undecided, saying why. So a
+//! flow whose slot leaves a cell out finds an end unmet when its compared cells differ from every
+//! pattern, each pattern leaving the left-out cells out. A
+//! pattern that states `<generatedCounter>`'s content is refused at admission, since no end states
+//! it.
+//!
+//! Like every expectation, this one is in no digest, cache key, stored record or lock: the
+//! patterns are lowered and matched by every command that reports the expectation, from the
+//! baseline's ends, and the matching uses a searcher of its own, built once per command and only
+//! when a case states such an expectation, so the query cache, the result cache and every
+//! answer are as without it.
+
+use crate::{
+    admit::AdmittedSpec,
+    expect::{CheckedExpectation, ExpectationVerdict},
+    manifest::Budget,
+    pattern::{Facts, LoweredPattern, Lowering, Route, Searcher, judge},
+};
+use k_rust::kore::{
+    ast::{Pattern, Variable, VariableKind},
+    walk,
+};
+use kink_corpus::admission::AdmissionRefusal;
+use kink_native::execution::SolverProfile;
+use serde_json::json;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use toml::{Table, Value as TomlValue};
+
+/// The key of a K flow's expectation that lists its patterns.
+pub const ENDS: &str = "ends";
+/// The key of a K flow's expectation that lists the K modules its patterns name beside the main
+/// module, as a pattern list's `imports`.
+pub const IMPORTS: &str = "imports";
+/// The format of the difference an unmet expectation of a K flow carries: the end, by its index
+/// in the row's `ends`, that matches none of the patterns, and the patterns.
+pub const K_ENDS_FORMAT: &str = "kink-k-ends/1";
+/// The KORE symbol of `<generatedCounter>`, whose content every recorded end erases.
+const GENERATED_COUNTER: &str = "Lbl'-LT-'generatedCounter'-GT-'";
+
+/// A K flow's expectation as written (module documentation).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EndsExpectation {
+    /// The patterns, each K text written as a rule's left-hand side; the end is expected to match
+    /// one of them.
+    pub patterns: Vec<String>,
+    /// The K modules the patterns name beside the main module.
+    pub imports: Vec<String>,
+}
+
+/// A refusal of the expectation at `key` (`expect`, `expect_for.<definition>`) at stage `inputs`.
+fn refusal(reason: &str, key: &str, detail: impl std::fmt::Display) -> AdmissionRefusal {
+    AdmissionRefusal {
+        stage: "inputs".into(),
+        reason: reason.into(),
+        detail: format!("{key}{detail}"),
+    }
+}
+
+/// A nonempty list of distinct nonempty strings at `key`.`name`, or the refusal that names it.
+fn strings(value: &TomlValue, key: &str, name: &str) -> Result<Vec<String>, AdmissionRefusal> {
+    let refused = |detail: String| refusal("expectation-value", key, detail);
+    let items = value.as_array().ok_or_else(|| {
+        refused(format!(
+            ".{name}: expected an array of K texts, found {}",
+            value.type_str()
+        ))
+    })?;
+    if items.is_empty() {
+        return Err(refused(format!(".{name}: an empty list states nothing")));
+    }
+    let mut seen = BTreeSet::new();
+    items
+        .iter()
+        .enumerate()
+        .map(|(index, item)| {
+            let text = item.as_str().ok_or_else(|| {
+                refused(format!(
+                    ".{name}[{index}]: expected a string, found {}",
+                    item.type_str()
+                ))
+            })?;
+            if text.trim().is_empty() {
+                return Err(refused(format!(".{name}[{index}]: an empty text")));
+            }
+            if !seen.insert(text) {
+                return Err(refused(format!(
+                    ".{name}[{index}]: `{text}` is listed twice"
+                )));
+            }
+            Ok(text.to_owned())
+        })
+        .collect()
+}
+
+/// `expect`, the expectation a K flow checks at `key`, read as K patterns (module
+/// documentation): refused `typed-expectation` at a key that is no part of such an expectation
+/// (a front end's expectation of a value), and `expectation-value` where `ends` or `imports` is
+/// missing or not a nonempty list of distinct nonempty strings.
+///
+/// # Errors
+///
+/// The refusal, its detail naming the key.
+pub fn read(expect: &Table, key: &str) -> Result<EndsExpectation, AdmissionRefusal> {
+    if let Some(other) = expect.keys().find(|name| *name != ENDS && *name != IMPORTS) {
+        return Err(refusal(
+            "typed-expectation",
+            key,
+            format!(
+                ".{other}: a K flow reads no expectation of a value (`{other}` is a front end's, \
+                 such as the krs front end's halt, cells and class, which kink-flow's K front end \
+                 has no values for); state the end as K patterns over the final configuration, \
+                 `{ENDS} = [\"<k> ... </k>\"]`, written as a rule's left-hand side, met when \
+                 every end of the run matches one of them"
+            ),
+        ));
+    }
+    let patterns = expect.get(ENDS).ok_or_else(|| {
+        refusal(
+            "expectation-value",
+            key,
+            format!(
+                ": states no `{ENDS}`: a K flow's expectation lists the ends it accepts as K \
+                 patterns, `{ENDS} = [\"<k> ... </k>\"]`"
+            ),
+        )
+    })?;
+    Ok(EndsExpectation {
+        patterns: strings(patterns, key, ENDS)?,
+        imports: match expect.get(IMPORTS) {
+            None => Vec::new(),
+            Some(imports) => strings(imports, key, IMPORTS)?,
+        },
+    })
+}
+
+/// Lowers and matches a K flow's expectations for one command (module documentation): the
+/// specification's lowering, a searcher of its own, and each pattern's lowering, once per
+/// command.
+pub struct EndMatcher {
+    lowering: Lowering,
+    searcher: Searcher,
+    /// Why the definition has no data (`crate::pattern::no_data`), which keeps every `no`.
+    no_data: Option<String>,
+    lowered: BTreeMap<(Vec<String>, String), Result<LoweredPattern, String>>,
+}
+
+impl EndMatcher {
+    /// The matcher of `spec`, whose main module is `main_module`, under the manifest's `budget`.
+    ///
+    /// # Errors
+    ///
+    /// Why the specification's lowering or searcher cannot be built.
+    pub fn new(spec: &AdmittedSpec, main_module: &str, budget: Budget) -> Result<Self, String> {
+        Ok(Self {
+            lowering: Lowering::new(spec, main_module)?,
+            searcher: Searcher::new(spec, main_module, budget)?,
+            no_data: crate::pattern::no_data(&spec.data),
+            lowered: BTreeMap::new(),
+        })
+    }
+
+    /// The lowering of `text` under `imports`, refused where it states `<generatedCounter>`'s
+    /// content, which no recorded end states (module documentation).
+    fn lower(&mut self, imports: &[String], text: &str) -> Result<LoweredPattern, String> {
+        let key = (imports.to_vec(), text.to_owned());
+        if let Some(lowered) = self.lowered.get(&key) {
+            return lowered.clone();
+        }
+        let lowered = self
+            .lowering
+            .lower_importing(text, imports, self.searcher.definition())
+            .and_then(|lowered| {
+                if states_counter(&lowered) {
+                    Err(
+                        "the pattern states the content of <generatedCounter>, which every \
+                         recorded end erases, so no end states it: leave the cell out"
+                            .to_owned(),
+                    )
+                } else {
+                    Ok(lowered)
+                }
+            });
+        self.lowered.insert(key, lowered.clone());
+        lowered
+    }
+
+    /// Lowers each pattern of `expectation`, the first that does not lower giving its index and
+    /// why.
+    ///
+    /// # Errors
+    ///
+    /// The index of the first pattern that does not lower, and k-rust's message.
+    pub fn admit(&mut self, expectation: &EndsExpectation) -> Result<(), (usize, String)> {
+        for (index, text) in expectation.patterns.iter().enumerate() {
+            self.lower(&expectation.imports, text)
+                .map_err(|why| (index, why))?;
+        }
+        Ok(())
+    }
+
+    /// The check of `expectation` against `ends`, a comparable baseline's ends in the order its
+    /// row lists them (module documentation); `not_compared` are the cells the second slot leaves
+    /// out.
+    ///
+    /// # Errors
+    ///
+    /// Why the expectation cannot be checked: a pattern that does not lower.
+    pub fn check(
+        &mut self,
+        expectation: &EndsExpectation,
+        ends: &[Pattern],
+        not_compared: &[String],
+    ) -> Result<CheckedExpectation, String> {
+        let lowered = expectation
+            .patterns
+            .iter()
+            .enumerate()
+            .map(|(index, text)| {
+                self.lower(&expectation.imports, text)
+                    .map_err(|why| format!("{ENDS}[{index}] does not lower: {why}"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if ends.is_empty() {
+            return Ok(CheckedExpectation::inconclusive(
+                "the baseline run has no end (no path of it ends in a configuration), so no end \
+                 states the expected end",
+            ));
+        }
+        let mut undecided = None;
+        for (index, end) in ends.iter().enumerate() {
+            let placeholders = placeholder_paths(end);
+            let recorded = end;
+            let (end, left_out) = with_variables(end);
+            let state = self.searcher.state_exclusion(&end);
+            let mut first_unknown = None;
+            let mut hit = false;
+            for (pattern, lowered) in lowered.iter().enumerate() {
+                let refutable = placeholders
+                    .iter()
+                    .all(|path| leaves_out(lowered, recorded, path));
+                let outcome = self.searcher.match_end(&end, lowered, &left_out, refutable);
+                let answer = judge(
+                    &outcome,
+                    &Facts {
+                        exclusions: self.searcher.exclusions(),
+                        state,
+                        baseline_class: Some("comparable"),
+                        baseline_cause: None,
+                        profile: SolverProfile::BUILD,
+                        no_data: self.no_data.clone(),
+                        route: Route::Search,
+                    },
+                );
+                match answer.answer {
+                    "hit" => {
+                        hit = true;
+                        break;
+                    }
+                    "no" => {}
+                    _ => {
+                        first_unknown.get_or_insert((pattern, answer.cause.unwrap_or_default()));
+                    }
+                }
+            }
+            if hit {
+                continue;
+            }
+            match first_unknown {
+                None => {
+                    return Ok(CheckedExpectation {
+                        verdict: ExpectationVerdict::Unmet,
+                        detail: Some(format!(
+                            "end {index} of the baseline matches none of the {} pattern(s) of \
+                             `{ENDS}`: each pattern's match against it is refuted",
+                            lowered.len()
+                        )),
+                        difference: Some(json!({
+                            "format": K_ENDS_FORMAT,
+                            "end": index,
+                            ENDS: expectation.patterns,
+                        })),
+                    });
+                }
+                Some((pattern, cause)) => {
+                    undecided.get_or_insert_with(|| {
+                        let left_out = if left_out.is_empty() {
+                            String::new()
+                        } else {
+                            format!(
+                                "; the end leaves out the content of the cells {}, which the \
+                                 second slot does not compare, so a pattern that states one is \
+                                 decided only where it matches whatever the content",
+                                not_compared
+                                    .iter()
+                                    .map(|cell| format!("<{cell}>"))
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            )
+                        };
+                        format!(
+                            "end {index}: no pattern of `{ENDS}` is shown to match it, and \
+                             whether `{ENDS}[{pattern}]` does is not decided: {cause}{left_out}"
+                        )
+                    });
+                }
+            }
+        }
+        Ok(match undecided {
+            Some(detail) => CheckedExpectation::inconclusive(detail),
+            None => CheckedExpectation {
+                verdict: ExpectationVerdict::Met,
+                detail: None,
+                difference: None,
+            },
+        })
+    }
+}
+
+/// The K flow's reader of expectations, held by the program inputs of one command: its
+/// [`EndMatcher`], built on the first expectation it reads, for the specification those inputs
+/// were admitted with.
+pub struct EndsReader {
+    main_module: String,
+    budget: Budget,
+    matcher: RefCell<Option<Result<EndMatcher, String>>>,
+}
+
+impl EndsReader {
+    /// The reader of a flow whose main module is `main_module`, under the manifest's `budget`.
+    #[must_use]
+    pub const fn new(main_module: String, budget: Budget) -> Self {
+        Self {
+            main_module,
+            budget,
+            matcher: RefCell::new(None),
+        }
+    }
+
+    /// `work` on the matcher of `spec`, built on first use.
+    ///
+    /// # Errors
+    ///
+    /// Why the matcher cannot be built.
+    pub fn with<T>(
+        &self,
+        spec: &AdmittedSpec,
+        work: impl FnOnce(&mut EndMatcher) -> T,
+    ) -> Result<T, String> {
+        let mut matcher = self.matcher.borrow_mut();
+        let matcher = matcher.get_or_insert_with(|| {
+            EndMatcher::new(spec, &self.main_module, self.budget)
+                .map_err(|why| format!("cannot build the matcher of the expected ends: {why}"))
+        });
+        match matcher {
+            Ok(matcher) => Ok(work(matcher)),
+            Err(why) => Err(why.clone()),
+        }
+    }
+}
+
+/// Whether `lowered`'s target states `<generatedCounter>`'s content: it applies the cell's symbol
+/// to anything but a variable the compiler minted.
+fn states_counter(lowered: &LoweredPattern) -> bool {
+    let mut states = false;
+    walk::for_each_post_order(&lowered.target, |node| {
+        if let Pattern::Application { symbol, arguments } = node
+            && symbol.name == GENERATED_COUNTER
+        {
+            states |= !arguments.iter().all(|argument| {
+                matches!(argument, Pattern::Variable(variable)
+                    if lowered.minted.contains(&variable.name))
+            });
+        }
+    });
+    states
+}
+
+/// The path to each `\top` placeholder of `end`, the argument index of each step from its top
+/// application, in the order [`with_variables`] numbers them.
+fn placeholder_paths(end: &Pattern) -> Vec<Vec<usize>> {
+    let mut paths = Vec::new();
+    let mut pending = vec![(end, Vec::new())];
+    while let Some((node, path)) = pending.pop() {
+        if matches!(node, Pattern::Top { .. }) {
+            paths.push(path);
+            continue;
+        }
+        let children = walk::children(node);
+        for (index, child) in children.into_iter().enumerate().rev() {
+            let mut deeper = path.clone();
+            deeper.push(index);
+            pending.push((child, deeper));
+        }
+    }
+    paths
+}
+
+/// Whether `lowered` leaves out the content at `path` of `end` (module documentation): following
+/// `path` from the top, the pattern's body applies each symbol the end applies there, with the
+/// end's arguments, until it holds a variable, at the content's own position one of the content's
+/// sort, that occurs nowhere else in the target (its body and its `requires`), or at that position
+/// the cell's label over such variables (`<c> _ </c>`). That matches every content, so a match
+/// failure of the pattern is a failure at a part of the end it states. Anything else (an application of other arguments, a collection, a variable the pattern
+/// names again) may state the content, and is not taken to leave it out.
+fn leaves_out(lowered: &LoweredPattern, end: &Pattern, path: &[usize]) -> bool {
+    let body = match &lowered.target {
+        Pattern::And { arguments, .. } => match arguments.first() {
+            Some(body) => body,
+            None => return false,
+        },
+        target => target,
+    };
+    let once = |name: &str| {
+        let mut count = 0usize;
+        walk::for_each_post_order(&lowered.target, |node| {
+            if let Pattern::Variable(variable) = node
+                && variable.name == name
+            {
+                count += 1;
+            }
+        });
+        count == 1
+    };
+    let (mut node, mut at) = (body, end);
+    for &index in path {
+        match (node, at) {
+            (Pattern::Variable(variable), _) => return once(&variable.name),
+            (
+                Pattern::Application { symbol, arguments },
+                Pattern::Application {
+                    symbol: end_symbol,
+                    arguments: end_arguments,
+                },
+            ) if symbol == end_symbol && arguments.len() == end_arguments.len() => {
+                match (arguments.get(index), end_arguments.get(index)) {
+                    (Some(argument), Some(end_argument)) => (node, at) = (argument, end_argument),
+                    _ => return false,
+                }
+            }
+            _ => return false,
+        }
+    }
+    match (node, at) {
+        (Pattern::Variable(variable), Pattern::Top { sort }) => {
+            variable.sort == *sort && once(&variable.name)
+        }
+        // The cell written with a content that states nothing (`<c> _ </c>`): its label, which
+        // every content of the cell has, over variables each of which occurs once.
+        (Pattern::Application { symbol, arguments }, Pattern::Top { .. }) => symbol
+            .name
+            .starts_with("Lbl'-LT-'")
+            && arguments.iter().all(
+                |argument| matches!(argument, Pattern::Variable(variable) if once(&variable.name)),
+            ),
+        _ => false,
+    }
+}
+
+/// `end` with each `\top` of a sort, the placeholder of a left-out cell's content, replaced by a
+/// fresh element variable of that sort, and the names of those variables (module
+/// documentation); `end` as it is where it holds none.
+fn with_variables(end: &Pattern) -> (Pattern, BTreeSet<String>) {
+    let mut placeholders = false;
+    walk::for_each_post_order(end, |node| {
+        placeholders |= matches!(node, Pattern::Top { .. });
+    });
+    if !placeholders {
+        return (end.clone(), BTreeSet::new());
+    }
+    let mut names = BTreeSet::new();
+    let rebuilt = walk::rebuild(end, |node, children: Vec<Pattern>| match node {
+        Pattern::Top { sort } => {
+            let name = format!("VarLeftOut'Unds'{}", names.len());
+            names.insert(name.clone());
+            Pattern::Variable(Variable {
+                kind: VariableKind::Element,
+                name,
+                sort: sort.clone(),
+            })
+        }
+        Pattern::Application { symbol, .. } => Pattern::Application {
+            symbol: symbol.clone(),
+            arguments: children,
+        },
+        Pattern::AssociativeApplication {
+            associativity,
+            symbol,
+            ..
+        } => Pattern::AssociativeApplication {
+            associativity: *associativity,
+            symbol: symbol.clone(),
+            arguments: children,
+        },
+        other => other.clone(),
+    });
+    (rebuilt, names)
+}

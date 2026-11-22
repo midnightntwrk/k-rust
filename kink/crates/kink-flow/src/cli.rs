@@ -3791,13 +3791,18 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// `no-variant`, `no-authored-site` or `no-site`, with a detail; `crate::grammar_set`). A flow
 /// with no implementation and a list with no grammar set give version 23's document but for its
 /// version.
-/// 25 (KC-A) since kink-flow's own front end compares a K flow's implementation that is given
+/// 25 (KCore feedback kc1, R4) reads a K flow's case expectation as K patterns over its end
+/// (`crate::expect::ends`): a case stating `ends` is admitted where version 24 refused it
+/// `typed-expectation`, its row carries `expectation` checked against its current result record, and a pattern that does not lower
+/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
+/// 24's document but for its version.
+/// 26 (KC-A) since kink-flow's own front end compares a K flow's implementation that is given
 /// `inputs`, omits no cell and has only acceptance and metric views (`crate::own_vocabulary`,
-/// `compare` version 16): its `implementations` entry is `ok` where version 24 refused it
+/// `compare` version 16): its `implementations` entry is `ok` where version 25 refused it
 /// (`unsupported-front-end`); and a K flow may declare its ends (`[[end]]`,
 /// `crate::declared_ends`), whose declaration admission may refuse at stage `ends`. A flow a
-/// front end binds, and a K flow with neither, give version 24's document but for its version.
-pub const CHECK_VERSION: u64 = 25;
+/// front end binds, and a K flow with neither, give version 25's document but for its version.
+pub const CHECK_VERSION: u64 = 26;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it

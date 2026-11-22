@@ -31,7 +31,8 @@ const pipeline = (f: number) => (
     <Arrow x1={200} y1={86} x2={200} y2={152} label="krs build" on={f === 1} />
     <Box x={200} y={180} w={280} text="definition.kore" sub="KORE: what it compiles to" tone={f === 1 ? 'on' : 'plain'} />
     <A show={f >= 1}>
-      <Label x={350} y={184} text={`${fmt(native.koreLines)} lines`} tone="var(--muted)" size={12} />
+      <Label x={350} y={176} text={`${fmt(native.koreLines)} lines`} tone="var(--muted)" size={12} />
+      <Label x={350} y={192} text="for peano" tone="var(--muted)" size={12} />
     </A>
     <Arrow x1={200} y1={206} x2={200} y2={272} label="Lean reads it" on={f === 2} />
     <Box x={200} y={300} w={280} text="c : Semantics" sub="Lean: the value the theorems are about" tone={f === 2 ? 'on' : 'plain'} />
@@ -68,17 +69,27 @@ export const definition2: Lesson = {
           hl: { k: [lineOf(k, 'Nat;')], o: span(sortNat, 'sort SortNat{}', 'Source(') },
           notes: [
             note('o', lineOf(sortNat, 'sort SortNat{}'), 'KORE names a sort with the prefix `Sort`', 'SortNat'),
-            note('o', lineOf(sortNat, 'Source('), 'the attribute `org.kframework.attributes.Source`: KORE writes `.` in a name as `\'Stop\'`', "org'Stop'kframework'Stop'attributes'Stop'Source"),
+            note('o', lineOf(sortNat, 'Source('), 'the attribute `org.kframework.attributes.Source`: uses `\'Stop\'` in place of `.` (KORE names cannot contain `.`)', "org'Stop'kframework'Stop'attributes'Stop'Source"),
             note('o', lineOf(sortNat, 'Source('), 'where it was written: the package’s `src/lib.rs`', 'Source(lean-course-peano/src/lib.rs)'),
           ],
         },
         {
           text: { o: symS },
           say: 'A constructor becomes a ==symbol==: a name, the sorts of its arguments, and the sort of its result.',
-          hl: { k: span(k, '#[k::syntax("s({n})")]', 'S { n: Nat },'), o: span(symS, 'symbol LblnatSyntaxS', 'injective{}()') },
+          hl: { k: [lineOf(k, '#[k::constructors(sort = Nat'), ...span(k, '#[k::syntax("s({n})")]', 'S { n: Nat },')], o: [lineOf(symS, 'symbol LblnatSyntaxS')] },
           notes: [
-            note('o', lineOf(symS, 'symbol LblnatSyntaxS'), '`Lbl`, then the enum `NatSyntax` and the variant `S`', 'LblnatSyntaxS'),
-            note('o', lineOf(symS, 'injective{}()'), 'a constructor: one value for each argument, never the same for different arguments', 'injective{}()'),
+            note('o', lineOf(symS, 'symbol LblnatSyntaxS'), 'KORE names a symbol with `Lbl` (short for `Label`), then the enum `NatSyntax` and the variant `S`', 'LblnatSyntaxS'),
+            note('o', lineOf(symS, 'symbol LblnatSyntaxS'), 'the sort of its one argument, `n: Nat`', '(SortNat{})'),
+            note('o', lineOf(symS, 'symbol LblnatSyntaxS'), 'the sort of its result, `sort = Nat`', ': SortNat{}'),
+          ],
+        },
+        {
+          say: 'Its attributes say what kind of symbol it is.',
+          hl: { k: [lineOf(k, '#[k::constructors(sort = Nat')], o: span(symS, 'constructor{}()', 'injective{}()') },
+          notes: [
+            note('o', lineOf(symS, 'constructor{}()'), 'a constructor: every `Nat` is built by `Z` or `S`', 'constructor{}()'),
+            note('o', lineOf(symS, 'functional{}()'), 'for any argument, it gives exactly one value', 'functional{}()'),
+            note('o', lineOf(symS, 'injective{}()'), 'different arguments give different values', 'injective{}()'),
           ],
         },
         {
