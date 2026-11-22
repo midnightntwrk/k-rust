@@ -6407,7 +6407,7 @@ pub(crate) fn run_session(
     ));
     let mut rows = Vec::new();
     let mut stopped = None;
-    let stop_coverage = crate::check::rows_coverage(&update.rows);
+    let stop_coverage = crate::check::rows_coverage(&manifest.programs, &update.rows);
     let selected = list
         .mutations
         .iter()

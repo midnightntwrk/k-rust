@@ -119,6 +119,14 @@ The three regex forms have no site: the only tokens are K's own `INT-SYNTAX`, wh
 ]
 ```
 
+No case has run yet, so `check` cannot say whether a case reaches each edited rule, and gives no warning of one; step 3 asks again.
+The parse negative is not listed: it runs nothing, so it never has a record.
+
+<!-- example: output /coverage -->
+```json
+{"decides": false, "without_record": ["cases/exact.toml", "cases/short.toml", "cases/slug.toml"]}
+```
+
 The row's `rules` entry shows what the patch writes: the production kept, and beside it the copy without `;` with the macro rule that rewrites the copy to `seq`.
 
 <!-- example: output /mutations/6/rules/0 -->
@@ -198,6 +206,25 @@ No obligation is open, and the five equations of `served`, `unpaid` and `shortfa
 <!-- example: output /summary -->
 ```json
 {"programs": 4, "comparable": 3, "covered": 13, "open": 0}
+```
+
+With every case's result now cached, `check --mutations` can say which edited rules no case reaches.
+Its `coverage` decides: every case that runs has a current record, and the parse negative, which runs nothing, has none to wait for and witnesses no rule.
+Every edited rule is matched and applied by some case, so no mutation has an `unmatched-rule` or `unapplied-rule` warning:
+
+<!-- example: run -->
+```sh
+kink-flow check FLOW.toml --mutations MUTATIONS.toml
+```
+
+<!-- example: output /coverage -->
+```json
+{"decides": true, "without_record": [], "incomplete": [], "detail": null}
+```
+
+<!-- example: output /mutations/0/warnings -->
+```json
+[]
 ```
 
 ## 4. `run --full`: the kill matrix, under each projection
