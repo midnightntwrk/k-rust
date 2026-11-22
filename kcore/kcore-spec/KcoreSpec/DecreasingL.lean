@@ -25,13 +25,15 @@
   A map or a set still counts one: a frame variable of a map pattern can denote the whole map.
 
   A self call in the right-hand side of a clause whose `ensures` is the literal `false`
-  (`Clause.ensFalse`) is not counted (`selfCallsL`): no rule of `Eval` evaluates that right-hand
-  side. `Eval.clause` and `Eval.clauseEx` ask that the `ensures` evaluates to `true`, which the
-  literal `false` does not (`ensFalse_not_true`), and `Eval.ensFails`, the rule by which such a
-  clause decides, has no premise on the right-hand side: where the clause decides the function has
-  the result `none` (`eval_resultRHD`). The reader writes such a clause for a projection's
-  selector-domain axiom, `project:X(K) = project:X(K) ensures false`
-  (`Parse.ReadingNote.projectionDomainAsClause`).
+  (`Clause.ensFalse`) is not counted (`selfCallsL`): no result of the function rests on that
+  right-hand side. Of `Eval`'s rules, `clause` and `clauseEx` have a premise on it, and both ask
+  that the `ensures` evaluates to `true`, which the literal `false` does not (`ensFalse_not_true`).
+  A clause without existential variables, the only kind the deciders here read (`EvalCtxN.plain`),
+  then decides by `Eval.ensFails`, which has no premise on the right-hand side: where the clause
+  decides the function has the result `none` (`eval_resultRHD`). (One with existential variables
+  decides by `Eval.exNone`, each instance failing by its `ensures`, `InstFails.ens`; nothing here
+  reads such a clause.) The reader writes such a clause for a projection's selector-domain axiom,
+  `project:X(K) = project:X(K) ensures false` (`Parse.ReadingNote.projectionDomainAsClause`).
 
   `decObligationsL` names the functions with a self call no argument position shows decreasing;
   `terminates_of_rankL` (CallGroups.lean) gives every function's termination from the rank and these.
@@ -174,9 +176,9 @@ mutual
     termination_by structural ts => ts
 end
 
-/-- The clause's `ensures` is the literal `false`. Where such a clause decides, the function has
-no value (`Eval.ensFails`), and its right-hand side is evaluated by no rule of `Eval`
-(`eval_resultRHD`). -/
+/-- The clause's `ensures` is the literal `false`. Where such a clause without existential
+variables decides, the function has no value (`Eval.ensFails`, whose premises do not hold the
+right-hand side: `eval_resultRHD`). -/
 def _root_.KCore.Clause.ensFalse (cl : Clause) : Bool :=
   match cl.ens with
   | some (.dv _ (.bool false)) => true
@@ -666,10 +668,9 @@ theorem ensFalse_not_true {σ : Subst} {cl : Clause} (h : cl.ensFalse = true) {t
     | _ => cases hq
   · cases h
 
-/-- **No rule of `Eval` reads the right-hand side of a clause whose `ensures` is the literal
-`false`**: any derivation of a result of `f` through such a clause is one by `Eval.ensFails`, of
-the result `none`. Stated on `Eval`'s two rules with a premise on the right-hand side: neither
-applies to such a clause. -/
+/-- **The premise on the `ensures` that `Eval.clause`, `Eval.clauseEx` and `InstIs.gives` share
+(the three places of `Eval` that give a clause's right-hand side as a value) is false of a clause
+whose `ensures` is the literal `false`**: none of them applies to such a clause, at any σ. -/
 theorem eval_not_through_ensFalse {cl : Clause} {σ : Subst} (h : cl.ensFalse = true) :
     ¬ (∀ t, cl.ens = some t → EvalTerm c σ t (some (bool true))) := by
   intro hens

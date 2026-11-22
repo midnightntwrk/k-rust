@@ -8906,7 +8906,7 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
          pgmCell }
 
 /-- The presentation from the productions, the rules, the core and its cell parts. -/
-def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
+def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
     (core : Semantics) (cp : CellParts) : Rd Presentation := do
   let eqs := S.eqs
   -- the configuration's place: its `<k>` cell's, or, without one, the first cell's of the configuration
@@ -8921,8 +8921,7 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
   -- after the productions' and the generated ones, with the generated ones'
   let nFns := (prods.filterMap fun | .fn f _ => some f | _ => none).length + E.genFns.length
   let E := { E with genFns := E.genFns ++ (← predFnsOfPR S E ((core.fns.drop nFns).map (core.symName ·.label))) }
-  let p : Presentation :=
-       { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← locOrNo m.attributes .moduleLocation
+  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← locOrNo m.attributes .moduleLocation
          imports := E.imports, simpArg := E.simpArg
          sortUids := cp.sortUids
          order := prods.map prodKind
@@ -8941,8 +8940,13 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
          libProjs := E.libProjs
          generatedFns := E.genFns.map (·.1.label)
          laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a }
-  -- each leaf's initializer's equation states the value the definition holds for the cell
-  match initValueFaults eqs core p (Cell.top E.config) with
+
+/-- The presentation (`presParts`), where each leaf's initializer's equation states the value the
+presentation holds for the cell (`initValueFaults`). -/
+def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
+    (core : Semantics) (cp : CellParts) : Rd Presentation := do
+  let p ← presParts m S E prods rules core cp
+  match initValueFaults S.eqs core p (Cell.top E.config) with
   | f :: _ => .error f
   | [] => pure p
 
