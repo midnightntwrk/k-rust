@@ -13,6 +13,7 @@ user module C3-SIMP-COMM-NOSYM: 390 sentences
   1 inert simplification [generated]
 stage refusals (of sentences classified read): 0
 read and not accounted for: 0
+sentences carried as written (Presentation.carried: no part of Γ reads them, emit writes each back unchanged): 1: 0 claims (goals, no axiom), 1 lemmas (owed, entailed by Γ), 0 macro declarations and 0 macro functional axioms (of symbols Γ does not have, whose result sorts have a value)
 inert constructor axioms not induced by the constructors: 0
 cell collection injections not of a collection of the definition: 0
 law axioms of no collection's concatenation: 0

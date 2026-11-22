@@ -559,7 +559,9 @@ inductive UnreadReason where
   | cellCollectionInjection
   /-- A macro or alias symbol: its applications stand for the macro's expansion, which kompile has
   done. It is part of the reading only through an application, which is refused (`macroSymbol`,
-  at the applying sentence). -/
+  at the applying sentence). Its declaration and its `functional` axiom `∃v. v = f(x̄)` (of a symbol
+  the module declares a macro, `Names.macros`) are the sentences of this class; the definition
+  carries both as written (`CarriedForm`). -/
   | macroUnused
   /-- A sort-parametric symbol declared in a user's file (`syntax {S} S ::= pair(S, S)`, KORE's
   `symbol pair{S}(S, S) : S`), or K-REFLECTION's hooked `#unparseKORE{S}` (`isReflectionSentence`):
@@ -6167,8 +6169,7 @@ def isOwnLibrarySentence (s : Kore.Sentence) : Bool :=
   | _ => isReflectionSentence s || isOwnBuiltin s
 
 /-- A symbol declared as a macro or an alias. -/
-def isMacroDecl (attrs : List Kore.AppPattern) : Bool :=
-  hasAttr attrs "macro" || hasAttr attrs "macro-rec" || hasAttr attrs "alias" || hasAttr attrs "alias-rec"
+def isMacroDecl (attrs : List Kore.AppPattern) : Bool := macroAttrs attrs
 
 /-- A constructor `strict` generates: a freezer, declared without source. -/
 def isFreezer (s : Kore.SentenceSymbol) : Bool :=
@@ -6983,6 +6984,9 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
   -- a sentence of a K installation's file about names of its own is read as a user's file's
   else if let some c := (if isKBuiltin a.attributes then classifyKBuiltin s else none) then c
+  -- the `functional` axiom of a macro symbol (`CarriedForm.macroFunctional`'s shape): of a symbol
+  -- that is part of the reading only through an application, as its declaration is
+  else if (functionalAx? a).any (N.macros.contains ·.1) then .unread .macroUnused
   else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
   -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
   -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
@@ -7150,8 +7154,9 @@ of a conjunction of terms on a rule's right side, which reads the definition's c
 (`andCutTaken`): there it gives `andTermsWeaker`; for the note of a map key applying a function,
 which reads the definition's functions (`keyCutFns`): there it gives `read`; and for a subsort or
 no-junk axiom at a cell-collection pair, which reads the text's collection sorts (`cellPairs`):
-there it gives the class of a subsort or constructor axiom of no collection. Refused, inert and the
-other unread classes do not read the names. -/
+there it gives the class of a subsort or constructor axiom of no collection; and for the `functional`
+axiom of a macro symbol, which reads the definition's macros (`Names.macros`): there it gives `read`.
+Refused, inert and the other unread classes do not read the names. -/
 def Names.empty : Names := { sorts := [], syms := [] }
 
 /-- A sentence's class without the names (`Names.empty`), for a sentence read alone. Of a sentence
@@ -7163,14 +7168,21 @@ def isRead (s : Kore.Sentence) : Bool :=
   | .read | .readAs _ => true
   | _ => false
 
-/-- A sentence's class with no names but the cell-collection pairs `P` (`cellCollPairs`): what the
-scan reads to tell the read sentences from the others. It differs from `classify` at the
-definition's names only in the four notes of a rule that read the definition's symbols
-(`andCutTaken`, `connCutTaken`, `lhsAndTaken`, `keyCutFns`). -/
-def classifyShapeIn (P : List (String × String)) (s : Kore.Sentence) : SentenceClass :=
-  classify { Names.empty with cellPairs := P } s
+/-- What the class of a sentence of a module reads of the module beyond the sentence: its
+cell-collection pairs (`cellCollPairs`) and its macro symbols (`Scan.macros`), both read off its
+declarations (`scanCtx`). -/
+structure ScanCtx where
+  pairs : List (String × String)
+  macros : List String
 
-def isReadIn (P : List (String × String)) (s : Kore.Sentence) : Bool :=
+/-- A sentence's class with no names but the module's cell-collection pairs and macro symbols `P`
+(`scanCtx`): what the scan reads to tell the read sentences from the others. It differs from
+`classify` at the definition's names only in the four notes of a rule that read the definition's
+symbols (`andCutTaken`, `connCutTaken`, `lhsAndTaken`, `keyCutFns`). -/
+def classifyShapeIn (P : ScanCtx) (s : Kore.Sentence) : SentenceClass :=
+  classify { Names.empty with cellPairs := P.pairs, macros := P.macros } s
+
+def isReadIn (P : ScanCtx) (s : Kore.Sentence) : Bool :=
   match classifyShapeIn P s with
   | .read | .readAs _ => true
   | _ => false
@@ -7243,14 +7255,14 @@ def scanGenSym : Kore.Sentence → Option Kore.SentenceSymbol
       (hasAttr x.attributes "constructor" || hasAttr x.attributes "function") then some x else none
   | _ => none
 
-def scanRefused (P : List (String × String)) (s : Kore.Sentence) : Option (RefusalReason × String) :=
+def scanRefused (P : ScanCtx) (s : Kore.Sentence) : Option (RefusalReason × String) :=
   match classifyShapeIn P s with
   | .refused r => some (r, headOf s)
   | _ => none
 
-/-- The scan of the sentences `l` at the cell-collection pairs `P`: each part from the sentences
+/-- The scan of the sentences `l` at the context `P` (`scanCtx`): each part from the sentences
 classified read, and the refused ones. -/
-def scanWith (P : List (String × String)) (l : List Kore.Sentence) : Scan :=
+def scanWith (P : ScanCtx) (l : List Kore.Sentence) : Scan :=
   let r := l.filter (isReadIn P)
   ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort, r.filterMap scanUserSym,
    r.filterMap scanUserHooked, r.filterMap scanBuiltin, r.filterMap scanKBuiltin, r.filterMap scanSimpArg,
@@ -7269,17 +7281,21 @@ def Scan.append (a b : Scan) : Scan :=
    a.tokenSorts ++ b.tokenSorts, a.paramDecls ++ b.paramDecls, a.carriers ++ b.carriers, a.fnls ++ b.fnls,
    a.hookEqFacts ++ b.hookEqFacts⟩
 
-/-- The scan of a module's sentences: at the module's cell-collection pairs. -/
-def scan (l : List Kore.Sentence) : Scan := scanWith (cellCollPairs l) l
+/-- The context of a module's sentences' classes (`ScanCtx`): its cell-collection pairs and its macro
+symbols. -/
+def scanCtx (l : List Kore.Sentence) : ScanCtx := ⟨cellCollPairs l, l.filterMap scanMacro⟩
 
-theorem scanWith_append (P : List (String × String)) (l l' : List Kore.Sentence) :
+/-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
+def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l
+
+theorem scanWith_append (P : ScanCtx) (l l' : List Kore.Sentence) :
     scanWith P (l ++ l') = (scanWith P l).append (scanWith P l') := by
   simp only [scanWith, Scan.append, List.filter_append, List.filterMap_append, List.flatMap_append]
 
 /-- The scan of the segments `a` to `a + n` of a module's sentences is `S`, at the cell-collection
-pairs of the whole module. -/
+pairs and macro symbols of the whole module (`scanCtx`). -/
 def ScanIs (segs : List (List Kore.Sentence)) (a n : Nat) (S : Scan) : Prop :=
-  scanWith (cellCollPairs segs.flatten) ((segs.drop a).take n).flatten = S
+  scanWith (scanCtx segs.flatten) ((segs.drop a).take n).flatten = S
 
 theorem ScanIs.join {segs : List (List Kore.Sentence)} {a n m k : Nat} {S₁ S₂ : Scan}
     (h₁ : ScanIs segs a n S₁) (h₂ : ScanIs segs (a + n) m S₂) (hk : n + m = k) :
@@ -7851,7 +7867,7 @@ def namesOf (k : Kore.Definition) : Names :=
   | none => Names.empty
   | some m => match envOf m (scan m.sentences) with
     | .ok E => E.N
-    | .error _ => { Names.empty with cellPairs := cellCollPairs m.sentences }
+    | .error _ => { Names.empty with cellPairs := cellCollPairs m.sentences, macros := m.sentences.filterMap scanMacro }
 /-- `symProdT`, its failures not yet placed. -/
 def symProdBody (E : Env) (eqs : List RawEqn) (ov : List (String × List (List (Clause × ClausePres))))
     (s : Kore.SentenceSymbol) : Rd Prod := do
@@ -8951,6 +8967,16 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
            | _ => none
          pgmCell }
 
+/-- The sentences of the user module that the definition carries as written
+(`Presentation.carried`, `CarriedForm`): its claims, its lemmas written in a user's file (`emit`
+writes the library's lemmas and the projections' selector-inverse lemmas, which no user's file
+holds, from its own data), its macro symbols' declarations, and the `functional` axioms of the
+macro symbols `macros` (`Scan.macros`). -/
+def carriedIn (macros : List String) : Kore.Sentence → Bool
+  | .claim _ => true
+  | .axiom a => (lemmaAx a && isUserSource a.attributes) || (functionalAx? a).any fun (f, _) => macros.contains f
+  | s => (macroDecl? s).isSome
+
 /-- The presentation from the productions, the rules, the core and its cell parts. -/
 def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
     (core : Semantics) (cp : CellParts) : Rd Presentation := do
@@ -8985,7 +9011,8 @@ def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules 
          sortLocs := ← S.locSorts.mapM fun (X, l, src) => do pure (← E.N.srtE X, l, src)
          libProjs := E.libProjs
          generatedFns := E.genFns.map (·.1.label)
-         laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a }
+         laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a
+         carried := m.sentences.filter (carriedIn S.macros) }
 
 /-- The presentation (`presParts`), where each cell's initializer's equation is the one the
 presentation writes for the cell, or the initializer a function of `core` (`initValueFaults`). -/
@@ -9129,7 +9156,7 @@ def classDetail (m : Kore.Module) (s : Kore.Sentence) (r : RefusalReason) : Stri
 
 /-- The first sentence of the user module that `classify` refuses, as a refusal. -/
 def classRefusal (off : Nat) (m : Kore.Module) : Refusal :=
-  let P := cellCollPairs m.sentences
+  let P := scanCtx m.sentences
   let refusedAt := fun (si : Kore.Sentence × Nat) => match classifyShapeIn P si.1 with
     | .refused r => some (⟨some (off + si.2), headOf si.1, r, classDetail m si.1 r⟩ : Refusal)
     | _ => none

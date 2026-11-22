@@ -1,18 +1,20 @@
 out/definition.kore: 5 modules; prelude agrees
 user module E2-MACRO: 396 sentences
   1 inert import [generated]
-  180 read [generated]
+  176 read [generated]
   184 read [builtin]
   4 unread macroUnused [user]
   2 read [user]
   4 inert injectivity [generated]
   9 inert collectionLaw [generated]
   1 unread setIdempotence [generated]
+  4 unread macroUnused [generated]
   1 inert parametricFunctional [generated]
   9 inert noJunk [generated]
   1 inert simplification [generated]
 stage refusals (of sentences classified read): 0
 read and not accounted for: 0
+sentences carried as written (Presentation.carried: no part of Γ reads them, emit writes each back unchanged): 8: 0 claims (goals, no axiom), 0 lemmas (owed, entailed by Γ), 4 macro declarations and 4 macro functional axioms (of symbols Γ does not have, whose result sorts have a value)
 inert constructor axioms not induced by the constructors: 0
 cell collection injections not of a collection of the definition: 0
 law axioms of no collection's concatenation: 0

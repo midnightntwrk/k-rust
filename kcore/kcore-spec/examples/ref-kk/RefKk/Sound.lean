@@ -8,8 +8,12 @@ namespace RefKk
 open KCore
 
 /-- **Soundness of the semantics** (`KCore.SoundC`) for functions that meet the hypothesis
-`KCore.FnHyp` (each has a result at every argument list of its sorts, each `[total]` one a value,
-equations of one priority coherent, matches of a clause agreeing): from `coreOK_defn`. -/
+`KCore.FnHyp` (each function has a result at every argument list of its argument sorts, each `[total]` one
+a value there; any two equations of a function that compete, of one priority or the one of the smaller
+priority `aside`, coherent in both orders wherever both decide; each clause coherent with itself, and
+one with existential variables having a result at each match where it decides; every closed
+condition over variables the patterns do not bind decided by the text, `OpenDecided`; the
+interpretation satisfying the laws the text writes for its open generators, `OpenLaws`): from `coreOK_defn`. -/
 theorem sound_hyp (hf : FnHyp defn.sem) : SoundC defn.sem := KCore.sound_hyp defn.sem coreOK_defn hf
 
 /-- **Completeness of the semantics** (`KCore.CompleteC`), for an outcome function `ref` that lists
