@@ -20,13 +20,17 @@
 //! (`crate::cli::coverage_status`): an unmet expectation is a finding, an inconclusive one no
 //! answer.
 //!
-//! kink reads no expectation itself: an expectation is a document of a front end's encoding of
-//! ends, which only the front end that reads the definition's ends at its own level can read, the
-//! [`EndRenderer`] of the manifest (`EndRenderer::read_expectation`,
-//! `EndRenderer::check_expectation`). A program with `expect` is refused at admission without
-//! one (stage `inputs`, reason `typed-expectation`), as a program with typed inputs is without a
-//! decoder, and one whose expectation the renderer refuses is refused (`inputs`,
-//! `expectation-value`), as a case `krs run --case` refuses before it runs.
+//! An expectation of a value is a document of a front end's encoding of ends, which only the
+//! front end that reads the definition's ends at its own level can read, the [`EndRenderer`] of
+//! the manifest (`EndRenderer::read_expectation`, `EndRenderer::check_expectation`): where the
+//! manifest has one, it reads every expectation, and one whose expectation the renderer refuses
+//! is refused (`inputs`, `expectation-value`), as a case `krs run --case` refuses before it runs.
+//! A K flow without one reads its expectations itself, as K patterns over the end ([`ends`]):
+//! `ends`, a list of patterns any of which the end may match, refused `inputs`/`expectation-value`
+//! where a pattern does not lower, and `inputs`/`typed-expectation` where the expectation states a
+//! value instead, which no K flow has. Any other flow without a renderer refuses a program with
+//! `expect` (`inputs`/`typed-expectation`), as a program with typed inputs is refused without a
+//! decoder.
 //!
 //! A program with an expectation its flow checks has an `expectation` member in its row of the
 //! coverage, run and query documents and in its row of the check document: `{verdict, detail,
@@ -46,7 +50,9 @@
 //! which kink reads itself and admission decides ([`rejection_check`]: met or unmet, never by a
 //! run), so no renderer reads it and it is no expectation of this module's other functions.
 
-use crate::admit::InputFiles;
+pub mod ends;
+
+use crate::admit::{AdmittedSpec, InputFiles};
 use crate::evidence::{DeclaredEnd, EndRenderer, Renderer};
 use crate::manifest::{CaseRoot, Program, RejectedStage, StopSection};
 use crate::results::{ProgramResult, ResultClass, record_final_configuration};
@@ -184,11 +190,26 @@ pub(crate) fn expectations(program: &Program) -> Vec<(String, &Table)> {
         .collect()
 }
 
+/// How a flow without a front end's renderer of ends reads its expectations (module
+/// documentation).
+#[derive(Clone, Copy)]
+pub(crate) enum Level<'a> {
+    /// The flow has no K declaration: without a renderer it reads no expectation.
+    Front,
+    /// A K flow, which reads its expectations as K patterns over the end ([`ends`]), with the
+    /// reader of its command and the specification its inputs were admitted with; `None` where
+    /// the caller holds no specification, which reads only the expectation's form.
+    Ends(Option<(&'a ends::EndsReader, &'a AdmittedSpec)>),
+}
+
 /// The admission of the expectations `program`'s flow checks ([`expectations`]), when it has one:
-/// refused without a renderer (`typed-expectation`), or where the renderer refuses one
-/// (`expectation-value`, naming it). `root` is the canonical case root.
+/// read by the renderer where the manifest has one, which may refuse one (`expectation-value`,
+/// naming it); without one, read as K patterns on a K flow (`level`; [`ends::read`] and
+/// [`ends::EndMatcher::admit`]), and refused otherwise (`typed-expectation`). `root` is the
+/// canonical case root.
 pub(crate) fn admit_expectation(
     renderer: &Renderer,
+    level: Level<'_>,
     root: &CaseRoot,
     program: &Program,
 ) -> Result<(), AdmissionRefusal> {
@@ -197,13 +218,36 @@ pub(crate) fn admit_expectation(
         return Ok(());
     }
     let Some(renderer) = renderer.get() else {
-        return Err(AdmissionRefusal {
-            stage: "inputs".into(),
-            reason: "typed-expectation".into(),
-            detail: "an expectation is read by the front end that reads the definition's ends at \
-                     its own level (the krs front end, `krs kink`); kink reads no expectation"
-                .into(),
-        });
+        let Level::Ends(reader) = level else {
+            return Err(AdmissionRefusal {
+                stage: "inputs".into(),
+                reason: "typed-expectation".into(),
+                detail: "an expectation is read by the front end that reads the definition's \
+                         ends at its own level (the krs front end, `krs kink`), or by a K flow \
+                         as K patterns over its end; this flow reads none"
+                    .into(),
+            });
+        };
+        for (key, expect) in expectations {
+            let expectation = ends::read(expect, &key)?;
+            if let Some((reader, spec)) = reader {
+                let refused = |detail: String| AdmissionRefusal {
+                    stage: "inputs".into(),
+                    reason: "expectation-value".into(),
+                    detail,
+                };
+                reader
+                    .with(spec, |matcher| matcher.admit(&expectation))
+                    .map_err(|why| refused(format!("{key}: {why}")))?
+                    .map_err(|(index, why)| {
+                        refused(format!(
+                            "{key}.{}[{index}]: the pattern does not lower: {why}",
+                            ends::ENDS
+                        ))
+                    })?;
+            }
+        }
+        return Ok(());
     };
     for (key, expect) in expectations {
         renderer
@@ -221,9 +265,11 @@ pub(crate) fn admit_expectation(
 /// expectation of it ([`expectations`]): each checked against `baseline`, the program's baseline
 /// result, or why it has none, and the checks [`combined`]. `root` is the
 /// canonical case root, or why it is unavailable, `not_compared` the cells the second slot
-/// leaves out and `stop` the manifest's `[stop]`.
+/// leaves out and `stop` the manifest's `[stop]`; `level` says how a flow without a renderer
+/// reads them ([`Level`]).
 pub(crate) fn expectation_value(
     renderer: &Renderer,
+    level: Level<'_>,
     root: Result<&CaseRoot, &str>,
     program: &Program,
     baseline: Result<Baseline<'_>, &str>,
@@ -241,6 +287,7 @@ pub(crate) fn expectation_value(
                 Err(reason) => CheckedExpectation::inconclusive(*reason),
                 Ok(baseline) => check(
                     renderer,
+                    level,
                     root,
                     program,
                     expect,
@@ -430,8 +477,10 @@ pub(crate) fn with_declared(
 }
 
 /// [`expectation_value`]'s check of `expect` against `baseline`, or why there is none.
+#[allow(clippy::too_many_arguments)]
 fn check(
     renderer: &Renderer,
+    level: Level<'_>,
     root: Result<&CaseRoot, &str>,
     program: &Program,
     expect: &Table,
@@ -457,7 +506,7 @@ fn check(
              compares"
         ));
     }
-    let ends = baseline
+    let listed = baseline
         .ends
         .as_ref()
         .ok_or("the baseline's result holds no ends")?
@@ -465,10 +514,23 @@ fn check(
         .map(|text| {
             parse_pattern(text).map_err(|e| format!("an end of the baseline does not parse: {e}"))
         })
-        .collect::<Result<BTreeSet<_>, _>>()?;
-    let renderer: &dyn EndRenderer = renderer
-        .get()
-        .ok_or("no front end reads expectations, so admission refuses the case")?;
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some(renderer) = renderer.get() else {
+        let Level::Ends(Some((reader, spec))) = level else {
+            return Err(
+                "no front end reads expectations, so admission refuses the case".to_owned(),
+            );
+        };
+        let expectation = ends::read(expect, "expect").map_err(|refusal| refusal.detail)?;
+        return reader
+            .with(spec, |matcher| {
+                matcher.check(&expectation, &listed, not_compared)
+            })
+            .and_then(|checked| checked)
+            .map_err(|e| format!("the expectation cannot be checked: {e}"));
+    };
+    let renderer: &dyn EndRenderer = renderer;
+    let ends = listed.into_iter().collect::<BTreeSet<_>>();
     let root = root?;
     renderer
         .check_expectation(ExpectationCheck {

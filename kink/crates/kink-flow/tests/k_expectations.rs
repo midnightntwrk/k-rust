@@ -1,0 +1,421 @@
+//! A K flow's expectations (`crate::expect::ends`): a case document's `[expect]` states the end as
+//! K patterns over the final configuration, `ends = [...]`, written as a rule's left-hand side
+//! and matched modulo the cells a pattern leaves out; the expectation is met when every end of the
+//! baseline matches one of the patterns, unmet when some end matches none (`coverage` exits 1),
+//! and inconclusive where whether an end matches is not decided (`coverage` exits 3).
+//!
+//! - met: one pattern, one of several, a pattern that omits cells, and each end of a run with two
+//!   ends matching its own pattern;
+//! - unmet: an end no pattern matches, also the one of two ends that matches none, and an end
+//!   under `[stop]`, a stop leaf with successors;
+//! - inconclusive: a `requires` on a partial function with no equation for the end's value, and a
+//!   pattern stating a cell the second slot leaves out, where one omitting it is met;
+//! - refused at admission: a pattern that does not parse (`inputs`/`expectation-value`), and an
+//!   expectation of a value (`inputs`/`typed-expectation`, pointing to `ends`), in `coverage` and
+//!   `check` alike;
+//! - `check` reads each expectation again from the records `coverage` wrote, with the same verdict.
+
+use kink_flow::{
+    FlowCommand, FlowManifest, FrontEnd, OutputFormat,
+    cli::{CheckOptions, EXIT_NO, EXIT_UNANSWERED, EXIT_YES, run_command},
+    coverage::CoverageOptions,
+};
+use serde_json::Value;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("kink-flow-k-expectations-{}", std::process::id()))
+        .join(name);
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn write(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+fn on_stack<T: Send + 'static>(body: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::Builder::new()
+        .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
+        .spawn(body)
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// A definition with two cells beside `<k>`: `<steps>` counts the additions, and `<scratch>`,
+/// which `unobservable` makes a cell the second slot leaves out where `scratch` says so. `choose`
+/// ends in 1 or in 2; `odd` is a partial function with an equation for 1 only.
+fn definition(scratch: &str) -> String {
+    format!(
+        "module ENDS-SYNTAX
+  imports INT-SYNTAX
+  syntax Exp ::= Int
+               | \"choose\" [symbol(choose)]
+               > Exp \"+\" Exp [left, strict, symbol(add)]
+endmodule
+
+module ENDS
+  imports ENDS-SYNTAX
+  imports INT
+  imports BOOL
+  configuration <k> $PGM:Exp </k> <steps> 0 </steps> <scratch{scratch}> 0 </scratch>
+  syntax KResult ::= Int
+  syntax Bool ::= odd(Int) [function]
+  rule odd(1) => true
+  rule [add]: <k> I1:Int + I2:Int => I1 +Int I2 ... </k>
+              <steps> N => N +Int 1 </steps>
+              <scratch> _ => 7 </scratch>
+  rule [one]: choose => 1
+  rule [two]: choose => 2
+endmodule
+"
+    )
+}
+
+/// A K flow in a scratch directory `name`, over [`definition`] (`scratch` the `<scratch>` cell's
+/// attributes), with `extra` appended to its manifest and each case `(file, text)` under `cases/`.
+fn flow(name: &str, scratch_attributes: &str, extra: &str, cases: &[(&str, &str)]) -> PathBuf {
+    let dir = scratch(name);
+    write(&dir.join("ends.k"), &definition(scratch_attributes));
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\nsyntax_module = \"ENDS-SYNTAX\"\n\n\
+             [[program]]\ncases = \"cases/*.toml\"\n{extra}"
+        ),
+    );
+    for (file, text) in cases {
+        write(&dir.join("cases").join(file), text);
+    }
+    dir
+}
+
+/// A case document of one case: the program `program` and the expectation `expect`.
+fn case(program: &str, expect: &str) -> String {
+    format!("[inputs]\nPGM = \"{program}\"\n\n[expect]\n{expect}\n")
+}
+
+fn manifest(dir: &Path) -> FlowManifest {
+    FlowManifest::read(&dir.join("FLOW.toml")).unwrap()
+}
+
+/// The coverage document and exit status of the flow in `dir`.
+fn coverage(dir: &Path) -> (Value, u8) {
+    let manifest = manifest(dir);
+    on_stack(move || {
+        run_command(
+            &manifest,
+            &FlowCommand::Coverage {
+                options: CoverageOptions::default(),
+                output: OutputFormat::Json,
+            },
+            &FrontEnd::default(),
+        )
+    })
+}
+
+/// The check document and exit status of the flow in `dir`.
+fn check(dir: &Path) -> (Value, u8) {
+    let manifest = manifest(dir);
+    on_stack(move || {
+        run_command(
+            &manifest,
+            &FlowCommand::Check(CheckOptions::default()),
+            &FrontEnd::default(),
+        )
+    })
+}
+
+/// The row of program `id` in `document`.
+fn row<'a>(document: &'a Value, id: &str) -> &'a Value {
+    document["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == id)
+        .unwrap_or_else(|| panic!("no row {id}: {document:#}"))
+}
+
+/// The expectation verdict of program `id` in `document`.
+fn verdict<'a>(document: &'a Value, id: &str) -> &'a Value {
+    &row(document, id)["expectation"]["verdict"]
+}
+
+/// Met: one pattern; one of several; a pattern that omits `<steps>` and one that states it; each
+/// end of a run with two ends matching its own pattern. A flow whose expectations are all met
+/// exits 0, and `check` reads the same verdicts from the records.
+#[test]
+fn an_expectation_every_end_matches_is_met() {
+    let dir = flow(
+        "met",
+        "",
+        "",
+        &[
+            (
+                "one.toml",
+                &case("1 + 2", "ends = [\"<k> 3 </k> <steps> 1 </steps>\"]"),
+            ),
+            (
+                "several.toml",
+                &case("1 + 2", "ends = [\"<k> 4 </k>\", \"<k> 3 </k>\"]"),
+            ),
+            (
+                "omitted.toml",
+                &case("1 + 2 + 3", "ends = [\"<k> 6 </k>\"]"),
+            ),
+            (
+                "variable.toml",
+                &case(
+                    "1 + 2 + 3",
+                    "ends = [\"<k> I:Int </k> <steps> N </steps> requires I >Int N\"]",
+                ),
+            ),
+            (
+                "two-ends.toml",
+                &case("choose", "ends = [\"<k> 2 </k>\", \"<k> 1 </k>\"]"),
+            ),
+        ],
+    );
+    let (document, status) = coverage(&dir);
+    for id in [
+        "cases/one.toml",
+        "cases/several.toml",
+        "cases/omitted.toml",
+        "cases/variable.toml",
+        "cases/two-ends.toml",
+    ] {
+        assert_eq!(verdict(&document, id), "met", "{id}: {document:#}");
+        assert_eq!(row(&document, id)["class"], "comparable", "{id}");
+    }
+    assert_eq!(
+        row(&document, "cases/two-ends.toml")["ends"]
+            .as_array()
+            .map(Vec::len),
+        Some(2),
+        "{document:#}"
+    );
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    let (checked, status) = check(&dir);
+    assert_eq!(status, EXIT_YES, "{checked:#}");
+    for id in ["cases/one.toml", "cases/two-ends.toml"] {
+        assert_eq!(verdict(&checked, id), "met", "{id}: {checked:#}");
+    }
+}
+
+/// Unmet: an end no pattern matches, with the difference naming the end and the patterns; the
+/// one of two ends that matches none; `coverage` exits 1, and `check` gives the same verdict from
+/// the records.
+#[test]
+fn an_end_no_pattern_matches_is_unmet() {
+    let dir = flow(
+        "unmet",
+        "",
+        "",
+        &[
+            ("wrong.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
+            ("met.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
+            (
+                "one-of-two.toml",
+                &case("choose", "ends = [\"<k> 1 </k>\"]"),
+            ),
+        ],
+    );
+    let (document, status) = coverage(&dir);
+    assert_eq!(status, EXIT_NO, "{document:#}");
+    assert_eq!(verdict(&document, "cases/met.toml"), "met", "{document:#}");
+    let wrong = &row(&document, "cases/wrong.toml")["expectation"];
+    assert_eq!(wrong["verdict"], "unmet", "{document:#}");
+    assert_eq!(wrong["difference"]["format"], "kink-k-ends/1", "{wrong:#}");
+    assert_eq!(wrong["difference"]["end"], 0, "{wrong:#}");
+    assert_eq!(
+        wrong["difference"]["ends"],
+        serde_json::json!(["<k> 4 </k>"]),
+        "{wrong:#}"
+    );
+    let two = &row(&document, "cases/one-of-two.toml");
+    assert_eq!(two["expectation"]["verdict"], "unmet", "{two:#}");
+    // The end that fails is the one whose <k> holds 2, by its index in the row's `ends`.
+    let end = two["expectation"]["difference"]["end"].as_u64().unwrap();
+    let summary = two["ends"][usize::try_from(end).unwrap()].to_string();
+    assert!(summary.contains('2'), "{two:#}");
+    // `check` runs nothing, so its expectations decide no exit status.
+    let (checked, status) = check(&dir);
+    assert_eq!(status, EXIT_YES, "{checked:#}");
+    assert_eq!(
+        verdict(&checked, "cases/wrong.toml"),
+        "unmet",
+        "{checked:#}"
+    );
+}
+
+/// Under `[stop]` an end is where the case's run ends as the corpus observes it: after the first
+/// addition, a stop leaf from which the run would go on. The patterns are matched against that
+/// configuration alone, so one that states it is met and one that states the run's own end is
+/// unmet.
+#[test]
+fn an_end_at_a_stop_is_matched_as_it_is() {
+    let dir = flow(
+        "stop",
+        "",
+        "\n[stop]\nafter = [\"ENDS.add\"]\n",
+        &[
+            (
+                "at-stop.toml",
+                &case(
+                    "1 + 2 + 3",
+                    "ends = [\"<k> 3 ~> _ </k> <steps> 1 </steps>\"]",
+                ),
+            ),
+            (
+                "own-end.toml",
+                &case("1 + 2 + 3", "ends = [\"<k> 6 </k>\"]"),
+            ),
+        ],
+    );
+    let (document, status) = coverage(&dir);
+    assert_eq!(
+        verdict(&document, "cases/at-stop.toml"),
+        "met",
+        "{document:#}"
+    );
+    assert_eq!(
+        verdict(&document, "cases/own-end.toml"),
+        "unmet",
+        "{document:#}"
+    );
+    assert_eq!(status, EXIT_NO, "{document:#}");
+}
+
+/// Inconclusive: a `requires` on a partial function with no equation for the end's value is not
+/// decided, as a query's match is not; `coverage` exits 3 where nothing is unmet.
+#[test]
+fn an_undecided_match_is_inconclusive() {
+    let dir = flow(
+        "undecided",
+        "",
+        "",
+        &[
+            (
+                "partial.toml",
+                &case("1 + 2", "ends = [\"<k> I:Int </k> requires odd(I)\"]"),
+            ),
+            ("met.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
+        ],
+    );
+    let (document, status) = coverage(&dir);
+    let partial = &row(&document, "cases/partial.toml")["expectation"];
+    assert_eq!(partial["verdict"], "inconclusive", "{document:#}");
+    assert!(
+        partial["detail"]
+            .as_str()
+            .unwrap()
+            .contains("whether `ends[0]` does is not decided"),
+        "{partial:#}"
+    );
+    assert_eq!(verdict(&document, "cases/met.toml"), "met", "{document:#}");
+    assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+}
+
+/// Where the second slot leaves `<scratch>` out, an end states nothing of its content: a pattern
+/// that omits it is decided (met, and unmet where `<k>` differs), and one that states it is
+/// inconclusive, its detail naming the cell.
+#[test]
+fn a_cell_the_ends_leave_out_is_never_refuted() {
+    let dir = flow(
+        "left-out",
+        " unobservable=\"\"",
+        "",
+        &[
+            ("omits.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
+            (
+                "states.toml",
+                &case("1 + 2", "ends = [\"<k> 3 </k> <scratch> 7 </scratch>\"]"),
+            ),
+        ],
+    );
+    let (document, status) = coverage(&dir);
+    assert_eq!(
+        document["result"]["not_compared"],
+        serde_json::json!(["scratch"])
+    );
+    assert_eq!(
+        verdict(&document, "cases/omits.toml"),
+        "met",
+        "{document:#}"
+    );
+    let states = &row(&document, "cases/states.toml")["expectation"];
+    assert_eq!(states["verdict"], "inconclusive", "{document:#}");
+    assert!(
+        states["detail"].as_str().unwrap().contains("<scratch>"),
+        "{states:#}"
+    );
+    assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+}
+
+/// Refused at admission, in `coverage` and `check` alike: a pattern that does not parse
+/// (`inputs`/`expectation-value`, naming the pattern), an `ends` that is no list of texts, and an
+/// expectation of a value (`inputs`/`typed-expectation`, pointing to `ends`); a refused case's
+/// expectation is inconclusive.
+#[test]
+fn a_pattern_that_does_not_parse_refuses_the_case() {
+    let dir = flow(
+        "refused",
+        "",
+        "",
+        &[
+            (
+                "parse.toml",
+                &case("1 + 2", "ends = [\"<k> 3 </k>\", \"<k> 1 + </k>\"]"),
+            ),
+            ("form.toml", &case("1 + 2", "ends = \"<k> 3 </k>\"")),
+            ("value.toml", &case("1 + 2", "halt = \"stuck\"")),
+            ("met.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
+        ],
+    );
+    let (document, _) = coverage(&dir);
+    let (checked, _) = check(&dir);
+    let cause = |document: &Value, id: &str| -> String {
+        let row = row(document, id);
+        row["cause"]
+            .as_str()
+            .or_else(|| row["detail"].as_str())
+            .map(|text| {
+                row["reason"].as_str().map_or_else(
+                    || text.to_owned(),
+                    |reason| format!("inputs/{reason}: {text}"),
+                )
+            })
+            .unwrap_or_else(|| panic!("{id}: {row:#}"))
+    };
+    for document in [&document, &checked] {
+        let parse = cause(document, "cases/parse.toml");
+        assert!(
+            parse.starts_with(
+                "inputs/expectation-value: expect.ends[1]: the pattern does not lower"
+            ),
+            "{parse}"
+        );
+        let form = cause(document, "cases/form.toml");
+        assert!(
+            form.starts_with("inputs/expectation-value: expect.ends: expected an array"),
+            "{form}"
+        );
+        let value = cause(document, "cases/value.toml");
+        assert!(
+            value.starts_with("inputs/typed-expectation: expect.halt:")
+                && value.contains("ends = ["),
+            "{value}"
+        );
+        for id in ["cases/parse.toml", "cases/form.toml", "cases/value.toml"] {
+            assert_eq!(verdict(document, id), "inconclusive", "{id}: {document:#}");
+        }
+    }
+    assert_eq!(verdict(&document, "cases/met.toml"), "met", "{document:#}");
+}

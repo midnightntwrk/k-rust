@@ -1426,10 +1426,11 @@ fn named_cases_are_programs_named_by_their_document_and_name() {
     );
 }
 
-/// A case's expectation is read by the front end that reads the definition's ends: without one
-/// (here a K-level manifest with a decoder of typed inputs but no renderer of ends) the case is
-/// refused at stage `inputs`, reason `typed-expectation`, as typed inputs are without a decoder,
-/// and a case without an expectation is admitted.
+/// A case's expectation of a value is read by the front end that reads the definition's ends:
+/// without one (here a K-level manifest with a decoder of typed inputs but no renderer of ends,
+/// whose K front end reads only K patterns over the end, `ends`) the case is refused at stage
+/// `inputs`, reason `typed-expectation`, as typed inputs are without a decoder, and a case
+/// without an expectation is admitted.
 #[test]
 fn an_expectation_needs_a_front_end_that_reads_ends() {
     let dir = scratch("expect-k-level");
@@ -1612,7 +1613,7 @@ fn a_case_expectation_is_checked_by_the_front_ends_renderer() {
         )
     });
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{check:#}");
-    assert_eq!(check["version"], 23, "{check:#}");
+    assert_eq!(check["version"], 24, "{check:#}");
     assert_eq!(expectations(&check), reported, "{check:#}");
 
     // A refused expectation refuses its case.
@@ -1652,9 +1653,11 @@ fn a_case_expectation_is_checked_by_the_front_ends_renderer() {
 /// A flow checks a case's `expect` and the expectation its `expect_for` scopes to the flow's
 /// definition (the main module, `CASES`), both where the case states both, and no expectation
 /// scoped to another definition: that one is neither read at admission nor reported. Without a
-/// renderer of ends, a case with an expectation scoped to the flow's definition is refused
-/// (`typed-expectation`) as one with `expect` is, and one scoped to another definition only is
-/// admitted. With one, a scoped expectation the renderer refuses refuses its case, naming it.
+/// renderer of ends, the K flow reads an expectation scoped to its definition as it reads
+/// `expect`, as K patterns over the end, so a case whose scoped `ends` is no list of patterns
+/// (the renderer's `ends = 1`) is refused (`expectation-value`) as one with such an `expect` is,
+/// and one scoped to another definition only is admitted. With one, a scoped expectation the
+/// renderer refuses refuses its case, naming it.
 #[test]
 fn a_flow_checks_the_expectation_scoped_to_its_definition() {
     let dir = scratch("expect-for");
@@ -1687,7 +1690,7 @@ fn a_flow_checks_the_expectation_scoped_to_its_definition() {
         .unwrap()
         .with_input_decoder(std::sync::Arc::new(TestDecoder));
     let admission = on_stack(move || admit(&k_level));
-    let typed = Some(("inputs".to_owned(), "typed-expectation".to_owned()));
+    let typed = Some(("inputs".to_owned(), "expectation-value".to_owned()));
     assert_eq!(
         outcomes(&admission),
         [
@@ -1883,7 +1886,7 @@ fn check_warns_of_a_scope_no_flow_given_reads() {
 
     let (alone, status) = checked(Vec::new(), None);
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{alone:#}");
-    assert_eq!(alone["version"], 23, "{alone:#}");
+    assert_eq!(alone["version"], 24, "{alone:#}");
     assert_eq!(alone.get("with"), None, "{alone:#}");
     assert!(warnings(&alone).is_empty(), "{alone:#}");
 
@@ -2566,7 +2569,7 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
             },
         )
     });
-    assert_eq!(document["version"], 52, "{document:#}");
+    assert_eq!(document["version"], 53, "{document:#}");
     let row = |id: &str| {
         document["mutations"]
             .as_array()

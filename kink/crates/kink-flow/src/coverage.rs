@@ -506,7 +506,12 @@ pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
 /// `unknown` (a flip's search judges under no projection, so its requests still end at their
 /// first decided difference). A flow without `[observe]` gives version 29's document but for its
 /// version.
-pub const COVERAGE_VERSION: u64 = 30;
+/// 31 (feedback R4) reads a K flow's case expectation as K patterns over its end
+/// (`crate::expect::ends`): a case stating `ends` is admitted where version 30 refused it
+/// `typed-expectation`, its row carries `expectation` (an unmet one exits 1), and a pattern that does not lower
+/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
+/// 30's document but for its version.
+pub const COVERAGE_VERSION: u64 = 31;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";

@@ -1751,6 +1751,52 @@ impl Searcher {
         (outcome, wall_ms)
     }
 
+    /// Whether `end`, an end of a program's baseline run, matches `lowered` (`crate::expect`,
+    /// "Expectations of a K flow"): a search of depth 0 from `end`, read by [`end_outcome`].
+    /// `left_out` names the element variables that stand in `end` for content the end does not
+    /// state (a cell the second slot leaves out): a match is then a hit only where it holds of
+    /// every such content, and no search without a match is complete.
+    pub fn match_end(
+        &mut self,
+        end: &Pattern,
+        lowered: &LoweredPattern,
+        left_out: &BTreeSet<String>,
+    ) -> SearchOutcome {
+        let request = SearchPatternRequest {
+            state: end.clone(),
+            pattern: lowered.target.clone(),
+            module_name: None,
+            search_type: SearchTypeArg::All,
+            max_depth: Some(0),
+            max_breadth: None,
+            max_results: None,
+            max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+            schema_version: BACKEND_SCHEMA_VERSION,
+        };
+        let time = Duration::from_millis(self.budget.time_ms);
+        let listed = self.backend.capabilities().short_circuit_readings;
+        let ground = left_out.is_empty();
+        let ((result, record), fired) = watchdog(time, || {
+            with_operation_record(|| self.backend.search_pattern_kore(request))
+        });
+        let definition = &self.definition;
+        let exclusions = &self.exclusions;
+        end_outcome(
+            result,
+            record.unknown_answers,
+            fired,
+            self.budget,
+            lowered,
+            end,
+            left_out,
+            &|readings| {
+                readings_cause(exclusions, readings, listed, ground, &|| {
+                    exclusions.state_depends_on_short_circuit(definition, end)
+                })
+            },
+        )
+    }
+
     /// One check of a corpus with `[stop]` (module docs, the stopped route): the run of the
     /// test `test_id` from `initial` as every campaign of the command makes it (`stop`, the
     /// test's count and the stop's condition in one request, under the budget's bounds and
@@ -2653,6 +2699,140 @@ fn outcome(
             "the exploration found no match, but {why}, so a backend that skips that operand may \
              reach the pattern"
         ));
+    }
+    SearchOutcome::Complete { smt_unknowns }
+}
+
+/// The outcome of a search of depth 0 from `end`, an end of a baseline run, for the match of
+/// `lowered` against `end` alone ([`Searcher::match_end`]). It reads the response by the rules of
+/// [`outcome`], with three differences that follow from asking of one state rather than of the
+/// states a run reaches:
+/// - a decided match is a hit without the definedness check of a reached state: `end` is an end
+///   of a comparable baseline run, which that run showed is data, so it is a configuration;
+/// - the depth bound leaves no state unasked: the question is of `end`, the state at depth 0,
+///   which the search matches before the bound stops it from expanding `end` (an end under
+///   `[stop]` can have successors), so a `DepthBound` entry is no incompleteness here;
+/// - where `left_out` names variables standing for content `end` does not state, a match is a hit
+///   only where it holds of every content: no condition (the match constrains no such variable),
+///   and the state matched is `end` itself, not an instance of it, so it fixes none of them; and
+///   a search with no match is never complete, since a match failure at such a variable says
+///   nothing of the content it stands for.
+#[allow(clippy::too_many_arguments)]
+fn end_outcome(
+    result: Result<KorePatternSearchResponse, BackendError>,
+    smt_unknowns: usize,
+    fired: bool,
+    budget: Budget,
+    lowered: &LoweredPattern,
+    end: &Pattern,
+    left_out: &BTreeSet<String>,
+    readings: &dyn Fn(Vec<ShortCircuitReadingOutput<Pattern>>) -> Option<String>,
+) -> SearchOutcome {
+    let clock = || {
+        SearchOutcome::ClockStopped(format!(
+            "matching the end did not finish within time_ms = {}",
+            budget.time_ms
+        ))
+    };
+    let response = match result {
+        Ok(response) => response,
+        Err(_) if fired => return clock(),
+        Err(error) if matches!(error.stop_cause(), Some(StopCause::Cancelled)) => return clock(),
+        Err(error) => {
+            return SearchOutcome::Failed(format!("k-rust refused to match the end: {error}"));
+        }
+    };
+    if fired {
+        return clock();
+    }
+    if response.initial_bottom {
+        return SearchOutcome::Incomplete(
+            "the end has no instance (k-rust's initial_bottom)".to_owned(),
+        );
+    }
+    let unevaluated = unevaluated(&response);
+    let free = |pattern: &Pattern| {
+        pattern
+            .free_variables()
+            .into_iter()
+            .map(|variable| variable.name)
+            .collect::<BTreeSet<_>>()
+    };
+    let mut undecided = None;
+    for found in &response.matches {
+        let checked = decided(found)
+            .and_then(|()| unevaluated.clone().map_or(Ok(()), Err))
+            .and_then(|()| {
+                if left_out.is_empty()
+                    || (found.state.depth == 0 && free(&found.state.state) == free(end))
+                {
+                    Ok(())
+                } else {
+                    Err(
+                        "it matches an instance of the end, which fixes the content of a cell \
+                         the end leaves out"
+                            .to_owned(),
+                    )
+                }
+            });
+        match checked {
+            Ok(()) => return SearchOutcome::Hit(witness(found, lowered, &BTreeMap::new())),
+            Err(why) => {
+                undecided.get_or_insert(why);
+            }
+        }
+    }
+    if let Some(why) = undecided {
+        return SearchOutcome::Incomplete(format!(
+            "the end matches the pattern only by a match that is not decided: {why}{}",
+            lowered.requires_only_note()
+        ));
+    }
+    let incomplete = response
+        .incomplete
+        .iter()
+        .filter(|entry| !matches!(entry, IncompleteSearchOutput::DepthBound { .. }))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !incomplete.is_empty() {
+        let cause = incomplete_cause(&incomplete, budget, lowered).replacen(
+            "the exploration did not complete",
+            "matching the end was not decided",
+            1,
+        );
+        return if incomplete
+            .iter()
+            .any(|entry| matches!(entry, IncompleteSearchOutput::Cancelled { .. }))
+        {
+            SearchOutcome::ClockStopped(cause)
+        } else {
+            SearchOutcome::Incomplete(cause)
+        };
+    }
+    if let Some(why) = unevaluated {
+        return SearchOutcome::Incomplete(format!(
+            "no match of the end, but the end is not shown to be a configuration: {why}"
+        ));
+    }
+    if let Some(hooks) = chosen_values(&response) {
+        return SearchOutcome::Incomplete(format!(
+            "no match of the end, but matching it read values the definition leaves open \
+             ({IMPLEMENTATION_CHOSEN_VALUE}: {hooks}), so in another model of the definition the \
+             end may match"
+        ));
+    }
+    if let Some(why) = readings(response.short_circuit_readings) {
+        return SearchOutcome::Incomplete(format!(
+            "no match of the end, but {why}, so under a backend that skips that operand the end \
+             may match"
+        ));
+    }
+    if !left_out.is_empty() {
+        return SearchOutcome::Incomplete(
+            "no match of the end, but the end leaves out the content of cells the second slot \
+             does not compare, and the pattern may fail to match only there"
+                .to_owned(),
+        );
     }
     SearchOutcome::Complete { smt_unknowns }
 }

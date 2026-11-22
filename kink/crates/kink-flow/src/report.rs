@@ -425,7 +425,12 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// reason, and an `accepts` projection names `no-finished-end`) where a definition declaring
 /// `refused` ends but no `finished` one made it an agreement. A flow over a
 /// definition that declares a `finished` end gives version 51's document but for its version.
-pub const RUN_VERSION: u64 = 52;
+/// 53 (feedback R4) reads a K flow's case expectation as K patterns over its end
+/// (`crate::expect::ends`): a case stating `ends` is admitted where version 52 refused it
+/// `typed-expectation`, its row carries `expectation`, and a pattern that does not lower
+/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
+/// 52's document but for its version.
+pub const RUN_VERSION: u64 = 53;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
 /// "What a run compares where it looks for a return"): `{cycle_states, cells}`, each cell

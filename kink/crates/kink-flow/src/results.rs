@@ -2734,6 +2734,8 @@ fn program_row(
         ));
         let expectation = crate::expect::expectation_value(
             &manifest.end_renderer,
+            // A refused case's expectation is inconclusive before any front end reads it.
+            crate::expect::Level::Front,
             // Unread: a refused case has no baseline to check its expectation against.
             Err("the case is refused"),
             program,

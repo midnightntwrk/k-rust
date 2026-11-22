@@ -262,7 +262,12 @@ pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
 /// values are written ("The corpus record"); every other document is version 16's but for its
 /// version.
-pub const QUERY_VERSION: u64 = 17;
+/// 18 (feedback R4) reads a K flow's case expectation as K patterns over its end
+/// (`crate::expect::ends`): a case stating `ends` is admitted where version 17 refused it
+/// `typed-expectation`, its row carries `expectation`, and a pattern that does not lower
+/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
+/// 17's document but for its version.
+pub const QUERY_VERSION: u64 = 18;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";
 /// The record's format and what its answers mean: it changes whenever what counts as a hit or a

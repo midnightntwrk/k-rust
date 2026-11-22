@@ -29,9 +29,11 @@
 //! front end that knows the inputs' declared types can read, so kink asks that front end's
 //! decoder for the term it denotes and binds the term. Without a decoder (a `FLOW.toml` read at
 //! the K level) a program with `inputs` is refused (`typed-inputs`), except a case of a case
-//! document (below). A case's expectation is a document of the front end's encoding of ends
-//! likewise, read by the manifest's renderer of ends, and refused without one
-//! (`typed-expectation`; `crate::expect`).
+//! document (below). A case's expectation of a value is a document of the front end's encoding
+//! of ends likewise, read by the manifest's renderer of ends, and refused without one
+//! (`typed-expectation`; `crate::expect`), but at the K level, where a case states its end as K
+//! patterns over the final configuration (`ends`), which kink lowers and matches itself
+//! (`crate::expect::ends`).
 //!
 //! # Case documents at the K level
 //!
@@ -584,6 +586,12 @@ pub fn admit_spec_with(
                 decoder: manifest.input_decoder.clone(),
                 renderer: manifest.end_renderer.clone(),
                 case_texts: manifest.definition.is_none(),
+                ends: manifest.definition.is_none().then(|| {
+                    crate::expect::ends::EndsReader::new(
+                        manifest.spec.main_module.clone(),
+                        manifest.budget,
+                    )
+                }),
                 time: Duration::from_millis(manifest.budget.time_ms),
             };
             (record, Some((spec, inputs)))
@@ -615,18 +623,33 @@ pub struct ProgramInputs {
     /// Whether the flow has a K declaration, whose case documents bind K texts where no decoder
     /// reads their inputs (module documentation, "Case documents at the K level").
     case_texts: bool,
+    /// A K flow's reader of expectations, which reads them as K patterns over the end where the
+    /// manifest has no renderer of ends (`crate::expect::ends`); `None` for a flow without a K
+    /// declaration.
+    ends: Option<crate::expect::ends::EndsReader>,
     /// The time bound of one program run (`[budget] time_ms`), which bounds the depth-0 run
     /// that decides whether a program's initial configuration has a value.
     time: Duration,
 }
 
 impl ProgramInputs {
-    /// The program's inputs ([`read_inputs`]).
+    /// How these inputs read a K flow's expectations without a specification: their form only
+    /// (`crate::expect::Level`).
+    fn level(&self) -> crate::expect::Level<'_> {
+        match self.ends {
+            Some(_) => crate::expect::Level::Ends(None),
+            None => crate::expect::Level::Front,
+        }
+    }
+
+    /// The program's inputs ([`read_inputs`]). Holding no specification, it reads a K flow's
+    /// expectation for its form only, and lowers none of its patterns: a session's
+    /// ([`InputSession::read`], [`InputSession::admit`]) admits a program.
     pub fn read(&self, program: &Program) -> Result<CaseInputs, AdmissionRefusal> {
         read_inputs(
             &self.root,
             (&self.decoder, self.case_texts),
-            &self.renderer,
+            (&self.renderer, self.level()),
             program,
         )
     }
@@ -661,6 +684,7 @@ impl ProgramInputs {
             decoder: &self.decoder,
             renderer: &self.renderer,
             case_texts: self.case_texts,
+            ends: self.ends.as_ref(),
             time: self.time,
             assembler: None,
             ceil_memo: CeilMemo::default(),
@@ -678,12 +702,14 @@ impl ProgramInputs {
 /// only), refuses the program (`inputs`/`input-value`). Without a decoder, or where it keeps
 /// kink's rule, the bytes are UTF-8 text bound to `$PGM`. A program with an expectation its flow
 /// checks (`expect`, or the one its `expect_for` scopes to the flow's definition) is refused
-/// without a renderer of ends (`inputs`/`typed-expectation`), and where the renderer refuses one
-/// (`inputs`/`expectation-value`; `crate::expect`).
+/// where the renderer of ends refuses one (`inputs`/`expectation-value`), and without one where
+/// it is no K flow's expectation of K patterns (`inputs`/`typed-expectation` for an expectation
+/// of a value, `inputs`/`expectation-value` for a list of patterns not written or not lowered as
+/// one; `crate::expect`).
 fn read_inputs(
     root: &Result<CaseRoot, AdmissionRefusal>,
     decoder: (&Decoder, bool),
-    renderer: &Renderer,
+    renderer: (&Renderer, crate::expect::Level<'_>),
     program: &Program,
 ) -> Result<CaseInputs, AdmissionRefusal> {
     read_inputs_staged(root, decoder, renderer, program).map_err(|refused| refused.refusal)
@@ -693,12 +719,12 @@ fn read_inputs(
 fn read_inputs_staged(
     root: &Result<CaseRoot, AdmissionRefusal>,
     decoder: (&Decoder, bool),
-    renderer: &Renderer,
+    (renderer, level): (&Renderer, crate::expect::Level<'_>),
     program: &Program,
 ) -> Result<CaseInputs, Refused> {
     let inputs = read_typed_inputs(root, decoder, program)?;
     if !crate::expect::expectations(program).is_empty() {
-        crate::expect::admit_expectation(renderer, &root.clone()?, program)?;
+        crate::expect::admit_expectation(renderer, level, &root.clone()?, program)?;
     }
     Ok(inputs)
 }
@@ -1062,6 +1088,8 @@ pub struct InputSession<'a> {
     renderer: &'a Renderer,
     /// [`ProgramInputs::case_texts`].
     case_texts: bool,
+    /// [`ProgramInputs::ends`].
+    ends: Option<&'a crate::expect::ends::EndsReader>,
     time: Duration,
     assembler: Option<InputAssembler<'a>>,
     /// The ceil-theory judgements of the initial-state exclusions read so far, on the input
@@ -1082,7 +1110,7 @@ impl<'a> InputSession<'a> {
         let admitted = match read_inputs_staged(
             self.root,
             (self.decoder, self.case_texts),
-            self.renderer,
+            (self.renderer, self.level()),
             program,
         ) {
             Ok(inputs) => self.case(program, &inputs),
@@ -1145,12 +1173,23 @@ impl<'a> InputSession<'a> {
         })
     }
 
-    /// The program's inputs, as [`ProgramInputs::read`].
+    /// How this session reads a K flow's expectations: as K patterns lowered and matched on its
+    /// specification (`crate::expect::Level`).
+    fn level(&self) -> crate::expect::Level<'a> {
+        match self.ends {
+            Some(reader) => crate::expect::Level::Ends(Some((reader, self.spec))),
+            None => crate::expect::Level::Front,
+        }
+    }
+
+    /// The program's inputs, as [`ProgramInputs::read`], a K flow's expectation lowered on the
+    /// session's specification, so a pattern that does not lower refuses the program as
+    /// [`Self::admit`] does.
     pub fn read(&self, program: &Program) -> Result<CaseInputs, AdmissionRefusal> {
         read_inputs(
             self.root,
             (self.decoder, self.case_texts),
-            self.renderer,
+            (self.renderer, self.level()),
             program,
         )
     }
@@ -1176,6 +1215,7 @@ impl<'a> InputSession<'a> {
     ) -> Option<serde_json::Value> {
         crate::expect::expectation_value(
             self.renderer,
+            self.level(),
             self.root
                 .as_ref()
                 .map_err(|refusal| refusal.detail.as_str()),

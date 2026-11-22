@@ -3720,7 +3720,12 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// (`crate::report::cycle_cells_value`): `check` is where an author asks why a return is or is
 /// not recognized up to a cell, before any run. A flow without `[observe]` gives version 22's
 /// document but for its version.
-pub const CHECK_VERSION: u64 = 23;
+/// 24 (feedback R4) reads a K flow's case expectation as K patterns over its end
+/// (`crate::expect::ends`): a case stating `ends` is admitted where version 23 refused it
+/// `typed-expectation`, its row carries `expectation` checked against its current result record, and a pattern that does not lower
+/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
+/// 23's document but for its version.
+pub const CHECK_VERSION: u64 = 24;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it
