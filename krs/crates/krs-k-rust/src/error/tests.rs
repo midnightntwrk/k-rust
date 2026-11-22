@@ -224,6 +224,23 @@ fn native_diagnostics_retain_authored_keys_and_generated_coordinates() {
             && range.start_column == 3 && range.end_line == 2 && range.end_column == 8)
     );
 
+    // The sentence's place, which the adapter wrote as its `Source` and `Location`, is its item
+    // in the author's file, not a generated range: the primary label names it.
+    let mut placed = native_diagnostic_for_test();
+    placed.source = krs_ir_levels::place::authored_range(&mapping.origin)
+        .map(|range| krs_ir_levels::place::file_name(&range.file));
+    assert!(placed.source.is_some() && placed.location.is_some());
+    placed.input_addresses.push(InputAddress::new(
+        InputSpace::Structured,
+        &mapping.module,
+        u32::try_from(index).unwrap(),
+    ));
+    super::attribute_diagnostics(adapted.origins(), std::slice::from_mut(&mut placed));
+    assert_eq!(placed.location, None);
+    let placed = placed.to_diagnostic();
+    assert!(matches!(placed.primary.location, Location::Definition(key) if key == mapping.key));
+    assert!(placed.secondary.is_empty());
+
     frontend.input_addresses[0] = InputAddress::new(
         InputSpace::Compile,
         &mapping.module,

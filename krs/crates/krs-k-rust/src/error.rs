@@ -505,8 +505,19 @@ pub(super) fn attribute_diagnostics(
     diagnostics: &mut [FrontendDiagnostic],
 ) {
     for diagnostic in diagnostics {
-        diagnostic.source_map_key =
-            sentence_mapping(origins, diagnostic).map(|mapping| mapping.key.clone());
+        let mapping = sentence_mapping(origins, diagnostic);
+        diagnostic.source_map_key = mapping.map(|mapping| mapping.key.clone());
+        // A `Source` and `Location` the adapter wrote are the sentence's place, its item in the
+        // author's file, not a range in a generated artifact; the diagnostic's primary label, the
+        // source-map key, names the sentence's authored token there. Only a place in a text the
+        // native frontend read (a `raw_k!` text's wrapper module, the prelude) is a generated range.
+        if let Some(mapping) = mapping
+            && let Some(range) = krs_ir_levels::place::authored_range(&mapping.origin)
+            && diagnostic.source.as_deref()
+                == Some(krs_ir_levels::place::file_name(&range.file).as_str())
+        {
+            diagnostic.location = None;
+        }
         // k-rust merges the input addresses of the sentences a sentence derives from or equals, so
         // one diagnostic can name a lowered and a raw sentence; KRS has checked its own lowering,
         // so where the author's verbatim K is involved, the refusal is the author's.
