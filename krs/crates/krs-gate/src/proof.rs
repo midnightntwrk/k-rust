@@ -2,6 +2,9 @@
 //!
 //! The split operation extracts requested claims from a native definition into independently parseable one-claim specifications.
 //! It emits a claim-free executable definition and classifies backend results only after parsing them as KORE.
+//! Neither output carries a `Location` attribute: a sentence's place is no input to a proof, and
+//! a whitespace edit of the Rust a definition is written in moves it, which must not change the
+//! inputs a pinned proof run is keyed by.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -306,6 +309,12 @@ fn split(
         return Err(failure(format!("native claims are absent: {absent:?}")));
     }
 
+    without_locations(&mut definition);
+    for claim in claims.values_mut() {
+        if let Sentence::Claim { attributes, .. } = claim {
+            attributes.0.retain(|attribute| !is_location(attribute));
+        }
+    }
     fs::create_dir_all(output.join("specs"))?;
     let printer = Printer::pretty(100);
     write_kore(
@@ -328,6 +337,36 @@ fn split(
         output.display()
     );
     Ok(())
+}
+
+const LOCATION_ATTRIBUTE: &str = "org'Stop'kframework'Stop'attributes'Stop'Location";
+
+/// Whether `attribute` is a `Location`: a place in the text a sentence was read from.
+fn is_location(attribute: &Pattern) -> bool {
+    matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == LOCATION_ATTRIBUTE)
+}
+
+/// Removes every `Location` attribute of `definition`'s modules and sentences.
+fn without_locations(definition: &mut Definition) {
+    definition
+        .attributes
+        .0
+        .retain(|attribute| !is_location(attribute));
+    for module in &mut definition.modules {
+        module
+            .attributes
+            .0
+            .retain(|attribute| !is_location(attribute));
+        for sentence in &mut module.sentences {
+            let (Sentence::Import { attributes, .. }
+            | Sentence::SortDeclaration { attributes, .. }
+            | Sentence::SymbolDeclaration { attributes, .. }
+            | Sentence::AliasDeclaration { attributes, .. }
+            | Sentence::Axiom { attributes, .. }
+            | Sentence::Claim { attributes, .. }) = sentence;
+            attributes.0.retain(|attribute| !is_location(attribute));
+        }
+    }
 }
 
 fn claim_spec(semantic_module: &str, spec_module: &str, sentence: Sentence) -> Definition {
@@ -456,5 +495,31 @@ mod tests {
         normalize_residual_pattern(&mut ordered);
         normalize_residual_pattern(&mut reversed);
         assert_ne!(ordered, reversed);
+    }
+
+    /// The split writes no `Location`, so a whitespace edit of the definition's Rust, which moves
+    /// every place after it, leaves the split definition and specifications byte for byte.
+    #[test]
+    fn the_split_writes_no_location() {
+        let kore = |line: u32| {
+            format!(
+                "[]\nmodule MAIN\n  sort SortFoo{{}} [org'Stop'kframework'Stop'attributes'Stop'Location{{}}(\"Location({line},1,{line},5)\"), org'Stop'kframework'Stop'attributes'Stop'Source{{}}(\"Source(p/src/lib.rs)\")]\n  claim{{}} \\top{{SortFoo{{}}}}() [label{{}}(\"MAIN.c\"), org'Stop'kframework'Stop'attributes'Stop'Location{{}}(\"Location({line},1,{line},9)\")]\nendmodule [org'Stop'kframework'Stop'attributes'Stop'Location{{}}(\"Location(1,1,{line},1)\")]\n"
+            )
+        };
+        let temporary = krs_test_support::temp_dir();
+        let directory = temporary.path();
+        let mut outputs = Vec::new();
+        for line in [3, 4] {
+            let input = directory.join(format!("in-{line}.kore"));
+            fs::write(&input, kore(line)).unwrap();
+            let output = directory.join(format!("out-{line}"));
+            split(&input, &output, "MAIN", "SPEC", &["c".to_owned()]).unwrap();
+            let definition = fs::read_to_string(output.join("definition.kore")).unwrap();
+            let spec = fs::read_to_string(output.join("specs/c.kore")).unwrap();
+            assert!(!definition.contains("Location") && !spec.contains("Location"));
+            assert!(definition.contains("Source(p/src/lib.rs)"));
+            outputs.push((definition, spec));
+        }
+        assert_eq!(outputs[0], outputs[1]);
     }
 }
