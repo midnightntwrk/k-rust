@@ -1166,12 +1166,20 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   constants' equations and `functional` axioms, each initializer's equation with the text's right side
   at the map `$PGM ↦ a()` (the initial configuration its value) and at the empty map (both sides
   without a value, `initGeneratedTopCell(.Map) = ⊥`), and the getter at the initial configuration.
-  Two arguments (`Fresh`, `f2-examples/freshcfg.kompile.kore`, `<k> $PGM:Exp </k> <id> !N:Int </id>`):
-  `initIdCell(Init, #Configuration)` and `initGeneratedTopCell(Init, #Configuration)` at a map and a
-  configuration, the counter's initial value 1.
-- `test/GenEqsInitAcctSortLabel.lean`, `test/GenEqsInitAcctVars.lean`, `test/GenEqsInitAcctFresh.lean`:
+  The initializers of two arguments of a configuration with a fresh variable
+  (`f2-examples/freshcfg.kompile.kore`, `<k> $PGM:Exp </k> <id> !N:Int </id>`) are no longer
+  instanced here: since CELLS2 the reader holds them as functions of the semantics with the text's
+  equations (`test/GenEqsInitAcctFresh.lean`), and Γ states them.
+- `test/GenEqsInitAcctFresh.lean` (`f2-examples/freshcfg.kompile.kore`, a configuration with a fresh
+  variable): `initIdCell(Init, #Configuration)`, `initGeneratedTopCell(Init, #Configuration)` and the
+  counter starting at 1 are equations the presentation does not write, so the initializers are
+  functions of the semantics with the text's equations (`fns`, `generated`, `counter_rhs`, `id_args`),
+  and `FnHyp` holds under every H with every obligation decided (`fnHypH`). Until CELLS2 it was the
+  third instance of the arm below, `Fresh`; what that paragraph says of `Fresh` describes that
+  earlier file.
+- `test/GenEqsInitAcctSortLabel.lean`, `test/GenEqsInitAcctVars.lean`:
   instances of `KcoreSpec/GenEqsInitArm.lean`, the account's arm for the cell tree's initializers
-  (`Parse.initEqnOK`, `Parse.initFunctionalOK`) against the model of `GenEqsInit.lean`, on three
+  (`Parse.initEqnOK`, `Parse.initFunctionalOK`) against the model of `GenEqsInit.lean`, on
   kompiled texts read as the account reads each: the user module's scan `S = scan m.sentences` and
   names `E` (`envOf m S = .ok E`), computed by `parse_stages` and checked by the kernel (`scan_eq` in
   `ScanIs` blocks, `env_eq`). Nothing is written by hand but `Fresh`'s `functional` axiom of
@@ -1196,7 +1204,7 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   constants).
 - `test/GenEqsInitArm.lean`: the axioms of `KcoreSpec/GenEqsInitArm.lean`'s `GenEqs.init_arm_eqn`,
   `GenEqs.init_arm_functional` and `GenEqs.model_with_inits_arm` (the standard ones only); the arm
-  is instanced in `test/GenEqsInitAcct{SortLabel,Vars,Fresh}.lean` (above) and
+  is instanced in `test/GenEqsInitAcct{SortLabel,Vars}.lean` (above) and
   `test/GenEqsInitNested.lean`.
 - `test/GenEqsInitNested.lean`: the nested cell tree of `f2-examples/cellsplain.kompile.kore`
   (`<t> <k> $PGM:Exp </k> <one> 0 </one> <ec> 0 </ec> </t>`) through `GenEqs.init_arm_at` and

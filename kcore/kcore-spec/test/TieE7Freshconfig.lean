@@ -10,10 +10,10 @@
   - The account: the class lists partition the 266 sentences of the user module E7-FRESHCONFIG, in
     `tieClasses`' order (`account`, `account_sizes`, `account_classes`); the no-direction class holds
     exactly the sentences that apply a symbol Γ lacks (`account_absent`, `absent_closed`).
-  - `absent_proj_below`: the 15 no-direction sentences that are equations of a projection
+  - `absent_proj_below`: the 14 no-direction sentences that are equations of a projection
     `project:X` are of sorts X that are K, KItem or below KItem in Γ (`GenEqs.projBelowB`).
   - `attrs_agree`: the attributes the translation does not read agree with `defn`.
-  - `sig_origin_but_next`: each of the 210 items of `sigItems c` but one is a declaration's item
+  - `sig_origin_but_next`: each of the 215 items of `sigItems c` but one is a declaration's item
     of the text or a surplus one; the one is next's arity at the configuration sort, which Γ states
     and the text, having no `\rewrites` (`text_nextless`), does not. `decls_entailed`: Γ entails
     the item of each declaration without sort parameters of a symbol Γ has (by ranges of the lists).
@@ -22,7 +22,7 @@
     closure has a model for every H (`consistent`).
 
   Layer 2, by class (indices are the text's axiom numbers, `AxiomDecl.index`).
-  - Function equations (31): each of Γ's items is the translation of one sentence, in the
+  - Function equations (36): each of Γ's items is the translation of one sentence, in the
     order `fnText` lists them (`fn_shape`); `fns_entailed` (E), `fns_from_text` (the converse),
     `fn_prios` (the priorities the sentences state are the clauses').
   - Constructor sentences (29): entailed by Γ (`cons_entailed`).
@@ -33,12 +33,12 @@
   - Library sample, 166 (`I -Int 0 = I`): holds at values (`lib166`, `lib166_at_values`).
   - The converse over Γ's content: each premise is a function sentence's translation, one of the
     five parts Γ defines by predicates, or definedness (`gamma_origin`, `gamma_from`).
-  - Function functional: at values in every model of `Γc`, from the sort predicates' results, not
-    from `FnHyp` (`fnFun_at_values`, `fnFun_account`).
+  - Function functional: at values in every model of `Γc`, from `FnHyp`, which holds for every H
+    (`fnHypH`), and the sort predicates' results (`fnFun_at_values`, `fnFun_account`).
   - Hooked functional, collection law, library: at values (no theorem here); no direction:
     `absent_closed`.
 
-  The sentences with no counterpart in f2-examples/ens.kompile.kore are `unmapped` (34);
+  The sentences with no counterpart in f2-examples/ens.kompile.kore are `unmapped` (36);
   the sentences of a class with a theorem that no theorem here holds of are `uncovered` (0).
 -/
 import KcoreSpec
@@ -87,8 +87,8 @@ theorem wf_defn : wf defn = true := by decide_cheap
 
 /-- Per class of the tie (`tieClasses`), the indices (`AxiomDecl.index`) of its sentences. -/
 def classes : List (String × List Nat) :=
-  [("function equation", [215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
-      233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245]),
+  [("function equation", [211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228,
+      229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 253]),
    ("rewrite rule", []),
    ("priority equation", []),
    ("constructor functional", [23, 25, 27, 29, 31, 80, 105, 106]),
@@ -96,7 +96,7 @@ def classes : List (String × List Nat) :=
    ("injectivity", [24, 26, 28, 30, 32]),
    ("distinctness", []),
    ("no junk", [115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126]),
-   ("function functional", [85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]),
+   ("function functional", [83, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]),
    ("hooked functional", [20, 21, 22, 33, 34, 35, 36, 37, 38, 40, 41, 42, 44, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
       59, 67, 68, 69, 70, 71, 72, 73, 74, 75, 77, 79, 81, 82, 84, 102, 103, 104, 107, 108, 109,
       110, 111, 112]),
@@ -115,8 +115,8 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [39, 43, 45, 76, 78, 83, 101, 113, 114, 157, 189, 210, 211, 212, 213, 214, 246, 247, 252, 253,
-      254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266])]
+   ("no direction", [39, 43, 45, 76, 78, 101, 113, 114, 157, 189, 210, 246, 247, 252, 254, 255, 256, 257, 258,
+      259, 260, 261, 262, 263, 264, 265, 266])]
 
 /-- The indices of a class. -/
 def classOf (n : String) : List Nat := (classes.filter (·.1 == n)).flatMap (·.2)
@@ -130,7 +130,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 31), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 8), ("subsort", 16), ("injectivity", 5), ("distinctness", 0), ("no junk", 12), ("function functional", 16), ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 33)] := by
+    [("function equation", 36), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 8), ("subsort", 16), ("injectivity", 5), ("distinctness", 0), ("no junk", 12), ("function functional", 17), ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 27)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -141,7 +141,7 @@ sort arguments (`appHeadsOf`) among Γ's (`gammaHeads`), and each sentence of th
 Γ lacks. -/
 theorem account_absent : userAxioms.all (fun ad =>
     (classOf "no direction").contains ad.index != (appHeadsOf ad.ax.pattern).all (gammaHasHead c)) = true := by
-  rw [userAxioms_eq]; decide +kernel
+  rw [userAxioms_eq, gammaHasHead_regCD (c := c) (by decide +kernel)]; decide_cheap 50
 
 /-- **The no-direction class is closed**: every sentence outside it applies only symbols Γ has,
 so no sentence with a direction applies a symbol Γ lacks. The injection `inj` is no member of
@@ -155,7 +155,7 @@ theorem absent_closed :
 /-- The sentences of the no-direction class that are equations of a projection `project:X` (their
 left side applies `Lblproject'Coln'X`), each with X. -/
 def absentProj : List (Nat × String) :=
-  [(252, "Bool"), (253, "Exp"), (254, "GeneratedCounterCell"), (255, "GeneratedTopCell"),
+  [(252, "Bool"), (254, "GeneratedCounterCell"), (255, "GeneratedTopCell"),
    (256, "GeneratedTopCellFragment"), (257, "IdCell"), (258, "IdCellOpt"), (259, "Int"),
    (260, "K"), (261, "KCell"), (262, "KCellOpt"), (263, "KItem"), (264, "List"), (265, "Map"),
    (266, "Set")]
@@ -184,13 +184,14 @@ def unmapped : List (Nat × String) :=
   [(9, "subsort"), (14, "subsort"), (15, "subsort"), (18, "subsort"),
    (25, "constructor functional"), (26, "injectivity"), (27, "constructor functional"),
    (28, "injectivity"), (29, "constructor functional"), (30, "injectivity"),
-   (80, "constructor functional"), (86, "function functional"), (90, "function functional"),
-   (91, "function functional"), (105, "constructor functional"), (116, "no junk"),
-   (118, "no junk"), (119, "no junk"), (120, "no junk"), (121, "no junk"), (126, "no junk"),
-   (210, "no direction"), (212, "no direction"), (213, "no direction"), (214, "no direction"),
-   (217, "function equation"), (218, "function equation"), (225, "function equation"),
-   (226, "function equation"), (227, "function equation"), (228, "function equation"),
-   (253, "no direction"), (257, "no direction"), (258, "no direction")]
+   (80, "constructor functional"), (83, "function functional"), (86, "function functional"),
+   (90, "function functional"), (91, "function functional"), (105, "constructor functional"),
+   (116, "no junk"), (118, "no junk"), (119, "no junk"), (120, "no junk"), (121, "no junk"),
+   (126, "no junk"), (210, "no direction"), (211, "function equation"), (212, "function equation"),
+   (213, "function equation"), (214, "function equation"), (217, "function equation"),
+   (218, "function equation"), (225, "function equation"), (226, "function equation"),
+   (227, "function equation"), (228, "function equation"), (253, "function equation"),
+   (257, "no direction"), (258, "no direction")]
 
 /-- The sentences of a class with a theorem in the tie that no theorem of this file holds of: the
 tie's remainder on this text. -/
@@ -205,7 +206,8 @@ theorem lists_in_account : (unmapped ++ uncovered).all (fun ic => (classOf ic.2)
 
 /-- **The attributes of the text agree with `defn`** (`attrsAgree`): constructors, functions,
 hooks, collection symbols, priorities. -/
-theorem attrs_agree : attrsAgree kore defn = true := by decide +kernel
+theorem attrs_agree : attrsAgree kore defn = true := by
+  unfold attrsAgree AttrsAgree.ctors AttrsAgree.fns AttrsAgree.hooks AttrsAgree.symDeclsAt; decide_cheap 50
 
 /-! ## The declarations: `sig_origin` and `decls_entailed`, by ranges -/
 
@@ -250,7 +252,7 @@ theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFromN = true := by d
 theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFromN = true := by decide +kernel
 theorem sigE_203 : ((sigItems c).drop 203).all sigFromN = true := by decide +kernel
 
-theorem sig_sizes : (sigItems c).length = 210 := by decide +kernel
+theorem sig_sizes : (sigItems c).length = 215 := by decide +kernel
 
 /-- **Every item of Γ's signature but next's arity has its origin**: the item of a declaration of
 the text, or the sort constant of a registry sort or the arity of an interpreted hooked symbol that
@@ -293,7 +295,7 @@ parameters that Γ has, symbols with parameters, symbols without parameters that
 theorem decl_counts :
     (kore.sortDecls.length, plainSorts.length, kore.symbolDecls.length, plainSyms.length,
       (kore.symbolDecls.filter fun sd => !sd.params.isEmpty).length,
-      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (17, 16, 133, 93, 5, 35) := by
+      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (17, 16, 133, 98, 5, 30) := by
   decide +kernel
 
 theorem declsE_0 : (((declItems).drop 0).take 25).all inSigItems = true := by decide +kernel
@@ -321,7 +323,9 @@ theorem decls_entailed (H : HookParams) : ∀ it ∈ declItems, Γ (cH H) ⊧ it
 
 /-! ## Consistency for every H -/
 
-def callOrder : List Nat := []
+def callOrder : List Nat := [
+390,394,392,393,
+391]
 
 theorem term_named : c.rankObligations callOrder ++ c.decObligationsL = [] := by decide +kernel
 theorem total_named : c.totalObligationsRP callOrder [] = [] := by decide +kernel
@@ -341,19 +345,21 @@ theorem fnHypH (H : HookParams) : FnHyp (cH H) := fnHyp_withHooks coreOK (Semant
 /-- **Γ with the step's closure has a model, for every H.** -/
 theorem consistent (H : HookParams) : Consistent (cH H) := consistent_of_fnHyp _ (coreOKH H) (fnHypH H)
 
-/-! ## Function functional (16): the sort predicates' `functional` sentences, at values in every model of Γc -/
+/-! ## Function functional (17): the `functional` sentences, at values in every model of Γc, from `FnHyp` -/
 
-/- The class holds the `functional` sentences of 16 sort predicates `isX`,
-`\exists{R}(Val:SortBool{}, \equals{SortBool{}, R}(Val:SortBool{}, LblisX{}(K0:SortK{})))`. KCore builds
-the sort predicates (`Semantics.sortPreds`): each has a value at every K, and a model of `Γc` reads
-its application at a value's element as that value's element (`LibEv.sortPredFun_evC`, under
-`coreOK`, the clauses' predicates `\top`, no `\exists` in a clause, and no condition over a
-variable the patterns leave open). So each sentence holds in every model of `Γc`, and of `Γc` with
-the step's closure, at every valuation sending K0 to a value, for every H, from the sort predicates'
-own results and without `FnHyp`. -/
+/- The class holds 17 `functional` sentences, `\exists{R}(Val:S, \equals{S, R}(Val:S, f(K0, …)))`:
+16 of sort predicates `isX` (KCore builds them, `Semantics.sortPreds`) and 1 of functions of the
+text declared total (83). A model of `Γc` reads the application of a function with a value at every
+argument list of its sorts, at values' elements, as that value's element (`LibEv.fnFun_evC`, under
+`coreOK`, the clauses' predicates `\top`, no `\exists` in a clause, and the clauses' conditions
+decided where `needsWitness` holds). A sort predicate has those values from its own clauses
+(`LibEv.sortPredFun_evC`); a function declared total has them from `FnHyp`
+(`LibEv.fnFun_evC_withHooks`). `FnHyp`, which the tie states for every H (`fnHypH`), decides the
+conditions (its `OpenDecided`). So each sentence holds in every model of `Γc`, and of `Γc` with the
+step's closure, at every valuation sending its variables to values, for every H. -/
 
 /-- The sentences' indices. -/
-def fnFunIdx : List Nat := [85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
+def fnFunIdx : List Nat := [83, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]
 
 /-- The sentences, in text order. -/
 noncomputable def fnFunText : List AxiomDecl := U.all.filter fun ad => fnFunIdx.contains ad.index
@@ -364,43 +370,41 @@ theorem fnFun_indices : fnFunText.map (·.index) = fnFunIdx := by decide +kernel
 theorem fnFun_account : (classOf "function functional").isPerm (fnFunText.map (·.index)) = true := by
   decide +kernel
 
-/-- The sentence is the `functional` sentence of a sort predicate of `c`, over the one sort
-variable `R`, with its variables' sorts the registry's. -/
+/-- The sentence is the `functional` sentence of a sort predicate of `c`, with its variables' sorts
+the registry's, or of a function of `c` declared total, with its variables' sorts sorts of `c`, over
+the one sort variable `R`. -/
 noncomputable def fnFunOK (ad : AxiomDecl) : Bool :=
   decide (ad.ax.sortVars = [Rv]) &&
-    c.sortPreds.any fun fn => decide (ad.ax.pattern = LibEv.funPat c fn.sig) && LibEv.predFunReg c fn.sig
+    ((c.sortPreds.any fun fn => decide (ad.ax.pattern = LibEv.funPat c fn.sig) && LibEv.predFunReg c fn.sig) ||
+      c.fns.any fun fn => fn.total && decide (ad.ax.pattern = LibEv.funPat c fn.sig) && LibEv.predFunRegS c fn.sig)
 
 theorem fnFun_checked : fnFunText.all fnFunOK = true := by decide +kernel
 
-/-- None of the 16 reads a declaration or an alias. -/
+/-- None of the 17 reads a declaration or an alias. -/
 theorem fnFun_trS : fnFunText.all (fun ad => decide ((trS ad).pat = (trAxiom [] [] ad).pat)) = true := by
   decide +kernel
 
-/-- The clauses' predicates are `\top`, no clause binds a variable by `\exists`, and no clause has
-a condition over a variable its patterns leave open. -/
+/-- The clauses' predicates are `\top` and no clause binds a variable by `\exists`. -/
 theorem fnFun_clauses : c.clausesPreTop = true ∧
-    (c.fns.all fun f => f.clauses.all fun cl => cl.exs.isEmpty) = true ∧
-    (c.fns.all fun f => f.clauses.all fun cl => !cl.reqOpen) = true := by
+    (c.fns.all fun f => f.clauses.all fun cl => cl.exs.isEmpty) = true := by
   decide +kernel
 
-theorem fnFun_noWitH (H : HookParams) : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness (cH H) = false := by
-  intro fn hfn cl hcl
-  have h := List.all_eq_true.mp (List.all_eq_true.mp fnFun_clauses.2.2 fn hfn) cl hcl
-  simp only [Bool.not_eq_eq_eq_not, Bool.not_true] at h
-  simp [Clause.needsWitness, h]
-
 /-- **The function functional sentences hold at values in every model of `Γc`, for every H**
-(`EntailsAtValuesΓc`), without `FnHyp`. -/
+(`EntailsAtValuesΓc`), from `FnHyp` (`fnHypH`). -/
 theorem fnFun_at_values (H : HookParams) : ∀ ad ∈ fnFunText, EntailsAtValuesΓc (cH H) ad (trS ad).pat := by
   intro ad had
   rw [of_decide_eq_true (List.all_eq_true.mp fnFun_trS ad had)]
   have hok := List.all_eq_true.mp fnFun_checked ad had
-  simp only [fnFunOK, Bool.and_eq_true, decide_eq_true_eq] at hok
-  obtain ⟨hsv, hany⟩ := hok
-  obtain ⟨fn, hfn, hfp⟩ := List.any_eq_true.mp hany
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at hfp
-  exact LibEv.sortPredFun_evC_withHooks H coreOK fnFun_clauses.1 (Semantics.fnsNoExs_of_all fnFun_clauses.2.1)
-    (fun fn hfn cl hcl hw => absurd hw (by rw [fnFun_noWitH H fn hfn cl hcl]; decide)) hfn hfp.2 ad hfp.1 hsv
+  simp only [fnFunOK, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hok
+  obtain ⟨hsv, hany | hany⟩ := hok
+  · obtain ⟨fn, hfn, hfp⟩ := List.any_eq_true.mp hany
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hfp
+    exact LibEv.sortPredFun_evC_withHooks H coreOK fnFun_clauses.1 (Semantics.fnsNoExs_of_all fnFun_clauses.2)
+      (fnHypH H).2.2.2.2.1.2 hfn hfp.2 ad hfp.1 hsv
+  · obtain ⟨fn, hfn, hfp⟩ := List.any_eq_true.mp hany
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hfp
+    exact LibEv.fnFun_evC_withHooks H coreOK fnFun_clauses.1 (Semantics.fnsNoExs_of_all fnFun_clauses.2)
+      (fnHypH H) hfn hfp.1.1 hfp.2 ad hfp.1.2 hsv
 
 /-- The same in every model of `Γc` with the step's closure, the theory `Consistent` asks a model of. -/
 theorem fnFun_at_values_step (H : HookParams) : ∀ ad ∈ fnFunText,
@@ -415,7 +419,7 @@ kernel_rfl ruleItems_withHooks : ∀ (c : Semantics) (H : HookParams), ruleItems
 
 theorem mem_Γ_fns {c : Semantics} {φ : P} (h : ΓFns c φ) : Γ c φ := Or.inl (Or.inl (Or.inr h))
 
-/-! ## Function equations (31 sentences) -/
+/-! ## Function equations (36 sentences) -/
 
 /-- The axioms of Γ's equations, in `fnItems`'s order. -/
 noncomputable def fnAxioms (c : Semantics) : List Kore.Axiom :=
@@ -425,12 +429,12 @@ noncomputable def fnAxioms (c : Semantics) : List Kore.Axiom :=
 
 theorem fnItems_eq : fnItems c = (fnAxioms c).map fun a => trAxiom [] [] ⟨0, "kernel", a⟩ := by kernel_rfl
 
-/-- The text sentences of Γ's 31 equations, in `fnItems`'s order. -/
+/-- The text sentences of Γ's 36 equations, in `fnItems`'s order. -/
 noncomputable def fnText : List AxiomDecl :=
-  [U.ax231, U.ax239, U.ax238, U.ax237, U.ax236, U.ax243, U.ax242, U.ax245, U.ax244, U.ax241,
-   U.ax240, U.ax216, U.ax215, U.ax230, U.ax229, U.ax222, U.ax221, U.ax224, U.ax223, U.ax233,
-   U.ax232, U.ax235, U.ax234, U.ax226, U.ax225, U.ax228, U.ax227, U.ax220, U.ax219, U.ax218,
-   U.ax217]
+  [U.ax253, U.ax212, U.ax213, U.ax211, U.ax214, U.ax231, U.ax239, U.ax238, U.ax237, U.ax236,
+   U.ax243, U.ax242, U.ax245, U.ax244, U.ax241, U.ax240, U.ax216, U.ax215, U.ax230, U.ax229,
+   U.ax222, U.ax221, U.ax224, U.ax223, U.ax233, U.ax232, U.ax235, U.ax234, U.ax226, U.ax225,
+   U.ax228, U.ax227, U.ax220, U.ax219, U.ax218, U.ax217]
 
 set_option maxHeartbeats 1000000 in
 /-- **Γ's equations are the text's sentences' translations, pattern for pattern** (one kernel

@@ -22,15 +22,15 @@
   - at the empty map (`w0`), where `Map:lookup(Init, $PGM)` has no value, each equation with both
     sides denoting nothing, and `initGeneratedTopCell(.Map) = ⊥`.
 
-  ## Initializers of two arguments (`Fresh`, `f2-examples/freshcfg.kompile.kore`)
+  ## Initializers of two arguments
 
-  The construct fixture e7-freshconfig, `configuration <k> $PGM:Exp </k> <id> !N:Int </id>`: the
-  fresh variable gives `initIdCell` and `initGeneratedTopCell` the arguments `(Init,
-  #Configuration)`, and the counter the initial value 1. At `w1` and a configuration `t`,
-  `initIdCell(w1, t) = <id>(0)` and `initGeneratedTopCell(w1, t) = <generatedTop>(initKCell(w1),
-  initIdCell(w1, t), initGeneratedCounterCell())`, whose value is
-  `<generatedTop>(<k>(a()), <id>(0), <generatedCounter>(1))`; at the empty map the configuration has
-  none.
+  A configuration with a fresh variable (fixture e7-freshconfig) gives `initIdCell` and
+  `initGeneratedTopCell` the arguments `(Init, #Configuration)` and the counter the initial value 1.
+  Those are no equations the presentation writes, so the reader holds the initializers as functions
+  of the semantics with the text's equations (`Parse.plainInitOf`), and Γ states them: the instance
+  that was here (`Fresh`, on `f2-examples/freshcfg.kompile.kore`) took them for symbols the
+  semantics does not number, which they no longer are. `test/GenEqsInitAcctFresh.lean` states the
+  reading on that text, and `test/TieE7Freshconfig.lean` ties its equations as function equations.
 -/
 import KcoreSpec
 
@@ -260,131 +260,8 @@ theorem eqns :
 
 end Cells
 
-namespace Fresh
-
-definition_of defn from "f2-examples/freshcfg.kompile.kore"
-
-noncomputable abbrev c : Semantics := defn.sem
-
-theorem coreOK : c.coreOK = true := by decide_cheap
-
-theorem fns_nil : c.fns = [] := by decide +kernel
-theorem noRaw : ∀ k ∈ c.params, k.raw = false := by decide +kernel
-theorem noWitness : ∀ r ∈ c.rules, r.needsWitness c = false := by decide +kernel
-
-theorem fnHyp : FnHyp c :=
-  have hn : ∀ fn, fn ∈ c.fns → False := fun fn hfn => by rw [fns_nil] at hfn; cases hfn
-  ⟨fun fn hfn => (hn fn hfn).elim, fun fn hfn => (hn fn hfn).elim, fun fn hfn => (hn fn hfn).elim,
-    fun fn hfn => (hn fn hfn).elim,
-    openDecided_of_plain noWitness (fun fn hfn => (hn fn hfn).elim),
-    openLaws_of_plain noRaw⟩
-
-def names : List String := [initK, initId, initTop, initCtr, getter, projExp]
-
-theorem unnumbered : ∀ n ∈ names, (regSymNames ++ c.symNames).contains n = false ∧ n ≠ "" ∧ n ≠ "inj" ∧
-    n ≠ "Lblite" ∧ c.instHeadFree n = true := by decide +kernel
-
-/-- The arities the text declares: `initIdCell` and `initGeneratedTopCell` take `(Init, #Configuration)`. -/
-def ar : String → Nat := fun n => if n = initCtr then 0 else if n = initId ∨ n = initTop then 2 else 1
-
-noncomputable def symN (n : String) : Sym := nRegSyms + c.symNames.idxOf n
-noncomputable def exp : Srt := nRegSorts + c.sortNames.idxOf "Exp"
-noncomputable def kL : Sym := symN "Lbl'-LT-'k'-GT-'"
-noncomputable def idL : Sym := symN "Lbl'-LT-'id'-GT-'"
-
-theorem text_names : c.symName kL = "Lbl'-LT-'k'-GT-'" ∧ c.symName idL = "Lbl'-LT-'id'-GT-'" ∧
-    c.symName topLabel = "Lbl'-LT-'generatedTop'-GT-'" ∧ c.symName counterLabel = "Lbl'-LT-'generatedCounter'-GT-'" ∧
-    c.symName kseq = "kseq" ∧ c.symName dotk = "dotk" ∧ c.symName mapLookup = "LblMap'Coln'lookup" ∧
-    c.sortName exp = "Exp" ∧ c.sortName Srt.kitem = "KItem" := by decide +kernel
-
-noncomputable def aV : GroundTerm := .ctor (symN "Lbla") []
-noncomputable def pgm : GroundTerm := .inj exp Srt.kitem aV
-noncomputable def w1 : GroundTerm := .map Srt.map [(key, pgm)]
-noncomputable def idV : GroundTerm := .ctor idL [zero]
-/-- The counter's initial value is 1: the configuration holds a fresh variable. -/
-def ctrV : GroundTerm := .ctor counterLabel [one]
-noncomputable def item : GroundTerm := .ctor kseq [pgm, dotK]
-noncomputable def kV : GroundTerm := .ctor kL [.ctor kseq [pgm, dotK]]
-/-- The initial configuration at `w1`. -/
-noncomputable def topV : GroundTerm := .ctor topLabel [kV, idV, ctrV]
-
-noncomputable def gK (w : GroundTerm) : Option GroundTerm := do
-  let v ← lookupV w
-  let e ← projFn c exp (.ctor kseq [v, dotK])
-  pure (.ctor kL [.ctor kseq [.inj exp Srt.kitem e, dotK]])
-noncomputable def gTop (w : GroundTerm) : Option GroundTerm := (gK w).map fun k => .ctor topLabel [k, idV, ctrV]
-
-noncomputable def G : String → List GroundTerm → Option GroundTerm
-  | n, [] => if n = initCtr then some ctrV else none
-  | n, [w] => if n = initK then gK w else if n = getter then argFn topLabel 2 w
-      else if n = projExp then projFn c exp w else none
-  | n, [w, _] => if n = initId then some idV else if n = initTop then gTop w else none
-  | _, _ => none
-
-def inits : String → Prop := fun n => n ∈ names
-
-/-- `initGeneratedTopCell`'s right side at `(x, y)`:
-`<generatedTop>(initKCell(x), initIdCell(x, y), initGeneratedCounterCell())`. -/
-noncomputable def rhsTop (x y : KoreAML.P) : KoreAML.P :=
-  app (c.symName topLabel) [app initK [x], app initId [x, y], app initCtr []]
-
-theorem sorts : (c.sortOf w1).isSome ∧ (c.sortOf w0).isSome ∧ (c.sortOf key).isSome ∧ (c.sortOf pgm).isSome ∧
-    (c.sortOf aV).isSome ∧ (c.sortOf dotK).isSome ∧ (c.sortOf item).isSome ∧ (c.sortOf kV).isSome ∧
-    (c.sortOf idV).isSome ∧ (c.sortOf ctrV).isSome ∧ c.sortOf topV = some topCellSort ∧
-    c.sortsOf [w1, key] = some lookupSig.args ∧ c.sortsOf [w0, key] = some lookupSig.args := by
-  decide +kernel
-
-theorem gvals : hook mapLookup [w1, key] = some (some pgm) ∧ hook mapLookup [w0, key] = some none ∧
-    silent mapLookup [w0, key] = false ∧ projFn c exp item = some aV ∧ gK w1 = some kV ∧ gTop w1 = some topV ∧
-    gK w0 = none ∧ gTop w0 = none := by
-  decide +kernel
-
-theorem iteNone : instDecode? (c.symName mapLookup) = none := by decide +kernel
-
-open InitModel in
-/-- **One model of the theory, whose steps are the semantics' steps, holds the initializers'
-equations at two arguments**: `initIdCell(w1, t) = <id>(0)`, `initGeneratedTopCell(w1, t)` its right
-side and the initial configuration, at the initial configuration `t`, and at the empty map both
-sides of `initGeneratedTopCell`'s equation denoting nothing. -/
-theorem eqns :
-    ∃ I : ML.Interpretation KoreAML.Sym Faithful.Model.Elem, (I ⊧ᴵP (Faithful.Γc c ∪ Faithful.Γstep c)) ∧
-      (I ⊧ᴵ (app initCtr [] ≡ den c ctrV)) ∧ (I ⊧ᴵ (app initId [den c w1, den c topV] ≡ den c idV)) ∧
-      (I ⊧ᴵ (app initTop [den c w1, den c topV] ≡ rhsTop (den c w1) (den c topV))) ∧
-      (I ⊧ᴵ (app initTop [den c w1, den c topV] ≡ den c topV)) ∧
-      (I ⊧ᴵ (app initTop [den c w0, den c topV] ≡ rhsTop (den c w0) (den c topV))) ∧
-      (I ⊧ᴵ (app initTop [den c w0, den c topV] ≡ ⊥)) ∧
-      ∀ x y : Config c, Step c x y ↔ ¬ (I ⊧ᴵ (den c x.val ⇒ ∼ KoreAML.sNext (den c y.val))) := by
-  obtain ⟨I, hM, hstep⟩ := model_with_inits_step c coreOK fnHyp inits ar G unnumbered
-  obtain ⟨hw1, hw0, hkey, -, -, -, -, hkV, hid, hctr, htop, -, hs0⟩ := sorts
-  obtain ⟨-, hl0, hsil0, -, hgK1, hgTop1, hgK0, hgTop0⟩ := gvals
-  have mem : ∀ {n}, n ∈ names → inits n := fun h => h
-  have vw1 := hM.val (srt hw1)
-  have vw0 := hM.val (srt hw0)
-  have vkey := hM.val (srt hkey)
-  have vtop := hM.val htop
-  have dCtr : DenV c I (app initCtr []) ctrV := hM.name (mem (by decide)) .nil rfl (by simp [G]) (srt hctr)
-  have dId : DenV c I (app initId [den c w1, den c topV]) idV :=
-    hM.name (mem (by decide)) (.cons vw1 (.cons vtop .nil)) rfl (by simp [G]) (srt hid)
-  have dK1 : DenV c I (app initK [den c w1]) kV := hM.name (mem (by decide)) (.cons vw1 .nil) rfl (by simpa [G] using hgK1)
-    (srt hkV)
-  have dRTop1 : DenV c I (rhsTop (den c w1) (den c topV)) topV := hM.ctor (.cons dK1 (.cons dId (.cons dCtr .nil))) htop
-  have dTop1 : DenV c I (app initTop [den c w1, den c topV]) topV := hM.name (mem (by decide)) (.cons vw1 (.cons vtop .nil)) rfl
-    (by simpa [G, initId, initTop] using hgTop1) htop
-  have eLk : DenE I (app (c.symName mapLookup) [den c w0, den c key]) :=
-    hM.hookE lookupSig_mem iteNone (.cons vw0 (.cons vkey .nil)) hs0 hl0 hsil0
-  have eK0 : DenE I (app initK [den c w0]) := hM.name_none (mem (by decide)) (.cons vw0 .nil) rfl (by simpa [G] using hgK0)
-  have eRTop0 : DenE I (rhsTop (den c w0) (den c topV)) := DenE.app _ ⟨_, List.mem_cons_self .., eK0⟩
-  have eTop0 : DenE I (app initTop [den c w0, den c topV]) := hM.name_none (mem (by decide)) (.cons vw0 (.cons vtop .nil)) rfl
-    (by simpa [G, initId, initTop] using hgTop0)
-  exact ⟨I, hM.sat, hM.eqn dCtr (hM.val (srt hctr)), hM.eqn dId (hM.val (srt hid)), hM.eqn dTop1 dRTop1,
-    hM.eqn dTop1 vtop, hM.eqn_none eTop0 eRTop0, hM.eqn_none eTop0 (fun _ _ h => h), hstep⟩
-
-end Fresh
-
 /-- info: 'GenEqsInits.Cells.eqns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Cells.eqns
-/-- info: 'GenEqsInits.Fresh.eqns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms Fresh.eqns
 /-- info: 'KCore.GenEqs.model_with_inits_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms model_with_inits_step
 

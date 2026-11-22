@@ -48,7 +48,7 @@ parameters that Γ has, symbols with parameters, symbols without parameters that
 theorem decl_counts :
     (kore.sortDecls.length, plainSorts.length, kore.symbolDecls.length, plainSyms.length,
       (kore.symbolDecls.filter fun sd => !sd.params.isEmpty).length,
-      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (48, 47, 248, 171, 5, 72) := by
+      (kore.symbolDecls.filter fun sd => sd.params.isEmpty && !hasSym sd.name).length) = (48, 47, 248, 179, 5, 64) := by
   decide +kernel
 
 theorem declsE_0 : (((declItems).drop 0).take 25).all inSigItems = true := by decide +kernel
@@ -59,7 +59,8 @@ theorem declsE_100 : (((declItems).drop 100).take 25).all inSigItems = true := b
 theorem declsE_125 : (((declItems).drop 125).take 25).all inSigItems = true := by decide +kernel
 theorem declsE_150 : (((declItems).drop 150).take 25).all inSigItems = true := by decide +kernel
 theorem declsE_175 : (((declItems).drop 175).take 25).all inSigItems = true := by decide +kernel
-theorem declsE_200 : ((declItems).drop 200).all inSigItems = true := by decide +kernel
+theorem declsE_200 : (((declItems).drop 200).take 25).all inSigItems = true := by decide +kernel
+theorem declsE_225 : ((declItems).drop 225).all inSigItems = true := by decide +kernel
 
 theorem decls_in_sig : declItems.all inSigItems = true :=
   tieAllE_whole (p := inSigItems) <|
@@ -71,7 +72,8 @@ theorem decls_in_sig : declItems.all inSigItems = true :=
     tieAllE_range (a := 125) (n := 25) declsE_125 <|
     tieAllE_range (a := 150) (n := 25) declsE_150 <|
     tieAllE_range (a := 175) (n := 25) declsE_175 <|
-    declsE_200
+    tieAllE_range (a := 200) (n := 25) declsE_200 <|
+    declsE_225
 
 /-- **E for the declarations**: Γ entails the item of each declaration without sort parameters of
 a symbol Γ has, for every H. -/

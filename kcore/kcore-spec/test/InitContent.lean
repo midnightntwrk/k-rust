@@ -14,14 +14,23 @@
     symbols and initializers below that have the axiom, or a ground right side whose value is
     computed, a function without argument read as its one unconditional clause's right side, read the
     same way in turn, and kept inside its own right side (I6).
-  - By evaluation, on K 7.1.337 kompile's text of fixture e2-cells (`f2-examples/cells.kompile.kore`)
-    and six edits of it, each stating something the definition's theory refutes or does not state:
-    the unedited text is read with nothing refused or unaccounted; each edit is refused
-    (`generatedEquation`): A, B the getter's equation; C the functional axiom of `initOneCell`,
+  - By evaluation, on K 7.1.337 kompile's text of fixture e2-cells-plain
+    (`f2-examples/cellsplain.kompile.kore`, whose initializers are the presentation's) and of
+    fixture e2-cells (`f2-examples/cells.kompile.kore`), and edits of them, each stating something
+    the definition's theory refutes or does not state: the unedited texts are read with nothing
+    refused or unaccounted. On cellsplain each edit is refused (`generatedEquation`): A, B the
+    getter's equation; C the functional axiom of `initOneCell`,
     whose right side `<one>(1 /Int 0)` applies a partial hook; D the added functional axiom of
     `initKCell`, whose right side applies a projection and `Map:lookup`; E both equations of
     `initOneCell` and, with them, its functional axiom; F the equation of `initOneCell`, a right-side
-    variable no pattern holds, and its functional axiom. Two more edits leave the reader without a
+    variable no pattern holds, and its functional axiom. On cells the node `<t>` holds an optional
+    cell that starts absent, so its initializer, and with it `initOneCell` and `initKCell` which it
+    applies, are functions of the semantics with the text's equations (`Parse.plainInitOf`): there
+    C to F are a function's sentences, read as any function's are, and what each states falsely
+    is a fact the statements take as a premise and `kcore gen --wf` names as owed (measured
+    2026-11-22: C "totality initOneCell", D "totality initKCell", E "agreement initOneCell",
+    F "match independence initOneCell clause 0"); A and B are refused there as on cellsplain.
+    Two more edits (on cells) leave the reader without a
     sentence its reading of the configuration needs: G the getter's equation removed, refused
     (`missingEquation`); H `<k>` declared over its own sort `KCell` (`<k>(KCell) : KCell`), a cell
     below itself, which is no tree of cells, refused (`configuration`); I `<k>` declared over two
@@ -199,7 +208,7 @@ example : ((initFaults N "" [] eqs ["LblinitKCell"] c topCell).map (·.detail)) 
     ["LblinitKCell: functional axiom of a cell's initializer whose equation's right side the definition does not give exactly one value at every argument"] := by
   decide +kernel
 
-/-! ## The text of e2-cells and six edits of it -/
+/-! ## The texts of e2-cells-plain and e2-cells, and edits of them -/
 
 /-- The refusals of `text` (the reader's, then the account's unaccounted sentences), as
 `reason head`. -/
@@ -247,19 +256,29 @@ def edits (t : String) : List (String × String) :=
    ("I", t.replace "symbol Lbl'-LT-'k'-GT-'{}(SortK{})" "symbol Lbl'-LT-'k'-GT-'{}(SortK{}, SortInt{})")]
 
 /--
-info: 0: read, unaccounted []
+info: plain 0: read, unaccounted []
+plain A: [generatedEquation LblgetGeneratedCounterCell]
+plain B: [generatedEquation LblgetGeneratedCounterCell]
+plain C: [generatedEquation LblinitOneCell]
+plain D: [generatedEquation LblinitKCell]
+plain E: [generatedEquation LblinitOneCell, generatedEquation LblinitOneCell, generatedEquation LblinitOneCell]
+plain F: [generatedEquation LblinitOneCell, generatedEquation LblinitOneCell]
+0: read, unaccounted []
 A: [generatedEquation LblgetGeneratedCounterCell]
 B: [generatedEquation LblgetGeneratedCounterCell]
-C: [generatedEquation LblinitOneCell]
-D: [generatedEquation LblinitKCell]
-E: [generatedEquation LblinitOneCell, generatedEquation LblinitOneCell, generatedEquation LblinitOneCell]
-F: [generatedEquation LblinitOneCell, generatedEquation LblinitOneCell]
+C: read, unaccounted []
+D: read, unaccounted []
+E: read, unaccounted []
+F: read, unaccounted []
 G: [missingEquation E2-CELLS]
 H: [configuration Lbl'-LT-'k'-GT-']
 I: [cellShape Lbl'-LT-'k'-GT-']
 -/
 #guard_msgs in
 #eval show IO Unit from do
+  let p ← IO.FS.readFile "f2-examples/cellsplain.kompile.kore"
+  for (n, s) in (edits p).take 7 do
+    IO.println s!"plain {n}{if n != "0" && s == p then " (not edited)" else ""}: {verdict s}"
   let t ← IO.FS.readFile "f2-examples/cells.kompile.kore"
   for (n, s) in edits t do
     IO.println s!"{n}{if n != "0" && s == t then " (not edited)" else ""}: {verdict s}"
