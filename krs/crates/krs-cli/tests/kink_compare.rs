@@ -1203,7 +1203,8 @@ fn accept_writes_the_compared_values_as_snapshots() {
         String::from_utf8_lossy(&all.stdout),
         "created snapshots/end/cases/b/case.toml.json\n\
          created snapshots/end/cases/z/case.toml.json\n\
-         accept end (equal): 2 created, 0 replaced, 1 unchanged, 0 not accepted, 0 stale\n"
+         accept end (equal): 2 created, 0 replaced, 1 unchanged, 0 not accepted, 0 skipped, 0 \
+         stale\n"
     );
     assert_eq!(fs::read(&lock).ok(), recorded, "accept wrote the lock");
     let after = kink("compare", &["--only", "equal"]);

@@ -85,7 +85,8 @@ macro_rules! usage_line {
          [--locked]] [--cache DIR] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
-         [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE]] | kink-flow accept FLOW.toml --projection NAME [--only \
+         [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
+         [--progress] | kink-flow accept FLOW.toml --projection NAME [--only \
          CASE]... [--cache DIR] [--output json|text]; --help (or -h), anywhere, prints the loop, \
          the mutation format and the exit statuses"
     };
@@ -883,6 +884,16 @@ const ADMIT_OPTIONS: &[VerbOption] = &[
         "with --mutations: read what the corpus kills today from this corpus record's [run] \
          section (read only) instead of running the corpus's kill search",
     ),
+    option(
+        "--only ID",
+        "with --mutations: judge only this mutation of the list (repeatable; a generated set's \
+         id selects its rows), as run --only does",
+    ),
+    option(
+        "--progress",
+        "print a line on stderr as each phase starts and as each row of its runs is decided \
+         (also without the flag when stderr is a terminal)",
+    ),
 ];
 
 const ACCEPT_OPTIONS: &[VerbOption] = &[
@@ -902,7 +913,7 @@ const ACCEPT_OPTIONS: &[VerbOption] = &[
     option(
         "--output json|text",
         "print the JSON document (default), or one line per file changed, per case not \
-         accepted and per stale file, and the counts",
+         accepted or skipped and per stale file, and the counts",
     ),
 ];
 
@@ -1078,7 +1089,7 @@ impl Verb {
             }
             Self::Admit => {
                 "admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR] \
-                 [--mutations MUTATIONS [--lock FILE]]"
+                 [--mutations MUTATIONS [--lock FILE] [--only ID]...] [--progress]"
             }
             Self::Accept => {
                 "accept FLOW.toml --projection NAME [--only CASE]... [--cache DIR] [--output \
@@ -1476,22 +1487,7 @@ impl FlowCommand {
                     return Err(not_found(&mutations));
                 }
                 let (options, mode, output, progress) = run_options(options)?;
-                // A generated grammar set's id selects its rows, and an id under it the row of
-                // that id, which only the expansion after admission gives
-                // ([`MutationList::names`]).
-                if let Ok(list) = MutationList::read(&mutations)
-                    && let Some(id) = options.only.iter().find(|id| !list.names(id))
-                {
-                    return Err(format!(
-                        "--only {id}: no mutation of {} has this id ({})",
-                        mutations.display(),
-                        ids(list
-                            .mutations
-                            .iter()
-                            .map(|m| m.id.as_str())
-                            .chain(list.grammar_sets.iter().map(|set| set.id.as_str())))
-                    ));
-                }
+                only_listed(&mutations, &options.only)?;
                 Ok(Self::Run {
                     mutations,
                     options,
@@ -1622,6 +1618,9 @@ impl FlowCommand {
                 {
                     return Err(not_file(file));
                 }
+                if let Some(mutations) = &options.mutations {
+                    only_listed(mutations, &options.only)?;
+                }
                 Ok(Self::Admit(options))
             }
             Verb::Accept => {
@@ -1736,16 +1735,17 @@ impl FlowCommand {
     }
 
     /// Whether a command line prints the command's progress on stderr ([`FrontEnd::progress`]):
-    /// a `run` given `--progress`, or one whose stderr is a terminal, where someone watches a run
-    /// that can take minutes. A run whose stderr is read by a program (a CI step, an agent, a
-    /// recorded output) reports progress only when asked, so what it reads stays the refusals and
-    /// notes alone.
+    /// a `run`, `prune` or `admit` given `--progress`, or one whose stderr is a terminal, where
+    /// someone watches a run that can take minutes. A run whose stderr is read by a program (a CI
+    /// step, an agent, a recorded output) reports progress only when asked, so what it reads
+    /// stays the refusals and notes alone.
     #[must_use]
     pub fn shows_progress(&self) -> bool {
         match self {
             Self::Run { progress, .. } | Self::Prune { progress, .. } => {
                 *progress || std::io::stderr().is_terminal()
             }
+            Self::Admit(options) => options.progress || std::io::stderr().is_terminal(),
             _ => false,
         }
     }
@@ -1771,7 +1771,9 @@ pub struct FrontEnd<'a> {
     /// baseline row is decided, its place, its id, its class and whether its record was stored
     /// ([`crate::results::update_results`]); before the list is resolved, how many mutations it
     /// has; then, as each selected mutation's row is decided, its place, its id and its status
-    /// ([`crate::search::run_front`]).
+    /// ([`crate::search::run_front`]). `admit` reports as its tier-1 coverage starts, and with
+    /// `--mutations` as the corpus's kill search and each candidate's run start, each run then
+    /// reporting its rows as `run` does ([`crate::candidates`]).
     /// The lines are functions of the corpus and the cache, never of time, and nothing else
     /// reads them; the document is the same with or without them. `None` reports nothing.
     pub progress: Option<&'a (dyn Fn(&str) + Sync)>,
@@ -1923,7 +1925,7 @@ pub fn run_command(
     let manifest = resolved.as_ref().unwrap_or(manifest);
     let (document, status) = match command {
         FlowCommand::Check(options) => match &options.mutations {
-            None => check_admission(manifest, options),
+            None => with_implementations(manifest, front, check_admission(manifest, options)),
             Some(path) => {
                 let mut checked = check_corpus_mutations(
                     manifest,
@@ -1932,7 +1934,11 @@ pub fn run_command(
                 );
                 crate::check::with_flows(manifest, &options.with, &mut checked.admission);
                 front.refuse(&mut checked);
-                check_mutations_document(&checked, front.spelling)
+                with_implementations(
+                    manifest,
+                    front,
+                    check_mutations_document(&checked, front.spelling),
+                )
             }
         },
         FlowCommand::Coverage { options, .. } => {
@@ -2684,6 +2690,27 @@ fn coverage_options(args: &[String]) -> Result<(CoverageOptions, OutputFormat), 
     Ok((options, output.unwrap_or_default()))
 }
 
+/// Every id of `only` names a mutation of the list at `mutations`, or the usage error naming the
+/// first that names none, with the list's ids: a generated grammar set's id selects its rows, and
+/// an id under it the row of that id, which only the expansion after admission gives
+/// ([`MutationList::names`]). A list that does not decode is refused by the command itself.
+fn only_listed(mutations: &Path, only: &[String]) -> Result<(), String> {
+    if let Ok(list) = MutationList::read(mutations)
+        && let Some(id) = only.iter().find(|id| !list.names(id))
+    {
+        return Err(format!(
+            "--only {id}: no mutation of {} has this id ({})",
+            mutations.display(),
+            ids(list
+                .mutations
+                .iter()
+                .map(|m| m.id.as_str())
+                .chain(list.grammar_sets.iter().map(|set| set.id.as_str())))
+        ));
+    }
+    Ok(())
+}
+
 fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bool), String> {
     let mut options = RunOptions::default();
     let mut mode = RunMode::Search;
@@ -3205,8 +3232,22 @@ fn admit_options(args: &[String]) -> Result<crate::candidates::AdmitOptions, Str
                 let file = args.next().ok_or("--lock needs a file")?;
                 options.lock = Some(PathBuf::from(file));
             }
+            "--only" => {
+                let id = args.next().ok_or("--only needs a mutation id")?;
+                if !options.only.contains(id) {
+                    options.only.push(id.clone());
+                }
+            }
+            "--progress" if !options.progress => options.progress = true,
             _ => return Err(repeated(arg)),
         }
+    }
+    if !options.only.is_empty() && options.mutations.is_none() {
+        return Err(
+            "--only needs --mutations: it selects the mutations of the list each candidate is \
+             judged on"
+                .to_owned(),
+        );
     }
     if options.lock.is_some() && options.mutations.is_none() {
         return Err(
@@ -3565,6 +3606,25 @@ pub fn check_mutations_document(
     (document, status)
 }
 
+/// `check`'s `document` and `status` with the flow's `implementations`, each `ok` or refused as
+/// `compare` refuses it ([`crate::check::implementations_checked`]), a refused one joining the
+/// status as a question that cannot be asked; a flow that declares none gives them unchanged.
+fn with_implementations(
+    manifest: &FlowManifest,
+    front: &FrontEnd<'_>,
+    (mut document, status): (Value, u8),
+) -> (Value, u8) {
+    let vocabulary = front
+        .implementations
+        .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary);
+    let Some(entries) = crate::check::implementations_checked(manifest, vocabulary) else {
+        return (document, status);
+    };
+    let status = exit_join(status, crate::check::implementations_status(Some(&entries)));
+    document["implementations"] = entries;
+    (document, status)
+}
+
 /// `kink-flow check FLOW.toml` without a mutation list: admission alone, each case's expectation
 /// checked against its current result record in the cache `options` names
 /// ([`crate::check::admit_checked`]), the other flows the command line names read
@@ -3721,11 +3781,23 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// (`crate::report::cycle_cells_value`): `check` is where an author asks why a return is or is
 /// not recognized up to a cell, before any run. A flow without `[observe]` gives version 22's
 /// document but for its version.
-/// Still 23 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
-/// admission may refuse the declaration at stage `ends` (the check document holds no class). A K
-/// flow without `[[end]]` writes the document it wrote, and `[[end]]` did not decode before, so
-/// no document written before changes.
-pub const CHECK_VERSION: u64 = 23;
+/// 24 (KCore feedback kc1, R3 and R6): a flow that declares `[[implementation]]`s has
+/// `implementations`, each `{implementation, outcome, stage, reason, detail}`, `ok` or refused at
+/// stage `implementation` with the reason and detail `compare` gives it (`unsupported-front-end`
+/// under kink-flow's own front end, [`crate::check::implementations_checked`]), a refused one
+/// exiting 2, with or without `--mutations`; the specification, the programs and the mutations
+/// are checked as before; and each form of a generated grammar set's summary has `no_rows`,
+/// null where the form gives a row, else why it gives none (`every-variant-rejected`,
+/// `no-variant`, `no-authored-site` or `no-site`, with a detail; `crate::grammar_set`). A flow
+/// with no implementation and a list with no grammar set give version 23's document but for its
+/// version.
+/// 25 (KC-A) since kink-flow's own front end compares a K flow's implementation that is given
+/// `inputs`, omits no cell and has only acceptance and metric views (`crate::own_vocabulary`,
+/// `compare` version 16): its `implementations` entry is `ok` where version 24 refused it
+/// (`unsupported-front-end`); and a K flow may declare its ends (`[[end]]`,
+/// `crate::declared_ends`), whose declaration admission may refuse at stage `ends`. A flow a
+/// front end binds, and a K flow with neither, give version 24's document but for its version.
+pub const CHECK_VERSION: u64 = 25;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it

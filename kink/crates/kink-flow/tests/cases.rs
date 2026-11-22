@@ -1612,7 +1612,7 @@ fn a_case_expectation_is_checked_by_the_front_ends_renderer() {
         )
     });
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{check:#}");
-    assert_eq!(check["version"], 23, "{check:#}");
+    assert_eq!(check["version"], 25, "{check:#}");
     assert_eq!(expectations(&check), reported, "{check:#}");
 
     // A refused expectation refuses its case.
@@ -1883,7 +1883,7 @@ fn check_warns_of_a_scope_no_flow_given_reads() {
 
     let (alone, status) = checked(Vec::new(), None);
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{alone:#}");
-    assert_eq!(alone["version"], 23, "{alone:#}");
+    assert_eq!(alone["version"], 25, "{alone:#}");
     assert_eq!(alone.get("with"), None, "{alone:#}");
     assert!(warnings(&alone).is_empty(), "{alone:#}");
 
@@ -3049,6 +3049,106 @@ fn admit_takes_a_k_case_document() {
     );
 }
 
+/// KCore feedback kc1, R8: `admit --mutations` takes `--only ID`, as `run` does: each candidate
+/// is judged on the selected mutations alone (here `plus-literal`, the list's third, whose row is
+/// the run document's first), the corpus's verdicts are those of the same selection, and
+/// `families.mutations.only` names it. An id the list does not have is a usage error listing the
+/// list's ids, and `--only` without `--mutations` is one too. `--progress` reports each phase
+/// (the coverage, the corpus's kill search, each candidate's run) and each run's rows, through
+/// the front end's progress; the document is the same without it.
+#[test]
+fn admit_narrows_its_mutation_list_with_only_and_reports_progress() {
+    use serde_json::json;
+    use std::sync::Mutex;
+    let dir = scratch("admit-only");
+    write(&dir.join("vars.k"), VARS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "{VARS_SPEC}\n[stop]\nafter = [\"VARS.add\"]\ncount = 1\n\n[[program]]\nid = \"one\"\n\
+             text = \"1\"\nvariables = {{ N = \"0\" }}\n\n\
+             [[program]]\nid = \"two\"\ntext = \"2 + 0\"\nvariables = {{ N = \"0\" }}\n"
+        ),
+    );
+    write(
+        &dir.join("cand/found.toml"),
+        "[inputs]\nPGM = \"1 + 2\"\nN = \"3\"\n",
+    );
+    let mutations = dir.join("MUTATIONS.toml");
+    write(
+        &mutations,
+        "[[mutation]]\nid = \"add-sub\"\nmisunderstanding = \"add subtracts\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"+Int\"\n  replace = \"-Int\"\n\n\
+         [[mutation]]\nid = \"add-second\"\nmisunderstanding = \"add keeps its second operand\"\n\n  [[mutation.edit]]\n  rule = \"add\"\n  find = \"I1 +Int I2\"\n  replace = \"I2\"\n\n\
+         [[mutation]]\nid = \"plus-literal\"\nmisunderstanding = \"`+` is spelt `plus`\"\n\n  [[mutation.edit]]\n  production = \"add\"\n  find = \"\\\"+\\\"\"\n  replace = \"\\\"plus\\\"\"\n",
+    );
+    let parse = |extra: &[&str]| {
+        let mut args = vec![dir.join("cand/found.toml").display().to_string()];
+        args.extend(extra.iter().map(|arg| (*arg).to_owned()));
+        kink_flow::FlowCommand::parse("admit", kink_flow::cli::CommandFiles::default(), &args)
+    };
+    let list = mutations.display().to_string();
+    let error = parse(&["--mutations", &list, "--only", "nope"]).unwrap_err();
+    assert!(
+        error.starts_with("--only nope: no mutation of ")
+            && error.ends_with("(it has add-sub, add-second, plus-literal)"),
+        "{error}"
+    );
+    let error = parse(&["--only", "add-sub"]).unwrap_err();
+    assert!(error.starts_with("--only needs --mutations"), "{error}");
+    let command = parse(&["--mutations", &list, "--only", "plus-literal", "--progress"]).unwrap();
+    assert!(command.shows_progress());
+    let lines = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let manifest = read(&dir).unwrap();
+    let (document, status) = on_stack({
+        let lines = std::sync::Arc::clone(&lines);
+        move || {
+            let progress = |line: &str| lines.lock().unwrap().push(line.to_owned());
+            kink_flow::cli::run_command(
+                &manifest,
+                &command,
+                &kink_flow::FrontEnd {
+                    progress: Some(&progress),
+                    ..kink_flow::FrontEnd::default()
+                },
+            )
+        }
+    });
+    assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
+    let candidate = &document["candidates"][0];
+    assert_eq!(
+        candidate["kills"],
+        json!([{"mutation": "plus-literal", "projection": "default",
+                "direction": "mutant-rejects"}]),
+        "{document:#}"
+    );
+    // The corpus's `2 + 0` kills `plus-literal` today.
+    assert_eq!(candidate["newly_killed"], json!([]), "{document:#}");
+    assert_eq!(
+        document["families"]["mutations"]["only"],
+        json!(["plus-literal"]),
+        "{document:#}"
+    );
+    let lines = lines.lock().unwrap().clone();
+    for expected in [
+        "admit: the tier-1 coverage of the corpus's 2 cases and 1 candidate",
+        "admit: the corpus's kill search of the list (no --lock), on 2 cases",
+        "admit: candidate 1 of 1, `cand/found.toml`: its cells of the list's mutations",
+    ] {
+        assert!(
+            lines.iter().any(|line| line == expected),
+            "{expected}: {lines:#?}"
+        );
+    }
+    assert!(
+        lines.iter().any(|line| line.contains("plus-literal")),
+        "each run reports its rows: {lines:#?}"
+    );
+    assert!(
+        !lines.iter().any(|line| line.contains("add-sub")),
+        "only the selected mutation runs: {lines:#?}"
+    );
+}
+
 /// Reply W5: `admit --mutations MUTATIONS` judges each admitted candidate on the list as `run`
 /// judges a case added to the corpus, its cell alone under every listed projection. Under
 /// `[stop] after VARS.add`, `1 + 2` is accepted (its run reaches the stop): it kills the rule
@@ -3131,7 +3231,7 @@ fn admit_judges_each_candidate_on_a_mutation_list() {
     // `1 + 2` is accepted at the stop and `1 plus 2` rejected at parse, as stated; no kill
     // decides the status.
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 6, "{document:#}");
+    assert_eq!(document["version"], 7, "{document:#}");
     assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
     assert_eq!(
         kills(&document, "newly_killed"),

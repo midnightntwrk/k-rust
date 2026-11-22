@@ -112,7 +112,7 @@ fn calc_is_admitted_with_every_program_ok_and_the_document_is_exact() {
         })
     );
     assert_eq!(document["schema"], "kink-flow-check");
-    assert_eq!(document["version"], 23);
+    assert_eq!(document["version"], 25);
     // Without --mutations no list is checked.
     for key in ["mutation_list", "mutations", "coverage"] {
         assert!(document[key].is_null(), "{key}");
@@ -618,7 +618,7 @@ fn check_reads_the_flows_the_command_line_names() {
     assert_eq!(code, Some(EXIT_UNASKED.into()), "{stdout}{stderr}");
     let document: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(document["schema"], "kink-flow-check", "{document:#}");
-    assert_eq!(document["version"], 23, "{document:#}");
+    assert_eq!(document["version"], 25, "{document:#}");
     let flows = document["flows"].as_array().unwrap();
     assert_eq!(flows.len(), 2, "{document:#}");
     assert_eq!(flows[0]["flow"], calc.display().to_string(), "{document:#}");
@@ -837,7 +837,7 @@ fn check_resolves_every_mutation_and_runs_no_program() {
     );
     let (document, status) = check_list(&manifest, &mutations, None);
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
-    assert_eq!(document["version"], 23);
+    assert_eq!(document["version"], 25);
     assert_eq!(document["spec"]["outcome"], "admitted");
     assert_eq!(document["mutation_list"]["outcome"], "ok");
     // Nothing ran and nothing was written: no cache, so no unmatched-rule warning.
@@ -2647,7 +2647,7 @@ fn a_generated_grammar_set_expands_into_rows_whose_ids_survive_an_edit_elsewhere
         .concat(),
     );
     let (check, _) = check_list(&manifest, &mutations, None);
-    assert_eq!(check["version"], 23, "{check:#}");
+    assert_eq!(check["version"], 25, "{check:#}");
     let rows = check["mutations"]
         .as_array()
         .unwrap_or_else(|| panic!("{check:#}"));
@@ -2774,6 +2774,57 @@ fn a_generated_grammar_set_expands_into_rows_whose_ids_survive_an_edit_elsewhere
             .any(|id| id == "grammar/alternative-without-terminal/GRAMMAR-SYNTAX/decl/2"),
         "{kept:#?}"
     );
+}
+
+/// KCore feedback kc1, R6: a form that gives no row says why in the set's summary (`no_rows`),
+/// and one that gives a row has `no_rows` null. calc's syntax module imports `INT-SYNTAX`, whose
+/// token is K's own (a builtin module's sentence, no site), and declares no token of its own, so
+/// `loosen-regex` has `no-authored-site`; every labelled production of calc is one a rule is built
+/// with, so `delete-production` has `no-variant`; `alternative-without-terminal` and
+/// `merge-priority-groups` give rows.
+#[test]
+fn a_grammar_set_form_with_no_row_says_why() {
+    use serde_json::json;
+    let dir = calc_copy("grammar-set-no-rows");
+    let manifest = dir.join("FLOW.toml");
+    let mutations = dir.join("MUTATIONS.toml");
+    write(
+        &mutations,
+        "[[mutation]]\nid = \"g\"\ngrammar = { forms = [\"alternative-without-terminal\", \
+         \"delete-production\", \"loosen-regex\", \"merge-priority-groups\"] }\n",
+    );
+    let (check, status) = check_list(&manifest, &mutations, None);
+    assert_eq!(status, EXIT_YES, "{check:#}");
+    let forms = check["grammar_sets"][0]["forms"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{check:#}"));
+    let reasons = forms
+        .iter()
+        .map(|form| (form["form"].as_str().unwrap(), &form["no_rows"]["reason"]))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        reasons,
+        [
+            ("alternative-without-terminal", &Value::Null),
+            ("delete-production", &json!("no-variant")),
+            ("loosen-regex", &json!("no-authored-site")),
+            ("merge-priority-groups", &Value::Null),
+        ],
+        "{check:#}"
+    );
+    assert_eq!(forms[0]["no_rows"], Value::Null, "{check:#}");
+    assert_eq!(forms[3]["no_rows"], Value::Null, "{check:#}");
+    let detail = |at: usize| forms[at]["no_rows"]["detail"].as_str().unwrap();
+    assert!(
+        detail(1).starts_with("the modules have 3 authored labelled production(s)"),
+        "{}",
+        detail(1)
+    );
+    assert!(detail(2).contains("in INT-SYNTAX"), "{}", detail(2));
+    for form in &forms[1..3] {
+        assert_eq!(form["rows"], json!([]), "{form:#}");
+        assert_eq!(form["rejected"], json!([]), "{form:#}");
+    }
 }
 
 /// PJ-34 (U34h): `run` judges every row a generated set expands into by the grammar search, as
@@ -3468,7 +3519,7 @@ fn a_flagged_definition_names_its_cause_chains_and_passes_check() {
     assert!(exclusions.short_circuit_flagged());
     assert_eq!(exclusions.definition_exclusion(), None);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 23);
+    assert_eq!(document["version"], 25);
     assert_eq!(document["spec"]["outcome"], "admitted");
     assert!(document["spec"]["exclusion"].is_null(), "{document:#}");
     for program in document["programs"].as_array().unwrap() {
@@ -4813,7 +4864,7 @@ fn check_reports_a_program_rejected_at_the_stage_it_states() {
         move || check(&manifest)
     });
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 23);
+    assert_eq!(document["version"], 25);
     let rows = document["programs"].as_array().unwrap();
     let outcome = |id: &str| {
         let row = rows.iter().find(|row| row["id"] == id).unwrap();
@@ -4964,6 +5015,81 @@ fn admit_reads_its_candidates_from_the_command_line() {
     for option in Verb::Admit.options() {
         assert!(help.contains(option.spelling), "{help}");
     }
+}
+
+/// KCore feedback kc1, R3: `check` reports an `[[implementation]]` its front end cannot compare,
+/// in its own entry (`implementations`), at the stage and with the reason and detail `compare`
+/// refuses it with (`implementation`, `unsupported-front-end`), exit 2, with or without a mutation
+/// list, so the two agree; it still admits the specification, parses the programs and resolves
+/// the mutations as without the implementation, as `run` reads them. The same flow without the
+/// implementation has no `implementations` and exits 0.
+#[test]
+fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
+    let dir = calc_copy("check-implementation");
+    let manifest = dir.join("FLOW.toml");
+    let (plain, status) = check(&manifest);
+    assert_eq!(status, EXIT_YES, "{plain:#}");
+    assert_eq!(plain.get("implementations"), None, "{plain:#}");
+    let mut text = fs::read_to_string(&manifest).unwrap();
+    text.push_str(
+        "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
+         [[implementation]]\nname = \"diag\"\ngiven = \"inputs\"\nprotocol = \
+         \"kink-implementation/3\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
+    );
+    write(&manifest, &text);
+    let (document, status) = check(&manifest);
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    assert_eq!(document["version"], 25, "{document:#}");
+    assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");
+    assert_eq!(document["programs"], plain["programs"], "{document:#}");
+    let entries = document["implementations"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"));
+    assert_eq!(entries.len(), 1, "{document:#}");
+    let entry = &entries[0];
+    assert_eq!(
+        (
+            &entry["implementation"],
+            &entry["outcome"],
+            &entry["stage"],
+            &entry["reason"]
+        ),
+        (
+            &Value::from("diag"),
+            &Value::from("refused"),
+            &Value::from("implementation"),
+            &Value::from("unsupported-front-end")
+        ),
+        "{document:#}"
+    );
+    let compared = kink_flow::compare::command(
+        &FlowManifest::read(&manifest).unwrap(),
+        &kink_flow::compare::CompareOptions::default(),
+        None,
+        "kink-flow compare",
+    );
+    assert_eq!(
+        (
+            &compared["refusal"]["stage"],
+            &compared["refusal"]["reason"],
+            &compared["refusal"]["detail"]
+        ),
+        (&entry["stage"], &entry["reason"], &entry["detail"]),
+        "{compared:#}"
+    );
+    let mutations = dir.join("MUTATIONS.toml");
+    write(
+        &mutations,
+        &one_edit(
+            "add-sub",
+            "  rule = \"add\"\n  find = \"+Int\"\n  replace = \"-Int\"",
+        ),
+    );
+    let (listed, status) = check_list(&manifest, &mutations, None);
+    assert_eq!(status, EXIT_UNASKED, "{listed:#}");
+    assert_eq!(listed["spec"]["outcome"], "admitted", "{listed:#}");
+    assert_eq!(row(&listed, "add-sub")["outcome"], "ok", "{listed:#}");
+    assert_eq!(listed["implementations"], document["implementations"]);
 }
 
 /// PJ-20: `kink-flow accept FLOW.toml --projection NAME` as a command line gives it. kink-flow's

@@ -53,7 +53,12 @@ pub fn refusal<'i>(
     implementations: impl IntoIterator<Item = &'i ImplementationSection>,
 ) -> Option<String> {
     if manifest.definition.is_some() {
-        return Some(UNSUPPORTED_FRONT_END.to_owned());
+        return implementations.into_iter().next().map(|implementation| {
+            format!(
+                "the implementation `{}`: {UNSUPPORTED_FRONT_END}",
+                implementation.name
+            )
+        });
     }
     let needs = |what: String| {
         Some(format!(

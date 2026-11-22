@@ -707,7 +707,7 @@ fn accept_writes_an_acceptance_snapshot_on_a_k_flow() {
         &["--projection", "msg"],
     );
     assert!(document["refusal"].is_null(), "{document:#}");
-    assert_eq!(document["version"], 2, "{document:#}");
+    assert_eq!(document["version"], 3, "{document:#}");
     assert_eq!(status, EXIT_YES, "{document:#}");
     for case in ["print", "fail"] {
         assert!(
