@@ -76,11 +76,11 @@ export const definition2: Lesson = {
         {
           text: { o: symS },
           say: 'A constructor becomes a ==symbol==: a name, the sorts of its arguments, and the sort of its result.',
-          hl: { k: span(k, '#[k::syntax("s({n})")]', 'S { n: Nat },'), o: [lineOf(symS, 'symbol LblnatSyntaxS')] },
+          hl: { k: [lineOf(k, '#[k::constructors(sort = Nat'), ...span(k, '#[k::syntax("s({n})")]', 'S { n: Nat },')], o: [lineOf(symS, 'symbol LblnatSyntaxS')] },
           notes: [
             note('o', lineOf(symS, 'symbol LblnatSyntaxS'), 'KORE names a symbol with `Lbl` (short for `Label`), then the enum `NatSyntax` and the variant `S`', 'LblnatSyntaxS'),
             note('o', lineOf(symS, 'symbol LblnatSyntaxS'), 'the sort of its one argument, `n: Nat`', '(SortNat{})'),
-            note('o', lineOf(symS, 'symbol LblnatSyntaxS'), 'the sort of its result: an `S` is a `Nat`', ': SortNat{}'),
+            note('o', lineOf(symS, 'symbol LblnatSyntaxS'), 'the sort of its result, `sort = Nat`', ': SortNat{}'),
           ],
         },
         {
