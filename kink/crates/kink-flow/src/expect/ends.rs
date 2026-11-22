@@ -43,10 +43,14 @@
 //! content replaced by `\top` of its sort, which states nothing about it. Each such placeholder is
 //! matched as a fresh variable of its sort, which stands for every content the cell can have: a
 //! decided match with no condition that matches the end itself (not an instance of it) holds of
-//! every content, so it is a hit; but a match failure may be a failure at the variable, which says
-//! nothing of the content, so such an end is never failed, and its undecided answer says why,
-//! even where the pattern leaves the cell out and differs in a compared cell: a flow whose slot
-//! leaves a cell out finds no expectation unmet, only inconclusive. A
+//! every content, so it is a hit. A match failure is a refutation only where the pattern leaves
+//! every such cell out ([`leaves_out`]): it then matches each placeholder by a variable of its own
+//! (an omitted cell, a frame, an anonymous variable) that nothing else constrains, which matches
+//! any content, so the failure is decided by the cells the pattern states. A pattern that states
+//! a left-out cell (or may: a collection on the way, a variable it names again) can fail at the
+//! placeholder, which says nothing of the content, so its failure is undecided, saying why. So a
+//! flow whose slot leaves a cell out finds an end unmet when its compared cells differ from every
+//! pattern, each pattern leaving the left-out cells out. A
 //! pattern that states `<generatedCounter>`'s content is refused at admission, since no end states
 //! it.
 //!
@@ -275,12 +279,17 @@ impl EndMatcher {
         }
         let mut undecided = None;
         for (index, end) in ends.iter().enumerate() {
+            let placeholders = placeholder_paths(end);
+            let recorded = end;
             let (end, left_out) = with_variables(end);
             let state = self.searcher.state_exclusion(&end);
             let mut first_unknown = None;
             let mut hit = false;
             for (pattern, lowered) in lowered.iter().enumerate() {
-                let outcome = self.searcher.match_end(&end, lowered, &left_out);
+                let refutable = placeholders
+                    .iter()
+                    .all(|path| leaves_out(lowered, recorded, path));
+                let outcome = self.searcher.match_end(&end, lowered, &left_out, refutable);
                 let answer = judge(
                     &outcome,
                     &Facts {
@@ -415,6 +424,87 @@ fn states_counter(lowered: &LoweredPattern) -> bool {
         }
     });
     states
+}
+
+/// The path to each `\top` placeholder of `end`, the argument index of each step from its top
+/// application, in the order [`with_variables`] numbers them.
+fn placeholder_paths(end: &Pattern) -> Vec<Vec<usize>> {
+    let mut paths = Vec::new();
+    let mut pending = vec![(end, Vec::new())];
+    while let Some((node, path)) = pending.pop() {
+        if matches!(node, Pattern::Top { .. }) {
+            paths.push(path);
+            continue;
+        }
+        let children = walk::children(node);
+        for (index, child) in children.into_iter().enumerate().rev() {
+            let mut deeper = path.clone();
+            deeper.push(index);
+            pending.push((child, deeper));
+        }
+    }
+    paths
+}
+
+/// Whether `lowered` leaves out the content at `path` of `end` (module documentation): following
+/// `path` from the top, the pattern's body applies each symbol the end applies there, with the
+/// end's arguments, until it holds a variable, at the content's own position one of the content's
+/// sort, that occurs nowhere else in the target (its body and its `requires`), or at that position
+/// the cell's label over such variables (`<c> _ </c>`). That matches every content, so a match
+/// failure of the pattern is a failure at a part of the end it states. Anything else (an application of other arguments, a collection, a variable the pattern
+/// names again) may state the content, and is not taken to leave it out.
+fn leaves_out(lowered: &LoweredPattern, end: &Pattern, path: &[usize]) -> bool {
+    let body = match &lowered.target {
+        Pattern::And { arguments, .. } => match arguments.first() {
+            Some(body) => body,
+            None => return false,
+        },
+        target => target,
+    };
+    let once = |name: &str| {
+        let mut count = 0usize;
+        walk::for_each_post_order(&lowered.target, |node| {
+            if let Pattern::Variable(variable) = node
+                && variable.name == name
+            {
+                count += 1;
+            }
+        });
+        count == 1
+    };
+    let (mut node, mut at) = (body, end);
+    for &index in path {
+        match (node, at) {
+            (Pattern::Variable(variable), _) => return once(&variable.name),
+            (
+                Pattern::Application { symbol, arguments },
+                Pattern::Application {
+                    symbol: end_symbol,
+                    arguments: end_arguments,
+                },
+            ) if symbol == end_symbol && arguments.len() == end_arguments.len() => {
+                match (arguments.get(index), end_arguments.get(index)) {
+                    (Some(argument), Some(end_argument)) => (node, at) = (argument, end_argument),
+                    _ => return false,
+                }
+            }
+            _ => return false,
+        }
+    }
+    match (node, at) {
+        (Pattern::Variable(variable), Pattern::Top { sort }) => {
+            variable.sort == *sort && once(&variable.name)
+        }
+        // The cell written with a content that states nothing (`<c> _ </c>`): its label, which
+        // every content of the cell has, over variables each of which occurs once.
+        (Pattern::Application { symbol, arguments }, Pattern::Top { .. }) => symbol
+            .name
+            .starts_with("Lbl'-LT-'")
+            && arguments.iter().all(
+                |argument| matches!(argument, Pattern::Variable(variable) if once(&variable.name)),
+            ),
+        _ => false,
+    }
 }
 
 /// `end` with each `\top` of a sort, the placeholder of a left-out cell's content, replaced by a

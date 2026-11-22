@@ -324,12 +324,13 @@ fn an_undecided_match_is_inconclusive() {
 }
 
 /// Where the second slot leaves `<scratch>` out, an end states nothing of its content: a pattern
-/// that omits it and matches is met, whatever the content; one that states it is inconclusive,
-/// its detail naming the cell; and so is one that omits it but differs in `<k>`: a match failure
-/// on an end with a left-out cell is never a refutation (`crate::expect::ends`), so such a flow
-/// finds no expectation unmet.
+/// that omits it and matches is met, whatever the content, and one that omits it but differs in
+/// `<k>` is unmet (its frame matches any content of `<scratch>`, so the failure is at `<k>`), so
+/// `coverage` exits 1; one that states the
+/// cell's content is inconclusive, its detail naming the cell, also where `<k>` differs (no
+/// failure of such a pattern is taken as a refutation).
 #[test]
-fn a_cell_the_ends_leave_out_is_never_refuted() {
+fn a_cell_the_ends_leave_out_is_refuted_only_where_no_pattern_states_it() {
     let dir = flow(
         "left-out",
         " unobservable=\"\"",
@@ -337,6 +338,10 @@ fn a_cell_the_ends_leave_out_is_never_refuted() {
         &[
             ("omits.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
             ("differs.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
+            (
+                "states-differs.toml",
+                &case("1 + 2", "ends = [\"<k> 4 </k> <scratch> 7 </scratch>\"]"),
+            ),
             (
                 "states.toml",
                 &case("1 + 2", "ends = [\"<k> 3 </k> <scratch> 7 </scratch>\"]"),
@@ -361,10 +366,15 @@ fn a_cell_the_ends_leave_out_is_never_refuted() {
     );
     assert_eq!(
         verdict(&document, "cases/differs.toml"),
+        "unmet",
+        "{document:#}"
+    );
+    assert_eq!(
+        verdict(&document, "cases/states-differs.toml"),
         "inconclusive",
         "{document:#}"
     );
-    assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+    assert_eq!(status, EXIT_NO, "{document:#}");
 }
 
 /// An expectation is in no key: changing a case's `ends` alone reruns nothing. The second

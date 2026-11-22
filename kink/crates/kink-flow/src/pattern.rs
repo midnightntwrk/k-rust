@@ -1755,12 +1755,15 @@ impl Searcher {
     /// "Expectations of a K flow"): a search of depth 0 from `end`, read by [`end_outcome`].
     /// `left_out` names the element variables that stand in `end` for content the end does not
     /// state (a cell the second slot leaves out): a match is then a hit only where it holds of
-    /// every such content, and no search without a match is complete.
+    /// every such content. `refutable` says whether a search without a match is complete: true
+    /// where `lowered` matches each such variable by a variable of its own that nothing else
+    /// constrains (`crate::expect::ends`), so a failure is decided by the cells it states.
     pub fn match_end(
         &mut self,
         end: &Pattern,
         lowered: &LoweredPattern,
         left_out: &BTreeSet<String>,
+        refutable: bool,
     ) -> SearchOutcome {
         let request = SearchPatternRequest {
             state: end.clone(),
@@ -1788,7 +1791,7 @@ impl Searcher {
             self.budget,
             lowered,
             end,
-            left_out,
+            (left_out, refutable),
             &|readings| {
                 readings_cause(exclusions, readings, listed, ground, &|| {
                     exclusions.state_depends_on_short_circuit(definition, end)
@@ -2715,8 +2718,9 @@ fn outcome(
 /// - where `left_out` names variables standing for content `end` does not state, a match is a hit
 ///   only where it holds of every content: no condition (the match constrains no such variable),
 ///   and the state matched is `end` itself, not an instance of it, so it fixes none of them; and
-///   a search with no match is never complete, since a match failure at such a variable says
-///   nothing of the content it stands for.
+///   a search with no match is complete only where `refutable` says the pattern matches each such
+///   variable by an unconstrained variable of its own, since elsewhere a match failure may be at
+///   such a variable, which says nothing of the content it stands for.
 #[allow(clippy::too_many_arguments)]
 fn end_outcome(
     result: Result<KorePatternSearchResponse, BackendError>,
@@ -2725,7 +2729,7 @@ fn end_outcome(
     budget: Budget,
     lowered: &LoweredPattern,
     end: &Pattern,
-    left_out: &BTreeSet<String>,
+    (left_out, refutable): (&BTreeSet<String>, bool),
     readings: &dyn Fn(Vec<ShortCircuitReadingOutput<Pattern>>) -> Option<String>,
 ) -> SearchOutcome {
     let clock = || {
@@ -2827,10 +2831,10 @@ fn end_outcome(
              may match"
         ));
     }
-    if !left_out.is_empty() {
+    if !left_out.is_empty() && !refutable {
         return SearchOutcome::Incomplete(
             "no match of the end, but the end leaves out the content of cells the second slot \
-             does not compare, and the pattern may fail to match only there"
+             does not compare, which the pattern states, and it may fail to match only there"
                 .to_owned(),
         );
     }
