@@ -2749,7 +2749,7 @@ breaks = "RefusalReason.missingEquation: the getter's equation states which vari
 row = 'E1 Sentence:kw:configuration'
 fixture = "f2-examples/rr-a-missing-equation.kore"
 expect = "killed"
-killed_by = "account: `missingEquation (LblgetGeneratedCounterCell)` becomes `counterShape` at sentence 193 (f2-examples/rr-a-missing-equation.kore; 2026-11-20)"
+killed_by = "not run since ROUTE (the runner's by-name run records it): with the mutant the getter's missing equation is replaced by the text's first equation, which initFaults checks as the generated getter's before counterVarsOf, so the account's `missingEquation (LblgetGeneratedCounterCell)` at sentence 193 is expected to become `generatedEquation`, no longer `counterShape` as recorded on 2026-11-20 (f2-examples/rr-a-missing-equation.kore)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
@@ -2778,8 +2778,8 @@ summary = "a getGeneratedCounterCell equation of another shape than the applicat
 breaks = "RefusalReason.counterShape: the getter's equation names the top-level cells only in the shape kompile writes; in another shape it names none, and reading it as naming none drops the cells it states"
 row = 'E7 20:resolveFreshConstants'
 fixture = "f2-examples/rr-b-counter-shape.kore"
-expect = "killed"
-killed_by = "account: `1 counterShape` stage refusal gone (f2-examples/rr-b-counter-shape.kore; 2026-11-20)"
+expect = "survives"
+why = "an equivalent mutant: counterVarsOf's refusal is reached by no text. A declaration of getGeneratedCounterCell is the generated getter's by its name and signature (Parse.genDeclShape) whatever its place, and initFaults checks its equation as the generated getter's (getterEqnOK, which asks all counterVarsOf asks) before presOf reads counterVarsOf, so the last arm the mutant changes is not reached (closed.py UNREACHED: RefusalReason.counterShape); on f2-examples/rr-b-counter-shape.kore the refusal is generatedEquation with and without the mutant"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
