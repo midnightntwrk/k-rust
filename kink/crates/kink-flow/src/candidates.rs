@@ -52,7 +52,9 @@
 //! With `--mutations MUTATIONS`, each admitted candidate whose baseline is `comparable` (the
 //! programs a mutant runs on) is judged on every mutation of the list as `run` judges a case
 //! added to the corpus: the mutation's cell on the candidate alone, under every `[run] projections`
-//! projection whose domain holds it ([`mutation_kills`]). Its row lists `kills` (`{mutation,
+//! projection whose domain holds it ([`mutation_kills`]); with `--only ID`, on the mutations
+//! it selects alone, as `run --only` selects them (the corpus's verdicts are then those of the
+//! selected mutations, and `families.mutations.only` names the selection). Its row lists `kills` (`{mutation,
 //! projection, direction}`), `newly_killed`, those of its kills whose mutation no corpus case
 //! kills under that projection today (each with `corpus`, the corpus's status there, read from
 //! `--lock`'s `[run]` section or computed by `run`'s first-kill search of the corpus), and
@@ -123,7 +125,10 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// definition declares no end at all (version 5: `undecided`). Each mutation's cells are judged
 /// as the run document's version 52 judges them. A definition that declares a `finished` end
 /// gives version 5's document but for its version.
-pub const ADMIT_VERSION: u64 = 6;
+/// v7 (KCore feedback kc1, R8): `--only ID` judges only the mutations it selects, as `run`'s
+/// does, and `families.mutations` then has `only`, the ids as given (absent without `--only`);
+/// a command without `--only` writes version 6's document but for its version.
+pub const ADMIT_VERSION: u64 = 7;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).
@@ -159,6 +164,13 @@ pub struct AdmitOptions {
     /// `--lock FILE` (with `--mutations` only): the corpus record whose `[run]` section states
     /// what the corpus kills today; none, a `run` of the corpus computes it.
     pub lock: Option<PathBuf>,
+    /// `--only ID` (with `--mutations` only): judge only these mutations of the list, each a
+    /// mutation's id, a generated grammar set's (every row of the set) or a row's, as `run`'s
+    /// `--only` selects; empty: every mutation.
+    pub only: Vec<String>,
+    /// `--progress`: a line on stderr as each phase starts and as each row of its runs is decided
+    /// ([`FrontEnd::progress`]), which the command line also prints when stderr is a terminal.
+    pub progress: bool,
 }
 
 /// A scratch cache directory, removed when dropped.
@@ -371,6 +383,13 @@ pub fn command(
     let cache = Some(scratch.0.clone());
 
     // One tier-1 coverage of the corpus followed by every candidate.
+    if let Some(progress) = front.progress {
+        progress(&format!(
+            "admit: the tier-1 coverage of the corpus's {} and {}",
+            crate::search::plural(corpus.len(), "case"),
+            crate::search::plural(candidates.len(), "candidate"),
+        ));
+    }
     let mut overlay = manifest.clone();
     overlay.programs = corpus.clone();
     overlay
@@ -489,7 +508,16 @@ pub fn command(
                     })
                 })
                 .collect();
-            match mutation_kills(manifest, front, &corpus, &comparable, &scratch.0, list) {
+            let only = &options.only;
+            match mutation_kills(
+                manifest,
+                front,
+                &corpus,
+                &comparable,
+                &scratch.0,
+                list,
+                only,
+            ) {
                 Ok(kills) => kills,
                 Err((stage, detail)) => {
                     return (
@@ -506,15 +534,16 @@ pub fn command(
         }
     };
     if let Some(list) = &kill_list {
-        families.insert(
-            "mutations".into(),
-            json!({
-                "computed": true,
-                "reason": null,
-                "list": list.path,
-                "corpus": if list.lock.is_some() { "lock" } else { "run" },
-            }),
-        );
+        let mut family = json!({
+            "computed": true,
+            "reason": null,
+            "list": list.path,
+            "corpus": if list.lock.is_some() { "lock" } else { "run" },
+        });
+        if !options.only.is_empty() {
+            family["only"] = json!(options.only);
+        }
+        families.insert("mutations".into(), family);
     }
     let mut out = Vec::new();
     for (index, candidate) in &candidates {
@@ -1228,6 +1257,7 @@ fn mutation_kills(
     judged: &[&Candidate],
     cache: &Path,
     kills: &KillList,
+    only: &[String],
 ) -> Result<BTreeMap<String, CandidateKills>, (&'static str, String)> {
     if judged.is_empty() {
         return Ok(BTreeMap::new());
@@ -1235,7 +1265,13 @@ fn mutation_kills(
     let declares = !manifest.projections.is_empty();
     let options = RunOptions {
         cache: Some(cache.to_path_buf()),
+        only: only.to_vec(),
         ..RunOptions::default()
+    };
+    let tell = |line: String| {
+        if let Some(progress) = front.progress {
+            progress(&line);
+        }
     };
     // A behavioral domain's ids are checked once, against the flow's pattern list
     // (`crate::domain`); each session resolves its own overlay, so a candidate's membership is
@@ -1268,6 +1304,10 @@ fn mutation_kills(
     let corpus_verdicts = match &kills.lock {
         Some(lock) => CorpusVerdicts::of_lock(lock, declares),
         None => {
+            tell(format!(
+                "admit: the corpus's kill search of the list (no --lock), on {}",
+                crate::search::plural(corpus.len(), "case")
+            ));
             let document = session(corpus.to_vec(), None, None);
             if let Some(refusal) = run_refusal(&document) {
                 return Err(refusal);
@@ -1276,8 +1316,13 @@ fn mutation_kills(
         }
     };
     let mut out = BTreeMap::new();
-    for candidate in judged {
+    for (place, candidate) in judged.iter().enumerate() {
         let id = candidate.program.id.as_str();
+        tell(format!(
+            "admit: candidate {} of {}, `{id}`: its cells of the list's mutations",
+            place + 1,
+            judged.len()
+        ));
         let mut judged = CandidateKills::default();
         let mut failed = None;
         let mut then = |document: &Value, _: bool, cells: &mut dyn KillCells| {
@@ -1292,13 +1337,17 @@ fn mutation_kills(
                     .as_array()
                     .is_some_and(|entries| entries.iter().any(|entry| entry["program"] == id))
             };
-            for (index, own) in document["mutations"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .enumerate()
-            {
+            for own in document["mutations"].as_array().into_iter().flatten() {
                 let mutation = own["id"].as_str().unwrap_or_default();
+                // The row's place in the list (`--only` leaves the other mutations out of the
+                // document's rows).
+                let Some(index) = cells.list_index(mutation) else {
+                    failed = Some((
+                        "mutations",
+                        format!("the run's row `{mutation}` is no mutation of the list"),
+                    ));
+                    return;
+                };
                 let row = match cells.cell_row(index, id) {
                     Ok(Some(row)) if row["id"] == mutation => row,
                     Ok(Some(row)) => {
