@@ -83,6 +83,11 @@ expect = { rejected = "parse" }   # optional; or "input": the program must be re
 
 [[patterns]]                  # optional; the patterns `query` and `fuzz --pattern` ask
 files = "patterns/*.toml"     # kink pattern lists, matched as a [[program]] glob matches cases
+
+[[end]]                       # optional, a K flow only; any number ("Declared ends")
+class = "refused"             # or "finished"
+function = "failed"           # K label of a Bool function of the configuration's top cells
+reason = "why"                # optional, a refused end only: K label of its reason function
 ```
 
 A KRS corpus declares its specification as the K a KRS package emits, which the krs front end (`krs kink <verb>`) binds:
@@ -1085,20 +1090,47 @@ Its `class` is the class the exit-stop slot projects it to, `normal` for every e
 
 #### Declared ends
 
-A definition may declare ends (krs: `#[k::end(finished)]`, `#[k::end(refused)]`): each a Bool function of the configuration, true exactly on the end, and for a refused end a function giving its reason.
-Only a front end that reads the definition at its own level knows them, so the front end's renderer gives each end's class (`EndRenderer::declared_ends`); kink computes none, and the definition's own end functions are the only source of a class.
+A definition may declare ends (krs: `#[k::end(finished)]`, `#[k::end(refused)]`; a K flow: `[[end]]`, below): each a Bool function of the configuration, true exactly on the end, and for a refused end a function giving its reason.
+The front end gives each end's class: a front end that reads the definition at its own level by its renderer (`EndRenderer::declared_ends`), kink-flow's own front end by evaluating the K functions a K flow's `[[end]]` names (below); kink's judgement computes none, and the definition's own end functions are the only source of a class.
 A declared end is a statement about a state at which no rule applies, so only such an end has a class: without `[stop]` every end, and with it every end whose `halt` is `own`; an end reached at a stop is not known to be one, and has none.
 In a definition that declares ends, each such entry of a program row's `ends` adds:
 
 | Key | Meaning |
 | --- | --- |
 | `declared` | `finished`, `refused`, `none` (no declared end holds: a gap), `undecided` (an evaluation stopped or ended short of `true` or `false`, or the class depends on a cell the slot leaves out), or `overlap` (ends of both classes hold) |
-| `declared_by` | the item of the first declared end that holds (`crate::machine::halt`), for `finished` and `refused` |
-| `reason`, `reason_text` | a refused end's reason, as the front end writes it (krs: a document at the reason's declared type, and its K text) |
+| `declared_by` | the item of the first declared end that holds (krs: `crate::machine::halt`; a K flow: the K label of its function), for `finished` and `refused` |
+| `reason`, `reason_text` | a refused end's reason, as the front end writes it (krs: a document at the reason's declared type, and its K text; a K flow: null, and its K text) |
 | `declared_detail` | why it is `undecided` or `overlap` |
 
 The krs front end evaluates each end's function with `krs run`'s default budget of polls; where the slot leaves cells out, each cell it replaced by `\top` is a variable of its sort, so a class decided there holds whatever the cell holds, and one that depends on it is `undecided`.
 The class is computed again by every command, from the ends the result record holds: it is in no record, digest or key, and the result schema is unchanged.
+
+**A K flow's declared ends: `[[end]]`.** A K definition can define its end functions in K, so a K flow names them in `FLOW.toml`, and kink-flow's own front end evaluates them at each end, as the krs front end evaluates its own:
+
+```toml
+[[end]]
+class = "finished"     # or "refused"
+function = "done"      # the K label of a Bool function of the configuration, true exactly on the end
+                       #   syntax Bool ::= done(TCell) [function, total, symbol(done)]
+
+[[end]]
+class = "refused"
+function = "failed"
+reason = "why"         # optional, a refused end only: the K label of a function of the configuration giving its reason
+```
+
+Any number of each, in the order written: the order decides which end `declared_by` names where several of one class hold, as krs's order of items does.
+An end's class is a property of the state where no rule applies, so each function takes the configuration and nothing else, as the definition's own sentences name it: its top cells, one parameter per top cell in the order the configuration declares them (one `TCell` for a configuration wrapped in `<T>`, the usual case); the generated counter compilation adds beside them is no part of it, since no sentence names it and every end kink-flow reads has its content erased.
+A function is named by its K label, so give it one with `symbol(..)` (else its label is the generated one, `done(_)_ENDS_Bool_TCell`).
+Decoding refuses a class that is neither word, a `reason` on a `finished` end, an unknown key, and two entries of one function (an end is the set of states its function holds at, so they would be one end).
+Admission resolves each label against the compiled definition and refuses, stage `ends`: a label that names no symbol (`unknown-function`), one that names no function or a function with sort parameters (`not-a-function`), a function of another number of parameters than the configuration has top cells (`arity`), a parameter not of its top cell's sort (`parameter-sort`), and an end's function that does not return `Bool` (`result-sort`); and `[[end]]` in a flow a front end binds (`front-end-declares-ends`: krs declares its ends in Rust, which its front end reads, so a second declaration of one definition's ends would be a second answer to one question).
+At an end each function is applied to the end's top cells and evaluated with the definition's own equations, on the proof route (no implementation-chosen value: a class is a consequence of the definition), within 30 000 000 polls of the backend's interruption point each, `krs run`'s default budget, which only work that does not end spends.
+Simplification preserves a term's meaning, so a function that ends at `true` or `false` has that value at the end; any other outcome (a residual, a condition left, a spent budget, a term the definition does not hold, such as a mutant's symbol) leaves it undecided.
+The class follows: `undecided` where some function's value is undecided, whatever the others answer (the undecided one may be of the other class or the first in order); else `overlap` where ends of both classes hold; else `none` where none holds; else the first that holds.
+A refused end's reason is its reason function's value there, decided where the evaluation ends at a term that no longer applies the function, and written as K text (`reason_text`; `reason` is null, since a K flow has no typed document of a value); one that does not evaluate makes the class `undecided`.
+Where the slot leaves cells out, each cell's `\top` is a fresh variable of its sort, as under krs, so a class that depends on a left-out cell is `undecided`.
+Every reader of a class reads it as it reads krs's: program rows' `declared` and `declared_end` (and `coverage`'s exit status by them), `run`'s acceptance under an `accepts` projection and a grammar row's stated cases (a declared `finished` end makes an end off the stop of no class a rejection, `crate::compare::ends_acceptance_of`), `admit`'s candidates, and `coverage`'s `declared-end` status of an equation only the named functions reach.
+A K flow without `[[end]]` reads no class, as before.
 
 A row whose classes are a finding has `declared_end`, `{finding, detail}`: `undeclared-end` for an end of class `none` that the case does not expect (no expectation its flow checks, `expect` or its flow's `expect_for`, states `class = "none"`), `end-classes-overlap` for one of both classes, `end-undecided` for one whose class is not decided; where several ends are findings, the first of the most severe (overlap, gap, undecided).
 `coverage` exits by it, as by an expectation: 1, 2 and 3 respectively ("Exit status"); the other commands report it, since they ask about the mutations, the patterns and the implementations.
@@ -2106,7 +2138,7 @@ An `accepts` projection need not: under `[stop]` whether an end is accepted depe
   a first difference on a point class's channel, of the two sides' one paths, at an index `k` below `c` read where the mutant's path ended is the mutant's channel closed after `k` elements: it kills where the closure is by the path's end or by a cycle, and is `unknown` where the mutant's path takes an undefined step, which is no end in kink's record (the definition does not say what the run does there, so the count is not decided by it, as the baseline's count needs a closure by its end);
   every other difference is `unknown`: below `c` read during the run (a content, the count unknown), a log's read where the path ended (a log is read again at the end, and the record keeps the position, not whether the element there was a content or the closure), at `c` read where the path ended (maybe another closure after the same elements), or of prefix sets; and so is a channel the request left open (a bound or the clock stopped it, or it split into several paths, which have no one count).
   Where the request went on past the search's first difference, an `unknown` count names the count the request reached and the baseline's, and, where the work bound, the clock or a failure cut the request, what cut it (below).
-- An `accepts` projection over a definition that declares no `finished` end (every definition under kink-flow's own front end) is judged as above, program by program: a program whose ends decide both sides' acceptance (at the stop, or of a declared `refused` class) is killed or agrees, and one with a gap on either side is `unknown`, reason `no-finished-end` (a code, not a sentence), which a row's `unknown` status under the projection then carries where that program is its first undecided one.
+- An `accepts` projection over a definition that declares no `finished` end (under kink-flow's own front end, every K flow whose `[[end]]` declares none) is judged as above, program by program: a program whose ends decide both sides' acceptance (at the stop, or of a declared `refused` class) is killed or agrees, and one with a gap on either side is `unknown`, reason `no-finished-end` (a code, not a sentence), which a row's `unknown` status under the projection then carries where that program is its first undecided one.
   A program whose baseline's acceptance is not decided (a gap without a `finished` end, or any other reason) is `unknown` under it whatever the mutant does, so it is judged so with no run: the search under the projections never runs it for an `accepts` projection, and the projection does not empty its stop set (below).
 - A program whose entry states that it is rejected before it runs and whose statement is met (`expect = { rejected = "parse" | "input" }`, class `rejected`) is rejected by a rule mutant too, at the same stage: neither stage reads a rule, and a rule mutant's grammar and inputs are the specification's.
   A grammar mutant rejects a program stated rejected at `input` as the specification does: the decoder reads the program's inputs before any parse and reads no grammar.
@@ -3720,7 +3752,7 @@ Each candidate is admitted and run on the baseline as `coverage` admits and runs
 | `refused` | Today's admission refuses it (`inputs`/`parse`, `inputs`/`input-value`, `inputs`/`expectation-value`, ...), with that `stage`, `reason` and `detail`. A refusal is an answer about the candidate and decides no exit status. |
 | `accepted` | Its baseline is `comparable` and every end is accepted: reached at the corpus's stop, or of a declared `finished` class (compare's acceptance rule, "Acceptance"), and no path of the baseline's run takes an undefined step (beside one the outcome is `unknown`, reason `undecided`: the undefined step may reject). |
 | `rejected` | Its baseline is `comparable` and every end is rejected by compare's acceptance rule ("Acceptance"): of a declared `refused` class, whatever else the definition declares, or a gap (`none`) where the definition declares a `finished` end (the front end says so, or some run of the corpus or a candidate ends at one); without one, a gap is not told from an end the run completed at, and the candidate is `unknown` (`no-finished-end`). `stage` is `end`, the stage at which the run rejected it, and `ends` gives each end's declared class, item and reason. A candidate that states it is rejected before it runs (a K case document, "Programs rejected before they run") is `rejected` at the stage it states where admission rejects it there (`reason` and `detail` the refusal's), and `accepted` where admission admits it, with its unmet `expectation`; a parse or input refusal of any other candidate is `refused`. |
-| `unknown` | Neither is known, with the `reason`: a gap without a declared `finished` end (`no-finished-end`), an end with no declared class where the definition declares one, or one `undecided` or `overlap`; ends of both kinds; a baseline that is not `comparable` (`no-end` for `comparable-prefix`, else its class). kink-flow's own front end reads no declared end, so without `[stop]` every comparable candidate is `unknown` (`no-finished-end`). |
+| `unknown` | Neither is known, with the `reason`: a gap without a declared `finished` end (`no-finished-end`), an end with no declared class where the definition declares one, or one `undecided` or `overlap`; ends of both kinds; a baseline that is not `comparable` (`no-end` for `comparable-prefix`, else its class). A K flow reads the declared ends its `[[end]]` names ("Declared ends"); without a `finished` one and without `[stop]` every comparable candidate whose end has no declared `refused` class is `unknown` (`no-finished-end`). |
 
 A candidate's `expectation`, where it has one its flow checks, is its row's in `coverage` ("Expectations").
 The document is `schema: kink-flow-admit`, `version: 3`; in version 1 no candidate could state a rejection before it runs, so `rejected` always had the stage `end` and `accepted` was never an unmet statement, and version 3 added the kills of a mutation list (below), so a command that names no list writes version 2's document but for its version.

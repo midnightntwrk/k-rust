@@ -460,11 +460,12 @@ pub fn command(
         })
         .map(|program| program.id.clone())
         .collect();
-    // Whether the definition declares a `finished` end: the front end says so (`compare`'s
-    // vocabulary), or a run shows one.
-    let declares_finished = front
-        .implementations
-        .is_some_and(crate::compare::Vocabulary::declares_finished_end)
+    // Whether the definition declares a `finished` end: a K flow's `[[end]]` or the front end
+    // says so (`compare`'s vocabulary), or a run shows one.
+    let declares_finished = manifest.declares_finished_end()
+        || front
+            .implementations
+            .is_some_and(crate::compare::Vocabulary::declares_finished_end)
         || rows.values().any(|row| {
             row["ends"]
                 .as_array()

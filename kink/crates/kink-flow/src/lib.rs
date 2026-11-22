@@ -63,6 +63,7 @@ pub mod cli;
 pub mod clock;
 pub mod compare;
 pub mod coverage;
+pub mod declared_ends;
 pub mod digest;
 pub mod domain;
 pub mod evidence;

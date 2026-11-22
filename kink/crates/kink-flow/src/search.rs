@@ -2577,9 +2577,11 @@ impl Search<'_, '_> {
             self.manifest.stop.is_some(),
             self.finished.get(),
             |ends| {
-                self.manifest.end_renderer.get().and_then(|renderer| {
-                    renderer.declared_ends(ends, &self.spec.result.not_compared)
-                })
+                self.spec.declared_ends(
+                    &self.manifest.end_renderer,
+                    ends,
+                    &self.spec.result.not_compared,
+                )
             },
         )
     }
@@ -4086,27 +4088,31 @@ fn listed_judges(manifest: &FlowManifest) -> Vec<(ProjectionSection, Judge)> {
         .collect()
 }
 
-/// Whether the definition declares a `finished` end, asked of the front end (`vocabulary`,
+/// Whether the definition declares a `finished` end: a K flow's own `[[end]]` says so
+/// (`declared`, `FlowManifest::declares_finished_end`), else the front end is asked (`vocabulary`,
 /// `compare`'s, which reads the definition's declared ends) once, where a reading of acceptance
-/// first needs it; `false` without a front end that says so (kink-flow's own front end reads
-/// no declared end).
+/// first needs it; `false` where neither says so.
 struct Finished<'a> {
     vocabulary: Option<&'a (dyn Vocabulary + Sync)>,
+    declared: bool,
     known: OnceLock<bool>,
 }
 
 impl<'a> Finished<'a> {
-    fn new(vocabulary: Option<&'a (dyn Vocabulary + Sync)>) -> Self {
+    fn new(vocabulary: Option<&'a (dyn Vocabulary + Sync)>, manifest: &FlowManifest) -> Self {
         Self {
             vocabulary,
+            declared: manifest.declares_finished_end(),
             known: OnceLock::new(),
         }
     }
 
     fn get(&self) -> bool {
         *self.known.get_or_init(|| {
-            self.vocabulary
-                .is_some_and(Vocabulary::declares_finished_end)
+            self.declared
+                || self
+                    .vocabulary
+                    .is_some_and(Vocabulary::declares_finished_end)
         })
     }
 }
@@ -5475,9 +5481,11 @@ impl Search<'_, '_> {
                 self.manifest.stop.is_some(),
                 finished,
                 |ends| {
-                    self.manifest.end_renderer.get().and_then(|renderer| {
-                        renderer.declared_ends(ends, &self.spec.result.not_compared)
-                    })
+                    self.spec.declared_ends(
+                        &self.manifest.end_renderer,
+                        ends,
+                        &self.spec.result.not_compared,
+                    )
                 },
             ),
             EndsAt::Unusable(reason) => Err(reason),
@@ -6215,7 +6223,7 @@ pub(crate) fn run_session(
     );
     // The stop sets come from the listed projections in `run` and `run --verify` alike, so that
     // `--verify` re-proves the requests `run` makes (R2-1).
-    let finished = Finished::new(front.implementations);
+    let finished = Finished::new(front.implementations, manifest);
     let stops = stop_sets(
         manifest,
         &listed_judges(manifest),
@@ -6926,7 +6934,7 @@ pub(crate) fn search_derived(
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling,
         projected: None,
-        finished: Finished::new(vocabulary),
+        finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.
         stops: BTreeMap::new(),

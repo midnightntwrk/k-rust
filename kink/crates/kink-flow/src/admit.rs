@@ -376,6 +376,10 @@ pub struct AdmittedSpec {
     /// round 4, R4-2), the baseline's; `Err` holds why it could not be read. `None` without
     /// `[observe]`, where no run keeps states.
     pub cycle_cells: Option<Result<kink_campaign::CycleCells, String>>,
+    /// A K flow's declared ends (`[[end]]`), resolved against [`Self::definition`], which give
+    /// the class of each end where no rule applies ([`crate::declared_ends`]); `None` where the
+    /// flow declares none (a flow a front end binds is refused one, stage `ends`).
+    pub ends: Option<Arc<crate::declared_ends::KEnds>>,
     /// Which admission produced this specification; the [`ProgramInputs`] admitted beside it
     /// carry the same value, and only this specification opens a session on them.
     admission: AdmissionId,
@@ -1196,12 +1200,13 @@ impl<'a> InputSession<'a> {
         baseline: &crate::expect::Baseline<'_>,
         stop: bool,
     ) -> serde_json::Value {
+        let not_compared = &self.spec.result.not_compared;
         crate::expect::with_declared(
             self.renderer,
+            &|ends| self.spec.declared_ends(self.renderer, ends, not_compared),
             program,
             &mut row,
             baseline,
-            &self.spec.result.not_compared,
             stop,
         );
         row
@@ -1630,6 +1635,7 @@ fn admit_definition(
     ) -> Result<DeclarationCensus, CensusError>,
 ) -> Result<(AdmittedSpec, Backend), AdmissionRefusal> {
     projections_supported(manifest)?;
+    crate::declared_ends::bound_flow_declares_none(manifest)?;
     let spec = &manifest.spec;
     let cases = below_floor_cases();
     let entry = manifest.directory.join(&spec.entry);
@@ -1721,6 +1727,12 @@ fn admit_definition(
             definition,
         )
     });
+    let definition = selected
+        .map_err(|error| format!("the backend's definition could not be selected: {error}"));
+    // A K flow's declared ends, resolved against the definition every program runs on.
+    let ends = crate::declared_ends::resolve(manifest, &definition, || {
+        crate::evidence::EndReader::of(&compiled)
+    })?;
     Ok((
         AdmittedSpec {
             loaded,
@@ -1734,9 +1746,8 @@ fn admit_definition(
             guard_skeletons,
             syntax,
             cycle_cells,
-            definition: selected.map_err(|error| {
-                format!("the backend's definition could not be selected: {error}")
-            }),
+            definition,
+            ends,
             admission: AdmissionId::fresh(),
         },
         backend,

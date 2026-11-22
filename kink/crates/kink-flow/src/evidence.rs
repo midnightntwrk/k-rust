@@ -97,10 +97,12 @@
 //!
 //! # Declared ends
 //!
-//! A definition may declare ends (krs: `#[k::end(finished)]`, `#[k::end(refused)]`): each a
-//! function of the configuration, true exactly on the end, and a `refused` end also a function
-//! giving its reason. Only a front end that reads the definition at its own level knows them, so
-//! it gives the class of each end ([`EndRenderer::declared_ends`]); kink computes none.
+//! A definition may declare ends (krs: `#[k::end(finished)]`, `#[k::end(refused)]`; a K flow:
+//! `[[end]]`, [`crate::declared_ends`]): each a function of the configuration, true exactly on
+//! the end, and a `refused` end also a function giving its reason. The front end gives the class
+//! of each end: one that reads the definition at its own level by its renderer
+//! ([`EndRenderer::declared_ends`]), kink-flow's own by evaluating the K functions a K flow names
+//! (`AdmittedSpec::declared_ends` asks whichever the flow has); kink's judgement computes none.
 //! A declared end is a statement about a state at which no rule applies, so only such an end has
 //! a class: without `[stop]` every end, and with it every end whose `halt` is `own` (a path ended
 //! there on its own, so no rule applies there); an end reached at a stop is not known to be one,

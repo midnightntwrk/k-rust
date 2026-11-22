@@ -67,6 +67,7 @@
 
 mod case_document;
 mod case_pattern;
+mod ends;
 mod implementation;
 mod pattern_sources;
 mod projection;
@@ -74,6 +75,8 @@ mod projection;
 use crate::admit::InputDecoder;
 use crate::evidence::{EndRenderer, Renderer};
 use case_pattern::CasePattern;
+pub(crate) use ends::symbol as end_symbol;
+pub use ends::{EndClass, EndDeclaration};
 pub use implementation::{Given, IdentitySection, ImplementationSection, Protocol, ViewSection};
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
@@ -161,6 +164,12 @@ pub struct FlowManifest {
     /// on every program and compares with the definition ([`ImplementationSection`]), in the
     /// order written. No run of the definition reads them, so they are in no digest or key.
     pub implementations: Vec<ImplementationSection>,
+    /// `[[end]]`: the ends a K flow's definition declares, each by a K function the definition
+    /// defines ([`EndDeclaration`]), in the order written; empty when the manifest declares none.
+    /// Admission resolves them against the definition (stage `ends`), and refuses them in a flow
+    /// a front end binds, whose front end reads the definition's ends itself. Every command
+    /// evaluates them again at the ends it reads, so they are in no digest or key.
+    pub ends: Vec<EndDeclaration>,
     /// `[[patterns]]`: where the corpus's patterns are declared ([`PatternsEntry`]), in the
     /// order written; empty when the manifest declares none. Only `query` and `fuzz --pattern`
     /// read them (`crate::pattern::declared_patterns`), so they are in no digest or key.
@@ -1009,6 +1018,8 @@ pub struct ManifestFile {
     pub coverage: CoverageSection,
     /// `[[implementation]]`, as [`FlowManifest::implementations`].
     pub implementations: Vec<ImplementationSection>,
+    /// `[[end]]`, as [`FlowManifest::ends`].
+    pub ends: Vec<EndDeclaration>,
     /// `[[patterns]]`, as [`FlowManifest::patterns`].
     pub patterns: Vec<PatternsEntry>,
     /// `[mutations] lists`, as [`FlowManifest::mutation_lists`].
@@ -1113,6 +1124,7 @@ impl ManifestFile {
                 "coverage",
                 "program",
                 "implementation",
+                "end",
                 "patterns",
                 "mutations",
             ],
@@ -1164,6 +1176,11 @@ impl ManifestFile {
             &mut implementations,
             &effective_projections(&projections, observe.as_ref()),
         )?;
+        let ends = top
+            .get("end")
+            .map(ends::ends)
+            .transpose()?
+            .unwrap_or_default();
         let patterns = top
             .get("patterns")
             .map(|value| pattern_sources::entries(value, directory))
@@ -1217,6 +1234,7 @@ impl ManifestFile {
             observe,
             coverage,
             implementations,
+            ends,
             patterns,
             mutation_lists,
         })
@@ -1256,6 +1274,14 @@ impl ManifestFile {
                 )
             }
         };
+        // A K flow's declared ends are functions of its own K, by K label: the KORE symbols an
+        // equation only they reach is reached from (`coverage`, status `declared-end`). A front
+        // end that binds the definition sets its own (`Self::with_end_functions`).
+        let end_functions = if definition.is_none() {
+            ends::functions(&self.ends)
+        } else {
+            BTreeSet::new()
+        };
         Ok(FlowManifest {
             directory: self.directory,
             corpus: self.corpus,
@@ -1279,7 +1305,8 @@ impl ManifestFile {
             input_decoder: Decoder::default(),
             end_renderer: Renderer::default(),
             claim_helpers: BTreeSet::new(),
-            end_functions: BTreeSet::new(),
+            end_functions,
+            ends: self.ends,
             assumed_totals: Vec::new(),
             sentence_names: kink_native::data::SentenceNames::default(),
             syntax: None,
@@ -1462,6 +1489,15 @@ impl FlowManifest {
                 .filter_map(|name| all.iter().find(|p| &p.name == name).cloned())
                 .collect(),
         }
+    }
+
+    /// Whether the flow's own declaration (`[[end]]`, a K flow's) declares a `finished` end:
+    /// without one an end off the stop of no declared `refused` class decides no acceptance
+    /// (`crate::compare::ends_acceptance_of`). A flow a front end binds declares its ends in the
+    /// front end, which says so itself (`crate::compare::Vocabulary::declares_finished_end`).
+    #[must_use]
+    pub fn declares_finished_end(&self) -> bool {
+        self.definition.is_none() && self.ends.iter().any(|end| end.class == EndClass::Finished)
     }
 
     /// The projection named `name` among [`Self::projections`].

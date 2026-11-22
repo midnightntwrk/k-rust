@@ -348,15 +348,12 @@ pub const END_CLASSES_OVERLAP: &str = "end-classes-overlap";
 /// only where its `halt` is `own`.
 pub(crate) fn with_declared(
     renderer: &Renderer,
+    classes: &dyn Fn(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
     program: &Program,
     row: &mut Value,
     baseline: &Baseline<'_>,
-    not_compared: &[String],
     stop: bool,
 ) {
-    let Some(renderer) = renderer.get() else {
-        return;
-    };
     if baseline.class != ResultClass::Comparable.as_str() {
         return;
     }
@@ -381,13 +378,24 @@ pub(crate) fn with_declared(
     if ends.is_empty() {
         return;
     }
-    let Some(declared) = renderer.declared_ends(&ends, not_compared) else {
+    let Some(declared) = classes(&ends) else {
         return;
     };
     // Either expectation the flow checks may state that the gap is meant.
-    let gap_expected = expectations(program)
-        .into_iter()
-        .any(|(_, expect)| renderer.expected_class(expect).is_some_and(|c| c == "none"));
+    let gap_expected = renderer.get().is_some_and(|renderer| {
+        expectations(program)
+            .into_iter()
+            .any(|(_, expect)| renderer.expected_class(expect).is_some_and(|c| c == "none"))
+    });
+    // How the definition declares an end: in the front end's language where it reads them,
+    // else in the flow's `[[end]]`.
+    let declare = if renderer.get().is_some() {
+        "declare it (`#[k::end(..)]`), add the rule that is missing, or state `class = \"none\"` \
+         in the case's `expect` where the gap is meant"
+    } else {
+        "declare it (a `[[end]]` of the flow whose function holds there), or add the rule that \
+         is missing"
+    };
     let mut finding: Option<(u8, &'static str, String)> = None;
     for (index, class) in asked.into_iter().zip(&declared) {
         class.annotate(&mut row["ends"][index]);
@@ -406,9 +414,7 @@ pub(crate) fn with_declared(
                 UNDECLARED_END,
                 format!(
                     "end {index}: no rule applies and no declared end holds, so the definition \
-                     does not account for this end: declare it (`#[k::end(..)]`), add the rule \
-                     that is missing, or state `class = \"none\"` in the case's `expect` where \
-                     the gap is meant"
+                     does not account for this end: {declare}"
                 ),
             )),
             DeclaredEnd::Undecided(detail) => Some((

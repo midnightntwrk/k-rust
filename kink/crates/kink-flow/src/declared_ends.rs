@@ -1,0 +1,654 @@
+//! The declared ends of a K flow (`[[end]]`, [`crate::manifest::EndDeclaration`]): their
+//! resolution against the compiled definition at admission ([`resolve`]) and the class of each
+//! end they give ([`KEnds::classes`]); README, "Declared ends of a K flow".
+//!
+//! # The contract
+//!
+//! An end is a state at which no rule applies, and its class is a property of that state alone,
+//! so a declared end is a set of configurations: the definition holds it as a `Bool` function of
+//! the configuration, true exactly on the end, and a `refused` end may also have a function of
+//! the configuration giving its reason. A K definition can define both in K, so a K flow names
+//! them by K label, and kink-flow evaluates them in the definition itself, as the definition's
+//! own equations compute them. Each takes the configuration as the definition's own sentences
+//! name it: its top cells, one parameter per top cell, in the order the configuration declares
+//! them, each of its cell's sort (one `TCell` for a configuration wrapped in `<T>`). The
+//! generated counter compilation adds beside them is no part of it: no sentence of the
+//! definition names it, and every end kink-flow reads has its content erased.
+//!
+//! # The class of an end
+//!
+//! At an end every declared end's function is applied to the configuration and evaluated, each
+//! within [`END_POLLS`] polls of the backend's one interruption point, with the definition's
+//! equations and no implementation-chosen value (kink-native `invariant::evaluate`, the proof
+//! route): simplification preserves the term's meaning, so a function that ends at `true` or
+//! `false` has that value at the end, and at every configuration the end stands for.
+//!
+//! - where one's value is not decided (the evaluation spent its polls, ended short of `true` or
+//!   `false`, or met a term the definition does not hold) the class is `undecided`, whatever the
+//!   others answer: the undecided one may be of the other class, or the first in order;
+//! - else where ends of both classes hold the definition contradicts itself: `overlap`, naming
+//!   the first of each;
+//! - else where none holds the end is a gap: `none`;
+//! - else the class of the first that holds, in the order written. A `refused` end's reason is
+//!   its reason function's value there, decided where the evaluation ends at a term that no longer
+//!   applies the reason function, and `undecided` otherwise: a reason that does not evaluate is
+//!   no reason the definition gives.
+//!
+//! The ends a command reads are the slot's: each cell the slot leaves out is `\top` of its sort.
+//! Each such placeholder becomes a fresh variable of its sort before the functions are applied,
+//! so a class decided there holds whatever the cell holds, and one that depends on it ends short
+//! of a value: `undecided`.
+//!
+//! The class is computed again by every command from the ends it reads: it is in no record,
+//! digest or key, and it decides no comparison of two runs, which compare the final
+//! configurations; only acceptance, findings and summaries read it.
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+
+use k_rust::k_rust_backend::definition::BackendDefinition;
+use k_rust::k_rust_backend::term::{Sort, SymbolType};
+use k_rust::kore::ast::{Pattern, Variable, VariableKind};
+use k_rust::names::BuiltinSort;
+use kink_corpus::admission::AdmissionRefusal;
+use kink_native::invariant::{Invariant, Unvalued, evaluate, evaluate_value};
+
+use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
+use crate::manifest::{EndClass, EndDeclaration, FlowManifest, end_symbol};
+
+/// The polls of the backend's interruption point one evaluation of a declared end's function
+/// may make: the budget krs's front end gives each of its own (`krs run`'s default budget of
+/// polls), about thirty seconds of simplification on a desktop core. Only work that does not end
+/// spends it, and a class it cuts is `undecided`, never a guess.
+pub const END_POLLS: u64 = 30_000_000;
+
+/// The stage of every refusal of a K flow's `[[end]]` declaration.
+pub const STAGE: &str = "ends";
+/// Reason: a flow a front end binds declares `[[end]]`; its front end reads the definition's
+/// ends.
+pub const FRONT_END_DECLARES: &str = "front-end-declares-ends";
+/// Reason: a label names no symbol of the definition.
+pub const UNKNOWN_FUNCTION: &str = "unknown-function";
+/// Reason: a label names a symbol that is no function, or one with sort parameters.
+pub const NOT_A_FUNCTION: &str = "not-a-function";
+/// Reason: a function takes another number of parameters than the configuration has top cells.
+pub const ARITY: &str = "arity";
+/// Reason: a function's parameter is not of its top cell's sort.
+pub const PARAMETER_SORT: &str = "parameter-sort";
+/// Reason: an end's function does not return `Bool`.
+pub const RESULT_SORT: &str = "result-sort";
+
+/// The KORE symbol of the configuration's top, which compilation adds around the declared
+/// configuration.
+const GENERATED_TOP: &str = "Lbl'-LT-'generatedTop'-GT-'";
+/// The sort of the generated counter cell.
+const COUNTER_SORT: &str = "SortGeneratedCounterCell";
+
+/// A function of the configuration, resolved: its KORE symbol.
+#[derive(Clone, Debug)]
+struct Function {
+    symbol: String,
+}
+
+/// One declared end, resolved.
+#[derive(Clone, Debug)]
+struct Resolved {
+    class: EndClass,
+    /// The end's name in summaries (`declared_by`): its function's K label, as written.
+    item: String,
+    holds: Function,
+    reason: Option<Function>,
+}
+
+/// A K flow's declared ends, resolved against its compiled definition ([`resolve`]), which give
+/// the class of each end ([`Self::classes`]).
+pub struct KEnds {
+    ends: Vec<Resolved>,
+    /// The configuration's top cells, as indices among the arguments of [`GENERATED_TOP`]: what
+    /// every function of the configuration is applied to, in order.
+    cells: Vec<usize>,
+    definition: Arc<BackendDefinition>,
+    /// The printer of a refused end's reason as K text; `None` where no end has a reason.
+    printer: Option<EndReader>,
+    /// Each end's class, by whether the slot leaves cells out and the end, where every
+    /// evaluation that decided it is a function of the end and the definition alone (no work
+    /// bound and no host stop cut it, kink-native `Unvalued::kept`).
+    memo: Mutex<BTreeMap<(bool, Pattern), DeclaredEnd>>,
+}
+
+impl std::fmt::Debug for KEnds {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("KEnds")
+            .field("ends", &self.ends)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Refuses `[[end]]` in a flow a front end binds (`FlowManifest::definition`): its front end
+/// reads the definition's ends at its own level (krs: `#[k::end(..)]` in Rust), and two
+/// declarations of one definition's ends would be two answers to one question.
+///
+/// # Errors
+///
+/// The refusal, stage [`STAGE`], reason [`FRONT_END_DECLARES`].
+pub fn bound_flow_declares_none(manifest: &FlowManifest) -> Result<(), AdmissionRefusal> {
+    match (&manifest.definition, manifest.ends.is_empty()) {
+        (Some(definition), false) => Err(AdmissionRefusal {
+            stage: STAGE.into(),
+            reason: FRONT_END_DECLARES.into(),
+            detail: format!(
+                "[[end]] declares the ends of a K flow's definition by its K functions; the flow \
+                 of `{definition}` is bound by a front end that reads the definition's ends \
+                 itself (krs: `#[k::end(finished)]` and `#[k::end(refused)]` in Rust), so \
+                 declare them there and remove [[end]]"
+            ),
+        }),
+        _ => Ok(()),
+    }
+}
+
+/// `manifest`'s `[[end]]` resolved against `definition`, the definition every program runs on,
+/// with `printer` writing reasons; `None` where the manifest declares none.
+///
+/// # Errors
+///
+/// A refusal of stage [`STAGE`]: a label that names no symbol ([`UNKNOWN_FUNCTION`]), no
+/// function ([`NOT_A_FUNCTION`]), a function of another arity ([`ARITY`]), of a parameter that is
+/// not the configuration ([`PARAMETER_SORT`]), or an end's function that is not `Bool`
+/// ([`RESULT_SORT`]).
+pub fn resolve(
+    manifest: &FlowManifest,
+    definition: &Result<Arc<BackendDefinition>, String>,
+    printer: impl FnOnce() -> EndReader,
+) -> Result<Option<Arc<KEnds>>, AdmissionRefusal> {
+    if manifest.ends.is_empty() {
+        return Ok(None);
+    }
+    let definition = definition.as_ref().map_err(|reason| {
+        refusal(
+            UNKNOWN_FUNCTION,
+            format!("the definition's functions cannot be read: {reason}"),
+        )
+    })?;
+    let parameters = Parameters::of(definition);
+    let ends = manifest
+        .ends
+        .iter()
+        .enumerate()
+        .map(|(index, end)| resolved(definition, &parameters, index, end))
+        .collect::<Result<Vec<_>, _>>()?;
+    let printer = ends.iter().any(|end| end.reason.is_some()).then(printer);
+    Ok(Some(Arc::new(KEnds {
+        ends,
+        cells: parameters.cells.iter().map(|(index, _)| *index).collect(),
+        definition: Arc::clone(definition),
+        printer,
+        memo: Mutex::new(BTreeMap::new()),
+    })))
+}
+
+fn refusal(reason: &str, detail: String) -> AdmissionRefusal {
+    AdmissionRefusal {
+        stage: STAGE.into(),
+        reason: reason.into(),
+        detail,
+    }
+}
+
+/// The configuration's top cells, which a function of the configuration takes, in order: each
+/// one's index among the arguments of [`GENERATED_TOP`] and its sort (every argument but the
+/// generated counter).
+struct Parameters {
+    cells: Vec<(usize, Sort)>,
+}
+
+impl Parameters {
+    fn of(definition: &BackendDefinition) -> Self {
+        let cells = definition
+            .symbols()
+            .get(GENERATED_TOP)
+            .map(|top| {
+                top.argument_sorts
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, sort)| sort.name().as_ref() != COUNTER_SORT)
+                    .map(|(index, sort)| (index, *sort))
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self { cells }
+    }
+
+    /// The parameters a function of the configuration has, as K writes their sorts.
+    fn written(&self) -> String {
+        format!(
+            "({})",
+            self.cells
+                .iter()
+                .map(|(_, sort)| k_sort(*sort))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    }
+}
+
+/// A KORE sort as K writes it.
+fn k_sort(sort: Sort) -> String {
+    let name: &str = sort.name().as_ref();
+    name.strip_prefix("Sort").unwrap_or(name).to_owned()
+}
+
+/// The `index`th declaration, resolved.
+fn resolved(
+    definition: &BackendDefinition,
+    parameters: &Parameters,
+    index: usize,
+    end: &EndDeclaration,
+) -> Result<Resolved, AdmissionRefusal> {
+    let holds = function(
+        definition,
+        parameters,
+        index,
+        "function",
+        &end.function,
+        true,
+    )?;
+    let reason = end
+        .reason
+        .as_ref()
+        .map(|label| function(definition, parameters, index, "reason", label, false))
+        .transpose()?;
+    Ok(Resolved {
+        class: end.class,
+        item: end.function.clone(),
+        holds,
+        reason,
+    })
+}
+
+/// The function `label` of `end[index].key`, resolved: a function of the definition without sort
+/// parameters, of the configuration alone, `Bool` where `boolean`.
+fn function(
+    definition: &BackendDefinition,
+    parameters: &Parameters,
+    index: usize,
+    key: &str,
+    label: &str,
+    boolean: bool,
+) -> Result<Function, AdmissionRefusal> {
+    let at = format!("end[{index}].{key} `{label}`");
+    let symbol = end_symbol(label);
+    let declared = definition.symbols().get(symbol.as_str()).ok_or_else(|| {
+        refusal(
+            UNKNOWN_FUNCTION,
+            format!("{at}: the definition declares no symbol of this K label"),
+        )
+    })?;
+    if !matches!(declared.attributes.symbol_type, SymbolType::Function(_)) {
+        return Err(refusal(
+            NOT_A_FUNCTION,
+            format!(
+                "{at} is no function: an end is declared by a function of the configuration \
+                 (`syntax Bool ::= {label}(..) [function]`)"
+            ),
+        ));
+    }
+    if !declared.sort_variables.is_empty() {
+        return Err(refusal(
+            NOT_A_FUNCTION,
+            format!("{at} has sort parameters: an end's function is of the configuration alone"),
+        ));
+    }
+    if declared.argument_sorts.len() != parameters.cells.len() {
+        return Err(refusal(
+            ARITY,
+            format!(
+                "{at} takes {} parameters, and the configuration has {} top cells: an end's \
+                 function takes the configuration, one parameter per top cell, `{label}{}`",
+                declared.argument_sorts.len(),
+                parameters.cells.len(),
+                parameters.written()
+            ),
+        ));
+    }
+    if let Some((position, (sort, _))) = declared
+        .argument_sorts
+        .iter()
+        .zip(&parameters.cells)
+        .enumerate()
+        .find(|(_, (sort, (_, cell)))| *sort != cell)
+    {
+        return Err(refusal(
+            PARAMETER_SORT,
+            format!(
+                "{at}'s parameter {position} is a `{}`: an end's function takes the \
+                 configuration, one parameter per top cell, `{label}{}`",
+                k_sort(*sort),
+                parameters.written()
+            ),
+        ));
+    }
+    if boolean && !declared.result_sort.is_builtin(BuiltinSort::Bool) {
+        return Err(refusal(
+            RESULT_SORT,
+            format!(
+                "{at} returns `{}`: an end's function is a `Bool`, true exactly on the end",
+                k_sort(declared.result_sort)
+            ),
+        ));
+    }
+    Ok(Function { symbol })
+}
+
+/// One evaluation's answer, and whether it may be kept ([`KEnds::memo`]).
+struct Answer<T> {
+    value: Result<T, String>,
+    kept: bool,
+}
+
+impl<T> Answer<T> {
+    fn of(value: Result<T, Unvalued>) -> Self {
+        match value {
+            Ok(value) => Self {
+                value: Ok(value),
+                kept: true,
+            },
+            Err(unvalued) => Self {
+                kept: unvalued.kept(),
+                value: Err(unvalued.reason),
+            },
+        }
+    }
+}
+
+impl KEnds {
+    /// Whether a `finished` end is declared.
+    #[must_use]
+    pub fn declares_finished(&self) -> bool {
+        self.ends.iter().any(|end| end.class == EndClass::Finished)
+    }
+
+    /// The class of each of `ends`, in their order (module documentation, "The class of an
+    /// end"): each a final configuration as the slot compares it, the counter erased and each
+    /// cell of `not_compared` (by K cell name) `\top` of its sort.
+    pub fn classes(&self, ends: &[Pattern], not_compared: &[String]) -> Vec<DeclaredEnd> {
+        let left_out = !not_compared.is_empty();
+        ends.iter()
+            .map(|end| {
+                let key = (left_out, end.clone());
+                if let Some(known) = self
+                    .memo
+                    .lock()
+                    .ok()
+                    .and_then(|memo| memo.get(&key).cloned())
+                {
+                    return known;
+                }
+                let (class, kept) = self.class(end, left_out);
+                if kept && let Ok(mut memo) = self.memo.lock() {
+                    memo.insert(key, class.clone());
+                }
+                class
+            })
+            .collect()
+    }
+
+    /// The class of `end`, and whether every evaluation it read may be kept.
+    fn class(&self, end: &Pattern, left_out: bool) -> (DeclaredEnd, bool) {
+        let end = with_variables(end, &mut 0);
+        let mut kept = true;
+        let mut held = Vec::new();
+        let mut undecided = None;
+        for declared in &self.ends {
+            let answer = self.holds(&end, &declared.holds);
+            kept &= answer.kept;
+            match answer.value {
+                Ok(true) => held.push(declared),
+                Ok(false) => {}
+                Err(reason) => {
+                    undecided.get_or_insert_with(|| (declared.item.clone(), reason));
+                }
+            }
+        }
+        let cells = if left_out {
+            "; the corpus leaves cells out of its ends (cells no projection compares, \
+             unobservable cells), and the class may depend on their content"
+        } else {
+            ""
+        };
+        if let Some((item, reason)) = undecided {
+            return (
+                DeclaredEnd::Undecided(format!(
+                    "whether the declared end `{item}` holds is undecided: {reason}{cells}"
+                )),
+                kept,
+            );
+        }
+        let first = |class| held.iter().find(|end| end.class == class);
+        if let (Some(finished), Some(refused)) =
+            (first(EndClass::Finished), first(EndClass::Refused))
+        {
+            return (
+                DeclaredEnd::Overlap {
+                    finished: finished.item.clone(),
+                    refused: refused.item.clone(),
+                },
+                kept,
+            );
+        }
+        let Some(end_held) = held.first() else {
+            return (DeclaredEnd::None, kept);
+        };
+        let item = end_held.item.clone();
+        if end_held.class == EndClass::Finished {
+            return (DeclaredEnd::Finished { item }, kept);
+        }
+        let Some(reason) = &end_held.reason else {
+            return (
+                DeclaredEnd::Refused {
+                    item,
+                    reason: None,
+                    text: String::new(),
+                },
+                kept,
+            );
+        };
+        let answer = self.reason(&end, reason);
+        kept &= answer.kept;
+        match answer.value {
+            Ok(text) => (
+                DeclaredEnd::Refused {
+                    item,
+                    reason: None,
+                    text,
+                },
+                kept,
+            ),
+            Err(why) => (
+                DeclaredEnd::Undecided(format!(
+                    "the declared end `{item}` holds, and the evaluation of its reason {why}{cells}"
+                )),
+                kept,
+            ),
+        }
+    }
+
+    /// Whether `function`, a declared end's, holds at `end`.
+    fn holds(&self, end: &Pattern, function: &Function) -> Answer<bool> {
+        let Some((cells, paths)) = self.applied(end) else {
+            return Answer {
+                value: Err(not_a_configuration()),
+                kept: true,
+            };
+        };
+        Answer::of(evaluate(
+            &self.definition,
+            &cells,
+            Invariant {
+                symbol: &function.symbol,
+                cells: &paths,
+            },
+            END_POLLS,
+        ))
+        .map_err(|reason| format!("ended short of `true` or `false`: {reason}"))
+    }
+
+    /// What a function of the configuration is applied to at `end`: its top cells, in order,
+    /// each with a path naming it to kink-native's evaluation (an identifier there, the cells
+    /// being given); `None` where `end` is no configuration of the top cell.
+    fn applied<'e>(&self, end: &'e Pattern) -> Option<(Vec<&'e Pattern>, Vec<Vec<String>>)> {
+        let Pattern::Application { symbol, arguments } = end else {
+            return None;
+        };
+        if symbol.name != GENERATED_TOP {
+            return None;
+        }
+        let cells = self
+            .cells
+            .iter()
+            .map(|index| arguments.get(*index))
+            .collect::<Option<Vec<_>>>()?;
+        let paths = self
+            .cells
+            .iter()
+            .map(|index| vec![GENERATED_TOP.to_owned(), index.to_string()])
+            .collect();
+        Some((cells, paths))
+    }
+
+    /// The reason `function` gives at `end`, as K text.
+    fn reason(&self, end: &Pattern, function: &Function) -> Answer<String> {
+        let Some((cells, paths)) = self.applied(end) else {
+            return Answer {
+                value: Err(not_a_configuration()),
+                kept: true,
+            };
+        };
+        let answer = Answer::of(evaluate_value(
+            &self.definition,
+            &cells,
+            Invariant {
+                symbol: &function.symbol,
+                cells: &paths,
+            },
+            END_POLLS,
+        ));
+        let value = answer.value.and_then(|value| {
+            if applies(&value, &function.symbol) {
+                return Err(format!(
+                    "ended short of a value, at `{}`",
+                    cut(&value.to_string())
+                ));
+            }
+            Ok(self.printer.as_ref().map_or_else(
+                || value.to_string(),
+                |printer| {
+                    printer.print(&value, VALUE_CAP)["text"]
+                        .as_str()
+                        .map_or_else(|| value.to_string(), str::to_owned)
+                },
+            ))
+        });
+        Answer {
+            value: value.map_err(|reason| {
+                if reason.starts_with("ended short") {
+                    reason
+                } else {
+                    format!("gave no value: {reason}")
+                }
+            }),
+            kept: answer.kept,
+        }
+    }
+}
+
+impl<T> Answer<T> {
+    fn map_err(self, f: impl FnOnce(String) -> String) -> Self {
+        Self {
+            value: self.value.map_err(f),
+            kept: self.kept,
+        }
+    }
+}
+
+fn not_a_configuration() -> String {
+    "the end is no configuration of the definition's top cell, so no function of the \
+     configuration applies to it"
+        .to_owned()
+}
+
+/// Whether `pattern` applies `symbol` anywhere.
+fn applies(pattern: &Pattern, symbol: &str) -> bool {
+    match pattern {
+        Pattern::Application {
+            symbol: head,
+            arguments,
+        } => head.name == symbol || arguments.iter().any(|argument| applies(argument, symbol)),
+        Pattern::AssociativeApplication {
+            symbol: head,
+            arguments,
+            ..
+        } => head.name == symbol || arguments.iter().any(|argument| applies(argument, symbol)),
+        other => other.to_string().contains(symbol),
+    }
+}
+
+/// `text` cut after 160 characters.
+fn cut(text: &str) -> String {
+    const SHOWN: usize = 160;
+    if text.chars().count() <= SHOWN {
+        text.to_owned()
+    } else {
+        format!("{}...", text.chars().take(SHOWN).collect::<String>())
+    }
+}
+
+/// `pattern` with each `\top` of a sort, the placeholder of a cell the slot leaves out, replaced
+/// by a fresh element variable of its sort, numbered from `fresh` (module documentation, "The
+/// class of an end").
+fn with_variables(pattern: &Pattern, fresh: &mut usize) -> Pattern {
+    match pattern {
+        Pattern::Top { sort } => variable(sort, fresh),
+        Pattern::Application { symbol, arguments } => Pattern::Application {
+            symbol: symbol.clone(),
+            arguments: arguments
+                .iter()
+                .map(|argument| with_variables(argument, fresh))
+                .collect(),
+        },
+        other => other.clone(),
+    }
+}
+
+/// A fresh element variable of `sort`, the `fresh`th.
+fn variable(sort: &k_rust::kore::ast::Sort, fresh: &mut usize) -> Pattern {
+    let name = format!("VarKinkEnd'Unds'{fresh}");
+    *fresh += 1;
+    Pattern::Variable(Variable {
+        kind: VariableKind::Element,
+        name,
+        sort: sort.clone(),
+    })
+}
+
+impl crate::admit::AdmittedSpec {
+    /// The declared class of each of `ends` (each where no rule applies, as the slot compares
+    /// it, each cell of `not_compared` `\top` of its sort): the front end's renderer's where the
+    /// flow has one (`FlowManifest::end_renderer`), else the flow's own `[[end]]`'s
+    /// ([`KEnds::classes`]); `None` where neither reads a declared end.
+    #[must_use]
+    pub fn declared_ends(
+        &self,
+        renderer: &crate::evidence::Renderer,
+        ends: &[Pattern],
+        not_compared: &[String],
+    ) -> Option<Vec<DeclaredEnd>> {
+        match renderer.get() {
+            Some(renderer) => renderer.declared_ends(ends, not_compared),
+            None => self
+                .ends
+                .as_ref()
+                .map(|declared| declared.classes(ends, not_compared)),
+        }
+    }
+}

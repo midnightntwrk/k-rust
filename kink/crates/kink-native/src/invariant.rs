@@ -539,11 +539,22 @@ fn applied_to<'t>(
     invariant: Invariant<'_>,
     cell: impl Fn(&[String]) -> Option<&'t Term>,
 ) -> Result<Term, Refusal> {
+    applied_as(definition, invariant, cell, bool_function)
+}
+
+/// [`applied_to`] for a function `function` accepts (a `Bool` function for an invariant, any
+/// function without sort parameters for [`evaluate_value`]).
+fn applied_as<'t>(
+    definition: &BackendDefinition,
+    invariant: Invariant<'_>,
+    cell: impl Fn(&[String]) -> Option<&'t Term>,
+    function: fn(&Symbol) -> bool,
+) -> Result<Term, Refusal> {
     let symbol = definition
         .symbols()
         .get(invariant.symbol)
         .ok_or_else(|| Refusal::UnknownSymbol(invariant.symbol.to_owned()))?;
-    if !bool_function(symbol) {
+    if !function(symbol) {
         return Err(Refusal::NotBoolFunction(invariant.symbol.to_owned()));
     }
     if symbol.argument_sorts.len() != invariant.cells.len() {
@@ -602,9 +613,13 @@ fn bound(term: &Term) -> &Term {
 
 /// Whether `symbol` is a function of result sort `Bool` without sort parameters.
 fn bool_function(symbol: &Symbol) -> bool {
+    plain_function(symbol) && symbol.result_sort.is_builtin(BuiltinSort::Bool)
+}
+
+/// Whether `symbol` is a function without sort parameters, of any result sort.
+fn plain_function(symbol: &Symbol) -> bool {
     matches!(symbol.attributes.symbol_type, SymbolType::Function(_))
         && symbol.sort_variables.is_empty()
-        && symbol.result_sort.is_builtin(BuiltinSort::Bool)
 }
 
 /// The cell at `path` of `term`: `path[0]` is `term`'s own symbol, and each further symbol that of
@@ -1032,6 +1047,58 @@ pub fn evaluate(
             })
             .map_err(|refusal| refusal.to_string())?;
             value(definition, &application)
+        })
+    })
+}
+
+/// The value of a function of any result sort (`function.symbol`, without sort parameters) at a
+/// state whose cells are `cells`, applied as [`evaluate`] applies an invariant's function and
+/// evaluated as it evaluates one, within `polls` polls: the term its evaluation ends at, as KORE,
+/// where it ends with no condition left. Whether that term is the value the caller asks for (one
+/// in which the function is no longer applied, say) is the caller's to judge: simplification
+/// preserves the term's meaning, so the function has the value the term denotes at every instance
+/// of the state.
+///
+/// # Errors
+///
+/// As [`evaluate`], but for its `true` or `false`: a function with sort parameters, or an
+/// evaluation that leaves a condition or spends its budget.
+pub fn evaluate_value(
+    definition: &BackendDefinition,
+    cells: &[&KorePattern],
+    function: Invariant<'_>,
+    polls: u64,
+) -> Result<KorePattern, Unvalued> {
+    if cells.len() != function.cells.len() {
+        return Err(Unvalued::of(format!(
+            "{} cells are read, and the function reads {}",
+            cells.len(),
+            function.cells.len()
+        )));
+    }
+    within(polls, || {
+        on_stack(definition, cells, |associated| {
+            let terms = associated
+                .iter()
+                .map(|cell| internalized(definition, cell))
+                .collect::<Result<Vec<_>, _>>()?;
+            let application = applied_as(
+                definition,
+                function,
+                |path| {
+                    function
+                        .cells
+                        .iter()
+                        .position(|cell| cell.as_slice() == path)
+                        .map(|index| &terms[index])
+                },
+                plain_function,
+            )
+            .map_err(|refusal| refusal.to_string())?;
+            let term = with_evaluation(EvaluationMode::Proof, || {
+                simplified(definition, &application)
+            })?;
+            Ok(k_rust_backend::externalize::term(&term))
         })
     })
 }
