@@ -1,8 +1,13 @@
 //! `krs kink run` on mutations whose sentences the re-derivation lifts only where it reads a map
-//! pattern joined with its rest: KRS emits `k::map![s -> 0, rest @ ..]` as
-//! `S:Int |-> 0 Rest:Map`, the items juxtaposed with the rest, and a mutation of any part of
-//! a clause holding one is judged by lifting that juxtaposition back into the map pattern it
-//! reads.
+//! pattern joined with its rest, or where it reads the cells a rule outside every instance
+//! mentions by name rather than by position.
+//!
+//! KRS emits `k::map![s -> 0, rest @ ..]` as `S:Int |-> 0 Rest:Map`, the items juxtaposed with
+//! the rest, and a mutation of any part of a clause holding one is judged by lifting that
+//! juxtaposition back into the map pattern it reads. A rule whose cells lie in no instance names
+//! each at the top, in clause order, so a mutation that also writes a cell the rule does not
+//! mention, or no longer mentions one, is the emission of the source with that field added or
+//! removed.
 //!
 //! The machine holds two slots, free (0) at the start. `grab(s)` grabs a free slot and logs it,
 //! `take(s)` removes a grabbed slot, and each is skipped (`owise`) where it does not apply.
@@ -98,6 +103,10 @@ name = "state"
 compare = ["slots", "log"]
 
 [[program]]
+id = "missing"
+file = "cases/missing.pgm"
+
+[[program]]
 id = "twice"
 file = "cases/twice.pgm"
 
@@ -145,6 +154,36 @@ misunderstanding = "a result joins the grabbed slot with the rest"
   replace = "S:Int |-> 1 Rest:Map"
 "#;
 
+/// The mutations of the cells a rule mentions: a clause added to a rule outside every instance,
+/// one dropped, and a cell named twice, which no source writes.
+const FOOTPRINT: &str = r#"[[mutation]]
+id = "rejection-logs"
+misunderstanding = "a skipped grab is logged too"
+
+  [[mutation.edit]]
+  rule = "reject-grab"
+  find = "<k> grab ( S:Int ) => .K ... </k>"
+  replace = "<k> grab ( S:Int ) => .K ... </k> <log> L:List => L:List ListItem(logged ( S:Int )) </log>"
+
+[[mutation]]
+id = "grab-forgets-log"
+misunderstanding = "a grab is not logged"
+
+  [[mutation.edit]]
+  rule = "grab"
+  find = "<log> L:List => L:List ListItem(logged ( S:Int )) </log>"
+  replace = ""
+
+[[mutation]]
+id = "named-twice"
+misunderstanding = "a rule names the log twice"
+
+  [[mutation.edit]]
+  rule = "reject-grab"
+  find = "<k> grab ( S:Int ) => .K ... </k>"
+  replace = "<k> grab ( S:Int ) => .K ... </k> <log> L:List </log> <log> M:List </log>"
+"#;
+
 struct Package {
     directory: TempDir,
     target: SharedFixtureTarget,
@@ -176,7 +215,9 @@ impl Package {
         );
         package.write("kink/cases/twice.pgm", "grab(0) ; grab(0) ; stop\n");
         package.write("kink/cases/take.pgm", "grab(0) ; take(0) ; stop\n");
+        package.write("kink/cases/missing.pgm", "grab(5) ; stop\n");
         package.write("kink/mutations/slots.toml", SLOTS);
+        package.write("kink/mutations/footprint.toml", FOOTPRINT);
         package
     }
 
@@ -254,7 +295,8 @@ fn detail<'d>(document: &'d Value, id: &str) -> &'d str {
 }
 
 /// A mutation of a clause whose map pattern is joined with its rest is judged, wherever the edit
-/// stands in the clause, and the case that witnesses it kills it:
+/// stands in the clause, and so is one that adds or drops a clause of a rule outside every
+/// instance; the case that witnesses each kills it:
 ///
 /// - `grabs-a-grabbed-slot` matches any value at the grabbed key (`S:Int |-> _:Int Rest:Map`),
 ///   what `k::map![s -> _, rest @ ..]` emits: the second `grab(0)` of `twice` grabs the slot again
@@ -263,16 +305,29 @@ fn detail<'d>(document: &'d Value, id: &str) -> &'d str {
 ///   `slots: k::map![s -> 1, ..rest]` emits on the right: the edit is in the result, and the
 ///   clause's pattern, read as `take`'s own, is lifted with it. `take` ends with slot 0 still
 ///   held.
+/// - `rejection-logs` adds a `<log>` clause after `reject-grab`'s `<k>` clause, what
+///   `reject_grab: { k: [Grab(s), ..], log: l } => { k: [..], log: [..l, Logged(s)] }` emits:
+///   `missing` grabs a slot there is none of, and the skipped grab is logged.
+/// - `grab-forgets-log` drops `grab`'s `<log>` clause, what `grab` without its `log` fields emits:
+///   `twice` grabs slot 0 and logs nothing.
 ///
-/// A juxtaposition the lift cannot read stays refused: a map joined with two rests, which no
-/// pattern writes, and one in a result, where only a pattern joins items with a rest.
+/// What the lift cannot read stays refused: a map joined with two rests, which no pattern writes;
+/// one in a result, where only a pattern joins items with a rest; a cell named twice.
 #[test]
-fn a_map_pattern_joined_with_its_rest_is_lifted() {
+fn a_maps_rest_and_the_cells_of_a_rule_outside_every_instance_are_lifted() {
     let package = Package::new();
     let document = package.run(2);
     assert_eq!(
         verdicts(&document),
         [
+            verdict("footprint/rejection-logs", "killed", None, Some("missing")),
+            verdict("footprint/grab-forgets-log", "killed", None, Some("twice")),
+            verdict(
+                "footprint/named-twice",
+                "invalid-mutation",
+                Some("not-judged"),
+                None
+            ),
             verdict("slots/grabs-a-grabbed-slot", "killed", None, Some("twice")),
             verdict("slots/take-keeps-slot", "killed", None, Some("take")),
             verdict(
@@ -288,6 +343,11 @@ fn a_map_pattern_joined_with_its_rest_is_lifted() {
                 None
             ),
         ],
+        "{document:#}"
+    );
+    assert!(
+        detail(&document, "footprint/named-twice")
+            .ends_with("the edit changes the cells the rule mentions; it is not judged"),
         "{document:#}"
     );
     assert!(

@@ -1447,3 +1447,107 @@ fn a_projected_read_added_where_the_specification_emits_no_framework_module_is_r
         );
     }
 }
+
+/// A machine whose rules lie outside every instance, with map patterns joined with their rest.
+const FOOTPRINT: &str = r#"use k::KItem;
+use k::builtin::{Int, KSequence, List, Map, list};
+
+k::sorts! {
+    Op: KItem;
+}
+
+#[k::constructors(sort = Op, result = KResult)]
+pub enum Ops {
+    #[k::syntax("grab({slot})")]
+    Grab { slot: Int },
+    #[k::syntax("mark({slot})")]
+    Mark { slot: Int },
+    #[k::syntax("logged({slot})")]
+    Logged { slot: Int },
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+    #[k::cell]
+    pub slots: Map<Int, Int>,
+    #[k::cell]
+    pub log: List<Op>,
+    #[k::cell]
+    pub last: Int,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(pgm: Op) -> Self {
+        Self {
+            k: k::k![pgm],
+            slots: k::map![0 -> 0, 1 -> 0],
+            log: list::empty(),
+            last: 0,
+        }
+    }
+}
+
+k::rules! {
+    for Machine;
+    use Ops::*;
+
+    grab: { k: [Grab(s), ..], log: l, slots: k::map![s -> 0, rest @ ..] }
+        => { k: [..], log: [..l, Logged(s)], slots: k::map![s -> 1, ..rest] };
+    #[k::rule(owise)]
+    reject_grab: { k: [Grab(s), ..] } => { k: [..] };
+    mark: { k: [Mark(s), ..], slots: k::map![s -> v, ..], last: _ } => { k: [..], last: v };
+}
+"#;
+
+/// A rule whose cells lie in no instance names each at the top, in clause order, so the cells it
+/// mentions are read by name: a mutation that adds a clause of a cell the rule does not mention,
+/// before or after its own, or drops one of its clauses, is lifted as the source with that field
+/// added or removed, and the comparison with KRS's rendering decides. A dropped clause that bound
+/// a name another clause still reads leaves that name unbound, refused as in Rust; a cell named
+/// twice changes the cells the rule mentions. A map pattern's rest is lifted wherever it stands
+/// in the juxtaposition, and KRS writes it after the items: a rest written first is refused by
+/// the comparison.
+#[test]
+fn a_rule_outside_every_instance_may_gain_or_drop_a_cell() {
+    let baseline = baseline("lift-footprint", "LIFT-FOOTPRINT", FOOTPRINT);
+    let k = "<k> grab ( S:Int ) => .K ... </k>";
+    let log = "<log> L:List => L:List ListItem(logged ( S:Int )) </log>";
+    let after = format!("{k} {log}");
+    let before = format!("{log} {k}");
+    let read = format!("{k} <slots> S:Int |-> _:Int ... </slots>");
+    for added in [&after, &before, &read] {
+        accepted(&baseline.check("rule [reject-grab]", &[(k, added)]));
+    }
+    accepted(&baseline.check("rule [grab]", &[(log, "")]));
+    let unbound = baseline.check(
+        "rule [mark]",
+        &[("<slots> S:Int |-> V:Int ... </slots>", "")],
+    );
+    assert!(
+        matches!(
+            outcome(&unbound),
+            Err(Refusal::Lift(LiftRefusal::Unbound(name))) if name == "V"
+        ),
+        "{unbound:#?}"
+    );
+    let twice = format!("{k} <log> L:List </log> <log> M:List </log>");
+    let twice = baseline.check("rule [reject-grab]", &[(k, &twice)]);
+    assert!(
+        matches!(
+            outcome(&twice),
+            Err(Refusal::NotJudged(NotJudged::Skeleton(what))) if what == "the cells the rule mentions"
+        ),
+        "{twice:#?}"
+    );
+    let first = baseline.check(
+        "rule [grab]",
+        &[("S:Int |-> 0 Rest:Map", "Rest:Map S:Int |-> 0")],
+    );
+    assert!(
+        matches!(outcome(&first), Err(Refusal::DerivedMismatch { .. })),
+        "{first:#?}"
+    );
+}
