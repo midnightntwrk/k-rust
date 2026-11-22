@@ -6,7 +6,9 @@
     (`kBuiltinModule?`), so FLOAT is imported: nothing refused or unaccounted, FLOAT whole.
   - with one FLOAT sentence dropped (`maxFloat`'s declaration): read, and the account names the
     module's missing sentence (`builtinIncomplete`, FLOAT); with `isNaN`'s `total` and
-    `functional` dropped: no sentence of the library, refused (`builtinText`).
+    `functional` dropped: no sentence of the library's (by content; its place decides nothing), so
+    a declaration under a registry symbol's name that is not the library's, refused
+    (`registrySymbolName`).
   - `f2-examples/flt-lit.kompile.kore` (`flt-lit.k`): a Float literal `0.0`, read as binary64's +0.
   - Float literals read (`Parse.floatLit?`): the decimal value rounded to the nearest datum of the
     format, the sign after, where K's text states which that is (refused at a tie, above the
@@ -61,7 +63,7 @@ def verdict (path : String) (edit : Kore.Definition → Kore.Definition := id) :
 /--
 info: read; unaccounted []; missing []
 read; unaccounted []; missing [FLOAT]
-builtinText
+registrySymbolName LblisNaN'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float
 read; unaccounted []; missing []
 read; unaccounted []; missing []
 -/

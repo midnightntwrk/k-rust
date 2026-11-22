@@ -1543,7 +1543,8 @@ def probe(name, path, um, order="[]", cons_head=False, sig_pos=False, decl_pos=F
         elif l.startswith("WX "):
             f = l[3:].split("\t")
             head.setdefault("fnEx", {})[int(f[0])] = dict(i=int(f[1]), kind=f[2], z=int(f[3]), y=int(f[4]), k=int(f[5]),
-                                                         S=f[6], SNo=int(f[7]), B=f[8], BNo=int(f[9]))
+                                                         S=f[6], SNo=int(f[7]), B=f[8], BNo=int(f[9]),
+                                                         Bhooked=f[10].strip() if len(f) > 10 else "false")
         elif l.startswith("WE "):
             f = l[3:].split("\t")
             head.setdefault("fnEns", {})[int(f[0])] = dict(andTop=f[1] == "true", setvar=f[2] == "true")
@@ -6621,6 +6622,15 @@ def readings_section(ws, acs, rds, uns, nfe, npe, cuts=(), confined=False, enss=
                      f"(`ex<j>_iff`; `TieFRSig.SigFacts`: definedness, the item of `⌈_⌉`, each numbered sort one "
                      f"sort): Γ entails the sentence (`ex<j>_entailed`) and the sentence with definedness and "
                      f"`ΓSig` gives the item (`ex<j>_from_text`, W1), which `fns_from_text` leaves out.")
+        inh = [(j, i, wx) for j, i, wx in exs if ex_spec(wx["kind"], wx["k"]).get("inh")]
+        if inh:
+            parts.append("Where the binder's sort is another than the equation's and the body does not hold its "
+                         "variable (`unheldAt`: " + ", ".join(f"item {j}, binder sort {wx['B']}" for j, _, wx in inh)
+                         + "), the two right sides agree only where that sort has an element: `ex<j>_iff` is stated "
+                         "in the interpretations where it has one, the text's theory gives it one (its signature's "
+                         "nonemptiness item, `ex<j>_nonempty_text`), which `ex<j>_from_text` holds beside the sentence "
+                         "(W1), and Γ gives it one through a value the reader exhibits (`ex<j>_exhibit`, "
+                         "`Faithful.inhabited_of_exhibit_withHooks`, in `ex<j>_entailed`).")
     parts.append("Every other item is the translation of its function sentence (`shape`). -/")
     intro = "\n\n".join(textwrap.fill(x, width=100, break_on_hyphens=False, break_long_words=False) for x in parts)
     out = [f"/-! ## Function equations ({nfe} sentences) and priority equations ({npe} sentences)", "", intro, ""]
@@ -7271,6 +7281,20 @@ EX_SHAPES = [
          text="sExists @x @S @X", item="@X",
          facts=[("X_free", "@X.isFreeEvar @x = false")],
          proof=ex_body("(exVac_body F.defOK hS #X_free ha).symm")),
+    # a binder of another sort than the equation's, whose variable the body does not hold: the two agree
+    # where the binder's sort has an element (`inh`: `ex<j>_iff` takes one, `ex<j>_from_text` has the
+    # text's nonemptiness item of the sort beside the sentence, `ex<j>_entailed` an exhibited value)
+    dict(kind="unheldAt", lemma="exVac_of", sB=True, inh=True,
+         what="`∃x:B. X`, X not holding x, against X, where B has an element",
+         defs=[("x", "EVar", "exVK @tbl @K"), ("sB", "P", "trSort @tbl (srt «BN»)"), ("X", "P", "tr @ctx (exBK @K)")],
+         text="sExists @x @sB @X", item="@X",
+         facts=[("X_free", "@X.isFreeEvar @x = false")],
+         proof=ex_body("(hb e).elim fun _ hb' => (exVac_of F.defOK hB #X_free hb').symm",
+                       "  obtain ⟨τ, hB⟩ := sortAtN F (#nameB H) (#ltB H) @tbl\n"
+                       "  have hb : ∀ e : Valuation M, ∃ b, Inh I τ b := fun e => by\n"
+                       "    obtain ⟨b, h⟩ := hN e\n"
+                       "    rw [#nameB H, Cons.sortP, ← Faithful.trSort_srt (tbl := @tbl), interp_inhOf_of (hB.den e)] at h\n"
+                       "    exact ⟨b, h⟩\n")),
     dict(kind="topCut", lemma="topCut_body", params="z",
          what="`X ∧ ψ` against `∃z. z ∧ (⊤ ∧ (z ∈ X ∧ ψ))`",
          defs=[("z", "EVar", "⟨$z⟩"), ("X", "P", "tr @ctx (argK 0 @K)"), ("psi", "P", "tr @ctx (argK 1 @K)")],
@@ -7360,7 +7384,11 @@ PROBE_EX = r'''  for j in List.range fis.length do
         let f := tgExShape k ad t it.pat sn bn
         if f != "" then
           let no := fun (n : String) => ((List.range (nRegSorts + c.sortNames.length)).find? (c.sortName · == n)).getD 0
-          IO.println s!"WX {j}\t{ad.index}\t{f}\t{sn}\t{no sn}\t{bn}\t{no bn}"
+          -- whether the text declares the binder's sort a hooked sort (its nonemptiness item's flag)
+          let hk := k.modules.any fun m => m.sentences.any fun s => match s with
+            | .hookedSort x => x.sort.ident.name == "Sort" ++ bn
+            | _ => false
+          IO.println s!"WX {j}\t{ad.index}\t{f}\t{sn}\t{no sn}\t{bn}\t{no bn}\t{hk}"
     | _, _ => pure ()'''
 
 PROBE_EX_SORT = r'''/-- The name a sort takes among the semantics' names: `X` for `SortX{}`; empty otherwise. -/
@@ -7417,6 +7445,37 @@ def ex_block(j, i, wx):
                 f"theorem {fct('lt' + tag)} (H : HookParams) : ({no} : Srt) < nRegSorts + (cH H).sortNames.length :=",
                 f"  (by decide +kernel : ({no} : Srt) < nRegSorts + c.sortNames.length)"]
     fname = "_F" if s.get("noF") else "F"
+    if s.get("inh"):
+        bno, bnm = wx["BNo"], wx["B"]
+        out += ["", f"/-- **Sentence {i} and Γ's item {j} hold in the same interpretations** among those with the",
+                f"signature's facts (definedness, the item of `⌈_⌉`, each numbered sort one sort) in which {bnm}, the",
+                "binder's sort, has an element, for every H. -/",
+                f"theorem {fct('iff')} (H : HookParams) {{M : Type}} [Inhabited M] {{I : Interpretation KoreAML.Sym M}}",
+                f"    ({fname} : TieFRSig.SigFacts (cH H) I)",
+                f"    (hN : ∀ e : Valuation M, ∃ a, (inhOf (Cons.sortP ((cH H).sortName ({bno} : Srt)))).interpret I e a) :",
+                f"    (I ⊧ᴵ {eq(s['item'])}) ↔ (I ⊧ᴵ (trS U.ax{i}).pat) := by",
+                f"  rw [{fct('text_shape')}]",
+                sub(s["proof"]), "",
+                f"/-- The reader exhibits a value of {bnm} (`Parse.exhibit?`): `Γ` entails an element of it. -/",
+                f"theorem {fct('exhibit')} : (Parse.exhibit? c ({bno} : Srt)).isSome = true := by decide +kernel", "",
+                f"/-- The nonemptiness item of {bnm} is an item of the text's signature (`Theory.ofDefinition`). -/",
+                f"theorem {fct('nonempty_text')} : (Theory.ofDefinition kore).signature.any",
+                f"    (·.pat == (nonemptyItem ⟨\"Sort\" ++ \"{bnm}\", [], {wx['Bhooked']}⟩).pat) = true := by decide +kernel", "",
+                f"/-- **W1**: Γ's item {j} is a consequence of sentence {i} with definedness, `ΓSig (cH H)` and the",
+                f"text's nonemptiness item of {bnm} (`{fct('nonempty_text')}`), for every H. -/",
+                f"theorem {fct('from_text')} (H : HookParams) : ∀ it, (Faithful.fnItems (cH H))[{j}]? = some it →",
+                f"    (TiePair.Texts [(trS U.ax{i}).pat, (nonemptyItem ⟨\"Sort\" ++ \"{bnm}\", [], {wx['Bhooked']}⟩).pat] ∪",
+                f"      Faithful.ΓSig (cH H)) ⊧ it.pat := by",
+                f"  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp {fct('exhibit')}",
+                f"  have h := (tie_of_iff_inh H (coreOKH H) {wx['Bhooked']} hv",
+                f"    (by rw [TiePair.gammaPats_withHooks]; exact {fct('gamma_shape')}) (fun F _ hN => {fct('iff')} H F hN)).1",
+                f"  rwa [{fct('nameB')} H] at h", "",
+                f"/-- **E**: Γ entails sentence {i}, for every H: {bnm} has an element in Γ's models. -/",
+                f"theorem {fct('entailed')} (H : HookParams) : Faithful.Γ (cH H) ⊧ (trS U.ax{i}).pat := by",
+                f"  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp {fct('exhibit')}",
+                f"  exact (tie_of_iff_inh H (coreOKH H) {wx['Bhooked']} hv",
+                f"    (by rw [TiePair.gammaPats_withHooks]; exact {fct('gamma_shape')}) (fun F _ hN => {fct('iff')} H F hN)).2", ""]
+        return out
     out += ["", f"/-- **Sentence {i} and Γ's item {j} hold in the same interpretations** among those with the",
             "signature's facts (definedness, the item of `⌈_⌉`, each numbered sort one sort), for every H. -/",
             f"theorem {fct('iff')} (H : HookParams) {{M : Type}} [Inhabited M] {{I : Interpretation KoreAML.Sym M}}",
@@ -7441,7 +7500,8 @@ def ex_names(j, wx):
     sorts = ([] if s.get("noF") else ["S"]) + (["B"] if s.get("sB") else [])
     return ([f"ex{j}_differs", f"ex{j}_text_shape", f"ex{j}_gamma_shape", f"ex{j}_guard_r"] +
             [f"ex{j}_{n}" for n, _ in s["facts"]] + [f"ex{j}_{p}{t}" for t in sorts for p in ("name", "lt")] +
-            [f"ex{j}_iff", f"ex{j}_from_text", f"ex{j}_entailed"])
+            [f"ex{j}_iff"] + ([f"ex{j}_exhibit", f"ex{j}_nonempty_text"] if s.get("inh") else []) +
+            [f"ex{j}_from_text", f"ex{j}_entailed"])
 
 
 def setvar_probe_defs():

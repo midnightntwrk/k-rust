@@ -397,11 +397,15 @@ killed_by = "account: the line `1 user lemma at values [user]` gone, `1 read [us
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -5594,3 +5594,3 @@
+@@ -7379,7 +7379,7 @@
+ neither that `Γ` with it has no model nor that it is no hypothesis on `H`); where it applies one it
+ is a parameter lemma, owed as a hypothesis on `H` (the account's class, `isParamLemma`'s condition). -/
  def regLemmaEqn (S : Scan) (e : RawEqn) : Bool :=
--  !e.dom && !hasAttr e.attrs "symbol-overload" && isUserSource e.attrs &&
-+  false && !e.dom && !hasAttr e.attrs "symbol-overload" && isUserSource e.attrs &&
+-  !e.dom && !hasAttr e.attrs "symbol-overload" && !genEqnFn S e.fn &&
++  false && !e.dom && !hasAttr e.attrs "symbol-overload" && !genEqnFn S e.fn &&
      (regSymNames.contains e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
+ 
+ /-- The refusal of an equation by the symbol heading its left side, with its detail: a hooked
 '''
 
 [mutant."simplification-read-owise"]
@@ -712,7 +716,7 @@ patch = '''
 '''
 
 [mutant."note-stream-plain"]
-summary = "a stream module's rule (isStreamRule) is classified as any other sentence of a K installation's builtin file, not read as a rule of the definition"
+summary = "a stream module's rule (isStreamRule, by its label and shape) is classified by the arms after it, as any rewrite axiom, not read as the stream module's rule"
 breaks = "ReadingNote.streamRule: kompile writes the stream module's rules into the user module as rewrite axioms of the definition's top cell, so the text states them as its own rules; classified as builtin text, the rules are not the definition's"
 row = 'E2 STREAM(stream)=stdin@frontend'
 fixture = "f2-examples/cellsstream.kompile.kore"
@@ -722,19 +726,19 @@ killed_by = "account: `8 read streamRule [builtin]` becomes `8 refused builtinTe
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -5554,7 +5554,7 @@
-   let own := fun (_ : Unit) => if ownBuiltinNamed s then none else some (.refused .builtinText)
-   if (kBuiltinModule? s).isSome then some .read
-   else match s with
--    | .axiom a => if isStreamRule a then some (.readAs .streamRule) else own ()
-+    | .axiom _ => own ()
-     | .hookedSymbol h => if !isReflectionSentence s then
-           (if !h.symbol.sortVars.isEmpty && ownBuiltinNamed s then some (.unread .parametricUnused) else own ())
-         else if !h.symbol.sortVars.isEmpty then some (.unread .parametricUnused)
+@@ -6966,7 +6966,7 @@
+   else if isNoPredSentence s then
+     if (scanEvent s).isSome then .unread .noSortPredicate
+     else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
+-  else if isStreamRule a then .readAs .streamRule
++  else if false && isStreamRule a then .readAs .streamRule
+   else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
+   -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
+   -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
 '''
 
 [mutant."note-refl-plain"]
-summary = "a K-REFLECTION sentence (isReflectionSentence) is classified as any other sentence of a K installation's builtin file, not read as the definition's own"
+summary = "a K-REFLECTION symbol declaration (isReflectionSentence, by its content) is classified read, not read as the definition's own (reflectionAsOwn)"
 breaks = "ReadingNote.reflectionAsOwn: the text declares K-REFLECTION's hooked symbols as functions of the definition, which the library does not hold; classified as builtin text they are not read as its parameter symbols"
 row = 'E6 module:K-REFLECTION'
 fixture = "f2-examples/cellsstream.kompile.kore"
@@ -744,17 +748,15 @@ killed_by = "account: `8 read reflectionAsOwn [builtin]` becomes `8 refused buil
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -5558,8 +5558,8 @@
-     | .hookedSymbol h => if !isReflectionSentence s then
-           (if !h.symbol.sortVars.isEmpty && ownBuiltinNamed s then some (.unread .parametricUnused) else own ())
-         else if !h.symbol.sortVars.isEmpty then some (.unread .parametricUnused)
--        else some (.readAs .reflectionAsOwn)
--    | _ => if isReflectionSentence s then some (.readAs .reflectionAsOwn) else own ()
-+        else own ()
-+    | _ => own ()
- 
- /-- The cell `<k>` of `kast.md`'s module `DEFAULT-CONFIGURATION` (`configuration <k> $PGM:K </k>`),
- which K imports into a definition that declares no configuration, as kompile declares it, without
+@@ -7108,7 +7108,7 @@
+       if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
+       -- a sentence of the library's, by its content (`kBuiltinModule?`)
+       else if isLibrarySentence (.symbol s) then .read
+-      else if isReflectionSentence (.symbol s) then unreadOr (.readAs .reflectionAsOwn)
++      else if isReflectionSentence (.symbol s) then unreadOr .read
+       else if !s.symbol.sortVars.isEmpty then unreadOr (.unread .parametricUnused)
+       -- an open generator is read where the text declares it `functional`: a parameter symbol
+       -- that is a generator of its sort (`ParamSig.raw`)
 '''
 
 [mutant."note-eq-prio-default"]
@@ -1074,7 +1076,7 @@ patch = '''
 '''
 
 [mutant."held-param-unused-read"]
-summary = "K-REFLECTION's sort-parametric hooked symbol (#unparseKORE) is classified by the next arm, read as the definition's own (reflectionAsOwn)"
+summary = "K-REFLECTION's sort-parametric hooked symbol (#unparseKORE) is read as the definition's own, as the others of the module, instead of left unread (parametricUnused)"
 breaks = "UnreadReason.parametricUnused: K-REFLECTION's hooked #unparseKORE{S} is a symbol at each sort, part of the reading only through the instances a read sentence applies; read as the definition's own, it is one declaration at a sort variable"
 row = 'E6 module:K-REFLECTION'
 fixture = "e2-cells-stream"
@@ -1083,15 +1085,15 @@ killed_by = "account: `1 unread parametricUnused [builtin]` gone and `8 read ref
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6032,7 +6032,7 @@
-     | .axiom a => if isStreamRule a then some (.readAs .streamRule) else own ()
-     | .hookedSymbol h => if !isReflectionSentence s then
-           (if !h.symbol.sortVars.isEmpty && ownBuiltinNamed s then some (.unread .parametricUnused) else own ())
--        else if !h.symbol.sortVars.isEmpty then some (.unread .parametricUnused)
-+        else if false && !h.symbol.sortVars.isEmpty then some (.unread .parametricUnused)
-         else some (.readAs .reflectionAsOwn)
-     | _ => if isReflectionSentence s then some (.readAs .reflectionAsOwn) else own ()
- 
+@@ -7124,7 +7124,7 @@
+       -- a sort-parametric hooked symbol (K-REFLECTION's `#unparseKORE`, MINT's, SUBSTITUTION's) is
+       -- not read, but the registry's `ite` declared again (`regIteDeclIoh`), whose meaning the
+       -- registry gives at each sort
+-      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s then unreadOr (.unread .parametricUnused)
++      else if false && !s.symbol.sortVars.isEmpty && !regIteDeclIoh s then unreadOr (.unread .parametricUnused)
+       else if isReflectionSentence (.hookedSymbol s) then unreadOr (.readAs .reflectionAsOwn)
+       else unreadOr .read
+   | .sort s => if isLibrarySentence (.sort s) then .read
 '''
 
 [mutant."held-user-hooked-sort-read"]
@@ -1314,10 +1316,10 @@ killed_by = "account: the stage refusal `1 hookEquation` (sentence 387) becomes 
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6648,7 +6648,7 @@
+@@ -7399,7 +7399,7 @@
        (RefusalReason.hookEquation, s!"{e.fn}: {inst}a hooked symbol of the text, " ++
          if (attrStr? h.attributes "hook").isNone then "without a hook attribute"
-         else s!"hook {hk}, an equation without a user source")
+         else s!"hook {hk}, an equation of a symbol declared in a generated symbol's form")
 -    if hooked.isSome then hooked
 +    if false && hooked.isSome then hooked
      else if isCtor e.fn then
@@ -1642,8 +1644,8 @@ patch = '''
 '''
 
 [mutant."e123-unheld-eq-binder-read"]
-summary = "an equation's \\exists binder whose variable its body does not hold is left out whatever its sort (Parse.ceBinders keeps only the binders the body holds)"
-breaks = "ceBinders (existsBindsNothing): ∃Z:s. φ with Z not free in φ is φ where s has an element and empty where it has none; left out only where an argument pattern holds a variable of s, otherwise kept with ⌈Z⌉ a conjunct of the body. Left out where no argument has the sort, the clause gives a value where s may be empty and the sentence states none"
+summary = "an equation's right-side binder that the body does not hold, of a sort no argument variable has, is kept (exs gaining Z, post ⌈Z⌉) instead of left out where the reader exhibits a value of the sort"
+breaks = "ReadingNote.existsBindsNothing: ∃Z:s. t is t where s has an element, which the text's theory gives every declared sort and Γ gives a sort with an exhibited value, so the equation is read without the binder; kept, Z of the unconfined Int is an existential variable no conjunct fixes, and the clause is refused (existentialEquation) though the text states p(X) = X"
 row = 'E3 ML-SYNTAX:Sort2::="#Exists" Sort1 "." Sort2'
 fixture = "e3-eq-exists-unheld-ml"
 expect = "killed"
@@ -1651,15 +1653,15 @@ killed_by = "account: -stage refusals (of sentences classified read): 1 / -  1 e
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -3865,7 +3865,7 @@
+@@ -3959,7 +3959,7 @@
+   let (xs2, body, _) := ceApart names (evarNamesList (e.rhs :: outer)) xs1 body
    let free := freeEVarsS [] body
    let held := fun (x : Kore.KSort × Kore.EVar) => free.any (decide <| · = x.2)
-   let argSorts := (freeEVarsSList [] e.pats).map (·.sort)
--  let kept := xs2.filter fun x => held x || !argSorts.any (decide <| · = x.2.sort)
-+  let kept := xs2.filter fun x => held x
-   let body := (kept.filter (!held ·)).foldl
-     (fun b x => .and x.1 [b, .ceil x.2.sort x.1 (.var (.evar x.2))]) body
+-  let kept := xs2.filter held
++  let kept := xs2.filter fun x => held x || !((freeEVarsSList [] e.pats).map (·.sort)).any (decide <| · = x.2.sort)
    ({ e with rhs := underExistsS kept body },
+    (if xs1.any (names.contains ·.2.var.ident.name) then [ReadingNote.existsRenamedApart] else []) ++
+    (if xs1.length != xs.length || xs2.any (!held ·) then [ReadingNote.existsBindsNothing] else []))
 '''
 
 [mutant."e123-exists-cases-true-only"]
@@ -2071,8 +2073,8 @@ patch = '''
 '''
 
 [mutant."mc-note-exists-binds-nothing-dropped"]
-summary = "an equation's right-side binder whose variable the body does not hold is always left out (Parse.ceBinders keeps only held binders), also where no argument is of its sort"
-breaks = "ReadingNote.existsBindsNothing: ∃Z:s. φ with Z not free in φ is φ where s has an element and empty where it has none; left out where no argument pattern holds a variable of s, the clause gives f(X̄) = φ also where s is empty, where the text gives f(X̄) no value (kept, ∃Z:s. (φ ∧ ⌈Z⌉))"
+summary = "an equation's right-side binder that the body does not hold, of a sort no argument variable has, is left out whatever the sort, without the exhibited value ceUnheldFault? asks"
+breaks = "Parse.ceUnheldFault?: ∃Z:s. t is t only where s has an element; at a sort of which the reader exhibits no value Γ entails neither an element nor emptiness, and where s is empty the text's right side is empty while the clause read without the binder gives t"
 row = 'E3 ML-SYNTAX:Sort2::="#Exists" Sort1 "." Sort2'
 fixture = "e3-eq-exists-unheld-empty-ml"
 expect = "killed"
@@ -2080,15 +2082,15 @@ killed_by = "account: `stage refusals (of sentences classified read): 1` (senten
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -3865,7 +3865,7 @@
-   let free := freeEVarsS [] body
-   let held := fun (x : Kore.KSort × Kore.EVar) => free.any (decide <| · = x.2)
-   let argSorts := (freeEVarsSList [] e.pats).map (·.sort)
--  let kept := xs2.filter fun x => held x || !argSorts.any (decide <| · = x.2.sort)
-+  let kept := xs2.filter fun x => held x
-   let body := (kept.filter (!held ·)).foldl
-     (fun b x => .and x.1 [b, .ceil x.2.sort x.1 (.var (.evar x.2))]) body
-   ({ e with rhs := underExistsS kept body },
+@@ -4561,7 +4561,7 @@
+ def ceUnheldFault? (N : Names) (c : Semantics) (e : RawEqn) : Option (RefusalReason × String) :=
+   if !ceCases N e then none else
+   (ceUnheld (ceEqn N { e with rhs := dropEmptyAlts e.rhs })).findSome? fun x =>
+-    let ok := match N.sortE x.sort with
++    let ok := true || match N.sortE x.sort with
+       | .ok s => (exhibit? c s).isSome
+       | .error _ => false
+     if ok then none else some (.existentialEquation,
 '''
 
 [mutant."mc-note-overload-function-refused"]
@@ -2123,12 +2125,12 @@ killed_by = "account: `1 inert import [generated]` gone, `166 read [generated]` 
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6946,7 +6946,7 @@
+@@ -7094,7 +7094,7 @@
  fresh variable (`keyFunctionAsMember`, `keyCutFns`), and whether a subsort or no-junk axiom is a
  cell collection's injection (`Names.cellPairs`, `isCellCollAxiom`). -/
  def classify (N : Names) : Kore.Sentence → SentenceClass
--  | .import i => if i.attributes.isEmpty then .inert .import else .refused .attrOutsideE2
-+  | .import i => if i.attributes.isEmpty then .read else .refused .attrOutsideE2
+-  | .import i => if (placeFree i.attributes).isEmpty then .inert .import else .refused .attrOutsideE2
++  | .import i => if (placeFree i.attributes).isEmpty then .read else .refused .attrOutsideE2
    | .claim c => match attrFault? .claim .outsideE2 c.attributes with
        | some (r, _) => .refused r
        | none => .inert .claim
@@ -2228,13 +2230,13 @@ killed_by = "account: `9 inert collectionLaw [generated]` becomes `9 refused axi
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6882,7 +6882,7 @@
+@@ -7016,7 +7016,7 @@
      | some r => .inert r
      | none => .refused .axiomShape
    else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
 -  else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
 +  else if false && isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
-   else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
+   else if isParametricFunctional a then .inert .parametricFunctional
    else if (existentialAxiom? a).isSome then .refused .existentialAxiom
    else if isParametricSubsort a then .refused .parametricSort
 '''
@@ -2249,12 +2251,12 @@ killed_by = "account: `1 inert parametricFunctional [generated]` becomes `1 refu
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6883,7 +6883,7 @@
+@@ -7017,7 +7017,7 @@
      | none => .refused .axiomShape
    else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
    else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
--  else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
-+  else if false && (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
+-  else if isParametricFunctional a then .inert .parametricFunctional
++  else if false && isParametricFunctional a then .inert .parametricFunctional
    else if (existentialAxiom? a).isSome then .refused .existentialAxiom
    else if isParametricSubsort a then .refused .parametricSort
    else if isUnkompiledForm a.pattern then .refused .unkompiledForm
@@ -2291,10 +2293,10 @@ killed_by = "account: `6 unread cellCollectionInjection [generated]` gone, `552 
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6834,7 +6834,7 @@
+@@ -6967,7 +6967,7 @@
+     if (scanEvent s).isSome then .unread .noSortPredicate
      else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
-   -- a sentence of a K installation's file about names of its own is read as a user's file's
-   else if let some c := (if isKBuiltin a.attributes then classifyKBuiltin s else none) then c
+   else if isStreamRule a then .readAs .streamRule
 -  else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
 +  else if false && isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
    -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
@@ -2312,15 +2314,15 @@ killed_by = "account: `4 unread macroUnused [user]` gone, `4 read [user]` become
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6957,7 +6957,7 @@
+@@ -7105,7 +7105,7 @@
        let unreadOr := fun (c : SentenceClass) => match symAttrFault? s.attributes with
          | some (r, _) => SentenceClass.refused r
          | none => c
 -      if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
 +      if false && isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
-       else if let some c := (if isKBuiltin s.attributes && !isDefaultConfig (.symbol s) then
-           classifyKBuiltin (.symbol s) else none) then
-         match c with
+       -- a sentence of the library's, by its content (`kBuiltinModule?`)
+       else if isLibrarySentence (.symbol s) then .read
+       else if isReflectionSentence (.symbol s) then unreadOr (.readAs .reflectionAsOwn)
 '''
 
 [mutant."mc-unread-set-idem"]
@@ -2747,7 +2749,7 @@ breaks = "RefusalReason.missingEquation: the getter's equation states which vari
 row = 'E1 Sentence:kw:configuration'
 fixture = "f2-examples/rr-a-missing-equation.kore"
 expect = "killed"
-killed_by = "account: `missingEquation (LblgetGeneratedCounterCell)` becomes `counterShape` at sentence 193 (f2-examples/rr-a-missing-equation.kore; 2026-11-20)"
+killed_by = "not run since ROUTE (the runner's by-name run records it): with the mutant the getter's missing equation is replaced by the text's first equation, which initFaults checks as the generated getter's before counterVarsOf, so the account's `missingEquation (LblgetGeneratedCounterCell)` at sentence 193 is expected to become `generatedEquation`, no longer `counterShape` as recorded on 2026-11-20 (f2-examples/rr-a-missing-equation.kore)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
@@ -2776,8 +2778,8 @@ summary = "a getGeneratedCounterCell equation of another shape than the applicat
 breaks = "RefusalReason.counterShape: the getter's equation names the top-level cells only in the shape kompile writes; in another shape it names none, and reading it as naming none drops the cells it states"
 row = 'E7 20:resolveFreshConstants'
 fixture = "f2-examples/rr-b-counter-shape.kore"
-expect = "killed"
-killed_by = "account: `1 counterShape` stage refusal gone (f2-examples/rr-b-counter-shape.kore; 2026-11-20)"
+expect = "survives"
+why = "an equivalent mutant: counterVarsOf's refusal is reached by no text. A declaration of getGeneratedCounterCell is the generated getter's by its name and signature (Parse.genDeclShape) whatever its place, and initFaults checks its equation as the generated getter's (getterEqnOK, which asks all counterVarsOf asks) before presOf reads counterVarsOf, so the last arm the mutant changes is not reached (closed.py UNREACHED: RefusalReason.counterShape); on f2-examples/rr-b-counter-shape.kore the refusal is generatedEquation with and without the mutant"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
@@ -2813,46 +2815,46 @@ patch = '''
  
 '''
 
-[mutant."mr-ref-builtin-module"]
-summary = "a builtin sentence whose source and line are of no library module is read as library module 0's (Parse.envOf's need of moduleAt given a default)"
-breaks = "RefusalReason.builtinModule: a sentence of a builtin file is read as the library module that holds it at its place; at a place of no library module it is no library sentence, and reading it as module 0's imports a module the text does not import"
-row = 'E4 grammar:<matching-logic-pattern>::="\left-assoc" "{" "}" "(" <application-pattern> ")"'
-fixture = "hw-scope-left-assoc-krust-builtin"
+[mutant."mr-ref-library-module"]
+summary = "every sentence of the library's, recognised by its content, is taken for library module 0's (kBuiltinModule? gives module 0)"
+breaks = "Parse.kBuiltinModule?: a sentence that is, up to its place, a sentence of the library's text is its module's, which the definition imports; taken for module 0's, the modules the text holds are not imported and module 0, whose sentences the text does not hold, is"
+row = "E1 Require:kw:requires"
+fixture = "e1-module"
 expect = "killed"
 killed_by = "account: `builtinModule (krust-builtin://domains.md)` at sentence 204 gone (hw-scope-left-assoc-krust-builtin; 2026-11-20)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7280,7 +7280,7 @@
-   let rconfig ← configOf S.syms (S.colls.map (·.1))
-   -- the builtin modules with a sentence in the text, in the library's order
-   let mods ← S.builtin.mapM fun (s, l) =>
--    Rd.within (.builtin s l) (need (moduleAt s l) .builtinModule s)
-+    Rd.within (.builtin s l) (need ((moduleAt s l).orElse fun _ => some 0) .builtinModule s)
-   -- `#KConfigValue`'s module when the text declares it
-   let mods := mods ++ S.kbuiltin ++
-     (if S.syms.any (·.symbol.ident.ident.name == "Lbl'Hash'KConfigValue") then [kconfigIdx] else [])
+@@ -6025,7 +6025,7 @@
+   | some k =>
+     if libraryPlacedKeys.contains k then
+       let b := bare s
+-      (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (·.1)
++      (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (fun _ => 0)
+     else none
+ 
+ /-- A sentence of the library's, by its content (`kBuiltinModule?`). -/
 '''
 
-[mutant."mr-ref-builtin-text"]
-summary = "a sentence of a K installation's builtin file that is no library sentence is classified by the next arm, read as a user's file's sentence (Parse.classifyKBuiltin's own: none for every sentence)"
-breaks = "RefusalReason.builtinText: a sentence of a builtin file is the library's, read from the library's text at its place; one the library's text does not hold there is no library sentence, and read as a user's it is a sentence of the definition no user wrote"
-row = 'E1 Require:kw:requires'
-fixture = "e1-require-k-builtin-path"
+[mutant."mr-ref-library-content"]
+summary = "a sentence is taken for the library's when its key (a declaration's name, an axiom's unique id) is one of the library's sentences', the sentences not compared (kBuiltinModule? without the content's equality)"
+breaks = "Parse.kBuiltinModule?: a sentence is the library's only where it is, up to its place, a sentence of the library's text; one that shares a library sentence's name only declares or states something else of that name, which the library does not state (here sort SortBytes{} [] beside the library's hooked sort SortBytes)"
+row = "E1 Sentence:kw:syntax"
+fixture = "e1-registry-sort-name"
 expect = "killed"
 killed_by = "account: `1 refused builtinText [builtin]` gone, the sentence read as the user's (e1-require-k-builtin-path; 2026-11-20)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6500,7 +6500,7 @@
- then reads as a sentence of a user's file (a sort-parametric hooked symbol's declaration not read,
- as `#unparseKORE`'s); refused otherwise. -/
- def classifyKBuiltin (s : Kore.Sentence) : Option SentenceClass :=
--  let own := fun (_ : Unit) => if ownBuiltinNamed s then none else some (.refused .builtinText)
-+  let own := fun (_ : Unit) => if true || ownBuiltinNamed s then none else some (.refused .builtinText)
-   if (kBuiltinModule? s).isSome then some .read
-   else match s with
-     | .axiom a => if isStreamRule a then some (.readAs .streamRule) else own ()
+@@ -6025,7 +6025,7 @@
+   | some k =>
+     if libraryPlacedKeys.contains k then
+       let b := bare s
+-      (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (·.1)
++      (libraryPlaced.find? fun (_, t) => libKey? t == some k).map (·.1)
+     else none
+ 
+ /-- A sentence of the library's, by its content (`kBuiltinModule?`). -/
 '''
 
 [mutant."mr-ref-builtin-incomplete"]
@@ -3347,15 +3349,15 @@ killed_by = "account: `1 refused sortAttribute [generated]` gone and `241 read [
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7061,7 +7061,7 @@
+@@ -7131,7 +7131,7 @@
        -- a place that cannot be written back (`placesReadable`) is refused at the declaration, which
        -- is then no sort of the definition
        else if !placesReadable s.attributes then .refused .location
 -      else if (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
 +      else if true || (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
-   | .hookedSort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSort s) else none) then c
-       -- a krust library sentence, or a library sort declared again (compared as a whole with the
-       -- library's text)
+   | .hookedSort s => if isLibrarySentence (.hookedSort s) then .read
+       else if ((attrStr? s.attributes "hook").bind collKind?).isSome || (scanCarrier (.hookedSort s)).isSome ||
+         (ownTokenHookedSort? (.hookedSort s)).isSome then
 '''
 
 [mutant."mr-ref-open-extent-forall-connective"]
@@ -3494,10 +3496,10 @@ killed_by = "account: `1 refused existentialAxiom [user]` becomes `1 refused axi
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6884,7 +6884,7 @@
+@@ -7018,7 +7018,7 @@
    else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
    else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
-   else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
+   else if isParametricFunctional a then .inert .parametricFunctional
 -  else if (existentialAxiom? a).isSome then .refused .existentialAxiom
 +  else if false && (existentialAxiom? a).isSome then .refused .existentialAxiom
    else if isParametricSubsort a then .refused .parametricSort
@@ -3641,13 +3643,13 @@ killed_by = "account: `1 refused sortAboveK [generated]` gone and `162 read [gen
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6825,7 +6825,7 @@
+@@ -6958,7 +6958,7 @@
      match attrFault? c r a.attributes with
      | some (r', _) => SentenceClass.refused r'
      | none => k
 -  if (sortAboveKOf? a).isSome then .refused .sortAboveK
 +  if false && (sortAboveKOf? a).isSome then .refused .sortAboveK
-   else if isBuiltinSource a.attributes then .read
+   -- a sentence of the library's, by its content (`kBuiltinModule?`)
+   else if isLibrarySentence s then .read
    -- the predicate's `functional` axiom is `scanEvent`'s whole attribute list; its equation is
-   -- checked as an equation is
 '''

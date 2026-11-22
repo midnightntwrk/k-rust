@@ -39,7 +39,8 @@ structure ClausePres where
   exclNames : List String
   /-- the equation's `label{}("…")` attribute -/
   label : Option String := none
-  /-- the equation's source file, when not the main module's (`requires "expr.k"`) -/
+  /-- the equation's source file, when not the main module's (`requires "expr.k"`): `none` for the
+  main module's `Source`, `some ""` for an equation written without a `Source` -/
   src : Option String := none
   /-- the priority is written `priority{}("n")` (otherwise 50 is no attribute, 200 is `owise`) -/
   prioAttr : Bool := false
@@ -49,6 +50,9 @@ structure ClausePres where
   overload : Option String := none
   deriving Repr, Inhabited
 
+/-- A function's presentation. `loc` is `⟨0, 0, 0, 0⟩` where its declaration has no `Location`;
+`src` is `none` for the main module's `Source`, `some ""` for a declaration without a `Source`, and
+`some f` for another file f. A missing place is written back as no attribute. -/
 structure FnPres where
   kywd : Option String
   loc : Loc
@@ -61,9 +65,11 @@ structure FnPres where
 
 structure CtorPres where
   kywd : Option String
-  /-- `none` for a generated constructor (a freezer), written without location and source -/
+  /-- `none` for a constructor declared without any place (a freezer, K's generated ones), written
+  without location and source; `⟨0, 0, 0, 0⟩` for one declared with a `Source` and no `Location` -/
   loc : Option Loc
-  /-- the declaring file, when not the main module's -/
+  /-- the declaring file, when not the main module's: `some ""` for a declaration without a
+  `Source` -/
   src : Option String := none
   deriving Repr, Inhabited
 
@@ -80,7 +86,8 @@ structure RulePres where
   from their production (`symbol'Kywd'{}("inc")`, `format{}("%1%2")`); `wf` allows only those
   with no meaning (`inertArgAttrs`) -/
   argAttrs : List (String × String) := []
-  /-- the rule's source file, when not the main module's -/
+  /-- the rule's source file, when not the main module's: `some ""` for a rule without a `Source`
+  (its `info.loc` is then `⟨0, 0, 0, 0⟩` where it has no `Location` either) -/
   src : Option String := none
   deriving Repr, Inhabited
 
@@ -97,8 +104,10 @@ hook{}("…"), Location, Source, symbol'Kywd'{}("…")]`, with no axiom about it
 structure ParamPres where
   hook : String
   kywd : Option String
-  /-- its location, which K does not give the symbols it generates for a collection sort -/
+  /-- its location, which K does not give the symbols it generates for a collection sort: `none`
+  for a declaration without any place, `⟨0, 0, 0, 0⟩` for one with a `Source` and no `Location` -/
   loc : Option Loc
+  /-- its file, when not the main module's: `some ""` for a declaration without a `Source` -/
   src : Option String := none
   /-- declared `total` (or `functional`, K's earlier name of it); the statements of a definition
   with parameters are about the interpretations total on these (`Definition.totalParams`) -/
@@ -273,9 +282,15 @@ inductive ProdKind where
   | subsort
   deriving Repr, DecidableEq
 
+/-- What the text writes beside the semantics: names, ids, places, orders. No field is read by Γ.
+A place the text does not write is held as `⟨0, 0, 0, 0⟩` (a `Loc`, no text gives a line 0) and
+`""` (a `Source`), and written back as no attribute (`placeAttrs`), so the text is written back
+with exactly the places it has. -/
 structure Presentation where
+  /-- the user module's `Source`, `""` without one -/
   source : String
   moduleName : String
+  /-- the user module's `Location`, `⟨0, 0, 0, 0⟩` without one -/
   moduleLoc : Loc
   /-- the builtin modules the definition imports, by their place in `library` (Builtins.lean),
   in increasing order -/
@@ -291,9 +306,10 @@ structure Presentation where
   /-- the configuration: its top-level cells (`<k> $PGM </k>` and `<T>…</T>` are one cell each,
   `<k/> <env/>` two), inside the generated top cell with the counter (`Cell.top`) -/
   config : List Cell
+  /-- the `Location` of the configuration's first cell that has one, `⟨0, 0, 0, 0⟩` where none has -/
   configLoc : Loc
   /-- the `Source` of the cells' symbols: the user's file, or the builtin module that declares the
-  default configuration `<k> $PGM:K </k>` when the definition declares none -/
+  default configuration `<k> $PGM:K </k>` when the definition declares none; `""` without one -/
   configSource : String
   /-- `isX`/`projectX` equation ids of each cell sort, by sort -/
   cellUids : List (Srt × SortUids)
@@ -315,7 +331,8 @@ structure Presentation where
   imported modules' (`libParams`) -/
   params : List ParamPres := []
   /-- the user's sorts declared with their location (`sort SortX{} [Location, Source]`, as K
-  writes a sort declared alone in a file): sort, location, source -/
+  writes a sort declared alone in a file): sort, location, source; `⟨0, 0, 0, 0⟩` and `""` where
+  the declaration has no `Location` or no `Source` (a token sort declared without a place) -/
   sortLocs : List (Srt × Loc × String) := []
   /-- the sorts, the library's or the definition's own, whose projection `project:X` is read as a
   function, from the text's equation (`emit` writes its declaration and equation as the function's,
