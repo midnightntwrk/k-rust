@@ -14,22 +14,30 @@
 //!
 //! An *unread cell* is such a position `p` whose content is of a `List` collection sort and which
 //! every rewrite rule of the definition leaves unread, as follows. Walking a rule's left-hand side
-//! along the path, every node is an application of the path's symbol, until the walk reaches
+//! along the path, every node is an application of the path's symbol or a conjunction, each of
+//! whose conjuncts is walked at the conjunction's position, until each branch of the walk reaches
 //! either
 //! - a variable `V` standing for the cell or for one of its ancestors (a frame), or
 //! - the cell's content, which is a variable `X`.
 //!
-//! Anything else on the way (a conjunction, an injection, another symbol, a list pattern at the
-//! content) disqualifies the cell. So does a left-hand side whose root is not a free constructor;
-//! one rooted at another free constructor than the path's top symbol never matches a state rooted
-//! at it, and is no concern. The variable reached (`V` or `X`) then
-//! - occurs exactly once in the left-hand side: a second occurrence tests an equality;
-//! - occurs nowhere in the rule's `requires`, `ensures`, an alternative's `ensures` or its
+//! A conjunction on the path is an alias, `P #as V` in K: k-rust's frontend writes one where a
+//! rule puts a subterm of its left-hand side back unchanged, a cell group the rule reads a cell of
+//! and writes none of, say (`kompile.terms.minimize`, `minimize_term_construction`), so the cell
+//! is reached twice, as a frame `V` at the group and inside `P`.
+//!
+//! Anything else on the way (an injection, another symbol, a list pattern at the content)
+//! disqualifies the cell. So does a left-hand side whose root is not a free constructor; one rooted
+//! at another free constructor than the path's top symbol never matches a state rooted at it, and
+//! is no concern, nor is a conjunction one of whose conjuncts is so rooted. The variables reached
+//! (each a `V` or an `X`) then
+//! - each occur exactly once in the left-hand side: a second occurrence tests an equality;
+//! - each occur nowhere in the rule's `requires`, `ensures`, an alternative's `ensures` or its
 //!   existentials;
-//! - occurs exactly once in each alternative of the right-hand side (which is a term or a
-//!   disjunction of terms), at the same position: `V` itself where `V` stood, and at the content
-//!   either `X` or a list whose middle is `X`, `heads ++ X ++ tails`, the heads and tails free of
-//!   `X` (`[..log, e]` in KRS, `_List_(X, ListItem(e))` in KORE).
+//! - are such that in each alternative of the right-hand side (which is a term or a disjunction
+//!   of terms) exactly one of them occurs, exactly once, at its own position: `V` itself where `V`
+//!   stood, and at the content either `X` or a list whose middle is `X`, `heads ++ X ++ tails`,
+//!   the heads and tails free of `X` (`[..log, e]` in KRS, `_List_(X, ListItem(e))` in KORE); the
+//!   others occur nowhere in it.
 //!
 //! No equation may be tried at a node on the path either: a function, simplification or ceil
 //! equation whose left-hand side is rooted at a symbol of the path, or has no symbol at its root,
@@ -37,7 +45,7 @@
 //! the path.
 //!
 //! The candidates are the positions where some rule's left-hand side, walked from its root
-//! through free constructors, holds a cell of one argument of a `List` sort. A cell no left-hand
+//! through free constructors and conjunctions, holds a cell of one argument of a `List` sort. A cell no left-hand
 //! side names this way is rewritten by no rule (a rule that rewrites it holds it on its left-hand
 //! side), so it never changes along a path, and blanking it gains nothing.
 //!
@@ -51,17 +59,20 @@
 //! a defined state. The step of `s` is the set of the instances of rules that match `s`, whose
 //! conditions hold, together with their right-hand sides. Take a rule:
 //! - Its left-hand side matches `s` exactly when it matches `s[D]`: the path's symbols are free
-//!   constructors, so a match decomposes the spine of `s` and of `s[D]` alike and binds the
-//!   variable reached to `C` (or to the subtree holding `C`) and to `D` (or the subtree holding
-//!   `D`), and every other position of the left-hand side lies apart from `p` and is matched
-//!   against the same subterm of both. The variable occurs once, so no other part of the match
-//!   compares it with anything.
+//!   constructors, so a match decomposes the spine of `s` and of `s[D]` alike. A conjunction
+//!   matches a term where each of its conjuncts matches that term under the one substitution, and
+//!   its conjuncts share no variable reached (each occurs once in the left-hand side), so each
+//!   conjunct decomposes alike too. Each variable reached is bound to `C` (or to the subtree at its
+//!   position, which holds `C`) and to `D` (or the subtree holding `D`), and every other position
+//!   of the left-hand side lies apart from `p` and is matched against the same subterm of both.
+//!   Each variable reached occurs once, so no other part of the match compares it with anything.
 //! - Its conditions are the same predicates under both matches: they do not mention the
-//!   variable. So they hold of one exactly where they hold of the other, and the rules of a
+//!   variables reached. So they hold of one exactly where they hold of the other, and the rules of a
 //!   higher priority match and hold alike too.
-//! - Its successors agree outside `p`: the variable occurs in a right-hand side only at its own
-//!   position, so the successor of `s[D]` is the successor of `s` with `heads ++ D ++ tails` (or
-//!   `D`) in place of `heads ++ C ++ tails` (or `C`), and the `ensures` does not mention it. They
+//! - Its successors agree outside `p`: of the variables reached, a right-hand side holds one,
+//!   once and at its own position, and no other, so the successor of `s[D]` is the successor of `s`
+//!   with `heads ++ D ++ tails` (or `D`) in place of `heads ++ C ++ tails` (or `C`), and the
+//!   `ensures` mentions none of them. They
 //!   agree on definedness: list concatenation is total, and `C` and `D` are each the content of a
 //!   defined state, so the content at `p` is defined exactly where `heads` and `tails` are, which
 //!   do not depend on it. (A `Map` or `Set` concatenation is partial, so a repeated key or element
@@ -69,7 +80,7 @@
 //! - No equation of the definition is applied to a term holding `C`: a step's normalization tries
 //!   equations at the nodes of the successor, and the nodes holding `C` are the spine nodes, where
 //!   no equation is rooted, and `C` and its parts, whose values the equations do not change. A
-//!   function application holding `C` would need a rule that hands the variable to the function,
+//!   function application holding `C` would need a rule that hands a variable reached to the function,
 //!   which the rule check refuses, or a function application on the spine of a ground state, which
 //!   the spine's constructors exclude. So an equation that takes a cell as an argument (K's
 //!   `getGeneratedCounterCell`) or builds one (`initLogCell`) is no concern.
@@ -83,6 +94,16 @@
 //! The spec this implements accepts a function applied to `X` whose result goes only into `p`.
 //! The analysis does not: a partial function makes the successor's definedness depend on `C`.
 //!
+//! # Explanation
+//!
+//! The analysis records what it decided of every candidate of a `List` sort
+//! ([`BackendDefinition::unread_cell_candidates`]): that no step reads it, or the first sentence
+//! found to read it. Rules are tried before equations, each in the theory's order. A rule is named
+//! by its label (or `UNIQUE_ID`) and written position, with the clause of the rule check above it
+//! breaks ([`RuleClause`]); an equation by its theory, its key and its label (or `UNIQUE_ID`) and
+//! position ([`CellReader::Equation`]). So an author can see why a cell they expect a return to be
+//! recognized up to is kept, and which rule to change.
+//!
 //! # What else reads a cell
 //!
 //! The definition is not the only reader of a state: a probe reads cells at its points
@@ -93,9 +114,12 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use crate::{
+    condition::Condition,
     definition::BackendDefinition,
-    rule::{Predicate, RewriteRule, RuleRhs, TermIndex},
-    term::{HeadRole, Name, Symbol, Term, TermKind, Variable},
+    rule::{Predicate, RewriteRule, RuleOrigin, RuleRhs, TermIndex},
+    term::{
+        HeadRole, Name, Symbol, Term, TermKind, Variable, names::rule_variable_definition_name,
+    },
 };
 
 /// A cell no step of the definition reads ([module documentation](self)).
@@ -153,20 +177,30 @@ impl UnreadCell {
     }
 }
 
-/// The unread cells of a definition ([module documentation](self)), in path order.
+/// The unread cells of a definition ([module documentation](self)), in path order, and what the
+/// analysis decided of every candidate.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct UnreadCells(Vec<UnreadCell>);
+pub(crate) struct UnreadCells {
+    cells: Vec<UnreadCell>,
+    candidates: Vec<CandidateCell>,
+}
 
 impl UnreadCells {
     /// Every unread cell.
     pub(crate) fn cells(&self) -> &[UnreadCell] {
-        &self.0
+        &self.cells
+    }
+
+    /// Every candidate cell of a `List` sort, in path order, with what the analysis decided of
+    /// it ([module documentation](self), "Explanation").
+    pub(crate) fn candidates(&self) -> &[CandidateCell] {
+        &self.candidates
     }
 
     /// The unread cells none of `read` reads: a read path that is a prefix of a cell's path reads
     /// it (an ancestor holds it), and so does one its path is a prefix of (a part of it).
     pub(crate) fn unread_by(&self, read: &[Vec<String>]) -> Vec<UnreadCell> {
-        self.0
+        self.cells
             .iter()
             .filter(|cell| {
                 !read.iter().any(|read| {
@@ -181,10 +215,176 @@ impl UnreadCells {
     }
 }
 
+/// The unread cells of `definition` a run compares states up to: those neither the probe reads
+/// (`probe_reads`) nor, where the run asks a stop condition (`condition_reads` is `Some`), the
+/// condition reads; a condition that declares nothing it reads (`Some(None)`) may read anything,
+/// so nothing is blanked (`probe`, "Cells no step reads"). Every run's cycle watch blanks these
+/// (`Execution::seed`), and [`BackendDefinition::blanked_cell_paths`] reports them.
+pub(crate) fn blanked_cells(
+    definition: &BackendDefinition,
+    probe_reads: &[Vec<String>],
+    condition_reads: Option<Option<&[Vec<String>]>>,
+) -> Vec<UnreadCell> {
+    match condition_reads {
+        Some(None) => Vec::new(),
+        reads => {
+            let mut read = probe_reads.to_vec();
+            read.extend(reads.flatten().into_iter().flatten().cloned());
+            definition.unread_cells().unread_by(&read)
+        }
+    }
+}
+
+/// A candidate cell of a `List` sort ([module documentation](self), "Explanation"): its path of
+/// cell symbols from the configuration's top cell down, and the first reader the analysis found,
+/// `None` where it found none, so that the cell is unread.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CandidateCell {
+    pub path: Vec<String>,
+    pub reader: Option<CellReader>,
+}
+
+/// The first sentence of the definition found to read a candidate cell, and how.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CellReader {
+    /// A rewrite rule, by label (or `UNIQUE_ID`), at its written position where it has one,
+    /// with the clause of the rule check it breaks.
+    Rule {
+        rule: String,
+        position: Option<String>,
+        clause: RuleClause,
+    },
+    /// An equation that can be tried at a node of the cell's path, by its theory, its key, its
+    /// label (or `UNIQUE_ID`) and its written position.
+    Equation {
+        theory: EquationTheory,
+        key: EquationKey,
+        equation: String,
+        position: Option<String>,
+    },
+}
+
+/// The clause of the rule check ([module documentation](self), "Meaning") a rule breaks. The
+/// variable is the one the left-hand side holds at the cell's content, at the cell or at one of
+/// its ancestors.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RuleClause {
+    /// The left-hand side's root is no free constructor.
+    Root,
+    /// Walked along the cell's path, the left-hand side holds neither the path's symbol nor a
+    /// variable at this position (a cell symbol's name, or `content`): a pattern into the cell,
+    /// an injection or another symbol.
+    Pattern { at: String },
+    /// The variable occurs more than once in the left-hand side, which tests an equality.
+    Repeated { variable: String },
+    /// The variable is an existential of the rule.
+    Existential { variable: String },
+    /// The rule's `requires` mentions the variable.
+    Requires { variable: String },
+    /// The rule's `ensures`, or an alternative's, mentions one of these variables.
+    Ensures { variables: Vec<String> },
+    /// A right-hand side alternative does not hold exactly one of these variables, once, at its
+    /// own position (itself, or at the content a list whose middle it is), and none of the others.
+    RightSide { variables: Vec<String> },
+    /// The right-hand side is no term or disjunction of terms.
+    RightSideShape,
+}
+
+/// The theory of an equation that reads a candidate cell.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EquationTheory {
+    Function,
+    Simplification,
+    Ceil,
+    Predicate,
+}
+
+/// How an equation reads a candidate cell: it is keyed at a symbol of the path, or at a variable
+/// or a conjunction (no symbol at its root, so it may be tried at any node), or, for a predicate
+/// equation, its left-hand side names a symbol of the path.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EquationKey {
+    Symbol(String),
+    Variable,
+    And,
+    Names(String),
+}
+
+impl std::fmt::Display for CellReader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let at = |position: &Option<String>| {
+            position
+                .as_ref()
+                .map_or_else(String::new, |position| format!(" ({position})"))
+        };
+        match self {
+            Self::Rule {
+                rule,
+                position,
+                clause,
+            } => write!(f, "rule `{rule}`{}: {clause}", at(position)),
+            Self::Equation {
+                theory,
+                key,
+                equation,
+                position,
+            } => {
+                let theory = match theory {
+                    EquationTheory::Function => "function",
+                    EquationTheory::Simplification => "simplification",
+                    EquationTheory::Ceil => "ceil",
+                    EquationTheory::Predicate => "predicate",
+                };
+                let key = match key {
+                    EquationKey::Symbol(symbol) => format!("is keyed at `{symbol}` on the path"),
+                    EquationKey::Variable => {
+                        "is keyed at a variable, so it may be tried at any node".to_owned()
+                    }
+                    EquationKey::And => {
+                        "is keyed at a conjunction, so it may be tried at any node".to_owned()
+                    }
+                    EquationKey::Names(symbol) => format!("names `{symbol}` on the path"),
+                };
+                write!(f, "{theory} equation `{equation}`{} {key}", at(position))
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for RuleClause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Root => write!(f, "its left-hand side's root is no constructor"),
+            Self::Pattern { at } => write!(
+                f,
+                "its left-hand side holds neither a cell nor a variable at `{at}` (a pattern into it, an injection or another symbol)"
+            ),
+            Self::Repeated { variable } => {
+                write!(
+                    f,
+                    "`{variable}` occurs more than once in its left-hand side"
+                )
+            }
+            Self::Existential { variable } => write!(f, "`{variable}` is an existential"),
+            Self::Requires { variable } => write!(f, "its `requires` mentions `{variable}`"),
+            Self::Ensures { variables } => {
+                write!(f, "its `ensures` mentions `{}`", variables.join("` or `"))
+            }
+            Self::RightSide { variables } => write!(
+                f,
+                "its right-hand side does not put exactly one of `{}` back, once and in place (it moves, drops, copies or hands it to a function)",
+                variables.join("`, `")
+            ),
+            Self::RightSideShape => write!(f, "its right-hand side is no term"),
+        }
+    }
+}
+
 /// A candidate position: its symbols, and the argument each but the last holds the next one at.
 type Position = (Vec<Arc<Symbol>>, Vec<usize>);
 
-/// The unread cells of `definition` ([module documentation](self)).
+/// The unread cells of `definition` ([module documentation](self)), and the decision on every
+/// candidate.
 pub(crate) fn analyze(definition: &BackendDefinition) -> UnreadCells {
     let rules = definition
         .rewrite_theory()
@@ -203,30 +403,44 @@ pub(crate) fn analyze(definition: &BackendDefinition) -> UnreadCells {
             &mut candidates,
         );
     }
-    let cells = candidates
-        .into_values()
-        .filter_map(|(symbols, indices)| {
-            let content = symbols.last()?.argument_sorts.first()?;
-            let list = definition.list_collection(*content)?;
-            let cell = Candidate {
-                symbols: &symbols,
-                indices: &indices,
-            };
-            (equations_leave_unread(definition, &cell)
-                && rules.iter().all(|rule| rule_leaves_unread(rule, &cell)))
-            .then(|| UnreadCell {
+    let mut analysis = UnreadCells::default();
+    for (symbols, indices) in candidates.into_values() {
+        let Some(list) = symbols
+            .last()
+            .and_then(|symbol| symbol.argument_sorts.first())
+            .and_then(|content| definition.list_collection(*content))
+        else {
+            continue;
+        };
+        let cell = Candidate {
+            symbols: &symbols,
+            indices: &indices,
+        };
+        let reader = rules
+            .iter()
+            .find_map(|rule| rule_reader(rule, &cell))
+            .or_else(|| equation_reader(definition, &cell));
+        if reader.is_none() {
+            analysis.cells.push(UnreadCell {
                 symbols: symbols.clone().into_boxed_slice(),
                 indices: indices.clone().into_boxed_slice(),
                 blank: Term::list(list, Vec::new(), None),
-            })
-        })
-        .collect();
-    UnreadCells(cells)
+            });
+        }
+        analysis.candidates.push(CandidateCell {
+            path: symbols
+                .iter()
+                .map(|symbol| symbol.name.to_string())
+                .collect(),
+            reader,
+        });
+    }
+    analysis
 }
 
 /// Record in `out` every position of `term`, reached from its root through free constructors at
-/// unique argument positions, that holds a cell of one argument of a `List` sort. `symbols` and
-/// `indices` are the position of `term`.
+/// unique argument positions and through conjunctions, that holds a cell of one argument of a
+/// `List` sort. `symbols` and `indices` are the position of `term`.
 fn collect_candidates(
     definition: &BackendDefinition,
     term: &Term,
@@ -234,6 +448,11 @@ fn collect_candidates(
     indices: &mut Vec<usize>,
     out: &mut BTreeMap<Vec<Name>, Position>,
 ) {
+    if let TermKind::And(left, right) = term.kind() {
+        collect_candidates(definition, left, symbols, indices, out);
+        collect_candidates(definition, right, symbols, indices, out);
+        return;
+    }
     let TermKind::Application {
         symbol, arguments, ..
     } = term.kind()
@@ -254,7 +473,7 @@ fn collect_candidates(
             .or_insert_with(|| (symbols.clone(), indices.clone()));
     }
     for (index, argument) in arguments.iter().enumerate() {
-        if let TermKind::Application { symbol: child, .. } = argument.kind()
+        if let Some(child) = head_through_conjunctions(argument)
             && unique_position(symbol, child) == Some(index)
         {
             indices.push(index);
@@ -263,6 +482,17 @@ fn collect_candidates(
         }
     }
     symbols.pop();
+}
+
+/// The symbol of the first application `term` is, or is a conjunct of.
+fn head_through_conjunctions(term: &Term) -> Option<&Symbol> {
+    match term.kind() {
+        TermKind::Application { symbol, .. } => Some(symbol),
+        TermKind::And(left, right) => {
+            head_through_conjunctions(left).or_else(|| head_through_conjunctions(right))
+        }
+        _ => None,
+    }
 }
 
 /// The one argument of `parent`'s signature whose sort is `child`'s result sort, if exactly one.
@@ -287,6 +517,13 @@ impl Candidate<'_> {
     /// The number of positions on the path: one per symbol, and the content's, the last.
     fn content(&self) -> usize {
         self.symbols.len()
+    }
+
+    /// The name of position `depth`: its cell symbol's, or `content` for the content.
+    fn position_name(&self, depth: usize) -> String {
+        self.symbols
+            .get(depth)
+            .map_or_else(|| "content".to_owned(), |symbol| symbol.name.to_string())
     }
 
     fn on_path(&self, name: &Name) -> bool {
@@ -322,64 +559,156 @@ impl Candidate<'_> {
     }
 }
 
-/// What a rule's left-hand side holds on a candidate's path.
-enum Reach<'t> {
-    /// The variable at that position: a frame at the cell or an ancestor, or the content.
-    Variable(&'t Variable, usize),
+/// Where a rule's left-hand side, walked along a candidate's path, stops being classified.
+enum Unclassified {
     /// A root at another free constructor: the rule never matches a state rooted at the path's
     /// top symbol.
     Elsewhere,
-    /// Anything else, which the analysis does not classify.
-    Unknown,
+    /// A root that is no free constructor.
+    Root,
+    /// Anything else at that position, which the analysis does not classify.
+    At(usize),
 }
 
-fn reach<'t>(lhs: &'t Term, cell: &Candidate<'_>) -> Reach<'t> {
-    if let TermKind::Application { symbol, .. } = lhs.kind()
-        && symbol.name != cell.symbols[0].name
-    {
-        return if symbol.attributes.head_role() == HeadRole::FreeConstructor {
-            Reach::Elsewhere
-        } else {
-            Reach::Unknown
-        };
+/// The variables a rule's left-hand side holds on the candidate's path, each with its position:
+/// a frame at the cell or an ancestor, or the content. Each conjunct of a conjunction on the path
+/// is walked at the conjunction's position.
+fn reach<'t>(
+    node: &'t Term,
+    depth: usize,
+    cell: &Candidate<'_>,
+    out: &mut Vec<(&'t Variable, usize)>,
+) -> Result<(), Unclassified> {
+    match node.kind() {
+        TermKind::Variable(variable) => {
+            out.push((variable, depth));
+            Ok(())
+        }
+        TermKind::And(left, right) => {
+            let left = reach(left, depth, cell, out);
+            let right = reach(right, depth, cell, out);
+            // A conjunct that never matches a state rooted at the top symbol makes the whole
+            // conjunction never match one.
+            match (left, right) {
+                (Err(Unclassified::Elsewhere), _) | (_, Err(Unclassified::Elsewhere)) => {
+                    Err(Unclassified::Elsewhere)
+                }
+                (Err(stop), _) | (_, Err(stop)) => Err(stop),
+                (Ok(()), Ok(())) => Ok(()),
+            }
+        }
+        TermKind::Application {
+            symbol, arguments, ..
+        } if depth < cell.content() && symbol.name == cell.symbols[depth].name => {
+            let index = if depth + 1 == cell.content() {
+                if arguments.len() != 1 {
+                    return Err(Unclassified::At(depth));
+                }
+                0
+            } else {
+                cell.indices[depth]
+            };
+            let child = arguments.get(index).ok_or(Unclassified::At(depth))?;
+            reach(child, depth + 1, cell, out)
+        }
+        TermKind::Application { symbol, .. }
+            if depth == 0 && symbol.attributes.head_role() == HeadRole::FreeConstructor =>
+        {
+            Err(Unclassified::Elsewhere)
+        }
+        _ if depth == 0 => Err(Unclassified::Root),
+        _ => Err(Unclassified::At(depth)),
     }
-    for depth in 1..=cell.content() {
-        match cell.at(lhs, depth).map(Term::kind) {
-            Some(TermKind::Variable(variable)) => return Reach::Variable(variable, depth),
-            Some(TermKind::Application { symbol, .. })
-                if depth < cell.content() && symbol.name == cell.symbols[depth].name => {}
-            _ => return Reach::Unknown,
+}
+
+/// Where `rule` reads the candidate's content, how ([module documentation](self)); `None` where
+/// it leaves it unread.
+fn rule_reader(rule: &RewriteRule, cell: &Candidate<'_>) -> Option<CellReader> {
+    rule_clause(rule, cell).map(|clause| CellReader::Rule {
+        rule: rule
+            .attributes
+            .label
+            .clone()
+            .unwrap_or_else(|| rule.attributes.unique_id.clone()),
+        position: written_position(&rule.attributes.origins),
+        clause,
+    })
+}
+
+/// The first clause of the rule check `rule` breaks for the candidate, if any.
+fn rule_clause(rule: &RewriteRule, cell: &Candidate<'_>) -> Option<RuleClause> {
+    let mut reached = Vec::new();
+    match reach(&rule.lhs, 0, cell, &mut reached) {
+        Ok(()) => {}
+        Err(Unclassified::Elsewhere) => return None,
+        Err(Unclassified::Root) => return Some(RuleClause::Root),
+        Err(Unclassified::At(depth)) => {
+            return Some(RuleClause::Pattern {
+                at: cell.position_name(depth),
+            });
         }
     }
-    Reach::Unknown
-}
-
-/// Whether `rule` leaves the candidate's content unread ([module documentation](self)).
-fn rule_leaves_unread(rule: &RewriteRule, cell: &Candidate<'_>) -> bool {
-    let (variable, depth) = match reach(&rule.lhs, cell) {
-        Reach::Elsewhere => return true,
-        Reach::Unknown => return false,
-        Reach::Variable(variable, depth) => (variable, depth),
-    };
-    if occurrences(&rule.lhs, variable) != 1
-        || rule.existentials.contains(variable)
-        || mentions(rule.requires.iter(), variable)
-        || mentions(rule.ensures.iter(), variable)
-    {
-        return false;
+    for &(variable, _) in &reached {
+        let variable_name = || rule_variable_definition_name(&variable.name);
+        if occurrences(&rule.lhs, variable) != 1 {
+            return Some(RuleClause::Repeated {
+                variable: variable_name(),
+            });
+        }
+        if rule.existentials.contains(variable) {
+            return Some(RuleClause::Existential {
+                variable: variable_name(),
+            });
+        }
+        if mentions(rule.requires.iter(), variable) {
+            return Some(RuleClause::Requires {
+                variable: variable_name(),
+            });
+        }
+        if mentions(rule.ensures.iter(), variable) {
+            return Some(RuleClause::Ensures {
+                variables: vec![variable_name()],
+            });
+        }
     }
+    let named = || {
+        reached
+            .iter()
+            .map(|(variable, _)| rule_variable_definition_name(&variable.name))
+            .collect::<Vec<_>>()
+    };
+    // Exactly one of the variables reached occurs in the alternative, once, at its own position.
     let keeps = |term: &Term| {
-        occurrences(term, variable) == 1
-            && cell
-                .at(term, depth)
-                .is_some_and(|kept| holds_in_place(kept, variable, depth == cell.content()))
+        let mut occurring = reached
+            .iter()
+            .filter(|(variable, _)| occurrences(term, variable) > 0);
+        match (occurring.next(), occurring.next()) {
+            (Some(&(variable, depth)), None) => {
+                occurrences(term, variable) == 1
+                    && cell
+                        .at(term, depth)
+                        .is_some_and(|kept| holds_in_place(kept, variable, depth == cell.content()))
+            }
+            _ => false,
+        }
+    };
+    let ensures_mentions = |predicates: &Condition| {
+        reached
+            .iter()
+            .any(|(variable, _)| mentions(predicates.iter(), variable))
     };
     match &rule.rhs {
-        RuleRhs::Term(term) => keeps(term),
-        RuleRhs::Disjunction(alternatives) => alternatives.iter().all(|alternative| {
-            keeps(&alternative.term) && !mentions(alternative.ensures.iter(), variable)
+        RuleRhs::Term(term) => (!keeps(term)).then(|| RuleClause::RightSide { variables: named() }),
+        RuleRhs::Disjunction(alternatives) => alternatives.iter().find_map(|alternative| {
+            if !keeps(&alternative.term) {
+                Some(RuleClause::RightSide { variables: named() })
+            } else if ensures_mentions(&alternative.ensures) {
+                Some(RuleClause::Ensures { variables: named() })
+            } else {
+                None
+            }
         }),
-        RuleRhs::Top | RuleRhs::Bottom | RuleRhs::Predicates(_) => false,
+        RuleRhs::Top | RuleRhs::Bottom | RuleRhs::Predicates(_) => Some(RuleClause::RightSideShape),
     }
 }
 
@@ -396,39 +725,70 @@ fn holds_in_place(kept: &Term, variable: &Variable, content: bool) -> bool {
             ))
 }
 
-/// Whether no equation can be tried at a node of the candidate's path ([module
-/// documentation](self)).
-fn equations_leave_unread(definition: &BackendDefinition, cell: &Candidate<'_>) -> bool {
-    let rooted_on_path = [
-        definition.function_theory(),
-        definition.simplification_theory(),
-        definition.ceil_theory(),
-    ]
-    .into_iter()
-    .flat_map(|theory| theory.keys())
-    .any(|index| match index {
-        TermIndex::Symbol(name) => cell.on_path(name),
-        TermIndex::Variable | TermIndex::And => true,
-        TermIndex::Injection
-        | TermIndex::Map
-        | TermIndex::List
-        | TermIndex::Set
-        | TermIndex::DomainValue => false,
-    });
-    if rooted_on_path {
-        return false;
+/// The first equation that can be tried at a node of the candidate's path ([module
+/// documentation](self)), if any.
+fn equation_reader(definition: &BackendDefinition, cell: &Candidate<'_>) -> Option<CellReader> {
+    let theories = [
+        (EquationTheory::Function, definition.function_theory()),
+        (
+            EquationTheory::Simplification,
+            definition.simplification_theory(),
+        ),
+        (EquationTheory::Ceil, definition.ceil_theory()),
+    ];
+    for (theory, equations) in theories {
+        for (index, by_priority) in equations {
+            let key = match index {
+                TermIndex::Symbol(name) if cell.on_path(name) => {
+                    EquationKey::Symbol(name.to_string())
+                }
+                TermIndex::Variable => EquationKey::Variable,
+                TermIndex::And => EquationKey::And,
+                _ => continue,
+            };
+            if let Some(equation) = by_priority.values().flatten().next() {
+                return Some(CellReader::Equation {
+                    theory,
+                    key,
+                    equation: equation
+                        .attributes
+                        .label
+                        .clone()
+                        .unwrap_or_else(|| equation.attributes.unique_id.clone()),
+                    position: written_position(&equation.attributes.origins),
+                });
+            }
+        }
     }
-    !definition
+    definition
         .predicate_simplification_theory()
         .values()
         .flatten()
-        .any(|rule| {
-            let mut named = false;
+        .find_map(|rule| {
+            let mut named = None;
             rule.lhs.visit_terms(&mut |term| {
-                term.visit_symbols(&mut |symbol| named |= cell.on_path(&symbol.name));
+                term.visit_symbols(&mut |symbol| {
+                    if named.is_none() && cell.on_path(&symbol.name) {
+                        named = Some(symbol.name.to_string());
+                    }
+                });
             });
-            named
+            named.map(|name| CellReader::Equation {
+                theory: EquationTheory::Predicate,
+                key: EquationKey::Names(name),
+                equation: rule
+                    .attributes
+                    .label
+                    .clone()
+                    .unwrap_or_else(|| rule.attributes.unique_id.clone()),
+                position: written_position(&rule.attributes.origins),
+            })
         })
+}
+
+/// The written position of a sentence's first origin, where it carries one.
+fn written_position(origins: &[RuleOrigin]) -> Option<String> {
+    origins.first().and_then(RuleOrigin::written_position)
 }
 
 /// Whether some term of `predicates` has `variable` free, or binds it: a predicate that
@@ -469,6 +829,7 @@ mod tests {
 
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
+    use super::{CandidateCell, CellReader, EquationKey, EquationTheory, RuleClause};
     use crate::{
         definition::BackendDefinition,
         rewrite::{
@@ -645,6 +1006,196 @@ mod tests {
             assert!(filed, "{name}: the equation is filed in its theory");
             assert_eq!(paths(&definition), Vec::<Vec<String>>::new(), "{name}");
         }
+    }
+
+    /// A rule that never fires from mode 0 and counter 0 to 3 and holds `<cpu>` by an alias, as
+    /// k-rust's frontend writes a rule that reads `<pc>` and puts the whole `<cpu>` back unchanged
+    /// (`P #as C`): the log is reached twice, as the frame `C` at `<cpu>` and as `G` (or the content
+    /// `L`) inside `P`. `lhs_cpu` is `P`'s `<log>` argument, `requires` the condition and `rhs` the
+    /// right-hand side's `<cpu>`, `<mode>` and `<seen>`.
+    fn aliased(label: &str, log: &str, requires: Option<&str>, rhs: &str) -> String {
+        rewrite(
+            label,
+            &format!(
+                r#"top{{}}(\and{{SortCpu{{}}}}(cpu{{}}(pc{{}}(\dv{{SortInt{{}}}}("7")), {log}), C:SortCpu{{}}), M:SortMode{{}}, S:SortSeen{{}})"#
+            ),
+            requires,
+            &format!("top{{}}({rhs})"),
+        )
+    }
+
+    /// The alias rule of [`aliased`] that leaves the log unread: `<cpu>` put back as `C`, with the
+    /// log held as a frame at the cell inside `P`.
+    fn alias_keeping() -> String {
+        aliased(
+            "keeps",
+            "G:SortLog{}",
+            None,
+            r#"C:SortCpu{}, mode{}(\dv{SortInt{}}("0")), S:SortSeen{}"#,
+        )
+    }
+
+    /// Alias rules of [`aliased`] that each read the log.
+    fn alias_readers() -> Vec<(&'static str, String, RuleClause)> {
+        let variable = |name: &str| name.to_owned();
+        vec![
+            // The alias in a condition.
+            (
+                "requires",
+                aliased(
+                    "requires",
+                    "G:SortLog{}",
+                    Some(r#"ltInt{}(peek{}(C:SortCpu{}), \dv{SortInt{}}("100"))"#),
+                    r#"C:SortCpu{}, M:SortMode{}, S:SortSeen{}"#,
+                ),
+                RuleClause::Requires {
+                    variable: variable("C"),
+                },
+            ),
+            // The alias handed to a function besides being put back.
+            (
+                "function",
+                aliased(
+                    "function",
+                    "G:SortLog{}",
+                    None,
+                    r#"C:SortCpu{}, mode{}(peek{}(C:SortCpu{})), S:SortSeen{}"#,
+                ),
+                RuleClause::RightSide {
+                    variables: vec!["G".to_owned(), "C".to_owned()],
+                },
+            ),
+            // Both reached variables on the right: the alias in place, the content copied into
+            // `<seen>`.
+            (
+                "both",
+                aliased(
+                    "both",
+                    "log{}(L:SortList{})",
+                    None,
+                    r#"C:SortCpu{}, M:SortMode{}, seen{}(L:SortList{})"#,
+                ),
+                RuleClause::RightSide {
+                    variables: vec!["L".to_owned(), "C".to_owned()],
+                },
+            ),
+            // The same with the alias as the first conjunct, so the variable in place is reached
+            // first.
+            (
+                "both-alias-first",
+                rewrite(
+                    "both-alias-first",
+                    r#"top{}(\and{SortCpu{}}(C:SortCpu{}, cpu{}(pc{}(\dv{SortInt{}}("7")), log{}(L:SortList{}))), M:SortMode{}, S:SortSeen{})"#,
+                    None,
+                    r#"top{}(C:SortCpu{}, M:SortMode{}, seen{}(L:SortList{}))"#,
+                ),
+                RuleClause::RightSide {
+                    variables: vec!["C".to_owned(), "L".to_owned()],
+                },
+            ),
+            // A list pattern into the log under a conjunct.
+            (
+                "pattern",
+                aliased(
+                    "pattern",
+                    "log{}(listConcat{}(L:SortList{}, listItem{}(E:SortInt{})))",
+                    None,
+                    r#"C:SortCpu{}, M:SortMode{}, S:SortSeen{}"#,
+                ),
+                RuleClause::Pattern {
+                    at: "content".to_owned(),
+                },
+            ),
+        ]
+    }
+
+    /// A rule that holds `<cpu>` by an alias, puts it back unchanged and holds the log inside it
+    /// as a frame, leaves the log unread (Foldiboy round 4, R4-1: such a rule disqualified every
+    /// cell inside the group); one that puts the alias in a condition, hands it to a function,
+    /// copies the content elsewhere or matches a pattern into the log under a conjunct reads it,
+    /// and the explanation names the rule and the clause it breaks.
+    #[test]
+    fn a_rule_holding_the_cell_group_by_an_alias_leaves_the_log_unread_unless_it_reads_it() {
+        let keeping = alias_keeping();
+        assert_eq!(paths(&machine(&[&keeping])), log());
+        let (_, told_) = watch(
+            &machine(&[&keeping]),
+            Vec::new(),
+            ExecutionOptions::default(),
+            None,
+        );
+        assert_eq!(told_, Some(told(1, 5, "step")));
+        for (name, rule, clause) in alias_readers() {
+            let definition = machine(&[&rule]);
+            assert_eq!(paths(&definition), Vec::<Vec<String>>::new(), "{name}");
+            let candidates = definition.unread_cell_candidates();
+            let log = candidates
+                .iter()
+                .find(|candidate| candidate.path == LOG)
+                .expect("the log is a candidate");
+            assert!(
+                matches!(
+                    &log.reader,
+                    Some(CellReader::Rule { rule, clause: found, .. })
+                        if rule == name && *found == clause
+                ),
+                "{name}: {:?}",
+                log.reader
+            );
+            let (_, told_) = watch(&definition, Vec::new(), ExecutionOptions::default(), None);
+            assert_eq!(told_, None, "{name}");
+        }
+    }
+
+    /// The explanation lists every candidate of a `List` sort in path order, the log with no
+    /// reader where nothing reads it and with the first reader where something does: a rule by
+    /// its label and clause, an equation by its theory and key. `<seen>`, which no rule's
+    /// left-hand side names, is no candidate.
+    #[test]
+    fn the_explanation_names_the_first_reader_of_each_candidate() {
+        let candidates = machine(&[]).unread_cell_candidates();
+        assert_eq!(
+            candidates,
+            vec![CandidateCell {
+                path: log().remove(0),
+                reader: None,
+            }]
+        );
+        let condition = READERS
+            .iter()
+            .find(|(name, _)| *name == "condition")
+            .unwrap()
+            .1;
+        let reader = machine(&[condition]).unread_cell_candidates()[0]
+            .reader
+            .clone();
+        assert!(
+            matches!(
+                &reader,
+                Some(CellReader::Rule { rule, clause: RuleClause::Requires { variable }, .. })
+                    if rule == "condition" && variable == "L"
+            ),
+            "{reader:?}"
+        );
+        assert_eq!(
+            reader.unwrap().to_string(),
+            "rule `condition`: its `requires` mentions `L`"
+        );
+        let simplification = r#"axiom{R} \implies{R}(\top{R}(), \equals{SortLog{}, R}(log{}(listConcat{}(L:SortList{}, listItem{}(\dv{SortInt{}}("99")))), \and{SortLog{}}(log{}(L:SortList{}), \top{SortLog{}}()))) [simplification{}()]"#;
+        let reader = machine(&[simplification]).unread_cell_candidates()[0]
+            .reader
+            .clone();
+        assert!(
+            matches!(
+                &reader,
+                Some(CellReader::Equation {
+                    theory: EquationTheory::Simplification,
+                    key: EquationKey::Symbol(symbol),
+                    ..
+                }) if symbol == "log"
+            ),
+            "{reader:?}"
+        );
     }
 
     /// What a probe was told of a return: the earlier state's depth, the state's and the rule.

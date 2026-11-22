@@ -3435,6 +3435,32 @@ impl BackendDefinition {
             .collect()
     }
 
+    /// Every candidate cell of the unread-cell analysis (`rewrite::unread_cells`, "Explanation"):
+    /// each position some rewrite rule's left-hand side holds as a cell of a `List` sort, in path
+    /// order, with the first rule or equation found to read it, or none where no step reads it
+    /// (the cells [`Self::unread_cell_paths`] lists).
+    pub fn unread_cell_candidates(&self) -> Vec<crate::rewrite::CandidateCell> {
+        self.unread_cells().candidates().to_vec()
+    }
+
+    /// The paths of the unread cells a run with a probe compares states up to when it looks for a
+    /// return ([`crate::rewrite::Probe`], "Cycles"): those neither the probe's read cells
+    /// (`probe_reads`, [`crate::rewrite::Probe::read_cells`]) nor, in a run that asks a stop
+    /// condition at its stop rules, the condition's (`condition_reads`: `Some` of what
+    /// [`crate::rewrite::StopCondition::read_cells`] declares) designate, hold or lie inside; with
+    /// a condition that declares none, nothing. This is the rule every run applies, so a report
+    /// built from it states what the runs blank.
+    pub fn blanked_cell_paths(
+        &self,
+        probe_reads: &[Vec<String>],
+        condition_reads: Option<Option<&[Vec<String>]>>,
+    ) -> Vec<Vec<String>> {
+        crate::rewrite::unread_cells::blanked_cells(self, probe_reads, condition_reads)
+            .iter()
+            .map(|cell| cell.path().map(str::to_owned).collect())
+            .collect()
+    }
+
     /// The `List` collection of `sort`, where `sort` is a `List` collection sort.
     pub(crate) fn list_collection(&self, sort: Sort) -> Option<Arc<ListDefinition>> {
         let SortNode::Application { name, .. } = sort.node() else {

@@ -565,7 +565,7 @@ fn the_identity_is_an_object_of_its_components() {
     assert_eq!(identity["observation"], kink_campaign::OBSERVATION_VERSION);
     assert_eq!(
         kink_campaign::OBSERVATION_VERSION,
-        "kink-campaign/observation/v6"
+        "kink-campaign/observation/v7"
     );
     let mut withdrawing = identity.clone();
     withdrawing["observation"] = json!("kink-campaign/observation/v5");

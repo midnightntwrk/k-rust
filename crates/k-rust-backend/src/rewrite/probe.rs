@@ -238,7 +238,8 @@
 //!
 //! A state's step can rest on less than the whole state. A cell no step of the definition reads
 //! (`unread_cells`) is a `List` cell that every rewrite rule holds as a variable, at the cell's
-//! content or at the cell or an ancestor, and puts back in place, at most with items written
+//! content or at the cell or an ancestor (through both conjuncts of an alias of an ancestor,
+//! putting back one of the variables reached), and puts back in place, at most with items written
 //! before or after it (`[..log, e]`), never testing it, naming it in a condition or handing it to
 //! a function, and at no node above which an equation is rooted. Its content only accumulates
 //! what the rules write there, and the step of a state is a function of the state with that

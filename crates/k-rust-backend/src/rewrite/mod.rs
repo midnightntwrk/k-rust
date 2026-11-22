@@ -24,6 +24,7 @@ mod state_match;
 mod step;
 mod stop_condition;
 pub(crate) mod unread_cells;
+pub use unread_cells::{CandidateCell, CellReader, EquationKey, EquationTheory, RuleClause};
 mod work;
 
 use apply::{

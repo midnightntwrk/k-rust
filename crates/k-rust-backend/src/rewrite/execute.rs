@@ -630,14 +630,15 @@ impl<'a> Execution<'a> {
                 if room == 0 {
                     return None;
                 }
-                let blanked = match condition_reads {
+                let probe_reads = match condition_reads {
                     Some(None) => Vec::new(),
-                    reads => {
-                        let mut read = probe::isolated(|| probe.read_cells());
-                        read.extend(reads.flatten().into_iter().flatten());
-                        definition.unread_cells().unread_by(&read)
-                    }
+                    _ => probe::isolated(|| probe.read_cells()),
                 };
+                let blanked = super::unread_cells::blanked_cells(
+                    definition,
+                    &probe_reads,
+                    condition_reads.as_ref().map(Option::as_deref),
+                );
                 CycleWatch::new(room, blanked)
             });
         let follows_paths = probe

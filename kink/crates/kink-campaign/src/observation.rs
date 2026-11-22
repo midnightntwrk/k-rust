@@ -407,7 +407,11 @@ use k_rust::definition::configuration::CellMultiplicity;
 /// the definition reads that no channel, log or observer function reads, and a settled channel's
 /// further elements are no part of the probe's progress, so a loop that emits only on settled
 /// channels returns, its run then having no end, where v5 ran it to its bound.
-pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v6";
+/// v7 (Foldiboy round 4, R4-1): k-rust recognizes a cell no step reads through a rule that holds
+/// an ancestor of it by an alias (`P #as V`, which k-rust's frontend writes for a cell group a
+/// rule reads a cell of and puts back unchanged), so a loop appending to a log inside such a group
+/// returns, its run then having no end, where v6 ran it to its bound.
+pub const OBSERVATION_VERSION: &str = "kink-campaign/observation/v7";
 
 /// The domain of a prefix's chain ([`ChannelSets`]).
 const CHAIN_DOMAIN: &str = "kink-campaign/observation/chain/v1";
