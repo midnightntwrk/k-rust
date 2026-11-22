@@ -43,7 +43,7 @@ export const definition2: Lesson = {
   title: 'One definition, end to end',
   number: 2,
   // the commit its generated panes were read at
-  against: native.provenance.kcoreCommit,
+  against: native.provenance.kcoreCommit.slice(0, 9),
   scenes: [
     {
       id: 'texts',
@@ -68,6 +68,7 @@ export const definition2: Lesson = {
           hl: { k: [lineOf(k, 'Nat;')], o: span(sortNat, 'sort SortNat{}', 'Source(') },
           notes: [
             note('o', lineOf(sortNat, 'sort SortNat{}'), 'KORE names a sort with the prefix `Sort`', 'SortNat'),
+            note('o', lineOf(sortNat, 'Source('), 'the attribute `org.kframework.attributes.Source`: KORE writes `.` in a name as `\'Stop\'`', "org'Stop'kframework'Stop'attributes'Stop'Source"),
             note('o', lineOf(sortNat, 'Source('), 'where it was written: the package’s `src/lib.rs`', 'Source(lean-course-peano/src/lib.rs)'),
           ],
         },
@@ -105,8 +106,8 @@ export const definition2: Lesson = {
           say: 'KRS wrote only the `k` cell. KORE writes the whole configuration around it.',
           hl: { k: span(k, 'count_down: {', '};'), o: span(countDown, "Lbl'-LT-'generatedTop'-GT-'{}(", "Var'Unds'DotVar0") },
           notes: [
-            note('o', lineOf(countDown, "Lbl'-LT-'generatedTop'-GT-'{}("), 'the top cell, which holds every cell', "Lbl'-LT-'generatedTop'-GT-'"),
-            note('o', lineOf(countDown, 'kseq{}('), 'the `k` cell holds a sequence; here, of one item', 'kseq'),
+            note('o', lineOf(countDown, "Lbl'-LT-'generatedTop'-GT-'{}("), 'the top cell `<generatedTop>`, which holds every cell. KORE writes `<`, `>` and `_` in names as `\'-LT-\'`, `\'-GT-\'` and `\'Unds\'`', "Lbl'-LT-'generatedTop'-GT-'"),
+            note('o', lineOf(countDown, 'inj{SortState{}, SortKItem{}}('), 'the `k` cell holds a sequence (`kseq`) of one item; `inj` lets a `State` be that item', 'inj{SortState{}, SortKItem{}}'),
             note('o', lineOf(countDown, "Var'Unds'DotVar0"), 'a counter cell the compiler adds; the rule leaves it as it is', "Var'Unds'DotVar0"),
           ],
         },
@@ -150,12 +151,17 @@ export const definition2: Lesson = {
         },
         {
           text: { o: predS, l: fn0 },
-          say: 'An equation becomes a ==clause== of its function: the patterns its arguments must match, and its result.',
+          say: 'An equation becomes a ==clause== of its function: the patterns its arguments must match, and its result. This one has no conditions (`req` and `ens` are `none`).',
           hl: { o: span(predS, '\\in{SortNat{}, R}', 'VarN:SortNat{}, \\top'), l: span(fn0, 'pats :=', 'rhs :=') },
           notes: [
             note('l', lineOf(fn0, 'pats :='), 'the argument matches `s(N)`; `N` is variable 0', '(.app Peano.Sym.«natSyntaxS» [(.var 0)])'),
             note('l', lineOf(fn0, 'rhs :='), 'the result: `N`', '(.var 0)'),
           ],
+        },
+        {
+          say: 'This form is a statement Lean proves: `fn_pred_0` says that the first clause of `pred` in `c` is exactly this one. So the readable form is checked against `c`, not copied beside it.',
+          hl: { l: [lineOf(fn0, 'kernel_rfl')] },
+          notes: [note('l', lineOf(fn0, 'kernel_rfl'), 'Lean checks it by computing `c`', '= some')],
         },
         {
           text: { o: predOther, l: fn1 },
@@ -176,11 +182,6 @@ export const definition2: Lesson = {
             note('l', lineOf(rule0, 'rhs :='), 'right: `pred` of variable 1', 'Peano.Sym.«pred»'),
           ],
         },
-        {
-          say: 'Each of these is a statement Lean proves. `rule0` says that the first rule of `c` is exactly this entry, so the readable form is checked against `c`, not copied beside it.',
-          hl: { l: [lineOf(rule0, 'kernel_rfl rule0')] },
-          notes: [note('l', lineOf(rule0, 'kernel_rfl rule0'), 'Lean checks it by computing `c`', 'c.rules[0]? = some')],
-        },
       ],
     },
   ],
@@ -198,8 +199,8 @@ export const definition2: Lesson = {
       why: 'A clause applies only where no clause with a smaller priority number does, so the clause of priority 200 is the “otherwise”.',
     },
     {
-      q: 'What is `rule0` in the Lean package?',
-      options: ['a statement Lean proves: the first rule of c is this entry', 'a copy of the rule written by hand', 'the KRS rule, unchanged'],
+      q: 'What is `fn_pred_0` in the Lean package?',
+      options: ['a statement Lean proves: the first clause of pred in c is this one', 'a copy of the clause written by hand', 'the KRS equation, unchanged'],
       answer: 0,
       why: 'Each readable form is a statement about `c` that Lean checks by computing `c`.',
     },

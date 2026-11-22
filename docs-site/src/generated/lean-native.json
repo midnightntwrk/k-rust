@@ -1,6 +1,6 @@
 {
  "provenance": {
-  "kRustCommit": "584cc79b8d1e6a2abdb221c0a173b043f8c86f66",
+  "kRustCommit": "c7862d6849c62ed6da26e1fc13d0707077ac4ae3",
   "krsCommit": "bb4147c12af9438c767fe7a4b49ca788ff5209df",
   "kcoreCommit": "584cc79b8d1e6a2abdb221c0a173b043f8c86f66",
   "leanVersion": "leanprover--lean4---v4.34.0",
