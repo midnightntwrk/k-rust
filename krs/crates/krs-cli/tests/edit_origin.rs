@@ -1507,10 +1507,12 @@ k::rules! {
 /// before or after its own, or drops one of its clauses, is lifted as the source with that field
 /// added or removed, and the comparison with KRS's rendering decides. A dropped clause that bound
 /// a name another clause still reads leaves that name unbound, refused as in Rust; a cell named
-/// twice changes the cells the rule mentions. The rule's own clauses exchanged are the source
-/// with its fields in that order. A map pattern's rest is lifted wherever it stands in the
-/// juxtaposition, and KRS writes it after the items: a rest written first is refused by the
-/// comparison; a rest beside a frame that also stands for the map's other entries is refused.
+/// twice changes the cells the rule mentions. The cells are a bag, matched by name: the rule's
+/// own clauses exchanged change nothing, refused as a mutation equal to the specification, and
+/// an exchange beside an edit is the edit alone, its clauses in the rule's order. A map's items
+/// and rest are a bag too: a rest written before the items is the same pattern, judged as the
+/// edit beside it; a rest beside a frame that also stands for the map's other entries is
+/// refused.
 #[test]
 fn a_rule_outside_every_instance_may_gain_or_drop_a_cell() {
     let baseline = baseline("lift-footprint", "LIFT-FOOTPRINT", FOOTPRINT);
@@ -1560,16 +1562,44 @@ fn a_rule_outside_every_instance_may_gain_or_drop_a_cell() {
         ),
         "{remainders:#?}"
     );
-    // The rule's own clauses exchanged: the source with its fields in that order, which KRS
-    // emits as written.
+    // The rule's own clauses exchanged change nothing.
     let slots = "<slots> S:Int |-> 0 Rest:Map => Rest:Map [ S:Int <- 1 ] </slots>";
-    accepted(&baseline.check("rule [grab]", &[(log, slots), (slots, log)]));
+    let exchanged = baseline.check("rule [grab]", &[(log, slots), (slots, log)]);
+    assert!(
+        matches!(outcome(&exchanged), Ok(accepted) if accepted.unchanged),
+        "{exchanged:#?}"
+    );
+    assert!(exchanged.unchanged() && !exchanged.accepted());
+    // An exchange beside an edit is the edit alone: the lifted clauses keep the rule's order.
+    let edited = "<slots> S:Int |-> _:Int Rest:Map => Rest:Map [ S:Int <- 1 ] </slots>";
+    let cells = |edits: &[(&str, &str)]| {
+        let check = baseline.check("rule [grab]", edits);
+        let lifted = accepted(&check).pre_derivation.clone().unwrap();
+        let krs_ir_levels::RuleBodyRef::Configuration { body, .. } = lifted.relational_body()
+        else {
+            panic!("{lifted:#?}");
+        };
+        body.clauses()
+            .iter()
+            .map(|clause| clause.cell().clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        cells(&[(log, edited), (slots, log)]),
+        cells(&[(slots, edited)])
+    );
+    // A rest written before the items is the same pattern: alone it changes nothing, and beside
+    // an edit it is judged as the edit.
     let first = baseline.check(
         "rule [grab]",
         &[("S:Int |-> 0 Rest:Map", "Rest:Map S:Int |-> 0")],
     );
     assert!(
-        matches!(outcome(&first), Err(Refusal::DerivedMismatch { .. })),
+        matches!(outcome(&first), Ok(accepted) if accepted.unchanged),
         "{first:#?}"
     );
+    accepted(&baseline.check(
+        "rule [grab]",
+        &[("S:Int |-> 0 Rest:Map", "Rest:Map S:Int |-> _:Int")],
+    ));
 }

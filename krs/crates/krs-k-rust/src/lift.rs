@@ -18,13 +18,15 @@
 //!    parts no edit changes, the sentence's identity, label, nondet group and attributes kept;
 //! 4. derives and renders that sentence with KRS's own passes ([`Rederivation::rederive`]);
 //! 5. compares the rendering with the mutant's sentence, both parsed, up to a bijective renaming
-//!    of variables, with attributes other than the label compared as text.
+//!    of variables and the order of the operands of K's commutative juxtapositions (a rule's
+//!    cells, a map's items and rest, a set's elements), with attributes other than the label
+//!    compared as text.
 //!
 //! Equal: the mutant's sentence is what KRS emits for the lifted sentence, which a source that
 //! spells each lifted part in Rust lowers to, so the sentence is accepted. Different: the mutant
 //! keeps a derived node that does not follow the edit, or misses one, and the check refuses it,
 //! showing the text KRS derives. A mutation whose every changed sentence is the baseline's up to
-//! renaming changes nothing and is refused.
+//! renaming and that order changes nothing and is refused.
 //!
 //! A mutation that also changes grammar declarations ([`MutationVerdict::GrammarAndRules`]) is a
 //! grammar mutant whose edited rules kink reads under the mutant's grammar, and KRS renders a
@@ -73,8 +75,8 @@
 //! name ([`MutantChecker::lift_top_level`]): a clause of a cell it does not mention is one the
 //! mutant adds, lifted with no guide, its frame the one `...` stands for at the cell's sort, and
 //! a clause the mutant has no item for is dropped, its cell then among those the rule leaves
-//! out; the clauses take the mutant's order, which is the order the emitter writes them in, and
-//! the comparison decides. A cell named twice, one the configuration does not declare, and an
+//! out; the cells are a bag, so the lifted clauses keep the rule's order with those the mutant
+//! adds after them, and the comparison reads the cells in any order. A cell named twice, one the configuration does not declare, and an
 //! added cell that holds cells, lies in an instance or is a stream's are refused. An entry of a
 //! collection that steps one instance ([`stepped_instance_layout`]) is read as a rule about that
 //! instance is: the children of that instance's cell are the cells of a rule about it, and the
@@ -1589,8 +1591,9 @@ impl<'a> MutantChecker<'a> {
     /// clause of the cell it names, wherever it stands. A clause of the rule is lifted where an
     /// edit touches it ([`Self::lift_cell`]); a cell the rule does not mention is a clause the
     /// mutant adds, lifted on its own ([`Lift::added_clause`]); a clause the body has no item for
-    /// is dropped, its cell then among those the rule leaves out. The clauses are in the body's
-    /// order, which is the order the emitter writes them in. A cell named twice, one the
+    /// is dropped, its cell then among those the rule leaves out. The cells are a bag: the clauses
+    /// keep the rule's order, those the mutant adds after them, whatever order the mutant writes
+    /// them in. A cell named twice, one the
     /// configuration does not declare, and one an added clause cannot be about (a cell holding
     /// cells, one inside an instance, a stream cell) are refused. `None` where nothing changes.
     #[expect(
@@ -1674,6 +1677,24 @@ impl<'a> MutantChecker<'a> {
         if !changed && kept.iter().all(|kept| *kept) {
             return Ok(None);
         }
+        // Cells are a bag: the clauses stand in the rule's own order, the ones the mutant adds
+        // after them, whatever order the mutant writes them in, and the comparison reads the
+        // cells of the rendering and the mutant's in any order.
+        let mut placed = clauses
+            .into_iter()
+            .map(|clause| {
+                let own = body
+                    .clauses()
+                    .iter()
+                    .position(|baseline| baseline.cell() == clause.cell());
+                (own.unwrap_or(usize::MAX), clause)
+            })
+            .collect::<Vec<_>>();
+        placed.sort_by_key(|(own, _)| *own);
+        let clauses = placed
+            .into_iter()
+            .map(|(_, clause)| clause)
+            .collect::<Vec<_>>();
         let omitted = left_out(body, &kept, &clauses, &cells);
         FixedConfigurationRewrite::new(
             body.origin().clone(),
@@ -2515,7 +2536,8 @@ fn key_kept(clause: &FixedCellClause<SemanticId, SemanticTerm>) -> Option<bool> 
     })
 }
 
-/// Whether two parsed rules are equal up to a bijective renaming of their variables.
+/// Whether two parsed rules are equal up to a bijective renaming of their variables and the order
+/// of the operands of K's commutative juxtapositions ([`commutative`]).
 fn same_rule(left: &ParsedRule, right: &ParsedRule) -> bool {
     let mut renaming = Renaming::default();
     renaming.same(&left.body, &right.body)
@@ -2531,14 +2553,86 @@ fn same_rule(left: &ParsedRule, right: &ParsedRule) -> bool {
         }
 }
 
-#[derive(Default)]
+/// Whether `label` is one of K's associative and commutative juxtapositions, whose operands are a
+/// bag: the cells of a configuration rule's body (`#cells`, matched by cell name), a map's items
+/// and rest (`_Map_`), a set's elements (`_Set_`). Two juxtapositions of the same operands in
+/// another order or nesting are the same term.
+fn commutative(label: &str) -> bool {
+    label == "#cells"
+        || label == MapOperation::CONCATENATION.k_label
+        || label == SetOperation::Concat.spec().k_label
+}
+
+/// The operands of `term`'s juxtaposition `label`, its nesting flattened.
+fn juxtaposed<'t>(term: &'t Term, label: &str, operands: &mut Vec<&'t Term>) {
+    match term.unannotated() {
+        Term::Apply {
+            label: own,
+            arguments,
+        } if own.name == label => {
+            for argument in arguments {
+                juxtaposed(argument, label, operands);
+            }
+        }
+        _ => operands.push(term),
+    }
+}
+
+#[derive(Clone, Default)]
 struct Renaming {
     forward: BTreeMap<String, String>,
     backward: BTreeMap<String, String>,
 }
 
 impl Renaming {
+    /// Whether the operands `left` and `right` pair one to one, each pair the same term under
+    /// one renaming extending `self`, which it becomes.
+    fn same_bag(&mut self, left: &[&Term], right: &mut Vec<&Term>) -> bool {
+        let Some((first, rest)) = left.split_first() else {
+            return right.is_empty();
+        };
+        for index in 0..right.len() {
+            let mut attempt = self.clone();
+            if attempt.same(first, right[index]) {
+                let paired = right.remove(index);
+                if attempt.same_bag(rest, right) {
+                    *self = attempt;
+                    return true;
+                }
+                right.insert(index, paired);
+            }
+        }
+        false
+    }
+
+    /// Whether `left` and `right` are the same juxtaposition of K's commutative ones
+    /// ([`commutative`]) of operands that pair one to one; `None` where they are not two
+    /// juxtapositions of the same commutative label.
+    fn same_juxtaposition(&mut self, left: &Term, right: &Term) -> Option<bool> {
+        let (
+            Term::Apply {
+                label: left_label, ..
+            },
+            Term::Apply {
+                label: right_label, ..
+            },
+        ) = (left.unannotated(), right.unannotated())
+        else {
+            return None;
+        };
+        if left_label != right_label || !commutative(&left_label.name) {
+            return None;
+        }
+        let (mut lefts, mut rights) = (Vec::new(), Vec::new());
+        juxtaposed(left, &left_label.name, &mut lefts);
+        juxtaposed(right, &right_label.name, &mut rights);
+        Some(lefts.len() == rights.len() && self.same_bag(&lefts, &mut rights))
+    }
+
     fn same(&mut self, left: &Term, right: &Term) -> bool {
+        if let Some(same) = self.same_juxtaposition(left, right) {
+            return same;
+        }
         match (left.unannotated(), right.unannotated()) {
             (
                 Term::Variable {
