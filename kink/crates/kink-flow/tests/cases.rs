@@ -2624,6 +2624,55 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
         (&json!("killed"), &json!("bad"), &json!("mutant-accepts")),
         "{grammar:#}"
     );
+
+    // Stopping only after a second `add`, the grammar mutant's run alone of `1 plus 2` (one
+    // `add`) ends on its own, an end of no class: its acceptance is undecided, so `spelling` is
+    // `unknown` with the code `no-finished-end`, while the row keeps its grammar reason.
+    let flow = std::fs::read_to_string(dir.join("FLOW.toml")).unwrap();
+    write(
+        &dir.join("FLOW.toml"),
+        &flow.replace("count = 1", "count = 2"),
+    );
+    let list = kink_flow::mutation::MutationList::read(&mutations).unwrap();
+    let manifest = read(&dir).unwrap();
+    let (document, _) = on_stack(move || {
+        kink_flow::search::run(&manifest, &list, &kink_flow::search::RunOptions::default())
+    });
+    let grammar = document["mutations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "plus-literal")
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .clone();
+    assert_eq!(
+        projection(&grammar, "spelling"),
+        json!({"name": "spelling", "status": "unknown", "killer": null,
+               "reason": "no-finished-end", "direction": null}),
+        "{grammar:#}"
+    );
+    assert_eq!(grammar["status"], "unknown", "{grammar:#}");
+    assert!(
+        grammar["reason"]
+            .as_str()
+            .is_some_and(|reason| reason.starts_with("grammar-")),
+        "{grammar:#}"
+    );
+    let bad = grammar["grammar"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["program"] == "bad")
+        .unwrap_or_else(|| panic!("{grammar:#}"))
+        .clone();
+    assert_eq!(
+        (&bad["verdict"], &bad["reason"]),
+        (
+            &json!("unknown"),
+            &json!("grammar-mutant-acceptance-not-decided")
+        ),
+        "{grammar:#}"
+    );
 }
 
 /// PJ-36: at the K level a case document's `[inputs]` binds configuration variables to K texts,
