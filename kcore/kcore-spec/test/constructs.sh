@@ -43,7 +43,9 @@
 # node_sentence: of the fixture's kompiled definition, which kfix.py's cache must hold). Then
 # test/constructs/coverage.py check: the
 # committed test/constructs/K-coverage.md is what the generator writes from rows.toml and
-# ../core-manifest.toml (DONE-0 C11). Then kk/coverage.py check: kk/COVERAGE.toml's rows
+# ../core-manifest.toml (DONE-0 C11). Then test/contract.py check: the committed contracts of the two
+# rows' texts (../contracts/imp.md, ../contracts/kore-in-k.md; statement review SR-01) are what the
+# generator writes from the tie records, the pins and the files they name, by text. Then kk/coverage.py check: kk/COVERAGE.toml's rows
 # table is what kk/coverage.py gen writes (each supported or parameter row's verdict from
 # `kcore encodable`), KK.encodable of ref-kimp's text is true, and every entry has an evidence text
 # and a verdict. Then test/constructs/totalsgen.py check: the committed test/TotalsAgreeGen*.lean are
@@ -108,6 +110,8 @@ python3 -I test/constructs/rest.py check --fresh --list .lake/constructs/rest.tx
   --out .lake/constructs/c2-evidence.txt || rc=1
 python3 -I test/constructs/e4e5.py check || rc=1
 python3 -I test/constructs/coverage.py check || rc=1
+python3 -I test/contract.py --self-test || rc=1
+python3 -I test/contract.py check || rc=1
 python3 -I kk/coverage.py check || rc=1
 python3 -I test/constructs/totalsgen.py check || rc=1
 test/provenance.sh || rc=1
