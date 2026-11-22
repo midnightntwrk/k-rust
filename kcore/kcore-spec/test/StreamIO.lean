@@ -11,8 +11,10 @@
     library's, and the text's distinctness axioms between them are induced. Nothing is refused or
     unaccounted, and `coreOK` holds (decided by the compiled `coreOK`, not in the kernel).
   - with `#argv`'s declaration dropped: K-REFLECTION incomplete (`builtinIncomplete`); with `#fresh`'s
-    `impure` dropped: no sentence of K-REFLECTION, refused (`builtinText`); with the label of
-    `stdoutWrite` renamed: no stream rule, refused (`builtinText`).
+    `impure` dropped: no sentence of K-REFLECTION (by content; its place decides nothing), read as a
+    declaration of the definition's own, and K-REFLECTION, of which the text holds the other
+    sentences, incomplete (`missing [K-REFLECTION]`); with the label of `stdoutWrite` renamed: no
+    stream rule, read as a rule of the definition: read.
   - `f2-examples/iot-cfg.kompile.kore` (`iot-cfg.k`): a rule applying `#configuration`, a parameter
     symbol: read, nothing unaccounted (test/Configuration.lean: no step at `HookParams.none`).
   - `f2-examples/iot-in.kompile.kore` (`iot-in.k`): a rule reading `<in>`, for which kompile writes
@@ -66,8 +68,8 @@ def verdict (path : String) (edit : Kore.Definition → Kore.Definition := id) :
 /--
 info: [(read reflectionAsOwn, 8), (read streamRule, 8), (unread parametricUnused, 1)]; read; unaccounted []; uninduced 0; missing []; coreOK true
 [(read reflectionAsOwn, 7), (read streamRule, 8), (unread parametricUnused, 1)]; read; unaccounted []; uninduced 0; missing [K-REFLECTION]; coreOK true
-[(read reflectionAsOwn, 7), (read streamRule, 8), (unread parametricUnused, 1)]; builtinText
-[(read reflectionAsOwn, 8), (read streamRule, 7), (unread parametricUnused, 1)]; builtinText
+[(read reflectionAsOwn, 7), (read streamRule, 8), (unread parametricUnused, 1)]; read; unaccounted []; uninduced 0; missing [K-REFLECTION]; coreOK true
+[(read reflectionAsOwn, 8), (read streamRule, 7), (unread parametricUnused, 1)]; read; unaccounted []; uninduced 0; missing []; coreOK true
 [(read reflectionAsOwn, 8), (read streamRule, 8), (unread parametricUnused, 1)]; read; unaccounted []; uninduced 0; missing []; coreOK true
 [(read reflectionAsOwn, 8), (read streamRule, 8), (unread parametricUnused, 1)]; read; unaccounted []; uninduced 0; missing []; coreOK true
 -/

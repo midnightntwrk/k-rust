@@ -4,12 +4,13 @@
   - `f2-examples/intre.kompile.kore` (`intre.k`): the user module declares `syntax Int` again (as
     wasm's wasm-data/int-type.k does), and kompile writes `hooked-sort SortInt{} [hasDomainValues{}(),
     hook{}("INT.Int")]` without `Source` or `Location`. That is, up to the place, the declaration of
-    the library's `UNSIGNED-INT-SYNTAX`, so the reader imports that module (`placelessModule?`): Int
+    the library's `UNSIGNED-INT-SYNTAX`, so the reader imports that module (`kBuiltinModule?`): Int
     is a library sort, `Int < Num` is read, nothing is unaccounted, and in the kernel an Int injected
     into `Num` is a value of `Num`.
   - the same text with the declaration's `hasDomainValues` attribute dropped: no library sentence,
-    so the declaration is a hooked sort of the user's whose hook is no collection's, refused by name
-    (`userHookedSort`).
+    so the declaration is a sort of the definition hooked under its own name to the carrier
+    `INT.Int` (`scanCarrier`, by content), named like a library sort no imported module declares,
+    refused (`registrySortName`).
 -/
 import KcoreSpec
 
@@ -40,7 +41,7 @@ def verdict (path : String) (edit : Kore.Definition → Kore.Definition := id) :
 
 /--
 info: read; unaccounted []
-userHookedSort
+registrySortName
 -/
 #guard_msgs in
 #eval show IO Unit from do

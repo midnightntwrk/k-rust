@@ -1,0 +1,41 @@
+# The texts test/place-flip.sh reads besides KRS's, ref-kk's and ref-kimp's: `text PATH` (a path
+# from kcore-spec) or `fixture NAME` (a fixture of test/constructs/fixtures: its `kore` file, or its
+# kompiled text from test/constructs/kfix.py's cache). Chosen for the routes a place took before the
+# reader read sentences by content: a K installation's builtin file (library sentences, K-REFLECTION,
+# the stream modules' rules, sentences about names of their own), krust's library, a library sort
+# declared again without a place, the generated sentences (cells, freezers, lambdas, the exit code,
+# overloads, MInt's predicate), the registry's names, open generators, and the place attributes.
+text f2-examples/cellsstream.kompile.kore
+text f2-examples/e6-param-kreflection.kompile.kore
+text f2-examples/intre.kompile.kore
+text f2-examples/lazy.kore
+text f2-examples/projapp.kore
+text prelude/f1-none.kore
+fixture e1-require-k-builtin-path
+fixture e1-registry-sort-name
+fixture e2-registry-symbol-name
+fixture e2-hybrid-registry
+fixture e2-open-genless
+fixture e2-cells-exit
+fixture e2-cells-stream
+fixture c3-cells-star
+fixture e3-k-fun2
+fixture e3-mint
+fixture e3-eq-exists-unheld-ml
+fixture e5-ovl-hook
+fixture e5-ovl-param
+fixture e5-ovl-fun
+fixture e6-user-kvar-hook
+fixture e6-float-literals
+fixture e6-ite-k
+fixture hw-ispred-mint
+fixture hw-ovl-ctor-fn
+fixture hw-hooked-sort-attr
+fixture hw-scope-left-assoc
+fixture hw-scope-left-assoc-k-builtin
+fixture hw-scope-left-assoc-krust-builtin
+fixture rdr-proj-norule
+fixture e2-sort-label
+fixture e3-ml-lhs-empty-sort
+fixture e2-token
+fixture e2-clause-rhs-empty

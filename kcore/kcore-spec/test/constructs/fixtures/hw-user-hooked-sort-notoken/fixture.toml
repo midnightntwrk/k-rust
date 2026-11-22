@@ -1,0 +1,8 @@
+# Hand-written KORE: the kompiled text of fixture e6-user-kvar-hook (K 7.1.337, sha256
+# 31d171c2fb0a3a7a84540b034d36c03e92b5cc8d7171670b03320d7862aa144e), BUILTIN/ and FIXTURE/ restored as paths,
+# and one attribute removed: token{}() from the user's hooked sort Name (hook KVAR.KVar, a hook no
+# library sort has). Without token the declaration is no token sort (Parse.ownTokenHookedSort?), no
+# collection sort and no sort hooked to a library carrier: a sort the hook says is interpreted, by a
+# domain no text the reader holds gives. Expected: refused userHookedSort at the declaration, and
+# the constructor over Name unknownSort.
+kore = "test/constructs/fixtures/hw-user-hooked-sort-notoken/hw-user-hooked-sort-notoken.kore"

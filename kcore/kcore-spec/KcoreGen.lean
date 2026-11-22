@@ -2845,7 +2845,8 @@ def account (koreFile : String) : IO UInt32 := do
     let cl := Parse.classify N s
     match s with
     | .axiom a =>
-      if (Parse.rawEqn? a).any (Parse.regLemmaEqn S ·) then
+      -- a sentence of the library's (`Parse.kBuiltinModule?`) is the library's, whatever it states
+      if !Parse.isLibrarySentence s && (Parse.rawEqn? a).any (Parse.regLemmaEqn S ·) then
         if dRead.any (fun (d : Definition) => appliesNoImplParam d.sem a.pattern) then paramLemmaClass else userLemmaValuesClass
       else if dRead.any (fun (d : Definition) => isParamLemma d.sem cl s || isLibParamLemma d.sem cl s) then paramLemmaClass else cl.name
     | _ => if dRead.any (fun (d : Definition) => isParamLemma d.sem cl s || isLibParamLemma d.sem cl s) then paramLemmaClass else cl.name
@@ -4815,14 +4816,14 @@ def encodableParts (c : Semantics) : List (String × Bool) :=
    ("colPatsOK", KK.colPatsOK c), ("asOK", KK.asOK c), ("ensOK", KK.ensOK c),
    ("shapesOK", KK.shapesOK c), ("collFormOK", KK.collFormOK c)]
 
-/-- The library modules a KORE text holds a sentence of (the reader's `moduleAt` of each builtin
-sentence's source and line, and the scan's own builtin modules), by name, in the library's order. -/
+/-- The library modules a KORE text holds a sentence of (the scan's library modules, recognised by
+their sentences' content), by name, in the library's order. -/
 def encodableModules (k : Kore.Definition) : List String :=
   match k.modules.getLast? with
   | none => []
   | some m =>
     let S := Parse.scan m.sentences
-    let mods := S.builtin.filterMap (fun (s, l) => moduleAt s l) ++ S.kbuiltin
+    let mods := S.kbuiltin
     ((List.range library.length).filter mods.contains).filterMap fun i => library[i]?.map (·.name)
 
 /-- A sentence's declared name, `hook` attribute and whether it declares sort parameters, where it

@@ -307,8 +307,9 @@ The evidence forms (DONE-0 C2's table), by status and list, and the items each n
       declarations `declarations`, the two declarations that read the pair's modifiers
   pending-fixture, not-handled
       none: such an entry always fails (DONE-0 C2: not a status at T_DONE)
-An entry with no `status` is not checked against a form: the one entry of NO_STATUS below, pinned by
-its row and case (the E4 `<modules>` case of a definition of no module, RefusalReason.noModule).
+An entry with no `status` is not checked against a form: the entries of NO_STATUS below, pinned by
+their row and case (the E4 `<modules>` case of a definition of no module, RefusalReason.noModule; the
+E7 case of the getter's equation read past the generated getter's check, RefusalReason.counterShape).
 `check` fails on any other entry without a status and on a pin whose entry is gone or has one.
 """
 import collections, os, re, shutil, sys, tempfile, tomllib
@@ -343,6 +344,11 @@ NO_STATUS = [
      "RefusalReason.noModule: no KORE text is a definition of no module (<modules> is sep-by-1), so no"
      " account prints the reason and none of the five statuses is true of a text (ruling"
      " ROWS.refused-nomodule-comm, the entry's note; closed.py UNREACHED)"),
+    ("E7", "20:resolveFreshConstants", "the getter's equation of another form read past the generated getter's check (Parse.counterVarsOf)",
+     "RefusalReason.counterShape: a declaration of getGeneratedCounterCell is the generated getter's"
+     " (Parse.genDeclShape) whatever its place, and getterEqnOK, which asks all counterVarsOf asks, checks"
+     " its equation first, so no text reaches counterVarsOf with one of another form and no status is"
+     " true of a text (the entry's note; closed.py UNREACHED)"),
 ]
 
 
