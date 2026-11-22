@@ -72,9 +72,11 @@ Refused nested entries by class:
 
 Supported entries (rows and nested): 1020; 26 of them have an owed fact and are counted by their best fixture: **15 proved** (the owed fact proved on a fixture the entry names: these count as supported under the headline statements), 0 open and 11 false (counted apart: the headline statements' hypothesis is not shown on their fixtures). The other 994 have no owed fact.
 
-Of the supported entries, 6 are tied only under a premise or a hypothesis no sentence of the text states (1 under a domain premise, `tie_premise`; 5 under a named hypothesis, `tie_hypothesis`; listed below): their tie does not hold for every H, so DONE-0 C2 (amended 2026-11-21) puts them outside the entries supported under the headline statements. Supported entries neither in the groups open or false nor so tied: **1003** of 1020.
+Of the supported entries, 6 are tied only under a premise or a hypothesis no sentence of the text states (1 under a domain premise, `tie_premise`; 5 under a named hypothesis, `tie_hypothesis`; listed below): their tie does not hold for every H, so DONE-0 C2 (amended 2026-11-21) puts them outside the entries supported under the headline statements. Supported entries neither in the groups open or false nor so tied: 1003 of 1020.
 
 E6 library rows by their `e6_tie` (test/constructs/e6map.py; rows-header.toml): 480, of which 406 tied, 12 of no direction (the tie's no-direction class, owed-sentence rule item 7: never tied, counted apart), 46 of a text without a model (counted apart), 16 refuted and 0 uncovered.
+
+The headline count. Of those 1003 entries, 84 name sentences of which the theory states nothing: 27 supported entries with sentences of the class no direction (field `no_direction`, rows-header.toml: a sentence that applies a symbol the theory does not have, tied by no statement and shown only to hold at values in a model; the field is required wherever a sentence the entry names is of the class, also beside sentences of other classes, so the group holds every entry whose construct only such sentences carry and may hold others), 12 supported E6 library rows whose `e6_tie` is of no direction, and 45 supported E6 library rows of a text without a model, where an entailment is vacuous. Each is counted once, in the first group that holds it, and none is in the groups open, false or tied under a premise above. Supported entries outside every group: **919** of 1020. This is the headline count: it is computed here from `rows.toml` and is a lower bound of the supported entries whose construct a sentence with a direction, or a declaration, carries; the entries of the first two groups are listed below (Supported entries of no direction).
 
 ## Entries of class R-c (8)
 
@@ -178,6 +180,52 @@ A `tie_premise` table ties the entry's sentences under a premise no sentence of 
 | E6 | `token:SortFloat` | cases[2] | FloatLitDenotes | 183, 184, 186, 187, 188 | e6-float-literals |
 | E6 | `token:SortFloat` | cases[3] | FloatLitDenotes | 190, 191, 192, 193 | e6-float-literals |
 | E6 | `token:SortFloat` | cases[6] | FloatLitDenotes | 151 | e3-eq-exists-ml-in-or-float |
+
+## Supported entries of no direction (39)
+
+The supported entries the headline count leaves out for the class no direction: those with a `no_direction` field, with the indices it lists (sentences of the entry's fixture; the first 12 where there are more), and the supported E6 library rows whose `e6_tie` is of no direction. The theory has no premise from such a sentence and no statement of the tie relates it to the theory; what a package holds of it rests on the reader. The E6 rows of a text without a model are in the section on texts without a model.
+
+| list | row | entry | group | sentences | fixture |
+|---|---|---|---|---|---|
+| E1 | `Sentence:kw:configuration` | row | `no_direction` | 251 | e1-sentences |
+| E1 | `Sentence:kw:configuration` | cases[0] | `no_direction` | 98, 99 | rdr-nopgm |
+| E1 | `Sentence:kw:configuration` | cases[1] | `no_direction` | 539, 540, 558, 834, 1035, 1036, 1037, 1038, 1039, 1040, 1041, 1042, … (273) | rdr-config-deep |
+| E2 | `ALIAS(alias)@symbol` | row | `no_direction` | 55 | e2-macro-plain |
+| E2 | `ALIAS_REC(alias-rec)@symbol` | row | `no_direction` | 56 | e2-macro-plain |
+| E2 | `INITIAL(initial)@frontend` | row | `no_direction` | 249, 250 | e2-initial |
+| E2 | `INITIAL(initial)@frontend` | cases[0] | `no_direction` | 360 | e2-initial-coll |
+| E2 | `MACRO(macro)@symbol` | row | `no_direction` | 78 | e2-macro-plain |
+| E2 | `MACRO_REC(macro-rec)@symbol` | row | `no_direction` | 79 | e2-macro-plain |
+| E2 | `MULTIPLICITY(multiplicity)=*@frontend` | cases[0] | `no_direction` | 233, 234 | rdr-cell-star-sibling |
+| E2 | `MULTIPLICITY(multiplicity)=?@frontend` | row | `no_direction` | 404 | e2-cells |
+| E2 | `STREAM(stream)=stdin@frontend` | row | `no_direction` | 2893 | e2-cells-stream |
+| E2 | `STREAM(stream)=stdout@frontend` | row | `no_direction` | 2895 | e2-cells-stream |
+| E3 | `BASIC-K:KItem::=KConfigVar` | row | `no_direction` | 229 | e3-vars |
+| E3 | `KSEQ-SYMBOLIC:KConfigVar::=r"(\\$)([A-Z][A-Za-z0-9'_]*)"` | row | `no_direction` | 229 | e3-vars |
+| E3 | `KSEQ-SYMBOLIC:KBott::=KConfigVar` | row | `no_direction` | 229 | e3-vars |
+| E5 | `translateSymbol:symbol#1` | cases[2] | `no_direction` | 78, 79, 55, 56 | e2-macro-plain |
+| E5 | `convertRule:axiom#1` | cases[9] | `no_direction` | 229 | e3-vars |
+| E5 | `functionalPattern:axiom#1` | cases[1] | `no_direction` | 31, 183 | e1-starinit |
+| E7 | `02:resolveIO` | row | `no_direction` | 2893, 2895 | e2-cells-stream |
+| E7 | `15:resolveFreshConfigConstants` | row | `no_direction` | 213 | e7-freshconfig |
+| E7 | `17:generateSortProjections1` | row | `no_direction` | 135 | e1-module |
+| E7 | `22:generateSortProjections2` | row | `no_direction` | 133 | e1-module |
+| E7 | `28:resolveConfigVar` | row | `no_direction` | 229 | e3-vars |
+| E7 | `parse:DefinitionParsing:adding default configuration` | row | `no_direction` | 93 | base |
+| E7 | `parse:DefinitionParsing:adding MAP to modules with configs` | row | `no_direction` | 93 | base |
+| E7 | `parse:DefinitionParsing:replace configs` | row | `no_direction` | 262 | e3-cells |
+| E6 | `module:ID-COMMON` | row | `e6_tie` |  |  |
+| E6 | `symbol:K-IO:Lbl'Hash'open'LParUndsRParUnds'K-IO'Unds'IOInt'Unds'String` | row | `e6_tie` |  | e6-configuration |
+| E6 | `symbol:K-IO:Lbl'Hash'stderr'Unds'K-IO'Unds'Int` | row | `e6_tie` |  | e6-configuration |
+| E6 | `symbol:K-IO:Lbl'Hash'stdin'Unds'K-IO'Unds'Int` | row | `e6_tie` |  | e6-configuration |
+| E6 | `symbol:K-IO:Lbl'Hash'stdout'Unds'K-IO'Unds'Int` | row | `e6_tie` |  | e6-configuration |
+| E6 | `symbol:ID-COMMON:LblfreshId'LParUndsRParUnds'ID-COMMON'Unds'Id'Unds'Int` | row | `e6_tie` |  | e6-mod-id |
+| E6 | `axiom:K-IO:2526:8` | row | `e6_tie` |  | e6-configuration |
+| E6 | `axiom:K-IO:2623:8` | row | `e6_tie` |  | e6-configuration |
+| E6 | `axiom:K-IO:2621:8` | row | `e6_tie` |  | e6-configuration |
+| E6 | `axiom:K-IO:2622:8` | row | `e6_tie` |  | e6-configuration |
+| E6 | `axiom:ID-COMMON:2299:8` | row | `e6_tie` |  | e6-mod-id |
+| E6 | `axiom:FLOAT:1671:8` | row | `e6_tie` |  | e6-param-float |
 
 ## What the cone teaches
 
