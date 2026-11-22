@@ -1499,8 +1499,9 @@ impl<'a> KrsChecks<'a> {
                 NO_CHANGE,
                 NEXT_NO_CHANGE,
                 first,
-                "every edited sentence is the specification's up to a renaming of variables and \
-                 brackets, so the mutant is the specification"
+                "every edited sentence is the specification's up to a renaming of variables, \
+                 brackets, and the order of cells and of map and set items, so the mutant is the \
+                 specification"
                     .into(),
             );
             return;
