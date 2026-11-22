@@ -486,6 +486,37 @@ def initTotal (c : Semantics) (p : Presentation) (x : Cell) : Bool :=
     | .leaf n _ _ => ((p.cellValues.lookup n).map (Term.total c)).getD false
     | _ => true
 
+/-- The initializer of `x` where it is a function of the semantics with the text's equation (one of
+`Presentation.generatedFns`): an initializer of the top cell tree that a read sentence applies, one
+whose equation is not the one the presentation writes (`initBody`: a `$PGM` cell holding more than
+the projected `$PGM`, a node with an optional cell that starts absent, an initializer of a
+configuration with a fresh variable, which takes `#Configuration` too, a counter that does not
+start at 0), or one such an initializer applies; with its presentation. `emit` writes its
+declaration from the function's argument sorts and totality, and its equation from its clauses. -/
+def initFn? (c : Semantics) (p : Presentation) (x : Cell) : Option (Fn × FnPres) :=
+  (withPres c.fns p.fns).find? fun (f, _) => p.generatedFns.contains f.label && c.symName f.label == x.initLabel c
+
+/-- The declaration of the initializer of `x`: of a function of the semantics (`initFn?`), over its
+argument sorts, `functional` and `total` where the function is total; otherwise of `Init` where the
+cell reads it (`readsInit`), and `functional`, `total` where its value is always defined
+(`initTotal`). -/
+def initDecl (c : Semantics) (p : Presentation) (x : Cell) (total : Bool) : Kore.Sentence :=
+  let tot := [attr "function", attr "functional", attr "total"]
+  match initFn? c p x with
+  | some (f, _) => symbolDecl (x.initLabel c) (f.args.map c.sortName) (c.sortName x.sort) (if f.total then tot else [attr "function"])
+  | none =>
+    if x.readsInit p then symbolDecl (x.initLabel c) ["Map"] (c.sortName x.sort) [attr "function"]
+    else if total then symbolDecl (x.initLabel c) [] (c.sortName x.sort) tot
+    else symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function"]
+
+/-- The initializer's `functional` axiom, where the text holds one: of a function of the semantics
+(`initFn?`) that is total, over its argument sorts; otherwise of a cell whose value is always
+defined (`total`: `initTotal`). -/
+def initFunctionalAx (c : Semantics) (p : Presentation) (x : Cell) (total : Bool) : List Kore.Sentence :=
+  match initFn? c p x with
+  | some (f, _) => if f.total then [functionalAx (x.initLabel c) (f.args.map c.sortName) (c.sortName x.sort)] else []
+  | none => if total then [functionalAx (x.initLabel c) [] (c.sortName x.sort)] else []
+
 /-- The generated cells (the top cell and the counter) carry no location; the user's carry the
 configuration's. -/
 def isGenerated (x : Cell) : Bool := x.name == "generatedTop" || x.name == "generatedCounter"
@@ -509,9 +540,7 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
     | _ => []) ++
   (if x.name == "generatedCounter" && !Cell.counterOpt p.config then []
    else x.noCtor.toList.map fun k => symbolDecl (c.symName k.name) [] (c.sortName k.result) ctorAttrs) ++
-  [if x.readsInit p then symbolDecl (x.initLabel c) ["Map"] (c.sortName x.sort) [attr "function"]
-   else if initTotal c p x then symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function", attr "functional", attr "total"]
-   else symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function"]] ++
+  [initDecl c p x (initTotal c p x)] ++
   (if p.topCell.name == x.name then
     [symbolDecl "LblgetGeneratedCounterCell" ["GeneratedTopCell"] "GeneratedCounterCell" [attr "function"]]
    else [])
@@ -519,8 +548,8 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
 /-- The right side of the initializer's equation as the presentation holds it: a leaf's initial
 value (`$PGM` projected to `pgmSort` for the leaf `pgmCell`, as a K where its content is K, and
 nothing beside it; 0 for the counter; the presentation's value otherwise), a node's children's
-initializers. `Parse.presOf` reads a text only where a leaf's initializer's equation has this right side
-(`Parse.initValueFaults`), or the initializer is a function of the semantics (`initAxs`). -/
+initializers. `Parse.presOf` reads a text only where each cell's initializer's equation has this right
+side (`Parse.initValueFaults`), or the initializer is a function of the semantics (`initAxs`). -/
 def initBody (c : Semantics) (p : Presentation) (x : Cell) : Kore.Pattern :=
   match x with
   | .leaf n s _ =>
@@ -547,13 +576,6 @@ def initAx (c : Semantics) (p : Presentation) (x : Cell) : Kore.Sentence :=
       (.top (srt (c.sortName x.sort))) [uid]
   else equationAx (x.initLabel c) [] (c.sortName x.sort) (KoreAML.premise [] []) body (.top (srt (c.sortName x.sort))) [uid]
 
-/-- The initializer of `x` where it is a function of the semantics with the text's equation (one of
-`Presentation.generatedFns`: an initializer of the top cell tree that a read sentence applies, or
-the initializer of the leaf holding `$PGM` whose initial value holds more than the projected
-`$PGM`, `<k> $PGM ~> t </k>`), with its presentation. -/
-def initFn? (c : Semantics) (p : Presentation) (x : Cell) : Option (Fn × FnPres) :=
-  (withPres c.fns p.fns).find? fun (f, _) => p.generatedFns.contains f.label && c.symName f.label == x.initLabel c
-
 /-- The initializer's equations: its clauses' where it is a function of the semantics (`initFn?`),
 which hold the cell's whole initial value as the text states it; otherwise the one equation whose
 right side the presentation holds (`initAx`). -/
@@ -577,7 +599,7 @@ def cellSentences (c : Semantics) (p : Presentation) : List Kore.Sentence :=
   let cells := p.topCell.all
   cells.flatMap (cellSymbols c p) ++
   p.cellCtors.flatMap (fun k => KoreAML.ctorAxioms (toK c k) []) ++
-  (cells.filter (initTotal c p)).map (fun x => functionalAx (x.initLabel c) [] (c.sortName x.sort)) ++
+  cells.flatMap (fun x => initFunctionalAx c p x (initTotal c p x)) ++
   p.cellSubsorts.map (fun (a, b) => subsortAx (c.sortName a) (c.sortName b)) ++
   cells.flatMap (initAxs c p) ++ [counterAx c p]
 

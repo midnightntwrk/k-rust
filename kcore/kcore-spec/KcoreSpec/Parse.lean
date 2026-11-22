@@ -404,8 +404,8 @@ inductive RefusalReason where
   than `Γ` states; the detail names the symbol and the shape. A sort predicate's or a sort's
   projection's is refused by the reader (`coreOf`, `predEqnFaults`; an own sort's predicate whose
   equations are not its `sortPreds` clauses is read as the function they define instead,
-  `predCoreOfPR`), the others by the account (`Account.unconsumed`). Also the equation of a leaf cell's
-  initializer whose right side is not the initial value `d` holds for the cell
+  `predCoreOfPR`), the others by the account (`Account.unconsumed`). Also the equation of a cell's
+  initializer that is not the one `d` writes for the cell, the initializer no function of `d`
   (`initValueFaults`): the sentence states an initial value of which a part would be in no part
   of `d`. -/
   | generatedEquation
@@ -5847,6 +5847,51 @@ def pgmPlainInit (e : RawEqn) : Bool :=
       decide (v = w) || decide (v = KoreAML.kseq1 w) || decide (v = KoreAML.asK S w)
   | _, _ => false
 
+namespace RCell
+/-- kompile's name of the cell's initializer. -/
+def initLabel (x : RCell) : String := "Lblinit" ++ x.sort
+mutual
+  /-- A cell and its descendants (not the cell collections among them). -/
+  def cells : RCell → List RCell
+    | .leaf n c => [.leaf n c]
+    | .node n cs => .node n cs :: cellsList cs
+    | .coll _ => []
+  def cellsList : List RCell → List RCell
+    | [] => []
+    | x :: xs => cells x ++ cellsList xs
+end
+end RCell
+
+/-- **The equation `e` of the initializer of the cell `x` is of the form the presentation writes**
+(`Emit.initBody`, `Emit.initAx`): its arguments are none or the one variable `Init`, and its right
+side is `<x>(…)` holding
+- for the counter, 0;
+- for a leaf holding `$PGM`, the projected `$PGM` and nothing beside it (`pgmPlainInit`);
+- for another leaf, its value (a term, which `Presentation.cellValues` holds);
+- for a node, one argument a child: a cell's initializer applied to nothing or to `Init`, a cell
+  collection's constant (its unit).
+An initializer of another form states something the presentation has no field for: a `$PGM`
+cell's tail (`<k> $PGM ~> t </k>`), an optional cell that starts absent (`<t>(…, .OptCell, …)`,
+the cell's `.OptCell` in place of its initializer), a fresh variable's second argument
+(`initXCell(Init, #Configuration)`), a counter starting at 1. It is read as a function with the
+text's equation (`envOf`, `Env.genFns`). Whether an equation of this form is the one the
+presentation writes (the collection's unit, `Init` where the cell reads it, the leaf's term) is
+checked once the presentation is built (`initValueFaults`). -/
+def plainInitOf (x : RCell) (e : RawEqn) : Bool :=
+  let init := KoreAML.ev "VarInit" (KoreAML.srt "Map")
+  (e.pats.isEmpty || decide (e.pats = [init])) &&
+  match x, e.rhs with
+  | .leaf n _, .app _ [] [v] =>
+    if n == "generatedCounter" then decide (v = .dv (KoreAML.srt "Int") "0")
+    else if holdsPgm 16 e.rhs then pgmPlainInit e else true
+  | .node _ cs, .app _ [] args =>
+    args.length == cs.length && (cs.zip args).all fun (c, a) => match c, a with
+      | .coll _, .app _ [] [] => true
+      | .coll _, _ => false
+      | c, .app h [] as => h.ident.name == c.initLabel && (as.isEmpty || decide (as = [init]))
+      | _, _ => false
+  | _, _ => false
+
 /-- The sort of `$PGM`: the text's initializer equations (`Lblinit…`) state which cell holds which
 configuration variable, and the one whose right-hand side projects `$PGM` states its sort
 (`pgmIn`), whichever cell it initializes (`<k>`, or another: K does not require `$PGM` in `<k>`).
@@ -7565,10 +7610,12 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
   -- (a node's initializer applies its children's): functions with the text's equations
   let isTreeInit := fun (n : String) => treeInits.contains n && S.eqs.any (·.fn == n)
   let treeHeads := fun (n : String) => (S.eqs.filter (·.fn == n)).flatMap fun e => extraHeads e.rhs
-  -- an initializer of the tree that holds `$PGM` with more than its projection (`<k> $PGM ~> t </k>`):
-  -- the presentation's `pgmCell` holds the projected `$PGM` alone (`pgmPlainInit`), so the cell's
-  -- initial value is the text's equation, a function's clause
-  let pgmFns := treeInits.filter fun n => S.eqs.any fun e => e.fn == n && holdsPgm 16 e.rhs && !pgmPlainInit e
+  -- an initializer of the tree whose equation is not of the form the presentation writes
+  -- (`plainInitOf`: a `$PGM` cell's tail, an optional cell that starts absent, a fresh variable's
+  -- `#Configuration` argument, a counter not starting at 0): the cell's initial value is the
+  -- text's equation, a function's clause
+  let topCells := RCell.cells (.node "generatedTop" (rconfig ++ [.leaf "generatedCounter" "Int"]))
+  let pgmFns := (topCells.filter fun x => S.eqs.any fun e => e.fn == x.initLabel && !plainInitOf x e).map (·.initLabel)
   let treeFns := Nat.repeat (fun (acc : List String) => (acc ++ (acc.flatMap treeHeads).filter isTreeInit).eraseDups)
     treeInits.length (((S.heads.flatten).eraseDups.filter isTreeInit) ++ pgmFns).eraseDups
   let heads := S.heads ++ (S.eqs.filter (fun e => initFns.contains e.fn || treeFns.contains e.fn)).filterMap fun e =>
@@ -8746,30 +8793,26 @@ def initFaults (N : Names) (msrc : String) (sents : List Kore.Sentence) (eqs : L
     else none
   getter ++ inits ++ fns
 
-/-- **The cell values the definition does not hold**, as failures: a leaf of the tree `top`, the
-counter aside, whose initializer is no function of `c` with the text's equation (`Emit.initFn?`)
-and whose equation's right side is not the one `p` holds for it (`Emit.initBody`: the projected
-`$PGM` and nothing beside it for `Presentation.pgmCell`, the leaf's `Presentation.cellValues` term
-otherwise, `\top` where `valueOf` read no term). `emit` writes the presentation's right side, so a
-part of the value the text gives the cell would be in no part of the definition:
-`generatedEquation`, at the equation, naming the cell.
-
-Not checked here, and so not held where the text differs from what `emit` writes: a node's
-initializer (the text of a configuration with an optional cell, `multiplicity="?"`, starts without
-it, `<t>(…, .OptCell, …)`, where `emit` writes `initOptCell()`), an initializer's arguments (a
-configuration with a fresh variable `!X` has `initXCell(Init, #Configuration)`), and the
-counter's start (1 there, where `emit` writes 0). The round trip reports each
-(`kcore roundtrip`: `differs`). -/
+/-- **The initial values the definition does not hold**, as failures: a cell of the tree `top`
+whose initializer is no function of `c` with the text's equation (`Emit.initFn?`) and whose
+equation is not the one `p` writes for it (`Emit.initAx`): its right side is not `Emit.initBody`'s
+(the projected `$PGM` and nothing beside it for `Presentation.pgmCell`, 0 for the counter, the
+leaf's `Presentation.cellValues` term otherwise, `\top` where `valueOf` read no term; a node's
+children's initializers, a cell collection's unit), or its arguments are not `Init` where the cell
+reads it and none otherwise. `emit` writes the presentation's equation, so a part of what the text
+states of the initial configuration would be in no part of the definition: `generatedEquation`,
+at the equation, naming the cell. Every cell is checked, the counter and the top cell among them:
+an initializer `plainInitOf` does not take is a function of `c`, and one it takes is the
+presentation's exactly where this check passes. -/
 def initValueFaults (eqs : List RawEqn) (c : Semantics) (p : Presentation) (top : Cell) : List Fault :=
-  top.all.filterMap fun x => match x with
-    | .leaf n _ _ =>
-      if n == "generatedCounter" || (initFn? c p x).isSome then none else
-      match eqs.find? (·.fn == x.initLabel c) with
-      | none => none
-      | some e =>
-        if decide (e.rhs = initBody c p x) then none
-        else some ⟨.generatedEquation, s!"{e.fn}: the initial value of the cell {n} is not one the definition holds: {eqnShape e}", .attrs e.attrs⟩
-    | _ => none
+  top.all.filterMap fun x =>
+    if (initFn? c p x).isSome then none else
+    match eqs.find? (·.fn == x.initLabel c) with
+    | none => none
+    | some e =>
+      let pats := if x.readsInit p then [KoreAML.ev "VarInit" (KoreAML.srt "Map")] else []
+      if decide (e.rhs = initBody c p x) && decide (e.pats = pats) then none
+      else some ⟨.generatedEquation, s!"{e.fn}: the initial value of the cell {x.name} is not one the definition holds: {eqnShape e}", .attrs e.attrs⟩
 
 /-! ## The laws of functions
 
@@ -8941,8 +8984,8 @@ def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules 
          generatedFns := E.genFns.map (·.1.label)
          laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a }
 
-/-- The presentation (`presParts`), where each leaf's initializer's equation states the value the
-presentation holds for the cell (`initValueFaults`). -/
+/-- The presentation (`presParts`), where each cell's initializer's equation is the one the
+presentation writes for the cell, or the initializer a function of `core` (`initValueFaults`). -/
 def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
     (core : Semantics) (cp : CellParts) : Rd Presentation := do
   let p ← presParts m S E prods rules core cp
