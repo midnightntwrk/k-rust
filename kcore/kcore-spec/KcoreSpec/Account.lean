@@ -1478,12 +1478,12 @@ def owedExsLine (d : Definition) (decode : String → String) (x : Nat × Nat ×
   let fname := match f with | some f => decode (d.sem.symName f.label) | none => "?"
   let lbl := match cp.bind (·.label) with | some l => s!" (`{l}`)" | none => ""
   let src := ((cp.bind (·.src)).getD ((fp.bind (·.src)).getD d.pres.source)).splitOn "/" |>.getLast!
-  let ln := (cp.map (·.info.loc.l1)).getD 0
+  let at_ := placeText src ((cp.map (·.info.loc)).getD noLoc)
   let names := (cp.map (·.names)).getD []
   let sorts := ((f.bind (·.clauses[x.2.1]?)).map (·.vars)).getD []
   let vs := x.2.2.1.map fun k => s!"Var{names.getD k ""}:{d.sem.sortName (sorts.getD k 0)}"
   let warn := if x.2.2.2 then "" else "; NOT named by matchObligationsL: no statement takes this fact"
-  s!"      function {fname}, clause {x.2.1}{lbl} at {src}:{ln}: MatchIndependent open, existential {", ".intercalate vs}{warn}"
+  s!"      function {fname}, clause {x.2.1}{lbl} at {at_}: MatchIndependent open, existential {", ".intercalate vs}{warn}"
 
 /-- The account's lines for `owedExsClauses`, none where no clause holds an existential variable:
 a heading with the fact owed of each clause, a line for each clause (`owedExsLine`), and the

@@ -15,6 +15,7 @@ user module E2-COLLECTION: 330 sentences
 stage refusals (of sentences classified read): 1
   1 unknownSort
       sentence 34 (Lbl'Stop'MySet): unknownSort (MySet)
+        the sort MySet is declared by sentence 22, which the reader refuses (sortAttribute): the reading has no such sort
         [user] (no label) at e2-collection.k:6: hooked-symbol Lbl'Stop'MySet{}() : SortMySet{} [function{}(), functional{}(), hook{}("SET.unit"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(6,20,6,103)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(kcore-spec/test/constructs/fixtures/e2-collection/e2-collection.k)"), symbol'Kywd'{}(".MySet"), total{}()]
 finish: sentence 34 (Lbl'Stop'MySet): unknownSort (MySet)
 (exit 0)

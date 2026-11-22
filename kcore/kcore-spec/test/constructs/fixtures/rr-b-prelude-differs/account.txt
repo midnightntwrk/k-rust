@@ -11,7 +11,7 @@ user module BASE: 225 sentences
 stage refusals (of sentences classified read): 1
   1 preludeDiffers
       sentence 5 (append): preludeDiffers
-        [generated] (no label) at :0: import K []
+        [generated] (no label) at no source location: import K []
 read and not accounted for: 0
 inert constructor axioms not induced by the constructors: 0
 cell collection injections not of a collection of the definition: 0

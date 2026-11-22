@@ -1,4 +1,5 @@
 # Hand-written KORE: f2-examples/base.kompile.kore with the Location attribute of the user module (its
-# endmodule line) removed; its Source kept.
+# endmodule line) written `Location(1,1)`, not of its form `Location(l1,c1,l2,c2)`; its Source kept. A
+# missing Location refuses nothing (KCORE-LOCATION, test/place-optional.sh).
 # Expected: refused moduleLocation (the module BASE).
 kore = "f2-examples/rr-b-module-location.kore"
