@@ -408,7 +408,7 @@ fn same_named() -> CargoMetadata {
     let mut metadata = metadata(false);
     for package in &mut metadata.packages {
         if package.id == SAME_B_ID {
-            package.name = "same-name".to_owned();
+            "same-name".clone_into(&mut package.name);
         }
     }
     metadata

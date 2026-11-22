@@ -521,9 +521,13 @@ fn a_sentence_has_a_source_exactly_when_the_author_wrote_it_at_an_item() {
     assert_eq!(compiled_source(kore, "foo-to-bar"), here);
     assert_eq!(compiled_source(kore, "LblkrsHelper"), None);
     assert_eq!(compiled_source(kore, "SortKResult"), None);
+}
 
-    // The K text's `// KRS` line asks the same predicate: of the sentences it annotates, it
-    // names exactly those with a place.
+/// The K text's `// KRS` line asks the same predicate as the native `Source`: of the sentences
+/// it annotates, it names exactly those with a place, and it spells their file alike.
+#[test]
+fn the_krs_line_names_the_placed_sentences_and_their_files_alike() {
+    let definition = placed_definition(&Revision::new(0));
     let sources = krs_compiler::SentenceSources::new(&definition);
     for module in definition.modules() {
         for sentence in module.sentences() {
@@ -567,10 +571,10 @@ fn a_whitespace_edit_changes_no_byte_of_the_native_definition() {
     assert_eq!(before.macros_kore, after.macros_kore);
 }
 
-fn main_sentence<'d>(
-    adapted: &'d crate::AdaptedDefinition,
+fn main_sentence(
+    adapted: &crate::AdaptedDefinition,
     pick: impl Fn(&Sentence) -> bool,
-) -> &'d Sentence {
+) -> &Sentence {
     adapted
         .definition()
         .modules
