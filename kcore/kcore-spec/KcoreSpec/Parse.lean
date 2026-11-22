@@ -6095,8 +6095,7 @@ def isOwnLibrarySentence (s : Kore.Sentence) : Bool :=
   | _ => isReflectionSentence s || isOwnBuiltin s
 
 /-- A symbol declared as a macro or an alias. -/
-def isMacroDecl (attrs : List Kore.AppPattern) : Bool :=
-  hasAttr attrs "macro" || hasAttr attrs "macro-rec" || hasAttr attrs "alias" || hasAttr attrs "alias-rec"
+def isMacroDecl (attrs : List Kore.AppPattern) : Bool := macroAttrs attrs
 
 /-- A constructor `strict` generates: a freezer, declared without source. -/
 def isFreezer (s : Kore.SentenceSymbol) : Bool :=
@@ -8842,6 +8841,16 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
            | _ => none
          pgmCell }
 
+/-- The sentences of the user module that the definition carries as written
+(`Presentation.carried`, `CarriedForm`): its claims, its lemmas written in a user's file (`emit`
+writes the library's lemmas and the projections' selector-inverse lemmas, which no user's file
+holds, from its own data), its macro symbols' declarations, and the `functional` axioms of the
+macro symbols `macros` (`Scan.macros`). -/
+def carriedIn (macros : List String) : Kore.Sentence → Bool
+  | .claim _ => true
+  | .axiom a => (lemmaAx a && isUserSource a.attributes) || (functionalAx? a).any fun (f, _) => macros.contains f
+  | s => (macroDecl? s).isSome
+
 /-- The presentation from the productions, the rules, the core and its cell parts. -/
 def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
     (core : Semantics) (cp : CellParts) : Rd Presentation := do
@@ -8876,7 +8885,8 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
          sortLocs := ← S.locSorts.mapM fun (X, l, src) => do pure (← E.N.srtE X, l, src)
          libProjs := E.libProjs
          generatedFns := E.genFns.map (·.1.label)
-         laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a }
+         laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a
+         carried := m.sentences.filter (carriedIn S.macros) }
 
 /-- The certificates: for each function, its first decreasing argument. -/
 def certOf (core : Semantics) : Certificates :=

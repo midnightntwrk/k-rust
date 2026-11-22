@@ -4,7 +4,9 @@
   variables, locations and sources, unique ids, the order of productions, the imported builtin
   modules (`imports`), the configuration's cell tree (`config`: the cells' names, and the shape
   kompile derives their sorts, constructors and subsorts from, which the core holds as ordinary
-  ones), and kompile's choices that carry no meaning:
+  ones), the sentences no part of the semantics reads, carried as written (`carried`: claims, lemmas,
+  macro symbols' declarations and `functional` axioms, Carried.lean), and kompile's choices that
+  carry no meaning:
   - `CtorPres.loc : Option Loc`: `strict`'s generated freezers (`#freezer…`) carry no location and
     no source;
   - a `src` on each sentence's presentation: the file declaring it when it is not the main module's
@@ -20,6 +22,7 @@
 -/
 import KcoreSpec.Core
 import KcoreSpec.Kore.Base
+import KoreParser.AST
 
 set_option autoImplicit false
 
@@ -331,6 +334,10 @@ structure Presentation where
   `Semantics` holds none of them: the statements about the definition take them at values
   (`FnLaws`). `Parse.presOf` reads them from the text's law axioms on its functions (`Parse.fnLawOf`). -/
   laws : List LawEq := []
+  /-- the sentences of the user module that no part of the semantics reads, as written: its claims,
+  its lemmas, and its macro symbols' declarations and `functional` axioms (`CarriedForm`, which
+  `Presentation.ok` asks of each); `emit` writes them back unchanged -/
+  carried : List Kore.Sentence := []
   deriving Repr
 
 namespace Presentation

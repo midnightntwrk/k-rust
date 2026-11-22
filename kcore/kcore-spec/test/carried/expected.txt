@@ -1,0 +1,16 @@
+== carried
+exact carried.kore
+sentences carried as written (Presentation.carried: no part of Γ reads them, emit writes each back unchanged): 4: 1 claims (goals, no axiom), 1 lemmas (owed, entailed by Γ), 1 macro declarations and 1 macro functional axioms (of symbols Γ does not have, whose result sorts have a value)
+parse: ok; wf true; failing: []
+gen --tie exit 0
+== extra
+differs extra.kore
+parse: ok; wf true; failing: []
+gen --tie exit 1
+extra.kore: emit is not the KORE up to order: 1 differences
+  PEANO: sentence 308 of the text, not emitted: axiom{R} \implies{R}(\top{R}(), \equals{SortInt{}, R}(Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{}, \dv{SortInt{}}("0")), \and{SortInt{}}(VarX:SortInt{}, \to …
+== valueless
+exact valueless.kore
+sentences carried as written (Presentation.carried: no part of Γ reads them, emit writes each back unchanged): 2: 0 claims (goals, no axiom), 0 lemmas (owed, entailed by Γ), 1 macro declarations and 0 macro functional axioms (of symbols Γ does not have, whose result sorts have a value), 1 of no carried form (wf fails)
+parse: ok; wf false; failing: [presentation: variable names distinct; cells named apart, the cell holding $PGM of content K or its sort, each with its 
+gen --tie exit 1

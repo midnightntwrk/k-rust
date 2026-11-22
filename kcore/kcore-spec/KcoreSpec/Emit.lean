@@ -18,6 +18,9 @@
     with its `symbol-overload{}(f(), g())` attribute alone, which gives its priority 0.
   - The selector-inverse lemma's attribute is `simplification{}("")` or `simplification{}()`
     (`Presentation.simpArg`).
+  - The sentences the presentation carries as written (`Presentation.carried`: claims, lemmas, macro
+    symbols' declarations and `functional` axioms, which no part of the semantics reads) are written
+    back unchanged, after the others.
 -/
 import KcoreSpec.DefinitionWf
 import KcoreSpec.Prelude
@@ -663,8 +666,9 @@ def userNoJunkAx (c : Semantics) (p : Presentation) (X : Srt) : List Kore.Senten
   if c.lib.tokenSorts.contains X || c.lib.carriers.any (·.1 == X) then [topBotAx c X] else noJunkAx c p X
 
 /-- The user module's sentences in blocks, in emit's order: the builtin part (`libBlocks`), and one
-block per production, sort, function equation and rule for the parts that grow with the definition. The tie
-compares the KORE with these blocks a slice at a time (`KoreAML.Blocks`). -/
+block per production, sort, function equation and rule for the parts that grow with the definition,
+then one block per sentence the presentation carries as written (`Presentation.carried`), unchanged.
+The tie compares the KORE with these blocks a slice at a time (`KoreAML.Blocks`). -/
 def userBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
   let U := helperSorts c
   libBlocks c p
@@ -683,6 +687,7 @@ def userBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
   ++ U.map (fun X => let u := (uidsOf c p X).proj
       if p.libProjs.contains X || u == "" then [] else projEquations p.simpArg (c.sortName X) u)
   ++ U.map (predEquationsPE c p)
+  ++ p.carried.map (fun s => [s])
 
 def userModule (c : Semantics) (p : Presentation) : Kore.Module :=
   { name := ⟨⟨p.moduleName⟩⟩

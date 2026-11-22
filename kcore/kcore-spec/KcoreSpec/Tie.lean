@@ -2,7 +2,10 @@
   KCore. The tie between a KORE text and its core (KCORE-SPEC.md §1). Reviewed layer. A KORE
   text k is tied (`Tied k`) when `parse k = .ok d`, `wf d`, and `Reordered d.emit k`: the core
   `d` prints back to k up to the order of its sentences, so what `Step` reads is what the KORE
-  says.
+  says. The sentences no part of the semantics reads (claims, lemmas, macro symbols' declarations
+  and `functional` axioms) `d` carries as written (`Presentation.carried`), and `emit` writes them
+  back unchanged: `Tied` still says the text is exactly what was read, and `wf` (through
+  `Presentation.ok`) says what each carried sentence is (`CarriedForm`).
 -/
 import KcoreSpec.Parse
 import KcoreSpec.Kore.Reorder
@@ -678,7 +681,7 @@ def Definition.report (d : Definition) : List (String × Bool) :=
    ("functions: well-sorted", d.sem.fnsOKAll),
    ("rules: well-sorted over the configuration sort", d.sem.rules.all fun r => d.sem.ruleOKAll r && d.sem.rulePredsOK r),
    ("certificate: self calls decrease", d.cert.ok d.sem),
-   ("presentation: variable names distinct; cells named apart, the cell holding $PGM of content K or its sort, each with its kind's sorts and symbols, the core's first sorts, constructors and subsorts", d.pres.ok d.sem),
+   ("presentation: variable names distinct; cells named apart, the cell holding $PGM of content K or its sort, each with its kind's sorts and symbols, the core's first sorts, constructors and subsorts; each carried sentence of a carried form", d.pres.ok d.sem),
    ("theory: no constructor and no overloaded symbol named like ite at a sort, functions' sorts numbered", Faithful.namesNumbered d.sem),
    ("theory: values generated (constructor sorts)", Faithful.genWf d.sem),
    ("theory: no collection sort holds a domain value", Faithful.collSortsOK d.sem),
