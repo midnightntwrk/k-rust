@@ -32,6 +32,7 @@ fn catalog() -> BTreeMap<StableItemId, ProductionSignature> {
         parameters: Vec::new(),
         function,
         cons_list_empty: None,
+        anywhere: Vec::new(),
     };
     [
         (item("Hold"), signature(false)),

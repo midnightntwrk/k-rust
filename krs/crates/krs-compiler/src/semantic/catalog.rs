@@ -26,6 +26,9 @@ pub(super) struct ProductionSignature {
     /// `#[k::cons_list]` enum. Bracket list notation at the production's
     /// result sort denotes the two.
     pub(super) cons_list_empty: Option<StableItemId>,
+    /// The subjects of the `anywhere` rules rooted at this production, each of which rewrites
+    /// an application of it wherever it occurs ([`super::function_patterns::anywhere`]).
+    pub(super) anywhere: Vec<super::function_patterns::anywhere::AnywhereSubject>,
 }
 
 pub(super) fn semantic_sort_ref(sort: &DescriptorSortRef) -> SemanticSortRef {
@@ -231,6 +234,7 @@ pub(super) fn build_production_catalog(
                                 _ => None,
                             }
                         }),
+                        anywhere: Vec::new(),
                     },
                 )
                 .is_some()
@@ -253,6 +257,7 @@ pub(super) fn build_production_catalog(
         )
         .within(descriptor.id(), None));
     }
+    super::function_patterns::anywhere::collect(descriptors, &mut catalog);
     Ok(catalog)
 }
 

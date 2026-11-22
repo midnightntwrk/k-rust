@@ -391,6 +391,7 @@ fn lower_bundle(
                 &descriptors,
                 &production_catalog,
                 &declarations,
+                &semantic_sort_parents,
             )
         });
     let mut declaration_metadata = bundle

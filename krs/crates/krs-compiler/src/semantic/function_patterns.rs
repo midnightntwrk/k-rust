@@ -60,8 +60,15 @@
 //! element and a collection's entries included, since nothing is looked up
 //! there; the root is the production the clause expands, which
 //! `statics` judges.
+//!
+//! A constructor an `anywhere` rule rewrites is a head evaluation rewrites
+//! too, where the rule's subject covers the application: its instances never
+//! occur among evaluated terms, as a function's applications never do. Which
+//! heads those are is a fact of the whole definition, and how much of an
+//! application the subjects cover decides what each place refuses
+//! ([`anywhere`]).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use krs_ir::{
     BuiltinOperation, CellCollectionType, Descriptor, DescriptorApplicationRef,
@@ -71,10 +78,13 @@ use krs_ir::{
     TermArgumentRef, TermMapOperation,
 };
 
+use krs_ir_levels::SemanticSortRef;
+
 use super::catalog::ProductionSignature;
 use super::error::DescriptorLoweringError;
 use super::origin::key_range;
 
+pub(super) mod anywhere;
 mod key_names;
 
 /// Refuses the first function application where a pattern matches a term,
@@ -91,6 +101,7 @@ pub(super) fn check_function_patterns(
     descriptors: &[&Descriptor],
     catalog: &BTreeMap<StableItemId, ProductionSignature>,
     declarations: &DescriptorIndex<'_>,
+    sort_parents: &BTreeMap<SemanticSortRef, BTreeSet<SemanticSortRef>>,
 ) -> Result<(), DescriptorLoweringError> {
     for descriptor in descriptors {
         let patterns = Patterns {
@@ -102,6 +113,7 @@ pub(super) fn check_function_patterns(
             .and_then(|()| static_subject(descriptor.payload(), &patterns))
             .map_err(|found| refusal(descriptor, &found))?;
         key_names::check(descriptor, catalog, declarations)?;
+        anywhere::check(descriptor, catalog, sort_parents)?;
     }
     Ok(())
 }
@@ -174,6 +186,7 @@ pub(super) fn check_local_pattern(
     descriptor: &Descriptor,
     pattern: &DescriptorTerm,
     catalog: &BTreeMap<StableItemId, ProductionSignature>,
+    sort_parents: &BTreeMap<SemanticSortRef, BTreeSet<SemanticSortRef>>,
 ) -> Result<(), DescriptorLoweringError> {
     let patterns = Patterns {
         catalog,
@@ -182,7 +195,8 @@ pub(super) fn check_local_pattern(
     };
     patterns
         .term(pattern, None)
-        .map_err(|found| refusal(descriptor, &found))
+        .map_err(|found| refusal(descriptor, &found))?;
+    anywhere::check_local(descriptor, pattern, catalog, sort_parents)
 }
 
 /// Whether the payload is a sentence whose subject matches every term it

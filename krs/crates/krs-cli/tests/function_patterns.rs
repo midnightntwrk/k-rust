@@ -1379,3 +1379,351 @@ fn a_readable_key_the_readable_check_admits_emits_the_k_of_its_closed_cells_form
     "#]]
     .assert_debug_eq(&emitted);
 }
+
+/// Constructors `anywhere` rules rewrite (`Halt`, `F` at `0`, `R`, `Seq` led by an atom or by
+/// `Done`), and a constructor no anywhere rule rewrites (`Wrap`).
+const ANYWHERE_PREAMBLE: &str = r#"
+use k::builtin::{Int, KSequence, Map};
+use k::Term;
+
+k::sorts! {
+    Stmt;
+    Atom: Stmt;
+}
+
+#[k::constructors(sort = Atom, result = k::KResult)]
+pub enum AtomSyntax {
+    #[k::syntax("a")]
+    A(),
+}
+
+#[k::constructors(sort = Stmt, result = k::KResult)]
+pub enum StmtSyntax {
+    #[k::syntax("halt")]
+    Halt(),
+    #[k::syntax("halted")]
+    Halted(),
+    #[k::syntax("done")]
+    Done(),
+    #[k::syntax("f({n})")]
+    F { n: Int },
+    #[k::syntax("zero")]
+    Zero(),
+    #[k::syntax("one")]
+    One(),
+    #[k::syntax("go")]
+    Go(),
+    #[k::syntax("r({first}, {second})")]
+    R { first: Stmt, second: Stmt },
+    #[k::syntax("seq({lhs}, {rhs})")]
+    Seq { lhs: Stmt, rhs: Stmt },
+    #[k::syntax("wrap({s})")]
+    Wrap { s: Stmt },
+    #[k::syntax("look({n})")]
+    Look { n: Int },
+    #[k::syntax("found({n})")]
+    Found { n: Int },
+    #[k::syntax("test({s})")]
+    Test { s: Stmt },
+}
+
+#[k::function(partial, sort = Int, syntax = "probe({s})")]
+pub struct Probe {
+    pub s: Term<Stmt>,
+}
+
+#[k::function(total, sort = Stmt, syntax = "id({s})")]
+pub struct Id {
+    pub s: Term<Stmt>,
+}
+
+#[k::equation]
+fn id_any(s: Term<Stmt>, k::term![Id(s)]: Term<Stmt>) -> Term<Stmt> {
+    s
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+    #[k::cell]
+    pub env: Map,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(pgm: Stmt) -> Self {
+        Self { k: k::k![pgm], env: k::map![] }
+    }
+}
+
+#[k::rule(anywhere, label = "halt-anywhere")]
+fn halt_anywhere(k::term![StmtSyntax::Halt()]: Term<Stmt>) -> Term<Stmt> {
+    StmtSyntax::Halted()
+}
+
+#[k::rule(anywhere, label = "f-zero")]
+fn f_zero(k::term![StmtSyntax::F { n: 0 }]: Term<Stmt>) -> Term<Stmt> {
+    StmtSyntax::Zero()
+}
+
+#[k::rule(anywhere, label = "stutter")]
+fn stutter(k::term![StmtSyntax::R { first: _, second: y }]: Term<Stmt>) -> Term<Stmt> {
+    StmtSyntax::R { first: StmtSyntax::Go(), second: y }
+}
+
+#[k::rule(anywhere, label = "reassociate")]
+fn reassociate(
+    s1: Term<Atom>,
+    s2: Term<Stmt>,
+    s3: Term<Stmt>,
+    k::term![StmtSyntax::Seq { lhs: StmtSyntax::Seq { lhs: s1, rhs: s2 }, rhs: s3 }]: Term<Stmt>,
+) -> Term<Stmt> {
+    StmtSyntax::Seq { lhs: s1, rhs: StmtSyntax::Seq { lhs: s2, rhs: s3 } }
+}
+
+#[k::rule(anywhere, label = "drop-done")]
+fn drop_done(k::term![StmtSyntax::Seq { lhs: StmtSyntax::Done(), rhs: s }]: Term<Stmt>) -> Term<Stmt> {
+    s
+}
+"#;
+
+/// Where a step's pattern applies a constructor an `anywhere` rule rewrites, so that some or all
+/// of the terms it describes there are ones the rule rewrites: the `halt` shape in each notation,
+/// below a constructor, a context, and a step whose application `f(0)` covers in part. The native
+/// runs at the base binary (ANYWHERE-IN-PATTERN's progress log) show such steps accepted there and
+/// never applying where the rule rewrites.
+const ANYWHERE_REFUSED_STEPS: [(&str, &str); 7] = [
+    (
+        "fn-rule",
+        "#[k::rule(label = \"halt-step\")]\nfn halt_step(k::term![StmtSyntax::Halt()]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::Done()\n}\n",
+    ),
+    (
+        "sort-clause",
+        "k::rules! {\n    for Stmt;\n    use StmtSyntax::*;\n    halt: Halt() => Done();\n}\n",
+    ),
+    (
+        "readable",
+        "k::rules! {\n    for Machine;\n    use StmtSyntax::*;\n    halt: { k: [Halt(), ..] } => { k: [Done(), ..] };\n}\n",
+    ),
+    (
+        "cells",
+        "#[k::rule(label = \"halt-step\")]\npub fn halt_step(\n    k::cells! { k: k::configuration::KCell(StmtSyntax::Halt(), tail @ ..), state @ .. }: Machine,\n) -> Machine {\n    k::cells! { k: k::configuration::KCell(StmtSyntax::Done(), ..tail), ..state }\n}\n",
+    ),
+    (
+        "below-constructor",
+        "#[k::rule(label = \"unwrap\")]\nfn unwrap(k::term![StmtSyntax::Wrap { s: StmtSyntax::Halt() }]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::Done()\n}\n",
+    ),
+    (
+        "context",
+        "#[k::context(hole = h)]\nfn f_value(k::term![StmtSyntax::F { n: h }]: Term<Stmt>) {}\n",
+    ),
+    (
+        "overlap",
+        "#[k::rule(label = \"f-step\")]\nfn f_step(k::term![StmtSyntax::F { n }]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::Wrap { s: StmtSyntax::F { n } }\n}\n",
+    ),
+];
+
+/// The same outside a step: an equation's argument and an anywhere subject's argument that the
+/// `halt` rule covers whole (an equation states nothing a run uses there), a `k::matches!` pattern
+/// that `f(0)` covers in part, and a map key with no function, which is matched as written.
+const ANYWHERE_REFUSED_ELSEWHERE: [(&str, &str); 4] = [
+    (
+        "equation-argument",
+        "#[k::equation]\nfn probe_halt(k::term![Probe(StmtSyntax::Halt())]: Term<Int>) -> Term<Int> {\n    1\n}\n",
+    ),
+    (
+        "anywhere-argument",
+        "#[k::rule(anywhere, label = \"unwrap\")]\nfn unwrap(k::term![StmtSyntax::Wrap { s: StmtSyntax::Halt() }]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::Done()\n}\n",
+    ),
+    (
+        "matches",
+        "#[k::rule(label = \"test\")]\n#[k::requires(k::matches!(s, StmtSyntax::F { n: _ }))]\nfn test(k::term![StmtSyntax::Test { s }]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::Done()\n}\n",
+    ),
+    (
+        "map-key",
+        "#[k::rule(label = \"look\")]\npub fn look(\n    n: Term<Int>,\n    v: Term<Int>,\n    k::cells! { k: k::configuration::KCell(StmtSyntax::Look { n }, tail @ ..), env: k::configuration::Cell(k::map![StmtSyntax::F { n } -> v, ..]), state @ .. }: Machine,\n) -> Machine {\n    k::cells! { k: k::configuration::KCell(StmtSyntax::Found { n: v }, ..tail), ..state }\n}\n",
+    ),
+];
+
+#[test]
+fn a_constructor_an_anywhere_rule_rewrites_where_a_step_matches_a_term_is_refused() {
+    let outcomes = outcomes_after(ANYWHERE_PREAMBLE, ANYWHERE_REFUSED_STEPS);
+    expect_test::expect![[r#"
+        [
+            (
+                "fn-rule",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Halt` stands where the pattern matches a term, and every term this application describes is an instance of the subject of the `anywhere` rule `halt_anywhere`, which rewrites such a term wherever it occurs, as an equation gives an application its value: every term a rule, an equation or a context is applied to has it rewritten, so this pattern describes a term that never occurs and the sentence never applies: match the term `halt_anywhere` writes instead, or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:106:23",
+                    ],
+                ),
+            ),
+            (
+                "sort-clause",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Halt` stands where the pattern matches a term, and every term this application describes is an instance of the subject of the `anywhere` rule `halt_anywhere`, which rewrites such a term wherever it occurs, as an equation gives an application its value: every term a rule, an equation or a context is applied to has it rewritten, so this pattern describes a term that never occurs and the sentence never applies: match the term `halt_anywhere` writes instead, or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:108:11",
+                    ],
+                ),
+            ),
+            (
+                "readable",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Halt` stands where the pattern matches a term, and every term this application describes is an instance of the subject of the `anywhere` rule `halt_anywhere`, which rewrites such a term wherever it occurs, as an equation gives an application its value: every term a rule, an equation or a context is applied to has it rewritten, so this pattern describes a term that never occurs and the sentence never applies: match the term `halt_anywhere` writes instead, or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:108:17",
+                    ],
+                ),
+            ),
+            (
+                "cells",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Halt` stands where the pattern matches a term, and every term this application describes is an instance of the subject of the `anywhere` rule `halt_anywhere`, which rewrites such a term wherever it occurs, as an equation gives an application its value: every term a rule, an equation or a context is applied to has it rewritten, so this pattern describes a term that never occurs and the sentence never applies: match the term `halt_anywhere` writes instead, or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:107:44",
+                    ],
+                ),
+            ),
+            (
+                "below-constructor",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Halt` stands where the pattern matches a term, and every term this application describes is an instance of the subject of the `anywhere` rule `halt_anywhere`, which rewrites such a term wherever it occurs, as an equation gives an application its value: every term a rule, an equation or a context is applied to has it rewritten, so this pattern describes a term that never occurs and the sentence never applies: match the term `halt_anywhere` writes instead, or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:106:42",
+                    ],
+                ),
+            ),
+            (
+                "context",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `F` stands where a step's pattern matches a term, and some terms this application describes are instances of the subject of the `anywhere` rule `f_zero`, which states that each equals the term it writes and rewrites it wherever it occurs, so a configuration never holds them; a step applies to every configuration equal to one its pattern matches, so by `f_zero`'s equation it would also apply where `f_zero` has rewritten such a term, which a run, matching the evaluated terms, never does: write a constructor or a literal here where `f_zero`'s subject has another, or a binder declared at a sort no term `f_zero`'s subject has there is of, so that no term this application describes is one `f_zero` rewrites (a condition is not read for this), or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:106:21",
+                    ],
+                ),
+            ),
+            (
+                "overlap",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `F` stands where a step's pattern matches a term, and some terms this application describes are instances of the subject of the `anywhere` rule `f_zero`, which states that each equals the term it writes and rewrites it wherever it occurs, so a configuration never holds them; a step applies to every configuration equal to one its pattern matches, so by `f_zero`'s equation it would also apply where `f_zero` has rewritten such a term, which a run, matching the evaluated terms, never does: write a constructor or a literal here where `f_zero`'s subject has another, or a binder declared at a sort no term `f_zero`'s subject has there is of, so that no term this application describes is one `f_zero` rewrites (a condition is not read for this), or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:106:20",
+                    ],
+                ),
+            ),
+        ]
+    "#]].assert_debug_eq(&outcomes);
+}
+
+#[test]
+fn a_constructor_an_anywhere_rule_rewrites_in_an_equation_a_local_pattern_or_a_key_is_refused() {
+    let outcomes = outcomes_after(ANYWHERE_PREAMBLE, ANYWHERE_REFUSED_ELSEWHERE);
+    expect_test::expect![[r#"
+        [
+            (
+                "equation-argument",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Halt` stands where the pattern matches a term, and every term this application describes is an instance of the subject of the `anywhere` rule `halt_anywhere`, which rewrites such a term wherever it occurs, as an equation gives an application its value: every term a rule, an equation or a context is applied to has it rewritten, so this pattern describes a term that never occurs and the sentence never applies: match the term `halt_anywhere` writes instead, or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:106:30",
+                    ],
+                ),
+            ),
+            (
+                "anywhere-argument",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Halt` stands where the pattern matches a term, and every term this application describes is an instance of the subject of the `anywhere` rule `halt_anywhere`, which rewrites such a term wherever it occurs, as an equation gives an application its value: every term a rule, an equation or a context is applied to has it rewritten, so this pattern describes a term that never occurs and the sentence never applies: match the term `halt_anywhere` writes instead, or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:106:42",
+                    ],
+                ),
+            ),
+            (
+                "matches",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `F` stands in a `let` or `k::matches!` pattern, and some values this application describes are instances of the subject of the `anywhere` rule `f_zero`, which states that each equals the term it writes and rewrites it wherever it occurs, so a computed value is never one of them; the pattern holds of every value equal to one it matches, so by `f_zero`'s equation it holds of what `f_zero` writes there too, which the computed value, matched as it is, never shows: write a constructor or a literal here where `f_zero`'s subject has another, or a binder declared at a sort no term `f_zero`'s subject has there is of, so that no term this application describes is one `f_zero` rewrites (a condition is not read for this), or match a variable here and compare it with a term (`==`)",
+                        "--> src/lib.rs:106:30",
+                    ],
+                ),
+            ),
+            (
+                "map-key",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `F` stands where a step's pattern matches a term, and some terms this application describes are instances of the subject of the `anywhere` rule `f_zero`, which states that each equals the term it writes and rewrites it wherever it occurs, so a configuration never holds them; a step applies to every configuration equal to one its pattern matches, so by `f_zero`'s equation it would also apply where `f_zero` has rewritten such a term, which a run, matching the evaluated terms, never does: write a constructor or a literal here where `f_zero`'s subject has another, or a binder declared at a sort no term `f_zero`'s subject has there is of, so that no term this application describes is one `f_zero` rewrites (a condition is not read for this), or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:109:116",
+                    ],
+                ),
+            ),
+        ]
+    "#]].assert_debug_eq(&outcomes);
+}
+
+/// Where the application of a constructor an `anywhere` rule rewrites is the meaning, or describes
+/// no term the rule rewrites: the anywhere rules' own subjects (the preamble alone), a
+/// simplification's and a claim's subject, below a function in a looked-up key, `f(1)` beside
+/// `f(0)`, a step at the terms `stutter` gives back, a step whose binder's sort no subject's term
+/// is of, and an equation and an anywhere subject that only overlap one, a critical pair
+/// (ANYWHERE-IN-PATTERN finding F-1). The native runs at the base binary show the near miss, the
+/// fixed point, the sorted step and the computed key running as written.
+const ANYWHERE_ADMITTED: [(&str, &str); 9] = [
+    ("anywhere-subjects", ""),
+    (
+        "simplification",
+        "#[k::simplification]\nfn probe_halt(k::term![Probe(StmtSyntax::Halt())]: Term<Int>) -> Term<Int> {\n    1\n}\n",
+    ),
+    (
+        "claim",
+        "k::claims! {\n    for Machine;\n    use StmtSyntax::*;\n    #[k::claim(all_paths)]\n    halts: { k: [Halt(), ..] } => { k: [Halted(), ..] };\n}\n",
+    ),
+    (
+        "computed-key",
+        "#[k::rule(label = \"look\")]\npub fn look(\n    n: Term<Int>,\n    v: Term<Int>,\n    k::cells! { k: k::configuration::KCell(StmtSyntax::Look { n }, tail @ ..), env: k::configuration::Cell(k::map![Id(StmtSyntax::F { n }) -> v, ..]), state @ .. }: Machine,\n) -> Machine {\n    k::cells! { k: k::configuration::KCell(StmtSyntax::Found { n: v }, ..tail), ..state }\n}\n",
+    ),
+    (
+        "near-miss",
+        "#[k::rule(label = \"f-one\")]\nfn f_one(k::term![StmtSyntax::F { n: 1 }]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::One()\n}\n",
+    ),
+    (
+        "fixed-point",
+        "#[k::rule(label = \"r-step\")]\nfn r_step(k::term![StmtSyntax::R { first: StmtSyntax::Go(), second: y }]: Term<Stmt>) -> Term<Stmt> {\n    y\n}\n",
+    ),
+    (
+        "sorted-binder",
+        "#[k::rule(label = \"seq-step\")]\nfn seq_step(\n    a: Term<Atom>,\n    rest: Term<Stmt>,\n    k::term![StmtSyntax::Seq { lhs: a, rhs: rest }]: Term<Stmt>,\n) -> Term<Stmt> {\n    rest\n}\n",
+    ),
+    (
+        "equation-overlap",
+        "#[k::equation]\nfn probe_seq(k::term![Probe(StmtSyntax::Seq { lhs: s1, rhs: s2 })]: Term<Int>) -> Term<Int> {\n    k::builtin::int::add(Probe(s1), Probe(s2))\n}\n",
+    ),
+    (
+        "anywhere-overlap",
+        "#[k::rule(anywhere, label = \"flatten\")]\nfn flatten(\n    k::term![StmtSyntax::Seq { lhs: StmtSyntax::Seq { lhs: x, rhs: y }, rhs: z }]: Term<Stmt>,\n) -> Term<Stmt> {\n    StmtSyntax::Seq { lhs: x, rhs: StmtSyntax::Seq { lhs: y, rhs: z } }\n}\n",
+    ),
+];
+
+#[test]
+fn a_constructor_an_anywhere_rule_rewrites_is_accepted_where_it_is_the_meaning_or_rewrites_nothing()
+{
+    let outcomes = outcomes_after(ANYWHERE_PREAMBLE, ANYWHERE_ADMITTED);
+    let refused = outcomes
+        .iter()
+        .filter(|(_, (success, _))| !success)
+        .collect::<Vec<_>>();
+    assert!(refused.is_empty(), "{refused:#?}");
+}

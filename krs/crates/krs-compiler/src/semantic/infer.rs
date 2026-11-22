@@ -1157,7 +1157,12 @@ impl StructuredTermBuilder<'_> {
         if self.local_function_in_pattern(subject) {
             return Err(self.local_function_matched(key, false));
         }
-        super::function_patterns::check_local_pattern(self.descriptor, pattern, self.catalog)?;
+        super::function_patterns::check_local_pattern(
+            self.descriptor,
+            pattern,
+            self.catalog,
+            self.sort_parents,
+        )?;
         let ascribed = sort.map(|sort| semantic_sort_ref(&sort.sort));
         let mut occurrences = Vec::new();
         pattern_names(pattern, &mut occurrences);
@@ -1597,7 +1602,12 @@ impl StructuredTermBuilder<'_> {
                 );
             }
         }
-        super::function_patterns::check_local_pattern(self.descriptor, pattern, self.catalog)?;
+        super::function_patterns::check_local_pattern(
+            self.descriptor,
+            pattern,
+            self.catalog,
+            self.sort_parents,
+        )?;
         let names = counts
             .keys()
             .map(|name| (*name).to_owned())
@@ -5132,6 +5142,7 @@ fn builtin_production_signature(operation: BuiltinOperation) -> Option<Productio
         token: false,
         parameters: Vec::new(),
         cons_list_empty: None,
+        anywhere: Vec::new(),
         function: true,
     })
 }

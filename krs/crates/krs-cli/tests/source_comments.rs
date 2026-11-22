@@ -34,6 +34,7 @@ pub enum ExpSyntax {
     #[k::syntax("go({value})")] Go { value: Int },
     #[k::syntax("halt")] Halt(),
     #[k::syntax("halted")] Halted(),
+    #[k::syntax("stop")] Stop(),
 }
 
 /// Applied only by the initializer, which every run starts from.
@@ -61,7 +62,7 @@ k::rules! {
     for Exp;
     use ExpSyntax::*;
 
-    halt: Halt() => Halted();
+    halt: Stop() => Halted();
 }
 "#;
 
