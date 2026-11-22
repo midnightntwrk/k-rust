@@ -13,6 +13,6 @@ user module E5-OVL-PARAM: 401 sentences
 stage refusals (of sentences classified read): 1
   1 overloadForm
       sentence 276 (LblplusExp): overloadForm (LblplusInt: neither a constructor, an overloading symbol nor a function of the definition)
-        [generated] (no label) at :0: axiom{R} \equals{SortExp{}, R}(LblplusExp{}(inj{SortInt{}, SortExp{}}(K0:SortInt{}), inj{SortInt{}, SortExp{}}(K1:SortInt{})), inj{SortInt{}, SortExp{}}(LblplusInt{}(K0:SortInt{}, K1:SortInt{}))) [symbol-overload{}(LblplusExp{}(), LblplusInt{}())]
+        [generated] (no label) at no source location: axiom{R} \equals{SortExp{}, R}(LblplusExp{}(inj{SortInt{}, SortExp{}}(K0:SortInt{}), inj{SortInt{}, SortExp{}}(K1:SortInt{})), inj{SortInt{}, SortExp{}}(LblplusInt{}(K0:SortInt{}, K1:SortInt{}))) [symbol-overload{}(LblplusExp{}(), LblplusInt{}())]
 finish: sentence 276 (LblplusExp): overloadForm (LblplusInt: neither a constructor, an overloading symbol nor a function of the definition)
 (exit 0)

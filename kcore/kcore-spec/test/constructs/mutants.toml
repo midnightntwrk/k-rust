@@ -266,13 +266,13 @@ killed_by = "account: -rules with an `ensures`: 1 / +rules with an `ensures`: 0 
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -4938,7 +4938,7 @@
+@@ -5019,7 +5019,7 @@
      let prio := match explicit with
        | some n => n
        | none => if plain.contains "owise" then 200 else 50
 -    pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
 +    pure ({ vars := ← varSorts N vs, lhs, req := conjTerms (req.toList ++ ens.toList), rhs, ens := none, prio, exs, pre, post },
-           ⟨vs.map (·.name), ← need (info? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
+           ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
             plain.filter (· != "owise"), explicit.isSome,
             a.attributes.filterMap (fun ap => match ap.sorts, ap.args with
 '''
@@ -332,13 +332,13 @@ killed_by = "account: -rules with an `ensures`: 1 / +rules with an `ensures`: 0 
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -4938,7 +4938,7 @@
+@@ -5019,7 +5019,7 @@
      let prio := match explicit with
        | some n => n
        | none => if plain.contains "owise" then 200 else 50
 -    pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
 +    pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens := if explicit.isSome then none else ens, prio, exs, pre, post },
-           ⟨vs.map (·.name), ← need (info? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
+           ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
             plain.filter (· != "owise"), explicit.isSome,
             a.attributes.filterMap (fun ap => match ap.sorts, ap.args with
 '''
@@ -354,13 +354,13 @@ killed_by = "account: -rules with an `ensures`: 1 / +rules with an `ensures`: 0 
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -4938,7 +4938,7 @@
+@@ -5019,7 +5019,7 @@
      let prio := match explicit with
        | some n => n
        | none => if plain.contains "owise" then 200 else 50
 -    pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
 +    pure ({ vars := ← varSorts N vs, lhs, req := conjTerms (req.toList ++ ens.toList), rhs, ens := none, prio, exs, pre, post },
-           ⟨vs.map (·.name), ← need (info? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
+           ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
             plain.filter (· != "owise"), explicit.isSome,
             a.attributes.filterMap (fun ap => match ap.sorts, ap.args with
 '''
@@ -1819,10 +1819,10 @@ killed_by = "account: `read and not accounted for: 0` becomes 1 (`sentence 244 (
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7311,7 +7311,7 @@
-     let hk ← need (attrStr? h.attributes "hook") .hookAttribute
+@@ -7713,7 +7713,7 @@
+     unless placesReadable h.attributes do fail .location
      let sig : CtorSig := ⟨← N.symE h.symbol.ident.ident.name, ← h.sorts.mapM N.sortE, ← N.sortE h.sort⟩
-     let pp : ParamPres := ⟨hk, attrStr? h.attributes "symbol'Kywd'", loc? h.attributes, srcOver src h.attributes,
+     let pp : ParamPres := ⟨hk, attrStr? h.attributes "symbol'Kywd'", placeLoc? h.attributes, srcOver src h.attributes,
 -      hasAttr h.attributes "total" || hasAttr h.attributes "functional" || fnlHeld h.symbol.ident.ident.name⟩
 +      hasAttr h.attributes "total" || hasAttr h.attributes "functional" || (false && fnlHeld h.symbol.ident.ident.name)⟩
      pure (({ sig, impl := hookImplAt stands hk sig } : ParamSig), pp)
@@ -2516,12 +2516,12 @@ killed_by = "survives (2026-11-20): the account of e2-rule unchanged and test/Ti
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -4939,7 +4939,7 @@
+@@ -5020,7 +5020,7 @@
        | some n => n
        | none => if plain.contains "owise" then 200 else 50
      pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
--          ⟨vs.map (·.name), ← need (info? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
-+          ⟨vs.map (·.name), ← need (info? a.attributes) .sentenceInfo, none,
+-          ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
++          ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, none,
             plain.filter (· != "owise"), explicit.isSome,
             a.attributes.filterMap (fun ap => match ap.sorts, ap.args with
               | [], [.string v] =>
@@ -2658,42 +2658,42 @@ patch = '''
 '''
 
 [mutant."mr-ref-module-source"]
-summary = "a user module without a Source attribute is read with the empty source (Parse.envOf's need of source? given a default)"
-breaks = "RefusalReason.moduleSource: the source names the user's file, which places every sentence of the module (whose file is the user's, which a library's); without it no sentence's file is known"
+summary = "a user module whose Source attribute is not of its form is read as one without a Source (Parse.envOf's sourceOrNo check dropped: the source taken as source? gives it, \"\" when it gives none)"
+breaks = "RefusalReason.moduleSource: the presentation writes the module's Source back (emit, KCore.placeAttrs); a Source not of its form read as missing is written back as none, so the definition the reading ties to is not the text read. A missing Source refuses nothing (KCORE-LOCATION)"
 row = 'E4 grammar:<module>::="module" <module-name> <sentences> "endmodule" "[" <attributes> "]"'
 fixture = "f2-examples/rr-b-module-source.kore"
 expect = "killed"
-killed_by = "account: `1 moduleSource` stage refusal gone, the module read on (f2-examples/rr-b-module-source.kore; 2026-11-20)"
+killed_by = "account: `1 moduleSource` stage refusal gone, the module read on (f2-examples/rr-b-module-source.kore, its module Source not of its form; 2026-11-22)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7274,7 +7274,7 @@
-   | _ => false
+@@ -7469,7 +7469,7 @@
  
  def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
--  let src ← need (source? m.attributes) .moduleSource
-+  let src ← need ((source? m.attributes).orElse fun _ => some "") .moduleSource
+   -- the module's source, `""` without one (`srcOver`, `KCore.placeAttrs`)
+-  let src ← sourceOrNo m.attributes .moduleSource
++  let src ← pure ((source? m.attributes).getD "")
    -- the module's attributes, as `attrVerdict` rules them at class `module`
    if let some (r, d) := attrFault? .module .outsideE2 m.attributes then fail r d
    let rconfig ← configOf S.syms (S.colls.map (·.1))
 '''
 
 [mutant."mr-ref-module-location"]
-summary = "a user module without a well-formed Location attribute is read at location 0,0,0,0 (Parse.presOf's need of loc? given a default)"
-breaks = "RefusalReason.moduleLocation: the presentation places the module by its Location, which emit writes back; without one the module's place is invented"
+summary = "a user module whose Location attribute is not of its form is read at no location (Parse.presOf's locOrNo check dropped: the location taken as loc? gives it, noLoc when it gives none)"
+breaks = "RefusalReason.moduleLocation: the presentation writes the module's Location back (emit, KCore.placeAttrs); a Location not of its form read as missing is written back as none, so the definition the reading ties to is not the text read. A missing Location refuses nothing (KCORE-LOCATION)"
 row = 'E4 grammar:<module>::="module" <module-name> <sentences> "endmodule" "[" <attributes> "]"'
 fixture = "f2-examples/rr-b-module-location.kore"
 expect = "killed"
-killed_by = "account: `1 moduleLocation` stage refusal gone, the module read on (f2-examples/rr-b-module-location.kore; 2026-11-20)"
+killed_by = "account: `1 moduleLocation` stage refusal gone, the module read on (f2-examples/rr-b-module-location.kore, its module Location not of its form; 2026-11-22)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -8655,7 +8655,7 @@
+@@ -8855,7 +8855,7 @@
    -- after the productions' and the generated ones, with the generated ones'
    let nFns := (prods.filterMap fun | .fn f _ => some f | _ => none).length + E.genFns.length
    let E := { E with genFns := E.genFns ++ (← predFnsOfPR S E ((core.fns.drop nFns).map (core.symName ·.label))) }
--  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← need (loc? m.attributes) .moduleLocation
-+  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← need ((loc? m.attributes).orElse fun _ => some ⟨0, 0, 0, 0⟩) .moduleLocation
+-  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← locOrNo m.attributes .moduleLocation
++  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := (loc? m.attributes).getD noLoc
           imports := E.imports, simpArg := E.simpArg
           sortUids := cp.sortUids
           order := prods.map prodKind
@@ -3233,22 +3233,22 @@ patch = '''
 '''
 
 [mutant."mr-ref-location-config-default"]
-summary = "the configuration's k cell declared with a Source and no Location is given the empty location (Parse's need on loc? of the k cell's symbol replaced by the placeless default)"
-breaks = "RefusalReason.location: kompile writes the k cell's declaration with its Source and its Location, which the reading records as the configuration's place; a declaration with a source and no place is none kompile writes, and the placeless default reads it as one that has none"
+summary = "the configuration's k cell declared with a Location not of its form is read at no location (Parse.presOf's locOrNo check on the k cell's symbol dropped: loc? or noLoc)"
+breaks = "RefusalReason.location: the presentation writes the configuration's place back on the cells' declarations (emit, KCore.placeAttrs); a Location not of its form read as missing is written back as none, so the definition the reading ties to is not the text read. A missing Location refuses nothing (KCORE-LOCATION)"
 row = 'E2 LOCATION(org.kframework.attributes.Location)@any'
 fixture = "rr-a-location"
 expect = "killed"
-killed_by = "account: `stage refusals (of sentences classified read): 1` (location, the k cell's declaration) becomes 0 (rr-a-location; 2026-11-20)"
+killed_by = "account: `stage refusals (of sentences classified read): 1` (location, the k cell's declaration, its Location not of its form) becomes 0 (rr-a-location; 2026-11-22)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -8662,7 +8662,7 @@
+@@ -8862,7 +8862,7 @@
           ctors := prods.filterMap (fun | .ctor _ kp => some kp | _ => none)
           fns := prods.filterMap (fun | .fn _ fp => some fp | _ => none) ++ E.genFns.map (·.2)
           rules := rules.map (·.2)
--         configLoc := ← Rd.within (.sentence (.symbol kSym)) (need (loc? kSym.attributes) .location)
+-         configLoc := ← Rd.within (.sentence (.symbol kSym)) (locOrNo kSym.attributes .location)
 +         configLoc := ← Rd.within (.sentence (.symbol kSym)) (pure ((loc? kSym.attributes).getD noLoc))
-          configSource := ← Rd.within (.sentence (.symbol kSym)) (need (source? kSym.attributes) .location)
+          configSource := ← Rd.within (.sentence (.symbol kSym)) (sourceOrNo kSym.attributes .location)
           cellUids := cp.cellUids, cellInits := cp.cellInits, cellValues := cp.cellValues, pgmCell := cp.pgmCell
           counterUid := ← uidOf eqs "LblgetGeneratedCounterCell" false
 '''
@@ -3263,15 +3263,15 @@ killed_by = "account: `stage refusals (of sentences classified read): 1` (hookAt
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7513,7 +7513,7 @@
+@@ -7708,7 +7708,7 @@
    let stands := (← S.colls.mapM fun (x, k, _) => do pure (← N.srtE x, (builtinColl k).sort)) ++
      (← (S.carriers.filter (userSortNames.contains ·.1)).mapM fun (x, b) => do pure (← N.srtE x, ← N.srtE b))
    let userParams ← ownHooked.mapM fun h => Rd.within (.sentence (.hookedSymbol h)) do
 -    let hk ← need (attrStr? h.attributes "hook") .hookAttribute
 +    let hk ← need ((attrStr? h.attributes "hook").orElse fun _ => some "") .hookAttribute
+     -- its place is written back (`ParamPres.loc`, `src`): one that cannot be is refused
+     unless placesReadable h.attributes do fail .location
      let sig : CtorSig := ⟨← N.symE h.symbol.ident.ident.name, ← h.sorts.mapM N.sortE, ← N.sortE h.sort⟩
-     let pp : ParamPres := ⟨hk, attrStr? h.attributes "symbol'Kywd'", loc? h.attributes, srcOver src h.attributes,
-       hasAttr h.attributes "total" || hasAttr h.attributes "functional" || fnlHeld h.symbol.ident.ident.name⟩
 '''
 
 [mutant."mr-ref-coll-shape-first-arg"]
@@ -3347,10 +3347,10 @@ killed_by = "account: `1 refused sortAttribute [generated]` gone and `241 read [
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6981,7 +6981,7 @@
-         | _ => c
-       else unreadOr .read
-   | .sort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.sort s) else none) then c
+@@ -7061,7 +7061,7 @@
+       -- a place that cannot be written back (`placesReadable`) is refused at the declaration, which
+       -- is then no sort of the definition
+       else if !placesReadable s.attributes then .refused .location
 -      else if (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
 +      else if true || (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
    | .hookedSort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSort s) else none) then c

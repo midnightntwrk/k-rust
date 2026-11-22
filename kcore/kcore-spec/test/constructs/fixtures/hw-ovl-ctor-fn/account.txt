@@ -13,6 +13,6 @@ user module E5-OVL-FUN: 402 sentences
 stage refusals (of sentences classified read): 1
   1 overloadAxiom
       sentence 276 (LblplusExp): overloadAxiom (LblplusExp)
-        [generated] (no label) at :0: axiom{R} \equals{SortExp{}, R}(LblplusExp{}(inj{SortInt{}, SortExp{}}(K0:SortInt{}), inj{SortInt{}, SortExp{}}(K1:SortInt{})), inj{SortInt{}, SortExp{}}(LblplusInt{}(K0:SortInt{}, K1:SortInt{}))) [symbol-overload{}(LblplusExp{}(), LblplusInt{}())]
+        [generated] (no label) at no source location: axiom{R} \equals{SortExp{}, R}(LblplusExp{}(inj{SortInt{}, SortExp{}}(K0:SortInt{}), inj{SortInt{}, SortExp{}}(K1:SortInt{})), inj{SortInt{}, SortExp{}}(LblplusInt{}(K0:SortInt{}, K1:SortInt{}))) [symbol-overload{}(LblplusExp{}(), LblplusInt{}())]
 finish: sentence 276 (LblplusExp): overloadAxiom (LblplusExp)
 (exit 0)

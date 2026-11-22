@@ -1,4 +1,5 @@
 # Hand-written KORE: f2-examples/base.kompile.kore (the kompiled text of fixture base, an empty module) with
-# the Location attribute of the <k> cell's declaration removed, its Source kept; nothing else changed. Refused
-# (location).
+# the Location attribute of the <k> cell's declaration written `Location(527,17)`, not of its form
+# `Location(l1,c1,l2,c2)`, its Source kept; nothing else changed. Refused (location): a place the reader
+# cannot write back. A missing Location refuses nothing (KCORE-LOCATION, test/place-optional.sh).
 kore = "f2-examples/rr-a-location.kore"

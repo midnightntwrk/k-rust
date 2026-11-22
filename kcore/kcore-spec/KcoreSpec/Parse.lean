@@ -51,9 +51,11 @@ inductive RefusalReason where
   /-- The modules before the last are not K's prelude (`preludeModules`), whose symbols the
   registry stands for. -/
   | preludeDiffers
-  /-- The user module has no `Source` attribute. -/
+  /-- The user module's `Source` attribute is not readable (`srcReadable`: not of its form
+  `Source(PATH)`, or written twice); a missing `Source` is no refusal. -/
   | moduleSource
-  /-- The user module has no well-formed `Location` attribute. -/
+  /-- The user module's `Location` attribute is not readable (`locReadable`: not of its form
+  `Location(l1,c1,l2,c2)`, or written twice); a missing `Location` is no refusal. -/
   | moduleLocation
   /-- No `<generatedTop>` cell tree whose last cell is the counter, or no `<k>` cell. -/
   | configuration
@@ -166,9 +168,11 @@ inductive RefusalReason where
   arguments, and matching it needs what the function's inverse says, which no part of the semantics
   gives (the account's check, `Account.functionInPattern`). -/
   | functionInPattern
-  /-- A rule or equation without a unique id or a well-formed location. -/
+  /-- A rule or equation without a unique id, or whose place attributes are not readable
+  (`placesReadable`: one is not of its form or is present twice). A missing place is no refusal. -/
   | sentenceInfo
-  /-- A declaration without the `Location` or `Source` attribute the reader reads. -/
+  /-- A declaration (or the configuration's cell) whose place attributes are not readable
+  (`placesReadable`). A missing place is no refusal. -/
   | location
   /-- A hooked symbol without a `hook` attribute. -/
   | hookAttribute
@@ -2989,22 +2993,88 @@ def ovlOrder : Nat → List String → List (String × List String) → Option (
     | [] => none
     | ready => ovlOrder n (done ++ ready.map (·.1)) (pend.filter fun (_, gs) => !gs.all done.contains)
 
-/-- The location of a sentence written without one (a generated function and its equations). -/
+/-! ## Places
+
+A sentence's place (`Source`, `Location`) says where it was written and nothing of what it states:
+it decides no part of the reading, and a missing place refuses nothing. The presentation keeps the
+place to write it back (`emit`), where its fields hold a `Loc` and a `String`; there a missing
+place is a value of its own:
+- a missing `Location` is `noLoc`, `Location(0,0,0,0)`, which `emit` writes as no `Location`
+  (`KCore.placeAttrs`). No text gives a line 0: a text that writes `Location(0,0,0,0)` itself is
+  read, then written back without it, so its tie (`Tied`: `emit` gives the text back) fails, a
+  refusal;
+- a missing `Source` is `""` (the module's, a sort's, the configuration's) or `some ""` (a
+  sentence's `src`, `srcOver`), which `emit` writes as no `Source`. A text writing `Source()` is
+  likewise written back without it.
+A place attribute that is present but not of its form (`Location(l1,c1,l2,c2)`, `Source(PATH)`), or
+present twice, is not read as missing: the reader refuses it, as it cannot write it back. -/
+
+/-- The location of a sentence written without one (a generated function and its equations, a
+sentence with only a `Source` or with no place at all). -/
 def noLoc : KoreAML.Loc := ⟨0, 0, 0, 0⟩
 
-/-- An equation's unique id and location; for an equation without a source, which kompile
-generates without a location, its id and `noLoc`. -/
-def eqnInfo? (as : List Kore.AppPattern) : Option KoreAML.Meta :=
-  (info? as).orElse fun _ => if (source? as).isNone then
-    match attrStr? as "UNIQUE'Unds'ID" with
-    | some u => some ⟨u, noLoc⟩
-    -- a symbol-overload axiom has neither id nor place
-    | none => if (overloadSyms? as).isSome then some ⟨"", noLoc⟩ else none
-  else none
+/-- The `Location` attribute's KORE name. -/
+def locationKey : String := "org'Stop'kframework'Stop'attributes'Stop'Location"
 
-/-- A sentence's source when it is not the main module's `msrc`. -/
+/-- The `Source` attribute's KORE name. -/
+def sourceKey : String := "org'Stop'kframework'Stop'attributes'Stop'Source"
+
+/-- A sentence's `Location` is readable: written at most once, of its form (`loc?`) where present. -/
+def locReadable (as : List Kore.AppPattern) : Bool :=
+  let ls := as.filter (·.head.ident.name == locationKey)
+  ls.length ≤ 1 && (ls.isEmpty || (loc? as).isSome)
+
+/-- A sentence's `Source` is readable: written at most once, of its form (`source?`) where present. -/
+def srcReadable (as : List Kore.AppPattern) : Bool :=
+  let ss := as.filter (·.head.ident.name == sourceKey)
+  ss.length ≤ 1 && (ss.isEmpty || (source? as).isSome)
+
+/-- A sentence's place attributes are readable (`locReadable`, `srcReadable`). -/
+def placesReadable (as : List Kore.AppPattern) : Bool := locReadable as && srcReadable as
+
+/-- A sentence's location, `noLoc` where it has none; the failure `r` where its `Location` is not
+readable (`locReadable`). -/
+def locOrNo (as : List Kore.AppPattern) (r : RefusalReason) : Rd KoreAML.Loc :=
+  if locReadable as then pure ((loc? as).getD noLoc) else fail r
+
+/-- A sentence's source, `""` where it has none; the failure `r` where its `Source` is not readable
+(`srcReadable`). -/
+def sourceOrNo (as : List Kore.AppPattern) (r : RefusalReason) : Rd String :=
+  if srcReadable as then pure ((source? as).getD "") else fail r
+
+/-- The place of a declaration whose presentation holds an optional location (`CtorPres.loc`,
+`ParamPres.loc`): none without any place attribute (K's generated symbols), its location with
+one, `noLoc` with a `Source` alone. -/
+def placeLoc? (as : List Kore.AppPattern) : Option KoreAML.Loc :=
+  match loc? as, source? as with
+  | some l, _ => some l
+  | none, some _ => some noLoc
+  | none, none => none
+
+/-- An equation's or a rule's unique id and location (`noLoc` without one), where its places are
+readable (`placesReadable`); a symbol-overload axiom without a source has neither id nor place. -/
+def eqnInfo? (as : List Kore.AppPattern) : Option KoreAML.Meta :=
+  if !placesReadable as then none else
+  match attrStr? as "UNIQUE'Unds'ID" with
+  | some u => some ⟨u, (loc? as).getD noLoc⟩
+  | none => if (source? as).isNone && (overloadSyms? as).isSome then some ⟨"", noLoc⟩ else none
+
+/-- A rule's unique id and location (`noLoc` without one), where its places are readable. -/
+def ruleInfo? (as : List Kore.AppPattern) : Option KoreAML.Meta :=
+  if !placesReadable as then none else
+  (attrStr? as "UNIQUE'Unds'ID").map fun u => ⟨u, (loc? as).getD noLoc⟩
+
+/-- A place for a message: `FILE:LINE`, `FILE` without a `Location`, "no source location" without
+either. `file` is the file the sentence's source names, `""` without a `Source`. -/
+def placeText (file : String) (l : KoreAML.Loc) : String :=
+  if l == noLoc then (if file == "" then "no source location" else file) else s!"{file}:{l.l1}"
+
+/-- A sentence's source when it is not the main module's `msrc`: `none` for the main module's,
+`some ""` for a sentence without a `Source` (written back without one, `KCore.placeAttrs`). -/
 def srcOver (msrc : String) (attrs : List Kore.AppPattern) : Option String :=
-  (source? attrs).bind fun s => if s == msrc then none else some s
+  match source? attrs with
+  | some s => if s == msrc then none else some s
+  | none => some ""
 
 /-- An equation's priority, with it where the text writes it `priority{}("n")`
 (`ClausePres.prioAttr`): `priority{}("n")`'s n; otherwise 0 for a symbol-overload axiom
@@ -4950,7 +5020,7 @@ def ruleBodyAnd (N : Names) (msrc : String) (a : Kore.Axiom) (l r0 : Kore.Patter
       | some n => n
       | none => if plain.contains "owise" then 200 else 50
     pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
-          ⟨vs.map (·.name), ← need (info? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
+          ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
            plain.filter (· != "owise"), explicit.isSome,
            a.attributes.filterMap (fun ap => match ap.sorts, ap.args with
              | [], [.string v] =>
@@ -6078,8 +6148,8 @@ structure Scan where
   (`iteName`), the generated functions (`isGenFn`), and the instances of sort-parametric symbols
   (`instName`); one list per axiom that applies some. -/
   heads : List (List String)
-  /-- The sorts of a user file declared with their location (`sort SortX{} [Location, Source]`):
-  name, location, source. -/
+  /-- The sorts declared with a place, or as a token sort without one (`scanLocSort`): name,
+  location (`noLoc` without one), source (`""` without one). -/
   locSorts : List (String × KoreAML.Loc × String)
   /-- The sentences `classify` refuses: the reason, and the sentence's head. -/
   refused : List (RefusalReason × String)
@@ -6191,15 +6261,20 @@ def ownTokenHookedSort? : Kore.Sentence → Option String
       isOwnBuiltin (.hookedSort s) then dropPrefix? "Sort" s.sort.ident.name else none
   | _ => none
 
-/-- A sort declared with its place (`Source` and `Location`): a user's file's or a builtin file's
-read as the definition's own (`isOwnBuiltin`), with no attribute besides a token sort's
-(`isTokenSortAttr`) and its `label`s, or an own token sort with a hook (`ownTokenHookedSort?`):
-its name, its location and its source. -/
+/-- A sort the definition declares that is no plain sort (`scanPlainSort`): a sort declared with a
+place (a `Source`, a `Location` or both) by a user's file, by a builtin file read as the
+definition's own (`isOwnBuiltin`) or by no file (no `Source`), or declared without any place as a
+token sort (`token{}()`), with no attribute besides a token sort's (`isTokenSortAttr`), its
+`label`s and its readable places (`placesReadable`); or an own token sort with a hook
+(`ownTokenHookedSort?`) declared with both places: its name, its location (`noLoc` without one) and
+its source (`""` without one). The declaration makes the sort the definition's; its place only
+says where it was written, and is kept to write it back (`Presentation.sortLocs`). -/
 def scanLocSort : Kore.Sentence → Option (String × KoreAML.Loc × String)
-  | .sort s => if (isUserSource s.attributes || isOwnBuiltin (.sort s)) &&
+  | .sort s => if (isUserSource s.attributes || isOwnBuiltin (.sort s) || (source? s.attributes).isNone) &&
       ((sortAttrs s).filter (!isPlaceAttr ·)).all isTokenSortAttr &&
-      (s.attributes.filter isPlaceAttr).length == 2 then do
-      pure (← dropPrefix? "Sort" s.sort.ident.name, ← loc? s.attributes, ← source? s.attributes)
+      (s.attributes.any isPlaceAttr || hasAttr s.attributes "token") &&
+      placesReadable s.attributes then do
+      pure (← dropPrefix? "Sort" s.sort.ident.name, (loc? s.attributes).getD noLoc, (source? s.attributes).getD "")
     else none
   | .hookedSort s => if (ownTokenHookedSort? (.hookedSort s)).isSome &&
       (s.attributes.filter isPlaceAttr).length == 2 then do
@@ -6236,12 +6311,14 @@ def scanPlainSort : Kore.Sentence → Option String
 
 /-- A token sort of the definition: a sort declared with domain values (`hasDomainValues`), from
 the user's file (`syntax X [token]`, with its place and `token{}()`; or a builtin file's, read as
-the definition's own: `isOwnBuiltin`) or without a place (a sort K infers from a token production,
-`syntax X ::= r"…" [token]`), or a builtin file's hooked sort read as such (`ownTokenHookedSort?`):
-its values are its literals. -/
+the definition's own: `isOwnBuiltin`) or by no file (no `Source`: a sort K infers from a token
+production, `syntax X ::= r"…" [token]`, written without a place; or a sort declared `token` whose
+place is missing or a `Location` alone), or a builtin file's hooked sort read as such
+(`ownTokenHookedSort?`): its values are its literals. Its place decides none of this beyond the
+file (`Source`) it names. -/
 def scanTokenSort : Kore.Sentence → Option String
   | .sort s => if hasAttr s.attributes "hasDomainValues" &&
-      (isUserSource s.attributes || (sortAttrs s).length == 1 || isOwnBuiltin (.sort s)) &&
+      (isUserSource s.attributes || (source? s.attributes).isNone || isOwnBuiltin (.sort s)) &&
       ((sortAttrs s).filter (!isPlaceAttr ·)).all isTokenSortAttr then dropPrefix? "Sort" s.sort.ident.name else none
   | .hookedSort s => ownTokenHookedSort? (.hookedSort s)
   | _ => none
@@ -6981,6 +7058,9 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
         | _ => c
       else unreadOr .read
   | .sort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.sort s) else none) then c
+      -- a place that cannot be written back (`placesReadable`) is refused at the declaration, which
+      -- is then no sort of the definition
+      else if !placesReadable s.attributes then .refused .location
       else if (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
   | .hookedSort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSort s) else none) then c
       -- a krust library sentence, or a library sort declared again (compared as a whole with the
@@ -7388,7 +7468,8 @@ def regIteDeclIoh (h : Kore.HookedSymbol) : Bool :=
   | _ => false
 
 def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
-  let src ← need (source? m.attributes) .moduleSource
+  -- the module's source, `""` without one (`srcOver`, `KCore.placeAttrs`)
+  let src ← sourceOrNo m.attributes .moduleSource
   -- the module's attributes, as `attrVerdict` rules them at class `module`
   if let some (r, d) := attrFault? .module .outsideE2 m.attributes then fail r d
   let rconfig ← configOf S.syms (S.colls.map (·.1))
@@ -7628,8 +7709,10 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     (← (S.carriers.filter (userSortNames.contains ·.1)).mapM fun (x, b) => do pure (← N.srtE x, ← N.srtE b))
   let userParams ← ownHooked.mapM fun h => Rd.within (.sentence (.hookedSymbol h)) do
     let hk ← need (attrStr? h.attributes "hook") .hookAttribute
+    -- its place is written back (`ParamPres.loc`, `src`): one that cannot be is refused
+    unless placesReadable h.attributes do fail .location
     let sig : CtorSig := ⟨← N.symE h.symbol.ident.ident.name, ← h.sorts.mapM N.sortE, ← N.sortE h.sort⟩
-    let pp : ParamPres := ⟨hk, attrStr? h.attributes "symbol'Kywd'", loc? h.attributes, srcOver src h.attributes,
+    let pp : ParamPres := ⟨hk, attrStr? h.attributes "symbol'Kywd'", placeLoc? h.attributes, srcOver src h.attributes,
       hasAttr h.attributes "total" || hasAttr h.attributes "functional" || fnlHeld h.symbol.ident.ident.name⟩
     pure (({ sig, impl := hookImplAt stands hk sig } : ParamSig), pp)
   let iteParams ← iteNames.mapM fun n => do
@@ -7641,6 +7724,7 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     pure (({ sig } : ParamSig), (⟨"", none, none, none, tot⟩ : ParamPres))
   let clauselessParams ← ((S.userSyms ++ collCells ++ instSyms).filter (clauseless.contains ·.symbol.ident.ident.name)).mapM
     fun h => Rd.within (.sentence (.symbol h)) do
+      unless placesReadable h.attributes do fail .location
       let sig : CtorSig := ⟨← N.symE h.symbol.ident.ident.name, ← h.sorts.mapM N.sortE, ← N.sortE h.sort⟩
       -- an open generator is a generator of its result sort (`Semantics.gens`), with the laws
       -- whose sentences the text writes (`Faithful.lawItemsK`)
@@ -7649,7 +7733,7 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
       let assoc := raw && holdsLaw m.sentences "assoc" (openAssocAx f h.sort)
       let idem := raw && holdsLaw m.sentences "idem" (openIdemAx f h.sort)
       pure (({ sig, raw, assoc, idem } : ParamSig),
-        (⟨"", attrStr? h.attributes "symbol'Kywd'", loc? h.attributes, srcOver src h.attributes,
+        (⟨"", attrStr? h.attributes "symbol'Kywd'", placeLoc? h.attributes, srcOver src h.attributes,
           isTotalDecl h⟩ : ParamPres))
   let params := userParams ++ iteParams ++ genParams ++ clauselessParams
   let ovls ← ovlNames.mapM fun f => do
@@ -7657,7 +7741,8 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     pure (⟨⟨← N.symE f, ← d.sorts.mapM N.sortE, ← N.sortE d.sort⟩, ← (ovlOver f).mapM N.symE⟩ : OvlSig)
   let genFns ← genFnNames.mapM fun n =>
     if n == "append" then
-      fnFrom N src none appendEqns (fnClauses N src appendEqns n) n none ["K", "K"] "K" noLoc true
+      -- the prelude's `append`, written without a place (`some ""`: no `Source`)
+      fnFrom N src (some "") appendEqns (fnClauses N src appendEqns n) n none ["K", "K"] "K" noLoc true
     else do
       let d ← need (S.syms.find? (·.symbol.ident.ident.name == n)) .missingEquation n
       Rd.within (.sentence (.symbol d)) (fnFrom N src (srcOver src d.attributes) S.eqs (fnClauses N src S.eqs n) n
@@ -7692,12 +7777,16 @@ def symProdBody (E : Env) (eqs : List RawEqn) (ov : List (String × List (List (
   let label := s.symbol.ident.ident.name
   let sig : CtorSig := ⟨← N.symE label, ← argNames.mapM N.srtE, ← N.srtE resName⟩
   -- a constructor declared without a source (a freezer, a cell collection's fragment or optional
-  -- cell) has no location
-  if (source? s.attributes).isNone && hasKey s.attributes .constructor then pure (Prod.ctor sig ⟨kywd, none, none⟩)
+  -- cell) has no location; one declared with a `Location` alone keeps it (`placeLoc?`), written
+  -- back without a `Source` (`srcOver`: `some ""`)
+  if (source? s.attributes).isNone && hasKey s.attributes .constructor then do
+    unless placesReadable s.attributes do fail .location
+    pure (Prod.ctor sig ⟨kywd, placeLoc? s.attributes, srcOver E.src s.attributes⟩)
   else do
-    -- a function declared without a source has none either (`noLoc`)
-    let l ← if (source? s.attributes).isNone then pure ((loc? s.attributes).getD noLoc)
-      else need (loc? s.attributes) .location
+    -- a declaration without a `Location` (a function declared without a source, a declaration
+    -- with a `Source` alone) has `noLoc`; one whose places cannot be written back is refused
+    unless placesReadable s.attributes do fail .location
+    let l ← locOrNo s.attributes .location
     if hasKey s.attributes .constructor then pure (Prod.ctor sig ⟨kywd, some l, srcOver E.src s.attributes⟩)
     else do
       let cl := match ov.lookup label with
@@ -8760,7 +8849,7 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
   -- the configuration's place: its `<k>` cell's, or, without one, the first cell's of the configuration
   -- whose declaration has a place
   let kSym ← need ((cellSym? S.syms "KCell").orElse fun _ => (Cell.all (Cell.top E.config)).findSome? fun x =>
-    (cellSym? S.syms (core.sortName x.sort)).filter fun s => (loc? s.attributes).isSome) .configuration "KCell"
+    (cellSym? S.syms (core.sortName x.sort)).filter fun s => (sentenceAttrs (.symbol s)).any isPlaceAttr) .configuration "KCell"
   -- the getter's and the tree's initializers' sentences are those the account takes
   match initFaults E.N E.src m.sentences eqs (functionalSyms S.events) core (Cell.top E.config) with
   | f :: _ => .error f
@@ -8769,15 +8858,15 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
   -- after the productions' and the generated ones, with the generated ones'
   let nFns := (prods.filterMap fun | .fn f _ => some f | _ => none).length + E.genFns.length
   let E := { E with genFns := E.genFns ++ (← predFnsOfPR S E ((core.fns.drop nFns).map (core.symName ·.label))) }
-  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← need (loc? m.attributes) .moduleLocation
+  pure { source := E.src, moduleName := m.name.ident.name, moduleLoc := ← locOrNo m.attributes .moduleLocation
          imports := E.imports, simpArg := E.simpArg
          sortUids := cp.sortUids
          order := prods.map prodKind
          ctors := prods.filterMap (fun | .ctor _ kp => some kp | _ => none)
          fns := prods.filterMap (fun | .fn _ fp => some fp | _ => none) ++ E.genFns.map (·.2)
          rules := rules.map (·.2)
-         configLoc := ← Rd.within (.sentence (.symbol kSym)) (need (loc? kSym.attributes) .location)
-         configSource := ← Rd.within (.sentence (.symbol kSym)) (need (source? kSym.attributes) .location)
+         configLoc := ← Rd.within (.sentence (.symbol kSym)) (locOrNo kSym.attributes .location)
+         configSource := ← Rd.within (.sentence (.symbol kSym)) (sourceOrNo kSym.attributes .location)
          cellUids := cp.cellUids, cellInits := cp.cellInits, cellValues := cp.cellValues, pgmCell := cp.pgmCell
          counterUid := ← uidOf eqs "LblgetGeneratedCounterCell" false
          counterVars := ← counterVarsOf eqs

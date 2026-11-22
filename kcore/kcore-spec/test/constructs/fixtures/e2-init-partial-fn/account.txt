@@ -13,6 +13,6 @@ user module E2-INIT-PARTIAL-FN: 414 sentences
 stage refusals (of sentences classified read): 1
   1 generatedEquation
       sentence 240 (LblinitXCell): generatedEquation (LblinitXCell: functional axiom of a cell's initializer whose equation's right side the definition does not give exactly one value at every argument)
-        [generated] (no label) at :0: axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, LblinitXCell{}())) [functional{}()]
+        [generated] (no label) at no source location: axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, LblinitXCell{}())) [functional{}()]
 finish: sentence 240 (LblinitXCell): generatedEquation (LblinitXCell: functional axiom of a cell's initializer whose equation's right side the definition does not give exactly one value at every argument)
 (exit 0)
