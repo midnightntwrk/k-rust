@@ -37,7 +37,8 @@ export type ConfigFact = {
   successors: Ground[]
 }
 
-export type Source = { file: string; start: number; end: number; text: string }
+/** `folded`: some of its lines are folded (`fold`), so its lines are not the file's and are shown unnumbered. */
+export type Source = { file: string; start: number; end: number; text: string; folded?: boolean }
 
 type Data = {
   provenance: {
@@ -102,6 +103,32 @@ export function slice(src: Source, from: string, to?: string): Source {
   const last = to === undefined ? src.end : lineOf(src, to, first - 1)
   const text = src.text.split('\n').slice(first - src.start, last - src.start + 1).join('\n')
   return { file: src.file, start: first, end: last, text }
+}
+
+/**
+ * `src` with each range of its lines [first, last] (file line numbers) folded into one line, a
+ * KORE comment naming what it holds, at the range’s indentation. A trailing comma is kept, and a range that is a
+ * bracketed list keeps its brackets. Every line it does not fold is the file's, unchanged.
+ */
+export function fold(src: Source, ranges: readonly (readonly [number, number, string])[]): Source {
+  const lines = src.text.split('\n')
+  const sorted = [...ranges].sort((x, y) => x[0] - y[0])
+  sorted.forEach(([first, last], i) => {
+    if (first < src.start || last > src.end || first > last || (i > 0 && first <= sorted[i - 1][1])) throw new Error(`lean lessons: bad fold ${first}–${last} of ${src.file}`)
+  })
+  const out: string[] = []
+  let at = src.start
+  for (const [first, last, what] of sorted) {
+    out.push(...lines.slice(at - src.start, first - src.start))
+    const head = lines[first - src.start]
+    const tail = lines[last - src.start].trim()
+    const indent = head.slice(0, head.length - head.trimStart().length)
+    const comment = `/* ${what} */`
+    out.push(indent + (head.trim() === '[' && tail === ']' ? `[${comment}]` : comment + (tail.endsWith(',') ? ',' : '')))
+    at = last + 1
+  }
+  out.push(...lines.slice(at - src.start))
+  return { ...src, text: out.join('\n'), folded: true }
 }
 
 /** A pane over a text that is not a file: lines numbered from 1. */

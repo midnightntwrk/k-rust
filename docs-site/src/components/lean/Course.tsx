@@ -98,6 +98,14 @@ function tokens(line: string, lang: Lang, inBlock: boolean): { nodes: ReactNode[
       inBlock = true
       continue
     }
+    if (lang === 'kore' && line.startsWith('/*', i)) {
+      const close = line.indexOf('*/', i + 2)
+      const stop = close < 0 ? line.length : close + 2
+      flush()
+      nodes.push(<span key={i} className={styles.tkCom}>{line.slice(i, stop)}</span>)
+      i = stop
+      continue
+    }
     if (line.startsWith(comment, i)) {
       flush()
       nodes.push(<span key={i} className={styles.tkCom}>{line.slice(i)}</span>)
@@ -296,7 +304,7 @@ function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; 
     <figure className={`${styles.pane} ${set.size ? styles.dimming : ''} ${pane.prose ? styles.prose : ''}`}>
       <figcaption className={styles.ph}>
         <span>{subs(pane.label)}</span>
-        {!pane.prose && <span>{source.file}{source.start > 1 ? ` ${source.start}–${source.start + rows.length - 1}` : ''}</span>}
+        {!pane.prose && <span>{source.file}{source.folded ? ` ${source.start}–${source.end}, folded` : source.start > 1 ? ` ${source.start}–${source.start + rows.length - 1}` : ''}</span>}
       </figcaption>
       {/* The gutter grows with the number of digits of the last line number, so a number never wraps. */}
       <div className={styles.body} ref={box} style={{ '--gutter': pane.prose ? '16px' : `${Math.max(44, String(source.start + rows.length - 1).length * 8 + 14)}px` } as CSSProperties}>
@@ -312,7 +320,7 @@ function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; 
             <Fragment key={line}>
               {captions.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below={false} leaving={x.leaving} measure={pane.prose} />)}
               <div data-line={line} className={`${styles.ln} ${set.has(line) ? styles.hl : ''} ${heading ? styles.lnHead : ''}`}>
-                <span className={styles.no} aria-hidden="true">{pane.prose ? '' : line}</span>
+                <span className={styles.no} aria-hidden="true">{pane.prose || source.folded ? '' : line}</span>
                 <span style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>{markedLine(row, pane.lang ?? 'lean', states[i], marks)}</span>
               </div>
               {pointers.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below leaving={x.leaving} measure={pane.prose} />)}
