@@ -16,7 +16,9 @@ structure CtorSig where
   result : String
   deriving Repr, DecidableEq
 
-/-- A source location `Location(l1,c1,l2,c2)`, copied by kompile into attributes. -/
+/-- A source location `Location(l1,c1,l2,c2)`, copied by kompile into attributes. Where a
+presentation holds the location of a sentence written without a `Location` attribute, it holds
+`⟨0, 0, 0, 0⟩` (no text gives a line 0), which is written back as no attribute. -/
 structure Loc where
   l1 : Nat
   c1 : Nat
@@ -26,7 +28,9 @@ structure Loc where
 
 /-- What kompile attaches to a sentence from the source: its unique id (a hash) and its
 location. The translation reads no attribute but `[simplification]` (TRANSLATION.md
-D-attributes), so neither matters to Γ_D. -/
+D-attributes), so neither matters to Γ_D. `loc` is `⟨0, 0, 0, 0⟩` where the sentence has no
+`Location`, and `uid` is `""` where it has no unique id (a symbol-overload axiom); each is then
+written back as no attribute. -/
 structure Meta where
   uid : String
   loc : Loc
