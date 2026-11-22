@@ -32,7 +32,7 @@ const piece = {
   eq: ['the =>: pred(X0) equals the result', '\\equals{SortNat{}, R}(\n  Lblpred{}(X0:SortNat{}),\n  \\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())\n)'],
   match: ['X0 matches S(n)', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'],
 } as const
-const intro = 'pred_s:  (S(n)) => n;'
+const intro = 'pred_s:  (S(n)) => n;  a row of the table for Pred, so: pred(S(n)) = n'
 const view = (...ps: (readonly [string, string])[]) => pieces(predS, ps, intro)
 const b0 = view()
 const bEvery = view(piece.every)
@@ -145,10 +145,11 @@ export const definition2: Lesson = {
         },
         {
           text: { o: pieces(predS, [], 'pred_s becomes one axiom, built piece by piece in the next scene') },
-          say: 'Next, an equation of `pred`: `pred_s` says that when the argument of `pred` is `S(n)`, `pred` gives `n`. In KORE every equation becomes an ==axiom==: a formula of the theory, true for every value of its variables. It uses more of KORE than a sort or a symbol, so the next scene builds it one piece at a time.',
-          hl: { k: [lineOf(k, 'pred_s:')] },
+          say: 'Next, an equation of `pred`. `k::equations!` is a table of equations for the function named at its top, `for Pred`. Each row gives the arguments and the result, so the row `pred_s` is the equation `pred(S(n)) = n`. In KORE every equation becomes an ==axiom==: a formula of the theory, true for every value of its variables. It uses more of KORE than a sort or a symbol, so the next scene builds it one piece at a time.',
+          hl: { k: [lineOf(k, 'for Pred;'), lineOf(k, 'pred_s:')] },
           notes: [
-            note('k', lineOf(k, 'pred_s:'), 'the argument', '(S(n))'),
+            note('k', lineOf(k, 'for Pred;'), 'the function every row is about', 'Pred'),
+            note('k', lineOf(k, 'pred_s:'), 'the argument of `pred`', '(S(n))'),
             note('k', lineOf(k, 'pred_s:'), 'what `pred` gives', '=> n'),
           ],
         },
@@ -226,10 +227,10 @@ export const definition2: Lesson = {
           notes: [note('o', ax.match, '`S(n)`', 'LblnatSyntaxS{}(VarN:SortNat{})')],
         },
         {
-          say: 'Step back to the equation. Its left side is `pred(S(n))`, but KORE does not write `S(n)` inside `pred`. It splits the left side in two: `pred` applied to a plain variable for its argument, and a separate condition that the argument matches `S(n)`. KORE names a function’s arguments `X0`, `X1`, …; `pred` has one, `X0`.',
+          say: 'Step back to the equation, `pred(S(n)) = n`. Its left side is `pred(S(n))`, but KORE does not write `S(n)` inside `pred`. It splits the left side in two: `pred` applied to a plain variable for its argument, and a separate condition that the argument matches `S(n)`. KORE names a function’s arguments `X0`, `X1`, …; `pred` has one, `X0`.',
           hl: { p: [lineOf(b4, intro)], o: [ax.app, ax.match] },
           notes: [
-            note('p', lineOf(b4, intro), 'the left side, `pred(S(n))`', '(S(n))'),
+            note('p', lineOf(b4, intro), 'the left side', 'pred(S(n))'),
             note('o', ax.app, '`pred` of its argument `X0`', 'Lblpred{}(X0:SortNat{})'),
             note('o', ax.match, 'and a condition: `X0` matches `S(n)`', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'),
           ],
