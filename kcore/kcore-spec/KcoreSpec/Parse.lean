@@ -8805,7 +8805,10 @@ at the equation, naming the cell. Every cell is checked, the counter and the top
 an initializer `plainInitOf` does not take is a function of `c`, and one it takes is the
 presentation's exactly where this check passes. -/
 def initValueFaults (eqs : List RawEqn) (c : Semantics) (p : Presentation) (top : Cell) : List Fault :=
-  top.all.filterMap fun x =>
+  let isLeaf := fun (x : Cell) => match x with | .leaf .. => true | _ => false
+  -- the leaves first: a leaf whose value is not held changes what its ancestors' initializers
+  -- apply it to (`readsInit`), and the leaf is the cell to name
+  (top.all.filter isLeaf ++ top.all.filter (!isLeaf ·)).filterMap fun x =>
     if (initFn? c p x).isSome then none else
     match eqs.find? (·.fn == x.initLabel c) with
     | none => none
