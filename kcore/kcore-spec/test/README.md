@@ -553,6 +553,24 @@ per row and per nested entry). `coverage.py check` (run by `constructs.sh`, and 
 second) fails when the committed document differs from what the generator writes, so a change to
 `rows.toml` or to the manifest is committed with the document regenerated; a merge that conflicts in
 the document is resolved by running the generator on the merged inputs.
+Its totals end with the headline count: the supported entries outside the groups open, false and
+tied under a premise, and outside the entries that name sentences of which the theory states
+nothing (a `no_direction` field, an E6 row of no direction, an E6 row of a text without a model);
+the entries of no direction are listed in a section of their own.
+
+`../contracts/imp.md` and `../contracts/kore-in-k.md` are the contracts of the two rows' texts
+(statement review SR-01), generated: `python3 -I test/contract.py` writes each from the row's tie
+record (`test/imp-tie.toml`, `test/kk-tie.toml`, with its table `[contract]`), the account's
+`classes`, the pins (`test/PinsKimp.lean`, `test/PinsKk.lean`, `test/Pins.lean`), `TieDir`'s
+docstrings and the table `gammaFamily` of `test/Guards.lean`, by text and with no Lean run. A
+contract says which theory each theorem is about (Γ, Γc, Γstep, ΓTotal) and at which interpretations,
+the count and the direction obtained per sentence class with the refuted, conditional and
+no-direction sentences by number, the declarations, the pieces the theory adds, the theorems with
+their hypotheses as pinned, and what is not claimed. `contract.py check` (run by `constructs.sh`
+after `coverage.py check`, under a second) fails when a committed contract differs from the
+generated one: a change to a record, to a pinned statement a contract quotes, to `TieDir` or to the
+families table is committed with the contracts regenerated. A new text gets a contract by a tie
+record of the same form with a `[contract]` table, named on the command line.
 
 `test/provenance.sh` (run by `constructs.sh` last, and alone in about a second) is DONE-0 C7's first
 check, on the evidence theorems a row names in `derived` (rows-header.toml): each derivation carries

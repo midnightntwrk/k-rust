@@ -12,6 +12,12 @@
 # they partition the class's list in test/TieKk.lean. test/kk-tie.sh checks this record by text
 # against those files (test/imp-tie.sh's checks); test/kk-tie-atvalues.sh builds the generated
 # package and checks the files that import it.
+# The table [contract] is read by test/contract.py, which writes the text's contract
+# (kcore/contracts/kore-in-k.md) from this record and the files it names: `headline` the proof terms
+# pinned in [consistent].pinned, `also` theorems quoted from their files and not pinned,
+# `closure_theorem` the theorem of `closure_file` under which Γc is Γ here. A class split between
+# parts names, for contract.py, where the sentences of a part are listed: `hypothesis_indices`,
+# `refuted_indices` (a theorem stating the list, or a `def` of the list of axioms).
 
 text = "examples/ref-kk/RefKk/definition.kore"
 sentences = 834
@@ -48,6 +54,15 @@ file = "examples/ref-kk/User/Consistent.lean"
 theorems = ["consistent"]
 pinned = "test/PinsKk.lean"
 reached = "Consistent (defn.sem.withHooks HookParams.none) is kernel-checked (KK.consistent, by consistent_of: coreOK, FnDet, FnSolves, ClausePreDecided, OpenLaws at HookParams.none), at no other H; FnHyp at every H rests on the 17 facts the package names, the termination of 14 functions and the agreement of 3 (RefKk.namedFacts; RefKk.fnHyp_withHooks_defn under OblH H). So the classes tied for every H count at HookParams.none. The 5 sentences tied under a condition on H (202, 321, 341 of hooked functional under silentTotal, 795, 802 of library under libAdmitted) are tied at HookParams.lib (funS_lib, ev795_lib, ev802_lib), where Consistent is not proved; at HookParams.none, where it is, Gamma with 202 has no model (test/TieKkCountEmpty.lean s202_none_refuted: none gives countAllOccurrences no value at its silent point (\"\", \"\")), and 321 and 341 ask a value at silent points of replaceAll and substrString where none gives none (argued, not kernel-checked). Not shown for this text: an H at which the entailments count that reaches each failing-clause or silent point a term of the text reaches (imp's TieKimpReach has no counterpart here)"
+
+[contract]
+row = "KORE in K"
+out = "../contracts/kore-in-k.md"
+headline = ["succs_sound", "succs_stuck", "succs_complete", "kk_step", "KK.consistent"]
+also = ["examples/ref-kk/RefKk/FnHyp.lean::sound_defn", "examples/ref-kk/RefKk/FnHyp.lean::complete_defn",
+  "test/TieKkRegistry.lean::kk_registry_everyH"]
+closure_file = "test/TieKkRefuted.lean"
+closure_theorem = "readsConfined_c"
 
 [[class]]
 name = "function equation"
@@ -135,6 +150,7 @@ file = "test/TieKkAtValues.lean"
 theorems = ["fun_checked", "fun_trS", "fun_entailed", "fun_indices", "funS_checked", "funS_entailed", "funS_lib", "funS_indices",
   "test/TieKkCountEmpty.lean::s202_none_refuted"]
 indices = ["fun_indices", "funS_indices"]
+hypothesis_indices = ["funS_indices"]
 note = "58 of symbols that are not partial, for every H (fun_entailed); 202 (countAllOccurrences), 321 (replaceAll), 341 (substrString), declared total by the library's text where hook gives no value (totalSilentKeys), for every H meeting silentTotal (funS_entailed); at HookParams.none Gamma with 202 has no model (s202_none_refuted)"
 
 [[class]]
@@ -160,6 +176,8 @@ theorems = ["pred_entailed", "ev_entailed", "lib_entailed", "libSet_entailed", "
   "test/TieKkCountEmpty.lean::s521_202_refuted", "test/TieKkCountEmpty.lean::s521_refuted",
   "test/TieKkCountEmpty.lean::s521_indices"]
 indices = ["lib_indices", "test/TieKkCountEmpty.lean::s521_indices"]
+hypothesis_indices = ["admText"]
+refuted_indices = ["test/TieKkCountEmpty.lean::s521_indices"]
 note = "90 entailed at values for every H (lib_entailed: the 16 predicate equations of ==Int, =/=Int, ==K, =/=K and 74 term and function equations, STRING-COMMON's among them); 8, the Bool predicate sentences over set variables (392 to 395, 400, 401, 406, 407), at set values (libSet_entailed); 795 (replaceAll, domains.md 1917) and 802 (rfindChar, 1893) for every H meeting libAdmitted (libA_entailed); 521 (countAllOccurrences' second equation, 1898) refuted jointly with the class hooked functional's 202 for every H (s521_202_refuted: at the empty needle it states that the count is its own successor, and 202 gives the count a value there), and alone at every H meeting silentTotal (s521_refuted); the refutation is over Gamma, recorded as a refuted library sentence of section 0 (4)'s kind by findings/work/decision-string-1898.md (DONE-0 section 0, trusted base (4), amended 2026-11-21)"
 
 [[class]]

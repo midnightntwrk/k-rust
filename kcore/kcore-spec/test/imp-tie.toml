@@ -9,6 +9,9 @@
 # theorems state the list of the sentences it ties, and with `remainder_indices` they partition the
 # class's list in test/TieKimp.lean. test/imp-tie.sh checks this record by text against those files;
 # test/imp-tie-atvalues.sh builds the generated package and checks the files that import it.
+# The table [contract] is read by test/contract.py, which writes the text's contract
+# (kcore/contracts/imp.md) from this record and the files it names: `headline` the proof terms pinned
+# in [consistent].pinned, `closure_theorem` the theorem of `closure_file` under which Γc is Γ here.
 
 text = "examples/ref-kimp/RefKimp/definition.kore"
 sentences = 901
@@ -42,6 +45,14 @@ pinned = "test/PinsKimp.lean"
 reached = "Consistent holds at every H, so whatever failing-clause or silent point the text has is reached by an H at which the entailments count. The text has none that a term it writes reaches, kernel-checked for every H on the package's semantics (test/TieKimpReach.lean): each of its 20 functions (the sort predicates) has a clause that does not fail at any argument of its sort (one whose pattern is a variable of the argument's sort, with no requires and the predicate top), so every premise of ΓFallback is at a silent point of an interpreted symbol (no_rest_premise); no rule or clause has a condition other than top (conds_top), and no term of a rule or clause applies a symbol with a key of silentTable (silent_unapplied)"
 reach_file = "test/TieKimpReach.lean"
 reach_theorems = ["fns_catchAll", "not_fails_catchAll", "no_rest", "no_rest_premise", "conds_top", "silent_unapplied"]
+
+[contract]
+row = "imp"
+out = "../contracts/imp.md"
+headline = ["consistent", "sound_at", "complete_at", "run_exact", "sound_hyp", "complete_hyp",
+  "fnHyp_withHooks_defn", "totals_withHooks", "Claims.sum_spec_holds"]
+closure_file = "test/TieKimpRefuted.lean"
+closure_theorem = "readsConfined_c"
 
 [[class]]
 name = "function equation"

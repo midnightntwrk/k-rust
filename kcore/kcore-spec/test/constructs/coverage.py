@@ -13,7 +13,16 @@ The document holds, in this order:
              C2 (amended 2026-11-21) puts outside the entries supported under the headline
              statements, and the supported entries in neither those nor the groups open and false
              (a set: an entry in both is subtracted once); then the E6 library rows by their
-             `e6_tie`: tied, of no direction (counted apart), refuted, uncovered. Nested entries are the tables of a
+             `e6_tie`: tied, of no direction (counted apart), refuted, uncovered; then the headline
+             count (findings/GATE-DONE.md F7): of the entries so counted, those that are left out
+             because the theory states nothing of the sentences they name, which are the supported
+             entries with a `no_direction` field (rows-header.toml: sentences of the entry that are
+             of the no-direction class of its fixture's tie), the supported E6 rows whose `e6_tie`
+             is of no direction, and the supported E6 rows of a text without a model; the entries
+             of the first two groups are listed (`no direction`). The field `no_direction` does not
+             say that every sentence of the entry is of that class (rest.py asks for it wherever
+             one is), so the headline count leaves out every entry that names one: it is a lower
+             bound of the entries whose construct a sentence with a direction carries. Nested entries are the tables of a
              row's `cases` (recursively), `also_refused` and `split`, walked as
              test/constructs/units.py walks them, so the class counts are units.py's.
   R-c        every entry (row or nested) of class R-c: its notion, the cone declaration that
@@ -65,6 +74,8 @@ The document holds, in this order:
   tied under every supported entry with a `tie_premise` or `tie_hypothesis` table, one line each:
              the premise or hypothesis, the sentences tied under it, the fixture; set apart from the
              entries supported under the headline statements (DONE-0 C2, amended 2026-11-21).
+  no direction  every supported entry the headline count leaves out for the class no direction, one
+             line each: its group (`no_direction` or `e6_tie`), the indices listed, the fixture.
   teaches    every layer of the manifest in its order: id, status, `teaches`, declarations, and the
              status of each `except` entry; then the manifest's not_core items.
   cells      every `cell` entry of the manifest: the scoreboard row and column, the theorem named
@@ -121,6 +132,8 @@ STATUSES = ["supported", "parameter", "inert", "erased", "refused", "pending-fix
             "not-handled"]
 CLASSES = ["R-a", "R-b", "R-c", "scope"]
 CUT, NCUT = 300, 120
+# the indices of a `no_direction` field shown in the list of entries of no direction
+NDCUT = 12
 # the prefixes of an R-c entry's `cone` that name no declaration (decision-rc-cone.md section 1 (c))
 RC_DEBT, RC_ROW = "none (reader only)", "none at the row"
 # the ending of an owed_state state saying no fixture of the entry's shape has the fact proved (rest.py)
@@ -373,7 +386,7 @@ def generate(rows_path, manifest_path):
         raise SystemExit(f"coverage: tables of rows.toml this script does not know: {extra}")
     st_rows, st_nest = {}, {}
     cl_rows, cl_nest = {}, {}
-    rc, undecided, nomodel, owed, tied = [], collections.defaultdict(list), [], [], []
+    rc, undecided, nomodel, owed, tied, supported = [], collections.defaultdict(list), [], [], [], []
     for l in LISTS:
         st_rows[l], st_nest[l] = collections.Counter(), collections.Counter()
         cl_rows[l], cl_nest[l] = collections.Counter(), collections.Counter()
@@ -396,6 +409,8 @@ def generate(rows_path, manifest_path):
                     owed.append((l, key, w, e))
                 if e.get("status") == "supported" and premise_mark(e):
                     tied.append((l, key, w, e))
+                if e.get("status") == "supported" and (not w or e.get("status") is not None):
+                    supported.append((l, key, w, e))
     seen_st = {s for c in list(st_rows.values()) + list(st_nest.values()) for s in c}
     stcols = STATUSES + sorted((s for s in seen_st if s not in STATUSES), key=str)
     seen_cl = {s for c in list(cl_rows.values()) + list(cl_nest.values()) for s in c}
@@ -449,7 +464,7 @@ def generate(rows_path, manifest_path):
           f"the text states ({kinds['premise']} under a domain premise, `tie_premise`; {kinds['hypothesis']} under a "
           "named hypothesis, `tie_hypothesis`; listed below): their tie does not hold for every H, so DONE-0 C2 "
           "(amended 2026-11-21) puts them outside the entries supported under the headline statements. Supported "
-          f"entries neither in the groups open or false nor so tied: **{sup - len(apart)}** of {sup}"
+          f"entries neither in the groups open or false nor so tied: {sup - len(apart)} of {sup}"
           + (f" ({both} of the {len(tied)} are also in those groups)" if both else "") + "."]
     e6t = collections.Counter(e6_state(r.get("e6_tie")) for r in t.get("E6", {}).values() if "e6_tie" in r)
     o += ["", f"E6 library rows by their `e6_tie` (test/constructs/e6map.py; rows-header.toml): {sum(e6t.values())}, "
@@ -457,6 +472,34 @@ def generate(rows_path, manifest_path):
           f"owed-sentence rule item 7: never tied, counted apart), {e6t['no model']} of a text without a model "
           f"(counted apart), {e6t['refuted']} refuted and "
           f"{e6t['uncovered']} uncovered."]
+    # the headline count (GATE-DONE F7): of the supported entries outside `apart`, those whose named
+    # sentences the theory states nothing of, set apart by group; an entry in two groups is in the first
+    e6sup = [(key, r) for key, r in t.get("E6", {}).items() if r.get("status") == "supported" and "e6_tie" in r]
+    groups = [
+        ("no_direction", [(l, key, w, e) for l, key, w, e in supported if e.get("no_direction")]),
+        ("e6 no direction", [("E6", key, "", r) for key, r in e6sup if e6_state(r["e6_tie"]) == "no direction"]),
+        ("e6 no model", [("E6", key, "", r) for key, r in e6sup if e6_state(r["e6_tie"]) == "no model"]),
+    ]
+    out, part, nodir = set(apart), {}, []
+    for g, xs in groups:
+        xs = [x for x in xs if id(x[3]) not in out]
+        out |= {id(x[3]) for x in xs}
+        part[g] = len(xs)
+        if g != "e6 no model":
+            nodir += [(g, x) for x in xs]
+    o += ["", f"The headline count. Of those {sup - len(apart)} entries, {sum(part.values())} name sentences of which "
+          f"the theory states nothing: {part['no_direction']} supported entries with sentences of the class no direction "
+          "(field `no_direction`, rows-header.toml: a sentence that applies a symbol the theory does not have, tied by "
+          "no statement and shown only to hold at values in a model; the field is required wherever a sentence the "
+          "entry names is of the class, also beside sentences of other classes, so the group holds every entry whose "
+          f"construct only such sentences carry and may hold others), {part['e6 no direction']} supported E6 library "
+          f"rows whose `e6_tie` is of no direction, and {part['e6 no model']} supported E6 library rows of a text "
+          "without a model, where an entailment is vacuous. Each is counted once, in the first group that holds it, "
+          "and none is in the groups open, false or tied under a premise above. Supported entries outside every "
+          f"group: **{sup - len(out)}** of {sup}. This is the headline count: it is computed here from `rows.toml` "
+          "and is a lower bound of the supported entries whose construct a sentence with a direction, or a "
+          "declaration, carries; the entries of the first two groups are listed below (Supported entries of no "
+          "direction)."]
 
     parts = {p: [x for x in rc if rc_part(x[3]) == p] for p in ("list", "debt", "row")}
     o += ["", f"## Entries of class R-c ({len(rc)})", "",
@@ -577,6 +620,24 @@ def generate(rows_path, manifest_path):
             [l, code(key), text(w) if w else "row", text(premise_mark(e)[len("tied under "):]),
              text(", ".join(str(x) for x in tied_sentences(e))), text(e.get("fixture", ""))]
             for l, key, w, e in tied])
+
+    o += ["", f"## Supported entries of no direction ({len(nodir)})", "",
+          "The supported entries the headline count leaves out for the class no direction: those with a "
+          "`no_direction` field, with the indices it lists (sentences of the entry's fixture; the first "
+          f"{NDCUT} where there are more), and the supported E6 library rows whose `e6_tie` is of no direction. "
+          "The theory has no premise from such a sentence and no statement of the tie relates it to the theory; "
+          "what a package holds of it rests on the reader. The E6 rows of a text without a model are in "
+          "the section on texts without a model.", ""]
+    if not nodir:
+        o += ["None."]
+    else:
+        def nd_cell(e):
+            nd = e.get("no_direction") or []
+            return ", ".join(str(i) for i in nd[:NDCUT]) + (f", … ({len(nd)})" if len(nd) > NDCUT else "")
+        o += table(["list", "row", "entry", "group", "sentences", "fixture"], [
+            [l, code(key), text(w) if w else "row", "`no_direction`" if g == "no_direction" else "`e6_tie`",
+             text(nd_cell(e)), text(e.get("fixture", ""))]
+            for g, (l, key, w, e) in nodir])
 
     o += ["", "## What the cone teaches", "",
           "The layers of `core-manifest.toml` in their order, each with its `teaches` field (DONE-0 "
