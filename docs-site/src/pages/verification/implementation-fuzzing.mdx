@@ -13,7 +13,7 @@ It covers three jobs:
 - **Admit what it finds.** Turn a found input into a case document, ask `krs kink admit` what the specification says of it and what it would add to the corpus, and save it as a case.
 
 [Mutation testing a KRS specification](/verification/mutation-testing) teaches the corpus loop this guide adds a case to.
-kink-flow's README, ["Admitting a case found elsewhere"](https://github.com/midnightntwrk/k-rust/blob/main/kink/crates/kink-flow/README.md#admitting-a-case-found-elsewhere-kink-flow-admit-flowtoml-file---found-by-text---reason-text---cache-dir), states every field and exit status of `admit`; this guide teaches the round trip and links there for details.
+kink-flow's README, ["Admitting a case found elsewhere"](https://github.com/midnightntwrk/k-rust/blob/main/kink/crates/kink-flow/README.md#admitting-a-case-found-elsewhere-kink-flow-admit-flowtoml-file---found-by-text---reason-text---cache-dir---mutations-mutations---lock-file---only-id---progress), states every field and exit status of `admit`; this guide teaches the round trip and links there for details.
 
 ## Which fuzzer asks which question
 
@@ -226,6 +226,7 @@ A found input enters the corpus in five steps.
    `newly_discharged` lists the obligations the candidate's baseline run would discharge that no case of the corpus discharges, each `{family, item}`, with `corpus_unknown` naming corpus cases whose cell on it is unknown and may discharge it too.
    The document's `families` says which families were computed: the tier-1 coverage families, argued evidence and declared patterns are; condition flips are not (`computed: false`, with the reason), since they need mutant runs, and the kills of a mutation list are computed only with `--mutations` (below).
    With `--mutations MUTATIONS` (`krs kink admit ... --mutations PATH`), each candidate is also judged on the list as `run` judges a case added to the corpus, the mutation's cell on the candidate alone under each projection `[run] projections` lists: `kills` (`{mutation, projection, direction}`), `newly_killed` (the kills no corpus case makes today, each with the corpus's status; read from `--lock FILE`'s `[run]` section where given, else computed by `run`'s search of the corpus) and `kills_undecided`; a K case that states `expect = { rejected = "parse" }` is judged by each grammar mutant that parses it, which can kill it `mutant-accepts`.
+   `--only ID` (repeatable) judges only the mutations it names, as `run --only` does, and `--progress` prints a line on stderr as each phase starts and as each run's row is decided (also without the flag when stderr is a terminal); a long list, such as a generated grammar set's rows, is otherwise silent for minutes.
    Each candidate is judged against the corpus alone, never against the other candidates, so two candidates of one command can each newly discharge the same obligation; admit the second again after saving the first.
    The command exits 1 where a candidate's expectation is `unmet`, else 3 where an outcome is `unknown` or an expectation `inconclusive`, else 0; it exits 2 where a question could not be asked: a FILE that is no case document, a refused specification, or a candidate whose baseline is `error`.
    A refused candidate decides no exit status.
@@ -282,6 +283,6 @@ A flow that declares no `[[projection]]` has one projection, `default`, which ho
 
 ## How this page is checked
 
-- No output on this page is recorded: the package `my-cpu` and the crate `my_cpu_impl` are examples, not fixtures, and the document fields named are those of `kink-flow-admit` version 3 (kink-flow `src/candidates.rs`).
+- No output on this page is recorded: the package `my-cpu` and the crate `my_cpu_impl` are examples, not fixtures, and the document fields named are those of `kink-flow-admit` version 7 (kink-flow `src/candidates.rs`).
 - The counting allocator was compiled and run with `rustc`; the LibAFL feedback was checked against LibAFL 0.16.1's documented `Feedback`, `StateInitializer`, `Named` and `HasTargetBytes`, not compiled.
 - `bun run check` checks the page's internal links and anchors.
