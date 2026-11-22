@@ -262,6 +262,11 @@ pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
 /// values are written ("The corpus record"); every other document is version 16's but for its
 /// version.
+/// Still 17 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
+/// kink-flow's own front end then fills program rows' `declared` and `declared_end` as a front end
+/// that reads declared ends does, with the same keys and meanings, and admission may refuse the
+/// declaration at stage `ends`. A K flow without `[[end]]` writes the document it wrote, and
+/// `[[end]]` did not decode before, so no document written before changes.
 pub const QUERY_VERSION: u64 = 17;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";

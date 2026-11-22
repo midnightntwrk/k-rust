@@ -3721,6 +3721,10 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// (`crate::report::cycle_cells_value`): `check` is where an author asks why a return is or is
 /// not recognized up to a cell, before any run. A flow without `[observe]` gives version 22's
 /// document but for its version.
+/// Still 23 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
+/// admission may refuse the declaration at stage `ends` (the check document holds no class). A K
+/// flow without `[[end]]` writes the document it wrote, and `[[end]]` did not decode before, so
+/// no document written before changes.
 pub const CHECK_VERSION: u64 = 23;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every

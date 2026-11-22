@@ -58,6 +58,12 @@ module ENDS
 
   syntax Int ::= twice(Int) [function, symbol(twice)]
   rule twice(I) => I *Int 2
+
+  syntax Bool ::= unlabelled(TCell) [function, total]
+  rule unlabelled(_) => false
+
+  syntax String ::= silent(TCell) [function, symbol(silent)]
+  rule silent(<T> <k> halt _ </k> _:OutCell </T>) => "halt"
 endmodule
 "#;
 
@@ -195,6 +201,25 @@ fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
         "{document:#}"
     );
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
+
+    // A refused end whose reason function has no value there leaves the class undecided; a
+    // function without `symbol(..)` is named by its generated label.
+    let dir = flow(
+        "silent",
+        &format!(
+            "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"silent\"\n\n\
+             [[end]]\nclass = \"finished\"\nfunction = \"unlabelled(_)_ENDS_Bool_TCell\"\n\n{}",
+            program("fail", "fail 4")
+        ),
+    );
+    let (document, _) = coverage(&dir);
+    let fail = program_row(&document, "fail");
+    assert_eq!(fail["ends"][0]["declared"], "undecided", "{document:#}");
+    let detail = fail["ends"][0]["declared_detail"].as_str().unwrap();
+    assert!(
+        detail.contains("`failed` holds, and the evaluation of its reason"),
+        "{detail}"
+    );
 
     let dir = flow(
         "left-out",
@@ -385,7 +410,7 @@ fn a_configuration_of_several_top_cells_is_its_cells_in_order() {
     assert!(detail.contains("`idle(KCell, OutCell)`"), "{detail}");
 }
 
-/// The `accepts` projection of the mutation row `row` named `name`.
+/// The projection of the mutation row `row` named `name`.
 #[track_caller]
 fn projection<'r>(row: &'r Value, name: &str) -> &'r Value {
     row["projections"]
@@ -413,7 +438,8 @@ fn mutation_row<'d>(document: &'d Value, id: &str) -> &'d Value {
 /// definition with no `finished` end is `unknown` (`no-finished-end`). The parse negative
 /// `print 3` (no `;`), which the specification rejects at parse, kills the grammar mutant that
 /// makes the `;` optional: its run alone ends `finished`, accepted (`mutant-accepts`,
-/// `killer_source` `alone`).
+/// `killer_source` `alone`). With the `finished` end removed, both read the missing class:
+/// `unknown` (`no-finished-end`), with the cache of the first run at hand.
 #[test]
 fn run_decides_acceptance_off_the_stop_by_the_declared_classes() {
     let dir = flow(
@@ -464,35 +490,31 @@ fn run_decides_acceptance_off_the_stop_by_the_declared_classes() {
     );
     assert_eq!(grammar["killer_source"], "alone", "{grammar:#}");
 
-    // Over the same definition with no `finished` end, the rule mutant's verdict reads the
-    // missing class: `print 3 ;` ends off the stop at no declared `refused` end.
-    let refused_only = flow(
-        "run-refused-only",
-        &format!(
-            "[[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n{}\
-             [[projection]]\nname = \"accepts\"\nkind = \"accepts\"\n",
-            program("print", "print 3 ;"),
-        ),
-    );
+    // The same flow and cache, its `finished` end removed: the declaration is in no key, and
+    // every verdict that reads a class is judged again from the ends the stores keep. Both
+    // verdicts read the missing class now: `print 3 ;` ends off the stop at no declared
+    // `refused` end, on the baseline's side and on the grammar mutant's run alone.
+    let manifest = dir.join("FLOW.toml");
+    let text = fs::read_to_string(&manifest).unwrap();
     write(
-        &refused_only.join("MUTATIONS.toml"),
-        &fs::read_to_string(&mutations).unwrap(),
+        &manifest,
+        &text.replace("[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n", ""),
     );
+    assert!(!fs::read_to_string(&manifest).unwrap().contains("\"done\""));
     let (document, _) = command(
-        &refused_only,
+        &dir,
         "run",
-        CommandFiles {
-            mutations: Some(refused_only.join("MUTATIONS.toml")),
-            ..CommandFiles::default()
-        },
-        &["--only", "print-fails"],
+        files(),
+        &["--only", "print-fails", "--only", semicolon],
     );
-    let accepts = projection(mutation_row(&document, "print-fails"), "accepts");
-    assert_eq!(
-        (&accepts["status"], &accepts["reason"]),
-        (&json!("unknown"), &json!("no-finished-end")),
-        "{document:#}"
-    );
+    for id in ["print-fails", semicolon] {
+        let accepts = projection(mutation_row(&document, id), "accepts");
+        assert_eq!(
+            (&accepts["status"], &accepts["reason"]),
+            (&json!("unknown"), &json!("no-finished-end")),
+            "{id}: {document:#}"
+        );
+    }
 }
 
 /// `admit` says of each candidate what the declared classes of its baseline's ends say: a
@@ -657,4 +679,47 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
         "{starts:#}"
     );
     assert!(refusal(&["--only", "agrees"]).is_null());
+}
+
+/// `accept` runs `compare`'s comparison, so on a K flow it accepts the values of a snapshot view
+/// of an `accepts` projection, which needs no cell vocabulary: one snapshot per case.
+#[test]
+fn accept_writes_an_acceptance_snapshot_on_a_k_flow() {
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = flow(
+        "accept",
+        &format!(
+            "{ENDS}\n{programs}[[projection]]\nname = \"msg\"\nkind = \"accepts\"\n\
+             relation = \"snapshot\"\n\n{}",
+            implementation(
+                "diag",
+                "inputs",
+                "{ projection = \"msg\" }",
+                r#"{"end": "final"}"#,
+                r#"{"end": "rejected", "message": "fails"}"#,
+            )
+        ),
+    );
+    let (document, status) = command(
+        &dir,
+        "accept",
+        CommandFiles::default(),
+        &["--projection", "msg"],
+    );
+    assert!(document["refusal"].is_null(), "{document:#}");
+    assert_eq!(document["version"], 2, "{document:#}");
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    for case in ["print", "fail"] {
+        assert!(
+            dir.join("snapshots/msg").join(case).exists()
+                || fs::read_dir(dir.join("snapshots/msg"))
+                    .unwrap()
+                    .any(|entry| entry
+                        .unwrap()
+                        .file_name()
+                        .to_string_lossy()
+                        .starts_with(case)),
+            "{case}: {document:#}"
+        );
+    }
 }

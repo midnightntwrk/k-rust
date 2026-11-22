@@ -123,6 +123,11 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// definition declares no end at all (version 5: `undecided`). Each mutation's cells are judged
 /// as the run document's version 52 judges them. A definition that declares a `finished` end
 /// gives version 5's document but for its version.
+/// Still 6 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
+/// kink-flow's own front end then fills a candidate's outcome by the classes of its ends as a front
+/// end that reads declared ends does, with the same keys and meanings, and admission may refuse the
+/// declaration at stage `ends`. A K flow without `[[end]]` writes the document it wrote, and
+/// `[[end]]` did not decode before, so no document written before changes.
 pub const ADMIT_VERSION: u64 = 6;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is

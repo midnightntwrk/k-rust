@@ -425,6 +425,12 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// reason, and an `accepts` projection names `no-finished-end`) where a definition declaring
 /// `refused` ends but no `finished` one made it an agreement. A flow over a
 /// definition that declares a `finished` end gives version 51's document but for its version.
+/// Still 52 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
+/// kink-flow's own front end then fills program rows' `declared` and `declared_end` and reads
+/// acceptance by the classes as a front end that reads declared ends does, with the same keys and
+/// meanings, and admission may refuse the declaration at stage `ends`. A K flow without `[[end]]`
+/// writes the document it wrote, and `[[end]]` did not decode before, so no document written before
+/// changes.
 pub const RUN_VERSION: u64 = 52;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,

@@ -61,7 +61,8 @@
 //!
 //! 2 for a refused command (an unknown projection, one whose relation is not a snapshot or that
 //! no view names, a host-dependent metric's, a `--only` case the flow does not hold, a refused manifest, specification or
-//! comparison, an implementation a K flow cannot compare by acceptance alone), a snapshot that cannot be written, or a result
+//! comparison, an implementation a K flow cannot compare by acceptance alone), a snapshot that
+//! cannot be written, or a result
 //! record that cannot (compare's `cache_error`); else 3 where a selected case is `not-accepted`;
 //! else 0.
 
@@ -79,7 +80,12 @@ use std::path::{Path, PathBuf};
 pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 
 /// The accept document's version: its keys and their meanings.
-pub const ACCEPT_VERSION: u64 = 1;
+/// 2 (KC-A) since a K flow's comparison runs where every compared implementation is compared by
+/// acceptance alone (`crate::own_vocabulary`, `compare` version 16), so a snapshot view of an
+/// `accepts` projection on a K flow is accepted where version 1 refused the command
+/// (`unsupported-front-end`); a flow a front end binds gives version 1's document but for its
+/// version.
+pub const ACCEPT_VERSION: u64 = 2;
 
 /// `kink-flow accept`'s options.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
