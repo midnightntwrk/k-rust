@@ -1507,9 +1507,10 @@ k::rules! {
 /// before or after its own, or drops one of its clauses, is lifted as the source with that field
 /// added or removed, and the comparison with KRS's rendering decides. A dropped clause that bound
 /// a name another clause still reads leaves that name unbound, refused as in Rust; a cell named
-/// twice changes the cells the rule mentions. A map pattern's rest is lifted wherever it stands
-/// in the juxtaposition, and KRS writes it after the items: a rest written first is refused by
-/// the comparison.
+/// twice changes the cells the rule mentions. The rule's own clauses exchanged are the source
+/// with its fields in that order. A map pattern's rest is lifted wherever it stands in the
+/// juxtaposition, and KRS writes it after the items: a rest written first is refused by the
+/// comparison; a rest beside a frame that also stands for the map's other entries is refused.
 #[test]
 fn a_rule_outside_every_instance_may_gain_or_drop_a_cell() {
     let baseline = baseline("lift-footprint", "LIFT-FOOTPRINT", FOOTPRINT);
@@ -1542,6 +1543,27 @@ fn a_rule_outside_every_instance_may_gain_or_drop_a_cell() {
         ),
         "{twice:#?}"
     );
+    // A map rest beside a cell frame that also stands for the cell's other entries: two
+    // remainders, which no source writes.
+    let remainders = baseline.check(
+        "rule [mark]",
+        &[(
+            "S:Int |-> V:Int ... </slots>",
+            "S:Int |-> V:Int Other:Map ... </slots>",
+        )],
+    );
+    assert!(
+        matches!(
+            outcome(&remainders),
+            Err(Refusal::NotJudged(NotJudged::Skeleton(what)))
+                if what == "a map cell's frame beside the rest its pattern is joined with"
+        ),
+        "{remainders:#?}"
+    );
+    // The rule's own clauses exchanged: the source with its fields in that order, which KRS
+    // emits as written.
+    let slots = "<slots> S:Int |-> 0 Rest:Map => Rest:Map [ S:Int <- 1 ] </slots>";
+    accepted(&baseline.check("rule [grab]", &[(log, slots), (slots, log)]));
     let first = baseline.check(
         "rule [grab]",
         &[("S:Int |-> 0 Rest:Map", "Rest:Map S:Int |-> 0")],
