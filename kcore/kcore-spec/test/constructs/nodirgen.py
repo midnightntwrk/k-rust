@@ -112,7 +112,11 @@ def ndgOpt : Option (Srt × Bool) → String
   let cls : List Nat := @CLASS@
   let co : List Nat := @CALLORDER@
   let cells := Cell.all d.pres.topCell
-  let inits := (cells.map (·.initLabel c)).reverse
+  -- the tree's initializers Γ lacks: one the reader holds as a function of the semantics (its equation
+  -- is not the one the presentation writes, or such an initializer applies it) is a symbol of Γ, its
+  -- equation a function equation of the tie and no sentence of this class
+  let inits := ((cells.map (·.initLabel c)).filter (nodLackedB c)).reverse
+  IO.println s!"H initsHeld {cells.length - inits.length}"
   let firstEq (n : String) : Option RawEqn := S.eqs.find? (·.fn == n)
   let firstPos (n : String) : Option Nat := (List.range ss.length).find? fun p => (pe[p]!).any (·.fn == n)
   -- the lacked constants with an equation that the initializers' right sides apply
@@ -797,20 +801,26 @@ theorem listed_absent : sents.all (fun ad => !(appHeadsOf ad.ax.pattern).all (ga
   decide_all_blocks {bAbs} {blocks(bAbs, len(listed))}
 """)
     w("")
+    # the tree's initializers the reader holds as functions of the semantics (their equations are not
+    # the ones the presentation writes) are symbols of Γ and no names of this instance
+    held = int(d["H"].get("initsHeld", "0")) > 0
+    held_txt = " that Γ lacks (the others are functions of the semantics)" if held else ""
+    inits_expr = ("((cells.map (·.initLabel c)).filter (nodLackedB c)).reverse" if held
+                  else "(cells.map (·.initLabel c)).reverse")
     if d["consts"]:
         order_block = f"""/-- The constants the initializers' right sides apply, each borne by no symbol of the semantics
 and given an equation by the text. -/
 def orderConsts : List String := {Q(d["consts"])}
-/-- The constants, then the tree's initializers, bottom up, written out. -/
+/-- The constants, then the tree's initializers{held_txt}, bottom up, written out. -/
 def order : List String := {Q(d["order"])}
-/-- `order` is the constants, then the presentation's tree's initializers, bottom up. -/
-theorem order_eq : orderConsts ++ (cells.map (·.initLabel c)).reverse = order := by decide +kernel"""
+/-- `order` is the constants, then the presentation's tree's initializers{held_txt}, bottom up. -/
+theorem order_eq : orderConsts ++ {inits_expr} = order := by decide +kernel"""
         outside = "`order`"
     else:
-        order_block = f"""/-- The tree's initializers, bottom up, written out. -/
+        order_block = f"""/-- The tree's initializers{held_txt}, bottom up, written out. -/
 def order : List String := {Q(d["order"])}
-/-- `order` is the presentation's tree's initializers, bottom up. -/
-theorem order_eq : (cells.map (·.initLabel c)).reverse = order := by decide +kernel"""
+/-- `order` is the presentation's tree's initializers{held_txt}, bottom up. -/
+theorem order_eq : {inits_expr} = order := by decide +kernel"""
         outside = "the tree"
     ok = {e["kind"] for e in d["eqn"] if e["fn"] in d["others"]}
     oth = enum([p for kk, p in (("getter", "the getter"), ("proj", "the projections"), ("other", "other symbols"))

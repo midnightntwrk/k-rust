@@ -10,9 +10,10 @@
 
   The arm is instanced on kompiled texts, read as the account reads each (the user module's scan
   and names), in `test/GenEqsInitAcctSortLabel.lean` (`f2-examples/sortlabel.kompile.kore`),
-  `test/GenEqsInitAcctVars.lean` (`f2-examples/e3-vars.kompile.kore`),
-  `test/GenEqsInitAcctFresh.lean` (`f2-examples/freshcfg.kompile.kore`) and
-  `test/GenEqsInitNested.lean` (`f2-examples/cellsplain.kompile.kore`).
+  `test/GenEqsInitAcctVars.lean` (`f2-examples/e3-vars.kompile.kore`) and
+  `test/GenEqsInitNested.lean` (`f2-examples/cellsplain.kompile.kore`). (A configuration with a
+  fresh variable, `f2-examples/freshcfg.kompile.kore`, has initializers of two arguments: the reader
+  holds them as functions of the semantics, `test/GenEqsInitAcctFresh.lean`.)
 -/
 import KcoreSpec
 

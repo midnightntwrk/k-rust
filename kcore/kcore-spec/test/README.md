@@ -16,6 +16,7 @@ syn30/syn100 and the ties of every example package but peano are retired (sectio
 | No text read clean with `wf` false and no stated reading: `kcore account` over the corpus's extracted texts, the f2-examples and any paths given; a text the reader and the account refuse nothing of whose `wf` is false is listed with its failing conjuncts and `coreOK`'s, except one whose only failing conjunct is `clausesPreTop` with `coreOK` true and its clauses listed by the account (listed as stated: C14 layer 1 (i)) | `test/wfclean.py` | `python3 -I test/wfclean.py -j 4 [PATH...]` (exit 1 when one is listed) | 1 min |
 | The native round trip: `parse`, `emit`, compared with the text up to sentence order (the tie's `Reordered defn.emit kore`), modulo exactly the sentences classified `readAs` or `unread` | `kcore roundtrip KORE` (KcoreGen.lean) | `.lake/build/bin/kcore roundtrip f2-examples/prio.kore`; all texts against `test/roundtrip.expected`: `test/roundtrip.sh` | 3.5 s for 60 texts |
 | A missing place refuses no sentence (KCORE-LOCATION): KRS's native KORE of peano and of source_comments.rs (`Source`, no `Location`; test/place/), each with a `Location` beside each `Source` (nested), one `Location` repeated, no place at all (KResult's sort among them), a `Location` and no `Source`, and a sort with two `Location`s; per variant the round trip's verdict, the account's parse line and its refusals, against `test/place/expected.txt` (peano: `exact`, `wf true`, no refusal, but the twice-placed sort refused `location`) | `test/place-optional.sh`, `test/place/variants.py` | `test/place-optional.sh` | 2 s |
+| The cells' initial values (CELLS): KRS's native KORE of source_comments.rs with its `raw_k!` sentence (`<k> $PGM ~> go(seed(0)) </k>`: the initializer is read as a function with the text's equation and written back; `exact` without the text's claim), of shared-memory (`<k>` under `<core>*`; `#unboxKConfigValue` a function with the text's equation: `wf true`) and of native-claims (the clause of `project:Int`'s selector-domain axiom leaves no named fact), and sources-raw with `$PGM` renamed (a cell value the definition holds no term for: refused `generatedEquation`); per text the round trip's verdict, the account's parse line and refusals, and the facts `kcore gen --wf` leaves named, against `test/cells/expected.txt` | `test/cells.sh`, `test/cells/` | `test/cells.sh` | 3 s |
 
 Now 517 texts: 25 `exact` (projapp since KCORE-LOCATION: its sourceless projection is written back without an invented place), 452 `differs`, 40 `cannot` (`test/roundtrip.expected`, one line a text;
 Now 517 texts: 24 `exact`, 453 `differs`, 40 `cannot` (`test/roundtrip.expected`, one line a text;
@@ -1165,12 +1166,20 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   constants' equations and `functional` axioms, each initializer's equation with the text's right side
   at the map `$PGM ↦ a()` (the initial configuration its value) and at the empty map (both sides
   without a value, `initGeneratedTopCell(.Map) = ⊥`), and the getter at the initial configuration.
-  Two arguments (`Fresh`, `f2-examples/freshcfg.kompile.kore`, `<k> $PGM:Exp </k> <id> !N:Int </id>`):
-  `initIdCell(Init, #Configuration)` and `initGeneratedTopCell(Init, #Configuration)` at a map and a
-  configuration, the counter's initial value 1.
-- `test/GenEqsInitAcctSortLabel.lean`, `test/GenEqsInitAcctVars.lean`, `test/GenEqsInitAcctFresh.lean`:
+  The initializers of two arguments of a configuration with a fresh variable
+  (`f2-examples/freshcfg.kompile.kore`, `<k> $PGM:Exp </k> <id> !N:Int </id>`) are no longer
+  instanced here: since CELLS2 the reader holds them as functions of the semantics with the text's
+  equations (`test/GenEqsInitAcctFresh.lean`), and Γ states them.
+- `test/GenEqsInitAcctFresh.lean` (`f2-examples/freshcfg.kompile.kore`, a configuration with a fresh
+  variable): `initIdCell(Init, #Configuration)`, `initGeneratedTopCell(Init, #Configuration)` and the
+  counter starting at 1 are equations the presentation does not write, so the initializers are
+  functions of the semantics with the text's equations (`fns`, `generated`, `counter_rhs`, `id_args`),
+  and `FnHyp` holds under every H with every obligation decided (`fnHypH`). Until CELLS2 it was the
+  third instance of the arm below, `Fresh`; what that paragraph says of `Fresh` describes that
+  earlier file.
+- `test/GenEqsInitAcctSortLabel.lean`, `test/GenEqsInitAcctVars.lean`:
   instances of `KcoreSpec/GenEqsInitArm.lean`, the account's arm for the cell tree's initializers
-  (`Parse.initEqnOK`, `Parse.initFunctionalOK`) against the model of `GenEqsInit.lean`, on three
+  (`Parse.initEqnOK`, `Parse.initFunctionalOK`) against the model of `GenEqsInit.lean`, on
   kompiled texts read as the account reads each: the user module's scan `S = scan m.sentences` and
   names `E` (`envOf m S = .ok E`), computed by `parse_stages` and checked by the kernel (`scan_eq` in
   `ScanIs` blocks, `env_eq`). Nothing is written by hand but `Fresh`'s `functional` axiom of
@@ -1195,7 +1204,7 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   constants).
 - `test/GenEqsInitArm.lean`: the axioms of `KcoreSpec/GenEqsInitArm.lean`'s `GenEqs.init_arm_eqn`,
   `GenEqs.init_arm_functional` and `GenEqs.model_with_inits_arm` (the standard ones only); the arm
-  is instanced in `test/GenEqsInitAcct{SortLabel,Vars,Fresh}.lean` (above) and
+  is instanced in `test/GenEqsInitAcct{SortLabel,Vars}.lean` (above) and
   `test/GenEqsInitNested.lean`.
 - `test/GenEqsInitNested.lean`: the nested cell tree of `f2-examples/cellsplain.kompile.kore`
   (`<t> <k> $PGM:Exp </k> <one> 0 </one> <ec> 0 </ec> </t>`) through `GenEqs.init_arm_at` and

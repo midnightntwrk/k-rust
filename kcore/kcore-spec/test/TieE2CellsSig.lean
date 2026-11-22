@@ -59,9 +59,10 @@ theorem sigE_255 : (((sigItems c).drop 255).take 13).all sigFrom = true := by de
 theorem sigE_268 : (((sigItems c).drop 268).take 13).all sigFrom = true := by decide +kernel
 theorem sigE_281 : (((sigItems c).drop 281).take 13).all sigFrom = true := by decide +kernel
 theorem sigE_294 : (((sigItems c).drop 294).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_307 : ((sigItems c).drop 307).all sigFrom = true := by decide +kernel
+theorem sigE_307 : (((sigItems c).drop 307).take 13).all sigFrom = true := by decide +kernel
+theorem sigE_320 : ((sigItems c).drop 320).all sigFrom = true := by decide +kernel
 
-theorem sig_sizes : (sigItems c).length = 318 := by decide +kernel
+theorem sig_sizes : (sigItems c).length = 326 := by decide +kernel
 
 /-- **Every item of Γ's signature has its origin**: the item of a declaration of the text, or the
 sort constant of a registry sort or the arity of an interpreted hooked symbol that the text does not
@@ -91,7 +92,8 @@ theorem sig_origin : (sigItems c).all (fun it =>
     tieAllE_range (a := 268) (n := 13) sigE_268 <|
     tieAllE_range (a := 281) (n := 13) sigE_281 <|
     tieAllE_range (a := 294) (n := 13) sigE_294 <|
-    sigE_307
+    tieAllE_range (a := 307) (n := 13) sigE_307 <|
+    sigE_320
 
 kernel_rfl sigItems_withHooks : ∀ (c : Semantics) (H : HookParams), sigItems (c.withHooks H) = sigItems c
 

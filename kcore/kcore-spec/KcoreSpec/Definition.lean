@@ -318,9 +318,9 @@ structure Presentation where
   function, from the text's equation (`emit` writes its declaration and equation as the function's,
   not as the sort's generated ones) -/
   libProjs : List Srt := []
-  /-- the functions the text declares and states outside the user module's productions (K's
-  `append` in the prelude, the top cell tree's initializers with the cells): `emit` writes no
-  production and no equation of them, which the prelude and the cells' sentences hold -/
+  /-- the functions the text states outside the user module's productions (K's `append` in the
+  prelude, `#unboxKConfigValue` in the kernel text, the top cell tree's initializers with the cells):
+  `emit` writes no production of them, and an initializer's equation with the cells, from its clause -/
   generatedFns : List Sym := []
   /-- the leaf cell whose initializer holds `$PGM` projected to `Semantics.pgmSort`, by name: the
   text's initializer equations state which cell it is (`<k>`, or another); `none` where no
