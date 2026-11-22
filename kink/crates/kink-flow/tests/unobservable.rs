@@ -4491,7 +4491,7 @@ fn accept_skips_a_case_rejected_before_it_runs_as_check_does() {
     let manifest = dir.join("FLOW-counted.toml");
     let (accepted, status) = accept_definition(&manifest, "emits");
     assert_eq!(status, EXIT_YES, "{accepted:#}");
-    assert_eq!(accepted["version"], 2, "{accepted:#}");
+    assert_eq!(accepted["version"], 3, "{accepted:#}");
     let bad = accepted["cases"]
         .as_array()
         .unwrap()
