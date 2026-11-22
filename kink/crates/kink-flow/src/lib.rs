@@ -84,6 +84,7 @@ pub mod mutation;
 pub mod names;
 pub mod observed;
 pub mod outcomes;
+pub mod own_vocabulary;
 pub mod pattern;
 pub mod projected;
 pub mod prune;

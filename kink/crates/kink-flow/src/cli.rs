@@ -1790,9 +1790,10 @@ pub struct FrontEnd<'a> {
     pub invariants: Option<&'a (dyn crate::coverage::InvariantResolver + Sync)>,
     /// The front end's cell vocabulary, in which `compare` gives an implementation the start and
     /// reads its end, and the comparison of an end under a view ([`crate::compare::Vocabulary`]);
-    /// `None` for a front end with none, whose corpus `compare` refuses (stage
-    /// `implementation`, reason `unsupported-front-end`). kink-flow's own front end reads K
-    /// terms, which have no such vocabulary.
+    /// `None` for a front end with none. kink-flow's own front end reads K terms, which have no
+    /// such vocabulary: `compare` then compares a K flow's implementations by acceptance alone
+    /// and refuses any other (stage `implementation`, reason `unsupported-front-end`;
+    /// `crate::own_vocabulary`).
     pub implementations: Option<&'a (dyn crate::compare::Vocabulary + Sync)>,
     /// The patterns of each `[[patterns]] krs` package of the manifest, which a front end that
     /// compiles KRS provides ([`crate::pattern::KrsPatternPackages`]), and which `query` and a

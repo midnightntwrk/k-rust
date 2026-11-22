@@ -3962,6 +3962,19 @@ An implementation's run that fails with kind `exit` (a crash: a failure status, 
 Its row keeps `failure`, which has `decided`, true where every required view has a verdict; every other failure (`spawn`, `malformed`, `timeout`) gives no verdict as before.
 An undefined step is no end in the record ("Programs and the result cache"), so a run whose every path takes one has no end and its acceptance is not compared, and a run that takes one beside other ends is judged on those ends.
 
+### Comparing implementations on a K flow
+
+An end view and a trace view compare cell values and channel elements, and an implementation given `start` reads the definition's start, each in the definition's cell vocabulary: a typed encoding of the definition's values, which a front end that reads them has (`krs kink compare`) and a K flow, whose terms are K terms, has not.
+An acceptance view needs none of it: the definition's side is whether it accepts the program, read from its ends' declared classes (`[[end]]`, "Declared ends") and the stop, the implementation's side is its answer's word, and the request needs only the program's inputs.
+So kink-flow's own front end compares a K flow where every implementation compared (all, or those `--only` names) is given `inputs`, omits no cell, and has acceptance views and metric views only (a snapshot view of an `accepts` projection is an acceptance view; a metric view reads the answer's `metrics` alone).
+Any other is refused before anything runs, as every K flow was before, stage `implementation`, reason `unsupported-front-end`, the detail naming the implementation and what needs the cell vocabulary (`given = "start"`, `omits`, or the view); one function decides it (`own_vocabulary::refusal`), for every command that refuses what `compare` refuses.
+
+- The request's `inputs` are the program's K texts by configuration variable, without `$`, each `{"$text": ..}`, as krs writes a text program: its program text as `PGM` (a `file` read as the program is), each `variables` text, and each text its case document binds.
+- An answer states no cells: none where its protocol allows (an implementation with no end view, from `kink-implementation/2`), `{}` where it requires them (`kink-implementation/1`); any other `cells` makes the answer `malformed`.
+- A `rejected` answer's `refused` is `{end}`: `end` the K label of a declared refused end's function, as a summary's `declared_by` names it, and no `reason` (a K flow's reasons are K text, with no typed document); one that names no declared refused end, or states a reason, makes the answer `malformed`.
+  Where the definition rejects the program it is compared with each end's declared class: the same refused end agrees, any other class (another refused end, a gap) differs, `{format: "kink-k-refusal/1", definition: {class, end}, implementation: {class, end}}`.
+- Without a declared `finished` end the definition's acceptance of a program with an end off the stop of no declared class is not known (`not-compared`, `no-finished-end`), as for any definition ("Acceptance").
+
 ### Snapshot views
 
 A view naming a snapshot projection ("Snapshots") judges the value the implementation's answer states against the program's snapshot, and nothing of the definition; its entry names the file, `snapshot`, relative to the flow's directory.
@@ -4118,7 +4131,7 @@ The document (`schema: kink-flow-accept`, `version: 1`) names the `projection`, 
 
 `accept` writes nothing under the flow but the projection's snapshots, and no lock: a snapshot is an input, the lock holds what kink derives ("The record and the cache").
 The cache is `compare`'s (`--cache DIR`, else `.kink-flow/`), written as `compare` writes it: each entry is a function of its key, the entry a `compare` of the same run writes, so no later verdict changes, and a later `compare` reads the answer `accept` accepted where the implementation declares `identity`.
-An unknown projection, one whose relation is not a snapshot or that no view names, a `--only` case the flow does not hold, and a refused manifest, specification or comparison (kink-flow's own front end has no cell vocabulary: `unsupported-front-end`) refuse the command (`refusal: {stage, reason, detail}`, exit 2), and nothing is written.
+An unknown projection, one whose relation is not a snapshot or that no view names, a `--only` case the flow does not hold, and a refused manifest, specification or comparison (on a K flow, an implementation compared by more than acceptance: `unsupported-front-end`, "Comparing implementations on a K flow") refuse the command (`refusal: {stage, reason, detail}`, exit 2), and nothing is written.
 Otherwise it exits 2 where a snapshot or a result record cannot be written, else 3 where a selected case is `not-accepted`, else 0.
 
 ## Front ends

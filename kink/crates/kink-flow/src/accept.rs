@@ -61,7 +61,7 @@
 //!
 //! 2 for a refused command (an unknown projection, one whose relation is not a snapshot or that
 //! no view names, a host-dependent metric's, a `--only` case the flow does not hold, a refused manifest, specification or
-//! comparison, a front end with no vocabulary), a snapshot that cannot be written, or a result
+//! comparison, an implementation a K flow cannot compare by acceptance alone), a snapshot that cannot be written, or a result
 //! record that cannot (compare's `cache_error`); else 3 where a selected case is `not-accepted`;
 //! else 0.
 

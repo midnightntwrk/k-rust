@@ -512,3 +512,129 @@ fn admit_reads_a_candidate_s_acceptance_by_the_declared_classes() {
         "{document:#}"
     );
 }
+
+/// An implementation of `ENDS_K` under `kink-implementation/3`: its request appended to
+/// `requests.log`, then the answer `answers` gives for the program id (`print`, `fail`).
+fn implementation(name: &str, given: &str, views: &str, print: &str, fail: &str) -> String {
+    let script = format!(
+        "cat >> requests.log; echo >> requests.log; tail -n 1 requests.log | grep -q \
+         '\"program\":\"print\"' && echo '{print}' || echo '{fail}'"
+    );
+    format!(
+        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/3\"\n\
+         given = \"{given}\"\ncommand = [\"sh\", \"-c\", {}]\nviews = [{views}]\n\n",
+        toml::Value::String(script)
+    )
+}
+
+/// `compare` runs on a K flow whose implementations are compared by acceptance alone: the
+/// request's `inputs` are the program's K texts by configuration variable, the definition
+/// accepts `print 3 ;` (`finished`) and rejects `fail 4` (`refused`, by `failed`), and an
+/// answer's `refused` names a declared refused end by its function's K label. An implementation
+/// with an end view, or given `start`, needs the cell vocabulary a K flow has not: the command is
+/// refused (`implementation`, `unsupported-front-end`), and `--only` an acceptance-only one runs.
+#[test]
+fn compare_runs_on_a_k_flow_by_acceptance_alone() {
+    const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\", required = true }";
+    let implementations = [
+        implementation(
+            "agrees",
+            "inputs",
+            ACCEPTS,
+            r#"{"end": "final"}"#,
+            r#"{"end": "rejected", "refused": {"end": "failed"}, "message": "fails"}"#,
+        ),
+        implementation(
+            "lenient",
+            "inputs",
+            ACCEPTS,
+            r#"{"end": "final"}"#,
+            r#"{"end": "final", "cells": {}}"#,
+        ),
+        implementation(
+            "misnames",
+            "inputs",
+            ACCEPTS,
+            r#"{"end": "final"}"#,
+            r#"{"end": "rejected", "refused": {"end": "done"}}"#,
+        ),
+    ]
+    .concat();
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = flow("compare", &format!("{ENDS}\n{programs}{implementations}"));
+    let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    assert_eq!(document["version"], 16, "{document:#}");
+    let verdict = |implementation: &str, program: &str| {
+        let row = document["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["implementation"] == implementation && row["program"] == program)
+            .unwrap_or_else(|| panic!("{implementation} {program}: {document:#}"));
+        json!([
+            row["views"][0]["verdict"],
+            row["views"][0]["refused"],
+            row["failure"]["kind"]
+        ])
+    };
+    assert_eq!(verdict("agrees", "print"), json!(["equal", null, null]));
+    assert_eq!(
+        verdict("agrees", "fail"),
+        json!(["equal", {"end": "failed", "reason": null}, null]),
+        "{document:#}"
+    );
+    assert_eq!(verdict("lenient", "print"), json!(["equal", null, null]));
+    assert_eq!(verdict("lenient", "fail"), json!(["different", null, null]));
+    assert_eq!(
+        verdict("misnames", "fail"),
+        json!([null, null, "malformed"])
+    );
+    // `misnames`' malformed answer leaves a required view without a verdict.
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    let requests = fs::read_to_string(dir.join("requests.log")).unwrap();
+    let request: Value = serde_json::from_str(requests.lines().next().unwrap()).unwrap();
+    assert_eq!(
+        request,
+        json!({"protocol": "kink-implementation/3", "program": "print",
+               "inputs": {"PGM": {"$text": "print 3 ;"}}}),
+        "{requests}"
+    );
+
+    // An end view, or `start`, needs the cell vocabulary.
+    let mixed = flow(
+        "compare-mixed",
+        &format!(
+            "{ENDS}\n{programs}{implementations}{}{}",
+            implementation(
+                "ends",
+                "inputs",
+                "{ name = \"end\", required = true }",
+                r#"{"end": "final", "cells": {}}"#,
+                r#"{"end": "final", "cells": {}}"#,
+            ),
+            implementation("starts", "start", ACCEPTS, "{}", "{}"),
+        ),
+    );
+    let refusal = |args: &[&str]| {
+        let (document, _) = command(&mixed, "compare", CommandFiles::default(), args);
+        document["refusal"].clone()
+    };
+    let ends = refusal(&[]);
+    assert_eq!(
+        (&ends["stage"], &ends["reason"]),
+        (&json!("implementation"), &json!("unsupported-front-end")),
+        "{ends:#}"
+    );
+    assert!(
+        ends["detail"].as_str().unwrap().contains("`ends`"),
+        "{ends:#}"
+    );
+    let starts = refusal(&["--only", "starts"]);
+    assert_eq!(starts["reason"], "unsupported-front-end", "{starts:#}");
+    assert!(
+        starts["detail"].as_str().unwrap().contains("`start`"),
+        "{starts:#}"
+    );
+    assert!(refusal(&["--only", "agrees"]).is_null());
+}

@@ -129,6 +129,7 @@ use crate::manifest::{
     FlowManifest, Given, ImplementationSection, Membership, MetricSection, ObserveSection, Program,
     ProjectionDomain, ProjectionSection, Protocol, RejectedStage, ViewSection,
 };
+use crate::own_vocabulary::OwnVocabulary;
 use crate::results::{
     BaselineRunner, ProgramRow, ResultClass, cache_directory, current_record,
     record_final_configuration, result_key, result_store, runner_refusal, update_results,
@@ -242,7 +243,17 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// those decide, and `not-compared` (reason `no-finished-end`, status 2) where an end off the
 /// stop of no declared class leaves the definition's acceptance undecided. A definition that
 /// declares a `finished` end gives version 14's document but for its version.
-pub const COMPARE_VERSION: u64 = 15;
+/// 16 (KC-A) since kink-flow's own front end compares a K flow where every compared
+/// implementation is given `inputs`, omits no cell and has only acceptance views and metric views
+/// (`crate::own_vocabulary`), where version 15 refused every K flow (stage `implementation`,
+/// reason `unsupported-front-end`, which still refuses any other implementation on a K flow,
+/// naming it): a request's `inputs` are the program's K texts by configuration variable, each
+/// `{"$text": ..}`; the definition's acceptance reads the classes its `[[end]]` declares; an
+/// answer states no cells (`{}` where its protocol needs `cells`), and a `rejected` answer's
+/// `refused` names a declared refused end by its function's K label with no `reason`, a
+/// difference from an end's class having the format `kink-k-refusal/1`. A flow a front end binds
+/// gives version 15's document but for its version.
+pub const COMPARE_VERSION: u64 = 16;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
@@ -553,7 +564,8 @@ pub struct Question<'a> {
 
 /// What a front end that reads the definition's values adds for `compare`: its cell
 /// vocabulary, in which the implementation is given the start and writes its end, and the
-/// comparison of an end under a view. kink-flow's own front end has none.
+/// comparison of an end under a view. kink-flow's own front end has no cell vocabulary: on a K
+/// flow it compares by acceptance alone (`crate::own_vocabulary::OwnVocabulary`).
 pub trait Vocabulary {
     /// Check `implementation`'s declaration against the definition before any run: each cell
     /// of `omits` is a cell of the definition, and each view's front-end keys (`compare`,
@@ -2829,7 +2841,8 @@ fn refused(manifest: &FlowManifest, reason: &str, detail: String) -> Value {
     document
 }
 
-/// The refusal of a front end with no [`Vocabulary`] (kink-flow's own).
+/// The refusal of a flow a front end binds whose front end gives no [`Vocabulary`]; a K flow's
+/// refusal names what needs the cell vocabulary (`crate::own_vocabulary::refusal`).
 pub const UNSUPPORTED_FRONT_END: &str = "an implementation states its end in the definition's \
      cell vocabulary, values a front end that reads the definition's values reads (the krs front \
      end, `krs kink compare`); kink-flow's own front end reads K terms and has no such \
@@ -3162,12 +3175,21 @@ fn compared_selected(
     vocabulary: Option<&dyn Vocabulary>,
     observed_values: &mut Vec<SnapshotObserved>,
 ) -> Value {
-    let Some(vocabulary) = vocabulary else {
-        return refused(
-            manifest,
-            "unsupported-front-end",
-            UNSUPPORTED_FRONT_END.to_owned(),
-        );
+    // Without a front end's vocabulary, kink-flow's own compares a K flow's implementations by
+    // acceptance alone, and refuses the rest (`crate::own_vocabulary`).
+    let own = OwnVocabulary::new(manifest);
+    let vocabulary = match vocabulary {
+        Some(vocabulary) => vocabulary,
+        None => {
+            let compared = manifest
+                .implementations
+                .iter()
+                .filter(|i| options.only.is_empty() || options.only.contains(&i.name));
+            if let Some(detail) = crate::own_vocabulary::refusal(manifest, compared) {
+                return refused(manifest, "unsupported-front-end", detail);
+            }
+            &own
+        }
     };
     if manifest.implementations.is_empty() {
         return refused(
@@ -3308,6 +3330,7 @@ fn compared_selected(
     let Some((spec, mut inputs)) = admitted else {
         return head(&record, None);
     };
+    own.admitted(spec.ends.clone());
     let mut inputs = inputs.session(&spec);
     let cache = cache_directory(manifest, options.cache.as_deref());
     let runner = match BaselineRunner::new(&spec, manifest) {

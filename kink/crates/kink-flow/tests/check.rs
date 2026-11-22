@@ -4967,8 +4967,8 @@ fn admit_reads_its_candidates_from_the_command_line() {
 }
 
 /// PJ-20: `kink-flow accept FLOW.toml --projection NAME` as a command line gives it. kink-flow's
-/// own front end has no cell vocabulary, so the comparison `accept` runs is refused
-/// (`unsupported-front-end`, exit 2) and no snapshot is written; an unknown projection is
+/// own front end has no cell vocabulary, so the comparison `accept` runs of an implementation
+/// given `start` is refused (`unsupported-front-end`, exit 2) and no snapshot is written; an unknown projection is
 /// refused before anything runs. A missing `--projection`, an `--output` other than json or text
 /// and an unlisted flag are usage errors; the verb's help lists its options.
 #[test]
@@ -4987,7 +4987,7 @@ fn accept_reads_its_projection_from_the_command_line() {
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str(
         "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
-         [[implementation]]\nname = \"diag\"\ngiven = \"inputs\"\nprotocol = \
+         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\nprotocol = \
          \"kink-implementation/3\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
     );
     fs::write(&manifest, text).unwrap();
