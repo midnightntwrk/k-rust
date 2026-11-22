@@ -27,6 +27,7 @@ an LLM writes a concrete test corpus for a K specification and mutations of its 
 and the tool reports which mutations no corpus program kills.
 This section is written for the LLM that drives the loop;
 [`crates/kink-flow/README.md`](crates/kink-flow/README.md) is the reference for every field and reason.
+[`examples/vending`](examples/vending) is a committed K flow that uses the newer features together, each commented where it is declared, with a walkthrough of `check`, `coverage`, `run --full` and `admit` showing each output and the line that causes it: declared ends (`[[end]]`), case expectations as K patterns (`[expect] ends`), an `accepts` and an `end` projection with a `domain`, verdicts per projection, a generated grammar set with a parse negative (`expect = { rejected = "parse" }`), and candidate cases for `admit`.
 Build the portable profile for the loop, from the root of k-rust's checkout: `cargo build --release -p kink-flow --no-default-features`.
 The default build is the Z3 profile ("Gate", below), under which every solver query is bounded by Z3 resource units (`[budget] smt_resource_limit`) and the caches are on as in the portable build, and `kink-flow query` answers `no` only where the search received no undecided solver answer (its `cause` names the count; kink-flow's README, "Checking a pattern"); the walkthrough below is written for the portable build.
 

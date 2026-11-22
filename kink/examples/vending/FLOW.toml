@@ -1,0 +1,50 @@
+# kink-flow corpus for a vending machine (vending.k); README.md walks it command by command.
+
+[spec]
+entry = "vending.k"
+main_module = "VENDING"
+syntax_module = "VENDING-SYNTAX"   # the program grammar: cases are parsed with it
+
+# Declared ends. A run ends where no rule applies; whether the machine finished the session or
+# refused it is a property of that end state, so it is a K function of the configuration that
+# vending.k defines, and each `[[end]]` names one by its K label (`symbol(..)`). kink-flow
+# evaluates them at every end: `coverage` gives each end its `declared` class, an end of no
+# class is the finding `undeclared-end`, and `run` and `admit` read acceptance from the classes.
+[[end]]
+class = "finished"
+function = "served"      # served(TCell): every command ran
+
+[[end]]
+class = "refused"
+function = "unpaid"      # unpaid(TCell): stopped at a `buy` the credit does not cover
+reason = "shortfall"     # the refusal's reason, a function of the same configuration
+
+# Projections: what of each run a kill is judged on. `run` judges every mutation under each one
+# and gives every row a status per projection, beside the row's own status (which compares
+# every cell of the end).
+#
+# `session` asks only whether the machine accepts the session: an end of the finished class
+# accepts, one of the refused class rejects, and so does an end of neither class (a gap),
+# because a finished end is declared. `cases/slug.toml` has one end of each class, which
+# decides no acceptance, so the domain leaves it out; every other case is judged under it.
+[[projection]]
+name = "session"
+kind = "accepts"
+domain = { exclude = ["cases/slug.toml"] }
+
+# `till` is what the operator counts: the credit held and the items sold. It compares those
+# two cells of each end (`kind = "end"`, the default) and nothing else.
+[[projection]]
+name = "till"
+compare = ["credit", "vended"]
+
+# The cases: case documents, each `[inputs] PGM` a session and `[expect] ends` the K patterns
+# its ends must match.
+[[program]]
+cases = "cases/*.toml"
+
+# A parse negative: a text the grammar must reject. It runs nothing; it is in the corpus for
+# the grammar mutants, one of which parses it (MUTATIONS.toml, `grammar`).
+[[program]]
+files = "malformed/*.vend"
+expect = { rejected = "parse" }

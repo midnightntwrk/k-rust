@@ -4,6 +4,8 @@ The primary usage flow of kink:
 a K specification, a concrete corpus of programs an LLM writes for it,
 cached results, a mutation list, a kill search and a survivor report.
 The root README's "Using kink-flow" section is the walkthrough; this file is the reference.
+[`examples/vending`](../../examples/vending) is a worked K flow of the newer features, each commented where it is declared and walked command by command with real outputs:
+declared ends (`[[end]]`, "Declared ends"), case expectations as K patterns ("Expectations of a K flow"), an `accepts` and an `end` projection, one with a `domain` ("Projections", "Kills under each projection"), a generated grammar set and a parse negative ("A generated grammar set", "Programs rejected before they run"), and `admit` with `--mutations`.
 
 This crate provides the corpus manifest and the `check` command (flow F-02),
 the result cache (flow F-03), which the `coverage` command reads: the obligations the specification states, family by family, each covered or open, with a target for each open one ("`kink-flow coverage`" below),
