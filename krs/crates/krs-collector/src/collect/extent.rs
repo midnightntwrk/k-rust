@@ -72,9 +72,9 @@ pub(super) fn innermost<'a>(
     extents
         .iter()
         .filter(|extent| {
-            extent.range.file == range.file
-                && extent.range.start_byte <= range.start_byte
+            extent.range.start_byte <= range.start_byte
                 && range.end_byte <= extent.range.end_byte
+                && extent.range.file == range.file
         })
         .min_by_key(|extent| extent.range.end_byte - extent.range.start_byte)
 }
