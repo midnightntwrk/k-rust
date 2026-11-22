@@ -25,12 +25,6 @@ function planned(id: string, number: number, title: string, covers: readonly str
   }
 }
 
-export const definition2 = planned('definition', 2, 'One definition, end to end', [
-  'The running example as a KORE text: one sentence of each kind (sort, symbol, axiom, rule).',
-  'The same definition as a Lean value c : Semantics.',
-  'How each part of the KORE text becomes a part of c.',
-])
-
 export const step3 = planned('step', 3, 'What a step is', [
   'Matching a pattern against a value.',
   'Evaluating a function: a value, or undefined.',

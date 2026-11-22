@@ -1,0 +1,192 @@
+{
+ "provenance": {
+  "kRustCommit": "584cc79b8d1e6a2abdb221c0a173b043f8c86f66",
+  "krsCommit": "bb4147c12af9438c767fe7a4b49ca788ff5209df",
+  "kcoreCommit": "584cc79b8d1e6a2abdb221c0a173b043f8c86f66",
+  "leanVersion": "leanprover--lean4---v4.34.0",
+  "leanBuilt": true
+ },
+ "account": {
+  "module": "PEANO",
+  "sentences": 307,
+  "classes": [
+   {
+    "count": 1,
+    "class": "inert import",
+    "origin": "generated"
+   },
+   {
+    "count": 51,
+    "class": "read",
+    "origin": "builtin"
+   },
+   {
+    "count": 178,
+    "class": "read",
+    "origin": "generated"
+   },
+   {
+    "count": 13,
+    "class": "read",
+    "origin": "user"
+   },
+   {
+    "count": 9,
+    "class": "inert collectionLaw",
+    "origin": "generated"
+   },
+   {
+    "count": 1,
+    "class": "unread setIdempotence",
+    "origin": "generated"
+   },
+   {
+    "count": 8,
+    "class": "inert injectivity",
+    "origin": "generated"
+   },
+   {
+    "count": 2,
+    "class": "inert distinctCtors",
+    "origin": "generated"
+   },
+   {
+    "count": 12,
+    "class": "inert noJunk",
+    "origin": "generated"
+   },
+   {
+    "count": 16,
+    "class": "read projectionDomainAsClause",
+    "origin": "generated"
+   },
+   {
+    "count": 16,
+    "class": "inert simplification",
+    "origin": "generated"
+   }
+  ],
+  "wf": true,
+  "coreOK": true,
+  "refused": 0
+ },
+ "koreLines": 3307,
+ "kore": {
+  "sortNat": {
+   "file": "definition.kore",
+   "start": 113,
+   "end": 114,
+   "text": "  sort SortNat{}\n  [org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\")]"
+  },
+  "symZ": {
+   "file": "definition.kore",
+   "start": 564,
+   "end": 570,
+   "text": "  symbol LblnatSyntaxZ{}() : SortNat{}\n  [\n    constructor{}(),\n    functional{}(),\n    injective{}(),\n    org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\")\n  ]"
+  },
+  "symS": {
+   "file": "definition.kore",
+   "start": 585,
+   "end": 591,
+   "text": "  symbol LblnatSyntaxS{}(SortNat{}) : SortNat{}\n  [\n    constructor{}(),\n    functional{}(),\n    injective{}(),\n    org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\")\n  ]"
+  },
+  "symPred": {
+   "file": "definition.kore",
+   "start": 592,
+   "end": 596,
+   "text": "  symbol Lblpred{}(SortNat{}) : SortNat{}\n  [\n    function{}(),\n    org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\")\n  ]"
+  },
+  "predS": {
+   "file": "definition.kore",
+   "start": 2505,
+   "end": 2520,
+   "text": "  axiom{R}\n    \\implies{R}(\n      \\and{R}(\n        \\top{R}(),\n        \\and{R}(\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{})), \\top{R}())\n      ),\n      \\equals{SortNat{}, R}(\n        Lblpred{}(X0:SortNat{}),\n        \\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())\n      )\n    )\n    [\n      UNIQUE'Unds'ID{}(\"297017a13dd52b530d55eb6ad6f79837e1723bbb324d2ddc322d323994d34a0e\"),\n      label{}(\"peano--pred_s\"),\n      org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\")\n    ]"
+  },
+  "predOther": {
+   "file": "definition.kore",
+   "start": 2435,
+   "end": 2468,
+   "text": "  axiom{R}\n    \\implies{R}(\n      \\and{R}(\n        \\not{R}(\n          \\or{R}(\n            \\exists{R}(\n              Var'Unds'Gen0:SortNat{},\n              \\and{R}(\n                \\top{R}(),\n                \\and{R}(\n                  \\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(Var'Unds'Gen0:SortNat{})),\n                  \\top{R}()\n                )\n              )\n            ),\n            \\bottom{R}()\n          )\n        ),\n        \\and{R}(\n          \\top{R}(),\n          \\and{R}(\\in{SortNat{}, R}(X0:SortNat{}, Var'Unds'Krs'Unds'Wildcard0:SortNat{}), \\top{R}())\n        )\n      ),\n      \\equals{SortNat{}, R}(\n        Lblpred{}(X0:SortNat{}),\n        \\and{SortNat{}}(LblnatSyntaxZ{}(), \\top{SortNat{}}())\n      )\n    )\n    [\n      UNIQUE'Unds'ID{}(\"ca3782ee426922e58d3f40eb7c221b3ce5f79454bd41ec18c056e2a1e4e3a32b\"),\n      label{}(\"peano--pred_other\"),\n      org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\"),\n      owise{}()\n    ]"
+  },
+  "countDown": {
+   "file": "definition.kore",
+   "start": 2399,
+   "end": 2434,
+   "text": "  axiom{}\n    \\rewrites{SortGeneratedTopCell{}}(\n      \\and{SortGeneratedTopCell{}}(\n        Lbl'-LT-'generatedTop'-GT-'{}(\n          Lbl'-LT-'k'-GT-'{}(\n            kseq{}(\n              inj{SortState{}, SortKItem{}}(\n                LblstateSyntaxRun{}(\n                  \\and{SortNat{}}(LblnatSyntaxS{}(VarN:SortNat{}), Var'Unds'Gen4:SortNat{})\n                )\n              ),\n              dotk{}()\n            )\n          ),\n          Var'Unds'DotVar0:SortGeneratedCounterCell{}\n        ),\n        \\top{SortGeneratedTopCell{}}()\n      ),\n      \\and{SortGeneratedTopCell{}}(\n        Lbl'-LT-'generatedTop'-GT-'{}(\n          Lbl'-LT-'k'-GT-'{}(\n            kseq{}(\n              inj{SortState{}, SortKItem{}}(LblstateSyntaxRun{}(Lblpred{}(Var'Unds'Gen4:SortNat{}))),\n              dotk{}()\n            )\n          ),\n          Var'Unds'DotVar0:SortGeneratedCounterCell{}\n        ),\n        \\top{SortGeneratedTopCell{}}()\n      )\n    )\n    [\n      UNIQUE'Unds'ID{}(\"8470ca21aafecb7d314c6e480c585f30d6feac36e53931975cb45b38c47711eb\"),\n      label{}(\"PEANO.count-down\"),\n      org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\")\n    ]"
+  },
+  "finish": {
+   "file": "definition.kore",
+   "start": 2469,
+   "end": 2504,
+   "text": "  axiom{}\n    \\rewrites{SortGeneratedTopCell{}}(\n      \\and{SortGeneratedTopCell{}}(\n        Lbl'-LT-'generatedTop'-GT-'{}(\n          Lbl'-LT-'k'-GT-'{}(\n            kseq{}(\n              inj{SortState{}, SortKItem{}}(\n                LblstateSyntaxRun{}(\\and{SortNat{}}(LblnatSyntaxZ{}(), Var'Unds'Gen4:SortNat{}))\n              ),\n              dotk{}()\n            )\n          ),\n          Var'Unds'DotVar0:SortGeneratedCounterCell{}\n        ),\n        \\top{SortGeneratedTopCell{}}()\n      ),\n      \\and{SortGeneratedTopCell{}}(\n        Lbl'-LT-'generatedTop'-GT-'{}(\n          Lbl'-LT-'k'-GT-'{}(\n            kseq{}(\n              inj{SortState{}, SortKItem{}}(\n                LblstateSyntaxDone{}(inj{SortNat{}, SortVal{}}(Var'Unds'Gen4:SortNat{}))\n              ),\n              dotk{}()\n            )\n          ),\n          Var'Unds'DotVar0:SortGeneratedCounterCell{}\n        ),\n        \\top{SortGeneratedTopCell{}}()\n      )\n    )\n    [\n      UNIQUE'Unds'ID{}(\"606e55a12ea753e0dcbf4f1652ff8fd925800729fd7c75fed51837ce6d8444c8\"),\n      label{}(\"PEANO.finish\"),\n      org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(lean-course-peano/src/lib.rs)\")\n    ]"
+  }
+ },
+ "lean": {
+  "core": {
+   "file": "Peano/Core.lean",
+   "start": 10,
+   "end": 13,
+   "text": "definition_of defn from \"Peano/definition.kore\"\n\n/-- The definition's semantics. -/\nnoncomputable abbrev c : Semantics := defn.sem"
+  },
+  "symNames": {
+   "file": "Peano/Names.lean",
+   "start": 10,
+   "end": 23,
+   "text": "namespace Sym\n@[match_pattern, reducible] def «isKCell» : KCore.Sym := 380\n@[match_pattern, reducible] def «isKCellOpt» : KCore.Sym := 381\n@[match_pattern, reducible] def «isNat» : KCore.Sym := 382\n@[match_pattern, reducible] def «isState» : KCore.Sym := 383\n@[match_pattern, reducible] def «isVal» : KCore.Sym := 384\n@[match_pattern, reducible] def «<k>» : KCore.Sym := 385\n@[match_pattern, reducible] def «noKCell» : KCore.Sym := 386\n@[match_pattern, reducible] def «natSyntaxZ» : KCore.Sym := 387\n@[match_pattern, reducible] def «stateSyntaxRun» : KCore.Sym := 388\n@[match_pattern, reducible] def «stateSyntaxDone» : KCore.Sym := 389\n@[match_pattern, reducible] def «natSyntaxS» : KCore.Sym := 390\n@[match_pattern, reducible] def «pred» : KCore.Sym := 391\nend Sym"
+  },
+  "srtNames": {
+   "file": "Peano/Names.lean",
+   "start": 25,
+   "end": 31,
+   "text": "namespace Srt\n@[match_pattern, reducible] def «KCell» : KCore.Srt := 30\n@[match_pattern, reducible] def «KCellOpt» : KCore.Srt := 31\n@[match_pattern, reducible] def «Nat» : KCore.Srt := 32\n@[match_pattern, reducible] def «State» : KCore.Srt := 33\n@[match_pattern, reducible] def «Val» : KCore.Srt := 34\nend Srt"
+  },
+  "namesOk": {
+   "file": "Peano/Names.lean",
+   "start": 33,
+   "end": 37,
+   "text": "theorem names_ok :\n    ((List.range 12).map fun i => c.symName (380 + i)) = [\"LblisKCell\", \"LblisKCellOpt\", \"LblisNat\", \"LblisState\", \"LblisVal\", \"Lbl'-LT-'k'-GT-'\", \"LblnoKCell\", \"LblnatSyntaxZ\",\n \"LblstateSyntaxRun\", \"LblstateSyntaxDone\", \"LblnatSyntaxS\", \"Lblpred\"] ∧\n    ((List.range 5).map fun i => c.sortName (30 + i)) = [\"KCell\", \"KCellOpt\", \"Nat\", \"State\", \"Val\"] := by\n  decide +kernel"
+  },
+  "ctorZ": {
+   "file": "Peano/Syntax.lean",
+   "start": 61,
+   "end": 63,
+   "text": "/-- `natSyntaxZ` -/\ndef «natSyntaxZ» : (KCore.Tm Peano.Srt.«Nat») := ⟨.ctor Peano.Sym.«natSyntaxZ» []⟩\ntheorem «natSyntaxZ».val_def : («natSyntaxZ»).val = .ctor Peano.Sym.«natSyntaxZ» [] := _root_.rfl"
+  },
+  "ctorS": {
+   "file": "Peano/Syntax.lean",
+   "start": 73,
+   "end": 75,
+   "text": "/-- `natSyntaxS` -/\ndef «natSyntaxS» (x0 : (KCore.Tm Peano.Srt.«Nat»)) : (KCore.Tm Peano.Srt.«Nat») := ⟨.ctor Peano.Sym.«natSyntaxS» [x0.val]⟩\ntheorem «natSyntaxS».val_def (x0 : (KCore.Tm Peano.Srt.«Nat»)) : («natSyntaxS» x0).val = .ctor Peano.Sym.«natSyntaxS» [x0.val] := _root_.rfl"
+  },
+  "rule0": {
+   "file": "Peano/Surface.lean",
+   "start": 28,
+   "end": 34,
+   "text": "kernel_rfl rule0 : c.rules[0]? = some\n  { vars := [Peano.Srt.«Nat», Peano.Srt.«Nat», KCore.Srt.counter],\n    lhs := (.app KCore.topLabel [(.app Peano.Sym.«<k>» [(.app KCore.kseq [(.inj Peano.Srt.«State» KCore.Srt.kitem (.app Peano.Sym.«stateSyntaxRun» [(.as (.app Peano.Sym.«natSyntaxS» [(.var 0)]) 1)])), (.app KCore.dotk [])])]), (.var 2)]),\n    req := none,\n    rhs := (.app KCore.topLabel [(.app Peano.Sym.«<k>» [(.app KCore.kseq [(.inj Peano.Srt.«State» KCore.Srt.kitem (.app Peano.Sym.«stateSyntaxRun» [(.app Peano.Sym.«pred» [(.var 1)])])), (.app KCore.dotk [])])]), (.var 2)]),\n    ens := none,\n    prio := 50 }"
+  },
+  "rule1": {
+   "file": "Peano/Surface.lean",
+   "start": 36,
+   "end": 42,
+   "text": "kernel_rfl rule1 : c.rules[1]? = some\n  { vars := [Peano.Srt.«Nat», KCore.Srt.counter],\n    lhs := (.app KCore.topLabel [(.app Peano.Sym.«<k>» [(.app KCore.kseq [(.inj Peano.Srt.«State» KCore.Srt.kitem (.app Peano.Sym.«stateSyntaxRun» [(.as (.app Peano.Sym.«natSyntaxZ» []) 0)])), (.app KCore.dotk [])])]), (.var 1)]),\n    req := none,\n    rhs := (.app KCore.topLabel [(.app Peano.Sym.«<k>» [(.app KCore.kseq [(.inj Peano.Srt.«State» KCore.Srt.kitem (.app Peano.Sym.«stateSyntaxDone» [(.inj Peano.Srt.«Nat» Peano.Srt.«Val» (.var 0))])), (.app KCore.dotk [])])]), (.var 1)]),\n    ens := none,\n    prio := 50 }"
+  },
+  "fnSig": {
+   "file": "Peano/Surface.lean",
+   "start": 53,
+   "end": 53,
+   "text": "kernel_rfl «fn_pred_sig» : (c.lookupFn Peano.Sym.«pred»).map (fun fn => (fn.args, fn.result, fn.clauses.length)) = some ([Peano.Srt.«Nat»], Peano.Srt.«Nat», 2)"
+  },
+  "fn0": {
+   "file": "Peano/Surface.lean",
+   "start": 55,
+   "end": 61,
+   "text": "kernel_rfl «fn_pred_0» : (c.lookupFn Peano.Sym.«pred»).bind (·.clauses[0]?) = some\n  { vars := [Peano.Srt.«Nat»],\n    pats := [(.app Peano.Sym.«natSyntaxS» [(.var 0)])],\n    req := none,\n    rhs := (.var 0),\n    ens := none,\n    prio := 50 }"
+  },
+  "fn1": {
+   "file": "Peano/Surface.lean",
+   "start": 63,
+   "end": 69,
+   "text": "kernel_rfl «fn_pred_1» : (c.lookupFn Peano.Sym.«pred»).bind (·.clauses[1]?) = some\n  { vars := [Peano.Srt.«Nat»],\n    pats := [(.var 0)],\n    req := none,\n    rhs := (.app Peano.Sym.«natSyntaxZ» []),\n    ens := none,\n    prio := 200 }"
+  }
+ }
+}

@@ -8,6 +8,7 @@
 import raw from '../../generated/lean-lessons.json'
 import coreRaw from '../../generated/lean-core.json'
 import checksRaw from '../../generated/lean-checks.json'
+import nativeRaw from '../../generated/lean-native.json'
 import peanoKrsRaw from '../../../lean-examples/peano/src/lib.rs?raw'
 
 /** A ground term, with symbols and sorts by their KORE names. */
@@ -228,3 +229,38 @@ export function checked(name: string): Source {
 
 /** The label of a checked pane: "Checked by Lean at <commit>". */
 export const checkedLabel = (src: Source) => src.file.charAt(0).toUpperCase() + src.file.slice(1)
+
+// ---- the running example, native ------------------------------------------------------------
+// src/generated/lean-native.json: KRS's KORE of lean-examples/peano (`krs build`) and the Lean
+// package KCore generates from it (`kcore gen --wf`), built module by module; written by
+// docs-gen/peano_native.py, which records the commits and fails unless every module builds.
+
+type Native = {
+  provenance: { kRustCommit: string; krsCommit: string; kcoreCommit: string; leanVersion: string; leanBuilt: boolean }
+  account: { module: string; sentences: number; classes: { count: number; class: string; origin: string | null }[]; wf: boolean; coreOK: boolean; refused: number | null }
+  koreLines: number
+  kore: Record<string, Source>
+  lean: Record<string, Source>
+}
+
+export const native = nativeRaw as Native
+
+/** A sentence of peano's native KORE, with its lines numbered as in definition.kore. */
+export function nativeKore(key: string): Source {
+  const found = native.kore[key]
+  if (!found) throw new Error(`lean lessons: no native KORE sentence ${key}`)
+  return found
+}
+
+/** A declaration of the Lean package generated from peano's native KORE, numbered as in its file. */
+export function nativeLean(key: string): Source {
+  const found = native.lean[key]
+  if (!found) throw new Error(`lean lessons: no generated Lean declaration ${key}`)
+  return found
+}
+
+/** The user module's sentences by where they come from: written in the KRS text, or not. */
+export const nativeOrigins = {
+  user: native.account.classes.filter((c) => c.origin === 'user').reduce((n, c) => n + c.count, 0),
+  all: native.account.sentences,
+}

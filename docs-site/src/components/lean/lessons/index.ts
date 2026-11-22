@@ -3,7 +3,8 @@
 import { type Lesson, sourceAt } from '../lesson'
 import { overview } from './overview'
 import { claims1 } from './p1-claims'
-import { definition2, rows7, statements5, step3, theory4, tie6 } from './planned'
+import { definition2 } from './p2-definition'
+import { rows7, statements5, step3, theory4, tie6 } from './planned'
 
 export const course: readonly Lesson[] = [overview, claims1, definition2, step3, theory4, statements5, tie6, rows7]
 
