@@ -2,4 +2,3 @@
 
 /// Distinguishes this package at runtime.
 pub const MARKER: &str = "same-b";
-

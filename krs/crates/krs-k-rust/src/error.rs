@@ -306,8 +306,10 @@ impl PreparationError {
     }
 
     /// Reports a K parse error in a `raw_k!` sentence at the `raw_k!` text
-    /// (`krs::native::raw-k-parse`): k-rust names the sentence only by the
-    /// source name the adapter gave it.
+    /// (`krs::native::raw-k-parse`): k-rust names the sentence only by its
+    /// `Source`, which is the raw sentence's message name ([`crate::adapter::raw_source_name`])
+    /// in the copy loaded for the message (`name_raw_parse_error`), never in the emitted
+    /// definition.
     pub(super) fn resolve_raw_parse_error(&mut self, ir: &krs_ir_levels::DefinitionIr) {
         let Self::Loader { error, diagnostics } = self else {
             return;

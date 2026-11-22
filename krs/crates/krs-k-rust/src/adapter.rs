@@ -193,12 +193,14 @@ impl AdaptedDefinition {
         }
         let mut definition = self.definition.clone();
         for name in &self.raw_message_names {
-            let sentence = definition
+            if let Some(sentence) = definition
                 .modules
                 .iter_mut()
                 .find(|module| module.name == name.module)
-                .and_then(|module| module.local_sentences.get_mut(name.index))?;
-            *std::sync::Arc::make_mut(sentence).attributes_mut() = name.attributes.clone();
+                .and_then(|module| module.local_sentences.get_mut(name.index))
+            {
+                *std::sync::Arc::make_mut(sentence).attributes_mut() = name.attributes.clone();
+            }
         }
         Some(definition)
     }

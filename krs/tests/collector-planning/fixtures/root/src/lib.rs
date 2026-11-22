@@ -7,4 +7,3 @@ compile_error!("generated collector did not apply the selected KRS cfg inputs");
 pub fn dependency_markers() -> (&'static str, &'static str) {
     (same_a::MARKER, same_b::MARKER)
 }
-

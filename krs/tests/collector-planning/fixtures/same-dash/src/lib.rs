@@ -9,4 +9,3 @@ pub const MARKER: &str = "same-a";
 /// Proves that the resolved feature set reaches this crate.
 #[cfg(feature = "verification")]
 pub const VERIFICATION: bool = true;
-
