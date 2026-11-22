@@ -44,7 +44,9 @@
 //! matched as a fresh variable of its sort, which stands for every content the cell can have: a
 //! decided match with no condition that matches the end itself (not an instance of it) holds of
 //! every content, so it is a hit; but a match failure may be a failure at the variable, which says
-//! nothing of the content, so such an end is never failed, and its undecided answer says why. A
+//! nothing of the content, so such an end is never failed, and its undecided answer says why,
+//! even where the pattern leaves the cell out and differs in a compared cell: a flow whose slot
+//! leaves a cell out finds no expectation unmet, only inconclusive. A
 //! pattern that states `<generatedCounter>`'s content is refused at admission, since no end states
 //! it.
 //!

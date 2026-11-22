@@ -241,10 +241,10 @@ fn an_end_no_pattern_matches_is_unmet() {
     );
     let two = &row(&document, "cases/one-of-two.toml");
     assert_eq!(two["expectation"]["verdict"], "unmet", "{two:#}");
-    // The end that fails is the one whose <k> holds 2, by its index in the row's `ends`.
-    let end = two["expectation"]["difference"]["end"].as_u64().unwrap();
-    let summary = two["ends"][usize::try_from(end).unwrap()].to_string();
-    assert!(summary.contains('2'), "{two:#}");
+    // The end that fails is the one whose computation is 2, by its index in the row's `ends`.
+    let end = usize::try_from(two["expectation"]["difference"]["end"].as_u64().unwrap()).unwrap();
+    assert_eq!(two["ends"][end]["head"]["text"], "2", "{two:#}");
+    assert_eq!(two["ends"][1 - end]["head"]["text"], "1", "{two:#}");
     // `check` runs nothing, so its expectations decide no exit status.
     let (checked, status) = check(&dir);
     assert_eq!(status, EXIT_YES, "{checked:#}");
@@ -324,8 +324,10 @@ fn an_undecided_match_is_inconclusive() {
 }
 
 /// Where the second slot leaves `<scratch>` out, an end states nothing of its content: a pattern
-/// that omits it is decided (met, and unmet where `<k>` differs), and one that states it is
-/// inconclusive, its detail naming the cell.
+/// that omits it and matches is met, whatever the content; one that states it is inconclusive,
+/// its detail naming the cell; and so is one that omits it but differs in `<k>`: a match failure
+/// on an end with a left-out cell is never a refutation (`crate::expect::ends`), so such a flow
+/// finds no expectation unmet.
 #[test]
 fn a_cell_the_ends_leave_out_is_never_refuted() {
     let dir = flow(
@@ -334,6 +336,7 @@ fn a_cell_the_ends_leave_out_is_never_refuted() {
         "",
         &[
             ("omits.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]")),
+            ("differs.toml", &case("1 + 2", "ends = [\"<k> 4 </k>\"]")),
             (
                 "states.toml",
                 &case("1 + 2", "ends = [\"<k> 3 </k> <scratch> 7 </scratch>\"]"),
@@ -356,7 +359,39 @@ fn a_cell_the_ends_leave_out_is_never_refuted() {
         states["detail"].as_str().unwrap().contains("<scratch>"),
         "{states:#}"
     );
+    assert_eq!(
+        verdict(&document, "cases/differs.toml"),
+        "inconclusive",
+        "{document:#}"
+    );
     assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+}
+
+/// An expectation is in no key: changing a case's `ends` alone reruns nothing. The second
+/// coverage serves the program's result record from the cache under the same digest, and checks
+/// the new expectation against it.
+#[test]
+fn an_expectation_is_in_no_key() {
+    let dir = flow(
+        "no-key",
+        "",
+        "",
+        &[("case.toml", &case("1 + 2", "ends = [\"<k> 3 </k>\"]"))],
+    );
+    let (before, status) = coverage(&dir);
+    assert_eq!(status, EXIT_YES, "{before:#}");
+    let before = row(&before, "cases/case.toml").clone();
+    assert_eq!(before["expectation"]["verdict"], "met", "{before:#}");
+    write(
+        &dir.join("cases/case.toml"),
+        &case("1 + 2", "ends = [\"<k> 4 </k>\"]"),
+    );
+    let (after, status) = coverage(&dir);
+    assert_eq!(status, EXIT_NO, "{after:#}");
+    let after = row(&after, "cases/case.toml");
+    assert_eq!(after["expectation"]["verdict"], "unmet", "{after:#}");
+    assert_eq!(after["digest"], before["digest"], "{after:#}");
+    assert_eq!(after["cached"], true, "{after:#}");
 }
 
 /// Refused at admission, in `coverage` and `check` alike: a pattern that does not parse
