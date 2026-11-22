@@ -371,9 +371,10 @@ def readCert (c : Semantics) (p : Presentation) (path : String) :
 
 /-! ## Writing the package -/
 
-/-- `s` as text inside a block comment: Lean's block comments nest, so `/-` in `s` (a path such as
-`dir/-name/definition.kore`) would open a comment the header never closes, and `-/` would close the
-header early. A space is put between the two characters of each. -/
+/-- `s` as text inside a block comment. Lean's block comments nest, so a slash followed by a dash
+in `s` (a path such as `dir` slash `-name`) would open a comment the header never closes, and a
+dash followed by a slash would close the header early. A space is put between the two characters
+of each. -/
 def commentText (s : String) : String :=
   (s.replace "/-" "/ -").replace "-/" "- /"
 
