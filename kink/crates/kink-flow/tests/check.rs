@@ -5022,7 +5022,9 @@ fn admit_reads_its_candidates_from_the_command_line() {
 /// refuses it with (`implementation`, `unsupported-front-end`), exit 2, with or without a mutation
 /// list, so the two agree; it still admits the specification, parses the programs and resolves
 /// the mutations as without the implementation, as `run` reads them. The same flow without the
-/// implementation has no `implementations` and exits 0.
+/// implementation has no `implementations` and exits 0. (KC-A: an implementation given `start`
+/// needs the cell vocabulary; given `inputs`, the same acceptance-only implementation is `ok`,
+/// kink-flow's own front end comparing it by acceptance alone.)
 #[test]
 fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
     let dir = calc_copy("check-implementation");
@@ -5033,9 +5035,16 @@ fn check_reports_an_implementation_compare_would_refuse_and_checks_the_rest() {
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str(
         "\n[[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
-         [[implementation]]\nname = \"diag\"\ngiven = \"inputs\"\nprotocol = \
+         [[implementation]]\nname = \"diag\"\ngiven = \"start\"\nprotocol = \
          \"kink-implementation/3\"\ncommand = [\"true\"]\nviews = [{ projection = \"msg\" }]\n",
     );
+    write(
+        &manifest,
+        &text.replace("given = \"start\"", "given = \"inputs\""),
+    );
+    let (inputs, status) = check(&manifest);
+    assert_eq!(status, EXIT_YES, "{inputs:#}");
+    assert_eq!(inputs["implementations"][0]["outcome"], "ok", "{inputs:#}");
     write(&manifest, &text);
     let (document, status) = check(&manifest);
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
