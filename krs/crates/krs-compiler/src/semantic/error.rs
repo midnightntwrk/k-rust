@@ -516,7 +516,9 @@ pub enum DescriptorLoweringError {
     },
     /// A function application where a rule's or an equation's pattern
     /// matches a term, which has its functions evaluated, so the pattern
-    /// describes a term that never occurs.
+    /// describes a term that never occurs; or an application of a
+    /// constructor an `anywhere` rule rewrites there, which the rule's subject
+    /// covers.
     FunctionInPattern {
         /// Item the diagnostic is about.
         item: Box<StableItemId>,

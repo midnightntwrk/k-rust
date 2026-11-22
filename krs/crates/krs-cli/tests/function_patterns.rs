@@ -1526,8 +1526,10 @@ const ANYWHERE_REFUSED_STEPS: [(&str, &str); 7] = [
 
 /// The same outside a step: an equation's argument and an anywhere subject's argument that the
 /// `halt` rule covers whole (an equation states nothing a run uses there), a `k::matches!` pattern
-/// that `f(0)` covers in part, and a map key with no function, which is matched as written.
-const ANYWHERE_REFUSED_ELSEWHERE: [(&str, &str); 4] = [
+/// that `f(0)` covers in part, a `let` pattern alike, and a map key with no function, which is
+/// matched as written; and a step whose binder's declared sort (`Stmt`) is above the sort of the
+/// constructor the subject has there (`A`, an `Atom`), which may be that constructor.
+const ANYWHERE_REFUSED_ELSEWHERE: [(&str, &str); 6] = [
     (
         "equation-argument",
         "#[k::equation]\nfn probe_halt(k::term![Probe(StmtSyntax::Halt())]: Term<Int>) -> Term<Int> {\n    1\n}\n",
@@ -1539,6 +1541,14 @@ const ANYWHERE_REFUSED_ELSEWHERE: [(&str, &str); 4] = [
     (
         "matches",
         "#[k::rule(label = \"test\")]\n#[k::requires(k::matches!(s, StmtSyntax::F { n: _ }))]\nfn test(k::term![StmtSyntax::Test { s }]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::Done()\n}\n",
+    ),
+    (
+        "let",
+        "#[k::rule(label = \"test\")]\nfn test(k::term![StmtSyntax::Test { s }]: Term<Stmt>) -> Term<Stmt> {\n    {\n        let StmtSyntax::F { n: m } = s;\n        StmtSyntax::Found { n: m }\n    }\n}\n",
+    ),
+    (
+        "supersort-binder",
+        "#[k::rule(anywhere, label = \"wrap-a\")]\nfn wrap_a(k::term![StmtSyntax::Wrap { s: AtomSyntax::A() }]: Term<Stmt>) -> Term<Stmt> {\n    StmtSyntax::Done()\n}\n\n#[k::rule(label = \"unwrap\")]\nfn unwrap(x: Term<Stmt>, k::term![StmtSyntax::Wrap { s: x }]: Term<Stmt>) -> Term<Stmt> {\n    x\n}\n",
     ),
     (
         "map-key",
@@ -1657,6 +1667,26 @@ fn a_constructor_an_anywhere_rule_rewrites_in_an_equation_a_local_pattern_or_a_k
                     [
                         "error[krs::analysis::function-in-pattern]: the constructor `F` stands in a `let` or `k::matches!` pattern, and some values this application describes are instances of the subject of the `anywhere` rule `f_zero`, which states that each equals the term it writes and rewrites it wherever it occurs, so a computed value is never one of them; the pattern holds of every value equal to one it matches, so by `f_zero`'s equation it holds of what `f_zero` writes there too, which the computed value, matched as it is, never shows: write a constructor or a literal here where `f_zero`'s subject has another, or a binder declared at a sort no term `f_zero`'s subject has there is of, so that no term this application describes is one `f_zero` rewrites (a condition is not read for this), or match a variable here and compare it with a term (`==`)",
                         "--> src/lib.rs:106:30",
+                    ],
+                ),
+            ),
+            (
+                "let",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `F` stands in a `let` or `k::matches!` pattern, and some values this application describes are instances of the subject of the `anywhere` rule `f_zero`, which states that each equals the term it writes and rewrites it wherever it occurs, so a computed value is never one of them; the pattern holds of every value equal to one it matches, so by `f_zero`'s equation it holds of what `f_zero` writes there too, which the computed value, matched as it is, never shows: write a constructor or a literal here where `f_zero`'s subject has another, or a binder declared at a sort no term `f_zero`'s subject has there is of, so that no term this application describes is one `f_zero` rewrites (a condition is not read for this), or match a variable here and compare it with a term (`==`)",
+                        "--> src/lib.rs:108:13",
+                    ],
+                ),
+            ),
+            (
+                "supersort-binder",
+                (
+                    false,
+                    [
+                        "error[krs::analysis::function-in-pattern]: the constructor `Wrap` stands where a step's pattern matches a term, and some terms this application describes are instances of the subject of the `anywhere` rule `wrap_a`, which states that each equals the term it writes and rewrites it wherever it occurs, so a configuration never holds them; a step applies to every configuration equal to one its pattern matches, so by `wrap_a`'s equation it would also apply where `wrap_a` has rewritten such a term, which a run, matching the evaluated terms, never does: write a constructor or a literal here where `wrap_a`'s subject has another, or a binder declared at a sort no term `wrap_a`'s subject has there is of, so that no term this application describes is one `wrap_a` rewrites (a condition is not read for this), or match a variable here and relate it to the term in a guard (`requires`)",
+                        "--> src/lib.rs:111:35",
                     ],
                 ),
             ),
