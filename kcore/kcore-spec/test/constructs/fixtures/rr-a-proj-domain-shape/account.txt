@@ -15,6 +15,6 @@ user module PROJUSER: 316 sentences
 stage refusals (of sentences classified read): 1
   1 projectionDomainShape
       sentence 316 (Lblproject'Coln'Exp): projectionDomainShape (Lblproject'Coln'Exp)
-        [generated] (no label) at :0: axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortExp{}, R}(Lblproject'Coln'Exp{}(SelectorInput:SortK{})), \exists{R}(VarK:SortExp{}, \equals{SortK{}, R}(SelectorInput:SortK{}, kseq{}(inj{SortExp{}, SortKItem{}}(VarK:SortExp{}), dotk{}()))))) [UNIQUE'Unds'ID{}("9cd2bc2f2919e88b7c91858d910ebc06ec69505e24015e7346a27913f6b3d0c7.selector-domain")]
+        [generated] (no label) at no source location: axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortExp{}, R}(Lblproject'Coln'Exp{}(SelectorInput:SortK{})), \exists{R}(VarK:SortExp{}, \equals{SortK{}, R}(SelectorInput:SortK{}, kseq{}(inj{SortExp{}, SortKItem{}}(VarK:SortExp{}), dotk{}()))))) [UNIQUE'Unds'ID{}("9cd2bc2f2919e88b7c91858d910ebc06ec69505e24015e7346a27913f6b3d0c7.selector-domain")]
 finish: sentence 316 (Lblproject'Coln'Exp): projectionDomainShape (Lblproject'Coln'Exp)
 (exit 0)

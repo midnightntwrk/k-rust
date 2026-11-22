@@ -901,8 +901,7 @@ def genFnHyp (o : Out) (ns : String) (d : Definition) (facts plain : Bool) (forc
   -- each function's source location, `file:line` (the file's last path component)
   let base := fun (s : String) => ((s.splitOn "/").getLast?.getD s).replace ")" ""
   let locOf := fun (f : Sym) => match (withPres c.fns d.pres.fns).find? (·.1.label == f) with
-    | some (_, fp) => if fp.loc.l1 == 0 then "generated, no source location" else
-        s!"{base ((fp.src.getD d.pres.source).replace "Source(" "")}:{fp.loc.l1}"
+    | some (_, fp) => Parse.placeText (base ((fp.src.getD d.pres.source).replace "Source(" "")) fp.loc
     | none => "generated, no source location"
   o ← o.write s!"{ns}.FnHyp.Order" (s!"import {ns}.Core
 import KcoreSpec.FnObligations
@@ -2896,10 +2895,24 @@ def account (koreFile : String) : IO UInt32 := do
     IO.println s!"  {reasons.count n} {n}"
     for r in (stage.filter (·.reason.name == n)).take 400 do
       IO.println s!"      {r.toText}"
+      -- an unknown sort that a module declares: its declaration is refused, so the reading has no
+      -- such sort; say so, so that the refusal is not read as "no module declares it"
+      if r.reason == .unknownSort then
+        let decl := fun (s : Kore.Sentence) => match s with
+          | .sort x => x.sort.ident.name == "Sort" ++ r.detail
+          | .hookedSort x => x.sort.ident.name == "Sort" ++ r.detail
+          | _ => false
+        match (List.range m.sentences.length).find? (fun j => (m.sentences[j]?.map decl).getD false) with
+        | some j =>
+          let why := match m.sentences[j]?.map (Parse.classifyShapeIn P) with
+            | some (.refused rr) => s!", which the reader refuses ({rr.name})"
+            | _ => ""
+          IO.println s!"        the sort {r.detail} is declared by sentence {j + off}{why}: the reading has no such sort"
+        | none => pure ()
       match r.index.bind fun i => m.sentences[i - off]? with
       | some s =>
         let as := Parse.sentenceAttrs s
-        let place := s!"{(KoreAML.Parse.attrStr? as "label").getD "(no label)"} at {((KoreAML.Parse.source? as).getD "").splitOn "/" |>.getLast!}:{((KoreAML.Parse.loc? as).map (·.l1)).getD 0}"
+        let place := s!"{(KoreAML.Parse.attrStr? as "label").getD "(no label)"} at {Parse.placeText (((KoreAML.Parse.source? as).getD "").splitOn "/" |>.getLast!) ((KoreAML.Parse.loc? as).getD Parse.noLoc)}"
         IO.println s!"        [{origin s}] {place}: {clip 400 (Kore.Printer.sentence s)}"
       | none => pure ()
   match Parse.finish m (Parse.scan m.sentences) with
@@ -3020,11 +3033,11 @@ def account (koreFile : String) : IO UInt32 := do
         let fname := match f with | some f => decodeK (d.sem.symName f.label) | none => "?"
         let lbl := match cp.bind (·.label) with | some l => s!" (`{l}`)" | none => ""
         let src := ((cp.bind (·.src)).getD ((fp.bind (·.src)).getD d.pres.source)).splitOn "/" |>.getLast!
-        let line := (cp.map (·.info.loc.l1)).getD 0
+        let at_ := Parse.placeText src ((cp.map (·.info.loc)).getD Parse.noLoc)
         let names := (cp.map (·.names)).getD []
         let sorts := ((f.bind (·.clauses[j]?)).map (·.vars)).getD []
         let vs := ks.map fun k => s!"Var{names.getD k ""}:{d.sem.sortName (sorts.getD k 0)}"
-        IO.println s!"      function {fname}, clause {j}{lbl} at {src}:{line}: CondDecided open, over {", ".intercalate vs}"
+        IO.println s!"      function {fname}, clause {j}{lbl} at {at_}: CondDecided open, over {", ".intercalate vs}"
     unless ow.isEmpty && owC.isEmpty do
       IO.println "soundness, completeness and exactness of this text are stated only under these facts as hypotheses (`Owed`; `hw`, `hc` of `sound_at_of`, `complete_at_of`); `consistent` reads none"
     -- each printed only when some equation is read so
@@ -3202,11 +3215,11 @@ def wfParts (koreFile : String) : IO UInt32 := do
   out s!"note (not a condition of wf): applied functions without an equation, each its rest everywhere: {unclaused.length}"
   for (f, fp) in withPres c.fns d.pres.fns do
     if f.clauses.isEmpty && used.contains f.label then
-      out s!"  function {decodeK (c.symName f.label)} ({(fp.src.getD d.pres.source).splitOn "/" |>.getLast!}:{fp.loc.l1}): applied, no equation{if f.total then ", declared total" else ""}"
+      out s!"  function {decodeK (c.symName f.label)} ({Parse.placeText ((fp.src.getD d.pres.source).splitOn "/" |>.getLast!) fp.loc}): applied, no equation{if f.total then ", declared total" else ""}"
     for (cl, cp) in withPres f.clauses fp.clauses do
       unless c.clauseOKAll f heads cl do
         let fns := c.rhsCtx heads
-        let at_ := s!"{decodeK (c.symName f.label)}, {cp.label.getD "(no label)"} at {(cp.src.getD (fp.src.getD d.pres.source)).splitOn "/" |>.getLast!}:{cp.info.loc.l1}"
+        let at_ := s!"{decodeK (c.symName f.label)}, {cp.label.getD "(no label)"} at {Parse.placeText ((cp.src.getD (fp.src.getD d.pres.source)).splitOn "/" |>.getLast!) cp.info.loc}"
         let parts := [("arguments not of the function's sorts", sortsOfTerms c.patCtxAll cl.vars cl.pats == some f.args,
             cl.pats.findSome? (badSub c c.patCtxAll cl.vars)),
           ("a map pattern with two frames", noMapInList cl.pats, none),
@@ -3222,7 +3235,7 @@ def wfParts (koreFile : String) : IO UInt32 := do
   for (r, rp) in withPres c.rules d.pres.rules do
     unless c.ruleOKAll r do
       let fns := c.rhsCtx (c.fns.map Fn.sig)
-      let at_ := s!"{rp.label.getD "(no label)"} at {(rp.src.getD d.pres.source).splitOn "/" |>.getLast!}:{rp.info.loc.l1}"
+      let at_ := s!"{rp.label.getD "(no label)"} at {Parse.placeText ((rp.src.getD d.pres.source).splitOn "/" |>.getLast!) rp.info.loc}"
       let parts := [("left side not of the configuration sort", sortOfTerm c.patCtxAll r.vars r.lhs == some topCellSort, badSub c c.patCtxAll r.vars r.lhs),
         ("a map pattern with two frames", noMapIn r.lhs, none),
         ("a variable that occurs nowhere in the rule", binds r.vars.length (varOccs r.lhs ++ r.condVars ++
@@ -4195,12 +4208,11 @@ def fnFacts (koreFile : String) : IO UInt32 := do
   let labels := c.fns.map (·.label)
   let base := fun (s : String) => ((s.splitOn "/").getLast?.getD s).replace ")" ""
   let locOf := fun (f : Sym) => match (withPres c.fns d.pres.fns).find? (·.1.label == f) with
-    | some (_, fp) => if fp.loc.l1 == 0 then "generated" else
-        s!"{base ((fp.src.getD d.pres.source).replace "Source(" "")}:{fp.loc.l1}"
+    | some (_, fp) => Parse.placeText (base ((fp.src.getD d.pres.source).replace "Source(" "")) fp.loc
     | none => "generated"
   let clLoc := fun (f : Sym) (i : Nat) => match (withPres c.fns d.pres.fns).find? (·.1.label == f) with
     | some (_, fp) => match fp.clauses[i]? with
-      | some cp => s!"{base ((cp.src.getD (fp.src.getD d.pres.source)).replace "Source(" "")}:{cp.info.loc.l1}"
+      | some cp => Parse.placeText (base ((cp.src.getD (fp.src.getD d.pres.source)).replace "Source(" "")) cp.info.loc
       | none => "?"
     | none => "?"
   let showCl := fun (cl : Clause) =>
@@ -4329,11 +4341,11 @@ def execReadyCmd (koreFile : String) : IO UInt32 := do
     | none => unless binds vars.length (varOccsList ps) do out s!"why\ta variable not bound by the left-hand side\t\t{at_}"
   for (f, fp) in withPres c.fns d.pres.fns do
     for (cl, cp) in withPres f.clauses fp.clauses do
-      check cl.vars cl.pats s!"{decodeK (c.symName f.label)}, {cp.label.getD "(no label)"} at {(cp.src.getD (fp.src.getD d.pres.source)).splitOn "/" |>.getLast!}:{cp.info.loc.l1}"
+      check cl.vars cl.pats s!"{decodeK (c.symName f.label)}, {cp.label.getD "(no label)"} at {Parse.placeText ((cp.src.getD (fp.src.getD d.pres.source)).splitOn "/" |>.getLast!) cp.info.loc}"
   for f in c.sortPreds do
     for cl in f.clauses do check cl.vars cl.pats s!"sort predicate {decodeK (c.symName f.label)}"
   for (r, rp) in withPres c.rules d.pres.rules do
-    let at_ := s!"rule {rp.label.getD "(no label)"} at {(rp.src.getD d.pres.source).splitOn "/" |>.getLast!}:{rp.info.loc.l1}"
+    let at_ := s!"rule {rp.label.getD "(no label)"} at {Parse.placeText ((rp.src.getD d.pres.source).splitOn "/" |>.getLast!) rp.info.loc}"
     check r.vars [r.lhs] at_
     unless CExec.predAtoms r.pre && CExec.predAtoms r.post do
       out s!"why\ta predicate of the rule (pre or post) other than a conjunction of \\in and \\equals atoms\t\t{at_}"
