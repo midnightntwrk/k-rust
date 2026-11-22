@@ -18,9 +18,10 @@
   last digit's exponent `q` is the one of the binade of `N / D` (`tnLog`), or the format's smallest;
   the significand is the integer nearest `N / (D·2^q)`; a value halfway between two integers goes to
   the even one, and has no rounding at `p = 1`, where a significand is the one digit 1 and neither
-  neighbour is even. An operation's value is then the exact result rounded, on the region where the
-  text states it (FloatDomain.lean): the operations are the formulas of FloatDomain.lean over this
-  rounding (`sumBy` … `ofIntBy`, of which the operations there are the instances at Lean core's
+  neighbour is even. The rounding is no operation's value: an operation's value is the exact result
+  where it is a nonzero datum of the format (FloatDomain.lean), found by this rounding and kept where
+  it is the value itself (`tnHeld?`, `tnQuot?`); the operations are the formulas of FloatDomain.lean
+  over it (`sumBy` … `ofIntBy`, of which the operations there are the instances at Lean core's
   rounding). At `(1, 1)` the format has no largest finite and no smallest positive datum
   (`tnMax?`, `tnMin?`), so no arithmetic result is stated there.
 -/
@@ -124,9 +125,9 @@ def tnRound (p e : Nat) (sg : Sign) (N D : Nat) : Option UnpackedFloat :=
 /-- The sign of a nonzero Int. -/
 def tnSign (a : Int) : Sign := if a < 0 then .negative else .positive
 
-/-- The value `a·2^q` rounded to the format `(p, e)` (`tnRound`), on the region where the text
-states the result of an operation whose exact value it is (`nearest?`): the value is not zero and
-its magnitude is at most the format's largest finite datum. `none` elsewhere, at `(1, 1)` always. -/
+/-- The value `a·2^q` rounded to the format `(p, e)` (`tnRound`), on the region of `nearest?`: the
+value is not zero and its magnitude is at most the format's largest finite datum. `none` elsewhere,
+at `(1, 1)` always. `tnHeld?` keeps it where it is the value itself. -/
 def tnNearest? (p e : Nat) (a q : Int) : Option UnpackedFloat :=
   match (tnMax? p e).bind exact with
   | some (M, Q) =>
@@ -180,7 +181,7 @@ def remainderBy (hd : Int → Int → Option UnpackedFloat) : UnpackedFloat → 
 
 /-- `roundToIntegral` over `hd`, the datum of a value the format holds. -/
 def roundToIntegralBy (hd : Int → Int → Option UnpackedFloat) (d : Dir) : UnpackedFloat → Option UnpackedFloat
-  | .zero sg => some (.zero sg)
+  | .zero _ => none
   | .finite sg m q h =>
     if 0 ≤ q then some (.finite sg m q h)
     else
@@ -194,13 +195,12 @@ def roundToIntegralBy (hd : Int → Int → Option UnpackedFloat) (d : Dir) : Un
 
 /-- `convertFormat` over `hd`, the datum of a value the target format holds. -/
 def convertBy (hd : Int → Int → Option UnpackedFloat) : UnpackedFloat → Option UnpackedFloat
-  | .zero sg => some (.zero sg)
+  | .zero _ => none
   | .finite sg m q _ => hd (sg.apply m) q
   | _ => none
 
 /-- `ofInt?` over `hd`, the datum of a value the target format holds. -/
-def ofIntBy (hd : Int → Int → Option UnpackedFloat) (n : Int) : Option UnpackedFloat :=
-  if n = 0 then some (.zero .positive) else hd n 0
+def ofIntBy (hd : Int → Int → Option UnpackedFloat) (n : Int) : Option UnpackedFloat := hd n 0
 
 /-! ## The operations at a format with a field of 1 -/
 
@@ -208,10 +208,11 @@ def ofIntBy (hd : Int → Int → Option UnpackedFloat) (n : Int) : Option Unpac
 format holds it (`held?`). -/
 def tnHeld? (p e : Nat) : Int → Int → Option UnpackedFloat := heldBy (tnNearest? p e)
 
-/-- `/Float` at the format `(p, e)` (`quot?`): at two finite nonzero data `a·2^qa` and `b·2^qb`
-whose quotient is at most the format's largest finite datum `M·2^Q` in magnitude, the quotient
-`|a|·2^qa / (|b|·2^qb)` rounded (`tnRound`), negative where the two signs differ. `none` elsewhere. -/
-def tnQuot? (p e : Nat) (u v : UnpackedFloat) : Option UnpackedFloat :=
+/-- The rounded quotient at the format `(p, e)` (`quotNearest?`): at two finite nonzero data `a·2^qa`
+and `b·2^qb` whose quotient is at most the format's largest finite datum `M·2^Q` in magnitude, the
+quotient `|a|·2^qa / (|b|·2^qb)` rounded (`tnRound`), negative where the two signs differ. `none`
+elsewhere. -/
+def tnQuotNearest? (p e : Nat) (u v : UnpackedFloat) : Option UnpackedFloat :=
   match exact u, exact v, (tnMax? p e).bind exact with
   | some (a, qa), some (b, qb), some (M, Q) =>
     if a ≠ 0 ∧ b ≠ 0 ∧ cmpScaled a.natAbs qa (M * b.natAbs) (Q + qb) ≠ .gt then
@@ -219,6 +220,12 @@ def tnQuot? (p e : Nat) (u v : UnpackedFloat) : Option UnpackedFloat :=
         (a.natAbs * 2 ^ (qa - min qa qb).toNat) (b.natAbs * 2 ^ (qb - min qa qb).toNat)
     else none
   | _, _, _ => none
+
+/-- `/Float` at the format `(p, e)` (`quot?`): the exact quotient of two finite nonzero data, where
+the format holds it (`tnQuotNearest?`, kept where it is the quotient itself, `quotExact`). `none`
+elsewhere. -/
+def tnQuot? (p e : Nat) (u v : UnpackedFloat) : Option UnpackedFloat :=
+  (tnQuotNearest? p e u v).filter (quotExact u v)
 
 /-- `sqrtFloat` at the format `(p, e)` (`sqrt?`): at a positive finite datum `m·2^q`, written
 `m'·2^q'` with `q'` even, the datum `r·2^(q'/2)` where `m' = r²` and the format holds that value.

@@ -64,45 +64,50 @@ example : [enc 3 1 (tnNearest? 3 1 1 (-2)), enc 3 1 (tnNearest? 3 1 7 (-2))] = [
 
 example : [tnNearest? 1 1 1 0, tnNearest? 1 1 1 (-1), tnHeld? 1 1 1 0].map (enc 1 1) = [none, none, none] := by
   decide +kernel
-/-- The operations whose own words give a zero its sign have their value at `(1, 1)` too. -/
-example : enc 1 1 (diffBy (tnNearest? 1 1) (tnUnpack 1 1 0) (tnUnpack 1 1 0)) = some 0 ∧
-    enc 1 1 (ofIntBy (tnHeld? 1 1) 0) = some 0 ∧
-    enc 1 1 (roundToIntegralBy (tnHeld? 1 1) .down (tnUnpack 1 1 2)) = some 2 ∧
-    enc 1 1 (convertBy (tnHeld? 1 1) (a 8)) = some 2 := by decide +kernel
+/-- `0.0 -Float 0.0`, whose own words give the zero its sign, has its value at `(1, 1)` too; a zero
+operand of `Int2Float`, a rounding to an integer or `roundFloat` gives none (no sign in the text). -/
+example : enc 1 1 (diffBy (tnHeld? 1 1) (tnUnpack 1 1 0) (tnUnpack 1 1 0)) = some 0 ∧
+    ofIntBy (tnHeld? 1 1) 0 = none ∧
+    roundToIntegralBy (tnHeld? 1 1) .down (tnUnpack 1 1 2) = none ∧
+    convertBy (tnHeld? 1 1) (a 8) = none := by decide +kernel
 
 /-! ## The operations at `p1x3` and `p3x1` -/
 
-/-- 1 + 1 = 2; 2 · 4 = 8; 1 / 0.5 = 2; 1.5 / 1 = 1.5; 0.5 / 1.5 = 1/3, nearer 0.5 than 0. -/
-example : enc 1 3 (sumBy (tnNearest? 1 3) (a 3) (a 3)) = some 4 ∧
-    enc 1 3 (prodBy (tnNearest? 1 3) (a 4) (a 5)) = some 6 ∧
+/-- 1 + 1 = 2; 2 · 4 = 8; 1 / 0.5 = 2; 1.5 / 1 = 1.5, each a datum of its format. The rounded
+quotient 0.5 / 1.5 = 1/3 is 0.5, the datum nearest it (`tnQuotNearest?`), and no value of `/Float`:
+1/3 is no datum. -/
+example : enc 1 3 (sumBy (tnHeld? 1 3) (a 3) (a 3)) = some 4 ∧
+    enc 1 3 (prodBy (tnHeld? 1 3) (a 4) (a 5)) = some 6 ∧
     enc 1 3 (tnQuot? 1 3 (a 3) (a 2)) = some 4 ∧
     enc 3 1 (tnQuot? 3 1 (s 3) (s 2)) = some 3 ∧
-    enc 3 1 (tnQuot? 3 1 (s 1) (s 3)) = some 1 := by decide +kernel
+    enc 3 1 (tnQuotNearest? 3 1 (s 1) (s 3)) = some 1 ∧
+    tnQuot? 3 1 (s 1) (s 3) = none := by decide +kernel
 /-- No value: 4 · 4 is above the largest finite datum; 1 − 1 is a zero the text gives no sign;
-1 + 2 = 3 is a tie at precision 1; a division by a zero; an infinite operand. -/
-example : [prodBy (tnNearest? 1 3) (a 5) (a 5), diffBy (tnNearest? 1 3) (a 3) (a 3),
-    sumBy (tnNearest? 1 3) (a 3) (a 4), tnQuot? 1 3 (a 3) (a 0), sumBy (tnNearest? 1 3) (a 7) (a 3)].map (enc 1 3) =
-    [none, none, none, none, none] := by decide +kernel
+1 + 2 = 3 is no datum of `p1x3`; a division by a zero; an infinite operand; 1 + 8 = 9, no datum. -/
+example : [prodBy (tnHeld? 1 3) (a 5) (a 5), diffBy (tnHeld? 1 3) (a 3) (a 3),
+    sumBy (tnHeld? 1 3) (a 3) (a 4), tnQuot? 1 3 (a 3) (a 0), sumBy (tnHeld? 1 3) (a 7) (a 3),
+    sumBy (tnHeld? 1 3) (a 3) (a 6)].map (enc 1 3) =
+    [none, none, none, none, none, none] := by decide +kernel
 /-- `0.0 -Float 0.0` is positive zero. -/
-example : enc 1 3 (diffBy (tnNearest? 1 3) (a 0) (a 0)) = some 0 := by decide +kernel
+example : enc 1 3 (diffBy (tnHeld? 1 3) (a 0) (a 0)) = some 0 := by decide +kernel
 /-- `1 %Float 4` is 1 (the quotient 1/4 is nearest 0); `4 %Float 1` is a zero, of no given sign. -/
 example : enc 1 3 (remainderBy (tnHeld? 1 3) (a 3) (a 5)) = some 3 ∧
     remainderBy (tnHeld? 1 3) (a 5) (a 3) = none := by decide +kernel
 /-- The ceiling of 0.5 is 1, at both formats; the floor of 1.5 is 1; the floor of 0.5 is a zero of
-no given sign; the ceiling of 1.5 is 2, which `p3x1` does not hold; a zero is its own rounding. -/
+no given sign; the ceiling of 1.5 is 2, which `p3x1` does not hold; a zero has none (no sign). -/
 example : enc 1 3 (roundToIntegralBy (tnHeld? 1 3) .up (a 2)) = some 3 ∧
     enc 3 1 (roundToIntegralBy (tnHeld? 3 1) .up (s 1)) = some 2 ∧
     enc 3 1 (roundToIntegralBy (tnHeld? 3 1) .down (s 3)) = some 2 ∧
     roundToIntegralBy (tnHeld? 1 3) .down (a 2) = none ∧
     roundToIntegralBy (tnHeld? 3 1) .up (s 3) = none ∧
-    enc 1 3 (roundToIntegralBy (tnHeld? 1 3) .zero (a 8)) = some 8 := by decide +kernel
+    roundToIntegralBy (tnHeld? 1 3) .zero (a 8) = none := by decide +kernel
 /-- `roundFloat` between the two formats: 1 is held by both; 1.5 is not a datum of `p1x3`, and 4
 none of `p3x1`. -/
 example : enc 1 3 (convertBy (tnHeld? 1 3) (s 2)) = some 3 ∧ enc 3 1 (convertBy (tnHeld? 3 1) (a 3)) = some 2 ∧
     convertBy (tnHeld? 1 3) (s 3) = none ∧ convertBy (tnHeld? 3 1) (a 5) = none := by decide +kernel
-/-- `Int2Float`: 4 and −8 are data of `p1x3`, 3 is none; 0 is positive zero. -/
+/-- `Int2Float`: 4 and −8 are data of `p1x3`, 3 is none; 0 has none (the Int 0 has no sign). -/
 example : enc 1 3 (ofIntBy (tnHeld? 1 3) 4) = some 5 ∧ enc 1 3 (ofIntBy (tnHeld? 1 3) (-8)) = some 14 ∧
-    ofIntBy (tnHeld? 1 3) 3 = none ∧ enc 1 3 (ofIntBy (tnHeld? 1 3) 0) = some 0 := by decide +kernel
+    ofIntBy (tnHeld? 1 3) 3 = none ∧ ofIntBy (tnHeld? 1 3) 0 = none := by decide +kernel
 /-- The square root of 4 is 2; 2 has no root among the data. -/
 example : enc 1 3 (tnSqrt? 1 3 (a 5)) = some 4 ∧ tnSqrt? 1 3 (a 4) = none := by decide +kernel
 
@@ -208,12 +213,12 @@ example : fracs.all (fun (N, D) =>
 rounding has none. -/
 example : fracs.all (fun (N, D) => (tnRound 1 1 .positive N D).isNone) = true := by decide +kernel
 
-/-! ## The callers' guard gives the region's upper bound (`tn_guard_le`), and `tnNearest?`, `tnQuot?`
-have a value on the region (`tnNearest?_isSome`, `tnQuot?_isSome`)
+/-! ## The callers' guard gives the region's upper bound (`tn_guard_le`), and `tnNearest?`, `tnQuotNearest?`
+have a value on the region (`tnNearest?_isSome`, `tnQuotNearest?_isSome`)
 
 At `p1x3` the largest finite datum is `1·2^3` (64 units); at `p3x1` it is `3·2^(−1)` (6 units). -/
 
-/-- The guard of `tnNearest?` at 5 in `p1x3`, and of `tnQuot?` at 1.5 / 1 in `p3x1`, give the bound
+/-- The guard of `tnNearest?` at 5 in `p1x3`, and of `tnQuotNearest?` at 1.5 / 1 in `p3x1`, give the bound
 `tnRound_isSome` asks. -/
 example : 5 * 2 ^ ((0 : Int) - min 0 0).toNat * 2 ^ shift 1 3 ≤ 64 * (1 * 2 ^ ((0 : Int) - min 0 0).toNat) :=
   tn_guard_le (p := 1) (e := 3) (M := 1) (Q := 3) (by decide +kernel) (by decide +kernel) (by decide)
@@ -225,8 +230,8 @@ example : 3 * 2 ^ ((-1 : Int) - min (-1) (-1)).toNat * 2 ^ shift 3 1 ≤
 example : (tnNearest? 1 3 5 0).isSome = true :=
   tnNearest?_isSome (M := 1) (Q := 3) (by decide) (by decide) (by decide +kernel) (by decide) (by decide)
     (fun _ X _ => show 2 * 40 ≠ 3 * 2 ^ X * 1 by omega)
-example : (tnQuot? 1 3 (a 5) (a 4)).isSome = true :=
-  tnQuot?_isSome (a := 1) (qa := 2) (b := 1) (qb := 1) (M := 1) (Q := 3) (by decide) (by decide)
+example : (tnQuotNearest? 1 3 (a 5) (a 4)).isSome = true :=
+  tnQuotNearest?_isSome (a := 1) (qa := 2) (b := 1) (qb := 1) (M := 1) (Q := 3) (by decide) (by decide)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel) (by decide) (by decide)
     (fun _ X _ => show 2 * 16 ≠ 3 * 2 ^ X * 1 by omega)
 
@@ -234,15 +239,15 @@ example : (tnQuot? 1 3 (a 5) (a 4)).isSome = true :=
 example : (tnNearest? 3 1 3 (-2)).isSome = true :=
   tnNearest?_isSome (M := 3) (Q := -1) (by decide) (by decide) (by decide +kernel) (by decide) (by decide)
     (fun h => absurd h (by decide))
-example : (tnQuot? 3 1 (s 3) (s 2)).isSome = true :=
-  tnQuot?_isSome (a := 3) (qa := -1) (b := 2) (qb := -1) (M := 3) (Q := -1) (by decide) (by decide)
+example : (tnQuotNearest? 3 1 (s 3) (s 2)).isSome = true :=
+  tnQuotNearest?_isSome (a := 3) (qa := -1) (b := 2) (qb := -1) (M := 3) (Q := -1) (by decide) (by decide)
     (by decide +kernel) (by decide +kernel) (by decide) (by decide +kernel) (by decide) (by decide)
     (fun h => absurd h (by decide))
 
 /-- At `p1x1` the format has no largest finite datum, so the region of the three statements is empty
 (their hypothesis on `tnMax?` fails), and neither operation has a value. -/
 example : (tnMax? 1 1).bind exact = none ∧ tnNearest? 1 1 1 0 = none ∧
-    tnQuot? 1 1 (.finite .positive 1 0 (by decide)) (.finite .positive 1 0 (by decide)) = none := by
+    tnQuotNearest? 1 1 (.finite .positive 1 0 (by decide)) (.finite .positive 1 0 (by decide)) = none := by
   decide +kernel
 
 end KCore.FloatThinTest

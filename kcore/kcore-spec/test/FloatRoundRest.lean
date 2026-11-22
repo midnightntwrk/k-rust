@@ -1,5 +1,5 @@
 /-
-  `quot?` and `ofDecimal?` at a format with `p ≥ 2` and `e ≥ 2` round to the nearest datum, a tie to
+  `quotNearest?` (the rounding `quot?` keeps where exact) and `ofDecimal?` at a format with `p ≥ 2` and `e ≥ 2` round to the nearest datum, a tie to
   the even significand, and `sqrt?` gives the exact root, a datum of the format
   (KcoreSpec/FloatRoundRest.lean): the statements, their axioms, and their instances at binary32
   `(24, 8)` and binary64 `(53, 11)`. Run from the package root:
@@ -49,25 +49,32 @@ example {s₁ s₂ : Sign} {m₁ m₂ : Nat} {e₁ e₂ : Int} {h₁ : 0 < m₁}
   obtain ⟨m, q, hm, rfl, hd, hn⟩ := quot?_nearest spec64 rfl rfl h
   exact ⟨m, q, hm, hd, (hn (.zero .positive) 0 trivial rfl).1⟩
 
-/-- `1 / 3` at binary32 is `11184811·2^(−25)`, the datum nearest `0.333…`. -/
-example : (quot? Format.binary32 (.finite .positive 1 0 (by decide))
+/-- The rounded quotient `1 / 3` at binary32 is `11184811·2^(−25)`, the datum nearest `0.333…`. -/
+example : (quotNearest? Format.binary32 (.finite .positive 1 0 (by decide))
     (.finite .positive 3 0 (by decide))).bind exact = some (11184811, -25) := by
-  rw [quot?_eq_tn spec32]; decide +kernel
+  rw [quotNearest?_eq_tn spec32]; decide +kernel
 /-- `3·2^(−149) / 2` is halfway between the binary32 data `2^(−149)` and `2·2^(−149)`: the even
 significand is 2. -/
-example : (quot? Format.binary32 (.finite .positive 3 (-149) (by decide))
+example : (quotNearest? Format.binary32 (.finite .positive 3 (-149) (by decide))
     (.finite .positive 1 1 (by decide))).bind exact = some (2, -149) := by
-  rw [quot?_eq_tn spec32]; decide +kernel
+  rw [quotNearest?_eq_tn spec32]; decide +kernel
 /-- `5·2^(−149) / 2` is halfway between `2·2^(−149)` and `3·2^(−149)`: the even significand is 2. -/
-example : (quot? Format.binary32 (.finite .positive 5 (-149) (by decide))
+example : (quotNearest? Format.binary32 (.finite .positive 5 (-149) (by decide))
     (.finite .negative 1 1 (by decide))).bind exact = some (-2, -149) := by
-  rw [quot?_eq_tn spec32]; decide +kernel
+  rw [quotNearest?_eq_tn spec32]; decide +kernel
 /-- The same two ties at binary64, `3·2^(−1074) / 2` and `5·2^(−1074) / 2`. -/
-example : (quot? Format.binary64 (.finite .positive 3 (-1074) (by decide))
+example : (quotNearest? Format.binary64 (.finite .positive 3 (-1074) (by decide))
       (.finite .positive 1 1 (by decide))).bind exact = some (2, -1074) ∧
-    (quot? Format.binary64 (.finite .positive 5 (-1074) (by decide))
+    (quotNearest? Format.binary64 (.finite .positive 5 (-1074) (by decide))
       (.finite .positive 1 1 (by decide))).bind exact = some (2, -1074) := by
-  rw [quot?_eq_tn spec64, quot?_eq_tn spec64]; decide +kernel
+  rw [quotNearest?_eq_tn spec64, quotNearest?_eq_tn spec64]; decide +kernel
+
+/-- `/Float` keeps only an exact quotient: `3 / 2` at binary32 is `1.5`, and `1 / 3`, which no datum
+is, has no value. -/
+example : (quot? Format.binary32 (.finite .positive 3 0 (by decide))
+      (.finite .positive 1 1 (by decide))).bind exact = some (12582912, -23) ∧
+    quot? Format.binary32 (.finite .positive 1 0 (by decide)) (.finite .positive 3 0 (by decide)) = none := by
+  rw [quot?_eq_tn spec32, quot?_eq_tn spec32]; decide +kernel
 
 /-! ## A decimal literal -/
 

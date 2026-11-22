@@ -50,10 +50,18 @@ position of S. -/
 def find (s n : List Char) (i : Int) : Option Int :=
   if isPos s i then some (firstOr ((positions s).filter fun p => decide (i ≤ p) && occursAt n s p)) else none
 
-/-- `rfindString(S, N, I)`: the last position p ≤ I at which N occurs, −1 if none; none unless I is a
-position of S. -/
+/-- `rfindString(S, N, I)` at a position I of S (domains.md 1763-1765: "the … last occurrence of a
+substring, starting at a certain `index`"; returns −1 "if the substring is not found"), where the
+two readings of "last occurrence, starting at I" agree, the last occurrence at a position ≤ I and
+the last at a position ≥ I (kk:t245-rfind-direction): −1 where N occurs at no position of S, and I
+where the last position at which N occurs is I. None elsewhere: at a position that is no position
+of S, and where N occurs and its last occurrence is not at I (there the first reading gives the
+last position ≤ I or −1, the second the last occurrence or −1, and the two differ). -/
 def rfind (s n : List Char) (i : Int) : Option Int :=
-  if isPos s i then some (lastOr ((positions s).filter fun p => decide (p ≤ i) && occursAt n s p)) else none
+  if isPos s i then
+    let l := lastOr ((positions s).filter (occursAt n s))
+    if l = -1 then some (-1) else if l = i then some i else none
+  else none
 
 /-- The character at position p is one of `cs`. -/
 def charIn (s cs : List Char) (p : Nat) : Bool := s[p]?.any cs.contains
@@ -66,11 +74,14 @@ def findChar (s cs : List Char) (i : Int) : Option Int :=
   else if isPos s i then some (firstOr ((List.range s.length).filter fun p => decide (i ≤ p) && charIn s cs p))
   else none
 
-/-- `rfindChar(S, C, I)`: as `findChar`, the last position p ≤ I. -/
-def rfindChar (s cs : List Char) (i : Int) : Option Int :=
-  if cs.isEmpty then some (-1)
-  else if isPos s i then some (lastOr ((List.range s.length).filter fun p => decide (p ≤ i) && charIn s cs p))
-  else none
+/-- `rfindChar(S, C, I)`: its two equations (domains.md 1893-1894) over `rfind`: −1 at the empty C;
+at C = c :: t the greater of `rfindString(S, c, I)` and `rfindChar(S, t, I)`, where both have a
+value. So −1 where no character of C occurs in S, I where the one character of C that occurs is the
+one at I and occurs at no later position, none elsewhere (and at an I that is no position of S, C
+not empty). -/
+def rfindChar (s : List Char) : List Char → Int → Option Int
+  | [], _ => some (-1)
+  | c :: t, i => (rfind s [c] i).bind fun a => (rfindChar s t i).map fun b => max a b
 
 /-- The first position at which `n` occurs in `s`. -/
 def firstAt (s n : List Char) : Option Nat := ((positions s).filter (occursAt n s)).head?

@@ -259,14 +259,20 @@ theorem tnHeld?_datum {p e : Nat} {a q : Int} {u : UnpackedFloat}
   rw [Option.filter_eq_some_iff] at h
   exact tnNearest?_datum h.1
 
-theorem tnQuot?_datum {p e : Nat} {u v r : UnpackedFloat}
-    (h : tnQuot? p e u v = some r) : tnIsDatum p e r = true := by
-  unfold tnQuot? at h
+theorem tnQuotNearest?_datum {p e : Nat} {u v r : UnpackedFloat}
+    (h : tnQuotNearest? p e u v = some r) : tnIsDatum p e r = true := by
+  unfold tnQuotNearest? at h
   split at h
   · split at h
     · exact tnRound_datum h
     · cases h
   · cases h
+
+theorem tnQuot?_datum {p e : Nat} {u v r : UnpackedFloat}
+    (h : tnQuot? p e u v = some r) : tnIsDatum p e r = true := by
+  unfold tnQuot? at h
+  rw [Option.filter_eq_some_iff] at h
+  exact tnQuotNearest?_datum h.1
 
 theorem tnSqrt?_datum {p e : Nat} {u r : UnpackedFloat}
     (h : tnSqrt? p e u = some r) : tnIsDatum p e r = true := by
@@ -336,7 +342,7 @@ theorem roundToIntegralBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p
     tnIsDatum p e r = true := by
   unfold roundToIntegralBy at h
   split at h
-  · cases h; rfl
+  · cases h
   · split at h
     · cases h; exact hu
     · exact hn _ _ _ h
@@ -346,16 +352,14 @@ theorem convertBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p e u = t
     (h : convertBy nr u = some r) : tnIsDatum p e r = true := by
   unfold convertBy at h
   split at h
-  · cases h; rfl
+  · cases h
   · exact hn _ _ _ h
   · cases h
 
 theorem ofIntBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p e u = true) {n : Int}
     {r : UnpackedFloat} (h : ofIntBy nr n = some r) : tnIsDatum p e r = true := by
   unfold ofIntBy at h
-  split at h
-  · cases h; rfl
-  · exact hn _ _ _ h
+  exact hn _ _ _ h
 
 end By
 
@@ -438,9 +442,9 @@ theorem tnIsInf_datum {p e : Nat} (hp : 1 ≤ p) (he : 1 ≤ e) {u mx : Unpacked
 /-! ## The operations of FloatDomain.lean are the formulas at Lean core's rounding -/
 
 theorem held?_eq_heldBy (s : Format) : held? s = heldBy (nearest? s) := rfl
-theorem sum?_eq_sumBy (s : Format) : sum? s = sumBy (nearest? s) := rfl
-theorem diff?_eq_diffBy (s : Format) : diff? s = diffBy (nearest? s) := rfl
-theorem prod?_eq_prodBy (s : Format) : prod? s = prodBy (nearest? s) := rfl
+theorem sum?_eq_sumBy (s : Format) : sum? s = sumBy (held? s) := rfl
+theorem diff?_eq_diffBy (s : Format) : diff? s = diffBy (held? s) := rfl
+theorem prod?_eq_prodBy (s : Format) : prod? s = prodBy (held? s) := rfl
 theorem remainder_eq_remainderBy (s : Format) : remainder s = remainderBy (held? s) := rfl
 theorem roundToIntegral_eq_By (s : Format) (d : Dir) : roundToIntegral s d = roundToIntegralBy (held? s) d := rfl
 theorem convertFormat_eq_convertBy (s : Format) : convertFormat s = convertBy (held? s) := rfl

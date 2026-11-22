@@ -343,15 +343,24 @@ theorem isInfiniteEq_lib (c : Semantics) (hfs : c.floatShapeOK = true) :
     hv_of_value (rfl : hook boolOr [bool false, bool false] = some (some (bool false)))]
   rfl
 
+theorem lib_asStr_strV (cs : List Char) : asStr (strV cs) = some cs := by
+  simp [asStr, strV, String.toList_ofList]
+
 /-- `rfindChar`'s sentence holds under `HookParams.lib` in every semantics: where `rfindChar` is
-silent at a nonempty needle, `rfindString` is silent at the same haystack and index, whatever
-its needle, and `lib` gives neither a value; both sides have none. -/
+silent at a nonempty needle `c :: t`, `KStr.rfindChar` being 1893 over `KStr.rfind`, either
+`rfindString` is silent at `c` or `rfindChar` is silent at `t` (at the same haystack and index),
+or one of the arguments is no String or Int; `lib` gives neither search a value, so both sides have
+none. -/
 theorem rfindCharEq_lib (c : Semantics) : (c.withHooks HookParams.lib).rfindCharEq := by
   intro s1 s2 i _ _ hh
   rw [hv_none hh rfl]
   symm
   have hrc : hook stringRfindChar [s1, s2, i] = some ((asStr s1).bind fun x => (asStr s2).bind fun y =>
       (asInt i).bind fun j => (KStr.rfindChar x y j).map int) := rfl
+  have hrf : ∀ g, hook stringRfind [s1, g, i] = some ((asStr s1).bind fun x => (asStr g).bind fun y =>
+      (asInt i).bind fun j => (KStr.rfind x y j).map int) := fun _ => rfl
+  have hrc' : ∀ g, hook stringRfindChar [s1, g, i] = some ((asStr s1).bind fun x => (asStr g).bind fun y =>
+      (asInt i).bind fun j => (KStr.rfindChar x y j).map int) := fun _ => rfl
   rw [hrc, Option.some.injEq] at hh
   cases h2 : asStr s2 with
   | none =>
@@ -360,30 +369,59 @@ theorem rfindCharEq_lib (c : Semantics) : (c.withHooks HookParams.lib).rfindChar
     have hlv : (c.withHooks HookParams.lib).hv stringLength [s2] = none := hv_none hl rfl
     simp [hlv]
   | some y =>
-    have hr : ∀ h, (c.withHooks HookParams.lib).hv stringRfind [s1, h, i] = none := by
-      intro h
-      apply hv_none _ rfl
-      show some ((asStr s1).bind fun x => (asStr h).bind fun y => (asInt i).bind fun j =>
-        (KStr.rfind x y j).map int) = some none
-      rw [Option.some.injEq]
-      rw [h2] at hh
-      cases h1 : asStr s1 with
-      | none => rfl
-      | some x =>
-        cases hi : asInt i with
-        | none => simp
-        | some j =>
-          rw [h1, hi] at hh
-          simp only [Option.bind_some, Option.map_eq_none_iff] at hh
-          have hpos : KStr.isPos x j = false := by
-            unfold KStr.rfindChar at hh
-            split at hh
-            · cases hh
-            · split at hh
-              · cases hh
-              · rename_i hp; simpa using hp
-          simp [KStr.rfind, hpos]
-    simp [hr]
+    rw [h2] at hh
+    cases h1 : asStr s1 with
+    | none =>
+      have hr : ∀ g, (c.withHooks HookParams.lib).hv stringRfind [s1, g, i] = none :=
+        fun g => hv_none (by rw [hrf, h1]; rfl) rfl
+      simp [hr]
+    | some x =>
+      cases hi : asInt i with
+      | none =>
+        have hr : ∀ g, (c.withHooks HookParams.lib).hv stringRfind [s1, g, i] = none :=
+          fun g => hv_none (by rw [hrf, h1]; simp [hi]) rfl
+        simp [hr]
+      | some j =>
+        rw [h1, hi] at hh
+        simp only [Option.bind_some, Option.map_eq_none_iff] at hh
+        cases y with
+        | nil => simp [KStr.rfindChar] at hh
+        | cons ch t =>
+          have hsub0 : (c.withHooks HookParams.lib).hv stringSubstr [s2, int 0, int 1] = some (strV [ch]) := by
+            refine hv_of_value ?_
+            show some ((asStr s2).bind fun y => (asInt (int 0)).bind fun i => (asInt (int 1)).bind fun j =>
+              (KStr.substrString y i j).map strV) = _
+            rw [h2]
+            show some ((KStr.substrString (ch :: t) 0 1).map strV) = _
+            unfold KStr.substrString KStr.substr
+            simp
+          have hlen : (c.withHooks HookParams.lib).hv stringLength [s2] = some (int (ch :: t).length) := by
+            refine hv_of_value ?_
+            show some ((asStr s2).map fun x => int x.length) = _
+            rw [h2]; rfl
+          have hsub1 : (c.withHooks HookParams.lib).hv stringSubstr [s2, int 1, int (ch :: t).length] =
+              some (strV t) := by
+            refine hv_of_value ?_
+            show some ((asStr s2).bind fun y => (asInt (int 1)).bind fun i =>
+              (asInt (int (ch :: t).length)).bind fun j => (KStr.substrString y i j).map strV) = _
+            rw [h2]
+            show some ((KStr.substrString (ch :: t) 1 (ch :: t).length).map strV) = _
+            unfold KStr.substrString KStr.substr
+            simp
+          rw [hsub0, Option.bind_some, hlen, Option.bind_some, hsub1, Option.bind_some]
+          simp only [KStr.rfindChar] at hh
+          cases ha : KStr.rfind x [ch] j with
+          | none =>
+            have hn : (c.withHooks HookParams.lib).hv stringRfind [s1, strV [ch], i] = none :=
+              hv_none (by rw [hrf, h1, lib_asStr_strV, hi]; simp [ha]) rfl
+            rw [hn]; rfl
+          | some a =>
+            rw [ha, Option.bind_some, Option.map_eq_none_iff] at hh
+            have hv1 : (c.withHooks HookParams.lib).hv stringRfind [s1, strV [ch], i] = some (int a) :=
+              hv_of_value (by rw [hrf, h1, lib_asStr_strV, hi]; simp [ha])
+            have hn : (c.withHooks HookParams.lib).hv stringRfindChar [s1, strV t, i] = none :=
+              hv_none (by rw [hrc', h1, lib_asStr_strV, hi]; simp [hh]) rfl
+            rw [hv1, Option.bind_some, hn]; rfl
 
 /-- `findChar`'s sentence holds under `HookParams.lib` in every semantics: where `findChar` is
 silent at a nonempty search string, `findString` is silent at the same haystack and index, whatever
