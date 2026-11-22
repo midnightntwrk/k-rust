@@ -11,6 +11,13 @@ text f2-examples/intre.kompile.kore
 text f2-examples/lazy.kore
 text f2-examples/projapp.kore
 text prelude/f1-none.kore
+# the cell initializers not of the presentation's form, read as functions with the text's equation
+# (q-cells2): an optional cell that starts absent, a fresh variable's second argument, a counter at 1
+text f2-examples/cells.kompile.kore
+text f2-examples/e2-cells.kompile.kore
+text f2-examples/optcell.kompile.kore
+text f2-examples/freshcfg.kompile.kore
+text f2-examples/e7-freshconfig.kompile.kore
 fixture e1-require-k-builtin-path
 fixture e1-registry-sort-name
 fixture e2-registry-symbol-name
