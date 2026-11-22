@@ -130,8 +130,15 @@ export const definition2: Lesson = {
           say: 'An equation becomes an ==axiom==, a formula of matching logic. Folded, this one reads: if the argument matches `s(N)`, then `pred` of it equals `N`.',
           hl: { k: [predK], o: span(predOutline, '\\implies{R}(', 'pred of it equals N') },
           notes: [
-            note('o', lineOf(predOutline, 'axiom{R}'), 'an axiom; its `{R}` comes at the end', 'axiom{R}'),
             note('o', lineOf(predOutline, '\\implies{R}('), 'if …, then …', '\\implies'),
+          ],
+        },
+        {
+          say: 'In matching logic every formula has a sort, as every value has a type. This one is only true or false, which reads the same at every sort, so KORE states it once for a sort `R` that can be any sort. KRS never writes `R`: the compiler adds it, and every `{R}` inside the axiom is that same `R`.',
+          hl: { k: [predK], o: [lineOf(predOutline, 'axiom{R}'), lineOf(predOutline, '\\implies{R}(')] },
+          notes: [
+            note('o', lineOf(predOutline, 'axiom{R}'), 'for every sort `R`', 'axiom{R}'),
+            note('o', lineOf(predOutline, '\\implies{R}('), 'this if-then is at sort `R`', '{R}'),
           ],
         },
         {
@@ -159,6 +166,14 @@ export const definition2: Lesson = {
           ],
         },
         {
+          say: '`\\in` takes two sorts: the sort of what it compares, `Nat`, and the sort of its answer, `R`. A name with no sort to fill in writes an empty `{}`.',
+          hl: { k: [predK], o: [lineOf(predArgs, '\\in{SortNat{}, R}')] },
+          notes: [
+            note('o', lineOf(predArgs, '\\in{SortNat{}, R}'), 'compares two `Nat`s; its answer is at sort `R`', '{SortNat{}, R}'),
+            note('o', lineOf(predArgs, '\\in{SortNat{}, R}'), 'no sort to fill in', 'LblnatSyntaxS{}'),
+          ],
+        },
+        {
           text: { o: predConcl },
           say: 'Fold the condition back, and unfold the conclusion: `pred(X0)` equals `N`.',
           hl: { k: [predK], o: span(predConcl, '\\equals{SortNat{}, R}(', '/* N */') },
@@ -172,15 +187,6 @@ export const definition2: Lesson = {
           say: 'Unfold `N`: `VarN`, and `\\top` where an `ensures` would go. This equation has none.',
           hl: { k: [predK], o: [lineOf(predRhs, '\\and{SortNat{}}(VarN')] },
           notes: [note('o', lineOf(predRhs, '\\and{SortNat{}}(VarN'), 'no `ensures`', '\\top{SortNat{}}()')],
-        },
-        {
-          text: { o: predArgs },
-          say: 'Each condition is true or false, at some sort `R`; `axiom{R}` says the axiom holds whichever sort it is. A name with no sort to fill in, like `SortNat`, writes an empty `{}`.',
-          hl: { k: [predK], o: [lineOf(predArgs, 'axiom{R}'), lineOf(predArgs, '\\in{SortNat{}, R}')] },
-          notes: [
-            note('o', lineOf(predArgs, 'axiom{R}'), 'for every sort `R`', 'axiom{R}'),
-            note('o', lineOf(predArgs, '\\in{SortNat{}, R}'), 'compares two `Nat`s; its answer is at sort `R`', '{SortNat{}, R}'),
-          ],
         },
         {
           text: { o: predAttrs },
