@@ -143,9 +143,17 @@
 #   applying paramVal, hookRes or hookResWith (a value the interpretation gives: at one H it is a
 #   reader test), and one applying FnHyp, OpenDecided, CondDecided, MatchIndependent, ClausesAgree
 #   or SoundC (an owed fact, or soundness) at a parsed definition with no H or negated at one
-#   interpretation; an owed fact stated, not negated, at one named H (HookParams.none, a `def` of
-#   the file of type HookParams: the witness H the class parameter lemma asks for) is not read for
-#   H. A statement applying none of these (an account, a decision on the text, `Consistent`, a
+#   interpretation; an owed fact stated, not negated, at one named H (a `def` of the file of type
+#   HookParams: the witness H the class parameter lemma asks for) is not read for H. At
+#   HookParams.none it is refused (findings/GATE-DONE.md F6): a statement that writes
+#   `HookParams.none`, is not for every H, has no `¬` and applies FnHyp, OpenDecided, CondDecided,
+#   MatchIndependent, ClausesAgree, SoundC, OpenTotal, FnLaws, ParamsTotal or a name starting OvlFn
+#   (AT_NONE below) states an owed fact where the hooks have no parameter value; a row's evidence
+#   is the fact for every H, or at the witness H a class asks for. It is accepted only where the
+#   entry's `at_none_reason` (rows-header.toml), a list of tables { theorem, reason }, names it
+#   with a non-empty reason; a table of that list whose `theorem` is no such name of the entry's
+#   `tie_theorems` is refused. The lint reads the statement's text: an interpretation equal to
+#   HookParams.none behind a `def` is not seen. A statement applying none of these (an account, a decision on the text, `Consistent`, a
 #   hypothesis on H the file defines) is not read for H. The names read are counted on a line of
 #   their own, with those declared in no file of `tie` (or twice), which are rest.py check's.
 # Prints the entries by form and kind (the counts C7 asks for: forms (b), (r) and "through the
@@ -184,6 +192,12 @@ JUDGEMENTS = ("Step", "Eval", "EvalTerm", "Holds", "StepBy", "famEx", "Γ", "Γc
 TT_VALUES = ("paramVal", "hookRes", "hookResWith")
 TT_OWED = ("FnHyp", "OpenDecided", "CondDecided", "MatchIndependent", "ClausesAgree", "SoundC")
 TT_WIDE = "tie_theorems values and owed facts"
+# the heads of an owed fact a statement at HookParams.none is refused for (GATE-DONE F6): TT_OWED and
+# what the classes owe on the interpretation; a name starting OvlFn is one too (AT_NONE_OVL)
+AT_NONE = TT_OWED + ("OpenTotal", "FnLaws", "ParamsTotal")
+AT_NONE_OVL = re.compile(r"(?<![\w.'₀-₉])(?:KCore\.)?OvlFn[\w']*")
+AT_NONE_KEY = "at_none_reason"
+TT_AT_NONE = "tie_theorems at HookParams.none with a reason"
 HP = r"(?:KCore\.)?HookParams"
 SEMT = r"(?:KCore\.)?Semantics"
 SEM_READERS = ("Γ", "Γc", "Γstep", "Γcl", "Eval", "EvalTerm", "Step", "Holds", "hookRes", "sortOf", "sortsOf",
@@ -760,6 +774,11 @@ def check(rows, base):
         tt = e[TT_KEY]
         if not isinstance(tt, list):
             bad.append(f"{where}: `{TT_KEY}` is not a list"); continue
+        why = e.get(AT_NONE_KEY, [])
+        if not (isinstance(why, list) and all(isinstance(x, dict) and isinstance(x.get("theorem"), str) for x in why)):
+            bad.append(f"{where}: `{AT_NONE_KEY}` is not a list of tables {{ theorem, reason }}"); why = []
+        why = {x["theorem"]: x.get("reason") for x in why}
+        at_none = set()
         for th in tt:
             got = tie_file_of(th, e) if isinstance(th, str) else None
             if got is None or len(cache[got[1]][th]) != 1:
@@ -773,14 +792,28 @@ def check(rows, base):
             js = [j for j in JUDGEMENTS if reads(j, stmt)]
             vs = [j for j in TT_VALUES if reads(j, stmt)]
             ow = [j for j in TT_OWED if reads(j, stmt)]
-            if not (js or vs or ow):
+            an = [j for j in AT_NONE if reads(j, stmt)] + sorted(set(AT_NONE_OVL.findall(stmt)))
+            an = an if re.search(HP + r"\.none(?![\w'₀-₉!?])", stmt) and "¬" not in stmt else []
+            if not (js or vs or ow or an):
                 continue
-            counts[TT_KEY if js else TT_WIDE] = counts.get(TT_KEY if js else TT_WIDE, 0) + 1
             if path not in fixed or path not in named:
                 src = strip_comments(open(path, encoding="utf-8").read())
                 fixed[path] = re.findall(r"^[ \t]*(?:noncomputable\s+)?(?:abbrev|def)\s+(\S+)\s*:\s*" + SEMT + r"\b", src, re.M)
                 named[path] = re.findall(r"^[ \t]*(?:noncomputable\s+)?(?:abbrev|def)\s+(\S+)\s*:\s*" + HP + r"\b", src, re.M)
-            if every_h(stmt, var, fixed[path], svar) is not None:
+            forall = every_h(stmt, var, fixed[path], svar) is not None
+            if js or vs or ow:
+                counts[TT_KEY if js else TT_WIDE] = counts.get(TT_KEY if js else TT_WIDE, 0) + 1
+            if forall:
+                continue
+            if an and not js and not vs:
+                # an owed fact stated, not negated, at HookParams.none: refused but with the entry's reason
+                at_none.add(th)
+                if isinstance(why.get(th), str) and why[th].strip():
+                    counts[TT_AT_NONE] = counts.get(TT_AT_NONE, 0) + 1
+                else:
+                    bad.append(f"{at}: its statement applies {', '.join(an)} at HookParams.none and is not for every"
+                               " H: an owed fact at the interpretation without parameter values is never a row's"
+                               f" evidence, unless the entry's `{AT_NONE_KEY}` names it with the reason")
                 continue
             if js:
                 bad.append(f"{at}: its statement applies {', '.join(js)} and is not for every H (no name of type"
@@ -795,6 +828,10 @@ def check(rows, base):
                 bad.append(f"{at}: its statement applies {', '.join(ow)} and is not for every H (at a parsed"
                            " definition with no H, or negated at one interpretation): its for-every-H form is the"
                            " row's evidence, and a failure at one interpretation goes in reader_tests")
+        for th in why:
+            if th not in at_none:
+                bad.append(f"{where}: `{AT_NONE_KEY}` names {th}, which is no name of `{TT_KEY}` stating an owed"
+                           " fact at HookParams.none")
     return counts, bad, nomodel
 
 
@@ -802,6 +839,7 @@ def report(rows, base):
     counts, bad, nomodel = check(rows, base)
     tp = counts.pop(TP_KEY, 0)
     tt, tu, tw = counts.pop(TT_KEY, 0), counts.pop(TT_UNREAD, 0), counts.pop(TT_WIDE, 0)
+    tn = counts.pop(TT_AT_NONE, 0)
     total = sum(counts.values())
     print(f"provenance: {total} derivations named" + (": " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) if total else ""))
     if MR_SEEN:
@@ -817,7 +855,7 @@ def report(rows, base):
     print(f"provenance: {tt} tie_theorems name{'s' if tt != 1 else ''} whose statement applies one of {', '.join(JUDGEMENTS)}"
           " (each for every H, in no AtNone file or namespace)"
           + f", {tw} more one of {', '.join(TT_VALUES + TT_OWED)} (each for every H, or an owed fact stated, not"
-            " negated, at one named H)"
+            f" negated, at one named H other than HookParams.none; {tn} at HookParams.none with the entry's reason)"
           + (f"; {tu} declared in no file of the entry's `tie`, or more than once, not read (rest.py check's)" if tu else ""))
     for b in bad[:40]:
         print(f"  {b}")
@@ -920,6 +958,10 @@ def Hwit : HookParams := default
 theorem fnAtC : FnHyp cFix := sorry
 theorem fnH (H : HookParams) : FnHyp (cH H) ∧ OpenDecided (cH H) := sorry
 theorem fnAtWit : FnHyp (cH Hwit) ∧ Consistent (cH Hwit) := sorry
+theorem fnAtNone : FnHyp (cH HookParams.none) ∧ Consistent (cH HookParams.none) := sorry
+theorem ovlAtNone : OvlFnTotal (cH HookParams.none) o := sorry
+theorem paramsAtNone : ParamsTotal c tp KCore.HookParams.none := sorry
+theorem consAtNone : Consistent (cH HookParams.none) := sorry
 theorem owedFalseAtC : ¬ cl.CondDecided cFix := sorry
 theorem owedFalseAtNamed : ¬ FnHyp (cH HookParams.none) := sorry
 theorem notSoundAtC : ¬ SoundC cFix := sorry
@@ -1187,6 +1229,21 @@ end KCore.ProvT
          tt("notSoundAtC")),
         (good, "tie_theorems KCore.ProvT.valAtNamed: its statement applies paramVal, hookResWith and is not for every H:"
                " a value at one interpretation", tt("valAtNamed")),
+        # an owed fact stated, not negated, at HookParams.none (GATE-DONE F6): refused but with the entry's
+        # reason; at the witness H (fnAtWit, above) and negated at none (owedFalseAtNamed, above) as before;
+        # a statement at none of no owed fact (Consistent) is not read
+        (good, "tie_theorems KCore.ProvT.fnAtNone: its statement applies FnHyp at HookParams.none", tt("fnAtNone")),
+        (good, "tie_theorems KCore.ProvT.ovlAtNone: its statement applies OvlFnTotal at HookParams.none",
+         tt("good", "ovlAtNone")),
+        (good, "tie_theorems KCore.ProvT.paramsAtNone: its statement applies ParamsTotal at HookParams.none",
+         tt("paramsAtNone", "fnAtWit")),
+        (good, None, dict(tt("fnAtNone", "fnH"), at_none_reason=[{"theorem": "KCore.ProvT.fnAtNone", "reason": "the row's statement is at none"}])),
+        (good, "tie_theorems KCore.ProvT.fnAtNone: its statement applies FnHyp at HookParams.none",
+         dict(tt("fnAtNone"), at_none_reason=[{"theorem": "KCore.ProvT.fnAtNone", "reason": " "}])),
+        (good, "`at_none_reason` names KCore.ProvT.fnAtWit, which is no name of `tie_theorems` stating an owed fact",
+         dict(tt("fnAtWit"), at_none_reason=[{"theorem": "KCore.ProvT.fnAtWit", "reason": "a witness"}])),
+        (good, "`at_none_reason` is not a list of tables", dict(tt("fnH"), at_none_reason="none")),
+        (good, None, tt("consAtNone", "fnAtWit")),
     ]
     # a table's `fixture` (fixtures of test/constructs/fixtures, read by name; the text by its Source in S.kore)
     sk = os.path.relpath(os.path.join(d, "S.kore"), K)

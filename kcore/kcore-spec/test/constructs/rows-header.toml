@@ -258,6 +258,18 @@
 #             not negated, at one named H (the witness H of the class parameter lemma, owed-sentence
 #             rule item 1) is not read for H; nor is a statement applying none of these heads (an
 #             account, a decision on the text, Consistent, a hypothesis on H the file defines).
+#             At HookParams.none such a statement is refused (findings/GATE-DONE.md F6): one that
+#             writes HookParams.none, is not for every H, has no negation and applies FnHyp,
+#             OpenDecided, CondDecided, MatchIndependent, ClausesAgree, SoundC, OpenTotal, FnLaws,
+#             ParamsTotal or a name starting OvlFn, unless `at_none_reason` names it.
+#   at_none_reason  beside tie_theorems, optional: a list of tables { theorem, reason }, one per
+#             name of tie_theorems that states an owed fact, not negated, at HookParams.none: why
+#             the fact at the interpretation without parameter values is evidence of this entry
+#             (a non-empty string; the entry's statements are themselves at that interpretation,
+#             for instance). test/provenance.sh refuses such a name without its table, and a
+#             table whose theorem is no such name. No entry has one at 2026-11-22. The lint reads
+#             the statement's text: an interpretation equal to HookParams.none behind a `def` of
+#             the file is the witness form above and is not seen.
 #   node_sentence  on a supported E4 or E5 row or `cases` entry whose node is a sentence kore.txt
 #             leaves out (a builtin file's sentence, whose Source is K's): a substring of the first
 #             line of that sentence in the fixture's kompiled definition (the text kompile.txt's
