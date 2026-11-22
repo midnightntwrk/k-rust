@@ -31,6 +31,18 @@
 //! record decides no count (several paths, no end, an open channel) is `not-accepted`
 //! (`value-undecided`), and the document's `implementation` is null.
 //!
+//! # Cases rejected before they run
+//!
+//! A case whose entry states that the definition rejects it before it runs, and that admission
+//! rejects there (`expect = { rejected = .. }`, met), has no run: no count of the definition's run
+//! and no end, so there is no value to accept and none a later command reads. It is `skipped`,
+//! reason `rejected-before-run`, and its file is left as it is: under a definition metric, where
+//! `check` gives it `not-compared` with that reason and status 0, and under an implementation's
+//! projection wherever compare gives its view that reason (an implementation given `start` is not
+//! asked about it), status 0 there too. A skipped case decides no exit status. A case whose
+//! statement is unmet (admission admits it) is not skipped: by its statement it does not run
+//! either, so it is `not-accepted`, as `check` gives it no answer.
+//!
 //! # Cases without a value
 //!
 //! A case whose run gives no value is `not-accepted`, with the verdict, reason and detail
@@ -63,11 +75,12 @@
 //! no view names, a host-dependent metric's, a `--only` case the flow does not hold, a refused manifest, specification or
 //! comparison, a front end with no vocabulary), a snapshot that cannot be written, or a result
 //! record that cannot (compare's `cache_error`); else 3 where a selected case is `not-accepted`;
-//! else 0.
+//! else 0 (a `skipped` case included).
 
 use crate::cli::{EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::compare::{CompareOptions, SnapshotObserved, Vocabulary};
 use crate::manifest::{FlowManifest, ImplementationSection, Membership, ProjectionSection};
+use crate::results::ResultClass;
 use crate::snapshot::{self, Reference, SnapshotValue};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -78,8 +91,38 @@ use std::path::{Path, PathBuf};
 /// The schema of the accept document.
 pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 
-/// The accept document's version: its keys and their meanings.
-pub const ACCEPT_VERSION: u64 = 1;
+/// The accept document's version: its keys and their meanings. 2 (KCore feedback kc1, D1): a
+/// case rejected before it runs is `skipped`, reason `rejected-before-run`, and decides no exit
+/// status, where version 1 made it `not-accepted` (exit 3); `summary` adds `skipped`, and the
+/// text's last line names no implementation, `accept P: ...`, for a definition metric (D2), where
+/// version 1 printed `accept P (): ...`.
+pub const ACCEPT_VERSION: u64 = 2;
+
+/// The outcome of a case rejected before it runs (module documentation, "Cases rejected before
+/// they run").
+const SKIPPED: &str = "skipped";
+
+/// The row of `case`, rejected before it runs: `skipped`, its file left as it is.
+fn skipped_row(case: &str, verdict: Value, detail: Value) -> Value {
+    json!({
+        "case": case,
+        "snapshot": null,
+        "outcome": SKIPPED,
+        "verdict": verdict,
+        "reason": crate::check::REJECTED_BEFORE_RUN_REASON,
+        "detail": detail,
+    })
+}
+
+/// The status a case row's outcome adds: 3 where it is not accepted, 2 where its file cannot be
+/// written, else 0.
+fn outcome_status(case: &Value) -> u8 {
+    match case["outcome"].as_str() {
+        Some("not-accepted") => EXIT_UNANSWERED,
+        Some("unwritten") => EXIT_UNASKED,
+        _ => EXIT_YES,
+    }
+}
 
 /// `kink-flow accept`'s options.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -285,15 +328,20 @@ pub fn command(
                 observed.program == program.id && observed.projection == projection.name
             })
             .map(|SnapshotObserved { value, .. }| value);
-        let case = case_row(manifest, &projection.name, &program.id, value, entry, row);
-        status = exit_join(
-            status,
-            match case["outcome"].as_str() {
-                Some("not-accepted") => EXIT_UNANSWERED,
-                Some("unwritten") => EXIT_UNASKED,
-                _ => EXIT_YES,
-            },
-        );
+        let case = match entry {
+            Some(entry)
+                if value.is_none()
+                    && entry["reason"] == crate::check::REJECTED_BEFORE_RUN_REASON =>
+            {
+                skipped_row(
+                    &program.id,
+                    entry["verdict"].clone(),
+                    entry["detail"].clone(),
+                )
+            }
+            _ => case_row(manifest, &projection.name, &program.id, value, entry, row),
+        };
+        status = exit_join(status, outcome_status(&case));
         cases.push(case);
     }
     let stale = stale(manifest, &projection);
@@ -404,6 +452,15 @@ fn definition(
                     "whether the projection's domain holds the case is not decided: {detail}"
                 ),
             })
+        } else if membership.is_held() && row.row["class"] == ResultClass::Rejected.as_str() {
+            skipped_row(
+                &program.id,
+                Value::Null,
+                json!(
+                    "the case's entry states that the definition rejects it before it runs, so \
+                     it has no run to count"
+                ),
+            )
         } else if membership.is_held() {
             let value = row
                 .record
@@ -443,14 +500,7 @@ fn definition(
                 "detail": "the case is outside the projection's domain, so it has no snapshot",
             })
         };
-        status = exit_join(
-            status,
-            match case["outcome"].as_str() {
-                Some("not-accepted") => EXIT_UNANSWERED,
-                Some("unwritten") => EXIT_UNASKED,
-                _ => EXIT_YES,
-            },
-        );
+        status = exit_join(status, outcome_status(&case));
         cases.push(case);
     }
     let stale = stale(manifest, projection);
@@ -478,6 +528,7 @@ fn summary(cases: &[Value], stale: usize) -> Value {
         "replaced": count("replaced"),
         "unchanged": count("unchanged"),
         "not_accepted": count("not-accepted"),
+        "skipped": count(SKIPPED),
         "unwritten": count("unwritten"),
         "stale": stale,
     })
@@ -587,7 +638,9 @@ fn stale(manifest: &FlowManifest, projection: &ProjectionSection) -> Vec<String>
 }
 
 /// The `--output text` rendering of an accept document: one line per file written (`created`,
-/// `replaced`), per case not accepted and per stale file, then the counts.
+/// `replaced`), per case not accepted or skipped and per stale file, then the counts, after the
+/// projection and its implementation in parentheses (none for a definition metric, which has
+/// no implementation).
 ///
 /// # Errors
 ///
@@ -636,6 +689,15 @@ pub fn text(document: &Value) -> Result<String, String> {
                     field("detail")
                 );
             }
+            "skipped" => {
+                let _ = writeln!(
+                    text,
+                    "skipped {} ({}): {}",
+                    field("case"),
+                    field("reason"),
+                    field("detail")
+                );
+            }
             "unwritten" => {
                 let _ = writeln!(text, "unwritten {}", field("detail"));
             }
@@ -651,15 +713,19 @@ pub fn text(document: &Value) -> Result<String, String> {
     }
     let summary = &document["summary"];
     let count = |key: &str| summary[key].as_u64().unwrap_or_default();
+    let producer = document["implementation"]
+        .as_str()
+        .map(|implementation| format!(" ({implementation})"))
+        .unwrap_or_default();
     let _ = writeln!(
         text,
-        "accept {projection} ({}): {} created, {} replaced, {} unchanged, {} not accepted, {} \
-         stale",
-        document["implementation"].as_str().unwrap_or_default(),
+        "accept {projection}{producer}: {} created, {} replaced, {} unchanged, {} not accepted, \
+         {} skipped, {} stale",
         count("created"),
         count("replaced"),
         count("unchanged"),
         count("not_accepted"),
+        count("skipped"),
         count("stale"),
     );
     Ok(text)
@@ -706,19 +772,40 @@ mod tests {
                 {"case": "c", "snapshot": "snapshots/msg/c.json", "outcome": "replaced"},
                 {"case": "d", "snapshot": "snapshots/msg/d.json", "outcome": "not-accepted",
                  "verdict": null, "reason": "timeout", "detail": "the clock cancelled it"},
+                {"case": "e", "snapshot": null, "outcome": "skipped", "verdict": "not-compared",
+                 "reason": "rejected-before-run", "detail": "not asked"},
             ],
             "stale": ["snapshots/msg/gone.json"],
             "summary": {"created": 1, "replaced": 1, "unchanged": 1, "not_accepted": 1,
-                        "unwritten": 0, "stale": 1},
+                        "skipped": 1, "unwritten": 0, "stale": 1},
         });
         assert_eq!(
             text(&document).unwrap(),
             "created snapshots/msg/a.json\n\
              replaced snapshots/msg/c.json\n\
              not accepted d (timeout): the clock cancelled it\n\
+             skipped e (rejected-before-run): not asked\n\
              stale snapshots/msg/gone.json (the snapshot of no case of the projection's domain; \
              not removed)\n\
-             accept msg (diag): 1 created, 1 replaced, 1 unchanged, 1 not accepted, 1 stale\n"
+             accept msg (diag): 1 created, 1 replaced, 1 unchanged, 1 not accepted, 1 skipped, 1 \
+             stale\n"
+        );
+        // D2: a definition metric has no implementation, so the counts follow the projection.
+        let definition = json!({
+            "schema": ACCEPT_SCHEMA,
+            "projection": "explored",
+            "implementation": null,
+            "spec": {"outcome": "admitted"},
+            "refusal": null,
+            "cases": [],
+            "stale": [],
+            "summary": {"created": 4, "replaced": 0, "unchanged": 0, "not_accepted": 0,
+                        "skipped": 0, "unwritten": 0, "stale": 0},
+        });
+        assert_eq!(
+            text(&definition).unwrap(),
+            "accept explored: 4 created, 0 replaced, 0 unchanged, 0 not accepted, 0 skipped, 0 \
+             stale\n"
         );
         let options = AcceptOptions {
             projection: "nope".to_owned(),

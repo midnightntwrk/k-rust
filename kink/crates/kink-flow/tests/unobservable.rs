@@ -4406,6 +4406,140 @@ fn a_channel_count_is_judged_by_check_against_its_accepted_baseline() {
     assert_eq!(status, EXIT_YES, "{ungated:#}");
 }
 
+/// KCore feedback kc1, D1 under an implementation's projection: an implementation given `start`
+/// is not asked about a case rejected before it runs, whose snapshot view compare leaves
+/// `not-compared`, `rejected-before-run` (status 0), so `accept` skips the case with that reason
+/// and exits 0, writing nothing.
+#[test]
+fn accept_skips_a_case_compare_does_not_ask_as_rejected_before_run() {
+    let manifest = fs::read_to_string(flow().join("FLOW.toml")).unwrap()
+        + "\n[[program]]\nid = \"bad\"\ntext = \"emit(\"\nexpect = { rejected = \"parse\" }\n\n\
+           [[projection]]\nname = \"msg\"\nkind = \"accepts\"\nrelation = \"snapshot\"\n\n\
+           [[implementation]]\nname = \"starter\"\nprotocol = \"kink-implementation/3\"\n\
+           given = \"start\"\ncommand = [\"sh\", \"-c\", \"echo '{\\\"end\\\": \\\"rejected\\\"}'\"]\n\
+           views = [{ projection = \"msg\" }]\n";
+    let dir = fixture("accept-rejected", &[("rejected", &manifest)]);
+    let (accepted, status) = kink_flow::accept::command(
+        &FlowManifest::read(&dir.join("FLOW-rejected.toml")).unwrap(),
+        &kink_flow::accept::AcceptOptions {
+            projection: "msg".to_owned(),
+            only: vec!["bad".to_owned()],
+            ..kink_flow::accept::AcceptOptions::default()
+        },
+        Some(&Accepting),
+    );
+    assert_eq!(status, EXIT_YES, "{accepted:#}");
+    assert_eq!(
+        accepted["cases"],
+        json!([{
+            "case": "bad",
+            "snapshot": null,
+            "outcome": "skipped",
+            "verdict": "not-compared",
+            "reason": "rejected-before-run",
+            "detail": accepted["cases"][0]["detail"],
+        }]),
+        "{accepted:#}"
+    );
+    assert!(accepted["cases"][0]["detail"].is_string(), "{accepted:#}");
+    assert!(!dir.join("snapshots").exists());
+}
+
+/// KCore feedback kc1, R7: a point class may record no cell (`cells = []`). Each event's element
+/// is then empty, so a `count` class's channel has one element per event, and a definition metric
+/// counts its events with no cell's content recorded: `accept` writes `both`'s one `emit` step
+/// and `check` reads it back `stayed`.
+#[test]
+fn a_channel_count_needs_no_cell() {
+    let text = counted("").replace(
+        "after = [\"UNOBS.emit\"]\ncells = [\"out\"]",
+        "after = [\"UNOBS.emit\"]\ncells = []",
+    );
+    assert!(text.contains("cells = []\n"), "{text}");
+    let dir = fixture("definition-metric-no-cell", &[("counted", &text)]);
+    let manifest = dir.join("FLOW-counted.toml");
+    let (accepted, status) = accept_definition(&manifest, "emits");
+    assert_eq!(status, EXIT_YES, "{accepted:#}");
+    assert_eq!(accepted["cases"][0]["outcome"], "created", "{accepted:#}");
+    assert_eq!(
+        fs::read_to_string(dir.join("snapshots/emits/both.json")).unwrap(),
+        "{\n  \"metric\": \"channel:emits\",\n  \"value\": 1\n}\n"
+    );
+    let (after, status) = check(&manifest);
+    assert_eq!(status, EXIT_YES, "{after:#}");
+    assert_eq!(
+        metric_rows(&after),
+        [("both".into(), "stayed".into(), json!(0), json!(1), json!(1))]
+    );
+    assert_eq!(
+        after["observe"]["points"][0]["cells"],
+        json!([]),
+        "{after:#}"
+    );
+}
+
+/// KCore feedback kc1, D1 and D2: a case rejected before it runs, as its entry states, has no run
+/// to count. `check` gives it `not-compared`, `rejected-before-run`, status 0, and `accept` skips
+/// it with that reason (`skipped`, no snapshot written, exit 0), where it was `not-accepted`
+/// (`value-undecided`, exit 3). The text names no implementation for a definition metric.
+#[test]
+fn accept_skips_a_case_rejected_before_it_runs_as_check_does() {
+    let text = counted("")
+        + "\n[[program]]\nid = \"bad\"\ntext = \"emit(\"\nexpect = { rejected = \"parse\" }\n";
+    let dir = fixture("definition-metric-rejected", &[("counted", &text)]);
+    let manifest = dir.join("FLOW-counted.toml");
+    let (accepted, status) = accept_definition(&manifest, "emits");
+    assert_eq!(status, EXIT_YES, "{accepted:#}");
+    assert_eq!(accepted["version"], 2, "{accepted:#}");
+    let bad = accepted["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["case"] == "bad")
+        .unwrap_or_else(|| panic!("{accepted:#}"));
+    assert_eq!(
+        (&bad["outcome"], &bad["reason"], &bad["snapshot"]),
+        (
+            &json!("skipped"),
+            &json!("rejected-before-run"),
+            &Value::Null
+        ),
+        "{accepted:#}"
+    );
+    assert_eq!(accepted["summary"]["skipped"], 1, "{accepted:#}");
+    assert_eq!(accepted["summary"]["created"], 1, "{accepted:#}");
+    assert!(!dir.join("snapshots/emits/bad.json").exists());
+    let text = kink_flow::accept::text(&accepted).unwrap();
+    assert!(
+        text.contains("skipped bad (rejected-before-run): "),
+        "{text}"
+    );
+    assert!(
+        text.ends_with(
+            "accept emits: 1 created, 0 replaced, 0 unchanged, 0 not accepted, 1 skipped, 0 \
+             stale\n"
+        ),
+        "{text}"
+    );
+    let (checked, status) = check(&manifest);
+    assert_eq!(status, EXIT_YES, "{checked:#}");
+    let case = checked["definition_metrics"][0]["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["case"] == "bad")
+        .unwrap_or_else(|| panic!("{checked:#}"));
+    assert_eq!(
+        (&case["verdict"], &case["reason"], &case["status"]),
+        (
+            &json!("not-compared"),
+            &json!("rejected-before-run"),
+            &json!(0)
+        ),
+        "{checked:#}"
+    );
+}
+
 /// The projections of the behavioral-domain fixture ([`behavioral`]): `one` holds the cases
 /// whose baseline reaches `<out> 1 </out>`; `broken` excludes those that hit a pattern that does
 /// not compile, so it decides no case that runs.

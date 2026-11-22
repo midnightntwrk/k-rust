@@ -902,7 +902,7 @@ const ACCEPT_OPTIONS: &[VerbOption] = &[
     option(
         "--output json|text",
         "print the JSON document (default), or one line per file changed, per case not \
-         accepted and per stale file, and the counts",
+         accepted or skipped and per stale file, and the counts",
     ),
 ];
 
