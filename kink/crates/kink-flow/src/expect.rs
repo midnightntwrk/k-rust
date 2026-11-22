@@ -345,10 +345,13 @@ pub const END_CLASSES_OVERLAP: &str = "end-classes-overlap";
 /// [`END_UNDECIDED`]. Where several ends are findings the row names the first of the most severe
 /// (overlap, then a gap, then an undecided class), by exit status. A row of a definition that declares no end, and one with no
 /// ends, is left as it is. `stop` is whether the corpus has a `[stop]`: an end then has a class
-/// only where its `halt` is `own`.
+/// only where its `halt` is `own`. `classes` gives the declared classes of ends
+/// (`AdmittedSpec::declared_ends`), `renderer` reads a case's expected class, and `own` says
+/// that the flow declares its ends itself (`[[end]]`), which the gap's detail names.
 pub(crate) fn with_declared(
     renderer: &Renderer,
     classes: &dyn Fn(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
+    own: bool,
     program: &Program,
     row: &mut Value,
     baseline: &Baseline<'_>,
@@ -387,14 +390,14 @@ pub(crate) fn with_declared(
             .into_iter()
             .any(|(_, expect)| renderer.expected_class(expect).is_some_and(|c| c == "none"))
     });
-    // How the definition declares an end: in the front end's language where it reads them,
-    // else in the flow's `[[end]]`.
-    let declare = if renderer.get().is_some() {
-        "declare it (`#[k::end(..)]`), add the rule that is missing, or state `class = \"none\"` \
-         in the case's `expect` where the gap is meant"
-    } else {
+    // How the definition declares an end: in the flow's `[[end]]` where it declares them
+    // there (`own`), else in the front end's language.
+    let declare = if own {
         "declare it (a `[[end]]` of the flow whose function holds there), or add the rule that \
          is missing"
+    } else {
+        "declare it (`#[k::end(..)]`), add the rule that is missing, or state `class = \"none\"` \
+         in the case's `expect` where the gap is meant"
     };
     let mut finding: Option<(u8, &'static str, String)> = None;
     for (index, class) in asked.into_iter().zip(&declared) {

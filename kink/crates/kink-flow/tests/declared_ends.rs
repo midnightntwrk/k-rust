@@ -166,13 +166,19 @@ fn program_rows_carry_the_declared_class_of_each_end() {
     assert!(detail.contains("[[end]]"), "{detail}");
     assert!(!detail.contains("k::end"), "{detail}");
     assert_eq!(status, EXIT_NO, "{document:#}");
+    // The equations only the declared ends' functions reach are no obligation.
+    let counts = &document["families"]["rules"]["counts"];
+    assert_eq!(counts["declared_end"], 7, "{counts:#}");
 
-    // The same corpus without `[[end]]`: no class, no finding.
+    // The same corpus without `[[end]]`: no class, no finding, and those equations are
+    // obligations.
     let plain = flow("rows-plain", &programs);
     let (document, _) = coverage(&plain);
     let halt = program_row(&document, "halt");
     assert!(halt["ends"][0].get("declared").is_none(), "{document:#}");
     assert!(halt.get("declared_end").is_none(), "{document:#}");
+    let counts = &document["families"]["rules"]["counts"];
+    assert!(counts.get("declared_end").is_none(), "{counts:#}");
 }
 
 /// Ends of both classes are `overlap` (`end-classes-overlap`, coverage exits 2); a class that
@@ -208,6 +214,20 @@ fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
     let detail = print["ends"][0]["declared_detail"].as_str().unwrap();
     assert!(detail.contains("`printed`"), "{detail}");
     assert!(detail.contains("leaves cells out"), "{detail}");
+    // A class that does not depend on the left-out cell is decided whatever it holds.
+    let dir = flow(
+        "left-out-decided",
+        &format!(
+            "{ENDS}\n[[projection]]\nname = \"computation\"\ncompare = [\"k\"]\n\n{}",
+            program("print", "print 3 ;")
+        ),
+    );
+    let (document, _) = coverage(&dir);
+    assert_eq!(
+        declared(program_row(&document, "print")),
+        json!(["finished", "done", null, null]),
+        "{document:#}"
+    );
 
     // Where the slot keeps `<out>`, the whole configuration decides it.
     let dir = flow(

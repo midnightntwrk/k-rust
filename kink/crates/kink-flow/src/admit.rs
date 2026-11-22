@@ -1204,6 +1204,7 @@ impl<'a> InputSession<'a> {
         crate::expect::with_declared(
             self.renderer,
             &|ends| self.spec.declared_ends(self.renderer, ends, not_compared),
+            self.spec.ends.is_some(),
             program,
             &mut row,
             baseline,

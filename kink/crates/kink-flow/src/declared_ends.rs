@@ -490,7 +490,11 @@ impl KEnds {
             },
             END_POLLS,
         ))
-        .map_err(|reason| format!("ended short of `true` or `false`: {reason}"))
+        .map_err(|reason| {
+            // kink-native names the function it evaluates an invariant's.
+            let reason = reason.replace("the invariant's evaluation", "the evaluation");
+            format!("ended short of `true` or `false`: {reason}")
+        })
     }
 
     /// What a function of the configuration is applied to at `end`: its top cells, in order,
@@ -633,9 +637,10 @@ fn variable(sort: &k_rust::kore::ast::Sort, fresh: &mut usize) -> Pattern {
 
 impl crate::admit::AdmittedSpec {
     /// The declared class of each of `ends` (each where no rule applies, as the slot compares
-    /// it, each cell of `not_compared` `\top` of its sort): the front end's renderer's where the
-    /// flow has one (`FlowManifest::end_renderer`), else the flow's own `[[end]]`'s
-    /// ([`KEnds::classes`]); `None` where neither reads a declared end.
+    /// it, each cell of `not_compared` `\top` of its sort): the front end's renderer's where it
+    /// reads declared ends (`FlowManifest::end_renderer`), else the flow's own `[[end]]`'s
+    /// ([`KEnds::classes`]); `None` where neither reads a declared end. A flow has at most one of
+    /// the two: admission refuses `[[end]]` in a flow a front end binds.
     #[must_use]
     pub fn declared_ends(
         &self,
@@ -643,12 +648,13 @@ impl crate::admit::AdmittedSpec {
         ends: &[Pattern],
         not_compared: &[String],
     ) -> Option<Vec<DeclaredEnd>> {
-        match renderer.get() {
-            Some(renderer) => renderer.declared_ends(ends, not_compared),
-            None => self
-                .ends
-                .as_ref()
-                .map(|declared| declared.classes(ends, not_compared)),
-        }
+        renderer
+            .get()
+            .and_then(|renderer| renderer.declared_ends(ends, not_compared))
+            .or_else(|| {
+                self.ends
+                    .as_ref()
+                    .map(|declared| declared.classes(ends, not_compared))
+            })
     }
 }
