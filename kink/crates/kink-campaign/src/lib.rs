@@ -15,11 +15,13 @@
 mod campaign;
 mod cells;
 pub mod condition;
+mod cycles;
 pub use cells::{
     CellLayout, CellLayoutRefusal, CellProjection, Collection, CollectionKind, LaidOutCell,
     Through, UnobservedPosition,
 };
 pub use condition::{StopOracle, StopWhen};
+pub use cycles::{CycleCell, CycleCellKeeper, CycleCellStatus, CycleCells};
 pub mod identity;
 pub mod observation;
 pub use identity::{

@@ -276,7 +276,30 @@ impl ResultNames {
             }
             result.insert("krs".into(), Value::Object(krs));
         }
+        self.name_cycle_cells(document);
         self.tell_refusal(document);
+    }
+
+    /// `cycle_cells` (Foldiboy round 4, R4-2) with `krs_cell`, the declared path, beside each
+    /// cell and each read that keeps one, where the configuration declares it.
+    fn name_cycle_cells(&self, document: &mut Value) {
+        let Some(Value::Array(cells)) = document.pointer_mut("/cycle_cells/cells") else {
+            return;
+        };
+        let mut name = |object: &mut Value| {
+            if let Some(path) = object["cell"]
+                .as_str()
+                .and_then(|name| self.names.path_of(name))
+            {
+                object["krs_cell"] = json!(path);
+            }
+        };
+        for cell in cells {
+            name(cell);
+            if let Some(Value::Array(keepers)) = cell.get_mut("kept_by") {
+                keepers.iter_mut().for_each(&mut name);
+            }
+        }
     }
 
     /// A refusal of a cell a projection compares (stage `result`, a reason `result-cell-..`),

@@ -371,6 +371,11 @@ pub struct AdmittedSpec {
     /// windows family (kink-native `coverage::may_follow`), which a coverage document of depth
     /// above 1 reads ([`crate::coverage`]). `Err` holds why it could not be selected.
     pub definition: Result<Arc<BackendDefinition>, String>,
+    /// Under `[observe]`, the cells the runs compare their states up to where they look for a
+    /// return, and why each other candidate cell is kept (kink-campaign `CycleCells`; Foldiboy
+    /// round 4, R4-2), the baseline's; `Err` holds why it could not be read. `None` without
+    /// `[observe]`, where no run keeps states.
+    pub cycle_cells: Option<Result<kink_campaign::CycleCells, String>>,
     /// Which admission produced this specification; the [`ProgramInputs`] admitted beside it
     /// carry the same value, and only this specification opens a session on them.
     admission: AdmissionId,
@@ -1700,6 +1705,22 @@ fn admit_definition(
         .map_err(|error| {
             format!("the backend's definition could not be selected to read its syntax: {error}")
         });
+    // What the runs compare their states up to where they look for a return, read from the same
+    // load; absent without `[observe]` (Foldiboy round 4, R4-2).
+    let cycle_cells = manifest.observe.as_ref().map(|_| {
+        let definition = selected
+            .as_ref()
+            .map_err(|error| format!("the backend's definition could not be selected: {error}"))?;
+        let layout = kink_campaign::CellLayout::of_parsed(&compiled, &kore)
+            .map_err(|refusal| format!("{refusal:?}"))?;
+        kink_campaign::CycleCells::of(
+            manifest.campaign_observe(),
+            manifest.campaign_stop(),
+            &layout,
+            &kore,
+            definition,
+        )
+    });
     Ok((
         AdmittedSpec {
             loaded,
@@ -1712,6 +1733,7 @@ fn admit_definition(
             projections,
             guard_skeletons,
             syntax,
+            cycle_cells,
             definition: selected.map_err(|error| {
                 format!("the backend's definition could not be selected: {error}")
             }),

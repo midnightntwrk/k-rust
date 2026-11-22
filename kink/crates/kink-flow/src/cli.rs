@@ -3716,7 +3716,11 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// its version. Also in 22 (feedback R2): a case such a projection's domain may hold, which names
 /// patterns (`hits`, `excludes_hit`), is `not-compared` with `domain-undecided` (status 3), since
 /// `check` runs nothing and so asks no pattern (`crate::domain`).
-pub const CHECK_VERSION: u64 = 22;
+/// 23 (Foldiboy round 4, R4-2) adds `cycle_cells` under `[observe]`, as the run document has it
+/// (`crate::report::cycle_cells_value`): `check` is where an author asks why a return is or is
+/// not recognized up to a cell, before any run. A flow without `[observe]` gives version 22's
+/// document but for its version.
+pub const CHECK_VERSION: u64 = 23;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it
@@ -3886,6 +3890,15 @@ pub fn check_document(admission: &FlowAdmission) -> Value {
     // The resolved observation declaration; absent without `[observe]`.
     if let Some(observe) = &admission.observe {
         document["observe"] = observe.clone();
+    }
+    // What the runs compare their states up to where they look for a return; absent without
+    // `[observe]` or an admitted specification (Foldiboy round 4, R4-2).
+    if let Some(cycle_cells) = admission
+        .spec
+        .as_ref()
+        .and_then(|spec| spec.cycle_cells.as_ref())
+    {
+        document["cycle_cells"] = crate::report::cycle_cells_value(cycle_cells);
     }
     // The other flows the command line names; absent without one.
     if let Some(with) = &admission.with {

@@ -398,7 +398,115 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// recognized as a return, so an `end` projection reads its empty set of ends where the work
 /// bound left it `unknown`. A flow without `[observe]` gives version 49's document but for its
 /// version.
-pub const RUN_VERSION: u64 = 50;
+/// 51 (Foldiboy round 4, R4-2) adds `cycle_cells` under `[observe]`, absent without it or an
+/// admitted specification: what the runs compare their states up to where they look for a return
+/// ([`cycle_cells_value`]), every candidate cell of k-rust's unread-cell analysis of the baseline
+/// `blanked`, `read` (with the first rule or equation found to read it) or `kept` (with every read
+/// of the run that keeps it). Also (R4-1) a cell no step reads is recognized through a rule that
+/// holds an ancestor of it by an alias (a cell group a rule reads a cell of and puts back
+/// unchanged), so a loop appending to a log inside such a group returns, and an `end` projection
+/// reads its empty set of ends where the work bound left it `unknown`. A flow without `[observe]`
+/// gives version 50's document but for its version.
+pub const RUN_VERSION: u64 = 51;
+
+/// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
+/// "What a run compares where it looks for a return"): `{cycle_states, cells}`, each cell
+/// `{cell, path, status}` with `status` `blanked`, `read` (and `reader`, the first rule or
+/// equation of the definition found to read it) or `kept` (and `kept_by`, every read of the run
+/// that keeps it); `{error}` where the report could not be read.
+#[must_use]
+pub fn cycle_cells_value(report: &Result<kink_campaign::CycleCells, String>) -> Value {
+    use k_rust::k_rust_backend::rewrite::{CellReader, EquationKey, EquationTheory, RuleClause};
+    use kink_campaign::{CycleCellKeeper, CycleCellStatus};
+    let report = match report {
+        Ok(report) => report,
+        Err(error) => return json!({"error": error}),
+    };
+    let reader = |reader: &CellReader| match reader {
+        CellReader::Rule {
+            rule,
+            position,
+            clause,
+        } => {
+            let (name, variables, at) = match clause {
+                RuleClause::Root => ("root", Vec::new(), None),
+                RuleClause::Pattern { at } => ("pattern", Vec::new(), Some(at.clone())),
+                RuleClause::Repeated { variable } => ("repeated", vec![variable.clone()], None),
+                RuleClause::Existential { variable } => {
+                    ("existential", vec![variable.clone()], None)
+                }
+                RuleClause::Requires { variable } => ("requires", vec![variable.clone()], None),
+                RuleClause::Ensures { variables } => ("ensures", variables.clone(), None),
+                RuleClause::RightSide { variables } => ("right-side", variables.clone(), None),
+                RuleClause::RightSideShape => ("right-side-shape", Vec::new(), None),
+            };
+            json!({
+                "kind": "rule",
+                "rule_label": rule,
+                "position": position,
+                "clause": name,
+                "variables": variables,
+                "at": at,
+                "text": reader.to_string(),
+            })
+        }
+        CellReader::Equation {
+            theory,
+            key,
+            equation,
+            position,
+        } => json!({
+            "kind": "equation",
+            "theory": match theory {
+                EquationTheory::Function => "function",
+                EquationTheory::Simplification => "simplification",
+                EquationTheory::Ceil => "ceil",
+                EquationTheory::Predicate => "predicate",
+            },
+            "key": match key {
+                EquationKey::Symbol(symbol) => json!({"symbol": symbol}),
+                EquationKey::Variable => json!("variable"),
+                EquationKey::And => json!("conjunction"),
+                EquationKey::Names(symbol) => json!({"names": symbol}),
+            },
+            "equation_label": equation,
+            "position": position,
+            "text": reader.to_string(),
+        }),
+    };
+    let keeper = |keeper: &CycleCellKeeper| match keeper {
+        CycleCellKeeper::Point { channel, cell } => {
+            json!({"kind": "point", "channel": channel, "cell": cell})
+        }
+        CycleCellKeeper::Log { channel, cell } => {
+            json!({"kind": "log", "channel": channel, "cell": cell})
+        }
+        CycleCellKeeper::Functions { cell } => json!({"kind": "observer-functions", "cell": cell}),
+        CycleCellKeeper::StopCondition { cell } => {
+            json!({"kind": "stop-condition", "cell": cell})
+        }
+    };
+    let cells = report
+        .cells
+        .iter()
+        .map(|cell| {
+            let mut value = json!({"cell": cell.name, "path": cell.path});
+            match &cell.status {
+                CycleCellStatus::Blanked => value["status"] = json!("blanked"),
+                CycleCellStatus::Read(found) => {
+                    value["status"] = json!("read");
+                    value["reader"] = reader(found);
+                }
+                CycleCellStatus::Kept(keepers) => {
+                    value["status"] = json!("kept");
+                    value["kept_by"] = keepers.iter().map(keeper).collect();
+                }
+            }
+            value
+        })
+        .collect::<Vec<_>>();
+    json!({"cycle_states": report.cycle_states, "cells": cells})
+}
 
 /// The name of the observation slot of an executed entry's `slots`, after the end slots
 /// ([`crate::observed::ResultProjection::slots`]), under `[observe]`.

@@ -796,6 +796,7 @@ impl Observe {
         };
         let mut channels = Vec::new();
         let mut cells = BTreeSet::new();
+        let mut readers = Vec::new();
         let mut rules = ProbeRules::default();
         for point in self.points() {
             let paths = point
@@ -804,6 +805,11 @@ impl Observe {
                 .map(|cell| path(cell))
                 .collect::<Result<Vec<_>, _>>()?;
             cells.extend(paths.iter().cloned());
+            readers.extend(
+                paths
+                    .iter()
+                    .map(|path| (path.clone(), Reader::Point(point.name.clone()))),
+            );
             rules.before.extend(point.before.iter().cloned());
             rules.after.extend(point.after.iter().cloned());
             channels.push(Resolution::Point {
@@ -820,6 +826,7 @@ impl Observe {
                 return Err(format!("the log cell `{}` does not hold a List", log.cell));
             }
             cells.insert(cell.clone());
+            readers.push((cell.clone(), Reader::Log(log.name.clone())));
             let (mut before, mut after) = (BTreeSet::new(), BTreeSet::new());
             for class in &log.at {
                 let point = self
@@ -838,6 +845,12 @@ impl Observe {
         }
         if let Some(functions) = self.functions() {
             cells.extend(functions.cells().iter().cloned());
+            readers.extend(
+                functions
+                    .cells()
+                    .iter()
+                    .map(|path| (path.clone(), Reader::Functions)),
+            );
         }
         let names = self
             .points()
@@ -850,6 +863,7 @@ impl Observe {
             channels,
             rules,
             cells: cells.into_iter().collect(),
+            readers,
             cycle_states: self.cycle_states(),
         })
     }
@@ -1116,8 +1130,23 @@ pub(crate) struct Resolved {
     /// here: views are applied to a run's ends after the run, so they protect no cell during it
     /// (Foldiboy round 3, R3-4; `Probe::read_cells`).
     cells: Vec<Vec<String>>,
+    /// Every read of [`Self::cells`] with what in the declaration makes it: a point class's or a
+    /// log's cell, or a cell of the observer functions, in declaration order (Foldiboy round 4,
+    /// R4-2; `crate::cycles`).
+    readers: Vec<(Vec<String>, Reader)>,
     /// The room a run keeps to recognize a return of its path ([`Observe::cycle_states`]).
     cycle_states: usize,
+}
+
+/// What in a declaration reads a cell ([`Resolved::readers`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Reader {
+    /// The point class of this name reads it as a content cell.
+    Point(String),
+    /// The log of this name is the cell.
+    Log(String),
+    /// The front end's observer functions read it.
+    Functions,
 }
 
 impl Resolved {
@@ -1129,6 +1158,16 @@ impl Resolved {
     /// Every cell the declaration reads, as its path of KORE cell symbols from the top cell down.
     pub(crate) fn cells(&self) -> &[Vec<String>] {
         &self.cells
+    }
+
+    /// Every read of [`Self::cells`] with what makes it.
+    pub(crate) fn readers(&self) -> &[(Vec<String>, Reader)] {
+        &self.readers
+    }
+
+    /// The room a run keeps to recognize a return of its path.
+    pub(crate) fn cycle_states(&self) -> usize {
+        self.cycle_states
     }
 
     /// The number of point classes: the channels before the logs.
@@ -5278,6 +5317,7 @@ mod tests {
             channels: names.iter().map(|_| class(Stutter::Count)).collect(),
             rules: ProbeRules::default(),
             cells: Vec::new(),
+            readers: Vec::new(),
             cycle_states: CYCLE_STATES,
         }
     }

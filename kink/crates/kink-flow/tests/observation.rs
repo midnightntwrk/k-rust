@@ -458,7 +458,7 @@ fn a_prefix_program_is_recorded_under_its_declaration() {
     // `check` names the declaration, and its exit status reads a prefix program as answered.
     let (check, status) = check(&dir.join("FLOW.toml"));
     assert_eq!(status, EXIT_YES, "{check:#}");
-    assert_eq!(check["version"], 22);
+    assert_eq!(check["version"], 23);
     assert_eq!(check["observe"], manifest.observe_value().unwrap());
 }
 
@@ -472,7 +472,7 @@ fn mutations_of_the_console_are_judged_by_its_channels() {
     let dir = fixture("run", &[]);
     let manifest = dir.join("FLOW.toml");
     let (document, _) = search(&manifest, RunMode::Search);
-    assert_eq!(document["version"], 50);
+    assert_eq!(document["version"], 51);
     assert_eq!(
         document["observe"],
         FlowManifest::read(&manifest)

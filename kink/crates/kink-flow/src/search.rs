@@ -6356,6 +6356,10 @@ pub(crate) fn run_session(
                     data: spec.data.value(),
                     exclusion: exclusion.clone(),
                     result: spec.result.value(),
+                    cycle_cells: spec
+                        .cycle_cells
+                        .as_ref()
+                        .map(crate::report::cycle_cells_value),
                     execution: update.execution.value(),
                     stop: manifest.stop.as_ref().map(|_| manifest),
                     observe: manifest.observe_value(),
@@ -6406,6 +6410,10 @@ pub(crate) fn run_session(
             data: spec.data.value(),
             exclusion,
             result: spec.result.value(),
+            cycle_cells: spec
+                .cycle_cells
+                .as_ref()
+                .map(crate::report::cycle_cells_value),
             execution: update.execution.value(),
             stop: manifest.stop.as_ref().map(|_| manifest),
             observe: manifest.observe_value(),
@@ -7718,6 +7726,10 @@ struct Accounting<'m> {
     /// The manifest's projections (`FlowManifest::projections_value`), which the document names
     /// (`projections`); `None` when it declares none.
     projections: Option<Value>,
+    /// What the runs compare their states up to where they look for a return
+    /// (`crate::report::cycle_cells_value` of `AdmittedSpec::cycle_cells`), which the document
+    /// names (`cycle_cells`); `None` without `[observe]` or an admitted specification.
+    cycle_cells: Option<Value>,
     /// The document's `lock`: null without a lock ([`crate::lock`]).
     lock: Value,
     /// The coverage of the programs' current records (`crate::check::rows_coverage`), from which a
@@ -7743,6 +7755,7 @@ impl Accounting<'_> {
         stop: None,
         observe: None,
         projections: None,
+        cycle_cells: None,
         lock: Value::Null,
         coverage: None,
         list: &[],
@@ -7843,6 +7856,10 @@ fn document(
     }
     if let Some(observe) = accounting.observe {
         document["observe"] = observe;
+    }
+    // Absent without `[observe]` (Foldiboy round 4, R4-2).
+    if let Some(cycle_cells) = accounting.cycle_cells {
+        document["cycle_cells"] = cycle_cells;
     }
     if let Some(projections) = accounting.projections {
         document["projections"] = projections;
