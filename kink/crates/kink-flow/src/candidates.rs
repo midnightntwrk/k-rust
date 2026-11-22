@@ -133,6 +133,9 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// end that reads declared ends does, with the same keys and meanings, and admission may refuse the
 /// declaration at stage `ends`. A K flow without `[[end]]` writes the document it wrote, and
 /// `[[end]]` did not decode before, so no document written before changes.
+/// Still 7 (KC-D) since a candidate's `fragment` states `provenance` first, as one inline table,
+/// then `inputs`, `expect` and `expect_for` ([`fragment`]), where its keys were in sorted order:
+/// the text reads as the same TOML document, so every member keeps its meaning.
 pub const ADMIT_VERSION: u64 = 7;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
@@ -752,6 +755,14 @@ fn ends_row(value: &mut Value, row: &Value, class: &str, declares_finished: bool
 /// document with `provenance` the candidate's own, each member `flags` states replaced by the
 /// flag's; none where neither states one, since a case document refuses an empty one. Returns
 /// the TOML text and the provenance it carries.
+///
+/// The text states `provenance` first, as one inline table (`provenance = { .. }`), then the
+/// case's other plain keys (`start_sort`), then its tables in the order `inputs`, `expect`,
+/// `expect_for`, then any other in key order: the fragment is pasted as a case document, read
+/// from where the case came from to what it states. A TOML table encodes its keys in sorted
+/// order, so each part is encoded alone and the parts are joined: every key line comes before
+/// the first table header, where it belongs to the document's root, and each table part starts
+/// at its own header, so the joined text is one document of the same keys.
 #[must_use]
 pub fn fragment(table: &Table, flags: &Provenance) -> (String, Option<Provenance>) {
     let own = table.get("provenance").and_then(toml::Value::as_table);
@@ -769,13 +780,34 @@ pub fn fragment(table: &Table, flags: &Provenance) -> (String, Option<Provenance
     let provenance = (provenance != Provenance::default()).then_some(provenance);
     let mut table = table.clone();
     table.remove("provenance");
-    let mut document = Table::new();
+    let encode = |part: &Table| toml::to_string(part).expect("a case document's values encode");
+    let mut parts = Vec::new();
     if let Some(provenance) = &provenance {
-        document.insert("provenance".into(), toml::Value::Table(provenance.table()));
+        let members = provenance
+            .table()
+            .into_iter()
+            .map(|(key, value)| format!("{key} = {value}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        parts.push(format!("provenance = {{ {members} }}\n"));
     }
-    document.extend(table);
-    let text = toml::to_string(&document).expect("a case document's values encode");
-    (text, provenance)
+    let (tables, plain): (Table, Table) =
+        table.into_iter().partition(|(_, value)| value.is_table());
+    if !plain.is_empty() {
+        parts.push(encode(&plain));
+    }
+    let mut tables = tables.into_iter().collect::<Vec<_>>();
+    let rank = |key: &str| {
+        ["inputs", "expect", "expect_for"]
+            .iter()
+            .position(|first| *first == key)
+            .unwrap_or(usize::MAX)
+    };
+    tables.sort_by(|(a, _), (b, _)| rank(a).cmp(&rank(b)).then_with(|| a.cmp(b)));
+    for (key, value) in tables {
+        parts.push(encode(&Table::from_iter([(key, value)])));
+    }
+    (parts.join("\n"), provenance)
 }
 
 /// What the overlay's coverage document says of each family a baseline run decides, and of
@@ -1654,5 +1686,56 @@ mod tests {
             },
         );
         assert_eq!(provenance.unwrap().found_by, None);
+    }
+
+    /// The fragment states `provenance` first, as one inline table, then the case's keys: a
+    /// root key (`start_sort`) stays the root's, not the provenance's, and members holding a
+    /// quote, a backslash or a line break read back as written.
+    #[test]
+    fn the_fragment_states_provenance_first() {
+        let table: Table = toml::from_str(
+            "start_sort = \"Pgm\"\n[inputs]\nPGM = \"coin 3 ; refund\"\n[expect]\nends = [\"<k> .K </k>\"]\n",
+        )
+        .unwrap();
+        let flags = Provenance {
+            found_by: Some("a \"field\" report".into()),
+            reason: Some("two\nlines \\ and a backslash".into()),
+        };
+        let (text, _) = fragment(&table, &flags);
+        let read: Table = toml::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+        assert!(text.starts_with("provenance = {"), "{text}");
+        let at = |needle: &str| {
+            text.find(needle)
+                .unwrap_or_else(|| panic!("{needle}: {text}"))
+        };
+        assert!(at("start_sort") < at("[inputs]"), "{text}");
+        assert!(at("[inputs]") < at("[expect]"), "{text}");
+        assert_eq!(read["start_sort"].as_str(), Some("Pgm"));
+        assert_eq!(read["provenance"].as_table().unwrap().len(), 2);
+        assert_eq!(
+            read["provenance"]["found_by"].as_str(),
+            flags.found_by.as_deref()
+        );
+        assert_eq!(
+            read["provenance"]["reason"].as_str(),
+            flags.reason.as_deref()
+        );
+        assert_eq!(read, {
+            let mut whole = table.clone();
+            whole.insert("provenance".into(), toml::Value::Table(flags.table()));
+            whole
+        });
+
+        // A plain case: the text a person pastes.
+        let table: Table = toml::from_str("[inputs]\nPGM = \"coin 3 ; refund\"\n").unwrap();
+        let flags = Provenance {
+            found_by: Some("a field report".into()),
+            reason: Some("credit left".into()),
+        };
+        assert_eq!(
+            fragment(&table, &flags).0,
+            "provenance = { found_by = \"a field report\", reason = \"credit left\" }\n\n\
+             [inputs]\nPGM = \"coin 3 ; refund\"\n"
+        );
     }
 }

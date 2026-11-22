@@ -384,7 +384,7 @@ Each row's `fragment` is the case as a document of one case, ready to save under
 
 <!-- example: output /candidates/0/fragment -->
 ```json
-"[inputs]\nPGM = \"coin 3 ; refund\"\n\n[provenance]\nfound_by = \"a field report\"\nreason = \"a customer pressed refund with credit left\"\n"
+"provenance = { found_by = \"a field report\", reason = \"a customer pressed refund with credit left\" }\n\n[inputs]\nPGM = \"coin 3 ; refund\"\n"
 ```
 
 ## 6. What the domain and the finished end are for
