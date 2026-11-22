@@ -95,7 +95,8 @@ pub struct Expansion {
     /// Its rows, in expansion order; one refused row with the set's id where it gives none.
     pub rows: Vec<GeneratedRow>,
     /// The set's entry in `check`'s `grammar_sets`: `{id, grammar, version, modules, forms:
-    /// [{form, effect, rows, rejected: [{site, variant, reason}]}], refusal}`.
+    /// [{form, effect, rows, rejected: [{site, variant, reason}], no_rows}], refusal}`, `no_rows`
+    /// null where the form gives a row, else why it gives none ([`no_rows`]).
     pub summary: Value,
 }
 
@@ -193,6 +194,9 @@ pub fn expand(manifest: &FlowManifest, loaded: &LoadedSource, set: &GrammarSet) 
                 Ok(candidates) => candidates,
                 Err(refusal) => return refused(summary, refusal),
             };
+        let no_rows = generated
+            .is_empty()
+            .then(|| no_rows(baseline, form, &modules, rejected.len()));
         let mut ids = Vec::new();
         for (at, patch) in generated {
             let row = generated_row(manifest, loaded, set, form, &sites, &mut views, &at, patch);
@@ -204,6 +208,7 @@ pub fn expand(manifest: &FlowManifest, loaded: &LoadedSource, set: &GrammarSet) 
             "effect": effect_name(form.effect()),
             "rows": ids,
             "rejected": rejected,
+            "no_rows": no_rows,
         }));
     }
     summary["forms"] = json!(forms);
@@ -211,6 +216,144 @@ pub fn expand(manifest: &FlowManifest, loaded: &LoadedSource, set: &GrammarSet) 
         id: set.id.clone(),
         rows,
         summary,
+    }
+}
+
+/// Why `form` gives no row over `modules`, which kink-patch rejected `rejected` variants of:
+/// `{reason, detail}`, the first of
+///
+/// - `every-variant-rejected`: it generated variants and kink-patch rejected each (the summary's
+///   `rejected` lists them);
+/// - `no-variant`: the modules have authored sentences of the form's kind
+///   (`GrammarForm::site_kind`) and the form writes no variant at any of them (its conditions);
+/// - `no-authored-site`: the modules have sentences of the form's kind, none authored: each is a
+///   sentence of K's own builtin modules (its source is under the K distribution's include
+///   directory, as `INT-SYNTAX`'s token is) or one the compile generates, and a site is a
+///   sentence the definition's author wrote (kink-patch `Baseline::authored_sentences`);
+/// - `no-site`: the modules have no sentence of the form's kind.
+fn no_rows(baseline: &Baseline, form: GrammarForm, modules: &[String], rejected: usize) -> Value {
+    let no_rows = |reason: &str, detail: String| json!({"reason": reason, "detail": detail});
+    if rejected > 0 {
+        return no_rows(
+            "every-variant-rejected",
+            format!(
+                "the form's {rejected} variant(s) at the modules' sites give no mutant: kink-patch \
+                 rejected each (the set's `rejected` gives its reason)"
+            ),
+        );
+    }
+    let authored = baseline
+        .authored_sentences()
+        .map(|(at, _)| at)
+        .collect::<BTreeSet<_>>();
+    let mut sites = 0_usize;
+    let mut other = BTreeMap::<&str, usize>::new();
+    for module in baseline
+        .definition()
+        .modules
+        .iter()
+        .filter(|module| modules.contains(&module.name))
+    {
+        for (index, sentence) in module.local_sentences.iter().enumerate() {
+            if !form.site_kind(sentence) {
+                continue;
+            }
+            let at = u32::try_from(index)
+                .ok()
+                .map(|index| SentenceRef::new(module.name.clone(), index));
+            if at.is_some_and(|at| authored.contains(&at)) {
+                sites += 1;
+            } else {
+                *other.entry(module.name.as_str()).or_default() += 1;
+            }
+        }
+    }
+    let kind = site_kind_name(form);
+    if sites > 0 {
+        return no_rows(
+            "no-variant",
+            format!(
+                "the modules have {sites} authored {kind}(s), and the form writes no variant at \
+                 any: {}",
+                no_variant_condition(form)
+            ),
+        );
+    }
+    if !other.is_empty() {
+        return no_rows(
+            "no-authored-site",
+            format!(
+                "the modules' only {kind}s ({}) are sentences of K's own builtin modules (their \
+                 source is under the K distribution's include directory) or sentences the \
+                 compile generates, and a site is a sentence the definition's author wrote: a \
+                 builtin module's grammar is K's, shared by every definition that imports it; \
+                 declare the definition's own {kind} to have it mutated",
+                other
+                    .iter()
+                    .map(|(module, count)| format!("{count} in {module}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        );
+    }
+    no_rows(
+        "no-site",
+        format!("the modules (the syntax module and its imports) have no {kind}"),
+    )
+}
+
+/// The kind of sentence `form` is generated at (`GrammarForm::site_kind`), as a detail names it.
+const fn site_kind_name(form: GrammarForm) -> &'static str {
+    match form {
+        GrammarForm::DropTerminal
+        | GrammarForm::ChangeTerminal
+        | GrammarForm::AlternativeWithoutTerminal
+        | GrammarForm::DeleteProduction => "labelled production",
+        GrammarForm::LoosenRegex | GrammarForm::NarrowRegex | GrammarForm::DropAnchor => {
+            "token or lexical declaration"
+        }
+        GrammarForm::MergePriorityGroups | GrammarForm::SwapPriorityGroups => {
+            "priority declaration"
+        }
+        GrammarForm::ChangeAssociativity => "associativity declaration",
+        GrammarForm::DeleteRelation => "priority or associativity declaration",
+    }
+}
+
+/// Where `form` writes no variant at a sentence of its kind (kink-patch's conditions).
+const fn no_variant_condition(form: GrammarForm) -> &'static str {
+    match form {
+        GrammarForm::DropTerminal => {
+            "a production with `format`, or one a dropped terminal would leave with no item or one \
+             nonterminal alone, has none"
+        }
+        GrammarForm::ChangeTerminal => {
+            "a terminal has a variant only where another authored production of its sort has \
+             another terminal"
+        }
+        GrammarForm::AlternativeWithoutTerminal => {
+            "a production with a sort parameter, or one a dropped terminal would leave with no \
+             item or one nonterminal alone, has none"
+        }
+        GrammarForm::DeleteProduction => {
+            "a production a rule, claim or context of the definition is built with has none: the \
+             mutant would keep an application of a production it does not declare"
+        }
+        GrammarForm::LoosenRegex => {
+            "a regex that does not parse, or no node of which loosens without the regex then \
+             matching the empty text, has none"
+        }
+        GrammarForm::NarrowRegex => {
+            "a regex that does not parse, or with no repeat, option, union or class to narrow, \
+             has none"
+        }
+        GrammarForm::DropAnchor => "a regex with no line anchor (`^` or `$`) has none",
+        GrammarForm::MergePriorityGroups | GrammarForm::SwapPriorityGroups => {
+            "a priority declaration of one group has none"
+        }
+        GrammarForm::ChangeAssociativity | GrammarForm::DeleteRelation => {
+            "kink-patch writes none there"
+        }
     }
 }
 
@@ -506,9 +649,10 @@ fn import_closure(baseline: &Baseline, syntax_module: &str) -> Vec<String> {
 }
 
 /// The site key of every authored sentence of `baseline` that has one (module documentation),
-/// a repeated key in a module taking `#2`, `#3` in module order.
+/// a repeated key in a module taking `#2`, `#3` in module order, made one-to-one within each
+/// module ([`unique_keys`]).
 fn site_keys(baseline: &Baseline) -> BTreeMap<SentenceRef, String> {
-    let mut keys = BTreeMap::new();
+    let mut keys = Vec::new();
     let mut seen = BTreeMap::<(String, String), usize>::new();
     for (at, sentence) in baseline.authored_sentences() {
         let Some(key) = site_key(sentence) else {
@@ -521,9 +665,38 @@ fn site_keys(baseline: &Baseline) -> BTreeMap<SentenceRef, String> {
         } else {
             format!("{key}#{count}")
         };
-        keys.insert(at, key);
+        keys.push((at, key));
     }
-    keys
+    unique_keys(keys)
+}
+
+/// `keys`, each site with the key the scheme gives it, in module order, made one-to-one within
+/// each module without moving a key only one site has. The scheme's `#N` makes the keys of one
+/// written key distinct, but a written key may itself end in `#N` (a label is free text), so a
+/// site's written key can be another site's `#N` key: the first site in module order that has
+/// a key keeps it, and each later one takes the smallest `#N` (N at least 2) appended to it that
+/// no site of the module has. A key one site has is taken by none of these, so it stays; only a
+/// key two sites had moves, and the set's rows of such a key were refused
+/// (`grammar-set-id-collision`), so no lock holds one.
+fn unique_keys(keys: Vec<(SentenceRef, String)>) -> BTreeMap<SentenceRef, String> {
+    let mut taken = keys
+        .iter()
+        .map(|(at, key)| (at.module.clone(), key.clone()))
+        .collect::<BTreeSet<_>>();
+    let mut held = BTreeSet::new();
+    let mut unique = BTreeMap::new();
+    for (at, key) in keys {
+        let key = if held.insert((at.module.clone(), key.clone())) {
+            key
+        } else {
+            (2_usize..)
+                .map(|n| format!("{key}#{n}"))
+                .find(|candidate| taken.insert((at.module.clone(), candidate.clone())))
+                .expect("a module has finitely many keys")
+        };
+        unique.insert(at, key);
+    }
+    unique
 }
 
 fn site_key(sentence: &Sentence) -> Option<String> {
@@ -880,6 +1053,41 @@ fn term_text(term: &Term) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D3: a site whose written key is another site's `#N` key (`x`, `x`, then a label `x#2`)
+    /// would share its id; the later one moves to the next free `#N`, and every key one site had
+    /// stays, in its module and in another (`M2`'s `x#2` and `x` are its own).
+    #[test]
+    fn site_keys_are_one_to_one_and_keep_every_unshared_key() {
+        let at = |module: &str, index| SentenceRef::new(module, index);
+        let keys = vec![
+            (at("M", 0), "x".to_owned()),
+            (at("M", 1), "x#2".to_owned()),
+            (at("M", 2), "x#2".to_owned()),
+            (at("M", 3), "x#2#2".to_owned()),
+            (at("M", 4), "y".to_owned()),
+            (at("M2", 0), "x#2".to_owned()),
+            (at("M2", 1), "x".to_owned()),
+        ];
+        let unique = unique_keys(keys);
+        let key = |module, index| unique[&at(module, index)].as_str();
+        assert_eq!(
+            [
+                key("M", 0),
+                key("M", 1),
+                key("M", 2),
+                key("M", 3),
+                key("M", 4)
+            ],
+            ["x", "x#2", "x#2#3", "x#2#2", "y"]
+        );
+        assert_eq!([key("M2", 0), key("M2", 1)], ["x#2", "x"]);
+        let distinct = unique
+            .iter()
+            .map(|(at, key)| (at.module.as_str(), key.as_str()))
+            .collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), unique.len());
+    }
 
     fn expansion(id: &str, rows: &[&str]) -> Expansion {
         Expansion {

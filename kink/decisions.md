@@ -73,7 +73,7 @@ A proposal to change an entry must answer the entry's reasons and meet its reope
   Reopen on a user need that no form in the specification's own terms can serve.
 
 - **U2 — one recorded killer per killed mutation, kept while it still kills.**
-  `kink-flow run --lock FILE` (the krs front end: `kink/verdicts.lock` for the corpus's own mutation list) records each killed mutation's killer in a lock, which the corpus commits as it commits `Cargo.lock`.
+  `kink-flow run --lock FILE` (the krs front end: `kink/kink.lock` for the corpus's own mutation list) records each killed mutation's killer in a lock, which the corpus commits as it commits `Cargo.lock`.
   The killer is the recorded one while it is a comparable program of the corpus that kills the mutant; otherwise it is the first killing program in the search's order (the programs whose coverage witnesses the edit first, then the rest, each in `FLOW.toml`'s order).
   `run` rewrites the lock after a run that judged the whole list, and `--locked` writes nothing and makes a difference a finding (exit 1).
   There is no hint store in the cache and no cost order.

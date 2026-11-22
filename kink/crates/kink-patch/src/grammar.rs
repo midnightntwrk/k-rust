@@ -127,6 +127,33 @@ impl GrammarForm {
         Self::DropAnchor,
     ];
 
+    /// Whether `sentence` is of the kind the form's variants are generated at, whatever variants
+    /// it has there: a labelled production that is no cell or bracket production for the
+    /// production forms, a token definition or a lexical declaration for the regex forms, a
+    /// priority declaration for the group forms, an associativity declaration for
+    /// [`Self::ChangeAssociativity`], either for [`Self::DeleteRelation`]. Which such sentences
+    /// are sites is [`grammar_variants`]'s: the authored ones ([`Baseline::authored_sentences`]).
+    #[must_use]
+    pub fn site_kind(self, sentence: &Sentence) -> bool {
+        match self {
+            Self::DropTerminal
+            | Self::ChangeTerminal
+            | Self::AlternativeWithoutTerminal
+            | Self::DeleteProduction => production_site(sentence),
+            Self::LoosenRegex | Self::NarrowRegex | Self::DropAnchor => {
+                regex_token(sentence) || matches!(sentence, Sentence::SyntaxLexical { .. })
+            }
+            Self::MergePriorityGroups | Self::SwapPriorityGroups => {
+                matches!(sentence, Sentence::SyntaxPriority { .. })
+            }
+            Self::ChangeAssociativity => matches!(sentence, Sentence::SyntaxAssociativity { .. }),
+            Self::DeleteRelation => matches!(
+                sentence,
+                Sentence::SyntaxPriority { .. } | Sentence::SyntaxAssociativity { .. }
+            ),
+        }
+    }
+
     /// What the form does to the texts its site accepts ([`GrammarEffect`]).
     #[must_use]
     pub const fn effect(self) -> GrammarEffect {

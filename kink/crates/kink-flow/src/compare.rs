@@ -18,7 +18,8 @@
 //! definition's values has a cell vocabulary an implementation can write (krs: cells by Rust
 //! field path, values as documents of the typed encoding) and views, functions of those values.
 //! kink-flow's own front end reads K terms and has neither, so it refuses the command (stage
-//! `implementation`, reason `unsupported-front-end`).
+//! `implementation`, reason `unsupported-front-end`) for every implementation it selects
+//! ([`front_end_compares`], the rule by which `check` reports the same declarations refused).
 //!
 //! Each (implementation, program, view) has one verdict: `equal`, `different` (with the first
 //! difference), `could-not-apply` (the implementation's own answer, a disagreement with a reason
@@ -2835,6 +2836,40 @@ pub const UNSUPPORTED_FRONT_END: &str = "an implementation states its end in the
      end, `krs kink compare`); kink-flow's own front end reads K terms and has no such \
      vocabulary";
 
+/// Why a front end cannot compare an implementation: the refusal's reason and detail, at stage
+/// `implementation` ([`front_end_compares`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FrontEndRefusal {
+    pub reason: &'static str,
+    pub detail: String,
+}
+
+/// Whether the front end whose cell vocabulary is `vocabulary` (`None`: it has none) can compare
+/// `implementation` with the definition: the one rule `compare` (and so `accept`, which runs
+/// compare's comparison) and `check` both apply, so `check` reports refused exactly the
+/// declarations `compare` refuses. Every view and the request read the front end's vocabulary
+/// (an end view compares cells in it, a trace view asks channels in it, `start` is a document in
+/// it), so a front end with none compares nothing: `unsupported-front-end`.
+///
+/// # Errors
+///
+/// The refusal, naming the implementation.
+pub fn front_end_compares(
+    implementation: &ImplementationSection,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> Result<(), FrontEndRefusal> {
+    match vocabulary {
+        Some(_) => Ok(()),
+        None => Err(FrontEndRefusal {
+            reason: "unsupported-front-end",
+            detail: format!(
+                "the implementation `{}`: {UNSUPPORTED_FRONT_END}",
+                implementation.name
+            ),
+        }),
+    }
+}
+
 /// `compare` on `manifest` with the front end's `vocabulary` (module documentation): the
 /// document, whose status is [`compare_status`]. A result record that could not be written sets
 /// its `cache_error`, which fails the command as it fails `coverage`. With `options.lock` the
@@ -3162,13 +3197,6 @@ fn compared_selected(
     vocabulary: Option<&dyn Vocabulary>,
     observed_values: &mut Vec<SnapshotObserved>,
 ) -> Value {
-    let Some(vocabulary) = vocabulary else {
-        return refused(
-            manifest,
-            "unsupported-front-end",
-            UNSUPPORTED_FRONT_END.to_owned(),
-        );
-    };
     if manifest.implementations.is_empty() {
         return refused(
             manifest,
@@ -3201,6 +3229,20 @@ fn compared_selected(
         .iter()
         .filter(|i| options.only.is_empty() || options.only.contains(&i.name))
         .collect::<Vec<_>>();
+    if let Some(refusal) = selected
+        .iter()
+        .find_map(|implementation| front_end_compares(implementation, vocabulary).err())
+    {
+        return refused(manifest, refusal.reason, refusal.detail);
+    }
+    let Some(vocabulary) = vocabulary else {
+        // `front_end_compares` admits no implementation without a vocabulary.
+        return refused(
+            manifest,
+            "unsupported-front-end",
+            UNSUPPORTED_FRONT_END.to_owned(),
+        );
+    };
     let Ok(root) = std::fs::canonicalize(&manifest.directory) else {
         return refused(
             manifest,

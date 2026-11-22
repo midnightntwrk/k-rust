@@ -6736,6 +6736,12 @@ pub(crate) trait KillCells {
     /// As [`Self::cell`].
     fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value>;
 
+    /// The place in the list the cells are asked of (the written mutations, then each generated
+    /// grammar set's rows) of the mutation whose id is `id`, which [`Self::cell_row`] takes: a
+    /// row of the run document is at that place only where every mutation is selected, since
+    /// `--only` leaves the others out of the document.
+    fn list_index(&self, id: &str) -> Option<usize>;
+
     /// The run document's `outcome_cache` as it stands, every cell asked so far counted.
     fn outcome_cache(&self) -> Value;
 
@@ -6761,6 +6767,13 @@ struct Session<'x, 'a, 's> {
 }
 
 impl KillCells for Session<'_, '_, '_> {
+    fn list_index(&self, id: &str) -> Option<usize> {
+        self.list
+            .mutations
+            .iter()
+            .position(|mutation| mutation.id == id)
+    }
+
     fn cell_row(&mut self, mutation: usize, program: &str) -> Result<Option<Value>, Value> {
         let candidate = self.search.position(program);
         let stated = candidate.is_none() && self.search.stated_at_parse(program);
@@ -7060,7 +7073,7 @@ fn candidates<'r>(manifest: &'r FlowManifest, rows: &'r [ProgramRow]) -> Vec<Can
 }
 
 /// `count` and `noun`, plural when `count` is not 1 (`1 mutation`, `3 programs`).
-fn plural(count: usize, noun: &str) -> String {
+pub(crate) fn plural(count: usize, noun: &str) -> String {
     format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
 }
 
