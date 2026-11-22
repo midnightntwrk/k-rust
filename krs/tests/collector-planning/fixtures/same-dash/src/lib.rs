@@ -1,4 +1,4 @@
-//! First same-named dependency fixture.
+//! The dependency fixture named `same-name`, whose Rust identifier the second one shares.
 
 #[cfg(not(feature = "verification"))]
 compile_error!("generated collector did not preserve resolved Cargo features");

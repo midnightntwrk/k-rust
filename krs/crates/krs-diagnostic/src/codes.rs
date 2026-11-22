@@ -97,6 +97,7 @@ register_codes! {
         AMBIGUOUS_LIBRARY_TARGET: "krs::plan::ambiguous-library-target" => "A selected semantics package has multiple linkable Rust library targets.",
         INVALID_PACKAGE_CONTEXT: "krs::plan::invalid-package-context" [Internal] => "Selected package identity, target, or manifest data is invalid.",
         DUPLICATE_NAMESPACE: "krs::plan::duplicate-namespace" => "Two selected packages declare the same semantic namespace.",
+        DUPLICATE_PACKAGE_NAME: "krs::plan::duplicate-package-name" => "Two selected packages have one Cargo package name.",
         UNREACHABLE_SELECTION: "krs::plan::unreachable-selection" => "A dependency facet is not in the root Cargo package closure.",
         UNREACHABLE_ENTRYPOINT: "krs::plan::unreachable-entrypoint" [Internal] => "The collector package is not in the root Cargo package closure.",
         DEPENDENCY_CYCLE: "krs::plan::dependency-cycle" [Environment] => "Cargo metadata contains a dependency cycle.",

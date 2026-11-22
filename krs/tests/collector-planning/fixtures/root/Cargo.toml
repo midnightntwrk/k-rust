@@ -11,7 +11,7 @@ root-feature = []
 
 [dependencies]
 same-a = { package = "same-name", path = "../same-dash" }
-same-b = { package = "same-name", path = "../same-underscore" }
+same-b = { package = "same_name", path = "../same-underscore" }
 mock-collector = { path = "../mock-collector" }
 
 [package.metadata.krs]

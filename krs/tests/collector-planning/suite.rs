@@ -12,7 +12,7 @@ use toml_edit::DocumentMut;
 
 const ROOT_ID: &str = "fixture-root 0.1.0 (path+fixture/root)";
 const SAME_A_ID: &str = "same-name 0.1.0 (path+fixture/same-dash)";
-const SAME_B_ID: &str = "same-name 0.1.0 (path+fixture/same-underscore)";
+const SAME_B_ID: &str = "same_name 0.1.0 (path+fixture/same-underscore)";
 const RUNTIME_ID: &str = "mock-collector 0.1.0 (path+fixture/mock-collector)";
 
 #[test]
@@ -50,7 +50,7 @@ fn aliases_collisions_and_dependency_only_facets_are_explicit() {
     let source = String::from_utf8(generated.main_source).unwrap();
 
     assert!(manifest.contains("same_name__1 = { package = \"same-name\""));
-    assert!(manifest.contains("same_name__2 = { package = \"same-name\""));
+    assert!(manifest.contains("same_name__2 = { package = \"same_name\""));
     assert!(manifest.contains("features = [\"default\", \"verification\"]"));
     assert!(source.contains("extern crate same_name__1 as _;"));
     assert!(source.contains("extern crate same_name__2 as _;"));
@@ -219,7 +219,7 @@ fn missing_and_ambiguous_selections_are_rejected() {
     let mut ambiguous = request(false);
     ambiguous.root.package = PackageSelector::Name("same-name".into());
     assert_eq!(
-        CollectorPlan::resolve(&metadata, &ambiguous)
+        CollectorPlan::resolve(&same_named(), &ambiguous)
             .unwrap_err()
             .kind(),
         PlanningErrorKind::AmbiguousPackage
@@ -386,6 +386,34 @@ fn generated_fixture_collector_compiles_and_reserves_stdout_for_protocol() {
     fs::remove_dir_all(output_directory).unwrap();
 }
 
+/// Two selected packages of one Cargo name are refused, though Cargo resolves both: a native
+/// `Source` names a file by its package's name, which would then name two files.
+#[test]
+fn two_selected_packages_of_one_name_are_rejected() {
+    let error = CollectorPlan::resolve(&same_named(), &request(false)).unwrap_err();
+    assert_eq!(error.kind(), PlanningErrorKind::DuplicatePackageName);
+    let fixture = fixture_root();
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "the selected packages `same-name 0.1.0` ({}) and `same-name 0.1.0` ({}) are both named `same-name`, and a sentence's place names its file by its package's name: rename one of them",
+            fixture.join("same-dash/Cargo.toml").display(),
+            fixture.join("same-underscore/Cargo.toml").display(),
+        )
+    );
+}
+
+/// [`metadata`] with its second dependency renamed to the first's name, `same-name`.
+fn same_named() -> CargoMetadata {
+    let mut metadata = metadata(false);
+    for package in &mut metadata.packages {
+        if package.id == SAME_B_ID {
+            package.name = "same-name".to_owned();
+        }
+    }
+    metadata
+}
+
 fn plan(reordered: bool) -> CollectorPlan {
     CollectorPlan::resolve(&metadata(reordered), &request(reordered)).unwrap()
 }
@@ -488,7 +516,7 @@ fn metadata(reordered: bool) -> CargoMetadata {
         ),
         package(
             SAME_B_ID,
-            "same-name",
+            "same_name",
             "same-underscore",
             Some("ORG-EXAMPLE-SAME-B"),
             Some(json!({ "core": {} })),

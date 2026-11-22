@@ -651,6 +651,7 @@ impl CollectorPlan {
             left.package.id == right.package.id && left.definition == right.definition
         });
         ensure_unique_namespaces(&facet_records)?;
+        ensure_unique_package_names(&facet_records)?;
 
         let extra_package = extra_direct_package
             .map(|selector| select_package(metadata, selector))
@@ -1440,6 +1441,38 @@ fn ensure_unique_namespaces(facets: &[FacetRecord<'_>]) -> Result<(), PlanningEr
     Ok(())
 }
 
+/// Refuses two selected packages of one Cargo name. A native sentence's `Source` names its file
+/// by its package's Cargo name and its package-relative path (krs-ir-levels `place::file_name`),
+/// which names one file only while no two packages of the composition share the name; Cargo
+/// resolves two packages of one name into one graph when their versions or sources differ.
+fn ensure_unique_package_names(facets: &[FacetRecord<'_>]) -> Result<(), PlanningError> {
+    let describe = |package: &MetadataPackage| {
+        format!(
+            "`{} {}` ({})",
+            package.name,
+            package.version,
+            package.source.as_deref().unwrap_or(&package.manifest_path)
+        )
+    };
+    let mut owners = BTreeMap::<&str, &MetadataPackage>::new();
+    for facet in facets {
+        if let Some(owner) = owners.insert(&facet.package.name, facet.package)
+            && owner.id != facet.package.id
+        {
+            return Err(PlanningError::new(
+                PlanningErrorKind::DuplicatePackageName,
+                format!(
+                    "the selected packages {} and {} are both named `{}`, and a sentence's place names its file by its package's name: rename one of them",
+                    describe(owner),
+                    describe(facet.package),
+                    facet.package.name
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn allocate_aliases(packages: Vec<&MetadataPackage>) -> BTreeMap<String, String> {
     let mut packages = packages;
     packages.sort_by(|left, right| package_sort_key(left).cmp(&package_sort_key(right)));
@@ -1629,6 +1662,8 @@ pub enum PlanningErrorKind {
     InvalidPackageContext,
     /// Two selected packages declare the same semantic namespace.
     DuplicateNamespace,
+    /// Two selected packages have one Cargo package name.
+    DuplicatePackageName,
     /// A dependency facet is not in the root Cargo package closure.
     UnreachableSelection,
     /// The configured collector package is not in the root Cargo package closure.
@@ -1697,6 +1732,7 @@ impl ToDiagnostic for PlanningError {
             PlanningErrorKind::AmbiguousLibraryTarget => codes::plan::AMBIGUOUS_LIBRARY_TARGET,
             PlanningErrorKind::InvalidPackageContext => codes::plan::INVALID_PACKAGE_CONTEXT,
             PlanningErrorKind::DuplicateNamespace => codes::plan::DUPLICATE_NAMESPACE,
+            PlanningErrorKind::DuplicatePackageName => codes::plan::DUPLICATE_PACKAGE_NAME,
             PlanningErrorKind::UnreachableSelection => codes::plan::UNREACHABLE_SELECTION,
             PlanningErrorKind::UnreachableEntrypoint => codes::plan::UNREACHABLE_ENTRYPOINT,
             PlanningErrorKind::DependencyCycle => codes::plan::DEPENDENCY_CYCLE,
