@@ -520,7 +520,7 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
 value (`$PGM` projected to `pgmSort` for the leaf `pgmCell`, as a K where its content is K, and
 nothing beside it; 0 for the counter; the presentation's value otherwise), a node's children's
 initializers. `Parse.presOf` reads a text only where a leaf's initializer's equation has this right side
-(`Parse.initValueFaults`). -/
+(`Parse.initValueFaults`), or the initializer is a function of the semantics (`initAxs`). -/
 def initBody (c : Semantics) (p : Presentation) (x : Cell) : Kore.Pattern :=
   match x with
   | .leaf n s _ =>
@@ -547,6 +547,21 @@ def initAx (c : Semantics) (p : Presentation) (x : Cell) : Kore.Sentence :=
       (.top (srt (c.sortName x.sort))) [uid]
   else equationAx (x.initLabel c) [] (c.sortName x.sort) (KoreAML.premise [] []) body (.top (srt (c.sortName x.sort))) [uid]
 
+/-- The initializer of `x` where it is a function of the semantics with the text's equation (one of
+`Presentation.generatedFns`: an initializer of the top cell tree that a read sentence applies, or
+the initializer of the leaf holding `$PGM` whose initial value holds more than the projected
+`$PGM`, `<k> $PGM ~> t </k>`), with its presentation. -/
+def initFn? (c : Semantics) (p : Presentation) (x : Cell) : Option (Fn × FnPres) :=
+  (withPres c.fns p.fns).find? fun (f, _) => p.generatedFns.contains f.label && c.symName f.label == x.initLabel c
+
+/-- The initializer's equations: its clauses' where it is a function of the semantics (`initFn?`),
+which hold the cell's whole initial value as the text states it; otherwise the one equation whose
+right side the presentation holds (`initAx`). -/
+def initAxs (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Sentence :=
+  match initFn? c p x with
+  | some (f, fp) => fnEquations c p f fp
+  | none => [initAx c p x]
+
 /-- `getGeneratedCounterCell(<generatedTop>(_, Cell)) = Cell`. -/
 def counterAx (c : Semantics) (p : Presentation) : Kore.Sentence :=
   let roots := (p.config.zip p.counterVars).map fun (r, n) => ev n (srtOf c r.sort)
@@ -564,7 +579,7 @@ def cellSentences (c : Semantics) (p : Presentation) : List Kore.Sentence :=
   p.cellCtors.flatMap (fun k => KoreAML.ctorAxioms (toK c k) []) ++
   (cells.filter (initTotal c p)).map (fun x => functionalAx (x.initLabel c) [] (c.sortName x.sort)) ++
   p.cellSubsorts.map (fun (a, b) => subsortAx (c.sortName a) (c.sortName b)) ++
-  cells.map (initAx c p) ++ [counterAx c p]
+  cells.flatMap (initAxs c p) ++ [counterAx c p]
 
 /-! ## The definition -/
 
