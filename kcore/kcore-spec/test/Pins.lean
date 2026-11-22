@@ -15,9 +15,9 @@
   `SetVarsAtMostOne`, `symbolsOf`, the heads `appHeadsOf`, `gammaHead`, `gammaHeads`,
   `gammaHasHead`, `surplusItem`, `attrsAgree` with the checks it is made of, the classes of an
   account with their directions (`tieClasses`, `tieClassesOvl`), and what the classes owe on the
-  interpretation (`ParamsTotal`, `OvlFnTotal`, `OvlFnInj`, `OvlFnDist`). Outside the cone and
-  restated by body all the same (kcore/core-manifest.toml, [tree].left_out): the `total` flag
-  against the text (`AttrsAgree.totals`, `AttrsAgree.fnlHead`), and the conditions on the
+  interpretation (`ParamsTotal`, `OvlFnTotal`, `OvlFnInj`, `OvlFnDist`), and the `total` flag
+  against the text (`AttrsAgree.totals`, `AttrsAgree.fnlHead`). Outside the cone and restated by
+  body all the same (kcore/core-manifest.toml, [tree].left_out): the conditions on the
   interpretation that C14 part 2 puts in place of "for every H" where a sentence reads it
   (`Semantics.silentTotal` with `totalSilentKeys`; `Semantics.libAdmitted` with its six sentences'
   conditions, `Semantics.hv`, `Semantics.rootAt2` and `libRootFloat`), with the theorem that one
@@ -26,7 +26,7 @@
   `RegistryItem`, `psyms`, `detachedB` and the checks it is made of, `DetachedB.names` and
   `Semantics.clausesPreTop`). The rows' statements: `kore.k`'s three (`KK.SuccsSound`,
   `KK.SuccsStuck`, `KK.SuccsComplete`, with `KK.SuccsAt`, `KK.d₀`, `KK.K₀`, `KK.Sig`, `KK.St` and
-  `CoherentAll`), what row imp's statements are written with (`Semantics.withHooks`, `Total`,
+  `CoherentAll`, and `KK.encodable`, the definitions they apply to), what row imp's statements are written with (`Semantics.withHooks`, `Total`,
   `CExec.execReady`), and what the consumer's statement is made of: the all-path claims
   (`Reachability.AllPath`, `CPath`, `Progress`), the terms of a sort (`Tm` with its constructors,
   `Srt.k`, `Srt.kitem`, `Srt.ident`, `Srt.top`), the other library definitions it names itself
@@ -917,6 +917,13 @@ example (S : KK.Sig) : KK.SuccsComplete S =
       S.encDef d = some E → ∀ {x y : Config (d.withHooks HookParams.none)} {s : GroundTerm},
         KK.SuccsAt S E x.val (some s) → Step (d.withHooks HookParams.none) x y →
         ∃ L, s = S.embSt (.next L) ∧ S.enc y.val ∈ L := rfl
+
+/-- `KK.encodable`, which definitions the three statements apply to (`KK.encDef d` is `some` exactly
+where it holds, `KK.encDef_isSome`, pinned in test/PinsKk.lean): its eleven conditions, each a
+cone declaration through it. -/
+example (d : Semantics) : KK.encodable d = (KK.ovlsOK d && KK.paramsOK d && KK.appsOK d && KK.headsOK d &&
+    KK.litsOK d && KK.subsortsOK d && KK.colPatsOK d && KK.asOK d && KK.ensOK d && KK.shapesOK d &&
+    KK.collFormOK d) := rfl
 
 /-- `CoherentAll`, the hypothesis of `SuccsComplete`. -/
 example (c : Semantics) : CoherentAll c =
