@@ -1145,6 +1145,11 @@ stage_shape! {
             line: u32 => [keep],
             /// One-based column of the `raw_k!` invocation.
             column: u32 => [keep],
+            /// The text's first character in its file, when the literal's content there is its
+            /// value byte for byte ([`crate::RawSentence::text_start`]); the collector sets it
+            /// from the file, the macro writes none.
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            text_start: Option<crate::Position> => [keep],
         },
         /// One `#[k::spec_module]` inline module (KF-041): an author K proof
         /// module. Its Rust module path is the descriptor identity's module path.

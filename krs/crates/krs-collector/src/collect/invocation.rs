@@ -35,6 +35,9 @@ pub(super) struct ParsedInvocation {
     /// A `cells!` sentence's authored fields, which the entry-admission table judges once the
     /// cells' kinds are collected ([`super::cell_entries`]).
     pub(super) cells: Option<super::cell_entries::ParsedCells<Coordinates>>,
+    /// A `raw_k!` text's first character in the file, when its literal's content is its value
+    /// byte for byte ([`raw_text_start`]).
+    pub(super) raw_text_start: Option<krs_ir::Position>,
 }
 
 #[derive(Clone, Debug)]
@@ -1300,16 +1303,54 @@ fn collect_macro_invocations(
         FunctionMacro::RawK => {
             let raw = krs_syntax::RawKItem::parse_tokens(item_macro.mac.tokens.clone())
                 .map_err(source_syntax)?;
-            output.push(parsed_invocation(
+            let mut invocation = parsed_invocation(
                 ProvenanceRole::RawKDeclaration,
                 String::new(),
                 raw.provenance().map_err(source_syntax)?,
                 ParsedInvocationPayload::Declaration,
-            )?);
+            )?;
+            invocation.raw_text_start = raw_text_start(raw.literal());
+            output.push(invocation);
         }
         _ => {}
     }
     Ok(())
+}
+
+/// The first character of a `raw_k!` text in its file: the literal's value with its leading
+/// whitespace trimmed, as the text is ([`krs_syntax::RawKItem::text`]). It is known only when the
+/// literal's content as written (between its quotes and a raw string's hashes) is its value byte
+/// for byte, with no escape, line continuation or suffix; then every line and column of the text
+/// is the file's. `None` otherwise.
+fn raw_text_start(literal: &syn::LitStr) -> Option<krs_ir::Position> {
+    if !literal.suffix().is_empty() {
+        return None;
+    }
+    let spelling = literal.token().to_string();
+    let (prefix, suffix) = match spelling.strip_prefix('r') {
+        Some(rest) => {
+            let hashes = rest.len() - rest.trim_start_matches('#').len();
+            (hashes + 2, hashes + 1)
+        }
+        None => (1, 1),
+    };
+    let value = literal.value();
+    if spelling.get(prefix..spelling.len().checked_sub(suffix)?)? != value {
+        return None;
+    }
+    let start = literal.span().start();
+    let mut line = u32::try_from(start.line).ok()?;
+    // The prefix (`"`, `r#"`, ..) is ASCII, one column per byte.
+    let mut column = u32::try_from(start.column + 1 + prefix).ok()?;
+    for character in value[..value.len() - value.trim_start().len()].chars() {
+        if character == '\n' {
+            line += 1;
+            column = 1;
+        } else {
+            column += 1;
+        }
+    }
+    krs_ir::Position::new(line, column).ok()
 }
 
 /// Records the clauses of a readable rule or claim block, whose descriptors'
@@ -1508,6 +1549,7 @@ fn parsed_invocation(
         visibility: RustVisibility::Inherited,
         explicit_symbol: None,
         cells: None,
+        raw_text_start: None,
     })
 }
 
@@ -1833,6 +1875,44 @@ mod tests {
 
     use super::*;
     use crate::facade::FacadeAliases;
+
+    /// A `raw_k!` text's first character in the file, `(line, column)`, of the one literal in
+    /// `source`.
+    fn text_start(source: &str) -> Option<(u32, u32)> {
+        let syntax = syn::parse_file(source).unwrap();
+        let Item::Macro(item) = &syntax.items[0] else {
+            panic!("a macro item")
+        };
+        let literal = syn::parse2::<syn::LitStr>(item.mac.tokens.clone()).unwrap();
+        raw_text_start(&literal).map(|start| (start.line(), start.scalar_column()))
+    }
+
+    /// The text's first character is known when the literal's content is its value byte for
+    /// byte: past the quotes and a raw string's hashes, and past leading whitespace the text is
+    /// trimmed of, across lines; an escape or a line continuation leaves it unknown.
+    #[test]
+    fn a_raw_text_starts_where_its_trimmed_value_does_in_the_file() {
+        assert_eq!(
+            text_start("k::raw_k!(r#\"rule <k> a => b </k>\"#);"),
+            Some((1, 14))
+        );
+        assert_eq!(
+            text_start("k::raw_k!(\"rule <k> a => b </k>\");"),
+            Some((1, 12))
+        );
+        assert_eq!(
+            text_start("k::raw_k!(r##\"\n    rule <k> a => b </k>\n\"##);"),
+            Some((2, 5))
+        );
+        assert_eq!(
+            text_start("k::raw_k!(\"rule <k> \\\"a\\\" => b </k>\");"),
+            None
+        );
+        assert_eq!(
+            text_start("k::raw_k!(\"rule <k> a \\\n    => b </k>\");"),
+            None
+        );
+    }
 
     #[test]
     fn call_site_syntax_errors_remain_unlocated_at_every_offset() {

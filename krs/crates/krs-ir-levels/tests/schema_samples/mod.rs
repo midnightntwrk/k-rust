@@ -855,6 +855,7 @@ impl Sample for RawSentence {
             text: sample::<String>(),
             line: 1,
             column: 1,
+            text_start: Some(krs_ir::Position::new(1, 14).expect("a one-based position")),
             builtin_sorts: BTreeSet::from([BuiltinSort::Int]),
         }]
     }
@@ -2120,6 +2121,7 @@ impl Sample for GrammarDescriptor {
                     text: sample::<String>(),
                     line: sample::<u32>(),
                     column: sample::<u32>(),
+                    text_start: Some(krs_ir::Position::new(1, 14).expect("a one-based position")),
                 },
                 Self::SpecModule {
                     key: sample::<ProvenanceKey>(),
@@ -3013,6 +3015,7 @@ impl Sample for WireGrammarDescriptor {
                     text: sample::<String>(),
                     line: sample::<u32>(),
                     column: sample::<u32>(),
+                    text_start: Some(krs_ir::Position::new(1, 14).expect("a one-based position")),
                 },
                 Self::SpecModule {
                     key: sample::<ProvenanceKey>(),

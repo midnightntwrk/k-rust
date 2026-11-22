@@ -1748,6 +1748,7 @@ fn lower_module(
             text: raw.text.clone(),
             line: raw.line,
             column: raw.column,
+            text_start: raw.text_start,
             builtin_sorts: BTreeSet::new(),
         }));
     }

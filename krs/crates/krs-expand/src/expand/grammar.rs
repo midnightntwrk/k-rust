@@ -275,6 +275,7 @@ pub(crate) fn raw_k(env: &dyn MacroEnvironment, input: TokenStream) -> crate::Re
         text: raw.text(),
         line,
         column,
+        text_start: None,
     };
     ledger.finish()?;
     Ok(grammar_macro_descriptor(

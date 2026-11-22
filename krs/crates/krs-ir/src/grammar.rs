@@ -820,6 +820,13 @@ pub struct RawSentence {
     pub line: u32,
     /// One-based column of the `raw_k!` invocation.
     pub column: u32,
+    /// The text's first character in its file, when the text literal's content in the file is,
+    /// byte for byte, the literal's value (no escape, line continuation or line-ending
+    /// translation), so that every line and column of the text is the file's, the first line's
+    /// shifted by this position's column. `None` otherwise: a position in the text then has no
+    /// exact position in the file. The collector, which reads the file, sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_start: Option<crate::Position>,
     /// Definition IR only: every builtin sort the package mentions. Raw text
     /// is opaque, so its module imports the full K module of each of them.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]

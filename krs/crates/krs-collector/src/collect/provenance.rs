@@ -25,6 +25,17 @@ pub(super) struct Coordinates {
     end_column: u32,
 }
 
+/// A descriptor's materialized provenance, and what the reparse of its invocation read: its
+/// visibility, its explicit symbol, a `raw_k!` text's first character in the file, and a
+/// `cells!` sentence's located fields.
+pub(super) type Materialized = (
+    DescriptorProvenance,
+    RustVisibility,
+    Option<krs_ir::ExplicitSymbol>,
+    Option<Position>,
+    Option<super::cell_entries::LocatedCells>,
+);
+
 pub(super) fn materialize_descriptor_provenance(
     host: &HostDescriptor,
     payload: &HostDescriptorPayload,
@@ -32,15 +43,7 @@ pub(super) fn materialize_descriptor_provenance(
     context_index: usize,
     contexts: &[PreparedContext],
     source_cache: &mut BTreeMap<(usize, String), SourceDocument>,
-) -> Result<
-    (
-        DescriptorProvenance,
-        RustVisibility,
-        Option<krs_ir::ExplicitSymbol>,
-        Option<super::cell_entries::LocatedCells>,
-    ),
-    CollectionError,
-> {
+) -> Result<Materialized, CollectionError> {
     let primary = payload_primary_key(payload, id.item_kind())?;
     let (parsed, origins, cells) = materialize_invocation(&mut MaterializationContext {
         provenance: &host.provenance,
@@ -69,7 +72,13 @@ pub(super) fn materialize_descriptor_provenance(
             format!("invalid materialized provenance for `{id}`: {error}"),
         )
     })?;
-    Ok((provenance, parsed.visibility, parsed.explicit_symbol, cells))
+    Ok((
+        provenance,
+        parsed.visibility,
+        parsed.explicit_symbol,
+        parsed.raw_text_start,
+        cells,
+    ))
 }
 
 struct MaterializationContext<'a> {

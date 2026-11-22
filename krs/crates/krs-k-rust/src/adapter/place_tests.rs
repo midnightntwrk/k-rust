@@ -156,6 +156,7 @@ impl Revision {
             text: text.to_owned(),
             line: line + self.shift,
             column: 1,
+            text_start: None,
             builtin_sorts: std::collections::BTreeSet::new(),
         })
     }
@@ -821,6 +822,62 @@ fn a_raw_sentence_has_its_place_and_its_own_attributes_only() {
         kore_source(axiom),
         Some("Source(smoke-semantics/src/lib.rs)".to_owned())
     );
+}
+
+/// Where the text's first character in the file is known, a `raw_k!` sentence's `Location` is
+/// its K sentence's span there: k-rust's reader locates the sentence in the wrapper module, and
+/// the text's lines and columns are the file's, the first line's shifted by the text's start.
+#[test]
+fn a_raw_sentence_s_location_is_its_text_s_span_in_the_file() {
+    let revision = Revision::new(0);
+    let with_start = |key: &str, start: u32, line: u32, text: &str, at: (u32, u32)| {
+        let DefinitionSentence::Raw(mut raw) = revision.raw(key, start, line, text) else {
+            unreachable!()
+        };
+        raw.text_start = Some(krs_ir::Position::new(at.0, at.1).unwrap());
+        DefinitionSentence::Raw(raw)
+    };
+    let definition = placed_definition_with(
+        &revision,
+        vec![
+            with_start(
+                "def.raw.one-line",
+                600,
+                60,
+                "rule foo => bar [label(raw-one)]",
+                (60, 14),
+            ),
+            with_start(
+                "def.raw.two-lines",
+                700,
+                70,
+                "rule foo\n    => bar [label(raw-two)]",
+                (71, 5),
+            ),
+        ],
+    );
+    let adapted = adapt_definition(&definition).unwrap();
+    let location = |label: &str| {
+        main_sentence(&adapted, |sentence| {
+            sentence.attributes().get_str("label") == Some(label)
+        })
+        .attributes()
+        .location()
+        .map(|location| {
+            [
+                location.start_line,
+                location.start_column,
+                location.end_line,
+                location.end_column,
+            ]
+        })
+    };
+    // `rule foo => bar [label(raw-one)]` is 32 characters from column 14.
+    assert_eq!(location("raw-one"), Some([60, 14, 60, 46]));
+    // The second line, `    => bar [label(raw-two)]`, ends after its 27th character.
+    assert_eq!(location("raw-two"), Some([71, 5, 72, 28]));
+    // Without the text's start, the whole invocation's span.
+    assert_eq!(location("raw-foo-bar"), Some([50, 5, 51, 2]));
 }
 
 /// The native loader names a rule whose text it cannot parse only by its attributes, and two

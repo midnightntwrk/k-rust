@@ -5557,7 +5557,11 @@
             }
           ]
         },
-        "text": "sample"
+        "text": "sample",
+        "text_start": {
+          "column": 14,
+          "line": 1
+        }
       },
       "sentence_kind": "raw"
     }
@@ -15691,7 +15695,11 @@
         },
         "kind": "rule",
         "line": 1,
-        "text": "sample"
+        "text": "sample",
+        "text_start": {
+          "column": 14,
+          "line": 1
+        }
       },
       "grammar_kind": "raw_sentence"
     },
@@ -23885,7 +23893,11 @@
           }
         ]
       },
-      "text": "sample"
+      "text": "sample",
+      "text_start": {
+        "column": 14,
+        "line": 1
+      }
     }
   ],
   "RuleSentence": [
@@ -33606,7 +33618,11 @@
         },
         "kind": "rule",
         "line": 1,
-        "text": "sample"
+        "text": "sample",
+        "text_start": {
+          "column": 14,
+          "line": 1
+        }
       },
       "grammar_kind": "raw_sentence"
     },

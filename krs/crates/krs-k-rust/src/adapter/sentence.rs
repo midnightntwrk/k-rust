@@ -131,7 +131,7 @@ impl Adapter<'_> {
                     index: sentence_index,
                     attributes: lowered.attributes().clone(),
                 });
-                Ok(raw_placed(lowered, &sentence.origin, placed))
+                Ok(raw_placed(lowered, sentence, module, placed))
             }
         }
     }
@@ -2081,7 +2081,7 @@ fn raw_sentence(raw: &krs_ir::RawSentence, module: &str) -> Result<NativeSentenc
         key: raw.origin.key().clone(),
         message,
     };
-    let source = format!("module {module}\n{}\nendmodule\n", raw.text);
+    let source = format!("{}{}\nendmodule\n", raw_wrapper_prefix(module), raw.text);
     let file = k_rust::outer::parse(raw_source_name(raw), &source)
         .map_err(|error| rejected(error.to_string()))?;
     let expected = match raw.kind {
@@ -2120,23 +2120,88 @@ fn raw_sentence(raw: &krs_ir::RawSentence, module: &str) -> Result<NativeSentenc
     Ok(sentence.as_ref().clone())
 }
 
+/// What the wrapper module k-rust's reader parses a `raw_k!` text in ([`raw_sentence`]) holds
+/// before the text: its header line, `module <NS>`.
+fn raw_wrapper_prefix(module: &str) -> String {
+    format!("module {module}\n")
+}
+
 /// A lowered `raw_k!` sentence as the native definition holds it: the attributes
-/// the author wrote, and the sentence's place (`Source`, [`place_attributes`]).
-/// k-rust's reader gives the sentence the wrapper module's name and coordinates
-/// (`Source`, `Location`, the content and sentence offsets), which are no place
-/// in the author's file, so none is kept; [`raw_source_name`] keeps the
-/// position for the message that reports a parse error in the text.
-fn raw_placed(mut sentence: NativeSentence, origin: &NodeOrigin, placed: bool) -> NativeSentence {
+/// the author wrote, and the sentence's place (`Source` and `Location`,
+/// [`place_attributes`]). k-rust's reader gives the sentence the wrapper module's
+/// name and coordinates (`Source`, `Location`, the content and sentence offsets),
+/// which are no place in the author's file, so none is kept; [`raw_source_name`]
+/// keeps the position for the message that reports a parse error in the text.
+///
+/// The sentence's `Location` is its span in the author's file ([`raw_span`]) when the
+/// text's position there is known exactly; otherwise it is its item's, the whole
+/// `k::raw_k!(..)` invocation.
+fn raw_placed(
+    mut sentence: NativeSentence,
+    raw: &krs_ir::RawSentence,
+    module: &str,
+    placed: bool,
+) -> NativeSentence {
+    let span = raw_span(&sentence, raw, module);
     let attributes = sentence.attributes_mut();
     for key in native_definition::AttributeKey::ALL {
         if key.is_source_position() || key.is_provenance_only() {
             attributes.remove(key.as_str());
         }
     }
-    for (key, value) in place_attributes(origin, placed).entries() {
+    for (key, value) in place_attributes(&raw.origin, placed).entries() {
         attributes.insert(key, value);
     }
+    if attributes
+        .get(native_definition::SOURCE_ATTRIBUTE)
+        .is_some()
+        && let Some(span) = span
+    {
+        attributes.insert(native_definition::LOCATION_ATTRIBUTE, json!(span));
+    }
     sentence
+}
+
+/// The span of a raw sentence's K text in the author's file, as `[start_line, start_column,
+/// end_line, end_column]`: k-rust's reader gives the sentence its byte offsets in the wrapper
+/// `module <NS>\n<text>\nendmodule\n` ([`raw_sentence`]), which are offsets in `text` past
+/// the first line; `text_start`, the text's first character in the file, is known exactly only
+/// when the literal's content is the text byte for byte, so that each line and column of the
+/// text is the file's, the first line's columns shifted by the text's start. `None` without it.
+fn raw_span(
+    sentence: &NativeSentence,
+    raw: &krs_ir::RawSentence,
+    module: &str,
+) -> Option<[u32; 4]> {
+    let text_start = raw.text_start?;
+    let attributes = sentence.attributes();
+    let offset = |key: &str| {
+        attributes
+            .get(key)
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|offset| usize::try_from(offset).ok())
+    };
+    let prefix = raw_wrapper_prefix(module).len();
+    let start = offset(native_definition::SENTENCE_START_OFFSET_ATTRIBUTE)?.checked_sub(prefix)?;
+    let end = offset(native_definition::SENTENCE_END_OFFSET_ATTRIBUTE)?.checked_sub(prefix)?;
+    let lines = krs_ir::LineIndex::new(&raw.text);
+    let in_file = |offset: usize| {
+        let position = lines.byte_to_position(offset).ok()?;
+        Some(if position.line() == 1 {
+            [
+                text_start.line(),
+                text_start.scalar_column() + position.scalar_column() - 1,
+            ]
+        } else {
+            [
+                text_start.line() + position.line() - 1,
+                position.scalar_column(),
+            ]
+        })
+    };
+    let [start_line, start_column] = in_file(start)?;
+    let [end_line, end_column] = in_file(end)?;
+    Some([start_line, start_column, end_line, end_column])
 }
 
 /// The name under which k-rust reports a parse error in a raw sentence's text,

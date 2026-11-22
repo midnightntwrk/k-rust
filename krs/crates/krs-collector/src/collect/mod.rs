@@ -575,7 +575,7 @@ fn resolve_pending_descriptors(
             &mut source_cache,
         );
         provenance_seconds += Timings::since(started);
-        let (provenance, visibility, explicit_symbol, cells) = match provenance {
+        let (provenance, visibility, explicit_symbol, raw_text_start, cells) = match provenance {
             Ok(value) => value,
             Err(error) => {
                 loop_failure = Some(("collector.resolve.provenance", error));
@@ -609,6 +609,12 @@ fn resolve_pending_descriptors(
         let (payload, provenance, misreads) = match payload.and_then(|mut resolved| {
             if let Some(keys) = dropped.get(&pending.id) {
                 resolved.discarded.extend(keys.iter().cloned());
+            }
+            // The macro cannot read the file; the collector gives a `raw_k!` text its position.
+            if let krs_ir::DescriptorPayload::Grammar(grammar) = &mut resolved.payload
+                && let krs_ir::GrammarDescriptor::RawSentence { text_start, .. } = grammar.as_mut()
+            {
+                *text_start = raw_text_start;
             }
             Ok((
                 resolved.payload,

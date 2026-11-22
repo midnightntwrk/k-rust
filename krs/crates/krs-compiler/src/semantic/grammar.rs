@@ -108,6 +108,7 @@ pub(super) fn lower_grammar_descriptor(
             text,
             line,
             column,
+            text_start,
         } => {
             module.raw_sentences.push(krs_ir::RawSentence {
                 origin: semantic_origin(descriptor, key.clone(), "raw-k")?,
@@ -115,6 +116,7 @@ pub(super) fn lower_grammar_descriptor(
                 text: text.clone(),
                 line: *line,
                 column: *column,
+                text_start: *text_start,
                 builtin_sorts: std::collections::BTreeSet::new(),
             });
         }
