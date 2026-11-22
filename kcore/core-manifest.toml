@@ -33,17 +33,19 @@
 [tree]
 # commit: T_DONE (DONE-0 section 0), the commit of main that holds the R2 freeze, every post-R2 closing
 # check, the final reader (the attribute closure, bf10ec702), the fixes of the C2 to C14 reviews (waves
-# A to E) and the synced DONE-0; C13 reads and re-runs at this tree. cone_size was computed at a9534f9ab,
-# the last entry of frozen_at (the R2 freeze's tree, T_R2, findings/GATE-R2.md "Verdict (2026-11-21)":
-# PASS with stated limits). .lean files under kcore/ differ between the two, none a cone declaration's
-# text: test/cone.py at 7dfa88ce3, whose .lean files are T_DONE's, against core-cone.txt (texts read at
-# a9534f9ab) gives "same declarations, line count, texts and roots" (82 roots, 1169 declarations, 7142
-# lines; job 20261122-030910-q-prename, which also ran mutants.sh --par, 162 each as expected, and
-# --kernel, 12 refutations found). The release evidence, the whole run at this tree (merge steps,
-# release.sh, guards.sh, mutants.sh --par and --kernel), is recorded in findings/GATE-DONE.md, not here,
-# so that recording it does not move T_DONE. The earlier whole run at 54ce0c3ad (job
-# 20261121-210240-q-tdrun, the previous T_DONE 6b3b8c916) had every step ok.
-commit = "ccb1fb2ce"
+# A to E), the prose fixes of the completion gate (findings/GATE-DONE.md F2, F10, F12) and the synced
+# DONE-0. cone_size was computed at a9534f9ab, the last entry of frozen_at (the R2 freeze's tree, T_R2,
+# findings/GATE-R2.md "Verdict (2026-11-21)": PASS with stated limits). .lean files under kcore/ differ
+# between the two, none a cone declaration's text: test/cone.py at 7dfa88ce3, whose .lean files are
+# T_DONE's, against core-cone.txt (texts read at a9534f9ab) gives "same declarations, line count, texts
+# and roots" (82 roots, 1169 declarations, 7142 lines; job 20261122-030910-q-prename). The run of record,
+# the whole run (merge steps, release.sh, guards.sh, mutants.sh --par and --kernel, every step ok), is
+# job 20261122-040024-q-final3 at main d2d613014 (whose [tree].commit was ccb1fb2ce); from ccb1fb2ce to
+# this commit kcore/ differs in prose only (this file's notes, rows.toml's reasons, K-coverage.md
+# regenerated from them, DONE-0), no .lean, test script or fixture, each checked by the targeted rerun
+# that landed this naming. The run is recorded in findings/GATE-DONE.md, not here, so that recording it
+# does not move T_DONE.
+commit = "1e139fbf5"
 # frozen_at: the git trees the review cone was frozen at, in order: the release freeze, then each
 # re-freeze after a cone declaration is fixed. Its last entry is the revision named by core-cone.txt's
 # `# computed at git REV` line, which kcore-spec/test/cone-row.sh (integration's cone row) checks
