@@ -234,7 +234,15 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
 /// values are written ("The corpus record"); every other document is version 13's but for its
 /// version.
-pub const COMPARE_VERSION: u64 = 14;
+/// 15 (RTB-1) since an acceptance view over a definition that declares no `finished` end is
+/// compared per program, where version 14 refused the command before any run (stage
+/// `implementation`, reason `no-finished-end`): the definition's acceptance reads each end by
+/// what decides it ([`ends_acceptance_of`]), an end at the stop accepting and one of a declared
+/// `refused` class rejecting whatever the definition declares, so such a view is judged where
+/// those decide, and `not-compared` (reason `no-finished-end`, status 2) where an end off the
+/// stop of no declared class leaves the definition's acceptance undecided. A definition that
+/// declares a `finished` end gives version 14's document but for its version.
+pub const COMPARE_VERSION: u64 = 15;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
@@ -353,11 +361,20 @@ pub enum NotCompared {
     /// A metric view whose answer states no value of its metric (`metrics`): fix the
     /// implementation or the projection's `metric` (2).
     MetricUnstated(String),
+    /// An acceptance the definition's ends do not decide because it declares no `finished`
+    /// end: some end is reached off the stop and is of no declared `refused` class, which
+    /// without a `finished` end is not told from an end the run completed at
+    /// ([`ends_acceptance_of`]). The definition must declare its finished ends (2).
+    NoFinishedEnd(String),
 }
 
 /// The reason of a view a program rejected before it runs leaves without what it compares
 /// ([`NotCompared::RejectedBeforeRun`]).
 const REJECTED_BEFORE_RUN_REASON: &str = "rejected-before-run";
+
+/// The reason of an acceptance the definition's ends leave undecided because it declares no
+/// `finished` end ([`NotCompared::NoFinishedEnd`]).
+pub const NO_FINISHED_END_REASON: &str = "no-finished-end";
 
 /// The reason of a view outside its projection's domain ([`NotCompared::OutsideDomain`]).
 pub(crate) const OUTSIDE_DOMAIN_REASON: &str = "outside-domain";
@@ -385,6 +402,7 @@ impl NotCompared {
             Self::SnapshotUnreadable(_) => "snapshot-unreadable",
             Self::RejectedBeforeRun(_) => REJECTED_BEFORE_RUN_REASON,
             Self::MetricUnstated(_) => "metric-unstated",
+            Self::NoFinishedEnd(_) => NO_FINISHED_END_REASON,
         }
     }
 
@@ -413,7 +431,8 @@ impl NotCompared {
             | Self::NoEnd { detail, .. }
             | Self::SnapshotUnreadable(detail)
             | Self::RejectedBeforeRun(detail)
-            | Self::MetricUnstated(detail) => detail.clone(),
+            | Self::MetricUnstated(detail)
+            | Self::NoFinishedEnd(detail) => detail.clone(),
             Self::OutsideDomain { projection, domain } => format!(
                 "the program is outside the domain of the projection `{projection}` ({domain}): \
                  the projection does not apply to it"
@@ -447,7 +466,8 @@ impl NotCompared {
             | Self::ComparedNothing(_)
             | Self::Unreadable(_)
             | Self::SnapshotUnreadable(_)
-            | Self::MetricUnstated(_) => EXIT_UNASKED,
+            | Self::MetricUnstated(_)
+            | Self::NoFinishedEnd(_) => EXIT_UNASKED,
             Self::NoEnd { carried: true, .. }
             | Self::OutsideDomain { .. }
             | Self::RejectedBeforeRun(_) => EXIT_YES,
@@ -608,9 +628,11 @@ pub trait Vocabulary {
     /// A failure of the comparison itself, which fails the command.
     fn judge_trace(&self, question: &TraceQuestion<'_>) -> Result<TraceAnswer, String>;
 
-    /// Whether the definition declares a `finished` end, without which no end of it can be
-    /// told accepted from one it has no rule for: an acceptance view over it is refused (stage
-    /// `implementation`, reason `no-finished-end`). None by default.
+    /// Whether the definition declares a `finished` end, without which an end it reaches off the
+    /// stop and of no declared `refused` class is not told from one it has no rule for: the
+    /// acceptance of a program with such an end is not known ([`ends_acceptance_of`], reason
+    /// `no-finished-end`), while ends at the stop and declared `refused` ends still decide it.
+    /// None by default.
     fn declares_finished_end(&self) -> bool {
         false
     }
@@ -716,8 +738,8 @@ pub const ACCEPTS_DIFFERENCE_FORMAT: &str = "kink-accepts/1";
 
 /// Whether the definition accepts a program, from its baseline's ends: every end accepted (one
 /// reached at the corpus's stop, or of a declared `finished` class), every end rejected (of a
-/// declared `refused` class, or `none`: no declared end holds where no rule applies), or why
-/// neither is known.
+/// declared `refused` class, or, where the definition declares a `finished` end, `none`: no
+/// declared end holds where no rule applies), or why neither is known.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Acceptance {
     Accepted,
@@ -725,14 +747,25 @@ pub enum Acceptance {
     NotCompared(NotCompared),
 }
 
+/// The detail of [`NotCompared::NoFinishedEnd`] for the run `side` names.
+fn no_finished_end(side: &str) -> String {
+    format!(
+        "an end of {side} is reached off the stop and is of no declared `refused` class, and the \
+         definition declares no `finished` end: without one an end it completes is not told from \
+         one it has no rule for, so whether it accepts the program is not known"
+    )
+}
+
 /// The definition's acceptance of a program whose baseline ends are summarized by `summaries`
 /// (a program row's `ends`, with `halt` under `[stop]` and `declared` where the definition
-/// declares ends).
-pub(crate) fn ends_acceptance(summaries: &[Value]) -> Acceptance {
+/// declares ends), `finished` whether the definition declares a `finished` end
+/// ([`ends_acceptance_of`]).
+pub(crate) fn ends_acceptance(summaries: &[Value], finished: bool) -> Acceptance {
     match ends_acceptance_of(
         summaries,
         "the definition's run",
         "one answer against both is a question of inclusion, which compare does not decide",
+        finished,
     ) {
         Some(acceptance) => acceptance,
         None => Acceptance::NotCompared(NotCompared::Unreadable(
@@ -749,9 +782,12 @@ pub(crate) fn ends_acceptance(summaries: &[Value]) -> Acceptance {
 /// rejection, the undefined step makes it accept on one path and reject on another, which
 /// decides nothing), and one that rejects at every listed end rejects it whatever the undefined
 /// step is read as. The mutant's side follows the same rule (`crate::projected::
-/// mutant_acceptance`).
-pub(crate) fn row_acceptance(row: &Value) -> Acceptance {
-    let acceptance = ends_acceptance(row["ends"].as_array().map_or(&[][..], Vec::as_slice));
+/// mutant_acceptance`). `finished`: whether the definition declares a `finished` end.
+pub(crate) fn row_acceptance(row: &Value, finished: bool) -> Acceptance {
+    let acceptance = ends_acceptance(
+        row["ends"].as_array().map_or(&[][..], Vec::as_slice),
+        finished,
+    );
     if row["undefined_steps"] == true && acceptance == Acceptance::Accepted {
         return Acceptance::NotCompared(NotCompared::Undecided(
             "the definition's run takes an undefined step beside ends it accepts the program at: \
@@ -767,13 +803,26 @@ pub(crate) fn row_acceptance(row: &Value) -> Acceptance {
 /// why ends of both kinds decide nothing), `None` where `summaries` is empty: the same rule, for
 /// the baseline's ends and for a mutant's (`crate::projected`, a kill under an `accepts`
 /// projection).
+///
+/// Each end is read on its own, by what decides it and nothing else:
+///
+/// - one reached at the stop (`halt = "stop"`) is accepted: the corpus's stop says the run
+///   completed, whatever the definition declares;
+/// - one of a declared `finished` class is accepted and one of a declared `refused` class is
+///   rejected, by the definition's own declaration;
+/// - any other end (`none`, or no class at all) is one at which no rule applies and no declared
+///   end holds. Where the definition declares a `finished` end (`finished`), a completed run
+///   ends at one, so such an end is a gap: rejected. Where it declares none, nothing tells such
+///   an end from one the run completed at, so its acceptance is not known
+///   ([`NotCompared::NoFinishedEnd`]), unless the run's other ends already accept the program
+///   on one path and reject it on another (inclusion, whatever this end is).
 pub(crate) fn ends_acceptance_of(
     summaries: &[Value],
     side: &str,
     several: &str,
+    finished: bool,
 ) -> Option<Acceptance> {
-    let mut accepted = 0;
-    let mut rejected = 0;
+    let (mut accepted, mut rejected, mut open) = (0_usize, 0_usize, 0_usize);
     for summary in summaries {
         if summary["halt"] == "stop" {
             accepted += 1;
@@ -781,7 +830,10 @@ pub(crate) fn ends_acceptance_of(
         }
         match summary["declared"].as_str() {
             Some("finished") => accepted += 1,
-            Some("refused" | "none") => rejected += 1,
+            Some("refused") => rejected += 1,
+            Some("none") if finished => rejected += 1,
+            Some("none") => open += 1,
+            None if !finished => open += 1,
             Some(class @ ("undecided" | "overlap")) => {
                 return Some(Acceptance::NotCompared(NotCompared::Undecided(format!(
                     "the class of an end of {side} is `{class}`{}: whether it accepts the \
@@ -800,21 +852,22 @@ pub(crate) fn ends_acceptance_of(
             }
         }
     }
-    Some(match (accepted, rejected) {
-        (0, 0) => return None,
-        (_, 0) => Acceptance::Accepted,
-        (0, _) => Acceptance::Rejected,
-        _ => Acceptance::NotCompared(NotCompared::SeveralEnds(format!(
+    Some(match (accepted, rejected, open) {
+        (0, 0, 0) => return None,
+        (1.., 1.., _) => Acceptance::NotCompared(NotCompared::SeveralEnds(format!(
             "{side} accepts the program on some path and rejects it on another: {several}"
         ))),
+        (_, _, 1..) => Acceptance::NotCompared(NotCompared::NoFinishedEnd(no_finished_end(side))),
+        (_, 0, 0) => Acceptance::Accepted,
+        (0, _, 0) => Acceptance::Rejected,
     })
 }
 
 /// The definition's acceptance of the program whose definition side is `definition` and whose
-/// baseline row is `row`.
-fn definition_acceptance(definition: &Definition, row: &Value) -> Acceptance {
+/// baseline row is `row`; `finished`: whether the definition declares a `finished` end.
+fn definition_acceptance(definition: &Definition, row: &Value, finished: bool) -> Acceptance {
     match definition {
-        Definition::Ends { .. } => row_acceptance(row),
+        Definition::Ends { .. } => row_acceptance(row, finished),
         Definition::Prefix { .. } => Acceptance::NotCompared(NotCompared::NoEnd {
             detail: "the definition's run of the program is cut by its bounds before it ends \
                      (`comparable-prefix`): whether it accepts the program is not known yet"
@@ -3218,26 +3271,6 @@ fn compared_selected(
                 format!("implementation `{}`: {detail}", implementation.name),
             );
         }
-        // A snapshot view of an `accepts` projection judges the implementation's diagnostic, not
-        // the definition's acceptance.
-        if let Some(view) = implementation
-            .views
-            .iter()
-            .find(|view| view.accepts && snapshot_kind(manifest, view).is_none())
-            && !vocabulary.declares_finished_end()
-        {
-            return refused(
-                manifest,
-                "no-finished-end",
-                format!(
-                    "implementation `{}`: the acceptance view `{}` compares whether the \
-                     definition accepts each program, which it does only at a declared \
-                     `finished` end, and the definition declares none: without one an end it \
-                     completes is not told from one it has no rule for",
-                    implementation.name, view.name
-                ),
-            );
-        }
         let channels = traced_channels(implementation, manifest.observe.as_ref());
         traced.push(if channels.is_empty() {
             None
@@ -3305,6 +3338,9 @@ fn compared_selected(
         .map(str::to_owned)
         .collect::<Vec<_>>();
     let several_paths = NotCompared::SeveralPaths(SEVERAL_PATHS.to_owned());
+    // Whether the definition declares a `finished` end, without which an end off the stop of no
+    // declared `refused` class decides no acceptance ([`ends_acceptance_of`]).
+    let finished = vocabulary.declares_finished_end();
     let second_protocol = selected
         .iter()
         .any(|implementation| implementation.protocol != PROTOCOL);
@@ -3325,7 +3361,7 @@ fn compared_selected(
         let definition = definition_side(manifest, &runner, update.execution, program, row, &cache);
         // Whether the definition accepts the program, which its acceptance views (and, where it
         // refuses the program at every end, its end views) compare.
-        let acceptance = definition_acceptance(&definition, &row.row);
+        let acceptance = definition_acceptance(&definition, &row.row, finished);
         // A program rejected before it runs states no end either: its end views ask whether the
         // answer rejects it too.
         let rejected_before_run = definition.rejected_before_run();
@@ -5219,6 +5255,7 @@ mod tests {
     fn the_definition_accepts_by_its_declared_ends_and_its_stop() {
         let end = |declared: &str| json!({"declared": declared});
         let stop = json!({"halt": "stop"});
+        let ends_acceptance = |summaries: &[Value]| ends_acceptance(summaries, true);
         assert_eq!(ends_acceptance(&[end("finished")]), Acceptance::Accepted);
         assert_eq!(
             ends_acceptance(std::slice::from_ref(&stop)),
@@ -5244,6 +5281,62 @@ mod tests {
         assert_eq!(reason(ends_acceptance(&[end("undecided")])), "undecided");
         assert_eq!(reason(ends_acceptance(&[end("overlap")])), "undecided");
         assert_eq!(reason(ends_acceptance(&[json!({})])), "undecided");
+    }
+
+    /// RTB-1: without a declared `finished` end, each end is still read by what decides it: an
+    /// end at the stop accepts and one of a declared `refused` class rejects, but an end off the
+    /// stop of no declared class (`none`, or no class at all where the definition declares no
+    /// end) is not told from one the run completed at, so it decides nothing (`no-finished-end`),
+    /// unless the other ends are already of both kinds (inclusion, whatever it is).
+    #[test]
+    fn without_a_finished_end_only_the_stop_and_declared_refusals_decide() {
+        let end = |declared: &str| json!({"declared": declared});
+        let stop = json!({"halt": "stop"});
+        let own = json!({"halt": "own"});
+        let acceptance = |summaries: &[Value]| ends_acceptance(summaries, false);
+        let reason = |acceptance: Acceptance| match acceptance {
+            Acceptance::NotCompared(reason) => reason.reason(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            acceptance(std::slice::from_ref(&stop)),
+            Acceptance::Accepted
+        );
+        assert_eq!(acceptance(&[end("refused")]), Acceptance::Rejected);
+        assert_eq!(
+            acceptance(&[end("refused"), end("refused")]),
+            Acceptance::Rejected
+        );
+        for open in [
+            vec![end("none")],
+            vec![json!({})],
+            vec![own.clone()],
+            vec![end("none"), end("refused")],
+            vec![stop.clone(), end("none")],
+            vec![stop.clone(), own],
+        ] {
+            assert_eq!(
+                reason(acceptance(&open)),
+                NO_FINISHED_END_REASON,
+                "{open:?}"
+            );
+        }
+        assert_eq!(
+            reason(acceptance(&[stop.clone(), end("refused"), end("none")])),
+            "several-ends"
+        );
+        assert_eq!(reason(acceptance(&[end("undecided")])), "undecided");
+        // The same rule reads a mutant's ends (`crate::projected::mutant_acceptance`).
+        assert_eq!(
+            ends_acceptance_of(&[stop], "the mutant's run", "", false),
+            Some(Acceptance::Accepted)
+        );
+        // The reason is a code a document names, and the definition must say more (2).
+        let no_finished = match acceptance(&[end("none")]) {
+            Acceptance::NotCompared(reason) => reason,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(no_finished.status(), EXIT_UNASKED);
     }
 
     const HEAD: &str = "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n";
@@ -6337,7 +6430,7 @@ mod tests {
         };
         assert_eq!(definition.rejected_before_run(), Some(RejectedStage::Parse));
         assert_eq!(
-            definition_acceptance(&definition, &json!({})),
+            definition_acceptance(&definition, &json!({}), true),
             Acceptance::Rejected
         );
         let implementation = second(&format!(
@@ -6482,16 +6575,16 @@ mod tests {
             row
         };
         assert_eq!(
-            definition_acceptance(&definition, &row("finished", false)),
+            definition_acceptance(&definition, &row("finished", false), true),
             Acceptance::Accepted
         );
-        let undecided = definition_acceptance(&definition, &row("finished", true));
+        let undecided = definition_acceptance(&definition, &row("finished", true), true);
         let Acceptance::NotCompared(NotCompared::Undecided(detail)) = &undecided else {
             panic!("{undecided:?}");
         };
         assert!(detail.contains("undefined step"), "{detail}");
         assert_eq!(
-            definition_acceptance(&definition, &row("refused", true)),
+            definition_acceptance(&definition, &row("refused", true), true),
             Acceptance::Rejected
         );
         // The acceptance view: a `rejected` answer against it is not compared, never different.

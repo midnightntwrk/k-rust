@@ -1060,10 +1060,11 @@ mod tests {
         }
     }
 
-    /// An acceptance view (`kind = "accepts"`) has `name` and `required` only, and is refused
-    /// before any run over a definition that declares no `finished` end (projections PJ-02).
+    /// An acceptance view (`kind = "accepts"`) has `name` and `required` only, and is no longer
+    /// refused before any run over a definition that declares no `finished` end (projections
+    /// PJ-02, RTB-1): its programs are judged where the definition's ends decide acceptance.
     #[test]
-    fn an_acceptance_view_is_declared_and_refused_without_a_finished_end() {
+    fn an_acceptance_view_is_declared_and_not_refused_without_a_finished_end() {
         let manifest = decoded(&x(
             "",
             "{ name = \"a\", kind = \"accepts\", required = true }",
@@ -1098,11 +1099,10 @@ mod tests {
             Some(&Accepts),
             "kink-flow compare",
         );
-        assert_eq!(document["refusal"]["stage"], "implementation", "{document}");
-        assert_eq!(
-            document["refusal"]["reason"], "no-finished-end",
-            "{document}"
-        );
-        assert!(document["rows"].as_array().unwrap().is_empty());
+        // RTB-1: the definition's missing `finished` end refuses nothing before the runs, where
+        // ends at the stop and declared refusals still decide acceptance; the command goes on
+        // to the specification (which this manifest names no file of).
+        assert!(document["refusal"].is_null(), "{document}");
+        assert_eq!(document["spec"]["stage"], "load", "{document}");
     }
 }

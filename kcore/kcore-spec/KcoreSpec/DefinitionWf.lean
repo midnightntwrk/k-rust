@@ -616,20 +616,21 @@ def _root_.KCore.Lib.ok (l : Lib) : Bool :=
   l.ctors.all (fun k => !patternHooks.contains k.name)
 
 /-- The definition's own sorts and symbols are numbered as Core.lean says: its own sorts
-(`ownSorts`) are `nRegSorts, nRegSorts + 1, …`, one name each; its symbols but the sort predicates
-(`ownSyms`: constructors, functions, parameters, overloading symbols) are `symBase, symBase + 1, …`,
-one name each, after the predicates of its own sorts; a function numbered below `symBase` is an own
-sort's predicate (`sortPreds`), and none bears a registry symbol. So all of them are distinct, from each other and from the registry's, and `predOf` gives each own
-sort its own predicate. Linear in their number. Its other sorts are the registry's generated
-configuration sorts (`genSorts`), each once, and its other constructors the generated
-configuration's (`genSyms`); no library sort is one of them, nor KItem (`Lib.ok`). -/
+(`ownSorts`, the sorts of `userSorts` numbered from `nRegSorts`) are `nRegSorts, nRegSorts + 1, …`,
+in order, as many as `sortNames`; the symbols `ownSyms` lists (its constructors and parameters
+numbered from `nRegSyms`, its functions numbered from `symBase`, its overloading symbols) are
+`symBase, symBase + 1, …`, in order, as many as the names of `symNames` after the sort predicates'
+(`symNames.length - sortNames.length`, truncated at 0). So they are distinct, from each other, from
+the own sorts' predicates and from the registry's symbols, and `predOf` gives each own sort its own
+predicate. Its other sorts below KItem are the registry's generated configuration sorts
+(`genSorts`); the library's facts hold (`Lib.ok`: no library sort is one of them, nor KItem).
+Linear in their number. Not asked, no proof reading it: that every sort predicate has a name, that
+no function of `fns` bears a registry number, that no registry sort is listed twice in `userSorts`,
+that the constructors numbered below `nRegSyms` are the generated configuration's (`genSyms`). -/
 def idsOK : Bool :=
   c.ownSorts == List.range' nRegSorts c.sortNames.length &&
   c.ownSyms == List.range' c.symBase (c.symNames.length - c.sortNames.length) &&
-  (decide (c.sortNames.length ≤ c.symNames.length) && c.fns.all fun f => decide (nRegSyms ≤ f.label)) &&
-  ((let reg := c.userSorts.filter fun s => decide (s < nRegSorts)
-    nodup reg && reg.all genSorts.contains &&
-    c.ctors.all fun k => decide (nRegSyms ≤ k.name) || genSyms.contains k.name) && c.lib.ok)
+  ((c.userSorts.filter fun s => decide (s < nRegSorts)).all genSorts.contains && c.lib.ok)
 
 /-- The sorts with a value: the least set of sorts closed under generators whose argument sorts it
 holds (constructors and injections), from K, KItem, Int, the library's value sorts, the token

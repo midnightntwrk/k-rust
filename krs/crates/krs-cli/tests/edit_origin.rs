@@ -1447,3 +1447,159 @@ fn a_projected_read_added_where_the_specification_emits_no_framework_module_is_r
         );
     }
 }
+
+/// A machine whose rules lie outside every instance, with map patterns joined with their rest.
+const FOOTPRINT: &str = r#"use k::KItem;
+use k::builtin::{Int, KSequence, List, Map, list};
+
+k::sorts! {
+    Op: KItem;
+}
+
+#[k::constructors(sort = Op, result = KResult)]
+pub enum Ops {
+    #[k::syntax("grab({slot})")]
+    Grab { slot: Int },
+    #[k::syntax("mark({slot})")]
+    Mark { slot: Int },
+    #[k::syntax("logged({slot})")]
+    Logged { slot: Int },
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+    #[k::cell]
+    pub slots: Map<Int, Int>,
+    #[k::cell]
+    pub log: List<Op>,
+    #[k::cell]
+    pub last: Int,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(pgm: Op) -> Self {
+        Self {
+            k: k::k![pgm],
+            slots: k::map![0 -> 0, 1 -> 0],
+            log: list::empty(),
+            last: 0,
+        }
+    }
+}
+
+k::rules! {
+    for Machine;
+    use Ops::*;
+
+    grab: { k: [Grab(s), ..], log: l, slots: k::map![s -> 0, rest @ ..] }
+        => { k: [..], log: [..l, Logged(s)], slots: k::map![s -> 1, ..rest] };
+    #[k::rule(owise)]
+    reject_grab: { k: [Grab(s), ..] } => { k: [..] };
+    mark: { k: [Mark(s), ..], slots: k::map![s -> v, ..], last: _ } => { k: [..], last: v };
+}
+"#;
+
+/// A rule whose cells lie in no instance names each at the top, in clause order, so the cells it
+/// mentions are read by name: a mutation that adds a clause of a cell the rule does not mention,
+/// before or after its own, or drops one of its clauses, is lifted as the source with that field
+/// added or removed, and the comparison with KRS's rendering decides. A dropped clause that bound
+/// a name another clause still reads leaves that name unbound, refused as in Rust; a cell named
+/// twice changes the cells the rule mentions. The cells are a bag, matched by name: the rule's
+/// own clauses exchanged change nothing, refused as a mutation equal to the specification, and
+/// an exchange beside an edit is the edit alone, its clauses in the rule's order. A map's items
+/// and rest are a bag too: a rest written before the items is the same pattern, judged as the
+/// edit beside it; a rest beside a frame that also stands for the map's other entries is
+/// refused.
+#[test]
+fn a_rule_outside_every_instance_may_gain_or_drop_a_cell() {
+    let baseline = baseline("lift-footprint", "LIFT-FOOTPRINT", FOOTPRINT);
+    let k = "<k> grab ( S:Int ) => .K ... </k>";
+    let log = "<log> L:List => L:List ListItem(logged ( S:Int )) </log>";
+    let after = format!("{k} {log}");
+    let before = format!("{log} {k}");
+    let read = format!("{k} <slots> S:Int |-> _:Int ... </slots>");
+    for added in [&after, &before, &read] {
+        accepted(&baseline.check("rule [reject-grab]", &[(k, added)]));
+    }
+    accepted(&baseline.check("rule [grab]", &[(log, "")]));
+    let unbound = baseline.check(
+        "rule [mark]",
+        &[("<slots> S:Int |-> V:Int ... </slots>", "")],
+    );
+    assert!(
+        matches!(
+            outcome(&unbound),
+            Err(Refusal::Lift(LiftRefusal::Unbound(name))) if name == "V"
+        ),
+        "{unbound:#?}"
+    );
+    let twice = format!("{k} <log> L:List </log> <log> M:List </log>");
+    let twice = baseline.check("rule [reject-grab]", &[(k, &twice)]);
+    assert!(
+        matches!(
+            outcome(&twice),
+            Err(Refusal::NotJudged(NotJudged::Skeleton(what))) if what == "the cells the rule mentions"
+        ),
+        "{twice:#?}"
+    );
+    // A map rest beside a cell frame that also stands for the cell's other entries: two
+    // remainders, which no source writes.
+    let remainders = baseline.check(
+        "rule [mark]",
+        &[(
+            "S:Int |-> V:Int ... </slots>",
+            "S:Int |-> V:Int Other:Map ... </slots>",
+        )],
+    );
+    assert!(
+        matches!(
+            outcome(&remainders),
+            Err(Refusal::NotJudged(NotJudged::Skeleton(what)))
+                if what == "a map cell's frame beside the rest its pattern is joined with"
+        ),
+        "{remainders:#?}"
+    );
+    // The rule's own clauses exchanged change nothing.
+    let slots = "<slots> S:Int |-> 0 Rest:Map => Rest:Map [ S:Int <- 1 ] </slots>";
+    let exchanged = baseline.check("rule [grab]", &[(log, slots), (slots, log)]);
+    assert!(
+        matches!(outcome(&exchanged), Ok(accepted) if accepted.unchanged),
+        "{exchanged:#?}"
+    );
+    assert!(exchanged.unchanged() && !exchanged.accepted());
+    // An exchange beside an edit is the edit alone: the lifted clauses keep the rule's order.
+    let edited = "<slots> S:Int |-> _:Int Rest:Map => Rest:Map [ S:Int <- 1 ] </slots>";
+    let cells = |edits: &[(&str, &str)]| {
+        let check = baseline.check("rule [grab]", edits);
+        let lifted = accepted(&check).pre_derivation.clone().unwrap();
+        let krs_ir_levels::RuleBodyRef::Configuration { body, .. } = lifted.relational_body()
+        else {
+            panic!("{lifted:#?}");
+        };
+        body.clauses()
+            .iter()
+            .map(|clause| clause.cell().clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        cells(&[(log, edited), (slots, log)]),
+        cells(&[(slots, edited)])
+    );
+    // A rest written before the items is the same pattern: alone it changes nothing, and beside
+    // an edit it is judged as the edit.
+    let first = baseline.check(
+        "rule [grab]",
+        &[("S:Int |-> 0 Rest:Map", "Rest:Map S:Int |-> 0")],
+    );
+    assert!(
+        matches!(outcome(&first), Ok(accepted) if accepted.unchanged),
+        "{first:#?}"
+    );
+    accepted(&baseline.check(
+        "rule [grab]",
+        &[("S:Int |-> 0 Rest:Map", "Rest:Map S:Int |-> _:Int")],
+    ));
+}

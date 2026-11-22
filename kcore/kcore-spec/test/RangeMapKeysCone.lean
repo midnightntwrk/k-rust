@@ -25,11 +25,13 @@
   ## `hooksApart` at the fifteenth row
 
   `hooksApart` asks that no constructor and no function of the semantics is numbered as a row of
-  `hookSigs`, now `rmKeys` among them. `idsOK` already leaves none numbered `rmKeys`
-  (`ids_not_rmKeys`: an own constructor is numbered `nRegSyms` or above or in `genSyms`, a
-  function from `symBase`, and `rmKeys` is a registry number outside `genSyms`). So a semantics
-  `idsOK` accepts meets `hooksApart` exactly where it meets `hooksApart` without the row
-  (`hooksApart_row`): the row refuses nothing `coreOK` accepted.
+  `hookSigs`, now `rmKeys` among them. A semantics whose constructors are numbered `nRegSyms` or
+  above or in `genSyms`, and whose functions from `nRegSyms`, has none numbered `rmKeys`
+  (`ids_not_rmKeys`: `rmKeys` is a registry number outside `genSyms`), so it meets `hooksApart`
+  exactly where it meets `hooksApart` without the row (`hooksApart_row`). The two conditions were
+  clauses of `idsOK` when the row was added, so the row refused nothing `coreOK` then accepted;
+  since CORE1 `idsOK` asks neither (no proof read them), and `coreOK` gives `hooksApart` through
+  `faithCoreOK` (`Semantics.hooksApart_of_faithCoreOK`).
 
   ## A parameter row numbered `rmKeys`
 
@@ -158,12 +160,13 @@ theorem accepted : c1.coreOK = true ∧ c1.srReady = true ∧ c1.sortOf (rangeT 
 
 theorem rmKeys_reg : rmKeys < nRegSyms ∧ genSyms.contains rmKeys = false := by decide +kernel
 
-/-- `idsOK` leaves no own constructor and no function numbered `rmKeys`. -/
-theorem ids_not_rmKeys {c : Semantics} (hids : c.idsOK = true) :
+/-- No constructor numbered `nRegSyms` or above or in `genSyms`, and no function numbered from
+`nRegSyms`, is numbered `rmKeys`. -/
+theorem ids_not_rmKeys {c : Semantics}
+    (hct : (c.ctors.all fun k => decide (nRegSyms ≤ k.name) || genSyms.contains k.name) = true)
+    (hfns : (c.fns.all fun f => decide (nRegSyms ≤ f.label)) = true) :
     (∀ k ∈ c.ctors, k.name ≠ rmKeys) ∧ (∀ f ∈ c.fns, f.label ≠ rmKeys) := by
-  unfold Semantics.idsOK at hids
-  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hids
-  obtain ⟨⟨-, -, hfns⟩, ⟨-, hct⟩, -⟩ := hids
+  simp only [List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hct hfns
   refine ⟨fun k hk he => ?_, fun f hf he => ?_⟩
   · rcases hct k hk with h | h
     · rw [he] at h; exact absurd h (by decide)
@@ -195,9 +198,12 @@ theorem rmkAllCongr {α : Type} {l : List α} {p q : α → Bool} (h : ∀ a ∈
   | cons a l ih =>
     simp only [List.all_cons, h a List.mem_cons_self, ih (fun b hb => h b (List.mem_cons_of_mem _ hb))]
 
-/-- **Under `idsOK` the row of `keys` refuses nothing**: `hooksApart` is `hooksApart` without it. -/
-theorem hooksApart_row {c : Semantics} (hids : c.idsOK = true) : c.hooksApart = hooksApartLess c := by
-  obtain ⟨hc, hf⟩ := ids_not_rmKeys hids
+/-- **Under the two numbering conditions the row of `keys` refuses nothing**: `hooksApart` is
+`hooksApart` without it. -/
+theorem hooksApart_row {c : Semantics}
+    (hct : (c.ctors.all fun k => decide (nRegSyms ≤ k.name) || genSyms.contains k.name) = true)
+    (hfns : (c.fns.all fun f => decide (nRegSyms ≤ f.label)) = true) : c.hooksApart = hooksApartLess c := by
+  obtain ⟨hc, hf⟩ := ids_not_rmKeys hct hfns
   unfold Semantics.hooksApart hooksApartLess
   rw [rmkAllCongr (q := fun k => !(hookSigs.filter (·.name != rmKeys)).any (·.name == k.name))
       (fun k hk => by rw [any_less (hc k hk)]),

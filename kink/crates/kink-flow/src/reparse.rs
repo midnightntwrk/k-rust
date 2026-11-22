@@ -18,8 +18,10 @@
 //!   [`crate::projected::baseline_acceptance`]: a baseline that takes an undefined step beside
 //!   ends it accepts at is not known to accept), agrees where the baseline rejects it (both
 //!   reject, at different stages, which D2 does not observe), and is `unknown` where the
-//!   baseline's acceptance is not decided: in a flow without declared ends an end is accepted
-//!   only where a path reached it at the `[stop]`.
+//!   baseline's acceptance is not decided: an end off the `[stop]` is accepted only at a declared
+//!   `finished` end and rejected only at a declared `refused` one, or, where the definition
+//!   declares a `finished` end, at an end of no declared class; without a `finished` end such an
+//!   end decides nothing (an `accepts` projection names the reason `no-finished-end`).
 //! - One the mutant parses to another configuration (`different`) is run: in the campaign call
 //!   its test's mutant side starts from the mutant's configuration (kink-campaign
 //!   `run_campaign_multi_started`) while its baseline side runs the baseline's, and a kill by it
@@ -33,7 +35,8 @@
 //!   mutant alone from its own term, with no specification run beside it (kink-campaign
 //!   `run_mutant_alone`), read by the acceptance rule of the baseline's side
 //!   ([`crate::projected::mutant_acceptance`]): accepted kills, rejected agrees, anything else is
-//!   `unknown` ([`alone`]).
+//!   `unknown` ([`alone`]; an `accepts` projection names the reason `no-finished-end` where the
+//!   definition's missing `finished` end is why, [`Case::no_finished_end`]).
 //! - Any other refusal of the mutant's assembly (no parser for a variable's module, a missing
 //!   variable) is a fault of the mutant's grammar, not of the text: `unknown`.
 //!
@@ -56,7 +59,7 @@
 //! while some case is undecided and none kills.
 
 use crate::admit::Reassembly;
-use crate::compare::Acceptance;
+use crate::compare::{Acceptance, NotCompared};
 use crate::projected::baseline_acceptance;
 use k_rust::kore::ast::Pattern;
 use serde_json::{Map, Value, json};
@@ -140,6 +143,11 @@ pub(crate) struct Case {
     /// (`different`) and is concrete: the start of the case's mutant side in the campaign call
     /// over O, or, for a stated case, of the mutant's run alone.
     pub start: Option<Pattern>,
+    /// The case's verdict is `unknown` only because a side's acceptance is undecided for want
+    /// of a declared `finished` end ([`NotCompared::NoFinishedEnd`]): an `accepts` projection
+    /// judging the case names that reason (`no-finished-end`), while the row keeps the case's
+    /// own reason.
+    pub no_finished_end: bool,
 }
 
 impl Case {
@@ -164,11 +172,13 @@ impl Case {
 }
 
 /// The case of a program of O: `initial` its baseline initial configuration, `row` its program
-/// row (its acceptance), `reassembly` what the mutant's grammar assembles from its inputs.
+/// row (its acceptance, `finished` whether the definition declares a `finished` end),
+/// `reassembly` what the mutant's grammar assembles from its inputs.
 pub(crate) fn listed(
     program: &str,
     initial: &Pattern,
     row: &Value,
+    finished: bool,
     reassembly: Reassembly,
 ) -> Case {
     let case = |reparse, verdict, detail: String| Case {
@@ -178,6 +188,7 @@ pub(crate) fn listed(
         verdict,
         detail,
         start: None,
+        no_finished_end: false,
     };
     match reassembly {
         Reassembly::Assembled(mutant) if mutant == *initial => case(
@@ -203,7 +214,7 @@ pub(crate) fn listed(
              concrete, which kink does not run"
                 .to_owned(),
         ),
-        Reassembly::ParseRejected(detail) => match baseline_acceptance(row) {
+        Reassembly::ParseRejected(detail) => match baseline_acceptance(row, finished) {
             Acceptance::Accepted => case(
                 "rejected",
                 Verdict::Killed(Direction::MutantRejects),
@@ -220,15 +231,18 @@ pub(crate) fn listed(
                      parse (acceptance ignores the stage): {detail}"
                 ),
             ),
-            Acceptance::NotCompared(not) => case(
-                "rejected",
-                Verdict::Unknown(ACCEPTANCE_NOT_DECIDED),
-                format!(
-                    "the mutant's grammar rejects the case at parse ({detail}), and whether the \
-                     baseline accepts it is not decided: {}",
-                    not.detail()
-                ),
-            ),
+            Acceptance::NotCompared(not) => Case {
+                no_finished_end: matches!(not, NotCompared::NoFinishedEnd(_)),
+                ..case(
+                    "rejected",
+                    Verdict::Unknown(ACCEPTANCE_NOT_DECIDED),
+                    format!(
+                        "the mutant's grammar rejects the case at parse ({detail}), and whether \
+                         the baseline accepts it is not decided: {}",
+                        not.detail()
+                    ),
+                )
+            },
         },
         Reassembly::Refused(detail) => case(
             "refused",
@@ -247,6 +261,7 @@ pub(crate) fn stated(program: &str, reassembly: Reassembly) -> Case {
         verdict,
         detail,
         start: None,
+        no_finished_end: false,
     };
     match reassembly {
         Reassembly::ParseRejected(detail) => case(
@@ -289,8 +304,15 @@ pub(crate) fn pending(case: &Case) -> bool {
 /// the run's acceptance ([`crate::projected::mutant_acceptance`]; `Err` where its run gives no
 /// side). The baseline rejects the case, so accepted kills (`mutant-accepts`), rejected agrees
 /// (both reject, at different stages, which D2 does not observe) and anything else is
-/// `unknown`.
+/// `unknown`. A rejection is one only where the acceptance rule decides it: an end of a
+/// declared `refused` class, or, where the definition declares a `finished` end, any end of no
+/// declared class; without a `finished` end such an end decides nothing (the case notes it,
+/// [`Case::no_finished_end`]).
 pub(crate) fn alone(case: &mut Case, acceptance: Result<Acceptance, String>) {
+    case.no_finished_end = matches!(
+        acceptance,
+        Ok(Acceptance::NotCompared(NotCompared::NoFinishedEnd(_)))
+    );
     let (verdict, detail) = match acceptance {
         Ok(Acceptance::Accepted) => (
             Verdict::Killed(Direction::MutantAccepts),
@@ -590,6 +612,7 @@ mod tests {
                 "p",
                 &one,
                 &undefined,
+                true,
                 Reassembly::ParseRejected("no".into()),
             );
             assert_eq!(
@@ -608,6 +631,7 @@ mod tests {
             "p",
             &one,
             &rejecting,
+            true,
             Reassembly::ParseRejected("no".into()),
         );
         assert_eq!(case.verdict, Verdict::Agree);
@@ -617,6 +641,7 @@ mod tests {
             "p",
             &one,
             &accepting,
+            true,
             Reassembly::ParseRejected("no".into()),
         );
         assert_eq!(case.verdict, Verdict::Killed(Direction::MutantRejects));
@@ -625,10 +650,22 @@ mod tests {
     #[test]
     fn a_listed_case_takes_its_direction_from_both_sides() {
         let one = int("1");
-        let same = listed("p", &one, &row("own"), Reassembly::Assembled(int("1")));
+        let same = listed(
+            "p",
+            &one,
+            &row("own"),
+            true,
+            Reassembly::Assembled(int("1")),
+        );
         assert_eq!((same.reparse, &same.verdict), ("same", &Verdict::Run));
         assert_eq!(same.start, None);
-        let different = listed("p", &one, &row("own"), Reassembly::Assembled(int("2")));
+        let different = listed(
+            "p",
+            &one,
+            &row("own"),
+            true,
+            Reassembly::Assembled(int("2")),
+        );
         assert_eq!(
             (different.reparse, &different.verdict, &different.start),
             ("different", &Verdict::Run, &Some(int("2")))
@@ -641,7 +678,7 @@ mod tests {
                 arguments: Vec::new(),
             },
         });
-        let symbolic = listed("p", &one, &row("own"), Reassembly::Assembled(open));
+        let symbolic = listed("p", &one, &row("own"), true, Reassembly::Assembled(open));
         assert_eq!(
             (&symbolic.verdict, &symbolic.start),
             (&Verdict::Unknown(MUTANT_REFUSES), &None)
@@ -650,28 +687,50 @@ mod tests {
             "p",
             &one,
             &row("stop"),
+            true,
             Reassembly::ParseRejected("no".into()),
         );
         assert_eq!(rejects.verdict, Verdict::Killed(Direction::MutantRejects));
         assert_eq!(rejects.value()["direction"], "mutant-rejects");
-        // No declared class and no stop: the baseline's acceptance is not decided.
+        // No declared class and no stop: the baseline's acceptance is not decided, for want of a
+        // `finished` end where the definition declares none.
         let undecided = listed(
             "p",
             &one,
             &row("own"),
+            true,
             Reassembly::ParseRejected("no".into()),
         );
         assert_eq!(undecided.verdict, Verdict::Unknown(ACCEPTANCE_NOT_DECIDED));
+        let no_finished = listed(
+            "p",
+            &one,
+            &row("own"),
+            false,
+            Reassembly::ParseRejected("no".into()),
+        );
+        assert_eq!(
+            no_finished.verdict,
+            Verdict::Unknown(ACCEPTANCE_NOT_DECIDED)
+        );
+        assert!(no_finished.no_finished_end && !undecided.no_finished_end);
         let rejected_row =
             json!({"class": "comparable", "ends": [{"halt": "own", "declared": "refused"}]});
         let both = listed(
             "p",
             &one,
             &rejected_row,
+            true,
             Reassembly::ParseRejected("no".into()),
         );
         assert_eq!(both.verdict, Verdict::Agree);
-        let refused = listed("p", &one, &row("stop"), Reassembly::Refused("x".into()));
+        let refused = listed(
+            "p",
+            &one,
+            &row("stop"),
+            true,
+            Reassembly::Refused("x".into()),
+        );
         assert_eq!(refused.verdict, Verdict::Unknown(MUTANT_REFUSES));
     }
 
@@ -720,6 +779,17 @@ mod tests {
             Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED)
         );
         assert!(undecided.detail.contains("several-ends"), "{undecided:?}");
+        // RTB-1: a run alone whose end the definition's missing `finished` end leaves undecided
+        // is no agreement, whatever its end is read as; the case names the reason.
+        let no_finished = judged(Ok(Acceptance::NotCompared(
+            crate::compare::NotCompared::NoFinishedEnd("open".into()),
+        )));
+        assert_eq!(
+            no_finished.verdict,
+            Verdict::Unknown(MUTANT_ACCEPTANCE_NOT_DECIDED)
+        );
+        assert!(no_finished.no_finished_end);
+        assert!(!undecided.no_finished_end);
         let no_side = judged(Err("cut".into()));
         assert_eq!(
             no_side.verdict,
@@ -739,7 +809,13 @@ mod tests {
     /// unknown; the runs' entries and calls are appended whatever the row.
     #[test]
     fn a_stated_kill_is_read_only_where_o_kills_nothing() {
-        let listed_case = listed("p", &int("1"), &row("own"), Reassembly::Assembled(int("1")));
+        let listed_case = listed(
+            "p",
+            &int("1"),
+            &row("own"),
+            true,
+            Reassembly::Assembled(int("1")),
+        );
         let run = |acceptance| {
             let mut case = stated("s", Reassembly::Assembled(int("2")));
             alone(&mut case, acceptance);
@@ -821,7 +897,13 @@ mod tests {
     /// its kill, where a case left at `run` is legitimate.
     #[test]
     fn a_stated_case_no_run_alone_judged_leaves_no_survivor() {
-        let listed_case = listed("p", &int("1"), &row("own"), Reassembly::Assembled(int("1")));
+        let listed_case = listed(
+            "p",
+            &int("1"),
+            &row("own"),
+            true,
+            Reassembly::Assembled(int("1")),
+        );
         let pending_case = stated("s", Reassembly::Assembled(int("2")));
         assert!(pending(&pending_case));
         let row_of = |status: &str| {
@@ -873,6 +955,7 @@ mod tests {
             verdict,
             detail: String::new(),
             start: None,
+            no_finished_end: false,
         };
         let cases = [
             case("a", Verdict::Unknown(ACCEPTANCE_NOT_DECIDED)),
@@ -902,11 +985,18 @@ mod tests {
             "p",
             &one,
             &row("own"),
+            true,
             Reassembly::Assembled(int("1")),
         )];
         let apart = [
             alike[0].clone(),
-            listed("q", &one, &row("own"), Reassembly::Assembled(int("2"))),
+            listed(
+                "q",
+                &one,
+                &row("own"),
+                true,
+                Reassembly::Assembled(int("2")),
+            ),
         ];
         let mut equivalent = Map::new();
         equivalent.insert("status".into(), json!("equivalent"));
@@ -975,6 +1065,7 @@ mod tests {
                 "r",
                 &one,
                 &rejected_row,
+                true,
                 Reassembly::ParseRejected("no".into()),
             ),
         ];

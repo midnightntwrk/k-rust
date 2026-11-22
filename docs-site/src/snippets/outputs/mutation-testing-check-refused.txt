@@ -83,7 +83,7 @@ $ krs kink --package story-plus --definition main check --corpus guide --mutatio
     "outcome": "refused",
     "refusals": [
       {
-        "detail": "every edited sentence is the specification's up to a renaming of variables and brackets, so the mutant is the specification",
+        "detail": "every edited sentence is the specification's up to a renaming of variables, brackets, and the order of cells and of map and set items, so the mutant is the specification",
         "edit": 0,
         "next": "change what the rule says: the edited rule is the specification's rule up to names and brackets",
         "reason": "no-change",

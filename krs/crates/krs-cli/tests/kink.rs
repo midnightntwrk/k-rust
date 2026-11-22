@@ -8733,7 +8733,9 @@ fn krs_kink_admit_reports_candidates_and_writes_nothing() {
     let two = &document["candidates"][0];
     assert_eq!(two["id"], "cand/found.toml#two", "{document:#}");
     assert_eq!(two["outcome"], "unknown", "{document:#}");
-    assert_eq!(two["reason"], "undecided", "{document:#}");
+    // Its end is off any stop, of no declared class, and the definition declares no `finished`
+    // end: not told from an end the run completed at (RTB-1).
+    assert_eq!(two["reason"], "no-finished-end", "{document:#}");
     assert_eq!(
         two["provenance"],
         serde_json::json!({"found_by": "cargo-fuzz run_target", "reason": null}),

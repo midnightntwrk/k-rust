@@ -18,13 +18,15 @@
 //!    parts no edit changes, the sentence's identity, label, nondet group and attributes kept;
 //! 4. derives and renders that sentence with KRS's own passes ([`Rederivation::rederive`]);
 //! 5. compares the rendering with the mutant's sentence, both parsed, up to a bijective renaming
-//!    of variables, with attributes other than the label compared as text.
+//!    of variables and the order of the operands of K's commutative juxtapositions (a rule's
+//!    cells, a map's items and rest, a set's elements), with attributes other than the label
+//!    compared as text.
 //!
 //! Equal: the mutant's sentence is what KRS emits for the lifted sentence, which a source that
 //! spells each lifted part in Rust lowers to, so the sentence is accepted. Different: the mutant
 //! keeps a derived node that does not follow the edit, or misses one, and the check refuses it,
 //! showing the text KRS derives. A mutation whose every changed sentence is the baseline's up to
-//! renaming changes nothing and is refused.
+//! renaming and that order changes nothing and is refused.
 //!
 //! A mutation that also changes grammar declarations ([`MutationVerdict::GrammarAndRules`]) is a
 //! grammar mutant whose edited rules kink reads under the mutant's grammar, and KRS renders a
@@ -49,6 +51,10 @@
 //! position and scope rules, each a refusal: a function or builtin operation, a sort test or
 //! projection, a collection operation other than an item, the empty collection or a
 //! concatenation, `:=K` or `#let` in a pattern; `_`, `#Or`, `#as` or a rewrite outside one; a
+//! map's items joined with any other term outside a pattern, and in one with two or more other
+//! terms or with one other than a variable of sort Map or `_` (a pattern's map may be joined
+//! with one rest, `k::map![k -> v, rest @ ..]`, wherever the rest stands in the juxtaposition),
+//! or with a rest beside a cell frame that also stands for the cell's other entries; a
 //! name a condition or result reads that the sentence does not bind; a name written at another
 //! sort than the sentence binds it at; a name KRS made where KRS does not write it; an alias
 //! inside its own subpattern; a write of a Map instance's key other than as the sentence matched
@@ -62,11 +68,20 @@
 //! ([`DefinitionIndex::clause_layout`]): a rule about one instance of a `?` or `*` cell names that
 //! instance's cells inside the instance's cell, beside the key cells KRS adds so that the rule
 //! passes its instance's keys to a function evaluated in it. That placement is the rule's
-//! footprint, the cells and instances it reads or writes; an edit that changes it (a cell added,
-//! dropped or moved to another instance or out of one) is refused. An entry of a collection that
-//! steps one instance ([`stepped_instance_layout`]) is read the same way: the children of that
-//! instance's cell are the cells of a rule about it, and the rest of the collection is no part
-//! of the step; an entry about the collection whole and an optional cell are not judged. A
+//! footprint, the cells and instances it reads or writes; for a rule about an instance, an edit
+//! that changes it (a cell added, dropped or moved to another instance or out of one) is refused.
+//! A rule whose cells lie in no instance, each of its clauses the content of a leaf cell outside
+//! every `?` and `*` cell, names its cells at the top in clause order, so its cells are read by
+//! name ([`MutantChecker::lift_top_level`]): a clause of a cell it does not mention is one the
+//! mutant adds, lifted with no guide, its frame the one `...` stands for at the cell's sort, and
+//! a clause the mutant has no item for is dropped, its cell then among those the rule leaves
+//! out; the cells are a bag, so the lifted clauses keep the rule's order with those the mutant
+//! adds after them, and the comparison reads the cells in any order. A cell named twice, one the configuration does not declare, and an
+//! added cell that holds cells, lies in an instance or is a stream's are refused. An entry of a
+//! collection that steps one instance ([`stepped_instance_layout`]) is read as a rule about that
+//! instance is: the children of that instance's cell are the cells of a rule about it, and the
+//! rest of the collection is no part of the step; an entry about the collection whole and an
+//! optional cell are not judged. A
 //! function evaluated in one instance receives the keys KRS passes after its own arguments,
 //! which are not lifted: KRS derives them, and the key cells, for the lifted sentence again, and
 //! the comparison with the mutant's sentence checks them. A key cell KRS adds is read as the key
@@ -96,9 +111,9 @@ use krs_ir::{
     SetOperation, SourceMapKey, StableItemId,
 };
 use krs_ir_levels::{
-    DefinitionTerm, IrCondition, IrRewrite, IrTermKind, ListOperands, MapEntry, MapOperands,
-    RuleBodyRef, RuleSentence, SemanticCondition, SemanticModule, SemanticRule,
-    SemanticRuleCondition, SemanticSortRef, SemanticTerm, SemanticVariable, SetOperands, SymbolId,
+    DefinitionTerm, IrCondition, IrRewrite, IrTermKind, ListOperands, MapOperands, RuleBodyRef,
+    RuleSentence, SemanticCondition, SemanticModule, SemanticRule, SemanticRuleCondition,
+    SemanticSortRef, SemanticTerm, SemanticVariable, SetOperands, SymbolId,
     k_surface::{DefinitionIndex, instance_key_holder, stepped_instance_layout, written_items},
 };
 
@@ -1544,6 +1559,183 @@ impl<'a> MutantChecker<'a> {
         )))
     }
 
+    /// Whether a configuration rule's cells lie in no instance: every clause, as the author wrote
+    /// it and as KRS emits it, is the content of a fixed leaf cell outside every `?` and `*` cell,
+    /// each emitted clause the author's own. Such a rule's clauses are written at the top, in
+    /// clause order ([`DefinitionIndex::clause_layout`]), so its footprint is the cells it names
+    /// there and nothing else ([`Self::lift_top_level`]).
+    fn lies_in_no_instance(
+        &self,
+        clauses: &[ConfigurationClause<SemanticId, SemanticTerm>],
+        emitted: &[ConfigurationClause<SymbolId, DefinitionTerm>],
+        owners: &[Option<usize>],
+    ) -> Result<bool, Refusal> {
+        fn content<C, T>(clause: &ConfigurationClause<C, T>) -> bool {
+            matches!(clause, ConfigurationClause::Fixed(fixed) if fixed.kind() == CellClauseKind::Content)
+        }
+        if !clauses.iter().all(content)
+            || !emitted.iter().all(content)
+            || owners.iter().any(Option::is_none)
+        {
+            return Ok(false);
+        }
+        let layout = self
+            .definition
+            .clause_layout(emitted.iter().map(ConfigurationClause::cell))
+            .map_err(|error| Refusal::NotJudged(NotJudged::Sentence(error.to_string())))?;
+        Ok(layout.chain.is_empty())
+    }
+
+    /// The lift of a configuration rule whose cells lie in no instance
+    /// ([`Self::lies_in_no_instance`]), written as the mutant's `body`: each cell item is the
+    /// clause of the cell it names, wherever it stands. A clause of the rule is lifted where an
+    /// edit touches it ([`Self::lift_cell`]); a cell the rule does not mention is a clause the
+    /// mutant adds, lifted on its own ([`Lift::added_clause`]); a clause the body has no item for
+    /// is dropped, its cell then among those the rule leaves out. The cells are a bag: the clauses
+    /// keep the rule's order, those the mutant adds after them, whatever order the mutant writes
+    /// them in. A cell named twice, one the
+    /// configuration does not declare, and one an added clause cannot be about (a cell holding
+    /// cells, one inside an instance, a stream cell) are refused. `None` where nothing changes.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The rule, its emitted clauses, and the edit's reach."
+    )]
+    fn lift_top_level(
+        &self,
+        lift: &mut Lift<'_>,
+        body: &FixedConfigurationRewrite<SemanticId, SemanticTerm>,
+        emitted: &[ConfigurationClause<SymbolId, DefinitionTerm>],
+        owners: &[Option<usize>],
+        parsed: &Term,
+        touches: &dyn Fn(Option<Range<usize>>) -> bool,
+        holds_family: &dyn Fn(&Range<usize>) -> bool,
+    ) -> Result<Option<FixedConfigurationRewrite<SemanticId, SemanticTerm>>, Refusal> {
+        let footprint =
+            || Refusal::NotJudged(NotJudged::Skeleton("the cells the rule mentions".into()));
+        let cells = configuration_cells(self.rederivation.retained().theory().modules());
+        let mut named = BTreeSet::new();
+        let mut kept = vec![false; body.clauses().len()];
+        let mut clauses = Vec::new();
+        let mut changed = false;
+        for item in cell_items(parsed) {
+            let Term::Apply { label, .. } = item.unannotated() else {
+                return Err(footprint());
+            };
+            let cell = label
+                .name
+                .strip_prefix('<')
+                .and_then(|name| name.strip_suffix('>'))
+                .and_then(|name| self.rederivation.index().cell(name))
+                .ok_or_else(footprint)?;
+            if !named.insert(cell) {
+                return Err(footprint());
+            }
+            let Some(index) = body
+                .clauses()
+                .iter()
+                .position(|clause| clause.cell() == cell)
+            else {
+                // A cell the rule does not mention: a clause the mutant adds.
+                clauses.push(ConfigurationClause::Fixed(
+                    self.lift_added(lift, &cells, cell, item)?,
+                ));
+                changed = true;
+                continue;
+            };
+            kept[index] = true;
+            let clause = &body.clauses()[index];
+            let (ConfigurationClause::Fixed(fixed), Some(ConfigurationClause::Fixed(written))) = (
+                clause,
+                owners
+                    .iter()
+                    .position(|owner| *owner == Some(index))
+                    .map(|position| &emitted[position]),
+            ) else {
+                return Err(footprint());
+            };
+            let range = self.range_of(clause.origin_key()).or_else(|| {
+                self.by_key
+                    .get(written.origin().key())
+                    .map(|&index| self.nodes[index].range.clone())
+            });
+            if !touches(range.clone()) {
+                clauses.push(clause.clone());
+                continue;
+            }
+            if range.as_ref().is_some_and(holds_family) {
+                return Err(Refusal::NotJudged(NotJudged::Family));
+            }
+            clauses.push(ConfigurationClause::Fixed(self.lift_cell(
+                lift,
+                fixed,
+                written,
+                item,
+                KeyWriter::Group,
+            )?));
+            changed = true;
+        }
+        if !changed && kept.iter().all(|kept| *kept) {
+            return Ok(None);
+        }
+        // Cells are a bag: the clauses stand in the rule's own order, the ones the mutant adds
+        // after them, whatever order the mutant writes them in, and the comparison reads the
+        // cells of the rendering and the mutant's in any order.
+        let mut placed = clauses
+            .into_iter()
+            .map(|clause| {
+                let own = body
+                    .clauses()
+                    .iter()
+                    .position(|baseline| baseline.cell() == clause.cell());
+                (own.unwrap_or(usize::MAX), clause)
+            })
+            .collect::<Vec<_>>();
+        placed.sort_by_key(|(own, _)| *own);
+        let clauses = placed
+            .into_iter()
+            .map(|(_, clause)| clause)
+            .collect::<Vec<_>>();
+        let omitted = left_out(body, &kept, &clauses, &cells);
+        FixedConfigurationRewrite::new(
+            body.origin().clone(),
+            body.configuration().clone(),
+            clauses,
+            omitted,
+        )
+        .map(Some)
+        .map_err(|error| Refusal::NotJudged(NotJudged::Sentence(error.to_string())))
+    }
+
+    /// The lift of `item`, the mutant's clause of `cell`, a cell the rule does not mention: a
+    /// clause the mutant adds ([`Lift::added_clause`]), of a leaf cell `cells` declares outside
+    /// every instance that is no stream's and no key's.
+    fn lift_added(
+        &self,
+        lift: &mut Lift<'_>,
+        cells: &[DeclaredCell<'_>],
+        cell: &SemanticId,
+        item: &Term,
+    ) -> Result<FixedCellClause<SemanticId, SemanticTerm>, Refusal> {
+        let footprint =
+            || Refusal::NotJudged(NotJudged::Skeleton("the cells the rule mentions".into()));
+        let declared = cells
+            .iter()
+            .find(|declared| declared.cell.id() == cell)
+            .ok_or_else(footprint)?;
+        let FixedCellContent::Term { sort, .. } = declared.cell.content() else {
+            return Err(footprint());
+        };
+        let stream = declared
+            .cell
+            .attributes()
+            .iter()
+            .any(|attribute| matches!(attribute, CellAttribute::Stream { .. }));
+        if declared.in_instance || stream || self.keys.contains_key(cell) {
+            return Err(footprint());
+        }
+        lift.added_clause(cell, sort, item)
+    }
+
     /// The range of the Definition IR node lowered from the semantic node `key`, the outermost
     /// when several are.
     fn range_of(&self, key: &SourceMapKey) -> Option<Range<usize>> {
@@ -1627,126 +1819,144 @@ impl<'a> MutantChecker<'a> {
                 };
                 let emitted = emitted_body.clauses();
                 let owners = self.clause_owners(body.clauses(), emitted)?;
-                let items = clause_items(&parsed.body, emitted, &self.definition)?;
-                let mut lifted_clauses = vec![None; body.clauses().len()];
-                let mut changed = false;
-                let mut added = Vec::new();
-                for ((emitted, items), owner) in emitted.iter().zip(items).zip(owners) {
-                    // A key cell KRS adds is derived again for the lifted sentence, unless the
-                    // mutant matches another key there.
-                    let Some(index) = owner else {
-                        let ConfigurationClause::Fixed(emitted) = emitted else {
-                            continue;
-                        };
-                        let range = self
-                            .by_key
-                            .get(emitted.origin().key())
-                            .map(|&index| self.nodes[index].range.clone());
-                        if !touches(range) {
-                            continue;
-                        }
-                        let [item] = items.as_slice() else {
-                            return Err(Refusal::NotJudged(NotJudged::Skeleton(
-                                "the cells the rule mentions".into(),
-                            )));
-                        };
-                        if let Some(lifted) =
-                            self.added_key(&mut lift, emitted, item, KeyWriter::Group)?
-                        {
-                            added.push(ConfigurationClause::Fixed(lifted));
-                            changed = true;
-                        }
-                        continue;
-                    };
-                    let clause = &body.clauses()[index];
-                    let range = self.range_of(clause.origin_key());
-                    let emitted_range = self
-                        .by_key
-                        .get(emitted.origin_key())
-                        .map(|&index| self.nodes[index].range.clone());
-                    let range = range.or(emitted_range);
-                    if !touches(range.clone()) {
-                        lifted_clauses[index] = Some(clause.clone());
-                        continue;
+                if self.lies_in_no_instance(body.clauses(), emitted, &owners)? {
+                    if let Some(rewritten) = self.lift_top_level(
+                        &mut lift,
+                        body,
+                        emitted,
+                        &owners,
+                        &parsed.body,
+                        &touches,
+                        &holds_family,
+                    )? {
+                        lifted = lifted.with_configuration_body(rewritten).map_err(|error| {
+                            Refusal::NotJudged(NotJudged::Sentence(error.to_string()))
+                        })?;
                     }
-                    if range.as_ref().is_some_and(holds_family) {
-                        return Err(Refusal::NotJudged(NotJudged::Family));
-                    }
-                    let lifted = match (clause, emitted) {
-                        (
-                            ConfigurationClause::Fixed(fixed),
-                            ConfigurationClause::Fixed(emitted),
-                        ) => {
+                } else {
+                    let items = clause_items(&parsed.body, emitted, &self.definition)?;
+                    let mut lifted_clauses = vec![None; body.clauses().len()];
+                    let mut changed = false;
+                    let mut added = Vec::new();
+                    for ((emitted, items), owner) in emitted.iter().zip(items).zip(owners) {
+                        // A key cell KRS adds is derived again for the lifted sentence, unless the
+                        // mutant matches another key there.
+                        let Some(index) = owner else {
+                            let ConfigurationClause::Fixed(emitted) = emitted else {
+                                continue;
+                            };
+                            let range = self
+                                .by_key
+                                .get(emitted.origin().key())
+                                .map(|&index| self.nodes[index].range.clone());
+                            if !touches(range) {
+                                continue;
+                            }
                             let [item] = items.as_slice() else {
                                 return Err(Refusal::NotJudged(NotJudged::Skeleton(
                                     "the cells the rule mentions".into(),
                                 )));
                             };
-                            ConfigurationClause::Fixed(self.lift_cell(
-                                &mut lift,
-                                fixed,
-                                emitted,
-                                item,
-                                KeyWriter::Group,
-                            )?)
+                            if let Some(lifted) =
+                                self.added_key(&mut lift, emitted, item, KeyWriter::Group)?
+                            {
+                                added.push(ConfigurationClause::Fixed(lifted));
+                                changed = true;
+                            }
+                            continue;
+                        };
+                        let clause = &body.clauses()[index];
+                        let range = self.range_of(clause.origin_key());
+                        let emitted_range = self
+                            .by_key
+                            .get(emitted.origin_key())
+                            .map(|&index| self.nodes[index].range.clone());
+                        let range = range.or(emitted_range);
+                        if !touches(range.clone()) {
+                            lifted_clauses[index] = Some(clause.clone());
+                            continue;
                         }
-                        (ConfigurationClause::Instances(entry), _) => {
-                            let lifted = self.lift_stepped(
-                                &mut lift,
-                                entry,
-                                emitted,
-                                &items,
-                                &touches,
-                                &holds_family,
-                            )?;
-                            ConfigurationClause::Instances(lifted.ok_or_else(|| {
-                                Refusal::NotJudged(NotJudged::Form(
-                                    "a collection entry about the collection whole (one that \
-                                     matches several instances, creates or removes one, or names \
-                                     every one)"
-                                        .into(),
-                                ))
-                            })?)
+                        if range.as_ref().is_some_and(holds_family) {
+                            return Err(Refusal::NotJudged(NotJudged::Family));
                         }
-                        (ConfigurationClause::Optional(_), _) => {
-                            return Err(Refusal::NotJudged(NotJudged::Form(
-                                "an optional cell".into(),
-                            )));
-                        }
-                        (ConfigurationClause::Fixed(_), _) => {
-                            return Err(Refusal::NotJudged(NotJudged::Skeleton(
-                                "the cells the rule mentions".into(),
-                            )));
-                        }
-                    };
-                    lifted_clauses[index] = Some(lifted);
-                    changed = true;
-                }
-                let mut clauses = lifted_clauses
-                    .into_iter()
-                    .collect::<Option<Vec<_>>>()
-                    .expect("every clause has its emitted clause");
-                // A key cell the mutant matches another key in is one the lifted sentence
-                // mentions, as the source that writes that key in its pattern does, so it is
-                // no longer among the cells the rule leaves out.
-                let omitted = body
-                    .omitted_siblings()
-                    .iter()
-                    .filter(|cell| !added.iter().any(|clause| clause.cell() == *cell))
-                    .cloned()
-                    .collect();
-                clauses.extend(added);
-                if changed {
-                    let rewritten = FixedConfigurationRewrite::new(
-                        body.origin().clone(),
-                        body.configuration().clone(),
-                        clauses,
-                        omitted,
-                    )
-                    .map_err(|error| Refusal::NotJudged(NotJudged::Sentence(error.to_string())))?;
-                    lifted = lifted.with_configuration_body(rewritten).map_err(|error| {
-                        Refusal::NotJudged(NotJudged::Sentence(error.to_string()))
-                    })?;
+                        let lifted = match (clause, emitted) {
+                            (
+                                ConfigurationClause::Fixed(fixed),
+                                ConfigurationClause::Fixed(emitted),
+                            ) => {
+                                let [item] = items.as_slice() else {
+                                    return Err(Refusal::NotJudged(NotJudged::Skeleton(
+                                        "the cells the rule mentions".into(),
+                                    )));
+                                };
+                                ConfigurationClause::Fixed(self.lift_cell(
+                                    &mut lift,
+                                    fixed,
+                                    emitted,
+                                    item,
+                                    KeyWriter::Group,
+                                )?)
+                            }
+                            (ConfigurationClause::Instances(entry), _) => {
+                                let lifted = self.lift_stepped(
+                                    &mut lift,
+                                    entry,
+                                    emitted,
+                                    &items,
+                                    &touches,
+                                    &holds_family,
+                                )?;
+                                ConfigurationClause::Instances(lifted.ok_or_else(|| {
+                                    Refusal::NotJudged(NotJudged::Form(
+                                        "a collection entry about the collection whole (one that \
+                                         matches several instances, creates or removes one, or names \
+                                         every one)"
+                                            .into(),
+                                    ))
+                                })?)
+                            }
+                            (ConfigurationClause::Optional(_), _) => {
+                                return Err(Refusal::NotJudged(NotJudged::Form(
+                                    "an optional cell".into(),
+                                )));
+                            }
+                            (ConfigurationClause::Fixed(_), _) => {
+                                return Err(Refusal::NotJudged(NotJudged::Skeleton(
+                                    "the cells the rule mentions".into(),
+                                )));
+                            }
+                        };
+                        lifted_clauses[index] = Some(lifted);
+                        changed = true;
+                    }
+                    let mut clauses = lifted_clauses
+                        .into_iter()
+                        .collect::<Option<Vec<_>>>()
+                        .expect("every clause has its emitted clause");
+                    // A key cell the mutant matches another key in is one the lifted sentence
+                    // mentions, as the source that writes that key in its pattern does, so it is
+                    // no longer among the cells the rule leaves out.
+                    let omitted = body
+                        .omitted_siblings()
+                        .iter()
+                        .filter(|cell| !added.iter().any(|clause| clause.cell() == *cell))
+                        .cloned()
+                        .collect();
+                    clauses.extend(added);
+                    if changed {
+                        let rewritten = FixedConfigurationRewrite::new(
+                            body.origin().clone(),
+                            body.configuration().clone(),
+                            clauses,
+                            omitted,
+                        )
+                        .map_err(|error| {
+                            Refusal::NotJudged(NotJudged::Sentence(error.to_string()))
+                        })?;
+                        lifted = lifted.with_configuration_body(rewritten).map_err(|error| {
+                            Refusal::NotJudged(NotJudged::Sentence(error.to_string()))
+                        })?;
+                    }
                 }
             }
             RuleBodyRef::Predicate(_) => {
@@ -2017,7 +2227,9 @@ fn cell_items(body: &Term) -> Vec<&Term> {
 /// missing, added, or holding another instance's cell, or a cell added or dropped at some level,
 /// changes the cells (or instances) the rule reads or writes, and is refused. What this reads of
 /// the instance cells' frames, and the frames themselves, the comparison of the derived sentence
-/// with the mutant's checks again.
+/// with the mutant's checks again. A rule whose cells lie in no instance and are all leaves is
+/// read by name instead, a cell added or dropped admitted ([`MutantChecker::lift_top_level`]);
+/// one that names a group cell whole is read here.
 fn clause_items<'t, T>(
     body: &'t Term,
     clauses: &[ConfigurationClause<SymbolId, T>],
@@ -2161,6 +2373,78 @@ enum KeyWriter {
     Entry,
 }
 
+/// The cells a rule whose cells lie in no instance leaves out once lifted as `clauses`: those
+/// `body` leaves out, less those the mutant adds, with those whose clause it drops (`kept`
+/// false), in the configuration's order (`cells`).
+fn left_out(
+    body: &FixedConfigurationRewrite<SemanticId, SemanticTerm>,
+    kept: &[bool],
+    clauses: &[ConfigurationClause<SemanticId, SemanticTerm>],
+    cells: &[DeclaredCell<'_>],
+) -> Vec<SemanticId> {
+    let mentioned = clauses
+        .iter()
+        .map(ConfigurationClause::cell)
+        .collect::<BTreeSet<_>>();
+    let left_out = body
+        .omitted_siblings()
+        .iter()
+        .chain(
+            body.clauses()
+                .iter()
+                .zip(kept)
+                .filter(|(_, kept)| !**kept)
+                .map(|(clause, _)| clause.cell()),
+        )
+        .filter(|cell| !mentioned.contains(cell))
+        .collect::<BTreeSet<_>>();
+    let mut omitted = cells
+        .iter()
+        .map(|declared| declared.cell.id())
+        .filter(|cell| left_out.contains(cell))
+        .cloned()
+        .collect::<Vec<_>>();
+    omitted.extend(
+        left_out
+            .into_iter()
+            .filter(|cell| !cells.iter().any(|declared| declared.cell.id() == *cell))
+            .cloned(),
+    );
+    omitted
+}
+
+/// A cell of `modules`' configurations, and whether it lies in an instance: at or below a `?`
+/// or `*` cell.
+struct DeclaredCell<'d> {
+    cell: &'d SemanticCell,
+    in_instance: bool,
+}
+
+/// Every cell of `modules`' configurations, in declaration order (each cell before its
+/// children).
+fn configuration_cells(modules: &[SemanticModule]) -> Vec<DeclaredCell<'_>> {
+    fn walk<'d>(cells: &'d [SemanticCell], in_instance: bool, output: &mut Vec<DeclaredCell<'d>>) {
+        for cell in cells {
+            let in_instance = in_instance
+                || cell
+                    .attributes()
+                    .iter()
+                    .any(|attribute| matches!(attribute, CellAttribute::Multiplicity { .. }));
+            output.push(DeclaredCell { cell, in_instance });
+            if let FixedCellContent::Children { children } = cell.content() {
+                walk(children, in_instance, output);
+            }
+        }
+    }
+    let mut output = Vec::new();
+    for module in modules {
+        if let Some(configuration) = module.configuration() {
+            walk(configuration.cells(), false, &mut output);
+        }
+    }
+    output
+}
+
 /// The cells at or inside the keys of Map collections' instances in `modules`' configurations,
 /// by cell.
 fn map_keys(modules: &[SemanticModule]) -> BTreeMap<&SemanticId, KeyCell<'_>> {
@@ -2252,7 +2536,8 @@ fn key_kept(clause: &FixedCellClause<SemanticId, SemanticTerm>) -> Option<bool> 
     })
 }
 
-/// Whether two parsed rules are equal up to a bijective renaming of their variables.
+/// Whether two parsed rules are equal up to a bijective renaming of their variables and the order
+/// of the operands of K's commutative juxtapositions ([`commutative`]).
 fn same_rule(left: &ParsedRule, right: &ParsedRule) -> bool {
     let mut renaming = Renaming::default();
     renaming.same(&left.body, &right.body)
@@ -2268,14 +2553,86 @@ fn same_rule(left: &ParsedRule, right: &ParsedRule) -> bool {
         }
 }
 
-#[derive(Default)]
+/// Whether `label` is one of K's associative and commutative juxtapositions, whose operands are a
+/// bag: the cells of a configuration rule's body (`#cells`, matched by cell name), a map's items
+/// and rest (`_Map_`), a set's elements (`_Set_`). Two juxtapositions of the same operands in
+/// another order or nesting are the same term.
+fn commutative(label: &str) -> bool {
+    label == "#cells"
+        || label == MapOperation::CONCATENATION.k_label
+        || label == SetOperation::Concat.spec().k_label
+}
+
+/// The operands of `term`'s juxtaposition `label`, its nesting flattened.
+fn juxtaposed<'t>(term: &'t Term, label: &str, operands: &mut Vec<&'t Term>) {
+    match term.unannotated() {
+        Term::Apply {
+            label: own,
+            arguments,
+        } if own.name == label => {
+            for argument in arguments {
+                juxtaposed(argument, label, operands);
+            }
+        }
+        _ => operands.push(term),
+    }
+}
+
+#[derive(Clone, Default)]
 struct Renaming {
     forward: BTreeMap<String, String>,
     backward: BTreeMap<String, String>,
 }
 
 impl Renaming {
+    /// Whether the operands `left` and `right` pair one to one, each pair the same term under
+    /// one renaming extending `self`, which it becomes.
+    fn same_bag(&mut self, left: &[&Term], right: &mut Vec<&Term>) -> bool {
+        let Some((first, rest)) = left.split_first() else {
+            return right.is_empty();
+        };
+        for index in 0..right.len() {
+            let mut attempt = self.clone();
+            if attempt.same(first, right[index]) {
+                let paired = right.remove(index);
+                if attempt.same_bag(rest, right) {
+                    *self = attempt;
+                    return true;
+                }
+                right.insert(index, paired);
+            }
+        }
+        false
+    }
+
+    /// Whether `left` and `right` are the same juxtaposition of K's commutative ones
+    /// ([`commutative`]) of operands that pair one to one; `None` where they are not two
+    /// juxtapositions of the same commutative label.
+    fn same_juxtaposition(&mut self, left: &Term, right: &Term) -> Option<bool> {
+        let (
+            Term::Apply {
+                label: left_label, ..
+            },
+            Term::Apply {
+                label: right_label, ..
+            },
+        ) = (left.unannotated(), right.unannotated())
+        else {
+            return None;
+        };
+        if left_label != right_label || !commutative(&left_label.name) {
+            return None;
+        }
+        let (mut lefts, mut rights) = (Vec::new(), Vec::new());
+        juxtaposed(left, &left_label.name, &mut lefts);
+        juxtaposed(right, &right_label.name, &mut rights);
+        Some(lefts.len() == rights.len() && self.same_bag(&lefts, &mut rights))
+    }
+
     fn same(&mut self, left: &Term, right: &Term) -> bool {
+        if let Some(same) = self.same_juxtaposition(left, right) {
+            return same;
+        }
         match (left.unannotated(), right.unannotated()) {
             (
                 Term::Variable {
@@ -2794,9 +3151,70 @@ impl<'i> Lift<'i> {
         };
         let content = strip_named_frame(content, &frame, self)?;
         let (before, after) = self.cell_content(&content, clause.before(), guide_after, clause)?;
+        refuse_two_remainders(&frame, &before)?;
         Ok(FixedCellClause::new(
             clause.origin().clone(),
             clause.cell().clone(),
+            before,
+            after,
+            frame,
+        ))
+    }
+
+    /// The lift of `item`, the mutant's clause of the leaf cell `cell` of content sort `sort` that
+    /// the rule does not mention, with no baseline clause to guide it: its frame is the one its
+    /// `...` stands for at that sort (the rest of a computation or of a map; a List cell's is a
+    /// stream's, refused), its pattern and its result are read on their own.
+    fn added_clause(
+        &mut self,
+        cell: &SemanticId,
+        sort: &SemanticSortRef,
+        item: &Term,
+    ) -> Result<FixedCellClause<SemanticId, SemanticTerm>, Refusal> {
+        let frame_refusal = || Refusal::NotJudged(NotJudged::Skeleton("a cell's frame".into()));
+        let Term::Apply { arguments, .. } = item.unannotated() else {
+            return Err(Refusal::NotJudged(NotJudged::Skeleton(
+                "the cells the rule mentions".into(),
+            )));
+        };
+        let [left, content, right] = arguments.as_slice() else {
+            return Err(frame_refusal());
+        };
+        if dots(left) != Some(false) {
+            return Err(frame_refusal());
+        }
+        let base = self.base.clone();
+        let frame = match dots(right) {
+            Some(false) => CellContentFrame::Exact,
+            Some(true) if *sort == SemanticSortRef::k_sequence() => {
+                CellContentFrame::KSequenceTail {
+                    origin: self.fresh_origin(&base),
+                    binding: None,
+                }
+            }
+            Some(true) if *sort == SemanticSortRef::map() => CellContentFrame::MapRemainder {
+                origin: self.fresh_origin(&base),
+                binding: None,
+            },
+            _ => return Err(frame_refusal()),
+        };
+        let (before, after) = if let Term::Rewrite { left, right } = content.unannotated() {
+            let before = self.term(left, None, Position::Pattern, Some(sort))?;
+            let after = self.term(right, None, Position::Value, Some(sort))?;
+            (before, CellPost::Replace { term: after })
+        } else {
+            let before = self.term(content, None, Position::Pattern, Some(sort))?;
+            let after = if before.contains_rewrite() {
+                CellPost::Local
+            } else {
+                CellPost::Preserve
+            };
+            (before, after)
+        };
+        refuse_two_remainders(&frame, &before)?;
+        Ok(FixedCellClause::new(
+            self.fresh_origin(&base),
+            cell.clone(),
             before,
             after,
             frame,
@@ -3538,10 +3956,16 @@ impl<'i> Lift<'i> {
                 _ => None,
             }
         };
-        // Maps: items and their concatenation flatten into one item list.
+        // Maps: items and their juxtaposition flatten into one item list. In a pattern, one
+        // other leaf, a variable of sort Map or `_`, is the rest the items are joined with
+        // (`k::map![k -> v, rest @ ..]`): juxtaposition is associative and commutative, so the
+        // rest may stand anywhere in it, and the map is the items joined with the rest. A
+        // juxtaposition with a rest is defined only on maps whose keys are disjoint, which only
+        // a match finds, so no result writes one.
         if name == MapOperation::Item.spec().k_label || name == MapOperation::CONCATENATION.k_label
         {
             let mut leaves = Vec::new();
+            let mut rests = Vec::new();
             let mut pending = vec![term];
             while let Some(next) = pending.pop() {
                 match next.unannotated() {
@@ -3556,36 +3980,89 @@ impl<'i> Lift<'i> {
                     {
                         leaves.push((&arguments[0], &arguments[1]));
                     }
-                    _ => {
-                        return Err(LiftRefusal::Shape(
-                            "a map joined with a term other than an item".into(),
-                        ));
-                    }
+                    _ => rests.push(next),
                 }
             }
+            let rest = match rests.as_slice() {
+                [] => None,
+                _ if position == Position::Value => {
+                    return Err(LiftRefusal::NotAdmitted(
+                        "a map joined with a term other than an item outside a pattern (only a \
+                         pattern joins a map's items with its rest)"
+                            .into(),
+                    ));
+                }
+                [rest] => {
+                    let named = |term: &Term| matches!(term.unannotated(), Term::Variable { .. });
+                    let admitted = match rest.unannotated() {
+                        Term::Variable { .. } => true,
+                        Term::Apply { label, arguments } => {
+                            cast_sort(&label.name).is_some()
+                                && matches!(arguments.as_slice(), [variable] if named(variable))
+                        }
+                        _ => false,
+                    };
+                    if !admitted {
+                        return Err(LiftRefusal::Shape(
+                            "a map joined with a term other than an item, a variable or `_`".into(),
+                        ));
+                    }
+                    Some(*rest)
+                }
+                _ => {
+                    return Err(LiftRefusal::Shape(
+                        "a map joined with two or more terms other than an item".into(),
+                    ));
+                }
+            };
+            if leaves.is_empty() {
+                return Err(LiftRefusal::Shape("a map juxtaposition of no item".into()));
+            }
             let guides = match guide.map(SemanticTerm::kind) {
-                Some(IrTermKind::Map(operands)) if matches!(operands.as_ref(), MapOperands::Items(entries) if entries.iter().count() == leaves.len()) => {
+                Some(IrTermKind::Map(operands))
+                    if match (operands.as_ref(), rest) {
+                        (MapOperands::Items(entries), None)
+                        | (MapOperands::ItemsWithRest { items: entries, .. }, Some(_)) => {
+                            entries.len() == leaves.len()
+                        }
+                        _ => false,
+                    } =>
+                {
                     guide_operands(guide)
                 }
                 _ => None,
             };
-            let mut entries = Vec::new();
-            for (index, (key, value)) in leaves.into_iter().enumerate() {
-                let key = self.term(
+            let mut operands = Vec::with_capacity(2 * leaves.len() + 1);
+            for (index, (key, value)) in leaves.iter().enumerate() {
+                operands.push(self.term(
                     key,
                     guides.as_ref().map(|guides| &guides[2 * index]),
                     position,
                     None,
-                )?;
-                let value = self.term(
+                )?);
+                operands.push(self.term(
                     value,
                     guides.as_ref().map(|guides| &guides[2 * index + 1]),
                     position,
                     None,
-                )?;
-                entries.push(MapEntry { key, value });
+                )?);
             }
-            let operands = MapOperands::items(entries)
+            if let Some(rest) = rest {
+                let map = SemanticSortRef::map();
+                let lifted = self.term(
+                    rest,
+                    guides.as_ref().map(|guides| &guides[2 * leaves.len()]),
+                    position,
+                    Some(&map),
+                )?;
+                if !matches!(lifted.kind(), IrTermKind::Variable { .. }) || *lifted.sort() != map {
+                    return Err(LiftRefusal::Shape(
+                        "a map joined with a term of a sort other than Map".into(),
+                    ));
+                }
+                operands.push(lifted);
+            }
+            let operands = MapOperands::from_operands(MapOperation::Item, operands)
                 .map_err(|error| LiftRefusal::Shape(error.to_string()))?;
             let origin = if guides.is_some() {
                 self.origin(guide, base)
@@ -3873,6 +4350,26 @@ fn collection_projected(term: &SemanticTerm) -> bool {
 /// A cell's content with the named frame KRS writes beside it removed: ` ~> Rest:K` after a
 /// K sequence, ` Rest:Map` after map items, on both sides of a rewrite (on the left only for a
 /// moved remainder).
+/// Refuses a map cell's content joined with a rest beside a frame that also stands for the
+/// cell's other entries: the map would have two remainders, which no source writes.
+fn refuse_two_remainders(frame: &CellContentFrame, before: &SemanticTerm) -> Result<(), Refusal> {
+    let joined = |term: &SemanticTerm| matches!(term.kind(), IrTermKind::Map(operands) if matches!(**operands, MapOperands::ItemsWithRest { .. }));
+    let pattern = match before.kind() {
+        IrTermKind::Rewrite { from, .. } => from,
+        _ => before,
+    };
+    if matches!(
+        frame,
+        CellContentFrame::MapRemainder { .. } | CellContentFrame::MovedMapRemainder { .. }
+    ) && joined(pattern)
+    {
+        return Err(Refusal::NotJudged(NotJudged::Skeleton(
+            "a map cell's frame beside the rest its pattern is joined with".into(),
+        )));
+    }
+    Ok(())
+}
+
 fn strip_named_frame(
     content: &Term,
     frame: &CellContentFrame,

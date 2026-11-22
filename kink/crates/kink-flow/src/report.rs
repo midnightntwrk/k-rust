@@ -299,7 +299,7 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// [`mutation_expectation`]), and a run's lock `failed` (a projection's entry left `undecided`
 /// over a recorded verdict, [`crate::clock`]). The same version also judges an `accepts`
 /// projection per program from both sides' ends (`unknown`, reason `no-finished-end`, over a
-/// definition that declares no `finished` end), and lists no snapshot projection by default
+/// definition that declares no `finished` end, until version 52), and lists no snapshot projection by default
 /// (one is refused in `[run] projections`).
 /// 45 since a program whose entry states that it must be rejected before it runs (`expect = {
 /// rejected = ... }`, PJ-32) has the class `rejected` (admission rejected it at that stage) or
@@ -407,7 +407,25 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// unchanged), so a loop appending to a log inside such a group returns, and an `end` projection
 /// reads its empty set of ends where the work bound left it `unknown`. A flow without `[observe]`
 /// gives version 50's document but for its version.
-pub const RUN_VERSION: u64 = 51;
+/// 52 (RTB-1) since an `accepts` projection is judged per program over every definition, each
+/// end read by what decides it (`crate::compare::ends_acceptance_of`): an end at the stop
+/// accepts and one of a declared `refused` class rejects whatever the definition declares, and
+/// an end off the stop of no declared class rejects only where the definition declares a
+/// `finished` end, its acceptance otherwise undecided (`unknown`, reason `no-finished-end`),
+/// where version 51 made every status under such a projection `unknown` over a definition with
+/// no `finished` end. So a grammar row's stated case its mutant's run alone accepts at the stop
+/// kills under it (`mutant-accepts`), and a rule row's met stated rejection (`expect = {
+/// rejected = .. }`) is an agreement under it, as a grammar row's met `input` rejection is (the
+/// decoder reads no grammar), so a domain of only such programs is `survived` where it was
+/// `error` (`no-comparable-program`). A program whose baseline's acceptance is undecided is
+/// `unknown` under it with no run: the search under the projections runs none for it, and it
+/// empties no stop set. The same rule reads a grammar row's cases:
+/// a baseline end, or an end of the mutant's run alone, of no declared class decides no
+/// acceptance without a `finished` end, so such a case is `unknown` (the row keeps its grammar
+/// reason, and an `accepts` projection names `no-finished-end`) where a definition declaring
+/// `refused` ends but no `finished` one made it an agreement. A flow over a
+/// definition that declares a `finished` end gives version 51's document but for its version.
+pub const RUN_VERSION: u64 = 52;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
 /// "What a run compares where it looks for a return"): `{cycle_states, cells}`, each cell

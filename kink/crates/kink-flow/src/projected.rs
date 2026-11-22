@@ -49,17 +49,25 @@
 //! - An `accepts` projection ([`Judge::Accepts`]) is judged per executed program from the two
 //!   sides' ends, whatever the slots say: a program kills under it where the baseline and the
 //!   mutant differ in whether they accept it ([`accepts_verdict`]), each side's acceptance by
-//!   phase 0's rule (`crate::compare`'s acceptance of a definition's ends: an end reached at the
-//!   stop, or of a declared `finished` class, is accepted; one of a declared `refused` class, or
-//!   a gap, is rejected). The class of each end is read by the baseline definition's own
+//!   phase 0's rule (`crate::compare::ends_acceptance_of`: an end reached at the stop, or of a
+//!   declared `finished` class, is accepted; one of a declared `refused` class is rejected; any
+//!   other end, a gap, is rejected where the definition declares a `finished` end, and decides
+//!   nothing where it declares none, since a completed run is then not told from one with no
+//!   rule, reason [`NO_FINISHED_END`]). So a program both sides end at the stop agrees, and one
+//!   a declared refusal ends on one side and the stop on the other kills, whatever the
+//!   definition declares. The class of each end is read by the baseline definition's own
 //!   declared-end functions (the front end's renderer, `crate::evidence::EndRenderer::
 //!   declared_ends`) for both sides, one fixed observer, so an edit of a declared end's function
 //!   changes no class. The mutant's ends are its request's, which went on to its end (an
 //!   `accepts` projection empties the program's stop set); a request proven never to end has the
 //!   empty set of ends, whose acceptance no rule defines, so the program is `unknown` there.
-//!   Where the definition declares no `finished` end the projection observes
-//!   nothing ([`Judge::Unobservable`], reason [`NO_FINISHED_END`]): every status under it is
-//!   `unknown`.
+//!   A program the definition rejects before it runs, as its met statement says (`expect =
+//!   { rejected = "parse" | "input" }`), is rejected by a rule mutant too, at the same stage,
+//!   since neither stage reads a rule, and by a grammar mutant at `input`, since the decoder
+//!   reads no grammar: under an `accepts` projection it is an agreement there (`crate::search`),
+//!   and a grammar mutant's run alone of a `parse` rejection it parses decides it for a grammar
+//!   row (`crate::reparse`). A program whose baseline's acceptance is undecided is `unknown`
+//!   whatever the mutant does, so `crate::search` judges it with no run.
 //! - A definition-sourced `metric` projection ([`Judge::Count`]) counts the elements of an
 //!   `[observe]` channel of the definition's run (`crate::metric`), so a mutant may be killed
 //!   under it where the slots it does not read agree: it is judged per executed program
@@ -99,10 +107,11 @@ use kink_campaign::{Closure, OracleOutcome, Outcome};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
-/// The reason of an `accepts` projection's `unknown` status where the definition declares no
-/// `finished` end: no end of it can be told accepted from one it has no rule for, so the
-/// projection observes nothing (as `compare` refuses an acceptance view there).
-pub const NO_FINISHED_END: &str = "no-finished-end";
+/// The reason of an `accepts` projection's `unknown` verdict where a side's acceptance is not
+/// decided only because the definition declares no `finished` end: an end of it off the stop
+/// and of no declared `refused` class is not told from one it has no rule for
+/// ([`crate::compare::NotCompared::NoFinishedEnd`], as `compare` names it).
+pub const NO_FINISHED_END: &str = crate::compare::NO_FINISHED_END_REASON;
 
 /// The reason of a `metric` projection under `run`, which never lists one: no side of a run
 /// states a metric, which is an implementation's measurement.
@@ -1191,10 +1200,11 @@ pub fn native_cells(
 /// declares ends, and `undefined_steps` where a path of the run takes one), as `compare` reads
 /// the definition's side (`crate::compare::row_acceptance`): only a `comparable` row has ends,
 /// and a run that takes an undefined step beside ends it accepts at is not known to accept the
-/// program, as on the mutant's side ([`mutant_acceptance`]).
+/// program, as on the mutant's side ([`mutant_acceptance`]). `finished`: whether the definition
+/// declares a `finished` end (`crate::compare::ends_acceptance_of`).
 #[must_use]
-pub fn baseline_acceptance(row: &Value) -> Acceptance {
-    side_of(row).unwrap_or_else(|| crate::compare::row_acceptance(row))
+pub fn baseline_acceptance(row: &Value, finished: bool) -> Acceptance {
+    side_of(row).unwrap_or_else(|| crate::compare::row_acceptance(row, finished))
 }
 
 /// The acceptance of a program row that is not `comparable` (it has no end); `None` for one that
@@ -1221,20 +1231,24 @@ fn side_of(row: &Value) -> Option<Acceptance> {
 /// slot keeps the baseline's (`result`); under `[stop]` (`stop`) an end reached at the stop by
 /// some path (the projection of one of the run's stop ends) is accepted, and every other end
 /// has the class `declared` gives it, the baseline definition's own functions of its ends (the
-/// front end's renderer, `None` where it reads none). An undefined step is no end in kink's
-/// record: a run with no listed end has no acceptance, and one that takes an undefined step
-/// beside ends it accepts at is not known to accept (an undefined step may reject); one that
-/// rejects at every listed end rejects whatever its undefined steps are.
+/// front end's renderer, `None` where it reads none; `finished` whether the definition declares
+/// a `finished` end: without one, an end off the stop of no declared `refused` class decides no
+/// acceptance, and an end of a definition that declares no end at all has no class). An
+/// undefined step is no end in kink's record: a run with no listed end has no acceptance, and
+/// one that takes an undefined step beside ends it accepts at is not known to accept (an
+/// undefined step may reject); one that rejects at every listed end rejects whatever its
+/// undefined steps are.
 ///
 /// # Errors
 ///
 /// Why the record is no side: its ends are not every end of the run, or not data under the
 /// other definition ([`mutant_side`]), an end does not parse, the run lists no end, or the
-/// front end gives no class.
+/// front end gives no class where the definition declares a `finished` end.
 pub fn mutant_acceptance(
     ends: &MutantEnds,
     result: &ResultProjection,
     stop: bool,
+    finished: bool,
     declared: impl FnOnce(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
 ) -> Result<Acceptance, String> {
     whole(ends)?;
@@ -1274,21 +1288,29 @@ pub fn mutant_acceptance(
             .iter()
             .map(|(_, end)| (**end).clone())
             .collect::<Vec<_>>();
-        let classes = declared(&asked)
-            .filter(|classes| classes.len() == asked.len())
-            .ok_or_else(|| {
-                "the front end reads no declared end of the mutant's ends: whether it accepts \
-                 the program is not known"
-                    .to_owned()
-            })?;
-        for ((index, _), class) in own.iter().zip(&classes) {
-            class.annotate(&mut summaries[*index]);
+        match declared(&asked).filter(|classes| classes.len() == asked.len()) {
+            Some(classes) => {
+                for ((index, _), class) in own.iter().zip(&classes) {
+                    class.annotate(&mut summaries[*index]);
+                }
+            }
+            // Without a `finished` end an end of no class decides no acceptance, which the
+            // rule below says (`no-finished-end`).
+            None if !finished => {}
+            None => {
+                return Err(
+                    "the front end reads no declared end of the mutant's ends: whether it \
+                     accepts the program is not known"
+                        .to_owned(),
+                );
+            }
         }
     }
     let acceptance = ends_acceptance_of(
         &summaries,
         "the mutant's run",
         "whether it accepts the program is a question of inclusion, which no verdict states",
+        finished,
     )
     .expect("a run with ends has summaries");
     if ends.undefined_steps && acceptance == Acceptance::Accepted {
@@ -1304,13 +1326,13 @@ pub fn mutant_acceptance(
 
 /// The verdict under an `accepts` projection of a program whose baseline's acceptance is
 /// `baseline` and whose mutant's is `mutant`: killed where both are decided and differ, agree
-/// where both are decided and equal, `unknown` with the reason otherwise.
+/// where both are decided and equal, `unknown` with the reason otherwise ([`unknown_reason`]).
 #[must_use]
 pub fn accepts_verdict(baseline: &Acceptance, mutant: Result<Acceptance, String>) -> Verdict {
     let decided = |acceptance: &Acceptance| match acceptance {
         Acceptance::Accepted => Ok(true),
         Acceptance::Rejected => Ok(false),
-        Acceptance::NotCompared(reason) => Err(reason.detail()),
+        Acceptance::NotCompared(reason) => Err(unknown_reason(reason)),
     };
     match (
         decided(baseline),
@@ -1319,6 +1341,17 @@ pub fn accepts_verdict(baseline: &Acceptance, mutant: Result<Acceptance, String>
         (Err(reason), _) | (_, Err(reason)) => Verdict::Unknown(reason),
         (Ok(baseline), Ok(mutant)) if baseline == mutant => Verdict::Agree,
         (Ok(_), Ok(_)) => Verdict::Killed,
+    }
+}
+
+/// The reason an `accepts` verdict that `why` leaves undecided carries, which a projection's
+/// `unknown` status copies: [`NO_FINISHED_END`] where the definition's missing `finished` end is
+/// why, a code the status names as such; what the reason says otherwise.
+#[must_use]
+pub fn unknown_reason(why: &NotCompared) -> String {
+    match why {
+        NotCompared::NoFinishedEnd(_) => NO_FINISHED_END.to_owned(),
+        other => other.detail(),
     }
 }
 
@@ -1574,7 +1607,10 @@ mod tests {
     fn a_run_with_no_end_has_no_acceptance() {
         use crate::mutant_ends::{Across, MutantEnds};
         use crate::outcomes::RunPolls;
-        assert_eq!(ends_acceptance_of(&[], "the mutant's run", "several"), None);
+        assert_eq!(
+            ends_acceptance_of(&[], "the mutant's run", "several", false),
+            None
+        );
         let none = MutantEnds {
             program_id: "p".into(),
             ends: Vec::new(),
@@ -1595,7 +1631,8 @@ mod tests {
             not_compared: Vec::new(),
             unobservable: Vec::new(),
         };
-        let mutant = || mutant_acceptance(&none, &whole, false, |_: &[Pattern]| Some(Vec::new()));
+        let mutant =
+            || mutant_acceptance(&none, &whole, false, true, |_: &[Pattern]| Some(Vec::new()));
         assert!(mutant().is_err());
         for baseline in [Acceptance::Accepted, Acceptance::Rejected] {
             assert!(matches!(
@@ -1880,7 +1917,7 @@ mod tests {
         };
         let classes = |classes: Vec<DeclaredEnd>| move |_: &[Pattern]| Some(classes);
         let of = |record: &MutantEnds, stop: bool, declared: Vec<DeclaredEnd>| {
-            mutant_acceptance(record, &whole, stop, classes(declared))
+            mutant_acceptance(record, &whole, stop, true, classes(declared))
         };
         assert_eq!(
             of(&ends(2), false, vec![finished(), finished()]),
@@ -1912,11 +1949,11 @@ mod tests {
             }
         };
         assert!(matches!(
-            mutant_acceptance(&stopped, &whole, true, asked(1, refused())),
+            mutant_acceptance(&stopped, &whole, true, true, asked(1, refused())),
             Ok(Acceptance::NotCompared(NotCompared::SeveralEnds(_)))
         ));
         assert_eq!(
-            mutant_acceptance(&stopped, &whole, true, asked(1, finished())),
+            mutant_acceptance(&stopped, &whole, true, true, asked(1, finished())),
             Ok(Acceptance::Accepted)
         );
         let every = MutantEnds {
@@ -1924,9 +1961,13 @@ mod tests {
             ..ends(2)
         };
         assert_eq!(
-            mutant_acceptance(&every, &whole, true, |_: &[Pattern]| -> Option<Vec<_>> {
-                panic!("asked")
-            }),
+            mutant_acceptance(
+                &every,
+                &whole,
+                true,
+                true,
+                |_: &[Pattern]| -> Option<Vec<_>> { panic!("asked") }
+            ),
             Ok(Acceptance::Accepted)
         );
         // An undefined step beside listed ends: rejected stays rejected, accepted is not known.
@@ -1962,29 +2003,30 @@ mod tests {
                 .contains("not complete")
         );
         assert!(
-            mutant_acceptance(&ends(1), &whole, false, |_: &[Pattern]| None)
+            mutant_acceptance(&ends(1), &whole, false, true, |_: &[Pattern]| None)
                 .unwrap_err()
                 .contains("no declared end")
         );
         // The baseline's side from its program row.
         let row = |class: &str, ends: Value| json!({"class": class, "ends": ends});
-        let accepted = baseline_acceptance(&row("comparable", json!([{"declared": "finished"}])));
+        let accepted =
+            baseline_acceptance(&row("comparable", json!([{"declared": "finished"}])), true);
         assert_eq!(accepted, Acceptance::Accepted);
-        let rejected = baseline_acceptance(&row(
-            "comparable",
-            json!([{"halt": "own", "declared": "none"}]),
-        ));
+        let rejected = baseline_acceptance(
+            &row("comparable", json!([{"halt": "own", "declared": "none"}])),
+            true,
+        );
         assert_eq!(rejected, Acceptance::Rejected);
         assert_eq!(
-            baseline_acceptance(&row("comparable", json!([{"halt": "stop"}]))),
+            baseline_acceptance(&row("comparable", json!([{"halt": "stop"}])), true),
             Acceptance::Accepted
         );
         assert!(matches!(
-            baseline_acceptance(&row("comparable-prefix", json!([]))),
+            baseline_acceptance(&row("comparable-prefix", json!([])), true),
             Acceptance::NotCompared(NotCompared::Undecided(_))
         ));
         assert!(matches!(
-            baseline_acceptance(&row("timeout", Value::Null)),
+            baseline_acceptance(&row("timeout", Value::Null), true),
             Acceptance::NotCompared(NotCompared::Unreadable(_))
         ));
         // The verdict.
@@ -2013,6 +2055,113 @@ mod tests {
         ));
     }
 
+    /// RTB-1: over a definition that declares no `finished` end, an `accepts` verdict is still
+    /// decided wherever each side's ends read no missing class: both sides ending at the stop
+    /// agree; a declared refusal against the stop kills; an end off the stop of no declared class
+    /// (`none`, or none at all where the definition declares no end and the front end gives no
+    /// class) leaves that side undecided, and the verdict `unknown` with the code
+    /// `no-finished-end`, never a sentence. The same mutant side read by a grammar case's run
+    /// alone (`crate::reparse::alone`) is then no agreement.
+    #[test]
+    fn without_a_finished_end_an_accepts_verdict_is_decided_where_no_class_is_missing() {
+        use crate::mutant_ends::{Across, MutantEnds};
+        use crate::outcomes::RunPolls;
+        let leaf = |n: u32| format!(r#"\dv{{SortInt{{}}}}("{n}")"#);
+        let ends = |count: u32, stop_ends: Vec<usize>| MutantEnds {
+            program_id: "p".into(),
+            ends: (0..count).map(leaf).collect(),
+            stop_ends,
+            one_sided_ends: Vec::new(),
+            undefined_steps: false,
+            complete: true,
+            across: Across::default(),
+            polls: RunPolls {
+                count: 10,
+                bound: 100,
+                cut: false,
+            },
+        };
+        let whole = ResultProjection {
+            state: kink_campaign::StateProjection::WholeTerm,
+            compared: None,
+            not_compared: Vec::new(),
+            unobservable: Vec::new(),
+        };
+        let refused = || DeclaredEnd::Refused {
+            item: "crate::trapped".into(),
+            reason: None,
+            text: "1".into(),
+        };
+        let mutant = |record: &MutantEnds, classes: Option<Vec<DeclaredEnd>>| {
+            mutant_acceptance(record, &whole, true, false, move |_: &[Pattern]| classes)
+        };
+        let row = |ends: Value| json!({"class": "comparable", "ends": ends});
+        let stopped = baseline_acceptance(&row(json!([{"halt": "stop"}])), false);
+        let gap = baseline_acceptance(&row(json!([{"halt": "own", "declared": "none"}])), false);
+        let bare = baseline_acceptance(&row(json!([{"halt": "own"}])), false);
+        assert_eq!(stopped, Acceptance::Accepted);
+        assert!(matches!(
+            &gap,
+            Acceptance::NotCompared(NotCompared::NoFinishedEnd(_))
+        ));
+        assert!(matches!(
+            &bare,
+            Acceptance::NotCompared(NotCompared::NoFinishedEnd(_))
+        ));
+        let refusing =
+            baseline_acceptance(&row(json!([{"halt": "own", "declared": "refused"}])), false);
+        assert_eq!(refusing, Acceptance::Rejected);
+
+        // The mutant's side: at the stop it asks no class; a declared refusal rejects; an end of
+        // no class, or of none the front end reads, is undecided.
+        let at_stop = mutant(&ends(1, vec![0]), None);
+        assert_eq!(at_stop, Ok(Acceptance::Accepted));
+        let refusal = mutant(&ends(1, Vec::new()), Some(vec![refused()]));
+        assert_eq!(refusal, Ok(Acceptance::Rejected));
+        let none = mutant(&ends(1, Vec::new()), Some(vec![DeclaredEnd::None]));
+        assert!(matches!(
+            &none,
+            Ok(Acceptance::NotCompared(NotCompared::NoFinishedEnd(_)))
+        ));
+        let unread = mutant(&ends(1, Vec::new()), None);
+        assert!(matches!(
+            &unread,
+            Ok(Acceptance::NotCompared(NotCompared::NoFinishedEnd(_)))
+        ));
+
+        // The verdicts.
+        assert_eq!(accepts_verdict(&stopped, at_stop.clone()), Verdict::Agree);
+        assert_eq!(accepts_verdict(&refusing, at_stop.clone()), Verdict::Killed);
+        assert_eq!(accepts_verdict(&stopped, refusal.clone()), Verdict::Killed);
+        assert_eq!(accepts_verdict(&refusing, refusal), Verdict::Agree);
+        let code = Verdict::Unknown(NO_FINISHED_END.to_owned());
+        assert_eq!(accepts_verdict(&stopped, none.clone()), code);
+        assert_eq!(accepts_verdict(&gap, at_stop.clone()), code);
+        assert_eq!(accepts_verdict(&bare, unread), code);
+
+        // A grammar case's run alone ending at such an end is no agreement, as a declared
+        // refusal is, and the case notes why for an `accepts` projection judging it.
+        let case = || {
+            crate::reparse::stated(
+                "s",
+                crate::admit::Reassembly::Assembled(Pattern::DomainValue {
+                    sort: k_rust::kore::ast::Sort::Application {
+                        name: "SortInt".into(),
+                        arguments: Vec::new(),
+                    },
+                    value: "1".into(),
+                }),
+            )
+        };
+        let mut open = case();
+        crate::reparse::alone(&mut open, none);
+        assert_eq!(open.value()["verdict"], "unknown");
+        assert!(open.no_finished_end);
+        let mut accepted = case();
+        crate::reparse::alone(&mut accepted, at_stop);
+        assert_eq!(accepted.value()["direction"], "mutant-accepts");
+    }
+
     /// FX1 (review run-projection 1): a baseline whose run of a program ends `finished` on one
     /// path and takes an undefined step on another, against a mutant whose finished path ends
     /// at a refused end (its undefined step kept), is not a kill under `accepts`: read as a
@@ -2029,7 +2178,7 @@ mod tests {
             "ends": [{"declared": "finished"}],
             "undefined_steps": true,
         });
-        let side = baseline_acceptance(&baseline);
+        let side = baseline_acceptance(&baseline, true);
         assert!(
             matches!(&side, Acceptance::NotCompared(NotCompared::Undecided(detail))
                 if detail.contains("undefined step")),
@@ -2055,7 +2204,7 @@ mod tests {
             not_compared: Vec::new(),
             unobservable: Vec::new(),
         };
-        let refused = mutant_acceptance(&mutant, &whole, false, |_: &[Pattern]| {
+        let refused = mutant_acceptance(&mutant, &whole, false, true, |_: &[Pattern]| {
             Some(vec![DeclaredEnd::Refused {
                 item: "crate::trapped".into(),
                 reason: None,
@@ -2073,12 +2222,15 @@ mod tests {
             "ends": [{"declared": "refused"}],
             "undefined_steps": true,
         });
-        assert_eq!(baseline_acceptance(&rejecting), Acceptance::Rejected);
+        assert_eq!(baseline_acceptance(&rejecting, true), Acceptance::Rejected);
         // Without the undefined step the baseline accepts, and the same mutant kills.
         let finished = json!({"class": "comparable", "ends": [{"declared": "finished"}]});
-        assert_eq!(baseline_acceptance(&finished), Acceptance::Accepted);
+        assert_eq!(baseline_acceptance(&finished, true), Acceptance::Accepted);
         assert_eq!(
-            accepts_verdict(&baseline_acceptance(&finished), Ok(Acceptance::Rejected)),
+            accepts_verdict(
+                &baseline_acceptance(&finished, true),
+                Ok(Acceptance::Rejected)
+            ),
             Verdict::Killed
         );
     }
