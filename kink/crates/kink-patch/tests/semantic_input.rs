@@ -3,7 +3,9 @@ mod support;
 
 use k_rust::definition::{AttributeKey, Attributes, Sentence};
 use k_rust::kast::Term;
-use kink_patch::{SemanticInput, SemanticInputError, sha256, structure_sha256};
+use kink_patch::{
+    Edit, Patch, PatchFailureKind, SemanticInput, SemanticInputError, sha256, structure_sha256,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -275,6 +277,10 @@ fn structure_digest_tells_apart_definitions_that_differ_in_a_context_alias() {
         ),
     ];
     let text = k_rust::definition::json::to_string(original).unwrap();
+    assert!(
+        text.contains(&format!("\"{}\"", AttributeKey::Location.as_str())),
+        "the definition JSON holds the other sentences' locations"
+    );
     let mut digests = BTreeMap::new();
     for (what, definition) in &variants {
         assert_eq!(
@@ -294,5 +300,26 @@ fn structure_digest_tells_apart_definitions_that_differ_in_a_context_alias() {
         structure_sha256(support::load("strictness.k").definition()).unwrap(),
         structure_sha256(original).unwrap(),
         "the digest is a function of the definition"
+    );
+}
+
+/// A patch that addresses a context alias is refused when it is pinned, as that one candidate's
+/// failure (the alias has no fingerprint), so it never reaches the patch codec, which has no
+/// encoding of an alias sentence.
+#[test]
+fn a_patch_addressing_a_context_alias_is_refused_at_pinning() {
+    let baseline = support::load("strictness.k");
+    let (at, _) = baseline
+        .authored_sentences()
+        .find(|(_, sentence)| matches!(sentence, Sentence::ContextAlias { .. }))
+        .expect("strictness.k has a context alias");
+    let failure = Patch::new(vec![Edit::DeleteSentence { at }])
+        .unwrap()
+        .pinned(&baseline)
+        .unwrap_err();
+    assert_eq!(failure.kind(), PatchFailureKind::LocallyIllFormed);
+    assert!(
+        failure.to_string().contains("no v1 fingerprint"),
+        "{failure}"
     );
 }
