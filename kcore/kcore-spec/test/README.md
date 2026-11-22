@@ -16,20 +16,19 @@ syn30/syn100 and the ties of every example package but peano are retired (sectio
 | No text read clean with `wf` false and no stated reading: `kcore account` over the corpus's extracted texts, the f2-examples and any paths given; a text the reader and the account refuse nothing of whose `wf` is false is listed with its failing conjuncts and `coreOK`'s, except one whose only failing conjunct is `clausesPreTop` with `coreOK` true and its clauses listed by the account (listed as stated: C14 layer 1 (i)) | `test/wfclean.py` | `python3 -I test/wfclean.py -j 4 [PATH...]` (exit 1 when one is listed) | 1 min |
 | The native round trip: `parse`, `emit`, compared with the text up to sentence order (the tie's `Reordered defn.emit kore`), modulo exactly the sentences classified `readAs` or `unread` | `kcore roundtrip KORE` (KcoreGen.lean) | `.lake/build/bin/kcore roundtrip f2-examples/prio.kore`; all texts against `test/roundtrip.expected`: `test/roundtrip.sh` | 3.5 s for 60 texts |
 
-Now 512 texts: 24 `exact`, 448 `differs`, 40 `cannot` (`test/roundtrip.expected`, one line a text;
+Now 517 texts: 24 `exact`, 453 `differs`, 40 `cannot` (`test/roundtrip.expected`, one line a text;
 syn30's and syn100's inputs, two `exact`, left with their packages). The first measurement, over 60 texts (the
-f2-examples and every package's `NAME/definition.kore`):
+f2-examples and every package's `NAME/definition.kore`), gave
 26 `exact` (krust's texts the ties are built from: colls-list, fprio, imp, imp-sec, imp-sec-leaky,
 kimp, lazy, ph, prio, vault, vault-leaky, and the package inputs of those plus peano, kink-imp,
 kryp, syn30, syn100); 28 `differs`: kompile's own texts (`*.kompile.kore`, ref-peano, ref-kimp, and
 the ref-* packages' inputs), where `emit` writes krust's form, not kompile's (the library sorts'
 attributes, kompile's projection axioms; about 200 sentences each way), and colls (its cell map:
 the collection sort's own declaration and the cell symbols' `cell` attribute are not emitted as
-written); 6 `cannot`: refused by `parse` (ens-owise ensuresPriority, fprio-refused twice
-owisePriority, parsym-app parametricSymbol, rsn registrySortName) and
-imp-programs.kore, which is not a definition (ens-owise and parsym-app are read since, and are
-`differs`). No text is `modulo`: each text with a `readAs` or
-`unread` sentence also differs elsewhere.
+written); 6 `cannot`: five refused by `parse` then (ens-owise, fprio-refused twice, parsym-app,
+rsn) and imp-programs.kore, which is not a definition. Of those, ens-owise and parsym-app are read
+now and are `differs`; the other four are still `cannot`. No text was or is `modulo`: each text
+with a `readAs` or `unread` sentence also differs elsewhere.
 
 A pin fails on a change of meaning: checked by mutating the restated body (swapping the step's
 configurations, dropping a conjunct of `coreOK`, dropping a hypothesis of `sound_hyp`, dropping an
@@ -59,7 +58,7 @@ added after that run gives the time of one run of its command alone.
 | axioms | required | `test/Axioms.lean`: every declaration of every `KcoreSpec.*` module (42,571 at f3d5e6a58) depends on no axiom but `propext`, `Classical.choice`, `Quot.sound` (so no `sorry`, no `axiom`, no `native_decide`), by `#axioms_modules KcoreSpec` (`KcoreSpec/AxiomsCheck.lean`) | none other | 3 |
 | axioms-tests | required | after the test/X rows: each row's elaboration succeeded (its `.res` verdict `ok`, rc 0; without a `.res`, no `error` line in its log) and its log holds the verdict of the `#axioms_here` its run appended (the file's own declarations, `test/Guards.lean` and the fixture modules among them); a file that does not elaborate, or a run killed or timed out before the verdict, fails the row, which names it. `test/integration.sh --regrade-axioms-tests DIR` grades an existing run's logs under `DIR/.lake/integration` without re-running. An `example` leaves no declaration, so its proof is not seen (release's tripwire covers it) | every file's line | 1 |
 | axioms-packages | required | each row package (`ROWPKGS`: `ref-kimp` and `ref-kk`), after the user row built it: every module of its `modules.txt` (checked to list every module of its library) and of `User/` imported, `#axioms_modules` over the library and `User`; a package of `ROWPKGS` that is missing, not built, or not listed whole in its `modules.txt` fails the row | none other (1,419 declarations of RefKimp and User, 5,919 of RefKk and User, at f3d5e6a58) | 10 |
-| witnesses | required | `test/Witnesses.lean`: the witness modules (every module `KcoreSpec.Model*Witness` it imports, collected by name: the 26 files `KcoreSpec/Model*Witness.lean`, 26 in the q-final2 run's log), each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for each hypothesis (computed from the definitions), each naming a collected module, a witness test file or `none` with its ruling: 43 rows (39 leaf conjuncts of `coreOK`; `FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`), 20 naming a witness module, 1 a test file, 22 `none` | 1 |
+| witnesses | required | `test/Witnesses.lean`: the witness modules (every module `KcoreSpec.Model*Witness` it imports, collected by name: the 26 files `KcoreSpec/Model*Witness.lean`, 26 in the q-final2 run's log), each with its theorems (all within the three axioms) and its negative ones named | every module has theorems; `test/witnesses.toml` has a row for every leaf conjunct of `coreOK` and for each hypothesis (computed from the definitions), each naming a collected module, a witness test file or `none` with its ruling: 39 rows (35 leaf conjuncts of `coreOK`; `FnDet`, `FnSolves`, `ClausePreDecided`, `ClausePostDecided`), 20 naming a witness module, 1 a test file, 18 `none` | 1 |
 | cone | required | `test/ConeV.lean` writes cone (v) to `.lake/cone-v.txt`; `test/cone-row.sh` runs `test/cone.py`, which compares its declaration names, line count, each declaration's own line count and each declaration's text with `../core-cone.txt` (or `$KCORE_CONE`), whose texts are read at the revision its `# computed at git REV` line names, printing what was added, removed, resized or changed; never rewrites it (`test/cone-freeze.sh` writes it) | the committed cone | 2 |
 | silent-keys | required | `python3 -I test/constructs/silentkeys.py`: `core-manifest.toml`'s rows and key counts for `silentTable` are the table's keys, read from the sources (the registry hook or KORE name of each) | exits 0 | 0 |
 | imp-tie-atvalues | required | `test/imp-tie-atvalues.sh`: the files of imp-tie's record that import the generated package (`test/TieKimpAtValues.lean`, `test/TieKimpRefuted.lean`, `test/TieKimpReach.lean`), each over its own build of examples/ref-kimp in `.lake/pins/kimp-tie` with `#axioms_here` appended, whose verdict the row requires; required since 2026-11-21: these files hold C14 theorems of row imp, and their axioms are checked here only (C5 part 2) | every file checks, with its verdict | 111 |

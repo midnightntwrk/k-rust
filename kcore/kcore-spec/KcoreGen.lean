@@ -3274,7 +3274,7 @@ def sentenceDiff (k e : List Kore.Sentence) : List Nat × List Kore.Sentence := 
     | none => extra := extra.push s
   return ((byText.toList.flatMap (·.2)).mergeSort (fun a b => decide (a ≤ b)), extra.toList)
 
-/-- Counts of names, in first-seen order: `3 read ensuresAsRequires, 1 unread setIdempotence`. -/
+/-- Counts of names, in first-seen order: `3 read projectionDomainAsClause, 1 unread setIdempotence`. -/
 def countsOf (l : List String) : String :=
   ", ".intercalate (l.eraseDups.map fun n => s!"{l.count n} {n}")
 

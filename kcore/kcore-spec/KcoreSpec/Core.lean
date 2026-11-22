@@ -168,8 +168,9 @@ structure Fn where
   deriving Repr
 
 /-- A rewrite rule `lhs => rhs requires req ensures ens` between configurations (`none` for a
-`requires` or an `ensures` that is `\top`), with its priority (smaller first; 50 by default, 200
-for `[owise]`). -/
+`requires` or an `ensures` that is `\top`), with its priority (smaller first). `prio` has no
+default here: the reader gives the text's `priority{}("n")`, 200 for `[owise]` without one, and 50
+for neither. -/
 structure Rule where
   vars : List Srt
   lhs : Term
@@ -314,8 +315,8 @@ counter cell's and its `Opt` sort. A definition's sorts are its own or these (`i
 def genSorts : List Srt := [Srt.top, Srt.topFrag, Srt.counter, Srt.counterOpt]
 
 /-- The registry's constructors of the generated configuration: `<generatedTop>`, its fragment,
-`<generatedCounter>` and `noGeneratedCounterCell`. A definition's constructors are its own or
-these (`idsOK`). -/
+`<generatedCounter>` and `noGeneratedCounterCell`. The reader lists those a definition's
+configuration has among its constructors (`Semantics.ctors`); `idsOK` does not ask it. -/
 def genSyms : List Sym := [topLabel, topFragLabel, counterLabel, noCounter]
 
 namespace Semantics
@@ -331,9 +332,10 @@ def ownSorts : List Srt := c.userSorts.filter fun s => decide (nRegSorts ≤ s)
 def symBase : Nat := nRegSyms + c.sortNames.length
 
 /-- The definition's own symbols but the sort predicates, in their numbering (the imported
-modules' parameter symbols are the registry's): its constructors, functions, parameters and
-overloading symbols. A function numbered below `symBase` is not listed: it is an own sort's
-predicate held in `c.fns` (`sortPreds`). -/
+modules' parameter symbols are the registry's): its constructors and parameters numbered from
+`nRegSyms`, its functions numbered from `symBase`, and its overloading symbols. A function numbered
+below `symBase` is not listed: an own sort's predicate held in `c.fns` (`sortPreds`), or one
+numbered as a registry symbol. -/
 def ownSyms : List Sym :=
   (c.ctors.map (·.name)).filter (fun f => decide (nRegSyms ≤ f)) ++
     (c.fns.map (·.label)).filter (fun f => decide (c.symBase ≤ f)) ++

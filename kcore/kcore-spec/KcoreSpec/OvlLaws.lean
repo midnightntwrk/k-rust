@@ -891,7 +891,7 @@ theorem OvlOK.of_nil {c : Semantics} (hno : c.ovls = []) (hirr : c.subsorts.all 
 theorem ovlsOnce_of_ids {c : Semantics} (h : c.idsOK = true) : (c.ovls.map (·.sig.name)).Nodup := by
   unfold Semantics.idsOK at h
   simp only [Bool.and_eq_true, beq_iff_eq] at h
-  have he : c.ownSyms = _ := h.1.1.2
+  have he : c.ownSyms = _ := h.1.2
   have hnd : c.ownSyms.Nodup := by rw [he]; exact List.nodup_range' ..
   unfold Semantics.ownSyms at hnd
   exact (List.nodup_append.mp hnd).2.1

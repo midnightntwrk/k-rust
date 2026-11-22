@@ -4,19 +4,19 @@
 
   Kernel-checked here:
   - `idsOK_of_before`: every semantics that `idsOK` accepted while `ownSyms` listed every function
-    and `idsOK` had no conjunct on the functions' labels (`idsOKBefore`) is accepted now. Then
-    `ownSyms` numbered every function from `symBase`, so the filter keeps all of them, and
-    `symBase = nRegSyms + sortNames.length` gives the new conjunct.
+    (`idsOKBefore`, with the clauses `idsOK` asked then) is accepted now. Then `ownSyms` numbered
+    every function from `symBase`, so the filter keeps all of them.
   - `One.c`: a function of `c.fns` labelled as the predicate of the own sort KCell: `sortPreds`
     builds no function of that label, and `coreOK` holds.
   - `Twice.c`: two functions of `c.fns` under that label, one giving true and one false: every leaf
     of `coreOK` holds but `predsApart` (test/witnesses.toml, predsApart.1); it is the semantics of
     KcoreSpec/ModelPredTwiceWitness.lean, whose `Γ` has no model.
   - `IsK.c`: a function of `c.fns` labelled `isK`, which `sortPreds` builds whatever `c.fns` holds:
-    `predsApart` refuses it (two functions of one label), and `idsOK` too (a registry symbol).
-  - `Reg.c`: a function of `c.fns` labelled as the registry's predicate of Int: every leaf of
-    `coreOK` holds but the conjunct of `idsOK` on the functions' labels (test/witnesses.toml,
-    idsOK.4).
+    `predsApart` refuses it (two functions of one label); `idsOK` accepts it (since CORE1 it asks no
+    function of `c.fns` to be numbered outside the registry).
+  - `Reg.c`: a function of `c.fns` labelled as the registry's predicate of Int: `sortPreds` builds no
+    function of that label, and `coreOK` holds (until CORE1, `idsOK` refused it by its clause on
+    the functions' labels, which no proof read).
 -/
 import KcoreSpec
 
@@ -30,7 +30,7 @@ def ownSymsBefore (c : Semantics) : List Sym :=
   (c.ctors.map (·.name)).filter (fun f => decide (nRegSyms ≤ f)) ++ c.fns.map (·.label) ++
     (c.params.filter fun k => decide (nRegSyms ≤ k.sig.name)).map (·.sig.name) ++ c.ovls.map (·.sig.name)
 
-/-- `idsOK` over `ownSymsBefore`, without the conjunct on the functions' labels. -/
+/-- `idsOK` over `ownSymsBefore`, with the clauses it asked then but the one on the functions' labels. -/
 def idsOKBefore (c : Semantics) : Bool :=
   c.ownSorts == List.range' nRegSorts c.sortNames.length &&
   ownSymsBefore c == List.range' c.symBase (c.symNames.length - c.sortNames.length) &&
@@ -43,7 +43,7 @@ def idsOKBefore (c : Semantics) : Bool :=
 theorem idsOK_of_before {c : Semantics} (h : idsOKBefore c = true) : c.idsOK = true := by
   unfold idsOKBefore at h
   simp only [Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+  obtain ⟨⟨⟨h1, h2⟩, -⟩, h4⟩ := h
   have hge : ∀ f ∈ c.fns, c.symBase ≤ f.label := by
     intro f hf
     have hm : f.label ∈ ownSymsBefore c := by
@@ -60,10 +60,7 @@ theorem idsOK_of_before {c : Semantics} (h : idsOKBefore c = true) : c.idsOK = t
     simp only [Semantics.ownSyms, ownSymsBefore, hfil]
   unfold Semantics.idsOK
   simp only [Bool.and_eq_true, beq_iff_eq, hown]
-  refine ⟨⟨⟨h1, h2⟩, h3, ?_⟩, h4⟩
-  rw [List.all_eq_true]
-  intro f hf
-  exact decide_eq_true (Nat.le_trans (Nat.le_add_right _ _) (hge f hf))
+  exact ⟨⟨h1, h2⟩, h4.1.1.2, h4.2⟩
 
 /-- A function of `K` to `Bool` under the label `l`, of one clause giving `b`. -/
 def predFn (l : Sym) (b : Bool) : Fn :=
@@ -106,7 +103,7 @@ def c : Semantics := withFns [predFn isK true]
 
 theorem sortPred_kept : (c.sortPreds.map (·.label)).contains isK = true := by decide +kernel
 theorem not_predsApart : c.predsApart = false := by decide +kernel
-theorem not_idsOK : c.idsOK = false := by decide +kernel
+theorem idsOK_holds : c.idsOK = true := by decide +kernel
 theorem not_coreOK : c.coreOK = false := by decide_cheap
 
 end IsK
@@ -116,21 +113,10 @@ namespace Reg
 def c : Semantics := withFns [predFn 54 true]
 
 theorem int_pred : predOf Srt.int = some 54 := by decide +kernel
-/-- The conjunct of `idsOK` on the functions' labels. -/
+theorem no_sortPred : (c.sortPreds.map (·.label)).contains 54 = false := by decide +kernel
+/-- The clause on the functions' labels that `idsOK` asked until CORE1. -/
 theorem not_fns_reg : (c.fns.all fun f => decide (nRegSyms ≤ f.label)) = false := by decide +kernel
-theorem not_idsOK : c.idsOK = false := by decide +kernel
-/-- `idsOK`'s other leaves. -/
-theorem ids_others : (c.ownSorts == List.range' nRegSorts c.sortNames.length) = true ∧
-    (c.ownSyms == List.range' c.symBase (c.symNames.length - c.sortNames.length)) = true ∧
-    decide (c.sortNames.length ≤ c.symNames.length) = true ∧
-    ((let reg := c.userSorts.filter fun s => decide (s < nRegSorts)
-      nodup reg && reg.all genSorts.contains &&
-      c.ctors.all fun k => decide (nRegSyms ≤ k.name) || genSyms.contains k.name) && c.lib.ok) = true :=
-  ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
-set_option maxHeartbeats 1000000 in
-theorem meets_others : c.sortedOK = true ∧ c.faithCoreOK = true ∧ c.predsApart = true ∧
-    c.overloadsOK = true :=
-  ⟨by decide_sortedOK, by decide_faithCoreOK, by decide +kernel, by decide +kernel⟩
+theorem coreOK : c.coreOK = true := by decide_coreOK
 
 end Reg
 

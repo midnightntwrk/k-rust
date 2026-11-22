@@ -17,13 +17,15 @@ namespace KCore
 
 open Faithful
 
-/-- **What the statements assume of the functions of a semantics**: each function has a result at
-every argument list of its sorts, each `[total]` one a value there, any two equations of one
-priority of a function are coherent where both apply (`ClausesAgree`), and any two matches of a
-clause at one argument list give one result, a clause with existential variables having a result
-at each match where it decides (`MatchIndependent`); every closed condition over
-variables the patterns do not bind is decided by the text (`OpenDecided`), and the interpretation
-satisfies the laws the text writes for its open generators (`OpenLaws`). -/
+/-- **What the statements assume of the functions of a semantics**: each function of `c.fns` has a
+result at every argument list of its argument sorts, each `[total]` one a value there; any two
+equations of a function that compete (of one priority, or the one of the smaller priority `aside`)
+are coherent, in both orders, wherever both decide at one argument list (`ClausesAgree`,
+`Coherent`); each clause is coherent with itself, so that two of its matches where it decides give
+one result, and a clause with existential variables has a result at each match where it decides
+(`MatchIndependent`); every closed condition over variables the patterns do not bind is decided by
+the text (`OpenDecided`), and the interpretation satisfies the laws the text writes for its open
+generators (`OpenLaws`). -/
 def FnHyp (c : Semantics) : Prop :=
   (∀ fn ∈ c.fns, ∀ vs, c.sortsOf vs = some fn.args → ∃ r, Eval c fn.label vs r) ∧
   (∀ fn ∈ c.fns, fn.total = true → ∀ vs, c.sortsOf vs = some fn.args → ∃ v, Eval c fn.label vs (some v)) ∧
@@ -147,7 +149,7 @@ theorem Semantics.paramsOnce_of_ids {c : Semantics} (h : c.idsOK = true) :
     ((c.params.filter fun k => decide (nRegSyms ≤ k.sig.name)).map (·.sig.name)).Nodup := by
   unfold Semantics.idsOK at h
   simp only [Bool.and_eq_true, beq_iff_eq] at h
-  have he : c.ownSyms = _ := h.1.1.2
+  have he : c.ownSyms = _ := h.1.2
   have hnd : c.ownSyms.Nodup := by rw [he]; exact List.nodup_range' ..
   unfold Semantics.ownSyms at hnd
   exact (List.nodup_append.mp (List.nodup_append.mp hnd).1).2.1
