@@ -4,6 +4,9 @@
   KcoreSpec/TieTotals.lean), by one kernel decision on the literals `kore` (the text) and `defn`
   (KCore's parse of it):
 
+  - `f2-examples/e3-ml-rule-lhs-or-rhs-and.kompile.kore`
+  - `f2-examples/e3-ml-rule-lhs-or.kompile.kore`
+  - `f2-examples/e3-ml-rule-lhs-top.kompile.kore`
   - `f2-examples/e3-ml-rule-rhs-and-ctor.kompile.kore`
   - `f2-examples/e3-ml-rule-rhs-and-fn.kompile.kore`
   - `f2-examples/e3-ml-rule-rhs-and-pred.kompile.kore`
@@ -50,7 +53,6 @@
   - `f2-examples/e6-mod-rat-kore-nosym.kompile.kore`
   - `f2-examples/e6-mod-rat-kore.kompile.kore`
   - `f2-examples/e6-mod-sort-kbott.kompile.kore`
-  - `f2-examples/e6-param-ffi.kompile.kore`
 
   Run from the package root: `lake env lean test/TotalsAgreeGen05.lean`.
 -/
@@ -62,6 +64,24 @@ set_option maxRecDepth 1000000
 namespace KCore.TotalsAgreeGen05
 
 open KCore
+
+namespace t_e3_ml_rule_lhs_or_rhs_and
+kore_term kore from "f2-examples/e3-ml-rule-lhs-or-rhs-and.kompile.kore"
+definition_of defn from "f2-examples/e3-ml-rule-lhs-or-rhs-and.kompile.kore"
+theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
+end t_e3_ml_rule_lhs_or_rhs_and
+
+namespace t_e3_ml_rule_lhs_or
+kore_term kore from "f2-examples/e3-ml-rule-lhs-or.kompile.kore"
+definition_of defn from "f2-examples/e3-ml-rule-lhs-or.kompile.kore"
+theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
+end t_e3_ml_rule_lhs_or
+
+namespace t_e3_ml_rule_lhs_top
+kore_term kore from "f2-examples/e3-ml-rule-lhs-top.kompile.kore"
+definition_of defn from "f2-examples/e3-ml-rule-lhs-top.kompile.kore"
+theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
+end t_e3_ml_rule_lhs_top
 
 namespace t_e3_ml_rule_rhs_and_ctor
 kore_term kore from "f2-examples/e3-ml-rule-rhs-and-ctor.kompile.kore"
@@ -338,12 +358,6 @@ kore_term kore from "f2-examples/e6-mod-sort-kbott.kompile.kore"
 definition_of defn from "f2-examples/e6-mod-sort-kbott.kompile.kore"
 theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
 end t_e6_mod_sort_kbott
-
-namespace t_e6_param_ffi
-kore_term kore from "f2-examples/e6-param-ffi.kompile.kore"
-definition_of defn from "f2-examples/e6-param-ffi.kompile.kore"
-theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
-end t_e6_param_ffi
 
 end KCore.TotalsAgreeGen05
 

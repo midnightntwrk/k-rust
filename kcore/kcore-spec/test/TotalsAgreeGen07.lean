@@ -4,6 +4,7 @@
   KcoreSpec/TieTotals.lean), by one kernel decision on the literals `kore` (the text) and `defn`
   (KCore's parse of it):
 
+  - `f2-examples/mleqand.kompile.kore`
   - `f2-examples/mleqbot.kompile.kore`
   - `f2-examples/mleqorb.kompile.kore`
   - `f2-examples/mleqort.kompile.kore`
@@ -63,6 +64,12 @@ set_option maxRecDepth 1000000
 namespace KCore.TotalsAgreeGen07
 
 open KCore
+
+namespace t_mleqand
+kore_term kore from "f2-examples/mleqand.kompile.kore"
+definition_of defn from "f2-examples/mleqand.kompile.kore"
+theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
+end t_mleqand
 
 namespace t_mleqbot
 kore_term kore from "f2-examples/mleqbot.kompile.kore"

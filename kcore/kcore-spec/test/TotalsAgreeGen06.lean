@@ -4,6 +4,7 @@
   KcoreSpec/TieTotals.lean), by one kernel decision on the literals `kore` (the text) and `defn`
   (KCore's parse of it):
 
+  - `f2-examples/e6-param-ffi.kompile.kore`
   - `f2-examples/e6-param-float.kompile.kore`
   - `f2-examples/e6-param-int.kompile.kore`
   - `f2-examples/e6-param-json.kompile.kore`
@@ -47,7 +48,6 @@
   - `f2-examples/mlandc.kompile.kore`
   - `f2-examples/mlandt.kompile.kore`
   - `f2-examples/mlceil.kompile.kore`
-  - `f2-examples/mleqand.kompile.kore`
 
   Run from the package root: `lake env lean test/TotalsAgreeGen06.lean`.
 -/
@@ -59,6 +59,12 @@ set_option maxRecDepth 1000000
 namespace KCore.TotalsAgreeGen06
 
 open KCore
+
+namespace t_e6_param_ffi
+kore_term kore from "f2-examples/e6-param-ffi.kompile.kore"
+definition_of defn from "f2-examples/e6-param-ffi.kompile.kore"
+theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
+end t_e6_param_ffi
 
 namespace t_e6_param_float
 kore_term kore from "f2-examples/e6-param-float.kompile.kore"
@@ -317,12 +323,6 @@ kore_term kore from "f2-examples/mlceil.kompile.kore"
 definition_of defn from "f2-examples/mlceil.kompile.kore"
 theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
 end t_mlceil
-
-namespace t_mleqand
-kore_term kore from "f2-examples/mleqand.kompile.kore"
-definition_of defn from "f2-examples/mleqand.kompile.kore"
-theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
-end t_mleqand
 
 end KCore.TotalsAgreeGen06
 
