@@ -82,6 +82,12 @@ def mentions(name, text):
     return re.search(rf"(?<!{ID}){re.escape(name)}(?!{ID})", text) is not None
 
 
+def names(name, text):
+    """Whether the text names the declaration `name`, also qualified (`CExec.outOfFuel`); a field of
+    a variable of that name (`x.outOfFuel`) is read as naming it too, which errs toward printing."""
+    return re.search(rf"(?<![\w'₀-₉«»?!-]){re.escape(name)}(?!{ID})", text) is not None
+
+
 def strip_comments(src):
     """Lean source without `--` line comments and (nested) block comments; strings kept."""
     out, i, n, depth = [], 0, len(src), 0
@@ -348,8 +354,9 @@ def generate(recf):
     o += ["## 1. The theories and the interpretations", "",
           "A package holds a Lean value `c : Semantics` read from the text. The statements are about these "
           "sets of matching-logic premises, each built from `c` and not from the text:", "",
-          "- **Γ**: the theory of `c`, in seven parts (signature, constructors, domains, collections, function "
-          "equations, rule axioms, and what the interpretation decides where the text is silent). Pinned:", ""]
+          "- **Γ**: the theory of `c`, the union of the parts its pinned body names (signature, constructors, "
+          "domains, collections, function equations, rule axioms, and what the interpretation decides where the "
+          "text is silent). Pinned:", ""]
     for n in ("Γ", "Γc", "Γcl"):
         if n not in defs:
             raise Fail(f"{PINS}: no example pins {n} by its body")
@@ -362,7 +369,7 @@ def generate(recf):
           "- **ΓTotal**: the functional axiom of each function declared total, a premise set of its own "
           "(`KcoreSpec/ModelFunctional.lean`). Γ holds no functional axiom of a function, so a statement about Γ "
           "or Γc reads no `total` declaration."
-          + (" No statement of section 5 names ΓTotal." if not mentions("ΓTotal", all_texts) else ""), ""]
+          + (" No statement of section 5 names ΓTotal." if not names("ΓTotal", all_texts) else ""), ""]
     cf, cth = ct.get("closure_file"), ct.get("closure_theorem")
     if cf and cth:
         if not re.search(rf"^theorem {re.escape(cth)} : c\.readsConfined = false :=", read(cf), re.M):
@@ -395,8 +402,8 @@ def generate(recf):
     o += ["", "Per class: its count, the direction `tieClasses` gives the class, and what is obtained on this "
           "text, each sentence in one column. \"In the class's direction\" is for every H. \"At values\" is: the "
           "sentence holds in every model of the theory at the valuations that send its variables to values, for "
-          "every H. \"Under a named condition\" is at values for every H meeting the condition, and for no "
-          "other. A class whose direction is hypothesis may be obtained at values on a text (the column says "
+          "every H. \"Under a named condition\" is at values for every H meeting the condition; at an H that "
+          "does not meet it nothing is shown by the tie either way (the record's note says where more is known). A class whose direction is hypothesis may be obtained at values on a text (the column says "
           "which).", "",
           "| class | count | class's direction | " + " | ".join(PART_WORDS[k] for k in PARTS) + " |",
           "|---|---|---|" + "---|" * len(PARTS)]
@@ -516,13 +523,13 @@ def generate(recf):
     nc += ["**That the models of the theory are the models of the text.** The directions are per sentence and one "
            "way each; no statement equates the two classes of models, and the theory holds the premises of section "
            "4 that no sentence states."]
-    if not mentions("ΓTotal", all_texts):
+    if not names("ΓTotal", all_texts):
         nc += ["**Anything about ΓTotal.** No statement above names the functional axioms of the functions declared "
                "total, nor a theory that holds them."]
-    if mentions("ExactC", all_texts):
+    if names("ExactC", all_texts):
         nc += ["**That every model has every step.** `ExactC` says that a step of `Step` is a step some model of "
                "the theory has, the model chosen per pair of configurations."]
-    if mentions("famEx", all_texts):
+    if names("famEx", all_texts):
         closed = pinned_theorems(core_src).get("famEx_closed")
         if closed is None:
             raise Fail(f"{PINS}: no example pinned by the proof term famEx_closed")
@@ -532,17 +539,17 @@ def generate(recf):
                "target itself is entailed where a statement above writes `sNext` of the target's pattern, and "
                f"where the family is the target, which `famEx_closed` (`{PINS}`) states under its hypotheses: `"
                + " ".join(closed.split()) + "`."]
-    if any(mentions(x, all_texts) for x in ("outOfFuel", "OutIs", "SuccsAt", "allNext")):
+    if any(names(x, all_texts) for x in ("outOfFuel", "OutIs", "SuccsAt", "allNext")):
         nc += ["**That a run ends, or that a list of successors exists.** A completeness statement takes the list "
                "(the outcome function, the fuel at which nothing ran out, the value of the call) as a hypothesis; "
                "no statement above gives a fuel, a terminating runner or a result of every call."]
-    if mentions("AllPath", all_texts):
+    if names("AllPath", all_texts):
         nc += ["**Termination or liveness of the claim.** `AllPath` ranges over the finite complete paths, those "
                "that end at a configuration without a successor; a path that never ends is not constrained."]
-    if mentions("FnHyp", all_texts):
+    if names("FnHyp", all_texts):
         nc += ["**That `FnHyp` is necessary.** Where a statement takes `FnHyp` it is a sufficient hypothesis on "
                "the functions; a text whose functions do not meet it is not thereby shown to have no model."]
-    if mentions("RegistryConservative", all_texts) or mentions("ExactOwn", all_texts):
+    if names("RegistryConservative", all_texts) or names("ExactOwn", all_texts):
         nc += ["**Registry conservativity beyond its hypotheses.** `registry_conservative` and `exact_own` take "
                "`coreOK`, `FnHyp`, the decided check `detachedB` and that every clause predicate is top "
                "(`clausesPreTop`); the statement above is under the hypotheses it writes."]
@@ -572,6 +579,9 @@ def self_test():
            "the semantics as generated (no H is bound: the interpretation is the one the parsed data carries)")
     expect("runs", runs([5, 1, 2, 3, 9, 10]), "1 to 3, 5, 9, 10")
     expect("mentions", (mentions("Γ", "Γc c ∪ Γ c"), mentions("Γ", "Γc c"), mentions("FnHyp", "x.FnHyp")), (True, False, False))
+    expect("names", (names("outOfFuel", "CExec.outOfFuel c n x = false"), names("allNext", "KoreAML.allNext φ"),
+                     names("SuccsAt", "KK.SuccsAt S E x r"), names("AllPath", "AllPathX r"), names("OutIs", "notOutIs c")),
+           (True, True, True, False, False))
     print("contract self-test: " + ("each as expected" if ok else "some not as expected"))
     return ok
 

@@ -8,7 +8,7 @@ This file says, for this one text, which theory each theorem is about and at whi
 
 A package holds a Lean value `c : Semantics` read from the text. The statements are about these sets of matching-logic premises, each built from `c` and not from the text:
 
-- **Γ**: the theory of `c`, in seven parts (signature, constructors, domains, collections, function equations, rule axioms, and what the interpretation decides where the text is silent). Pinned:
+- **Γ**: the theory of `c`, the union of the parts its pinned body names (signature, constructors, domains, collections, function equations, rule axioms, and what the interpretation decides where the text is silent). Pinned:
 
 ```lean
 (c : Semantics) : Γ c = (ΓSig c ∪ ΓCons c ∪ ΓDomains c ∪ ΓColls c ∪ ΓFns c ∪ ΓRules c ∪ ΓFallback c)
@@ -58,7 +58,7 @@ The directions a tie may show of a sentence `s` (`TieDir`, `KcoreSpec/TieDefs.le
 - **refuted**: `Γ` with `s` has no model.
 - **none**: `s` applies a symbol `Γ` does not have: no statement relates them.
 
-Per class: its count, the direction `tieClasses` gives the class, and what is obtained on this text, each sentence in one column. "In the class's direction" is for every H. "At values" is: the sentence holds in every model of the theory at the valuations that send its variables to values, for every H. "Under a named condition" is at values for every H meeting the condition, and for no other. A class whose direction is hypothesis may be obtained at values on a text (the column says which).
+Per class: its count, the direction `tieClasses` gives the class, and what is obtained on this text, each sentence in one column. "In the class's direction" is for every H. "At values" is: the sentence holds in every model of the theory at the valuations that send its variables to values, for every H. "Under a named condition" is at values for every H meeting the condition; at an H that does not meet it nothing is shown by the tie either way (the record's note says where more is known). A class whose direction is hypothesis may be obtained at values on a text (the column says which).
 
 | class | count | class's direction | in the class's direction | at values | under a named condition on H | refuted and recorded | no direction | remainder (not tied) |
 |---|---|---|---|---|---|---|---|---|
