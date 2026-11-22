@@ -321,7 +321,7 @@ function PaneView({ pane, source, lines, notes }: { pane: Pane; source: Source; 
               {captions.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below={false} leaving={x.leaving} measure={pane.prose} />)}
               <div data-line={line} className={`${styles.ln} ${set.has(line) ? styles.hl : ''} ${heading ? styles.lnHead : ''}`}>
                 <span className={styles.no} aria-hidden="true">{pane.prose || source.pieces ? '' : line}</span>
-                <span style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>{pane.prose && marks.length === 0 ? <Md text={row} /> : markedLine(row, pane.lang ?? 'lean', states[i], marks)}</span>
+                <span style={{ paddingLeft: `${hang}ch`, textIndent: `-${hang}ch` }}>{markedLine(row, pane.lang ?? 'lean', states[i], marks)}</span>
               </div>
               {pointers.get(line)?.map((x) => <NoteRow key={noteKey(x.n) + (x.leaving ? '~' : '')} note={x.n} row={row} below leaving={x.leaving} measure={pane.prose} />)}
             </Fragment>

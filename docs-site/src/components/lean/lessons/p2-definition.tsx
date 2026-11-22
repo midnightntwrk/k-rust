@@ -4,7 +4,7 @@
 // The KORE and Lean panes are generated (data.ts, "the running example, native"); a slide uses
 // only what lesson 1 and the overview introduced, or introduces it with a note where it appears.
 
-import { fmt, lineOf, native, nativeKore, nativeLean, nativeOrigins, peanoKrs, pieces, span, textSource } from '../data'
+import { fmt, lineOf, native, nativeKore, nativeLean, nativeOrigins, peanoKrs, pieces, span } from '../data'
 import { type Lesson, note } from '../lesson'
 import { A, Arrow, Box, Label, Svg } from '../viz'
 
@@ -16,74 +16,45 @@ const symPred = nativeKore('symPred')
 const predS = nativeKore('predS')
 const predOther = nativeKore('predOther')
 
-// The axiom of pred_s, built from its pieces before it is shown whole. `pieces` checks that each
-// piece is in the generated text, so a regeneration that changes one breaks the lesson check.
-const predPiece = {
+// The scene "An equation in KORE, piece by piece": on the left the axiom of pred_s is built from
+// its pieces, smallest first; on the right the whole axiom shows where each piece sits. `pieces`
+// checks that each piece is in the generated text, so a regeneration that changes one breaks the
+// lesson check.
+const piece = {
   req: ['no requires', '\\top{R}()'],
   ens: ['no ensures', '\\top{SortNat{}}()'],
   n: ['n', 'VarN:SortNat{}'],
   sn: ['S(n)', 'LblnatSyntaxS{}(VarN:SortNat{})'],
-  concl: ['pred(X0) equals n, with no ensures', '\\equals{SortNat{}, R}(\n  Lblpred{}(X0:SortNat{}),\n  \\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())\n)'],
+  app: ['pred(X0)', 'Lblpred{}(X0:SortNat{})'],
+  res: ['the result: n, with no ensures', '\\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())'],
+  eq: ['the =>: pred(X0) equals the result', '\\equals{SortNat{}, R}(\n  Lblpred{}(X0:SortNat{}),\n  \\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())\n)'],
   match: ['X0 matches S(n)', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'],
 } as const
-const predTops = pieces(predS, [predPiece.req, predPiece.ens])
-const predN = pieces(predS, [predPiece.req, predPiece.ens, predPiece.n])
-const predSn = pieces(predS, [predPiece.req, predPiece.ens, predPiece.n, predPiece.sn])
-const predConcl = pieces(predS, [predPiece.req, predPiece.ens, predPiece.n, predPiece.sn, predPiece.concl])
-const predMatch = pieces(predS, [predPiece.req, predPiece.ens, predPiece.n, predPiece.sn, predPiece.concl, predPiece.match])
-/** The line under a piece's comment in a pieces view. */
-const pieceLine = (v: typeof predTops, name: string) => lineOf(v, `/* ${name} */`) + 1
-
-// The scene "An equation in KORE": what each step teaches, beside the pieces it builds.
-const idea = (text: string) => textSource('idea', text)
-const ideaEquation = idea([
-  '# The equation',
-  '`pred_s:     (S(n)) => n;`',
-  'When the argument of `pred` is `S(n)`, `pred` gives `n`.',
-  'Its KORE is the one axiom on the right. Rather than read it from the top, we build it from its pieces: the conditions, `n`, `S(n)`, the `=>`, and the glue that joins them.',
-].join('\n'))
-const ideaConditions = idea([
-  '# Conditions',
-  'An equation can say when it applies: its ==requires==, a condition such as “`n` is positive”.',
-  'KORE also keeps a place for an ==ensures==, a promise about the result. KRS equations never write one.',
-  '`pred_s` has no requires, so both places are empty. KORE fills an empty place with `\\top`: it stands for everything, so it rules nothing out.',
-  'A condition is true or false. Matching logic writes it at some sort: everything of that sort when true, nothing when false. For the requires the sort makes no difference, so KORE leaves it open, as `R`.',
-].join('\n'))
-const ideaVariable = idea([
-  '# A variable',
-  'KORE writes a variable as its name, a colon, and its sort.',
-  'Every variable’s name starts with `Var`; here `n` is written `VarN`.',
-  'Its sort is `Nat`, written `SortNat{}`. The braces list the sorts left open in it, as `R` is left open above; `SortNat` has none.',
-].join('\n'))
-const ideaSn = idea([
-  '# S(n)',
-  '`S` is the symbol declared earlier: `LblnatSyntaxS`, from `Nat` to `Nat`.',
-  'Applied to the variable, it is written like a call, with the `n` piece inside.',
-].join('\n'))
-const ideaArrow = idea([
-  '# The =>',
-  '`pred` is a function, and the equation says what it equals.',
-  'KORE names the arguments of `pred` `X0`, `X1`, …; `pred` has one, `X0`.',
-  '`\\equals` says its two sides are equal: `pred(X0)` on the left, the result on the right. It compares two `Nat`s, and as a condition it is true or false at the open sort `R`.',
-  'The result is `n` joined by `\\and` to the empty ensures. `\\and` keeps what both sides allow, and `\\top` allows everything, so the result is just `n`.',
-].join('\n'))
-const ideaMatch = idea([
-  '# One n',
-  'So far nothing says that `X0` is `S(n)`.',
-  '`\\in` says it: `X0` matches `S(n)`.',
-  'It uses the same variable `VarN` as the result, so the `n` that `pred` gives is the `n` inside its argument.',
-].join('\n'))
-const ideaGlue = idea([
-  '# Putting it together',
-  '`\\and` joins the conditions: the empty requires, and the argument matches, a list that ends with `\\top`.',
-  '`\\implies` reads: if the conditions hold, then the conclusion does.',
-  '`axiom` makes it a sentence of the theory, and `axiom{R}` states it whichever sort the open sort `R` is.',
-  'In all: for every `X0` and `n`, if `X0` matches `S(n)`, then `pred(X0)` equals `n`.',
-].join('\n'))
-const ideaAttrs = idea([
-  '# Attributes',
-  'The attributes name the axiom. They do not change what it says.',
-].join('\n'))
+const order = [piece.req, piece.ens, piece.n, piece.sn, piece.app, piece.res, piece.eq, piece.match]
+const intro = 'pred_s:  (S(n)) => n;'
+/** The pieces up to and including the `count`-th. */
+const built = (count: number) => pieces(predS, order.slice(0, count), intro)
+const b0 = built(0)
+const b2 = built(2)
+const b3 = built(3)
+const b4 = built(4)
+const b5 = built(5)
+const b6 = built(6)
+const b7 = built(7)
+const b8 = built(8)
+/** The line under a piece's comment. */
+const at = (v: typeof b0, p: readonly [string, string]) => lineOf(v, `/* ${p[0]} */`) + 1
+/** The lines of the axiom, by what is on them. */
+const ax = {
+  top: lineOf(predS, 'axiom{R}'),
+  implies: lineOf(predS, '\\implies{R}('),
+  conds: lineOf(predS, '\\and{R}('),
+  req: lineOf(predS, '\\top{R}(),'),
+  match: lineOf(predS, '\\in{SortNat{}, R}'),
+  eq: lineOf(predS, '\\equals{SortNat{}, R}('),
+  app: lineOf(predS, 'Lblpred{}(X0'),
+  res: lineOf(predS, '\\and{SortNat{}}(VarN'),
+}
 const countDown = nativeKore('countDown')
 
 const core = nativeLean('core')
@@ -173,67 +144,102 @@ export const definition2: Lesson = {
       id: 'equation',
       title: 'An equation in KORE, piece by piece',
       panes: [
-        { id: 'c', label: 'The idea', source: ideaEquation, lang: 'none', prose: true },
-        { id: 'o', label: 'Its KORE', source: predS, lang: 'kore' },
+        { id: 'p', label: 'Its pieces', source: b0, lang: 'kore' },
+        { id: 'o', label: 'The axiom', source: predS, lang: 'kore' },
       ],
       frames: [
-        { say: 'Now an equation: `pred_s`.' },
         {
-          text: { c: ideaConditions, o: predTops },
-          say: 'First, the conditions around it.',
-          hl: { o: [pieceLine(predTops, 'no requires'), pieceLine(predTops, 'no ensures')] },
+          say: 'Now an equation, `pred_s`: when the argument of `pred` is `S(n)`, `pred` gives `n`. On the right is its KORE, one axiom. On the left we build it from its pieces, smallest first, and see where each one sits in the axiom.',
+        },
+        {
+          text: { p: b2 },
+          say: 'Where an equation has no condition, KORE writes `\\top`, which stands for everything, so it rules nothing out. An equation has two such places: its ==requires==, when it applies, and its ==ensures==, what it promises about the result.',
+          hl: { p: [at(b2, piece.req), at(b2, piece.ens)], o: [ax.req, ax.res] },
           notes: [
-            note('o', pieceLine(predTops, 'no requires'), 'the empty requires, at the open sort `R`', '\\top{R}()'),
-            note('o', pieceLine(predTops, 'no ensures'), 'the empty ensures, at sort `Nat`, the sort of the result', '\\top{SortNat{}}()'),
+            note('p', at(b2, piece.req), '`pred_s` has no requires. A condition is true or false, which KORE can write at any sort, so it leaves the sort open: `R`', '\\top{R}()'),
+            note('p', at(b2, piece.ens), 'KRS equations never write an ensures. This one is at sort `Nat`, the sort of the result', '\\top{SortNat{}}()'),
+            note('o', ax.req, 'the requires', '\\top{R}()'),
+            note('o', ax.res, 'the ensures', '\\top{SortNat{}}()'),
           ],
         },
         {
-          text: { c: ideaVariable, o: predN },
-          say: 'Then `n`.',
-          hl: { o: [pieceLine(predN, 'n')] },
-          notes: [note('o', pieceLine(predN, 'n'), 'its name, then its sort', 'VarN:SortNat{}')],
-        },
-        {
-          text: { c: ideaSn, o: predSn },
-          say: 'Then `S(n)`, built from `n`.',
-          hl: { o: [pieceLine(predSn, 'n'), pieceLine(predSn, 'S(n)')] },
+          text: { p: b3 },
+          say: 'The variable `n`. It appears twice in the axiom.',
+          hl: { p: [at(b3, piece.n)], o: [ax.match, ax.res] },
           notes: [
-            note('o', pieceLine(predSn, 'S(n)'), 'the symbol `S`', 'LblnatSyntaxS{}'),
-            note('o', pieceLine(predSn, 'S(n)'), 'the `n` piece', '(VarN:SortNat{})'),
+            note('p', at(b3, piece.n), 'a name, a colon and a sort. KORE starts a variable’s name with `Var`; `{}`: no sort left open in `Nat`', 'VarN:SortNat{}'),
+            note('o', ax.match, '`n`', 'VarN:SortNat{}'),
+            note('o', ax.res, '`n`', 'VarN:SortNat{}'),
           ],
         },
         {
-          text: { c: ideaArrow, o: predConcl },
-          say: 'Then the `=>`, built from `n` and the empty ensures.',
-          hl: { o: [pieceLine(predConcl, 'no ensures'), pieceLine(predConcl, 'n'), ...span(predConcl, '\\equals{SortNat{}, R}(', '\\and{SortNat{}}(VarN'), lineOf(predConcl, '\\and{SortNat{}}(VarN') + 1] },
+          text: { p: b4 },
+          say: '`S(n)`: the symbol `S`, applied to the `n` piece.',
+          hl: { p: [at(b4, piece.n), at(b4, piece.sn)], o: [ax.match] },
           notes: [
-            note('o', lineOf(predConcl, 'Lblpred{}(X0'), '`pred(X0)`', 'Lblpred{}(X0:SortNat{})'),
-            note('o', lineOf(predConcl, '\\and{SortNat{}}(VarN'), 'the `n` piece', 'VarN:SortNat{}'),
-            note('o', lineOf(predConcl, '\\and{SortNat{}}(VarN'), 'the empty ensures piece', '\\top{SortNat{}}()'),
+            note('p', at(b4, piece.sn), 'the `n` piece', '(VarN:SortNat{})'),
+            note('o', ax.match, '`S(n)`', 'LblnatSyntaxS{}(VarN:SortNat{})'),
           ],
         },
         {
-          text: { c: ideaMatch, o: predMatch },
-          say: 'Then what ties `X0` to `S(n)`.',
-          hl: { o: [pieceLine(predMatch, 'S(n)'), pieceLine(predMatch, 'X0 matches S(n)'), lineOf(predMatch, '\\and{SortNat{}}(VarN')] },
+          text: { p: b5 },
+          say: '`pred(X0)`: `pred` applied to its argument. KORE names the arguments of a function `X0`, `X1`, …',
+          hl: { p: [at(b5, piece.app)], o: [ax.app, ax.match] },
           notes: [
-            note('o', pieceLine(predMatch, 'X0 matches S(n)'), 'the `S(n)` piece', 'LblnatSyntaxS{}(VarN:SortNat{})'),
-            note('o', lineOf(predMatch, '\\and{SortNat{}}(VarN'), 'the same `n`', 'VarN:SortNat{}'),
+            note('p', at(b5, piece.app), 'the argument, a variable named `X0`', 'X0:SortNat{}'),
+            note('o', ax.app, '`pred(X0)`', 'Lblpred{}(X0:SortNat{})'),
+            note('o', ax.match, 'the argument again', 'X0:SortNat{}'),
           ],
         },
         {
-          text: { c: ideaGlue, o: predS },
-          say: 'Last, the glue: the whole axiom.',
-          hl: { o: span(predS, 'axiom{R}', '\\and{SortNat{}}(VarN') },
+          text: { p: b6 },
+          say: 'The result: `n`, joined by `\\and` to the empty ensures. `\\and` keeps what both sides allow, and `\\top` allows everything, so the result is just `n`.',
+          hl: { p: [at(b6, piece.ens), at(b6, piece.n), at(b6, piece.res)], o: [ax.res] },
           notes: [
-            note('o', lineOf(predS, 'axiom{R}'), 'whichever sort `R` is', 'axiom{R}'),
-            note('o', lineOf(predS, '\\implies{R}('), 'if …, then …', '\\implies'),
-            note('o', lineOf(predS, '\\in{SortNat{}, R}'), 'the end of the list of argument matches', '\\top{R}()'),
+            note('p', at(b6, piece.res), 'the `n` piece', 'VarN:SortNat{}'),
+            note('p', at(b6, piece.res), 'the no-ensures piece', '\\top{SortNat{}}()'),
+            note('o', ax.res, 'the result', '\\and{SortNat{}}'),
           ],
         },
         {
-          text: { c: ideaAttrs },
-          say: 'And its attributes.',
+          text: { p: b7 },
+          say: 'The `=>`: `\\equals` says that `pred(X0)` equals the result.',
+          hl: { p: [at(b7, piece.app), at(b7, piece.res), ...[0, 1, 2, 3].map((d) => at(b7, piece.eq) + d)], o: [ax.eq, ax.app, ax.res, ax.res + 1] },
+          notes: [
+            note('p', at(b7, piece.eq) + 1, 'the `pred(X0)` piece', 'Lblpred{}(X0:SortNat{})'),
+            note('p', at(b7, piece.eq) + 2, 'the result piece', '\\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())'),
+            note('o', ax.eq, 'the `=>`', '\\equals'),
+          ],
+        },
+        {
+          text: { p: b8 },
+          say: 'The link: `\\in` says that `X0` matches `S(n)`. It uses the same variable `VarN` as the result, so the `n` that `pred` gives is the `n` inside its argument.',
+          hl: { p: [at(b8, piece.sn), at(b8, piece.match)], o: [ax.match, ax.res] },
+          notes: [
+            note('p', at(b8, piece.match), 'the `S(n)` piece', 'LblnatSyntaxS{}(VarN:SortNat{})'),
+            note('o', ax.match, 'this `n` …', 'VarN:SortNat{}'),
+            note('o', ax.res, '… is this `n`', 'VarN:SortNat{}'),
+          ],
+        },
+        {
+          say: 'The glue: `\\and` joins the conditions, `\\implies` says that if they hold then the `\\equals` does, and `axiom` makes it a sentence of the theory.',
+          hl: { o: [ax.top, ax.implies, ax.conds, ax.req, ax.match] },
+          notes: [
+            note('o', ax.implies, 'if …, then …', '\\implies'),
+            note('o', ax.conds, 'the conditions: no requires, and the argument matches', '\\and{R}('),
+            note('o', ax.match, 'ends the list of argument matches, one per argument', '\\top{R}()'),
+          ],
+        },
+        {
+          say: '`\\in`, `\\equals` and `\\implies` are true or false, so they too are at the open sort `R`, and `axiom{R}` states the axiom whichever sort `R` is. `R` is the sort of these answers, not of `n`, which is always a `Nat`.',
+          hl: { o: [ax.top, ax.match, ax.eq] },
+          notes: [
+            note('o', ax.top, 'whichever sort `R` is', 'axiom{R}'),
+            note('o', ax.match, 'compares `Nat`s; answers at sort `R`', '{SortNat{}, R}'),
+          ],
+        },
+        {
+          say: 'Its attributes name it. They do not change what it says.',
           hl: { o: span(predS, "UNIQUE'Unds'ID", 'label{}(') },
           notes: [
             note('o', lineOf(predS, "UNIQUE'Unds'ID"), 'a fingerprint of its content', "UNIQUE'Unds'ID"),
