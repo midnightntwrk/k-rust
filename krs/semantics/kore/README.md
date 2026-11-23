@@ -52,7 +52,7 @@ The encoder stops with an error naming the construct when it meets one outside t
 
 | Path | Content |
 | --- | --- |
-| `kore.k` | The interpreter: module `KORE`, syntax module `KORE-SYNTAX`; 681 lines, 294 rules and equations (11 rewrite rules for the search, the rest equations of 90 functions). |
+| `kore.k` | The interpreter: module `KORE`, syntax module `KORE-SYNTAX`; 682 lines, 294 rules and equations (11 rewrite rules for the search, the rest equations of 90 functions). |
 | `tools/korek.py` | The KORE text reader; the encoder of kompile's `definition.kore` and the initial term's KORE into a program of `kore.k`; the decoders of `krun --search`'s and `kore.k`'s results into one canonical text. |
 | `tools/test_korek.py` | Tests of the encoder's attribute checks (a `simplification` or `non-executable` axiom, a `macro` symbol, an unknown attribute refused) and of its shape checks (a variable the left side does not bind, a right side under `\exists`, a predicate that is not a term equal to `true`, each refused by name); needs no K. |
 | `tools/case.py` | Writes the tool-written files of an entry (`evidence.json`, `kompile.txt`, `kore.txt`, and a case's encoded program), never its `entry.toml`; checks the quotes of the entries' bases against a K checkout (needs K; `--verify-quotes` needs only the checkout). |
