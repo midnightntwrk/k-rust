@@ -236,9 +236,7 @@ fn function_production(
     let hook = function
         .hook()
         .map(|hook| match hook {
-            krs_syntax::FunctionHook::Catalog(path) => {
-                catalog_hook(path).map(ExpandedHook::Catalog)
-            }
+            krs_syntax::FunctionHook::Catalog(path) => path_hook(path),
             krs_syntax::FunctionHook::Quoted(literal) => quoted_hook(literal, &item),
         })
         .transpose()?;
@@ -394,6 +392,58 @@ pub(super) enum ExpandedHook {
     Catalog(krs_ir::HookOperation),
     /// A quoted K hook name from the pinned registry.
     Raw { namespace: String, name: String },
+    /// A path to a hooks crate's `#[k::hook_fn]` function, which rustc resolves through the
+    /// factory's hook slot.
+    Project(Path),
+}
+
+/// Whether `path` names the typed hook catalog: exactly two segments, the first a catalog
+/// module (`krypto`).
+///
+/// The catalog's paths are matched as text, since no `krypto` item need be in scope; every other
+/// path is a Rust path to a hooks crate's function, which rustc resolves. So `krypto::x` is
+/// always the catalog (an unknown `x` is refused, listing the catalog), and a hooks crate or a
+/// module named `krypto` cannot be reached by a two-segment path.
+fn is_catalog_path(path: &Path) -> bool {
+    matches!(
+        path.segments.iter().collect::<Vec<_>>().as_slice(),
+        [module, _] if krs_ir::HookOperation::ALL
+            .iter()
+            .any(|operation| module.ident == operation.spec().rust_module)
+    )
+}
+
+/// The `hook = path` of a function production: the typed catalog for a two-segment `krypto::`
+/// path ([`is_catalog_path`]), otherwise a hooks crate's function.
+fn path_hook(path: &Path) -> crate::Result<ExpandedHook> {
+    if is_catalog_path(path) {
+        catalog_hook(path).map(ExpandedHook::Catalog)
+    } else {
+        Ok(ExpandedHook::Project(path.clone()))
+    }
+}
+
+/// The path as written, for diagnostics: its segments joined by `::`, with any leading `::`
+/// and generic arguments as written.
+fn path_spelling(path: &Path) -> String {
+    let segments = path
+        .segments
+        .iter()
+        .map(|segment| {
+            let arguments = &segment.arguments;
+            if arguments.is_none() {
+                segment.ident.to_string()
+            } else {
+                format!("{}{}", segment.ident, quote!(#arguments))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("::");
+    if path.leading_colon.is_some() {
+        format!("::{segments}")
+    } else {
+        segments
+    }
 }
 
 fn catalog_hook(path: &Path) -> crate::Result<krs_ir::HookOperation> {
@@ -1386,6 +1436,13 @@ fn constructor_grammar(
                     namespace: namespace.clone(),
                     name: name.clone(),
                 },
+                ExpandedHook::Project(path) => WireProductionAttribute::ProjectHook {
+                    function: krs_ir::wire::WireHookReference {
+                        key,
+                        slot: slots.hook_slot(path),
+                        authored_path: path_spelling(path),
+                    },
+                },
             },
         );
     }
@@ -1606,4 +1663,60 @@ fn constructor_production_wire_items(
         }
     }
     Ok(items)
+}
+
+#[cfg(test)]
+mod hook_path_tests {
+    use super::{ExpandedHook, is_catalog_path, path_hook, path_spelling};
+    use krs_diagnostic::codes::expand;
+    use syn::Path;
+
+    fn path(text: &str) -> Path {
+        syn::parse_str(text).unwrap()
+    }
+
+    #[test]
+    fn a_two_segment_krypto_path_is_the_catalog_and_every_other_path_a_project_hook() {
+        assert!(is_catalog_path(&path("krypto::keccak256_raw")));
+        assert!(is_catalog_path(&path("krypto::sha256_hex")));
+        for project in [
+            "my_hooks::f",
+            "f",
+            "krypto",
+            "krypto::nested::f",
+            "crate::krypto::f",
+            "my_hooks::krypto::f",
+            "kryptos::f",
+        ] {
+            assert!(!is_catalog_path(&path(project)), "{project}");
+            assert!(
+                matches!(path_hook(&path(project)), Ok(ExpandedHook::Project(_))),
+                "{project}"
+            );
+        }
+        assert!(matches!(
+            path_hook(&path("krypto::keccak256_raw")),
+            Ok(ExpandedHook::Catalog(
+                krs_ir::HookOperation::KryptoKeccak256Raw
+            ))
+        ));
+        // An unknown catalog name stays the catalog's error; it never falls through to a
+        // project path.
+        let error = path_hook(&path("krypto::sha256_hex")).unwrap_err();
+        assert!(
+            error
+                .diagnostics()
+                .all(|diagnostic| diagnostic.code == expand::UNKNOWN_HOOK)
+        );
+    }
+
+    #[test]
+    fn a_project_hook_path_is_spelled_as_written() {
+        assert_eq!(path_spelling(&path("my_hooks::f")), "my_hooks::f");
+        assert_eq!(
+            path_spelling(&path("::my_hooks::inner::f")),
+            "::my_hooks::inner::f"
+        );
+        assert_eq!(path_spelling(&path("f")), "f");
+    }
 }

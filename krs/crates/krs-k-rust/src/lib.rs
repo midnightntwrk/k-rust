@@ -268,6 +268,18 @@ pub const ROUTE_CAPABILITIES: &[RouteCapability] = &[
         reason: "K 7.1.337's frontend takes `concrete` or `symbolic` on a function's equation only bare, and only when every equation of the function carries the same bare key; run this on the k-rust or native LLVM route, or make the restricted equation a simplification",
         evidence: "Java kompile 7.1.337 refuses such a definition with `Found concrete attribute without simplification attribute on function with one or more non-concrete rules` (and the `symbolic` form), as K's regression cases checks/concrete.k and issue-3385 expect (scripts/conformance/expectations.toml); k-rust compiles them and applies each restricted equation where its restriction holds (krs/crates/krs-cli/tests/restricted_equations.rs)",
     },
+    // A project hook's meaning is the package's hook module, a wasm module only k-rust's
+    // backend loads: a route without it would run the function as an unknown hook.
+    RouteCapability {
+        feature: "ProjectHook",
+        unavailable_on: &[
+            Route::NativeLlvm,
+            Route::JavaLlvmReference,
+            Route::JavaHaskellReference,
+        ],
+        reason: "the function is computed by the package's hook module, which only the in-process k-rust backend loads; run this with `krs run`, `krs search` or `krs prove` on the k-rust route",
+        evidence: "a project hook names a hook in the package's own namespace (`[package.metadata.krs] hooks = { crate, namespace }`), which neither Java K's LLVM and Haskell backends nor llvm-kompile implement; its implementation is the package's hooks crate built as a wasm module for k-rust's hook interface (k-rust-hooks), which only k-rust's backend loads",
+    },
 ];
 
 /// Whether `route` can run `feature`; a feature without a row is available everywhere.

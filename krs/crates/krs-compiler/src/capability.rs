@@ -54,6 +54,9 @@ pub enum CapabilityFeature {
     /// the key names some binders only (`concrete(x)`), or another equation
     /// of the function lacks it (`partial_restrictions`).
     PartialEquationRestriction,
+    /// A function a package's hooks crate computes (`hook = my_hooks::f`), which only a route
+    /// that loads the package's hook module runs.
+    ProjectHook,
 }
 
 impl CapabilityFeature {
@@ -69,6 +72,7 @@ impl CapabilityFeature {
         Self::UserAlgebraicMatching,
         Self::ConsoleWriteHook,
         Self::PartialEquationRestriction,
+        Self::ProjectHook,
     ];
 
     /// The stable feature name used in sidecars, comments, and route tables.
@@ -85,6 +89,7 @@ impl CapabilityFeature {
             Self::UserAlgebraicMatching => "UserAlgebraicMatching",
             Self::ConsoleWriteHook => "ConsoleWriteHook",
             Self::PartialEquationRestriction => "PartialEquationRestriction",
+            Self::ProjectHook => "ProjectHook",
         }
     }
 
@@ -104,6 +109,7 @@ impl CapabilityFeature {
             Self::PartialEquationRestriction => {
                 "equations restricted by `concrete` or `symbolic` on some binders only, or beside equations of their function the bare key does not restrict"
             }
+            Self::ProjectHook => "functions a package's hooks crate computes (`hook = path`)",
         }
     }
 }
@@ -382,6 +388,17 @@ pub fn capability_requirements(definition: &DefinitionIr) -> Vec<CapabilityRequi
             {
                 requirements.push(CapabilityRequirement {
                     feature: CapabilityFeature::ParametricConstructorSchema,
+                    symbol: production.symbol().emitted_name().to_owned(),
+                    origin: production.origin().key().clone(),
+                });
+            }
+            if let DefinitionSentence::Production(production) = sentence
+                && production.attributes().iter().any(|attribute| {
+                    matches!(attribute, krs_ir::ProductionAttribute::ProjectHook { .. })
+                })
+            {
+                requirements.push(CapabilityRequirement {
+                    feature: CapabilityFeature::ProjectHook,
                     symbol: production.symbol().emitted_name().to_owned(),
                     origin: production.origin().key().clone(),
                 });

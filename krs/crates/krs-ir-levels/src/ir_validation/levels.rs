@@ -95,6 +95,12 @@ macro_rules! validation_error {
             ValidationError::InvalidHookSignature(operation) => {
                 $public::InvalidHookSignature(operation)
             }
+            ValidationError::InvalidProjectHookSignature { hook, mismatch } => {
+                $public::InvalidProjectHookSignature { hook, mismatch }
+            }
+            ValidationError::PartialProjectHookOnTotalFunction(hook) => {
+                $public::PartialProjectHookOnTotalFunction(hook)
+            }
             ValidationError::InvalidRulePriority(id) => $public::InvalidRulePriority($identity(id)),
             ValidationError::InvalidSimplificationMetadata(id) => {
                 $public::InvalidSimplificationMetadata($identity(id))

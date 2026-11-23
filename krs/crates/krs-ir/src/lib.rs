@@ -229,7 +229,7 @@ pub struct SchemaVersion(pub u32);
 
 impl SchemaVersion {
     /// The only version this release reads and writes.
-    pub const CURRENT: Self = Self(89);
+    pub const CURRENT: Self = Self(90);
 }
 
 impl Default for SchemaVersion {

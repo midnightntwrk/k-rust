@@ -2121,6 +2121,17 @@ pub enum SemanticValidationError {
     InvalidFunctionProduction,
     /// A typed hook's declared result or argument sorts did not match its catalog signature.
     InvalidHookSignature(HookOperation),
+    /// A project hook's function (`hook = my_hooks::f`) does not take the production's argument
+    /// sorts or give its result sort.
+    InvalidProjectHookSignature {
+        /// The hook, `NAMESPACE.name`.
+        hook: String,
+        /// Where the function and the production differ.
+        mismatch: String,
+    },
+    /// A production declared `total` names a project hook whose function is partial
+    /// (`-> Option<T>`): a total function has a value on every argument.
+    PartialProjectHookOnTotalFunction(String),
     /// A BN128 hook lacks a unique constructor for its required point sort.
     InvalidBn128PointConstructor {
         /// The hook requiring the point.
@@ -2554,6 +2565,14 @@ impl fmt::Display for SemanticValidationError {
                     "hook has invalid production signature {operation}"
                 )
             }
+            Self::InvalidProjectHookSignature { hook, mismatch } => write!(
+                formatter,
+                "the production's argument and result sorts do not match the signature of its hook {hook}: {mismatch}"
+            ),
+            Self::PartialProjectHookOnTotalFunction(hook) => write!(
+                formatter,
+                "the production is declared `total`, but the function of its hook {hook} is partial (it returns `Option<T>`), so some arguments may have no value; declare the production `partial`, or give the function a value on every argument"
+            ),
             Self::InvalidBn128PointConstructor {
                 hook,
                 sort,

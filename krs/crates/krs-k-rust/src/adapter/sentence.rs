@@ -398,6 +398,9 @@ impl Adapter<'_> {
             }
             DefinitionProductionAttribute::RawHook {
                 namespace, name, ..
+            }
+            | DefinitionProductionAttribute::ProjectHook {
+                namespace, name, ..
             } => {
                 attributes.insert("hook", json!(format!("{namespace}.{name}")));
             }

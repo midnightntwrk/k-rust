@@ -319,7 +319,8 @@ pub(super) fn check_parametric_production(
                 "`#[k::alias]` or `#[k::desugar]`: a static rewrite of a parametric production is not supported"
             }
             DescriptorProductionAttribute::Hook { .. }
-            | DescriptorProductionAttribute::RawHook { .. } => {
+            | DescriptorProductionAttribute::RawHook { .. }
+            | DescriptorProductionAttribute::ProjectHook { .. } => {
                 "a hook: KRS's hooked operations are fixed builtin signatures"
             }
             DescriptorProductionAttribute::Token { .. } => {
@@ -654,14 +655,23 @@ fn lower_production_attribute(
         DescriptorProductionAttribute::ConsList { .. } => {
             unreachable!("cons-list notation metadata is filtered before lowering")
         }
-        DescriptorProductionAttribute::ProjectHook { function, .. } => {
-            return Err(DescriptorLoweringError::unsupported_shape(
-                "production hook",
-                format!(
-                    "`hook = {}` names a hooks crate's function, which the Semantic IR does not carry yet",
-                    function.rust_path
-                ),
-            ));
+        DescriptorProductionAttribute::ProjectHook { function } => {
+            let krs_ir::DescriptorHookReference {
+                key,
+                package,
+                rust_path,
+                namespace,
+                name,
+                signature,
+            } = function;
+            ProductionAttribute::ProjectHook {
+                origin: semantic_origin(descriptor, key.clone(), "production-attribute")?,
+                package: package.clone(),
+                rust_path: rust_path.clone(),
+                namespace: namespace.clone(),
+                name: name.clone(),
+                signature: signature.clone(),
+            }
         }
         DescriptorProductionAttribute::RawHook {
             key,

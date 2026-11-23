@@ -432,6 +432,9 @@ fn emit_production_attribute(
         }
         ProductionAttribute::RawHook {
             namespace, name, ..
+        }
+        | ProductionAttribute::ProjectHook {
+            namespace, name, ..
         } => {
             writer.push("hook(");
             writer.push(namespace);

@@ -696,3 +696,291 @@ fn bn128_pairing_checks_named_g1_before_named_g2() {
         assert_eq!(error.to_string(), expected_message);
     }
 }
+
+// --- Project hooks (`hook = my_hooks::f`): a hooks crate's function, checked against the
+// signature its descriptor carries.
+
+fn project_signature(
+    parameters: Vec<krs_ir::HookKind>,
+    result: krs_ir::HookKind,
+    definedness: krs_ir::HookDefinedness,
+) -> krs_ir::HookFunctionSignature {
+    krs_ir::HookFunctionSignature {
+        requirements: Vec::new(),
+        parameters,
+        result,
+        definedness,
+        chosen_classes: Vec::new(),
+    }
+}
+
+fn project_hook<S, D>(signature: krs_ir::HookFunctionSignature) -> ProductionAttribute<S, D> {
+    ProductionAttribute::ProjectHook {
+        origin: node("hook.project.hook"),
+        package: krs_ir::HookPackageName {
+            cargo_name: "language-hooks".to_owned(),
+            cargo_version: "0.1.0".to_owned(),
+        },
+        rust_path: "language_hooks::digest".to_owned(),
+        namespace: "LANGHOOKS".to_owned(),
+        name: "digest".to_owned(),
+        signature,
+    }
+}
+
+fn project_attributes<S, D>(
+    total: bool,
+    signature: krs_ir::HookFunctionSignature,
+) -> Vec<ProductionAttribute<S, D>> {
+    let mut attributes = vec![ProductionAttribute::Function {
+        origin: node("hook.project.function"),
+    }];
+    if total {
+        attributes.push(ProductionAttribute::Total {
+            origin: node("hook.project.total"),
+        });
+    }
+    attributes.push(project_hook(signature));
+    attributes
+}
+
+fn bytes_kind() -> krs_ir::HookKind {
+    krs_ir::HookKind::Sort(krs_ir::HookSort::Bytes)
+}
+
+fn int_kind() -> krs_ir::HookKind {
+    krs_ir::HookKind::Sort(krs_ir::HookSort::Int)
+}
+
+/// `Digest(value: Bytes) -> result` in Semantic IR.
+fn semantic_project_production(
+    result: krs_ir::BuiltinSort,
+    attributes: Vec<krs_ir_levels::SemanticProductionAttribute>,
+) -> Result<SemanticProduction, SemanticValidationError> {
+    SemanticProduction::new(
+        node("hook.project.semantic.production"),
+        item("syntax", "Digest", ItemKind::Constructor),
+        SemanticSortRef::Builtin(result),
+        vec![
+            SemanticProductionItem::terminal(node("hook.project.semantic.open"), "Digest(")
+                .unwrap(),
+            SemanticProductionItem::non_terminal(
+                node("hook.project.semantic.value"),
+                ProductionFieldId::new("value").unwrap(),
+                SemanticSortRef::Builtin(krs_ir::BuiltinSort::Bytes),
+            ),
+            SemanticProductionItem::terminal(node("hook.project.semantic.close"), ")").unwrap(),
+        ],
+        attributes,
+    )
+}
+
+/// `Digest(value: Bytes) -> result` in Definition IR.
+fn definition_project_production(
+    result: krs_ir::BuiltinSort,
+    attributes: Vec<krs_ir_levels::DefinitionProductionAttribute>,
+) -> Result<ProductionSentence, DefinitionValidationError> {
+    ProductionSentence::new(
+        node("hook.project.definition.production"),
+        symbol("production.digest", "Digest", SymbolKind::Production),
+        DefinitionSortRef::Builtin(result),
+        vec![
+            ProductionItem::terminal(node("hook.project.definition.open"), "Digest(").unwrap(),
+            ProductionItem::non_terminal(
+                node("hook.project.definition.value"),
+                ProductionFieldId::new("value").unwrap(),
+                DefinitionSortRef::Builtin(krs_ir::BuiltinSort::Bytes),
+            ),
+            ProductionItem::terminal(node("hook.project.definition.close"), ")").unwrap(),
+        ],
+        attributes,
+    )
+}
+
+#[test]
+fn a_project_hook_whose_signature_matches_the_production_is_accepted_in_both_ir_layers() {
+    let signature = || {
+        project_signature(
+            vec![bytes_kind()],
+            bytes_kind(),
+            krs_ir::HookDefinedness::OnEveryArgument,
+        )
+    };
+    for total in [true, false] {
+        assert!(
+            semantic_project_production(
+                krs_ir::BuiltinSort::Bytes,
+                project_attributes(total, signature())
+            )
+            .is_ok()
+        );
+        assert!(
+            definition_project_production(
+                krs_ir::BuiltinSort::Bytes,
+                project_attributes(total, signature())
+            )
+            .is_ok()
+        );
+    }
+    // A K `List` carries no element sort: a `List` result fits any production `List`.
+    assert!(
+        semantic_project_production(
+            krs_ir::BuiltinSort::List,
+            project_attributes(
+                true,
+                project_signature(
+                    vec![bytes_kind()],
+                    krs_ir::HookKind::List(Box::new(int_kind())),
+                    krs_ir::HookDefinedness::OnEveryArgument,
+                ),
+            ),
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn a_project_hook_whose_signature_differs_from_the_production_is_refused_in_both_ir_layers() {
+    let hook = "LANGHOOKS.digest".to_owned();
+    let semantic_mismatch = |result, signature| match semantic_project_production(
+        result,
+        project_attributes(true, signature),
+    ) {
+        Err(SemanticValidationError::InvalidProjectHookSignature {
+            hook: refused,
+            mismatch,
+        }) => {
+            assert_eq!(refused, hook);
+            mismatch
+        }
+        other => panic!("expected a project-hook signature refusal, got {other:?}"),
+    };
+    let total = krs_ir::HookDefinedness::OnEveryArgument;
+    // The result sort.
+    assert!(
+        semantic_mismatch(
+            krs_ir::BuiltinSort::Int,
+            project_signature(vec![bytes_kind()], bytes_kind(), total),
+        )
+        .contains("result")
+    );
+    // An argument sort.
+    assert!(
+        semantic_mismatch(
+            krs_ir::BuiltinSort::Bytes,
+            project_signature(vec![int_kind()], bytes_kind(), total),
+        )
+        .contains("argument 1")
+    );
+    // The arity.
+    assert!(
+        semantic_mismatch(
+            krs_ir::BuiltinSort::Bytes,
+            project_signature(vec![bytes_kind(), bytes_kind()], bytes_kind(), total),
+        )
+        .contains("takes 2 arguments")
+    );
+    // A constructor requirement is not checked for a project hook yet, so it is refused, as is
+    // an index the signature does not state.
+    let mut constructor =
+        project_signature(vec![bytes_kind()], krs_ir::HookKind::Constructor(0), total);
+    constructor
+        .requirements
+        .push(krs_ir::HookConstructorRequirement {
+            sort: "Point".to_owned(),
+            fields: vec![krs_ir::HookSort::Int, krs_ir::HookSort::Int],
+        });
+    assert!(semantic_mismatch(krs_ir::BuiltinSort::Bytes, constructor).contains("`Point`"));
+    assert!(
+        semantic_mismatch(
+            krs_ir::BuiltinSort::Bytes,
+            project_signature(vec![bytes_kind()], krs_ir::HookKind::Constructor(3), total),
+        )
+        .contains("requirement 3")
+    );
+
+    assert!(matches!(
+        definition_project_production(
+            krs_ir::BuiltinSort::Int,
+            project_attributes(true, project_signature(vec![bytes_kind()], bytes_kind(), total)),
+        ),
+        Err(DefinitionValidationError::InvalidProjectHookSignature { hook: refused, .. })
+            if refused == hook
+    ));
+}
+
+#[test]
+fn a_partial_project_hook_is_accepted_on_a_partial_function_only() {
+    let partial = || {
+        project_signature(
+            vec![bytes_kind()],
+            bytes_kind(),
+            krs_ir::HookDefinedness::Partial,
+        )
+    };
+    // The totality rule for hooks is the catalog's: a project hook's function may be partial.
+    assert!(
+        semantic_project_production(
+            krs_ir::BuiltinSort::Bytes,
+            project_attributes(false, partial())
+        )
+        .is_ok()
+    );
+    assert!(
+        definition_project_production(
+            krs_ir::BuiltinSort::Bytes,
+            project_attributes(false, partial())
+        )
+        .is_ok()
+    );
+    // A production declared `total` cannot take a function that may have no value.
+    assert_eq!(
+        semantic_project_production(
+            krs_ir::BuiltinSort::Bytes,
+            project_attributes(true, partial())
+        )
+        .unwrap_err(),
+        SemanticValidationError::PartialProjectHookOnTotalFunction("LANGHOOKS.digest".to_owned())
+    );
+    assert_eq!(
+        definition_project_production(
+            krs_ir::BuiltinSort::Bytes,
+            project_attributes(true, partial())
+        )
+        .unwrap_err(),
+        DefinitionValidationError::PartialProjectHookOnTotalFunction("LANGHOOKS.digest".to_owned())
+    );
+    assert!(
+        SemanticValidationError::PartialProjectHookOnTotalFunction("LANGHOOKS.digest".to_owned())
+            .to_string()
+            .contains("partial")
+    );
+}
+
+#[test]
+fn a_project_hook_requires_a_function_and_is_one_hook() {
+    let signature = || {
+        project_signature(
+            vec![bytes_kind()],
+            bytes_kind(),
+            krs_ir::HookDefinedness::OnEveryArgument,
+        )
+    };
+    assert_eq!(
+        semantic_project_production(krs_ir::BuiltinSort::Bytes, vec![project_hook(signature())])
+            .unwrap_err(),
+        SemanticValidationError::InvalidFunctionProduction
+    );
+    let mut attributes = project_attributes(true, signature());
+    attributes.push(ProductionAttribute::RawHook {
+        origin: node("hook.project.raw"),
+        namespace: "KRYPTO".to_owned(),
+        name: "sha256raw".to_owned(),
+    });
+    assert_eq!(
+        semantic_project_production(krs_ir::BuiltinSort::Bytes, attributes).unwrap_err(),
+        SemanticValidationError::DuplicateProductionAttribute(
+            krs_ir::ProductionAttributeFamily::Hook
+        )
+    );
+}
