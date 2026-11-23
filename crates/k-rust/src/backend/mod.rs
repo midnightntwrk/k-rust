@@ -3147,6 +3147,22 @@ impl Backend {
         .map_err(error("could not internalize source execution definition"))
     }
 
+    /// [`Self::from_definition`], every definition of the session (the definitions of the modules
+    /// [`Self::add_module`] adds included) evaluated with `hooks` in place of the default hook table
+    /// ([`BackendSession::with_hook_table`]).
+    pub fn from_definition_with_hook_table(
+        syntax: k_rust_kore::kore::ast::Definition,
+        module_name: impl Into<String>,
+        hooks: k_rust_hooks::HookTable,
+        options: BackendOptions,
+    ) -> Result<Self, BackendError> {
+        Self::from_session(
+            BackendSession::with_hook_table(syntax, module_name, hooks),
+            options,
+            None,
+        )
+    }
+
     pub fn from_definition_with_prelude(
         syntax: k_rust_kore::kore::ast::Definition,
         module_name: impl Into<String>,
