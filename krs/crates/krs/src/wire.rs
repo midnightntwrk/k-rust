@@ -2,16 +2,19 @@
 
 use std::convert::Infallible;
 
+use krs_hooks::HookEntry;
 use krs_ir::wire::{
     ItemSlot, TypeSlot, WireApplicationReference, WireCellDeclarationReference, WireCellReference,
-    WireConfigurationReference, WireContextAliasReference, WireHeadRuleCellReference, WirePayload,
-    WireSortReference, WireTypeReference,
+    WireConfigurationReference, WireContextAliasReference, WireHeadRuleCellReference,
+    WireHookReference, WirePayload, WireSortReference, WireTypeReference,
 };
 use krs_ir::{
-    HostApplicationReference, HostApplicationTarget, HostCellDeclarationReference,
+    HookChosenClass, HookConstructorRequirement, HookDefinedness, HookFunctionSignature, HookKind,
+    HookSort, HostApplicationReference, HostApplicationTarget, HostCellDeclarationReference,
     HostCellIdentity, HostCellReference, HostConfigurationReference, HostContextAliasReference,
-    HostDescriptorPayload, HostEnumVariantReference, HostHeadRuleCellReference, HostItemId,
-    HostSortReference, HostStage, HostTypeKey, HostTypeReference, RefMap, WireStage,
+    HostDescriptorPayload, HostEnumVariantReference, HostHeadRuleCellReference, HostHookReference,
+    HostItemId, HostPackageKey, HostSortReference, HostStage, HostTypeKey, HostTypeReference,
+    RefMap, WireStage,
 };
 
 /// Rust-resolved application identity inserted into a static descriptor payload.
@@ -39,6 +42,8 @@ pub struct __KrsSlots<'a> {
     pub items: &'a [HostItemId],
     /// Application identities.
     pub targets: &'a [__KrsTargetSlot],
+    /// The entries of the hooks crate functions the payload's productions name.
+    pub hooks: &'a [HookEntry],
 }
 
 /// Decode one static payload and insert the factory's Rust-resolved slots.
@@ -189,6 +194,72 @@ impl Decoder<'_> {
     }
 }
 
+/// The host reference of the hook function whose entry is `entry`, as `wire` writes it.
+///
+/// No path check is made: rustc resolved the authored path to `entry`'s marker type, possibly
+/// through a `use` or a rename, so the two spellings need not agree.
+fn hook_reference(entry: &HookEntry, wire: WireHookReference) -> HostHookReference {
+    let package = HostPackageKey::new(
+        entry.package.name,
+        entry.package.version,
+        entry.package.manifest_dir,
+    )
+    .unwrap_or_else(|error| {
+        panic!(
+            "KRS hook entry `{}` has an invalid package: {error}",
+            entry.rust_path
+        )
+    });
+    let signature = &entry.signature;
+    HostHookReference {
+        key: wire.key,
+        package,
+        rust_path: entry.rust_path.to_owned(),
+        name: entry.name.to_owned(),
+        signature: HookFunctionSignature {
+            requirements: signature
+                .requirements
+                .iter()
+                .map(|requirement| HookConstructorRequirement {
+                    sort: requirement.sort.to_owned(),
+                    fields: requirement.fields.iter().copied().map(hook_sort).collect(),
+                })
+                .collect(),
+            parameters: signature.parameters.iter().map(hook_kind).collect(),
+            result: hook_kind(&signature.result),
+            definedness: match signature.definedness {
+                krs_hooks::Definedness::OnEveryArgument => HookDefinedness::OnEveryArgument,
+                krs_hooks::Definedness::Partial => HookDefinedness::Partial,
+            },
+            chosen_classes: signature
+                .chosen_classes
+                .iter()
+                .map(|class| match class {
+                    krs_hooks::ChosenClass::OutsideDomain => HookChosenClass::OutsideDomain,
+                })
+                .collect(),
+        },
+        authored_path: wire.authored_path,
+    }
+}
+
+const fn hook_sort(sort: krs_hooks::BuiltinSort) -> HookSort {
+    match sort {
+        krs_hooks::BuiltinSort::Int => HookSort::Int,
+        krs_hooks::BuiltinSort::Bool => HookSort::Bool,
+        krs_hooks::BuiltinSort::Bytes => HookSort::Bytes,
+        krs_hooks::BuiltinSort::String => HookSort::String,
+    }
+}
+
+fn hook_kind(kind: &krs_hooks::Kind) -> HookKind {
+    match kind {
+        krs_hooks::Kind::Sort(sort) => HookKind::Sort(hook_sort(*sort)),
+        krs_hooks::Kind::Constructor(index) => HookKind::Constructor(index.0),
+        krs_hooks::Kind::List(element) => HookKind::List(Box::new(hook_kind(element))),
+    }
+}
+
 /// `path` with each segment written as its identifier: trimmed, and without a raw `r#`.
 fn identifier_path(path: &str) -> String {
     path.split("::")
@@ -301,6 +372,16 @@ impl RefMap<WireStage, HostStage> for Decoder<'_> {
     ) -> Result<HostSortReference, Self::Error> {
         self.sort(wire)
     }
+
+    fn hook_function(&mut self, wire: WireHookReference) -> Result<HostHookReference, Self::Error> {
+        let entry = self.slots.hooks.get(wire.slot.0).unwrap_or_else(|| {
+            panic!(
+                "KRS generated wire has an invalid hook slot {}",
+                wire.slot.0
+            )
+        });
+        Ok(hook_reference(entry, wire))
+    }
 }
 
 #[cfg(test)]
@@ -334,6 +415,84 @@ mod tests {
 
     fn marker_id() -> TypeId {
         TypeId::of::<u32>()
+    }
+
+    #[test]
+    fn hook_slots_carry_the_entry_and_the_written_path() {
+        use krs_hooks::{
+            BuiltinSort, ChosenClass, ConstructorRequirement, Definedness, HookEntry, HookPackage,
+            HookSignature, Kind, RequirementIndex,
+        };
+        use krs_ir::wire::{HookSlot, WireHookReference};
+        use krs_ir::{
+            HookChosenClass, HookConstructorRequirement, HookDefinedness, HookKind, HookSort,
+            HostStage, RefMap, WireStage,
+        };
+
+        let entry = HookEntry {
+            name: "f",
+            signature: HookSignature {
+                requirements: vec![ConstructorRequirement {
+                    sort: "G1Point",
+                    fields: vec![BuiltinSort::Int, BuiltinSort::Int],
+                }],
+                parameters: vec![
+                    Kind::List(Box::new(Kind::Sort(BuiltinSort::Bytes))),
+                    Kind::Constructor(RequirementIndex(0)),
+                ],
+                result: Kind::Sort(BuiltinSort::Bool),
+                definedness: Definedness::Partial,
+                chosen_classes: vec![ChosenClass::OutsideDomain],
+            },
+            package: HookPackage {
+                name: "my-hooks",
+                version: "0.1.0",
+                manifest_dir: env!("CARGO_MANIFEST_DIR"),
+            },
+            rust_path: "my_hooks::f",
+        };
+        let mut decoder = Decoder {
+            slots: __KrsSlots {
+                hooks: std::slice::from_ref(&entry),
+                ..__KrsSlots::default()
+            },
+        };
+        let host = <Decoder<'_> as RefMap<WireStage, HostStage>>::hook_function(
+            &mut decoder,
+            WireHookReference {
+                key: ProvenanceKey::new(ProvenanceRole::FunctionHook, 0),
+                slot: HookSlot(0),
+                authored_path: "g".to_owned(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            host.package,
+            HostPackageKey::new("my-hooks", "0.1.0", env!("CARGO_MANIFEST_DIR")).unwrap()
+        );
+        assert_eq!(host.rust_path, "my_hooks::f");
+        assert_eq!(host.name, "f");
+        assert_eq!(host.authored_path, "g");
+        assert_eq!(
+            host.signature.requirements,
+            [HookConstructorRequirement {
+                sort: "G1Point".to_owned(),
+                fields: vec![HookSort::Int, HookSort::Int],
+            }]
+        );
+        assert_eq!(
+            host.signature.parameters,
+            [
+                HookKind::List(Box::new(HookKind::Sort(HookSort::Bytes))),
+                HookKind::Constructor(0),
+            ]
+        );
+        assert_eq!(host.signature.result, HookKind::Sort(HookSort::Bool));
+        assert_eq!(host.signature.definedness, HookDefinedness::Partial);
+        assert_eq!(
+            host.signature.chosen_classes,
+            [HookChosenClass::OutsideDomain]
+        );
     }
 
     #[test]
@@ -591,6 +750,7 @@ mod tests {
                 types: &[HostTypeKey(type_id)],
                 items: std::slice::from_ref(&alias),
                 targets: &[],
+                hooks: &[],
             },
         );
         let expected = HostDescriptorPayload::Grammar(Box::new(HostGrammarDescriptor::Production(

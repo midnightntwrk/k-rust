@@ -73,6 +73,7 @@ fn __krs_configuration_rule_210761781d1d4fda() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "LValue")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

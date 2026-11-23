@@ -28,6 +28,7 @@ mod failure_site;
 pub mod float_token;
 pub mod generated;
 pub mod grammar;
+pub mod hook_fn;
 pub mod hook_registry;
 pub mod host;
 pub mod identity;
@@ -91,6 +92,11 @@ pub use grammar::{
     PrecedenceRelation, ProductionAttribute, ProductionContextAliasReference, ProductionFieldId,
     ProductionFieldReference, ProductionGroupId, ProductionResultSort, RawSentence,
     RawSentenceKind, SmtFragment, StrictnessKind, is_smtlib_simple_symbol,
+};
+pub use hook_fn::{
+    DescriptorHookReference, HookChosenClass, HookConstructorRequirement, HookDefinedness,
+    HookFunctionSignature, HookKind, HookPackageName, HookSlot, HookSort, HooksSettings,
+    HostHookReference, WireHookReference,
 };
 pub use host::{
     AnchorPrecision, HostAuthoredAnchor, HostConstructorDescriptor, HostConstructorFieldDescriptor,
@@ -223,7 +229,7 @@ pub struct SchemaVersion(pub u32);
 
 impl SchemaVersion {
     /// The only version this release reads and writes.
-    pub const CURRENT: Self = Self(88);
+    pub const CURRENT: Self = Self(89);
 }
 
 impl Default for SchemaVersion {

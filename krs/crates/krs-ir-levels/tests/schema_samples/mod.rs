@@ -824,7 +824,102 @@ impl Sample for PackageSettings {
             int_literals: IntLiterals::Unsigned,
             allow_raw_k: true,
             profile: RawKProfile::Strict,
+            hooks: Some(sample::<HooksSettings>()),
         }]
+    }
+}
+impl Sample for HooksSettings {
+    fn samples() -> Vec<Self> {
+        vec![Self {
+            crate_name: "schema_hooks".to_owned(),
+            namespace: "SCHEMAHOOKS".to_owned(),
+        }]
+    }
+}
+impl Sample for HookSlot {
+    fn samples() -> Vec<Self> {
+        vec![Self(sample::<usize>())]
+    }
+}
+impl Sample for WireHookReference {
+    fn samples() -> Vec<Self> {
+        vec![Self {
+            key: sample::<ProvenanceKey>(),
+            slot: sample::<HookSlot>(),
+            authored_path: "schema_hooks::f".to_owned(),
+        }]
+    }
+}
+impl Sample for DescriptorHookReference {
+    fn samples() -> Vec<Self> {
+        vec![Self {
+            key: sample::<ProvenanceKey>(),
+            package: sample::<HookPackageName>(),
+            rust_path: "schema_hooks::f".to_owned(),
+            namespace: "SCHEMAHOOKS".to_owned(),
+            name: "f".to_owned(),
+            signature: sample::<HookFunctionSignature>(),
+        }]
+    }
+}
+impl Sample for HookPackageName {
+    fn samples() -> Vec<Self> {
+        vec![Self {
+            cargo_name: "schema-hooks".to_owned(),
+            cargo_version: "0.1.0".to_owned(),
+        }]
+    }
+}
+impl Sample for HookFunctionSignature {
+    fn samples() -> Vec<Self> {
+        vec![Self {
+            requirements: sample::<Vec<HookConstructorRequirement>>(),
+            parameters: HookKind::samples(),
+            result: sample::<HookKind>(),
+            definedness: sample::<HookDefinedness>(),
+            chosen_classes: sample::<Vec<HookChosenClass>>(),
+        }]
+    }
+}
+impl Sample for HookKind {
+    fn samples() -> Vec<Self> {
+        checked_samples(
+            vec![
+                Self::Sort(sample::<HookSort>()),
+                Self::Constructor(0),
+                Self::List(Box::new(Self::Sort(HookSort::Int))),
+            ],
+            3,
+            "HookKind",
+            |value| match value {
+                Self::Sort(_) => 0,
+                Self::Constructor(_) => 1,
+                Self::List(_) => 2,
+            },
+        )
+    }
+}
+impl Sample for HookSort {
+    fn samples() -> Vec<Self> {
+        vec![Self::Bytes, Self::Int, Self::Bool, Self::String]
+    }
+}
+impl Sample for HookConstructorRequirement {
+    fn samples() -> Vec<Self> {
+        vec![Self {
+            sort: "G1Point".to_owned(),
+            fields: vec![HookSort::Int, HookSort::Int],
+        }]
+    }
+}
+impl Sample for HookDefinedness {
+    fn samples() -> Vec<Self> {
+        vec![Self::Partial, Self::OnEveryArgument]
+    }
+}
+impl Sample for HookChosenClass {
+    fn samples() -> Vec<Self> {
+        vec![Self::OutsideDomain]
     }
 }
 impl Sample for RawSentenceKind {
@@ -1679,8 +1774,11 @@ impl Sample for DescriptorProductionAttribute {
                     form: krs_ir::EndForm::Constructor,
                     item: sample::<String>(),
                 },
+                Self::ProjectHook {
+                    function: sample::<DescriptorHookReference>(),
+                },
             ],
-            30,
+            31,
             "DescriptorProductionAttribute",
             |value| match value {
                 Self::Documentation { .. } => 0,
@@ -1713,6 +1811,7 @@ impl Sample for DescriptorProductionAttribute {
                 Self::Assumed { .. } => 28,
                 Self::ConsList { .. } => 26,
                 Self::End { .. } => 29,
+                Self::ProjectHook { .. } => 30,
             },
         )
     }
@@ -3165,8 +3264,11 @@ impl Sample for WireProductionAttribute {
                     form: krs_ir::EndForm::Constructor,
                     item: sample::<String>(),
                 },
+                Self::ProjectHook {
+                    function: sample::<WireHookReference>(),
+                },
             ],
-            30,
+            31,
             "WireProductionAttribute",
             |value| match value {
                 Self::Documentation { .. } => 0,
@@ -3199,6 +3301,7 @@ impl Sample for WireProductionAttribute {
                 Self::Assumed { .. } => 28,
                 Self::ConsList { .. } => 26,
                 Self::End { .. } => 29,
+                Self::ProjectHook { .. } => 30,
             },
         )
     }

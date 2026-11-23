@@ -105,6 +105,7 @@ fn __krs_head_rule_descriptor_dd456fab873ee2be() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Pair")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

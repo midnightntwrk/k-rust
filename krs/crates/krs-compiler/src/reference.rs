@@ -5402,6 +5402,13 @@ impl RefMap<DescriptorStage, DescriptorStage> for OperatorCalls<'_> {
     ) -> Result<<DescriptorStage as Stage>::ConstructorFieldSort, Self::Error> {
         Ok(reference)
     }
+
+    fn hook_function(
+        &mut self,
+        reference: <DescriptorStage as Stage>::HookFunction,
+    ) -> Result<<DescriptorStage as Stage>::HookFunction, Self::Error> {
+        Ok(reference)
+    }
 }
 
 impl RefMap<DescriptorStage, DescriptorStage> for ReferencedItems {
@@ -5492,6 +5499,13 @@ impl RefMap<DescriptorStage, DescriptorStage> for ReferencedItems {
         &mut self,
         reference: <DescriptorStage as Stage>::ConstructorFieldSort,
     ) -> Result<<DescriptorStage as Stage>::ConstructorFieldSort, Self::Error> {
+        Ok(reference)
+    }
+
+    fn hook_function(
+        &mut self,
+        reference: <DescriptorStage as Stage>::HookFunction,
+    ) -> Result<<DescriptorStage as Stage>::HookFunction, Self::Error> {
         Ok(reference)
     }
 }

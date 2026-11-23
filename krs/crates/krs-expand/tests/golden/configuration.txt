@@ -48,6 +48,7 @@ fn __krs_configuration_descriptor_820e5d57a698d25c() -> ::core::result::Result<
             ],
             items: &[],
             targets: &[],
+            hooks: &[],
         })
             .__krs_fixed_configuration(
                 "[{\"root_kind\":\"generated_top\"},{\"key\":{\"role\":\"configuration_declaration\",\"ordinal\":0},\"fields\":[{\"reference\":{\"key\":{\"role\":\"configuration_field\",\"ordinal\":0},\"cell\":{\"owner\":1,\"field\":2}},\"rust_field\":\"k\",\"emitted_name\":null,\"color\":null,\"multiplicity\":null,\"cell_type\":null,\"content\":{\"content_kind\":\"leaf\",\"wrapper_key\":{\"role\":\"configuration_cell_wrapper\",\"ordinal\":0},\"wrapper\":\"k_cell\",\"sort\":{\"key\":{\"role\":\"configuration_cell_content\",\"ordinal\":0},\"target\":{\"slot\":0,\"authored_path\":\"KSequence\"}}}}]}]",

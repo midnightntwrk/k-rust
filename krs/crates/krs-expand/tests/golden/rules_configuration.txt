@@ -67,6 +67,7 @@ fn __krs_head_rule_descriptor_cf81ced6c10df23e() -> ::core::result::Result<
                 ],
                 items: &[],
                 targets: &[],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
@@ -469,6 +470,7 @@ fn __krs_head_rule_descriptor_0bef7846124f8528() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "set")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
@@ -897,6 +899,7 @@ fn __krs_head_rule_descriptor_a0220d7369180fb2() -> ::core::result::Result<
                         }),
                     },
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

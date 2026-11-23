@@ -2436,6 +2436,20 @@ impl RefMap<HostStage, DescriptorStage> for Resolver<'_> {
         })
     }
 
+    fn hook_function(
+        &mut self,
+        reference: krs_ir::HostHookReference,
+    ) -> Result<krs_ir::DescriptorHookReference, Self::Error> {
+        Err(CollectionError::new(
+            CollectionErrorKind::UnresolvedTypeReference,
+            format!(
+                "`hook = {}` names a hooks crate's function `{}`, which this collector does not resolve yet",
+                reference.authored_path, reference.rust_path
+            ),
+        )
+        .with_reference_key(reference.key))
+    }
+
     fn term(&mut self, term: krs_ir::HostTerm) -> Result<krs_ir::HostTerm, Self::Error> {
         Ok(group_record_term(term, self.declarations, |_, _, open| {
             open

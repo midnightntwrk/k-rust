@@ -91,6 +91,7 @@ fn __krs_rule_descriptor_28374b87eb14f4b8() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "B")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
@@ -339,6 +340,7 @@ fn __krs_rule_descriptor_99baddc925745240() -> ::core::result::Result<
                         ::k::HostTypeKey(__krs_rule_application_99baddc925745240_0),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
@@ -642,6 +644,7 @@ fn __krs_rule_descriptor_26ac63c0f73bf14c() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "HlIndirect")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

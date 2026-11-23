@@ -47,6 +47,7 @@ fn __krs_rule_descriptor_9fce9b8b5e80c281() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "PriorityChoice")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

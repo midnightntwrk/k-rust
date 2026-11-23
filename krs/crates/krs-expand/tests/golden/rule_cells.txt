@@ -78,6 +78,7 @@ fn __krs_configuration_rule_3cbc5353276f8f4e() -> ::core::result::Result<
                         ),
                     },
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

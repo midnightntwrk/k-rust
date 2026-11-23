@@ -91,6 +91,7 @@ pub(crate) fn __krs_initializer_payload<R>(
                         ::k::HostTypeKey(Self::__krs_rule_application_0751e58e4f14c526_2),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         ::k::__krs_host_provenance(

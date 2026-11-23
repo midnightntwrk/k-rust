@@ -483,6 +483,7 @@ fn bundles_record_crate_names_once_and_refuse_a_shared_one() {
         int_literals: krs_ir::IntLiterals::default(),
         allow_raw_k: false,
         profile: krs_ir::RawKProfile::default(),
+        hooks: None,
     };
     let default = bundle
         .clone()

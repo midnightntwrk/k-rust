@@ -42,6 +42,7 @@ fn __krs_sort_descriptor_c413fb444b0ca766() -> ::core::result::Result<
                 ],
                 items: &[],
                 targets: &[],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

@@ -654,6 +654,15 @@ fn lower_production_attribute(
         DescriptorProductionAttribute::ConsList { .. } => {
             unreachable!("cons-list notation metadata is filtered before lowering")
         }
+        DescriptorProductionAttribute::ProjectHook { function, .. } => {
+            return Err(DescriptorLoweringError::unsupported_shape(
+                "production hook",
+                format!(
+                    "`hook = {}` names a hooks crate's function, which the Semantic IR does not carry yet",
+                    function.rust_path
+                ),
+            ));
+        }
         DescriptorProductionAttribute::RawHook {
             key,
             namespace,

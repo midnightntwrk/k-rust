@@ -9,6 +9,11 @@ use super::{HostDescriptor, HostProvenanceError};
 #[doc(hidden)]
 pub use inventory;
 
+/// The trait of a hooks crate's `#[k::hook_fn]` marker types, which a production's
+/// `hook = path` names in its factory's hook slot (`<path as HookFn>::entry()`).
+#[doc(hidden)]
+pub use krs_hooks::HookFn;
+
 /// One semantics crate's explicit registration table.
 ///
 /// A whole-crate step emits this as the crate-root

@@ -15,6 +15,7 @@ inventory = ["dep:inventory"]
 
 [dependencies]
 inventory = { version = "0.3.21", optional = true }
+krs-hooks = { path = "../krs-hooks" }
 krs-ir = { path = "../krs-ir" }
 krs-macros = { path = "../krs-macros" }
 

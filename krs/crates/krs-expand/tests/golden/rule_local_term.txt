@@ -55,6 +55,7 @@ fn __krs_rule_descriptor_25f589accbbccbb4() -> ::core::result::Result<
                         marker: ::k::HostTypeKey(ExpSyntax::__krs_variant_type_id_Marked),
                     },
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

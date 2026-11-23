@@ -33,6 +33,8 @@ pub trait Stage: Clone + Debug {
     type ConstructorSort: Clone + Debug;
     /// The declared field-sort reference in a constructor declaration.
     type ConstructorFieldSort: Clone + Debug;
+    /// A production's hook function in a hooks crate (`hook = my_hooks::f`).
+    type HookFunction: Clone + Debug;
 
     /// Whether an absent optional field is omitted in this stage's JSON.
     fn skip_none<T>(value: &Option<T>) -> bool;
@@ -63,6 +65,7 @@ impl Stage for WireStage {
     type Parents = Vec<Self::Parent>;
     type ConstructorSort = crate::wire::WireSortReference;
     type ConstructorFieldSort = crate::wire::WireSortReference;
+    type HookFunction = crate::wire::WireHookReference;
 
     fn skip_none<T>(_: &Option<T>) -> bool {
         false
@@ -83,6 +86,7 @@ impl Stage for HostStage {
     type Parents = Vec<Self::Parent>;
     type ConstructorSort = crate::HostSortReference;
     type ConstructorFieldSort = crate::HostSortReference;
+    type HookFunction = crate::HostHookReference;
 
     fn skip_none<T>(_: &Option<T>) -> bool {
         false
@@ -103,6 +107,7 @@ impl Stage for DescriptorStage {
     type Parents = std::collections::BTreeSet<Self::Parent>;
     type ConstructorSort = crate::DescriptorSortRef;
     type ConstructorFieldSort = crate::DescriptorSortReference;
+    type HookFunction = crate::DescriptorHookReference;
 
     fn skip_none<T>(value: &Option<T>) -> bool {
         value.is_none()
@@ -214,6 +219,15 @@ pub trait RefMap<From: Stage, To: Stage> {
         &mut self,
         reference: From::ConstructorFieldSort,
     ) -> Result<To::ConstructorFieldSort, Self::Error>;
+    /// Maps a production's hook function.
+    ///
+    /// # Errors
+    ///
+    /// Returns the implementation's error when reference mapping fails.
+    fn hook_function(
+        &mut self,
+        reference: From::HookFunction,
+    ) -> Result<To::HookFunction, Self::Error>;
     /// Rewrites a whole term before the references in it are mapped, at
     /// every term node, outermost first; the default keeps the term. The
     /// compiler substitutes named constants' values through it.
@@ -562,5 +576,6 @@ pub(crate) mod tests {
         configuration: Configuration, cell: Cell, head_rule_cell: HeadRuleCell, item: Item,
         cell_declaration: CellDeclaration, initializer_owner: InitializerOwner, parent: Parent,
         constructor_sort: ConstructorSort, constructor_field_sort: ConstructorFieldSort,
+        hook_function: HookFunction,
     }
 }

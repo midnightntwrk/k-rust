@@ -37,6 +37,9 @@ pub struct ItemSlot(pub usize);
 #[serde(transparent)]
 pub struct TargetSlot(pub usize);
 
+/// The index into the static hook-entry table, and a hook function's wire reference.
+pub use crate::hook_fn::{HookSlot, WireHookReference};
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireTypeReference {
