@@ -11,7 +11,9 @@
 //   determined for N = 27, outside the documented inputs for N = 29;
 // - `add`, `mul` and `ate`: the BN128 sum, product and pairing with the G1 term `g1(1, N)`, a
 //   point for N = 2 (the generator) and none for N = 3; `ateLen`: two empty pairing lists for
-//   N = 0 (determined) and lists of lengths 0 and 1 otherwise (open);
+//   N = 0 (determined) and lists of lengths 0 and 1 otherwise (open); `addTotal`: `add` through a
+//   symbol declared `total`, where the sum of a non-point has a value no text gives, so it is
+//   left unevaluated with no pick taken and no mark;
 // - `valid` and `valid2`: `isValidPoint` of G1 and G2, determined for every argument.
 module CRYPTO-SYNTAX
   imports BASIC-K
@@ -23,6 +25,7 @@ module CRYPTO-SYNTAX
                 | pub(Int) [symbol(pub)] | rec(Int) [symbol(rec)] | srec(Int) [symbol(srec)]
                 | add(Int) [symbol(add)] | mul(Int) [symbol(mul)] | ate(Int) [symbol(ate)]
                 | ateLen(Int) [symbol(ateLen)] | valid(Int) [symbol(valid)] | valid2(Int) [symbol(valid2)]
+                | addTotal(Int) [symbol(addTotal)]
                 | done(KItem) [symbol(done)]
 endmodule
 module CRYPTO
@@ -52,6 +55,7 @@ module CRYPTO
                   | ECDSAPubKey(Bytes) [function, hook(KRYPTO.ecdsaPubKey), symbol(ECDSAPubKey)]
   syntax G1Point ::= BN128Add(G1Point, G1Point) [function, hook(KRYPTO.bn128add), symbol(BN128Add)]
                    | BN128Mul(G1Point, Int) [function, hook(KRYPTO.bn128mul), symbol(BN128Mul)]
+                   | BN128AddTotal(G1Point, G1Point) [function, total, hook(KRYPTO.bn128add), symbol(BN128AddTotal)]
   syntax Bool ::= BN128AtePairing(List, List) [function, hook(KRYPTO.bn128ate), symbol(BN128AtePairing)]
                 | isValidG1(G1Point) [function, hook(KRYPTO.bn128valid), symbol(isValidG1)]
                 | isValidG2(G2Point) [function, hook(KRYPTO.bn128g2valid), symbol(isValidG2)]
@@ -73,6 +77,7 @@ module CRYPTO
   rule rec(V) => done(ECDSARecover(Int2Bytes(32, 1780731860627700044960722568376592200742329637303199754547598369979440671, BE), V, Int2Bytes(32, 89565891926547004231252920425935692360644145829622209833684329913297188986597, BE), Int2Bytes(32, 44783836329203815965648940574252034476422444079629756516719438755833584213634, BE)))
   rule srec(V) => done(Secp256k1Recover(Int2Bytes(32, 1780731860627700044960722568376592200742329637303199754547598369979440671, BE), V, Int2Bytes(32, 89565891926547004231252920425935692360644145829622209833684329913297188986597, BE), Int2Bytes(32, 44783836329203815965648940574252034476422444079629756516719438755833584213634, BE)))
   rule add(N) => done(BN128Add(g1(0, 0), g1(1, N)))
+  rule addTotal(N) => done(BN128AddTotal(g1(0, 0), g1(1, N)))
   rule mul(N) => done(BN128Mul(g1(1, N), 2))
   rule ate(N) => done(BN128AtePairing(ListItem(g1(1, N)), ListItem(g2(0, 0, 0, 0))))
   rule ateLen(0) => done(BN128AtePairing(.List, .List))

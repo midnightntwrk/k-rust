@@ -14,8 +14,8 @@
 // K1 marked them `float-rounding` (AM-4 and AM-5: an integer the format does not hold, 0, an
 // inexact root), and `rt` of a negative radicand keeps its `outside-domain` mark. The hooks of K1's other classes have no rule here: `hex-case`, `byte-encoding` and
 // `curve` are no k-rust classes since GAP A1 (AM-1 to AM-3 determine their values), ECDSA's
-// `outside-domain` is, and all of these hooks are still on the census (until kink27 GK-1), which
-// would exclude this definition as a whole.
+// `outside-domain` is; the byte conversions are still on the census, which would exclude this
+// definition as a whole, and the crypto hooks' values are probed by `crypto.k` (rtb2 RTB2-1).
 module CLASSES-SYNTAX
   imports BASIC-K
   imports INT-SYNTAX

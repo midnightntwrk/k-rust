@@ -1118,8 +1118,10 @@ mod kink_tier {
     /// different lengths (`ateLen(1)`). Each determined neighbour lists nothing and is judged:
     /// every digest, a valid secret's key (`pub(32)`), a recovered signer (`rec(27)`, `srec(27)`),
     /// the sum, product and pairing on points (`add(2)`, `mul(2)`, `ate(2)`, `ateLen(0)`) and
-    /// `isValidPoint` of a point and of a non-point. A state that applies `Sha256raw` itself is
-    /// no initial-state exclusion.
+    /// `isValidPoint` of a point and of a non-point. At a symbol declared `total` the sum of a
+    /// non-point (`addTotal(3)`) has a value no text gives: k-rust takes no `\bottom` and picks no
+    /// value, so the run lists nothing, and its end holds the application unevaluated, which is no
+    /// data to compare. A state that applies `Sha256raw` itself is no initial-state exclusion.
     #[test]
     #[ignore = "kink"]
     fn every_crypto_open_value_is_judged_per_run() {
@@ -1132,7 +1134,7 @@ mod kink_tier {
                 exclusions.implementation_chosen
             );
             assert_eq!(exclusions.definition_exclusion(), None);
-            const HOOKED: [&str; 20] = [
+            const HOOKED: [&str; 21] = [
                 "LblSha256raw",
                 "LblKeccak256raw",
                 "LblSha512x256raw",
@@ -1153,6 +1155,7 @@ mod kink_tier {
                 "LblBN128AtePairing",
                 "LblisValidG1",
                 "LblisValidG2",
+                "LblBN128AddTotal",
             ];
             let outside = |hook| Some((hook, "outside-domain"));
             let probes = [
@@ -1186,6 +1189,7 @@ mod kink_tier {
                 ("valid", 3, None),
                 ("valid2", 0, None),
                 ("valid2", 1, None),
+                ("addTotal", 2, None),
             ];
             let mut failures = Vec::new();
             for (symbol, argument, mark) in probes {
@@ -1216,6 +1220,23 @@ mod kink_tier {
                         "{symbol}({argument}): {listed:?} {exclusion:?} ended {ended}"
                     ));
                 }
+            }
+            // At a symbol declared `total` the sum of a non-point is a value no text gives: no
+            // `\bottom` is taken and no value picked, so the run lists nothing and is not
+            // excluded, and its end holds the application unevaluated, no data to compare.
+            let execution = run(&side, &module, call("addTotal", 3));
+            let listed = &execution.facts().implementation_chosen_values;
+            let exclusion = exclusions.run_exclusion(&execution);
+            let unevaluated = !execution.leaves().is_empty()
+                && execution
+                    .leaves()
+                    .iter()
+                    .all(|leaf| holds(leaf, "Lbldone") && holds(leaf, "LblBN128AddTotal"));
+            eprintln!("addTotal(3): {listed:?} {exclusion:?} unevaluated {unevaluated}");
+            if !listed.is_empty() || exclusion.is_some() || !unevaluated {
+                failures.push(format!(
+                    "addTotal(3): {listed:?} {exclusion:?} unevaluated {unevaluated}"
+                ));
             }
             let flagged = backend(&side, &module)
                 .with_solver(None, |definition, _| {
