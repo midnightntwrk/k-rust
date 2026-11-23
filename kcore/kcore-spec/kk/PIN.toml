@@ -9,11 +9,20 @@
 # path, also after kfix's normalisation and stripping), so a recorded hash holds in one tree only.
 # `catalogue_compared` is the commit of the catalogue (krs/semantics/kore) kk/compare.py last ran
 # against, with the result recorded in catalogue-differences.toml.
-kk_sha256 = "44c41e1e1bcb659c5ff24906eda07e814bfb107ec1ccc9f40b45b4e871f7aa24"
+kk_sha256 = "8e5d3ab1c0bd682c6fadd9c4dddbf97fe64d22754bcd77f2bec1ec42ed9fbabb"
 copied_from = "krs/semantics/kore/kore.k"
-copied_at = "e1e21f9055f9aabf50f2cad6ae670fff6e5de709"
+copied_at = "23c8c293e977c0a179bb3f2e355aee12ae777aec"
 kompiled_fixture = "kore-k"
 catalogue_compared = "408f1ab9c77cfc04a81a0a65f1d6258f359c979c"
+#
+# The final pin moved (KKPIN, 2026-11-23): from kore.k at e1e21f905 (kk_sha256 44c41e1e...) to
+# kore.k at 23c8c293e (KK1). KK1 makes kore.k refuse, at an explicit end refused(Why), the programs
+# KCore refuses (an [owise] axiom with another priority, or beside an equation above 200; a Map or
+# Set pattern of two frames; an operation code of no hook; an injection along no stated subsort),
+# and changes the encoding (Pr ::= Int | "noprio", a four-part def, init with a requires). The
+# corpus and the kink flow test read the live kore.k, so a pin kept at e1e21f905 would tie a text
+# no test runs and hide where the two differ; kk.k therefore follows kore.k once more, landing
+# together with KK1. The paragraphs below record the pin as it was finalised at e1e21f905.
 #
 # Final (R2-release.post-KK-pin, 2026-11-20): this is the pin DONE-0 C10 counts ("the pin moves once
 # more, node KK-pin"); after it nothing edits kk.k. No commit of k-rust main up to `final_checked_at`

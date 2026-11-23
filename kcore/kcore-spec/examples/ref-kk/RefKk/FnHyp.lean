@@ -16,25 +16,26 @@ open KCore.Faithful (Γ Γstep)
 location (the declaring file and line). Data for the reader; the statements are `term_named`,
 `total_named`, `agree_named`, `match_named`. -/
 def namedFacts : List String := [
-  "termination (a call not ranked below it) choose(_,_,_,_,_,_,_,_)_KORE_Ms_Kind_Int_Term_Ts_Ts_Ts_Bind_Subs kore.k:326",
-  "termination (a call not ranked below it) eval(_,_)_KORE_Term_Def_Term kore.k:194",
-  "termination (a call not ranked below it) evalIf(_,_,_,_,_)_KORE_Res_Def_Ts_Clauses_Int_Res kore.k:248",
-  "termination (a call not ranked below it) evalTs(_,_)_KORE_Ts_Def_Ts kore.k:211",
-  "termination (a call not ranked below it) match(_,_,_,_)_KORE_Ms_Term_Term_Bind_Subs kore.k:281",
-  "termination (a call not ranked below it) matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs kore.k:314",
-  "termination (a call not ranked below it) matchK(_,_,_,_)_KORE_Ms_Ms_Ts_Ts_Subs kore.k:302",
-  "termination (a call not ranked below it) orElse(_,_,_,_,_)_KORE_Res_Res_Def_Ts_Clauses_Int kore.k:259",
-  "termination (a call not ranked below it) rest(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Ms_Subs kore.k:339",
-  "termination (a call not ranked below it) split(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs kore.k:331",
-  "termination (a call not ranked below it) splitOn(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs kore.k:334",
-  "termination (a call not ranked below it) stepIf(_,_,_,_,_)_KORE_Step_Def_Rules_Term_Int_Ts kore.k:138",
-  "termination (a self call not decreasing) above(_,_,_,_,_)_KORE_Bool_Int_Int_Subs_Subs_Subs kore.k:363",
-  "termination (a self call not decreasing) join(_,_)_KORE_Term_Term_Ts kore.k:408",
-  "agreement cmpI(_,_)_KORE_Int_Int_Int kore.k:526",
-  "agreement join(_,_)_KORE_Term_Term_Ts kore.k:408",
-  "agreement matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs kore.k:314"]
+  "termination (a call not ranked below it) choose(_,_,_,_,_,_,_,_)_KORE_Ms_Kind_Int_Term_Ts_Ts_Ts_Bind_Subs kore.k:449",
+  "termination (a call not ranked below it) eval(_,_)_KORE_Term_Def_Term kore.k:317",
+  "termination (a call not ranked below it) evalIf(_,_,_,_,_)_KORE_Res_Def_Ts_Clauses_Int_Res kore.k:371",
+  "termination (a call not ranked below it) evalTs(_,_)_KORE_Ts_Def_Ts kore.k:334",
+  "termination (a call not ranked below it) match(_,_,_,_)_KORE_Ms_Term_Term_Bind_Subs kore.k:404",
+  "termination (a call not ranked below it) matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs kore.k:437",
+  "termination (a call not ranked below it) matchK(_,_,_,_)_KORE_Ms_Ms_Ts_Ts_Subs kore.k:425",
+  "termination (a call not ranked below it) orElse(_,_,_,_,_)_KORE_Res_Res_Def_Ts_Clauses_Int kore.k:382",
+  "termination (a call not ranked below it) rest(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Ms_Subs kore.k:462",
+  "termination (a call not ranked below it) split(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs kore.k:454",
+  "termination (a call not ranked below it) splitOn(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs kore.k:457",
+  "termination (a call not ranked below it) stepIf(_,_,_,_,_)_KORE_Step_Def_Rules_Term_Int_Ts kore.k:257",
+  "termination (a call not ranked below it) tfs(_,_,_)_KORE_Why_Subs_Bool_Ts kore.k:213",
+  "termination (a self call not decreasing) above(_,_,_,_,_)_KORE_Bool_Int_Int_Subs_Subs_Subs kore.k:486",
+  "termination (a self call not decreasing) join(_,_)_KORE_Term_Term_Ts kore.k:531",
+  "agreement cmpI(_,_)_KORE_Int_Int_Int kore.k:649",
+  "agreement join(_,_)_KORE_Term_Term_Ts kore.k:531",
+  "agreement matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs kore.k:437"]
 
-/-- **The facts the deciders leave of `FnHyp`** (14 functions' termination, 0
+/-- **The facts the deciders leave of `FnHyp`** (15 functions' termination, 0
 `[total]` functions' totality, 3 functions' agreement, 0 clauses' match
 independence; the lists are `term_named`, `total_named`, `agree_named`, `match_named`). The
 definition has no parameter symbol an interpretation gives a meaning to. -/
