@@ -20,6 +20,13 @@
 # `refuted_indices` (a theorem stating the list, or a `def` of the list of axioms).
 
 text = "examples/ref-kk/RefKk/definition.kore"
+# the SHA-256 of `text` the tie was made on; test/kk-tie.sh requires test/kk-kompile.toml's `sha256`
+text_sha256 = "d833ea3fa9792620b0bc9bfad8001490b2523ac166cc8535a785975182805dff"
+# the files of the tie, which read `text` (kk/tie-data.py writes their data)
+files = ["test/TieKk.lean", "test/TieKkFns.lean", "test/TieKkOwise.lean", "test/TieKkRules.lean",
+  "test/TieKkW2.lean", "test/TieKkCons.lean", "test/TieKkNoJunk.lean", "test/TieKkSig.lean",
+  "test/TieKkDecls.lean", "test/TieKkAttrs.lean", "test/TotalsAgreeKk.lean", "test/TieKkRegistry.lean",
+  "test/TieKkAtValues.lean", "test/TieKkRefuted.lean", "test/TieKkCountEmpty.lean"]
 sentences = 834
 
 [layer1]
