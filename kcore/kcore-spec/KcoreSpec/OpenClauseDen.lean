@@ -178,7 +178,10 @@ mutual
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
       have hguard := restGuard_of_exclEmptyCl hws (fun cl hcl => hneg _ hmem cl hcl) hnone
         (fun cl hcl => fails_den4ClPre (hnone cl hcl) hmem hcl)
-      have h := rest_den hI hmem hws hnone hguard e m
+      have hxs := exclScoped_of_cl fun cl hcl => by
+        obtain ⟨L, -, hpats, hpre, -, -, hreqs, -⟩ := hcls _ hmem cl hcl
+        exact ⟨hpre, hpats, fun t ht => varOccs_lt t (hreqs t ht)⟩
+      have h := rest_den hI hnn hmem hws hnone hxs hguard e m
       rwa [hlab] at h
     | _, _, _, .clauseEx (fn := fn') hfn' hcl _ _ _ _ _ hne _ _ _ _, fn, hfn, _, _, _ => by
       rw [hfn] at hfn'; cases hfn'

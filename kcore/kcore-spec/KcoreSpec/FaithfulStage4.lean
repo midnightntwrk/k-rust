@@ -691,7 +691,7 @@ mutual
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
       have hguard := restGuard_of_exclEmpty hws (fun cl hcl => (clause_ctx hok hbc hmem hcl).2.1)
         (fun cl hcl => hneg _ hmem cl hcl) (fun cl hcl => fails_den4 (hpreTop := hpreTop) (hnone cl hcl) hmem hcl)
-      have h := rest_den hI hmem hws hnone hguard e m
+      have h := rest_den hI hnn hmem hws hnone (exclScoped_of_ctx hpreTop hok hbc hmem) hguard e m
       rwa [hlab] at h
     | _, _, _, .clauseEx (fn := fn') hfn' hcl _ _ _ _ _ hne _ _ _ _, fn, hfn, _, _, _ => by
       rw [hfn] at hfn'; cases hfn'

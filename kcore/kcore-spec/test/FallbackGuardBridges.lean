@@ -1,6 +1,6 @@
 /-
   KCore. Bridges for the flip of `ΓFallback` to the guarded fallback equation (ticket
-  CORE2.fallback-guard-b), proved against the staged `fallbackEquation` (FallbackGuard.lean) before
+  CORE2.fallback-guard-b), proved against the staged `fallbackEquation` (FaithfulStep.lean) before
   `ΓFallback` is switched, so that each can be pasted into its library module unchanged:
   - **Transfer** (`rfrag_fallbackEquation_fn`, for ConsTransferFns.lean): the guarded fallback
     equation is a sentence at `R` whose pattern is of the class at `TermA`, by the exclusions'
@@ -8,6 +8,8 @@
     it carries `ΓFns`' equations.
   - **Heads** (`fallbackEquation_ghk`, for TieHeadsComplete.lean): under `coreOK` it applies Γ's
     heads only: `f`'s head, the clauses' exclusions (`exclusion_ghk`) and the values'.
+  - **Reader** (`fallback_den_of_G`, CORE2.fallback-guard-b2): `fallback_den` (FaithfulStep.lean)
+    reads the item `ΓFallbackG` states, as `rest_den` will read `ΓFallback`'s after the flip.
 -/
 import KcoreSpec.FallbackGuard
 import KcoreSpec.ConsTransferFns
@@ -106,5 +108,21 @@ theorem fallbackEquation_ghk (h : c.coreOK = true) {fn : Fn} (hfn : fn ∈ c.all
     · intro g hg'; simp [appHeadsOf] at hg'
 
 end GHComplete
+
+namespace Faithful
+
+/-- **The reader against the guarded `ΓFallback`** (b2): in a model of `Γ` that also satisfies
+`ΓFallbackG`, the guarded fallback equation that `ΓFallbackG` states at values where every clause
+fails is read by `fallback_den`, with the clauses' exclusions scoped and the guard. Once `ΓFallback`
+states the guarded item, `rest_den` is this with `hG` from `Γ`. -/
+theorem fallback_den_of_G {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Γ c) (hG : I ⊧ᴵP ΓFallbackG c) [OvlOK c] (hnn : NamesNumbered c) {fn : Fn}
+    (hfnm : fn ∈ c.allFns) {vs : List GroundTerm} (hvs : c.sortsOf vs = some fn.args)
+    (hnone : ∀ cl ∈ fn.clauses, Fails c vs cl) (hxs : ExclScoped c fn) (hguard : RestGuard c I fn vs)
+    (e0 : Valuation M) (m : M) :
+    (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs))).interpret I e0 m ↔ Res c I e0 (c.fnRest fn vs) m :=
+  fallback_den hI hnn hfnm hvs (fun it hit => hG _ (Or.inr ⟨fn, vs, hfnm, hvs, hnone, it, hit, rfl⟩)) hxs hguard e0 m
+
+end Faithful
 
 end KCore

@@ -17,10 +17,11 @@
   of the text with the interpretation's rest; and the guarded item is weaker than the unguarded
   graph (its premise fixes Xⱼ to the element of vⱼ), so the value model stays a model.
 
-  - `fallbackEquation c fn vs`: `\implies{R}(\and{R}(\not{R}(⋁ exclusions), ⊤ ∧ X̄ ∈ v̄),
-    \equals{S,R}(f(X̄), \and{S}(rest, ⊤)))`, rest being the KORE of `fnRest`'s value, `\bottom`
-    where it gives none (`restRhs`); `fallbackItems` its translation, as `fnItems` translates an
-    equation.
+  - `fallbackEquation c fn vs` (FaithfulStep.lean, beside its reader `fallback_den`):
+    `\implies{R}(\and{R}(\not{R}(⋁ exclusions), ⊤ ∧ X̄ ∈ v̄), \equals{S,R}(f(X̄), \and{S}(rest, ⊤)))`,
+    rest being the KORE of `fnRest`'s value, `\bottom` where it gives none (`restRhs`);
+    `fallbackItems` its translation, as `fnItems` translates an equation. `fallback_den` reads it in
+    a model where the clauses' exclusions are scoped (`ExclScoped`) and `RestGuard` holds.
   - `ΓFallbackG`: `ΓFallback` with that item in the function disjunct, membership still at the
     points where every clause `Fails` (the guard is added, not substituted).
   - `RestGuard c I fn ws` (FaithfulStep.lean, beside `rest_den`, which takes it): in the model I,
@@ -34,7 +35,9 @@
       `ModelFails` and `ExclEmpty` for every clause (`restGuard_of_exclEmpty`,
       FaithfulStage4.lean), which `neg_of_core` gives;
     - the first stage's `eval_den`, which has neither a `fails_den` nor `genWf`, by a hypothesis
-      (`RestGuards`; `restGuards_of_fns` asks it of the user's functions only).
+      (`RestGuards`; `restGuards_of_fns` asks it of the user's functions only), beside which it takes
+      the clauses' scoping (`ExclScopeds`, `exclScopeds_of_fns`); the other stages and paths derive
+      `ExclScoped` from their clauses' facts (`exclScoped_of_ctx`, `exclScoped_of_cl`).
 -/
 import KcoreSpec.OpenClause
 
@@ -45,27 +48,6 @@ namespace KCore
 open ML Faithful
 
 namespace Faithful
-
-/-- The right side of a function's fallback equation at the values `vs`: the KORE of the
-interpretation's rest (`Semantics.fnRest`), `\bottom` where it gives none. -/
-def restRhs (c : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Pattern :=
-  match c.fnRest fn vs with
-  | some v => v.kore c
-  | none => .bottom (srtOf c fn.result)
-
-/-- **The guarded fallback equation of `fn` at the values `vs`**: where none of its clauses applies
-(the negation of every clause's exclusion, as `competingEquation` writes the competitors of an
-`[owise]` equation) and the formal arguments are the values' elements, `f(X̄)` is the rest:
-`\implies{R}(\and{R}(\not{R}(⋁ exclusions), ⊤ ∧ X̄ ∈ v̄), \equals{S,R}(f(X̄), \and{S}(rest, ⊤)))`. -/
-def fallbackEquation (c : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Sentence :=
-  eqnSentence c fn
-    (competingPremise (fn.args.map c.sortName)
-      (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl)) none (GroundTerm.koreList c vs))
-    (restRhs c fn vs) (reqPat (srtOf c fn.result) none)
-
-/-- The fallback equation's items, as `fnItems` translates a function's equations. -/
-def fallbackItems (c : Semantics) (fn : Fn) (vs : List GroundTerm) : List KoreAML.Item :=
-  kernelItems [fallbackEquation c fn vs]
 
 /-- **`ΓFallback` with the function disjunct guarded**: the hook disjunct as `ΓFallback`'s; at
 values of a function's argument sorts where every clause fails, the guarded fallback equation
@@ -89,18 +71,6 @@ theorem ΓFallbackG_hook {c : Semantics} {φ : KoreAML.P} (h : ΓFallback c φ)
   rcases h with h | ⟨fn, vs, h⟩
   · exact Or.inl h
   · exact absurd h (hk fn vs)
-
-/-- A fallback equation has one item. -/
-theorem fallbackItems_eq (c : Semantics) (fn : Fn) (vs : List GroundTerm) :
-    fallbackItems c fn vs = [KoreAML.trAxiom [] [] ⟨0, "kernel",
-      { sortVars := [KoreAML.Rv],
-        pattern := .implies KoreAML.R
-          (competingPremise (fn.args.map c.sortName)
-            (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl)) none (GroundTerm.koreList c vs))
-          (.equals (KoreAML.srt (c.sortName fn.result)) KoreAML.R
-            (symApp c fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map c.sortName))))
-            (.and (KoreAML.srt (c.sortName fn.result)) [restRhs c fn vs, reqPat (srtOf c fn.result) none])),
-        attributes := [] }⟩] := rfl
 
 end Faithful
 

@@ -3147,12 +3147,20 @@ theorem restGuards_of_fns {c : Semantics} {M : Type} [Inhabited M] {I : Interpre
   (List.mem_append.mp hfn).elim (fun hu => h fn hu ws hws hall) fun hp =>
     absurd hall (fun hall' => (sortPreds_notAllFail hp hws).elim fun cl ⟨hcl, hnf⟩ => hnf (hall' cl hcl))
 
+/-- **Scoped in the first stage from the user's functions**: no sort predicate reaches its rest
+(`sortPreds_notAllFail`), so `ExclScopeds` asks the scoping of the user's functions only. -/
+theorem exclScopeds_of_fns {c : Semantics} (h : ∀ fn ∈ c.fns, ExclScoped c fn) : ExclScopeds c :=
+  fun fn hfn ws hws hall =>
+    (List.mem_append.mp hfn).elim (fun hu => h fn hu) fun hp =>
+      absurd hall (fun hall' => (sortPreds_notAllFail hp hws).elim fun cl ⟨hcl, hnf⟩ => hnf (hall' cl hcl))
+
 /-- **L4.** In the first stage, every step of `Step` is a consequence of `Γ`: in every model where
-each function's rest is guarded (`RestGuards`), the configuration `x` has the configuration `y` as
-a successor. -/
+each function's rest is guarded (`RestGuards`), the user's functions' exclusions being scoped
+(`ExclScopeds`), the configuration `x` has the configuration `y` as a successor. -/
 theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈ c.rules, binds r.vars.length (varOccs r.lhs) = true) (htop : ∀ r ∈ c.rules, r.pre = .top ∧ r.post = .top)
     (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hs : Stage1 c)
-    (hrg : ∀ {M : Type} [Inhabited M] (I : Interpretation KoreAML.Sym M), I ⊧ᴵP Γ c → RestGuards c I) :
+    (hrg : ∀ {M : Type} [Inhabited M] (I : Interpretation KoreAML.Sym M), I ⊧ᴵP Γ c → RestGuards c I)
+    (hxs : ExclScopeds c) :
     ∀ x y : Config c, Step c x y → Γ c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) := by
   have hpreTop := Semantics.preTop_of_okAll hy.1
   have hy : HypCore c := hy.core (Semantics.overloadsOK_pats OvlOK.ok)
@@ -3242,10 +3250,10 @@ theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
           reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))])])
       (.and (srtOf c topCellSort) [Term.kore c vs r.rhs,
         reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))]))).interpret I e' a := hP
-  have hrhsR := fun b => evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) heval fns_headsOK hσ (canonVars_length c r.vars) hag hrhss
+  have hrhsR := fun b => evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) hxs heval fns_headsOK hσ (canonVars_length c r.vars) hag hrhss
     (fun g hg => hcalls g (List.mem_append_left _ (List.mem_append_left _ hg))) b
   have hrightR := right_den hI hrhsR (fun a' ha' => reqPat_holds hI (fun t ht b =>
-    evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) (hens t ht) fns_headsOK hσ (canonVars_length c r.vars) hag
+    evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) hxs (hens t ht) fns_headsOK hσ (canonVars_length c r.vars) hag
       (hensS t ht) (fun g hg => hcalls g (List.mem_append_right _ (by rw [ht]; exact hg))) b) ha')
   rw [KoreAML.tr] at hP'
   unfold KoreAML.sRewrites at hP'
@@ -3269,7 +3277,7 @@ theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
       simp only [Option.map_some, reqPat]
       rw [KoreAML.tr, KoreAML.interp_sEquals hD hc (by rw [trSort_srt]; exact hσB1) hSC hσB2 hσC2]
       refine ⟨haC, fun b _ => ?_⟩
-      rw [evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) (hreq t hq) fns_headsOK hσ (canonVars_length c r.vars) hag (hreqs t hq)
+      rw [evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) hxs (hreq t hq) fns_headsOK hσ (canonVars_length c r.vars) hag (hreqs t hq)
         (fun g hg => hcalls g (List.mem_append_left _ (List.mem_append_right _ (by rw [hq]; exact hg)))) b, KoreAML.tr_dv]
       show (den c (bool true)).interpret I e' b ↔ _
       unfold den KoreAML.den bool

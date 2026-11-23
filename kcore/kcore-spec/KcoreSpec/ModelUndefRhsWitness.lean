@@ -326,7 +326,8 @@ theorem not_model_text (hpreTop : c.clausesPreTop = true) : ∀ (M : Type) (_ : 
   obtain ⟨n, b, -, hb, -⟩ := KoreAML.interp_app.mp hL
   rw [tr_and2, KoreAML.interp_sAnd] at hb
   exact (evalTerm_den (hpreTop := hpreTop) hΓ hnn hsc hs hy.1 hbc hmi (normDen_of hΓ hsc.trans)
-    (restGuards_of_fns fun _ h => absurd h List.not_mem_nil) heval fns_headsOK hσ
+    (restGuards_of_fns fun _ h => absurd h List.not_mem_nil)
+    (exclScopeds_of_fns fun _ h => absurd h List.not_mem_nil) heval fns_headsOK hσ
     (canonVars_length c rule.vars) hag hrhss (fun g hg => hcalls g (List.mem_append_left _ hg)) b).mp hb.1
 
 end UndefRhsWitness
