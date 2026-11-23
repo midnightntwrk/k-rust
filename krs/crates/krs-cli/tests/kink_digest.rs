@@ -11,7 +11,8 @@
 //!
 //! The corpus observes the cell after the rule (`cells = ["digest"]`) and compares it at the end
 //! (the projection `digest`). Its case states the end it expects: the cell `digest` holds the
-//! standard digest of `abc`, written here from FIPS 180-4's value.
+//! standard digest of `abc`, written here from FIPS 180-4's value. The mutation `abc -> abd` of
+//! the hashed literal is killed under that projection.
 
 #![cfg(feature = "kink")]
 
@@ -27,7 +28,7 @@ use serde_json::Value;
 
 /// The machine, with `INPUT` the term its one rule hashes.
 const LIBRARY: &str = r##"
-use k::builtin::{Bytes, KSequence, bytes};
+use k::builtin::{Bytes, KSequence};
 use k::{KItem, KResult, Term};
 
 k::sorts! {
@@ -253,46 +254,16 @@ fn toml_string(text: &str) -> String {
 }
 
 /// The consumer's machine: `sample` sets `digest` to `Sha(k::bytes!(b"abc"))`. `coverage` counts
-/// it comparable and its end meets the expected digest.
-///
-/// The mutation `abc -> abd` of the literal is not judged: KRS's check of whether a Rust source
-/// writes a mutation's K (krs-k-rust `lift.rs`) refuses a new `Bytes` token, whose spelling is not
-/// in the K text alone, so the row is `invalid-mutation` before any run. That is a KRS gap, not
-/// kink's census: `the_mutated_input_of_the_digest_is_killed_by_its_projection` writes the same
-/// input with an `Int` token and kills the same change of the hashed bytes.
+/// it comparable and its end meets the expected digest, and the mutation `abc -> abd` of the
+/// literal, the input whose digest differs, is killed under the projection `digest`. The mutant's
+/// new `Bytes` token is read as the literal `k::bytes!(b"abd")` (rtb2 RTB2-2; before, KRS's lift
+/// refused every new `Bytes` token and the row was `invalid-mutation`).
 #[test]
-fn a_raw_sha256_of_a_bytes_literal_is_compared_and_meets_the_standard_digest() {
-    let package = Package::new("krs-cli-kink-digest-literal", "k::bytes!(b\"abc\")");
+fn a_raw_sha256_cell_is_compared_and_its_mutated_input_is_killed() {
+    let package = Package::new("krs-cli-kink-digest", "k::bytes!(b\"abc\")");
     let definition = package.assert_compared();
     assert!(definition.contains("# sha ( b\"abc\" )"), "{definition}");
     let (row, digest) = package.mutate("abd", "b\"abc\"", "b\"abd\"");
-    assert_eq!(digest["status"], "invalid-mutation", "{row:#}");
-    assert!(
-        row["detail"]
-            .as_str()
-            .is_some_and(|detail| detail.contains("a new Bytes token")),
-        "{row:#}"
-    );
-}
-
-/// The same machine with the input written `bytes::from_int(3, 6382179, bytes::big_endian())`,
-/// the bytes `61 62 63` (`abc`): comparable, with the standard digest at its end, and the
-/// mutation `6382179 -> 6382180`, the bytes `61 62 64` (`abd`), is killed under the projection
-/// `digest`.
-#[test]
-fn the_mutated_input_of_the_digest_is_killed_by_its_projection() {
-    assert_eq!(0x61_62_63, 6_382_179);
-    let package = Package::new(
-        "krs-cli-kink-digest-int",
-        "bytes::from_int(3, 6382179, bytes::big_endian())",
-    );
-    let definition = package.assert_compared();
-    let rule = definition
-        .lines()
-        .find(|line| line.contains("6382179"))
-        .unwrap_or_else(|| panic!("no rule hashes 6382179:\n{definition}"));
-    assert!(rule.contains("# sha ("), "{rule}");
-    let (row, digest) = package.mutate("abd", "6382179", "6382180");
     assert_eq!(digest["status"], "killed", "{row:#}");
     assert_eq!(row["status"], "killed", "{row:#}");
 }

@@ -59,8 +59,12 @@
 //! sort than the sentence binds it at; a name KRS made where KRS does not write it; an alias
 //! inside its own subpattern; a write of a Map instance's key other than as the sentence matched
 //! it (KRS's `map-collection-key`). A new application of a parametric production, a new `:=K`
-//! whose pattern names a variable, a new `#let`, a new cell term and a new Bytes token are not
-//! read (refused): their instance, local binders or spelling are not in the K text alone. A new
+//! whose pattern names a variable, a new `#let` and a new cell term are not read (refused): their
+//! instance or local binders are not in the K text alone. A new Bytes token is read as the
+//! literal `k::bytes!(b"..")` of the bytes it spells when it is the spelling KRS writes for them
+//! (`krs_ir::bytes_token::program_spelling`), and refused otherwise, as is a text that is no K
+//! Bytes literal: another spelling of the same bytes is a token the re-derivation does not
+//! write. Every other new token is read as written. A new
 //! `:=K` whose pattern names only `_` binds nothing: it is the Boolean test `k::matches!` writes,
 //! read wherever a condition stands, under `notBool` or not.
 //!
@@ -3693,11 +3697,27 @@ impl<'i> Lift<'i> {
                 {
                     return Ok(guide.clone());
                 }
-                if sort == SemanticSortRef::Builtin(krs_ir::BuiltinSort::Bytes) {
-                    return Err(LiftRefusal::Shape("a new Bytes token".into()));
-                }
+                // A new Bytes token is the literal `k::bytes!(b"..")` of the bytes it spells: the
+                // semantic IR carries them in the transport spelling, and the re-derivation writes
+                // them in the one spelling KRS writes everywhere (`program_spelling`), so the
+                // token lifts only when it is that spelling, and the re-derived sentence holds
+                // the mutant's token as written.
+                let value = if sort == SemanticSortRef::Builtin(krs_ir::BuiltinSort::Bytes) {
+                    let bytes = krs_ir::bytes_token::decode_literal(token).map_err(|_| {
+                        LiftRefusal::Shape(format!("`{token}`, which is no K Bytes literal"))
+                    })?;
+                    let spelled = krs_ir::bytes_token::program_spelling(&bytes);
+                    if spelled != *token {
+                        return Err(LiftRefusal::Shape(format!(
+                            "the Bytes token `{token}`, whose bytes KRS writes `{spelled}`"
+                        )));
+                    }
+                    krs_ir::bytes_token::encode(&bytes)
+                } else {
+                    token.clone()
+                };
                 let origin = self.fresh_origin(base);
-                SemanticTerm::token(origin, sort, token.clone())
+                SemanticTerm::token(origin, sort, value)
                     .map_err(|error| LiftRefusal::Shape(error.to_string()))
             }
             Term::Rewrite { left, right } => {

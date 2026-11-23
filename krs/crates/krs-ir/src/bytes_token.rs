@@ -76,6 +76,54 @@ pub fn program_spelling(bytes: &[u8]) -> String {
     token
 }
 
+/// Reads a K `Bytes` literal as `BYTES-SYNTAX` lexes it (K 7.1.337 `domains.md`): `b"`, then
+/// each byte as a printable ASCII character other than `"` and `\`, one of the escapes `\t`,
+/// `\n`, `\f`, `\r`, `\"` and `\\`, or `\x` and two hexadecimal digits of either case, then
+/// `"`. Every [`program_spelling`] is one, and reads back to its bytes; so does every other
+/// spelling of the same bytes (`b"\x61"`, `b"\""`), whose [`program_spelling`] differs from it.
+///
+/// # Errors
+///
+/// Returns [`InvalidBytesToken`] for a text the literal syntax does not lex.
+pub fn decode_literal(token: &str) -> Result<Vec<u8>, InvalidBytesToken> {
+    let body = token
+        .strip_prefix("b\"")
+        .and_then(|body| body.strip_suffix('"'))
+        .ok_or(InvalidBytesToken)?;
+    let mut bytes = Vec::with_capacity(body.len());
+    let mut rest = body.as_bytes();
+    while let Some((&first, tail)) = rest.split_first() {
+        rest = tail;
+        if first != b'\\' {
+            if !(32..=126).contains(&first) || first == b'"' {
+                return Err(InvalidBytesToken);
+            }
+            bytes.push(first);
+            continue;
+        }
+        let (&escape, tail) = rest.split_first().ok_or(InvalidBytesToken)?;
+        rest = tail;
+        bytes.push(match escape {
+            b't' => b'\t',
+            b'n' => b'\n',
+            b'f' => b'\x0c',
+            b'r' => b'\r',
+            b'"' => b'"',
+            b'\\' => b'\\',
+            b'x' => {
+                let [high, low, tail @ ..] = rest else {
+                    return Err(InvalidBytesToken);
+                };
+                rest = tail;
+                let digit = |byte: u8| nibble(byte.to_ascii_lowercase()).ok_or(InvalidBytesToken);
+                (digit(*high)? << 4) | digit(*low)?
+            }
+            _ => return Err(InvalidBytesToken),
+        });
+    }
+    Ok(bytes)
+}
+
 fn nibble(byte: u8) -> Option<u8> {
     match byte {
         b'0'..=b'9' => Some(byte - b'0'),
@@ -98,7 +146,7 @@ impl std::error::Error for InvalidBytesToken {}
 
 #[cfg(test)]
 mod tests {
-    use super::{decode, encode, program_spelling};
+    use super::{decode, decode_literal, encode, program_spelling};
 
     #[test]
     fn a_program_spells_printable_bytes_as_themselves() {
@@ -136,5 +184,38 @@ mod tests {
         let bytes = (u8::MIN..=u8::MAX).collect::<Vec<_>>();
         assert_eq!(decode(&encode(&bytes)).unwrap(), bytes);
         assert_eq!(encode(&[0, 65, 255]), r#"b"\x00\x41\xff""#);
+    }
+
+    /// Every byte's program spelling reads back to it, and so does every other spelling the
+    /// literal syntax lexes; what it does not lex is refused.
+    #[test]
+    fn a_bytes_literal_reads_back_its_bytes() {
+        let every = (0..=255_u8).collect::<Vec<_>>();
+        assert_eq!(decode_literal(&program_spelling(&every)), Ok(every.clone()));
+        assert_eq!(decode_literal(&encode(&every)), Ok(every));
+        assert_eq!(decode_literal(r#"b"abd""#), Ok(b"abd".to_vec()));
+        assert_eq!(decode_literal(r#"b"""#), Ok(Vec::new()));
+        for (other, bytes) in [
+            (r#"b"\x61\x62""#, b"ab".as_slice()),
+            (r#"b"\xFF""#, b"\xff".as_slice()),
+            (r#"b"\"\\\t\n\f\r""#, b"\"\\\t\n\x0c\r".as_slice()),
+        ] {
+            assert_eq!(decode_literal(other).as_deref(), Ok(bytes), "{other}");
+        }
+        for refused in [
+            r#""ab""#,
+            r#"b"a"#,
+            r#"b"\X62""#,
+            r#"b"a"b""#,
+            r#"b"\q""#,
+            r#"b"\x6""#,
+            r#"b"\x6g""#,
+            r#"b"\""#,
+            "b\"\u{e9}\"",
+            "b\"\u{7f}\"",
+            "b\"\u{9}\"",
+        ] {
+            assert!(decode_literal(refused).is_err(), "{refused}");
+        }
     }
 }

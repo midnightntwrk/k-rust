@@ -40,6 +40,47 @@ const STORY: &str = include_str!("../../../../docs-site/story/plus/src/lib.rs");
 /// The package whose `tag` and `mark` transitions are kept apart by a `k::matches!` test.
 const GUARDS: &str = include_str!("fixtures/guard-mutations/src/lib.rs");
 
+/// A package whose one rule writes a `Bytes` literal (rtb2 RTB2-2).
+const BYTES: &str = r##"
+use k::builtin::{Bytes, KSequence};
+use k::{KItem, KResult};
+
+k::sorts! {
+    Cmd: KItem;
+}
+
+#[k::constructors(sort = Cmd, result = KResult)]
+pub enum CmdSyntax {
+    #[k::syntax("sample")]
+    Sample(),
+}
+
+#[k::configuration]
+pub struct Machine {
+    #[k::cell]
+    pub k: KSequence,
+    #[k::cell]
+    pub tag: Bytes,
+}
+
+impl Machine {
+    #[k::init]
+    pub fn init(pgm: Cmd) -> Self {
+        Self {
+            k: k::k![pgm],
+            tag: k::bytes!(b""),
+        }
+    }
+}
+
+k::rules! {
+    for Machine;
+    use CmdSyntax::*;
+
+    sample: { k: [Sample(), ..], tag: _ } => { k: [..], tag: k::bytes!(b"abc") };
+}
+"##;
+
 fn krs_path() -> String {
     let krs = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../krs")
@@ -1260,6 +1301,34 @@ fn a_new_matches_test_is_read_only_when_it_binds_nothing() {
         refusal.to_string(),
         "no authored syntax writes `Next`, a name the sentence binds, in a `:=K` pattern"
     );
+}
+
+/// rtb2 RTB2-2: a new `Bytes` token is the literal `k::bytes!(b"..")` of the bytes it spells,
+/// read where it is the spelling KRS writes for them (`program_spelling`: printable ASCII as
+/// itself, `\\`, `\n`, `\t`, `\r`, `\f`, and `\xHH` for every other byte, `"` included), so the
+/// re-derived sentence holds the mutant's token: `abc -> abd`, the empty literal and one of
+/// escapes are accepted. Another spelling of the same bytes is a token no re-derivation writes,
+/// and is refused naming KRS's spelling: `b"\x61bd"` for `b"abd"`, `b"\xFF"` for `b"\xff"`.
+#[test]
+fn a_new_bytes_token_is_read_in_the_spelling_krs_writes() {
+    let baseline = baseline("bytes-literal", "BYTES-LITERAL", BYTES);
+    let rule = "rule [sample]";
+    for written in [r#"b"abd""#, r#"b"""#, r#"b"\x00\x22\\\n\t\r\f~\x7f\xff""#] {
+        accepted(&baseline.check(rule, &[(r#"b"abc""#, written)]));
+    }
+    for (written, spelled) in [(r#"b"\x61bd""#, r#"b"abd""#), (r#"b"\xFF""#, r#"b"\xff""#)] {
+        let check = baseline.check(rule, &[(r#"b"abc""#, written)]);
+        let Err(Refusal::Lift(refusal)) = outcome(&check) else {
+            panic!("{written}: {check:#?}");
+        };
+        assert_eq!(
+            refusal.to_string(),
+            format!(
+                "the check does not read the Bytes token `{written}`, whose bytes KRS writes \
+                 `{spelled}`"
+            )
+        );
+    }
 }
 
 /// An edit beside a local function, a deleted machine-form map frame, and equation heads: an
