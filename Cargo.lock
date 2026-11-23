@@ -1500,6 +1500,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "k-rust-hook-meter"
+version = "0.1.0"
+dependencies = [
+ "k-rust-hook-validate",
+ "wasm-encoder 0.263.0",
+ "wasmparser 0.263.0",
+ "wasmtime",
+ "wat",
+]
+
+[[package]]
 name = "k-rust-hook-validate"
 version = "0.1.0"
 dependencies = [
@@ -1738,6 +1749,7 @@ dependencies = [
  "annotate-snippets",
  "expect-test",
  "k-rust",
+ "k-rust-hook-validate",
  "kink-campaign",
  "kink-corpus",
  "kink-flow",
