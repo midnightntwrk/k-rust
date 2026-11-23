@@ -1915,6 +1915,7 @@ name = "krs-ir"
 version = "0.1.0"
 dependencies = [
  "expect-test",
+ "k-rust-hooks-krypto",
  "krs-ir",
  "krs-test-support",
  "proc-macro2",
