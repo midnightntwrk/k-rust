@@ -24,8 +24,9 @@
 //! The member names each module by its identity only, sorted, so the order the modules are
 //! written in and the paths they are read from are no input of a key (the identity is the
 //! content; a namespace is a function of it); and it is absent without modules, so a
-//! specification without modules keeps its digests and every store written before modules
-//! existed stays valid.
+//! specification without modules keeps both digests exactly: the member changes no key that
+//! names no module (each store's key also names `kink_build`, so a store survives a rebuild of
+//! kink only where its key says so, which this member does not change).
 
 use crate::{
     admit::{AdmittedSpec, CaseInputs},
@@ -883,5 +884,93 @@ mod tests {
             record.refusal.map(|refusal| refusal.stage),
             Some("hook-modules".into())
         );
+    }
+
+    /// The keys of the outcome cache and every other store built on the execution digest name
+    /// the modules too: over calc's admitted specification, the execution payload and digest,
+    /// the mutant ends' digest and the tier-1 context's digest each differ with a module from
+    /// without, differ between two module contents, do not depend on the modules' order, and
+    /// are unchanged by an empty list. Admission refuses a manifest that names modules, so the
+    /// modules are set on the admitted manifest's copy here, as a later loader would admit them.
+    #[test]
+    fn the_execution_digest_and_the_outcome_context_name_the_modules() {
+        use super::{
+            EXECUTION_DIGEST_KIND, context_sha256, ends_execution_digest, execution_digest,
+            execution_payload, outcome_context,
+        };
+        use crate::manifest::HookModule;
+        std::thread::Builder::new()
+            .stack_size(kink_corpus::cli::DEFINITION_STACK_BYTES)
+            .spawn(|| {
+                let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../testdata/flow/calc");
+                let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+                assert!(manifest.hook_modules.is_empty());
+                let (_, admitted) = crate::admit::admit_spec(&manifest);
+                let (spec, _) = admitted.expect("calc is admitted");
+                let with = |modules: &[(&str, &[u8])]| {
+                    let mut other = manifest.clone();
+                    other.hook_modules = modules
+                        .iter()
+                        .map(|(path, bytes)| HookModule {
+                            path: (*path).to_owned(),
+                            sha256: sha256(bytes),
+                        })
+                        .collect();
+                    other
+                };
+                let build = sha256(b"kink build");
+                let keys = |manifest: &FlowManifest| {
+                    let execution = execution_digest(manifest, &spec);
+                    assert_eq!(execution.kind, EXECUTION_DIGEST_KIND);
+                    let context = outcome_context(
+                        build,
+                        execution,
+                        manifest.budget,
+                        &spec.result,
+                        None,
+                        None,
+                        None,
+                    );
+                    (
+                        execution.digest,
+                        ends_execution_digest(manifest, &spec).digest,
+                        context_sha256(&context),
+                    )
+                };
+                let plain = keys(&manifest);
+                assert_eq!(keys(&with(&[])), plain);
+                assert!(
+                    execution_payload(&manifest, &spec)
+                        .unwrap()
+                        .get("hook_modules")
+                        .is_none()
+                );
+                let one = with(&[("a.wasm", b"\0asm one")]);
+                assert_eq!(
+                    execution_payload(&one, &spec).unwrap()["hook_modules"],
+                    json!([{"sha256": sha256(b"\0asm one").to_string()}])
+                );
+                let (a, b) = (keys(&one), keys(&with(&[("a.wasm", b"\0asm two")])));
+                for (name, left, right, other) in [
+                    ("execution", plain.0, a.0, b.0),
+                    ("mutant ends", plain.1, a.1, b.1),
+                    ("outcome context", plain.2, a.2, b.2),
+                ] {
+                    assert_ne!(left, right, "{name}: a module is no input");
+                    assert_ne!(right, other, "{name}: a module's bytes are no input");
+                    assert_ne!(left, other, "{name}: a module is no input");
+                }
+                let pair = [("a.wasm", &b"\0asm one"[..]), ("b.wasm", &b"\0asm two"[..])];
+                let forward = keys(&with(&pair));
+                let backward = keys(&with(&[pair[1], pair[0]]));
+                assert_eq!(forward, backward, "the modules' order is an input");
+                assert_ne!(forward, a);
+                // The path is no input: the same bytes read from another path give the same keys.
+                assert_eq!(keys(&with(&[("elsewhere/c.wasm", b"\0asm one")])), a);
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }

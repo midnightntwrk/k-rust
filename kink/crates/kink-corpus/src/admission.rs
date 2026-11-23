@@ -87,10 +87,10 @@ impl AdmissionRecord {
             hook_modules: Vec::new(),
         }
     }
-    /// The record as stored and compared (`runner::admission_difference`). `hook_modules` is a
-    /// member only when there are modules, sorted by identity then path, so the declared order
-    /// does not change the record and a record without modules is the record it was before
-    /// modules existed (its text, and every stored admission compared with it, unchanged).
+    /// The record as documents print it and the store holds it (`runner::stored_admission`).
+    /// `hook_modules` is a member only when there are modules, sorted by identity then path, so
+    /// the declared order does not change the record, and a record without modules has the text
+    /// it had before modules existed.
     pub fn value(&self) -> Value {
         let mut value = self.base_value();
         if !self.hook_modules.is_empty() {
