@@ -95,7 +95,7 @@ def ndgOpt : Option (Srt × Bool) → String
   let c := d.sem
   let some m := k.modules.getLast? | throw (IO.userError "no module")
   let ss := m.sentences
-  let P := cellCollPairs ss
+  let P := scanCtx ss
   let S := scan ss
   let E ← match envOf m S with
     | .ok E => pure E
