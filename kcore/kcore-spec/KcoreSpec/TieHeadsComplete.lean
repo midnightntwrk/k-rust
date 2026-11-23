@@ -50,6 +50,45 @@ theorem kernelItems_inGH {ss : List Kore.Sentence} (h : ∀ s ∈ ss, GHKore.Sen
     exact trAxiom_inGH [] [] _ fun g hg => hs' hg
   · cases he
 
+theorem mem_appHeadsOfList {x : String × List Kore.KSort} {p : Kore.Pattern} :
+    ∀ {ps : List Kore.Pattern}, p ∈ ps → x ∈ appHeadsOf p → x ∈ appHeadsOfList ps
+  | _ :: ps, hp, hx => by
+    rw [appHeadsOfList]
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact List.mem_append_left _ hx
+    · exact List.mem_append_right _ (mem_appHeadsOfList hp hx)
+
+/-- **The guarded fallback equation applies Γ's heads only**, under `coreOK`, at values of the
+function's argument sorts: `f`'s head, its clauses' exclusions, the values' and the rest's. -/
+theorem fallbackEquation_ghk (h : c.coreOK = true) {fn : Fn} (hfn : fn ∈ c.allFns) {vs : List GroundTerm}
+    (hvs : c.sortsOf vs = some fn.args) : GHKore.SentHIn c (fallbackEquation c fn vs) := by
+  have hg := GHKore.fnG_coreOK h hfn
+  refine GHKore.eqnSentence_ghk hg.1 ?_ ?_ (GHKore.reqPat_ghk (r := none) (vs := []) (fun _ h => nomatch h))
+  · refine GHKore.hin_and.mpr (GHKore.hinL_cons.mpr ⟨GHKore.hin_not.mpr ?_, GHKore.hinL_cons.mpr ⟨?_, GHKore.hinL_nil⟩⟩)
+    · exact GHKore.hin_anyOf _ fun p hp => by
+        obtain ⟨cl', hcl', rfl⟩ := List.mem_map.mp hp
+        exact GHKore.exclusion_ghk (hg.2 cl' hcl') _
+    · unfold premise
+      refine GHKore.hin_and.mpr (GHKore.hinL_cons.mpr ⟨GHKore.reqPat_ghk (r := none) (vs := []) (fun _ h => nomatch h),
+        GHKore.hinL_cons.mpr ⟨GHKore.hin_argsConj 0 _ fun x hx => ?_, GHKore.hinL_nil⟩⟩)
+      exact fun g hg' => GHVal.koreList_val h vs fn.args hvs g
+        (mem_appHeadsOfList (List.of_mem_zip hx).2 hg')
+  · unfold restRhs
+    split
+    · rename_i v hv
+      exact fun g hg' => GHVal.kore_val h v fn.result (Semantics.fnRest_sorted hv) g hg'
+    · intro g hg'; simp [appHeadsOf] at hg'
+
+/-- **What the interpretation decides where the text is silent applies Γ's heads only**, under
+`coreOK`: the graphs of the interpreted hooked symbols at their silent points, and each function's
+guarded fallback equation where every clause fails (`fallbackEquation_ghk`). -/
+theorem ΓFallback_inGH (h : c.coreOK = true) : ∀ φ, ΓFallback c φ → InGH c φ := by
+  rintro φ (⟨k, vs, hk, hvs, -, -, rfl⟩ | ⟨fn, vs, hfn, hvs, -, it, hit, rfl⟩)
+  · refine inGH_eq (GHVal.symApp_val h (GHVal.ks_hook hk) hvs) (GHVal.den_opt h fun v hfv => ?_)
+    exact ⟨_, c.fallback_sorted (hookSigs_lookup k hk) hfv⟩
+  · exact kernelItems_inGH (fun s hs => by
+      rw [List.mem_singleton.mp hs]; exact fallbackEquation_ghk h hfn hvs) it hit
+
 /-- **The functions' equations apply Γ's heads only**, under `coreOK`. -/
 theorem fnItems_inGH (h : c.coreOK = true) : ∀ it ∈ fnItems c, InGH c it.pat := by
   intro it hit
@@ -127,7 +166,7 @@ theorem gamma_heads_complete (c : Semantics) (h : c.coreOK = true) :
   · exact ΓColls_inGH h φ hφ
   · exact itemsPremises_inGH (fnItems_inGH h) φ hφ
   · exact itemsPremises_inGH (ruleItems_inGH h) φ hφ
-  · exact GHVal.ΓFallback_inGH h φ hφ
+  · exact ΓFallback_inGH h φ hφ
 
 /-! ## A head and its translation -/
 

@@ -16,7 +16,8 @@
     negated;
   - `ΓRules`: each rule's axiom, the rules of a smaller priority negated;
   - `ΓFallback`: what the interpretation decides where the text is silent: an interpreted
-    symbol's value at its silent points, a function's where every clause fails (its rest).
+    symbol's value at its silent points; a function's rest where no clause applies, stated under
+    the negation of every clause's exclusion (`fallbackEquation`).
   `Γstep c` is the step's closure axiom.
 
   Variables of clauses and rules are named canonically (`V0`, `V1`, …): a name only fixes an
@@ -371,23 +372,6 @@ def ΓDomains (c : Semantics) : Premises KoreAML.Sym := fun φ =>
       φ = ∼(den c v ⋀ den c w)) ∨
   (∃ k ∈ c.allColls, φ = collNoJunk c k)
 
-/-- **What the interpretation decides where the text is silent.** At a silent point of an
-interpreted symbol (`silent`, where `hook` gives no value), the interpretation's value of the
-result sort (`Semantics.fallback`), ⊥ where it gives none; at values of a function's argument
-sorts where every clause fails, its rest (`Semantics.fnRest`), ⊥ where that is undefined. Each
-written as `ΓDomains` writes a graph. -/
-def ΓFallback (c : Semantics) : Premises KoreAML.Sym := fun φ =>
-  (∃ (k : CtorSig) (vs : List GroundTerm),
-    k ∈ hookSigs ∧ c.sortsOf vs = some k.args ∧ hook k.name vs = some none ∧ silent k.name vs = true ∧
-    φ = (KoreAML.den (symApp c k.name (GroundTerm.koreList c vs)) ≡ (match c.fallback k.name vs with
-      | some v => den c v
-      | none => ⊥))) ∨
-  (∃ (fn : Fn) (vs : List GroundTerm),
-    fn ∈ c.allFns ∧ c.sortsOf vs = some fn.args ∧ (∀ cl ∈ fn.clauses, Fails c vs cl) ∧
-    φ = (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs)) ≡ (match c.fnRest fn vs with
-      | some v => den c v
-      | none => ⊥)))
-
 /-! ## 4. The collections
 
 The axioms that say what a collection sort's unit, element and concatenation symbols are on
@@ -731,12 +715,55 @@ def fnItems (c : Semantics) : List KoreAML.Item :=
 /-- **The functions.** For every function of the semantics, the user's and the generated sort
 predicates alike: its equations (`fnEquationsK`).
 
-The equations say what `f` is where a clause applies and nothing where none does. At values where
-every clause fails, `Eval` gives `f` its rest (`Semantics.fnRest`, the interpretation's value), and
-`ΓFallback` states that value's graph there, ⊥ where the interpretation gives none: a rule whose
-competitor's `requires` calls `f` at such a point is then read in every model as `Step` reads
-it. -/
+The equations say what `f` is where a clause applies and nothing where none does. Where no clause
+applies, the text says nothing of `f`: `ΓFallback` states the interpretation's rest there
+(`fallbackEquation`), guarded by the negation of every clause's exclusion in the model. `Fails`
+reads a clause at values only, so at values where every clause fails a clause can still apply in
+a model at elements no value denotes (a condition variable at a sort with such elements); there
+the guard is false and Γ says nothing of `f` beyond the equations. -/
 def ΓFns (c : Semantics) : Premises KoreAML.Sym := KoreAML.itemsPremises (fnItems c)
+
+/-! ## 5b. What the interpretation decides where the text is silent -/
+
+/-- The right side of a function's fallback equation at the values `vs`: the KORE of the
+interpretation's rest (`Semantics.fnRest`), `\bottom` where it gives none. -/
+def restRhs (c : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Pattern :=
+  match c.fnRest fn vs with
+  | some v => v.kore c
+  | none => .bottom (srtOf c fn.result)
+
+/-- **The guarded fallback equation of `fn` at the values `vs`**: where none of its clauses applies
+(the negation of every clause's exclusion, the premise an `[owise]` equation's competitors give)
+and the formal arguments are the values' elements, `f(X̄)` is the rest:
+`\implies{R}(\and{R}(\not{R}(⋁ exclusions), ⊤ ∧ X̄ ∈ v̄), \equals{S,R}(f(X̄), \and{S}(rest, ⊤)))`.
+Where a clause applies in the model the premise is false and the sentence says nothing, so it
+holds in every model of the text that gives `f` the interpretation's rest where the text is
+silent. -/
+def fallbackEquation (c : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Sentence :=
+  eqnSentence c fn
+    (.and R [.not R (KoreAML.anyOf (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl))),
+      premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)])
+    (restRhs c fn vs) (reqPat (srtOf c fn.result) none)
+
+/-- The fallback equation's items, as `fnItems` translates a function's equations. -/
+def fallbackItems (c : Semantics) (fn : Fn) (vs : List GroundTerm) : List KoreAML.Item :=
+  kernelItems [fallbackEquation c fn vs]
+
+/-- **What the interpretation decides where the text is silent.** At a silent point of an
+interpreted symbol (`silent`, where `hook` gives no value), the interpretation's value of the
+result sort (`Semantics.fallback`), ⊥ where it gives none, written as `ΓDomains` writes a graph.
+At values of a function's argument sorts where every clause fails, its guarded fallback equation
+(`fallbackItems`): its rest (`Semantics.fnRest`), ⊥ where that is undefined, where in the model no
+clause applies at those values. -/
+def ΓFallback (c : Semantics) : Premises KoreAML.Sym := fun φ =>
+  (∃ (k : CtorSig) (vs : List GroundTerm),
+    k ∈ hookSigs ∧ c.sortsOf vs = some k.args ∧ hook k.name vs = some none ∧ silent k.name vs = true ∧
+    φ = (KoreAML.den (symApp c k.name (GroundTerm.koreList c vs)) ≡ (match c.fallback k.name vs with
+      | some v => den c v
+      | none => ⊥))) ∨
+  (∃ (fn : Fn) (vs : List GroundTerm),
+    fn ∈ c.allFns ∧ c.sortsOf vs = some fn.args ∧ (∀ cl ∈ fn.clauses, Fails c vs cl) ∧
+    ∃ it ∈ fallbackItems c fn vs, it.pat = φ)
 
 /-! ## 6. The rules -/
 
@@ -799,7 +826,7 @@ def ΓRules (c : Semantics) : Premises KoreAML.Sym := KoreAML.itemsPremises (rul
 /-! ## Γ and the step's closure -/
 
 /-- **The theory of a semantics**: the signature, the constructors, the domains, the collections,
-the functions, the rules, and the interpretation's values at silent points. It reads the semantics
+the functions, the rules, and the interpretation's values where the text is silent (`ΓFallback`). It reads the semantics
 and its interpretation of the parameter symbols and silent points, never a presentation, and holds
 no axiom about a symbol the semantics does not have. -/
 def Γ (c : Semantics) : Premises KoreAML.Sym :=

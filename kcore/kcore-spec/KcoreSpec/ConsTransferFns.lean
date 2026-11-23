@@ -474,6 +474,12 @@ theorem rfrag_prioEquation_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Clause}
 
 end
 
+/-- A ground KORE pattern is of the fragment. -/
+theorem kfrag_of_kground : ∀ {p : Kore.Pattern}, KoreAML.KGround p → KFrag p
+  | _, .app hs hp => .app hs fun p hp' => kfrag_of_kground (hp p hp')
+  | _, .dv => .dv
+
+
 /-! ## A clause's predicate is of the class at `TermA` -/
 
 /-- The sorts of a clause's or rule's variables are the sorts given. -/
@@ -663,6 +669,41 @@ theorem rfrag_prioEquation_pre_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Cla
     exact rfrag_exclusion_pre_fn hS hB f cl' _ (fun s hs => ha s (List.mem_cons_of_mem _ hs)) (hv cl' hmem)
       (hok cl' hmem) (hb cl' hmem)
 
+/-- **The guarded fallback equation is a sentence at `R` whose pattern is of the class at `TermA`**,
+under the hypotheses of `rfrag_prioEquation_pre_fn`: its guard is the negated disjunction of the
+clauses' exclusions (`rfrag_exclusion_pre_fn`) and the premise at the values, its right side the
+rest's KORE (a ground pattern) or `\bottom`. -/
+theorem rfrag_fallbackEquation_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {vs : List GroundTerm}
+    (ha : ∀ s ∈ f.result :: f.args, S ("Sort" ++ c.sortName s))
+    (hv : ∀ cl' ∈ f.clauses, ∀ s ∈ cl'.vars, S ("Sort" ++ c.sortName s))
+    (hok : ∀ cl' ∈ f.clauses, c.condOK cl'.vars cl'.pre = true)
+    (hb : ∀ cl' ∈ f.clauses, cl'.pre.BindersIn (· < nRegSorts + c.sortNames.length)) :
+    ∃ P, fallbackEquation c f vs = .axiom { sortVars := [KoreAML.Rv], pattern := P, attributes := [] } ∧
+      RFragA S (TermA c) P ∧ KoreAML.sortOf [] P = some KoreAML.R := by
+  have hargs : ∀ s ∈ f.args.map c.sortName, S ("Sort" ++ s) := fun s hs => by
+    obtain ⟨s', hs', rfl⟩ := List.mem_map.mp hs
+    exact ha s' (List.mem_cons_of_mem _ hs')
+  have hprem : RFragA S (TermA c) (premise (f.args.map c.sortName) none (GroundTerm.koreList c vs)) :=
+    rfrag_premise_fn hB hargs (fun _ h => nomatch h) fun p hp => kfrag_of_kground (koreList_ground c vs p hp)
+  have hrest : KFrag (restRhs c f vs) := by
+    unfold restRhs
+    split
+    · exact kfrag_of_kground (kore_ground c _)
+    · exact .bottom
+  refine ⟨_, rfl, .implies (.and (.not (rfrag_anyOf_fn _ fun e he => ?_)) hprem)
+    (.equals (ha _ (List.mem_cons_self ..)) ?_ (.and fun p hp => ?_)), rfl⟩
+  · obtain ⟨cl', hcl', rfl⟩ := List.mem_map.mp he
+    exact rfrag_exclusion_pre_fn hS hB f cl' _ (fun s hs => ha s (List.mem_cons_of_mem _ hs)) (hv cl' hcl')
+      (hok cl' hcl') (hb cl' hcl')
+  · obtain ⟨h, xs, -, hw⟩ := symApp_head c f.label
+    rw [hw]
+    exact .app (fun s hs => by obtain ⟨x, -, rfl⟩ := List.mem_map.mp hs; exact ⟨_, rfl⟩)
+      (kfrag_numbered_fn "X" _ 0)
+  · rcases mem_two hp with rfl | rfl
+    · exact hrest
+    · exact .top
+
+
 end
 
 /-! ## The free variables of a pattern of the class -/
@@ -758,6 +799,38 @@ theorem sortSing_own_fn (hI : I ⊧ᴵP Γown c D) {s : Srt} (hs : s < nRegSorts
     (hI _ (own_of_sig_sg (.inl (.inl ⟨_, sig_sortConst hs, rfl⟩)) hcl))
   exact ⟨σ, h2, h1⟩
 
+/-- **The extension satisfies a kernel sentence at `R` whose pattern is of the class at `TermA`**
+over the numbered sorts, where it names nothing of `D`, for a model of `Γown c D` in which some sort
+has an element and lemma A holds of `I` at `D`: `transfer_trAxiom_R` with `WA`. How `sat_own_fns`
+and `sat_own_fallback` carry the functions' equations and their guarded fallback equations. -/
+theorem sat_own_kernelR (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
+    (hA : LemmaAAt c D I) {P : Kore.Pattern}
+    (hfrag : RFragA (fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s) (TermA c) P)
+    (hsort : KoreAML.sortOf [] P = some KoreAML.R)
+    (hI' : I ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", { sortVars := [KoreAML.Rv], pattern := P, attributes := [] }⟩).pat)
+    (hn : ∀ σ ∈ psyms (KoreAML.trAxiom [] [] ⟨0, "kernel", { sortVars := [KoreAML.Rv], pattern := P, attributes := [] }⟩).pat, ¬ D σ) :
+    extModel c D I ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", { sortVars := [KoreAML.Rv], pattern := P, attributes := [] }⟩).pat := by
+  have hDI := defOK_own_sg hD hI
+  have hc : I ⊧ᴵ KoreAML.ceilDefItem.pat := hI _ (own_of_sig_sg
+    (.inl (.inl ⟨KoreAML.ceilDefItem, by unfold sigItems; simp, rfl⟩))
+    (clean_of_plain_sg hD (noPlain_of_sg (by decide))))
+  let S : String → Prop := fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s
+  have hO : ∀ N, S N ∧ ¬ D (.sort N) →
+      ¬ D (.sort N) ∧ ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort N) a ↔ a = σ := by
+    rintro N ⟨⟨s, hs, rfl⟩, hnD⟩
+    exact ⟨hnD, sortSing_own_fn hD hI hs hnD⟩
+  have hRt : VarKey.sortVar "R" ∈ KoreAML.tableOf [KoreAML.Rv] P :=
+    List.mem_eraseDups.mpr (List.mem_append_left _ (List.mem_cons_self ..))
+  refine transfer_trAxiom_R hD hDI hc hO (WSound.ofLemmaA hA) hne 0 "kernel" hsort (fun key hk => ?_) ?_ hI'
+  · obtain ⟨n, C, rfl⟩ := freeOf_rfrag_fn hfrag [] hk
+    exact ⟨n, C, rfl, hn _ (psyms_trAxiom_free_fn hk)⟩
+  · refine rpred_clean_wa_fn (rpred_rfrag_wa_fn _ hRt hfrag [] _
+      (fun k hk => List.mem_eraseDups.mpr (List.mem_append_right _ hk))
+      (fun k hk => absurd hk List.not_mem_nil) fun k hk => ?_)
+      fun σ hσ => hn σ (psyms_trAxiom_body_fn hσ)
+    obtain ⟨n, C, rfl⟩ := freeOf_rfrag_fn hfrag [] hk
+    exact List.mem_map.mpr ⟨_, List.mem_eraseDups.mpr (List.mem_filter.mpr ⟨hk, by simp⟩), rfl⟩
+
 /-- **The extension satisfies every premise of `ΓFns` that names nothing of `D`**, for a model of
 `Γown c D` in which some sort has an element and names `D` that are sort constants and symbols of
 the definition, where the sorts of every function and of its clauses' variables are numbered, every
@@ -770,39 +843,47 @@ theorem sat_own_fns (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ �
     (hb : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
     (hA : LemmaAAt c D I)
     {φ : KoreAML.P} (hφ : ΓFns c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
-  have hDI := defOK_own_sg hD hI
   have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inl (.inl (.inr hφ)))), hn⟩
-  have hc : I ⊧ᴵ KoreAML.ceilDefItem.pat := hI _ (own_of_sig_sg
-    (.inl (.inl ⟨KoreAML.ceilDefItem, by unfold sigItems; simp, rfl⟩))
-    (clean_of_plain_sg hD (noPlain_of_sg (by decide))))
   rcases hφ with ⟨it, hit, rfl⟩ | ⟨x, rfl⟩
   · obtain ⟨f, hf, hit⟩ := List.mem_flatMap.mp hit
     obtain ⟨sen, hsen, hs⟩ := List.mem_filterMap.mp hit
     obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp hsen
-    let S : String → Prop := fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s
-    obtain ⟨P, hP, hfrag, hsort⟩ := rfrag_prioEquation_pre_fn (c := c) (S := S) (fun s hs => ⟨s, hs, rfl⟩)
+    obtain ⟨P, hP, hfrag, hsort⟩ := rfrag_prioEquation_pre_fn (c := c)
+      (S := fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s) (fun s hs => ⟨s, hs, rfl⟩)
       ⟨Srt.bool, bool_numbered, by rw [sortName_bool]⟩
       (fun s hs => ⟨s, hsig f hf s hs, rfl⟩) (fun cl' hcl' s hs => ⟨s, hvars f hf cl' hcl' s hs, rfl⟩)
       (hok f hf) (hb f hf) hcl
     rw [hP] at hs
     obtain rfl : KoreAML.trAxiom [] [] ⟨0, "kernel",
         { sortVars := [KoreAML.Rv], pattern := P, attributes := [] }⟩ = it := Option.some.inj hs
-    have hO : ∀ N, S N ∧ ¬ D (.sort N) →
-        ¬ D (.sort N) ∧ ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort N) a ↔ a = σ := by
-      rintro N ⟨⟨s, hs, rfl⟩, hnD⟩
-      exact ⟨hnD, sortSing_own_fn hD hI hs hnD⟩
-    have hRt : VarKey.sortVar "R" ∈ KoreAML.tableOf [KoreAML.Rv] P :=
-      List.mem_eraseDups.mpr (List.mem_append_left _ (List.mem_cons_self ..))
-    refine transfer_trAxiom_R hD hDI hc hO (WSound.ofLemmaA hA) hne 0 "kernel" hsort (fun key hk => ?_) ?_ hI'
-    · obtain ⟨n, C, rfl⟩ := freeOf_rfrag_fn hfrag [] hk
-      exact ⟨n, C, rfl, hn _ (psyms_trAxiom_free_fn hk)⟩
-    · refine rpred_clean_wa_fn (rpred_rfrag_wa_fn _ hRt hfrag [] _
-        (fun k hk => List.mem_eraseDups.mpr (List.mem_append_right _ hk))
-        (fun k hk => absurd hk List.not_mem_nil) fun k hk => ?_)
-        fun σ hσ => hn σ (psyms_trAxiom_body_fn hσ)
-      obtain ⟨n, C, rfl⟩ := freeOf_rfrag_fn hfrag [] hk
-      exact List.mem_map.mpr ⟨_, List.mem_eraseDups.mpr (List.mem_filter.mpr ⟨hk, by simp⟩), rfl⟩
+    exact sat_own_kernelR hD hI hne hA hfrag hsort hI' hn
   · exact sat_definedness_sg x
+
+/-- **The extension satisfies every premise of `ΓFallback` that names nothing of `D`**, under the
+hypotheses of `sat_own_fns`: the interpretation's values at silent points (`sat_own_fallback_hook`)
+and each guarded fallback equation, carried as the functions' equations are
+(`rfrag_fallbackEquation_fn`, `sat_own_kernelR`). -/
+theorem sat_own_fallback (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
+    (hsig : ∀ fn ∈ c.allFns, ∀ s ∈ fn.result :: fn.args, s < nRegSorts + c.sortNames.length)
+    (hvars : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length)
+    (hok : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, c.condOK cl.vars cl.pre = true)
+    (hb : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
+    (hA : LemmaAAt c D I)
+    {φ : KoreAML.P} (hφ : ΓFallback c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
+  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inr hφ)), hn⟩
+  rcases hφ with hφ | ⟨f, vs, hf, -, -, it, hit, rfl⟩
+  · exact sat_own_fallback_hook hD hI hφ hn
+  · obtain ⟨sen, hsen, hs⟩ := List.mem_filterMap.mp hit
+    obtain rfl := List.mem_singleton.mp hsen
+    obtain ⟨P, hP, hfrag, hsort⟩ := rfrag_fallbackEquation_fn (c := c) (vs := vs)
+      (S := fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s) (fun s hs => ⟨s, hs, rfl⟩)
+      ⟨Srt.bool, bool_numbered, by rw [sortName_bool]⟩
+      (fun s hs => ⟨s, hsig f hf s hs, rfl⟩) (fun cl' hcl' s hs => ⟨s, hvars f hf cl' hcl' s hs, rfl⟩)
+      (hok f hf) (hb f hf)
+    rw [hP] at hs
+    obtain rfl : KoreAML.trAxiom [] [] ⟨0, "kernel",
+        { sortVars := [KoreAML.Rv], pattern := P, attributes := [] }⟩ = it := Option.some.inj hs
+    exact sat_own_kernelR hD hI hne hA hfrag hsort hI' hn
 
 /-- **The extension satisfies every premise of the functions, the rules, the step's closure, the
 domains, the interpretation's values at silent points and the closure axiom of Bool that names
@@ -821,7 +902,7 @@ theorem sat_own_fns_rules (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ 
   · exact sat_own_rules hD hI hφ hn
   · exact sat_own_step hD hI hφ hn
   · exact sat_own_domains hD hI hφ hn
-  · exact sat_own_fallback hD hI hφ hn
+  · exact sat_own_fallback hD hI hne hsig hvars hok hb hA hφ hn
   · exact sat_own_cl hD hI hφ hn
 
 end

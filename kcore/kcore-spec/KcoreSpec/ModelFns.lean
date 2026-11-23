@@ -847,8 +847,8 @@ variable {T : GroundTerm → GroundTerm → Prop}
 item `¬ ⋁ exclusions ∧ X̄ ∈ v̄ → f(X̄) = rest`), where every clause fails at the values `vs` of its
 argument sorts. Where the premise holds, its `X̄ ∈ v̄` makes each `Xⱼ` the value `vⱼ` (`argsConj_iff`,
 `den_val`), so `f(X̄)` is `Eval` at `vs` (`call_read`), whose only result there is the rest
-(`Eval.rest`, `FnDet`): the reading `sat_restGraph` gives the unguarded item. Elsewhere the
-implication holds vacuously, so no exclusion is read. -/
+(`Eval.rest`, `FnDet`), the reading `sat_restGraph` gives. Elsewhere the implication holds
+vacuously, so no exclusion is read. -/
 theorem sat_fallbackItems (h : HypModelCore c) {fn : Fn} {vs : List GroundTerm} (hfn : fn ∈ c.allFns)
     (hvs : c.sortsOf vs = some fn.args) (hnone : ∀ cl ∈ fn.clauses, Fails c vs cl) :
     ∀ it ∈ fallbackItems c fn vs, stdI_T c T ⊧ᴵ it.pat := by
@@ -860,8 +860,9 @@ theorem sat_fallbackItems (h : HypModelCore c) {fn : Fn} {vs : List GroundTerm} 
   have hres := hfs fn.result (List.mem_cons_self ..)
   have hE : Eval c fn.label vs (c.fnRest fn vs) := .rest (h.lookupFn hfn) hnone
   have hmi := h.det
-  generalize hpr : competingPremise (fn.args.map c.sortName)
-    (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl)) none (GroundTerm.koreList c vs) = prem
+  generalize hpr : Kore.Pattern.and KoreAML.R [.not KoreAML.R
+      (KoreAML.anyOf (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl))),
+    premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)] = prem
   change stdI_T c T ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", (⟨[KoreAML.Rv],
       .implies KoreAML.R prem (fnConcl c fn (restRhs c fn vs) (reqPat (srtOf c fn.result) none)), []⟩ : Kore.Axiom)⟩).pat
   intro e m
@@ -908,7 +909,7 @@ theorem sat_fallbackItems (h : HypModelCore c) {fn : Fn} {vs : List GroundTerm} 
     rw [KoreAML.interp_inhOf_of (R_read e)] at ha
     -- the premise's `X̄ ∈ v̄` makes each `Xⱼ` the value `vⱼ`
     rw [← hpr] at hprem
-    unfold competingPremise premise at hprem
+    unfold premise at hprem
     rw [tr_and2, KoreAML.interp_sAnd, tr_and2, KoreAML.interp_sAnd] at hprem
     obtain ⟨-, -, hargs⟩ := hprem
     rw [argsConj_iff (R_read e) hRs 0 _ (fun n s p hn' => ?_)] at hargs
@@ -986,17 +987,17 @@ variable {T : GroundTerm → GroundTerm → Prop}
 
 /-- **`SatFallbackGoal`**: the value model satisfies what the interpretation decides where the
 text is silent: an interpreted symbol's result at its silent points (`sat_silentGraph`), and a
-function's rest where every clause fails (`sat_restGraph`). -/
+function's guarded fallback equation where every clause fails (`sat_fallbackItems`). -/
 theorem satFallbackGoal (h : HypModelCore c) : (stdI_T c T ⊧ᴵP ΓFallback c) := by
-  rintro φ (⟨k, vs, hk, hvs, hh, hs, rfl⟩ | ⟨fn, vs, hfn, hvs, hnone, rfl⟩)
+  rintro φ (⟨k, vs, hk, hvs, hh, hs, rfl⟩ | ⟨fn, vs, hfn, hvs, hnone, it, hit, rfl⟩)
   · exact sat_silentGraph h hk hvs hh hs
-  · exact sat_restGraph h hfn hvs hnone
+  · exact sat_fallbackItems h hfn hvs hnone it hit
 
 end AtT
 
 /-- **`SatFallbackGoal`**: the value model satisfies what the interpretation decides where the
 text is silent: an interpreted symbol's result at its silent points (`sat_silentGraph`), and a
-function's rest where every clause fails (`sat_restGraph`). -/
+function's guarded fallback equation where every clause fails (`sat_fallbackItems`). -/
 theorem satFallbackGoal (h : HypModelCore c) : SatFallbackGoal c :=
   AtT.satFallbackGoal (c := c) (T := StepM c) (h := h)
 

@@ -15,8 +15,9 @@
   - `FnHyp` for every H (no obligation is named; `capN` is not total, so its result at `y` may be
     none), hence `Consistent` for every H, in particular at `HookParams.none`.
   - At every H whose rest gives `capN` nothing at `[y]` (`HookParams.none` is one,
-    `Semantics.fnRest_withHooks_none`), Γ states `capN(y) ≡ ⊥` (`ΓFallback`'s item of `capN` at
-    `[y]`) and, by the overload equation `capGas(inj x) = inj(capN(x))`, `capGas(inj y) ≡ ⊥`
+    `Semantics.fnRest_withHooks_none`), Γ states `capN(y) ≡ ⊥` (`ΓFallback`'s guarded fallback
+    equation of `capN` at `[y]`, whose guard holds in every model of Γ: the clause's pattern `z`
+    denotes no element `y`'s does, `capNY_rest`) and, by the overload equation `capGas(inj x) = inj(capN(x))`, `capGas(inj y) ≡ ⊥`
     (`capGasInjY_bot`).
   - There **no model of Γ satisfies the text's `functional` sentence of `capGas`** as written,
     `∃ Val:Gas. Val = capGas(K0:Gas)` (axiom index 57, sentence 157 of the main module, line 30 of
@@ -188,10 +189,39 @@ theorem cl_fails (H : HookParams) : ∀ cl ∈ capNFn.clauses, Fails (cH H) [yT]
       cases h with
       | as h' _ => exact absurd (patVal_z h') (by simp [yT, zT, yS, zS])
 
+kernel_rfl pats_cap : ∀ H : HookParams, sortsOfTerms (cH H).patCtxAll capCl.vars capCl.pats = some capNFn.args
+kernel_rfl condOK_cap : ∀ H : HookParams, (cH H).condOK capCl.vars capCl.pre = true
+kernel_rfl plain_cap : ∀ H : HookParams, plainPats (cH H) capCl.pats = true
+
 /-! ## In a model of Γ at an H whose rest gives `capN` nothing at `y` -/
 
 section
 variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+
+/-- **`capN(y)` is its rest**, in every model of Γ at every H: `ΓFallback` states `capN`'s guarded
+fallback equation at `[y]` (`rest_den`), whose guard holds because the clause's exclusion is empty
+at `y`: its pattern `z #as G0` denotes `z` only (`patVal_z`), so the clause fails in the model
+(`ModelFails`, `restGuard_of_plain`). -/
+theorem capNY_rest {H : HookParams} (hI : I ⊧ᴵP Γ (cH H)) (e : Valuation M) (m : M) :
+    (den (cH H) capNY).interpret I e m ↔ Res (cH H) I e ((cH H).fnRest capNFn [yT]) m := by
+  obtain ⟨hok, hsr, hnn, hg, -, -, -, -, hno⟩ :=
+    hypSoundEx_of_coreEx (Semantics.coreOK_iff_ex.mp (coreOKH H))
+  haveI : OvlOK (cH H) := hno
+  have hsc := sortCtx_of_allCEx hok hsr (OvlOK.ovlCase hno)
+  have hcl : ∀ cl ∈ capNFn.clauses, cl = capCl := fun cl hcl => List.mem_singleton.mp hcl
+  have hguard : RestGuard (cH H) I capNFn [yT] :=
+    restGuard_of_plain hI hg hsc.trans hnn.1 (sorts_y H) fun cl hm => by
+      obtain rfl := hcl cl hm
+      refine ⟨rfl, pats_cap H, by decide, plain_cap H, fun σ _ hp => ?_⟩
+      cases hp with
+      | cons h _ =>
+        cases h with
+        | as h' _ => exact absurd (patVal_z h') (by simp [yT, zT, yS, zS])
+  have hxs : ExclScoped (cH H) capNFn := exclScoped_of_cl fun cl hm => by
+    obtain rfl := hcl cl hm
+    exact ⟨condOK_cap H, pats_cap H, fun t ht => nomatch ht⟩
+  have h := rest_den hI hnn (capN_allFns H) (sorts_y H) (cl_fails H) hxs hguard e m
+  rwa [symApp_capN H] at h
 
 /-- The element of `capN(y)` is what `capN`'s generator builds from `y`'s. -/
 theorem capNY_gs {H : HookParams} (hI : I ⊧ᴵP Γ (cH H)) (e : Valuation M) (m : M) :
@@ -214,15 +244,10 @@ theorem capGasInjY_gs {H : HookParams} (hI : I ⊧ᴵP Γ (cH H)) (e : Valuation
 /-- `capN(y)` holds no element. -/
 theorem capNY_empty {H : HookParams} (hI : I ⊧ᴵP Γ (cH H)) (hr : (cH H).fnRest capNFn [yT] = none) (m : M) :
     ¬ GS I "N" (.ctor capNK) [elemOf (cH H) I yT] m := by
-  haveI : OvlOK (cH H) := ovlOK_of_core (coreOKH H)
-  have hD := defOK hI
-  have hfb := sat_rest hI (capN_allFns H) (sorts_y H) (cl_fails H)
-  rw [hr, symApp_capN H] at hfb
-  have h1 := hfb KoreAML.val0 default
-  rw [KoreAML.interp_equal hD] at h1
   intro hm
-  have hgs := capNY_gs hI KoreAML.val0 m
-  exact absurd ((h1 m).mp (hgs.mpr hm)) (by simp)
+  have h1 := capNY_rest hI KoreAML.val0 m
+  rw [hr] at h1
+  exact h1.mp ((capNY_gs hI KoreAML.val0 m).mpr hm)
 
 /-- `capGas(inj y)` holds no element: the overload equation gives it what `inj{N, Gas}` builds
 from `capN(y)`'s elements. -/
@@ -261,7 +286,8 @@ theorem capGasInjY_empty {H : HookParams} (hI : I ⊧ᴵP Γ (cH H)) (hr : (cH H
 
 end
 
-/-- **Γ states `capN(y) ≡ ⊥`** at every H whose rest gives `capN` nothing at `y` (`ΓFallback`). -/
+/-- **Γ states `capN(y) ≡ ⊥`** at every H whose rest gives `capN` nothing at `y` (`ΓFallback`'s
+guarded fallback equation, read by `capNY_rest`). -/
 theorem capNY_bot {H : HookParams} (hr : (cH H).fnRest capNFn [yT] = none) :
     Γ (cH H) ⊧ (den (cH H) capNY ≡ ⊥) := by
   intro M _ I hI e m
@@ -379,15 +405,19 @@ kernel_rfl rest_Hy : (cH Hy).fnRest capNFn [yT] = some yT
 
 /-- **At `Hz`, Γ states `capN(y) ≡ z`.** -/
 theorem capNY_Hz : Γ (cH Hz) ⊧ (den (cH Hz) capNY ≡ den (cH Hz) zT) := by
-  intro M _ I hI
-  have h := sat_rest hI (capN_allFns Hz) (sorts_y Hz) (cl_fails Hz)
+  intro M _ I hI e m
+  rw [KoreAML.interp_equal (defOK hI)]
+  intro b
+  have h := capNY_rest hI e b
   rw [rest_Hz] at h
   exact h
 
 /-- **At `Hy`, Γ states `capN(y) ≡ y`.** -/
 theorem capNY_Hy : Γ (cH Hy) ⊧ (den (cH Hy) capNY ≡ den (cH Hy) yT) := by
-  intro M _ I hI
-  have h := sat_rest hI (capN_allFns Hy) (sorts_y Hy) (cl_fails Hy)
+  intro M _ I hI e m
+  rw [KoreAML.interp_equal (defOK hI)]
+  intro b
+  have h := capNY_rest hI e b
   rw [rest_Hy] at h
   exact h
 

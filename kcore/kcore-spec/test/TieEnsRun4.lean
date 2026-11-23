@@ -319,6 +319,8 @@ kernel_rfl sortsOf_noRules : ∀ (c : Semantics) (H : HookParams),
   ({ c with rules := [] }.withHooks H).sortsOf = (c.withHooks H).sortsOf
 kernel_rfl allFns_noRules : ∀ (c : Semantics) (H : HookParams),
   ({ c with rules := [] }.withHooks H).allFns = (c.withHooks H).allFns
+kernel_rfl fallbackItems_noRules : ∀ (c : Semantics) (H : HookParams) (fn : Fn) (vs : List GroundTerm),
+  fallbackItems ({ c with rules := [] }.withHooks H) fn vs = fallbackItems (c.withHooks H) fn vs
 kernel_rfl den_withHooksE : ∀ (c : Semantics) (H : HookParams) (v : GroundTerm), den (c.withHooks H) v = den c v
 kernel_rfl symApp_withHooksE : ∀ (c : Semantics) (H : HookParams) (f : Sym) (ps : List Kore.Pattern),
   symApp (c.withHooks H) f ps = symApp c f ps
@@ -341,7 +343,7 @@ rule failing with it (`fails_withRulesE`), and the patterns hold the same elemen
 theorem fallback0 (H : HookParams) {M : Type} {I : Interpretation KoreAML.Sym M} (hD : DefOK I)
     (hF : ∀ φ, ΓFallback (cH H) φ → I ⊧ᴵ φ) : ∀ φ, ΓFallback (c0H H) φ → I ⊧ᴵ φ := by
   intro φ h
-  rcases h with ⟨k, vs, hk, hvs, hh, hs, rfl⟩ | ⟨fn, vs, hfn, hvs, hfail, rfl⟩
+  rcases h with ⟨k, vs, hk, hvs, hh, hs, rfl⟩ | ⟨fn, vs, hfn, hvs, hfail, it, hit, rfl⟩
   · have h1 := hF _ (Or.inl ⟨k, vs, hk, by rw [← sortsOf_noRules c H]; exact hvs, hh, hs, rfl⟩)
     intro e m
     have h2 := h1 e m
@@ -357,20 +359,8 @@ theorem fallback0 (H : HookParams) {M : Type} {I : Interpretation KoreAML.Sym M}
       rw [den_noRules c H, den_withHooksE]
   · have hfail' : ∀ cl ∈ fn.clauses, Fails (cH H) vs cl := fun cl hcl =>
       fails_withRulesE (c0H H) c.rules (hfail cl hcl)
-    have h1 := hF _ (Or.inr ⟨fn, vs, by rw [← allFns_noRules c H]; exact hfn,
-      by rw [← sortsOf_noRules c H]; exact hvs, hfail', rfl⟩)
-    intro e m
-    have h2 := h1 e m
-    rw [interp_equal hD] at h2 ⊢
-    intro a
-    rw [symApp_noRules c H, koreList_noRules c H, fnRest_noRules c H]
-    rw [symApp_withHooksE, koreList_withHooksE] at h2
-    refine (h2 a).trans ?_
-    cases (cH H).fnRest fn vs with
-    | none => exact Iff.rfl
-    | some v =>
-      show (den (cH H) v).interpret I e a ↔ (den (c0H H) v).interpret I e a
-      rw [den_noRules c H, den_withHooksE]
+    exact hF _ (Or.inr ⟨fn, vs, by rw [← allFns_noRules c H]; exact hfn,
+      by rw [← sortsOf_noRules c H]; exact hvs, hfail', it, by rw [← fallbackItems_noRules c H]; exact hit, rfl⟩)
 
 theorem coreOK0 : c0.coreOK = true := by decide_cheap
 theorem coreOK0H (H : HookParams) : (c0H H).coreOK = true := (Semantics.coreOK_withHooks c0 H).trans coreOK0

@@ -1,7 +1,7 @@
 /-
   The extension of a model of the theory without the detached names (`extModel`,
   ConsExtModel.lean) satisfies the premises of the domains (`sat_own_domains`), of the
-  interpretation's values at silent points (`sat_own_fallback`) and the closure axiom of Bool
+  interpretation's values at silent points (`sat_own_fallback_hook`) and the closure axiom of Bool
   (`sat_own_cl`) that name nothing of `D`, for names `D` that are sort constants and symbols of the
   definition.
 
@@ -70,14 +70,21 @@ theorem sat_own_domains (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓDom
   · exact transfer0_sg hD hDI (.neg_ex (.conj_ex_old (own_den_dm c v) (own_den_dm c w).toOld)) (.inr rfl) hn hI'
   · exact transfer0_sg hD hDI (ownSorted_collNoJunk c k id id id id id id) (.inl rfl) hn hI'
 
-/-- **The extension satisfies every premise of `ΓFallback` that names nothing of `D`.** -/
-theorem sat_own_fallback (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : ΓFallback c φ)
+/-- **The extension satisfies the interpretation's values at silent points that name nothing of
+`D`**: the hook disjunct of `ΓFallback`, a graph as `ΓDomains` writes one. The function disjunct, the
+guarded fallback equation, is carried with the functions' equations (`sat_own_fallback`,
+ConsTransferFns.lean). -/
+theorem sat_own_fallback_hook (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P}
+    (hφ : ∃ (k : CtorSig) (vs : List GroundTerm),
+      k ∈ hookSigs ∧ c.sortsOf vs = some k.args ∧ hook k.name vs = some none ∧ silent k.name vs = true ∧
+      φ = (KoreAML.den (symApp c k.name (GroundTerm.koreList c vs)) ≡ (match c.fallback k.name vs with
+        | some v => den c v
+        | none => ⊥)))
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   have hDI := defOK_own_sg hD hI
-  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inr hφ)), hn⟩
-  rcases hφ with ⟨k, vs, -, -, -, -, rfl⟩ | ⟨fn, vs, -, -, -, rfl⟩
-  · exact transfer0_sg hD hDI (own_graph_dm c k.name vs _) (.inl rfl) hn hI'
-  · exact transfer0_sg hD hDI (own_graph_dm c fn.label vs _) (.inl rfl) hn hI'
+  have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inr (Or.inl hφ))), hn⟩
+  obtain ⟨k, vs, -, -, -, -, rfl⟩ := hφ
+  exact transfer0_sg hD hDI (own_graph_dm c k.name vs _) (.inl rfl) hn hI'
 
 /-- **The extension satisfies the closure axiom of Bool where it names nothing of `D`.** -/
 theorem sat_own_cl (hI : I ⊧ᴵP Γown c D) {φ : KoreAML.P} (hφ : Γcl c φ)
