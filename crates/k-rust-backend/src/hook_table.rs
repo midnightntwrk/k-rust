@@ -28,10 +28,10 @@
 //! them, and `evaluate` does not consult a table for them however the table was built.
 //!
 //! The default table, which [`BackendDefinition::internalize`](crate::definition::BackendDefinition::internalize)
-//! loads every definition with, is empty: `KRYPTO`, `HASH` and `SECP256K1` are still evaluated by
-//! the dispatch's own match (`builtin::krypto`). The context-free evaluations (`builtin::evaluate`,
-//! `builtin::evaluate_hook`), which have no definition, consult the default table with every
-//! requirement unidentified (`context_free`).
+//! loads every definition with, is `crate::default_hooks`': `KRYPTO`'s provider, which serves
+//! `KRYPTO`, `HASH` and `SECP256K1`, under the default-on feature `krypto`, and nothing without
+//! it. The context-free evaluations (`builtin::evaluate`, `builtin::evaluate_hook`), which have no
+//! definition, consult the default table with every requirement unidentified (`context_free`).
 
 use std::{
     collections::BTreeMap,
@@ -84,14 +84,14 @@ pub fn new_table() -> HookTable {
 }
 
 /// The default table, built once.
-static DEFAULT_TABLE: LazyLock<HookTable> = LazyLock::new(new_table);
+static DEFAULT_TABLE: LazyLock<HookTable> = LazyLock::new(crate::default_hooks::default_table);
 
 /// The default table resolved for no definition: every requirement unidentified.
 static CONTEXT_FREE: LazyLock<HookHost> =
     LazyLock::new(|| HookHost::unresolved(DEFAULT_TABLE.clone()));
 
-/// The table every definition is loaded with unless one is given: empty until `KRYPTO`'s
-/// provider moves onto it.
+/// The table every definition is loaded with unless one is given (`crate::default_hooks`):
+/// `KRYPTO`'s provider under the feature `krypto`, empty without it.
 #[must_use]
 pub fn default_table() -> HookTable {
     DEFAULT_TABLE.clone()
@@ -932,11 +932,13 @@ mod tests {
     }
 
     #[test]
-    fn the_default_table_is_empty_and_the_host_namespaces_are_reserved() {
-        assert!(default_table().is_empty());
-        assert_eq!(default_table_names().count(), 0);
-        assert_eq!(default_table_namespaces().count(), 0);
-        assert!(context_free().table().is_empty());
+    fn the_default_table_serves_krypto_and_the_host_namespaces_are_reserved() {
+        // The backend's tests build it with the feature `krypto` (its dev-dependency on itself).
+        let mut namespaces: Vec<&str> = default_table_namespaces().collect();
+        namespaces.sort_unstable();
+        assert_eq!(namespaces, ["HASH", "KRYPTO", "SECP256K1"]);
+        assert!(default_table().names().eq(default_table_names()));
+        assert!(context_free().table().names().eq(default_table_names()));
         for namespace in HOST_NAMESPACES {
             assert!(is_host_hook(&format!("{namespace}.op")), "{namespace}");
             let intruder = FnProvider::new(
@@ -967,7 +969,8 @@ mod tests {
     fn the_table_leaves_to_the_dispatch_what_it_does_not_serve() {
         let mut provided = None;
         // An empty table serves nothing.
-        assert!(evaluate(context_free(), "KRYPTO.sha256", &[], &mut provided).is_none());
+        let empty = HookHost::unresolved(new_table());
+        assert!(evaluate(&empty, "KRYPTO.sha256", &[], &mut provided).is_none());
         // A name outside every namespace the table serves.
         assert!(evaluate(&host(&[]), "OTHER.op", &[], &mut provided).is_none());
         // A table built without the reservation is still never consulted for a host namespace.
@@ -1411,7 +1414,7 @@ mod tests {
                 .any(|name| name == "ALIAS.successor")
         );
         let default = BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture loads");
-        assert!(default.hook_table().is_empty());
+        assert!(default.hook_table().names().eq(default_table_names()));
         assert!(default.served_hook_names().eq(default_table_names()));
     }
 }

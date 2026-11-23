@@ -12,17 +12,15 @@ categories = ["compilers", "development-tools"]
 [dependencies]
 k-rust-domain.workspace = true
 k-rust-hooks.workspace = true
+# The default table's `KRYPTO`, `HASH` and `SECP256K1` provider (feature `krypto`).
+k-rust-hooks-krypto = { workspace = true, optional = true }
 k-rust-kore.workspace = true
-k256.workspace = true
 num-bigint.workspace = true
 num-traits.workspace = true
 petgraph.workspace = true
-ripemd.workspace = true
 rustc-hash.workspace = true
 serde_json = { workspace = true, optional = true }
 sha2.workspace = true
-sha3.workspace = true
-substrate-bn.workspace = true
 z3 = { workspace = true, optional = true }
 z3-sys = { workspace = true, optional = true }
 
@@ -44,16 +42,23 @@ insta.workspace = true
 # Float hook models against `k_rust_domain`'s exact rounding model, check every normal-form claim
 # (`check-normal-forms`), may turn the simplifier's memoization off (`test-switches`) and build
 # domain values without a definition (`raw-domain-values`); `cargo build` stays feature-off.
+# They also load every definition with `KRYPTO`'s provider (`krypto`), so the crypto tests run
+# under `--no-default-features` too; a test of a definition without it builds one with an
+# explicit table (`BackendDefinition::internalize_with_hook_table`).
 k-rust-backend = { path = ".", features = [
   "measure",
   "check-normal-forms",
   "test-switches",
   "raw-domain-values",
+  "krypto",
 ] }
 k-rust-domain = { workspace = true, features = ["measure", "rounding-model"] }
 k-rust-kore = { workspace = true, features = ["measure"] }
+# The `KRYPTO` tests of the default table sign with secp256k1 and hash their messages.
+k256.workspace = true
 proptest.workspace = true
 serde_json.workspace = true
+sha3.workspace = true
 
 # Replays a script of the SMT trace (`smt::trace`) on the linked Z3.
 [[example]]
@@ -61,6 +66,11 @@ name = "smt_replay"
 required-features = ["z3"]
 
 [features]
+default = ["krypto"]
+# The default hook table serves `KRYPTO`, `HASH` and `SECP256K1` through `k-rust-hooks-krypto`'s
+# provider (`default_hooks`). Without it the default table is empty, and those names are hooks
+# without an evaluator, as any other name no table serves.
+krypto = ["dep:k-rust-hooks-krypto"]
 # Panic when a term marked evaluated or minted instance-normal is matched at its root by some
 # term equation of the definition (`term::head::check`), and when a simplification a proof's
 # record of normal forms serves differs from a new one (`simplify::normal_forms`). For tests;

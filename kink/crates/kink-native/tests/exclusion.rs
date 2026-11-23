@@ -1485,12 +1485,22 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 ///   of the list is named in the section. "Implementation-chosen hook values" lists the digests,
 ///   the hex case and the ECDSA and BN128 values on their documented inputs among the values a
 ///   text fixes, and the `outside-domain` class among those an execution marks.
-/// - The evaluator (k-rust-backend `builtin/krypto.rs`, its non-test part): the dispatch, the
-///   digest, ECDSA and BN128 functions and `is_failure_value` by digest, and every `\bottom` it
-///   gives is labelled `Undescribed`, the label `chosen_value`'s `\bottom` arm classifies.
+/// - The evaluator (k-rust-hooks-krypto's `digest.rs`, `ecdsa.rs` and `bn128.rs`, their non-test
+///   parts: the provider k-rust-backend's default hook table holds under its default feature
+///   `krypto`): each module's `entries`, which bind the names and aliases to their functions and
+///   state their kinds, definedness, declared mismatch outcome and classes, the digest, ECDSA and
+///   BN128 functions, and k-rust-backend `builtin/krypto.rs`'s `is_failure_value`, by digest.
+///   Every `\bottom` the provider gives is `Undescribed`, built in one place (`undescribed`, which
+///   `non_point` and the pairing of lists of different lengths give), the label `chosen_value`'s
+///   `\bottom` arm classifies; it states no other `\bottom`.
 /// - The classifier (`chosen_value`, whose text `implementation_chosen_hooks_are_k_rusts` pins by
 ///   digest) names of the list exactly the six hooks with open values: the BN128 sum, product and
-///   pairing in its `\bottom` arm and the three ECDSA spellings by their failure value.
+///   pairing in its `\bottom` arm and the three ECDSA spellings by their failure value. A route
+///   that classifies an evaluator's outcome by itself (`withheld_in_proof`) reads it there; on
+///   the evaluation's own route the host (k-rust-backend `hook_table`, not pinned here) takes a
+///   served hook's class from the provider's outcome, which the six give exactly at those open
+///   values: the ECDSA failure value is a chosen value and the BN128 `\bottom` undescribed, both
+///   `outside-domain` by the entries.
 ///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
@@ -1556,99 +1566,190 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
         assert!(section.contains(&format!("`{hook}`")), "{hook}");
     }
 
-    let krypto = std::fs::read_to_string(backend.join("src/builtin/krypto.rs")).unwrap();
-    let krypto = &krypto[..krypto.find("#[cfg(test)]").expect("the tests")];
-    let item = |name: &str| {
+    // Each file's non-test part.
+    let source = |path: PathBuf| {
+        let text = std::fs::read_to_string(&path).unwrap();
+        let tests = text
+            .find("#[cfg(test)]")
+            .unwrap_or_else(|| panic!("{} has its tests", path.display()));
+        text[..tests].to_owned()
+    };
+    let provider = backend.join("../k-rust-hooks-krypto/src");
+    let files = [
+        ("digest.rs", source(provider.join("digest.rs"))),
+        ("ecdsa.rs", source(provider.join("ecdsa.rs"))),
+        ("bn128.rs", source(provider.join("bn128.rs"))),
+        ("krypto.rs", source(backend.join("src/builtin/krypto.rs"))),
+    ];
+    let item = |file: &str, name: &str| {
+        let text = &files
+            .iter()
+            .find(|(path, _)| *path == file)
+            .expect("a pinned file")
+            .1;
         let start = [format!("fn {name}("), format!("fn {name}<")]
             .iter()
-            .find_map(|head| krypto.find(head.as_str()))
-            .unwrap_or_else(|| panic!("krypto.rs has no fn {name}"));
-        let end = krypto[start..].find("\n}\n").expect("the function ends") + start;
-        kink_patch::sha256(&krypto.as_bytes()[start..end]).to_string()
+            .find_map(|head| text.find(head.as_str()))
+            .unwrap_or_else(|| panic!("{file} has no fn {name}"));
+        let end = text[start..].find("\n}\n").expect("the function ends") + start;
+        kink_patch::sha256(&text.as_bytes()[start..end]).to_string()
     };
     let digests = [
-        "evaluate_with_points",
-        "validity",
-        "bn128_add",
-        "bn128_mul",
-        "bn128_ate",
-        "hash_hex",
-        "hex_output",
-        "hash_raw",
-        "digest",
-        "ecdsa_public_key",
-        "ecdsa_recover",
-        "failed_recovery",
-        "is_failure_value",
+        ("digest.rs", "entries"),
+        ("digest.rs", "hash_hex"),
+        ("digest.rs", "hex_output"),
+        ("digest.rs", "hash_raw"),
+        ("digest.rs", "digest"),
+        ("digest.rs", "read_bytes"),
+        ("ecdsa.rs", "entries"),
+        ("ecdsa.rs", "ecdsa_public_key"),
+        ("ecdsa.rs", "failure_value"),
+        ("ecdsa.rs", "ecdsa_recover"),
+        ("ecdsa.rs", "failed_recovery"),
+        ("ecdsa.rs", "read_int"),
+        ("bn128.rs", "undescribed"),
+        ("bn128.rs", "non_point"),
+        ("bn128.rs", "entries"),
+        ("bn128.rs", "validity"),
+        ("bn128.rs", "bn128_valid"),
+        ("bn128.rs", "bn128_g2_valid"),
+        ("bn128.rs", "bn128_add"),
+        ("bn128.rs", "bn128_mul"),
+        ("bn128.rs", "bn128_ate"),
+        ("krypto.rs", "is_failure_value"),
     ]
-    .map(|name| (name, item(name)));
+    .map(|(file, name)| (file, name, item(file, name)));
     assert_eq!(
         digests,
         [
             (
-                "evaluate_with_points",
-                "380aa973ad8fd797c2491c0736e9679d6c182ff167fa2b1bf988c1ed917acbf9",
+                "digest.rs",
+                "entries",
+                "925bfa70e8837432621956ebe781220b92aa14093e50b585de48bd7863905660",
             ),
             (
-                "validity",
-                "3d2f747a0ac38defbe75964a34398e8ee548ca6974ca74a7651782ca4542df42",
-            ),
-            (
-                "bn128_add",
-                "7b03256475e8dd5921a50bdd357e485bb451560923637ecea9e81e3874f62e36",
-            ),
-            (
-                "bn128_mul",
-                "116ef8c37e9b29afc4db71d030c2bd4b29d9532f6042509a3dfe6d33806119a3",
-            ),
-            (
-                "bn128_ate",
-                "31bc82c786414a3461e7113b40bd2f2cfe0e0b3e86ff11919af1e605f74f61bf",
-            ),
-            (
+                "digest.rs",
                 "hash_hex",
-                "9c782bf890609de5e5519d4832b303c7198436321fc099b75ab596b6fe430f90",
+                "b57847abdbb4e01a96dd1bb2facb73be57a95c850b8a4383b0882a86644e882f",
             ),
             (
+                "digest.rs",
                 "hex_output",
                 "235d92eac4cdf8831dad4faae2cf4f9a8e17004ae1454ff1e17ec7fa15072d73",
             ),
             (
+                "digest.rs",
                 "hash_raw",
-                "fea8e949f7880418048e0b905d09db68d2c4f8a8ec3bd86c4fcc7fe3adf14d20",
+                "8d1f2f92551d3282f5e75f26d5d045e07651f2c3d429c079c1d369896a8568c7",
             ),
             (
+                "digest.rs",
                 "digest",
-                "eef2afef536930935b91a91050b0c21e90099b1f72cc619d0b2e16200cf58a10",
+                "24411a220397b596764f4847a828323b07faad67fe1e864e02e62c1b89f8f18f",
             ),
             (
+                "digest.rs",
+                "read_bytes",
+                "fbafff3c2bcfce4ca62327826a7cf5937ec693aafe5cf42a46260d81110b5b16",
+            ),
+            (
+                "ecdsa.rs",
+                "entries",
+                "ec902c88fb88ee1dbacd9ec26a9db69e406ccb650c8dc54d19bbe439d4010e77",
+            ),
+            (
+                "ecdsa.rs",
                 "ecdsa_public_key",
-                "7d207705544e605c9d51af7a59b8ea59266309c18781f51ff6987227d8b94fe1",
+                "0a2ec039d595d97c31b8d435c74f9d9e34fe955634631ce1e578bb137980c0e3",
             ),
             (
+                "ecdsa.rs",
+                "failure_value",
+                "7f031514613633f64da0134a7b3511c5dabe2e427d72277691e1b91fe89a5598",
+            ),
+            (
+                "ecdsa.rs",
                 "ecdsa_recover",
-                "4930135a236de6a95c2652a83e9972bae183d1d8d28b688944f30a9a4d54f590",
+                "139a5ccb034333d46605e97d080ae53f62cb9b62beb75b3428439fd7714b3b22",
             ),
             (
+                "ecdsa.rs",
                 "failed_recovery",
-                "146d8008955108b8b734200482567ebe95935d664a1464798188bab835a714c8",
+                "29ada61b6531fba6d447f5d50ca75dcab36c567e287c9af6ab8fb59691f7abc9",
             ),
             (
+                "ecdsa.rs",
+                "read_int",
+                "d4f1a102e4c49ca40bca950e4cf22e7070584061d31865d5302de4639a2fc827",
+            ),
+            (
+                "bn128.rs",
+                "undescribed",
+                "6771bbca1a417299e45a00c2b843171165690ed8bf942b8a63a626b014e4a1db",
+            ),
+            (
+                "bn128.rs",
+                "non_point",
+                "f820232be193fd3f3eb27e9ede0df21f8d1be746d2719fb71abe3a5aaca989b3",
+            ),
+            (
+                "bn128.rs",
+                "entries",
+                "0b711697978c537e39292a6bcb82d94e7d9a4251701d5c5341d37873bdbc051f",
+            ),
+            (
+                "bn128.rs",
+                "validity",
+                "f7cb8a9292bc28323679cbba68b6c8045c0995825c21a815150f4b37c511c74d",
+            ),
+            (
+                "bn128.rs",
+                "bn128_valid",
+                "0164c51036ecd4dedd91fdb45cfd805503b5eb53a59d29160fa65cc18e837eeb",
+            ),
+            (
+                "bn128.rs",
+                "bn128_g2_valid",
+                "b917720047a8aa8b38afe5a290afb9d23968f538df80b9cb97faa89791472dcb",
+            ),
+            (
+                "bn128.rs",
+                "bn128_add",
+                "25ba50b10fffc486865464fc4d2ae34e6a2add24c5e6169c9997153c2538891e",
+            ),
+            (
+                "bn128.rs",
+                "bn128_mul",
+                "56ebaa42ea60092a3d85232bf25279edf6d8cdf8ebb557df6aa873a0adaf49d9",
+            ),
+            (
+                "bn128.rs",
+                "bn128_ate",
+                "274c47f6034ab306635735a6d38ee041939e73902438c7e389d4065ef1ee585f",
+            ),
+            (
+                "krypto.rs",
                 "is_failure_value",
                 "d347eda467f874a2aec046cfdfe5a412141c210928dfd079d51b28675799b78e",
             ),
         ]
-        .map(|(name, digest)| (name, digest.to_owned()))
+        .map(|(file, name, digest)| (file, name, digest.to_owned()))
     );
-    // Every `\bottom` the evaluator gives is one `chosen_value`'s `\bottom` arm classifies.
-    let bottoms = krypto.matches("BuiltinResult::Bottom(").count();
+    // Every `\bottom` the provider gives is `Undescribed`, the label `chosen_value`'s `\bottom`
+    // arm classifies: one construction (`undescribed`), and no other undefinedness.
+    let provided = files[..3]
+        .iter()
+        .map(|(_, text)| text.as_str())
+        .collect::<String>();
+    let bottoms = provided.matches("Outcome::Undefined(").count();
     assert_eq!(
         bottoms,
-        krypto
-            .matches("BuiltinResult::Bottom(Undefinedness::Undescribed)")
+        provided
+            .matches("Outcome::Undefined(Undefinedness::Undescribed")
             .count()
     );
-    assert_eq!(bottoms, 5);
+    assert_eq!(bottoms, 1);
+    assert_eq!(provided.matches("Undefinedness::Stated").count(), 0);
     // The classifier's arms name exactly the six hooks of the list with open values.
     let builtin = std::fs::read_to_string(backend.join("src/builtin.rs")).unwrap();
     let chosen = function(&builtin, "chosen_value");

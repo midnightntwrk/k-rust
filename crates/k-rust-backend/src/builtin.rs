@@ -1066,7 +1066,7 @@ pub(crate) fn evaluate_in_execution(
 
 /// What a loaded definition gives an evaluation beyond its declarations
 /// ([`DeclarationFacts`]): the sort graph (`KEQUAL`, the collection hooks), the applied symbol's
-/// collection metadata, the definition itself (`KRYPTO`, `IO`, `SUBSTITUTION`) and an
+/// collection metadata, the definition itself (its hook table, `IO`, `SUBSTITUTION`) and an
 /// execution's console.
 #[derive(Default)]
 struct Loaded<'a> {
@@ -1494,10 +1494,11 @@ pub(crate) fn evaluate_hook_into(
 /// applied symbol has no declaration, so it is not `total`.
 ///
 /// `facts`: the declarations of the definition the application belongs to, which the `STRING`
-/// evaluator reads; `definition`: the loaded definition, which the `KRYPTO`, `IO` and
-/// `SUBSTITUTION` evaluators read, and whose hook table serves the names its providers give
-/// (without one, the default table with every constructor requirement unidentified,
-/// `crate::hook_table::context_free`). A loaded definition is always its own facts.
+/// evaluator reads; `definition`: the loaded definition, which the `IO` and `SUBSTITUTION`
+/// evaluators read, and whose hook table serves the names its providers give, `KRYPTO`, `HASH`
+/// and `SECP256K1` by default (without one, the default table with every constructor
+/// requirement unidentified, `crate::hook_table::context_free`). A loaded definition is always
+/// its own facts.
 ///
 /// `provided`: set when the definition's hook table served the application, to what its
 /// provider's outcome gives the composition beyond the result (`crate::hook_table::Provided`).
@@ -1625,7 +1626,6 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments),
                 Some(HookNamespace::Float) => float::evaluate(hook, arguments),
                 Some(HookNamespace::MInt) => mint::evaluate(hook, arguments, result_sort, total),
-                Some(HookNamespace::Plugin) => krypto::evaluate(hook, arguments, definition),
                 Some(HookNamespace::String) => string::evaluate(
                     hook,
                     arguments,

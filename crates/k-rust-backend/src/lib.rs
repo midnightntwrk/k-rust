@@ -2,6 +2,7 @@
 
 mod alias;
 mod collection_role;
+mod default_hooks;
 mod instance_normal;
 mod ite;
 pub mod nesting;
