@@ -1265,6 +1265,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "k-rust-hooks-krypto-module"
+version = "0.1.0"
+dependencies = [
+ "k-rust-hooks-guest",
+ "k-rust-hooks-krypto",
+]
+
+[[package]]
 name = "k-rust-kore"
 version = "0.6.0"
 dependencies = [
