@@ -1105,4 +1105,133 @@ mod kink_tier {
             assert!(failures.is_empty(), "{failures:#?}");
         });
     }
+
+    /// rtb2 RTB2-1: the crypto hooks k-rust evaluates (`K_RUST_CRYPTO_CONTRACT_HOOKS`) left the
+    /// census and the initial-state check because every value k-rust's crypto contract leaves
+    /// open is on the run's list. `crypto.k` applies each of the twenty in one rule; the census
+    /// reads none of them, so the definition is not excluded as a whole (before RTB2-1 it was,
+    /// `implementation-chosen-hook`). Each open value a run reads is listed with its hook, class
+    /// `outside-domain`, and excludes that run (`implementation-chosen-value`): the ECDSA failure
+    /// values (`pub(1)`, a one-byte secret; `rec(29)` and `srec(29)`, a `v` off 27 and 28) and the
+    /// BN128 `\bottom` of a non-point (`add(3)`, `mul(3)`, `ate(3)`) or of pairing lists of
+    /// different lengths (`ateLen(1)`). Each determined neighbour lists nothing and is judged:
+    /// every digest, a valid secret's key (`pub(32)`), a recovered signer (`rec(27)`, `srec(27)`),
+    /// the sum, product and pairing on points (`add(2)`, `mul(2)`, `ate(2)`, `ateLen(0)`) and
+    /// `isValidPoint` of a point and of a non-point. A state that applies `Sha256raw` itself is
+    /// no initial-state exclusion.
+    #[test]
+    #[ignore = "kink"]
+    fn every_crypto_open_value_is_judged_per_run() {
+        on_a_big_stack(|| {
+            let (side, module) = fixture("crypto");
+            let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
+            assert!(
+                exclusions.implementation_chosen.is_empty(),
+                "{:?}",
+                exclusions.implementation_chosen
+            );
+            assert_eq!(exclusions.definition_exclusion(), None);
+            const HOOKED: [&str; 20] = [
+                "LblSha256raw",
+                "LblKeccak256raw",
+                "LblSha512x256raw",
+                "LblRipEmd160raw",
+                "LblECDSARecover",
+                "LblSecp256k1Recover",
+                "LblSha256",
+                "LblHashSha256",
+                "LblKeccak256",
+                "LblHashKeccak256",
+                "LblSha3x256",
+                "LblHashSha3x256",
+                "LblRipEmd160",
+                "LblHashRipEmd160",
+                "LblECDSAPubKey",
+                "LblBN128Add",
+                "LblBN128Mul",
+                "LblBN128AtePairing",
+                "LblisValidG1",
+                "LblisValidG2",
+            ];
+            let outside = |hook| Some((hook, "outside-domain"));
+            let probes = [
+                ("pub", 1, outside("KRYPTO.ecdsaPubKey")),
+                ("rec", 29, outside("KRYPTO.ecdsaRecover")),
+                ("srec", 29, outside("SECP256K1.ecdsaRecover")),
+                ("add", 3, outside("KRYPTO.bn128add")),
+                ("mul", 3, outside("KRYPTO.bn128mul")),
+                ("ate", 3, outside("KRYPTO.bn128ate")),
+                ("ateLen", 1, outside("KRYPTO.bn128ate")),
+                ("sha", 97, None),
+                ("shaHex", 97, None),
+                ("hashSha", 97, None),
+                ("kec", 97, None),
+                ("kecRaw", 97, None),
+                ("hashKec", 97, None),
+                ("sha3", 97, None),
+                ("hashSha3", 97, None),
+                ("sha512", 97, None),
+                ("rip", 97, None),
+                ("ripRaw", 97, None),
+                ("hashRip", 97, None),
+                ("pub", 32, None),
+                ("rec", 27, None),
+                ("srec", 27, None),
+                ("add", 2, None),
+                ("mul", 2, None),
+                ("ate", 2, None),
+                ("ateLen", 0, None),
+                ("valid", 2, None),
+                ("valid", 3, None),
+                ("valid2", 0, None),
+                ("valid2", 1, None),
+            ];
+            let mut failures = Vec::new();
+            for (symbol, argument, mark) in probes {
+                let execution = run(&side, &module, call(symbol, argument));
+                let listed = execution
+                    .facts()
+                    .implementation_chosen_values
+                    .iter()
+                    .map(|mark| (mark.hook.clone(), mark.class.clone()))
+                    .collect::<Vec<_>>();
+                let expected = mark
+                    .iter()
+                    .map(|(hook, class)| ((*hook).to_owned(), (*class).to_owned()))
+                    .collect::<Vec<_>>();
+                let exclusion = exclusions.run_exclusion(&execution);
+                // A determined value is taken: the run ends at `done` of a value, with no crypto
+                // application left.
+                let ended = !execution.leaves().is_empty()
+                    && execution.leaves().iter().all(|leaf| {
+                        holds(leaf, "Lbldone") && HOOKED.iter().all(|name| !holds(leaf, name))
+                    });
+                eprintln!("{symbol}({argument}): {listed:?} {exclusion:?} ended {ended}");
+                if listed != expected
+                    || exclusion != mark.map(|_| Exclusion::ImplementationChosenValue)
+                    || (mark.is_none() && !ended)
+                {
+                    failures.push(format!(
+                        "{symbol}({argument}): {listed:?} {exclusion:?} ended {ended}"
+                    ));
+                }
+            }
+            let flagged = backend(&side, &module)
+                .with_solver(None, |definition, _| {
+                    let seeded = k_rust::kore::parser::parse_pattern(
+                        r#"Lbldone{}(inj{SortBytes{}, SortKItem{}}(LblSha256raw{}(\dv{SortBytes{}}("abc"))))"#,
+                    )
+                    .unwrap();
+                    Ok::<_, k_rust::backend::BackendError>(state_references_implementation_chosen(
+                        definition,
+                        &state(seeded),
+                    ))
+                })
+                .unwrap();
+            if flagged {
+                failures.push("done(Sha256raw(b\"abc\")) flags the initial state".to_owned());
+            }
+            assert!(failures.is_empty(), "{failures:#?}");
+        });
+    }
 }

@@ -76,9 +76,9 @@
 //!   kills are relative to the definition, not to k-rust's model of it. The hooks are k-rust's
 //!   own list, those whose value k-rust's builtin files (`domains.md`, `substitution.md`,
 //!   `json.md`, `timer.md`, `ffi.md`, `unification.k`) leave to the backend, the implementation
-//!   or the environment, and those k-rust evaluates that no builtin file documents
-//!   ([`IMPLEMENTATION_CHOSEN_HOOKS`], [`DOMAINS_OPEN_HOOKS`], [`BUILTIN_OPEN_HOOKS`],
-//!   [`UNDOCUMENTED_EVALUATED_HOOKS`]). The census reads the definition's own sentences and every
+//!   or the environment, and those k-rust evaluates that neither a builtin file nor a k-rust
+//!   contract documents ([`IMPLEMENTATION_CHOSEN_HOOKS`], [`DOMAINS_OPEN_HOOKS`],
+//!   [`BUILTIN_OPEN_HOOKS`], [`UNDOCUMENTED_EVALUATED_HOOKS`]). The census reads the definition's own sentences and every
 //!   rewrite rule whatever its source: kompile copies the prelude's stream rules into a definition
 //!   with stream cells, keeping their prelude source. Since KINK-CENSUS-RUNLIST (fz26) it reads
 //!   only the open hooks k-rust evaluates without a run-level record ([`census_hook`]): an open
@@ -92,7 +92,12 @@
 //!   reads one is excluded by its `implementationChosenValues` list
 //!   ([`Exclusion::ImplementationChosenValue`]), so the census reads only the
 //!   `String2Bytes`/`Bytes2String` pair and [`UNDOCUMENTED_EVALUATED_HOOKS`], the open hooks
-//!   k-rust evaluates with no run-level record of the value it chooses.
+//!   k-rust evaluates with no run-level record of the value it chooses. Since rtb2 RTB2-1 it does
+//!   not read the `KRYPTO`, `HASH` and `SECP256K1` hooks k-rust evaluates
+//!   ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]): k-rust's crypto contract (`docs/compatibility.md`,
+//!   "Cryptographic hooks") determines every digest, and the ECDSA and BN128 values on their
+//!   documented inputs, and the values outside those inputs are class `outside-domain`, which an
+//!   execution marks on the run's list, so a run that reads one is excluded by its list.
 //! - [`Exclusion::ShortCircuitReading`]: the run read the definedness of an operand that a
 //!   short-circuiting backend may skip, and the static analysis does not show that the reading
 //!   leaves the run's outcome alone (re-pin decision 1 applied to domains.md lines 1115-1117 and
@@ -276,14 +281,24 @@ use crate::execution::{AdaptedExecution, AdaptedLeaf, HaltClass, RunFacts};
 /// read the state. It narrows what is excluded on a cleared definition, and excludes no run of a
 /// flagged one that its list did not already exclude. v8 (CF-21): a run is also excluded by any
 /// entry of k-rust's `passedStops` (`passed-stop`), a stop rule it went on past; a run without
-/// stop rules lists none, so no such run is excluded that v7 judged.
-pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v8";
+/// stop rules lists none, so no such run is excluded that v7 judged. v9 (rtb2 RTB2-1): the
+/// `KRYPTO`, `HASH` and `SECP256K1` hooks k-rust evaluates ([`K_RUST_CRYPTO_CONTRACT_HOOKS`])
+/// leave the census and the initial-state check: their values are determined by k-rust's crypto
+/// contract, and the ones it leaves open (`outside-domain`) are on the run's
+/// `implementationChosenValues` list wherever a run reads one. A definition that applies one is
+/// no longer excluded as a whole (`implementation-chosen-hook`); a run of it that reads an
+/// `outside-domain` value is excluded by its list (`implementation-chosen-value`), and every
+/// other run is judged. It narrows what is excluded, and so widens what a kill rests on: a kill
+/// through a digest rests on the named hash function and AM-2's lowercase hex, one through BN128
+/// on AM-3's curve (kink's `trust.md`).
+pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v9";
 
 /// The hooks for which k-rust 8f8ad57c5 says it may compute a value the definition leaves open,
 /// the hooks for which its classifier `chosen_value` (`k-rust-backend/src/builtin.rs`;
 /// KINK-17/2) could return `Some` there; since GAP K1 it also returns `Some` for 25 more hooks,
-/// not listed here, which the census keeps (all but the FLOAT ones) and the test
-/// `implementation_chosen_hooks_are_k_rusts` lists (`K_RUST_GAP_K1_HOOKS`) until kink27's GK-1.
+/// not listed here, which the test `implementation_chosen_hooks_are_k_rusts` lists
+/// (`K_RUST_GAP_K1_HOOKS`); the census keeps the byte conversions among them, and, since rtb2
+/// RTB2-1, none of the crypto hooks ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]).
 /// Those of 8f8ad57c5 are the match arms (`MAP.keys_list`, `MAP.values`, `SET.set2list`,
 /// `MAP.choice`, `SET.choice`, `STRING.base2string`, `SUBSTITUTION.substOne`, `IO.read`), the six
 /// Float operations `float::mixed_destination` reads (`BinaryOperation::of`), `FLOAT.sign`
@@ -681,14 +696,53 @@ pub const BUILTIN_OPEN_HOOKS: &[(&str, &str, &str, &str)] = &[
     ),
 ];
 
-/// The hooks k-rust 501f18b9's builtin dispatch evaluates that no builtin file it ships declares
-/// (re-pin R0c-fix-2, R0c-fix-1 review minor): the user declares them, and no text of the
-/// definition specifies their value, so a kill through one is relative to k-rust's evaluator,
-/// not to the definition (decision 1). The kink-native test
-/// `evaluated_hooks_no_builtin_file_documents_are_open` derives this list from the dispatch
-/// source (every hook literal of a match arm in k-rust-backend `builtin.rs` and `builtin/`) and
-/// the builtin files, and pins both lists: a re-pin that adds an evaluated hook fails it.
-pub const UNDOCUMENTED_EVALUATED_HOOKS: &[&str] = &[
+/// The hooks k-rust's builtin dispatch evaluates that no builtin file it ships declares, whose
+/// values k-rust's crypto contract states (rtb2 RTB2-1): the `KRYPTO`, `HASH` and `SECP256K1`
+/// hooks of the `[crypto]` `implemented` list of k-rust's hook capability inventory, which
+/// `docs/compatibility.md` "Cryptographic hooks" describes one by one. They are no census hooks
+/// ([`census_hook`]) and no initial-state hooks ([`state_references_implementation_chosen`]):
+/// every value of each is determined, except the `outside-domain` values of six of them, which
+/// k-rust's classifier names and an execution marks on the run's `implementationChosenValues`
+/// list, so a run that reads one is excluded by that list ([`Exclusion::ImplementationChosenValue`]),
+/// as for every other class.
+///
+/// Why each value is determined, from the definition the user writes and the contract that
+/// gives the hook its meaning:
+/// - The digests (`KRYPTO.keccak256`, `KRYPTO.sha256`, `KRYPTO.sha3256`, `KRYPTO.ripemd160`, their
+///   `HASH` spellings, and the raw `KRYPTO.keccak256raw`, `KRYPTO.sha256raw`,
+///   `KRYPTO.sha512_256raw`, `KRYPTO.ripemd160raw`): each is a named standard hash function of
+///   its `Bytes` argument (Keccak-256 with the original padding, SHA-256 and SHA-512/256 of
+///   FIPS 180-4, SHA3-256 of FIPS 202, RIPEMD-160), a function on every byte string, so the
+///   digest bytes are determined; a raw form is those bytes in order, and a hex form writes each
+///   byte as two hexadecimal digits, the more significant first, in lowercase (amendment AM-2, a
+///   spelling convention k-rust states as its choice). k-rust evaluates one only on a `Bytes`
+///   literal and leaves every other argument unevaluated.
+/// - `KRYPTO.bn128valid` and `KRYPTO.bn128g2valid`: a `Bool` for every argument, `true` exactly
+///   for a point of G1 (of the subgroup G2) of alt_bn128 (amendment AM-3, the curve), with the
+///   point constructor read by its signature; an argument that may or may not be a point leaves
+///   the application unevaluated.
+/// - `KRYPTO.bn128add`, `KRYPTO.bn128mul` and `KRYPTO.bn128ate` on points (and lists of equal
+///   length) are the group operations and the pairing of alt_bn128 (AM-3), determined. Of a
+///   term that is no point, or of lists of different lengths, the plugin's text gives no value,
+///   and k-rust's evaluator answers `\bottom` labelled `Undescribed`, which `chosen_value`
+///   classifies `outside-domain` whatever the hook; an execution takes it and notes the mark
+///   (not suspended: a partial symbol's definedness there is itself the pick); at a symbol
+///   declared `total` no `\bottom` is taken and the application stays unevaluated as an unknown
+///   value of its sort on every route, which is no data in an end and decides no branch alone.
+/// - `KRYPTO.ecdsaRecover`, its spelling `SECP256K1.ecdsaRecover`, and `KRYPTO.ecdsaPubKey` on
+///   their documented inputs (a 32-byte hash, `v` of 27 or 28 and 32-byte `r` and `s` from which
+///   a key is recovered; a 32-byte secret in `[1, n)`) are the secp256k1 key, determined, its
+///   hex lowercase (AM-2). Everywhere else k-rust's value is the empty `Bytes` (`String`), of a
+///   length no key has, which `chosen_value` classifies `outside-domain` by that length
+///   (`krypto::is_failure_value`), and an execution marks.
+///
+/// The kink-native tests `evaluated_hooks_no_builtin_file_documents_are_open` (the list is
+/// exactly the inventory's, and every evaluated hook no builtin file documents is on it or on
+/// [`UNDOCUMENTED_EVALUATED_HOOKS`]), `the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned`
+/// (the contract's passages, and the evaluator and classifier texts, by digest) and
+/// `every_crypto_open_value_is_judged_per_run` (each open value marked in a run, each determined
+/// neighbour not) pin the premise.
+pub const K_RUST_CRYPTO_CONTRACT_HOOKS: &[&str] = &[
     "HASH.keccak256",
     "HASH.ripemd160",
     "HASH.sha256",
@@ -711,10 +765,26 @@ pub const UNDOCUMENTED_EVALUATED_HOOKS: &[&str] = &[
     "SECP256K1.ecdsaRecover",
 ];
 
+/// The hooks k-rust's builtin dispatch evaluates that neither a builtin file it ships nor its
+/// crypto contract ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]) documents (re-pin R0c-fix-2, R0c-fix-1
+/// review minor): the user declares them, and no text of the definition specifies their value,
+/// so a kill through one would be relative to k-rust's evaluator, not to the definition
+/// (decision 1), and the census reads them. The kink-native test
+/// `evaluated_hooks_no_builtin_file_documents_are_open` derives this list from the dispatch
+/// source (every hook literal of a match arm in k-rust-backend `builtin.rs` and `builtin/`), the
+/// builtin files and the crypto contract's list, and pins the evaluated set: a re-pin that adds
+/// an evaluated hook fails it, and one that no text documents lands here.
+///
+/// Empty since rtb2 RTB2-1, which moved the twenty `KRYPTO`, `HASH` and `SECP256K1` hooks it held
+/// since R0c-fix-2 to [`K_RUST_CRYPTO_CONTRACT_HOOKS`]: k-rust's contract determines their values
+/// but the `outside-domain` ones an execution marks.
+pub const UNDOCUMENTED_EVALUATED_HOOKS: &[&str] = &[];
+
 /// Decision 1's census hooks: [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`], the hooks of
 /// [`DOMAINS_OPEN_HOOKS`], those of [`BUILTIN_OPEN_HOOKS`] and [`UNDOCUMENTED_EVALUATED_HOOKS`], in
 /// that order (the kink-native test `implementation_chosen_hooks_are_k_rusts` checks that it is
-/// exactly their union).
+/// exactly their union). Since rtb2 RTB2-1 it holds none of [`K_RUST_CRYPTO_CONTRACT_HOOKS`],
+/// whose values k-rust's crypto contract determines but the `outside-domain` ones a run marks.
 pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.keys_list",
     "MAP.values",
@@ -784,26 +854,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "FFI.bytes_address",
     "FFI.read",
     "FFI.write",
-    "HASH.keccak256",
-    "HASH.ripemd160",
-    "HASH.sha256",
-    "HASH.sha3_256",
-    "KRYPTO.bn128add",
-    "KRYPTO.bn128ate",
-    "KRYPTO.bn128g2valid",
-    "KRYPTO.bn128mul",
-    "KRYPTO.bn128valid",
-    "KRYPTO.ecdsaPubKey",
-    "KRYPTO.ecdsaRecover",
-    "KRYPTO.keccak256",
-    "KRYPTO.keccak256raw",
-    "KRYPTO.ripemd160",
-    "KRYPTO.ripemd160raw",
-    "KRYPTO.sha256",
-    "KRYPTO.sha256raw",
-    "KRYPTO.sha3256",
-    "KRYPTO.sha512_256raw",
-    "SECP256K1.ecdsaRecover",
 ];
 
 /// The open hooks ([`IMPLEMENTATION_CHOSEN_HOOKS`]) that the definition-level census leaves to
@@ -824,8 +874,8 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// on it is a branch the definition has; a comparison that sorts or heads alone decide reads no
 /// value of it. So no value of one can steer a compared run without the run's list naming it,
 /// and a census entry only duplicated that list. The census keeps the hooks k-rust evaluates
-/// without a record: the `String2Bytes`/`Bytes2String` pair and the hooks no builtin file
-/// documents ([`UNDOCUMENTED_EVALUATED_HOOKS`]).
+/// without a record: the `String2Bytes`/`Bytes2String` pair and the hooks no builtin file and no
+/// k-rust contract documents ([`UNDOCUMENTED_EVALUATED_HOOKS`], empty since rtb2 RTB2-1).
 ///
 /// The premise is k-rust's contract, `docs/compatibility.md` line 117 ("Backend scope", the
 /// console paragraph), which the kink-native test
@@ -2075,7 +2125,10 @@ pub fn allowance_refusal(leaf: &AdaptedLeaf) -> bool {
 /// notes every class value it takes on its `implementationChosenValues` list. `IO.read` and the
 /// other run-list hooks ([`RUN_LIST_HOOKS`]) are still read: `#read` takes no value without a
 /// console, so no mark guards it, and the contract the run-list hooks rest on names the positions
-/// of a rule or equation, not the initial state.
+/// of a rule or equation, not the initial state. The crypto hooks k-rust evaluates
+/// ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]) are no open hooks since rtb2 RTB2-1, so they are not read
+/// either: their open values are `outside-domain`, a class the run's normalization of the state
+/// marks as it marks every other.
 #[must_use]
 pub fn state_references_implementation_chosen(
     definition: &BackendDefinition,

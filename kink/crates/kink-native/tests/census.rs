@@ -25,7 +25,7 @@ use kink_native::census::{
     KRYPTO_REFERENCE_FILE, KRYPTO_REFERENCE_SHA256, KRYPTO_REFERENCE_TEXT, REFERENCE_FILES,
     declaration_census, internalize, reference_prelude,
 };
-use kink_native::exclusion::UNDOCUMENTED_EVALUATED_HOOKS;
+use kink_native::exclusion::K_RUST_CRYPTO_CONTRACT_HOOKS;
 use kink_native::{NativeValidator, ValidatedDefinition};
 use kink_patch::Baseline;
 use serde_json::json;
@@ -367,7 +367,7 @@ fn the_krypto_reference_is_the_plugin_text_at_its_pin() {
         .map(|rest| rest.split(')').next().unwrap())
         .collect();
     assert_eq!(hooks, KRYPTO_HOOKS);
-    let (documented, undocumented): (Vec<&str>, Vec<&str>) = UNDOCUMENTED_EVALUATED_HOOKS
+    let (documented, undocumented): (Vec<&str>, Vec<&str>) = K_RUST_CRYPTO_CONTRACT_HOOKS
         .iter()
         .partition(|hook| KRYPTO_HOOKS.contains(hook));
     assert_eq!(documented.len(), 14, "{documented:?}");
@@ -399,7 +399,7 @@ fn k_rust_tree() -> PathBuf {
 ///   located by anchor and opening and pinned by digest (`testdata/k/passage.rs`).
 /// - k-rust's hook capability inventory (`crates/k-rust/tests/fixtures/hook-capabilities.toml`)
 ///   records `207ae512`'s `krypto.md` as its `[crypto]` source; its `implemented` list is exactly
-///   `UNDOCUMENTED_EVALUATED_HOOKS`.
+///   `K_RUST_CRYPTO_CONTRACT_HOOKS` (`UNDOCUMENTED_EVALUATED_HOOKS` until rtb2 RTB2-1).
 /// - Every hooked production of the copy's `k` fences has the arity `[crypto.arities]` gives its
 ///   hook, and its hook is `implemented` when k-rust evaluates it, else in a `[crypto.unsupported]`
 ///   group.
@@ -457,7 +457,7 @@ fn the_krypto_reference_is_k_rusts_crypto_contract() {
     let implemented = strings(&crypto["implemented"]);
     assert_eq!(
         implemented,
-        UNDOCUMENTED_EVALUATED_HOOKS
+        K_RUST_CRYPTO_CONTRACT_HOOKS
             .iter()
             .map(|hook| (*hook).to_owned())
             .collect::<BTreeSet<_>>()

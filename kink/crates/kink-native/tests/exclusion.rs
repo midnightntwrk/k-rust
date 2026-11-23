@@ -23,9 +23,10 @@ use k_rust::names::KoreAttribute;
 use k_rust_backend::nesting::with_simplification_stack_budget;
 use kink_native::exclusion::{
     BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions, Exclusion,
-    IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_IMPLEMENTATION_CHOSEN_HOOKS, RUN_LIST_HOOKS,
-    ReadingDependence, SHORT_CIRCUIT_HOOKS, SentenceLink, ShortCircuitCause, ShortCircuitEffect,
-    UNDOCUMENTED_EVALUATED_HOOKS, census_hook, state_references_implementation_chosen,
+    IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS, K_RUST_IMPLEMENTATION_CHOSEN_HOOKS,
+    RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS, SentenceLink, ShortCircuitCause,
+    ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook,
+    state_references_implementation_chosen,
 };
 use kink_native::execution::{
     AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, RunFacts, SolverProfile,
@@ -259,6 +260,14 @@ fn k_rust_backend() -> PathBuf {
 /// hook it read before (`String2Bytes`, `Bytes2String`, the undocumented crypto hooks and
 /// `IO.read` included; dropping them is the kink session's GK-1/GK-2), so no definition-level
 /// status moves.
+///
+/// rtb2 RTB2-1: the census leaves the twenty crypto hooks k-rust evaluates
+/// (`K_RUST_CRYPTO_CONTRACT_HOOKS`, held since R0c-fix-2 as hooks no builtin file documents):
+/// k-rust's crypto contract determines their values but the `outside-domain` ones, which
+/// `chosen_value` names and an execution marks (`the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned`).
+/// `chosen_value` is unchanged. So of the K1 hooks the census reads the byte conversions alone,
+/// and it is the census at 501f18b9 less exactly those twenty: a definition that applies one is
+/// now judged run by run, and no other hook left.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -368,13 +377,13 @@ fn implementation_chosen_hooks_are_k_rusts() {
             "{hook}: K2 moves no hook into the census"
         );
     }
-    // GAP K1: the census reads exactly the K1 hooks it read before, the byte conversions and the
-    // undocumented crypto hooks; the Float conversions and roots were never census hooks.
+    // GAP K1: the census reads exactly the K1 hooks it read before but the crypto hooks
+    // (RTB2-1): the byte conversions; the Float conversions and roots were never census hooks.
     for hook in K_RUST_GAP_K1_HOOKS {
         assert_eq!(
             census_hook(hook),
-            !hook.starts_with("FLOAT."),
-            "{hook}: K1 moves no hook into or out of the census"
+            !hook.starts_with("FLOAT.") && !K_RUST_CRYPTO_CONTRACT_HOOKS.contains(&hook),
+            "{hook}: K1 moves no hook into or out of the census, RTB2-1 the crypto ones out"
         );
     }
     let all = K_RUST_IMPLEMENTATION_CHOSEN_HOOKS
@@ -391,13 +400,27 @@ fn implementation_chosen_hooks_are_k_rusts() {
         "each hook once"
     );
     // Re-pin L-1: the census is a superset of the one judged at 501f18b9 (a hook that left it
-    // would let a definition that reads it be compared); here it is the same set.
+    // would let a definition that reads it be compared), but the hooks a judged change took out:
+    // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, and no other.
     let census = IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .copied()
         .collect::<BTreeSet<_>>();
-    assert!(census.is_superset(&CENSUS_AT_501F18B9.into_iter().collect()));
-    assert_eq!(census.len(), CENSUS_AT_501F18B9.len());
+    let at_501f18b9 = CENSUS_AT_501F18B9.into_iter().collect::<BTreeSet<_>>();
+    let crypto = K_RUST_CRYPTO_CONTRACT_HOOKS
+        .iter()
+        .copied()
+        .collect::<BTreeSet<_>>();
+    assert_eq!(crypto.len(), 20);
+    assert!(crypto.is_subset(&at_501f18b9));
+    assert_eq!(
+        census,
+        at_501f18b9
+            .difference(&crypto)
+            .copied()
+            .collect::<BTreeSet<_>>()
+    );
+    assert_eq!(census.len(), CENSUS_AT_501F18B9.len() - crypto.len());
 }
 
 /// The hooks GAP K1 added to k-rust's `chosen_value`, whose classes kink's census has not
@@ -1051,10 +1074,18 @@ fn hook_attributes(text: &str) -> BTreeSet<String> {
 
 /// Re-pin R0c-fix-2 deliverable 7 (R0c-fix-1 review minor): a hook k-rust evaluates that no
 /// builtin file it ships documents has a value the definition does not specify, so it is on the
-/// census list (`UNDOCUMENTED_EVALUATED_HOOKS`: the `KRYPTO`, `HASH` and `SECP256K1` hooks). The
-/// evaluated set is read from k-rust-backend's dispatch source (every hook literal of a match
-/// arm in `builtin.rs` and `builtin/`) and pinned, so a re-pin that adds an evaluated hook fails
-/// here; the documented set is every `hook(..)` the builtin files declare.
+/// census list (`UNDOCUMENTED_EVALUATED_HOOKS`). The evaluated set is read from k-rust-backend's
+/// dispatch source (every hook literal of a match arm in `builtin.rs` and `builtin/`) and pinned,
+/// so a re-pin that adds an evaluated hook fails here; the documented set is every `hook(..)` the
+/// builtin files declare.
+///
+/// rtb2 RTB2-1: the twenty such hooks, the `KRYPTO`, `HASH` and `SECP256K1` ones, are documented
+/// by k-rust's crypto contract (`K_RUST_CRYPTO_CONTRACT_HOOKS`, which `census.rs`
+/// `the_krypto_reference_is_k_rusts_crypto_contract` checks is the inventory's `[crypto]`
+/// `implemented` list), which determines their values but the `outside-domain` ones a run
+/// marks, so they left the census and `UNDOCUMENTED_EVALUATED_HOOKS` is empty. The derivation
+/// stays fail-closed: an evaluated hook that no builtin file documents and that is not one of the
+/// contract's lands on the census list, or this test fails.
 #[test]
 fn evaluated_hooks_no_builtin_file_documents_are_open() {
     let backend = k_rust_backend().join("src");
@@ -1091,8 +1122,16 @@ fn evaluated_hooks_no_builtin_file_documents_are_open() {
         .difference(&documented)
         .cloned()
         .collect::<BTreeSet<_>>();
+    let contract = K_RUST_CRYPTO_CONTRACT_HOOKS
+        .iter()
+        .map(|hook| (*hook).to_owned())
+        .collect::<BTreeSet<_>>();
+    assert!(contract.is_subset(&undocumented), "{contract:?}");
     assert_eq!(
-        undocumented,
+        undocumented
+            .difference(&contract)
+            .cloned()
+            .collect::<BTreeSet<_>>(),
         UNDOCUMENTED_EVALUATED_HOOKS
             .iter()
             .map(|hook| (*hook).to_owned())
@@ -1100,6 +1139,11 @@ fn evaluated_hooks_no_builtin_file_documents_are_open() {
     );
     for hook in UNDOCUMENTED_EVALUATED_HOOKS {
         assert!(IMPLEMENTATION_CHOSEN_HOOKS.contains(hook), "{hook}");
+        assert!(census_hook(hook), "{hook}");
+    }
+    for hook in K_RUST_CRYPTO_CONTRACT_HOOKS {
+        assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(hook), "{hook}");
+        assert!(!census_hook(hook), "{hook}");
     }
 }
 
@@ -1408,6 +1452,221 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
             ),
         ],
     );
+}
+
+/// rtb2 RTB2-1: the premise on which the crypto hooks k-rust evaluates
+/// (`K_RUST_CRYPTO_CONTRACT_HOOKS`) left the census and the initial-state check, pinned where it is
+/// stated and where it is computed, so a re-pin that changes either is read again.
+/// - The contract (`docs/compatibility.md`): "Cryptographic hooks" states the six names no K
+///   source declares as aliases of their `KRYPTO` spelling; its "Values." table gives each digest
+///   as a named standard hash function of the byte string, with the raw and hex forms and the ECDSA
+///   key on its documented inputs; its BN128 paragraph gives the sum, product, pairing and
+///   validity on points (AM-3); its "Open values." paragraph and bullets say that what remains
+///   open is class `outside-domain` (the ECDSA failure values, the BN128 `\bottom` of a non-point
+///   or of pairing lists of different lengths) and that an execution takes and marks it. Every hook
+///   of the list is named in the section. "Implementation-chosen hook values" lists the digests,
+///   the hex case and the ECDSA and BN128 values on their documented inputs among the values a
+///   text fixes, and the `outside-domain` class among those an execution marks.
+/// - The evaluator (k-rust-backend `builtin/krypto.rs`, its non-test part): the dispatch, the
+///   digest, ECDSA and BN128 functions and `is_failure_value` by digest, and every `\bottom` it
+///   gives is labelled `Undescribed`, the label `chosen_value`'s `\bottom` arm classifies.
+/// - The classifier (`chosen_value`, whose text `implementation_chosen_hooks_are_k_rusts` pins by
+///   digest) names of the list exactly the six hooks with open values: the BN128 sum, product and
+///   pairing in its `\bottom` arm and the three ECDSA spellings by their failure value.
+///
+/// Where these hold, a run that reads an open value of one of these hooks lists it on its
+/// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
+/// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
+#[test]
+fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
+    let backend = k_rust_backend();
+    let passage = |anchor, opening, lines, digest| passage::Passage {
+        file: "docs/compatibility.md",
+        anchor,
+        opening,
+        lines,
+        digest,
+    };
+    passage::assert_pinned(
+        &backend.join("../.."),
+        &[
+            passage(
+                "## Cryptographic hooks",
+                "For these six names this section is the whole contract",
+                1,
+                "1230652b0310e6297de5891b1a628e1c4d938aecd674046a289df92c843e1389",
+            ),
+            passage(
+                "## Cryptographic hooks",
+                "For a `Bytes` literal B, each digest is the value of a named standard hash",
+                18,
+                "9a417c3640699004290a1afcd157b6d91a7486780ebc4a0b95fd292637513e86",
+            ),
+            passage(
+                "## Cryptographic hooks",
+                "On that domain:",
+                7,
+                "6455368a137d66df4ac91a7025f2d93ab7bee38ed5d47c57eb1c222c7ee125ec",
+            ),
+            passage(
+                "## Cryptographic hooks",
+                "Open values.",
+                6,
+                "ecce4d60b539b662a2bcd06bba7eba4763b91c92b2f19fb579ed7a3dfc0f975c",
+            ),
+            passage(
+                "## Implementation-chosen hook values",
+                "| `outside-domain` |",
+                1,
+                "0a673b92f07e2a448b70e704237384dce940f495c249ca44296eb05efbfbc987",
+            ),
+            passage(
+                "## Implementation-chosen hook values",
+                "Not open, because a text fixes them",
+                1,
+                "cad0ef9d2093b103c7a3ef7cf34365b14deb2848a9d1f30ee06b26357e5540a5",
+            ),
+        ],
+    );
+    let compatibility =
+        std::fs::read_to_string(backend.join("../../docs/compatibility.md")).unwrap();
+    let section = &compatibility[compatibility
+        .find("\n## Cryptographic hooks\n")
+        .expect("the section")..];
+    let section = &section[..section[1..].find("\n## ").expect("the next section") + 1];
+    for hook in K_RUST_CRYPTO_CONTRACT_HOOKS {
+        assert!(section.contains(&format!("`{hook}`")), "{hook}");
+    }
+
+    let krypto = std::fs::read_to_string(backend.join("src/builtin/krypto.rs")).unwrap();
+    let krypto = &krypto[..krypto.find("#[cfg(test)]").expect("the tests")];
+    let item = |name: &str| {
+        let start = [format!("fn {name}("), format!("fn {name}<")]
+            .iter()
+            .find_map(|head| krypto.find(head.as_str()))
+            .unwrap_or_else(|| panic!("krypto.rs has no fn {name}"));
+        let end = krypto[start..].find("\n}\n").expect("the function ends") + start;
+        kink_patch::sha256(krypto[start..end].as_bytes()).to_string()
+    };
+    let digests = [
+        "evaluate_with_points",
+        "validity",
+        "bn128_add",
+        "bn128_mul",
+        "bn128_ate",
+        "hash_hex",
+        "hex_output",
+        "hash_raw",
+        "digest",
+        "ecdsa_public_key",
+        "ecdsa_recover",
+        "failed_recovery",
+        "is_failure_value",
+    ]
+    .map(|name| (name, item(name)));
+    assert_eq!(
+        digests,
+        [
+            (
+                "evaluate_with_points",
+                "380aa973ad8fd797c2491c0736e9679d6c182ff167fa2b1bf988c1ed917acbf9",
+            ),
+            (
+                "validity",
+                "3d2f747a0ac38defbe75964a34398e8ee548ca6974ca74a7651782ca4542df42",
+            ),
+            (
+                "bn128_add",
+                "7b03256475e8dd5921a50bdd357e485bb451560923637ecea9e81e3874f62e36",
+            ),
+            (
+                "bn128_mul",
+                "116ef8c37e9b29afc4db71d030c2bd4b29d9532f6042509a3dfe6d33806119a3",
+            ),
+            (
+                "bn128_ate",
+                "31bc82c786414a3461e7113b40bd2f2cfe0e0b3e86ff11919af1e605f74f61bf",
+            ),
+            (
+                "hash_hex",
+                "9c782bf890609de5e5519d4832b303c7198436321fc099b75ab596b6fe430f90",
+            ),
+            (
+                "hex_output",
+                "235d92eac4cdf8831dad4faae2cf4f9a8e17004ae1454ff1e17ec7fa15072d73",
+            ),
+            (
+                "hash_raw",
+                "fea8e949f7880418048e0b905d09db68d2c4f8a8ec3bd86c4fcc7fe3adf14d20",
+            ),
+            (
+                "digest",
+                "eef2afef536930935b91a91050b0c21e90099b1f72cc619d0b2e16200cf58a10",
+            ),
+            (
+                "ecdsa_public_key",
+                "7d207705544e605c9d51af7a59b8ea59266309c18781f51ff6987227d8b94fe1",
+            ),
+            (
+                "ecdsa_recover",
+                "4930135a236de6a95c2652a83e9972bae183d1d8d28b688944f30a9a4d54f590",
+            ),
+            (
+                "failed_recovery",
+                "146d8008955108b8b734200482567ebe95935d664a1464798188bab835a714c8",
+            ),
+            (
+                "is_failure_value",
+                "d347eda467f874a2aec046cfdfe5a412141c210928dfd079d51b28675799b78e",
+            ),
+        ]
+        .map(|(name, digest)| (name, digest.to_owned()))
+    );
+    // Every `\bottom` the evaluator gives is one `chosen_value`'s `\bottom` arm classifies.
+    let bottoms = krypto.matches("BuiltinResult::Bottom(").count();
+    assert_eq!(
+        bottoms,
+        krypto
+            .matches("BuiltinResult::Bottom(Undefinedness::Undescribed)")
+            .count()
+    );
+    assert_eq!(bottoms, 5);
+    // The classifier's arms name exactly the six hooks of the list with open values.
+    let builtin = std::fs::read_to_string(backend.join("src/builtin.rs")).unwrap();
+    let chosen = function(&builtin, "chosen_value");
+    let named = arm_hooks(chosen)
+        .into_iter()
+        .filter(|hook| K_RUST_CRYPTO_CONTRACT_HOOKS.contains(&hook.as_str()))
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        named,
+        [
+            "KRYPTO.bn128add",
+            "KRYPTO.bn128ate",
+            "KRYPTO.bn128mul",
+            "KRYPTO.ecdsaPubKey",
+            "KRYPTO.ecdsaRecover",
+            "SECP256K1.ecdsaRecover",
+        ]
+        .map(str::to_owned)
+        .into_iter()
+        .collect::<BTreeSet<_>>()
+    );
+    assert!(
+        chosen.contains(
+            "| \"KRYPTO.bn128ate\"\n            if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>"
+        ),
+        "{chosen}"
+    );
+    assert!(
+        chosen.contains(
+            "\"KRYPTO.ecdsaRecover\" | \"SECP256K1.ecdsaRecover\" | \"KRYPTO.ecdsaPubKey\" => fires(\n            ChosenClass::OutsideDomain,\n            krypto::is_failure_value(hook, value()?),"
+        ),
+        "{chosen}"
+    );
+    for hook in K_RUST_CRYPTO_CONTRACT_HOOKS {
+        assert!(!census_hook(hook), "{hook}");
+    }
 }
 
 /// Re-pin R0c-fix-1 deliverable 4 (R0c review 1 minor, decision 1): an undefined step of a rule

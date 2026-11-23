@@ -46,8 +46,8 @@ const PROTECTED: &[&str] = &[
 /// row (the VI-T13 fixtures, including the flagged H rows and the inert hook, and the two
 /// TB-02 token-hook fixtures); `t13role.k`, whose compile refusal the census and coverage
 /// checks pin; `tb02float.k`, whose Float literals the representation gate admits
-/// (R3-ADMIT-FLOAT; it refused them as FloatLiteral until then); and `t13implemented.k` is also
-/// the one implementation-chosen-hook exclusion among them.
+/// (R3-ADMIT-FLOAT; it refused them as FloatLiteral until then); and `t13implemented.k`, the one
+/// implementation-chosen-hook exclusion among them until rtb2 RTB2-1, now none.
 const LIGHT: &[&str] = &[
     "counter.k",
     "symmem.k",
@@ -75,16 +75,19 @@ const LIGHT: &[&str] = &[
 ///
 /// Every testdata and example definition that compiles, by its definition-level exclusions
 /// (decision 1's census, the load's stack stops, C-10's role-rooted axioms). The census flags
-/// exactly the definitions whose own rules use a hook it reads: `String2Bytes` (`t12probe`), the
-/// evaluated `KRYPTO.keccak256`, which `krypto.md` describes but whose values k-rust records on no
-/// run's list (`t13implemented`), and the `String2Bytes`/`Bytes2String` pair
-/// (`runlist/iop`, `runlist/lhs`). Every comparison on them is unknown. No load counts a stack
+/// exactly the definitions whose own rules use a hook it reads: `String2Bytes` (`t12probe`) and
+/// the `String2Bytes`/`Bytes2String` pair (`runlist/iop`, `runlist/lhs`). Every comparison on
+/// them is unknown. No load counts a stack
 /// stop on a 256 MiB thread, and no definition has an axiom rooted at a collection role symbol.
 ///
 /// Re-pin kink27 R3-CENSUS-RUNLEVEL: k-rust's classes left the census (a run that reads one is
 /// excluded by its `implementationChosenValues` list), so `rulecondfail`, `t12hook` and `t12unev`,
 /// whose own rules apply only Float arithmetic and other hooks k-rust's classes or IEEE 754
 /// determine, are no longer flagged; `t12probe` stays, for its `String2Bytes`.
+///
+/// rtb2 RTB2-1: the crypto hooks k-rust evaluates left the census (k-rust's crypto contract
+/// determines their values but the `outside-domain` ones, which a run lists), so
+/// `t13implemented`, whose `keccak` is hooked `KRYPTO.keccak256`, is no longer flagged.
 ///
 /// Re-pin R0c: deliverable 8 rewrote the Bytes keys of `bytes-map` and both copies of
 /// `collstore` with `encodeBytes("UTF-8", ..)`, so R0b's three `String2Bytes` flags are gone;
@@ -93,9 +96,6 @@ const LIGHT: &[&str] = &[
 /// either.
 const IMPLEMENTATION_CHOSEN: &[&str] = &[
     "testdata/k/t12probe.k",
-    // Re-pin R0c-fix-2: `keccak` is hooked `KRYPTO.keccak256`, which k-rust evaluates and no
-    // builtin file documents.
-    "testdata/k/t13implemented.k",
     // fz26 KINK-CENSUS-RUNLIST: the String2Bytes/Bytes2String pair, which k-rust evaluates with
     // no run-level record, stays in the definition-level census by design, so these fixtures are
     // excluded (iop.k applies the pair in a rule, lhs.k in a left-hand-side map key).
@@ -175,8 +175,8 @@ fn expected(name: &str) -> Option<Vec<(CensusClass, &'static str)>> {
         // refuses the misfit role itself (E-06; support::EXPECTED_COMPILE_FAILURES).
         "t13typedlist.k" => vec![(H, "LblgetLE")],
         // kink27 GK-3: `keccak : Bytes -> String` hooked `KRYPTO.keccak256` is the signature the
-        // pinned `krypto.md` declares, so rule H passes it (was U). The exclusion census still
-        // reads the hook (`IMPLEMENTATION_CHOSEN` below).
+        // pinned `krypto.md` declares, so rule H passes it (was U). The exclusion census read the
+        // hook until rtb2 RTB2-1 (`IMPLEMENTATION_CHOSEN` below).
         "t13implemented.k" => vec![],
         "tb02bytestoken.k" => vec![(H, "Lblb2s")],
         "tb02stringtoken.k" => vec![(H, "Lbls2b")],
@@ -608,8 +608,9 @@ fn names(units: &[Unit], keep: impl Fn(&Unit) -> bool) -> BTreeSet<String> {
 
 /// The checks on the light subset: every protected fixture is census-natural, maps every rule
 /// author, has no exclusion and passes the representation gate; every pinned census row holds;
-/// t13role.k's compile refusal is pinned; tb02float.k passes the representation gate; and of these
-/// definitions exactly t13implemented.k has an implementation-chosen hook.
+/// t13role.k's compile refusal is pinned; tb02float.k passes the representation gate; and none of
+/// these definitions has an implementation-chosen hook (t13implemented.k had one until rtb2
+/// RTB2-1, its `KRYPTO.keccak256`).
 #[test]
 fn named_definitions_pass_every_definition_check() {
     let units = units(Some(LIGHT));
@@ -623,10 +624,7 @@ fn named_definitions_pass_every_definition_check() {
             .filter(|name| selected.contains(name))
             .collect::<BTreeSet<_>>()
     );
-    assert_eq!(
-        findings.implementation_chosen,
-        BTreeSet::from(["testdata/k/t13implemented.k".to_owned()])
-    );
+    assert_eq!(findings.implementation_chosen, BTreeSet::new());
     // Only t13role.k fails to compile, and the census check pinned its refusal.
     assert_eq!(
         (findings.compiled, findings.not_compiled),

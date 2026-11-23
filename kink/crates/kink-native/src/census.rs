@@ -725,14 +725,17 @@ pub const REFERENCE_FILES: [&str; 9] = [
 /// - A hook of this text declared with other sorts is rule H's finding, also where k-rust has no
 ///   evaluator for it (`KRYPTO.sha512`): a hook is inert only when the reference does not
 ///   declare it.
-/// - Admission is not a verdict. The hooks k-rust evaluates stay in the exclusion census
-///   (`exclusion::UNDOCUMENTED_EVALUATED_HOOKS`) until kink27 GK-1, so every kill and every `no`
-///   of a definition that declares one is `implementation-chosen-hook` (and `kink-flow fuzz`
-///   refuses it at stage `exclusions`). A query's `hit` is given before the definition exclusion
-///   is read (kink-flow `pattern`), so a `hit` through these hooks rests on k-rust's evaluation
-///   as its contract states it (compatibility.md "Cryptographic hooks": lowercase hex, the ECDSA
-///   failure values, the point constructor by signature). That contract names this revision;
-///   kink-native's test `the_krypto_reference_is_k_rusts_crypto_contract` pins the passages.
+/// - Admission is not a verdict. Whether a comparison through these hooks counts is the
+///   exclusions' question: since rtb2 RTB2-1 the hooks k-rust evaluates are no census hooks
+///   (`exclusion::K_RUST_CRYPTO_CONTRACT_HOOKS`; until then they were
+///   `exclusion::UNDOCUMENTED_EVALUATED_HOOKS`, and every kill and every `no` of a definition that
+///   declared one was `implementation-chosen-hook`), and a run that reads a value k-rust's crypto
+///   contract leaves open (`outside-domain`: an ECDSA failure value, a BN128 `\bottom` off the
+///   points) is excluded by its `implementationChosenValues` list. So a kill, a `no` and a `hit`
+///   through these hooks rest on k-rust's evaluation as its contract states it (compatibility.md
+///   "Cryptographic hooks": the named hash functions, lowercase hex, alt_bn128, the point
+///   constructor by signature). That contract names this revision; kink-native's test
+///   `the_krypto_reference_is_k_rusts_crypto_contract` pins the passages.
 pub const KRYPTO_REFERENCE_FILE: &str = "krypto.md";
 pub const KRYPTO_REFERENCE_TEXT: &str = include_str!("../reference/krypto.md");
 pub const KRYPTO_REFERENCE_SHA256: &str =
