@@ -1,5 +1,6 @@
 # KEVM storage loop (VMTests through the KEVM driver), rescued from the open-issues 2026-10 round.
 # Generator and notes: benchmarks/programs/kevm/storage-loop/.
+# The SHA3 loop (HM-22c) runs on the same driver: benchmarks/programs/kevm/sha3-loop/.
 version = 1
 
 [[prepare]]
@@ -108,3 +109,33 @@ stdout_squeezed = ["Lbl'-LT-'mode'-GT-'{}(LblSUCCESS'Unds'ETHEREUM-SIMULATION-PU
 status = "untested"
 backend = "llvm"
 note = "As for kevm/storage-loop: KEVM's LLVM interpreter needs the kevm-plugin native libraries."
+
+[[workload]]
+id = "kevm/sha3-loop"
+semantics = "kevm"
+operation = "execute"
+title = "Run a VMTests contract that chains N keccak-256 hashes of a 32-byte word"
+stresses = "Each iteration applies KRYPTO.keccak256 once to a new input (the previous digest), so the cost of a hook call, through whichever provider serves KRYPTO, is a fixed share of every 12 opcodes."
+origin = "HM-22c of the 2026-11 hook-modules effort: native KRYPTO against KRYPTO served from its wasm hook module"
+tier = "standard"
+memory_gib = 8
+pins = ["k", "kevm", "kevm-plugin"]
+[workload.ladder]
+param = "hashes"
+values = [64, 256, 1024]
+generator = ["python3", "-I", "${programs}/kevm/sha3-loop/gen.py", "${hashes}"]
+[workload.krust]
+prepare = ["kevm-storage-driver"]
+argv = [
+  "krun", "--definition", "${prepared}/kevm-storage-driver", "${input}",
+  "--sort", "EthereumSimulation",
+  "-c", "MODE=VMTESTS", "-c", "SCHEDULE=LONDON", "-c", "CHAINID=1", "-c", "USEGAS=true",
+  "--io", "off",
+]
+# The driver compares slot 0 with the digest the generator computed: a match ends in SUCCESS, a mismatch exits 1.
+[workload.krust.check]
+stdout_squeezed = ["Lbl'-LT-'mode'-GT-'{}(LblSUCCESS'Unds'ETHEREUM-SIMULATION-PURE'Unds'Mode{}())"]
+[workload.reference]
+status = "untested"
+backend = "llvm"
+note = "As for kevm/storage-loop: KEVM's LLVM interpreter needs the kevm-plugin native libraries, which serve Keccak-256 there too."

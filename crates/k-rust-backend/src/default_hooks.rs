@@ -275,3 +275,117 @@ mod tests {
         }
     }
 }
+
+/// The cost of one `KRYPTO.keccak256` call through each provider (HM-22c): the native provider
+/// (`k_rust_hooks_krypto::provider()` in a table built as [`default_table`] builds it without
+/// the feature) and `KRYPTO`'s hook module as the feature's [`default_table`] serves it
+/// ([`module::provider`]: a fresh wasmtime instance per call, on its own stack segment when the
+/// current one is short). Both are timed twice: the provider's own evaluation of the entry
+/// ([`k_rust_hooks::Served::evaluate`] on a read argument) and the backend's whole application
+/// of the hook (`hook_table::evaluate` on a `Bytes` term: reading, the host's poll, the provider,
+/// the result term), the route a rewrite takes. The two routes must give the same results, and
+/// the provider's digest must be the `sha3` crate's Keccak-256 of the input.
+///
+/// A timing, so ignored; run it in a release build (`KRYPTO_BENCH_CALLS` calls per route and
+/// size, default 20,000):
+///
+/// ```sh
+/// K_RUST_KRYPTO_MODULE=$CARGO_TARGET_DIR/krypto-module/krypto.stripped.wasm \
+///   with-z3-static-5.3.3 cargo test --release -p k-rust-backend --no-default-features \
+///   --features krypto-module --lib -- --ignored --nocapture default_hooks::per_call
+/// ```
+#[cfg(all(test, feature = "krypto-module"))]
+mod per_call {
+    use std::{hint::black_box, sync::Arc, time::Instant};
+
+    use k_rust_hooks::{HookTable, NeverStop, Outcome, Reading, Value};
+    use sha3::{Digest, Keccak256};
+
+    use crate::{
+        builtin::BuiltinResult,
+        hook_table::{self, HookHost, new_table},
+        term::Term,
+    };
+
+    const HOOK: &str = "KRYPTO.keccak256";
+
+    fn native_table() -> HookTable {
+        let mut table = new_table();
+        table
+            .register(Arc::new(k_rust_hooks_krypto::provider()))
+            .expect("KRYPTO's provider serves no host namespace and is the table's only provider");
+        table
+    }
+
+    fn calls() -> u32 {
+        std::env::var("KRYPTO_BENCH_CALLS").map_or(20_000, |calls| {
+            calls
+                .parse()
+                .expect("KRYPTO_BENCH_CALLS is a positive number of calls")
+        })
+    }
+
+    /// The mean wall time of `call` in nanoseconds over `calls` calls, after one call outside the
+    /// timing (the first call of a route may fill caches the others then find).
+    fn nanoseconds_per_call<T>(calls: u32, mut call: impl FnMut() -> T) -> f64 {
+        black_box(call());
+        let start = Instant::now();
+        for _ in 0..calls {
+            black_box(call());
+        }
+        start.elapsed().as_nanos() as f64 / f64::from(calls)
+    }
+
+    /// The backend's application of `HOOK` to `argument` with `host`'s table.
+    fn apply(host: &HookHost, argument: &Term) -> BuiltinResult {
+        hook_table::evaluate(host, HOOK, std::slice::from_ref(argument), &mut None)
+            .expect("the table serves KRYPTO.keccak256")
+            .expect("no stop and no hook failure")
+    }
+
+    #[test]
+    #[ignore = "a timing: run it in a release build with --ignored --nocapture (HM-22c)"]
+    fn keccak256_costs_per_call_natively_and_from_the_module() {
+        assert!(cfg!(not(debug_assertions)), "time a release build (--release)");
+        let calls = calls();
+        let routes = [("native", native_table()), ("module", super::default_table())];
+        for size in [32_usize, 1024] {
+            let input: Vec<u8> = (0..size).map(|i| (i * 31 + 7) as u8).collect();
+            let expected: String = Keccak256::digest(&input)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect();
+            let readings = [Reading::Value(Value::Bytes(input.clone()))];
+            let argument = Term::bytes(input);
+            let mut results = Vec::new();
+            let mut costs = Vec::new();
+            for (route, table) in &routes {
+                let served = table.lookup(HOOK).expect("the table serves KRYPTO.keccak256");
+                let evaluate = || served.evaluate(&readings, &mut NeverStop).expect("no stop");
+                assert_eq!(
+                    evaluate(),
+                    Outcome::Value(Value::String(expected.clone())),
+                    "the {route} provider's KRYPTO.keccak256 of {size} bytes"
+                );
+                let host = HookHost::unresolved(table.clone());
+                results.push(apply(&host, &argument));
+                let provider = nanoseconds_per_call(calls, evaluate);
+                let applied = nanoseconds_per_call(calls, || apply(&host, &argument));
+                println!(
+                    "{HOOK} of {size:>4} bytes, {route}: {applied:>10.0} ns/call applied, \
+                     {provider:>10.0} ns/call in the provider ({calls} calls)"
+                );
+                costs.push(applied);
+            }
+            assert_eq!(
+                results[0], results[1],
+                "the native and module applications of {HOOK} to {size} bytes"
+            );
+            println!(
+                "{HOOK} of {size:>4} bytes: module - native {:.0} ns/call, module / native {:.1}",
+                costs[1] - costs[0],
+                costs[1] / costs[0]
+            );
+        }
+    }
+}
