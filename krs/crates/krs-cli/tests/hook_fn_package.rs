@@ -257,14 +257,13 @@ fn a_hook_module_that_imports_a_function_is_refused_with_the_loaders_diagnostic(
             .join("krs/hook-modules/HOOKFN_IMPORT/module.wasm"),
     )
     .unwrap();
-    let refusal = match k_rust_hook_validate::validate(
+    let Err(refusal) = k_rust_hook_validate::validate(
         &module,
         &Limits {
             memory_cap_bytes: 1 << 32,
         },
-    ) {
-        Ok(_) => panic!("the validator accepts the importing module"),
-        Err(refusal) => refusal,
+    ) else {
+        panic!("the validator accepts the importing module");
     };
     let Refusal::Import {
         module: from, name, ..

@@ -3331,6 +3331,7 @@ impl DescriptorProduction {
             }
         }
         let mut families = BTreeSet::new();
+        let mut project_hook = false;
         for attribute in &self.attributes {
             let family = match attribute {
                 DescriptorProductionAttribute::Documentation { key, .. } => {
@@ -3346,11 +3347,18 @@ impl DescriptorProduction {
                     "total"
                 }
                 DescriptorProductionAttribute::Hook { key, .. }
-                | DescriptorProductionAttribute::RawHook { key, .. }
-                | DescriptorProductionAttribute::ProjectHook {
+                | DescriptorProductionAttribute::RawHook { key, .. } => {
+                    require_key(key, provenance)?;
+                    "hook"
+                }
+                // One family with the catalog hooks, so a production has at most one hook; its
+                // totality is the hook function's own declaration (`partial`, HM-30c), which the
+                // IR validation checks against it.
+                DescriptorProductionAttribute::ProjectHook {
                     function: crate::DescriptorHookReference { key, .. },
                 } => {
                     require_key(key, provenance)?;
+                    project_hook = true;
                     "hook"
                 }
                 DescriptorProductionAttribute::Alias { key, recursive } => {
@@ -3560,7 +3568,13 @@ impl DescriptorProduction {
                 GrammarProductionReason::TotalWithoutFunction,
             ));
         }
+        if project_hook && !families.contains("function") {
+            return Err(GrammarTransportError::InvalidProduction(
+                GrammarProductionReason::ProjectHookWithoutFunction,
+            ));
+        }
         if families.contains("hook")
+            && !project_hook
             && !(families.contains("function") && families.contains("total"))
         {
             return Err(GrammarTransportError::InvalidProduction(
