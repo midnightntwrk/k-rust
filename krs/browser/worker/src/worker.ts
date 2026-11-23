@@ -2,6 +2,13 @@
 // them from the pack's Cache Storage namespace, pack-cache.ts), then runs
 // one build at a time and posts its events. The controller owns generations,
 // queueing, and cancellation (Worker.terminate()).
+//
+// Time limit (hook-timeout, HM-60c): this worker takes no part in it. A job
+// runs here synchronously, and so does every hook call (hooks.ts), so no timer
+// or message of this worker could act while one runs. The controller ends a
+// job that overruns its limit by terminating this worker (controller.ts,
+// "Time limit"). Everything this worker holds goes with it, so a later job may
+// rely only on what `init` recreates, never on what an earlier job left here.
 
 import { readStoredAssets } from "./pack-cache.ts";
 import { createPipelineContext, type PipelineContext, runBuild } from "./pipeline.ts";

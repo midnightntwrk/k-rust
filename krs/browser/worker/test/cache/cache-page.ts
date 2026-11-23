@@ -46,6 +46,7 @@ function summary(events: CompileEvent[]) {
   if (!last) return { type: "none" };
   if (last.type === "success") return { type: "success", bundleSha256: last.bundleSha256, bytes: last.bundle.byteLength };
   if (last.type === "failure") return { type: "failure", stage: last.stage, code: last.code, message: last.message };
+  if (last.type === "stopped") return { type: "stopped", resource: last.resource, limitMs: last.limitMs, elapsedMs: last.elapsedMs, stage: last.stage };
   return { type: last.type };
 }
 

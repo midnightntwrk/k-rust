@@ -69,7 +69,7 @@ for (const browser of ["chromium", "firefox"]) {
 // ---------------------------------------------------------------- timings.toml
 const timing = runs.map((run) => {
   const stages = run.events.filter((e) => e.type === "progress" && e.state === "end").map((e) => `${q(e.stage)} = ${num(e.ms)}`);
-  const terminal = run.events.filter((e) => ["success", "failure", "cancelled"].includes(e.type)).at(-1);
+  const terminal = run.events.filter((e) => ["success", "failure", "cancelled", "stopped"].includes(e.type)).at(-1);
   const ev = terminal?.evidence;
   const out = [`[[run]]`, `host = ${q(run.host)}`, `scenario = ${q(run.scenario)}`, `outcome = ${q(terminal?.type ?? "none")}`, `wall_ms = ${num(run.wallMs)}`, `stage_ms = { ${stages.join(", ")} }`];
   for (const [name, r] of Object.entries(ev?.rustc ?? {})) {

@@ -70,19 +70,21 @@ type Phase =
   | { kind: 'load-failed'; manifests: LessonManifests; error: LessonEnvironmentError }
   | { kind: 'ready'; manifests: LessonManifests; started: StartedCompiler }
 
-type StageState = { state: 'running' | 'done' | 'failed'; ms?: number }
+type StageState = { state: 'running' | 'done' | 'failed' | 'stopped'; ms?: number }
 
 interface BuildView {
   generation: number
   /** The exact text that was compiled; diagnostics are positioned against it. */
   source: string
   startedAt: number
-  status: 'running' | 'success' | 'failure' | 'cancelled'
+  status: 'running' | 'success' | 'failure' | 'cancelled' | 'stopped'
   stages: Partial<Record<Stage, StageState>>
   diagnostics: Diagnostic[]
   success?: { bundle: Uint8Array; sha256: string }
   failure?: Extract<CompileEvent, { type: 'failure' }>
   cancelled?: { reason: string; latencyMs: number | null }
+  /** The build ran out of a resource (the controller's time limit): a stop, neither a failure nor a cancellation. */
+  stopped?: Extract<CompileEvent, { type: 'stopped' }>
   wallMs?: number
 }
 
@@ -319,6 +321,21 @@ function BuildOutcome({
       </div>
     )
   }
+  if (build.status === 'stopped' && build.stopped) {
+    const { resource, limitMs, elapsedMs, stage } = build.stopped
+    return (
+      <div className={styles.outcome} data-outcome="stopped" data-stop-resource={resource}>
+        <p className={styles.summary}>
+          Stopped{stage !== undefined ? ` during ${FAILURE_STAGE_LABEL[stage]}` : ''}: the build ran out of{' '}
+          {resource === 'time' ? `time (its limit is ${formatMs(limitMs)}; it ran ${formatMs(elapsedMs)})` : resource}.
+        </p>
+        <p className={styles.note}>
+          A stop says nothing about your definition: the build was ended before it gave a result. Compiling again may finish on a
+          less loaded machine.
+        </p>
+      </div>
+    )
+  }
   if (build.status === 'success' && build.success) {
     const { bundle, sha256 } = build.success
     return (
@@ -492,6 +509,15 @@ export function BrowserLesson() {
       } else if (event.type === 'cancelled') {
         const latencyMs = cancelAtRef.current === null ? null : now - cancelAtRef.current
         update((view) => ({ ...view, status: 'cancelled', cancelled: { reason: event.reason, latencyMs }, wallMs: now - startedAt }))
+      } else if (event.type === 'stopped') {
+        const stage = event.stage
+        update((view) => ({
+          ...view,
+          status: 'stopped',
+          stopped: event,
+          stages: stage === undefined ? view.stages : { ...view.stages, [stage]: { state: 'stopped', ms: view.stages[stage]?.ms } },
+          wallMs: now - startedAt,
+        }))
       }
     }
   }

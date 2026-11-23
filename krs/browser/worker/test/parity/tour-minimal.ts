@@ -217,7 +217,16 @@ async function runSession(browser: "chromium" | "firefox", repeat: number, port:
       const driverMs = performance.now() - t0;
       const success = result.events.find((e) => e.type === "success");
       const failureEvent = result.events.find((e) => e.type === "failure");
-      let bundleInfo: Record<string, unknown> = { outcome: success ? "success" : failureEvent ? `failure ${failureEvent.stage}/${failureEvent.code}: ${failureEvent.message}` : "none" };
+      const stoppedEvent = result.events.find((e) => e.type === "stopped");
+      let bundleInfo: Record<string, unknown> = {
+        outcome: success
+          ? "success"
+          : failureEvent
+            ? `failure ${failureEvent.stage}/${failureEvent.code}: ${failureEvent.message}`
+            : stoppedEvent
+              ? `stopped: out of ${stoppedEvent.resource} after ${Math.round(stoppedEvent.elapsedMs)} ms (limit ${stoppedEvent.limitMs} ms)`
+              : "none",
+      };
       if (success) {
         const bytes = Uint8Array.from(atob(success.bundle.base64 as string), (c) => c.charCodeAt(0));
         const file = join(bundleDir, `${spec.step}.json`);

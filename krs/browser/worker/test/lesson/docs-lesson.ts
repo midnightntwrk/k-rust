@@ -221,8 +221,13 @@ const compileAndWait = async (timeoutMs = 300000) => {
   const t0 = performance.now();
   await waitFor(() => !$('[data-action="compile"]').disabled, 10000, 'compile enabled');
   click('compile');
-  await waitFor(() => Number(root().dataset.buildGeneration) > before && ['success', 'failure', 'cancelled'].includes(root().dataset.buildStatus), timeoutMs, 'build end');
-  return { wallMs: performance.now() - t0, status: root().dataset.buildStatus };
+  await waitFor(() => Number(root().dataset.buildGeneration) > before && ['success', 'failure', 'cancelled', 'stopped'].includes(root().dataset.buildStatus), timeoutMs, 'build end');
+  const status = root().dataset.buildStatus;
+  // A stop (the controller's time limit) is final, but no case here expects one: it fails the case's
+  // status check, and the stop's own text is returned so that the report says the build ran out of time.
+  const stopped = $('[data-outcome="stopped"]');
+  const stop = status === 'stopped' && stopped ? { resource: stopped.dataset.stopResource, summary: stopped.innerText } : undefined;
+  return { wallMs: performance.now() - t0, status, ...(stop ? { stop } : {}) };
 };
 const stageStates = () => Object.fromEntries($$('[data-stage]').map((e) => [e.dataset.stage, e.dataset.state]));
 const bundleBytes = async () => {

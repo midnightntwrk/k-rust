@@ -153,7 +153,7 @@ interface TerminalEvent {
 export function check(expect: Expectation, events: Array<{ type: string; stage?: string; state?: string }>, oracleSha256: string): Check {
   if (!/^[0-9a-f]{64}$/.test(oracleSha256)) throw new Error("check requires the native oracle bundle SHA-256");
   const problems: string[] = [];
-  const terminal = events.filter((e) => e.type === "success" || e.type === "failure" || e.type === "cancelled");
+  const terminal = events.filter((e) => e.type === "success" || e.type === "failure" || e.type === "cancelled" || e.type === "stopped");
   if (terminal.length !== 1) problems.push(`expected one terminal event, got ${terminal.length}`);
   const last = terminal[0] as TerminalEvent | undefined;
   if (last && last !== events[events.length - 1]) problems.push("events after the terminal event");
