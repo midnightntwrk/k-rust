@@ -6,6 +6,7 @@ import type { PathsForPages } from 'waku/router'
 // prettier-ignore
 type Page =
   | { path: '/advanced/composition'; render: 'static' }
+  | { path: '/advanced/hook-functions'; render: 'static' }
   | { path: '/advanced/language-scale'; render: 'static' }
   | { path: '/imp/concrete-grammar'; render: 'static' }
   | { path: '/imp/configuration-and-state'; render: 'static' }
