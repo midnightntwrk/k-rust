@@ -34,13 +34,7 @@ pub struct CollectedDefinition {
     plan: CollectorPlan,
     /// The Cargo metadata the plan was made from: the target directory and the workspace's lock
     /// file a hook module is built with (`Self::hook_modules`).
-    #[cfg_attr(
-        not(feature = "kink"),
-        expect(
-            dead_code,
-            reason = "only `krs kink` builds hook modules from a collection"
-        )
-    )]
+    #[cfg(feature = "kink")]
     metadata: crate::CargoMetadata,
     profile: Option<krs_ir::RawKProfile>,
 }
@@ -230,6 +224,7 @@ impl PlannedCollection {
             bundle,
             warnings: collected.warnings,
             plan: self.plan,
+            #[cfg(feature = "kink")]
             metadata: self.metadata,
             profile: self.profile,
         })

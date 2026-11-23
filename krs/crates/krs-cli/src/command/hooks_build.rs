@@ -109,10 +109,7 @@ pub(crate) struct HookModule {
     /// The file the build wrote `bytes` to, under the target directory
     /// (`krs/hook-modules/<NAMESPACE>/module.wasm`): where a tool that reads the module from a
     /// file (`krs kink`'s engine, kink-flow) reads these bytes.
-    #[cfg_attr(
-        not(feature = "kink"),
-        expect(dead_code, reason = "only `krs kink` reads a module from its file")
-    )]
+    #[cfg(feature = "kink")]
     pub(crate) path: PathBuf,
 }
 
@@ -496,6 +493,7 @@ fn build_module(namespace: &str, wrapper: &Path) -> Result<HookModule, CommandEr
         namespace: namespace.to_owned(),
         bytes,
         sha256,
+        #[cfg(feature = "kink")]
         path: stripped,
     })
 }

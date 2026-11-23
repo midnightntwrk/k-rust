@@ -321,8 +321,8 @@ fn inc_application(definition: &str) -> &str {
 ///   gives 1 where the definition gives 0), and one that halves the result, `half(addOne(n))`,
 ///   survives it, which it does only because the module computes `half(0)` as 0, the value of
 ///   `addOne(-1)` (at most other arguments the two differ, or `half` has no value);
-/// - `kink.lock` records the identity of the bytes krs built (`Identity::of` the stripped file,
-///   the identity `krs prove` reports), and `run --locked` confirms it;
+/// - `kink.lock` records the identity of the bytes krs built (`Identity::of` the stripped file),
+///   which is the identity `krs prove` reports for the module, and `run --locked` confirms it;
 /// - a hooks crate edited so its module's bytes change and none of its values on this corpus
 ///   does makes `run --locked` stale, its only change the module identity of the section's
 ///   `spec` (`spec.hook_modules`), and every verdict as it was.
@@ -417,6 +417,14 @@ fn krs_kink_judges_the_package_with_its_hook_module_and_records_its_identity() {
     let module = fs::read(&module_file).unwrap();
     let identity = Identity::of(&module).to_string();
     assert_eq!(recorded(), [identity.clone()]);
+    // The identity `krs prove` names the module that served a proof's hook by.
+    let proven = package.krs("prove", &["--claim", "increments"]);
+    assert_eq!(proven.status.code(), Some(0), "{}", stderr(&proven));
+    assert!(
+        stdout(&proven).contains(&format!("(language-hooks, hook module {identity})")),
+        "{}",
+        stdout(&proven)
+    );
 
     let locked = json(&package.krs("kink", &["run", "--locked"]));
     assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
