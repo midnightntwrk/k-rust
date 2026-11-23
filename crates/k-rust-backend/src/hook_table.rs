@@ -600,10 +600,6 @@ fn declared_class(entry: &Entry, class: k_rust_hooks::ChosenClass) -> Result<Cho
     }
     match class {
         k_rust_hooks::ChosenClass::OutsideDomain => Ok(ChosenClass::OutsideDomain),
-        _ => Err(format!(
-            "it gave an outcome of class {}, which this backend does not know",
-            class.name()
-        )),
     }
 }
 
