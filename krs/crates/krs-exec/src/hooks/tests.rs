@@ -118,17 +118,38 @@ fn final_states_of(backend: &mut Backend) -> Vec<String> {
         .collect()
 }
 
-/// A definition loaded with its module evaluates the project hook through it; loaded without
-/// one, it leaves the application as it is, as for any hook no table serves.
+/// A definition loaded with its module evaluates the project hook through it. Loaded without
+/// one, no evaluator serves the hook and no equation applies, so the successor cannot be
+/// simplified: the search reports the hook unsupported and claims no final state, as for any
+/// hook no table serves.
 #[test]
 fn a_definition_evaluates_a_project_hook_through_its_module() {
     assert_eq!(
         final_states(&[fixture()]),
         [r#"done{}(\dv{SortInt{}}("42"))"#]
     );
+    let mut backend = backend_in_item_order(
+        DEFINITION,
+        "MAIN",
+        &SentenceProvenance::default(),
+        hook_table(&[]).unwrap_or_else(|error| panic!("{error}")),
+        BackendOptions::default(),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
+    let response = search_backend(
+        &mut backend,
+        parse_pattern("initial{}()").unwrap(),
+        SearchOptions::default(),
+    )
+    .unwrap();
+    assert!(response.states.is_empty(), "{:?}", response.states);
     assert_eq!(
-        final_states(&[]),
-        [r#"done{}(Lblf{}(\dv{SortInt{}}("1")))"#]
+        response
+            .unsupported_hooks
+            .iter()
+            .map(|unsupported| unsupported.hook.as_str())
+            .collect::<Vec<_>>(),
+        ["FIXTURE.f"]
     );
 }
 

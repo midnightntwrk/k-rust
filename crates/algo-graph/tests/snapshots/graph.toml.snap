@@ -2631,12 +2631,22 @@ symbol = "BackendDefinition::internalize"
 [[node.sites]]
 crate = "k-rust-backend"
 file = "crates/k-rust-backend/src/definition.rs"
+symbol = "BackendDefinition::internalize_with_hook_table"
+
+[[node.sites]]
+crate = "k-rust-backend"
+file = "crates/k-rust-backend/src/definition.rs"
 symbol = "BackendDefinition::internalize_with_added"
 
 [[node.sites]]
 crate = "k-rust-backend"
 file = "crates/k-rust-backend/src/definition.rs"
 symbol = "BackendDefinition::internalize_for_source_execution"
+
+[[node.sites]]
+crate = "k-rust-backend"
+file = "crates/k-rust-backend/src/definition.rs"
+symbol = "BackendDefinition::internalize_for_source_execution_with_hook_table"
 
 [[node.sites]]
 crate = "k-rust-backend"
