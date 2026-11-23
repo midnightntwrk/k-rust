@@ -1340,8 +1340,9 @@ fn resolve_facet<'a>(
 /// - the namespaces its default hook table serves
 ///   (`k_rust_backend::hook_table::default_table_namespaces`: `KRYPTO`, `HASH`, `SECP256K1`);
 /// - the namespaces a hook loader refuses a module for (`k_rust_hook_validate::RESERVED_NAMESPACES`:
-///   the backend's and KCore's registry, which adds `RANGEMAP`), so that a namespace the loader
-///   would refuse is refused here first, at planning;
+///   the backend's, KCore's registry, which adds `RANGEMAP`, and those of the K library k-rust
+///   ships, which the last source below also gives), so that a namespace the loader would refuse
+///   is refused here first, at planning;
 /// - every namespace of a `hook(..)` attribute in the K sources k-rust ships
 ///   (`crates/k-rust/builtin`, `k_rust::builtin::embedded`), such as `JSON`, `KREFLECTION` and
 ///   `TIMER`: a definition that requires one of those files declares hooked symbols in that

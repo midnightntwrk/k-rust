@@ -17,8 +17,8 @@ use crate::{FloatSite, Limits, MemoryLimits, PAGE_BYTES, Refusal};
 pub(crate) struct Scan {
     /// The module's one memory, if it defines one.
     pub(crate) memory: Option<MemoryLimits>,
-    /// Every export: name, kind, index.
-    pub(crate) exports: Vec<(String, ExternalKind, u32)>,
+    /// Every export: name, kind, index, and the offset of the export.
+    pub(crate) exports: Vec<(String, ExternalKind, u32, u64)>,
     /// The first custom section's name and offset, refused only when nothing else is.
     pub(crate) custom_section: Option<(String, u64)>,
 }
@@ -190,11 +190,11 @@ fn check(
             Ok(())
         }
         Payload::ExportSection(reader) => {
-            for export in reader.clone() {
-                let export = export.map_err(invalid)?;
+            for export in reader.clone().into_iter_with_offsets() {
+                let (offset, export) = export.map_err(invalid)?;
                 found
                     .exports
-                    .push((export.name.into(), export.kind, export.index));
+                    .push((export.name.into(), export.kind, export.index, offset));
             }
             Ok(())
         }

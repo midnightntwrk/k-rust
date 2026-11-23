@@ -2,9 +2,10 @@ use wasmparser::{Operator, Parser};
 
 use crate::scan::float_instruction;
 use crate::{
-    Exports, FloatSite, Identity, K_RUST_BUILTIN_NAMESPACES, KCORE_REGISTRY_NAMESPACES, Limits,
-    MemoryLimits, NamespaceCollision, PAGE_BYTES, RESERVED_NAMESPACES, Refusal, check_namespaces,
-    validate,
+    Exports, FloatSite, Identity, K_RUST_BUILTIN_NAMESPACES, K_RUST_LIBRARY_NAMESPACES,
+    KCORE_REGISTRY_NAMESPACES, Limits, METER_EXHAUSTED_EXPORT, METER_FUEL_EXPORT, MemoryLimits,
+    NamespaceCollision, PAGE_BYTES, RESERVED_EXPORTS, RESERVED_NAMESPACES, Refusal,
+    check_namespaces, validate,
 };
 
 /// A cap of 16 pages (1 MiB).
@@ -604,6 +605,96 @@ fn a_name_section_is_refused_and_stripping_it_is_enough() {
     validate(&wasm(&text), &LIMITS).expect("accepted once stripped");
 }
 
+// --- reserved exports ---
+
+#[test]
+fn the_reserved_exports_are_the_meters_names() {
+    assert_eq!(METER_FUEL_EXPORT, "k_rust_meter_fuel");
+    assert_eq!(METER_EXHAUSTED_EXPORT, "k_rust_meter_exhausted");
+    assert_eq!(
+        RESERVED_EXPORTS,
+        [METER_FUEL_EXPORT, METER_EXHAUSTED_EXPORT]
+    );
+}
+
+#[test]
+fn each_reserved_export_is_refused_whatever_its_kind() {
+    for name in RESERVED_EXPORTS {
+        for item in [
+            // The instrumentation's own shapes, a mutable `i64` and a mutable `i32` global, then
+            // a function and a table.
+            format!(r#"(global (export "{name}") (mut i64) (i64.const 0))"#),
+            format!(r#"(global (export "{name}") (mut i32) (i32.const 0))"#),
+            format!(r#"(func (export "{name}"))"#),
+            format!(r#"(table (export "{name}") 0 funcref)"#),
+        ] {
+            let bytes = hook(&item);
+            match refusal(&bytes) {
+                Refusal::ReservedExport { name: found, .. } => assert_eq!(found, name, "{item}"),
+                other => panic!("{item}: expected a reserved export refusal, got {other:?}"),
+            }
+        }
+    }
+}
+
+#[test]
+fn a_reserved_export_is_reported_after_the_required_exports_and_before_a_custom_section() {
+    let reserved = format!(r#"(func (export "{METER_FUEL_EXPORT}"))"#);
+    let text = ABI_FUNCTIONS.replace(r#"(export "evaluate")"#, "");
+    let bytes = wasm(&format!(
+        r#"(module (memory (export "memory") 1) {text} {reserved})"#
+    ));
+    assert!(matches!(
+        refusal(&bytes),
+        Refusal::MissingExport {
+            name: "evaluate",
+            ..
+        }
+    ));
+    let text = format!(
+        r#"(module (memory (export "memory") 1) {ABI_FUNCTIONS} (func $named (export "{METER_EXHAUSTED_EXPORT}")))"#
+    );
+    let unstripped = unstripped(&text);
+    assert!(matches!(
+        refusal(&unstripped),
+        Refusal::ReservedExport {
+            name: METER_EXHAUSTED_EXPORT,
+            ..
+        }
+    ));
+    // Stripping the module leaves the reserved export, and its refusal.
+    assert!(matches!(
+        refusal(&strip(&unstripped)),
+        Refusal::ReservedExport {
+            name: METER_EXHAUSTED_EXPORT,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_name_close_to_a_reserved_export_is_accepted() {
+    let bytes = hook(
+        r#"(global (export "k_rust_meter_fuel_") (mut i64) (i64.const 0))
+           (global (export "K_RUST_METER_EXHAUSTED") (mut i32) (i32.const 0))"#,
+    );
+    validate(&bytes, &LIMITS).expect("accepted");
+}
+
+#[test]
+fn the_first_reserved_export_in_byte_order_is_reported() {
+    let bytes = hook(&format!(
+        r#"(func (export "{METER_EXHAUSTED_EXPORT}")) (func (export "{METER_FUEL_EXPORT}"))"#
+    ));
+    assert!(matches!(
+        refusal(&bytes),
+        Refusal::ReservedExport {
+            name: METER_EXHAUSTED_EXPORT,
+            ..
+        }
+    ));
+}
+
 // --- features outside the closed set, and malformed bytes ---
 
 #[test]
@@ -687,11 +778,92 @@ fn the_reserved_namespaces_are_the_union_of_their_sources() {
     let mut union: Vec<&str> = K_RUST_BUILTIN_NAMESPACES
         .iter()
         .chain(&KCORE_REGISTRY_NAMESPACES)
+        .chain(&K_RUST_LIBRARY_NAMESPACES)
         .copied()
         .collect();
     union.sort_unstable();
     union.dedup();
     assert_eq!(union, RESERVED_NAMESPACES);
+}
+
+/// The namespaces of the `hook(..)` attributes in `text`: an attribute key `hook` (not a key
+/// ending in `-hook`, such as `smt-hook`) whose argument starts with an upper-case namespace and
+/// a dot.
+fn hook_attribute_namespaces(text: &str) -> std::collections::BTreeSet<String> {
+    let mut namespaces = std::collections::BTreeSet::new();
+    for (at, _) in text.match_indices("hook(") {
+        let key_starts = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|before| !(before.is_ascii_alphanumeric() || "-_.".contains(before)));
+        let Some((namespace, _)) = text[at + "hook(".len()..].split_once('.') else {
+            continue;
+        };
+        let upper = namespace.starts_with(|c: char| c.is_ascii_uppercase())
+            && namespace
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_');
+        if key_starts && upper {
+            namespaces.insert(namespace.to_owned());
+        }
+    }
+    namespaces
+}
+
+#[test]
+fn the_attribute_scan_reads_hook_keys_only() {
+    let text = "syntax Float ::= \"--Float\" Float [function, smt-hook(fp.neg), hook(FLOAT.neg)]\n\
+                syntax Bytes [hook(BYTES.Bytes)]\n\
+                syntax K ::= f(K) [my-hook(OTHER.f), hook(lower.x)]";
+    assert_eq!(
+        hook_attribute_namespaces(text)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        ["BYTES", "FLOAT"]
+    );
+}
+
+/// The library list is what the K sources k-rust ships hook beyond the other two lists, read
+/// from the files, so that a namespace a new or edited builtin file brings fails this test until
+/// it is reserved; and every reserved namespace is one those files hook.
+#[test]
+fn the_library_namespaces_are_those_the_shipped_k_sources_hook_beyond_the_other_lists() {
+    let builtin = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../k-rust/builtin");
+    let mut hooked = std::collections::BTreeSet::new();
+    let mut files = 0_usize;
+    for file in std::fs::read_dir(&builtin).unwrap() {
+        let text = std::fs::read_to_string(file.unwrap().path()).unwrap();
+        hooked.extend(hook_attribute_namespaces(&text));
+        files += 1;
+    }
+    assert!(files >= 9, "{files} builtin files in {}", builtin.display());
+    let beyond: Vec<&str> = hooked
+        .iter()
+        .map(String::as_str)
+        .filter(|namespace| {
+            !K_RUST_BUILTIN_NAMESPACES.contains(namespace)
+                && !KCORE_REGISTRY_NAMESPACES.contains(namespace)
+        })
+        .collect();
+    assert_eq!(beyond, K_RUST_LIBRARY_NAMESPACES);
+    assert_eq!(
+        hooked.iter().map(String::as_str).collect::<Vec<_>>(),
+        RESERVED_NAMESPACES
+    );
+}
+
+#[test]
+fn every_library_namespace_is_refused() {
+    let none: [&str; 0] = [];
+    for namespace in K_RUST_LIBRARY_NAMESPACES {
+        assert_eq!(
+            check_namespaces(&["MYHOOKS", namespace], &RESERVED_NAMESPACES, none),
+            Err(NamespaceCollision::Reserved {
+                namespace: namespace.into()
+            }),
+            "{namespace}"
+        );
+    }
 }
 
 #[test]

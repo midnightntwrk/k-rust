@@ -22,6 +22,7 @@
 //!   exceeds the host's cap ([`Limits`]);
 //! - a required export missing or of another kind or type ([`Refusal::MissingExport`],
 //!   [`Refusal::WrongExport`]);
+//! - an export of any kind under a name of [`RESERVED_EXPORTS`] ([`Refusal::ReservedExport`]);
 //! - a custom section ([`Refusal::CustomSection`]).
 //!
 //! # Which refusal is reported
@@ -32,7 +33,8 @@
 //!    a float, a start function, a memory, or bytes the scan cannot parse);
 //! 2. otherwise the first error of wasmparser's validator under [`FEATURES`];
 //! 3. otherwise a missing memory, then the required exports in the ABI's table order;
-//! 4. otherwise the first custom section.
+//! 4. otherwise the first export under a reserved name, in byte order;
+//! 5. otherwise the first custom section.
 //!
 //! A custom section comes last so that the other diagnostics can use the module's `name` section
 //! when there is one: a float in a function is reported with the function's name, which only an
@@ -54,8 +56,8 @@ use wasmparser::types::Types;
 use wasmparser::{ExternalKind, ValType, Validator, WasmFeatures};
 
 pub use namespaces::{
-    K_RUST_BUILTIN_NAMESPACES, KCORE_REGISTRY_NAMESPACES, NamespaceCollision, RESERVED_NAMESPACES,
-    check_namespaces,
+    K_RUST_BUILTIN_NAMESPACES, K_RUST_LIBRARY_NAMESPACES, KCORE_REGISTRY_NAMESPACES,
+    NamespaceCollision, RESERVED_NAMESPACES, check_namespaces,
 };
 
 /// The features a hook module may use (`docs/hook-module-abi.md`, "Features"): mutable globals,
@@ -72,6 +74,24 @@ pub const FEATURES: WasmFeatures = WasmFeatures::MUTABLE_GLOBAL
     .union(WasmFeatures::MULTI_VALUE)
     .union(WasmFeatures::BULK_MEMORY)
     .union(WasmFeatures::REFERENCE_TYPES);
+
+/// The export name of the fuel global that a host's fuel instrumentation adds to a module (the
+/// browser's, `k-rust-hook-meter`): a mutable `i64`, the fuel left.
+pub const METER_FUEL_EXPORT: &str = "k_rust_meter_fuel";
+
+/// The export name of the flag that a host's fuel instrumentation adds to a module: a mutable
+/// `i32`, nonzero when the instrumentation stopped the call because the fuel ran out.
+pub const METER_EXHAUSTED_EXPORT: &str = "k_rust_meter_exhausted";
+
+/// The export names no hook module may use, whatever the export's kind
+/// (`docs/hook-module-abi.md`, "Exports").
+///
+/// A host whose engine meters no fuel instruments the module to meter itself, adding two exports
+/// under these names that the host reads and writes around each call. A module that already
+/// exported one could not be instrumented without renaming an export, so the instrumenting host
+/// would have to refuse it while every other host accepted it. Refusing it everywhere keeps the
+/// set of loadable modules the same on every host.
+pub const RESERVED_EXPORTS: [&str; 2] = [METER_FUEL_EXPORT, METER_EXHAUSTED_EXPORT];
 
 /// The size of a WebAssembly page; the ABI's features admit no custom page size.
 pub const PAGE_BYTES: u64 = 65_536;
@@ -294,6 +314,13 @@ pub enum Refusal {
         /// What the module exports under the name.
         found: String,
     },
+    /// The module exports an item under a name of [`RESERVED_EXPORTS`].
+    ReservedExport {
+        /// The name.
+        name: &'static str,
+        /// The offset of the export.
+        offset: u64,
+    },
     /// The module contains a custom section.
     CustomSection {
         /// The section's name.
@@ -381,6 +408,10 @@ impl fmt::Display for Refusal {
                 f,
                 "the module exports {name:?} as {found}; the ABI requires {expected}"
             ),
+            Self::ReservedExport { name, offset } => write!(
+                f,
+                "the module exports {name:?} (at offset {offset:#x}); the ABI reserves the name for a host's fuel instrumentation"
+            ),
             Self::CustomSection { name, offset } => write!(
                 f,
                 "the module has a custom section {name:?} (at offset {offset:#x}); a hook module is shipped stripped"
@@ -458,6 +489,14 @@ pub fn validate(bytes: &[u8], limits: &Limits) -> Result<ValidatedModule, Refusa
     for ((name, shape, expected), index) in REQUIRED.into_iter().zip(&mut indices) {
         *index = required_export(&scan.exports, &types, name, shape, expected)?;
     }
+    if let Some((name, offset)) = scan.exports.iter().find_map(|(export, _, _, offset)| {
+        RESERVED_EXPORTS
+            .into_iter()
+            .find(|reserved| reserved == export)
+            .map(|reserved| (reserved, *offset))
+    }) {
+        return Err(Refusal::ReservedExport { name, offset });
+    }
     if let Some((name, offset)) = scan.custom_section {
         return Err(Refusal::CustomSection { name, offset });
     }
@@ -477,14 +516,14 @@ pub fn validate(bytes: &[u8], limits: &Limits) -> Result<ValidatedModule, Refusa
 
 /// The index of the export `name`, which must have `shape`.
 fn required_export(
-    exports: &[(String, ExternalKind, u32)],
+    exports: &[(String, ExternalKind, u32, u64)],
     types: &Types,
     name: &'static str,
     shape: Shape,
     expected: &'static str,
 ) -> Result<u32, Refusal> {
     // The validator refuses duplicate export names, so the first is the only one.
-    let Some(&(_, kind, index)) = exports.iter().find(|(export, ..)| export == name) else {
+    let Some(&(_, kind, index, _)) = exports.iter().find(|(export, ..)| export == name) else {
         return Err(Refusal::MissingExport { name, expected });
     };
     let wrong = |found: String| Refusal::WrongExport {

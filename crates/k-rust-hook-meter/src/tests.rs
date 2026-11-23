@@ -442,10 +442,10 @@ fn a_module_that_traps_by_itself_reads_as_a_trap() {
 fn a_module_exporting_a_meter_name_is_refused() {
     for name in [FUEL_EXPORT, EXHAUSTED_EXPORT] {
         let original = abi_module("(i64.const 0)", &format!(r#"(func (export "{name}"))"#));
-        assert_eq!(
+        assert!(matches!(
             instrument(&original, &LIMITS, CostModel::OperatorsAndBulkLengths),
-            Err(MeterError::ExportCollision { name })
-        );
+            Err(MeterError::Refused(Refusal::ReservedExport { name: found, .. })) if found == name
+        ));
     }
 }
 

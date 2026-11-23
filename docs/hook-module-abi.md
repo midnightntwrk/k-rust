@@ -36,6 +36,7 @@ A hook module must be a WebAssembly core module in the binary format, not a comp
 - **Custom sections.** A module must not contain custom sections (`name`, `producers`, `target_features`, DWARF `.debug_*`): it is shipped stripped (`wasm-tools strip --all`), so the bytes a host loads are the bytes its identity names.
   A host must refuse a module that contains one.
 - **Other exports.** A module may export items beyond those below (a Rust `cdylib` exports `__data_end` and `__heap_base`); a host ignores them.
+  A module must not export anything, of any kind, under a [reserved name](#reserved-exports); a host must refuse a module that does.
 
 A Rust module built for `wasm32-unknown-unknown` with `panic = "abort"` meets the import and float rules without a stub or a build setting when its dependencies call no float code on a reachable path; the host's load-time check is what establishes it for a given module.
 
@@ -44,6 +45,7 @@ A Rust module built for `wasm32-unknown-unknown` with `panic = "abort"` meets th
 A module's identity is the SHA-256 digest of its bytes, the stripped module, written as 64 lowercase hexadecimal digits.
 A host must name a module by its identity wherever a result depends on the module: run and proof reports, cache keys, corpus provenance.
 Two builds of one source give one identity only when the toolchain, `Cargo.lock`, the profile and the flags are the same and the build paths are remapped; the identity names the bytes, not the source.
+A host that instruments a module before instantiating it (the browser, [Fuel in the browser](#fuel-in-the-browser)) still names it by the digest of the bytes it loaded and validated, not of the instrumented bytes it runs: the instrumentation is part of how that host executes the module, so the instrumenter belongs to the host's trusted base as its engine does.
 
 ## Exports
 
@@ -56,6 +58,17 @@ A module must export these items, with exactly these types:
 | `dealloc` | `(ptr: i32, len: i32) -> ()` | frees a buffer the module handed out |
 | `manifest` | `() -> i64` | the span of the encoded manifest |
 | `evaluate` | `(ptr: i32, len: i32) -> i64` | the span of the encoded outcome of the request at `ptr` |
+
+### Reserved exports
+
+These export names are reserved for a host's fuel instrumentation ([Fuel in the browser](#fuel-in-the-browser)), which adds them to the module it runs:
+
+| export | added as | role |
+|---|---|---|
+| `k_rust_meter_fuel` | a mutable `i64` global | the fuel left, set by the host before each call |
+| `k_rust_meter_exhausted` | a mutable `i32` global | nonzero when the instrumentation stopped the call because the fuel ran out |
+
+Every host refuses a module that exports either name, whatever its kind, at the static check (step 1 of [Loading](#loading); `k_rust_hook_validate::Refusal::ReservedExport`), including a host that does not instrument: a module is then loadable on one host exactly when it is loadable on every other.
 
 Every `i32` that is an address or a length is read as unsigned.
 A *span* is a buffer in the module's memory returned as one `i64`: its address in the low 32 bits and its length in the high 32 bits (`span = len << 32 | ptr`; `k_rust_hooks_abi::Span`).
@@ -84,7 +97,7 @@ To load a module, a host:
 2. computes its identity;
 3. instantiates it with no imports, under the limits it applies to calls (see [Outcomes, failures and stops](#outcomes-failures-and-stops));
 4. calls `manifest`, reads the span, and decodes the manifest ([Manifest](#manifest));
-5. validates the manifest (`Manifest::validate`: namespaces well formed, every name and alias in a served namespace, no name given twice, each entry's requirement indices, mismatch outcome and classes consistent), and checks its namespaces against the namespaces already served: a namespace of KCore's registry, of the host's builtins, or of another loaded provider is refused.
+5. validates the manifest (`Manifest::validate`: namespaces well formed, every name and alias in a served namespace, no name given twice, each entry's requirement indices, mismatch outcome and classes consistent), and checks its namespaces against the namespaces already served: a namespace of KCore's registry, of the host's builtins, of the K library k-rust ships (the namespace of any `hook(..)` attribute in `crates/k-rust/builtin`, such as `JSON`, `KREFLECTION` or `TIMER`), or of another loaded provider is refused (`k_rust_hook_validate::RESERVED_NAMESPACES` and `check_namespaces`).
 
 A trap, an exhausted resource, a span outside memory, an undecodable manifest or an invalid one refuses the module.
 `manifest` must return the same bytes on every call; a host calls it once per load.
@@ -129,7 +142,16 @@ A call of `evaluate` ends in exactly one of three ways.
 A host may cap a module's tables as it caps its memory; a refused `table.grow` under that cap is `Exhausted::Memory` as well.
 A host must report `Exhausted::Memory` when its cap refused a `memory.grow` during the call, whatever the module did next: a module whose allocation fails typically traps, and that trap is a consequence of the host's limit, not a defect of the module.
 A host's limits (the fuel budget, the memory cap, the wall-clock limit) are the host's and are not part of this ABI; no outcome may depend on them.
-A browser engine meters no fuel, so there the bound is the engine's own and a wall-clock limit (`Time`).
+A browser engine meters no fuel itself; the browser host meters it by instrumentation ([Fuel in the browser](#fuel-in-the-browser)).
+
+### Fuel in the browser
+
+The browser host meters fuel by rewriting the module before the page instantiates it (`k-rust-hook-meter`, HM-60b; `k-rust-wasm`'s `instantiation_bytes` is where the rewritten bytes replace the validated ones).
+The rewrite appends two globals and exports them under the [reserved names](#reserved-exports), charges each function body and `loop` body its operator count when control enters it and each bulk memory or table operation its length before it runs, and, when a charge exceeds the fuel left, sets `k_rust_meter_exhausted` and traps.
+The module's own code cannot reach the two globals, since it was validated against an index space without them, so no outcome depends on the fuel.
+Before a call the host sets `k_rust_meter_exhausted` to 0 and `k_rust_meter_fuel` to its budget; after a trap it reports `Exhausted::Memory` if its cap refused a `memory.grow`, else `Exhausted::Fuel` if the flag is set, else `Exhausted::Stack` for a stack overflow, else `Failed`.
+Its fuel counts are not wasmtime's; like the budget, they are the host's and not part of this ABI.
+A wall-clock limit (`Time`) may bound a call as well.
 
 ### Outcome checks
 
