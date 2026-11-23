@@ -21,7 +21,8 @@
   term `t` lying within its sort by `WA` (lemma A), so its translation is of the class `RPred` at
   `W := WA` (`rpred_rfrag_wa_fn`). A well-sorted condition whose binders' sorts are numbered is of the
   class (`rfrag_cond_fn`), and with it the equation of every clause, whatever its predicate
-  (`rfrag_prioEquation_pre_fn`).
+  (`rfrag_prioEquation_pre_fn`). `sat_own_fns` carries each equation this way, with `WA` sound
+  where lemma A holds of the model (`LemmaAAt`, `WSound.ofLemmaA`).
 -/
 import KcoreSpec.ConsTransferFrag
 import KcoreSpec.ConsLemmaA
@@ -759,12 +760,15 @@ theorem sortSing_own_fn (hI : I ⊧ᴵP Γown c D) {s : Srt} (hs : s < nRegSorts
 
 /-- **The extension satisfies every premise of `ΓFns` that names nothing of `D`**, for a model of
 `Γown c D` in which some sort has an element and names `D` that are sort constants and symbols of
-the definition, where the sorts of every function and of its clauses' variables are numbered, and
-every clause has the predicate `\top`. -/
+the definition, where the sorts of every function and of its clauses' variables are numbered, every
+clause's predicate is well sorted (`condOK`) with its binders' sorts numbered, and lemma A holds of
+`I` at `D` (`LemmaAAt`; `lemmaA_own` proves it at the decided names). -/
 theorem sat_own_fns (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
     (hsig : ∀ fn ∈ c.allFns, ∀ s ∈ fn.result :: fn.args, s < nRegSorts + c.sortNames.length)
     (hvars : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length)
-    (hpre : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre = .top)
+    (hok : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, c.condOK cl.vars cl.pre = true)
+    (hb : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
+    (hA : LemmaAAt c D I)
     {φ : KoreAML.P} (hφ : ΓFns c φ) (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   have hDI := defOK_own_sg hD hI
   have hI' : I ⊧ᴵ φ := hI _ ⟨.inl (.inl (.inl (.inl (.inr hφ)))), hn⟩
@@ -776,10 +780,10 @@ theorem sat_own_fns (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ �
     obtain ⟨sen, hsen, hs⟩ := List.mem_filterMap.mp hit
     obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp hsen
     let S : String → Prop := fun N => ∃ s, s < nRegSorts + c.sortNames.length ∧ N = "Sort" ++ c.sortName s
-    obtain ⟨P, hP, hfrag, hsort⟩ := rfrag_prioEquation_fn (c := c) (S := S)
+    obtain ⟨P, hP, hfrag, hsort⟩ := rfrag_prioEquation_pre_fn (c := c) (S := S) (fun s hs => ⟨s, hs, rfl⟩)
       ⟨Srt.bool, bool_numbered, by rw [sortName_bool]⟩
       (fun s hs => ⟨s, hsig f hf s hs, rfl⟩) (fun cl' hcl' s hs => ⟨s, hvars f hf cl' hcl' s hs, rfl⟩)
-      (hpre f hf) hcl
+      (hok f hf) (hb f hf) hcl
     rw [hP] at hs
     obtain rfl : KoreAML.trAxiom [] [] ⟨0, "kernel",
         { sortVars := [KoreAML.Rv], pattern := P, attributes := [] }⟩ = it := Option.some.inj hs
@@ -789,10 +793,10 @@ theorem sat_own_fns (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ �
       exact ⟨hnD, sortSing_own_fn hD hI hs hnD⟩
     have hRt : VarKey.sortVar "R" ∈ KoreAML.tableOf [KoreAML.Rv] P :=
       List.mem_eraseDups.mpr (List.mem_append_left _ (List.mem_cons_self ..))
-    refine transfer_trAxiom_R hD hDI hc hO WSound.none hne 0 "kernel" hsort (fun key hk => ?_) ?_ hI'
+    refine transfer_trAxiom_R hD hDI hc hO (WSound.ofLemmaA hA) hne 0 "kernel" hsort (fun key hk => ?_) ?_ hI'
     · obtain ⟨n, C, rfl⟩ := freeOf_rfrag_fn hfrag [] hk
       exact ⟨n, C, rfl, hn _ (psyms_trAxiom_free_fn hk)⟩
-    · refine rpred_clean_fn (rpred_rfrag_fn _ hRt hfrag [] _
+    · refine rpred_clean_wa_fn (rpred_rfrag_wa_fn _ hRt hfrag [] _
         (fun k hk => List.mem_eraseDups.mpr (List.mem_append_right _ hk))
         (fun k hk => absurd hk List.not_mem_nil) fun k hk => ?_)
         fun σ hσ => hn σ (psyms_trAxiom_body_fn hσ)
@@ -806,12 +810,14 @@ nothing of `D`**, under the hypotheses of `sat_own_fns`. -/
 theorem sat_own_fns_rules (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m)
     (hsig : ∀ fn ∈ c.allFns, ∀ s ∈ fn.result :: fn.args, s < nRegSorts + c.sortNames.length)
     (hvars : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length)
-    (hpre : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre = .top)
+    (hok : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, c.condOK cl.vars cl.pre = true)
+    (hb : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
+    (hA : LemmaAAt c D I)
     {φ : KoreAML.P}
     (hφ : ΓFns c φ ∨ ΓRules c φ ∨ Γstep c φ ∨ ΓDomains c φ ∨ ΓFallback c φ ∨ Γcl c φ)
     (hn : ∀ σ ∈ psyms φ, ¬ D σ) : extModel c D I ⊧ᴵ φ := by
   rcases hφ with hφ | hφ | hφ | hφ | hφ | hφ
-  · exact sat_own_fns hD hI hne hsig hvars hpre hφ hn
+  · exact sat_own_fns hD hI hne hsig hvars hok hb hA hφ hn
   · exact sat_own_rules hD hI hφ hn
   · exact sat_own_step hD hI hφ hn
   · exact sat_own_domains hD hI hφ hn
