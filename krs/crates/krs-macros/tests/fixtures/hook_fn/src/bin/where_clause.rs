@@ -2,7 +2,8 @@
 
 #[k::hook_fn]
 pub fn where_clause(value: bool) -> bool
-where //~ ERROR cannot have a `where` clause
+where
+    //~^ ERROR cannot have a `where` clause
     bool: Copy,
 {
     value

@@ -40,7 +40,10 @@ fn kind_back(kind: &interface::Kind) -> Kind {
 
 fn requirement_back(requirement: &interface::ConstructorRequirement) -> (String, Vec<BuiltinSort>) {
     let interface::ConstructorRequirement { sort, fields } = requirement;
-    (sort.clone(), fields.iter().copied().map(sort_back).collect())
+    (
+        sort.clone(),
+        fields.iter().copied().map(sort_back).collect(),
+    )
 }
 
 fn definedness_back(definedness: interface::Definedness) -> Definedness {
@@ -134,9 +137,9 @@ fn every_interface_class() -> Vec<interface::ChosenClass> {
 fn every_kind() -> Vec<Kind> {
     let mut every: Vec<Kind> = every_sort().into_iter().map(Kind::Sort).collect();
     every.push(Kind::Constructor(RequirementIndex(1)));
-    every.push(Kind::List(Box::new(Kind::List(Box::new(Kind::Constructor(
-        RequirementIndex(0),
-    ))))));
+    every.push(Kind::List(Box::new(Kind::List(Box::new(
+        Kind::Constructor(RequirementIndex(0)),
+    )))));
     for kind in &every {
         match kind {
             Kind::Sort(_) | Kind::Constructor(_) | Kind::List(_) => {}
@@ -216,7 +219,10 @@ fn an_entry_carries_every_part_of_the_signature_and_no_more() {
     assert!(aliases.is_empty());
     assert_eq!(mismatch, None);
     assert_eq!(
-        requirements.iter().map(requirement_back).collect::<Vec<_>>(),
+        requirements
+            .iter()
+            .map(requirement_back)
+            .collect::<Vec<_>>(),
         mirror
             .requirements
             .iter()
@@ -230,7 +236,10 @@ fn an_entry_carries_every_part_of_the_signature_and_no_more() {
     assert_eq!(kind_back(&result), mirror.result);
     assert_eq!(definedness_back(definedness), mirror.definedness);
     assert_eq!(
-        chosen_classes.into_iter().map(class_back).collect::<Vec<_>>(),
+        chosen_classes
+            .into_iter()
+            .map(class_back)
+            .collect::<Vec<_>>(),
         mirror.chosen_classes
     );
 }
@@ -249,8 +258,14 @@ fn a_reading_gives_its_argument_or_the_outcome_without_one() {
         read::<String>("f", 0, &Reading::Value(Value::String("s".into()))),
         Ok("s".to_owned())
     );
-    assert_eq!(read::<bool>("f", 0, &Reading::Value(Value::Bool(true))), Ok(true));
-    assert_eq!(read::<bool>("f", 0, &Reading::Opaque), Err(Outcome::NotApplicable));
+    assert_eq!(
+        read::<bool>("f", 0, &Reading::Value(Value::Bool(true))),
+        Ok(true)
+    );
+    assert_eq!(
+        read::<bool>("f", 0, &Reading::Opaque),
+        Err(Outcome::NotApplicable)
+    );
     assert_eq!(
         read::<bool>("f", 1, &int),
         Err(Outcome::Failed(
@@ -325,7 +340,13 @@ fn a_result_gives_its_outcome() {
         Outcome::Failed("f: an alternative names argument 2 of 2".into())
     );
     assert_eq!(
-        chosen::<bool>("f", 0, HookOutcome::Undescribed { alternatives: vec![] }),
+        chosen::<bool>(
+            "f",
+            0,
+            HookOutcome::Undescribed {
+                alternatives: vec![]
+            }
+        ),
         Outcome::Undefined(Undefinedness::Undescribed {
             alternatives: Vec::new()
         })

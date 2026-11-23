@@ -8,8 +8,7 @@ use std::process::{Command, Output};
 use krs_test_support::{cargo_fixture, check_compile_fixtures, fixture_build_env, fixture_target};
 
 fn manifest() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/hook_fn/Cargo.toml")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/hook_fn/Cargo.toml")
 }
 
 fn assert_success(what: &str, output: &Output) {
@@ -45,7 +44,7 @@ fn module_cargo(subcommand: &str, args: &[&str]) -> Output {
 fn accepted_signatures_describe_their_entries() {
     let manifest = manifest();
     let lint = cargo_fixture(&manifest)
-        .args(&["--lib", "--profile", "test", "--", "-D", "warnings"])
+        .args(&["--lib", "--profile", "test"])
         .clippy();
     assert_success("the hooks fixture's lint hygiene", &lint);
     let tests = cargo_fixture(&manifest).args(&["--lib", "--quiet"]).test();
@@ -60,10 +59,7 @@ fn accepted_signatures_evaluate_through_their_adapters_in_a_module_build() {
 
 #[test]
 fn a_module_build_checks_for_wasm32() {
-    let check = module_cargo(
-        "check",
-        &["--lib", "--target", "wasm32-unknown-unknown"],
-    );
+    let check = module_cargo("check", &["--lib", "--target", "wasm32-unknown-unknown"]);
     assert_success("the hooks fixture's wasm32 module check", &check);
 }
 

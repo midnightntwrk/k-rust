@@ -4,7 +4,8 @@
 pub type Bytes = Vec<u8>;
 
 #[k::hook_fn]
-pub fn type_alias(bytes: Bytes) -> bool { //~ ERROR `#[k::hook_fn]` cannot read this type
+pub fn type_alias(bytes: Bytes) -> bool {
+    //~^ ERROR `#[k::hook_fn]` cannot read this type
     bytes.is_empty()
 }
 

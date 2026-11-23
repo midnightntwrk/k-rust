@@ -4,7 +4,7 @@
 //! each function through its adapter, and the crate invokes the guest glue once over a provider
 //! of all of them, as the wrapper krs generates over a hooks crate does.
 
-#![deny(missing_docs)]
+#![deny(missing_docs, warnings)]
 
 use num_bigint::BigInt;
 
@@ -57,7 +57,10 @@ pub fn mark(text: String) -> String {
 #[must_use]
 #[k::hook_fn]
 pub fn lengths(items: Vec<&[u8]>) -> Vec<BigInt> {
-    items.into_iter().map(|item| BigInt::from(item.len())).collect()
+    items
+        .into_iter()
+        .map(|item| BigInt::from(item.len()))
+        .collect()
 }
 
 /// A list of lists of Booleans, each negated.
@@ -167,7 +170,10 @@ mod descriptors {
         assert_eq!(package.name, "krs-macros-hook-fn");
         assert_eq!(package.version, "0.0.0");
         assert_eq!(package.manifest_dir, env!("CARGO_MANIFEST_DIR"));
-        assert_eq!(<super::yes as HookFn>::entry().rust_path, "krs_macros_hook_fn::yes");
+        assert_eq!(
+            <super::yes as HookFn>::entry().rust_path,
+            "krs_macros_hook_fn::yes"
+        );
         assert_eq!(<super::concat as HookFn>::entry().validate(), Ok(()));
     }
 
@@ -284,9 +290,7 @@ mod evaluation {
             ]))
         );
         assert_eq!(
-            evaluate::<super::invert>(&[list(vec![list(vec![Reading::Value(Value::Bool(
-                true
-            ))])])]),
+            evaluate::<super::invert>(&[list(vec![list(vec![Reading::Value(Value::Bool(true))])])]),
             Outcome::Value(Value::List(vec![Value::List(vec![Value::Bool(false)])]))
         );
         assert_eq!(
@@ -361,7 +365,11 @@ mod evaluation {
             ]
         );
         assert_eq!(
-            provider.evaluate(EntryIndex(3), &[Reading::Value(Value::Bool(false))], &mut NeverStop),
+            provider.evaluate(
+                EntryIndex(3),
+                &[Reading::Value(Value::Bool(false))],
+                &mut NeverStop
+            ),
             Ok(Outcome::Value(Value::Bool(true)))
         );
     }

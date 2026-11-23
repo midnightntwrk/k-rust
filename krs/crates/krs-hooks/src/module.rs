@@ -36,6 +36,10 @@ use num_bigint::BigInt;
 
 use crate::{Alternative, BuiltinSort, ChosenClass, HookOutcome, HookSignature};
 
+#[cfg(not(krs_hook_module))]
+pub use ::k_rust_hooks;
+#[cfg(not(krs_hook_module))]
+use k_rust_hooks::num_bigint;
 /// The guest glue (the module's exports), re-exported so the wrapper names the instance the
 /// adapters are built against.
 #[cfg(krs_hook_module)]
@@ -43,12 +47,8 @@ pub use k_rust_hooks_guest;
 /// The hook interface the adapters speak.
 #[cfg(krs_hook_module)]
 pub use k_rust_hooks_guest::k_rust_hooks;
-#[cfg(not(krs_hook_module))]
-pub use ::k_rust_hooks;
 #[cfg(krs_hook_module)]
 use k_rust_hooks_guest::k_rust_hooks::num_bigint;
-#[cfg(not(krs_hook_module))]
-use k_rust_hooks::num_bigint;
 
 /// A `#[k::hook_fn]` marker in a module build: its entry and its evaluator.
 ///
@@ -379,7 +379,9 @@ pub fn chosen<T: IntoValue>(name: &str, arity: usize, result: HookOutcome<T>) ->
         alternatives
             .into_iter()
             .map(|alternative| match alternative {
-                Alternative::Value(value) => Ok(k_rust_hooks::Alternative::Value(value.into_value())),
+                Alternative::Value(value) => {
+                    Ok(k_rust_hooks::Alternative::Value(value.into_value()))
+                }
                 Alternative::Argument(index) if index < arity => {
                     Ok(k_rust_hooks::Alternative::Argument(index))
                 }

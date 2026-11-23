@@ -260,9 +260,10 @@ impl HookFunction {
         let arguments = (0..arity)
             .map(|index| format_ident!("__krs_argument_{index}"))
             .collect::<Vec<_>>();
-        let reads = arguments.iter().enumerate().map(|(index, argument)| {
-            quote!(#facade::module::read(#name, #index, #argument)?)
-        });
+        let reads = arguments
+            .iter()
+            .enumerate()
+            .map(|(index, argument)| quote!(#facade::module::read(#name, #index, #argument)?));
         let call = quote!(#marker(#(#reads),*));
         let outcome = match self.form {
             Form::Defined => quote!(#facade::module::defined(#call)),
@@ -434,9 +435,9 @@ fn model(ty: &Type, position: Position) -> Result<Model> {
                     "String" => Ok(Model::Sort(Sort::String)),
                     "BigInt" => Ok(Model::Sort(Sort::Int)),
                     "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "i8" | "i16" | "i32"
-                    | "i64" | "i128" | "isize" | "BigUint" => Err(unsupported(
-                        "; K's `Int` is unbounded, so it is `BigInt`",
-                    )),
+                    | "i64" | "i128" | "isize" | "BigUint" => {
+                        Err(unsupported("; K's `Int` is unbounded, so it is `BigInt`"))
+                    }
                     _ => Err(unsupported("")),
                 };
             }

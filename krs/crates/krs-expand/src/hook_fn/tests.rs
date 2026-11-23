@@ -82,7 +82,10 @@ fn a_hook_function_states_its_signature_once_for_both_builds() {
 #[test]
 fn the_result_type_gives_the_definedness_and_the_classes() {
     let defined = expansion("pub fn f(x: bool) -> bool { x }").unwrap();
-    assert!(holds(&defined, "definedness: ::k::Definedness::OnEveryArgument"));
+    assert!(holds(
+        &defined,
+        "definedness: ::k::Definedness::OnEveryArgument"
+    ));
     assert!(holds(&defined, "chosen_classes: ::std::vec::Vec::new()"));
     assert!(holds(&defined, "::k::module::defined(f("));
     let chosen = expansion("pub fn f(x: &BigInt) -> k::HookOutcome<BigInt> { todo!() }").unwrap();
@@ -112,13 +115,28 @@ fn what_is_no_hook_function_is_refused_with_each_reason() {
     for (item, expected) in [
         ("pub async fn f() -> bool { true }", "cannot be `async`"),
         ("pub unsafe fn f() -> bool { true }", "cannot be `unsafe`"),
-        ("pub extern \"C\" fn f() -> bool { true }", "cannot declare an ABI"),
+        (
+            "pub extern \"C\" fn f() -> bool { true }",
+            "cannot declare an ABI",
+        ),
         ("pub(crate) fn f() -> bool { true }", "not restricted"),
         ("pub fn f() {}", "returns its application's value"),
-        ("pub fn f(x: Option<bool>) -> bool { true }", "outermost type of a result"),
-        ("pub fn f(x: &mut Vec<u8>) -> bool { true }", "never written"),
-        ("pub fn f(x: Bytes) -> bool { true }", "cannot read this type"),
-        ("pub fn f() -> Vec<Option<bool>> { vec![] }", "outermost type of a result"),
+        (
+            "pub fn f(x: Option<bool>) -> bool { true }",
+            "outermost type of a result",
+        ),
+        (
+            "pub fn f(x: &mut Vec<u8>) -> bool { true }",
+            "never written",
+        ),
+        (
+            "pub fn f(x: Bytes) -> bool { true }",
+            "cannot read this type",
+        ),
+        (
+            "pub fn f() -> Vec<Option<bool>> { vec![] }",
+            "outermost type of a result",
+        ),
         ("pub fn r#match() -> bool { true }", "raw identifier"),
         ("pub struct S;", "applies to a `pub fn`"),
     ] {
