@@ -676,7 +676,10 @@ pub fn command(
             &front.spelling.verb(crate::Verb::Coverage),
             manifest.definition.as_deref(),
         )
-        .map(|lock| lock.with_assumed_totals(&manifest.assumed_totals))
+        .map(|lock| {
+            lock.with_assumed_totals(&manifest.assumed_totals)
+                .with_hook_modules(&manifest.hook_modules)
+        })
     };
     let lock = match options.lock.as_deref().map(read).transpose() {
         Ok(lock) => lock,

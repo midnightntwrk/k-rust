@@ -102,7 +102,8 @@ krs = { package = "story-plus", definition = "main" }
 assume_joined = []             # optional, as above
 ```
 
-With `krs`, `[spec]` takes no other key but `assume_joined`: `entry`, `main_module`, `syntax_module`, `include_dirs`, `md_selector` and `hook_modules` are each the error `spec.<key>: not allowed with spec.krs: the krs front end supplies it`, and `krs` takes exactly the keys `package` and `definition`, both required.
+With `krs`, `[spec]` takes no other key but `assume_joined`: `entry`, `main_module`, `syntax_module`, `include_dirs` and `md_selector` are each the error `spec.<key>: not allowed with spec.krs: the krs front end supplies it`, `hook_modules` the error that the krs front end builds the package's hook modules from its hooks crate and supplies them, and `krs` takes exactly the keys `package` and `definition`, both required.
+The krs front end builds a package's hook modules as `krs run` and `krs prove` build them and sets them on the manifest it binds (`FlowManifest::with_hook_modules`, each `HookModule::built`: the absolute path of the file the build wrote and the SHA-256 of the bytes it built), so a KRS flow is judged with the modules, and keyed by the identities, that `krs prove` reports; a list written in the manifest could name other bytes.
 A KRS flow names the definition it is for, `PACKAGE:FACET`.
 Every file of a flow is a function of one definition: `definition.k` is its emitted K, a mutation is a patch of that K, and each section of the corpus record holds its verdicts.
 So the flow says which definition that is; a record that does not name its subject can be overwritten by another's.
@@ -2803,6 +2804,10 @@ A backend takes an application of a total function to have a value, so every ver
 A change of the list is then a change of the section, as a change of the definition's verdicts is: `--locked` finds the section stale (its header differs) and a command without it rewrites it.
 A definition with none writes no such table, so its section is the one it was.
 The list is the record's alone, for this invalidation: the verdicts rendering (`--output verdicts`) never holds it, no document prints it, a header change does not name it, and the lock's `difference` names a change of it by its line only (`{kind: "assumed_totals", line}`).
+
+A definition run with hook modules (`[spec] hook_modules`, or the modules the krs front end builds) has its hooks' values computed by them, so each section states their identities, sorted, as the last key of its `[<command>.spec]` table (`hook_modules = [..]`, never the paths; `Lock::with_hook_modules`).
+A module whose bytes changed changes no K and may move no verdict on today's corpus, so without them `--locked` would confirm a section computed with other modules: with them the section's header differs, `--locked` finds it stale and names `spec.hook_modules` among its `header_changes`, and a command without it rewrites it.
+A definition without modules writes no such key, so its section is the one it was; the key was added at version 29 for that reason, as the projection rows were (`verdicts.rs`, `VERDICTS_VERSION`).
 
 **Writing.** A command writes its section by a read-modify-write under an exclusive lock of the file's directory (`flock` on the directory, `std::fs::File::lock`): it reads the file again, keeps the other sections' text as the file now holds it, writes the record's header and every section to a temporary name in the directory, flushes it and renames it over the file, then releases the lock.
 Two commands that write at once each find the other's section in the file they rewrite, so neither loses it, and a reader never sees a part-written file (`lock.rs`, `concurrent_writes_of_the_two_sections_lose_neither`).

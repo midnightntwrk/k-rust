@@ -21,6 +21,11 @@
 //! native compile lowered for it ([`krs_exec::Semantics::input_defaults`]), which kink binds as
 //! that value, so the case starts where binding the default by hand starts. Which inputs have a
 //! default the Definition IR says, so a case that binds every input compiles nothing for it.
+//!
+//! The compile carries the hook modules of the package ([`KrsInputs::new`]), which `krs kink`
+//! builds as `krs run` builds them, so the semantics it loads serves the definition's project
+//! hooks with the values `krs run` computes: a definition with a project hook cannot be loaded
+//! without its module.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -30,7 +35,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use k_rust::kast::Term;
 use k_rust::kore::ast::Pattern;
 use kink_flow::{InputDecoder, ProgramBinding};
-use krs_exec::{ConfigValue, ExecError, MainVariable, ProgramFile, Semantics};
+use krs_exec::{
+    CompiledStage, ConfigValue, ExecError, HookModule, MainVariable, ProgramFile, Semantics,
+};
+use krs_ir::measure::Timings;
 use krs_ir_levels::DefinitionIr;
 
 /// The decoder of one emission's typed inputs and program files.
@@ -44,10 +52,14 @@ pub(crate) struct KrsInputs {
     declares_pgm: bool,
     /// The K names of the inputs with a declared default, read from the Definition IR.
     defaulted: Vec<String>,
+    /// The modules that compute the definition's project hooks, which its compile carries.
+    hook_modules: Vec<HookModule>,
 }
 
 impl KrsInputs {
-    pub(crate) fn new(definition: DefinitionIr) -> Self {
+    /// The decoder of `definition`, whose project hooks `hook_modules` compute (the package's
+    /// modules, as `krs run` builds them; none for a definition without a project hook).
+    pub(crate) fn new(definition: DefinitionIr, hook_modules: Vec<HookModule>) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         Self {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
@@ -55,12 +67,19 @@ impl KrsInputs {
             declares_pgm: krs_exec::declares_variable(&definition, "PGM"),
             defaulted: krs_exec::defaulted_variables(&definition),
             definition: Arc::new(definition),
+            hook_modules,
         }
     }
 
     /// The Definition IR the decoder reads.
     pub(crate) fn definition(&self) -> &DefinitionIr {
         &self.definition
+    }
+
+    /// The modules that compute the definition's project hooks, which every compile of the
+    /// definition the front end makes carries.
+    pub(crate) fn hook_modules(&self) -> &[HookModule] {
+        &self.hook_modules
     }
 
     /// `body` with this decoder's native compile on this thread, made on first use; `need` says
@@ -86,8 +105,8 @@ impl KrsInputs {
                 if let Some(position) = compiled.iter().position(|(id, _)| *id == self.id) {
                     position
                 } else {
-                    let semantics =
-                        Semantics::compile(&self.definition).map_err(|error| error.to_string());
+                    let semantics = compile(&self.definition, &self.hook_modules)
+                        .map_err(|error| error.to_string());
                     compiled.push((self.id, semantics));
                     compiled.len() - 1
                 };
@@ -97,6 +116,15 @@ impl KrsInputs {
             body(semantics)
         })
     }
+}
+
+/// The semantics of `definition` whose project hooks `hook_modules` compute: its native compile
+/// in the symbolic dialect, carrying the modules, loaded as `krs run` loads it.
+fn compile(definition: &DefinitionIr, hook_modules: &[HookModule]) -> Result<Semantics, ExecError> {
+    let mut timings = Timings::disabled();
+    let stage =
+        CompiledStage::compile_with_hook_modules(definition, hook_modules.to_vec(), &mut timings)?;
+    Semantics::from_stage(definition, stage, None, &mut timings)
 }
 
 thread_local! {

@@ -1,8 +1,9 @@
 //! The `hook-fn` package (`krs/tests/hook-fn/`) end to end: a semantics whose `total` function
 //! `addOne` and `partial` function `half` are computed by its hooks crate's module runs, searches
-//! and proves under krs, and `krs check` and `krs parse` accept it; the same semantics over a
-//! hooks crate whose module imports a function fails with the hook loader's diagnostic, under
-//! `krs run` and `krs check` alike.
+//! and proves under krs, and `krs check` and `krs parse` accept it; `krs kink` judges it with the
+//! same module and records the module's identity in `kink.lock`; the same semantics over a hooks
+//! crate whose module imports a function fails with the hook loader's diagnostic, under `krs run`
+//! and `krs check` alike.
 //!
 //! Each test builds a release wasm32 hook module with the pinned toolchain (rustup's `1.99.0` with
 //! the `wasm32-unknown-unknown` target), as `hook_modules.rs` does, so both are ignored by default:
@@ -278,6 +279,179 @@ fn a_package_with_project_hooks_is_checked_and_parsed_with_its_hook_module() {
     let parse = package.krs("parse", &[&package.program("inc.prog", "inc 41")]);
     assert_eq!(parse.status.code(), Some(0), "{}", stderr(&parse));
     assert!(!stdout(&parse).is_empty(), "{}", stderr(&parse));
+}
+
+/// The application of `addOne` in the rule `inc` of the emitted `definition`, as the K text
+/// writes it (`addOne ( … )`, up to its closing parenthesis): the rule is the sentence labelled
+/// `…--inc`, the one sentence of the item `inc`.
+#[cfg(feature = "kink")]
+fn inc_application(definition: &str) -> &str {
+    let label = definition
+        .find("--inc)]")
+        .unwrap_or_else(|| panic!("no sentence labelled ..--inc:\n{definition}"));
+    let rule = &definition[definition[..label]
+        .rfind("rule ")
+        .unwrap_or_else(|| panic!("no rule before the label:\n{definition}"))
+        ..label];
+    let start = rule
+        .find("addOne (")
+        .unwrap_or_else(|| panic!("the rule `inc` applies no addOne:\n{rule}"));
+    let mut depth = 0_usize;
+    for (offset, character) in rule[start..].char_indices() {
+        match character {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return &rule[start..=start + offset];
+                }
+            }
+            _ => {}
+        }
+    }
+    panic!("an unbalanced application in the rule `inc`:\n{rule}")
+}
+
+/// `krs kink` judges the package with the hook module `krs run` and `krs prove` load, and keys
+/// its verdicts by the module's identity:
+///
+/// - the flow is admitted, which needs the module: without it the definition's project hooks
+///   have no provider, and kink compiles no side of the flow;
+/// - a mutant of the rule `inc` that applies `addOne` twice is killed by `inc -1` (the module
+///   gives 1 where the definition gives 0), and one that halves the result, `half(addOne(n))`,
+///   survives it, which it does only because the module computes `half(0)` as 0, the value of
+///   `addOne(-1)` (at most other arguments the two differ, or `half` has no value);
+/// - `kink.lock` records the identity of the bytes krs built (`Identity::of` the stripped file,
+///   the identity `krs prove` reports), and `run --locked` confirms it;
+/// - a hooks crate edited so its module's bytes change and none of its values on this corpus
+///   does makes `run --locked` stale, its only change the module identity of the section's
+///   `spec` (`spec.hook_modules`), and every verdict as it was.
+///
+/// The package serves its own namespace, so its module's wrapper directory is apart from the
+/// other tests' in the shared fixture target.
+#[cfg(feature = "kink")]
+#[test]
+#[ignore = "builds a release wasm32 hook module with the pinned toolchain; run by name"]
+fn krs_kink_judges_the_package_with_its_hook_module_and_records_its_identity() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let package = Package {
+        target: target.path(),
+        manifest: materialize(temporary.path(), HOOKS, "HOOKFN_KINK"),
+    };
+    let corpus = package.manifest.with_file_name("kink");
+    fs::create_dir_all(corpus.join("cases")).unwrap();
+    fs::write(
+        corpus.join("FLOW.toml"),
+        format!(
+            "[spec]\nkrs = {{ package = \"{PACKAGE}\", definition = \"main\" }}\n\n[[program]]\nid = \"inc-minus-one\"\nfile = \"cases/inc-minus-one.prog\"\n"
+        ),
+    )
+    .unwrap();
+    fs::write(corpus.join("cases/inc-minus-one.prog"), "inc -1\n").unwrap();
+
+    // The K the mutations patch, which no hook module changes.
+    let emitted = package.krs("kink", &["emit"]);
+    assert_eq!(emitted.status.code(), Some(0), "{}", stderr(&emitted));
+    let definition = fs::read_to_string(corpus.join("definition.k")).unwrap();
+    let application = inc_application(&definition);
+    let mutation = |id: &str, replace: &str| {
+        format!(
+            "[[mutation]]\nid = \"{id}\"\nmisunderstanding = \"{id}\"\n\n  [[mutation.edit]]\n  rule = \"inc\"\n  find = {}\n  replace = {}\n\n",
+            serde_json::to_string(application).unwrap(),
+            serde_json::to_string(replace).unwrap()
+        )
+    };
+    fs::write(
+        corpus.join("MUTATIONS.toml"),
+        [
+            mutation("inc-twice", &format!("addOne ( {application} )")),
+            mutation("inc-by-half", &format!("half ( {application} )")),
+        ]
+        .concat(),
+    )
+    .unwrap();
+
+    let module_file = target
+        .path()
+        .join("krs/hook-modules/HOOKFN_KINK/module.wasm");
+    let verdicts = |document: &Value| {
+        document["mutations"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{document:#}"))
+            .iter()
+            .map(|row| {
+                (
+                    row["id"].as_str().unwrap().to_owned(),
+                    row["status"].as_str().unwrap().to_owned(),
+                    row["killer"].as_str().map(str::to_owned),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let expected = [
+        ("inc-twice", "killed", Some("inc-minus-one")),
+        ("inc-by-half", "survived", None),
+    ]
+    .map(|(id, status, killer)| (id.to_owned(), status.to_owned(), killer.map(str::to_owned)));
+    let recorded = || -> Vec<String> {
+        let lock: toml::Table = fs::read_to_string(corpus.join("kink.lock"))
+            .unwrap()
+            .parse()
+            .unwrap();
+        lock["run"]["spec"]["hook_modules"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no [run.spec] hook_modules:\n{lock:#?}"))
+            .iter()
+            .map(|identity| identity.as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    // The run writes the section, naming the module it ran with.
+    let ran = package.krs("kink", &["run"]);
+    assert_ne!(ran.status.code(), Some(2), "{}", stderr(&ran));
+    let document = json(&ran);
+    assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");
+    assert_eq!(verdicts(&document), expected, "{document:#}");
+    assert_eq!(document["lock"]["status"], "created", "{document:#}");
+    let module = fs::read(&module_file).unwrap();
+    let identity = Identity::of(&module).to_string();
+    assert_eq!(recorded(), [identity.clone()]);
+
+    let locked = json(&package.krs("kink", &["run", "--locked"]));
+    assert_eq!(locked["lock"]["status"], "unchanged", "{locked:#}");
+
+    // The same values on this corpus (`half` of an even number by a shift, not a division),
+    // other bytes.
+    let hooks = temporary.path().join("hooks/src/lib.rs");
+    let shifted = HOOKS.replace("n / 2u32", "n >> 1u32");
+    assert_ne!(shifted, HOOKS, "the hooks crate halves by `n / 2u32`");
+    fs::write(&hooks, shifted).unwrap();
+    let stale = package.krs("kink", &["run", "--locked"]);
+    let document = json(&stale);
+    let rebuilt = Identity::of(&fs::read(&module_file).unwrap()).to_string();
+    assert_ne!(rebuilt, identity, "the edit changed no byte of the module");
+    assert_eq!(stale.status.code(), Some(1), "{}", stderr(&stale));
+    assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");
+    assert_eq!(verdicts(&document), expected, "{document:#}");
+    assert_eq!(document["lock"]["status"], "stale", "{document:#}");
+    assert_eq!(
+        document["lock"]["changes"],
+        serde_json::json!([]),
+        "{document:#}"
+    );
+    let changed = document["lock"]["header_changes"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .map(|change| change["key"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(changed, ["spec.hook_modules"], "{document:#}");
+    // `--locked` wrote nothing; a run without it records the module it ran with.
+    assert_eq!(recorded(), [identity]);
+    let rewritten = json(&package.krs("kink", &["run"]));
+    assert_eq!(rewritten["lock"]["status"], "written", "{rewritten:#}");
+    assert_eq!(recorded(), [rebuilt]);
 }
 
 /// The module of a hooks crate that calls a function of its host imports that function; the

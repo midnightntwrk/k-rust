@@ -2981,7 +2981,10 @@ pub fn command(
             verb,
             manifest.definition.as_deref(),
         ) {
-            Ok(lock) => Some(lock.with_assumed_totals(&manifest.assumed_totals)),
+            Ok(lock) => Some(
+                lock.with_assumed_totals(&manifest.assumed_totals)
+                    .with_hook_modules(&manifest.hook_modules),
+            ),
             Err(detail) => return named(manifest, lock_refused(manifest, path, &detail)),
         },
     };

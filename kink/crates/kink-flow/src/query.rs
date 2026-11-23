@@ -559,7 +559,10 @@ pub(crate) fn query_with(
             command,
             manifest.definition.as_deref(),
         ) {
-            Ok(lock) => Some(lock.with_assumed_totals(&manifest.assumed_totals)),
+            Ok(lock) => Some(
+                lock.with_assumed_totals(&manifest.assumed_totals)
+                    .with_hook_modules(&manifest.hook_modules),
+            ),
             Err(detail) => {
                 let mut document = refused_document(&AdmissionRecord::new(&manifest.spec.entry));
                 document["spec"] = Value::Null;

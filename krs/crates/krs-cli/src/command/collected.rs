@@ -32,6 +32,16 @@ pub struct CollectedDefinition {
     pub bundle: DescriptorBundle,
     warnings: Vec<DiagnosticEnvelope>,
     plan: CollectorPlan,
+    /// The Cargo metadata the plan was made from: the target directory and the workspace's lock
+    /// file a hook module is built with (`Self::hook_modules`).
+    #[cfg_attr(
+        not(feature = "kink"),
+        expect(
+            dead_code,
+            reason = "only `krs kink` builds hook modules from a collection"
+        )
+    )]
+    metadata: crate::CargoMetadata,
     profile: Option<krs_ir::RawKProfile>,
 }
 
@@ -220,6 +230,7 @@ impl PlannedCollection {
             bundle,
             warnings: collected.warnings,
             plan: self.plan,
+            metadata: self.metadata,
             profile: self.profile,
         })
     }
@@ -386,6 +397,26 @@ impl CollectedDefinition {
             rules,
             source_map: emitted.source_map().clone(),
         })
+    }
+
+    /// The hook modules that compute the project hooks of `definition`, this definition's
+    /// lowering (an [`EmittedDefinition::ir`]), built from the hooks crates of the plan's facets
+    /// by the function `krs run`, `search`, `prove` and `check` build them with
+    /// (`hooks_build::build_hook_modules`): the same toolchain, recipe and stripping, so the same
+    /// bytes, and so the identity `krs prove` reports. One per namespace whose entries the
+    /// definition uses, in namespace order; none for a definition without a project hook.
+    ///
+    /// # Errors
+    ///
+    /// Fails as those commands fail to build a module: a hooks crate that does not serve an
+    /// entry, a toolchain other than the pinned one, a failed build.
+    #[cfg(feature = "kink")]
+    pub(crate) fn hook_modules(
+        &self,
+        definition: &DefinitionIr,
+        measurement: &mut Measurement,
+    ) -> Result<Vec<super::hooks_build::HookModule>, CommandError> {
+        super::hooks_build::build_hook_modules(&self.plan, definition, &self.metadata, measurement)
     }
 
     /// Lower `bundle` and judge it as `krs check` without `--backend` does: `emit-k`'s emission,

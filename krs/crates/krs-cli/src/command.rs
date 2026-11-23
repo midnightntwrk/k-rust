@@ -258,6 +258,10 @@ pub use collected::{
 };
 #[cfg(feature = "kink")]
 pub(crate) use collected::{PlannedCollection, plan_collection};
+/// A package's hook module as `krs run`, `search` and `prove` build it: `krs kink` builds the
+/// modules of the package it judges by the same function ([`CollectedDefinition::hook_modules`]).
+#[cfg(feature = "kink")]
+pub(crate) use hooks_build::HookModule as BuiltHookModule;
 pub use compare::{COMPARE_SCHEMA, CompareOutput, CompareRequest, CompareSides, SideFile};
 pub use exec::{
     ColorChoice, DEFAULT_VIEW_BUDGET, ParseRequest, ProgramSource, ProveRequest, RunRequest,
