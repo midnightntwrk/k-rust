@@ -84,7 +84,7 @@ theorem fallbackEquation_ghk (h : c.coreOK = true) {fn : Fn} (hfn : fn ∈ c.all
 guarded fallback equation where every clause fails (`fallbackEquation_ghk`). -/
 theorem ΓFallback_inGH (h : c.coreOK = true) : ∀ φ, ΓFallback c φ → InGH c φ := by
   rintro φ (⟨k, vs, hk, hvs, -, -, rfl⟩ | ⟨fn, vs, hfn, hvs, -, it, hit, rfl⟩)
-  · refine inGH_eq (GHVal.symApp_val h (GHVal.ks_hook hk) hvs) (GHVal.den_opt h fun v hfv => ?_)
+  · refine inGH_eq (GHVal.symApp_val h (GHAml.ks_hook hk) hvs) (GHVal.den_opt h fun v hfv => ?_)
     exact ⟨_, c.fallback_sorted (hookSigs_lookup k hk) hfv⟩
   · exact kernelItems_inGH (fun s hs => by
       rw [List.mem_singleton.mp hs]; exact fallbackEquation_ghk h hfn hvs) it hit
