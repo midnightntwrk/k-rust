@@ -9,4 +9,4 @@ sources located cannot | no parse line | equationAttribute(classified) functionI
 sources repeated cannot | no parse line | equationAttribute(classified) functionInPattern(ORG-KRS-SOURCES.halt) functionInPattern(org_krs_sources--mark) inertMismatch(LblexpSyntaxHalted) 
 sources placeless cannot | no parse line | equationAttribute(classified) functionInPattern(ORG-KRS-SOURCES.halt) functionInPattern(org_krs_sources--mark) inertMismatch(LblexpSyntaxHalted) 
 sources loconly cannot | no parse line | equationAttribute(classified) functionInPattern(ORG-KRS-SOURCES.halt) functionInPattern(org_krs_sources--mark) inertMismatch(LblexpSyntaxHalted) 
-sources twoloc cannot | no parse line | equationAttribute(classified) location(classified) unknownSort(LblexpSyntaxGo) unknownSort(LblexpSyntaxHalt) unknownSort(LblexpSyntaxHalted) unknownSort(LblmarkSyntaxMark) unknownSort(ORG-KRS-SOURCES.go-value-cool) unknownSort(ORG-KRS-SOURCES.go-value-heat) unknownSort(ORG-KRS-SOURCES.halt) unknownSort(org_krs_sources--go) unknownSort(org_krs_sources--mark) 
+sources twoloc cannot | no parse line | equationAttribute(classified) location(classified) unknownSort(LblinitKCell) 

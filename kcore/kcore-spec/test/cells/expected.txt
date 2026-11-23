@@ -1,5 +1,5 @@
-sources-raw differs (not emitted: 1 inert claim; emitted, not in the text: 0) | parse: ok; wf true | none | named: none
+sources-raw exact | parse: ok; wf true | none | named: none
 noclaim exact | parse: ok; wf true | none | named: none
 envvar cannot | no parse line | generatedEquation(LblinitKCell)  | -
-shared-memory differs (not emitted: 7 read, 3 inert collectionLaw, 1 inert simplification; emitted, not in the text: 6) | parse: ok; wf true | none | named: "totality cidPlus lib.rs" "match independence cidPlus clause 0 lib.rs" 
+shared-memory differs (not emitted: 7 read, 3 inert collectionLaw; emitted, not in the text: 6) | parse: ok; wf true | none | named: "totality cidPlus lib.rs" "match independence cidPlus clause 0 lib.rs" 
 native-claims exact | parse: ok; wf true | none | named: none

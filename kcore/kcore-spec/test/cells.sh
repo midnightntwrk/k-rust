@@ -4,10 +4,13 @@
 #   test/cells/sources-raw.kore    krs-cli tests/source_comments.rs with its `raw_k!` sentence: the
 #     `<k>` cell starts as `$PGM ~> go(seed(0))`. Its initializer holds more than the projected
 #     `$PGM`, so it is read as a function with the text's equation, and `emit` writes that equation
-#     back (the round trip differs by the text's claim only, which `emit` does not write).
+#     back, and its claim with the carried sentences (`Presentation.carried`): the round trip is
+#     `exact`.
 #   test/cells/shared-memory.kore  krs/tests/configuration-cells/packages/shared-memory: `<k>` under
 #     the cell collection `<core>*`; its initializer, a function, applies `#unboxKConfigValue`, read
-#     as a function with the text's equation (`wf true`).
+#     as a function with the text's equation (`wf true`). The round trip differs by the cell
+#     collection's sentences, which `emit` does not write; the collection's definedness lemma is a
+#     lemma `emit` does not write from its own data, so it is carried and written back.
 #   test/cells/native-claims.kore  krs/tests/native-claims: a rule applies `project:Int`, whose
 #     selector-domain axiom is the clause `project:Int(K) = project:Int(K) ensures false`; the
 #     termination decider names no fact for it.
