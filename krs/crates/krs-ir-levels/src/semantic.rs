@@ -675,7 +675,7 @@ impl SemanticTheory {
                 items: &production.items,
                 attributes: &production.attributes,
             });
-        crate::ir_validation::validate_hook_point_constructors::<SemanticLevel>(
+        crate::ir_validation::validate_hook_constructor_requirements::<SemanticLevel>(
             &sorts,
             productions,
         )?;

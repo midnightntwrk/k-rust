@@ -943,7 +943,7 @@ impl DefinitionIr {
                 })?;
             }
         }
-        validate_hook_point_constructors(&self.modules)?;
+        validate_hook_constructor_requirements(&self.modules)?;
         validate_precedence_order::<DefinitionLevel>(&self.modules)?;
         validate_subsort_order::<DefinitionLevel>(&subsort_parents)?;
         for module in &self.modules {
@@ -2745,7 +2745,7 @@ fn require_definition_group(
     }
 }
 
-fn validate_hook_point_constructors(
+fn validate_hook_constructor_requirements(
     modules: &[DefinitionModule],
 ) -> Result<(), DefinitionValidationError> {
     let sorts = modules
@@ -2771,7 +2771,10 @@ fn validate_hook_point_constructors(
             }
             _ => None,
         });
-    crate::ir_validation::validate_hook_point_constructors::<DefinitionLevel>(&sorts, productions)
+    crate::ir_validation::validate_hook_constructor_requirements::<DefinitionLevel>(
+        &sorts,
+        productions,
+    )
 }
 
 #[cfg(test)]
