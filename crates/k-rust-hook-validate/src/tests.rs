@@ -368,6 +368,28 @@ fn float_instructions_are_classified_by_name() {
 }
 
 #[test]
+fn the_validator_alone_refuses_hm02s_four_float_controls() {
+    // The scan names a float first; completeness rests on wasmparser's validator with `floats`
+    // off, which refuses each of HM-02's controls by itself.
+    for extra in [
+        "(func (drop (f64.add (f64.const 1) (f64.const 2))))",
+        "(func (param i64) (result i64) local.get 0 f64.reinterpret_i64 i64.reinterpret_f64)",
+        "(func (local f32))",
+        "(global f64 (f64.const 0))",
+    ] {
+        let Err(error) =
+            wasmparser::Validator::new_with_features(crate::FEATURES).validate_all(&hook(extra))
+        else {
+            panic!("the validator accepts {extra}");
+        };
+        assert!(
+            error.message().contains("floating-point"),
+            "{extra}: {error}"
+        );
+    }
+}
+
+#[test]
 fn a_float_in_an_unstripped_module_is_reported_with_the_function_name() {
     let bytes = unstripped(&format!(
         r#"(module (memory (export "memory") 1) {ABI_FUNCTIONS}
