@@ -135,7 +135,7 @@ enum Point<T> {
     /// The point.
     Value(T),
     /// The argument denotes no point in any model.
-    NotAPoint,
+    Absent,
     /// The argument's value depends on terms the host cannot see.
     Opaque,
 }
@@ -169,7 +169,7 @@ fn point_coordinates<const N: usize>(
             }
             Some(Point::Value(coordinates))
         }
-        Reading::Mismatch => Some(Point::NotAPoint),
+        Reading::Mismatch => Some(Point::Absent),
         Reading::Opaque => Some(Point::Opaque),
         Reading::Value(_) | Reading::List(_) => None,
     }
@@ -178,8 +178,8 @@ fn point_coordinates<const N: usize>(
 /// Reads a G1 point at `requirement`; `None` for a malformed reading.
 fn read_g1(reading: &Reading, requirement: RequirementIndex) -> Option<Point<G1>> {
     Some(match point_coordinates::<2>(reading, requirement)? {
-        Point::Value(coordinates) => g1_value(&coordinates).map_or(Point::NotAPoint, Point::Value),
-        Point::NotAPoint => Point::NotAPoint,
+        Point::Value(coordinates) => g1_value(&coordinates).map_or(Point::Absent, Point::Value),
+        Point::Absent => Point::Absent,
         Point::Opaque => Point::Opaque,
     })
 }
@@ -187,8 +187,8 @@ fn read_g1(reading: &Reading, requirement: RequirementIndex) -> Option<Point<G1>
 /// Reads a G2 point at `requirement`; `None` for a malformed reading.
 fn read_g2(reading: &Reading, requirement: RequirementIndex) -> Option<Point<G2>> {
     Some(match point_coordinates::<4>(reading, requirement)? {
-        Point::Value(coordinates) => g2_value(&coordinates).map_or(Point::NotAPoint, Point::Value),
-        Point::NotAPoint => Point::NotAPoint,
+        Point::Value(coordinates) => g2_value(&coordinates).map_or(Point::Absent, Point::Value),
+        Point::Absent => Point::Absent,
         Point::Opaque => Point::Opaque,
     })
 }
@@ -233,7 +233,7 @@ fn g2_value([x_c0, x_c1, y_c0, y_c1]: &[BigInt; 4]) -> Option<G2> {
 fn validity<T>(operation: Operation, point: Option<Point<T>>) -> Outcome {
     match point {
         Some(Point::Value(_)) => Outcome::Value(Value::Bool(true)),
-        Some(Point::NotAPoint) => non_point(operation),
+        Some(Point::Absent) => non_point(operation),
         Some(Point::Opaque) => Outcome::NotApplicable,
         None => malformed(operation, "its point"),
     }
@@ -282,7 +282,7 @@ fn bn128_add(readings: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stop
     // A non-point makes the sum undefined whatever the other argument is, so it is checked
     // before an opaque argument can leave the call unevaluated.
     Ok(match (left, right) {
-        (Point::NotAPoint, _) | (_, Point::NotAPoint) => non_point(operation),
+        (Point::Absent, _) | (_, Point::Absent) => non_point(operation),
         (Point::Opaque, _) | (_, Point::Opaque) => Outcome::NotApplicable,
         (Point::Value(left), Point::Value(right)) => Outcome::Value(g1_result(left + right)),
     })
@@ -305,7 +305,7 @@ fn bn128_mul(readings: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stop
         }
     };
     Ok(match (point, scalar) {
-        (Point::NotAPoint, _) => non_point(operation),
+        (Point::Absent, _) => non_point(operation),
         (Point::Opaque, _) | (_, None) => Outcome::NotApplicable,
         (Point::Value(point), Some(scalar)) => Outcome::Value(g1_result(point * g1_scalar(scalar))),
     })
@@ -397,7 +397,7 @@ fn bn128_ate(readings: &[Reading], poll: &mut dyn StopPoll) -> Result<Outcome, S
         poll.check()?;
         match read_g1(element, RequirementIndex(0)) {
             Some(Point::Value(point)) => g1_points.push(point),
-            Some(Point::NotAPoint) => return Ok(non_point(operation)),
+            Some(Point::Absent) => return Ok(non_point(operation)),
             Some(Point::Opaque) => opaque = true,
             None => return Ok(malformed(operation, "a G1 element")),
         }
@@ -407,7 +407,7 @@ fn bn128_ate(readings: &[Reading], poll: &mut dyn StopPoll) -> Result<Outcome, S
         poll.check()?;
         match read_g2(element, RequirementIndex(1)) {
             Some(Point::Value(point)) => g2_points.push(point),
-            Some(Point::NotAPoint) => return Ok(non_point(operation)),
+            Some(Point::Absent) => return Ok(non_point(operation)),
             Some(Point::Opaque) => opaque = true,
             None => return Ok(malformed(operation, "a G2 element")),
         }
