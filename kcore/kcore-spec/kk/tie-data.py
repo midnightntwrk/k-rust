@@ -213,6 +213,11 @@ class Data:
 # ------------------------------------------------------------------------------------------------
 # The blocks of each file: a dict NAME -> text (the lines between BEGIN NAME and END NAME)
 
+# account_absent's sentences per kernel decision (TieKk's `absent` block): one decision over every
+# sentence of kore.k's text peaks at 12.3 GiB of RSS, above the 12 GiB scope.
+ABSENT_PART = 200
+
+
 def blocks_TieKk(D):
     b = {}
     b['length'] = f'theorem userAxioms_length : U.all.length = {D.n} := by decide +kernel'
@@ -248,6 +253,12 @@ def blocks_TieKk(D):
         expr = f'(all_of_take_drop_heads _ _ 50 {nm}\n    {expr})'
     comp += '  ' + (expr[1:-1] if expr.startswith('(') else expr)
     b['noIte'] = '\n'.join(lines) + '\n' + comp
+    ss = starts(D.n, ABSENT_PART)
+    ths, _ = range_block('absent', 'U.all', 'absentOK', ss, None)
+    ths = [t.replace('(((U.all).drop', '((U.all.drop').replace('((U.all).drop', '(U.all.drop') for t in ths]
+    b['absent'] = ('\n'.join(ths) + '\n\n'
+                   'theorem absent_all : U.all.all absentOK = true :=\n  tieAll_whole (p := absentOK) <|\n' +
+                   '\n'.join(tie_chain('absent', ss)))
     nod = set(D.of('no direction'))
     proj = [(i, D.heads[i][0][len("Lblproject'Coln'"):]) for i in sorted(nod)
             if D.heads.get(i, ('',))[0].startswith("Lblproject'Coln'")]

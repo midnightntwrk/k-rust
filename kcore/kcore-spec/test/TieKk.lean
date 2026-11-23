@@ -184,12 +184,34 @@ theorem noIte : (kernelSyms c).all plainName = true :=
     noIte₇)))))
 -- kk/tie-data.py: END noIte
 
+/-- `account_absent`'s test at one sentence, at Γ's heads read plainly (`gammaHasHead_eq_plain`).
+It is decided in parts of 200 sentences, each one kernel decision (`absent_all`): one decision over
+every sentence exceeds 12 GiB. -/
+noncomputable def absentOK (ad : AxiomDecl) : Bool :=
+  (classOf "no direction").contains ad.index != (appHeadsOf ad.ax.pattern).all (gammaHasHeadPlain c)
+
+-- kk/tie-data.py: BEGIN absent
+theorem absent_0 : ((U.all.drop 0).take 200).all absentOK = true := by decide +kernel
+theorem absent_200 : ((U.all.drop 200).take 200).all absentOK = true := by decide +kernel
+theorem absent_400 : ((U.all.drop 400).take 200).all absentOK = true := by decide +kernel
+theorem absent_600 : ((U.all.drop 600).take 200).all absentOK = true := by decide +kernel
+theorem absent_800 : (U.all.drop 800).all absentOK = true := by decide +kernel
+
+theorem absent_all : U.all.all absentOK = true :=
+  tieAll_whole (p := absentOK) <|
+    tieAll_range (a := 0) (n := 200) absent_0 <|
+    tieAll_range (a := 200) (n := 200) absent_200 <|
+    tieAll_range (a := 400) (n := 200) absent_400 <|
+    tieAll_range (a := 600) (n := 200) absent_600 <|
+    absent_800
+-- kk/tie-data.py: END absent
+
 /-- **A sentence outside the no-direction class applies only symbols Γ has**, each a head with its
 sort arguments (`appHeadsOf`) among Γ's (`gammaHeads`), and each sentence of that class applies one
 Γ lacks. -/
 theorem account_absent : userAxioms.all (fun ad =>
     (classOf "no direction").contains ad.index != (appHeadsOf ad.ax.pattern).all (gammaHasHead c)) = true := by
-  rw [userAxioms_eq, gammaHasHead_eq_plain (c := c) noIte]; decide +kernel
+  rw [userAxioms_eq, gammaHasHead_eq_plain (c := c) noIte]; exact absent_all
 
 /-- **The no-direction class is closed**: every sentence outside it applies only symbols Γ has,
 so no sentence with a direction applies a symbol Γ lacks. -/
