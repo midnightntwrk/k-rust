@@ -11,10 +11,10 @@ use krs_ir::{
     CollectionOperandSort, CollectionOperationSpec, CollectionResultSort, ConfigurationClause,
     FixedCell, FixedCellClause, FixedCellContent, FixedConfiguration, FixedConfigurationRewrite,
     FixedInitializerCell, FixedInitializerContent, FormatFragment, GeneratedOperation,
-    GrammarProductionItem, GrammarProductionItemKind, HookOperation, HookPointSortSource,
-    HookSignature, HookSortConstraint, InstanceClause, InstanceOrdering, InstancesClause,
-    ListOperation, MapOperation, OperationSort, OptionalCellClause, PartPost, PrecedenceRelation,
-    Presence, ProductionAttribute, ProductionFieldId, ProductionGroupId, SemanticId, SentenceKind,
+    GrammarProductionItem, GrammarProductionItemKind, HookOperation, HookSignature,
+    HookSortConstraint, InstanceClause, InstanceOrdering, InstancesClause, ListOperation,
+    MapOperation, OperationSort, OptionalCellClause, PartPost, PrecedenceRelation, Presence,
+    ProductionAttribute, ProductionFieldId, ProductionGroupId, SemanticId, SentenceKind,
     SetOperation, SourceMapKey,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -3948,9 +3948,70 @@ pub(crate) struct ProductionView<'a, L: Validation> {
     pub attributes: &'a [ProductionAttribute<L::Sort, L::Declaration>],
 }
 
-/// BN128 hooks must use the backend's named point sorts and unique integer-field constructors.
-/// Semantic sort names must use the explicit symbol's final component, or the authored item name, as in Definition lowering.
-pub(crate) fn validate_hook_point_constructors<'a, L: Validation>(
+/// Where a production states the sort of one of its hook's constructor requirements.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum RequirementSortSource {
+    /// The hook gives a term of the requirement's constructor: the production's result sort.
+    Result,
+    /// The hook takes a term of the requirement's constructor as its parameter at this
+    /// position: the production's argument sort there.
+    Argument(usize),
+    /// The hook reads or builds the requirement's terms inside a `List`, or names the
+    /// requirement nowhere: the production states no sort for those terms, so their sort is the
+    /// declared sort of the requirement's name.
+    Named,
+}
+
+/// The places a production states the sort of the requirement at `index` of `signature`, in
+/// the order they are checked: the result, then each parameter that is that constructor term,
+/// then the named sort when a `List` carries the terms or nothing does.
+pub(crate) fn requirement_sort_sources(
+    signature: &krs_ir::HookFunctionSignature,
+    index: usize,
+) -> Vec<RequirementSortSource> {
+    use krs_ir::HookKind;
+    fn nested(kind: &HookKind, index: usize) -> bool {
+        match kind {
+            HookKind::List(element) => {
+                matches!(**element, HookKind::Constructor(i) if i == index)
+                    || nested(element, index)
+            }
+            HookKind::Sort(_) | HookKind::Constructor(_) => false,
+        }
+    }
+    let direct = |kind: &HookKind| matches!(kind, HookKind::Constructor(i) if *i == index);
+    let mut sources = Vec::new();
+    if direct(&signature.result) {
+        sources.push(RequirementSortSource::Result);
+    }
+    sources.extend(
+        signature
+            .parameters
+            .iter()
+            .enumerate()
+            .filter(|(_, kind)| direct(kind))
+            .map(|(position, _)| RequirementSortSource::Argument(position)),
+    );
+    if sources.is_empty()
+        || nested(&signature.result, index)
+        || signature.parameters.iter().any(|kind| nested(kind, index))
+    {
+        sources.push(RequirementSortSource::Named);
+    }
+    sources
+}
+
+/// A hook that reads or builds terms of a constructor requirement (a sort name and the builtin
+/// sorts of the constructor's fields) needs the sort the production uses for those terms to be
+/// the declared sort of that name, with exactly one constructor of those fields: that is the
+/// constructor its terms are decoded by and built with.
+/// Semantic sort names must use the explicit symbol's final component, or the authored item name,
+/// as in Definition lowering.
+///
+/// Only a catalog hook's requirements are checked here, read from the entry the catalog names. A
+/// project hook (`hook = my_hooks::f`) whose signature has constructor requirements is refused by
+/// the production's signature check before this one.
+pub(crate) fn validate_hook_constructor_requirements<'a, L: Validation>(
     sorts: &BTreeMap<&'a L::Declaration, &'a str>,
     productions: impl Iterator<Item = ProductionView<'a, L>>,
 ) -> Result<(), L::Error>
@@ -3959,56 +4020,6 @@ where
     L::Declaration: 'a,
 {
     let productions = productions.collect::<Vec<_>>();
-    let check =
-        |hook, expected_signature: krs_ir::Bn128PointSignature, used_sort: Option<&L::Sort>| {
-            let expected_sort = expected_signature.sort_name();
-            let arity = expected_signature.arity();
-            let sort = if let Some(used_sort) = used_sort {
-                L::declared_sort(used_sort)
-            } else {
-                sorts
-                    .iter()
-                    .find(|(_, name)| **name == expected_sort)
-                    .map(|(id, _)| *id)
-            };
-            let sort_name = sort
-                .and_then(|id| sorts.get(id).copied())
-                .unwrap_or(expected_sort);
-            let matching_constructors = productions
-                .iter()
-                .filter(|production| {
-                    L::declared_sort(production.result_sort).is_some_and(|id| Some(id) == sort)
-                        && !production.attributes.iter().any(|attribute| {
-                            matches!(
-                                attribute,
-                                ProductionAttribute::Function { .. }
-                                    | ProductionAttribute::Alias { .. }
-                                    | ProductionAttribute::Token { .. }
-                                    | ProductionAttribute::Bracket { .. }
-                            )
-                        })
-                        && production
-                            .items
-                            .iter()
-                            .filter_map(|item| match item.kind() {
-                                GrammarProductionItemKind::NonTerminal { sort, .. } => Some(sort),
-                                _ => None,
-                            })
-                            .collect::<Vec<_>>()
-                            == vec![&L::builtin_sort(BuiltinSort::Int); arity]
-                })
-                .count();
-            if sort_name == expected_sort && matching_constructors == 1 {
-                Ok(())
-            } else {
-                Err(L::error(ValidationError::InvalidBn128PointConstructor {
-                    hook,
-                    sort: sort_name.to_owned(),
-                    expected_signature,
-                    matching_constructors,
-                }))
-            }
-        };
     for production in &productions {
         let Some(hook) = production
             .attributes
@@ -4020,18 +4031,127 @@ where
         else {
             continue;
         };
-        let first_argument = production.items.iter().find_map(|item| match item.kind() {
-            GrammarProductionItemKind::NonTerminal { sort, .. } => Some(sort),
-            _ => None,
-        });
-        for constraint in hook.spec().signature.point_constructors() {
-            let used_sort = match constraint.source {
-                HookPointSortSource::FirstArgument => first_argument,
-                HookPointSortSource::Result => Some(production.result_sort),
-                HookPointSortSource::Named => None,
-            };
-            check(hook, constraint.signature, used_sort)?;
+        let signature = hook.spec().entry.signature();
+        let arguments = production
+            .items
+            .iter()
+            .filter_map(|item| match item.kind() {
+                GrammarProductionItemKind::NonTerminal { sort, .. } => Some(sort),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        for (index, requirement) in signature.requirements.iter().enumerate() {
+            let mut checked = Vec::new();
+            for source in requirement_sort_sources(&signature, index) {
+                let used_sort = match source {
+                    RequirementSortSource::Result => Some(production.result_sort),
+                    RequirementSortSource::Argument(position) => arguments.get(position).copied(),
+                    RequirementSortSource::Named => None,
+                };
+                let sort = requirement_sort::<L>(sorts, requirement, used_sort);
+                if checked.contains(&sort) {
+                    continue;
+                }
+                checked.push(sort);
+                if let Some((sort_name, matching_constructors)) =
+                    constructor_requirement_failure::<L>(sorts, &productions, requirement, sort)
+                {
+                    return Err(L::error(bn128_point_signature(requirement).map_or(
+                        ValidationError::InvalidHookSignature(hook),
+                        |expected_signature| ValidationError::InvalidBn128PointConstructor {
+                            hook,
+                            sort: sort_name,
+                            expected_signature,
+                            matching_constructors,
+                        },
+                    )));
+                }
+            }
         }
     }
     Ok(())
+}
+
+/// The declared sort a production uses for a requirement's terms: the sort it states (`None` when
+/// that is not a declared sort), or, where it states none, the declared sort of the requirement's
+/// name.
+fn requirement_sort<'a, L: Validation>(
+    sorts: &BTreeMap<&'a L::Declaration, &'a str>,
+    requirement: &krs_ir::HookConstructorRequirement,
+    used_sort: Option<&'a L::Sort>,
+) -> Option<&'a L::Declaration> {
+    match used_sort {
+        Some(used_sort) => L::declared_sort(used_sort),
+        None => sorts
+            .iter()
+            .find(|(_, name)| **name == requirement.sort)
+            .map(|(id, _)| *id),
+    }
+}
+
+/// Whether `sort` meets `requirement`: `None` when it is the declared sort of the requirement's
+/// name with exactly one constructor of the requirement's fields; otherwise the sort's name (the
+/// requirement's when the sort is not a declared one) and the number of such constructors.
+fn constructor_requirement_failure<'a, L: Validation>(
+    sorts: &BTreeMap<&'a L::Declaration, &'a str>,
+    productions: &[ProductionView<'a, L>],
+    requirement: &krs_ir::HookConstructorRequirement,
+    sort: Option<&'a L::Declaration>,
+) -> Option<(String, usize)> {
+    let fields = requirement
+        .fields
+        .iter()
+        .map(|field| L::builtin_sort(field.builtin_sort()))
+        .collect::<Vec<_>>();
+    let sort_name = sort
+        .and_then(|id| sorts.get(id).copied())
+        .unwrap_or(requirement.sort.as_str());
+    // A constructor is a production of the sort that is no function, alias, token or bracket,
+    // whose argument sorts are the fields in order.
+    let matching_constructors = productions
+        .iter()
+        .filter(|production| {
+            L::declared_sort(production.result_sort).is_some_and(|id| Some(id) == sort)
+                && !production.attributes.iter().any(|attribute| {
+                    matches!(
+                        attribute,
+                        ProductionAttribute::Function { .. }
+                            | ProductionAttribute::Alias { .. }
+                            | ProductionAttribute::Token { .. }
+                            | ProductionAttribute::Bracket { .. }
+                    )
+                })
+                && production
+                    .items
+                    .iter()
+                    .filter_map(|item| match item.kind() {
+                        GrammarProductionItemKind::NonTerminal { sort, .. } => Some(sort),
+                        _ => None,
+                    })
+                    .eq(fields.iter())
+        })
+        .count();
+    (sort_name != requirement.sort || matching_constructors != 1)
+        .then(|| (sort_name.to_owned(), matching_constructors))
+}
+
+/// The diagnostic's name for a requirement: the BN128 point whose sort name and fields it has.
+/// Every catalog requirement is one (a test checks it over the catalog); another is reported as
+/// a hook whose signature the production does not meet.
+pub(crate) fn bn128_point_signature(
+    requirement: &krs_ir::HookConstructorRequirement,
+) -> Option<krs_ir::Bn128PointSignature> {
+    [
+        krs_ir::Bn128PointSignature::G1,
+        krs_ir::Bn128PointSignature::G2,
+    ]
+    .into_iter()
+    .find(|signature| {
+        requirement.sort == signature.sort_name()
+            && requirement.fields.len() == signature.arity()
+            && requirement
+                .fields
+                .iter()
+                .all(|field| *field == krs_ir::HookSort::Int)
+    })
 }

@@ -262,7 +262,7 @@ fn bn128_point_check<L: Validation>(
             items: &hook_items,
             attributes: &hook_attributes,
         }));
-    validate_hook_point_constructors::<L>(sorts, productions)
+    validate_hook_constructor_requirements::<L>(sorts, productions)
 }
 
 #[test]
@@ -527,7 +527,7 @@ fn bn128_pairing_accepts_both_named_point_constructors() {
         operation: HookOperation::KryptoBn128Ate,
     }];
     assert_eq!(
-        validate_hook_point_constructors::<SemanticLevel>(
+        validate_hook_constructor_requirements::<SemanticLevel>(
             &BTreeMap::from([(&g1_id, "G1Point"), (&g2_id, "G2Point")]),
             vec![
                 ProductionView {
@@ -550,6 +550,163 @@ fn bn128_pairing_accepts_both_named_point_constructors() {
         ),
         Ok(())
     );
+}
+
+#[test]
+fn catalog_constructor_requirements_give_the_point_constraints() {
+    // The catalog's `point_constructors` state, for each hook, the point each requirement is and
+    // where its sort is found; the entry's requirements and kinds give the same, in order.
+    for hook in HookOperation::ALL {
+        let signature = hook.spec().entry.signature();
+        let derived = signature
+            .requirements
+            .iter()
+            .enumerate()
+            .map(|(index, requirement)| {
+                let source = match requirement_sort_sources(&signature, index)[0] {
+                    RequirementSortSource::Result => krs_ir::HookPointSortSource::Result,
+                    RequirementSortSource::Argument(0) => {
+                        krs_ir::HookPointSortSource::FirstArgument
+                    }
+                    RequirementSortSource::Argument(position) => {
+                        panic!("{hook}: requirement {index} at argument {position}")
+                    }
+                    RequirementSortSource::Named => krs_ir::HookPointSortSource::Named,
+                };
+                krs_ir::HookPointConstructor {
+                    signature: bn128_point_signature(requirement).unwrap_or_else(|| {
+                        panic!("{hook}: requirement {index} names no BN128 point")
+                    }),
+                    source,
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            derived,
+            hook.spec().signature.point_constructors(),
+            "{hook}"
+        );
+    }
+}
+
+#[test]
+fn every_argument_that_is_a_constructor_term_is_checked() {
+    // `bn128add` takes and gives G1 points: an argument of another declared sort is refused even
+    // where the result sort is G1Point.
+    let g1_id = testing::item("points", "G1Point", ItemKind::Sort);
+    let other_id = testing::item("points", "OtherPoint", ItemKind::Sort);
+    let g1 = SemanticSortRef::declared(g1_id.clone());
+    let other = SemanticSortRef::declared(other_id.clone());
+    let coordinates = (0..2)
+        .map(|index| {
+            GrammarProductionItem::non_terminal(
+                testing::origin("coordinate"),
+                ProductionFieldId::new(format!("coordinate{index}")).unwrap(),
+                SemanticSortRef::int(),
+            )
+        })
+        .collect::<Vec<_>>();
+    let hook_items = [g1.clone(), other.clone()]
+        .into_iter()
+        .enumerate()
+        .map(|(index, sort)| {
+            GrammarProductionItem::non_terminal(
+                testing::origin("hook-argument"),
+                ProductionFieldId::new(format!("argument{index}")).unwrap(),
+                sort,
+            )
+        })
+        .collect::<Vec<_>>();
+    let attributes = vec![ProductionAttribute::Hook {
+        origin: testing::origin("hook"),
+        operation: HookOperation::KryptoBn128Add,
+    }];
+    let error = validate_hook_constructor_requirements::<SemanticLevel>(
+        &BTreeMap::from([(&g1_id, "G1Point"), (&other_id, "OtherPoint")]),
+        vec![
+            ProductionView {
+                result_sort: &g1,
+                items: &coordinates,
+                attributes: &[],
+            },
+            ProductionView {
+                result_sort: &other,
+                items: &coordinates,
+                attributes: &[],
+            },
+            ProductionView {
+                result_sort: &g1,
+                items: &hook_items,
+                attributes: &attributes,
+            },
+        ]
+        .into_iter(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error,
+        SemanticValidationError::InvalidBn128PointConstructor {
+            hook: HookOperation::KryptoBn128Add,
+            sort: "OtherPoint".to_owned(),
+            expected_signature: krs_ir::Bn128PointSignature::G1,
+            matching_constructors: 1,
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "hook KRYPTO.bn128add requires a unique G1Point(Int, Int) constructor; sort OtherPoint has 1 matching constructors"
+    );
+}
+
+#[test]
+fn requirement_sort_sources_follow_the_kinds() {
+    use krs_ir::{HookConstructorRequirement, HookFunctionSignature, HookKind, HookSort};
+    let signature = HookFunctionSignature {
+        requirements: vec![
+            HookConstructorRequirement {
+                sort: "Pair".to_owned(),
+                fields: vec![HookSort::Int, HookSort::Bool],
+            };
+            3
+        ],
+        parameters: vec![
+            HookKind::Sort(HookSort::Int),
+            HookKind::Constructor(0),
+            HookKind::List(Box::new(HookKind::List(Box::new(HookKind::Constructor(1))))),
+            HookKind::Constructor(0),
+        ],
+        result: HookKind::Constructor(1),
+        definedness: krs_ir::HookDefinedness::OnEveryArgument,
+        chosen_classes: vec![],
+    };
+    assert_eq!(
+        requirement_sort_sources(&signature, 0),
+        [
+            RequirementSortSource::Argument(1),
+            RequirementSortSource::Argument(3)
+        ]
+    );
+    assert_eq!(
+        requirement_sort_sources(&signature, 1),
+        [RequirementSortSource::Result, RequirementSortSource::Named]
+    );
+    assert_eq!(
+        requirement_sort_sources(&signature, 2),
+        [RequirementSortSource::Named]
+    );
+    assert_eq!(bn128_point_signature(&signature.requirements[0]), None);
+    for point in [
+        krs_ir::Bn128PointSignature::G1,
+        krs_ir::Bn128PointSignature::G2,
+    ] {
+        let mut requirement = HookConstructorRequirement {
+            sort: point.sort_name().to_owned(),
+            fields: vec![HookSort::Int; point.arity()],
+        };
+        assert_eq!(bn128_point_signature(&requirement), Some(point));
+        requirement.fields[0] = HookSort::Bool;
+        assert_eq!(bn128_point_signature(&requirement), None);
+    }
 }
 
 fn check_context_alias<L: Validation>(
@@ -912,7 +1069,7 @@ fn bn128_point_coordinates_must_all_have_builtin_integer_sort() {
         })
         .collect::<Vec<_>>();
     assert_eq!(
-        validate_hook_point_constructors::<SemanticLevel>(
+        validate_hook_constructor_requirements::<SemanticLevel>(
             &BTreeMap::from([(&id, "G1Point")]),
             vec![
                 ProductionView {
