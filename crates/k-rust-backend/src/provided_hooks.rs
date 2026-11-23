@@ -26,11 +26,23 @@
 //! read. The set is dropped only when the outermost scope closes, so nothing passes from one
 //! proof to the next on the thread.
 //!
+//! # Captures
+//!
+//! A result kept beyond the work that computed it (the solver's typed answers, the memo of pure
+//! hooks' results) can be served to a later proof that never reaches the evaluator. Such a
+//! result keeps what its own computation read, collected by a `capture`, and every read it
+//! serves adds that set again (`replay`). A capture is a set of its own, apart from the record:
+//! the record's set cannot say what one computation read, because a name already in it when the
+//! computation begins is not added again (the difference of two of its snapshots leaves that name
+//! out), and the record may not be open at all (a request outside any proof fills a result a
+//! later proof is served).
+//!
 //! # What is recorded
 //!
 //! The composition of a hook's evaluation (`builtin::evaluate_composed`) records the served entry
 //! at every exit for an application the table serves, except where the exit reads nothing of the
-//! provider beyond its entry's declaration (`records`).
+//! provider beyond its entry's declaration (`records`). A name recorded goes to the open record
+//! and to every open capture.
 
 use std::{cell::RefCell, collections::BTreeSet, marker::PhantomData};
 
@@ -47,6 +59,8 @@ thread_local! {
     /// The open record: the depth of the open scopes and their shared set; `None` when none is
     /// open.
     static RECORD: RefCell<Option<(usize, ProvidedHooks)>> = const { RefCell::new(None) };
+    /// The open captures, outermost first ([`capture`]).
+    static CAPTURES: RefCell<Vec<ProvidedHooks>> = const { RefCell::new(Vec::new()) };
 }
 
 /// An open record of the provided hooks evaluated on this thread. It closes when dropped, on every
@@ -98,7 +112,13 @@ pub(crate) fn is_open() -> bool {
     RECORD.with_borrow(Option::is_some)
 }
 
-/// Add `name`, a served entry's name, to the open record; nothing when none is open.
+/// Whether a name recorded now goes anywhere: a record or a capture is open on this thread.
+fn recording() -> bool {
+    is_open() || CAPTURES.with_borrow(|captures| !captures.is_empty())
+}
+
+/// Add `name`, a served entry's name, to the open record and to every open capture; nothing
+/// when none is open.
 pub(crate) fn record(name: &str) {
     RECORD.with_borrow_mut(|record| {
         if let Some((_, hooks)) = record
@@ -107,6 +127,60 @@ pub(crate) fn record(name: &str) {
             hooks.insert(name.to_owned());
         }
     });
+    // Each capture is told even of a name the record already holds: it says what its own
+    // computation read.
+    CAPTURES.with_borrow_mut(|captures| {
+        for hooks in captures.iter_mut() {
+            if !hooks.contains(name) {
+                hooks.insert(name.to_owned());
+            }
+        }
+    });
+}
+
+/// Add every name of `hooks`, the set a [`capture`] collected for a result now served without
+/// its computation, as [`record`] adds one; nothing when no record or capture is open.
+pub(crate) fn replay(hooks: &ProvidedHooks) {
+    if hooks.is_empty() || !recording() {
+        return;
+    }
+    for name in hooks {
+        record(name);
+    }
+}
+
+/// Run `action`, and return with its result every provided hook it read: each name recorded
+/// while it runs ([`record`], [`replay`]), whether or not a record is open and whatever the record
+/// already held. The names also go to the open record and to the enclosing captures, as every
+/// recorded name does, so a capture inside a capture is part of it. The capture closes when
+/// `action` returns or unwinds.
+pub(crate) fn capture<T>(action: impl FnOnce() -> T) -> (T, ProvidedHooks) {
+    /// Closes the capture it opened, on every exit.
+    struct Open {
+        /// The capture's index in the stack.
+        index: usize,
+    }
+    impl Drop for Open {
+        fn drop(&mut self) {
+            CAPTURES.with_borrow_mut(|captures| captures.truncate(self.index));
+        }
+    }
+    impl Open {
+        fn close(self) -> ProvidedHooks {
+            let hooks = CAPTURES.with_borrow_mut(|captures| {
+                captures.get_mut(self.index).map(std::mem::take)
+            });
+            hooks.unwrap_or_default()
+        }
+    }
+    let open = Open {
+        index: CAPTURES.with_borrow_mut(|captures| {
+            captures.push(ProvidedHooks::new());
+            captures.len() - 1
+        }),
+    };
+    let result = action();
+    (result, open.close())
 }
 
 /// The record of one evaluation of an application of `hook` by the composition
@@ -144,7 +218,7 @@ impl<'a> Evaluation<'a> {
 impl Drop for Evaluation<'_> {
     fn drop(&mut self) {
         if self.recorded
-            && is_open()
+            && recording()
             && let Some(name) = crate::hook_table::served_entry_name(self.host, self.hook)
         {
             record(name);
@@ -248,6 +322,62 @@ mod tests {
         assert_eq!(outer.evaluated(), names(&["TOY.b"]));
         drop(outer);
         assert!(!is_open());
+    }
+
+    #[test]
+    fn a_capture_collects_without_an_open_record_and_closes() {
+        assert!(!is_open());
+        let ((), captured) = capture(|| {
+            record("TOY.a");
+            replay(&names(&["TOY.b"]));
+        });
+        assert_eq!(captured, names(&["TOY.a", "TOY.b"]));
+        assert!(!is_open());
+        assert!(!recording());
+        // Nothing open: a replay adds nothing, and no later capture or record sees it.
+        replay(&names(&["TOY.c"]));
+        let ((), captured) = capture(|| ());
+        assert_eq!(captured, ProvidedHooks::new());
+    }
+
+    /// A capture says what its own work read, also a name the record held before it began, which
+    /// the difference of two snapshots of the record would leave out.
+    #[test]
+    fn a_capture_holds_a_name_the_record_already_held() {
+        let scope = Scope::open();
+        record("TOY.a");
+        let ((), captured) = capture(|| record("TOY.a"));
+        assert_eq!(captured, names(&["TOY.a"]));
+        let ((), captured) = capture(|| record("TOY.b"));
+        assert_eq!(captured, names(&["TOY.b"]));
+        assert_eq!(scope.evaluated(), names(&["TOY.a", "TOY.b"]));
+    }
+
+    #[test]
+    fn an_inner_capture_is_part_of_the_enclosing_one() {
+        let (inner, outer) = capture(|| {
+            record("TOY.a");
+            let ((), inner) = capture(|| replay(&names(&["TOY.b"])));
+            record("TOY.c");
+            inner
+        });
+        assert_eq!(inner, names(&["TOY.b"]));
+        assert_eq!(outer, names(&["TOY.a", "TOY.b", "TOY.c"]));
+    }
+
+    #[test]
+    fn an_unwinding_capture_closes_and_its_names_stay_with_the_enclosing_one() {
+        let ((), outer) = capture(|| {
+            let unwound = std::panic::catch_unwind(|| {
+                capture(|| {
+                    record("TOY.a");
+                    panic!("an unwinding preparation");
+                })
+            });
+            assert!(unwound.is_err());
+        });
+        assert_eq!(outer, names(&["TOY.a"]));
+        assert!(!recording());
     }
 
     #[test]

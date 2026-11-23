@@ -6,11 +6,19 @@
 //! per entry; sharing between entries is deliberately overcharged. Definition-owned symbols
 //! and globally interned sorts are already retained by the solver, not by an entry.
 //! Oversized keys decline reuse, without changing the query the ordinary solver receives.
+//!
+//! An answer is a function of its preparation as well as of its key: the preparation evaluates
+//! provided hooks (`builtin::hook_domain`, `deferred::hooks_establish`), so the answer holds of
+//! the providers that gave those values. The solver is shared by every claim and request on a
+//! backend, so a hit can serve a proof that never reaches those evaluations. An entry keeps the
+//! provided hooks its preparation read (`crate::provided_hooks::capture`), charged like the rest
+//! of what it retains, and its caller records them again on every hit.
 
 use super::{Satisfiability, Validity};
 use crate::{
     definition::BackendDefinition,
     evaluation::{self, EvaluationMode},
+    provided_hooks::ProvidedHooks,
     rule::Predicate,
     stop::{self, Stoppable},
     substitution::Substitution,
@@ -155,6 +163,8 @@ struct Entry {
     substitution: Substitution,
     checked: Vec<Predicate>,
     answer: Answer,
+    /// The provided hooks the answer's preparation read.
+    evaluated: ProvidedHooks,
     retention: usize,
 }
 
@@ -187,7 +197,8 @@ impl Cache {
             retention_limit,
         }
     }
-    pub(super) fn get(&self, query: &Query<'_>) -> Stoppable<Option<Answer>> {
+    /// The answer an entry keeps for `query`, with the provided hooks its preparation read.
+    pub(super) fn get(&self, query: &Query<'_>) -> Stoppable<Option<(Answer, ProvidedHooks)>> {
         let fingerprint = query.fingerprint();
         for e in self.entries.iter().rev() {
             stop::check()?;
@@ -200,28 +211,33 @@ impl Cache {
             }
             let mut work = WORK_LIMIT;
             if equal_inputs(e, query, &mut work) == Some(true) {
-                return Ok(Some(e.answer.clone()));
+                return Ok(Some((e.answer.clone(), e.evaluated.clone())));
             }
         }
         Ok(None)
     }
+    /// Keep `answer` for `query`, with `evaluated`, the provided hooks its preparation read.
     pub(super) fn insert(
         &mut self,
         query: &Query<'_>,
         answer: Answer,
+        evaluated: ProvidedHooks,
         definition: &BackendDefinition,
     ) -> Stoppable<()> {
         if !answer.decided() || self.entry_limit == 0 {
             return Ok(());
         }
-        let Some(retention) = retention(
-            query,
-            definition,
-            self.retention_limit.min(ENTRY_RETENTION_LIMIT),
-        )?
+        let Some(limit) = self
+            .retention_limit
+            .min(ENTRY_RETENTION_LIMIT)
+            .checked_sub(evaluated_retention(&evaluated))
         else {
             return Ok(());
         };
+        let Some(retention) = retention(query, definition, limit)? else {
+            return Ok(());
+        };
+        let retention = retention + evaluated_retention(&evaluated);
         while self.entries.len() >= self.entry_limit
             || self.retention + retention > self.retention_limit
         {
@@ -239,6 +255,7 @@ impl Cache {
             substitution: query.substitution.clone(),
             checked: query.checked.to_vec(),
             answer,
+            evaluated,
             retention,
         });
         self.retention += retention;
@@ -513,6 +530,14 @@ fn retention(
     }
     Ok(Some(limit - left))
 }
+/// Conservative retention charge of an entry's provided hooks: per name, its bytes and a B-tree
+/// slot with its share of a node.
+fn evaluated_retention(evaluated: &ProvidedHooks) -> usize {
+    evaluated
+        .iter()
+        .map(|name| name.len() + size_of::<String>() + 64)
+        .sum()
+}
 fn collection_cost(c: &CollectionMetadata) -> usize {
     let (symbols, name) = match c {
         CollectionMetadata::Map(d) => (&d.symbols, &d.map_sort),
@@ -557,13 +582,53 @@ mod tests {
         t
     }
     fn get(cache: &Cache, q: &Query<'_>) -> Option<Answer> {
+        get_with_hooks(cache, q).map(|(answer, _)| answer)
+    }
+    fn get_with_hooks(cache: &Cache, q: &Query<'_>) -> Option<(Answer, ProvidedHooks)> {
         cache.get(q).map_err(crate::stop::Stop::into_cause).unwrap()
     }
     fn insert(cache: &mut Cache, q: &Query<'_>, a: Answer, d: &BackendDefinition) {
+        insert_with_hooks(cache, q, a, ProvidedHooks::new(), d);
+    }
+    fn insert_with_hooks(
+        cache: &mut Cache,
+        q: &Query<'_>,
+        a: Answer,
+        evaluated: ProvidedHooks,
+        d: &BackendDefinition,
+    ) {
         cache
-            .insert(q, a, d)
+            .insert(q, a, evaluated, d)
             .map_err(crate::stop::Stop::into_cause)
             .unwrap()
+    }
+    /// An entry serves the provided hooks its preparation read with its answer, and their names
+    /// are charged: an entry that fits the allowance without them is declined with them.
+    #[test]
+    fn an_entry_keeps_the_provided_hooks_its_preparation_read_and_pays_for_them() {
+        let d = definition();
+        let s = Substitution::new();
+        let a = [Predicate::Equals(Term::int(1), Term::int(1))];
+        let q = Query::new(false, &a, &s, &[]);
+        let hooks: ProvidedHooks = ["KRYPTO.bn128add".to_owned()].into_iter().collect();
+        let mut c = Cache::new(4, RETENTION_LIMIT);
+        insert_with_hooks(&mut c, &q, Answer::Sat(Satisfiability::Sat), hooks.clone(), &d);
+        assert!(matches!(
+            get_with_hooks(&c, &q),
+            Some((Answer::Sat(Satisfiability::Sat), served)) if served == hooks
+        ));
+        let mut plain = Cache::new(4, RETENTION_LIMIT);
+        insert(&mut plain, &q, Answer::Sat(Satisfiability::Sat), &d);
+        assert!(matches!(
+            get_with_hooks(&plain, &q),
+            Some((_, served)) if served.is_empty()
+        ));
+        assert_eq!(c.retention, plain.retention + evaluated_retention(&hooks));
+        let mut tight = Cache::new(4, plain.retention);
+        insert_with_hooks(&mut tight, &q, Answer::Sat(Satisfiability::Sat), hooks, &d);
+        assert!(tight.entries.is_empty());
+        insert(&mut tight, &q, Answer::Sat(Satisfiability::Sat), &d);
+        assert_eq!(tight.entries.len(), 1);
     }
     #[test]
     fn equal_unshared_diamonds_reuse_without_tree_expansion() {
