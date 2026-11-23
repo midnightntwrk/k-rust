@@ -12,6 +12,22 @@ use krs_ir_levels::{
     SymbolKind, SyntaxSortSentence,
 };
 
+/// The BN128 G1 point requirement of the catalog's KRYPTO entries: `G1Point(Int, Int)`.
+fn g1_point() -> krs_ir::HookConstructorRequirement {
+    krs_ir::HookConstructorRequirement {
+        sort: "G1Point".to_owned(),
+        fields: vec![krs_ir::HookSort::Int; 2],
+    }
+}
+
+/// The BN128 G2 point requirement of the catalog's KRYPTO entries: `G2Point(Int, Int, Int, Int)`.
+fn g2_point() -> krs_ir::HookConstructorRequirement {
+    krs_ir::HookConstructorRequirement {
+        sort: "G2Point".to_owned(),
+        fields: vec![krs_ir::HookSort::Int; 4],
+    }
+}
+
 fn symbol(id: &str, name: &str, kind: SymbolKind) -> SymbolIdentity {
     SymbolIdentity::new(SymbolId::new(id).unwrap(), name, kind).unwrap()
 }
@@ -546,12 +562,14 @@ fn bn128_hooks_require_a_unique_point_constructor_with_the_expected_sort_and_sig
     ] {
         assert_eq!(
             bn128_definition(sort, &constructors, hook, None),
-            Err(DefinitionValidationError::InvalidBn128PointConstructor {
-                hook,
-                sort: sort.to_owned(),
-                expected_signature: krs_ir::Bn128PointSignature::G1,
-                matching_constructors: count,
-            })
+            Err(
+                DefinitionValidationError::InvalidHookConstructorRequirement {
+                    hook: hook.to_string(),
+                    sort: sort.to_owned(),
+                    requirement: g1_point(),
+                    matching_constructors: count,
+                }
+            )
         );
     }
     assert_eq!(
@@ -561,12 +579,14 @@ fn bn128_hooks_require_a_unique_point_constructor_with_the_expected_sort_and_sig
             HookOperation::KryptoBn128Ate,
             None,
         ),
-        Err(DefinitionValidationError::InvalidBn128PointConstructor {
-            hook: HookOperation::KryptoBn128Ate,
-            sort: "G2Point".to_owned(),
-            expected_signature: krs_ir::Bn128PointSignature::G2,
-            matching_constructors: 0,
-        })
+        Err(
+            DefinitionValidationError::InvalidHookConstructorRequirement {
+                hook: HookOperation::KryptoBn128Ate.to_string(),
+                sort: "G2Point".to_owned(),
+                requirement: g2_point(),
+                matching_constructors: 0,
+            }
+        )
     );
     let definition = bn128_definition(
         "G1Point",
@@ -595,22 +615,24 @@ fn bn128_add_and_mul_require_g1_constructors_for_the_result_sort() {
         let error = bn128_definition("OtherPoint", &[("Point", 2)], hook, None).unwrap_err();
         assert_eq!(
             error,
-            DefinitionValidationError::InvalidBn128PointConstructor {
-                hook,
+            DefinitionValidationError::InvalidHookConstructorRequirement {
+                hook: hook.to_string(),
                 sort: "OtherPoint".to_owned(),
-                expected_signature: krs_ir::Bn128PointSignature::G1,
+                requirement: g1_point(),
                 matching_constructors: 1,
             }
         );
         assert_eq!(error.to_string(), expected_message);
         assert_eq!(
             bn128_definition("G1Point", &[("Point", 3)], hook, None),
-            Err(DefinitionValidationError::InvalidBn128PointConstructor {
-                hook,
-                sort: "G1Point".to_owned(),
-                expected_signature: krs_ir::Bn128PointSignature::G1,
-                matching_constructors: 0,
-            })
+            Err(
+                DefinitionValidationError::InvalidHookConstructorRequirement {
+                    hook: hook.to_string(),
+                    sort: "G1Point".to_owned(),
+                    requirement: g1_point(),
+                    matching_constructors: 0,
+                }
+            )
         );
     }
 }
@@ -643,10 +665,10 @@ fn bn128_g2_valid_requires_g2_constructors_for_the_first_argument_sort() {
         let error = bn128_definition(sort, &constructors, hook, None).unwrap_err();
         assert_eq!(
             error,
-            DefinitionValidationError::InvalidBn128PointConstructor {
-                hook,
+            DefinitionValidationError::InvalidHookConstructorRequirement {
+                hook: hook.to_string(),
                 sort: sort.to_owned(),
-                expected_signature: krs_ir::Bn128PointSignature::G2,
+                requirement: g2_point(),
                 matching_constructors: count,
             }
         );
@@ -657,12 +679,12 @@ fn bn128_g2_valid_requires_g2_constructors_for_the_first_argument_sort() {
 #[test]
 fn bn128_pairing_checks_named_g1_before_named_g2() {
     let hook = HookOperation::KryptoBn128Ate;
-    for (sort, constructors, g2_arity, expected_signature, expected_sort, expected_message) in [
+    for (sort, constructors, g2_arity, expected_requirement, expected_sort, expected_message) in [
         (
             "OtherPoint",
             vec![("Point", 2)],
             None,
-            krs_ir::Bn128PointSignature::G1,
+            g1_point(),
             "G1Point",
             "hook KRYPTO.bn128ate requires a unique G1Point(Int, Int) constructor; sort G1Point has 0 matching constructors",
         ),
@@ -670,7 +692,7 @@ fn bn128_pairing_checks_named_g1_before_named_g2() {
             "G1Point",
             vec![("Point", 3)],
             Some(2),
-            krs_ir::Bn128PointSignature::G1,
+            g1_point(),
             "G1Point",
             "hook KRYPTO.bn128ate requires a unique G1Point(Int, Int) constructor; sort G1Point has 0 matching constructors",
         ),
@@ -678,7 +700,7 @@ fn bn128_pairing_checks_named_g1_before_named_g2() {
             "G1Point",
             vec![("Point", 2)],
             Some(2),
-            krs_ir::Bn128PointSignature::G2,
+            g2_point(),
             "G2Point",
             "hook KRYPTO.bn128ate requires a unique G2Point(Int, Int, Int, Int) constructor; sort G2Point has 0 matching constructors",
         ),
@@ -686,10 +708,10 @@ fn bn128_pairing_checks_named_g1_before_named_g2() {
         let error = bn128_definition(sort, &constructors, hook, g2_arity).unwrap_err();
         assert_eq!(
             error,
-            DefinitionValidationError::InvalidBn128PointConstructor {
-                hook,
+            DefinitionValidationError::InvalidHookConstructorRequirement {
+                hook: hook.to_string(),
                 sort: expected_sort.to_owned(),
-                expected_signature,
+                requirement: expected_requirement,
                 matching_constructors: 0,
             }
         );
@@ -880,8 +902,8 @@ fn a_project_hook_whose_signature_differs_from_the_production_is_refused_in_both
         )
         .contains("takes 2 arguments")
     );
-    // A constructor requirement is not checked for a project hook yet, so it is refused, as is
-    // an index the signature does not state.
+    // A constructor term is written with a constructor the definition declares, so it does not
+    // fit a builtin sort; whether the declared sort meets the requirement is the generic check's.
     let mut constructor =
         project_signature(vec![bytes_kind()], krs_ir::HookKind::Constructor(0), total);
     constructor
@@ -890,13 +912,28 @@ fn a_project_hook_whose_signature_differs_from_the_production_is_refused_in_both
             sort: "Point".to_owned(),
             fields: vec![krs_ir::HookSort::Int, krs_ir::HookSort::Int],
         });
-    assert!(semantic_mismatch(krs_ir::BuiltinSort::Bytes, constructor).contains("`Point`"));
+    assert_eq!(
+        semantic_mismatch(krs_ir::BuiltinSort::Bytes, constructor),
+        "its function gives a `Point` constructor term, and the production's result is not a sort the definition declares"
+    );
+    // An index the signature does not state is refused, also inside a list.
     assert!(
         semantic_mismatch(
             krs_ir::BuiltinSort::Bytes,
             project_signature(vec![bytes_kind()], krs_ir::HookKind::Constructor(3), total),
         )
         .contains("requirement 3")
+    );
+    assert!(
+        semantic_mismatch(
+            krs_ir::BuiltinSort::List,
+            project_signature(
+                vec![bytes_kind()],
+                krs_ir::HookKind::List(Box::new(krs_ir::HookKind::Constructor(0))),
+                total
+            ),
+        )
+        .contains("requirement 0")
     );
 
     assert!(matches!(
@@ -983,4 +1020,158 @@ fn a_project_hook_requires_a_function_and_is_one_hook() {
             krs_ir::ProductionAttributeFamily::Hook
         )
     );
+}
+
+// --- A project hook's constructor requirements, in Definition IR: the generic check reads them
+// from the `ProjectHook` attribute's signature.
+
+/// `Swap(p: Pair) -> Pair [function, total, hook = language_hooks::swap]`, whose function takes
+/// and gives `Pair(Int, Bytes)` constructor terms, beside the sort `sort_name` (the one both the
+/// argument and the result use) with one constructor of `fields`.
+fn project_pair_definition(
+    sort_name: &str,
+    fields: &[DefinitionSortRef],
+) -> Result<DefinitionIr, DefinitionValidationError> {
+    let pair_sort = SymbolId::new("sort.pair").unwrap();
+    let pair = DefinitionSortRef::declared(pair_sort.clone());
+    let signature = krs_ir::HookFunctionSignature {
+        requirements: vec![pair_requirement()],
+        parameters: vec![krs_ir::HookKind::Constructor(0)],
+        result: krs_ir::HookKind::Constructor(0),
+        definedness: krs_ir::HookDefinedness::OnEveryArgument,
+        chosen_classes: Vec::new(),
+    };
+    let mut attributes = project_attributes(true, signature);
+    if let Some(ProductionAttribute::ProjectHook {
+        rust_path, name, ..
+    }) = attributes.last_mut()
+    {
+        "language_hooks::swap".clone_into(rust_path);
+        "swap".clone_into(name);
+    }
+    let sentences = vec![
+        DefinitionSentence::SyntaxSort(
+            SyntaxSortSentence::new(
+                node("pair.sort"),
+                SymbolIdentity::new(pair_sort, sort_name, SymbolKind::Sort).unwrap(),
+            )
+            .unwrap(),
+        ),
+        DefinitionSentence::Production(ProductionSentence::new(
+            node("pair.constructor"),
+            symbol("production.make-pair", "MakePair", SymbolKind::Production),
+            pair.clone(),
+            fields
+                .iter()
+                .enumerate()
+                .map(|(index, sort)| {
+                    ProductionItem::non_terminal(
+                        node(&format!("pair.constructor.{index}")),
+                        ProductionFieldId::new(format!("field{index}")).unwrap(),
+                        sort.clone(),
+                    )
+                })
+                .collect(),
+            vec![],
+        )?),
+        DefinitionSentence::Production(ProductionSentence::new(
+            node("pair.swap"),
+            symbol("production.swap", "Swap", SymbolKind::Production),
+            pair.clone(),
+            vec![ProductionItem::non_terminal(
+                node("pair.swap.argument"),
+                ProductionFieldId::new("pair").unwrap(),
+                pair,
+            )],
+            attributes,
+        )?),
+        DefinitionSentence::Configuration(int_cell_configuration()),
+    ];
+    let module = ModuleId::new("PAIRS").unwrap();
+    DefinitionIr::new(
+        module.clone(),
+        vec![DefinitionModule::new(
+            node("pair.module"),
+            module,
+            vec![],
+            vec![],
+            sentences,
+        )],
+    )
+}
+
+/// `Pair(Int, Bytes)`, a requirement no catalog entry states.
+fn pair_requirement() -> krs_ir::HookConstructorRequirement {
+    krs_ir::HookConstructorRequirement {
+        sort: "Pair".to_owned(),
+        fields: vec![krs_ir::HookSort::Int, krs_ir::HookSort::Bytes],
+    }
+}
+
+/// A configuration of one `Int` cell, which a Definition IR requires.
+fn int_cell_configuration() -> krs_ir_levels::ConfigurationSentence {
+    let cell = SymbolId::new("cell.main").unwrap();
+    FixedConfiguration::new(
+        node("pair.configuration"),
+        SemanticId::new("configuration.pair").unwrap(),
+        ConfigurationRoot::GeneratedTop,
+        vec![
+            FixedCell::leaf(
+                node("pair.cell.main"),
+                cell.clone(),
+                "main",
+                vec![],
+                DefinitionSortRef::int(),
+            )
+            .unwrap(),
+        ],
+        node("pair.initializer"),
+        SemanticId::new("initializer.pair").unwrap(),
+        vec![],
+        vec![FixedInitializerCell::term(
+            node("pair.initializer.main"),
+            cell,
+            DefinitionTerm::token(node("pair.zero"), DefinitionSortRef::int(), "0").unwrap(),
+        )],
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_project_hook_s_constructor_requirement_is_checked_in_definition_ir() {
+    let definition = project_pair_definition(
+        "Pair",
+        &[DefinitionSortRef::int(), DefinitionSortRef::bytes()],
+    )
+    .unwrap();
+    assert_canonical_contract(&definition);
+    for (sort, fields, matching_constructors) in [
+        (
+            "Pair",
+            vec![DefinitionSortRef::bytes(), DefinitionSortRef::int()],
+            0,
+        ),
+        (
+            "Other",
+            vec![DefinitionSortRef::int(), DefinitionSortRef::bytes()],
+            1,
+        ),
+    ] {
+        let error = project_pair_definition(sort, &fields).unwrap_err();
+        assert_eq!(
+            error,
+            DefinitionValidationError::InvalidHookConstructorRequirement {
+                hook: "LANGHOOKS.swap".to_owned(),
+                sort: sort.to_owned(),
+                requirement: pair_requirement(),
+                matching_constructors,
+            }
+        );
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "hook LANGHOOKS.swap requires a unique Pair(Int, Bytes) constructor; sort {sort} has {matching_constructors} matching constructors"
+            )
+        );
+    }
 }

@@ -2132,15 +2132,19 @@ pub enum SemanticValidationError {
     /// A production declared `total` names a project hook whose function is partial
     /// (`-> Option<T>`): a total function has a value on every argument.
     PartialProjectHookOnTotalFunction(String),
-    /// A BN128 hook lacks a unique constructor for its required point sort.
-    InvalidBn128PointConstructor {
-        /// The hook requiring the point.
-        hook: HookOperation,
-        /// The declared sort used by the hook, if any.
+    /// A hook reads or builds terms of a constructor requirement, and the sort the production
+    /// uses for them is not the declared sort of the requirement's name with exactly one
+    /// constructor of the requirement's fields.
+    InvalidHookConstructorRequirement {
+        /// The hook, `NAMESPACE.name`: a catalog hook's or a project hook's.
+        hook: String,
+        /// The sort the production uses for the requirement's terms: the requirement's name
+        /// where the production states none, or where the stated sort is not a declared one.
         sort: String,
-        /// The point signature required by the backend.
-        expected_signature: krs_ir::Bn128PointSignature,
-        /// Constructors matching that signature in the theory.
+        /// The constructor shape the hook's function requires.
+        requirement: krs_ir::HookConstructorRequirement,
+        /// Constructors of `sort` whose argument sorts are the requirement's fields, in the
+        /// theory.
         matching_constructors: usize,
     },
     /// Alias and function metadata occurred on the same production.
@@ -2573,14 +2577,14 @@ impl fmt::Display for SemanticValidationError {
                 formatter,
                 "the production is declared `total`, but the function of its hook {hook} is partial (it returns `Option<T>`), so some arguments may have no value; declare the production `partial`, or give the function a value on every argument"
             ),
-            Self::InvalidBn128PointConstructor {
+            Self::InvalidHookConstructorRequirement {
                 hook,
                 sort,
-                expected_signature,
+                requirement,
                 matching_constructors,
             } => write!(
                 formatter,
-                "hook {hook} requires a unique {expected_signature} constructor; sort {sort} has {matching_constructors} matching constructors"
+                "hook {hook} requires a unique {requirement} constructor; sort {sort} has {matching_constructors} matching constructors"
             ),
             Self::InvalidAliasProduction => {
                 formatter.write_str("alias metadata cannot be combined with function metadata")

@@ -81,15 +81,15 @@ macro_rules! validation_error {
             ValidationError::InvalidOverloadProduction => $public::InvalidOverloadProduction,
             ValidationError::InvalidListProduction => $public::InvalidListProduction,
             ValidationError::InvalidFunctionProduction => $public::InvalidFunctionProduction,
-            ValidationError::InvalidBn128PointConstructor {
+            ValidationError::InvalidHookConstructorRequirement {
                 hook,
                 sort,
-                expected_signature,
+                requirement,
                 matching_constructors,
-            } => $public::InvalidBn128PointConstructor {
+            } => $public::InvalidHookConstructorRequirement {
                 hook,
                 sort,
-                expected_signature,
+                requirement,
                 matching_constructors,
             },
             ValidationError::InvalidHookSignature(operation) => {

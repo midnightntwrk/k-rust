@@ -70,17 +70,15 @@ pub use catalog::{
     CollectionMethodSpelling, CollectionNotation, CollectionOperandSort, CollectionOperationSpec,
     CollectionReading, CollectionResultSort, DomainFact, DomainTerm, FacadeMarker, GuardMeaning,
     HOOK_CATALOG_PROVIDER, HookEntryKind, HookEntryRequirement, HookEntrySpec, HookOperationSpec,
-    HookPointConstructor, HookPointSortSource, HookSignature, HookSortConstraint, IntLiterals,
-    MlConnective, MlOperand, OperandBound, OperationDomain, OperationSort, RawKProfile,
-    RelationLiteral,
+    HookSignature, HookSortConstraint, IntLiterals, MlConnective, MlOperand, OperandBound,
+    OperationDomain, OperationSort, RawKProfile, RelationLiteral,
 };
 pub use coordinates::{
     ByteRange, CoordinateError, DisplayPath, DisplayPathError, LineIndex, LineIndexError, Position,
 };
 pub use descriptor_index::{DescriptorIndex, LookupError};
 pub use error_detail::{
-    Bn128PointSignature, IdentityComponent, IrField, IrIdentityKind, ProductionAttributeFamily,
-    SemanticIdentityKind,
+    IdentityComponent, IrField, IrIdentityKind, ProductionAttributeFamily, SemanticIdentityKind,
 };
 pub use generated::{
     GeneratedProductionIdError, GeneratedProductionKind, LocalFunctionIds, TokenProductionContent,

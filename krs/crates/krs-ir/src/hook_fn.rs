@@ -148,6 +148,20 @@ pub struct HookConstructorRequirement {
     pub fields: Vec<HookSort>,
 }
 
+impl std::fmt::Display for HookConstructorRequirement {
+    /// The constructor's shape, its sort name and its field sorts: `G1Point(Int, Int)`.
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}(", self.sort)?;
+        for (position, field) in self.fields.iter().enumerate() {
+            if position > 0 {
+                formatter.write_str(", ")?;
+            }
+            formatter.write_str(field.builtin_sort().k_name())?;
+        }
+        formatter.write_str(")")
+    }
+}
+
 /// Whether a hook entry has a value on every argument of its signature.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -174,4 +188,34 @@ pub struct HooksSettings {
     pub crate_name: String,
     /// The hook namespace of the package's entries (`MYHOOKS`).
     pub namespace: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HookConstructorRequirement, HookSort};
+
+    #[test]
+    fn constructor_requirement_displays_are_stable() {
+        let requirement = |sort: &str, fields: Vec<HookSort>| HookConstructorRequirement {
+            sort: sort.to_owned(),
+            fields,
+        };
+        assert_eq!(
+            requirement("G1Point", vec![HookSort::Int; 2]).to_string(),
+            "G1Point(Int, Int)"
+        );
+        assert_eq!(
+            requirement("G2Point", vec![HookSort::Int; 4]).to_string(),
+            "G2Point(Int, Int, Int, Int)"
+        );
+        assert_eq!(
+            requirement(
+                "Pair",
+                vec![HookSort::Bool, HookSort::Bytes, HookSort::String]
+            )
+            .to_string(),
+            "Pair(Bool, Bytes, String)"
+        );
+        assert_eq!(requirement("Unit", vec![]).to_string(), "Unit()");
+    }
 }
