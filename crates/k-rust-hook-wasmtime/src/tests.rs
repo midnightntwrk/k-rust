@@ -495,6 +495,22 @@ fn a_module_the_static_check_refuses_is_not_compiled() {
     ));
 }
 
+#[test]
+fn a_module_using_externref_passes_the_static_check_and_does_not_compile() {
+    // The ABI admits reference types, `externref` included; this wasmtime is built without its
+    // `gc` feature, which `externref` needs.
+    let bytes = module(&[], "i64.const 0", "(func (param externref))");
+    k_rust_hook_validate::validate(
+        &bytes,
+        &k_rust_hook_validate::Limits {
+            memory_cap_bytes: LIMITS.memory_cap_bytes,
+        },
+    )
+    .expect("the static check admits externref");
+    let error = load_error(&bytes);
+    assert!(matches!(error, LoadError::Compile(_)), "{error}");
+}
+
 /// A module whose `manifest` runs `body`.
 fn manifest_module(body: &str, manifest: &[u8]) -> Vec<u8> {
     let text = format!(
@@ -544,10 +560,14 @@ fn a_manifest_that_traps_stops_or_is_malformed_refuses_the_module() {
 fn toy_module() -> Vec<u8> {
     let path = std::env::var_os("K_RUST_TOY_HOOK_MODULE").map_or_else(
         || {
+            // The test binary is target/[TRIPLE/]PROFILE/deps/BINARY; check.sh writes to
+            // target/hook-module-check.
             let exe = std::env::current_exe().unwrap();
-            // target/debug/deps/<test binary>
-            let target = exe.ancestors().nth(3).unwrap();
-            target.join("hook-module-check/toy_module.stripped.wasm")
+            let relative = "hook-module-check/toy_module.stripped.wasm";
+            exe.ancestors()
+                .map(|dir| dir.join(relative))
+                .find(|path| path.is_file())
+                .unwrap_or_else(|| exe.ancestors().nth(3).unwrap().join(relative))
         },
         PathBuf::from,
     );

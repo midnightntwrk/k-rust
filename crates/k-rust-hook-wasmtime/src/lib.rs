@@ -147,7 +147,7 @@ impl HookEngine {
     /// An engine for hook modules under `limits`.
     ///
     /// Cranelift at `OptLevel::Speed`, fuel metering on, the stack limit of `limits`, no wasm
-    /// backtraces, and exactly the ABI's closed feature set ([`ABI_FEATURES`]), every other
+    /// backtraces, and exactly the ABI's closed feature set (`ABI_FEATURES`), every other
     /// feature off, floats included: no SIMD, threads, 64-bit or multiple memories, tail calls,
     /// exceptions, GC, custom page sizes or wide arithmetic. The static check refuses those
     /// already; the engine refusing them too keeps compiled code from depending on them. NaN
@@ -372,8 +372,15 @@ fn instantiate(
     store
         .set_fuel(limits.fuel)
         .map_err(|error| Ended::Failed(format!("setting the fuel: {error}")))?;
-    let instance = pre.instantiate(&mut store);
-    let instance = settled(&store, "instantiation", instance)?;
+    // Instantiation runs no module code (a module has no start function). A trap here is the
+    // module's (a segment outside its memory or table); any other error is the host's: an
+    // allocation of the instance's memory or tables that failed, a stop like a refused growth.
+    let instance = match pre.instantiate(&mut store) {
+        Err(error) if !store.data().refused && error.downcast_ref::<Trap>().is_none() => {
+            return Err(Ended::Exhausted(Exhausted::Memory));
+        }
+        instance => settled(&store, "instantiation", instance)?,
+    };
     let memory = instance
         .get_memory(&mut store, export::MEMORY)
         .ok_or_else(|| Ended::Failed("no memory export".into()))?;
