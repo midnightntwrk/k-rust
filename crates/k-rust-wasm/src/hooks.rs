@@ -12,7 +12,7 @@
 //!
 //! 1. [`validate_hook_module`] (`validateHookModule`) runs [`k_rust_hook_validate::validate`] on
 //!    the module's bytes under [`MEMORY_CAP_BYTES`] and records the identity as validated. It
-//!    returns the identity and the bytes the page instantiates ([`instantiation_bytes`]).
+//!    returns the identity and the bytes the page instantiates (`instantiation_bytes`).
 //! 2. The page compiles those bytes (asynchronously, at load), instantiates them once and calls
 //!    `manifest`, and passes the [reply](#replies) to [`register_hook_module`]
 //!    (`registerHookModule`).
@@ -54,7 +54,7 @@
 //! # The metering seam (HM-60b)
 //!
 //! A browser engine meters no fuel. HM-60b instruments a module with a fuel counter before the
-//! page instantiates it; [`instantiation_bytes`] is where its instrumented bytes replace the
+//! page instantiates it; `instantiation_bytes` is where its instrumented bytes replace the
 //! original. The identity stays the SHA-256 of the original, validated bytes: the instrumented
 //! module is how this host meters the module the identity names. Its exhaustion reaches this
 //! crate as a reply of tag `0x03` with the fuel byte, which the page's side decides on.
@@ -63,9 +63,12 @@
 //!
 //! The page cannot intercept a `memory.grow`, so it mirrors the desktop's memory cap after the
 //! fact: a call after which the memory exceeds the cap is a memory stop, whatever the module did
-//! next (the desktop would have refused the growth). An engine that refuses a growth below the
-//! cap (its own allocation failed) cannot be told from the module's growth past its declared
-//! maximum, and a table growth is not observed at all.
+//! next (the desktop would have refused the growth). A growth the engine refuses leaves the
+//! memory under the cap and is not observed: one the engine's own allocation failed, and one past
+//! the engine's maximum (4 GiB of 32-bit memory at most) by a module that declares no maximum, in
+//! a single `memory.grow` the desktop refuses for its cap. The desktop stops there; this host
+//! gives what the module does with the refusal (`-1`): typically a trap, so `Failed`, or an
+//! outcome if the module recovers. A table growth is not observed at all.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;

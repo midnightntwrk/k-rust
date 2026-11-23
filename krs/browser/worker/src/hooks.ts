@@ -54,6 +54,7 @@ const STACK = 0x03;
 interface HookExports {
   memory: WebAssembly.Memory;
   alloc: (len: number) => number;
+  dealloc: (ptr: number, len: number) => void;
   manifest: () => bigint;
   evaluate: (ptr: number, len: number) => bigint;
 }
@@ -61,6 +62,12 @@ interface HookExports {
 interface LoadedModule {
   module: WebAssembly.Module;
   memoryCapBytes: number;
+}
+
+/** The span a call returned, and the request buffer the host allocated for it, if any. */
+interface Returned {
+  span: bigint;
+  request: [ptr: number, len: number] | null;
 }
 
 /** How a call ended other than with a span, as the reply to give. */
@@ -134,9 +141,10 @@ export class HookHost implements HookImport {
     if (this.#modules.has(identity)) throw new Error(`the module ${identity} is already loaded`);
     this.#modules.set(identity, { module, memoryCapBytes });
     try {
-      const manifestReply = this.#run(identity, "manifest", (exports, memory, cap) =>
-        guarded(memory, cap, "manifest", () => exports.manifest()),
-      );
+      const manifestReply = this.#run(identity, "manifest", (exports, memory, cap) => ({
+        span: guarded(memory, cap, "manifest", () => exports.manifest()),
+        request: null,
+      }));
       return JSON.parse(this.#bindings.registerHookModule(identity, manifestReply)) as RegisteredHookModule;
     } catch (error) {
       this.#modules.delete(identity);
@@ -151,7 +159,7 @@ export class HookHost implements HookImport {
 
   /**
    * Evaluating steps 3 to 5 in a fresh instance: `alloc`, the copy of the request, `evaluate`,
-   * and the span's bytes. Never throws: every end is a reply.
+   * the span's bytes, then `dealloc` of both buffers. Never throws: every end is a reply.
    */
   callHook(module: string, entry: number, args: Uint8Array): Uint8Array {
     try {
@@ -162,7 +170,8 @@ export class HookHost implements HookImport {
         const size = memory.buffer.byteLength;
         if (ptr + len > size) throw failed(`alloc(${len}) returned ${ptr}, a buffer outside memory (${size} bytes)`);
         new Uint8Array(memory.buffer, ptr, len).set(args);
-        return guarded(memory, cap, "evaluate", () => exports.evaluate(ptr | 0, len | 0));
+        const span = guarded(memory, cap, "evaluate", () => exports.evaluate(ptr | 0, len | 0));
+        return { span, request: [ptr, len] };
       });
     } catch (error) {
       return withText(FAILED, `entry ${entry}: ${messageOf(error)}`);
@@ -170,13 +179,14 @@ export class HookHost implements HookImport {
   }
 
   // One instantiation of `identity` with no imports, `call` on it, and the bytes of the span it
-  // returns, as a reply. The instance is dropped afterwards without `dealloc`: the ABI lets a host
-  // that discards the instance skip it, and running it could only add a trap or a hang that the
-  // desktop host, which skips it too, never sees.
+  // returns, as a reply; then `dealloc` of the request and the span, after their bytes are copied
+  // out. The instance is dropped afterwards, so `dealloc` cannot affect a later call, and whatever
+  // it does (a trap, a growth) is ignored: the reply is fixed before it runs, and the desktop
+  // host, which the ABI lets skip it, does not run it at all.
   #run(
     identity: string,
     name: string,
-    call: (exports: HookExports, memory: WebAssembly.Memory, cap: number) => bigint,
+    call: (exports: HookExports, memory: WebAssembly.Memory, cap: number) => Returned,
   ): Uint8Array {
     const loaded = this.#modules.get(identity);
     if (loaded === undefined) return withText(FAILED, `no hook module ${identity} is loaded`);
@@ -193,7 +203,8 @@ export class HookHost implements HookImport {
       const exports = instance.exports as unknown as HookExports;
       const memory = exports.memory;
       if (!(memory instanceof WebAssembly.Memory)) throw failed("no memory export");
-      const bits = BigInt.asUintN(64, call(exports, memory, loaded.memoryCapBytes));
+      const returned = call(exports, memory, loaded.memoryCapBytes);
+      const bits = BigInt.asUintN(64, returned.span);
       const ptr = Number(bits & 0xffffffffn);
       const len = Number(bits >> 32n);
       const size = memory.buffer.byteLength;
@@ -201,6 +212,15 @@ export class HookHost implements HookImport {
       const reply = new Uint8Array(1 + len);
       reply[0] = RETURNED;
       reply.set(new Uint8Array(memory.buffer, ptr, len), 1);
+      const frees: Array<[number, number]> = returned.request === null ? [] : [returned.request];
+      frees.push([ptr, len]);
+      for (const [freePtr, freeLen] of frees) {
+        try {
+          exports.dealloc(freePtr | 0, freeLen | 0);
+        } catch {
+          // Ignored: the reply is already fixed, and the instance is discarded.
+        }
+      }
       return reply;
     } catch (error) {
       if (error instanceof Ended) return error.reply;
