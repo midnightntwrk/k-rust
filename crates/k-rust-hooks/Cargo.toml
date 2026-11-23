@@ -1,0 +1,17 @@
+[package]
+name = "k-rust-hooks"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The hook table interface of k-rust: providers, entries, values, argument readings and outcomes of parameter hooks"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+keywords = ["k-framework", "hooks", "kore"]
+categories = ["compilers"]
+
+# A leaf crate: it depends on nothing in k-rust, so a provider (native or a wasm module) builds
+# without the backend. `num-traits` is already in `num-bigint`'s graph; both are re-exported so
+# that a provider names the same integer type the host reads.
+[dependencies]
+num-bigint.workspace = true
+num-traits.workspace = true

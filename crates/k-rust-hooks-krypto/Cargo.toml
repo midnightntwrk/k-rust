@@ -1,0 +1,21 @@
+[package]
+name = "k-rust-hooks-krypto"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The KRYPTO, HASH and SECP256K1 hooks of k-rust as a hook provider"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+keywords = ["k-framework", "hooks", "cryptography"]
+categories = ["compilers", "cryptography"]
+
+# Only the interface and the five crypto crates: the provider builds natively for the backend's
+# default table and as a wasm module, without k-rust-backend. Integers come through
+# `k_rust_hooks::num_bigint` and `k_rust_hooks::num_traits`.
+[dependencies]
+k-rust-hooks.workspace = true
+k256.workspace = true
+ripemd.workspace = true
+sha2.workspace = true
+sha3.workspace = true
+substrate-bn.workspace = true
