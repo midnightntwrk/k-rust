@@ -38,6 +38,16 @@ domain = { exclude = ["cases/slug.toml"] }
 name = "till"
 compare = ["credit", "vended"]
 
+# `commands` is a metric, a count vending.sh makes of its own run: the commands it executed. It
+# has no specification side, keeps no cell and `run` does not judge it; `compare` judges each
+# case's count against a baseline `accept` writes (README.md, "accept"), a lower count being
+# better. With no `max_regression` it decides no exit status.
+[[projection]]
+name = "commands"
+kind = "metric"
+metric = "commands"
+direction = "lower"
+
 # The cases: case documents, each `[inputs] PGM` a session and `[expect] ends` the K patterns
 # its ends must match.
 [[program]]
@@ -48,3 +58,19 @@ cases = "cases/*.toml"
 [[program]]
 files = "malformed/*.vend"
 expect = { rejected = "parse" }
+
+# Another implementation of the machine: vending.sh, an interpreter of sessions in POSIX sh and
+# awk (README.md, "compare"). `compare` runs it once per case with one JSON request on its stdin,
+# the session's text as `inputs.PGM`, and compares its answer with the definition's ends. A K
+# flow has no cell vocabulary an implementation could write, so it is given the inputs alone and
+# compared by acceptance (`session`) and by the metric it states (`commands`).
+[[implementation]]
+name = "vending-sh"
+protocol = "kink-implementation/4"   # /3, and an answer `unavailable` where awk is missing
+command = ["sh", "vending.sh"]
+given = "inputs"
+identity = { file = "vending.sh" }   # its answers are cached under this file's digest
+views = [
+  { projection = "session", required = true },
+  { projection = "commands" },
+]

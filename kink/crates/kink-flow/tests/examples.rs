@@ -1,19 +1,23 @@
 //! The committed example corpora under `kink/examples/`, followed as their READMEs walk them.
 //!
 //! `examples/vending/README.md` walks a K flow's newer features in command order (`check`,
-//! `check --mutations`, `coverage`, `run --full`, `admit`, then two edits of the manifest). Each
-//! step of it is marked `<!-- example: ACTION -->`, and this test performs every step on a fresh
-//! copy of the directory, so that no cache is written into the committed example and no output the
-//! README shows can go stale:
+//! `check --mutations`, `coverage`, `run --full`, `admit`, two edits of the manifest, then
+//! `compare` and `accept` of another implementation). Each step of it is marked
+//! `<!-- example: ACTION -->`, and this test performs every step on a fresh copy of the directory,
+//! so that no cache or snapshot is written into the committed example and no output the README
+//! shows can go stale:
 //!
 //! - `excerpt FILE`: the fenced block's text occurs, verbatim, in the example's FILE (a manifest
 //!   line the README explains is the line the file has);
 //! - `run [STATUS]`: each line of the block is one `kink-flow` command, run by the binary in the
-//!   copy, which must exit STATUS (0 when absent) and print one JSON document;
+//!   copy, which must exit STATUS (0 when absent) and print one JSON document, or, with
+//!   `--output text`, text;
 //! - `output POINTER`: the block is a JSON excerpt of the last command's document at the JSON
 //!   pointer POINTER: every key of an excerpt object is in the document's object with a contained
 //!   value, an excerpt array has the document's elements in order, all of them unless its last
 //!   element is the string `"..."` (then a prefix), and scalars are equal;
+//! - `printed`: the block is an excerpt of the last command's text: each of its lines is a line
+//!   of the text, in the text's order (lines between them may be left out);
 //! - `delete FILE`: the block's text, with its final newline, occurs once in the copy's FILE and
 //!   is removed from it;
 //! - `restore FILE` (no block): the copy's FILE is the committed one again.
@@ -44,17 +48,22 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// `from` copied to `to`, without a cache directory a run in `from` may have left.
-fn copy_dir(from: &Path, to: &Path) {
+/// The directory `accept` writes a flow's snapshots under, beside its manifest.
+const SNAPSHOTS: &str = "snapshots";
+
+/// `from` copied to `to`, without a cache directory a run in `from` may have left, nor (at the top,
+/// where `from` is an example) the snapshots a walk's `accept` writes: the walk starts from the
+/// committed files.
+fn copy_dir(from: &Path, to: &Path, top: bool) {
     fs::create_dir_all(to).unwrap();
     for entry in fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
         let name = entry.file_name();
-        if name == CACHE_DIRECTORY {
+        if name == CACHE_DIRECTORY || (top && name == SNAPSHOTS) {
             continue;
         }
         if entry.file_type().unwrap().is_dir() {
-            copy_dir(&entry.path(), &to.join(&name));
+            copy_dir(&entry.path(), &to.join(&name), false);
         } else {
             fs::copy(entry.path(), to.join(&name)).unwrap();
         }
@@ -134,9 +143,10 @@ fn steps(readme: &Path) -> Vec<Step> {
 fn follow(name: &str) -> Vec<String> {
     let committed = example(name);
     let dir = scratch(name).join(name);
-    copy_dir(&committed, &dir);
+    copy_dir(&committed, &dir, true);
     let mut verbs = Vec::new();
-    let mut last: Option<(String, Value)> = None;
+    // The last command, its JSON document (`None` for `--output text`) and its stdout.
+    let mut last: Option<(String, Option<Value>, String)> = None;
     for step in steps(&committed.join("README.md")) {
         let (kind, argument) = step
             .action
@@ -180,20 +190,37 @@ fn follow(name: &str) -> Vec<String> {
                         .current_dir(&dir)
                         .output()
                         .unwrap();
-                    let stdout = String::from_utf8_lossy(&output.stdout);
+                    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
                     assert_eq!(
                         output.status.code(),
                         Some(status),
                         "{command}: {stdout}\n{}",
                         String::from_utf8_lossy(&output.stderr)
                     );
-                    let document: Value = serde_json::from_slice(&output.stdout)
-                        .unwrap_or_else(|e| panic!("{command}: {e}: {stdout}"));
-                    last = Some((command.to_owned(), document));
+                    let text = words.windows(2).any(|pair| pair == ["--output", "text"]);
+                    let document = (!text).then(|| {
+                        serde_json::from_str::<Value>(&stdout)
+                            .unwrap_or_else(|e| panic!("{command}: {e}: {stdout}"))
+                    });
+                    last = Some((command.to_owned(), document, stdout));
+                }
+            }
+            "printed" => {
+                let (command, _, stdout) = last.as_ref().expect("a printed text follows a command");
+                let mut lines = stdout.lines();
+                for line in step.body.lines() {
+                    assert!(
+                        lines.any(|printed| printed == line),
+                        "{command}: the text has no line {line:?} after the excerpt's previous \
+                         one:\n{stdout}"
+                    );
                 }
             }
             "output" => {
-                let (command, document) = last.as_ref().expect("an output follows a command");
+                let (command, document, _) = last.as_ref().expect("an output follows a command");
+                let document = document
+                    .as_ref()
+                    .unwrap_or_else(|| panic!("{command}: output {argument}: it printed text"));
                 let excerpt: Value = serde_json::from_str(&step.body)
                     .unwrap_or_else(|e| panic!("output {argument}: {e}"));
                 let actual = document
@@ -236,7 +263,7 @@ mod kink_tier {
     #[ignore = "kink"]
     fn the_vending_walkthrough_works_as_written() {
         let verbs = follow("vending");
-        for verb in ["check", "coverage", "run", "admit"] {
+        for verb in ["check", "coverage", "run", "admit", "compare", "accept"] {
             assert!(
                 verbs.iter().any(|v| v == verb),
                 "the walkthrough runs no {verb}"
