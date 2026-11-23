@@ -5,8 +5,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Bn128PointSignature, HookChosenClass, HookConstructorRequirement, HookDefinedness,
-    HookFunctionSignature, HookKind, HookSort,
+    HookChosenClass, HookConstructorRequirement, HookDefinedness, HookFunctionSignature, HookKind,
+    HookSort,
 };
 
 /// A sort constraint in a hook's declared-point signature.
@@ -20,27 +20,10 @@ pub enum HookSortConstraint {
     Result,
 }
 
-/// Location of a sort whose constructor a hook requires.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum HookPointSortSource {
-    /// The production's first nonterminal argument.
-    FirstArgument,
-    /// The production's result sort.
-    Result,
-    /// A declared sort with the constructor signature's expected name.
-    Named,
-}
-
-/// A constructor requirement imposed by the native hook backend.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct HookPointConstructor {
-    /// Required point name and integer-coordinate signature.
-    pub signature: Bn128PointSignature,
-    /// Where the production selects the point sort.
-    pub source: HookPointSortSource,
-}
-
-/// Production signature and constructor requirements for a hook.
+/// Production signature for a hook: the sorts its production must have.
+///
+/// The constructors a hook reads or builds are its entry's requirements
+/// ([`HookEntrySpec::requirements`]), which the IR validation checks against the definition.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HookSignature {
     /// A fixed signature consisting entirely of builtin sorts.
@@ -49,8 +32,6 @@ pub enum HookSignature {
         result_sort: BuiltinSort,
         /// Ordered builtin argument sorts.
         argument_sorts: &'static [BuiltinSort],
-        /// Required constructors in validation order.
-        point_constructors: &'static [HookPointConstructor],
     },
     /// A signature involving a definition-declared point sort.
     DeclaredPoint {
@@ -58,8 +39,6 @@ pub enum HookSignature {
         result_sort: HookSortConstraint,
         /// Ordered constraints on the nonterminal argument sorts.
         argument_sorts: &'static [HookSortConstraint],
-        /// Required constructors in validation order.
-        point_constructors: &'static [HookPointConstructor],
     },
 }
 
@@ -71,22 +50,8 @@ impl HookSignature {
             Self::Builtin {
                 result_sort,
                 argument_sorts,
-                ..
             } => Some((result_sort, argument_sorts)),
             Self::DeclaredPoint { .. } => None,
-        }
-    }
-
-    /// Returns the constructor constraints in validation order.
-    #[must_use]
-    pub const fn point_constructors(self) -> &'static [HookPointConstructor] {
-        match self {
-            Self::Builtin {
-                point_constructors, ..
-            }
-            | Self::DeclaredPoint {
-                point_constructors, ..
-            } => point_constructors,
         }
     }
 }
@@ -228,7 +193,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes],
-                    point_constructors: &[],
                 }
             }
             /// Raw 32-byte SHA-256 digest (`KRYPTO.sha256raw`).
@@ -247,7 +211,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes],
-                    point_constructors: &[],
                 }
             }
             /// Raw 20-byte RIPEMD-160 digest (`KRYPTO.ripemd160raw`).
@@ -266,7 +229,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes],
-                    point_constructors: &[],
                 }
             }
             /// Recover 64-byte secp256k1 public-key coordinates (`KRYPTO.ecdsaRecover`).
@@ -290,7 +252,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes, $crate::BuiltinSort::Int, $crate::BuiltinSort::Bytes, $crate::BuiltinSort::Bytes],
-                    point_constructors: &[],
                 }
             }
             /// Validate a concrete G1 point of the plugin's BN128 curve (`KRYPTO.bn128valid`).
@@ -318,10 +279,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Builtin($crate::BuiltinSort::Bool),
                     argument_sorts: &[$crate::HookSortConstraint::Declared],
-                    point_constructors: &[$crate::HookPointConstructor {
-                        signature: $crate::Bn128PointSignature::G1,
-                        source: $crate::HookPointSortSource::FirstArgument,
-                    }],
                 }
             }
             /// Add two concrete G1 points of the plugin's BN128 curve (`KRYPTO.bn128add`).
@@ -348,10 +305,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Declared,
                     argument_sorts: &[$crate::HookSortConstraint::Result, $crate::HookSortConstraint::Result],
-                    point_constructors: &[$crate::HookPointConstructor {
-                        signature: $crate::Bn128PointSignature::G1,
-                        source: $crate::HookPointSortSource::Result,
-                    }],
                 }
             }
             /// Multiply a concrete G1 point of the plugin's BN128 curve by an integer
@@ -379,10 +332,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Declared,
                     argument_sorts: &[$crate::HookSortConstraint::Result, $crate::HookSortConstraint::Builtin($crate::BuiltinSort::Int)],
-                    point_constructors: &[$crate::HookPointConstructor {
-                        signature: $crate::Bn128PointSignature::G1,
-                        source: $crate::HookPointSortSource::Result,
-                    }],
                 }
             }
             /// Validate a concrete G2 point of the plugin's BN128 curve and its subgroup membership
@@ -412,10 +361,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Builtin($crate::BuiltinSort::Bool),
                     argument_sorts: &[$crate::HookSortConstraint::Declared],
-                    point_constructors: &[$crate::HookPointConstructor {
-                        signature: $crate::Bn128PointSignature::G2,
-                        source: $crate::HookPointSortSource::FirstArgument,
-                    }],
                 }
             }
             /// Test whether a pairing product of the plugin's BN128 curve is the target-group identity
@@ -452,16 +397,6 @@ macro_rules! __krs_hook_operation_catalog {
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bool,
                     argument_sorts: &[$crate::BuiltinSort::List, $crate::BuiltinSort::List],
-                    point_constructors: &[
-                        $crate::HookPointConstructor {
-                            signature: $crate::Bn128PointSignature::G1,
-                            source: $crate::HookPointSortSource::Named,
-                        },
-                        $crate::HookPointConstructor {
-                            signature: $crate::Bn128PointSignature::G2,
-                            source: $crate::HookPointSortSource::Named,
-                        },
-                    ],
                 }
             }
         }

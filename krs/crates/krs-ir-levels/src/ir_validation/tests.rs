@@ -5,6 +5,22 @@ use crate::{
 };
 use krs_ir::{ItemKind, testing};
 
+/// The BN128 G1 point requirement of the catalog's KRYPTO entries: `G1Point(Int, Int)`.
+fn g1_point() -> krs_ir::HookConstructorRequirement {
+    krs_ir::HookConstructorRequirement {
+        sort: "G1Point".to_owned(),
+        fields: vec![krs_ir::HookSort::Int; 2],
+    }
+}
+
+/// The BN128 G2 point requirement of the catalog's KRYPTO entries: `G2Point(Int, Int, Int, Int)`.
+fn g2_point() -> krs_ir::HookConstructorRequirement {
+    krs_ir::HookConstructorRequirement {
+        sort: "G2Point".to_owned(),
+        fields: vec![krs_ir::HookSort::Int; 4],
+    }
+}
+
 fn check<L: Validation>(term: &IrTerm<L>, declarations: &Declarations<L>) -> Result<(), L::Error> {
     check_cells::<L>(term, declarations, &BTreeSet::new())
 }
@@ -307,10 +323,10 @@ fn bn128_point_constructors_are_checked_in_both_levels() {
                     &constructors,
                     hook,
                 ),
-                Err(SemanticValidationError::InvalidBn128PointConstructor {
-                    hook,
+                Err(SemanticValidationError::InvalidHookConstructorRequirement {
+                    hook: hook.to_string(),
                     sort: name.to_owned(),
-                    expected_signature: krs_ir::Bn128PointSignature::G1,
+                    requirement: g1_point(),
                     matching_constructors: count,
                 })
             );
@@ -339,10 +355,10 @@ fn bn128_point_constructors_are_checked_in_both_levels() {
                 &[(2, Some(attribute))],
                 HookOperation::KryptoBn128Valid,
             ),
-            Err(SemanticValidationError::InvalidBn128PointConstructor {
-                hook: HookOperation::KryptoBn128Valid,
+            Err(SemanticValidationError::InvalidHookConstructorRequirement {
+                hook: HookOperation::KryptoBn128Valid.to_string(),
                 sort: "G1Point".to_owned(),
-                expected_signature: krs_ir::Bn128PointSignature::G1,
+                requirement: g1_point(),
                 matching_constructors: 0,
             })
         );
@@ -369,10 +385,10 @@ fn bn128_g2_and_pairing_require_the_four_integer_constructor() {
             &[(2, None)],
             HookOperation::KryptoBn128G2Valid,
         ),
-        Err(SemanticValidationError::InvalidBn128PointConstructor {
-            hook: HookOperation::KryptoBn128G2Valid,
+        Err(SemanticValidationError::InvalidHookConstructorRequirement {
+            hook: HookOperation::KryptoBn128G2Valid.to_string(),
             sort: "G2Point".to_owned(),
-            expected_signature: krs_ir::Bn128PointSignature::G2,
+            requirement: g2_point(),
             matching_constructors: 0,
         })
     );
@@ -385,10 +401,10 @@ fn bn128_g2_and_pairing_require_the_four_integer_constructor() {
             &[(2, None)],
             HookOperation::KryptoBn128Ate,
         ),
-        Err(SemanticValidationError::InvalidBn128PointConstructor {
-            hook: HookOperation::KryptoBn128Ate,
+        Err(SemanticValidationError::InvalidHookConstructorRequirement {
+            hook: HookOperation::KryptoBn128Ate.to_string(),
             sort: "G2Point".to_owned(),
-            expected_signature: krs_ir::Bn128PointSignature::G2,
+            requirement: g2_point(),
             matching_constructors: 0,
         })
     );
@@ -484,10 +500,10 @@ fn bn128_semantic_sort_names_follow_definition_lowering() {
     assert!(theory("public::G1Point").is_ok());
     assert_eq!(
         theory("public::OtherPoint"),
-        Err(SemanticValidationError::InvalidBn128PointConstructor {
-            hook: HookOperation::KryptoBn128Valid,
+        Err(SemanticValidationError::InvalidHookConstructorRequirement {
+            hook: HookOperation::KryptoBn128Valid.to_string(),
             sort: "OtherPoint".to_owned(),
-            expected_signature: krs_ir::Bn128PointSignature::G1,
+            requirement: g1_point(),
             matching_constructors: 1,
         })
     );
@@ -553,40 +569,19 @@ fn bn128_pairing_accepts_both_named_point_constructors() {
 }
 
 #[test]
-fn catalog_constructor_requirements_give_the_point_constraints() {
-    // The catalog's `point_constructors` state, for each hook, the point each requirement is and
-    // where its sort is found; the entry's requirements and kinds give the same, in order.
+fn every_catalog_requirement_is_a_bn128_point() {
+    // The diagnostic names a requirement by its shape; the catalog's are the two BN128 points,
+    // whose diagnostics read `G1Point(Int, Int)` and `G2Point(Int, Int, Int, Int)`.
     for hook in HookOperation::ALL {
-        let signature = hook.spec().entry.signature();
-        let derived = signature
-            .requirements
-            .iter()
-            .enumerate()
-            .map(|(index, requirement)| {
-                let source = match requirement_sort_sources(&signature, index)[0] {
-                    RequirementSortSource::Result => krs_ir::HookPointSortSource::Result,
-                    RequirementSortSource::Argument(0) => {
-                        krs_ir::HookPointSortSource::FirstArgument
-                    }
-                    RequirementSortSource::Argument(position) => {
-                        panic!("{hook}: requirement {index} at argument {position}")
-                    }
-                    RequirementSortSource::Named => krs_ir::HookPointSortSource::Named,
-                };
-                krs_ir::HookPointConstructor {
-                    signature: bn128_point_signature(requirement).unwrap_or_else(|| {
-                        panic!("{hook}: requirement {index} names no BN128 point")
-                    }),
-                    source,
-                }
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(
-            derived,
-            hook.spec().signature.point_constructors(),
-            "{hook}"
-        );
+        for requirement in hook.spec().entry.signature().requirements {
+            assert!(
+                requirement == g1_point() || requirement == g2_point(),
+                "{hook}: {requirement}"
+            );
+        }
     }
+    assert_eq!(g1_point().to_string(), "G1Point(Int, Int)");
+    assert_eq!(g2_point().to_string(), "G2Point(Int, Int, Int, Int)");
 }
 
 #[test]
@@ -645,10 +640,10 @@ fn every_argument_that_is_a_constructor_term_is_checked() {
     .unwrap_err();
     assert_eq!(
         error,
-        SemanticValidationError::InvalidBn128PointConstructor {
-            hook: HookOperation::KryptoBn128Add,
+        SemanticValidationError::InvalidHookConstructorRequirement {
+            hook: HookOperation::KryptoBn128Add.to_string(),
             sort: "OtherPoint".to_owned(),
-            expected_signature: krs_ir::Bn128PointSignature::G1,
+            requirement: g1_point(),
             matching_constructors: 1,
         }
     );
@@ -656,6 +651,242 @@ fn every_argument_that_is_a_constructor_term_is_checked() {
         error.to_string(),
         "hook KRYPTO.bn128add requires a unique G1Point(Int, Int) constructor; sort OtherPoint has 1 matching constructors"
     );
+}
+
+// --- Project hooks (`hook = my_hooks::f`): the requirements are the function's own, carried in
+// the `ProjectHook` attribute, and the generic check applies to them as to a catalog entry's.
+
+/// A requirement no catalog entry states: `Pair(Int, Bytes)`.
+fn pair_requirement() -> krs_ir::HookConstructorRequirement {
+    krs_ir::HookConstructorRequirement {
+        sort: "Pair".to_owned(),
+        fields: vec![krs_ir::HookSort::Int, krs_ir::HookSort::Bytes],
+    }
+}
+
+/// `LANGHOOKS.first`, a function of a package's hooks crate taking a `Pair` constructor term and
+/// giving an `Int`, defined on every argument.
+fn first_of_pair<S, D>() -> ProductionAttribute<S, D> {
+    ProductionAttribute::ProjectHook {
+        origin: testing::origin("project-hook"),
+        package: krs_ir::HookPackageName {
+            cargo_name: "language-hooks".to_owned(),
+            cargo_version: "0.1.0".to_owned(),
+        },
+        rust_path: "language_hooks::first".to_owned(),
+        namespace: "LANGHOOKS".to_owned(),
+        name: "first".to_owned(),
+        signature: krs_ir::HookFunctionSignature {
+            requirements: vec![pair_requirement()],
+            parameters: vec![krs_ir::HookKind::Constructor(0)],
+            result: krs_ir::HookKind::Sort(krs_ir::HookSort::Int),
+            definedness: krs_ir::HookDefinedness::OnEveryArgument,
+            chosen_classes: vec![],
+        },
+    }
+}
+
+/// A theory declaring the sort `points::Pair` under the explicit `symbol`, one constructor of it
+/// with `fields`, and `First(p: Pair) -> Int [function, total, hook = language_hooks::first]`.
+fn project_pair_theory(
+    symbol: &str,
+    fields: &[SemanticSortRef],
+) -> Result<crate::SemanticTheory, SemanticValidationError> {
+    let pair_id = testing::item("points", "Pair", ItemKind::Sort);
+    let pair_sort = SemanticSortRef::declared(pair_id.clone());
+    let pair = crate::SemanticProduction::new(
+        testing::origin("pair-production"),
+        testing::item("points", "MakePair", ItemKind::Constructor),
+        pair_sort.clone(),
+        fields
+            .iter()
+            .enumerate()
+            .map(|(index, sort)| {
+                GrammarProductionItem::non_terminal(
+                    testing::origin(&format!("pair-field-{index}")),
+                    ProductionFieldId::new(format!("field{index}")).unwrap(),
+                    sort.clone(),
+                )
+            })
+            .collect(),
+        vec![],
+    )?;
+    let first = crate::SemanticProduction::new(
+        testing::origin("first-production"),
+        testing::item("points", "First", ItemKind::Constructor),
+        SemanticSortRef::int(),
+        vec![GrammarProductionItem::non_terminal(
+            testing::origin("first-argument"),
+            ProductionFieldId::new("pair").unwrap(),
+            pair_sort,
+        )],
+        vec![
+            ProductionAttribute::Function {
+                origin: testing::origin("function"),
+            },
+            ProductionAttribute::Total {
+                origin: testing::origin("total"),
+            },
+            first_of_pair(),
+        ],
+    )?;
+    let cell_id = SemanticId::new("cell").unwrap();
+    let configuration = FixedConfiguration::new(
+        testing::origin("configuration"),
+        SemanticId::new("configuration").unwrap(),
+        krs_ir::ConfigurationRoot::GeneratedTop,
+        vec![
+            FixedCell::leaf(
+                testing::origin("cell"),
+                cell_id.clone(),
+                "main",
+                vec![],
+                SemanticSortRef::int(),
+            )
+            .unwrap(),
+        ],
+        testing::origin("initializer"),
+        SemanticId::new("initializer").unwrap(),
+        vec![],
+        vec![FixedInitializerCell::term(
+            testing::origin("initialized-cell"),
+            cell_id,
+            SemanticTerm::token(testing::origin("zero"), SemanticSortRef::int(), "0").unwrap(),
+        )],
+    )
+    .unwrap();
+    crate::SemanticTheory::new(vec![crate::SemanticModule::new(
+        testing::origin("module"),
+        krs_ir::ModuleId::new("POINTS").unwrap(),
+        vec![],
+        vec![crate::SemanticSort::with_api(
+            testing::origin("sort"),
+            pair_id,
+            krs_ir::RustVisibility::Inherited,
+            Some(krs_ir::ExplicitSymbol::new(symbol).unwrap()),
+        )],
+        vec![],
+        vec![pair, first],
+        vec![],
+        vec![],
+        Some(configuration),
+        vec![],
+    )])
+}
+
+#[test]
+fn a_project_hook_whose_constructor_requirement_is_met_is_accepted() {
+    // The production's signature check takes the `Pair` argument as a declared sort, and the
+    // generic check finds the one constructor of `Pair` with the fields `Int, Bytes`.
+    assert!(
+        project_pair_theory(
+            "public::Pair",
+            &[
+                SemanticSortRef::int(),
+                SemanticSortRef::Builtin(BuiltinSort::Bytes)
+            ]
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn a_project_hook_whose_constructor_requirement_is_not_met_is_refused_with_the_generic_diagnostic()
+{
+    // No constructor of `Pair` has the requirement's fields.
+    let error = project_pair_theory(
+        "public::Pair",
+        &[SemanticSortRef::int(), SemanticSortRef::int()],
+    )
+    .unwrap_err();
+    assert_eq!(
+        error,
+        SemanticValidationError::InvalidHookConstructorRequirement {
+            hook: "LANGHOOKS.first".to_owned(),
+            sort: "Pair".to_owned(),
+            requirement: pair_requirement(),
+            matching_constructors: 0,
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "hook LANGHOOKS.first requires a unique Pair(Int, Bytes) constructor; sort Pair has 0 matching constructors"
+    );
+    // The production's sort has a constructor of the fields, but its name is not the
+    // requirement's: the host resolves the requirement by its sort name.
+    assert_eq!(
+        project_pair_theory(
+            "public::Other",
+            &[
+                SemanticSortRef::int(),
+                SemanticSortRef::Builtin(BuiltinSort::Bytes)
+            ]
+        )
+        .unwrap_err(),
+        SemanticValidationError::InvalidHookConstructorRequirement {
+            hook: "LANGHOOKS.first".to_owned(),
+            sort: "Other".to_owned(),
+            requirement: pair_requirement(),
+            matching_constructors: 1,
+        }
+    );
+}
+
+#[test]
+fn the_generic_check_reads_a_project_hook_s_requirements_from_its_attribute() {
+    let pair_id = testing::item("points", "Pair", ItemKind::Sort);
+    let pair = SemanticSortRef::declared(pair_id.clone());
+    let int = SemanticSortRef::int();
+    let constructor = |sorts: &[SemanticSortRef]| {
+        sorts
+            .iter()
+            .enumerate()
+            .map(|(index, sort)| {
+                GrammarProductionItem::non_terminal(
+                    testing::origin("pair-field"),
+                    ProductionFieldId::new(format!("field{index}")).unwrap(),
+                    sort.clone(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let hook_items = constructor(std::slice::from_ref(&pair));
+    let attributes = vec![first_of_pair()];
+    let check = |fields: &[SemanticSortRef], copies: usize| {
+        let items = constructor(fields);
+        validate_hook_constructor_requirements::<SemanticLevel>(
+            &BTreeMap::from([(&pair_id, "Pair")]),
+            (0..copies)
+                .map(|_| ProductionView {
+                    result_sort: &pair,
+                    items: &items,
+                    attributes: &[],
+                })
+                .chain(std::iter::once(ProductionView {
+                    result_sort: &int,
+                    items: &hook_items,
+                    attributes: &attributes,
+                }))
+                .collect::<Vec<_>>()
+                .into_iter(),
+        )
+    };
+    let fields = [
+        SemanticSortRef::int(),
+        SemanticSortRef::Builtin(BuiltinSort::Bytes),
+    ];
+    assert_eq!(check(&fields, 1), Ok(()));
+    for (fields, copies, matching_constructors) in [(&fields[..], 2, 2), (&fields[..1], 1, 0)] {
+        assert_eq!(
+            check(fields, copies),
+            Err(SemanticValidationError::InvalidHookConstructorRequirement {
+                hook: "LANGHOOKS.first".to_owned(),
+                sort: "Pair".to_owned(),
+                requirement: pair_requirement(),
+                matching_constructors,
+            })
+        );
+    }
 }
 
 #[test]
@@ -694,19 +925,6 @@ fn requirement_sort_sources_follow_the_kinds() {
         requirement_sort_sources(&signature, 2),
         [RequirementSortSource::Named]
     );
-    assert_eq!(bn128_point_signature(&signature.requirements[0]), None);
-    for point in [
-        krs_ir::Bn128PointSignature::G1,
-        krs_ir::Bn128PointSignature::G2,
-    ] {
-        let mut requirement = HookConstructorRequirement {
-            sort: point.sort_name().to_owned(),
-            fields: vec![HookSort::Int; point.arity()],
-        };
-        assert_eq!(bn128_point_signature(&requirement), Some(point));
-        requirement.fields[0] = HookSort::Bool;
-        assert_eq!(bn128_point_signature(&requirement), None);
-    }
 }
 
 fn check_context_alias<L: Validation>(
@@ -1085,10 +1303,10 @@ fn bn128_point_coordinates_must_all_have_builtin_integer_sort() {
             ]
             .into_iter(),
         ),
-        Err(SemanticValidationError::InvalidBn128PointConstructor {
-            hook: HookOperation::KryptoBn128Valid,
+        Err(SemanticValidationError::InvalidHookConstructorRequirement {
+            hook: HookOperation::KryptoBn128Valid.to_string(),
             sort: "G1Point".to_owned(),
-            expected_signature: krs_ir::Bn128PointSignature::G1,
+            requirement: g1_point(),
             matching_constructors: 0,
         })
     );

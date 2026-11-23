@@ -100,34 +100,6 @@ details! {
     }
 }
 
-details! {
-    /// A constructor signature required by a BN128 hook.
-    Bn128PointSignature {
-        G1 => "G1Point(Int, Int)",
-        G2 => "G2Point(Int, Int, Int, Int)",
-    }
-}
-
-impl Bn128PointSignature {
-    /// Returns the required declared sort name.
-    #[must_use]
-    pub const fn sort_name(self) -> &'static str {
-        match self {
-            Self::G1 => "G1Point",
-            Self::G2 => "G2Point",
-        }
-    }
-
-    /// Returns the number of integer coordinates in the constructor.
-    #[must_use]
-    pub const fn arity(self) -> usize {
-        match self {
-            Self::G1 => 2,
-            Self::G2 => 4,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,15 +126,6 @@ mod tests {
         assert_eq!(
             GrammarShapeError::EmptyText(IrField::ProductionRegex).to_string(),
             "production regex must not be empty",
-        );
-    }
-
-    #[test]
-    fn attribute_and_signature_displays_are_stable() {
-        assert_eq!(Bn128PointSignature::G1.to_string(), "G1Point(Int, Int)");
-        assert_eq!(
-            Bn128PointSignature::G2.to_string(),
-            "G2Point(Int, Int, Int, Int)"
         );
     }
 }

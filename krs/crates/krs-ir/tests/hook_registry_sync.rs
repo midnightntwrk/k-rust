@@ -163,9 +163,9 @@ mod catalog_entries {
     };
     use krs_ir::hook_registry::{HOOK_REGISTRY, NativeHookCapability};
     use krs_ir::{
-        Bn128PointSignature, BuiltinSort, HookChosenClass, HookConstructorRequirement,
-        HookDefinedness, HookFunctionSignature, HookKind, HookOperation, HookPointConstructor,
-        HookPointSortSource, HookSignature, HookSort, HookSortConstraint,
+        BuiltinSort, HookChosenClass, HookConstructorRequirement, HookDefinedness,
+        HookFunctionSignature, HookKind, HookOperation, HookSignature, HookSort,
+        HookSortConstraint,
     };
 
     /// The entries the catalog does not name: KRS reaches them only through a quoted hook.
@@ -246,12 +246,10 @@ mod catalog_entries {
         Builtin {
             result: BuiltinSort,
             arguments: Vec<BuiltinSort>,
-            points: Vec<HookPointConstructor>,
         },
         DeclaredPoint {
             result: HookSortConstraint,
             arguments: Vec<HookSortConstraint>,
-            points: Vec<HookPointConstructor>,
         },
     }
 
@@ -260,20 +258,16 @@ mod catalog_entries {
             HookSignature::Builtin {
                 result_sort,
                 argument_sorts,
-                point_constructors,
             } => Production::Builtin {
                 result: result_sort,
                 arguments: argument_sorts.to_vec(),
-                points: point_constructors.to_vec(),
             },
             HookSignature::DeclaredPoint {
                 result_sort,
                 argument_sorts,
-                point_constructors,
             } => Production::DeclaredPoint {
                 result: result_sort,
                 arguments: argument_sorts.to_vec(),
-                points: point_constructors.to_vec(),
             },
         }
     }
@@ -284,8 +278,6 @@ mod catalog_entries {
     ///   element sort.
     /// - A `Constructor` kind is a sort the definition declares, the requirement's sort; where
     ///   the result is that requirement's too, an argument at it is the result's sort.
-    /// - A requirement is checked at the result when the result is written with it, else at the
-    ///   first argument when that one is, else (only inside a list) by its sort's name.
     /// - The signature is `Builtin` exactly when no argument and not the result is a
     ///   constructor term.
     fn derived_production(entry: &Entry) -> Production {
@@ -295,34 +287,6 @@ mod catalog_entries {
             EntrySort::Bytes => BuiltinSort::Bytes,
             EntrySort::String => BuiltinSort::String,
         };
-        let points = entry
-            .requirements
-            .iter()
-            .enumerate()
-            .map(|(index, requirement)| {
-                let written_with = |kind: Option<&Kind>| {
-                    matches!(kind, Some(Kind::Constructor(at)) if at.0 == index)
-                };
-                let source = if written_with(Some(&entry.result)) {
-                    HookPointSortSource::Result
-                } else if written_with(entry.parameters.first()) {
-                    HookPointSortSource::FirstArgument
-                } else {
-                    HookPointSortSource::Named
-                };
-                let signature = [Bn128PointSignature::G1, Bn128PointSignature::G2]
-                    .into_iter()
-                    .find(|signature| {
-                        signature.sort_name() == requirement.sort
-                            && signature.arity() == requirement.fields.len()
-                            && requirement.fields.iter().all(|field| *field == EntrySort::Int)
-                    })
-                    .unwrap_or_else(|| {
-                        panic!("{}: the catalog states no constructor {requirement:?}", entry.name)
-                    });
-                HookPointConstructor { signature, source }
-            })
-            .collect();
         let constructed = std::iter::once(&entry.result)
             .chain(&entry.parameters)
             .any(|kind| matches!(kind, Kind::Constructor(_)));
@@ -335,7 +299,6 @@ mod catalog_entries {
             return Production::Builtin {
                 result: of(&entry.result),
                 arguments: entry.parameters.iter().map(of).collect(),
-                points,
             };
         }
         let constraint = |kind: &Kind, at_result: bool| match kind {
@@ -353,7 +316,6 @@ mod catalog_entries {
                 .iter()
                 .map(|kind| constraint(kind, false))
                 .collect(),
-            points,
         }
     }
 
