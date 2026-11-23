@@ -733,11 +733,7 @@ fn flow_command(
         return finish(outcome, &document, EXIT_UNASKED, output);
     }
     let definition = emit::definition_value(&shown, status, &name);
-    let observers = render::Observers::new(
-        selection_request(request),
-        outcome.sources.clone(),
-        hook_modules.exec.clone(),
-    );
+    let observers = render::Observers::new(selection_request(request), outcome.sources.clone());
     let packages = Arc::new(patterns::KrsPackages::new(
         &declared.patterns,
         selection_request(request),

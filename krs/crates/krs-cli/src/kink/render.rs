@@ -222,10 +222,6 @@ pub(crate) struct Observers {
     bound: Mutex<Vec<BoundViews>>,
     /// How many sets of views were bound: one per set and pair of instances.
     bindings: AtomicUsize,
-    /// The modules that compute the project hooks of the definition the cases run on, which
-    /// every observer's compile carries ([`Observer::compile`]): an observer composes that
-    /// definition, so a project hook it holds is one of the definition's.
-    hook_modules: Vec<HookModule>,
 }
 
 /// Views bound in one observer instance for one compared definition instance, each named by the
@@ -243,19 +239,15 @@ pub(crate) type Prepared = Result<Option<Arc<Observer>>, String>;
 
 impl Observers {
     /// The observers of a command on `request`'s selection, whose diagnostics `sources` render,
-    /// each compiled carrying `hook_modules`, the modules of the definition the cases run on.
-    pub(crate) fn new(
-        request: CommandRequest,
-        sources: DiagnosticSources,
-        hook_modules: Vec<HookModule>,
-    ) -> Self {
+    /// each compiled carrying the hook modules of its own composition
+    /// (`command::observer_definition`).
+    pub(crate) fn new(request: CommandRequest, sources: DiagnosticSources) -> Self {
         Self {
             request,
             sources,
             prepared: Mutex::new(BTreeMap::new()),
             bound: Mutex::new(Vec::new()),
             bindings: AtomicUsize::new(0),
-            hook_modules,
         }
     }
 
@@ -317,11 +309,10 @@ impl Observers {
         );
         slot.get_or_init(|| {
             crate::command::observer_definition(&self.request, name, &self.sources).and_then(
-                |definition| {
-                    definition
-                        .map(|definition| {
-                            Observer::compile(name, definition, self.hook_modules.clone())
-                                .map(Arc::new)
+                |observer| {
+                    observer
+                        .map(|(definition, hook_modules)| {
+                            Observer::compile(name, definition, hook_modules).map(Arc::new)
                         })
                         .transpose()
                 },

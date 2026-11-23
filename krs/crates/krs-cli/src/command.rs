@@ -258,15 +258,15 @@ pub use collected::{
 };
 #[cfg(feature = "kink")]
 pub(crate) use collected::{PlannedCollection, plan_collection};
-/// A package's hook module as `krs run`, `search` and `prove` build it: `krs kink` builds the
-/// modules of the package it judges by the same function ([`CollectedDefinition::hook_modules`]).
-#[cfg(feature = "kink")]
-pub(crate) use hooks_build::HookModule as BuiltHookModule;
 pub use compare::{COMPARE_SCHEMA, CompareOutput, CompareRequest, CompareSides, SideFile};
 pub use exec::{
     ColorChoice, DEFAULT_VIEW_BUDGET, ParseRequest, ProgramSource, ProveRequest, RunRequest,
     SearchRequest, TermOutput,
 };
+/// A package's hook module as `krs run`, `search` and `prove` build it: `krs kink` builds the
+/// modules of the package it judges by the same function ([`CollectedDefinition::hook_modules`]).
+#[cfg(feature = "kink")]
+pub(crate) use hooks_build::HookModule as BuiltHookModule;
 pub use supervisor::{supervise_prove, watch_supervisor};
 
 impl Command {
@@ -1462,51 +1462,26 @@ fn prepare_observer_for(
 
 /// The Definition IR of the observer `name` for the definition `request` selects, prepared as
 /// [`prepare_observer`] prepares it for `krs run --case` (`None` when `name` is that definition),
-/// or its refusal as text, each diagnostic rendered with `sources` (the command's) and the
-/// observer's source roots: for `krs kink`, which reports a case's refusal in its document.
-///
-/// `krs kink` compiles and loads the observer without hook modules
-/// (`kink::render::Observer::compile`), so an observer that composes a project hook is refused:
-/// its views would be evaluated on a hook table that does not serve that hook. No module is built
-/// for it.
+/// with the hook modules of its composition (the subject's and any its own packages add, built as
+/// for `krs cases`), or its refusal as text, each diagnostic rendered with `sources` (the
+/// command's) and the observer's source roots: for `krs kink`, which reports a case's refusal in
+/// its document and compiles the observer carrying those modules (`kink::render::Observer`).
 #[cfg(feature = "kink")]
 pub(crate) fn observer_definition(
     request: &CommandRequest,
     name: &str,
     sources: &crate::DiagnosticSources,
-) -> Result<Option<krs_ir_levels::DefinitionIr>, String> {
-    let definition = prepare_observer_for(request, name, None, false)
-        .map(|observer| observer.map(|observer| observer.definition.definition))
-        .map_err(|failure| failure.render(sources))?;
-    if let Some(hook) = definition.as_ref().and_then(project_hook_of) {
-        return Err(format!(
-            "the observer `{name}` composes the project hook `{hook}`, and krs kink loads an observer without hook modules"
-        ));
-    }
-    Ok(definition)
-}
-
-/// The first project hook (`NS.name`) a production of `definition` names, if any: one whose
-/// function a package's hook module computes.
-#[cfg(feature = "kink")]
-fn project_hook_of(definition: &krs_ir_levels::DefinitionIr) -> Option<String> {
-    definition
-        .modules()
-        .iter()
-        .flat_map(krs_ir_levels::DefinitionModule::sentences)
-        .filter_map(|sentence| match sentence {
-            krs_ir_levels::DefinitionSentence::Production(production) => {
-                Some(production.attributes())
-            }
-            _ => None,
+) -> Result<Option<(krs_ir_levels::DefinitionIr, Vec<krs_exec::HookModule>)>, String> {
+    prepare_observer_for(request, name, None, true)
+        .map(|observer| {
+            observer.map(|observer| {
+                (
+                    observer.definition.definition,
+                    observer.definition.hook_modules,
+                )
+            })
         })
-        .flatten()
-        .find_map(|attribute| match attribute {
-            krs_ir::ProductionAttribute::ProjectHook {
-                namespace, name, ..
-            } => Some(format!("{namespace}.{name}")),
-            _ => None,
-        })
+        .map_err(|failure| failure.render(sources))
 }
 
 /// An observer definition, prepared, and the dependency facets of the request it composes.
