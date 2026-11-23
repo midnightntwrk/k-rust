@@ -1,0 +1,45 @@
+id = "t245-rfind-direction"
+kind = "text"
+subject = 'rfindString and rfindChar at an index of the haystack: whether "the last occurrence, starting at" the index is the last at or before it or the last at or after it, here rfindString("abab", "ab", 3) and rfindString("abc", "b", 3).'
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1769 (K 7.1.337)", quote = "syntax Int ::= rfindString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.rfind)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. rfindString finds the last occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765); rfindString is not total (1769). rfindChar finds the last occurrence of one of the characters of the search string, starting at a certain index (1774-1776), and is its two equations over rfindString: -1 at the empty search string (1894), and otherwise the greater of rfindString at the first character and rfindChar at the others (1893). The equations hold under every reading. At an index of the haystack two values are common to the readings: -1 where the needle occurs at no position of the haystack (no occurrence is found in either direction), and the index itself where the needle's last occurrence in the haystack is at the index (it is the last occurrence at or before the index, and the last at or after it). So rfindString("abcb", "b", 3) = 3 and rfindString("abc", "d", 1) = -1.
+Where the readings part. 'Starting at' an index names where a search begins, and a search for the last occurrence can run from the index towards the start of the string or from the index towards its end; the sentence does not say which, and the first occurrence, its counterpart in the same sentence, is the first at or after the index under both. Where the needle occurs and its last occurrence is not at the index, the two directions give different values: rfindString("abab", "ab", 3) is 2 at or before 3 and -1 at or after it, and rfindString("abc", "b", 3) is 1 at or before 3 and -1 at or after it. By 1893 rfindChar parts with them: rfindChar("abc", "ab", 2) is 1 at or before 2 and -1 at or after it. An index past the end, or negative, is another entry's question (kk:t172-find-out-of-range).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1769 (K 7.1.337)"
+quote = "syntax Int ::= rfindString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.rfind)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1774-1776 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of one of the characters of the search string, starting at a certain `index`, in another string in O(N*M) time."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1893-1894 (K 7.1.337)"
+quote = 'rule rfindChar(S1:String, S2:String, I:Int) => maxInt(rfindString(S1, substrString(S2, 0, 1), I), rfindChar(S1, substrString(S2, 1, lengthString(S2)), I)) requires S2 =/=String "" rule rfindChar(_, "", _) => -1'
+
+[[reading]]
+name = "at-or-before"
+statement = "The last occurrence, starting at the index, is the last occurrence of the needle at a position at most the index; -1 where there is none."
+answer = 'rfindString("abab", "ab", 3) = 2; rfindString("abc", "b", 3) = 1; rfindChar("abc", "ab", 2) = 1.'
+consequence = "The search runs from the index towards the start of the haystack: an occurrence after the index is not found."
+
+[[reading]]
+name = "at-or-after"
+statement = "The last occurrence, starting at the index, is the last occurrence of the needle at a position at least the index; -1 where there is none."
+answer = 'rfindString("abab", "ab", 3) = -1; rfindString("abc", "b", 3) = -1; rfindChar("abc", "ab", 2) = -1.'
+consequence = "The search runs from the index towards the end of the haystack: an occurrence before the index is not found."

@@ -10,44 +10,44 @@ hb = true
 # the position of the list's rest among the cons constructor's arguments) or `none` and `some`, the
 # function that gives a value its term, the sort lemma from the elements' sorts, and the names of
 # the cons constructor's arguments in a branch of the cascade.
-[mirror.43] # Ts: `.Ts`, `T ; Ts`
+[mirror.45] # Ts: `.Ts`, `T ; Ts`
 kind = "list"
-nil = 406
-cons = 407
+nil = 408
+cons = 409
 tail = 1
 emb = "tsOf"
 sorted = "sort_ts"
 names = ["t", "ts"]
 
-[mirror.39] # Fns: `.Fns`, `fn(G, Cs, Fs)`
+[mirror.40] # Fns: `.Fns`, `fn(G, Cs, Fs)`
 kind = "list"
-nil = 402
-cons = 421
+nil = 404
+cons = 425
 tail = 2
 emb = "fnsOf"
 sorted = "sort_fns"
 names = ["g", "cs", "fs"]
 
-[mirror.40] # Look: `nofn`, `fnd(Cs)`
+[mirror.41] # Look: `nofn`, `fnd(Cs)`
 kind = "option"
-none = 432
-some = 422
+none = 438
+some = 426
 emb = "lookOf"
 
 # The functions: the symbol, the name of F (`nameF`), the arguments' names, and the arguments of
 # sort Int taken as terms rather than as Ints (`raw`).
 [[fn]]
-sym = 447
+sym = 456
 name = "app"
 args = ["xs", "ys"]
 
 [[fn]]
-sym = 485
+sym = 500
 name = "lookup"
 args = ["f", "fs"]
 
 [[fn]]
-sym = 493
+sym = 508
 name = "mkInj"
 args = ["a", "b", "t"]
 raw = [0, 1]

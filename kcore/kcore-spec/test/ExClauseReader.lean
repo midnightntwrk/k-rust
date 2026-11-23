@@ -38,7 +38,8 @@
   - `eqUnheld`, `#Exists B. X`: the body does not hold B and the argument X is of B's sort, which
     so has an element wherever the sentence states anything: read without the binder, `rhs X`.
   - `eqUnheldInt`, `#Exists Z:Int. X`: the body does not hold Z and no argument is of the sort Int:
-    the binder is kept, `exs` Z and `post ⌈Z⌉`.
+    read without the binder, as `eqUnheld`, and the binder listed (`ceUnheld`), so that the
+    definition reads the equation only where it exhibits a value of Int (`ceUnheldFault?`).
   - `eqArg`, `#Exists X. X`: the arguments hold the binder's name, which is another variable
     outside the binder: the binder and its occurrence renamed `X'`, `exs` X' and `rhs X'`.
   - `eqTwice`, `#Exists B. #Exists B. B`: the innermost binder alone, `exs` B; `eqTwiceAB`,
@@ -497,9 +498,9 @@ eqUnheld:
       pre ⊤
       rhs X ens none exs [] post ⊤
 eqUnheldInt:
-  [0] vars [X:Bool, Z:Int] pats [X] req none prio 50 aside false
+  [0] vars [X:Bool] pats [X] req none prio 50 aside false
       pre ⊤
-      rhs X ens none exs [1] post ⌈Z⌉:Int
+      rhs X ens none exs [] post ⊤
 eqUnheldPred:
   [0] vars [X:Bool, 'Hash'Cut0:Bool] pats [X] req none prio 50 aside false
       pre ⊤
@@ -573,17 +574,16 @@ theorem ceRead_refused :
   decide +kernel
 
 /-- **The binders' readings, in the kernel** (`ceBinders`): a binder the body does not hold, left
-out where the argument is of its sort (`eqUnheld`) and kept with `⌈Z⌉` in `post` where no argument
-is (`eqUnheldInt`); a binder of the argument's name, renamed apart with its occurrence (`eqArg`);
+out, where the argument is of its sort (`eqUnheld`) and where no argument is (`eqUnheldInt`, its
+binder listed by `ceUnheld`); a binder of the argument's name, renamed apart with its occurrence (`eqArg`);
 of two binders of one variable the innermost alone (`eqTwice`), and the same under a binder the
 body does not hold (`eqTwiceAB`). -/
 theorem ceRead_binders :
     ceRead N1 eqUnheld = .ok
       ({ vars := [Srt.bool], pats := [.var 0], req := none, rhs := .var 0, ens := none, prio := 50,
          aside := false, exs := [], post := .top }, [⟨"X", "Bool"⟩]) ∧
-    ceRead N1 eqUnheldInt = .ok
-      ({ vars := [Srt.bool, Srt.int], pats := [.var 0], req := none, rhs := .var 0, ens := none, prio := 50,
-         aside := false, exs := [1], post := .ceil Srt.int (.var 1) }, [⟨"X", "Bool"⟩, ⟨"Z", "Int"⟩]) ∧
+    ceRead N1 eqUnheldInt = ceRead N1 eqUnheld ∧
+    ceUnheld eqUnheldInt = [KoreAML.evar "VarZ" (KoreAML.srt "Int")] ∧ ceUnheld eqUnheld = [] ∧
     ceRead N1 eqArg = .ok
       ({ vars := [Srt.bool, Srt.bool], pats := [.var 0], req := none, rhs := .var 1, ens := none, prio := 50,
          aside := false, exs := [1], post := .top }, [⟨"X", "Bool"⟩, ⟨"X'", "Bool"⟩]) ∧
@@ -591,7 +591,7 @@ theorem ceRead_binders :
       ({ vars := [Srt.bool, Srt.bool], pats := [.var 0], req := none, rhs := .var 1, ens := none, prio := 50,
          aside := false, exs := [1], post := .top }, [⟨"X", "Bool"⟩, ⟨"B", "Bool"⟩]) ∧
     ceRead N1 eqTwiceAB = ceRead N1 eqTwice :=
-  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
+  ⟨by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl, by kernel_rfl⟩
 
 /-- **The binders' notes, in the kernel** (`ceBinders`, which `connNotes` reads): a binder that
 binds nothing is `existsBindsNothing`, one renamed apart `existsRenamedApart`; an equation whose

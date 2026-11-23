@@ -146,6 +146,11 @@ UNREACHED = [
      " KCore's KORE parser reads `many1 module` (kore-lean/KoreParser/Parser.lean:376), so `kcore account`"
      " on a text of no module stops at the KORE read error; Parse.parse and Account.refusals give it only"
      " for a Kore.Definition built in Lean with no module"),
+    ("RefusalReason.counterShape",
+     "Parse.counterVarsOf reads the getter's equation in presOf, after initFaults has checked it as the"
+     " generated getter's (getterEqnOK, which asks all counterVarsOf asks): a declaration of"
+     " getGeneratedCounterCell is the generated getter's by its name and signature (Parse.genDeclShape),"
+     " whatever its place, so no text reaches counterVarsOf with an equation of another form"),
 ]
 
 

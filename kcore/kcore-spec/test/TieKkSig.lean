@@ -3,14 +3,14 @@
   (`examples/ref-kk/RefKk/definition.kore`), on the literals `kore` and `defn`. Nothing here reads
   `Parse.parse` or `emit`. Run from the package root: `lake env lean test/TieKkSig.lean`.
 
-  - `sig_origin`: each of the 355 items of `sigItems c` is the item of a declaration of the text
-    (`Theory.ofDefinition kore`'s signature, 420 items), or is about a registry name the text does
+  - `sig_origin`: each of the 384 items of `sigItems c` is the item of a declaration of the text
+    (`Theory.ofDefinition kore`'s signature, 453 items), or is about a registry name the text does
     not declare at that shape (`surplusItem`).
 
   Decided by ranges of the items (`sig_a`), each its own kernel decision, joined by
   `tieAll_range`; a surplus item is counted twice a declared one (`surplusItem` searches the
-  registry), and a range holds at most 25 declared items or 12 surplus ones. Items
-  9 to 10, 13 to 17, 22 to 30, 274 to 298, 323 to 351 are surplus; the other 285 are declared.
+  registry), and a range costs at most 25 (kk/tie-data.py writes the ranges from the text). Items
+  9 to 10, 13 to 17, 22 to 30, 303 to 327, 352 to 380 are surplus; the other 314 are declared.
 -/
 import KcoreSpec
 
@@ -30,6 +30,7 @@ noncomputable abbrev c : Semantics := defn.sem
 noncomputable def sigFrom (it : Item) : Bool :=
   (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
 
+-- kk/tie-data.py: BEGIN ranges
 theorem sig_0 : (((sigItems c).drop 0).take 18).all sigFrom = true := by decide +kernel
 theorem sig_18 : (((sigItems c).drop 18).take 16).all sigFrom = true := by decide +kernel
 theorem sig_34 : (((sigItems c).drop 34).take 25).all sigFrom = true := by decide +kernel
@@ -41,13 +42,15 @@ theorem sig_159 : (((sigItems c).drop 159).take 25).all sigFrom = true := by dec
 theorem sig_184 : (((sigItems c).drop 184).take 25).all sigFrom = true := by decide +kernel
 theorem sig_209 : (((sigItems c).drop 209).take 25).all sigFrom = true := by decide +kernel
 theorem sig_234 : (((sigItems c).drop 234).take 25).all sigFrom = true := by decide +kernel
-theorem sig_259 : (((sigItems c).drop 259).take 8).all sigFrom = true := by decide +kernel
-theorem sig_267 : (((sigItems c).drop 267).take 16).all sigFrom = true := by decide +kernel
-theorem sig_283 : (((sigItems c).drop 283).take 12).all sigFrom = true := by decide +kernel
-theorem sig_295 : (((sigItems c).drop 295).take 21).all sigFrom = true := by decide +kernel
-theorem sig_316 : (((sigItems c).drop 316).take 16).all sigFrom = true := by decide +kernel
-theorem sig_332 : (((sigItems c).drop 332).take 12).all sigFrom = true := by decide +kernel
-theorem sig_344 : ((sigItems c).drop 344).all sigFrom = true := by decide +kernel
+theorem sig_259 : (((sigItems c).drop 259).take 25).all sigFrom = true := by decide +kernel
+theorem sig_284 : (((sigItems c).drop 284).take 22).all sigFrom = true := by decide +kernel
+theorem sig_306 : (((sigItems c).drop 306).take 12).all sigFrom = true := by decide +kernel
+theorem sig_318 : (((sigItems c).drop 318).take 15).all sigFrom = true := by decide +kernel
+theorem sig_333 : (((sigItems c).drop 333).take 22).all sigFrom = true := by decide +kernel
+theorem sig_355 : (((sigItems c).drop 355).take 12).all sigFrom = true := by decide +kernel
+theorem sig_367 : (((sigItems c).drop 367).take 12).all sigFrom = true := by decide +kernel
+theorem sig_379 : ((sigItems c).drop 379).all sigFrom = true := by decide +kernel
+-- kk/tie-data.py: END ranges
 
 /-- **Every item of Γ's signature has its origin**: it is the item of a declaration of the text,
 or it states the sort constant of a registry sort or the arity of an interpreted hooked symbol
@@ -55,6 +58,7 @@ that the text does not declare at that shape. -/
 theorem sig_origin : (sigItems c).all (fun it =>
     (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it) = true :=
   tieAll_whole (p := sigFrom) <|
+-- kk/tie-data.py: BEGIN chain
     tieAll_range (a := 0) (n := 18) sig_0 <|
     tieAll_range (a := 18) (n := 16) sig_18 <|
     tieAll_range (a := 34) (n := 25) sig_34 <|
@@ -66,17 +70,21 @@ theorem sig_origin : (sigItems c).all (fun it =>
     tieAll_range (a := 184) (n := 25) sig_184 <|
     tieAll_range (a := 209) (n := 25) sig_209 <|
     tieAll_range (a := 234) (n := 25) sig_234 <|
-    tieAll_range (a := 259) (n := 8) sig_259 <|
-    tieAll_range (a := 267) (n := 16) sig_267 <|
-    tieAll_range (a := 283) (n := 12) sig_283 <|
-    tieAll_range (a := 295) (n := 21) sig_295 <|
-    tieAll_range (a := 316) (n := 16) sig_316 <|
-    tieAll_range (a := 332) (n := 12) sig_332 <|
-    sig_344
+    tieAll_range (a := 259) (n := 25) sig_259 <|
+    tieAll_range (a := 284) (n := 22) sig_284 <|
+    tieAll_range (a := 306) (n := 12) sig_306 <|
+    tieAll_range (a := 318) (n := 15) sig_318 <|
+    tieAll_range (a := 333) (n := 22) sig_333 <|
+    tieAll_range (a := 355) (n := 12) sig_355 <|
+    tieAll_range (a := 367) (n := 12) sig_367 <|
+    sig_379
+-- kk/tie-data.py: END chain
 
-/-- The counts: Γ's signature has 355 items, the text's 420. -/
-theorem sig_sizes : (sigItems c).length = 355 ∧ (Theory.ofDefinition kore).signature.length = 420 := by
+-- kk/tie-data.py: BEGIN sizes
+/-- The counts: Γ's signature has 384 items, the text's 453. -/
+theorem sig_sizes : (sigItems c).length = 384 ∧ (Theory.ofDefinition kore).signature.length = 453 := by
   decide +kernel
+-- kk/tie-data.py: END sizes
 
 end KCore.TieKk
 

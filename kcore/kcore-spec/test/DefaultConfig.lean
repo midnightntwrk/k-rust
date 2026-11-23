@@ -7,8 +7,8 @@
     the declaration up to its place): read, `$PGM` of sort KItem (`project:KItem`), and the rule
     `inc(N) => val(N +Int 1)` steps from `inc(1)` to `val(2)`.
   - the same text with the cell's declaration not `defaultConfigCell` up to its place (its
-    `injective` attribute dropped): a sentence of a K installation's file that is no library
-    sentence, refused (`builtinText`).
+    `injective` attribute dropped): no sentence of the library's either, read as a cell declaration
+    of the definition whatever its place, as the same declaration in a user's file is: read.
 -/
 import KcoreSpec
 
@@ -36,7 +36,7 @@ def verdict (path : String) (edit : Kore.Definition → Kore.Definition := id) :
 
 /--
 info: read
-builtinText
+read
 -/
 #guard_msgs in
 #eval show IO Unit from do

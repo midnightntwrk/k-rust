@@ -270,8 +270,8 @@ numbers (BuiltinNames.lean). -/
 @[match_pattern, reducible] def noCounter : Sym := 74
 
 /-- `#unboxKConfigValue` and the projections `project:X` of the registry sorts: builtin functions
-with no meaning here (no clause, no hook). They occur only in the cells' initial values, which
-`emit` writes and `Step` does not read; a rule that applies them is not well-formed. -/
+the registry gives no meaning (no clause, no hook). One that a read sentence applies is a function
+of the definition under a number of its own, with the text's equations (`Parse.Names.own`). -/
 @[match_pattern, reducible] def unboxKConfigValue : Sym := 151
 /-- `project:X` of the registry sort X. -/
 def projectSym (X : Srt) : Sym := 152 + X

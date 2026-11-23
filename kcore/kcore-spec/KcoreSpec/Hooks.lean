@@ -51,10 +51,9 @@
   and elsewhere `(A ^Int B) %Int C` (equal in value to it, 1229-1231) at B ≥ 0, the truncating
   remainder of the power, `A ^Int B` the power at B ≥ 0 (1228);
   a Float is a datum of its format (represented as IEEE 754 represents it, domains.md 1481-1490), an
-  arithmetic result the exact result rounded to nearest, ties to even, where the text states it
-  (FloatDomain.lean; no value at an infinity, NaN or zero divisor, at a zero result the text gives
-  no sign, above the format's largest finite value, or where `roundFloat` or `Int2Float` would have
-  to round); a String is a sequence of code points and a Bytes value one of bytes, positions
+  arithmetic result the exact result where the format holds it (FloatDomain.lean; no value where an
+  operation would have to round, at an infinity, NaN or zero divisor, or at a zero result the text
+  gives no sign); a String is a sequence of code points and a Bytes value one of bytes, positions
   counted from 0; Bool is the two-element Boolean
   algebra; `==K` is equality of values; a Map is a finite function
   from KItem to KItem, `_Map_` the union of two maps with disjoint keys.
@@ -488,8 +487,8 @@ def tflOfInt (vs : List GroundTerm) : Option GroundTerm :=
 open KFloat in
 /-- FLOAT's interpreted symbols at the formats `thinAt` names, where they have a value. -/
 def thinHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
-  [(floatAdd, tfl2 fun p e => sumBy (tnNearest? p e)), (floatSub, tfl2 fun p e => diffBy (tnNearest? p e)),
-   (floatMul, tfl2 fun p e => prodBy (tnNearest? p e)), (floatDiv, tfl2 tnQuot?),
+  [(floatAdd, tfl2 fun p e => sumBy (tnHeld? p e)), (floatSub, tfl2 fun p e => diffBy (tnHeld? p e)),
+   (floatMul, tfl2 fun p e => prodBy (tnHeld? p e)), (floatDiv, tfl2 tnQuot?),
    (floatRem, tfl2 fun p e => remainderBy (tnHeld? p e)),
    (floatNeg, tfl1 fun _ _ => neg?), (floatAbs, tfl1 fun _ _ => abs?),
    (floatFloor, tfl1 fun p e => roundToIntegralBy (tnHeld? p e) .down),
@@ -531,17 +530,16 @@ theorem flOr_of_none {f g : List GroundTerm → Option GroundTerm} {vs : List Gr
   simp only [flOr, h]
 
 /-- FLOAT's interpreted symbols, each with a value where K's text states one (FloatDomain.lean:
-the exact result rounded to nearest, ties to even, off the infinities, NaN, a zero divisor, the
-zero results the text gives no sign and the values above the format's largest finite one;
-`roundFloat` and `Int2Float` at a value the format holds). A binary operation on two formats has
+the exact result where the format holds it, off the infinities, NaN, a zero divisor and the zero
+results the text gives no sign). A binary operation on two formats has
 no value here: a silent point (`silentTable`; K's text does not give the result's format), where the value is the interpretation's; a comparison of two
 formats compares the exact values. Each operation that computes a Float, and `isInfinite`, is
 paired by `flOr` with its entry of `thinHooks`: at a format with a model Lean core's, at a format
-`thinAt` names the same formulas over the rounding to the nearest datum of that format. -/
+`thinAt` names the same formulas over the data of that format. -/
 def floatHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
-  [(floatAdd, flOr (fl2 KFloat.sum?) (tfl2 fun p e => KFloat.sumBy (KFloat.tnNearest? p e))),
-   (floatSub, flOr (fl2 KFloat.diff?) (tfl2 fun p e => KFloat.diffBy (KFloat.tnNearest? p e))),
-   (floatMul, flOr (fl2 KFloat.prod?) (tfl2 fun p e => KFloat.prodBy (KFloat.tnNearest? p e))),
+  [(floatAdd, flOr (fl2 KFloat.sum?) (tfl2 fun p e => KFloat.sumBy (KFloat.tnHeld? p e))),
+   (floatSub, flOr (fl2 KFloat.diff?) (tfl2 fun p e => KFloat.diffBy (KFloat.tnHeld? p e))),
+   (floatMul, flOr (fl2 KFloat.prod?) (tfl2 fun p e => KFloat.prodBy (KFloat.tnHeld? p e))),
    (floatDiv, flOr (fl2 KFloat.quot?) (tfl2 KFloat.tnQuot?)),
    (floatRem, flOr (fl2 KFloat.remainder) (tfl2 fun p e => KFloat.remainderBy (KFloat.tnHeld? p e))),
    (floatNeg, flOr (fl1 fun _ => KFloat.neg?) (tfl1 fun _ _ => KFloat.neg?)),
@@ -875,17 +873,23 @@ Line numbers are domains.md's (K 7.1.337).
 - `L[I]`, `range`: the text describes an index of the list (960-963) and removing that many elements
   from the front and the back (1012-1013); an index off the list, or more elements than there are, is
   not described.
-- `+Float`, `-Float`, `*Float`, `/Float`, `%Float`: the exact result rounded (1556-1570); on two
-  formats the format of the result is not given. Nor does the text give (it writes no `#False` in
-  FLOAT, and names IEEE 754 for no operation, 1464-1466) a value at an infinite or NaN operand or
-  a zero divisor, the sign of a zero result other than `0.0 -Float 0.0` (1553), a result whose
-  exact value is above the format's largest finite value, or the integer nearest a quotient halfway
-  between two (`%Float`, 1557-1558).
+- `+Float`, `-Float`, `*Float`, `/Float`, `%Float`: the exact result (1556-1559), which names no
+  rounding: an exact result the format does not hold is not described (the `smt-hook`s of 1565-1570
+  are how a solver query encodes the productions and state no value; kk:t140-float-ieee-references);
+  on two formats the format of the result is not given. Nor does the text give (it writes no
+  `#False` in FLOAT, and names IEEE 754 for no operation, 1464-1466) a value at an infinite or NaN
+  operand or a zero divisor, the sign of a zero result other than `0.0 -Float 0.0` (1553), or the
+  integer nearest a quotient halfway between two (`%Float`, 1557-1558).
 - `roundFloat`, `Int2Float` at a value the format asked for does not hold: no direction to round in
-  (1579, 1653); `roundFloat` at an infinity or NaN.
-- `--Float`, `absFloat` at NaN; `floorFloat`, `ceilFloat`, `truncFloat` at an infinity or NaN, at a
+  (1579, 1653); `roundFloat` at an infinity, NaN or a zero (the format holds both zeros and the
+  sentence picks neither), `Int2Float` at 0 (the Int 0 has no sign; 1653 names no zero).
+- `--Float` at NaN; `absFloat` at NaN and at a zero ("absolute value", 1578, parts at `-0.0`: `-0.0`
+  is not below 0 (1638), and has a sign to drop); `floorFloat`, `ceilFloat`, `truncFloat` at an
+  infinity or NaN, at a zero (both zeros have the value 0, and the sentence gives no sign), at a
   zero result of a nonzero operand (no sign, 1583-1588) and at an integer the format does not hold
-  (the "double-rounding" of 1655-1658 is described nowhere).
+  (the "double-rounding" of 1655-1658 is described nowhere). `--Float` has its value at both zeros:
+  `--Float 0.0` is `-0.0` (1554), and `--Float -0.0` is `0.0`, unary negation (1552) undoing
+  itself.
 - `roundFloat`, `Int2Float`, `maxValueFloat`, `minValueFloat` at a format without a model (`p < 2` or
   `e < 2`) that `thinAt` does not name, a precision or exponent bits of 0: `pNxM` names a format for
   positive N and M only (1469-1476). At a format `thinAt` names (precision 1 or one exponent bit)
@@ -899,7 +903,11 @@ Line numbers are domains.md's (K 7.1.337).
   (`0 < start = end < length`); at an empty range at 0 or at the length the value is the empty
   string (`KStr.substrString`).
 - `findString`, `rfindString`, `findChar`, `rfindChar`: a search "starting at a certain `index`"
-  (1763-1765, 1774-1776); an index that is no position of the string is not described.
+  (1763-1765, 1774-1776); an index that is no position of the string is not described. Of
+  `rfindString` the "last occurrence, starting at" the index is the last at a position at most the
+  index, or the last at a position at least it (kk:t245-rfind-direction); it is stated only where
+  the two agree: −1 where the needle occurs nowhere, the index where its last occurrence is there
+  (`KStr.rfind`); `rfindChar` is its equations over that (1893-1894, `KStr.rfindChar`).
 - `String2Int`, `String2Base`: INT's syntax (1820-1822), a radix 2 … 36 (1825-1829); other strings
   and radixes are not described.
 - `replace` at a negative count: "undefined … This allows different backends to implement their own
@@ -926,12 +934,9 @@ Line numbers are domains.md's (K 7.1.337).
 - At a format with a field of 1 (`thinAt`: precision 1 or one exponent bit; an operation there has
   the status it has at any format, 1475, 1481-1488) the comparisons and `isNaN` read the datum
   (`asDatum`, `KFloat.tnUnpack`), and the other operations compute on it by the formulas of a format
-  with a model over the rounding to the nearest datum of that format (`thinHooks`, FloatThin.lean),
-  with the silent points the bullets above name, and at precision 1 at an exact result halfway
-  between two data of the format: both have the significand 1, so "the even one" names neither
-  (`KFloat.tnRound`). At one exponent bit and a precision of 2 or more a tie goes to the even
-  significand, as at a format with a model. `isInfinite` is silent at a value of
-  the format `(1, 1)`, where `maxValueFloat`, which its equation (1673) reads, is.
+  with a model over the data of that format (`thinHooks`, FloatThin.lean), with the silent points
+  the bullets above name. `isInfinite` is silent at a value of the format `(1, 1)`, where
+  `maxValueFloat`, which its equation (1673) reads, is.
 - RANGEMAP's `lookup` and `find_range` off the keys: "yield an exception during concrete execution"
   (534-535, 555-556), of a run, and no `#False`, the reading taken for `memsetBytes`.
 - RANGEMAP's element symbol `r|->`, update, `[_ <- undef]` and `removeAll` at a range that is no proper Int range (for

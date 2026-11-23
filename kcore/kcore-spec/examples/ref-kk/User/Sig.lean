@@ -18,7 +18,7 @@ set_option maxRecDepth 1000000
 namespace KCore.KK
 
 /-- kore.k's semantics, its `succs`, the embeddings and the encodings. -/
-noncomputable def sig : Sig := ⟨RefKk.defn.sem, 510, emb, embD, embSt, enc, encDef⟩
+noncomputable def sig : Sig := ⟨RefKk.defn.sem, 531, emb, embD, embSt, enc, encDef⟩
 
 /-- The symbol `sig` names is kore.k's `succs`. -/
 theorem succs_name :
@@ -30,9 +30,9 @@ theorem K₀_sig : K₀ sig = _root_.KK.c₀ := rfl
 /-! ## Sorts at `K₀ sig` -/
 
 theorem emb_sorted (t : T) : (K₀ sig).sortOf (emb t) = some 33 := emb_sorted_c₀ t
-theorem embTs_sorted (ts : List T) : (K₀ sig).sortOf (embTs ts) = some 43 := embTs_sorted_c₀ ts
-theorem embD_sorted (E : D) : (K₀ sig).sortOf (embD E) = some 45 := embD_sorted_c₀ E
-theorem embSt_sorted (s : St) : (K₀ sig).sortOf (embSt s) = some 38 := embSt_sorted_c₀ s
+theorem embTs_sorted (ts : List T) : (K₀ sig).sortOf (embTs ts) = some 45 := embTs_sorted_c₀ ts
+theorem embD_sorted (E : D) : (K₀ sig).sortOf (embD E) = some 47 := embD_sorted_c₀ E
+theorem embSt_sorted (s : St) : (K₀ sig).sortOf (embSt s) = some 39 := embSt_sorted_c₀ s
 
 /-! ## Sorts at `RefKk.defn.sem` -/
 
@@ -43,11 +43,11 @@ theorem sortOf_sem_kemb (v : GroundTerm) : RefKk.defn.sem.sortOf v = (K₀ sig).
 
 theorem emb_sorted_sem (t : T) : RefKk.defn.sem.sortOf (emb t) = some 33 :=
   (sortOf_sem_kemb _).trans (emb_sorted t)
-theorem embTs_sorted_sem (ts : List T) : RefKk.defn.sem.sortOf (embTs ts) = some 43 :=
+theorem embTs_sorted_sem (ts : List T) : RefKk.defn.sem.sortOf (embTs ts) = some 45 :=
   (sortOf_sem_kemb _).trans (embTs_sorted ts)
-theorem embD_sorted_sem (E : D) : RefKk.defn.sem.sortOf (embD E) = some 45 :=
+theorem embD_sorted_sem (E : D) : RefKk.defn.sem.sortOf (embD E) = some 47 :=
   (sortOf_sem_kemb _).trans (embD_sorted E)
-theorem embSt_sorted_sem (s : St) : RefKk.defn.sem.sortOf (embSt s) = some 38 :=
+theorem embSt_sorted_sem (s : St) : RefKk.defn.sem.sortOf (embSt s) = some 39 :=
   (sortOf_sem_kemb _).trans (embSt_sorted s)
 
 /-! ## The sort numbers are kore.k's sorts -/
@@ -56,15 +56,15 @@ theorem embSt_sorted_sem (s : St) : RefKk.defn.sem.sortOf (embSt s) = some 38 :=
 write. -/
 theorem emb_sortNames :
     RefKk.defn.sem.sortName 32 = "Subs" ∧ RefKk.defn.sem.sortName 33 = "Term" ∧
-    RefKk.defn.sem.sortName 34 = "Kind" ∧ RefKk.defn.sem.sortName 35 = "Clauses" ∧
-    RefKk.defn.sem.sortName 38 = "Step" ∧ RefKk.defn.sem.sortName 39 = "Fns" ∧
-    RefKk.defn.sem.sortName 42 = "Rules" ∧ RefKk.defn.sem.sortName 43 = "Ts" ∧
-    RefKk.defn.sem.sortName 45 = "Def" := by
+    RefKk.defn.sem.sortName 34 = "Kind" ∧ RefKk.defn.sem.sortName 36 = "Clauses" ∧
+    RefKk.defn.sem.sortName 39 = "Step" ∧ RefKk.defn.sem.sortName 40 = "Fns" ∧
+    RefKk.defn.sem.sortName 43 = "Rules" ∧ RefKk.defn.sem.sortName 45 = "Ts" ∧
+    RefKk.defn.sem.sortName 47 = "Def" := by
   decide +kernel
 
 /-- `succs` takes a `Def` and a `Term` and gives a `Step`: `embD`'s, `emb`'s and `embSt`'s sorts. -/
 theorem succs_sig_kemb :
-    ((K₀ sig).lookupFn sig.succs).map (fun fn => (fn.args, fn.result)) = some ([45, 33], 38) := by
+    ((K₀ sig).lookupFn sig.succs).map (fun fn => (fn.args, fn.result)) = some ([47, 33], 39) := by
   decide +kernel
 
 /-! ## Checks -/

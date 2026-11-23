@@ -21,6 +21,7 @@
 #   collections: a Map, Set or List value is canonical; _Map_ and _Set_ are defined on disjoint maps and sets only; _List_ is total, associative and not commutative; a lookup of a missing key is undefined; a collection is strict in its elements
 #   collection-patterns: a collection pattern of element patterns and at most one frame matches every split of its subject; a rule gives one result for each substitution whose requires holds, an equation the result of the first
 #   cells: a cell collection is a Map from its key cell to its instances
+#   refusal: a program is refused, with its reason, where its definition gives an [owise] axiom no single priority (two marks of two numbers, or an [owise] equation beside one of priority above 200) or where it is no encoding of a text (a Map or Set pattern with two frames, an operation code of no hook, an injection along no stated subsort)
 #
 # No mutation breaks `total`: it has no rule of its own in kore.k, where a total function is
 # evaluated by the rules of every function (`equation`).
@@ -53,19 +54,19 @@ misunderstanding = "the priority attribute is ignored: every axiom without [owis
 
 [[mutation]]
 id = "rule-owise-ignored"
-misunderstanding = "[owise] is honoured for function equations but ignored for rewrite rules [premise: rule]"
+misunderstanding = "[owise] is honoured for function equations but ignored for rewrite rules: a rule has the priority its priority attribute writes, else 50 [premise: rule]"
   [[mutation.edit]]
   rule = "KORE.rprio"
   find = "=> prio(P, O)"
-  replace = "=> P"
+  replace = "=> prio(P, false)"
 
 [[mutation]]
 id = "fn-owise-ignored"
-misunderstanding = "[owise] is honoured for rewrite rules but ignored for function equations [premise: equation]"
+misunderstanding = "[owise] is honoured for rewrite rules but ignored for function equations: an equation has the priority its priority attribute writes, else 50 [premise: equation]"
   [[mutation.edit]]
   rule = "KORE.cprio"
   find = "=> prio(P, O)"
-  replace = "=> P"
+  replace = "=> prio(P, false)"
 
 [[mutation]]
 id = "rule-priority-reversed"
@@ -677,3 +678,45 @@ misunderstanding = "==Bool is read as andBool: two false operands are not equal 
   rule = "KORE.op-bool-eq"
   find = "bv(X ==Bool Y)"
   replace = "bv(X andBool Y)"
+
+# --- refusals -------------------------------------------------------------------------------
+
+[[mutation]]
+id = "owise-two-marks-read-200"
+misunderstanding = "an [owise] axiom that also carries priority(N), N not 200, is read with the 200 of [owise]: one reading of a point the text leaves open, taken without saying so [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.marks-two"
+  find = "=> P =/=Int 200"
+  replace = "=> false"
+
+[[mutation]]
+id = "owise-beside-above-200-read"
+misunderstanding = "an [owise] equation beside an equation of priority above 200 is read by the order of priorities, the [owise] one first: one reading of a point the text leaves open, taken without saying so [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.past-200"
+  find = "=> P >Int 200"
+  replace = "=> false"
+
+[[mutation]]
+id = "col-frames-unchecked"
+misunderstanding = "a Map or Set pattern with a frame before another part is read as it stands, though it is no encoding of a text: two frames then match nothing [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.frames-more"
+  find = "=> false"
+  replace = "=> true"
+
+[[mutation]]
+id = "hook-code-unchecked"
+misunderstanding = "an operation code of no hook is read as a hook that gives no value [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.hook-unknown"
+  find = "=> hookCode"
+  replace = "=> fine"
+
+[[mutation]]
+id = "inj-subsort-unchecked"
+misunderstanding = "an injection along no stated subsort is read as an injection [premise: refusal]"
+  [[mutation.edit]]
+  rule = "KORE.inj-unstated"
+  find = "=> injSubsort"
+  replace = "=> fine"

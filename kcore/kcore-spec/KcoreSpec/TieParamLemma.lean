@@ -85,13 +85,13 @@ def isParamLemma (c : Semantics) (cl : Parse.SentenceClass) (s : Kore.Sentence) 
     | _ => false
 
 /-- The sentence `s`, of the reader's class `cl`, is of the tie class `parameter lemma` as a
-sentence of K's builtin library: a `simplification` sentence of a K installation's builtin file
-(`Parse.isKBuiltin`) that the reader reads as the library's text (`read`; Γ holds no item of it)
+sentence of K's builtin library: a `simplification` sentence of the library's, by its content
+(`Parse.isLibrarySentence`), that the reader reads as the library's text (`read`; Γ holds no item of it)
 and that applies a parameter symbol of `c` without `impl`. Its truth depends on `H` as that of a
 lemma `isParamLemma` classes does. -/
 def isLibParamLemma (c : Semantics) (cl : Parse.SentenceClass) (s : Kore.Sentence) : Bool :=
   cl == .read && match s with
-    | .axiom a => Parse.isKBuiltin a.attributes && AttrsAgree.has a.attributes "simplification" &&
+    | .axiom a => Parse.isLibrarySentence s && AttrsAgree.has a.attributes "simplification" &&
         appliesNoImplParam c a.pattern
     | _ => false
 

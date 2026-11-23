@@ -1,0 +1,40 @@
+# The readings of c11 and c42 as patterns over kore.k's end, for `kink-flow query` (FLOW.toml,
+# `[[patterns]]`; README.md, "The kink corpus"). Neither case states an `[expect]`: a reading of
+# each has an answer no list of finals states (c11's `rest`, c42's `rest`: per interpretation, a
+# final configuration under a condition), so a list of the other readings would call a run at that
+# reading unmet. What each run reaches is asked instead: `query --full` answers, for every program,
+# whether its run of kore.k reaches the pattern, and the rows of c11 and c42 say which reading
+# kore.k's end on each is.
+#
+# Each pattern is <k> done(Fs) </k>, Fs a reading's finals as kore.k's Terms in kore.k's order, by
+# the case's own symbols.json (tools/expect.py, `pattern`, on evidence.json's ruling_canonical;
+# tools/test_expect.py checks that each is the one it writes). The numbers are the case's, so a
+# hit by another program is no reading of that program. A pattern names no `programs` and no
+# `expect`: it states a reading, not a claim that a run reaches it.
+#
+# Not here: `rest` of either case, which is a final configuration per interpretation, no one end.
+
+[[pattern]]
+id = "c11-closure-none-applied-blocks"
+pattern = "<k> done(.Ts) </k>"
+note = "c11-fn-no-equation, reading closure-none+applied-blocks: no final configuration"
+
+[[pattern]]
+id = "c11-closure-none-rhs-does-not-block"
+pattern = "<k> done(ij(10, 11, ap(1, iv(3) ; .Ts)) ; .Ts) </k>"
+note = "c11-fn-no-equation, reading closure-none+undefined-rhs-does-not-block: a(3) is final"
+
+[[pattern]]
+id = "c11-any-member"
+pattern = "<k> done(ij(10, 11, ap(3, iv(N:Int) ; .Ts)) ; .Ts) </k>"
+note = "c11-fn-no-equation, reading any-member: b(N) is final, N the one integer half(3) is, which the text does not name"
+
+[[pattern]]
+id = "c42-value-true"
+pattern = "<k> done(ij(10, 11, ap(3, iv(3) ; .Ts)) ; .Ts) </k>"
+note = "c42-total-no-equation, reading value-true: yes(3) is final"
+
+[[pattern]]
+id = "c42-value-false"
+pattern = "<k> done(ij(10, 11, ap(2, iv(3) ; .Ts)) ; .Ts) </k>"
+note = "c42-total-no-equation, reading value-false: no(3) is final"

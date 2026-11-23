@@ -3,12 +3,12 @@
   all modules), in the direction E (row 19), on the literals `kore` and `defn`. Nothing here reads
   `Parse.parse` or `emit`. Run from the package root: `lake env lean test/TieKkDecls.lean`.
 
-  - `sorts_in_sig`: the item of each of the 33 sort declarations without sort parameters (all but
+  - `sorts_in_sig`: the item of each of the 35 sort declarations without sort parameters (all but
     `SortMInt{Width}`, `decl_params`) is an item of `sigItems c`, pattern for pattern.
-  - `syms_in_sig`: of the 311 symbol declarations, each without sort parameters (all but 5,
+  - `syms_in_sig`: of the 340 symbol declarations, each without sort parameters (all but 5,
     `decl_params`) names no symbol of Γ, or its item is the arity item `sigItems c` holds for the
     first of Γ's symbols under its name, pattern for pattern (`symOK`); the former are
-    57 (`noSym_count`; no direction, as the sentences that apply them), so 249 have their item in
+    59 (`noSym_count`; no direction, as the sentences that apply them), so 276 have their item in
     Γ. Decided by ranges of 50 declarations, each its own kernel decision (`syms_a`), joined by
     `tieAll_range` and `declCount_range`.
   - `decls_entailed`: so Γ entails the item of each sort declaration without sort parameters and of
@@ -63,27 +63,32 @@ noncomputable def symOK (sd : SymbolDecl) : Bool :=
 /-- A symbol declaration without sort parameters that names no symbol of Γ. -/
 noncomputable def noSymP (sd : SymbolDecl) : Bool := sd.params.isEmpty && !hasSym sd.name
 
-theorem decl_lengths : kore.sortDecls.length = 33 ∧ kore.symbolDecls.length = 311 := by decide +kernel
+-- kk/tie-data.py: BEGIN lengths
+theorem decl_lengths : kore.sortDecls.length = 35 ∧ kore.symbolDecls.length = 340 := by decide +kernel
+-- kk/tie-data.py: END lengths
 
+-- kk/tie-data.py: BEGIN params
 theorem decl_params : (kore.sortDecls.filter fun sd => !sd.params.isEmpty).map (·.name) = ["SortMInt"] ∧
     (kore.symbolDecls.filter fun sd => !sd.params.isEmpty).map (·.name) =
       ["inj", "LblList'Coln'getMInt", "LblList'Coln'setMInt", "Lblite", "LblsizeMInt"] := by decide +kernel
+-- kk/tie-data.py: END params
 
 theorem sorts_in_sig : kore.sortDecls.all sortOK = true := by decide +kernel
 
+-- kk/tie-data.py: BEGIN syms
 theorem syms_0 : (((kore.symbolDecls.drop 0).take 50).all symOK, ((kore.symbolDecls.drop 0).take 50).countP noSymP) = (true, 9) := by
   decide +kernel
 theorem syms_50 : (((kore.symbolDecls.drop 50).take 50).all symOK, ((kore.symbolDecls.drop 50).take 50).countP noSymP) = (true, 4) := by
   decide +kernel
-theorem syms_100 : (((kore.symbolDecls.drop 100).take 50).all symOK, ((kore.symbolDecls.drop 100).take 50).countP noSymP) = (true, 6) := by
+theorem syms_100 : (((kore.symbolDecls.drop 100).take 50).all symOK, ((kore.symbolDecls.drop 100).take 50).countP noSymP) = (true, 3) := by
   decide +kernel
-theorem syms_150 : (((kore.symbolDecls.drop 150).take 50).all symOK, ((kore.symbolDecls.drop 150).take 50).countP noSymP) = (true, 1) := by
+theorem syms_150 : (((kore.symbolDecls.drop 150).take 50).all symOK, ((kore.symbolDecls.drop 150).take 50).countP noSymP) = (true, 3) := by
   decide +kernel
-theorem syms_200 : (((kore.symbolDecls.drop 200).take 50).all symOK, ((kore.symbolDecls.drop 200).take 50).countP noSymP) = (true, 19) := by
+theorem syms_200 : (((kore.symbolDecls.drop 200).take 50).all symOK, ((kore.symbolDecls.drop 200).take 50).countP noSymP) = (true, 2) := by
   decide +kernel
-theorem syms_250 : (((kore.symbolDecls.drop 250).take 50).all symOK, ((kore.symbolDecls.drop 250).take 50).countP noSymP) = (true, 15) := by
+theorem syms_250 : (((kore.symbolDecls.drop 250).take 50).all symOK, ((kore.symbolDecls.drop 250).take 50).countP noSymP) = (true, 34) := by
   decide +kernel
-theorem syms_300 : ((kore.symbolDecls.drop 300).all symOK, (kore.symbolDecls.drop 300).countP noSymP) = (true, 3) := by
+theorem syms_300 : ((kore.symbolDecls.drop 300).all symOK, (kore.symbolDecls.drop 300).countP noSymP) = (true, 4) := by
   decide +kernel
 
 theorem syms_in_sig : kore.symbolDecls.all symOK = true :=
@@ -96,20 +101,21 @@ theorem syms_in_sig : kore.symbolDecls.all symOK = true :=
     tieAll_range (a := 250) (n := 50) (Prod.mk.inj syms_250).1 <|
     (Prod.mk.inj syms_300).1
 
-/-- **The account of the symbol declarations**: 57 have no sort parameter and name no symbol of Γ;
-with the 5 with sort parameters (`decl_params`), the other 249 have their item in Γ
+/-- **The account of the symbol declarations**: 59 have no sort parameter and name no symbol of Γ;
+with the 5 with sort parameters (`decl_params`), the other 276 have their item in Γ
 (`syms_in_sig`). -/
-theorem noSym_count : kore.symbolDecls.countP noSymP = 57 := by
+theorem noSym_count : kore.symbolDecls.countP noSymP = 59 := by
   have h : (kore.symbolDecls.drop 0).countP noSymP = _ :=
-    declCount_range (a := 0) (n := 50) (Prod.mk.inj syms_0).2 <|
-    declCount_range (a := 50) (n := 50) (Prod.mk.inj syms_50).2 <|
-    declCount_range (a := 100) (n := 50) (Prod.mk.inj syms_100).2 <|
-    declCount_range (a := 150) (n := 50) (Prod.mk.inj syms_150).2 <|
-    declCount_range (a := 200) (n := 50) (Prod.mk.inj syms_200).2 <|
-    declCount_range (a := 250) (n := 50) (Prod.mk.inj syms_250).2 <|
-    (Prod.mk.inj syms_300).2
+      declCount_range (a := 0) (n := 50) (Prod.mk.inj syms_0).2 <|
+      declCount_range (a := 50) (n := 50) (Prod.mk.inj syms_50).2 <|
+      declCount_range (a := 100) (n := 50) (Prod.mk.inj syms_100).2 <|
+      declCount_range (a := 150) (n := 50) (Prod.mk.inj syms_150).2 <|
+      declCount_range (a := 200) (n := 50) (Prod.mk.inj syms_200).2 <|
+      declCount_range (a := 250) (n := 50) (Prod.mk.inj syms_250).2 <|
+      (Prod.mk.inj syms_300).2
   rw [List.drop_zero] at h
   rw [h]
+-- kk/tie-data.py: END syms
 
 /-- **E for the declarations**: Γ entails the G-sort item of each sort declaration without sort
 parameters and the G-arity item of each symbol declaration without sort parameters that names a

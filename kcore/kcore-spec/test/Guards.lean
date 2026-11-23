@@ -4559,7 +4559,7 @@ def unreadReason : UnreadReason → GuardEntry
   | .macroUnused =>
     { status := .readerTest,
       guard := [.test "test/MacroUnused.lean" "#guard_msgs"],
-      note := "which sentences are part of the reading: the four macro and alias declarations of e2-macro's text, which applies none of them (kompile has expanded them), are not read, and the text is read with nothing unaccounted; an application would be refused at the applying sentence (macroSymbol)" }
+      note := "which sentences are part of the reading: the four macro and alias declarations of e2-macro's text, which applies none of them (kompile has expanded them), and their four functional axioms are not read, and the text is read with nothing unaccounted; an application would be refused at the applying sentence (macroSymbol)" }
   | .parametricUnused =>
     { status := .readerTest,
       guard := [.test "test/ParametricUnused.lean" "#guard_msgs"],

@@ -3,7 +3,8 @@ user module RDR-ITE-PICK-HOOK: 294 sentences
   1 inert import [generated]
   167 read [generated]
   95 read [builtin]
-  5 read [user]
+  4 read [user]
+  1 unread parametricUnused [user]
   4 inert injectivity [generated]
   9 inert collectionLaw [generated]
   1 unread setIdempotence [generated]
@@ -11,8 +12,8 @@ user module RDR-ITE-PICK-HOOK: 294 sentences
   10 inert noJunk [generated]
   1 inert simplification [generated]
 stage refusals (of sentences classified read): 1
-  1 parametricSort
-      sentence 100 (Lblpick): parametricSort
-        [user] (no label) at rdr-ite-pick-hook.k:5: hooked-symbol Lblpick{SortS}(SortBool{}, SortS, SortS) : SortS [function{}(), hook{}("KEQUAL.ite"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(5,20,5,79)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(FIXTURE/rdr-ite-pick-hook.k)"), symbol'Kywd'{}("pick")]
-finish: sentence 100 (Lblpick): parametricSort
+  1 parametricSymbol
+      sentence 257 (Lblf): parametricSymbol (Lblpick)
+        [user] (no label) at rdr-ite-pick-hook.k:7: axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortFoo{}, R}(X0:SortFoo{}, VarX:SortFoo{}), \top{R}())), \equals{SortFoo{}, R}(Lblf{}(X0:SortFoo{}), \and{SortFoo{}}(Lblpick{SortFoo{}}(\dv{SortBool{}}("false"), VarX:SortFoo{}, Lblb{}()), \top{SortFoo{}}()))) [UNIQUE'Unds'ID{}("681418235dd0b56278f8fd47a97dc8553c6be6df9cbf8912536a4b07d5df63e3"), org'Stop'kframework'Stop'attributes'Stop'Location{ …
+finish: sentence 257 (Lblf): parametricSymbol (Lblpick)
 (exit 0)

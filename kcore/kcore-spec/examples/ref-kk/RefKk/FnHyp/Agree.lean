@@ -8,9 +8,9 @@ namespace RefKk
 open KCore KCore.Det
 
 theorem agree_named : defn.sem.agreeObligationsI =
-    [457 /- cmpI(_,_)_KORE_Int_Int_Int -/,
-    479 /- join(_,_)_KORE_Term_Term_Ts -/,
-    487 /- matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs -/] :=
+    [467 /- cmpI(_,_)_KORE_Int_Int_Int -/,
+    494 /- join(_,_)_KORE_Term_Term_Ts -/,
+    502 /- matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs -/] :=
   agreeObligationsI_of_T T_eq (by decide +kernel)
 
 end RefKk

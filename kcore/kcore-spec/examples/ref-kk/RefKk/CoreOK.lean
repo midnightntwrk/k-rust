@@ -1,5 +1,6 @@
 import RefKk.CoreOK.Subsorts
 import RefKk.CoreOK.Clauses0
+import RefKk.CoreOK.Clauses84
 import RefKk.CoreOK.Rules0
 import RefKk.CoreOK.namesNumbered
 import RefKk.CoreOK.genWf
@@ -22,11 +23,11 @@ set_option maxRecDepth 1000000
 namespace RefKk
 open KCore
 
+private theorem core_clauses_upto90 : c.fnRowsSortedT T 0 90 = true := Semantics.fnRowsSortedT_join core_clauses0 core_clauses84 rfl rfl
+theorem fns_length : c.fns.length = 90 := by decide +kernel
+theorem core_clauses : c.fnRowsSortedT T 0 c.fns.length = true := Semantics.fnRowsSortedT_all fns_length core_clauses_upto90
 
-theorem fns_length : c.fns.length = 72 := by decide +kernel
-theorem core_clauses : c.fnRowsSortedT T 0 c.fns.length = true := Semantics.fnRowsSortedT_all fns_length core_clauses0
-
-theorem rules_length : c.rules.length = 10 := by decide +kernel
+theorem rules_length : c.rules.length = 11 := by decide +kernel
 theorem core_rules : c.ruleRowsSortedT T 0 c.rules.length = true := Semantics.ruleRowsSortedT_all rules_length core_rules0
 
 /-- The decidable conditions soundness and completeness assume of the definition's semantics

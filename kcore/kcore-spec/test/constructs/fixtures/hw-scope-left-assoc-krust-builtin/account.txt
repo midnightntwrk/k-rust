@@ -11,8 +11,8 @@ user module E7-IMPLICITK: 240 sentences
   10 inert noJunk [generated]
   1 inert simplification [generated]
 stage refusals (of sentences classified read): 1
-  1 builtinModule
-      sentence 204 (Lbl'-LT-'generatedTop'-GT-'): builtinModule (krust-builtin://domains.md)
+  1 unkompiledForm
+      sentence 204 (Lbl'-LT-'generatedTop'-GT-'): unkompiledForm (\left-assoc)
         [builtin] (no label) at domains.md:3: axiom{} \rewrites{SortGeneratedTopCell{}}(\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbla{}()), Var'Unds'DotVar1:SortK{})), Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()), \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortMap{}, SortKItem{}}(\left-assoc{}( …
-finish: sentence 204 (Lbl'-LT-'generatedTop'-GT-'): builtinModule (krust-builtin://domains.md)
+finish: sentence 204 (Lbl'-LT-'generatedTop'-GT-'): unkompiledForm (\left-assoc)
 (exit 0)

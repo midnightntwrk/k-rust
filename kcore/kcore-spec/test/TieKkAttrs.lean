@@ -9,7 +9,7 @@
     ranges of 50 names), so the semantics has no instance of a sort-parametric declaration and the
     rows `symDeclsAt` compares are the text's symbol declarations (`symDeclsAt_eq`).
   - `attrs_ctors`, `attrs_fns`, `attrs_hooks`: each conjunct is `List.all` of its row predicate
-    (`ctorP`, `fnsP`, `hooksP`, the bodies of `AttrsAgree.ctors`, `fns`, `hooks`) over the 311
+    (`ctorP`, `fnsP`, `hooksP`, the bodies of `AttrsAgree.ctors`, `fns`, `hooks`) over the 340
     declarations, decided by ranges (`ctorsR_a`, `fnsR_a`, `hooksR_a`) joined by `tieAll_range`;
     `attrs_colls` and `attrs_prios` are one kernel decision each.
 -/
@@ -27,25 +27,19 @@ definition_of defn from "examples/ref-kk/RefKk/definition.kore"
 
 /-! ## No instance of a sort-parametric declaration -/
 
+-- kk/tie-data.py: BEGIN namesR
 theorem namesR_0 : (((defn.sem.symNames).drop 0).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
 theorem namesR_50 : (((defn.sem.symNames).drop 50).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
 theorem namesR_100 : (((defn.sem.symNames).drop 100).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_150 : (((defn.sem.symNames).drop 150).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_200 : (((defn.sem.symNames).drop 200).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_250 : (((defn.sem.symNames).drop 250).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_300 : (((defn.sem.symNames).drop 300).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_350 : ((defn.sem.symNames).drop 350).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
+theorem namesR_150 : ((defn.sem.symNames).drop 150).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
 
 theorem namesR_all : (defn.sem.symNames).all (fun m => (AttrsAgree.instBase m).isNone) = true :=
   tieAll_whole (p := fun m => (AttrsAgree.instBase m).isNone) <|
     tieAll_range (a := 0) (n := 50) namesR_0 <|
     tieAll_range (a := 50) (n := 50) namesR_50 <|
     tieAll_range (a := 100) (n := 50) namesR_100 <|
-    tieAll_range (a := 150) (n := 50) namesR_150 <|
-    tieAll_range (a := 200) (n := 50) namesR_200 <|
-    tieAll_range (a := 250) (n := 50) namesR_250 <|
-    tieAll_range (a := 300) (n := 50) namesR_300 <|
-    namesR_350
+    namesR_150
+-- kk/tie-data.py: END namesR
 
 /-- The semantics has no instance of a sort-parametric declaration of the text. -/
 theorem instDecls_nil : AttrsAgree.instDecls kore defn.sem = [] := by
@@ -98,6 +92,7 @@ theorem hooks_eq : AttrsAgree.hooks kore defn.sem = (AttrsAgree.symDecls kore).a
 
 /-! ## Constructors, by ranges of 50 declarations -/
 
+-- kk/tie-data.py: BEGIN ctorsR
 theorem ctorsR_0 : (((AttrsAgree.symDecls kore).drop 0).take 50).all (ctorP defn.sem) = true := by decide +kernel
 theorem ctorsR_50 : (((AttrsAgree.symDecls kore).drop 50).take 50).all (ctorP defn.sem) = true := by decide +kernel
 theorem ctorsR_100 : (((AttrsAgree.symDecls kore).drop 100).take 50).all (ctorP defn.sem) = true := by decide +kernel
@@ -115,9 +110,11 @@ theorem ctorsR_all : (AttrsAgree.symDecls kore).all (ctorP defn.sem) = true :=
     tieAll_range (a := 200) (n := 50) ctorsR_200 <|
     tieAll_range (a := 250) (n := 50) ctorsR_250 <|
     ctorsR_300
+-- kk/tie-data.py: END ctorsR
 
 /-! ## Functions, by ranges of 25 declarations -/
 
+-- kk/tie-data.py: BEGIN fnsR
 theorem fnsR_0 : (((AttrsAgree.symDecls kore).drop 0).take 25).all (fnsP kore defn.sem) = true := by decide +kernel
 theorem fnsR_25 : (((AttrsAgree.symDecls kore).drop 25).take 25).all (fnsP kore defn.sem) = true := by decide +kernel
 theorem fnsR_50 : (((AttrsAgree.symDecls kore).drop 50).take 25).all (fnsP kore defn.sem) = true := by decide +kernel
@@ -130,7 +127,8 @@ theorem fnsR_200 : (((AttrsAgree.symDecls kore).drop 200).take 25).all (fnsP kor
 theorem fnsR_225 : (((AttrsAgree.symDecls kore).drop 225).take 25).all (fnsP kore defn.sem) = true := by decide +kernel
 theorem fnsR_250 : (((AttrsAgree.symDecls kore).drop 250).take 25).all (fnsP kore defn.sem) = true := by decide +kernel
 theorem fnsR_275 : (((AttrsAgree.symDecls kore).drop 275).take 25).all (fnsP kore defn.sem) = true := by decide +kernel
-theorem fnsR_300 : ((AttrsAgree.symDecls kore).drop 300).all (fnsP kore defn.sem) = true := by decide +kernel
+theorem fnsR_300 : (((AttrsAgree.symDecls kore).drop 300).take 25).all (fnsP kore defn.sem) = true := by decide +kernel
+theorem fnsR_325 : ((AttrsAgree.symDecls kore).drop 325).all (fnsP kore defn.sem) = true := by decide +kernel
 
 theorem fnsR_all : (AttrsAgree.symDecls kore).all (fnsP kore defn.sem) = true :=
   tieAll_whole (p := fnsP kore defn.sem) <|
@@ -146,10 +144,13 @@ theorem fnsR_all : (AttrsAgree.symDecls kore).all (fnsP kore defn.sem) = true :=
     tieAll_range (a := 225) (n := 25) fnsR_225 <|
     tieAll_range (a := 250) (n := 25) fnsR_250 <|
     tieAll_range (a := 275) (n := 25) fnsR_275 <|
-    fnsR_300
+    tieAll_range (a := 300) (n := 25) fnsR_300 <|
+    fnsR_325
+-- kk/tie-data.py: END fnsR
 
 /-! ## Hooks, by ranges of 50 declarations -/
 
+-- kk/tie-data.py: BEGIN hooksR
 theorem hooksR_0 : (((AttrsAgree.symDecls kore).drop 0).take 50).all (hooksP kore defn.sem) = true := by decide +kernel
 theorem hooksR_50 : (((AttrsAgree.symDecls kore).drop 50).take 50).all (hooksP kore defn.sem) = true := by decide +kernel
 theorem hooksR_100 : (((AttrsAgree.symDecls kore).drop 100).take 50).all (hooksP kore defn.sem) = true := by decide +kernel
@@ -167,6 +168,7 @@ theorem hooksR_all : (AttrsAgree.symDecls kore).all (hooksP kore defn.sem) = tru
     tieAll_range (a := 200) (n := 50) hooksR_200 <|
     tieAll_range (a := 250) (n := 50) hooksR_250 <|
     hooksR_300
+-- kk/tie-data.py: END hooksR
 
 /-! ## The five conjuncts -/
 

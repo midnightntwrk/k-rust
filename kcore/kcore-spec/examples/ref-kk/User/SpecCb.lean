@@ -870,7 +870,7 @@ theorem cbStep_c13 (d : Semantics) (E : D) : CbStep_kst d E := by
 
 /-- **The step cases at `eval`, `evalTs`, `ensure` and `strictHook`**, with no hypothesis. -/
 theorem stepCases_terms_c13 (d : Semantics) (E : D) :
-    StepCase d E 464 ∧ StepCase d E 467 ∧ StepCase d E 463 ∧ StepCase d E 508 :=
+    StepCase d E 474 ∧ StepCase d E 477 ∧ StepCase d E 473 ∧ StepCase d E 529 :=
   stepCases_terms_kst (cbStep_c13 d E)
 
 end Case

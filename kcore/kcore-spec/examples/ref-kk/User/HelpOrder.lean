@@ -60,17 +60,17 @@ def unionF : List T → List T → Option (List T)
 
 /-- Each symbol number the evaluations below are at has the KORE name of the function. -/
 theorem helpOrder_names :
-    RefKk.defn.sem.symName 450 = "Lblb2i'LParUndsRParUnds'KORE'Unds'Int'Unds'Bool" ∧
-    RefKk.defn.sem.symName 455 = "Lblckey'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Term'Unds'Term" ∧
-    RefKk.defn.sem.symName 456 = "Lblcmp'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Term'Unds'Term" ∧
-    RefKk.defn.sem.symName 457 = "LblcmpI'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Int'Unds'Int" ∧
-    RefKk.defn.sem.symName 458 = "LblcmpTs'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Ts'Unds'Ts" ∧
-    RefKk.defn.sem.symName 475 = "Lblinsert'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Term'Unds'Ts" ∧
-    RefKk.defn.sem.symName 483 = "Lbllex'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Int'Unds'Int" ∧
-    RefKk.defn.sem.symName 490 = "Lblmember'LParUndsCommUndsRParUnds'KORE'Unds'Bool'Unds'Term'Unds'Ts" ∧
-    RefKk.defn.sem.symName 500 = "LblputE'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Term'Unds'Ts" ∧
-    RefKk.defn.sem.symName 511 = "Lbltag'LParUndsRParUnds'KORE'Unds'Int'Unds'Term" ∧
-    RefKk.defn.sem.symName 515 = "Lblunion'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Ts'Unds'Ts" := by
+    RefKk.defn.sem.symName 460 = "Lblb2i'LParUndsRParUnds'KORE'Unds'Int'Unds'Bool" ∧
+    RefKk.defn.sem.symName 465 = "Lblckey'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Term'Unds'Term" ∧
+    RefKk.defn.sem.symName 466 = "Lblcmp'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Term'Unds'Term" ∧
+    RefKk.defn.sem.symName 467 = "LblcmpI'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Int'Unds'Int" ∧
+    RefKk.defn.sem.symName 468 = "LblcmpTs'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Ts'Unds'Ts" ∧
+    RefKk.defn.sem.symName 490 = "Lblinsert'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Term'Unds'Ts" ∧
+    RefKk.defn.sem.symName 498 = "Lbllex'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Int'Unds'Int" ∧
+    RefKk.defn.sem.symName 505 = "Lblmember'LParUndsCommUndsRParUnds'KORE'Unds'Bool'Unds'Term'Unds'Ts" ∧
+    RefKk.defn.sem.symName 521 = "LblputE'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Term'Unds'Ts" ∧
+    RefKk.defn.sem.symName 532 = "Lbltag'LParUndsRParUnds'KORE'Unds'Int'Unds'Term" ∧
+    RefKk.defn.sem.symName 539 = "Lblunion'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Ts'Unds'Ts" := by
   decide +kernel
 
 /-! ## The clauses, as the semantics holds them -/
@@ -78,100 +78,94 @@ theorem helpOrder_names :
 namespace Order
 open _root_.KK Terms
 
-/-- `b2i` (450): `b2i-false`, `b2i-true`. -/
+/-- `b2i` (460): `b2i-false`, `b2i-true`. -/
 def b2iDef : Fn :=
-  { label := 450, args := [2], result := 3, total := false, clauses := [
+  { label := 460, args := [2], result := 3, total := false, clauses := [
     plainCl [] [.dv 2 (.bool false)] (.dv 3 (.int 0)),
     plainCl [] [.dv 2 (.bool true)] (.dv 3 (.int 1))] }
 
-/-- `ckey` (455): `ckey-el`, `ckey-kv`. -/
+/-- `ckey` (465): `ckey-el`, `ckey-kv`. -/
 def ckeyDef : Fn :=
-  { label := 455, args := [33, 33], result := 3, total := false, clauses := [
-    plainCl [33, 33] [.app 419 [.var 0], .app 419 [.var 1]] (.app 456 [.var 0, .var 1]),
-    plainCl [33, 33, 33, 33] [.app 426 [.var 0, .var 1], .app 426 [.var 2, .var 3]] (.app 456 [.var 0, .var 2])] }
+  { label := 465, args := [33, 33], result := 3, total := false, clauses := [
+    plainCl [33, 33] [.app 422 [.var 0], .app 422 [.var 1]] (.app 466 [.var 0, .var 1]),
+    plainCl [33, 33, 33, 33] [.app 432 [.var 0, .var 1], .app 432 [.var 2, .var 3]] (.app 466 [.var 0, .var 2])] }
 
-/-- `cmp` (456): `cmp-app`, `cmp-bool`, `cmp-col`, `cmp-el`, `cmp-inj`, `cmp-int`, `cmp-kv`, `cmp-tok`,
+/-- `cmp` (466): `cmp-app`, `cmp-bool`, `cmp-col`, `cmp-el`, `cmp-inj`, `cmp-int`, `cmp-kv`, `cmp-tok`,
 `cmp-tag` (priority 200, `[owise]`). -/
 def cmpDef : Fn :=
-  { label := 456, args := [33, 33], result := 3, total := false, clauses := [
-    plainCl [43, 3, 43, 3] [.app 408 [.var 1, .var 2], .app 408 [.var 3, .var 0]]
-      (.app 483 [.app 457 [.var 1, .var 3], .app 458 [.var 2, .var 0]]),
-    plainCl [2, 2] [.app 413 [.var 0], .app 413 [.var 1]] (.app 457 [.app 450 [.var 0], .app 450 [.var 1]]),
-    plainCl [34, 43, 3, 43, 34, 3] [.app 416 [.var 0, .var 2, .var 3], .app 416 [.var 4, .var 5, .var 1]]
-      (.app 483 [.app 457 [.var 2, .var 5], .app 458 [.var 3, .var 1]]),
-    plainCl [33, 33] [.app 419 [.var 0], .app 419 [.var 1]] (.app 456 [.var 0, .var 1]),
-    plainCl [3, 3, 33, 3, 3, 33] [.app 424 [.var 3, .var 4, .var 5], .app 424 [.var 0, .var 1, .var 2]]
-      (.app 483 [.app 457 [.var 3, .var 0], .app 483 [.app 457 [.var 4, .var 1], .app 456 [.var 5, .var 2]]]),
-    plainCl [3, 3] [.app 425 [.var 1], .app 425 [.var 0]] (.app 457 [.var 1, .var 0]),
-    plainCl [33, 33, 33, 33] [.app 426 [.var 0, .var 1], .app 426 [.var 2, .var 3]]
-      (.app 483 [.app 456 [.var 0, .var 2], .app 456 [.var 1, .var 3]]),
-    plainCl [3, 3, 10, 10] [.app 443 [.var 0, .var 3], .app 443 [.var 1, .var 2]]
-      (.app 483 [.app 457 [.var 0, .var 1],
-        .app 457 [.app 450 [.app 287 [.var 2, .var 3]], .app 450 [.app 287 [.var 3, .var 2]]]]),
-    plainCl [33, 33] [.var 0, .var 1] (.app 457 [.app 511 [.var 0], .app 511 [.var 1]]) (prio := 200)] }
+  { label := 466, args := [33, 33], result := 3, total := false, clauses := [
+    plainCl [45, 3, 45, 3] [.app 410 [.var 3, .var 0], .app 410 [.var 1, .var 2]] (.app 498 [.app 467 [.var 3, .var 1], .app 468 [.var 0, .var 2]]),
+    plainCl [2, 2] [.app 415 [.var 1], .app 415 [.var 0]] (.app 467 [.app 460 [.var 1], .app 460 [.var 0]]),
+    plainCl [3, 45, 34, 3, 45, 34] [.app 418 [.var 2, .var 3, .var 4], .app 418 [.var 5, .var 0, .var 1]] (.app 498 [.app 467 [.var 3, .var 0], .app 468 [.var 4, .var 1]]),
+    plainCl [33, 33] [.app 422 [.var 1], .app 422 [.var 0]] (.app 466 [.var 1, .var 0]),
+    plainCl [3, 3, 33, 3, 33, 3] [.app 429 [.var 0, .var 1, .var 2], .app 429 [.var 5, .var 3, .var 4]] (.app 498 [.app 467 [.var 0, .var 5], .app 498 [.app 467 [.var 1, .var 3], .app 466 [.var 2, .var 4]]]),
+    plainCl [3, 3] [.app 431 [.var 0], .app 431 [.var 1]] (.app 467 [.var 0, .var 1]),
+    plainCl [33, 33, 33, 33] [.app 432 [.var 0, .var 1], .app 432 [.var 2, .var 3]] (.app 498 [.app 466 [.var 0, .var 2], .app 466 [.var 1, .var 3]]),
+    plainCl [3, 10, 3, 10] [.app 452 [.var 0, .var 1], .app 452 [.var 2, .var 3]] (.app 498 [.app 467 [.var 0, .var 2], .app 467 [.app 460 [.app 287 [.var 3, .var 1]], .app 460 [.app 287 [.var 1, .var 3]]]]),
+    plainCl [33, 33] [.var 0, .var 1] (.app 467 [.app 532 [.var 0], .app 532 [.var 1]]) (prio := 200)] }
 
-/-- `cmpTs` (458): `cmps-nil`, `cmps-short`, `cmps-cons`, `cmps-long`. -/
+/-- `cmpTs` (468): `cmps-nil`, `cmps-short`, `cmps-cons`, `cmps-long`. -/
 def cmpTsDef : Fn :=
-  { label := 458, args := [43, 43], result := 3, total := false, clauses := [
-    plainCl [] [.app 406 [], .app 406 []] (.dv 3 (.int 0)),
-    plainCl [33, 43] [.app 406 [], .app 407 [.var 0, .var 1]] (.dv 3 (.int (-1))),
-    plainCl [33, 43, 33, 43] [.app 407 [.var 0, .var 1], .app 407 [.var 2, .var 3]]
-      (.app 483 [.app 456 [.var 0, .var 2], .app 458 [.var 1, .var 3]]),
-    plainCl [33, 43] [.app 407 [.var 0, .var 1], .app 406 []] (.dv 3 (.int 1))] }
+  { label := 468, args := [45, 45], result := 3, total := false, clauses := [
+    plainCl [] [.app 408 [], .app 408 []] (.dv 3 (.int 0)),
+    plainCl [33, 45] [.app 408 [], .app 409 [.var 0, .var 1]] (.dv 3 (.int (-1))),
+    plainCl [33, 45, 33, 45] [.app 409 [.var 0, .var 1], .app 409 [.var 2, .var 3]]
+      (.app 498 [.app 466 [.var 0, .var 2], .app 468 [.var 1, .var 3]]),
+    plainCl [33, 45] [.app 409 [.var 0, .var 1], .app 408 []] (.dv 3 (.int 1))] }
 
 /-- `cmp(T, U) <op> 0`, the `requires` of `insert`'s equations. -/
-abbrev cmpReq (op : Sym) : Term := .app op [.app 456 [.var 0, .var 1], .dv 3 (.int 0)]
+abbrev cmpReq (op : Sym) : Term := .app op [.app 466 [.var 0, .var 1], .dv 3 (.int 0)]
 
 /-- `ckey(E, F) <op> 0`, the `requires` of `putE`'s equations. -/
-abbrev ckeyReq (op : Sym) : Term := .app op [.app 455 [.var 0, .var 1], .dv 3 (.int 0)]
+abbrev ckeyReq (op : Sym) : Term := .app op [.app 465 [.var 0, .var 1], .dv 3 (.int 0)]
 
-/-- `insert` (475): `ins-nil`, `ins-dup`, `ins-before`, `ins-after`. -/
+/-- `insert` (490): `ins-nil`, `ins-dup`, `ins-before`, `ins-after`. -/
 def insertDef : Fn :=
-  { label := 475, args := [33, 43], result := 43, total := false, clauses := [
-    plainCl [33, 43] [.var 0, .as (.app 406 []) 1] (.app 407 [.var 0, .var 1]),
-    plainCl [33, 33, 43, 43] [.var 0, .as (.app 407 [.var 1, .var 2]) 3] (.var 3) (req := some (cmpReq 23)),
-    plainCl [33, 33, 43, 43] [.var 0, .as (.app 407 [.var 1, .var 2]) 3] (.app 407 [.var 0, .var 3])
+  { label := 490, args := [33, 45], result := 45, total := false, clauses := [
+    plainCl [33, 45] [.var 0, .as (.app 408 []) 1] (.app 409 [.var 0, .var 1]),
+    plainCl [33, 33, 45, 45] [.var 0, .as (.app 409 [.var 1, .var 2]) 3] (.var 3) (req := some (cmpReq 23)),
+    plainCl [33, 33, 45, 45] [.var 0, .as (.app 409 [.var 1, .var 2]) 3] (.app 409 [.var 0, .var 3])
       (req := some (cmpReq 19)),
-    plainCl [33, 33, 43] [.var 0, .app 407 [.var 1, .var 2]] (.app 407 [.var 1, .app 475 [.var 0, .var 2]])
+    plainCl [33, 33, 45] [.var 0, .app 409 [.var 1, .var 2]] (.app 409 [.var 1, .app 490 [.var 0, .var 2]])
       (req := some (cmpReq 21))] }
 
-/-- `lex` (483): `lex-tie`, `lex-first`. -/
+/-- `lex` (498): `lex-tie`, `lex-first`. -/
 def lexDef : Fn :=
-  { label := 483, args := [3, 3], result := 3, total := false, clauses := [
+  { label := 498, args := [3, 3], result := 3, total := false, clauses := [
     plainCl [3, 3] [.var 0, .var 1] (.var 1) (req := some (.app 23 [.var 0, .dv 3 (.int 0)])),
     plainCl [3, 3] [.var 0, .var 1] (.var 0) (req := some (.app 24 [.var 0, .dv 3 (.int 0)]))] }
 
-/-- `member` (490): `mem-cons`, `mem-nil`. -/
+/-- `member` (505): `mem-cons`, `mem-nil`. -/
 def memberDef : Fn :=
-  { label := 490, args := [33, 43], result := 2, total := false, clauses := [
-    plainCl [33, 33, 43] [.var 0, .app 407 [.var 1, .var 2]] (.app 6 [cmpReq 23, .app 490 [.var 0, .var 2]]),
-    plainCl [33] [.var 0, .app 406 []] (.dv 2 (.bool false))] }
+  { label := 505, args := [33, 45], result := 2, total := false, clauses := [
+    plainCl [33, 33, 45] [.var 0, .app 409 [.var 1, .var 2]] (.app 6 [cmpReq 23, .app 505 [.var 0, .var 2]]),
+    plainCl [33] [.var 0, .app 408 []] (.dv 2 (.bool false))] }
 
-/-- `putE` (500): `pute-nil`, `pute-before`, `pute-replace`, `pute-after`. -/
+/-- `putE` (521): `pute-nil`, `pute-before`, `pute-replace`, `pute-after`. -/
 def putEDef : Fn :=
-  { label := 500, args := [33, 43], result := 43, total := false, clauses := [
-    plainCl [33, 43] [.var 0, .as (.app 406 []) 1] (.app 407 [.var 0, .var 1]),
-    plainCl [33, 33, 43, 43] [.var 0, .as (.app 407 [.var 1, .var 2]) 3] (.app 407 [.var 0, .var 3])
+  { label := 521, args := [33, 45], result := 45, total := false, clauses := [
+    plainCl [33, 45] [.var 0, .as (.app 408 []) 1] (.app 409 [.var 0, .var 1]),
+    plainCl [33, 33, 45, 45] [.var 0, .as (.app 409 [.var 1, .var 2]) 3] (.app 409 [.var 0, .var 3])
       (req := some (ckeyReq 19)),
-    plainCl [33, 33, 43] [.var 0, .app 407 [.var 1, .var 2]] (.app 407 [.var 0, .var 2]) (req := some (ckeyReq 23)),
-    plainCl [33, 33, 43] [.var 0, .app 407 [.var 1, .var 2]] (.app 407 [.var 1, .app 500 [.var 0, .var 2]])
+    plainCl [33, 33, 45] [.var 0, .app 409 [.var 1, .var 2]] (.app 409 [.var 0, .var 2]) (req := some (ckeyReq 23)),
+    plainCl [33, 33, 45] [.var 0, .app 409 [.var 1, .var 2]] (.app 409 [.var 1, .app 521 [.var 0, .var 2]])
       (req := some (ckeyReq 21))] }
 
-/-- `union` (515): `union-nil`, `union-cons`. -/
+/-- `union` (539): `union-nil`, `union-cons`. -/
 def unionDef : Fn :=
-  { label := 515, args := [43, 43], result := 43, total := false, clauses := [
-    plainCl [43] [.var 0, .app 406 []] (.var 0),
-    plainCl [43, 33, 43] [.var 0, .app 407 [.var 1, .var 2]] (.app 515 [.app 500 [.var 1, .var 0], .var 2])] }
+  { label := 539, args := [45, 45], result := 45, total := false, clauses := [
+    plainCl [45] [.var 0, .app 408 []] (.var 0),
+    plainCl [45, 33, 45] [.var 0, .app 409 [.var 1, .var 2]] (.app 539 [.app 521 [.var 1, .var 0], .var 2])] }
 
-theorem b2iDef_lookup : c₀.lookupFn 450 = some b2iDef := by kernel_rfl
-theorem ckeyDef_lookup : c₀.lookupFn 455 = some ckeyDef := by kernel_rfl
-theorem cmpDef_lookup : c₀.lookupFn 456 = some cmpDef := by kernel_rfl
-theorem cmpTsDef_lookup : c₀.lookupFn 458 = some cmpTsDef := by kernel_rfl
-theorem insertDef_lookup : c₀.lookupFn 475 = some insertDef := by kernel_rfl
-theorem lexDef_lookup : c₀.lookupFn 483 = some lexDef := by kernel_rfl
-theorem memberDef_lookup : c₀.lookupFn 490 = some memberDef := by kernel_rfl
-theorem putEDef_lookup : c₀.lookupFn 500 = some putEDef := by kernel_rfl
-theorem unionDef_lookup : c₀.lookupFn 515 = some unionDef := by kernel_rfl
+theorem b2iDef_lookup : c₀.lookupFn 460 = some b2iDef := by kernel_rfl
+theorem ckeyDef_lookup : c₀.lookupFn 465 = some ckeyDef := by kernel_rfl
+theorem cmpDef_lookup : c₀.lookupFn 466 = some cmpDef := by kernel_rfl
+theorem cmpTsDef_lookup : c₀.lookupFn 468 = some cmpTsDef := by kernel_rfl
+theorem insertDef_lookup : c₀.lookupFn 490 = some insertDef := by kernel_rfl
+theorem lexDef_lookup : c₀.lookupFn 498 = some lexDef := by kernel_rfl
+theorem memberDef_lookup : c₀.lookupFn 505 = some memberDef := by kernel_rfl
+theorem putEDef_lookup : c₀.lookupFn 521 = some putEDef := by kernel_rfl
+theorem unionDef_lookup : c₀.lookupFn 539 = some unionDef := by kernel_rfl
 
 end Order
 
@@ -205,18 +199,18 @@ spike_hb in
 theorem genTagF_kho (t : T) : Gen.tagF t = some (tagF t) := by
   cases t <;> rfl
 
-theorem cmpI_eval_kho (x y : Int) : Eval c₀ 457 [iv3 x, iv3 y] (some (iv3 (cmpIF x y))) := by
+theorem cmpI_eval_kho (x y : Int) : Eval c₀ 467 [iv3 x, iv3 y] (some (iv3 (cmpIF x y))) := by
   have h := Gen.cmpIF.eval x y
   rw [genCmpIF_kho] at h
   exact h
 
-theorem tag_eval_kho (t : T) : Eval c₀ 511 [emb t] (some (iv3 (tagF t))) := by
+theorem tag_eval_kho (t : T) : Eval c₀ 532 [emb t] (some (iv3 (tagF t))) := by
   have h := Gen.tagF.eval t
   rw [genTagF_kho] at h
   exact h
 
 spike_hb in
-theorem b2i_eval_kho (b : Bool) : Eval c₀ 450 [.dv 2 (.bool b)] (some (iv3 (b2iF b))) := by
+theorem b2i_eval_kho (b : Bool) : Eval c₀ 460 [.dv 2 (.bool b)] (some (iv3 (b2iF b))) := by
   cases b
   · exact clause_kht (σ := enumFrom 0 []) b2iDef_lookup (List.mem_cons_self ..) (ws_enum .nil)
       (.cons .dv .nil) (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
@@ -224,7 +218,7 @@ theorem b2i_eval_kho (b : Bool) : Eval c₀ 450 [.dv 2 (.bool b)] (some (iv3 (b2
       (ws_enum .nil) (.cons .dv .nil) (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
 
 spike_hb in
-theorem lex_eval_kho (x y : Int) : Eval c₀ 483 [iv3 x, iv3 y] (some (iv3 (lexF x y))) := by
+theorem lex_eval_kho (x y : Int) : Eval c₀ 498 [iv3 x, iv3 y] (some (iv3 (lexF x y))) := by
   have hσ := ws_enum (vars := [3, 3]) (.cons (sort_int x) (.cons (sort_int y) .nil))
   have hp : PatVals c₀ (enumFrom 0 [iv3 x, iv3 y]) [.var 0, .var 1] [iv3 x, iv3 y] :=
     .cons (.var rfl) (.cons (.var rfl) .nil)
@@ -247,18 +241,18 @@ theorem lex_eval_kho (x y : Int) : Eval c₀ 483 [iv3 x, iv3 y] (some (iv3 (lexF
 
 /-- `lex(A, B)` at two Int values. -/
 theorem ev_lex_kho {σ : Subst} {a b : Term} {x y : Int} (ha : EvalTerm c₀ σ a (some (iv3 x)))
-    (hb : EvalTerm c₀ σ b (some (iv3 y))) : EvalTerm c₀ σ (.app 483 [a, b]) (some (iv3 (lexF x y))) :=
-  ev_call (.cons ha (.cons hb .nil)) (lex_eval_kho x y) notCtor_483 notHook_483 notParam_483
+    (hb : EvalTerm c₀ σ b (some (iv3 y))) : EvalTerm c₀ σ (.app 498 [a, b]) (some (iv3 (lexF x y))) :=
+  ev_call (.cons ha (.cons hb .nil)) (lex_eval_kho x y) notCtor_498 notHook_498 notParam_498
 
 /-- `cmpI(A, B)` at two Int values. -/
 theorem ev_cmpI_kho {σ : Subst} {a b : Term} {x y : Int} (ha : EvalTerm c₀ σ a (some (iv3 x)))
-    (hb : EvalTerm c₀ σ b (some (iv3 y))) : EvalTerm c₀ σ (.app 457 [a, b]) (some (iv3 (cmpIF x y))) :=
-  ev_call (.cons ha (.cons hb .nil)) (cmpI_eval_kho x y) notCtor_457 notHook_457 notParam_457
+    (hb : EvalTerm c₀ σ b (some (iv3 y))) : EvalTerm c₀ σ (.app 467 [a, b]) (some (iv3 (cmpIF x y))) :=
+  ev_call (.cons ha (.cons hb .nil)) (cmpI_eval_kho x y) notCtor_467 notHook_467 notParam_467
 
 /-- `b2i(A)` at a Bool value. -/
 theorem ev_b2i_kho {σ : Subst} {a : Term} {b : Bool} (ha : EvalTerm c₀ σ a (some (.dv 2 (.bool b)))) :
-    EvalTerm c₀ σ (.app 450 [a]) (some (iv3 (b2iF b))) :=
-  ev_call (.cons ha .nil) (b2i_eval_kho b) notCtor_450 notHook_450 notParam_450
+    EvalTerm c₀ σ (.app 460 [a]) (some (iv3 (b2iF b))) :=
+  ev_call (.cons ha .nil) (b2i_eval_kho b) notCtor_460 notHook_460 notParam_460
 
 theorem hook_stringLt_kho (x y : String) :
     hook 287 [.dv 10 (.tok x), .dv 10 (.tok y)] = some (some (bool (KStr.lexLt x.toList y.toList))) := rfl
@@ -294,38 +288,38 @@ section Cmp
 open KCore.Det _root_.KK _root_.KK.Kit _root_.KK.Facts Terms Order
 
 /-- What `cmp` evaluates to at two mirror terms. -/
-abbrev CmpEv_kho (t u : T) (r : Int) : Prop := Eval c₀ 456 [emb t, emb u] (some (iv3 r))
+abbrev CmpEv_kho (t u : T) (r : Int) : Prop := Eval c₀ 466 [emb t, emb u] (some (iv3 r))
 
 /-- What `cmpTs` evaluates to at two lists of mirror terms. -/
-abbrev CmpTsEv_kho (ts us : List T) (r : Int) : Prop := Eval c₀ 458 [embTs ts, embTs us] (some (iv3 r))
+abbrev CmpTsEv_kho (ts us : List T) (r : Int) : Prop := Eval c₀ 468 [embTs ts, embTs us] (some (iv3 r))
 
 /-- `cmp(A, B)` at two terms. -/
 theorem ev_cmp_kho {σ : Subst} {a b : Term} {t u : T} {r : Int} (ha : EvalTerm c₀ σ a (some (emb t)))
     (hb : EvalTerm c₀ σ b (some (emb u))) (h : CmpEv_kho t u r) :
-    EvalTerm c₀ σ (.app 456 [a, b]) (some (iv3 r)) :=
-  ev_call (.cons ha (.cons hb .nil)) h notCtor_456 notHook_456 notParam_456
+    EvalTerm c₀ σ (.app 466 [a, b]) (some (iv3 r)) :=
+  ev_call (.cons ha (.cons hb .nil)) h notCtor_466 notHook_466 notParam_466
 
 /-- `cmpTs(A, B)` at two lists. -/
 theorem ev_cmpTs_kho {σ : Subst} {a b : Term} {ts us : List T} {r : Int} (ha : EvalTerm c₀ σ a (some (embTs ts)))
     (hb : EvalTerm c₀ σ b (some (embTs us))) (h : CmpTsEv_kho ts us r) :
-    EvalTerm c₀ σ (.app 458 [a, b]) (some (iv3 r)) :=
-  ev_call (.cons ha (.cons hb .nil)) h notCtor_458 notHook_458 notParam_458
+    EvalTerm c₀ σ (.app 468 [a, b]) (some (iv3 r)) :=
+  ev_call (.cons ha (.cons hb .nil)) h notCtor_468 notHook_468 notParam_468
 
 spike_hb in
 theorem cmp_iv_kho (x y : Int) : CmpEv_kho (.iv x) (.iv y) (cmpIF x y) :=
-  clause_kht (σ := enumFrom 0 [iv3 y, iv3 x]) cmpDef_lookup
+  clause_kht (σ := enumFrom 0 [iv3 x, iv3 y]) cmpDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))
-    (ws_enum (.cons (sort_int y) (.cons (sort_int x) .nil)))
-    (.cons (.ctor ctor_425 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_425 (.cons (.var rfl) .nil)) .nil))
+    (ws_enum (.cons (sort_int x) (.cons (sort_int y) .nil)))
+    (.cons (.ctor ctor_431 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_431 (.cons (.var rfl) .nil)) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_cmpI_kho (ev_var rfl) (ev_var rfl))
 
 spike_hb in
 theorem cmp_bv_kho (x y : Bool) : CmpEv_kho (.bv x) (.bv y) (cmpIF (b2iF x) (b2iF y)) :=
-  clause_kht (σ := enumFrom 0 [.dv 2 (.bool x), .dv 2 (.bool y)]) cmpDef_lookup
+  clause_kht (σ := enumFrom 0 [.dv 2 (.bool y), .dv 2 (.bool x)]) cmpDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-    (ws_enum (.cons (sort_bool x) (.cons (sort_bool y) .nil)))
-    (.cons (.ctor ctor_413 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_413 (.cons (.var rfl) .nil)) .nil))
+    (ws_enum (.cons (sort_bool y) (.cons (sort_bool x) .nil)))
+    (.cons (.ctor ctor_415 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_415 (.cons (.var rfl) .nil)) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_cmpI_kho (ev_b2i_kho (ev_var rfl)) (ev_b2i_kho (ev_var rfl)))
 
@@ -333,12 +327,12 @@ spike_hb in
 theorem cmp_tk_kho (s : Int) (x : String) (t : Int) (y : String) :
     CmpEv_kho (.tk s x) (.tk t y)
       (lexF (cmpIF s t) (cmpIF (b2iF (KStr.lexLt y.toList x.toList)) (b2iF (KStr.lexLt x.toList y.toList)))) :=
-  clause_kht (σ := enumFrom 0 [iv3 s, iv3 t, .dv 10 (.tok y), .dv 10 (.tok x)]) cmpDef_lookup
+  clause_kht (σ := enumFrom 0 [iv3 s, .dv 10 (.tok x), iv3 t, .dv 10 (.tok y)]) cmpDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))))
-    (ws_enum (.cons (sort_int s) (.cons (sort_int t) (.cons (sort_string_kemb y) (.cons (sort_string_kemb x) .nil)))))
-    (.cons (.ctor ctor_443 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-      (.cons (.ctor ctor_443 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (ws_enum (.cons (sort_int s) (.cons (sort_string_kemb x) (.cons (sort_int t) (.cons (sort_string_kemb y) .nil)))))
+    (.cons (.ctor ctor_452 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+      (.cons (.ctor ctor_452 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_lex_kho (ev_cmpI_kho (ev_var rfl) (ev_var rfl))
       (ev_cmpI_kho (ev_b2i_kho (ev_strLt_kho (ev_var rfl) (ev_var rfl)))
@@ -347,23 +341,22 @@ theorem cmp_tk_kho (s : Int) (x : String) (t : Int) (y : String) :
 spike_hb in
 theorem cmp_ap_kho (f : Int) (as : List T) (g : Int) (bs : List T) {r : Int} (ih : CmpTsEv_kho as bs r) :
     CmpEv_kho (.ap f as) (.ap g bs) (lexF (cmpIF f g) r) :=
-  clause_kht (σ := enumFrom 0 [embTs bs, iv3 f, embTs as, iv3 g]) cmpDef_lookup (List.mem_cons_self ..)
-    (ws_enum (.cons (embTs_sorted_c₀ bs) (.cons (sort_int f) (.cons (embTs_sorted_c₀ as) (.cons (sort_int g) .nil)))))
-    (.cons (.ctor ctor_408 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-      (.cons (.ctor ctor_408 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+  clause_kht (σ := enumFrom 0 [embTs as, iv3 g, embTs bs, iv3 f]) cmpDef_lookup (List.mem_cons_self ..)
+    (ws_enum (.cons (embTs_sorted_c₀ as) (.cons (sort_int g) (.cons (embTs_sorted_c₀ bs) (.cons (sort_int f) .nil)))))
+    (.cons (.ctor ctor_410 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+      (.cons (.ctor ctor_410 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_lex_kho (ev_cmpI_kho (ev_var rfl) (ev_var rfl)) (ev_cmpTs_kho (ev_var rfl) (ev_var rfl) ih))
 
 spike_hb in
 theorem cmp_ij_kho (a b : Int) (t : T) (c e : Int) (u : T) {r : Int} (ih : CmpEv_kho t u r) :
     CmpEv_kho (.ij a b t) (.ij c e u) (lexF (cmpIF a c) (lexF (cmpIF b e) r)) :=
-  clause_kht (σ := enumFrom 0 [iv3 c, iv3 e, emb u, iv3 a, iv3 b, emb t]) cmpDef_lookup
+  clause_kht (σ := enumFrom 0 [iv3 a, iv3 b, emb t, iv3 e, emb u, iv3 c]) cmpDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_self ..)))))
-    (ws_enum (.cons (sort_int c) (.cons (sort_int e) (.cons (emb_sorted_c₀ u) (.cons (sort_int a)
-      (.cons (sort_int b) (.cons (emb_sorted_c₀ t) .nil)))))))
-    (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-      (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
+    (ws_enum (.cons (sort_int a) (.cons (sort_int b) (.cons (emb_sorted_c₀ t) (.cons (sort_int e) (.cons (emb_sorted_c₀ u) (.cons (sort_int c) .nil)))))))
+    (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_lex_kho (ev_cmpI_kho (ev_var rfl) (ev_var rfl))
       (ev_lex_kho (ev_cmpI_kho (ev_var rfl) (ev_var rfl)) (ev_cmp_kho (ev_var rfl) (ev_var rfl) ih)))
@@ -371,12 +364,11 @@ theorem cmp_ij_kho (a b : Int) (t : T) (c e : Int) (u : T) {r : Int} (ih : CmpEv
 spike_hb in
 theorem cmp_co_kho (k : Kind) (c : Int) (es : List T) (k' : Kind) (d : Int) (fs : List T) {r : Int}
     (ih : CmpTsEv_kho es fs r) : CmpEv_kho (.co k c es) (.co k' d fs) (lexF (cmpIF c d) r) :=
-  clause_kht (σ := enumFrom 0 [embK k, embTs fs, iv3 c, embTs es, embK k', iv3 d]) cmpDef_lookup
+  clause_kht (σ := enumFrom 0 [iv3 d, embTs fs, embK k, iv3 c, embTs es, embK k']) cmpDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
-    (ws_enum (.cons (embK_sorted_c₀ k) (.cons (embTs_sorted_c₀ fs) (.cons (sort_int c) (.cons (embTs_sorted_c₀ es)
-      (.cons (embK_sorted_c₀ k') (.cons (sort_int d) .nil)))))))
-    (.cons (.ctor ctor_416 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-      (.cons (.ctor ctor_416 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
+    (ws_enum (.cons (sort_int d) (.cons (embTs_sorted_c₀ fs) (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (embTs_sorted_c₀ es) (.cons (embK_sorted_c₀ k') .nil)))))))
+    (.cons (.ctor ctor_418 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (.cons (.ctor ctor_418 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_lex_kho (ev_cmpI_kho (ev_var rfl) (ev_var rfl)) (ev_cmpTs_kho (ev_var rfl) (ev_var rfl) ih))
 
@@ -387,17 +379,17 @@ theorem cmp_kv_kho (a v b w : T) {r q : Int} (iha : CmpEv_kho a b r) (ihv : CmpE
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))))
     (ws_enum (.cons (emb_sorted_c₀ a) (.cons (emb_sorted_c₀ v) (.cons (emb_sorted_c₀ b) (.cons (emb_sorted_c₀ w) .nil)))))
-    (.cons (.ctor ctor_426 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-      (.cons (.ctor ctor_426 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.ctor ctor_432 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+      (.cons (.ctor ctor_432 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_lex_kho (ev_cmp_kho (ev_var rfl) (ev_var rfl) iha) (ev_cmp_kho (ev_var rfl) (ev_var rfl) ihv))
 
 spike_hb in
 theorem cmp_el_kho (x y : T) {r : Int} (ih : CmpEv_kho x y r) : CmpEv_kho (.el x) (.el y) r :=
-  clause_kht (σ := enumFrom 0 [emb x, emb y]) cmpDef_lookup
+  clause_kht (σ := enumFrom 0 [emb y, emb x]) cmpDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
-    (ws_enum (.cons (emb_sorted_c₀ x) (.cons (emb_sorted_c₀ y) .nil)))
-    (.cons (.ctor ctor_419 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_419 (.cons (.var rfl) .nil)) .nil))
+    (ws_enum (.cons (emb_sorted_c₀ y) (.cons (emb_sorted_c₀ x) .nil)))
+    (.cons (.ctor ctor_422 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_422 (.cons (.var rfl) .nil)) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_cmp_kho (ev_var rfl) (ev_var rfl) ih)
 
 spike_hb in
@@ -421,8 +413,8 @@ theorem cmp_tag_kho (t u : T)
     (ws_enum (.cons (emb_sorted_c₀ t) (.cons (emb_sorted_c₀ u) .nil)))
     (.cons (.var rfl) (.cons (.var rfl) .nil))
     (fun _ h => by cases h) Holds.top ?_ rfl
-    (ev_cmpI_kho (ev_call (.cons (ev_var rfl) .nil) (tag_eval_kho t) notCtor_511 notHook_511 notParam_511)
-      (ev_call (.cons (ev_var rfl) .nil) (tag_eval_kho u) notCtor_511 notHook_511 notParam_511))
+    (ev_cmpI_kho (ev_call (.cons (ev_var rfl) .nil) (tag_eval_kho t) notCtor_532 notHook_532 notParam_532)
+      (ev_call (.cons (ev_var rfl) .nil) (tag_eval_kho u) notCtor_532 notHook_532 notParam_532))
     (fun _ h => by cases h) Holds.top
   intro cl' hm _ hp
   simp only [cmpDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -431,42 +423,42 @@ theorem cmp_tag_kho (t u : T)
     | exact absurd hp (by decide)
     | refine fails_kht fun σ hm => ?_
       rcases hm with _ | ⟨h0, _ | ⟨h1', -⟩⟩
-  · obtain ⟨f, as, rfl⟩ := headOf_eq_ap.mp (pat_head_kho h0 ctor_408 noHook_408)
-    obtain ⟨g, bs, rfl⟩ := headOf_eq_ap.mp (pat_head_kho h1' ctor_408 noHook_408)
+  · obtain ⟨f, as, rfl⟩ := headOf_eq_ap.mp (pat_head_kho h0 ctor_410 noHook_410)
+    obtain ⟨g, bs, rfl⟩ := headOf_eq_ap.mp (pat_head_kho h1' ctor_410 noHook_410)
     exact h4 f as g bs rfl rfl
-  · obtain ⟨x, rfl⟩ := headOf_eq_bv.mp (pat_head_kho h0 ctor_413 noHook_413)
-    obtain ⟨y, rfl⟩ := headOf_eq_bv.mp (pat_head_kho h1' ctor_413 noHook_413)
+  · obtain ⟨x, rfl⟩ := headOf_eq_bv.mp (pat_head_kho h0 ctor_415 noHook_415)
+    obtain ⟨y, rfl⟩ := headOf_eq_bv.mp (pat_head_kho h1' ctor_415 noHook_415)
     exact h2 x y rfl rfl
-  · obtain ⟨k, c, es, rfl⟩ := headOf_eq_co.mp (pat_head_kho h0 ctor_416 noHook_416)
-    obtain ⟨k', d, fs, rfl⟩ := headOf_eq_co.mp (pat_head_kho h1' ctor_416 noHook_416)
+  · obtain ⟨k, c, es, rfl⟩ := headOf_eq_co.mp (pat_head_kho h0 ctor_418 noHook_418)
+    obtain ⟨k', d, fs, rfl⟩ := headOf_eq_co.mp (pat_head_kho h1' ctor_418 noHook_418)
     exact h6 k c es k' d fs rfl rfl
-  · obtain ⟨x, rfl⟩ := headOf_eq_el.mp (pat_head_kho h0 ctor_419 noHook_419)
-    obtain ⟨y, rfl⟩ := headOf_eq_el.mp (pat_head_kho h1' ctor_419 noHook_419)
+  · obtain ⟨x, rfl⟩ := headOf_eq_el.mp (pat_head_kho h0 ctor_422 noHook_422)
+    obtain ⟨y, rfl⟩ := headOf_eq_el.mp (pat_head_kho h1' ctor_422 noHook_422)
     exact h8 x y rfl rfl
-  · obtain ⟨a, b, t', rfl⟩ := headOf_eq_ij.mp (pat_head_kho h0 ctor_424 noHook_424)
-    obtain ⟨c, e, u', rfl⟩ := headOf_eq_ij.mp (pat_head_kho h1' ctor_424 noHook_424)
+  · obtain ⟨a, b, t', rfl⟩ := headOf_eq_ij.mp (pat_head_kho h0 ctor_429 noHook_429)
+    obtain ⟨c, e, u', rfl⟩ := headOf_eq_ij.mp (pat_head_kho h1' ctor_429 noHook_429)
     exact h5 a b t' c e u' rfl rfl
-  · obtain ⟨x, rfl⟩ := headOf_eq_iv.mp (pat_head_kho h0 ctor_425 noHook_425)
-    obtain ⟨y, rfl⟩ := headOf_eq_iv.mp (pat_head_kho h1' ctor_425 noHook_425)
+  · obtain ⟨x, rfl⟩ := headOf_eq_iv.mp (pat_head_kho h0 ctor_431 noHook_431)
+    obtain ⟨y, rfl⟩ := headOf_eq_iv.mp (pat_head_kho h1' ctor_431 noHook_431)
     exact h1 x y rfl rfl
-  · obtain ⟨a, v, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h0 ctor_426 noHook_426)
-    obtain ⟨b, w, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h1' ctor_426 noHook_426)
+  · obtain ⟨a, v, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h0 ctor_432 noHook_432)
+    obtain ⟨b, w, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h1' ctor_432 noHook_432)
     exact h7 a v b w rfl rfl
-  · obtain ⟨s, x, rfl⟩ := headOf_eq_tk.mp (pat_head_kho h0 ctor_443 noHook_443)
-    obtain ⟨t', y, rfl⟩ := headOf_eq_tk.mp (pat_head_kho h1' ctor_443 noHook_443)
+  · obtain ⟨s, x, rfl⟩ := headOf_eq_tk.mp (pat_head_kho h0 ctor_452 noHook_452)
+    obtain ⟨t', y, rfl⟩ := headOf_eq_tk.mp (pat_head_kho h1' ctor_452 noHook_452)
     exact h3 s x t' y rfl rfl
 
 spike_hb in
 theorem cmpTs_nil_nil_kho : CmpTsEv_kho [] [] 0 :=
   clause_kht (σ := enumFrom 0 []) cmpTsDef_lookup (List.mem_cons_self ..) (ws_enum .nil)
-    (.cons (.ctor ctor_406 .nil) (.cons (.ctor ctor_406 .nil) .nil))
+    (.cons (.ctor ctor_408 .nil) (.cons (.ctor ctor_408 .nil) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
 
 spike_hb in
 theorem cmpTs_nil_cons_kho (u : T) (us : List T) : CmpTsEv_kho [] (u :: us) (-1) :=
   clause_kht (σ := enumFrom 0 [emb u, embTs us]) cmpTsDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     (ws_enum (.cons (emb_sorted_c₀ u) (.cons (embTs_sorted_c₀ us) .nil)))
-    (.cons (.ctor ctor_406 .nil) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.ctor ctor_408 .nil) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
 
 spike_hb in
@@ -474,7 +466,7 @@ theorem cmpTs_cons_nil_kho (t : T) (ts : List T) : CmpTsEv_kho (t :: ts) [] 1 :=
   clause_kht (σ := enumFrom 0 [emb t, embTs ts]) cmpTsDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
     (ws_enum (.cons (emb_sorted_c₀ t) (.cons (embTs_sorted_c₀ ts) .nil)))
-    (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.ctor ctor_406 .nil) .nil))
+    (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.ctor ctor_408 .nil) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
 
 spike_hb in
@@ -483,8 +475,8 @@ theorem cmpTs_cons_cons_kho (t : T) (ts : List T) (u : T) (us : List T) {r q : I
   clause_kht (σ := enumFrom 0 [emb t, embTs ts, emb u, embTs us]) cmpTsDef_lookup
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
     (ws_enum (.cons (emb_sorted_c₀ t) (.cons (embTs_sorted_c₀ ts) (.cons (emb_sorted_c₀ u) (.cons (embTs_sorted_c₀ us) .nil)))))
-    (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-      (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+      (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_lex_kho (ev_cmp_kho (ev_var rfl) (ev_var rfl) ih) (ev_cmpTs_kho (ev_var rfl) (ev_var rfl) ihs))
 
@@ -512,29 +504,29 @@ section Ckey
 open KCore.Det _root_.KK _root_.KK.Kit _root_.KK.Facts Terms Order
 
 spike_hb in
-theorem ckey_eval_kho (e f : T) : Eval c₀ 455 [emb e, emb f] ((ckeyF e f).map iv3) := by
-  refine ckeyF.fun_cases_unfolding (motive := fun e f r => Eval c₀ 455 [emb e, emb f] (r.map iv3)) ?_ ?_ ?_ e f
+theorem ckey_eval_kho (e f : T) : Eval c₀ 465 [emb e, emb f] ((ckeyF e f).map iv3) := by
+  refine ckeyF.fun_cases_unfolding (motive := fun e f r => Eval c₀ 465 [emb e, emb f] (r.map iv3)) ?_ ?_ ?_ e f
   · intro a v b w
     exact clause_kht (σ := enumFrom 0 [emb a, emb v, emb b, emb w]) ckeyDef_lookup
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (emb_sorted_c₀ a) (.cons (emb_sorted_c₀ v) (.cons (emb_sorted_c₀ b) (.cons (emb_sorted_c₀ w) .nil)))))
-      (.cons (.ctor ctor_426 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-        (.cons (.ctor ctor_426 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+      (.cons (.ctor ctor_432 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+        (.cons (.ctor ctor_432 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_cmp_kho (ev_var rfl) (ev_var rfl) (cmp_eval_kho a b))
   · intro x y
     exact clause_kht (σ := enumFrom 0 [emb x, emb y]) ckeyDef_lookup (List.mem_cons_self ..)
       (ws_enum (.cons (emb_sorted_c₀ x) (.cons (emb_sorted_c₀ y) .nil)))
-      (.cons (.ctor ctor_419 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_419 (.cons (.var rfl) .nil)) .nil))
+      (.cons (.ctor ctor_422 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_422 (.cons (.var rfl) .nil)) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_cmp_kho (ev_var rfl) (ev_var rfl) (cmp_eval_kho x y))
   · intro e f hkv hel
     refine Eval.rest ckeyDef_lookup fun cl hm => ?_
     simp only [ckeyDef, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with rfl | rfl <;> refine fails_kht fun σ hm => ?_ <;> rcases hm with _ | ⟨h0, _ | ⟨h1, -⟩⟩
-    · obtain ⟨x, rfl⟩ := headOf_eq_el.mp (pat_head_kho h0 ctor_419 noHook_419)
-      obtain ⟨y, rfl⟩ := headOf_eq_el.mp (pat_head_kho h1 ctor_419 noHook_419)
+    · obtain ⟨x, rfl⟩ := headOf_eq_el.mp (pat_head_kho h0 ctor_422 noHook_422)
+      obtain ⟨y, rfl⟩ := headOf_eq_el.mp (pat_head_kho h1 ctor_422 noHook_422)
       exact hel x y rfl rfl
-    · obtain ⟨a, v, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h0 ctor_426 noHook_426)
-      obtain ⟨b, w, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h1 ctor_426 noHook_426)
+    · obtain ⟨a, v, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h0 ctor_432 noHook_432)
+      obtain ⟨b, w, rfl⟩ := headOf_eq_kv.mp (pat_head_kho h1 ctor_432 noHook_432)
       exact hkv a v b w rfl rfl
 
 end Ckey
@@ -553,22 +545,22 @@ theorem ev_cmpReq_kho {σ : Subst} {t u : T} {op : Sym} {P : Int → Int → Pro
   ev_int2 hf (ev_cmp_kho (ev_var h0) (ev_var h1) (cmp_eval_kho t u)) EvalTerm.dv hc hh
 
 spike_hb in
-theorem insert_eval_kho (t : T) : ∀ us : List T, Eval c₀ 475 [emb t, embTs us] (some (embTs (insertF t us)))
+theorem insert_eval_kho (t : T) : ∀ us : List T, Eval c₀ 490 [emb t, embTs us] (some (embTs (insertF t us)))
   | [] =>
     clause_kht (σ := enumFrom 0 [emb t, embTs []]) insertDef_lookup (List.mem_cons_self ..)
       (ws_enum (.cons (emb_sorted_c₀ t) (.cons (embTs_sorted_c₀ []) .nil)))
-      (.cons (.var rfl) (.cons (.as (.ctor ctor_406 .nil) rfl) .nil))
-      (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_407)
+      (.cons (.var rfl) (.cons (.as (.ctor ctor_408 .nil) rfl) .nil))
+      (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_409)
   | u :: us => by
-    have hσ := ws_enum (vars := [33, 33, 43, 43]) (.cons (emb_sorted_c₀ t) (.cons (emb_sorted_c₀ u)
+    have hσ := ws_enum (vars := [33, 33, 45, 45]) (.cons (emb_sorted_c₀ t) (.cons (emb_sorted_c₀ u)
       (.cons (embTs_sorted_c₀ us) (.cons (embTs_sorted_c₀ (u :: us)) .nil))))
     have hp : PatVals c₀ (enumFrom 0 [emb t, emb u, embTs us, embTs (u :: us)])
-        [.var 0, .as (.app 407 [.var 1, .var 2]) 3] [emb t, embTs (u :: us)] :=
-      .cons (.var rfl) (.cons (.as (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)
+        [.var 0, .as (.app 409 [.var 1, .var 2]) 3] [emb t, embTs (u :: us)] :=
+      .cons (.var rfl) (.cons (.as (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)
     by_cases h1 : cmpF t u < 0
     · rw [insertF, ite_pos h1]
       refine clause_kht insertDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
-        hσ hp ?_ (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_407)
+        hσ hp ?_ (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_409)
       intro q hq; cases hq
       have hq := ev_cmpReq_kho (σ := enumFrom 0 [emb t, emb u, embTs us, embTs (u :: us)]) (P := (· < ·))
         hook_intLt rfl rfl notCtor_19 isHook_19
@@ -587,29 +579,29 @@ theorem insert_eval_kho (t : T) : ∀ us : List T, Eval c₀ 475 [emb t, embTs u
         refine clause_kht (σ := enumFrom 0 [emb t, emb u, embTs us]) insertDef_lookup
           (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
           (ws_enum (.cons (emb_sorted_c₀ t) (.cons (emb_sorted_c₀ u) (.cons (embTs_sorted_c₀ us) .nil))))
-          (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+          (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
           ?_ (by decide) ⟨rfl, rfl, rfl, rfl⟩
           (ev_ctor (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))
-            (insert_eval_kho t us) notCtor_475 notHook_475 notParam_475) .nil)) ctor_407)
+            (insert_eval_kho t us) notCtor_490 notHook_490 notParam_490) .nil)) ctor_409)
         intro q hq; cases hq
         have hq := ev_cmpReq_kho (σ := enumFrom 0 [emb t, emb u, embTs us]) (P := (· > ·))
           hook_intGt rfl rfl notCtor_21 isHook_21
         rwa [decide_eq_true h3] at hq
 
 spike_hb in
-theorem member_eval_kho (t : T) : ∀ us : List T, Eval c₀ 490 [emb t, embTs us] (some (bool (memberF t us)))
+theorem member_eval_kho (t : T) : ∀ us : List T, Eval c₀ 505 [emb t, embTs us] (some (bool (memberF t us)))
   | [] =>
     clause_kht (σ := enumFrom 0 [emb t]) memberDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-      (ws_enum (.cons (emb_sorted_c₀ t) .nil)) (.cons (.var rfl) (.cons (.ctor ctor_406 .nil) .nil))
+      (ws_enum (.cons (emb_sorted_c₀ t) .nil)) (.cons (.var rfl) (.cons (.ctor ctor_408 .nil) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
   | u :: us =>
     clause_kht (σ := enumFrom 0 [emb t, emb u, embTs us]) memberDef_lookup (List.mem_cons_self ..)
       (ws_enum (.cons (emb_sorted_c₀ t) (.cons (emb_sorted_c₀ u) (.cons (embTs_sorted_c₀ us) .nil))))
-      (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+      (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
       (ev_or_kho (ev_cmpReq_kho (P := (· = ·)) hook_intEq rfl rfl notCtor_23 isHook_23)
         (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) (member_eval_kho t us)
-          notCtor_490 notHook_490 notParam_490))
+          notCtor_505 notHook_505 notParam_505))
 
 end Ins
 
@@ -626,7 +618,7 @@ theorem ev_ckeyReq_kho {σ : Subst} {e f : T} {k : Int} {op : Sym} {P : Int → 
     EvalTerm c₀ σ (ckeyReq op) (some (bool (decide (P k 0)))) := by
   have h := ckey_eval_kho e f
   rw [hk] at h
-  exact ev_int2 hf (ev_call (.cons (ev_var h0) (.cons (ev_var h1) .nil)) h notCtor_455 notHook_455 notParam_455)
+  exact ev_int2 hf (ev_call (.cons (ev_var h0) (.cons (ev_var h1) .nil)) h notCtor_465 notHook_465 notParam_465)
     EvalTerm.dv hc hh
 
 /-- `ckey(E, F) <op> 0` where `ckey` has no value is undefined. -/
@@ -635,27 +627,27 @@ theorem ev_ckeyReq_none_kho {σ : Subst} {e f : T} {op : Sym} (hk : ckeyF e f = 
     (hc : c₀.isCtor op = false) (hh : isHook op = true) : EvalTerm c₀ σ (ckeyReq op) none := by
   have h := ckey_eval_kho e f
   rw [hk] at h
-  exact .hook hc hh (.cons (ev_call (.cons (ev_var h0) (.cons (ev_var h1) .nil)) h notCtor_455 notHook_455 notParam_455)
+  exact .hook hc hh (.cons (ev_call (.cons (ev_var h0) (.cons (ev_var h1) .nil)) h notCtor_465 notHook_465 notParam_465)
     (.cons EvalTerm.dv .nil)) (fun _ h => nomatch h) (fun _ => rfl)
 
 spike_hb in
-theorem putE_eval_kho (e : T) : ∀ fs : List T, Eval c₀ 500 [emb e, embTs fs] ((putEF e fs).map embTs)
+theorem putE_eval_kho (e : T) : ∀ fs : List T, Eval c₀ 521 [emb e, embTs fs] ((putEF e fs).map embTs)
   | [] =>
     clause_kht (σ := enumFrom 0 [emb e, embTs []]) putEDef_lookup (List.mem_cons_self ..)
       (ws_enum (.cons (emb_sorted_c₀ e) (.cons (embTs_sorted_c₀ []) .nil)))
-      (.cons (.var rfl) (.cons (.as (.ctor ctor_406 .nil) rfl) .nil))
-      (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_407)
+      (.cons (.var rfl) (.cons (.as (.ctor ctor_408 .nil) rfl) .nil))
+      (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_409)
   | f :: fs => by
-    have hσ := ws_enum (vars := [33, 33, 43, 43]) (.cons (emb_sorted_c₀ e) (.cons (emb_sorted_c₀ f)
+    have hσ := ws_enum (vars := [33, 33, 45, 45]) (.cons (emb_sorted_c₀ e) (.cons (emb_sorted_c₀ f)
       (.cons (embTs_sorted_c₀ fs) (.cons (embTs_sorted_c₀ (f :: fs)) .nil))))
     have hp : PatVals c₀ (enumFrom 0 [emb e, emb f, embTs fs, embTs (f :: fs)])
-        [.var 0, .as (.app 407 [.var 1, .var 2]) 3] [emb e, embTs (f :: fs)] :=
-      .cons (.var rfl) (.cons (.as (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)
-    have hσ' := ws_enum (vars := [33, 33, 43]) (.cons (emb_sorted_c₀ e) (.cons (emb_sorted_c₀ f)
+        [.var 0, .as (.app 409 [.var 1, .var 2]) 3] [emb e, embTs (f :: fs)] :=
+      .cons (.var rfl) (.cons (.as (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)
+    have hσ' := ws_enum (vars := [33, 33, 45]) (.cons (emb_sorted_c₀ e) (.cons (emb_sorted_c₀ f)
       (.cons (embTs_sorted_c₀ fs) .nil)))
     have hp' : PatVals c₀ (enumFrom 0 [emb e, emb f, embTs fs])
-        [.var 0, .app 407 [.var 1, .var 2]] [emb e, embTs (f :: fs)] :=
-      .cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
+        [.var 0, .app 409 [.var 1, .var 2]] [emb e, embTs (f :: fs)] :=
+      .cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
     cases hk : ckeyF e f with
     | none =>
       rw [putEF, hk]
@@ -669,8 +661,8 @@ theorem putE_eval_kho (e : T) : ∀ fs : List T, Eval c₀ 500 [emb e, embTs fs]
         refine .intro fun σ _ hm => ?_
         rcases hm with _ | ⟨h0, _ | ⟨h1, -⟩⟩
         first
-        | obtain ⟨ws, hw, hs⟩ := pv_ctor (PatVal.as_inv h1).1 ctor_407 noHook_407
-        | obtain ⟨ws, hw, hs⟩ := pv_ctor h1 ctor_407 noHook_407
+        | obtain ⟨ws, hw, hs⟩ := pv_ctor (PatVal.as_inv h1).1 ctor_409 noHook_409
+        | obtain ⟨ws, hw, hs⟩ := pv_ctor h1 ctor_409 noHook_409
         rw [embTs, GroundTerm.ctor.injEq] at hw
         obtain ⟨-, rfl⟩ := hw
         rcases hs with _ | ⟨h1', -⟩
@@ -682,7 +674,7 @@ theorem putE_eval_kho (e : T) : ∀ fs : List T, Eval c₀ 500 [emb e, embTs fs]
       by_cases h1 : k < 0
       · rw [ite_pos h1]
         refine clause_kht putEDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hσ hp ?_ (by decide)
-          ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_407)
+          ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_409)
         intro q hq; cases hq
         have hq := ev_ckeyReq_kho (σ := enumFrom 0 [emb e, emb f, embTs fs, embTs (f :: fs)]) (P := (· < ·)) hk
           hook_intLt rfl rfl notCtor_19 isHook_19
@@ -691,7 +683,7 @@ theorem putE_eval_kho (e : T) : ∀ fs : List T, Eval c₀ 500 [emb e, embTs fs]
         by_cases h2 : k = 0
         · rw [ite_pos h2]
           refine clause_kht putEDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
-            hσ' hp' ?_ (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_407)
+            hσ' hp' ?_ (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_409)
           intro q hq; cases hq
           have hq := ev_ckeyReq_kho (σ := enumFrom 0 [emb e, emb f, embTs fs]) (P := (· = ·)) hk
             hook_intEq rfl rfl notCtor_23 isHook_23
@@ -705,37 +697,37 @@ theorem putE_eval_kho (e : T) : ∀ fs : List T, Eval c₀ 500 [emb e, embTs fs]
             have hq := ev_ckeyReq_kho (σ := enumFrom 0 [emb e, emb f, embTs fs]) (P := (· > ·)) hk
               hook_intGt rfl rfl notCtor_21 isHook_21
             rwa [decide_eq_true h3] at hq
-          · have h := EvalTerm.ctor (σ := enumFrom 0 [emb e, emb f, embTs fs]) ctor_407 (.cons (ev_var (i := 1) rfl)
+          · have h := EvalTerm.ctor (σ := enumFrom 0 [emb e, emb f, embTs fs]) ctor_409 (.cons (ev_var (i := 1) rfl)
               (.cons (ev_call (.cons (ev_var (i := 0) rfl) (.cons (ev_var (i := 2) rfl) .nil)) (putE_eval_kho e fs)
-                notCtor_500 notHook_500 notParam_500) .nil))
+                notCtor_521 notHook_521 notParam_521) .nil))
             rw [Option.map_map]
             generalize putEF e fs = o at h ⊢
             cases o <;> exact h
 
 spike_hb in
-theorem union_eval_kho : ∀ (es fs : List T), Eval c₀ 515 [embTs es, embTs fs] ((unionF es fs).map embTs)
+theorem union_eval_kho : ∀ (es fs : List T), Eval c₀ 539 [embTs es, embTs fs] ((unionF es fs).map embTs)
   | es, [] =>
     clause_kht (σ := enumFrom 0 [embTs es]) unionDef_lookup (List.mem_cons_self ..)
-      (ws_enum (.cons (embTs_sorted_c₀ es) .nil)) (.cons (.var rfl) (.cons (.ctor ctor_406 .nil) .nil))
+      (ws_enum (.cons (embTs_sorted_c₀ es) .nil)) (.cons (.var rfl) (.cons (.ctor ctor_408 .nil) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
   | es, f :: fs => by
     have hput := putE_eval_kho f es
     refine clause_kht (σ := enumFrom 0 [embTs es, emb f, embTs fs]) unionDef_lookup
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ f) (.cons (embTs_sorted_c₀ fs) .nil))))
-      (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+      (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ ?_
     rw [unionF]
     cases hp : putEF f es with
     | none =>
       rw [hp] at hput
-      exact .callUndef notCtor_515 notHook_515
-        (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) hput notCtor_500 notHook_500 notParam_500)
-          (.cons (ev_var rfl) .nil)) rfl notParam_515
+      exact .callUndef notCtor_539 notHook_539
+        (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) hput notCtor_521 notHook_521 notParam_521)
+          (.cons (ev_var rfl) .nil)) rfl notParam_539
     | some es' =>
       rw [hp] at hput
-      exact ev_call (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) hput notCtor_500 notHook_500
-        notParam_500) (.cons (ev_var rfl) .nil)) (union_eval_kho es' fs) notCtor_515 notHook_515 notParam_515
+      exact ev_call (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) hput notCtor_521 notHook_521
+        notParam_521) (.cons (ev_var rfl) .nil)) (union_eval_kho es' fs) notCtor_539 notHook_539 notParam_539
 
 end Put
 
@@ -743,65 +735,65 @@ end Put
 
 section Shape
 
-theorem cmpF.eval (t u : T) : Eval (K₀ sig) 456 [emb t, emb u] (some (.dv 3 (.int (cmpF t u)))) :=
+theorem cmpF.eval (t u : T) : Eval (K₀ sig) 466 [emb t, emb u] (some (.dv 3 (.int (cmpF t u)))) :=
   cmp_eval_kho t u
 theorem cmpF.eval_iff (t u : T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 456 [emb t, emb u] r ↔ r = some (.dv 3 (.int (cmpF t u))) :=
+    Eval (K₀ sig) 466 [emb t, emb u] r ↔ r = some (.dv 3 (.int (cmpF t u))) :=
   evalF_iff (cmpF.eval t u)
 
 theorem cmpTsF.eval (ts us : List T) :
-    Eval (K₀ sig) 458 [embTs ts, embTs us] (some (.dv 3 (.int (cmpTsF ts us)))) :=
+    Eval (K₀ sig) 468 [embTs ts, embTs us] (some (.dv 3 (.int (cmpTsF ts us)))) :=
   cmpTs_eval_kho ts us
 theorem cmpTsF.eval_iff (ts us : List T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 458 [embTs ts, embTs us] r ↔ r = some (.dv 3 (.int (cmpTsF ts us))) :=
+    Eval (K₀ sig) 468 [embTs ts, embTs us] r ↔ r = some (.dv 3 (.int (cmpTsF ts us))) :=
   evalF_iff (cmpTsF.eval ts us)
 
 theorem cmpIF.eval (x y : Int) :
-    Eval (K₀ sig) 457 [.dv 3 (.int x), .dv 3 (.int y)] (some (.dv 3 (.int (cmpIF x y)))) :=
+    Eval (K₀ sig) 467 [.dv 3 (.int x), .dv 3 (.int y)] (some (.dv 3 (.int (cmpIF x y)))) :=
   cmpI_eval_kho x y
 theorem cmpIF.eval_iff (x y : Int) {r : Option GroundTerm} :
-    Eval (K₀ sig) 457 [.dv 3 (.int x), .dv 3 (.int y)] r ↔ r = some (.dv 3 (.int (cmpIF x y))) :=
+    Eval (K₀ sig) 467 [.dv 3 (.int x), .dv 3 (.int y)] r ↔ r = some (.dv 3 (.int (cmpIF x y))) :=
   evalF_iff (cmpIF.eval x y)
 
-theorem tagF.eval (t : T) : Eval (K₀ sig) 511 [emb t] (some (.dv 3 (.int (tagF t)))) :=
+theorem tagF.eval (t : T) : Eval (K₀ sig) 532 [emb t] (some (.dv 3 (.int (tagF t)))) :=
   tag_eval_kho t
 theorem tagF.eval_iff (t : T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 511 [emb t] r ↔ r = some (.dv 3 (.int (tagF t))) :=
+    Eval (K₀ sig) 532 [emb t] r ↔ r = some (.dv 3 (.int (tagF t))) :=
   evalF_iff (tagF.eval t)
 
 theorem ckeyF.eval (e f : T) :
-    Eval (K₀ sig) 455 [emb e, emb f] ((ckeyF e f).map fun k => .dv 3 (.int k)) :=
+    Eval (K₀ sig) 465 [emb e, emb f] ((ckeyF e f).map fun k => .dv 3 (.int k)) :=
   ckey_eval_kho e f
 theorem ckeyF.eval_iff (e f : T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 455 [emb e, emb f] r ↔ r = (ckeyF e f).map fun k => .dv 3 (.int k) :=
+    Eval (K₀ sig) 465 [emb e, emb f] r ↔ r = (ckeyF e f).map fun k => .dv 3 (.int k) :=
   evalF_iff (ckeyF.eval e f)
 
 theorem insertF.eval (t : T) (us : List T) :
-    Eval (K₀ sig) 475 [emb t, embTs us] (some (embTs (insertF t us))) :=
+    Eval (K₀ sig) 490 [emb t, embTs us] (some (embTs (insertF t us))) :=
   insert_eval_kho t us
 theorem insertF.eval_iff (t : T) (us : List T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 475 [emb t, embTs us] r ↔ r = some (embTs (insertF t us)) :=
+    Eval (K₀ sig) 490 [emb t, embTs us] r ↔ r = some (embTs (insertF t us)) :=
   evalF_iff (insertF.eval t us)
 
 theorem memberF.eval (t : T) (us : List T) :
-    Eval (K₀ sig) 490 [emb t, embTs us] (some (.dv 2 (.bool (memberF t us)))) :=
+    Eval (K₀ sig) 505 [emb t, embTs us] (some (.dv 2 (.bool (memberF t us)))) :=
   member_eval_kho t us
 theorem memberF.eval_iff (t : T) (us : List T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 490 [emb t, embTs us] r ↔ r = some (.dv 2 (.bool (memberF t us))) :=
+    Eval (K₀ sig) 505 [emb t, embTs us] r ↔ r = some (.dv 2 (.bool (memberF t us))) :=
   evalF_iff (memberF.eval t us)
 
 theorem putEF.eval (e : T) (fs : List T) :
-    Eval (K₀ sig) 500 [emb e, embTs fs] ((putEF e fs).map embTs) :=
+    Eval (K₀ sig) 521 [emb e, embTs fs] ((putEF e fs).map embTs) :=
   putE_eval_kho e fs
 theorem putEF.eval_iff (e : T) (fs : List T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 500 [emb e, embTs fs] r ↔ r = (putEF e fs).map embTs :=
+    Eval (K₀ sig) 521 [emb e, embTs fs] r ↔ r = (putEF e fs).map embTs :=
   evalF_iff (putEF.eval e fs)
 
 theorem unionF.eval (es fs : List T) :
-    Eval (K₀ sig) 515 [embTs es, embTs fs] ((unionF es fs).map embTs) :=
+    Eval (K₀ sig) 539 [embTs es, embTs fs] ((unionF es fs).map embTs) :=
   union_eval_kho es fs
 theorem unionF.eval_iff (es fs : List T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 515 [embTs es, embTs fs] r ↔ r = (unionF es fs).map embTs :=
+    Eval (K₀ sig) 539 [embTs es, embTs fs] r ↔ r = (unionF es fs).map embTs :=
   evalF_iff (unionF.eval es fs)
 
 end Shape
@@ -935,7 +927,7 @@ sorted in `c` with kore.k literals holds, -1 for the earlier: `enc` writes them 
 by `ckeyF` (`enc_canonical`), and `ckey` evaluates to `ckeyF`. -/
 theorem ckey_canon_eval {c : Semantics} {v : GroundTerm} {s : Srt} (hv : c.sortOf v = some s)
     (lv : litsV v = true) {k : Kind} {n : Int} {es : List T} (he : enc v = .co k n es) (hk : k ≠ .list) :
-    es.Pairwise fun a b => Eval (K₀ sig) 455 [emb a, emb b] (some (.dv 3 (.int (-1)))) := by
+    es.Pairwise fun a b => Eval (K₀ sig) 465 [emb a, emb b] (some (.dv 3 (.int (-1)))) := by
   have h := enc_canonical hv lv
   rw [he, Canon] at h
   refine (h.1 hk).imp fun {a b} hab => ?_

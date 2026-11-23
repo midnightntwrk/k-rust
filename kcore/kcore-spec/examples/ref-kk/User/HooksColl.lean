@@ -668,7 +668,7 @@ section Pats
 open KCore.Det _root_.KK _root_.KK.Kit _root_.KK.Facts Terms
 
 /-- `co(P, C, Es)` as a pattern denotes a collection term. -/
-theorem pv_co_khk {σ : Subst} {p q r : Term} {t : T} (h : PatVal c₀ σ (.app 416 [p, q, r]) (emb t)) :
+theorem pv_co_khk {σ : Subst} {p q r : Term} {t : T} (h : PatVal c₀ σ (.app 418 [p, q, r]) (emb t)) :
     ∃ k n es, t = .co k n es ∧ PatVal c₀ σ p (embK k) ∧ PatVal c₀ σ r (embTs es) := by
   obtain ⟨ws, he, hws⟩ := pv_ctor h
   rw [emb_ctor] at he
@@ -694,15 +694,15 @@ theorem embK_inj_khk {k k' : Kind} (h : embK k = embK k') : k = k' := by
   cases k <;> cases k' <;> first | rfl | (simp [embK] at h)
 
 /-- `map` as a pattern. -/
-theorem pv_map_khk {σ : Subst} {k : Kind} (h : PatVal c₀ σ (.app 429 []) (embK k)) : k = .map :=
+theorem pv_map_khk {σ : Subst} {k : Kind} (h : PatVal c₀ σ (.app 435 []) (embK k)) : k = .map :=
   embK_inj_khk (pv_kind_khk h)
 
 /-- `set` as a pattern. -/
-theorem pv_set_khk {σ : Subst} {k : Kind} (h : PatVal c₀ σ (.app 438 []) (embK k)) : k = .set :=
+theorem pv_set_khk {σ : Subst} {k : Kind} (h : PatVal c₀ σ (.app 447 []) (embK k)) : k = .set :=
   embK_inj_khk (pv_kind_khk h)
 
 /-- `list` as a pattern. -/
-theorem pv_list_khk {σ : Subst} {k : Kind} (h : PatVal c₀ σ (.app 427 []) (embK k)) : k = .list :=
+theorem pv_list_khk {σ : Subst} {k : Kind} (h : PatVal c₀ σ (.app 433 []) (embK k)) : k = .list :=
   embK_inj_khk (pv_kind_khk h)
 
 /-- The encoding of a value is a map's `co` term only at a map. -/
@@ -733,112 +733,109 @@ theorem op_clause_any_khk {cl : Clause} {σ : Subst} {o : Int} {ts : List T} {r 
     (hm : cl ∈ opCls) (hσ : c₀.WellSorted cl.vars σ) (hp : PatVals c₀ σ cl.pats [.dv 3 (.int o), embTs ts])
     (hreq : cl.req = none) (hpr : cl.prio = 50)
     (hcl : cl.exs = [] ∧ cl.ens = none ∧ cl.pre = .top ∧ cl.post = .top)
-    (hr : EvalTerm c₀ σ cl.rhs r) : Eval c₀ 473 [.dv 3 (.int o), embTs ts] r :=
+    (hr : EvalTerm c₀ σ cl.rhs r) : Eval c₀ 487 [.dv 3 (.int o), embTs ts] r :=
   clause_kht hookOpDef_lookup (List.mem_append_left _ hm) hσ hp (fun _ h => by rw [hreq] at h; cases h)
     (by rw [hpr]; exact hookOp_low_khs) hcl hr
 
 /-- `op-lookup` (40) at a map's `co` term and a key. -/
 theorem hookOp_lookup_khk (n : Int) (es : List T) (a : T) :
-    Eval c₀ 473 [.dv 3 (.int 40), embTs [.co .map n es, a]] ((valueOrF a .bot es).map emb) :=
-  op_clause_any_khk (σ := enumFrom 0 [emb a, .dv 3 (.int n), embTs es]) (memOp_khs 16 : opLookup ∈ opCls)
-    (ws_enum (.cons (emb_sorted_c₀ a) (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) .nil))))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.ctor ctor_429 .nil)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_407 (.cons (.var rfl)
-        (.cons (.ctor ctor_406 .nil) .nil))) .nil))) .nil))
+    Eval c₀ 487 [.dv 3 (.int 40), embTs [.co .map n es, a]] ((valueOrF a .bot es).map emb) :=
+  op_clause_any_khk (σ := enumFrom 0 [.dv 3 (.int n), embTs es, emb a]) (memOp_khs 16 : opLookup ∈ opCls)
+    (ws_enum (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ a) .nil))))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.ctor ctor_435 .nil)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_409 (.cons (.var rfl)
+        (.cons (.ctor ctor_408 .nil) .nil))) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
-    (ev_call (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_412) (.cons (ev_var rfl) .nil)))
-      (valueOr_eval_khc a .bot es) notCtor_517 notHook_517 notParam_517)
+    (ev_call (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_414) (.cons (ev_var rfl) .nil)))
+      (valueOr_eval_khc a .bot es) notCtor_541 notHook_541 notParam_541)
 
 /-- `op-lookup-or` (41) at a map's `co` term, a key and a default. -/
 theorem hookOp_lookupOr_khk (n : Int) (es : List T) (a v : T) :
-    Eval c₀ 473 [.dv 3 (.int 41), embTs [.co .map n es, a, v]] ((valueOrF a v es).map emb) :=
-  op_clause_any_khk (σ := enumFrom 0 [.dv 3 (.int n), embTs es, emb a, emb v]) (memOp_khs 17 : opLookupOr ∈ opCls)
-    (ws_enum (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ a) (.cons (emb_sorted_c₀ v) .nil)))))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.ctor ctor_429 .nil)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_407 (.cons (.var rfl)
-        (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.ctor ctor_406 .nil) .nil))) .nil))) .nil))) .nil))
+    Eval c₀ 487 [.dv 3 (.int 41), embTs [.co .map n es, a, v]] ((valueOrF a v es).map emb) :=
+  op_clause_any_khk (σ := enumFrom 0 [.dv 3 (.int n), embTs es, emb v, emb a]) (memOp_khs 17 : opLookupOr ∈ opCls)
+    (ws_enum (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ v) (.cons (emb_sorted_c₀ a) .nil)))))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.ctor ctor_435 .nil)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_409 (.cons (.var rfl)
+        (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.ctor ctor_408 .nil) .nil))) .nil))) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
     (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))
-      (valueOr_eval_khc a v es) notCtor_517 notHook_517 notParam_517)
+      (valueOr_eval_khc a v es) notCtor_541 notHook_541 notParam_541)
 
 /-- `op-update` (42) at a map's `co` term, a key and a value, where `putE` has a value. -/
 theorem hookOp_update_khk (n : Int) (es : List T) (a v : T) {L : List T} (hL : putEF (.kv a v) es = some L) :
-    Eval c₀ 473 [.dv 3 (.int 42), embTs [.co .map n es, a, v]] (some (emb (.co .map n L))) := by
+    Eval c₀ 487 [.dv 3 (.int 42), embTs [.co .map n es, a, v]] (some (emb (.co .map n L))) := by
   have hput := putE_eval_kho (.kv a v) es
   rw [hL] at hput
-  exact op_clause_any_khk (σ := enumFrom 0 [emb v, embK .map, .dv 3 (.int n), embTs es, emb a])
+  exact op_clause_any_khk (σ := enumFrom 0 [embK .map, .dv 3 (.int n), embTs es, emb a, emb v])
     (memOp_khs 18 : opUpdate ∈ opCls)
-    (ws_enum (.cons (emb_sorted_c₀ v) (.cons (embK_sorted_c₀ .map) (.cons (sort_int n)
-      (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ a) .nil))))))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.as (.ctor ctor_429 .nil) rfl)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_407 (.cons (.var rfl)
-        (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.ctor ctor_406 .nil) .nil))) .nil))) .nil))) .nil))
+    (ws_enum (.cons (embK_sorted_c₀ .map) (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ a) (.cons (emb_sorted_c₀ v) .nil))))))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.as (.ctor ctor_435 .nil) rfl)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_409 (.cons (.var rfl)
+        (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.ctor ctor_408 .nil) .nil))) .nil))) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
     (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_ctor (.cons (ev_var rfl)
-      (.cons (ev_var rfl) .nil)) ctor_426) (.cons (ev_var rfl) .nil)) hput notCtor_500 notHook_500 notParam_500)
-        .nil))) ctor_416)
+      (.cons (ev_var rfl) .nil)) ctor_432) (.cons (ev_var rfl) .nil)) hput notCtor_521 notHook_521 notParam_521)
+        .nil))) ctor_418)
 
 /-- `op-remove` (43) at a map's `co` term and a key, where `delE` has a value. -/
 theorem hookOp_remove_khk (n : Int) (es : List T) (a : T) {L : List T} (hL : delEF (.kv a a) es = some L) :
-    Eval c₀ 473 [.dv 3 (.int 43), embTs [.co .map n es, a]] (some (emb (.co .map n L))) := by
+    Eval c₀ 487 [.dv 3 (.int 43), embTs [.co .map n es, a]] (some (emb (.co .map n L))) := by
   have hdel := delE_eval_khc (.kv a a) es
   rw [hL] at hdel
-  exact op_clause_any_khk (σ := enumFrom 0 [embK .map, .dv 3 (.int n), embTs es, emb a])
+  exact op_clause_any_khk (σ := enumFrom 0 [.dv 3 (.int n), embTs es, emb a, embK .map])
     (memOp_khs 19 : opRemove ∈ opCls)
-    (ws_enum (.cons (embK_sorted_c₀ .map) (.cons (sort_int n) (.cons (embTs_sorted_c₀ es)
-      (.cons (emb_sorted_c₀ a) .nil)))))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.as (.ctor ctor_429 .nil) rfl)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_407 (.cons (.var rfl)
-        (.cons (.ctor ctor_406 .nil) .nil))) .nil))) .nil))
+    (ws_enum (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ a) (.cons (embK_sorted_c₀ .map) .nil)))))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.as (.ctor ctor_435 .nil) rfl)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_409 (.cons (.var rfl)
+        (.cons (.ctor ctor_408 .nil) .nil))) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
     (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_ctor (.cons (ev_var rfl)
-      (.cons (ev_var rfl) .nil)) ctor_426) (.cons (ev_var rfl) .nil)) hdel notCtor_461 notHook_461 notParam_461)
-        .nil))) ctor_416)
+      (.cons (ev_var rfl) .nil)) ctor_432) (.cons (ev_var rfl) .nil)) hdel notCtor_471 notHook_471 notParam_471)
+        .nil))) ctor_418)
 
 /-- `op-in-keys` (44) at a key and a map's `co` term, where `hasKey` has a value. -/
 theorem hookOp_inKeys_khk (n : Int) (es : List T) (a : T) {b : Bool} (hb : hasKeyF (.kv a a) es = some b) :
-    Eval c₀ 473 [.dv 3 (.int 44), embTs [a, .co .map n es]] (some (emb (.bv b))) := by
+    Eval c₀ 487 [.dv 3 (.int 44), embTs [a, .co .map n es]] (some (emb (.bv b))) := by
   have hhas := hasKey_eval_khc (.kv a a) es
   rw [hb] at hhas
   exact op_clause_any_khk (σ := enumFrom 0 [emb a, .dv 3 (.int n), embTs es]) (memOp_khs 20 : opInKeys ∈ opCls)
     (ws_enum (.cons (emb_sorted_c₀ a) (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) .nil))))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.ctor ctor_416
-      (.cons (.ctor ctor_429 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-        (.cons (.ctor ctor_406 .nil) .nil))) .nil))) .nil))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.ctor ctor_418
+      (.cons (.ctor ctor_435 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+        (.cons (.ctor ctor_408 .nil) .nil))) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
-    (ev_ctor (.cons (ev_call (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_426)
-      (.cons (ev_var rfl) .nil)) hhas notCtor_472 notHook_472 notParam_472) .nil) ctor_413)
+    (ev_ctor (.cons (ev_call (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_432)
+      (.cons (ev_var rfl) .nil)) hhas notCtor_484 notHook_484 notParam_484) .nil) ctor_415)
 
 /-- `op-set-in` (50) at a term and a set's `co` term, where `hasKey` has a value. -/
 theorem hookOp_setIn_khk (n : Int) (es : List T) (x : T) {b : Bool} (hb : hasKeyF (.el x) es = some b) :
-    Eval c₀ 473 [.dv 3 (.int 50), embTs [x, .co .set n es]] (some (emb (.bv b))) := by
+    Eval c₀ 487 [.dv 3 (.int 50), embTs [x, .co .set n es]] (some (emb (.bv b))) := by
   have hhas := hasKey_eval_khc (.el x) es
   rw [hb] at hhas
   exact op_clause_any_khk (σ := enumFrom 0 [embTs es, emb x, .dv 3 (.int n)]) (memOp_khs 23 : opSetIn ∈ opCls)
     (ws_enum (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ x) (.cons (sort_int n) .nil))))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.ctor ctor_416
-      (.cons (.ctor ctor_438 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-        (.cons (.ctor ctor_406 .nil) .nil))) .nil))) .nil))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.ctor ctor_418
+      (.cons (.ctor ctor_447 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+        (.cons (.ctor ctor_408 .nil) .nil))) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
-    (ev_ctor (.cons (ev_call (.cons (ev_ctor (.cons (ev_var rfl) .nil) ctor_419)
-      (.cons (ev_var rfl) .nil)) hhas notCtor_472 notHook_472 notParam_472) .nil) ctor_413)
+    (ev_ctor (.cons (ev_call (.cons (ev_ctor (.cons (ev_var rfl) .nil) ctor_422)
+      (.cons (ev_var rfl) .nil)) hhas notCtor_484 notHook_484 notParam_484) .nil) ctor_415)
 
 /-- `op-union` (52) at two sets' `co` terms, where `union` has a value. -/
 theorem hookOp_union_khk (n m : Int) (es fs : List T) {L : List T} (hL : unionF es fs = some L) :
-    Eval c₀ 473 [.dv 3 (.int 52), embTs [.co .set n es, .co .set m fs]] (some (emb (.co .set n L))) := by
+    Eval c₀ 487 [.dv 3 (.int 52), embTs [.co .set n es, .co .set m fs]] (some (emb (.co .set n L))) := by
   have hun := union_eval_kho es fs
   rw [hL] at hun
-  exact op_clause_any_khk (σ := enumFrom 0 [embK .set, embTs fs, .dv 3 (.int m), .dv 3 (.int n), embTs es])
+  exact op_clause_any_khk (σ := enumFrom 0 [.dv 3 (.int n), embTs es, .dv 3 (.int m), embTs fs, embK .set])
     (memOp_khs 25 : opUnion ∈ opCls)
-    (ws_enum (.cons (embK_sorted_c₀ .set) (.cons (embTs_sorted_c₀ fs) (.cons (sort_int m)
-      (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) .nil))))))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.as (.ctor ctor_438 .nil) rfl)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_407 (.cons (.ctor ctor_416
-        (.cons (.as (.ctor ctor_438 .nil) rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-          (.cons (.ctor ctor_406 .nil) .nil))) .nil))) .nil))
+    (ws_enum (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) (.cons (sort_int m) (.cons (embTs_sorted_c₀ fs) (.cons (embK_sorted_c₀ .set) .nil))))))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.as (.ctor ctor_447 .nil) rfl)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_409 (.cons (.ctor ctor_418
+        (.cons (.as (.ctor ctor_447 .nil) rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+          (.cons (.ctor ctor_408 .nil) .nil))) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
     (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))
-      hun notCtor_515 notHook_515 notParam_515) .nil))) ctor_416)
+      hun notCtor_539 notHook_539 notParam_539) .nil))) ctor_418)
 
 /-- kore.k's size of a collection term of kind `k`: `iv(len(Es))` at one `co` term of that kind,
 `bot` at any other argument list (`op-undef`). -/
@@ -849,10 +846,10 @@ def sizeT_khk (k : Kind) : List T → T
 /-- A size code: its equation at one `co` term of its kind, `op-undef` at any other argument list. -/
 theorem hookOp_size_khk {o : Int} {cl : Clause} {k : Kind} {g : Sym} {i j : Nat}
     (hf : opCls.filter (fun c => codeOf c == some o) = [cl])
-    (hp : cl.pats = [.dv 3 (.int o), .app 407 [.app 416 [.app g [], .var i, .var j], .app 406 []]])
+    (hp : cl.pats = [.dv 3 (.int o), .app 409 [.app 418 [.app g [], .var i, .var j], .app 408 []]])
     (hg : ∀ {σ : Subst} {k' : Kind}, PatVal c₀ σ (.app g []) (embK k') → k' = k)
-    (hpos : ∀ n es, Eval c₀ 473 [.dv 3 (.int o), embTs [.co k n es]] (some (emb (.iv (lenF es)))))
-    (ts : List T) : Eval c₀ 473 [.dv 3 (.int o), embTs ts] (some (emb (sizeT_khk k ts))) := by
+    (hpos : ∀ n es, Eval c₀ 487 [.dv 3 (.int o), embTs [.co k n es]] (some (emb (.iv (lenF es)))))
+    (ts : List T) : Eval c₀ 487 [.dv 3 (.int o), embTs ts] (some (emb (sizeT_khk k ts))) := by
   by_cases hs : ∃ n es, ts = [.co k n es]
   · obtain ⟨n, es, rfl⟩ := hs
     rw [sizeT_khk, ite_pos rfl]
@@ -879,42 +876,42 @@ theorem hookOp_size_khk {o : Int} {cl : Clause} {k : Kind} {g : Sym} {i j : Nat}
     exact (hs ⟨n, es, rfl⟩).elim
 
 theorem hookOp_sizeMap_khk (ts : List T) :
-    Eval c₀ 473 [.dv 3 (.int 45), embTs ts] (some (emb (sizeT_khk .map ts))) :=
+    Eval c₀ 487 [.dv 3 (.int 45), embTs ts] (some (emb (sizeT_khk .map ts))) :=
   hookOp_size_khk (cl := opSizeMap) rfl rfl pv_map_khk (fun n es => op_clause_any_khk
     (σ := enumFrom 0 [.dv 3 (.int n), embTs es]) (memOp_khs 21 : opSizeMap ∈ opCls)
     (ws_enum (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) .nil)))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.ctor ctor_429 .nil)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_406 .nil) .nil))) .nil))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.ctor ctor_435 .nil)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_408 .nil) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
-    (ev_ctor (.cons (ev_call (.cons (ev_var rfl) .nil) (lenF_eval_c₀ es) notCtor_481 notHook_481 notParam_481)
-      .nil) ctor_425)) ts
+    (ev_ctor (.cons (ev_call (.cons (ev_var rfl) .nil) (lenF_eval_c₀ es) notCtor_496 notHook_496 notParam_496)
+      .nil) ctor_431)) ts
 
 theorem hookOp_sizeSet_khk (ts : List T) :
-    Eval c₀ 473 [.dv 3 (.int 51), embTs ts] (some (emb (sizeT_khk .set ts))) :=
+    Eval c₀ 487 [.dv 3 (.int 51), embTs ts] (some (emb (sizeT_khk .set ts))) :=
   hookOp_size_khk (cl := opSizeSet) rfl rfl pv_set_khk (fun n es => op_clause_any_khk
     (σ := enumFrom 0 [embTs es, .dv 3 (.int n)]) (memOp_khs 24 : opSizeSet ∈ opCls)
     (ws_enum (.cons (embTs_sorted_c₀ es) (.cons (sort_int n) .nil)))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.ctor ctor_438 .nil)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_406 .nil) .nil))) .nil))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.ctor ctor_447 .nil)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_408 .nil) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
-    (ev_ctor (.cons (ev_call (.cons (ev_var rfl) .nil) (lenF_eval_c₀ es) notCtor_481 notHook_481 notParam_481)
-      .nil) ctor_425)) ts
+    (ev_ctor (.cons (ev_call (.cons (ev_var rfl) .nil) (lenF_eval_c₀ es) notCtor_496 notHook_496 notParam_496)
+      .nil) ctor_431)) ts
 
 theorem hookOp_sizeList_khk (ts : List T) :
-    Eval c₀ 473 [.dv 3 (.int 60), embTs ts] (some (emb (sizeT_khk .list ts))) :=
+    Eval c₀ 487 [.dv 3 (.int 60), embTs ts] (some (emb (sizeT_khk .list ts))) :=
   hookOp_size_khk (cl := opSizeList) rfl rfl pv_list_khk (fun n es => op_clause_any_khk
-    (σ := enumFrom 0 [.dv 3 (.int n), embTs es]) (memOp_khs 26 : opSizeList ∈ opCls)
-    (ws_enum (.cons (sort_int n) (.cons (embTs_sorted_c₀ es) .nil)))
-    (.cons .dv (.cons (.ctor ctor_407 (.cons (.ctor ctor_416 (.cons (.ctor ctor_427 .nil)
-      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_406 .nil) .nil))) .nil))
+    (σ := enumFrom 0 [embTs es, .dv 3 (.int n)]) (memOp_khs 26 : opSizeList ∈ opCls)
+    (ws_enum (.cons (embTs_sorted_c₀ es) (.cons (sort_int n) .nil)))
+    (.cons .dv (.cons (.ctor ctor_409 (.cons (.ctor ctor_418 (.cons (.ctor ctor_433 .nil)
+      (.cons (.var rfl) (.cons (.var rfl) .nil)))) (.cons (.ctor ctor_408 .nil) .nil))) .nil))
     rfl rfl ⟨rfl, rfl, rfl, rfl⟩
-    (ev_ctor (.cons (ev_call (.cons (ev_var rfl) .nil) (lenF_eval_c₀ es) notCtor_481 notHook_481 notParam_481)
-      .nil) ctor_425)) ts
+    (ev_ctor (.cons (ev_call (.cons (ev_var rfl) .nil) (lenF_eval_c₀ es) notCtor_496 notHook_496 notParam_496)
+      .nil) ctor_431)) ts
 
 /-- `op-undef` at a code whose one equation fails. -/
 theorem hookOp_fails_khk {o : Int} {cl : Clause} {ts : List T}
     (hf : opCls.filter (fun c => codeOf c == some o) = [cl]) (h : Fails c₀ [.dv 3 (.int o), embTs ts] cl) :
-    Eval c₀ 473 [.dv 3 (.int o), embTs ts] (some (emb .bot)) :=
+    Eval c₀ 487 [.dv 3 (.int o), embTs ts] (some (emb .bot)) :=
   hookOp_undef_khs fun c hc => by
     rw [hf, List.mem_singleton] at hc
     subst hc
@@ -1014,16 +1011,16 @@ open _root_.KK.Kit (ite_pos ite_neg)
 /-- At arguments whose literals have a kore.k form, `strictHook` is `hookOp`. -/
 theorem coll_of_khk {d : Semantics} {f : Sym} {o : Int} {vs : List GroundTerm} {r : T}
     (hk : silentKey f = false) (hl : ∀ v ∈ vs, litsV v = true)
-    (hop : Eval c₀ 473 [.dv 3 (.int o), embTs (encTs vs)] (some (emb r)))
+    (hop : Eval c₀ 487 [.dv 3 (.int o), embTs (encTs vs)] (some (emb r)))
     (hr : r = encR (hook f vs).join) :
-    Eval (K₀ sig) 508 [.dv 3 (.int o), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes f vs).join))) :=
+    Eval (K₀ sig) 529 [.dv 3 (.int o), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes f vs).join))) :=
   scalar_of_khs hk (fun _ => hop) (by
     rw [strictT_of_khs (fun h => by rw [hasBotF_encTs_khs hl] at h; cases h), hr])
 
 /-- `lookup` (code 40), at sorted arguments whose literals have a kore.k form. -/
 theorem hooks_coll_lookup {d : Semantics} (vs : List GroundTerm) (hs : SortedArgs_khs (d₀ d) mapLookup vs)
     (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 40), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapLookup vs).join))) := by
+    Eval (K₀ sig) 529 [.dv 3 (.int 40), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapLookup vs).join))) := by
   obtain ⟨m, a, rfl, hm, ha⟩ := args2_khk (sortedArgs_sig_khk (ss := [Srt.map, Srt.kitem]) (r := Srt.kitem)
     (by decide +kernel) hs)
   have la := hl a (by simp)
@@ -1049,7 +1046,7 @@ theorem hooks_coll_lookup {d : Semantics} (vs : List GroundTerm) (hs : SortedArg
 /-- `lookupOrDefault` (code 41), at sorted arguments whose literals have a kore.k form. -/
 theorem hooks_coll_lookupOr {d : Semantics} (vs : List GroundTerm)
     (hs : SortedArgs_khs (d₀ d) mapLookupOrDefault vs) (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 41), embTs (encTs vs)]
+    Eval (K₀ sig) 529 [.dv 3 (.int 41), embTs (encTs vs)]
       (some (emb (encR ((d₀ d).hookRes mapLookupOrDefault vs).join))) := by
   obtain ⟨m, a, v, rfl, hm, ha, -⟩ := args3_khk (sortedArgs_sig_khk (ss := [Srt.map, Srt.kitem, Srt.kitem])
     (r := Srt.kitem) (by decide +kernel) hs)
@@ -1076,7 +1073,7 @@ theorem hooks_coll_lookupOr {d : Semantics} (vs : List GroundTerm)
 /-- `update` (code 42), at sorted arguments whose literals have a kore.k form. -/
 theorem hooks_coll_update {d : Semantics} (vs : List GroundTerm) (hs : SortedArgs_khs (d₀ d) mapUpdate vs)
     (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 42), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapUpdate vs).join))) := by
+    Eval (K₀ sig) 529 [.dv 3 (.int 42), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapUpdate vs).join))) := by
   obtain ⟨m, a, v, rfl, hm, ha, -⟩ := args3_khk (sortedArgs_sig_khk (ss := [Srt.map, Srt.kitem, Srt.kitem])
     (r := Srt.map) (by decide +kernel) hs)
   have la := hl a (by simp)
@@ -1098,7 +1095,7 @@ theorem hooks_coll_update {d : Semantics} (vs : List GroundTerm) (hs : SortedArg
 /-- `remove` (code 43), at sorted arguments whose literals have a kore.k form. -/
 theorem hooks_coll_remove {d : Semantics} (vs : List GroundTerm) (hs : SortedArgs_khs (d₀ d) mapRemove vs)
     (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 43), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapRemove vs).join))) := by
+    Eval (K₀ sig) 529 [.dv 3 (.int 43), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapRemove vs).join))) := by
   obtain ⟨m, a, rfl, hm, ha⟩ := args2_khk (sortedArgs_sig_khk (ss := [Srt.map, Srt.kitem]) (r := Srt.map)
     (by decide +kernel) hs)
   have la := hl a (by simp)
@@ -1120,7 +1117,7 @@ theorem hooks_coll_remove {d : Semantics} (vs : List GroundTerm) (hs : SortedArg
 /-- `in_keys` (code 44), at sorted arguments whose literals have a kore.k form. -/
 theorem hooks_coll_inKeys {d : Semantics} (vs : List GroundTerm) (hs : SortedArgs_khs (d₀ d) mapInKeys vs)
     (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 44), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapInKeys vs).join))) := by
+    Eval (K₀ sig) 529 [.dv 3 (.int 44), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapInKeys vs).join))) := by
   obtain ⟨a, m, rfl, ha, hm⟩ := args2_khk (sortedArgs_sig_khk (ss := [Srt.kitem, Srt.map]) (r := Srt.bool)
     (by decide +kernel) hs)
   have la := hl a (by simp)
@@ -1167,7 +1164,7 @@ theorem sizeT_long_khk {k : Kind} {a b : T} {l : List T} : sizeT_khk k (a :: b :
 
 /-- `size` of a map (code 45), at every argument list. -/
 theorem hooks_coll_sizeMap {d : Semantics} (vs : List GroundTerm) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 45), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapSize vs).join))) :=
+    Eval (K₀ sig) 529 [.dv 3 (.int 45), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes mapSize vs).join))) :=
   scalar_of_khs (by decide) (fun _ => hookOp_sizeMap_khk _) (by
     rw [strictT_of_khs sizeT_bot_khk, hook_mapSize_khk, Option.join_some]
     match vs with
@@ -1190,7 +1187,7 @@ theorem hooks_coll_sizeMap {d : Semantics} (vs : List GroundTerm) :
 
 /-- `size` of a set (code 51), at every argument list. -/
 theorem hooks_coll_sizeSet {d : Semantics} (vs : List GroundTerm) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 51), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes setSize vs).join))) :=
+    Eval (K₀ sig) 529 [.dv 3 (.int 51), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes setSize vs).join))) :=
   scalar_of_khs (by decide) (fun _ => hookOp_sizeSet_khk _) (by
     rw [strictT_of_khs sizeT_bot_khk, hook_setSize_khk, Option.join_some]
     match vs with
@@ -1213,7 +1210,7 @@ theorem hooks_coll_sizeSet {d : Semantics} (vs : List GroundTerm) :
 
 /-- `size` of a list (code 60), at every argument list. -/
 theorem hooks_coll_sizeList {d : Semantics} (vs : List GroundTerm) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 60), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes listSize vs).join))) :=
+    Eval (K₀ sig) 529 [.dv 3 (.int 60), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes listSize vs).join))) :=
   scalar_of_khs (by decide) (fun _ => hookOp_sizeList_khk _) (by
     rw [strictT_of_khs sizeT_bot_khk, hook_listSize_khk, Option.join_some]
     match vs with
@@ -1237,7 +1234,7 @@ theorem hooks_coll_sizeList {d : Semantics} (vs : List GroundTerm) :
 /-- Set membership (code 50), at sorted arguments whose literals have a kore.k form. -/
 theorem hooks_coll_setIn {d : Semantics} (vs : List GroundTerm) (hs : SortedArgs_khs (d₀ d) setIn vs)
     (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 50), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes setIn vs).join))) := by
+    Eval (K₀ sig) 529 [.dv 3 (.int 50), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes setIn vs).join))) := by
   obtain ⟨x, A, rfl, hx, hA⟩ := args2_khk (sortedArgs_sig_khk (ss := [Srt.kitem, Srt.set]) (r := Srt.bool)
     (by decide +kernel) hs)
   have lx := hl x (by simp)
@@ -1261,7 +1258,7 @@ theorem hooks_coll_setIn {d : Semantics} (vs : List GroundTerm) (hs : SortedArgs
 /-- Set union (code 52), at sorted arguments whose literals have a kore.k form. -/
 theorem hooks_coll_union {d : Semantics} (vs : List GroundTerm) (hs : SortedArgs_khs (d₀ d) setUnion vs)
     (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int 52), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes setUnion vs).join))) := by
+    Eval (K₀ sig) 529 [.dv 3 (.int 52), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes setUnion vs).join))) := by
   obtain ⟨A, B, rfl, hA, hB⟩ := args2_khk (sortedArgs_sig_khk (ss := [Srt.set, Srt.set]) (r := Srt.set)
     (by decide +kernel) hs)
   by_cases hset : (∃ s A', A = .set s A') ∧ ∃ s B', B = .set s B'
@@ -1303,7 +1300,7 @@ theorem collCodes_eq_khk : collCodes_khk =
 encoding of KCore's result. -/
 theorem hooks_coll_mem_khk {d : Semantics} {f : Sym} {o : Int} (hfo : (f, o) ∈ collCodes_khk) (vs : List GroundTerm)
     (hs : SortedArgs_khs (d₀ d) f vs) (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int o), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes f vs).join))) := by
+    Eval (K₀ sig) 529 [.dv 3 (.int o), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes f vs).join))) := by
   rw [collCodes_eq_khk] at hfo
   simp only [List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hfo
   rcases hfo with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
@@ -1325,7 +1322,7 @@ of KCore's result, for every semantics `d`, at arguments sorted at `f`'s argumen
 literals have a kore.k form. -/
 theorem hooks_coll {d : Semantics} {f : Sym} {o : Int} (hfo : opOf f = some o) (ho : 40 ≤ o ∧ o < 70)
     (vs : List GroundTerm) (hs : SortedArgs_khs (d₀ d) f vs) (hl : ∀ v ∈ vs, litsV v = true) :
-    Eval (K₀ sig) 508 [.dv 3 (.int o), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes f vs).join))) :=
+    Eval (K₀ sig) 529 [.dv 3 (.int o), embTs (encTs vs)] (some (emb (encR ((d₀ d).hookRes f vs).join))) :=
   hooks_coll_mem_khk (List.mem_filter.mpr ⟨opOf_mem_khs hfo, by simp [ho.1, ho.2]⟩) vs hs hl
 
 end Uniform
@@ -1342,56 +1339,56 @@ abbrev ik_khk (x : Int) : GroundTerm := .inj Srt.int Srt.kitem (int x)
 abbrev m12_khk : GroundTerm := .map Srt.map [(ik_khk 1, ik_khk 2)]
 
 /-- `(1 |-> 2) [1]` is `2`. -/
-example : Eval (K₀ sig) 508 [.dv 3 (.int 40), embTs (encTs [m12_khk, ik_khk 1])] (some (emb (enc (ik_khk 2)))) :=
+example : Eval (K₀ sig) 529 [.dv 3 (.int 40), embTs (encTs [m12_khk, ik_khk 1])] (some (emb (enc (ik_khk 2)))) :=
   hooks_coll_lookup (d := RefKk.defn.sem) _ ⟨⟨mapLookup, [Srt.map, Srt.kitem], Srt.kitem⟩, by decide +kernel,
     by decide +kernel⟩ (by decide)
 
 /-- `(1 |-> 2) [3]` has no value on either side. -/
-example : Eval (K₀ sig) 508 [.dv 3 (.int 40), embTs (encTs [m12_khk, ik_khk 3])] (some (emb .bot)) :=
+example : Eval (K₀ sig) 529 [.dv 3 (.int 40), embTs (encTs [m12_khk, ik_khk 3])] (some (emb .bot)) :=
   hooks_coll_lookup (d := RefKk.defn.sem) _ ⟨⟨mapLookup, [Srt.map, Srt.kitem], Srt.kitem⟩, by decide +kernel,
     by decide +kernel⟩ (by decide)
 
 /-- `(1 |-> 2) [1 <- 5]` is `1 |-> 5`, through the uniform statement. -/
-example : Eval (K₀ sig) 508 [.dv 3 (.int 42), embTs (encTs [m12_khk, ik_khk 1, ik_khk 5])]
+example : Eval (K₀ sig) 529 [.dv 3 (.int 42), embTs (encTs [m12_khk, ik_khk 1, ik_khk 5])]
     (some (emb (enc (.map Srt.map [(ik_khk 1, ik_khk 5)])))) :=
   hooks_coll (d := RefKk.defn.sem) (f := mapUpdate) rfl (by decide) _
     ⟨⟨mapUpdate, [Srt.map, Srt.kitem, Srt.kitem], Srt.map⟩, by decide +kernel, by decide +kernel⟩ (by decide)
 
 /-- `(1 |-> 2) [1 <- undef]` is the empty map. -/
-example : Eval (K₀ sig) 508 [.dv 3 (.int 43), embTs (encTs [m12_khk, ik_khk 1])]
+example : Eval (K₀ sig) 529 [.dv 3 (.int 43), embTs (encTs [m12_khk, ik_khk 1])]
     (some (emb (enc (.map Srt.map [])))) :=
   hooks_coll_remove (d := RefKk.defn.sem) _ ⟨⟨mapRemove, [Srt.map, Srt.kitem], Srt.map⟩, by decide +kernel,
     by decide +kernel⟩ (by decide)
 
 /-- `3 in_keys (1 |-> 2)` is `false`. -/
-example : Eval (K₀ sig) 508 [.dv 3 (.int 44), embTs (encTs [ik_khk 3, m12_khk])] (some (emb (.bv false))) :=
+example : Eval (K₀ sig) 529 [.dv 3 (.int 44), embTs (encTs [ik_khk 3, m12_khk])] (some (emb (.bv false))) :=
   hooks_coll_inKeys (d := RefKk.defn.sem) _ ⟨⟨mapInKeys, [Srt.kitem, Srt.map], Srt.bool⟩, by decide +kernel,
     by decide +kernel⟩ (by decide)
 
 /-- `SetItem(1) |Set SetItem(2)` holds 1 and 2, and `2 in` it. -/
-example : Eval (K₀ sig) 508 [.dv 3 (.int 52), embTs (encTs [.set Srt.set [ik_khk 1], .set Srt.set [ik_khk 2]])]
+example : Eval (K₀ sig) 529 [.dv 3 (.int 52), embTs (encTs [.set Srt.set [ik_khk 1], .set Srt.set [ik_khk 2]])]
     (some (emb (enc (.set Srt.set [ik_khk 1, ik_khk 2])))) :=
   hooks_coll_union (d := RefKk.defn.sem) _ ⟨⟨setUnion, [Srt.set, Srt.set], Srt.set⟩, by decide +kernel,
     by decide +kernel⟩ (by decide)
 
-example : Eval (K₀ sig) 508 [.dv 3 (.int 50), embTs (encTs [ik_khk 2, .set Srt.set [ik_khk 1, ik_khk 2]])]
+example : Eval (K₀ sig) 529 [.dv 3 (.int 50), embTs (encTs [ik_khk 2, .set Srt.set [ik_khk 1, ik_khk 2]])]
     (some (emb (.bv true))) :=
   hooks_coll_setIn (d := RefKk.defn.sem) _ ⟨⟨setIn, [Srt.kitem, Srt.set], Srt.bool⟩, by decide +kernel,
     by decide +kernel⟩ (by decide)
 
 /-- The sizes: of a map, of a set, of a list, and of a term that is no collection. -/
-example : Eval (K₀ sig) 508 [.dv 3 (.int 45), embTs (encTs [m12_khk])] (some (emb (.iv 1))) :=
+example : Eval (K₀ sig) 529 [.dv 3 (.int 45), embTs (encTs [m12_khk])] (some (emb (.iv 1))) :=
   hooks_coll_sizeMap (d := RefKk.defn.sem) _
 
-example : Eval (K₀ sig) 508 [.dv 3 (.int 51), embTs (encTs [.set Srt.set [ik_khk 1, ik_khk 2]])]
+example : Eval (K₀ sig) 529 [.dv 3 (.int 51), embTs (encTs [.set Srt.set [ik_khk 1, ik_khk 2]])]
     (some (emb (.iv 2))) :=
   hooks_coll_sizeSet (d := RefKk.defn.sem) _
 
-example : Eval (K₀ sig) 508 [.dv 3 (.int 60), embTs (encTs [.list Srt.list [ik_khk 1, ik_khk 1, ik_khk 2]])]
+example : Eval (K₀ sig) 529 [.dv 3 (.int 60), embTs (encTs [.list Srt.list [ik_khk 1, ik_khk 1, ik_khk 2]])]
     (some (emb (.iv 3))) :=
   hooks_coll_sizeList (d := RefKk.defn.sem) _
 
-example : Eval (K₀ sig) 508 [.dv 3 (.int 60), embTs (encTs [int 4])] (some (emb .bot)) :=
+example : Eval (K₀ sig) 529 [.dv 3 (.int 60), embTs (encTs [int 4])] (some (emb .bot)) :=
   hooks_coll_sizeList (d := RefKk.defn.sem) _
 
 end Instances

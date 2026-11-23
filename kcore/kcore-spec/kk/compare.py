@@ -28,6 +28,13 @@ Also checked: kk.k has the SHA-256 PIN.toml records, and the kompiled fixture PI
 kompile.txt records that SHA-256 for it; whether kk.k without its first line is the catalogue's
 kore.k is printed.
 
+kk.k refuses a program at its end refused(W): in comparison 1 it agrees with KCore where KCore's
+reader refuses the text for the same reason (cmp1 `refused:W`; KCORE_REFUSALS), is a defect where
+KCore gives a result, and is not compared (`no-oracle`) where KCore gives none for another reason; in comparison 2 it is
+`refused:W`, no difference, where the entry says kore.k refuses the text (`interpreter = "refused"`)
+and W is a reason whose refusal names an open point the case rests on (the catalogue's
+tools/korek.py, `REFUSALS`); any other refusal is a difference.
+
 One line per case: `ID STATUS cmp1:V1 vs-ruling: kk.k:V2 kcore:V3`, followed by the catalogue's
 disposition of its own kore.k where it has one (the finals are compared, not the route: at c42 the
 catalogue records that kore.k reaches the finals of a reading by a route the text excludes). Exit 0 when comparison 1 has no
@@ -112,15 +119,34 @@ def kompiled_kk(exe):
 
 
 def run_kk(korek, case, exe, kc):
-    """kk.k's finals on a case, as canonical texts ({'finals': [...]} or {'error': ...})."""
+    """kk.k's result on a case: its finals as canonical texts ({'finals': [...]}), its refusal
+    ({'refused': reason}, kk.k's end refused(W)), or {'error': ...}."""
     out = os.path.join(WORK, os.path.basename(case) + '.kk.out')
     r = subprocess.run([exe, 'krun', '--definition', kc, '--sort', 'Pgm', os.path.join(case, 'kore.pgm')],
                        capture_output=True, text=True, timeout=TIMEOUT_S)
     open(out, 'w').write(r.stdout)
     try:
-        return {'finals': korek.cmd_korek(os.path.join(case, 'symbols.json'), out)}
+        return korek.korek_result(os.path.join(case, 'symbols.json'), out)
     except Exception as err:  # noqa: BLE001 - kk.k's failure on a case is its result
         return {'error': f'no result from kk.k ({err}; exit {r.returncode})'}
+
+
+# The reader's refusals of a text that are the refusals of kk.k (its refused(W)): KCore refuses for
+# the reason R (with the detail, where one is given) exactly where kk.k ends at refused(W).
+READER = re.compile(r'refused by the reader \(.*?: (\w+)')
+KCORE_REFUSALS = {
+    'owisePriority': (None, 'owisePriority'),
+    'ruleAttribute': (re.compile(r'ruleAttribute \(owise and priority'), 'owisePriority'),
+}
+
+
+def kcore_refusal(reason):
+    """The refusal of kk.k that KCore's reason for giving no result is (KCORE_REFUSALS), or None."""
+    m = READER.search(reason or '')
+    if not m:
+        return None
+    detail, why = KCORE_REFUSALS.get(m.group(1), (None, None))
+    return why if why is not None and (detail is None or detail.search(reason)) else None
 
 
 def expected_kore(agree, finals, colls, defn):
@@ -173,7 +199,12 @@ def main(argv):
         status = entry['ruling']['status']
         targets = {'ruling': canon['settled']} if status == 'settled' else dict(canon.get('readings') or {})
         own = [d['is'] for d in entry.get('disposition', []) if d.get('implementation') == 'kore.k']
-        info[cid] = {'status': status, 'kk': kk, 'targets': targets, 'own': own}
+        # the reasons whose refusal says that the text leaves open a point this case rests on, where
+        # the entry says kore.k refuses it (`interpreter = "refused"`)
+        rests = set(entry.get('rests_on', []))
+        admits = {w for w, opens in korek.REFUSALS.items() if rests & set(opens)} \
+            if entry['ruling'].get('interpreter') == 'refused' else set()
+        info[cid] = {'status': status, 'kk': kk, 'targets': targets, 'own': own, 'admits': admits}
         base = {'definition': os.path.join(agree.BUILD, cid, 'hs', 'definition.kore'), 'input': init, 'mode': 'search-final'}
         if 'finals' in kk:
             lines.append({'id': f'{cid}/kk', **base, 'expected': expected_kore(agree, kk['finals'], colls, defn)})
@@ -210,26 +241,38 @@ def main(argv):
     for cid in ids:
         i = info[cid]
         kk, targets = i['kk'], i['targets']
+        kcv = [(n, verdict(f'{cid}/{n}')) for n in targets]
         if 'finals' in kk:
             c1, why = verdict(f'{cid}/kk')
             if c1 == 'missing':
                 faults.append(f'{cid}/kk: {why}')
             elif c1 not in ('=', 'no-oracle'):
                 defects.append(f'{cid}: kk.k and KCore differ ({why})')
+        elif 'refused' in kk:
+            # kk.k refuses the program: it agrees with KCore where KCore's reader refuses the text for
+            # the same reason at every ruling or reading (KCORE_REFUSALS); it differs where KCore has a
+            # result; where KCore gives none for another reason (its fuel, a text it does not read) the
+            # two are not compared (no-oracle)
+            ran = [n for n, (v, _) in kcv if v not in ('no-oracle', 'missing')]
+            same = bool(kcv) and all(v == 'no-oracle' and kcore_refusal(w) == kk['refused'] for _, (v, w) in kcv)
+            c1 = f'refused:{kk["refused"]}' if same else 'no-oracle'
+            if ran:
+                defects.append(f'{cid}: kk.k refuses ({kk["refused"]}) where KCore has a result ({", ".join(ran)})')
         else:
             c1 = 'kk-error'
         kk_at = [n for n, fs in targets.items() if 'finals' in kk and sorted(kk['finals']) == sorted(fs)]
-        kcv = [(n, verdict(f'{cid}/{n}')) for n in targets]
         kc_at = [n for n, (v, _) in kcv if v == '=']
         no_oracle = any(v == 'no-oracle' for _, (v, _) in kcv)
         faults += [f'{cid}/{n}: no oracle line' for n, (v, _) in kcv if v == 'missing']
         mark = lambda at, settled: ('=' if at else 'differs') if settled else (
             ','.join(f'reading:{n}' for n in at) or 'differs')
         settled = i['status'] == 'settled'
-        kk_mark = mark(kk_at, settled)
+        kk_mark = (f'refused:{kk["refused"]}' if 'refused' in kk and kk['refused'] in i['admits']
+                   else mark(kk_at, settled))
         kc_mark = 'no-oracle' if no_oracle and not kc_at else mark(kc_at, settled)
         if kk_mark == 'differs':
-            actual[(cid, 'kk.k')] = kk.get('error', 'finals ' + json.dumps(kk.get('finals')))
+            actual[(cid, 'kk.k')] = kk.get('error') or (f'refused({kk["refused"]})' if 'refused' in kk
+                                                        else 'finals ' + json.dumps(kk.get('finals')))
         if kc_mark == 'differs':
             actual[(cid, 'kcore')] = 'its finals are no ' + ('ruling' if settled else 'reading')
         note = f' (the catalogue on its kore.k: {i["own"][0]})' if i['own'] else ''

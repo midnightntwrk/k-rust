@@ -66,15 +66,15 @@ def cmpiGt : Clause :=
     pre := .top,
     post := .top }
 
-/-- `cmpI` (symbol 457) as the definition's semantics holds it. -/
+/-- `cmpI` (symbol 467) as the definition's semantics holds it. -/
 def fnCmpI : Fn :=
-  { label := 457, args := [3, 3], result := 3,
+  { label := 467, args := [3, 3], result := 3,
     clauses := [cmpiLt, cmpiEq, cmpiGt], total := false }
 
 /-- The clause of `isElem` from kore.k's rule `elem-el`. -/
 def elemEl : Clause :=
   { vars := [33],
-    pats := [.app 419 [.var 0]],
+    pats := [.app 422 [.var 0]],
     req := none,
     rhs := .dv 2 (.bool true),
     ens := none,
@@ -87,7 +87,7 @@ def elemEl : Clause :=
 /-- The clause of `isElem` from kore.k's rule `elem-kv`. -/
 def elemKv : Clause :=
   { vars := [33, 33],
-    pats := [.app 426 [.var 0, .var 1]],
+    pats := [.app 432 [.var 0, .var 1]],
     req := none,
     rhs := .dv 2 (.bool true),
     ens := none,
@@ -110,15 +110,15 @@ def elemNot : Clause :=
     pre := .top,
     post := .top }
 
-/-- `isElem` (symbol 478) as the definition's semantics holds it. -/
+/-- `isElem` (symbol 493) as the definition's semantics holds it. -/
 def fnIsElem : Fn :=
-  { label := 478, args := [33], result := 2,
+  { label := 493, args := [33], result := 2,
     clauses := [elemEl, elemKv, elemNot], total := false }
 
 /-- The clause of `join` from kore.k's rule `join-bot`. -/
 def joinBot : Clause :=
-  { vars := [33, 33, 43],
-    pats := [.as (.app 412 []) 0, .app 407 [.var 1, .var 2]],
+  { vars := [33, 33, 45],
+    pats := [.as (.app 414 []) 0, .app 409 [.var 1, .var 2]],
     req := none,
     rhs := .var 0,
     ens := none,
@@ -130,10 +130,10 @@ def joinBot : Clause :=
 
 /-- The clause of `join` from kore.k's rule `join-col`. -/
 def joinCol : Clause :=
-  { vars := [34, 3, 43, 33, 34, 3, 43, 43],
-    pats := [.as (.app 416 [.var 0, .var 1, .var 2]) 3, .app 407 [.app 416 [.var 4, .var 5, .var 6], .var 7]],
+  { vars := [34, 3, 45, 33, 34, 3, 45, 45],
+    pats := [.as (.app 418 [.var 0, .var 1, .var 2]) 3, .app 409 [.app 418 [.var 4, .var 5, .var 6], .var 7]],
     req := none,
-    rhs := .app 479 [.var 3, .app 447 [.var 6, .var 7]],
+    rhs := .app 494 [.var 3, .app 456 [.var 6, .var 7]],
     ens := none,
     prio := 50,
     aside := false,
@@ -144,7 +144,7 @@ def joinCol : Clause :=
 /-- The clause of `join` from kore.k's rule `join-nil`. -/
 def joinNil : Clause :=
   { vars := [33],
-    pats := [.var 0, .app 406 []],
+    pats := [.var 0, .app 408 []],
     req := none,
     rhs := .var 0,
     ens := none,
@@ -156,10 +156,10 @@ def joinNil : Clause :=
 
 /-- The clause of `join` from kore.k's rule `join-list`. -/
 def joinList : Clause :=
-  { vars := [34, 3, 43, 33, 43],
-    pats := [.app 416 [.as (.app 427 []) 0, .var 1, .var 2], .app 407 [.var 3, .var 4]],
-    req := some (.app 478 [.var 3]),
-    rhs := .app 479 [.app 416 [.var 0, .var 1, .app 447 [.var 2, .app 407 [.var 3, .app 406 []]]], .var 4],
+  { vars := [34, 3, 45, 33, 45],
+    pats := [.app 418 [.as (.app 433 []) 0, .var 1, .var 2], .app 409 [.var 3, .var 4]],
+    req := some (.app 493 [.var 3]),
+    rhs := .app 494 [.app 418 [.var 0, .var 1, .app 456 [.var 2, .app 409 [.var 3, .app 408 []]]], .var 4],
     ens := none,
     prio := 50,
     aside := false,
@@ -169,10 +169,10 @@ def joinList : Clause :=
 
 /-- The clause of `join` from kore.k's rule `join-elem`. -/
 def joinElem : Clause :=
-  { vars := [34, 3, 43, 33, 43],
-    pats := [.app 416 [.var 0, .var 1, .var 2], .app 407 [.var 3, .var 4]],
-    req := some (.app 4 [.app 478 [.var 3], .app 30 [.app 0 [.inj 34 1 (.var 0), .app 1 []], .app 0 [.inj 34 1 (.app 427 []), .app 1 []]]]),
-    rhs := .app 479 [.app 491 [.var 0, .var 1, .app 474 [.var 0, .var 3, .var 2]], .var 4],
+  { vars := [34, 3, 45, 33, 45],
+    pats := [.app 418 [.var 0, .var 1, .var 2], .app 409 [.var 3, .var 4]],
+    req := some (.app 4 [.app 493 [.var 3], .app 30 [.app 0 [.inj 34 1 (.var 0), .app 1 []], .app 0 [.inj 34 1 (.app 433 []), .app 1 []]]]),
+    rhs := .app 494 [.app 506 [.var 0, .var 1, .app 489 [.var 0, .var 3, .var 2]], .var 4],
     ens := none,
     prio := 50,
     aside := false,
@@ -180,17 +180,17 @@ def joinElem : Clause :=
     pre := .top,
     post := .top }
 
-/-- `join` (symbol 479) as the definition's semantics holds it. -/
+/-- `join` (symbol 494) as the definition's semantics holds it. -/
 def fnJoin : Fn :=
-  { label := 479, args := [33, 43], result := 33,
+  { label := 494, args := [33, 45], result := 33,
     clauses := [joinBot, joinCol, joinNil, joinList, joinElem], total := false }
 
 /-- The clause of `matchCol` from kore.k's rule `mc-head`. -/
 def mcHead : Clause :=
-  { vars := [46, 32, 33, 43, 33, 43, 3, 34],
-    pats := [.as (.app 427 []) 7, .var 6, .app 407 [.var 2, .var 3], .app 407 [.var 4, .var 5], .var 0, .var 1],
-    req := some (.app 478 [.var 2]),
-    rhs := .app 501 [.var 7, .var 6, .var 3, .var 5, .app 486 [.var 2, .var 4, .var 0, .var 1], .var 1],
+  { vars := [34, 3, 33, 48, 32, 45, 33, 45],
+    pats := [.as (.app 433 []) 0, .var 1, .app 409 [.var 2, .var 5], .app 409 [.var 6, .var 7], .var 3, .var 4],
+    req := some (.app 493 [.var 2]),
+    rhs := .app 522 [.var 0, .var 1, .var 5, .var 7, .app 501 [.var 2, .var 6, .var 3, .var 4], .var 4],
     ens := none,
     prio := 50,
     aside := false,
@@ -200,10 +200,10 @@ def mcHead : Clause :=
 
 /-- The clause of `matchCol` from kore.k's rule `mc-frame`. -/
 def mcFrame : Clause :=
-  { vars := [3, 33, 43, 46, 34, 32],
-    pats := [.var 4, .var 0, .app 407 [.var 1, .app 406 []], .var 2, .var 3, .var 5],
-    req := some (.app 3 [.app 478 [.var 1]]),
-    rhs := .app 486 [.var 1, .app 416 [.var 4, .var 0, .var 2], .var 3, .var 5],
+  { vars := [34, 3, 33, 45, 48, 32],
+    pats := [.var 0, .var 1, .app 409 [.var 2, .app 408 []], .var 3, .var 4, .var 5],
+    req := some (.app 3 [.app 493 [.var 2]]),
+    rhs := .app 501 [.var 2, .app 418 [.var 0, .var 1, .var 3], .var 4, .var 5],
     ens := none,
     prio := 50,
     aside := false,
@@ -213,10 +213,10 @@ def mcFrame : Clause :=
 
 /-- The clause of `matchCol` from kore.k's rule `mc-choose`. -/
 def mcChoose : Clause :=
-  { vars := [43, 43, 46, 32, 34, 3, 33],
-    pats := [.var 4, .var 5, .app 407 [.var 6, .var 0], .var 1, .var 2, .var 3],
-    req := some (.app 4 [.app 478 [.var 6], .app 30 [.app 0 [.inj 34 1 (.var 4), .app 1 []], .app 0 [.inj 34 1 (.app 427 []), .app 1 []]]]),
-    rhs := .app 454 [.var 4, .var 5, .var 6, .var 0, .app 406 [], .var 1, .var 2, .var 3],
+  { vars := [3, 33, 45, 45, 34, 32, 48],
+    pats := [.var 4, .var 0, .app 409 [.var 1, .var 2], .var 3, .var 6, .var 5],
+    req := some (.app 4 [.app 493 [.var 1], .app 30 [.app 0 [.inj 34 1 (.var 4), .app 1 []], .app 0 [.inj 34 1 (.app 433 []), .app 1 []]]]),
+    rhs := .app 464 [.var 4, .var 0, .var 1, .var 2, .app 408 [], .var 3, .var 6, .var 5],
     ens := none,
     prio := 50,
     aside := false,
@@ -226,10 +226,10 @@ def mcChoose : Clause :=
 
 /-- The clause of `matchCol` from kore.k's rule `mc-done`. -/
 def mcDone : Clause :=
-  { vars := [34, 3, 32, 46],
-    pats := [.var 0, .var 1, .app 406 [], .app 406 [], .var 3, .var 2],
+  { vars := [3, 48, 32, 34],
+    pats := [.var 3, .var 0, .app 408 [], .app 408 [], .var 1, .var 2],
     req := none,
-    rhs := .app 428 [.var 3, .app 403 []],
+    rhs := .app 434 [.var 1, .app 405 []],
     ens := none,
     prio := 50,
     aside := false,
@@ -239,10 +239,10 @@ def mcDone : Clause :=
 
 /-- The clause of `matchCol` from kore.k's rule `mc-split`. -/
 def mcSplit : Clause :=
-  { vars := [3, 33, 33, 46, 32, 43, 43, 43],
-    pats := [.app 427 [], .var 0, .app 407 [.var 1, .as (.app 407 [.var 2, .var 5]) 6], .var 7, .var 3, .var 4],
-    req := some (.app 3 [.app 478 [.var 1]]),
-    rhs := .app 504 [.var 0, .var 1, .var 6, .app 406 [], .var 7, .var 3, .var 4],
+  { vars := [45, 45, 45, 48, 32, 3, 33, 33],
+    pats := [.app 433 [], .var 5, .app 409 [.var 6, .as (.app 409 [.var 7, .var 0]) 1], .var 2, .var 3, .var 4],
+    req := some (.app 3 [.app 493 [.var 6]]),
+    rhs := .app 525 [.var 5, .var 6, .var 1, .app 408 [], .var 2, .var 3, .var 4],
     ens := none,
     prio := 50,
     aside := false,
@@ -252,10 +252,10 @@ def mcSplit : Clause :=
 
 /-- The clause of `matchCol` from kore.k's rule `mc-fail`. -/
 def mcFail : Clause :=
-  { vars := [34, 3, 43, 43, 46, 32],
+  { vars := [34, 3, 45, 45, 48, 32],
     pats := [.var 0, .var 1, .var 2, .var 3, .var 4, .var 5],
     req := none,
-    rhs := .app 403 [],
+    rhs := .app 405 [],
     ens := none,
     prio := 200,
     aside := false,
@@ -263,21 +263,21 @@ def mcFail : Clause :=
     pre := .top,
     post := .top }
 
-/-- `matchCol` (symbol 487) as the definition's semantics holds it. -/
+/-- `matchCol` (symbol 502) as the definition's semantics holds it. -/
 def fnMatchCol : Fn :=
-  { label := 487, args := [34, 3, 43, 43, 46, 32], result := 37,
+  { label := 502, args := [34, 3, 45, 45, 48, 32], result := 38,
     clauses := [mcHead, mcFrame, mcChoose, mcDone, mcSplit, mcFail], total := false }
 
-theorem lookup_cmpI : c₀.lookupFn 457 = some fnCmpI := by kernel_rfl
-theorem lookup_isElem : c₀.lookupFn 478 = some fnIsElem := by kernel_rfl
-theorem lookup_join : c₀.lookupFn 479 = some fnJoin := by kernel_rfl
-theorem lookup_matchCol : c₀.lookupFn 487 = some fnMatchCol := by kernel_rfl
+theorem lookup_cmpI : c₀.lookupFn 467 = some fnCmpI := by kernel_rfl
+theorem lookup_isElem : c₀.lookupFn 493 = some fnIsElem := by kernel_rfl
+theorem lookup_join : c₀.lookupFn 494 = some fnJoin := by kernel_rfl
+theorem lookup_matchCol : c₀.lookupFn 502 = some fnMatchCol := by kernel_rfl
 
-theorem get_cmpI : c₀.fns[11]? = some fnCmpI := by kernel_rfl
+theorem get_cmpI : c₀.fns[12]? = some fnCmpI := by kernel_rfl
 theorem mem_cmpI : fnCmpI ∈ c₀.fns := List.mem_of_getElem? get_cmpI
-theorem get_join : c₀.fns[33]? = some fnJoin := by kernel_rfl
+theorem get_join : c₀.fns[39]? = some fnJoin := by kernel_rfl
 theorem mem_join : fnJoin ∈ c₀.fns := List.mem_of_getElem? get_join
-theorem get_matchCol : c₀.fns[41]? = some fnMatchCol := by kernel_rfl
+theorem get_matchCol : c₀.fns[47]? = some fnMatchCol := by kernel_rfl
 theorem mem_matchCol : fnMatchCol ∈ c₀.fns := List.mem_of_getElem? get_matchCol
 
 /-! ## What `coreOK` gives -/
@@ -349,15 +349,15 @@ theorem clausesAgree_of_apart {c : Semantics} (hmc : Exec.MatchCtxO c) {heads : 
 
 /-! ## `isElem` -/
 
-theorem isElem_flags : c₀.isCtor 478 = false ∧ isHook 478 = false ∧ c₀.isParam 478 = false ∧
-    c₀.isOvl 478 = false := by decide +kernel
+theorem isElem_flags : c₀.isCtor 493 = false ∧ isHook 493 = false ∧ c₀.isParam 493 = false ∧
+    c₀.isOvl 493 = false := by decide +kernel
 
 /-- At `HookParams.none` a function no equation decides has no rest. -/
 theorem fnRest_none (fn : Fn) (vs : List GroundTerm) : c₀.fnRest fn vs = none := rfl
 
 /-- `isElem(V)` with a result: `isElem` at V's value. -/
 theorem isElem_call {σ : Subst} {i : Nat} {v : GroundTerm} {r : Option GroundTerm}
-    (hi : σ.lookup i = some v) (h : EvalTerm c₀ σ (.app 478 [.var i]) r) : Eval c₀ 478 [v] r := by
+    (hi : σ.lookup i = some v) (h : EvalTerm c₀ σ (.app 493 [.var i]) r) : Eval c₀ 493 [v] r := by
   obtain ⟨hc, hh, hp, ho⟩ := isElem_flags
   obtain ⟨rs, hts, hcase⟩ := EvalTerm.call_inv hc hh hp ho h
   obtain ⟨r₁, rfl, h1⟩ := evalTerms_one hts
@@ -368,7 +368,7 @@ theorem isElem_call {σ : Subst} {i : Nat} {v : GroundTerm} {r : Option GroundTe
   · simp [allSome] at hn
 
 /-- Where `isElem` is `true`, one of its equations of priority 50 (`el`, `kv`) applies. -/
-theorem isElem_true {v : GroundTerm} (h : Eval c₀ 478 [v] (some (bool true))) :
+theorem isElem_true {v : GroundTerm} (h : Eval c₀ 493 [v] (some (bool true))) :
     ∃ σ, elemEl.AppliesAt c₀ σ [v] ∨ elemKv.AppliesAt c₀ σ [v] := by
   generalize hr : some (bool true) = r at h
   cases h with
@@ -388,7 +388,7 @@ theorem isElem_true {v : GroundTerm} (h : Eval c₀ 478 [v] (some (bool true))) 
   | exNone => cases hr
 
 /-- Where `isElem` is `false`, its equations of priority 50 fail. -/
-theorem isElem_false {v : GroundTerm} (h : Eval c₀ 478 [v] (some (bool false))) :
+theorem isElem_false {v : GroundTerm} (h : Eval c₀ 493 [v] (some (bool false))) :
     Fails c₀ [v] elemEl ∧ Fails c₀ [v] elemKv := by
   generalize hr : some (bool false) = r at h
   cases h with
@@ -418,24 +418,24 @@ theorem not_fails {c : Semantics} {vs : List GroundTerm} {cl : Clause} {σ : Sub
     | pre hf => rw [hp] at hf; cases hf
 
 /-- `isElem` has one result: not `true` and `false` at one argument. -/
-theorem isElem_det {v : GroundTerm} (h : Eval c₀ 478 [v] (some (bool true)))
-    (h' : Eval c₀ 478 [v] (some (bool false))) : False := by
+theorem isElem_det {v : GroundTerm} (h : Eval c₀ 493 [v] (some (bool true)))
+    (h' : Eval c₀ 493 [v] (some (bool false))) : False := by
   obtain ⟨σ, ha | ha⟩ := isElem_true h
   · exact not_fails rfl rfl rfl ha (isElem_false h').1
   · exact not_fails rfl rfl rfl ha (isElem_false h').2
 
 /-- `isElem` is not `true` at a collection value `co(K, C, Es)`. -/
-theorem isElem_co {us : List GroundTerm} (h : Eval c₀ 478 [.ctor 416 us] (some (bool true))) : False := by
+theorem isElem_co {us : List GroundTerm} (h : Eval c₀ 493 [.ctor 418 us] (some (bool true))) : False := by
   obtain ⟨σ, ha | ha⟩ := isElem_true h
   · obtain ⟨p, ps, he, hp, -⟩ := PatVals.cons_inv ha.2.1
     simp only [List.cons.injEq] at he
     obtain ⟨rfl, -⟩ := he
-    have := (PatVal.app_ctor_iff (f := 419) (by decide +kernel) (by decide +kernel)).mp hp
+    have := (PatVal.app_ctor_iff (f := 422) (by decide +kernel) (by decide +kernel)).mp hp
     exact absurd this.1 (by decide)
   · obtain ⟨p, ps, he, hp, -⟩ := PatVals.cons_inv ha.2.1
     simp only [List.cons.injEq] at he
     obtain ⟨rfl, -⟩ := he
-    have := (PatVal.app_ctor_iff (f := 426) (by decide +kernel) (by decide +kernel)).mp hp
+    have := (PatVal.app_ctor_iff (f := 432) (by decide +kernel) (by decide +kernel)).mp hp
     exact absurd this.1 (by decide)
 
 /-! ## Patterns, `=/=K` and the Int comparisons -/
@@ -474,7 +474,7 @@ theorem var_eval {σ : Subst} {i : Nat} {x : GroundTerm} (hi : σ.lookup i = som
     ∀ r, EvalTerm c₀ σ (.var i) r → r = some x := fun _ h => (EvalTerm.var_inv h).trans hi
 
 /-- The kind `list` evaluates to itself. -/
-theorem list_eval {σ : Subst} : ∀ r, EvalTerm c₀ σ (.app 427 []) r → r = some (.ctor 427 []) := by
+theorem list_eval {σ : Subst} : ∀ r, EvalTerm c₀ σ (.app 433 []) r → r = some (.ctor 433 []) := by
   intro r h
   obtain ⟨rs, hts, rfl⟩ := EvalTerm.ctor_inv (by decide +kernel) h
   cases hts

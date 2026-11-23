@@ -37,13 +37,13 @@ namespace KCore.KK
 /-- **The thirteen step cases**, with no hypothesis. -/
 theorem stepCases_all_ksa (d : Semantics) (E : D) : ∀ f ∈ specFns, StepCase d E f := by
   intro f hf
-  obtain ⟨h464, h467, h463, h508⟩ := stepCases_terms_c13 d E
+  obtain ⟨h474, h477, h473, h529⟩ := stepCases_terms_c13 d E
   have hcl := stepCases_clauses_ksc d E
   rcases hf with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, hf⟩⟩⟩⟩
-  · exact h464
-  · exact h467
-  · exact h463
-  · exact h508
+  · exact h474
+  · exact h477
+  · exact h473
+  · exact h529
   · exact hcl f hf
 
 /-- **`Spec` holds of every evaluation of kore.k.** -/
@@ -86,7 +86,7 @@ variable {d : Semantics} {E : D}
 /-- **`eval` at a term's instance**: the encoding of a result of the term. -/
 theorem eval_spec (hr : CExec.execReady d = true) (hE : encDef d = some E) {σ : Subst}
     {tm : Term} {t : T} {r : Option GroundTerm} (hok : TermOK_ksm d σ tm) (ht : Inst d σ tm t)
-    (h : Eval (K₀ sig) 464 [embD E, emb t] r) :
+    (h : Eval (K₀ sig) 474 [embD E, emb t] r) :
     ∃ o, r = some (emb (encR o)) ∧ EvalTerm (d₀ d) σ tm o :=
   (spec_all hr hE h).eval_term hok ht
 
@@ -95,7 +95,7 @@ result `true`, `bot` otherwise. -/
 theorem eval_spec_en (hr : CExec.execReady d = true) (hE : encDef d = some E) {σ : Subst}
     {rhs e : Term} {p q : T} {r : Option GroundTerm} (hrhs : TermOK_ksm d σ rhs)
     (he : TermOK_ksm d σ e) (hp : Inst d σ rhs p) (hq : Inst d σ e q)
-    (h : Eval (K₀ sig) 464 [embD E, emb (.en p q)] r) :
+    (h : Eval (K₀ sig) 474 [embD E, emb (.en p q)] r) :
     ∃ o w, r = some (emb (ensureF (encR w) (encR o))) ∧ EvalTerm (d₀ d) σ rhs o ∧
       EvalTerm (d₀ d) σ e w :=
   (spec_all hr hE h).eval_en hrhs he hp hq
@@ -103,7 +103,7 @@ theorem eval_spec_en (hr : CExec.execReady d = true) (hE : encDef d = some E) {�
 /-- `apply` at the encodings of values, as `CallIs_ksm`. -/
 theorem apply_callIs_ksa (hr : CExec.execReady d = true) (hE : encDef d = some E) {f : Sym}
     {ws : List GroundTerm} {r : Option GroundTerm} (lv : litsVL ws = true)
-    (h : Eval (K₀ sig) 448 [embD E, .dv 3 (.int (f : Int)), embTs (encTs ws)] r) :
+    (h : Eval (K₀ sig) 458 [embD E, .dv 3 (.int (f : Int)), embTs (encTs ws)] r) :
     CallIs_ksm d f ws r := by
   have he : (ws.map some).map encR = encTs ws := by rw [List.map_map, encTs_eq_map]; rfl
   have hS := spec_all hr hE h
@@ -121,7 +121,7 @@ result of the function. -/
 theorem apply_spec (hr : CExec.execReady d = true) (hE : encDef d = some E) {f : Sym} {fn : Fn}
     {ws : List GroundTerm} {r : Option GroundTerm} (hf : (d₀ d).lookupFn f = some fn)
     (hs : (d₀ d).sortsOf ws = some fn.args)
-    (h : Eval (K₀ sig) 448 [embD E, .dv 3 (.int (f : Int)), embTs (encTs ws)] r) :
+    (h : Eval (K₀ sig) 458 [embD E, .dv 3 (.int (f : Int)), embTs (encTs ws)] r) :
     ∃ o, r = some (emb (encR o)) ∧ Eval (d₀ d) f ws o :=
   (apply_callIs_ksa hr hE (litsVL_of_sorts_ksa hr (encodable_of_encDef_ksc hE)
     (lookupFn_spec hf).1 hs) h).2 fn hf hs
@@ -130,14 +130,14 @@ theorem apply_spec (hr : CExec.execReady d = true) (hE : encDef d = some E) {f :
 theorem apply_ctor_spec (hr : CExec.execReady d = true) (hE : encDef d = some E) {f : Sym}
     {ws : List GroundTerm} {r : Option GroundTerm} (hf : (d₀ d).lookupFn f = none)
     (lv : litsVL ws = true)
-    (h : Eval (K₀ sig) 448 [embD E, .dv 3 (.int (f : Int)), embTs (encTs ws)] r) :
+    (h : Eval (K₀ sig) 458 [embD E, .dv 3 (.int (f : Int)), embTs (encTs ws)] r) :
     r = some (emb (.ap (f : Int) (encTs ws))) :=
   (apply_callIs_ksa hr hE lv h).1 hf
 
 /-- **`tryCl` with the result `none`**: the clause fails. -/
 theorem tryCl_none (hr : CExec.execReady d = true) (hE : encDef d = some E) {f : Sym} {fn : Fn}
     {ws : List GroundTerm} {cl : Clause} (hw : WalkAt_ksm d f fn ws) (hcl : cl ∈ fn.clauses)
-    (h : Eval (K₀ sig) 513 [embD E, embTs (encCl d cl).pats, emb (encCl d cl).req,
+    (h : Eval (K₀ sig) 536 [embD E, embTs (encCl d cl).pats, emb (encCl d cl).req,
       emb (encCl d cl).rhs, embTs (encTs ws)] (some (embRes none))) : Fails (d₀ d) ws cl :=
   (spec_all hr hE h).tryCl_none hw hcl
 

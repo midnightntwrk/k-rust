@@ -34,107 +34,110 @@ namespace KCore.KK.Native
 
 /-- kore.k's `Kind`. -/
 def embK : Kind → GroundTerm
-  | .map => .ctor 429 []
-  | .set => .ctor 438 []
-  | .list => .ctor 427 []
+  | .map => .ctor 435 []
+  | .set => .ctor 447 []
+  | .list => .ctor 433 []
 
 mutual
 /-- A mirror term as a kore.k value of sort `Term`. -/
 def emb : T → GroundTerm
-  | .ap f as => .ctor 408 [.dv 3 (.int f), embTs as]
-  | .iv i => .ctor 425 [.dv 3 (.int i)]
-  | .bv b => .ctor 413 [.dv 2 (.bool b)]
-  | .tk s x => .ctor 443 [.dv 3 (.int s), .dv 10 (.tok x)]
-  | .ij a b t => .ctor 424 [.dv 3 (.int a), .dv 3 (.int b), emb t]
-  | .vr i => .ctor 445 [.dv 3 (.int i)]
-  | .as p i => .ctor 409 [emb p, .dv 3 (.int i)]
-  | .hk o as => .ctor 423 [.dv 3 (.int o), embTs as]
-  | .bot => .ctor 412 []
-  | .cb k c ps => .ctor 414 [embK k, .dv 3 (.int c), embTs ps]
-  | .co k c es => .ctor 416 [embK k, .dv 3 (.int c), embTs es]
-  | .en t e => .ctor 420 [emb t, emb e]
-  | .kv a v => .ctor 426 [emb a, emb v]
-  | .el x => .ctor 419 [emb x]
+  | .ap f as => .ctor 410 [.dv 3 (.int f), embTs as]
+  | .iv i => .ctor 431 [.dv 3 (.int i)]
+  | .bv b => .ctor 415 [.dv 2 (.bool b)]
+  | .tk s x => .ctor 452 [.dv 3 (.int s), .dv 10 (.tok x)]
+  | .ij a b t => .ctor 429 [.dv 3 (.int a), .dv 3 (.int b), emb t]
+  | .vr i => .ctor 454 [.dv 3 (.int i)]
+  | .as p i => .ctor 411 [emb p, .dv 3 (.int i)]
+  | .hk o as => .ctor 427 [.dv 3 (.int o), embTs as]
+  | .bot => .ctor 414 []
+  | .cb k c ps => .ctor 416 [embK k, .dv 3 (.int c), embTs ps]
+  | .co k c es => .ctor 418 [embK k, .dv 3 (.int c), embTs es]
+  | .en t e => .ctor 423 [emb t, emb e]
+  | .kv a v => .ctor 432 [emb a, emb v]
+  | .el x => .ctor 422 [emb x]
   termination_by structural t => t
 /-- Mirror terms as a kore.k `Ts`. -/
 def embTs : List T → GroundTerm
-  | [] => .ctor 406 []
-  | t :: ts => .ctor 407 [emb t, embTs ts]
+  | [] => .ctor 408 []
+  | t :: ts => .ctor 409 [emb t, embTs ts]
   termination_by structural ts => ts
 end
 
 /-- The subsort table as a kore.k `Subs`. -/
 def embS : List (Int × Int) → GroundTerm
-  | [] => .ctor 405 []
-  | (a, b) :: r => .ctor 442 [.dv 3 (.int a), .dv 3 (.int b), embS r]
+  | [] => .ctor 407 []
+  | (a, b) :: r => .ctor 451 [.dv 3 (.int a), .dv 3 (.int b), embS r]
+
+/-- A priority as a kore.k `Pr`: its number, injected from `Int` (sort 3 into sort 44). -/
+def embPr (p : Int) : GroundTerm := .inj 3 44 (.dv 3 (.int p))
 
 /-- A clause before the clauses `r`. -/
 def embCl (cl : Cl) (r : GroundTerm) : GroundTerm :=
-  .ctor 415 [.dv 3 (.int cl.prio), .dv 2 (.bool cl.owise), embTs cl.pats, emb cl.req, emb cl.rhs, r]
+  .ctor 417 [embPr cl.prio, .dv 2 (.bool cl.owise), embTs cl.pats, emb cl.req, emb cl.rhs, r]
 
 /-- Clauses as a kore.k `Clauses`. -/
 def embCls : List Cl → GroundTerm
-  | [] => .ctor 401 []
+  | [] => .ctor 403 []
   | cl :: r => embCl cl (embCls r)
 
 /-- Functions with their clauses as a kore.k `Fns`. -/
 def embFns : List (Int × List Cl) → GroundTerm
-  | [] => .ctor 402 []
-  | (g, cs) :: r => .ctor 421 [.dv 3 (.int g), embCls cs, embFns r]
+  | [] => .ctor 404 []
+  | (g, cs) :: r => .ctor 425 [.dv 3 (.int g), embCls cs, embFns r]
 
 /-- A rule before the rules `r`. -/
 def embRl (rl : Rl) (r : GroundTerm) : GroundTerm :=
-  .ctor 436 [.dv 3 (.int rl.prio), .dv 2 (.bool rl.owise), emb rl.lhs, emb rl.req, emb rl.rhs, r]
+  .ctor 445 [embPr rl.prio, .dv 2 (.bool rl.owise), emb rl.lhs, emb rl.req, emb rl.rhs, r]
 
 /-- Rules as a kore.k `Rules`. -/
 def embRls : List Rl → GroundTerm
-  | [] => .ctor 404 []
+  | [] => .ctor 406 []
   | rl :: r => embRl rl (embRls r)
 
 /-- A mirror definition as a kore.k `Def`. -/
-def embD (E : D) : GroundTerm := .ctor 417 [embS E.subs, embFns E.fns, embRls E.rules]
+def embD (E : D) : GroundTerm := .ctor 420 [embS E.subs, embFns E.fns, embRls E.rules, embS []]
 
 /-- A mirror step result as a kore.k `Step`. -/
 def embSt : St → GroundTerm
-  | .stuck => .ctor 441 []
-  | .next ss => .ctor 430 [embTs ss]
+  | .stuck => .ctor 450 []
+  | .next ss => .ctor 436 [embTs ss]
 
 /-! ## The symbols, by their KORE names -/
 
 /-- The KORE name of each symbol number the embeddings write. -/
 def embNames : List (Sym × String) :=
-  [(401, "Lbl'Stop'Cls'Unds'KORE-SYNTAX'Unds'Clauses"),
-   (402, "Lbl'Stop'Fns'Unds'KORE-SYNTAX'Unds'Fns"),
-   (404, "Lbl'Stop'Rules'Unds'KORE-SYNTAX'Unds'Rules"),
-   (405, "Lbl'Stop'Subs'Unds'KORE-SYNTAX'Unds'Subs"),
-   (406, "Lbl'Stop'Ts'Unds'KORE-SYNTAX'Unds'Ts"),
-   (407, "Lbl'UndsSClnUndsUnds'KORE-SYNTAX'Unds'Ts'Unds'Term'Unds'Ts"),
-   (408, "Lblap'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts"),
-   (409, "Lblas'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Int"),
-   (412, "Lblbot'Unds'KORE-SYNTAX'Unds'Term"),
-   (413, "Lblbv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Bool"),
-   (414, "Lblcb'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts"),
-   (415, "Lblcl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Clauses'Unds'Int'Unds'Bool'Unds'Ts'Unds'Term'Unds'Term'Unds'Clauses"),
-   (416, "Lblco'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts"),
-   (417, "Lbldef'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Def'Unds'Subs'Unds'Fns'Unds'Rules"),
-   (419, "Lblel'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term"),
-   (420, "Lblen'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term"),
-   (421, "Lblfn'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Fns'Unds'Int'Unds'Clauses'Unds'Fns"),
-   (423, "Lblhk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts"),
-   (424, "Lblij'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Int'Unds'Term"),
-   (425, "Lbliv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int"),
-   (426, "Lblkv'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term"),
-   (427, "Lbllist'Unds'KORE-SYNTAX'Unds'Kind"),
-   (429, "Lblmap'Unds'KORE-SYNTAX'Unds'Kind"),
-   (430, "Lblnext'LParUndsRParUnds'KORE'Unds'Step'Unds'Ts"),
-   (436, "Lblrl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Rules'Unds'Int'Unds'Bool'Unds'Term'Unds'Term'Unds'Term'Unds'Rules"),
-   (438, "Lblset'Unds'KORE-SYNTAX'Unds'Kind"),
-   (441, "Lblstuck'Unds'KORE'Unds'Step"),
-   (442, "Lblsub'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Subs'Unds'Int'Unds'Int'Unds'Subs"),
-   (443, "Lbltk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'String"),
-   (445, "Lblvr'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int")]
+  [(403, "Lbl'Stop'Cls'Unds'KORE-SYNTAX'Unds'Clauses"),
+   (404, "Lbl'Stop'Fns'Unds'KORE-SYNTAX'Unds'Fns"),
+   (406, "Lbl'Stop'Rules'Unds'KORE-SYNTAX'Unds'Rules"),
+   (407, "Lbl'Stop'Subs'Unds'KORE-SYNTAX'Unds'Subs"),
+   (408, "Lbl'Stop'Ts'Unds'KORE-SYNTAX'Unds'Ts"),
+   (409, "Lbl'UndsSClnUndsUnds'KORE-SYNTAX'Unds'Ts'Unds'Term'Unds'Ts"),
+   (410, "Lblap'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts"),
+   (411, "Lblas'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Int"),
+   (414, "Lblbot'Unds'KORE-SYNTAX'Unds'Term"),
+   (415, "Lblbv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Bool"),
+   (416, "Lblcb'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts"),
+   (417, "Lblcl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Clauses'Unds'Pr'Unds'Bool'Unds'Ts'Unds'Term'Unds'Term'Unds'Clauses"),
+   (418, "Lblco'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts"),
+   (420, "Lbldef'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Def'Unds'Subs'Unds'Fns'Unds'Rules'Unds'Subs"),
+   (422, "Lblel'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term"),
+   (423, "Lblen'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term"),
+   (425, "Lblfn'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Fns'Unds'Int'Unds'Clauses'Unds'Fns"),
+   (427, "Lblhk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts"),
+   (429, "Lblij'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Int'Unds'Term"),
+   (431, "Lbliv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int"),
+   (432, "Lblkv'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term"),
+   (433, "Lbllist'Unds'KORE-SYNTAX'Unds'Kind"),
+   (435, "Lblmap'Unds'KORE-SYNTAX'Unds'Kind"),
+   (436, "Lblnext'LParUndsRParUnds'KORE'Unds'Step'Unds'Ts"),
+   (445, "Lblrl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Rules'Unds'Pr'Unds'Bool'Unds'Term'Unds'Term'Unds'Term'Unds'Rules"),
+   (447, "Lblset'Unds'KORE-SYNTAX'Unds'Kind"),
+   (450, "Lblstuck'Unds'KORE'Unds'Step"),
+   (451, "Lblsub'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Subs'Unds'Int'Unds'Int'Unds'Subs"),
+   (452, "Lbltk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'String"),
+   (454, "Lblvr'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int")]
 
-/-- `succs`, the step function the statements are about (symbol 510 of `RefKk.defn`). -/
+/-- `succs`, the step function the statements are about (symbol 531 of `RefKk.defn`). -/
 def succsName : String := "Lblsuccs'LParUndsCommUndsRParUnds'KORE'Unds'Step'Unds'Def'Unds'Term"
 /-- `strictHook(O, As)`: `bot` where an argument is `bot`, else `hookOp(O, As)`. -/
 def strictHookName : String := "LblstrictHook'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Int'Unds'Ts"
@@ -156,8 +159,8 @@ def embNamesWrong (c : Semantics) : List Sym :=
 /-- A `Ts` value as its list of terms (`.Ts`, `T ; Ts`); `fuel` bounds the length. -/
 def tsList : Nat → GroundTerm → Option (List GroundTerm)
   | 0, _ => none
-  | _ + 1, .ctor 406 [] => some []
-  | n + 1, .ctor 407 [a, b] => (tsList n b).map (a :: ·)
+  | _ + 1, .ctor 408 [] => some []
+  | n + 1, .ctor 409 [a, b] => (tsList n b).map (a :: ·)
   | _, _ => none
 
 /-- What kore.k's `succs` gives: `stuck`, `next L` (the terms of `L`), no value, out of fuel, or a
@@ -167,10 +170,10 @@ inductive KkOut | stuck | next (ss : List GroundTerm) | undef | fuel | other (v 
 def kkOut : Option (Option GroundTerm) → KkOut
   | none => .fuel
   | some none => .undef
-  | some (some (.ctor 441 [])) => .stuck
-  | some (some (.ctor 430 [ts])) => match tsList 100000 ts with
+  | some (some (.ctor 450 [])) => .stuck
+  | some (some (.ctor 436 [ts])) => match tsList 100000 ts with
     | some ss => .next ss
-    | none => .other (.ctor 430 [ts])
+    | none => .other (.ctor 436 [ts])
   | some (some v) => .other v
 
 /-- kore.k's `succs` at `E` and the configuration `x`, at `K₀` (`K0`, symbol `succs`). -/
@@ -230,7 +233,7 @@ def hookCase (K0 : Semantics) (strict : Sym) (f : Sym) (vs : List GroundTerm) : 
   let got : Option (Option GroundTerm) := match opOf f, derivedHook f (encTs vs) with
     | some o, _ => call o (embTs (encTs vs))
     | none, some (.hk o₁ [.hk o₂ as]) => match call o₂ (embTs as) with
-      | some (some w) => call o₁ (.ctor 407 [w, .ctor 406 []])
+      | some (some w) => call o₁ (.ctor 409 [w, .ctor 408 []])
       | r => r
     | _, _ => none
   match got with

@@ -38,8 +38,8 @@ class Mutations(unittest.TestCase):
         return tag.group(1).split(', ')
 
     def test_premises_listed(self):
-        self.assertEqual(len(self.premises), 16)
-        self.assertEqual(len(set(self.premises)), 16)
+        self.assertEqual(len(self.premises), 17)
+        self.assertEqual(len(set(self.premises)), 17)
 
     def test_each_mutation_names_its_premises(self):
         for m in self.mutations:

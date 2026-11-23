@@ -1,11 +1,11 @@
 command: kompile --backend haskell --main-module KORE --syntax-module KORE-SYNTAX kk.k -o out  (cwd: the fixture directory)
 exit: 0
-seconds: 6.6
-external kcore/kcore-spec/kk/kk.k: sha256 44c41e1e1bcb659c5ff24906eda07e814bfb107ec1ccc9f40b45b4e871f7aa24
-definition.kore bytes: 916456
-definition.kore sha256: 33244870b3e7e4306a56e564ed80298922fd41626ba125c4c36b1522b43200e2
-stripped sha256: 2712626d6d295ece47121a552163be07b20d6a5161e801c312cc565fcbc6e49a
-main module: 1176 sentences, 769 not in base's (676708 bytes, over 200000): kore.txt holds the 369 with a Source in the fixture
+seconds: 3.6
+external kcore/kcore-spec/kk/kk.k: sha256 8e5d3ab1c0bd682c6fadd9c4dddbf97fe64d22754bcd77f2bec1ec42ed9fbabb
+definition.kore bytes: 1025131
+definition.kore sha256: 27e2499614ab94585ec28f056113aa84e399d78e92f8af4db891a801514581f4
+stripped sha256: 374718ef783517b3836bbe182efb29d0de87312539e9bb4f9b45eca1f8cef8d7
+main module: 1288 sentences, 881 not in base's (786192 bytes, over 200000): kore.txt holds the 439 with a Source in the fixture
 kore.txt: not written (fixture.toml kore_txt = false); the command regenerates the text
 output:
   

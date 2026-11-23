@@ -14,7 +14,7 @@ What every reading shares:
 (1) Both equations match every integer and have no requires (kk:t11-eq-applies). The one rule matches go(3) and applies (kk:t01-rule-applies), its one successor out(f(3)) (kk:t02-step-successors, kk:t10-fn-innermost), and no rule's left side matches out(...), so that successor is the only final configuration (kk:t06-final-configuration).
 What the text does not determine:
 (2) owise sets the priority of f(_) => 0 to 200, and rules of a priority higher than 200 apply after all rules with owise have been tried (user_manual.md:1739-1746), so f(_) => 0 applies first and f(3) = 0; but the manual's rough sentence says the owise rules apply only if all the other rules have been tried and failed (user_manual.md:1711-1713), read so f(_) => 0 applies nowhere, every integer matching X, and f(3) = 3. No sentence says which governs an equation above 200 beside an [owise] one (kk:t211-eq-owise-prio250). The readings are those of kk:t211-eq-owise-prio250."""
-interpreter = "priority-order"
+interpreter = "refused"
 
 [[ruling.basis]]
 source = "manual"

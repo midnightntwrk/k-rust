@@ -28,6 +28,7 @@
 import KcoreSpec.Definition
 import KcoreSpec.Value
 import KcoreSpec.Builtins
+import KcoreSpec.Carried
 
 set_option autoImplicit false
 
@@ -1305,7 +1306,8 @@ own sorts hooked to a library carrier, the
 imports increasing; rule attributes inert; a rule's or an equation's priority 50 or 200 unless
 written `priority{}("n")`, or, for an equation written as a symbol-overload axiom
 (`ClausePres.overload`), `aside` and of priority 0, which that attribute gives; variable names
-distinct; the cell tree as `cellsOK` says. -/
+distinct; the cell tree as `cellsOK` says; each carried sentence of one of the forms
+`CarriedForm` names (`carriedOK`), a sort having a value where it is one of `valueSorts`. -/
 def Presentation.ok (p : Presentation) (c : Semantics) : Bool :=
   (let l := libOf p.imports
    c.lib == { l with tokenSorts := l.tokenSorts ++ c.lib.tokenSorts.filter (fun s => decide (nRegSorts ≤ s)),
@@ -1318,6 +1320,7 @@ def Presentation.ok (p : Presentation) (c : Semantics) : Bool :=
       namesFor cl.vars.length cp.names && namesFor cl.vars.length cp.exclNames &&
       (cp.prioAttr || cl.prio == 50 || cl.prio == 200 || (cp.overload.isSome && cl.aside && cl.prio == 0))) &&
   ((withPres c.rules p.rules).all fun (r, rp) => namesFor r.vars.length rp.names) &&
-  p.cellsOK c
+  p.cellsOK c &&
+  carriedOK (fun r => (KoreAML.Parse.sortName? r).any fun n => c.valueSorts.any (c.sortName · == n)) p.carried
 
 end KCore

@@ -24,7 +24,7 @@ theorem iff_of_eval {f : Sym} {vs : List GroundTerm} {v r : Option GroundTerm} (
 spike_hb in
 theorem app.eval (xs ys : List GroundTerm) (hx : ∀ t ∈ xs, c₀.sortOf t = some 33)
     (hy : ∀ t ∈ ys, c₀.sortOf t = some 33) :
-    Eval c₀ 447 [tsOf xs, tsOf ys] (some (tsOf (xs ++ ys))) := by
+    Eval c₀ 456 [tsOf xs, tsOf ys] (some (tsOf (xs ++ ys))) := by
   induction xs with
   | nil =>
     exact .clause (cl := appNil) (σ := enumFrom 0 [tsOf ys]) lookup_app (by simp [fnApp])
@@ -41,7 +41,7 @@ theorem app.eval (xs ys : List GroundTerm) (hx : ∀ t ∈ xs, c₀.sortOf t = s
 
 theorem app.eval_iff (xs ys : List GroundTerm) (hx : ∀ t ∈ xs, c₀.sortOf t = some 33)
     (hy : ∀ t ∈ ys, c₀.sortOf t = some 33) {r : Option GroundTerm} :
-    Eval c₀ 447 [tsOf xs, tsOf ys] r ↔ r = some (tsOf (xs ++ ys)) := iff_of_eval (app.eval xs ys hx hy)
+    Eval c₀ 456 [tsOf xs, tsOf ys] r ↔ r = some (tsOf (xs ++ ys)) := iff_of_eval (app.eval xs ys hx hy)
 
 /-! ## `lookup` -/
 
@@ -51,8 +51,8 @@ def lookupF (f : Int) : List (Int × GroundTerm) → Option GroundTerm
   | (g, cs) :: fs => if f = g then some cs else lookupF f fs
 
 spike_hb in
-theorem lookup.eval (f : Int) (fs : List (Int × GroundTerm)) (h : ∀ p ∈ fs, c₀.sortOf p.2 = some 35) :
-    Eval c₀ 485 [.dv 3 (.int f), fnsOf fs] (some (lookOf (lookupF f fs))) := by
+theorem lookup.eval (f : Int) (fs : List (Int × GroundTerm)) (h : ∀ p ∈ fs, c₀.sortOf p.2 = some 36) :
+    Eval c₀ 500 [.dv 3 (.int f), fnsOf fs] (some (lookOf (lookupF f fs))) := by
   induction fs with
   | nil =>
     exact .clause (cl := lkNil) (σ := enumFrom 0 [.dv 3 (.int f)]) lookup_lookup (by simp [fnLookup])
@@ -60,12 +60,12 @@ theorem lookup.eval (f : Int) (fs : List (Int × GroundTerm)) (h : ∀ p ∈ fs,
       (fun _ h => by cases h) .top (no_smaller (by decide)) rfl (ev_ctor .nil) (fun _ h => by cases h) .top
   | cons p fs ih =>
     obtain ⟨g, cs⟩ := p
-    have hfs : ∀ q ∈ fs, c₀.sortOf q.2 = some 35 := fun q hq => h q (List.mem_cons_of_mem _ hq)
-    have hw : c₀.WellSorted [3, 3, 35, 39] (enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs]) :=
+    have hfs : ∀ q ∈ fs, c₀.sortOf q.2 = some 36 := fun q hq => h q (List.mem_cons_of_mem _ hq)
+    have hw : c₀.WellSorted [3, 3, 36, 40] (enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs]) :=
       ws_enum (.cons (sort_int f) (.cons (sort_int g) (.cons (h (g, cs) (List.mem_cons_self ..))
         (.cons (sort_fns hfs) .nil))))
     have hm : PatVals c₀ (enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs])
-        [.var 0, .app 421 [.var 1, .var 2, .var 3]] [.dv 3 (.int f), fnsOf ((g, cs) :: fs)] :=
+        [.var 0, .app 425 [.var 1, .var 2, .var 3]] [.dv 3 (.int f), fnsOf ((g, cs) :: fs)] :=
       .cons (.var rfl) (.cons (.ctor (by decide +kernel) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)
     by_cases hfg : f = g
     · have hr : lookupF f ((g, cs) :: fs) = some cs := by simp [lookupF, hfg]
@@ -85,34 +85,34 @@ theorem lookup.eval (f : Int) (fs : List (Int × GroundTerm)) (h : ∀ p ∈ fs,
       simpa [hfg] using ev_int2 (σ := enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs]) (P := (· ≠ ·)) hook_intNe
         (ev_var (i := 0) rfl) (ev_var (i := 1) rfl)
 
-theorem lookup.eval_iff (f : Int) (fs : List (Int × GroundTerm)) (h : ∀ p ∈ fs, c₀.sortOf p.2 = some 35)
+theorem lookup.eval_iff (f : Int) (fs : List (Int × GroundTerm)) (h : ∀ p ∈ fs, c₀.sortOf p.2 = some 36)
     {r : Option GroundTerm} :
-    Eval c₀ 485 [.dv 3 (.int f), fnsOf fs] r ↔ r = some (lookOf (lookupF f fs)) := iff_of_eval (lookup.eval f fs h)
+    Eval c₀ 500 [.dv 3 (.int f), fnsOf fs] r ↔ r = some (lookOf (lookupF f fs)) := iff_of_eval (lookup.eval f fs h)
 
 /-! ## `mkInj` -/
 
 /-- kore.k's `mkInj`: `bot` stays, an injection is re-targeted, any other term is injected. -/
 def mkInjF (a b t : GroundTerm) : GroundTerm :=
   match t with
-  | .ctor 412 [] => t
-  | .ctor 424 [c, _, u] => .ctor 424 [c, b, u]
-  | _ => .ctor 424 [a, b, t]
+  | .ctor 414 [] => t
+  | .ctor 429 [c, _, u] => .ctor 429 [c, b, u]
+  | _ => .ctor 429 [a, b, t]
 
 spike_hb in
 theorem mkInj.eval (a b t : GroundTerm) (ha : c₀.sortOf a = some 3) (hb : c₀.sortOf b = some 3)
-    (ht : c₀.sortOf t = some 33) : Eval c₀ 493 [a, b, t] (some (mkInjF a b t)) := by
+    (ht : c₀.sortOf t = some 33) : Eval c₀ 508 [a, b, t] (some (mkInjF a b t)) := by
   unfold mkInjF
   split
-  · exact .clause (cl := injBot) (σ := enumFrom 0 [b, .ctor 412 [], a]) lookup_mkInj (by simp [fnMkInj])
-      (ws_enum (.cons hb (.cons ht (.cons ha .nil))))
+  · exact .clause (cl := injBot) (σ := enumFrom 0 [a, b, .ctor 414 []]) lookup_mkInj (by simp [fnMkInj])
+      (ws_enum (.cons ha (.cons hb (.cons ht .nil))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.as (.ctor (by decide +kernel) .nil) rfl) .nil)))
       (fun _ h => by cases h) .top (no_smaller (by decide)) rfl (ev_var rfl) (fun _ h => by cases h) .top
   · next c x u =>
     obtain ⟨hc, hr⟩ := sorts_cons_inv (sort_args ht (as := [3, 3, 33]) (by decide +kernel))
     obtain ⟨hx, hr⟩ := sorts_cons_inv hr
     obtain ⟨hu, -⟩ := sorts_cons_inv hr
-    exact .clause (cl := injCompose) (σ := enumFrom 0 [c, x, u, a, b]) lookup_mkInj (by simp [fnMkInj])
-      (ws_enum (.cons hc (.cons hx (.cons hu (.cons ha (.cons hb .nil))))))
+    exact .clause (cl := injCompose) (σ := enumFrom 0 [x, u, a, b, c]) lookup_mkInj (by simp [fnMkInj])
+      (ws_enum (.cons hx (.cons hu (.cons ha (.cons hb (.cons hc .nil))))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor (by decide +kernel)
         (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)))
       (fun _ h => by cases h) .top (no_smaller (by decide)) rfl
@@ -139,7 +139,7 @@ theorem mkInj.eval (a b t : GroundTerm) (ha : c₀.sortOf a = some 3) (hb : c₀
 
 theorem mkInj.eval_iff (a b t : GroundTerm) (ha : c₀.sortOf a = some 3) (hb : c₀.sortOf b = some 3)
     (ht : c₀.sortOf t = some 33) {r : Option GroundTerm} :
-    Eval c₀ 493 [a, b, t] r ↔ r = some (mkInjF a b t) := iff_of_eval (mkInj.eval a b t ha hb ht)
+    Eval c₀ 508 [a, b, t] r ↔ r = some (mkInjF a b t) := iff_of_eval (mkInj.eval a b t ha hb ht)
 
 /-! ## `match` where only `m-fail` applies -/
 
@@ -178,9 +178,9 @@ theorem sort_term1 {f : Sym} {v : GroundTerm} {a : Srt} (hv : c₀.sortOf v = so
 spike_hb in
 /-- `match(iv(I), bv(Y), B, S)` is `.Ms`: no equation of priority 50 matches. -/
 theorem match.eval_iv_bv (i y b s : GroundTerm) (hi : c₀.sortOf i = some 3) (hy : c₀.sortOf y = some 2)
-    (hb : c₀.sortOf b = some 46) (hs : c₀.sortOf s = some 32) :
-    Eval c₀ 486 [.ctor 425 [i], .ctor 413 [y], b, s] (some (.ctor 403 [])) := by
-  refine .clause (cl := mFail) (σ := enumFrom 0 [.ctor 425 [i], .ctor 413 [y], b, s]) lookup_match (by simp [fnMatch])
+    (hb : c₀.sortOf b = some 48) (hs : c₀.sortOf s = some 32) :
+    Eval c₀ 501 [.ctor 431 [i], .ctor 415 [y], b, s] (some (.ctor 405 [])) := by
+  refine .clause (cl := mFail) (σ := enumFrom 0 [.ctor 431 [i], .ctor 415 [y], b, s]) lookup_match (by simp [fnMatch])
     (ws_enum (.cons (sort_term1 hi (by decide +kernel)) (.cons (sort_term1 hy (by decide +kernel)) (.cons hb (.cons hs .nil)))))
     (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
     (fun _ h => by cases h) .top ?_ rfl (ev_ctor .nil) (fun _ h => by cases h) .top
@@ -193,17 +193,17 @@ theorem match.eval_iv_bv (i y b s : GroundTerm) (hi : c₀.sortOf i = some 3) (h
     | exact fails_at2 rfl (by decide)
 
 theorem match.eval_iv_bv_iff (i y b s : GroundTerm) (hi : c₀.sortOf i = some 3) (hy : c₀.sortOf y = some 2)
-    (hb : c₀.sortOf b = some 46) (hs : c₀.sortOf s = some 32) {r : Option GroundTerm} :
-    Eval c₀ 486 [.ctor 425 [i], .ctor 413 [y], b, s] r ↔ r = some (.ctor 403 []) :=
+    (hb : c₀.sortOf b = some 48) (hs : c₀.sortOf s = some 32) {r : Option GroundTerm} :
+    Eval c₀ 501 [.ctor 431 [i], .ctor 415 [y], b, s] r ↔ r = some (.ctor 405 []) :=
   iff_of_eval (match.eval_iv_bv i y b s hi hy hb hs)
 
 spike_hb in
 /-- `match(iv(I), iv(J), B, S)` is `.Ms` where I and J differ: `m-int` matches and its `requires`
 is `false`; no other equation of priority 50 matches. -/
 theorem match.eval_iv_ne (i j : Int) (b s : GroundTerm) (hij : i ≠ j)
-    (hb : c₀.sortOf b = some 46) (hs : c₀.sortOf s = some 32) :
-    Eval c₀ 486 [.ctor 425 [.dv 3 (.int i)], .ctor 425 [.dv 3 (.int j)], b, s] (some (.ctor 403 [])) := by
-  refine .clause (cl := mFail) (σ := enumFrom 0 [.ctor 425 [.dv 3 (.int i)], .ctor 425 [.dv 3 (.int j)], b, s])
+    (hb : c₀.sortOf b = some 48) (hs : c₀.sortOf s = some 32) :
+    Eval c₀ 501 [.ctor 431 [.dv 3 (.int i)], .ctor 431 [.dv 3 (.int j)], b, s] (some (.ctor 405 [])) := by
+  refine .clause (cl := mFail) (σ := enumFrom 0 [.ctor 431 [.dv 3 (.int i)], .ctor 431 [.dv 3 (.int j)], b, s])
     lookup_match (by simp [fnMatch])
     (ws_enum (.cons (sort_term1 (sort_int i) (by decide +kernel))
       (.cons (sort_term1 (sort_int j) (by decide +kernel)) (.cons hb (.cons hs .nil)))))
@@ -231,8 +231,8 @@ theorem match.eval_iv_ne (i j : Int) (b s : GroundTerm) (hij : i ≠ j)
   exact fun h => absurd (bool_inj (Option.some.inj h)) (by decide)
 
 theorem match.eval_iv_ne_iff (i j : Int) (b s : GroundTerm) (hij : i ≠ j)
-    (hb : c₀.sortOf b = some 46) (hs : c₀.sortOf s = some 32) {r : Option GroundTerm} :
-    Eval c₀ 486 [.ctor 425 [.dv 3 (.int i)], .ctor 425 [.dv 3 (.int j)], b, s] r ↔ r = some (.ctor 403 []) :=
+    (hb : c₀.sortOf b = some 48) (hs : c₀.sortOf s = some 32) {r : Option GroundTerm} :
+    Eval c₀ 501 [.ctor 431 [.dv 3 (.int i)], .ctor 431 [.dv 3 (.int j)], b, s] r ↔ r = some (.ctor 405 []) :=
   iff_of_eval (match.eval_iv_ne i j b s hij hb hs)
 
 end KK.Spike.Hand

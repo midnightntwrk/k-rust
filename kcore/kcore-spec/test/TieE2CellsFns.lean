@@ -26,12 +26,13 @@ noncomputable def trS (ad : AxiomDecl) : Item := trAxiom kore.symbolDecls kore.a
 
 /-- Per class of the tie (`tieClasses`), the indices (`AxiomDecl.index`) of its sentences. -/
 def classes : List (String × List Nat) :=
-  [("function equation", [335, 390, 395, 397, 399, 401, 405, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417,
-      418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435,
-      436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453,
-      454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467, 468, 469, 470, 471,
-      472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489,
-      490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500]),
+  [("function equation", [335, 390, 392, 395, 396, 397, 398, 399, 400, 401, 402, 404, 405, 406, 407, 408, 409, 410,
+      411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428,
+      429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446,
+      447, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464,
+      465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482,
+      483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500,
+      510]),
    ("rewrite rule", [334]),
    ("priority equation", []),
    ("constructor functional", [66, 69, 71, 73, 75, 77, 79, 81, 83, 85, 87, 89, 91, 93, 95, 97, 99, 101, 103, 105, 107, 109,
@@ -45,9 +46,10 @@ def classes : List (String × List Nat) :=
    ("no junk", [262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279,
       280, 281, 282, 284, 285, 286, 287, 288, 290, 291, 292, 293, 294, 295, 296, 297, 298, 300,
       301, 302, 303, 304]),
-   ("function functional", [119, 179, 180, 182, 184, 187, 189, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201,
-      202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219,
-      220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237]),
+   ("function functional", [119, 177, 179, 180, 181, 182, 183, 184, 185, 187, 188, 189, 191, 192, 193, 194, 195, 196,
+      197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214,
+      215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232,
+      233, 234, 235, 236, 237]),
    ("hooked functional", [64, 65, 68, 115, 116, 117, 118, 120, 121, 122, 124, 125, 126, 128, 130, 131, 132, 133, 134,
       135, 136, 137, 138, 139, 143, 161, 162, 163, 164, 165, 166, 167, 168, 169, 171, 173, 175,
       176, 190, 239, 240, 241, 254, 255, 256, 257, 258, 259]),
@@ -66,11 +68,10 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [24, 30, 55, 123, 127, 129, 170, 172, 177, 178, 181, 183, 185, 186, 188, 238, 260, 261, 283,
-      289, 299, 337, 369, 391, 392, 393, 394, 396, 398, 400, 402, 403, 404, 406, 501, 502, 507,
-      508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525,
-      526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543,
-      544, 545, 546, 547, 548, 549, 550, 551, 552])]
+   ("no direction", [24, 30, 55, 123, 127, 129, 170, 172, 178, 186, 238, 260, 261, 283, 289, 299, 337, 369, 391,
+      393, 394, 403, 501, 502, 507, 508, 509, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520,
+      521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538,
+      539, 540, 541, 542, 543, 544, 545, 546, 547, 548, 549, 550, 551, 552])]
 
 /-- The indices of a class. -/
 def classOf (n : String) : List Nat := (classes.filter (·.1 == n)).flatMap (·.2)
@@ -82,7 +83,7 @@ kernel_rfl ruleItems_withHooks : ∀ (c : Semantics) (H : HookParams), ruleItems
 
 theorem mem_Γ_fns {c : Semantics} {φ : P} (h : ΓFns c φ) : Γ c φ := Or.inl (Or.inl (Or.inr h))
 
-/-! ## Function equations (101 sentences) -/
+/-! ## Function equations (109 sentences) -/
 
 /-- The axioms of Γ's equations, in `fnItems`'s order. -/
 noncomputable def fnAxioms (c : Semantics) : List Kore.Axiom :=
@@ -92,19 +93,19 @@ noncomputable def fnAxioms (c : Semantics) : List Kore.Axiom :=
 
 theorem fnItems_eq : fnItems c = (fnAxioms c).map fun a => trAxiom [] [] ⟨0, "kernel", a⟩ := by kernel_rfl
 
-/-- The text sentences of Γ's 101 equations, in `fnItems`'s order. -/
+/-- The text sentences of Γ's 109 equations, in `fnItems`'s order. -/
 noncomputable def fnText : List AxiomDecl :=
-  [U.ax335, U.ax390, U.ax395, U.ax397, U.ax399, U.ax401, U.ax405, U.ax407, U.ax430, U.ax438,
-   U.ax437, U.ax436, U.ax435, U.ax456, U.ax455, U.ax478, U.ax477, U.ax444, U.ax443, U.ax409,
-   U.ax408, U.ax429, U.ax428, U.ax421, U.ax420, U.ax423, U.ax422, U.ax480, U.ax479, U.ax484,
-   U.ax483, U.ax482, U.ax481, U.ax432, U.ax431, U.ax434, U.ax433, U.ax470, U.ax469, U.ax472,
-   U.ax471, U.ax474, U.ax473, U.ax476, U.ax475, U.ax492, U.ax491, U.ax496, U.ax495, U.ax458,
-   U.ax457, U.ax462, U.ax461, U.ax446, U.ax445, U.ax450, U.ax449, U.ax411, U.ax410, U.ax413,
-   U.ax412, U.ax417, U.ax416, U.ax419, U.ax418, U.ax494, U.ax493, U.ax488, U.ax487, U.ax500,
-   U.ax499, U.ax425, U.ax424, U.ax486, U.ax485, U.ax448, U.ax447, U.ax442, U.ax441, U.ax452,
-   U.ax451, U.ax460, U.ax459, U.ax466, U.ax465, U.ax464, U.ax463, U.ax427, U.ax426, U.ax415,
-   U.ax414, U.ax440, U.ax439, U.ax498, U.ax497, U.ax468, U.ax467, U.ax490, U.ax489, U.ax454,
-   U.ax453]
+  [U.ax335, U.ax390, U.ax395, U.ax397, U.ax399, U.ax401, U.ax405, U.ax407, U.ax510, U.ax404,
+   U.ax396, U.ax402, U.ax406, U.ax400, U.ax398, U.ax392, U.ax430, U.ax438, U.ax437, U.ax436,
+   U.ax435, U.ax456, U.ax455, U.ax478, U.ax477, U.ax444, U.ax443, U.ax409, U.ax408, U.ax429,
+   U.ax428, U.ax421, U.ax420, U.ax423, U.ax422, U.ax480, U.ax479, U.ax484, U.ax483, U.ax482,
+   U.ax481, U.ax432, U.ax431, U.ax434, U.ax433, U.ax470, U.ax469, U.ax472, U.ax471, U.ax474,
+   U.ax473, U.ax476, U.ax475, U.ax492, U.ax491, U.ax496, U.ax495, U.ax458, U.ax457, U.ax462,
+   U.ax461, U.ax446, U.ax445, U.ax450, U.ax449, U.ax411, U.ax410, U.ax413, U.ax412, U.ax417,
+   U.ax416, U.ax419, U.ax418, U.ax494, U.ax493, U.ax488, U.ax487, U.ax500, U.ax499, U.ax425,
+   U.ax424, U.ax486, U.ax485, U.ax448, U.ax447, U.ax442, U.ax441, U.ax452, U.ax451, U.ax460,
+   U.ax459, U.ax466, U.ax465, U.ax464, U.ax463, U.ax427, U.ax426, U.ax415, U.ax414, U.ax440,
+   U.ax439, U.ax498, U.ax497, U.ax468, U.ax467, U.ax490, U.ax489, U.ax454, U.ax453]
 
 set_option maxHeartbeats 1000000 in
 /-- **Γ's equations are the text's sentences' translations, pattern for pattern** (one kernel

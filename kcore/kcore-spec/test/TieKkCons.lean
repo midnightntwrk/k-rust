@@ -4,8 +4,8 @@
   the literals `kore` and `defn`. Nothing here reads `Parse.parse` or `emit`. Run from the package
   root: `lake env lean test/TieKkCons.lean`.
 
-  - `consText`: the 234 sentences of the account's classes constructor functional (52), subsort
-    (32), injectivity (35) and distinctness (115) (test/TieKk.lean, `classes`), in text order.
+  - `consText`: the 260 sentences of the account's classes constructor functional (59), subsort
+    (35), injectivity (36) and distinctness (130) (test/TieKk.lean, `classes`), in text order.
   - `cons_checked`: each is a constructor sentence `tieConsB` accepts; `cons_trS`: none reads a
     declaration or an alias. Both decided by ranges of 15 sentences, joined by `tieAll_range`.
   - `cons_entailed` (E): Γ entails each of them, for every H.
@@ -31,19 +31,22 @@ noncomputable def trS (ad : AxiomDecl) : Item := trAxiom kore.symbolDecls kore.a
 
 /-- The indices of the account's four constructor classes (functional, subsort, injectivity,
 distinctness). -/
+-- kk/tie-data.py: BEGIN consIdx
 def consIdx : List Nat :=
-  [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 44, 45, 46, 47, 49, 50, 51, 52, 53, 54, 55, 56, 57,
-    58, 59, 60, 76, 77, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136,
-    137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156,
-    157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176,
-    177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196,
-    197, 198, 199, 200, 201, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217,
-    218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 234, 235, 236, 237, 238,
-    239, 240, 241, 242, 243, 244, 245, 246, 282, 283, 284, 285, 286, 288, 289, 290, 291, 293, 294, 295,
-    296, 297, 298, 299, 302, 303, 304, 305, 306, 307, 308, 309, 310, 312, 313, 314, 315, 316, 317, 318,
-    323, 324, 325, 326, 327, 328, 329, 333, 334, 335, 336, 337, 338, 339, 340, 342, 343, 344, 346, 347,
-    348, 349]
+  [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+    31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 47, 48, 49, 50, 52, 53, 54, 55, 56, 57, 58,
+    59, 60, 61, 62, 63, 79, 80, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137,
+    138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157,
+    158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177,
+    178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197,
+    198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 211, 212, 213, 214, 215, 216, 217, 218,
+    219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
+    239, 240, 241, 242, 243, 244, 245, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259,
+    260, 261, 262, 264, 265, 302, 303, 304, 305, 306, 308, 309, 310, 311, 313, 314, 315, 316, 317, 318,
+    319, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 333, 334, 335, 336, 337, 338, 339, 340, 341,
+    343, 344, 345, 346, 347, 351, 352, 353, 354, 355, 356, 357, 361, 362, 363, 364, 365, 366, 367, 368,
+    370, 371, 372, 374, 375, 376, 377]
+-- kk/tie-data.py: END consIdx
 
 /-- The sentences of the four classes, in text order. -/
 noncomputable def consText : List AxiomDecl := U.all.filter fun ad => consIdx.contains ad.index
@@ -54,7 +57,8 @@ noncomputable def consP (ad : AxiomDecl) : Bool := tieConsB c ad.ax
 /-- The sentence's translation reads no declaration and no alias. -/
 noncomputable def consTP (ad : AxiomDecl) : Bool := decide ((trS ad).pat = (trAxiom [] [] ad).pat)
 
-theorem consText_length : consText.length = 234 := by decide +kernel
+-- kk/tie-data.py: BEGIN ranges
+theorem consText_length : consText.length = 260 := by decide +kernel
 
 theorem cons_0 : ((consText.drop 0).take 15).all consP = true := by decide +kernel
 theorem consT_0 : ((consText.drop 0).take 15).all consTP = true := by decide +kernel
@@ -86,10 +90,14 @@ theorem cons_195 : ((consText.drop 195).take 15).all consP = true := by decide +
 theorem consT_195 : ((consText.drop 195).take 15).all consTP = true := by decide +kernel
 theorem cons_210 : ((consText.drop 210).take 15).all consP = true := by decide +kernel
 theorem consT_210 : ((consText.drop 210).take 15).all consTP = true := by decide +kernel
-theorem cons_225 : (consText.drop 225).all consP = true := by decide +kernel
-theorem consT_225 : (consText.drop 225).all consTP = true := by decide +kernel
+theorem cons_225 : ((consText.drop 225).take 15).all consP = true := by decide +kernel
+theorem consT_225 : ((consText.drop 225).take 15).all consTP = true := by decide +kernel
+theorem cons_240 : ((consText.drop 240).take 15).all consP = true := by decide +kernel
+theorem consT_240 : ((consText.drop 240).take 15).all consTP = true := by decide +kernel
+theorem cons_255 : (consText.drop 255).all consP = true := by decide +kernel
+theorem consT_255 : (consText.drop 255).all consTP = true := by decide +kernel
 
-/-- Each of the 234 is a constructor sentence Γ's constructor items entail (`tieConsB`). -/
+/-- Each of the 260 is a constructor sentence Γ's constructor items entail (`tieConsB`). -/
 theorem cons_checked : consText.all consP = true :=
   tieAll_whole (p := consP) <|
     tieAll_range (a := 0) (n := 15) cons_0 <|
@@ -107,9 +115,11 @@ theorem cons_checked : consText.all consP = true :=
     tieAll_range (a := 180) (n := 15) cons_180 <|
     tieAll_range (a := 195) (n := 15) cons_195 <|
     tieAll_range (a := 210) (n := 15) cons_210 <|
-    cons_225
+    tieAll_range (a := 225) (n := 15) cons_225 <|
+    tieAll_range (a := 240) (n := 15) cons_240 <|
+    cons_255
 
-/-- None of the 234 reads a declaration or an alias: its translation with the text's declarations
+/-- None of the 260 reads a declaration or an alias: its translation with the text's declarations
 is its translation with none. -/
 theorem cons_trS : consText.all consTP = true :=
   tieAll_whole (p := consTP) <|
@@ -128,12 +138,15 @@ theorem cons_trS : consText.all consTP = true :=
     tieAll_range (a := 180) (n := 15) consT_180 <|
     tieAll_range (a := 195) (n := 15) consT_195 <|
     tieAll_range (a := 210) (n := 15) consT_210 <|
-    consT_225
+    tieAll_range (a := 225) (n := 15) consT_225 <|
+    tieAll_range (a := 240) (n := 15) consT_240 <|
+    consT_255
+-- kk/tie-data.py: END ranges
 
 theorem ovls_nil : c.ovls = [] := by decide +kernel
 theorem subsorts_irrefl : c.subsorts.all (fun p => p.1 != p.2) = true := by decide +kernel
 
-/-- **E for the constructor sentences**: Γ entails each of the 234, for every H. -/
+/-- **E for the constructor sentences**: Γ entails each of the 260, for every H. -/
 theorem cons_entailed (H : HookParams) : ∀ ad ∈ consText, Γ (cH H) ⊧ (trS ad).pat := by
   intro ad had M _ I hI
   rw [of_decide_eq_true (List.all_eq_true.mp cons_trS ad had : consTP ad = true)]

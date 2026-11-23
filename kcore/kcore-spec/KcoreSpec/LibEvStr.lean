@@ -596,36 +596,6 @@ theorem st_charIn_cons (s : List Char) (ch : Char) (t : List Char) (p : Nat) :
   | none => rfl
   | some x => simp
 
-/-- `rfindChar` at a position: the last position up to `i` whose character is one of `cs` (−1 for
-none, so also at the empty `cs`). -/
-theorem st_rfc (s cs : List Char) (i : Int) (hp : KStr.isPos s i = true) :
-    KStr.rfindChar s cs i =
-      some (KStr.lastOr ((List.range s.length).filter fun (p : Nat) => decide ((p : Int) ≤ i) && KStr.charIn s cs p)) := by
-  unfold KStr.rfindChar
-  cases cs with
-  | nil =>
-    have : ((List.range s.length).filter fun (p : Nat) => decide ((p : Int) ≤ i) && KStr.charIn s [] p) = [] :=
-      List.filter_eq_nil_iff.mpr fun p _ => by
-        simp only [KStr.charIn, Bool.and_eq_true, decide_eq_true_eq, not_and]
-        intro _; generalize s[p]? = o; cases o <;> simp
-    rw [this]; rfl
-  | cons ch t => simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte, hp]
-
-/-- `rfindString` of one character at a position: as `rfindChar` of that character. -/
-theorem st_rfind1 (s : List Char) (ch : Char) (i : Int) (hp : KStr.isPos s i = true) :
-    KStr.rfind s [ch] i =
-      some (KStr.lastOr ((List.range s.length).filter fun (p : Nat) => decide ((p : Int) ≤ i) && KStr.charIn s [ch] p)) := by
-  unfold KStr.rfind KStr.positions
-  simp only [hp, ↓reduceIte, st_filter_range_succ]
-  have hlast : KStr.occursAt [ch] s s.length = false := by simp [KStr.occursAt]
-  simp only [hlast, Bool.and_false, Bool.false_eq_true, ↓reduceIte, List.append_nil, Option.some.injEq]
-  congr 1
-  refine List.filter_congr fun p hp' => ?_
-  have hpl : p < s.length := List.mem_range.mp hp'
-  simp only [KStr.occursAt, KStr.charIn, List.drop_eq_getElem_cons hpl, List.getElem?_eq_getElem hpl,
-    List.isPrefixOf, Option.any_some, List.contains_cons, List.contains_nil, Bool.or_false, Bool.and_true]
-  cases h : (ch == s[p]) <;> cases h' : (s[p] == ch) <;> simp_all [beq_iff_eq]
-
 section
 variable {c : Semantics}
 
@@ -666,10 +636,10 @@ def fnRfindChar : FnEqn :=
     .app intMax [.app stringRfind [.var 0, .app stringSubstr [.var 1, intT 0, intT 1], .var 2],
       .app stringRfindChar [.var 0, .app stringSubstr [.var 1, intT 1, .app stringLength [.var 1]], .var 2]]⟩
 
-/-- **1893 holds of the values where the interpretation meets `rfindCharEq`**: at a position `I` of
-`S1`, the last position up to `I` of one of `S2`'s characters is the greater of the last of its
-first character and the last of the others; at another `I` the left side is at a silent point,
-where the condition is the sentence. -/
+/-- **1893 holds of the values where the interpretation meets `rfindCharEq`**: where `rfindChar`
+has a value at a nonempty `S2`, it is the greater of `rfindString` at `S2`'s first character and
+`rfindChar` at the others, both with a value (`KStr.rfindChar` is the equation); where it has none
+the left side is at a silent point, where the condition is the sentence. -/
 theorem fnRfindChar_holds {c : Semantics} (hs : c.shapesOK = true) (hc : c.rfindCharEq) : fnRfindChar.Holds c := by
   intro σ hσ hreq hm
   obtain ⟨a, ha, sa⟩ := st_string_at' hs hσ 0 (n := "VarS1") rfl
@@ -707,17 +677,16 @@ theorem fnRfindChar_holds {c : Semantics} (hs : c.shapesOK = true) (hc : c.rfind
     cases c.hv stringRfind [strV a.toList, strV [ch], int i] <;>
       cases c.hv stringRfindChar [strV a.toList, strV t, int i] <;> rfl
   rw [hl, hr]
-  cases hpos : KStr.isPos a.toList i with
-  | true =>
-    rw [st_hv_rfindChar _ _ _ _ (st_rfc _ _ _ hpos), st_hv_rfind _ _ _ _ (st_rfind1 _ _ _ hpos),
-      Option.bind_some, st_hv_rfindChar _ _ _ _ (st_rfc _ _ _ hpos), Option.bind_some, st_hv_intMax]
-    rw [← st_lastOr_or]
-    congr 4
-    funext p
-    rw [st_charIn_cons, Bool.and_or_distrib_left]
-  | false =>
-    have hnone : KStr.rfindChar a.toList (ch :: t) i = none := by
-      simp [KStr.rfindChar, hpos]
+  cases hrc : KStr.rfindChar a.toList (ch :: t) i with
+  | some v =>
+    have hrc' := hrc
+    simp only [KStr.rfindChar] at hrc'
+    obtain ⟨x, hx, hv'⟩ := Option.bind_eq_some_iff.1 hrc'
+    obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.1 hv'
+    rw [st_hv_rfindChar _ _ _ _ hrc, st_hv_rfind _ _ _ _ hx, Option.bind_some,
+      st_hv_rfindChar _ _ _ _ hy, Option.bind_some, st_hv_intMax]
+  | none =>
+    have hnone := hrc
     rw [hc _ _ _ (sortsOf_cons.mpr ⟨_, _, by rw [st_foS_strV]; exact sa, sortsOf_cons.mpr ⟨_, _,
         by rw [← hbe, st_foS_strV]; exact sb, sortsOf_cons.mpr ⟨_, _, si, sortsOf_nil, rfl⟩, rfl⟩, rfl⟩)
       (by rw [← hbe, st_foS_strV]; exact hne) (st_hook_rfindChar_none _ _ _ hnone)]

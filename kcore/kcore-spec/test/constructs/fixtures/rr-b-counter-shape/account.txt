@@ -10,8 +10,8 @@ user module BASE: 225 sentences
   9 inert noJunk [generated]
   1 inert simplification [generated]
 stage refusals (of sentences classified read): 1
-  1 counterShape
-      sentence 194 (LblgetGeneratedCounterCell): counterShape
+  1 generatedEquation
+      sentence 194 (LblgetGeneratedCounterCell): generatedEquation (LblgetGeneratedCounterCell: LblgetGeneratedCounterCell(Lbl'-LT-'generatedTop'-GT-'(_, _)) = Lbl'-LT-'generatedCounter'-GT-'("0"))
         [generated] (no label) at no source location: axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortGeneratedTopCell{}, R}(X0:SortGeneratedTopCell{}, Lbl'-LT-'generatedTop'-GT-'{}(Var'Unds'DotVar0:SortKCell{}, VarCell:SortGeneratedCounterCell{})), \top{R}())), \equals{SortGeneratedCounterCell{}, R}(LblgetGeneratedCounterCell{}(X0:SortGeneratedTopCell{}), \and{SortGeneratedCounterCell{}}(Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")) …
-finish: sentence 194 (LblgetGeneratedCounterCell): counterShape
+finish: sentence 194 (LblgetGeneratedCounterCell): generatedEquation (LblgetGeneratedCounterCell: LblgetGeneratedCounterCell(Lbl'-LT-'generatedTop'-GT-'(_, _)) = Lbl'-LT-'generatedCounter'-GT-'("0"))
 (exit 0)

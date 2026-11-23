@@ -33,23 +33,32 @@ the order kore.k states). The pattern of a set of finals is then the one term <k
 
   settled    `ends` is the ruling's pattern;
   unsettled  `ends` lists one pattern per reading (readings of equal finals give one pattern): the
-             expectation is met when kore.k's end is some reading's, whichever.
-A reading whose answer is prose has no finals, so no pattern can state the ends it admits; a case
-with one has no `[expect]` (a list without it would call a run at that reading unmet), and its
-document says so.
+             expectation is met when kore.k's end is some reading's, whichever. A refusal of
+             kore.k whose reason names the open point of an unsettled entry the case rests on
+             (tools/korek.py, REFUSALS) says that the text leaves that point open, which is what
+             the ruling says, so `ends` also lists <k> refused(W) </k> for each such reason W.
+A reading whose answer is prose has no finals in the ruling, so no list of ends states what it
+admits; a case with one has no `[expect]` (a list without it would call a run at that reading
+unmet). Its document names the readings a pattern states, each with finals and each prose reading
+PATTERNS.toml writes as one (its note `<case id>, reading <name>: ...`, for example c11's any-member,
+b(N) with N a variable), and the readings none states, whose answer is no one end (`rest`: a final
+configuration per interpretation); `query` asks the patterns (README.md, "The kink corpus").
 
 --check   writes nothing: exit 1 when some case's document is not the one this script writes.
 """
 import json
 import os
+import re
 import sys
 import tomllib
 
 PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(PACKAGE, 'tools'))
-from check import answer_hash  # noqa: E402
+from check import answer_hash, index_of, refusal_reasons  # noqa: E402
 
 DOCUMENT = 'case.toml'
+PATTERNS = 'PATTERNS.toml'
+NOTE = re.compile(r'(c\d\d+-[a-z0-9-]+), reading ([^:\s]+):')
 HEADER = """\
 # The kink case document of this case (FLOW.toml, `[[program]] cases`), written by tools/expect.py
 # from entry.toml's ruling (evidence.json's ruling_canonical) and symbols.json. Do not edit: rerun
@@ -296,12 +305,42 @@ def pattern(finals, syms):
 
 # ------------------------------------------------------------------ the document
 
+def wrap(text, width=100):
+    """text as comment lines of at most `width` characters."""
+    out, line = [], '#'
+    for w in text.split():
+        if len(line) + 1 + len(w) > width and line != '#':
+            out.append(line)
+            line = '#'
+        line += ' ' + w
+    return out + [line]
+
+
 def toml_string(s):
     return json.dumps(s, ensure_ascii=False)
 
 
-def document(directory):
-    """The text of the case's document, or raises ValueError naming why the case has none."""
+def patterned():
+    """{(case id, reading)} of the readings PATTERNS.toml states, by each pattern's note."""
+    path = os.path.join(PACKAGE, PATTERNS)
+    if not os.path.exists(path):
+        return set()
+    out = set()
+    for p in tomllib.load(open(path, 'rb')).get('pattern', []):
+        m = NOTE.match(p.get('note') or '')
+        if not m:
+            raise ValueError(f'{PATTERNS}: pattern {p.get("id")!r}: its note does not start `<case id>, reading <name>:`')
+        out.add((m.group(1), m.group(2)))
+    return out
+
+
+def listed(ns):
+    return ns[0] if len(ns) == 1 else ', '.join(ns[:-1]) + ' and ' + ns[-1]
+
+
+def document(directory, index=None):
+    """The text of the case's document, or raises ValueError naming why the case has none.
+    `index` is check.index_of's status of every entry (computed here when not given)."""
     entry = tomllib.load(open(os.path.join(directory, 'entry.toml'), 'rb'))
     ev = json.load(open(os.path.join(directory, 'evidence.json')))
     if (ev.get('inputs') or {}).get('answer') != answer_hash(entry):
@@ -317,11 +356,21 @@ def document(directory):
         readings = [r['name'] for r in entry.get('reading', [])]
         prose = [n for n in readings if n not in (canon.get('readings') or {})]
         if prose:
+            cid = os.path.basename(os.path.normpath(directory))
+            stated = patterned()
+            some = [n for n in readings if n not in prose or (cid, n) in stated]
+            none = [n for n in prose if (cid, n) not in stated]
             one = len(prose) == 1
-            lines += ['# The ruling is unsettled, and the answer' + ('' if one else 's') + ' of the reading'
-                      + ('' if one else 's') + ' ' + ' and '.join([', '.join(prose[:-1]), prose[-1]] if len(prose) > 1 else prose)
-                      + (' is' if one else ' are') + ' prose:',
-                      '# no pattern states the ends ' + ('it admits' if one else 'they admit') + ', so the case states no expectation.']
+            text = ('The ruling is unsettled, and the answer' + ('' if one else 's') + ' of the reading' + ('' if one else 's')
+                    + ' ' + listed(prose) + (' is' if one else ' are') + ' prose: no list of ends states every end the ruling'
+                    ' admits, so the case states no expectation.')
+            if some:
+                text += (' A pattern of ' + PATTERNS + ' states ' + ('the reading ' if len(some) == 1 else 'each of the readings ')
+                         + listed(some) + ', which `kink-flow query` asks.')
+            if none:
+                text += (' No pattern states ' + listed(none) + (', whose answer is' if len(none) == 1 else ', whose answers are')
+                         + ' no one end.')
+            lines += wrap(text)
         else:
             pats, names = [], {}
             for n in readings:
@@ -330,10 +379,16 @@ def document(directory):
                     pats.append(p)
                     names[p] = []
                 names[p].append(n)
+            refusals = refusal_reasons(entry, index_of(PACKAGE) if index is None else index)
             lines += ['# The ruling is unsettled: kore.k\'s end is done(Fs), Fs the finals of one of its readings,',
-                      '# whichever (' + '; '.join(f'pattern {i + 1}: {", ".join(names[p])}' for i, p in enumerate(pats)) + ').',
-                      '[expect]', 'ends = [']
+                      '# whichever (' + '; '.join(f'pattern {i + 1}: {", ".join(names[p])}' for i, p in enumerate(pats)) + ')'
+                      + ('.' if not refusals else ',')]
+            if refusals:
+                lines += ['# or its refusal, by a reason that names the open point of an entry the case rests on ('
+                          + '; '.join(f'pattern {len(pats) + i + 1}: {w}' for i, w in enumerate(refusals)) + ').']
+            lines += ['[expect]', 'ends = [']
             lines += [f'  {toml_string(p)},' for p in pats]
+            lines += [f'  {toml_string(f"<k> refused({w}) </k>")},' for w in refusals]
             lines += [']']
     return '\n'.join(lines) + '\n'
 
@@ -345,12 +400,13 @@ def main(args):
         names = sorted(os.path.join('cases', d) for d in os.listdir(os.path.join(PACKAGE, 'cases'))
                        if os.path.isfile(os.path.join(PACKAGE, 'cases', d, 'kore.pgm')))
     bad = 0
+    index = index_of(PACKAGE)
     for name in names:
         directory = name if os.path.isabs(name) else os.path.join(PACKAGE, name)
         cid = os.path.basename(os.path.normpath(directory))
         out = os.path.join(directory, DOCUMENT)
         try:
-            doc = document(directory)
+            doc = document(directory, index)
         except (ValueError, KeyError, OSError) as err:
             print(f'{cid}: no document: {err}')
             bad += 1

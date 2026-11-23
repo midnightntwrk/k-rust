@@ -79,7 +79,14 @@
 #               account's classes and counts, tieClasses' directions, and names stated theorems
 #               (nothing is run as Lean; the files it names are elaborated by the test/X rows and by
 #               the required rows imp-tie-atvalues and kk-tie-atvalues)
-#   kk-tie      test/kk-tie.sh: the same of ref-kk's record (test/kk-tie.toml)
+#   kk-tie      test/kk-tie.sh: the same of ref-kk's record (test/kk-tie.toml), first that the record
+#               and the files it names are of the pinned text (kk-kompile.toml's text and SHA-256)
+#   kk-tie-data kk/tie-data.py --check: the data the tie's files hold in their generated blocks
+#               (classes, positions, sentence lists, the ranges of their decisions) are the pinned
+#               text's (one run of the Lean definitions on the text, tiegen's probe; kk/tie-data.py
+#               --write regenerates them after a pin moves), and that every theorem of the tie
+#               test/constructs/rows.toml cites is declared and each e6_tie item on the text cites the
+#               sentence at its row's Location (--remap-rows renumbers them after a pin moves)
 #   kk-kompile  test/kk-kompile.sh: the same of the command recorded for ref-kk's text, kore.k's
 #               kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled)
 #   member      test/member.sh: why each text is or is not tied, the frozen registry table
@@ -323,7 +330,7 @@ fi
 LP=$(lake env printenv LEAN_PATH)
 
 # native checks
-order="$order regen roundtrip corpus corpus-closed agree agree-kore-in-k imp-kompile imp-tie kk-tie kk-kompile"
+order="$order regen roundtrip corpus corpus-closed agree agree-kore-in-k imp-kompile imp-tie kk-tie kk-tie-data kk-kompile"
 order="$order imp-account kk-account"
 check regen scoreboard test/regen.sh -j "$J"
 check roundtrip scoreboard test/roundtrip.sh
@@ -335,6 +342,7 @@ check agree-kore-in-k scoreboard agreeKoreInK
 check imp-kompile scoreboard test/imp-kompile.sh
 check imp-tie scoreboard test/imp-tie.sh
 check kk-tie scoreboard test/kk-tie.sh
+check kk-tie-data scoreboard python3 -I kk/tie-data.py --check
 check kk-kompile scoreboard test/kk-kompile.sh
 check imp-account required test/imp-account.sh
 check kk-account required test/kk-account.sh

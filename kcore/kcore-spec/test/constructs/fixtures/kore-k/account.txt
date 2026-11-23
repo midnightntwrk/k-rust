@@ -1,15 +1,15 @@
 out/definition.kore: 5 modules; prelude agrees
-user module KORE: 1173 sentences
+user module KORE: 1285 sentences
   1 inert import [generated]
-  379 read [generated]
+  403 read [generated]
   236 read [builtin]
-  368 read [user]
-  115 inert distinctCtors [generated]
-  35 inert injectivity [generated]
+  438 read [user]
+  130 inert distinctCtors [generated]
+  36 inert injectivity [generated]
   9 inert collectionLaw [generated]
   1 unread setIdempotence [generated]
   1 inert parametricFunctional [generated]
-  27 inert noJunk [generated]
+  29 inert noJunk [generated]
   1 inert simplification [generated]
 stage refusals (of sentences classified read): 0
 read and not accounted for: 0
@@ -17,9 +17,9 @@ inert constructor axioms not induced by the constructors: 0
 cell collection injections not of a collection of the definition: 0
 law axioms of no collection's concatenation: 0
 rules with an `ensures`: 0
-rules read with the premise ⌈rhs ∧ ens⌉ (ruleRightDefined): 10
+rules read with the premise ⌈rhs ∧ ens⌉ (ruleRightDefined): 11
 rules and clauses applying a function symbol in their left side: 0
-[owise] equations read as clauses of priority 200 (owiseAsPriority): 9
+[owise] equations read as clauses of priority 200 (owiseAsPriority): 15
 sentences the library's data induces that the text does not hold: 0
 library sentences of the modules held that the text does not hold: 0
 sentences every definition holds (kernelText) that the text does not: 4

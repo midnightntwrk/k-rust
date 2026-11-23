@@ -23,8 +23,8 @@ open KCore KCore.Det RefKk KK KK.Kit
 
 /-- The clause of `app` from kore.k's rule `app-nil`. -/
 def appNil : Clause :=
-  { vars := [43],
-    pats := [.app 406 [], .var 0],
+  { vars := [45],
+    pats := [.app 408 [], .var 0],
     req := none,
     rhs := .var 0,
     ens := none,
@@ -36,10 +36,10 @@ def appNil : Clause :=
 
 /-- The clause of `app` from kore.k's rule `app-cons`. -/
 def appCons : Clause :=
-  { vars := [33, 43, 43],
-    pats := [.app 407 [.var 0, .var 1], .var 2],
+  { vars := [33, 45, 45],
+    pats := [.app 409 [.var 0, .var 1], .var 2],
     req := none,
-    rhs := .app 407 [.var 0, .app 447 [.var 1, .var 2]],
+    rhs := .app 409 [.var 0, .app 456 [.var 1, .var 2]],
     ens := none,
     prio := 50,
     aside := false,
@@ -47,19 +47,19 @@ def appCons : Clause :=
     pre := .top,
     post := .top }
 
-/-- `app` (symbol 447) as the definition's semantics holds it. -/
+/-- `app` (symbol 456) as the definition's semantics holds it. -/
 def fnApp : Fn :=
-  { label := 447, args := [43, 43], result := 43,
+  { label := 456, args := [45, 45], result := 45,
     clauses := [appNil, appCons], total := false }
 
-theorem lookup_app : c₀.lookupFn 447 = some fnApp := by kernel_rfl
+theorem lookup_app : c₀.lookupFn 456 = some fnApp := by kernel_rfl
 
 /-- The clause of `lookup` from kore.k's rule `lookup-hit`. -/
 def lkHit : Clause :=
-  { vars := [3, 3, 35, 39],
-    pats := [.var 0, .app 421 [.var 1, .var 2, .var 3]],
+  { vars := [3, 3, 36, 40],
+    pats := [.var 0, .app 425 [.var 1, .var 2, .var 3]],
     req := some (.app 23 [.var 0, .var 1]),
-    rhs := .app 422 [.var 2],
+    rhs := .app 426 [.var 2],
     ens := none,
     prio := 50,
     aside := false,
@@ -69,10 +69,10 @@ def lkHit : Clause :=
 
 /-- The clause of `lookup` from kore.k's rule `lookup-miss`. -/
 def lkMiss : Clause :=
-  { vars := [3, 3, 35, 39],
-    pats := [.var 0, .app 421 [.var 1, .var 2, .var 3]],
+  { vars := [3, 3, 36, 40],
+    pats := [.var 0, .app 425 [.var 1, .var 2, .var 3]],
     req := some (.app 24 [.var 0, .var 1]),
-    rhs := .app 485 [.var 0, .var 3],
+    rhs := .app 500 [.var 0, .var 3],
     ens := none,
     prio := 50,
     aside := false,
@@ -83,9 +83,9 @@ def lkMiss : Clause :=
 /-- The clause of `lookup` from kore.k's rule `lookup-nil`. -/
 def lkNil : Clause :=
   { vars := [3],
-    pats := [.var 0, .app 402 []],
+    pats := [.var 0, .app 404 []],
     req := none,
-    rhs := .app 432 [],
+    rhs := .app 438 [],
     ens := none,
     prio := 50,
     aside := false,
@@ -93,19 +93,19 @@ def lkNil : Clause :=
     pre := .top,
     post := .top }
 
-/-- `lookup` (symbol 485) as the definition's semantics holds it. -/
+/-- `lookup` (symbol 500) as the definition's semantics holds it. -/
 def fnLookup : Fn :=
-  { label := 485, args := [3, 39], result := 40,
+  { label := 500, args := [3, 40], result := 41,
     clauses := [lkHit, lkMiss, lkNil], total := false }
 
-theorem lookup_lookup : c₀.lookupFn 485 = some fnLookup := by kernel_rfl
+theorem lookup_lookup : c₀.lookupFn 500 = some fnLookup := by kernel_rfl
 
 /-- The clause of `match` from kore.k's rule `m-app`. -/
 def mApp : Clause :=
-  { vars := [3, 32, 43, 3, 43, 46],
-    pats := [.app 408 [.var 0, .var 2], .app 408 [.var 3, .var 4], .var 5, .var 1],
+  { vars := [3, 48, 32, 3, 45, 45],
+    pats := [.app 410 [.var 0, .var 5], .app 410 [.var 3, .var 4], .var 1, .var 2],
     req := some (.app 23 [.var 0, .var 3]),
-    rhs := .app 489 [.var 2, .var 4, .var 5, .var 1],
+    rhs := .app 504 [.var 5, .var 4, .var 1, .var 2],
     ens := none,
     prio := 50,
     aside := false,
@@ -115,10 +115,10 @@ def mApp : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-as`. -/
 def mAs : Clause :=
-  { vars := [33, 46, 32, 33, 3],
-    pats := [.app 409 [.var 3, .var 4], .var 0, .var 1, .var 2],
+  { vars := [48, 33, 3, 33, 32],
+    pats := [.app 411 [.var 1, .var 2], .var 3, .var 0, .var 4],
     req := none,
-    rhs := .app 451 [.var 4, .var 0, .app 486 [.var 3, .var 0, .var 1, .var 2]],
+    rhs := .app 461 [.var 2, .var 3, .app 501 [.var 1, .var 3, .var 0, .var 4]],
     ens := none,
     prio := 50,
     aside := false,
@@ -128,10 +128,10 @@ def mAs : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-bool`. -/
 def mBool : Clause :=
-  { vars := [46, 2, 2, 32],
-    pats := [.app 413 [.var 1], .app 413 [.var 2], .var 0, .var 3],
-    req := some (.app 10 [.var 1, .var 2]),
-    rhs := .app 428 [.var 0, .app 403 []],
+  { vars := [2, 2, 32, 48],
+    pats := [.app 415 [.var 0], .app 415 [.var 1], .var 3, .var 2],
+    req := some (.app 10 [.var 0, .var 1]),
+    rhs := .app 434 [.var 3, .app 405 []],
     ens := none,
     prio := 50,
     aside := false,
@@ -141,10 +141,10 @@ def mBool : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-col`. -/
 def mCol : Clause :=
-  { vars := [34, 3, 43, 34, 32, 46, 3, 43],
-    pats := [.app 414 [.var 0, .var 1, .var 2], .app 416 [.var 3, .var 6, .var 7], .var 5, .var 4],
+  { vars := [48, 32, 3, 45, 34, 3, 45, 34],
+    pats := [.app 416 [.var 7, .var 2, .var 3], .app 418 [.var 4, .var 5, .var 6], .var 0, .var 1],
     req := none,
-    rhs := .app 487 [.var 0, .var 1, .var 2, .var 7, .var 5, .var 4],
+    rhs := .app 502 [.var 7, .var 2, .var 3, .var 6, .var 0, .var 1],
     ens := none,
     prio := 50,
     aside := false,
@@ -154,10 +154,10 @@ def mCol : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-el`. -/
 def mEl : Clause :=
-  { vars := [32, 33, 33, 46],
-    pats := [.app 419 [.var 1], .app 419 [.var 2], .var 3, .var 0],
+  { vars := [33, 48, 32, 33],
+    pats := [.app 422 [.var 3], .app 422 [.var 0], .var 1, .var 2],
     req := none,
-    rhs := .app 486 [.var 1, .var 2, .var 3, .var 0],
+    rhs := .app 501 [.var 3, .var 0, .var 1, .var 2],
     ens := none,
     prio := 50,
     aside := false,
@@ -167,10 +167,10 @@ def mEl : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-inj-same`. -/
 def mInjSame : Clause :=
-  { vars := [3, 46, 32, 33, 3, 3, 33, 3],
-    pats := [.app 424 [.var 0, .var 7, .var 3], .app 424 [.var 4, .var 5, .var 6], .var 1, .var 2],
-    req := some (.app 23 [.var 0, .var 4]),
-    rhs := .app 486 [.var 3, .var 6, .var 1, .var 2],
+  { vars := [3, 3, 33, 48, 32, 3, 33, 3],
+    pats := [.app 429 [.var 0, .var 1, .var 6], .app 429 [.var 7, .var 5, .var 2], .var 3, .var 4],
+    req := some (.app 23 [.var 0, .var 7]),
+    rhs := .app 501 [.var 6, .var 2, .var 3, .var 4],
     ens := none,
     prio := 50,
     aside := false,
@@ -180,10 +180,10 @@ def mInjSame : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-inj-sub`. -/
 def mInjSub : Clause :=
-  { vars := [3, 3, 33, 46, 32, 3, 33, 3],
-    pats := [.app 424 [.var 0, .var 1, .var 2], .app 424 [.var 7, .var 5, .var 6], .var 3, .var 4],
-    req := some (.app 4 [.app 24 [.var 0, .var 7], .app 482 [.var 7, .var 0, .var 4]]),
-    rhs := .app 486 [.var 2, .app 424 [.var 7, .var 0, .var 6], .var 3, .var 4],
+  { vars := [3, 3, 33, 3, 3, 33, 48, 32],
+    pats := [.app 429 [.var 3, .var 4, .var 5], .app 429 [.var 0, .var 1, .var 2], .var 6, .var 7],
+    req := some (.app 4 [.app 24 [.var 3, .var 0], .app 497 [.var 0, .var 3, .var 7]]),
+    rhs := .app 501 [.var 5, .app 429 [.var 0, .var 3, .var 2], .var 6, .var 7],
     ens := none,
     prio := 50,
     aside := false,
@@ -193,10 +193,10 @@ def mInjSub : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-int`. -/
 def mInt : Clause :=
-  { vars := [3, 3, 46, 32],
-    pats := [.app 425 [.var 0], .app 425 [.var 1], .var 2, .var 3],
-    req := some (.app 23 [.var 0, .var 1]),
-    rhs := .app 428 [.var 2, .app 403 []],
+  { vars := [3, 48, 32, 3],
+    pats := [.app 431 [.var 3], .app 431 [.var 0], .var 1, .var 2],
+    req := some (.app 23 [.var 3, .var 0]),
+    rhs := .app 434 [.var 1, .app 405 []],
     ens := none,
     prio := 50,
     aside := false,
@@ -206,10 +206,10 @@ def mInt : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-kv`. -/
 def mKv : Clause :=
-  { vars := [32, 33, 33, 33, 46, 33],
-    pats := [.app 426 [.var 5, .var 1], .app 426 [.var 2, .var 3], .var 4, .var 0],
+  { vars := [33, 33, 48, 32, 33, 33],
+    pats := [.app 432 [.var 4, .var 5], .app 432 [.var 0, .var 1], .var 2, .var 3],
     req := none,
-    rhs := .app 489 [.app 407 [.var 5, .app 407 [.var 1, .app 406 []]], .app 407 [.var 2, .app 407 [.var 3, .app 406 []]], .var 4, .var 0],
+    rhs := .app 504 [.app 409 [.var 4, .app 409 [.var 5, .app 408 []]], .app 409 [.var 0, .app 409 [.var 1, .app 408 []]], .var 2, .var 3],
     ens := none,
     prio := 50,
     aside := false,
@@ -219,10 +219,10 @@ def mKv : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-tok`. -/
 def mTok : Clause :=
-  { vars := [46, 32, 3, 10, 3, 10],
-    pats := [.app 443 [.var 2, .var 3], .app 443 [.var 4, .var 5], .var 0, .var 1],
-    req := some (.app 4 [.app 23 [.var 2, .var 4], .app 285 [.var 3, .var 5]]),
-    rhs := .app 428 [.var 0, .app 403 []],
+  { vars := [3, 10, 48, 32, 3, 10],
+    pats := [.app 452 [.var 4, .var 5], .app 452 [.var 0, .var 1], .var 2, .var 3],
+    req := some (.app 4 [.app 23 [.var 4, .var 0], .app 285 [.var 5, .var 1]]),
+    rhs := .app 434 [.var 2, .app 405 []],
     ens := none,
     prio := 50,
     aside := false,
@@ -232,10 +232,10 @@ def mTok : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-var`. -/
 def mVar : Clause :=
-  { vars := [3, 33, 46, 32],
-    pats := [.app 445 [.var 0], .var 1, .var 2, .var 3],
+  { vars := [32, 3, 33, 48],
+    pats := [.app 454 [.var 1], .var 2, .var 3, .var 0],
     req := none,
-    rhs := .app 452 [.var 0, .var 1, .var 2, .app 484 [.var 0, .var 2]],
+    rhs := .app 462 [.var 1, .var 2, .var 3, .app 499 [.var 1, .var 3]],
     ens := none,
     prio := 50,
     aside := false,
@@ -245,10 +245,10 @@ def mVar : Clause :=
 
 /-- The clause of `match` from kore.k's rule `m-fail`. -/
 def mFail : Clause :=
-  { vars := [33, 33, 46, 32],
+  { vars := [33, 33, 48, 32],
     pats := [.var 0, .var 1, .var 2, .var 3],
     req := none,
-    rhs := .app 403 [],
+    rhs := .app 405 [],
     ens := none,
     prio := 200,
     aside := false,
@@ -256,19 +256,19 @@ def mFail : Clause :=
     pre := .top,
     post := .top }
 
-/-- `match` (symbol 486) as the definition's semantics holds it. -/
+/-- `match` (symbol 501) as the definition's semantics holds it. -/
 def fnMatch : Fn :=
-  { label := 486, args := [33, 33, 46, 32], result := 37,
+  { label := 501, args := [33, 33, 48, 32], result := 38,
     clauses := [mApp, mAs, mBool, mCol, mEl, mInjSame, mInjSub, mInt, mKv, mTok, mVar, mFail], total := false }
 
-theorem lookup_match : c₀.lookupFn 486 = some fnMatch := by kernel_rfl
+theorem lookup_match : c₀.lookupFn 501 = some fnMatch := by kernel_rfl
 
 /-- The clause of `mkInj` from kore.k's rule `inj-compose`. -/
 def injCompose : Clause :=
-  { vars := [3, 3, 33, 3, 3],
-    pats := [.var 3, .var 4, .app 424 [.var 0, .var 1, .var 2]],
+  { vars := [3, 33, 3, 3, 3],
+    pats := [.var 2, .var 3, .app 429 [.var 4, .var 0, .var 1]],
     req := none,
-    rhs := .app 424 [.var 0, .var 4, .var 2],
+    rhs := .app 429 [.var 4, .var 3, .var 1],
     ens := none,
     prio := 50,
     aside := false,
@@ -278,10 +278,10 @@ def injCompose : Clause :=
 
 /-- The clause of `mkInj` from kore.k's rule `inj-bot`. -/
 def injBot : Clause :=
-  { vars := [3, 33, 3],
-    pats := [.var 2, .var 0, .as (.app 412 []) 1],
+  { vars := [3, 3, 33],
+    pats := [.var 0, .var 1, .as (.app 414 []) 2],
     req := none,
-    rhs := .var 1,
+    rhs := .var 2,
     ens := none,
     prio := 50,
     aside := false,
@@ -294,7 +294,7 @@ def injNew : Clause :=
   { vars := [3, 3, 33],
     pats := [.var 0, .var 1, .var 2],
     req := none,
-    rhs := .app 424 [.var 0, .var 1, .var 2],
+    rhs := .app 429 [.var 0, .var 1, .var 2],
     ens := none,
     prio := 200,
     aside := false,
@@ -302,11 +302,11 @@ def injNew : Clause :=
     pre := .top,
     post := .top }
 
-/-- `mkInj` (symbol 493) as the definition's semantics holds it. -/
+/-- `mkInj` (symbol 508) as the definition's semantics holds it. -/
 def fnMkInj : Fn :=
-  { label := 493, args := [3, 3, 33], result := 33,
+  { label := 508, args := [3, 3, 33], result := 33,
     clauses := [injCompose, injBot, injNew], total := false }
 
-theorem lookup_mkInj : c₀.lookupFn 493 = some fnMkInj := by kernel_rfl
+theorem lookup_mkInj : c₀.lookupFn 508 = some fnMkInj := by kernel_rfl
 
 end KK.Spike

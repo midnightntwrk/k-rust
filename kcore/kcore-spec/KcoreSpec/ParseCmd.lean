@@ -207,7 +207,7 @@ file and added as terms; nothing is trusted (a wrong one makes its check fail). 
         { name := base ++ n, levelParams := [], type := ty, value := v, hints := .regular 0, safety := .safe }
     let nums := fun (xs : Syntax.TSepArray `num ",") => xs.getElems.toList.map (·.getNat)
     -- each block is scanned at the cell-collection pairs of the whole module (`Parse.ScanIs`)
-    let P := Parse.cellCollPairs m.sentences
+    let P := Parse.scanCtx m.sentences
     let mut a := 0
     for (n, i) in (nums bs).zipIdx do
       add (Name.mkSimple s!"scan{i}") (mkConst ``Parse.Scan) (toExpr (Parse.scanWith P ((segs.drop a).take n).flatten))

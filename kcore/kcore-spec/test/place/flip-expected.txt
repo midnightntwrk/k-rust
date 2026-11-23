@@ -1,0 +1,49 @@
+place/peano | parse: ok; wf true | none | strip same swap same kinst same
+place/sources | no parse line | equationAttribute(classified) functionInPattern(ORG-KRS-SOURCES.halt) functionInPattern(org_krs_sources--mark) inertMismatch(LblexpSyntaxHalted)  | strip same swap same kinst same
+krs/imp | parse: ok; wf true | none | strip same swap same kinst same
+krs/native-claims | parse: ok; wf true | none | strip same swap same kinst same
+krs/peano | parse: ok; wf true | none | strip same swap same kinst same
+krs/shared-memory | parse: ok; wf true | none | strip same swap same kinst same
+krs/sources-raw | parse: ok; wf true | none | strip same swap same kinst same
+krs/sources | no parse line | equationAttribute(classified) functionInPattern(org_krs_sources--mark) inertMismatch(LblexpSyntaxStop)  | strip same swap same kinst same
+ref-kk | parse: ok; wf true | none | strip same swap same kinst same
+ref-kimp | parse: ok; wf true | none | strip same swap same kinst same
+f2-examples/cellsstream.kompile.kore | parse: ok; wf true | none | strip same swap same kinst same
+f2-examples/e6-param-kreflection.kompile.kore | parse: ok; wf true | none | strip same swap same kinst same
+f2-examples/intre.kompile.kore | parse: ok; wf true | none | strip same swap same kinst same
+f2-examples/lazy.kore | parse: ok; wf true | none | strip same swap same kinst same
+f2-examples/projapp.kore | parse: ok; wf true | none | strip same swap same kinst same
+prelude/f1-none.kore | no parse line | none | strip same swap same kinst same
+f2-examples/cells.kompile.kore | parse: ok; wf true | unit(Lbl'-LT-'opt'-GT-')  | strip same swap same kinst same
+f2-examples/e2-cells.kompile.kore | parse: ok; wf true | unit(Lbl'-LT-'opt'-GT-')  | strip same swap same kinst same
+f2-examples/optcell.kompile.kore | parse: ok; wf true | unit(Lbl'-LT-'one'-GT-')  | strip same swap same kinst same
+f2-examples/freshcfg.kompile.kore | parse: ok; wf true | none | strip same swap same kinst same
+f2-examples/e7-freshconfig.kompile.kore | parse: ok; wf true | none | strip same swap same kinst same
+e1-require-k-builtin-path | parse: ok; wf true | none | strip same swap same kinst same
+e1-registry-sort-name | no parse line | registrySortName(SortBytes)  | strip same swap same kinst same
+e2-registry-symbol-name | no parse line | registrySymbolName(Lbl'UndsPlus'Int'Unds')  | strip same swap same kinst same
+e2-hybrid-registry | no parse line | generatedEquation(LblisInt)  | strip same swap same kinst same
+e2-open-genless | parse: ok; wf true | none | strip same swap same kinst same
+e2-cells-exit | parse: ok; wf true | none | strip same swap same kinst same
+e2-cells-stream | parse: ok; wf true | none | strip same swap same kinst same
+c3-cells-star | parse: ok; wf true | none | strip same swap same kinst same
+e3-k-fun2 | parse: ok; wf true | none | strip same swap same kinst same
+e3-mint | no parse line | parametricSort(Lbl'-LT-'generatedTop'-GT-') parametricSort(Lbla) parametricSort(classified) sortAttribute(classified)  | strip same swap same kinst same
+e3-eq-exists-unheld-ml | parse: ok; wf true | none | strip same swap same kinst same
+e5-ovl-hook | no parse line | overloadForm(LblplusExp)  | strip same swap same kinst same
+e5-ovl-param | no parse line | overloadForm(LblplusExp)  | strip same swap same kinst same
+e5-ovl-fun | parse: ok; wf true | none | strip same swap same kinst same
+e6-user-kvar-hook | parse: ok; wf true | none | strip same swap same kinst same
+e6-float-literals | parse: ok; wf true | none | strip same swap same kinst same
+e6-ite-k | parse: ok; wf true | none | strip same swap same kinst same
+hw-ispred-mint | parse: ok; wf true | none | strip same swap same kinst same
+hw-ovl-ctor-fn | no parse line | overloadAxiom(LblplusExp)  | strip same swap same kinst same
+hw-hooked-sort-attr | no parse line | sortAttribute(classified) unknownSort(Lbl'Stop'MySet)  | strip same swap same kinst same
+hw-scope-left-assoc | no parse line | unkompiledForm(Lbl'-LT-'generatedTop'-GT-')  | strip same swap same kinst same
+hw-scope-left-assoc-k-builtin | no parse line | unkompiledForm(Lbl'-LT-'generatedTop'-GT-')  | strip same swap same kinst same
+hw-scope-left-assoc-krust-builtin | no parse line | unkompiledForm(Lbl'-LT-'generatedTop'-GT-')  | strip same swap same kinst same
+rdr-proj-norule | parse: ok; wf true | none | strip same swap same kinst same
+e2-sort-label | parse: ok; wf true | none | strip same swap same kinst same
+e3-ml-lhs-empty-sort | no parse line | unheldVariable(Lbl'-LT-'generatedTop'-GT-')  | strip same swap same kinst same
+e2-token | parse: ok; wf true | none | strip same swap same kinst same
+e2-clause-rhs-empty | parse: ok; wf true | none | strip same swap same kinst same

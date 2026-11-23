@@ -5,18 +5,18 @@
 #   opaque KCore.CExec.outOfFuel: a hypothesis of run_exact at one configuration and fuel: a body true too often makes run_exact say less, never something false; where it is true at every fuel tried run_exact says nothing (findings/ROOTS-run-exact-decision.md 1.3)
 # computed by #review_cone (KcoreSpec/ReviewCone.lean); rule: types of reached declarations, values of reached non-theorem definitions, proofs not entered, Init/Std/Lean trusted
 # written by kcore-spec/test/ConeV.lean to kcore-spec/.lake/cone-v.txt and by kcore-spec/test/ReviewCone.lean to kcore-spec/.lake/review-cone-core-hyp.txt; kcore-spec/test/cone.py compares either with this file
-# computed at git e2eb857282426abf1bf3241b34893f42ff3add0e (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
+# computed at git 9ec9eccc56a86663d00af1ecb58823b5d80bac49 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
 
-## KcoreSpec.Kore.Base  (9 declarations, 39 lines)
+## KcoreSpec.Kore.Base  (9 declarations, 43 lines)
   12-17      structure  KoreAML.CtorSig                              via KoreAML.Gen.argSorts
-  19-25      structure  KoreAML.Loc                                  via KCore.Loc
-  25-25      instance   KoreAML.instInhabitedLoc                     via KoreAML.instInhabitedMeta
-  27-33      structure  KoreAML.Meta                                 via KCore.AttrsAgree.prios
-  33-33      instance   KoreAML.instInhabitedMeta                    via KCore.instInhabitedRulePres
-  35-38      def        KoreAML.withPres                             via KoreAML.varList
-  40-45      inductive  KoreAML.Gen                                  via KCore.Faithful.consItemsK
-  51-53      def        KoreAML.Gen.argSorts                         via KCore.Faithful.consItemsK
-  55-60      structure  KoreAML.SortUids                             via KCore.SortUids
+  19-27      structure  KoreAML.Loc                                  via KCore.Loc
+  27-27      instance   KoreAML.instInhabitedLoc                     via KoreAML.instInhabitedMeta
+  29-37      structure  KoreAML.Meta                                 via KCore.AttrsAgree.prios
+  37-37      instance   KoreAML.instInhabitedMeta                    via KCore.instInhabitedRulePres
+  39-42      def        KoreAML.withPres                             via KoreAML.varList
+  44-49      inductive  KoreAML.Gen                                  via KCore.Faithful.consItemsK
+  55-57      def        KoreAML.Gen.argSorts                         via KCore.Faithful.consItemsK
+  59-64      structure  KoreAML.SortUids                             via KCore.SortUids
 
 ## KoreParser.AST  (39 declarations, 176 lines)
   20-22      structure  Kore.Identifier                              via KCore.AttrsAgree.fnlHead
@@ -55,7 +55,7 @@
   370-377    structure  Kore.SentenceAlias                           via Kore.Definition.aliasNames
   379-383    structure  Kore.Axiom                                   via KoreAML.trAxiom
   385-389    structure  Kore.Claim                                   via Kore.Sentence
-  391-400    inductive  Kore.Sentence                                via Kore.Definition.sortDecls
+  391-400    inductive  Kore.Sentence                                via KCore.Presentation
   402-406    structure  Kore.Module                                  via Kore.Definition
   408-411    structure  Kore.Definition                              via KoreAML.Theory.ofDefinition
 
@@ -545,59 +545,61 @@
   408-411    def        KCore.lookupSig                              via KCore.Semantics.overloadsOK
   419-422    def        KCore.Semantics.fnOvlSyms                    via KCore.Semantics.ovlPatsOK
 
-## KcoreSpec.Definition  (17 declarations, 167 lines)
-  28-28      abbrev     KCore.Loc                                    via KCore.Presentation
-  29-29      abbrev     KCore.Meta                                   via KCore.RulePres
-  30-30      abbrev     KCore.SortUids                               via KCore.Presentation
-  32-47      structure  KCore.ClausePres                             via KCore.FnPres
-  47-47      instance   KCore.instInhabitedClausePres                via KCore.Faithful.canonClausePres
-  49-57      structure  KCore.FnPres                                 via KCore.Presentation
-  59-65      structure  KCore.CtorPres                               via KCore.Presentation
-  67-82      structure  KCore.RulePres                               via KCore.Presentation
-  82-82      instance   KCore.instInhabitedRulePres                  via KCore.Faithful.canonRulePres
-  84-89      structure  KCore.LawEq                                  via KCore.FnLaws
-  91-103     structure  KCore.ParamPres                              via KCore.Presentation
-  113-123    structure  KCore.CellIds                                via KCore.Cell
-  125-135    inductive  KCore.Cell                                   via KCore.Presentation
-  267-271    inductive  KCore.ProdKind                               via KCore.Presentation
-  273-334    structure  KCore.Presentation                           via KCore.Definition
-  353-355    structure  KCore.Certificates                           via KCore.Definition
-  357-361    structure  KCore.Definition                             root
+## KcoreSpec.Definition  (17 declarations, 188 lines)
+  31-31      abbrev     KCore.Loc                                    via KCore.Presentation
+  32-32      abbrev     KCore.Meta                                   via KCore.RulePres
+  33-33      abbrev     KCore.SortUids                               via KCore.Presentation
+  35-51      structure  KCore.ClausePres                             via KCore.FnPres
+  51-51      instance   KCore.instInhabitedClausePres                via KCore.Faithful.canonClausePres
+  53-64      structure  KCore.FnPres                                 via KCore.Presentation
+  66-74      structure  KCore.CtorPres                               via KCore.Presentation
+  76-92      structure  KCore.RulePres                               via KCore.Presentation
+  92-92      instance   KCore.instInhabitedRulePres                  via KCore.Faithful.canonRulePres
+  94-99      structure  KCore.LawEq                                  via KCore.FnLaws
+  101-115    structure  KCore.ParamPres                              via KCore.Presentation
+  125-135    structure  KCore.CellIds                                via KCore.Cell
+  137-147    inductive  KCore.Cell                                   via KCore.Presentation
+  279-283    inductive  KCore.ProdKind                               via KCore.Presentation
+  285-358    structure  KCore.Presentation                           via KCore.Definition
+  377-379    structure  KCore.Certificates                           via KCore.Definition
+  381-385    structure  KCore.Definition                             root
 
-## KcoreSpec.FloatDomain  (33 declarations, 247 lines)
-  52-55      def        KCore.KFloat.spec?                           via KCore.KFloat.ok
-  57-62      def        KCore.KFloat.validBits                       via KCore.KFloat.ok
-  64-76      def        KCore.KFloat.thinOK                          via KCore.KFloat.ok
-  78-83      def        KCore.KFloat.ok                              via KCore.dvOK
-  85-86      def        KCore.KFloat.unpackBits                      via KCore.asFloat
-  88-90      def        KCore.KFloat.packBits                        via KCore.floatV
-  104-107    def        KCore.KFloat.fields                          via KCore.KFloat.text
-  109-111    def        KCore.KFloat.sig                             via KCore.KFloat.magText
-  113-114    def        KCore.KFloat.expo                            via KCore.KFloat.magText
-  116-117    def        KCore.KFloat.shift                           via KCore.KFloat.tnMax?
-  119-126    def        KCore.KFloat.magText                         via KCore.KFloat.text
-  128-138    def        KCore.KFloat.text                            via KCore.Lit.text
-  142-147    inductive  KCore.KFloat.Dir                             via KCore.floatHooks
-  149-153    def        KCore.KFloat.exact                           via KCore.KFloat.sum?
-  155-158    def        KCore.KFloat.cmpScaled                       via KCore.KFloat.tnNearest?
-  160-173    def        KCore.KFloat.cmpExact                        via KCore.flCmp
-  175-177    def        KCore.KFloat.maxValue                        via KCore.floatHooks
-  179-180    def        KCore.KFloat.minValue                        via KCore.floatHooks
-  182-196    def        KCore.KFloat.nearest?                        via KCore.KFloat.sum?
-  198-204    def        KCore.KFloat.held?                           via KCore.KFloat.remainder
-  206-210    def        KCore.KFloat.neg?                            via KCore.floatHooks
-  212-216    def        KCore.KFloat.abs?                            via KCore.floatHooks
-  218-225    def        KCore.KFloat.sum?                            via KCore.floatHooks
-  227-237    def        KCore.KFloat.diff?                           via KCore.floatHooks
-  239-244    def        KCore.KFloat.prod?                           via KCore.floatHooks
-  246-260    def        KCore.KFloat.quot?                           via KCore.floatHooks
-  262-279    def        KCore.KFloat.remainder                       via KCore.floatHooks
-  281-300    def        KCore.KFloat.roundToIntegral                 via KCore.floatHooks
-  302-308    def        KCore.KFloat.convertFormat                   via KCore.floatHooks
-  310-314    def        KCore.KFloat.ofInt?                          via KCore.flOfInt
-  347-365    def        KCore.KFloat.sqrt?                           via KCore.floatHooks
-  367-370    def        KCore.KFloat.isNaN                           via KCore.floatHooks
-  372-375    def        KCore.KFloat.isInf                           via KCore.floatHooks
+## KcoreSpec.FloatDomain  (35 declarations, 269 lines)
+  56-59      def        KCore.KFloat.spec?                           via KCore.KFloat.ok
+  61-66      def        KCore.KFloat.validBits                       via KCore.KFloat.ok
+  68-80      def        KCore.KFloat.thinOK                          via KCore.KFloat.ok
+  82-87      def        KCore.KFloat.ok                              via KCore.dvOK
+  89-90      def        KCore.KFloat.unpackBits                      via KCore.asFloat
+  92-94      def        KCore.KFloat.packBits                        via KCore.floatV
+  108-111    def        KCore.KFloat.fields                          via KCore.KFloat.text
+  113-115    def        KCore.KFloat.sig                             via KCore.KFloat.magText
+  117-118    def        KCore.KFloat.expo                            via KCore.KFloat.magText
+  120-121    def        KCore.KFloat.shift                           via KCore.KFloat.tnMax?
+  123-130    def        KCore.KFloat.magText                         via KCore.KFloat.text
+  132-142    def        KCore.KFloat.text                            via KCore.Lit.text
+  146-151    inductive  KCore.KFloat.Dir                             via KCore.floatHooks
+  153-157    def        KCore.KFloat.exact                           via KCore.KFloat.sum?
+  159-162    def        KCore.KFloat.cmpScaled                       via KCore.KFloat.sqrt?
+  164-177    def        KCore.KFloat.cmpExact                        via KCore.flCmp
+  179-181    def        KCore.KFloat.maxValue                        via KCore.floatHooks
+  183-184    def        KCore.KFloat.minValue                        via KCore.floatHooks
+  186-200    def        KCore.KFloat.nearest?                        via KCore.KFloat.held?
+  202-208    def        KCore.KFloat.held?                           via KCore.KFloat.sum?
+  210-217    def        KCore.KFloat.neg?                            via KCore.floatHooks
+  219-226    def        KCore.KFloat.abs?                            via KCore.floatHooks
+  228-236    def        KCore.KFloat.sum?                            via KCore.floatHooks
+  238-248    def        KCore.KFloat.diff?                           via KCore.floatHooks
+  250-256    def        KCore.KFloat.prod?                           via KCore.floatHooks
+  258-272    def        KCore.KFloat.quotNearest?                    via KCore.KFloat.quot?
+  274-278    def        KCore.KFloat.quotExact                       via KCore.KFloat.quot?
+  280-286    def        KCore.KFloat.quot?                           via KCore.floatHooks
+  288-305    def        KCore.KFloat.remainder                       via KCore.floatHooks
+  307-327    def        KCore.KFloat.roundToIntegral                 via KCore.floatHooks
+  329-336    def        KCore.KFloat.convertFormat                   via KCore.floatHooks
+  338-342    def        KCore.KFloat.ofInt?                          via KCore.flOfInt
+  375-393    def        KCore.KFloat.sqrt?                           via KCore.floatHooks
+  395-398    def        KCore.KFloat.isNaN                           via KCore.floatHooks
+  400-403    def        KCore.KFloat.isInf                           via KCore.floatHooks
 
 ## KcoreSpec.Value  (52 declarations, 274 lines)
   26-28      def        KCore.GroundTerm.isInj                       via KCore.Semantics.sortOf
@@ -654,48 +656,48 @@
   615-615    abbrev     KCore.Config                                 root
 
 ## KcoreSpec.DefinitionWf  (42 declarations, 206 lines)
-  36-36      def        KCore.Fn.sig                                 via KCore.Semantics.sortedOK
-  38-40      def        KCore.nodup                                  via KCore.Semantics.predsApart
-  42-44      def        KCore.pairs                                  via KCore.ClausesAgree
-  48-54      structure  KCore.TermCtx                                via KCore.Faithful.patHeadsOK
-  57-67      def        KCore.sortOfTerm                             via KCore.Semantics.clauseSorted
-  68-73      def        KCore.sortsOfTerms                           via KCore.Semantics.clauseSorted
-  188-194    def        KCore.varOccs                                via KCore.CExec.execReady
-  195-198    def        KCore.varOccsList                            via KCore.CExec.execReady
-  204-205    def        KCore.binds                                  via KCore.CExec.execReady
-  207-216    def        KCore.varOccsCond                            via KCore.Semantics.clauseSorted
-  218-219    def        KCore.Rule.condVars                          via KCore.Rule.leftVars
-  220-220    def        KCore.Rule.leftVars                          via KCore.StepDecided
-  221-223    def        KCore.Rule.opens                             via KCore.OutIs
-  224-224    def        KCore.Rule.openCondVars                      via KCore.Semantics.rulesPlain
-  225-226    def        KCore.Rule.reqOpen                           via KCore.Semantics.rulesPlain
-  227-228    def        KCore.Rule.reqClosed                         via KCore.Semantics.rulesPlain
-  230-231    def        KCore.Clause.condVars                        via KCore.Clause.leftVars
-  232-232    def        KCore.Clause.leftVars                        via KCore.ClausePreDecided
-  233-234    def        KCore.Clause.opens                           via KCore.KK.clauseShapeOK
-  235-235    def        KCore.Clause.openCondVars                    via KCore.Semantics.clausesPlain
-  236-236    def        KCore.Clause.reqOpen                         via KCore.Semantics.clausesPlain
-  237-237    def        KCore.Clause.reqClosed                       via KCore.Semantics.clausesPlain
-  399-403    inductive  KCore.Gen                                    via KCore.Faithful.consItemsK
-  405-407    def        KCore.Gen.argSorts                           via KCore.Semantics.confinedAt
-  412-420    def        KCore.Semantics.gens                         via KCore.Faithful.consItemsK
-  422-425    def        KCore.Semantics.isOpenGen                    via KCore.Faithful.consItemsK
-  485-487    def        KCore.reqOK                                  via KCore.Semantics.clauseSorted
-  492-495    def        KCore.Semantics.libValueSorts                via KCore.Semantics.subsortsOK
-  497-499    def        KCore.Semantics.libCtorSorts                 via KCore.Faithful.consSorts
-  501-507    def        KCore.Semantics.libConsSorts                 via KCore.Semantics.subsortsOK
-  589-605    def        KCore.Semantics.subsortsOK                   via KCore.Semantics.sortedOK
-  607-615    def        KCore.Lib.ok                                 via KCore.Semantics.idsOK
-  617-632    def        KCore.Semantics.idsOK                        via KCore.Semantics.coreOK
-  658-658    def        KCore.Semantics.patCtx                       via KCore.Semantics.patCtxAll
-  660-667    def        KCore.Semantics.collPatSigs                  via KCore.Semantics.patCtxAll
-  669-671    def        KCore.Semantics.patCtxAll                    via KCore.Faithful.patHeadsOK
-  673-677    def        KCore.Semantics.patCtxNF                     via KCore.Semantics.clauseSorted
-  679-683    def        KCore.Semantics.rhsCtx                       via KCore.Semantics.clauseSorted
-  817-819    def        KCore.shapeSorts                             via KCore.Semantics.shapesOK
-  821-822    def        KCore.litShapeSorts                          via KCore.Semantics.shapesOK
-  824-836    def        KCore.Semantics.enumShapesOK                 via KCore.Semantics.shapesOK
-  838-850    def        KCore.Semantics.shapesOK                     via KCore.Semantics.paramsPlain
+  37-37      def        KCore.Fn.sig                                 via KCore.Semantics.sortedOK
+  39-41      def        KCore.nodup                                  via KCore.Semantics.predsApart
+  43-45      def        KCore.pairs                                  via KCore.ClausesAgree
+  49-55      structure  KCore.TermCtx                                via KCore.Faithful.patHeadsOK
+  58-68      def        KCore.sortOfTerm                             via KCore.Semantics.clauseSorted
+  69-74      def        KCore.sortsOfTerms                           via KCore.Semantics.clauseSorted
+  189-195    def        KCore.varOccs                                via KCore.CExec.execReady
+  196-199    def        KCore.varOccsList                            via KCore.CExec.execReady
+  205-206    def        KCore.binds                                  via KCore.CExec.execReady
+  208-217    def        KCore.varOccsCond                            via KCore.Semantics.clauseSorted
+  219-220    def        KCore.Rule.condVars                          via KCore.Rule.leftVars
+  221-221    def        KCore.Rule.leftVars                          via KCore.StepDecided
+  222-224    def        KCore.Rule.opens                             via KCore.OutIs
+  225-225    def        KCore.Rule.openCondVars                      via KCore.Semantics.rulesPlain
+  226-227    def        KCore.Rule.reqOpen                           via KCore.Semantics.rulesPlain
+  228-229    def        KCore.Rule.reqClosed                         via KCore.Semantics.rulesPlain
+  231-232    def        KCore.Clause.condVars                        via KCore.Clause.leftVars
+  233-233    def        KCore.Clause.leftVars                        via KCore.ClausePreDecided
+  234-235    def        KCore.Clause.opens                           via KCore.KK.clauseShapeOK
+  236-236    def        KCore.Clause.openCondVars                    via KCore.Semantics.clausesPlain
+  237-237    def        KCore.Clause.reqOpen                         via KCore.Semantics.clausesPlain
+  238-238    def        KCore.Clause.reqClosed                       via KCore.Semantics.clausesPlain
+  400-404    inductive  KCore.Gen                                    via KCore.Faithful.consItemsK
+  406-408    def        KCore.Gen.argSorts                           via KCore.Semantics.confinedAt
+  413-421    def        KCore.Semantics.gens                         via KCore.Faithful.consItemsK
+  423-426    def        KCore.Semantics.isOpenGen                    via KCore.Faithful.consItemsK
+  486-488    def        KCore.reqOK                                  via KCore.Semantics.clauseSorted
+  493-496    def        KCore.Semantics.libValueSorts                via KCore.Semantics.subsortsOK
+  498-500    def        KCore.Semantics.libCtorSorts                 via KCore.Faithful.consSorts
+  502-508    def        KCore.Semantics.libConsSorts                 via KCore.Semantics.subsortsOK
+  590-606    def        KCore.Semantics.subsortsOK                   via KCore.Semantics.sortedOK
+  608-616    def        KCore.Lib.ok                                 via KCore.Semantics.idsOK
+  618-633    def        KCore.Semantics.idsOK                        via KCore.Semantics.coreOK
+  659-659    def        KCore.Semantics.patCtx                       via KCore.Semantics.patCtxAll
+  661-668    def        KCore.Semantics.collPatSigs                  via KCore.Semantics.patCtxAll
+  670-672    def        KCore.Semantics.patCtxAll                    via KCore.Faithful.patHeadsOK
+  674-678    def        KCore.Semantics.patCtxNF                     via KCore.Semantics.clauseSorted
+  680-684    def        KCore.Semantics.rhsCtx                       via KCore.Semantics.clauseSorted
+  818-820    def        KCore.shapeSorts                             via KCore.Semantics.shapesOK
+  822-823    def        KCore.litShapeSorts                          via KCore.Semantics.shapesOK
+  825-837    def        KCore.Semantics.enumShapesOK                 via KCore.Semantics.shapesOK
+  839-851    def        KCore.Semantics.shapesOK                     via KCore.Semantics.paramsPlain
 
 ## KcoreSpec.InstNameDecode  (4 declarations, 30 lines)
   31-34      def        KCore.instDecHead                            via KCore.instDecode?
@@ -704,20 +706,20 @@
   52-63      def        KCore.instDecode?                            via KCore.DetachedB.appOK
 
 ## KcoreSpec.Emit  (12 declarations, 68 lines)
-  36-37      def        KCore.srtOf                                  via KCore.AtValues
-  39-39      def        KCore.toK                                    via KCore.Faithful.consItemsK
-  41-43      def        KCore.Gen.toK                                via KCore.Faithful.consItemsK
-  91-94      def        KCore.reqPat                                 via KCore.Faithful.ruleRight
-  96-97      def        KCore.premise                                via KCore.Faithful.clauseEquation
-  108-120    def        KCore.Term.kore                              via KCore.Faithful.ruleRight
-  121-124    def        KCore.Term.koreList                          via KCore.Term.kore
-  127-128    def        KCore.Cond.binder                            via KCore.Cond.kore
-  130-151    def        KCore.Cond.kore                              via KCore.Cond.conj
-  153-155    def        KCore.Cond.conj                              via KCore.Faithful.ruleRight
-  233-236    def        KCore.withPre                                via KCore.Faithful.clauseEquation
-  247-254    def        KCore.exclusion                              via KCore.Faithful.competingEquation
+  39-40      def        KCore.srtOf                                  via KCore.AtValues
+  42-42      def        KCore.toK                                    via KCore.Faithful.consItemsK
+  44-46      def        KCore.Gen.toK                                via KCore.Faithful.consItemsK
+  94-97      def        KCore.reqPat                                 via KCore.Faithful.ruleRight
+  99-100     def        KCore.premise                                via KCore.Faithful.clauseEquation
+  111-123    def        KCore.Term.kore                              via KCore.Faithful.ruleRight
+  124-127    def        KCore.Term.koreList                          via KCore.Term.kore
+  130-131    def        KCore.Cond.binder                            via KCore.Cond.kore
+  133-154    def        KCore.Cond.kore                              via KCore.Cond.conj
+  156-158    def        KCore.Cond.conj                              via KCore.Faithful.ruleRight
+  245-248    def        KCore.withPre                                via KCore.Faithful.clauseEquation
+  259-266    def        KCore.exclusion                              via KCore.Faithful.competingEquation
 
-## KcoreSpec.StringDomain  (38 declarations, 163 lines)
+## KcoreSpec.StringDomain  (38 declarations, 174 lines)
   17-18      def        KCore.KStr.occursAt                          via KCore.KStr.find
   20-21      def        KCore.KStr.positions                         via KCore.KStr.find
   23-26      def        KCore.KStr.firstOr                           via KCore.KStr.find
@@ -726,147 +728,148 @@
   34-38      def        KCore.KStr.substr                            via KCore.bytesHooks
   40-46      def        KCore.KStr.substrString                      via KCore.stringHooks
   48-51      def        KCore.KStr.find                              via KCore.stringHooks
-  53-56      def        KCore.KStr.rfind                             via KCore.stringHooks
-  58-59      def        KCore.KStr.charIn                            via KCore.KStr.findChar
-  61-67      def        KCore.KStr.findChar                          via KCore.stringHooks
-  69-73      def        KCore.KStr.rfindChar                         via KCore.stringHooks
-  75-76      def        KCore.KStr.firstAt                           via KCore.KStr.replaceFirst
-  78-82      def        KCore.KStr.replaceFirst                      via KCore.stringHooks
-  84-90      def        KCore.KStr.replaceN                          via KCore.KStr.replace
-  92-94      def        KCore.KStr.replace                           via KCore.stringHooks
-  96-102     def        KCore.KStr.countFrom                         via KCore.KStr.countAll
-  104-109    def        KCore.KStr.countAll                          via KCore.stringHooks
-  111-114    def        KCore.KStr.replaceAll                        via KCore.stringHooks
-  116-121    def        KCore.KStr.lexLt                             via KCore.stringHooks
-  123-126    def        KCore.KStr.ord                               via KCore.stringHooks
-  128-135    def        KCore.KStr.digit                             via KCore.KStr.digits
-  137-140    def        KCore.KStr.digits                            via KCore.KStr.toIntRadix
-  142-146    def        KCore.KStr.toIntRadix                        via KCore.KStr.toInt
-  148-149    def        KCore.KStr.toInt                             via KCore.stringHooks
-  151-153    def        KCore.KStr.toIntBase                         via KCore.stringHooks
-  155-157    def        KCore.KStr.toBool                            via KCore.stringHooks
-  212-215    def        KCore.KStr.chr                               via KCore.stringHooks
-  221-222    def        KCore.KBytes.byte                            via KCore.KBytes.update
-  224-226    def        KCore.KBytes.get                             via KCore.bytesHooks
-  228-230    def        KCore.KBytes.update                          via KCore.bytesHooks
-  232-236    def        KCore.KBytes.replaceAt                       via KCore.bytesHooks
-  238-244    def        KCore.KBytes.memset                          via KCore.bytesHooks
-  246-249    def        KCore.KBytes.padRight                        via KCore.bytesHooks
-  251-253    def        KCore.KBytes.padLeft                         via KCore.bytesHooks
-  255-256    def        KCore.KBytes.unsignedBE                      via KCore.KBytes.toInt
-  258-264    def        KCore.KBytes.toInt                           via KCore.bytesHooks
-  323-330    def        KCore.KBytes.ofInt                           via KCore.bytesHooks
+  53-64      def        KCore.KStr.rfind                             via KCore.stringHooks
+  66-67      def        KCore.KStr.charIn                            via KCore.KStr.findChar
+  69-75      def        KCore.KStr.findChar                          via KCore.stringHooks
+  77-84      def        KCore.KStr.rfindChar                         via KCore.stringHooks
+  86-87      def        KCore.KStr.firstAt                           via KCore.KStr.replaceFirst
+  89-93      def        KCore.KStr.replaceFirst                      via KCore.stringHooks
+  95-101     def        KCore.KStr.replaceN                          via KCore.KStr.replace
+  103-105    def        KCore.KStr.replace                           via KCore.stringHooks
+  107-113    def        KCore.KStr.countFrom                         via KCore.KStr.countAll
+  115-120    def        KCore.KStr.countAll                          via KCore.stringHooks
+  122-125    def        KCore.KStr.replaceAll                        via KCore.stringHooks
+  127-132    def        KCore.KStr.lexLt                             via KCore.stringHooks
+  134-137    def        KCore.KStr.ord                               via KCore.stringHooks
+  139-146    def        KCore.KStr.digit                             via KCore.KStr.digits
+  148-151    def        KCore.KStr.digits                            via KCore.KStr.toIntRadix
+  153-157    def        KCore.KStr.toIntRadix                        via KCore.KStr.toInt
+  159-160    def        KCore.KStr.toInt                             via KCore.stringHooks
+  162-164    def        KCore.KStr.toIntBase                         via KCore.stringHooks
+  166-168    def        KCore.KStr.toBool                            via KCore.stringHooks
+  223-226    def        KCore.KStr.chr                               via KCore.stringHooks
+  232-233    def        KCore.KBytes.byte                            via KCore.KBytes.update
+  235-237    def        KCore.KBytes.get                             via KCore.bytesHooks
+  239-241    def        KCore.KBytes.update                          via KCore.bytesHooks
+  243-247    def        KCore.KBytes.replaceAt                       via KCore.bytesHooks
+  249-255    def        KCore.KBytes.memset                          via KCore.bytesHooks
+  257-260    def        KCore.KBytes.padRight                        via KCore.bytesHooks
+  262-264    def        KCore.KBytes.padLeft                         via KCore.bytesHooks
+  266-267    def        KCore.KBytes.unsignedBE                      via KCore.KBytes.toInt
+  269-275    def        KCore.KBytes.toInt                           via KCore.bytesHooks
+  334-341    def        KCore.KBytes.ofInt                           via KCore.bytesHooks
 
-## KcoreSpec.FloatThin  (25 declarations, 165 lines)
-  37-38      def        KCore.KFloat.tnFormat                        via KCore.asDatum
-  40-47      def        KCore.KFloat.tnIsDatum                       via KCore.KFloat.remainderBy
-  49-60      def        KCore.KFloat.tnUnpack                        via KCore.asThin
-  62-64      def        KCore.KFloat.tnBits                          via KCore.KFloat.tnPack
-  66-69      def        KCore.KFloat.tnSignBit                       via KCore.KFloat.tnPack
-  71-78      def        KCore.KFloat.tnPack                          via KCore.tnFloatV
-  80-84      def        KCore.KFloat.tnMk?                           via KCore.KFloat.tnMax?
-  86-91      def        KCore.KFloat.tnMax?                          via KCore.floatHooks
-  93-95      def        KCore.KFloat.tnMin?                          via KCore.floatHooks
-  99-103     def        KCore.KFloat.tnLog                           via KCore.KFloat.tnRound
-  105-111    def        KCore.KFloat.tnNearInt                       via KCore.KFloat.tnRound
-  113-122    def        KCore.KFloat.tnRound                         via KCore.KFloat.tnNearest?
-  124-125    def        KCore.KFloat.tnSign                          via KCore.KFloat.tnNearest?
-  127-136    def        KCore.KFloat.tnNearest?                      via KCore.floatHooks
-  140-145    def        KCore.KFloat.heldBy                          via KCore.KFloat.tnHeld?
-  147-152    def        KCore.KFloat.sumBy                           via KCore.floatHooks
-  154-162    def        KCore.KFloat.diffBy                          via KCore.floatHooks
-  164-168    def        KCore.KFloat.prodBy                          via KCore.floatHooks
-  170-179    def        KCore.KFloat.remainderBy                     via KCore.floatHooks
-  181-193    def        KCore.KFloat.roundToIntegralBy               via KCore.floatHooks
-  195-199    def        KCore.KFloat.convertBy                       via KCore.tflTo
-  201-203    def        KCore.KFloat.ofIntBy                         via KCore.tflOfInt
+## KcoreSpec.FloatThin  (26 declarations, 170 lines)
+  38-39      def        KCore.KFloat.tnFormat                        via KCore.asDatum
+  41-48      def        KCore.KFloat.tnIsDatum                       via KCore.KFloat.remainderBy
+  50-61      def        KCore.KFloat.tnUnpack                        via KCore.asThin
+  63-65      def        KCore.KFloat.tnBits                          via KCore.KFloat.tnPack
+  67-70      def        KCore.KFloat.tnSignBit                       via KCore.KFloat.tnPack
+  72-79      def        KCore.KFloat.tnPack                          via KCore.tnFloatV
+  81-85      def        KCore.KFloat.tnMk?                           via KCore.KFloat.tnMax?
+  87-92      def        KCore.KFloat.tnMax?                          via KCore.floatHooks
+  94-96      def        KCore.KFloat.tnMin?                          via KCore.floatHooks
+  100-104    def        KCore.KFloat.tnLog                           via KCore.KFloat.tnRound
+  106-112    def        KCore.KFloat.tnNearInt                       via KCore.KFloat.tnRound
+  114-123    def        KCore.KFloat.tnRound                         via KCore.KFloat.tnNearest?
+  125-126    def        KCore.KFloat.tnSign                          via KCore.KFloat.tnNearest?
+  128-137    def        KCore.KFloat.tnNearest?                      via KCore.KFloat.tnHeld?
+  141-146    def        KCore.KFloat.heldBy                          via KCore.KFloat.tnHeld?
+  148-153    def        KCore.KFloat.sumBy                           via KCore.floatHooks
+  155-163    def        KCore.KFloat.diffBy                          via KCore.floatHooks
+  165-169    def        KCore.KFloat.prodBy                          via KCore.floatHooks
+  171-180    def        KCore.KFloat.remainderBy                     via KCore.floatHooks
+  182-194    def        KCore.KFloat.roundToIntegralBy               via KCore.floatHooks
+  196-200    def        KCore.KFloat.convertBy                       via KCore.tflTo
+  202-203    def        KCore.KFloat.ofIntBy                         via KCore.tflOfInt
   207-209    def        KCore.KFloat.tnHeld?                         via KCore.floatHooks
-  211-221    def        KCore.KFloat.tnQuot?                         via KCore.floatHooks
-  223-231    def        KCore.KFloat.tnSqrt?                         via KCore.floatHooks
+  211-222    def        KCore.KFloat.tnQuotNearest?                  via KCore.KFloat.tnQuot?
+  224-228    def        KCore.KFloat.tnQuot?                         via KCore.floatHooks
+  230-238    def        KCore.KFloat.tnSqrt?                         via KCore.floatHooks
 
-## KcoreSpec.Hooks  (82 declarations, 736 lines)
-  81-81      def        KCore.hasKey                                 via KCore.mapHooks
-  83-89      def        KCore.insertE                                via KCore.Tm.map
-  91-93      def        KCore.eraseK                                 via KCore.mapHooks
-  95-97      def        KCore.findK                                  via KCore.mapHooks
-  99-100     def        KCore.addNew                                 via KCore.union
-  102-105    def        KCore.union                                  via KCore.mapHooks
-  109-109    def        KCore.memS                                   via KCore.mapHooks
-  111-117    def        KCore.insertS                                via KCore.unionS
-  119-119    def        KCore.unionS                                 via KCore.setHooks
-  121-123    def        KCore.concatS                                via KCore.setHooks
-  125-126    def        KCore.keysOf                                 via KCore.mapHooks
-  130-130    def        KCore.bool                                   via KCore.StepDecided
-  132-134    def        KCore.asBool                                 via KCore.boolHooks
-  136-139    def        KCore.int2                                   via KCore.intArgs3
-  141-144    def        KCore.bool2                                  via KCore.boolHooks
-  146-146    def        KCore.nonzero                                via KCore.intHooks
-  148-152    def        KCore.intArgs3                               via KCore.intHooks
-  154-156    def        KCore.bitRangeVal                            via KCore.intHooks
-  158-162    def        KCore.signExtVal                             via KCore.intHooks
-  164-169    def        KCore.boolHooks                              via KCore.hookTable
-  171-203    def        KCore.intHooks                               via KCore.hookTable
-  205-207    def        KCore.kHooks                                 via KCore.hookTable
-  209-225    def        KCore.mapHooks                               via KCore.hookTable
-  227-247    def        KCore.setHooks                               via KCore.hookTable
-  251-255    def        KCore.listIndex                              via KCore.listHooks
-  257-262    def        KCore.listRangeOf                            via KCore.listHooks
-  264-304    def        KCore.listHooks                              via KCore.hookTable
-  309-313    def        KCore.asFloat                                via KCore.floatHooks
-  316-318    def        KCore.floatV                                 via KCore.floatHooks
-  321-325    def        KCore.fl1                                    via KCore.floatHooks
-  328-335    def        KCore.fl2                                    via KCore.floatHooks
-  338-349    def        KCore.asDatum                                via KCore.flCmp
-  352-356    def        KCore.flTest                                 via KCore.floatHooks
-  359-365    def        KCore.flTestM                                via KCore.floatHooks
-  367-371    def        KCore.flCmp                                  via KCore.floatHooks
-  373-378    def        KCore.flFmt                                  via KCore.floatHooks
-  381-386    def        KCore.flAt                                   via KCore.floatHooks
-  389-395    def        KCore.flTo                                   via KCore.floatHooks
-  397-403    def        KCore.flOfInt                                via KCore.floatHooks
-  411-413    def        KCore.thinAt                                 via KCore.tflTo
-  416-420    def        KCore.asThin                                 via KCore.tfl2
-  423-424    def        KCore.tnFloatV                               via KCore.tfl2
-  426-431    def        KCore.flOr                                   via KCore.floatHooks
-  434-438    def        KCore.tfl1                                   via KCore.floatHooks
-  441-448    def        KCore.tfl2                                   via KCore.floatHooks
-  450-455    def        KCore.tflInf                                 via KCore.floatHooks
-  458-463    def        KCore.tflAt                                  via KCore.floatHooks
-  465-477    def        KCore.tflTo                                  via KCore.floatHooks
-  479-486    def        KCore.tflOfInt                               via KCore.floatHooks
-  533-565    def        KCore.floatHooks                             via KCore.hookTable
-  569-572    def        KCore.asStr                                  via KCore.stringHooks
-  574-575    def        KCore.strV                                   via KCore.stringHooks
-  577-580    def        KCore.asBytes                                via KCore.bytesHooks
-  582-583    def        KCore.bytesV                                 via KCore.bytesHooks
-  585-588    def        KCore.asEndian                               via KCore.bytesHooks
-  590-593    def        KCore.asSigned                               via KCore.bytesHooks
-  595-599    def        KCore.str2                                   via KCore.stringHooks
-  601-647    def        KCore.stringHooks                            via KCore.hookTable
-  649-689    def        KCore.bytesHooks                             via KCore.hookTable
-  691-697    def        KCore.iteHooks                               via KCore.hookTable
-  705-706    abbrev     KCore.RmTriple                               via KCore.rangeMapHooks
-  708-710    def        KCore.rmTriples                              via KCore.rangeMapHooks
-  712-715    def        KCore.rmInsert                               via KCore.rmCanon
-  717-723    def        KCore.rmMerge                                via KCore.rmCanon
-  725-728    def        KCore.rmCanon                                via KCore.rangeMapHooks
-  730-733    def        KCore.rmCutOne                               via KCore.rmCut
-  735-736    def        KCore.rmCut                                  via KCore.rangeMapHooks
-  738-739    def        KCore.rmFind                                 via KCore.rangeMapHooks
-  741-742    def        KCore.rmMeets                                via KCore.rangeMapHooks
-  744-746    def        KCore.rmDisjoint                             via KCore.rangeMapHooks
-  748-752    def        KCore.rmIncluded                             via KCore.rangeMapHooks
-  754-757    def        KCore.rmDiffT                                via KCore.rangeMapHooks
-  759-761    def        KCore.rmOverT                                via KCore.rangeMapHooks
-  763-764    def        KCore.rmV                                    via KCore.rangeMapHooks
-  766-818    def        KCore.rangeMapHooks                          via KCore.hookTable
-  820-824    def        KCore.rmKeysHook                             via KCore.rangeMapKeysHooks
-  826-828    def        KCore.rangeMapKeysHooks                      via KCore.hookTable
-  830-833    def        KCore.hookTable                              via KCore.hookTrie
-  835-838    def        KCore.hookTrie                               via KCore.hook
-  840-843    def        KCore.hook                                   via KCore.RegistryItem
-  860-987    def        KCore.silentTable                            via KCore.silent
-  989-993    def        KCore.silent                                 via KCore.RegistryItem
+## KcoreSpec.Hooks  (82 declarations, 742 lines)
+  80-80      def        KCore.hasKey                                 via KCore.mapHooks
+  82-88      def        KCore.insertE                                via KCore.Tm.map
+  90-92      def        KCore.eraseK                                 via KCore.mapHooks
+  94-96      def        KCore.findK                                  via KCore.mapHooks
+  98-99      def        KCore.addNew                                 via KCore.union
+  101-104    def        KCore.union                                  via KCore.mapHooks
+  108-108    def        KCore.memS                                   via KCore.mapHooks
+  110-116    def        KCore.insertS                                via KCore.unionS
+  118-118    def        KCore.unionS                                 via KCore.setHooks
+  120-122    def        KCore.concatS                                via KCore.setHooks
+  124-125    def        KCore.keysOf                                 via KCore.mapHooks
+  129-129    def        KCore.bool                                   via KCore.StepDecided
+  131-133    def        KCore.asBool                                 via KCore.boolHooks
+  135-138    def        KCore.int2                                   via KCore.intArgs3
+  140-143    def        KCore.bool2                                  via KCore.boolHooks
+  145-145    def        KCore.nonzero                                via KCore.intHooks
+  147-151    def        KCore.intArgs3                               via KCore.intHooks
+  153-155    def        KCore.bitRangeVal                            via KCore.intHooks
+  157-161    def        KCore.signExtVal                             via KCore.intHooks
+  163-168    def        KCore.boolHooks                              via KCore.hookTable
+  170-202    def        KCore.intHooks                               via KCore.hookTable
+  204-206    def        KCore.kHooks                                 via KCore.hookTable
+  208-224    def        KCore.mapHooks                               via KCore.hookTable
+  226-246    def        KCore.setHooks                               via KCore.hookTable
+  250-254    def        KCore.listIndex                              via KCore.listHooks
+  256-261    def        KCore.listRangeOf                            via KCore.listHooks
+  263-303    def        KCore.listHooks                              via KCore.hookTable
+  308-312    def        KCore.asFloat                                via KCore.floatHooks
+  315-317    def        KCore.floatV                                 via KCore.floatHooks
+  320-324    def        KCore.fl1                                    via KCore.floatHooks
+  327-334    def        KCore.fl2                                    via KCore.floatHooks
+  337-348    def        KCore.asDatum                                via KCore.flCmp
+  351-355    def        KCore.flTest                                 via KCore.floatHooks
+  358-364    def        KCore.flTestM                                via KCore.floatHooks
+  366-370    def        KCore.flCmp                                  via KCore.floatHooks
+  372-377    def        KCore.flFmt                                  via KCore.floatHooks
+  380-385    def        KCore.flAt                                   via KCore.floatHooks
+  388-394    def        KCore.flTo                                   via KCore.floatHooks
+  396-402    def        KCore.flOfInt                                via KCore.floatHooks
+  410-412    def        KCore.thinAt                                 via KCore.tflTo
+  415-419    def        KCore.asThin                                 via KCore.tfl2
+  422-423    def        KCore.tnFloatV                               via KCore.tfl2
+  425-430    def        KCore.flOr                                   via KCore.floatHooks
+  433-437    def        KCore.tfl1                                   via KCore.floatHooks
+  440-447    def        KCore.tfl2                                   via KCore.floatHooks
+  449-454    def        KCore.tflInf                                 via KCore.floatHooks
+  457-462    def        KCore.tflAt                                  via KCore.floatHooks
+  464-476    def        KCore.tflTo                                  via KCore.floatHooks
+  478-485    def        KCore.tflOfInt                               via KCore.floatHooks
+  532-563    def        KCore.floatHooks                             via KCore.hookTable
+  567-570    def        KCore.asStr                                  via KCore.stringHooks
+  572-573    def        KCore.strV                                   via KCore.stringHooks
+  575-578    def        KCore.asBytes                                via KCore.bytesHooks
+  580-581    def        KCore.bytesV                                 via KCore.bytesHooks
+  583-586    def        KCore.asEndian                               via KCore.bytesHooks
+  588-591    def        KCore.asSigned                               via KCore.bytesHooks
+  593-597    def        KCore.str2                                   via KCore.stringHooks
+  599-645    def        KCore.stringHooks                            via KCore.hookTable
+  647-687    def        KCore.bytesHooks                             via KCore.hookTable
+  689-695    def        KCore.iteHooks                               via KCore.hookTable
+  703-704    abbrev     KCore.RmTriple                               via KCore.rangeMapHooks
+  706-708    def        KCore.rmTriples                              via KCore.rangeMapHooks
+  710-713    def        KCore.rmInsert                               via KCore.rmCanon
+  715-721    def        KCore.rmMerge                                via KCore.rmCanon
+  723-726    def        KCore.rmCanon                                via KCore.rangeMapHooks
+  728-731    def        KCore.rmCutOne                               via KCore.rmCut
+  733-734    def        KCore.rmCut                                  via KCore.rangeMapHooks
+  736-737    def        KCore.rmFind                                 via KCore.rangeMapHooks
+  739-740    def        KCore.rmMeets                                via KCore.rangeMapHooks
+  742-744    def        KCore.rmDisjoint                             via KCore.rangeMapHooks
+  746-750    def        KCore.rmIncluded                             via KCore.rangeMapHooks
+  752-755    def        KCore.rmDiffT                                via KCore.rangeMapHooks
+  757-759    def        KCore.rmOverT                                via KCore.rangeMapHooks
+  761-762    def        KCore.rmV                                    via KCore.rangeMapHooks
+  764-816    def        KCore.rangeMapHooks                          via KCore.hookTable
+  818-822    def        KCore.rmKeysHook                             via KCore.rangeMapKeysHooks
+  824-826    def        KCore.rangeMapKeysHooks                      via KCore.hookTable
+  828-831    def        KCore.hookTable                              via KCore.hookTrie
+  833-836    def        KCore.hookTrie                               via KCore.hook
+  838-841    def        KCore.hook                                   via KCore.RegistryItem
+  858-992    def        KCore.silentTable                            via KCore.silent
+  994-998    def        KCore.silent                                 via KCore.RegistryItem
 
 ## KcoreSpec.Evaluation  (33 declarations, 328 lines)
   41-41      abbrev     KCore.Subst                                  via KCore.SoundC
@@ -973,16 +976,16 @@
   19-26      def        KCore.Semantics.clausePlainEx                via KCore.Semantics.clausesPlain
 
 ## KcoreSpec.Tie  (10 declarations, 113 lines)
-  30-37      def        KCore.Semantics.predsApart                   via KCore.Semantics.coreOK
-  47-60      def        KCore.Semantics.rulesPlain                   via KCore.Semantics.sortedOK
-  65-86      def        KCore.Semantics.condOK                       via KCore.Semantics.clauseSorted
-  88-92      def        KCore.Semantics.clauseExOK                   via KCore.Semantics.clausesPlain
-  96-105     def        KCore.Semantics.clausesPlain                 via KCore.Semantics.sortedOK
-  117-120    def        KCore.Semantics.clausesPreTop                root
-  145-156    def        KCore.Semantics.paramsPlain                  via KCore.Semantics.sortedOK
-  171-186    def        KCore.Semantics.clauseSorted                 via KCore.Semantics.sortedOK
-  232-246    def        KCore.Semantics.ruleSorted                   via KCore.Semantics.sortedOK
-  248-254    def        KCore.Semantics.sortedOK                     via KCore.Semantics.coreOK
+  33-40      def        KCore.Semantics.predsApart                   via KCore.Semantics.coreOK
+  50-63      def        KCore.Semantics.rulesPlain                   via KCore.Semantics.sortedOK
+  68-89      def        KCore.Semantics.condOK                       via KCore.Semantics.clauseSorted
+  91-95      def        KCore.Semantics.clauseExOK                   via KCore.Semantics.clausesPlain
+  99-108     def        KCore.Semantics.clausesPlain                 via KCore.Semantics.sortedOK
+  120-123    def        KCore.Semantics.clausesPreTop                root
+  148-159    def        KCore.Semantics.paramsPlain                  via KCore.Semantics.sortedOK
+  174-189    def        KCore.Semantics.clauseSorted                 via KCore.Semantics.sortedOK
+  235-249    def        KCore.Semantics.ruleSorted                   via KCore.Semantics.sortedOK
+  251-257    def        KCore.Semantics.sortedOK                     via KCore.Semantics.coreOK
 
 ## KcoreSpec.Step  (7 declarations, 52 lines)
   30-35      inductive  KCore.RuleReqFails                           via KCore.NotApplies
@@ -1345,7 +1348,7 @@
   32-41      def        KCore.AttrsAgree.totals                      root
 
 ## lines per module (cone lines, declarations, lines of the whole file in this package)
-  39     9     62     KcoreSpec.Kore.Base
+  43     9     66     KcoreSpec.Kore.Base
   176    39    -      KoreParser.AST
   13     3     -      KoreParser.Printer
   68     22    176    KcoreSpec.Kore.Build
@@ -1364,21 +1367,21 @@
   669    194   851    KcoreSpec.FixedSignature
   55     11    318    KcoreSpec.NatMap
   312    48    424    KcoreSpec.Core
-  167    17    370    KcoreSpec.Definition
-  247    33    377    KcoreSpec.FloatDomain
+  188    17    394    KcoreSpec.Definition
+  269    35    405    KcoreSpec.FloatDomain
   274    52    684    KcoreSpec.Value
-  206    42    1323   KcoreSpec.DefinitionWf
+  206    42    1326   KcoreSpec.DefinitionWf
   30     4     282    KcoreSpec.InstNameDecode
-  68     12    688    KcoreSpec.Emit
-  163    38    351    KcoreSpec.StringDomain
-  165    25    233    KcoreSpec.FloatThin
-  736    82    1055   KcoreSpec.Hooks
+  68     12    746    KcoreSpec.Emit
+  174    38    362    KcoreSpec.StringDomain
+  170    26    240    KcoreSpec.FloatThin
+  742    82    1060   KcoreSpec.Hooks
   328    33    703    KcoreSpec.Evaluation
   22     4     52     KcoreSpec.HasValue
   417    54    904    KcoreSpec.FaithOK
   9      2     26     KcoreSpec.OvlHeldDefs
   8      1     38     KcoreSpec.ClausePlainEx
-  113    10    802    KcoreSpec.Tie
+  113    10    805    KcoreSpec.Tie
   52     7     181    KcoreSpec.Step
   14     3     414    KcoreSpec.Exec
   16     2     2228   KcoreSpec.SubjectReduction
@@ -1408,7 +1411,7 @@
   215    41    393    KcoreSpec.KKEncDef
   48     9     218    KcoreSpec.TieInstArity
   15     2     43     KcoreSpec.TieTotals
-  7383   1211  23126  total
+  7452   1214  23269  total
 
 ## roots, as elaborated (type of a theorem, value of a definition)
   KCore.SoundC :=
@@ -1929,7 +1932,7 @@
 
 ## theorems met, not entered (0)
 
-## generated declarations folded into their parent: 1012
+## generated declarations folded into their parent: 1016
 
 ## trusted library (Init, Std, Lean): 311 declarations, by first name component
   1    Alternative              Alternative.toApplicative

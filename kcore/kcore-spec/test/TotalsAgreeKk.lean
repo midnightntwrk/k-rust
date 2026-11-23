@@ -12,7 +12,7 @@
     rows `totals` reads are the text's symbol declarations (`symDeclsAt_eq`).
   - `totals_eq`: `totals` is `List.all` of its row predicate (`totP`, the body of `totals` over the
     heads `hsK` of the text's functional sentences and the text's declarations) over the semantics'
-    72 functions, decided by ranges (`totR_a`) joined by `tieAll_range`.
+    90 functions, decided by ranges (`totR_a`) joined by `tieAll_range`.
 -/
 import KcoreSpec
 
@@ -28,25 +28,19 @@ definition_of defn from "examples/ref-kk/RefKk/definition.kore"
 
 /-! ## No instance of a sort-parametric declaration -/
 
+-- kk/tie-data.py: BEGIN namesR
 theorem namesR_0 : (((defn.sem.symNames).drop 0).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
 theorem namesR_50 : (((defn.sem.symNames).drop 50).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
 theorem namesR_100 : (((defn.sem.symNames).drop 100).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_150 : (((defn.sem.symNames).drop 150).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_200 : (((defn.sem.symNames).drop 200).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_250 : (((defn.sem.symNames).drop 250).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_300 : (((defn.sem.symNames).drop 300).take 50).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
-theorem namesR_350 : ((defn.sem.symNames).drop 350).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
+theorem namesR_150 : ((defn.sem.symNames).drop 150).all (fun m => (AttrsAgree.instBase m).isNone) = true := by decide +kernel
 
 theorem namesR_all : (defn.sem.symNames).all (fun m => (AttrsAgree.instBase m).isNone) = true :=
   tieAll_whole (p := fun m => (AttrsAgree.instBase m).isNone) <|
     tieAll_range (a := 0) (n := 50) namesR_0 <|
     tieAll_range (a := 50) (n := 50) namesR_50 <|
     tieAll_range (a := 100) (n := 50) namesR_100 <|
-    tieAll_range (a := 150) (n := 50) namesR_150 <|
-    tieAll_range (a := 200) (n := 50) namesR_200 <|
-    tieAll_range (a := 250) (n := 50) namesR_250 <|
-    tieAll_range (a := 300) (n := 50) namesR_300 <|
-    namesR_350
+    namesR_150
+-- kk/tie-data.py: END namesR
 
 /-- The semantics has no instance of a sort-parametric declaration of the text. -/
 theorem instDecls_nil : AttrsAgree.instDecls kore defn.sem = [] := by
@@ -76,15 +70,19 @@ theorem totals_eq : AttrsAgree.totals kore defn.sem = defn.sem.fns.all (totP hsK
 
 /-! ## The functions, by ranges of 24 -/
 
+-- kk/tie-data.py: BEGIN totR
 theorem totR_0 : ((defn.sem.fns.drop 0).take 24).all (totP hsK (AttrsAgree.symDecls kore) defn.sem) = true := by decide +kernel
 theorem totR_24 : ((defn.sem.fns.drop 24).take 24).all (totP hsK (AttrsAgree.symDecls kore) defn.sem) = true := by decide +kernel
-theorem totR_48 : (defn.sem.fns.drop 48).all (totP hsK (AttrsAgree.symDecls kore) defn.sem) = true := by decide +kernel
+theorem totR_48 : ((defn.sem.fns.drop 48).take 24).all (totP hsK (AttrsAgree.symDecls kore) defn.sem) = true := by decide +kernel
+theorem totR_72 : (defn.sem.fns.drop 72).all (totP hsK (AttrsAgree.symDecls kore) defn.sem) = true := by decide +kernel
 
 theorem totR_all : defn.sem.fns.all (totP hsK (AttrsAgree.symDecls kore) defn.sem) = true :=
   tieAll_whole (p := totP hsK (AttrsAgree.symDecls kore) defn.sem) <|
     tieAll_range (a := 0) (n := 24) totR_0 <|
     tieAll_range (a := 24) (n := 24) totR_24 <|
-    totR_48
+    tieAll_range (a := 48) (n := 24) totR_48 <|
+    totR_72
+-- kk/tie-data.py: END totR
 
 /-- **The `total` flag of kore.k's functions is what its text declares** (`AttrsAgree.totals`). -/
 theorem totals_agree : AttrsAgree.totals kore defn.sem = true := totals_eq.trans totR_all

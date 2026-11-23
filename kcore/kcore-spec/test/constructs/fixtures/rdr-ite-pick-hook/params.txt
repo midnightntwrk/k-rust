@@ -1,2 +1,2 @@
-out/definition.kore: refused: sentence 100 (Lblpick): parametricSort
+out/definition.kore: refused: sentence 257 (Lblf): parametricSymbol (Lblpick)
 (exit 1)

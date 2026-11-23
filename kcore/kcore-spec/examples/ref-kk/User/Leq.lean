@@ -22,11 +22,11 @@ namespace KCore.KK
 
 open _root_.KK.Prio
 
-/-- Symbols 446 and 482 are kore.k's `above` and `leq`. -/
+/-- Symbols 455 and 497 are kore.k's `above` and `leq`. -/
 theorem leq_names_kleq :
-    RefKk.defn.sem.symName 446 =
+    RefKk.defn.sem.symName 455 =
       "Lblabove'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Bool'Unds'Int'Unds'Int'Unds'Subs'Unds'Subs'Unds'Subs" ∧
-    RefKk.defn.sem.symName 482 =
+    RefKk.defn.sem.symName 497 =
       "Lblleq'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Bool'Unds'Int'Unds'Int'Unds'Subs" := by
   decide +kernel
 
@@ -35,7 +35,7 @@ theorem beq_int_kleq (y b : Int) : (y == b) = decide (y = b) := by
 
 /-- **`above` on embedded tables is `aboveF`**, by induction on the fuel and then on the table. -/
 theorem above_eval_kleq (a b : Int) : ∀ (T All F : List (Int × Int)),
-    Eval _root_.KK.c₀ 446 [int a, int b, embS T, embS All, embS F] (some (bool (aboveF a b T All F)))
+    Eval _root_.KK.c₀ 455 [int a, int b, embS T, embS All, embS F] (some (bool (aboveF a b T All F)))
   | [], All, F => by
     rw [aboveF]
     refine eval_of_clause lookup_above (cl := aboveNil) mem_nil (above_prio _ mem_nil)
@@ -122,8 +122,8 @@ theorem above_eval_kleq (a b : Int) : ∀ (T All F : List (Int × Int)),
 
 /-- **`leq` on an embedded table is `leqF`**, at every two Ints and every table. -/
 theorem leq_eval_leqF (a b : Int) (S : List (Int × Int)) :
-    Eval (K₀ sig) 482 [int a, int b, embS S] (some (bool (leqF a b S))) := by
-  show Eval _root_.KK.c₀ 482 [int a, int b, embS S] (some (bool (leqF a b S)))
+    Eval (K₀ sig) 497 [int a, int b, embS S] (some (bool (leqF a b S))) := by
+  show Eval _root_.KK.c₀ 497 [int a, int b, embS S] (some (bool (leqF a b S)))
   have hw : _root_.KK.c₀.WellSorted [3, 3, 32] [(0, int a), (1, int b), (2, embS S)] := by
     intro i s' hs'
     match i, hs' with
@@ -173,7 +173,7 @@ theorem subsortsOK_of_encDef_kleq {d : Semantics} {E : D} (hE : encDef d = some 
 /-- **`leq` on the subsort table `encDef d` writes**: at two sorts `a`, `b` of `d`, the same sort or
 a stated subsort. -/
 theorem leq_eval {d : Semantics} {E : D} (hE : encDef d = some E) (a b : Srt) :
-    Eval (K₀ sig) 482 [int a, int b, embS E.subs] (some (bool (a == b || d.subsorts.contains (a, b)))) := by
+    Eval (K₀ sig) 497 [int a, int b, embS E.subs] (some (bool (a == b || d.subsorts.contains (a, b)))) := by
   rw [encDef_subs hE, ← leqF_subsF (subsorts_trans_kleq (subsortsOK_of_encDef_kleq hE))]
   exact leq_eval_leqF a b (subsF d)
 

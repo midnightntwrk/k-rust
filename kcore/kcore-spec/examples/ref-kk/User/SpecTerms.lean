@@ -262,13 +262,13 @@ macro "kst_evalCases" hmem:ident hmatch:ident : tactic => `(tactic| (
 
 /-- **`ev-app` inverted.** -/
 theorem eval_ap_inv_kst {E : D} {f : Int} {qs : List T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 464 [embD E, emb (.ap f qs)] r) :
-    ∃ rs, R 467 [embD E, embTs qs] rs ∧
-      ((∃ y, rs = some y ∧ R 448 [embD E, .dv 3 (.int f), y] r) ∨ (rs = none ∧ r = none)) := by
+    (hb : ByClause c₀ R 474 [embD E, emb (.ap f qs)] r) :
+    ∃ rs, R 477 [embD E, embTs qs] rs ∧
+      ((∃ y, rs = some y ∧ R 458 [embD E, .dv 3 (.int f), y] r) ∨ (rs = none ∧ r = none)) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalDef_lookup_kev evalPlain_kst
     (List.mem_cons_self ..) (σ₀ := enumFrom 0 [embD E, .dv 3 (.int f), embTs qs])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int f) (.cons (embTs_sorted_c₀ qs) .nil))))
-    (.cons (.var rfl) (.cons (.ctor ctor_408 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_410 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
   kst_evalCases hmem hmatch
   all_goals try kst_mismatch
   obtain ⟨xs, he, hxs⟩ := pv_ctor h1
@@ -277,19 +277,19 @@ theorem eval_ap_inv_kst {E : D} {f : Int} {qs : List T} {r : Option GroundTerm}
   have hd := PatVal.var_inv h0
   have hf := PatVal.var_inv hf
   have ha := PatVal.var_inv ha
-  obtain ⟨q, hq, hcase⟩ := EvalTermR.call3_kst notCtor_448 notHook_448 notParam_448
+  obtain ⟨q, hq, hcase⟩ := EvalTermR.call3_kst notCtor_458 notHook_458 notParam_458
     (by decide +kernel) hd hf hrhs
-  exact ⟨q, EvalTermR.call2_kst notCtor_467 notHook_467 notParam_467 (by decide +kernel) hd ha hq, hcase⟩
+  exact ⟨q, EvalTermR.call2_kst notCtor_477 notHook_477 notParam_477 (by decide +kernel) hd ha hq, hcase⟩
 
 /-- **`ev-hook` inverted.** -/
 theorem eval_hk_inv_kst {E : D} {o : Int} {qs : List T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 464 [embD E, emb (.hk o qs)] r) :
-    ∃ rs, R 467 [embD E, embTs qs] rs ∧
-      ((∃ y, rs = some y ∧ R 508 [.dv 3 (.int o), y] r) ∨ (rs = none ∧ r = none)) := by
+    (hb : ByClause c₀ R 474 [embD E, emb (.hk o qs)] r) :
+    ∃ rs, R 477 [embD E, embTs qs] rs ∧
+      ((∃ y, rs = some y ∧ R 529 [.dv 3 (.int o), y] r) ∨ (rs = none ∧ r = none)) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalDef_lookup_kev evalPlain_kst
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))) (σ₀ := enumFrom 0 [embD E, .dv 3 (.int o), embTs qs])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int o) (.cons (embTs_sorted_c₀ qs) .nil))))
-    (.cons (.var rfl) (.cons (.ctor ctor_423 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_427 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
   kst_evalCases hmem hmatch
   all_goals try kst_mismatch
   obtain ⟨xs, he, hxs⟩ := pv_ctor h1
@@ -298,20 +298,20 @@ theorem eval_hk_inv_kst {E : D} {o : Int} {qs : List T} {r : Option GroundTerm}
   have hd := PatVal.var_inv h0
   have hf := PatVal.var_inv hf
   have ha := PatVal.var_inv ha
-  obtain ⟨q, hq, hcase⟩ := EvalTermR.call2t_kst notCtor_508 notHook_508 notParam_508
+  obtain ⟨q, hq, hcase⟩ := EvalTermR.call2t_kst notCtor_529 notHook_529 notParam_529
     (by decide +kernel) hf hrhs
-  exact ⟨q, EvalTermR.call2_kst notCtor_467 notHook_467 notParam_467 (by decide +kernel) hd ha hq, hcase⟩
+  exact ⟨q, EvalTermR.call2_kst notCtor_477 notHook_477 notParam_477 (by decide +kernel) hd ha hq, hcase⟩
 
 /-- **`ev-inj` inverted.** -/
 theorem eval_ij_inv_kst {E : D} {a b : Int} {p : T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 464 [embD E, emb (.ij a b p)] r) :
-    ∃ rs, R 464 [embD E, emb p] rs ∧
-      ((∃ y, rs = some y ∧ R 493 [.dv 3 (.int a), .dv 3 (.int b), y] r) ∨ (rs = none ∧ r = none)) := by
+    (hb : ByClause c₀ R 474 [embD E, emb (.ij a b p)] r) :
+    ∃ rs, R 474 [embD E, emb p] rs ∧
+      ((∃ y, rs = some y ∧ R 508 [.dv 3 (.int a), .dv 3 (.int b), y] r) ∨ (rs = none ∧ r = none)) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalDef_lookup_kev evalPlain_kst
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))) (σ₀ := enumFrom 0 [embD E, .dv 3 (.int a), .dv 3 (.int b), emb p])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int a) (.cons (sort_int b)
       (.cons (emb_sorted_c₀ p) .nil)))))
-    (.cons (.var rfl) (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+    (.cons (.var rfl) (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       .nil))
   kst_evalCases hmem hmatch
   all_goals try kst_mismatch
@@ -322,20 +322,20 @@ theorem eval_ij_inv_kst {E : D} {a b : Int} {p : T} {r : Option GroundTerm}
   have ha := PatVal.var_inv ha
   have hb' := PatVal.var_inv hb'
   have hp := PatVal.var_inv hp
-  obtain ⟨q, hq, hcase⟩ := EvalTermR.call3_kst notCtor_493 notHook_493 notParam_493
+  obtain ⟨q, hq, hcase⟩ := EvalTermR.call3_kst notCtor_508 notHook_508 notParam_508
     (by decide +kernel) ha hb' hrhs
-  exact ⟨q, EvalTermR.call2_kst notCtor_464 notHook_464 notParam_464 (by decide +kernel) hd hp hq, hcase⟩
+  exact ⟨q, EvalTermR.call2_kst notCtor_474 notHook_474 notParam_474 (by decide +kernel) hd hp hq, hcase⟩
 
 /-- **`ev-col` inverted.** -/
 theorem eval_cb_inv_kst {E : D} {k : Kind} {c : Int} {ps : List T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 464 [embD E, emb (.cb k c ps)] r) :
-    ∃ rs, R 467 [embD E, embTs ps] rs ∧
-      ((∃ y, rs = some y ∧ R 459 [embK k, .dv 3 (.int c), y] r) ∨ (rs = none ∧ r = none)) := by
+    (hb : ByClause c₀ R 474 [embD E, emb (.cb k c ps)] r) :
+    ∃ rs, R 477 [embD E, embTs ps] rs ∧
+      ((∃ y, rs = some y ∧ R 469 [embK k, .dv 3 (.int c), y] r) ∨ (rs = none ∧ r = none)) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalDef_lookup_kev evalPlain_kst
     (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (σ₀ := enumFrom 0 [embD E, embK k, .dv 3 (.int c), embTs ps])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (embK_sorted_c₀ k) (.cons (sort_int c)
       (.cons (embTs_sorted_c₀ ps) .nil)))))
-    (.cons (.var rfl) (.cons (.ctor ctor_414 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+    (.cons (.var rfl) (.cons (.ctor ctor_416 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       .nil))
   kst_evalCases hmem hmatch
   all_goals try kst_mismatch
@@ -346,19 +346,19 @@ theorem eval_cb_inv_kst {E : D} {k : Kind} {c : Int} {ps : List T} {r : Option G
   have hk := PatVal.var_inv hk
   have hc := PatVal.var_inv hc
   have hp := PatVal.var_inv hp
-  obtain ⟨q, hq, hcase⟩ := EvalTermR.call3_kst notCtor_459 notHook_459 notParam_459
+  obtain ⟨q, hq, hcase⟩ := EvalTermR.call3_kst notCtor_469 notHook_469 notParam_469
     (by decide +kernel) hk hc hrhs
-  exact ⟨q, EvalTermR.call2_kst notCtor_467 notHook_467 notParam_467 (by decide +kernel) hd hp hq, hcase⟩
+  exact ⟨q, EvalTermR.call2_kst notCtor_477 notHook_477 notParam_477 (by decide +kernel) hd hp hq, hcase⟩
 
 /-- **`ev-el` inverted.** -/
 theorem eval_el_inv_kst {E : D} {p : T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 464 [embD E, emb (.el p)] r) :
-    ∃ rs, R 464 [embD E, emb p] rs ∧
-      ((∃ y, rs = some y ∧ R 492 [y] r) ∨ (rs = none ∧ r = none)) := by
+    (hb : ByClause c₀ R 474 [embD E, emb (.el p)] r) :
+    ∃ rs, R 474 [embD E, emb p] rs ∧
+      ((∃ y, rs = some y ∧ R 507 [y] r) ∨ (rs = none ∧ r = none)) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalDef_lookup_kev evalPlain_kst
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) (σ₀ := enumFrom 0 [embD E, emb p])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ p) .nil)))
-    (.cons (.var rfl) (.cons (.ctor ctor_419 (.cons (.var rfl) .nil)) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_422 (.cons (.var rfl) .nil)) .nil))
   kst_evalCases hmem hmatch
   all_goals try kst_mismatch
   obtain ⟨xs, he, hxs⟩ := pv_ctor h1
@@ -366,19 +366,19 @@ theorem eval_el_inv_kst {E : D} {p : T} {r : Option GroundTerm}
   rcases hxs with _ | ⟨hp, _ | _⟩
   have hd := PatVal.var_inv h0
   have hp := PatVal.var_inv hp
-  obtain ⟨q, hq, hcase⟩ := EvalTermR.call1t_kst notCtor_492 notHook_492 notParam_492
+  obtain ⟨q, hq, hcase⟩ := EvalTermR.call1t_kst notCtor_507 notHook_507 notParam_507
     (by decide +kernel) hrhs
-  exact ⟨q, EvalTermR.call2_kst notCtor_464 notHook_464 notParam_464 (by decide +kernel) hd hp hq, hcase⟩
+  exact ⟨q, EvalTermR.call2_kst notCtor_474 notHook_474 notParam_474 (by decide +kernel) hd hp hq, hcase⟩
 
 /-- **`ev-kv` inverted.** -/
 theorem eval_kv_inv_kst {E : D} {a v : T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 464 [embD E, emb (.kv a v)] r) :
-    ∃ ra rv, R 464 [embD E, emb a] ra ∧ R 464 [embD E, emb v] rv ∧
-      ((∃ ya yv, ra = some ya ∧ rv = some yv ∧ R 494 [ya, yv] r) ∨ ((ra = none ∨ rv = none) ∧ r = none)) := by
+    (hb : ByClause c₀ R 474 [embD E, emb (.kv a v)] r) :
+    ∃ ra rv, R 474 [embD E, emb a] ra ∧ R 474 [embD E, emb v] rv ∧
+      ((∃ ya yv, ra = some ya ∧ rv = some yv ∧ R 509 [ya, yv] r) ∨ ((ra = none ∨ rv = none) ∧ r = none)) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalDef_lookup_kev evalPlain_kst
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))) (σ₀ := enumFrom 0 [embD E, emb a, emb v])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ a) (.cons (emb_sorted_c₀ v) .nil))))
-    (.cons (.var rfl) (.cons (.ctor ctor_426 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_432 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
   kst_evalCases hmem hmatch
   all_goals try kst_mismatch
   obtain ⟨xs, he, hxs⟩ := pv_ctor h1
@@ -387,20 +387,20 @@ theorem eval_kv_inv_kst {E : D} {a v : T} {r : Option GroundTerm}
   have hd := PatVal.var_inv h0
   have ha := PatVal.var_inv ha
   have hv := PatVal.var_inv hv
-  obtain ⟨q, q', hq, hq', hcase⟩ := EvalTermR.call2tt_kst notCtor_494 notHook_494 notParam_494
+  obtain ⟨q, q', hq, hq', hcase⟩ := EvalTermR.call2tt_kst notCtor_509 notHook_509 notParam_509
     (by decide +kernel) hrhs
-  exact ⟨q, q', EvalTermR.call2_kst notCtor_464 notHook_464 notParam_464 (by decide +kernel) hd ha hq,
-    EvalTermR.call2_kst notCtor_464 notHook_464 notParam_464 (by decide +kernel) hd hv hq', hcase⟩
+  exact ⟨q, q', EvalTermR.call2_kst notCtor_474 notHook_474 notParam_474 (by decide +kernel) hd ha hq,
+    EvalTermR.call2_kst notCtor_474 notHook_474 notParam_474 (by decide +kernel) hd hv hq', hcase⟩
 
 /-- **`ev-en` inverted**: `ensure(eval(D, E), eval(D, T))`. -/
 theorem eval_en_inv_kst {E : D} {p e : T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 464 [embD E, emb (.en p e)] r) :
-    ∃ re rt, R 464 [embD E, emb e] re ∧ R 464 [embD E, emb p] rt ∧
-      ((∃ ye yt, re = some ye ∧ rt = some yt ∧ R 463 [ye, yt] r) ∨ ((re = none ∨ rt = none) ∧ r = none)) := by
+    (hb : ByClause c₀ R 474 [embD E, emb (.en p e)] r) :
+    ∃ re rt, R 474 [embD E, emb e] re ∧ R 474 [embD E, emb p] rt ∧
+      ((∃ ye yt, re = some ye ∧ rt = some yt ∧ R 473 [ye, yt] r) ∨ ((re = none ∨ rt = none) ∧ r = none)) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalDef_lookup_kev evalPlain_kst
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))) (σ₀ := enumFrom 0 [embD E, emb p, emb e])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ p) (.cons (emb_sorted_c₀ e) .nil))))
-    (.cons (.var rfl) (.cons (.ctor ctor_420 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_423 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
   kst_evalCases hmem hmatch
   all_goals try kst_mismatch
   obtain ⟨xs, he, hxs⟩ := pv_ctor h1
@@ -409,18 +409,18 @@ theorem eval_en_inv_kst {E : D} {p e : T} {r : Option GroundTerm}
   have hd := PatVal.var_inv h0
   have hp := PatVal.var_inv hp
   have he' := PatVal.var_inv he'
-  obtain ⟨q, q', hq, hq', hcase⟩ := EvalTermR.call2tt_kst notCtor_463 notHook_463 notParam_463
+  obtain ⟨q, q', hq, hq', hcase⟩ := EvalTermR.call2tt_kst notCtor_473 notHook_473 notParam_473
     (by decide +kernel) hrhs
-  exact ⟨q, q', EvalTermR.call2_kst notCtor_464 notHook_464 notParam_464 (by decide +kernel) hd he' hq,
-    EvalTermR.call2_kst notCtor_464 notHook_464 notParam_464 (by decide +kernel) hd hp hq', hcase⟩
+  exact ⟨q, q', EvalTermR.call2_kst notCtor_474 notHook_474 notParam_474 (by decide +kernel) hd he' hq,
+    EvalTermR.call2_kst notCtor_474 notHook_474 notParam_474 (by decide +kernel) hd hp hq', hcase⟩
 
 /-- **`evs-nil` inverted.** -/
 theorem evalTs_nil_inv_kst {E : D} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 467 [embD E, embTs []] r) : r = some (embTs []) := by
+    (hb : ByClause c₀ R 477 [embD E, embTs []] r) : r = some (embTs []) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalTsDef_lookup_kev evalTsPlain_kst
     (List.mem_cons_of_mem _ (List.mem_cons_self ..)) (σ₀ := enumFrom 0 [embD E, embTs []])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (embTs_sorted_c₀ []) .nil)))
-    (.cons (.var rfl) (.cons (.as (.ctor ctor_406 .nil) rfl) .nil))
+    (.cons (.var rfl) (.cons (.as (.ctor ctor_408 .nil) rfl) .nil))
   simp only [EvalV.evalTsDef_kev, List.mem_cons, List.not_mem_nil, or_false] at hmem
   rcases hmem with rfl | rfl <;> rcases hmatch with _ | ⟨h0, _ | ⟨h1, _ | _⟩⟩
   · exact (patCtor_ne_kht h1 (fun ws h => by cases h)).elim
@@ -429,13 +429,13 @@ theorem evalTs_nil_inv_kst {E : D} {r : Option GroundTerm}
 
 /-- **`evs-cons` inverted.** -/
 theorem evalTs_cons_inv_kst {E : D} {t : T} {ts : List T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 467 [embD E, embTs (t :: ts)] r) :
-    ∃ q q', R 464 [embD E, emb t] q ∧ R 467 [embD E, embTs ts] q' ∧
-      r = (allSome [q, q']).map (.ctor 407) := by
+    (hb : ByClause c₀ R 477 [embD E, embTs (t :: ts)] r) :
+    ∃ q q', R 474 [embD E, emb t] q ∧ R 477 [embD E, embTs ts] q' ∧
+      r = (allSome [q, q']).map (.ctor 409) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb EvalV.evalTsDef_lookup_kev evalTsPlain_kst
     (List.mem_cons_self ..) (σ₀ := enumFrom 0 [embD E, emb t, embTs ts])
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ t) (.cons (embTs_sorted_c₀ ts) .nil))))
-    (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
   simp only [EvalV.evalTsDef_kev, List.mem_cons, List.not_mem_nil, or_false] at hmem
   rcases hmem with rfl | rfl <;> rcases hmatch with _ | ⟨h0, _ | ⟨h1, _ | _⟩⟩
   · obtain ⟨xs, he, hxs⟩ := pv_ctor h1
@@ -444,10 +444,10 @@ theorem evalTs_cons_inv_kst {E : D} {t : T} {ts : List T} {r : Option GroundTerm
     have hd := PatVal.var_inv h0
     have ht := PatVal.var_inv ht
     have hts := PatVal.var_inv hts
-    obtain ⟨rs, hrs, rfl⟩ := EvalTermR.ctor_inv_kst ctor_407 hrhs
+    obtain ⟨rs, hrs, rfl⟩ := EvalTermR.ctor_inv_kst ctor_409 hrhs
     rcases hrs with _ | ⟨e0, _ | ⟨e1, _ | _⟩⟩
-    exact ⟨_, _, EvalTermR.call2_kst notCtor_464 notHook_464 notParam_464 (by decide +kernel) hd ht e0,
-      EvalTermR.call2_kst notCtor_467 notHook_467 notParam_467 (by decide +kernel) hd hts e1, rfl⟩
+    exact ⟨_, _, EvalTermR.call2_kst notCtor_474 notHook_474 notParam_474 (by decide +kernel) hd ht e0,
+      EvalTermR.call2_kst notCtor_477 notHook_477 notParam_477 (by decide +kernel) hd hts e1, rfl⟩
   · exact (patCtor_ne_kht (PatVal.as_inv h1).1 (fun ws h => by cases h)).elim
 
 end Inv
@@ -689,14 +689,14 @@ variable {d : Semantics} {E : D}
 collection symbol. -/
 def CbStep_kst (d : Semantics) (E : D) : Prop :=
   CExec.execReady d = true → encDef d = some E → ∀ (σ : Subst) (f : Sym) (ts : List Term) (t : T) (r : Option GroundTerm),
-    ByClause c₀ (Called d E) 464 [embD E, emb t] r → TermOK_ksm d σ (.app f ts) →
+    ByClause c₀ (Called d E) 474 [embD E, emb t] r → TermOK_ksm d σ (.app f ts) →
     Inst d σ (.app f ts) t → d.isCtor f = false → (collSymOf d f).isSome = true →
     ∃ o, r = some (emb (encR o)) ∧ EvalTerm (d₀ d) σ (.app f ts) o
 
 /-- `evalTs` at the arguments' instances: the encodings of their results. -/
 theorem evalTs_args_kst {σ : Subst} {L : List CtorSig} {vars : List Srt} {ts : List Term}
     {ss : List Srt} {ts' : List T} {rs : Option GroundTerm}
-    (hR : Called d E 467 [embD E, embTs ts'] rs) (hL : HeadsOK (d₀ d) L)
+    (hR : Called d E 477 [embD E, embTs ts'] rs) (hL : HeadsOK (d₀ d) L)
     (hs : sortsOfTerms ((d₀ d).rhsCtx L) vars ts = some ss)
     (hw : (d₀ d).WellSortedAt vars (varOccsList ts) σ)
     (hl : ∀ i ∈ varOccsList ts, ∀ v, σ.lookup i = some v → litsV v = true)
@@ -720,10 +720,10 @@ theorem args_litsV_kst (hr : CExec.execReady d = true) (hc : encodable d = true)
 /-- **`eval` at a term's instance**, given the case of a collection construction. -/
 theorem eval_term_kst (hr : CExec.execReady d = true) (hE : encDef d = some E) (hcb : CbStep_kst d E)
     {σ : Subst} {tm : Term} {t : T} {r : Option GroundTerm}
-    (hb : ByClause c₀ (Called d E) 464 [embD E, emb t] r) (hok : TermOK_ksm d σ tm)
+    (hb : ByClause c₀ (Called d E) 474 [embD E, emb t] r) (hok : TermOK_ksm d σ tm)
     (hi : Inst d σ tm t) : ∃ o, r = some (emb (encR o)) ∧ EvalTerm (d₀ d) σ tm o := by
   have hc : encodable d = true := by rw [← encDef_isSome, hE]; rfl
-  have heval : Eval (K₀ sig) 464 [embD E, emb t] r := hb.eval_of_and
+  have heval : Eval (K₀ sig) 474 [embD E, emb t] r := hb.eval_of_and
   have hok' := hok
   obtain ⟨L, vars, s, hL, hs, hw, hl⟩ := hok
   cases tm with
@@ -957,7 +957,7 @@ theorem hasBotF_of_none_kst : ∀ {os : List (Option GroundTerm)}, allSome os = 
     simp only [List.map_cons, hasBotF, hasBotF_of_none_kst h, Bool.or_true]
 
 /-- **The step case at `eval`**, given the case of a collection construction. -/
-theorem stepCase_eval_of_kst (hcb : CbStep_kst d E) : StepCase d E 464 := fun hr hE vs r hb =>
+theorem stepCase_eval_of_kst (hcb : CbStep_kst d E) : StepCase d E 474 := fun hr hE vs r hb =>
   (Spec_eval d E vs r).mpr fun σ q t hvs hq => by
     subst hvs
     cases q with
@@ -998,7 +998,7 @@ theorem stepCase_eval_of_kst (hcb : CbStep_kst d E) : StepCase d E 464 := fun hr
       · cases hn
 
 /-- **The step case at `evalTs`.** -/
-theorem stepCase_evalTs_kst : StepCase d E 467 := fun _ _ vs r hb =>
+theorem stepCase_evalTs_kst : StepCase d E 477 := fun _ _ vs r hb =>
   (Spec_evalTs d E vs r).mpr fun σ qs ts hvs hqs => by
     subst hvs
     cases hqs with
@@ -1011,10 +1011,10 @@ theorem stepCase_evalTs_kst : StepCase d E 467 := fun _ _ vs r hb =>
       exact ⟨u :: us, rfl, .cons hu hus⟩
 
 /-- **The step case at `strictHook`.** -/
-theorem stepCase_strictHook_kst : StepCase d E 508 := fun _ _ vs r hb =>
+theorem stepCase_strictHook_kst : StepCase d E 529 := fun _ _ vs r hb =>
   (Spec_strictHook d E vs r).mpr fun f o os hfo hvs hl hs => by
     subst hvs
-    have he : Eval (K₀ sig) 508 [.dv 3 (.int o), embTs (os.map encR)] r := hb.eval_of_and
+    have he : Eval (K₀ sig) 529 [.dv 3 (.int o), embTs (os.map encR)] r := hb.eval_of_and
     cases hws : allSome os with
     | none =>
       have hbot := hasBotF_of_none_kst hws
@@ -1030,7 +1030,7 @@ theorem stepCase_strictHook_kst : StepCase d E 508 := fun _ _ vs r hb =>
       have hl' : ∀ v ∈ ws, litsV v = true := fun v hv => hl v (List.mem_map_of_mem hv)
       obtain ⟨k, hk, hsk⟩ := hs ws hws
       have hsa : SortedArgs_khs (d₀ d) f ws := ⟨k, hk, hsk⟩
-      have hev : Eval (K₀ sig) 508 [.dv 3 (.int o), embTs (encTs ws)]
+      have hev : Eval (K₀ sig) 529 [.dv 3 (.int o), embTs (encTs ws)]
           (some (emb (encR ((d₀ d).hookRes f ws).join))) := by
         by_cases hco : o < 40 ∨ 70 ≤ o
         · exact hooks_scalar hfo hco ws (fun _ => hsa) (fun _ => hl')
@@ -1040,7 +1040,7 @@ theorem stepCase_strictHook_kst : StepCase d E 508 := fun _ _ vs r hb =>
 /-- **The step cases of the terms**: `eval`, `evalTs`, `ensure` and `strictHook`, given the case of a
 collection construction (`CbStep_kst`). -/
 theorem stepCases_terms_kst (hcb : CbStep_kst d E) :
-    StepCase d E 464 ∧ StepCase d E 467 ∧ StepCase d E 463 ∧ StepCase d E 508 :=
+    StepCase d E 474 ∧ StepCase d E 477 ∧ StepCase d E 473 ∧ StepCase d E 529 :=
   ⟨stepCase_eval_of_kst hcb, stepCase_evalTs_kst, stepCase_ensure d E, stepCase_strictHook_kst⟩
 
 end EvalTerm
@@ -1056,8 +1056,8 @@ example (E : D) : some (embTs []) = some (embTs []) :=
   evalTs_nil_inv_kst (R := Eval c₀) (Eval.byClause_iff.mp (evalTs_kev E [] (fun _ h => nomatch h)))
 
 /-- `ev-inj` at an evaluation of kore.k: `eval(D, ij(3, 1, iv(7)))` calls `eval(D, iv(7))`. -/
-example (E : D) : ∃ rs, Eval c₀ 464 [embD E, emb (.iv 7)] rs ∧
-    ((∃ y, rs = some y ∧ Eval c₀ 493 [.dv 3 (.int 3), .dv 3 (.int 1), y] (some (emb (.ij 3 1 (.iv 7))))) ∨
+example (E : D) : ∃ rs, Eval c₀ 474 [embD E, emb (.iv 7)] rs ∧
+    ((∃ y, rs = some y ∧ Eval c₀ 508 [.dv 3 (.int 3), .dv 3 (.int 1), y] (some (emb (.ij 3 1 (.iv 7))))) ∨
       (rs = none ∧ some (emb (.ij 3 1 (.iv 7))) = none)) :=
   eval_ij_inv_kst (R := Eval c₀) (Eval.byClause_iff.mp (eval_ij_kev E 3 1 (eval_iv_kev E 7) rfl))
 

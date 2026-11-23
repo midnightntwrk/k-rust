@@ -22,8 +22,8 @@ open KCore KCore.Det RefKk KK KK.Kit KK.Facts
 
 /-- The clause of `app` from kore.k's rule `app-nil`. -/
 def appNilCl : Clause :=
-  { vars := [43],
-    pats := [.app 406 [], .var 0],
+  { vars := [45],
+    pats := [.app 408 [], .var 0],
     req := none,
     rhs := .var 0,
     ens := none,
@@ -35,10 +35,10 @@ def appNilCl : Clause :=
 
 /-- The clause of `app` from kore.k's rule `app-cons`. -/
 def appConsCl : Clause :=
-  { vars := [33, 43, 43],
-    pats := [.app 407 [.var 0, .var 1], .var 2],
+  { vars := [33, 45, 45],
+    pats := [.app 409 [.var 0, .var 1], .var 2],
     req := none,
-    rhs := .app 407 [.var 0, .app 447 [.var 1, .var 2]],
+    rhs := .app 409 [.var 0, .app 456 [.var 1, .var 2]],
     ens := none,
     prio := 50,
     aside := false,
@@ -46,12 +46,12 @@ def appConsCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `app` (symbol 447) as the definition's semantics holds it. -/
+/-- `app` (symbol 456) as the definition's semantics holds it. -/
 def appDef : Fn :=
-  { label := 447, args := [43, 43], result := 43,
+  { label := 456, args := [45, 45], result := 45,
     clauses := [appNilCl, appConsCl], total := false }
 
-theorem appDef_lookup : c₀.lookupFn 447 = some appDef := by kernel_rfl
+theorem appDef_lookup : c₀.lookupFn 456 = some appDef := by kernel_rfl
 
 /-- kore.k's `app` as a cascade. -/
 def appF : List GroundTerm → List GroundTerm → Option (List GroundTerm)
@@ -60,13 +60,13 @@ def appF : List GroundTerm → List GroundTerm → Option (List GroundTerm)
 
 spike_hb in
 theorem appF.eval (xs ys : List GroundTerm) (hxs : ∀ u ∈ xs, c₀.sortOf u = some 33) (hys : ∀ u ∈ ys, c₀.sortOf u = some 33) :
-    Eval c₀ 447 [tsOf xs, tsOf ys] ((appF xs ys).map tsOf) := by
+    Eval c₀ 456 [tsOf xs, tsOf ys] ((appF xs ys).map tsOf) := by
   induction xs with
   | nil =>
     -- app-nil
     refine Eval.clause (cl := appNilCl) (σ := enumFrom 0 [tsOf ys]) appDef_lookup (List.mem_cons_self ..)
       (ws_enum (.cons (sort_ts hys) .nil))
-      (.cons (.ctor ctor_406 .nil) (.cons (.var rfl) .nil))
+      (.cons (.ctor ctor_408 .nil) (.cons (.var rfl) .nil))
       (fun _ h => by cases h) Holds.top ?_ rfl (ev_var rfl) (fun _ h => by cases h) Holds.top
     intro cl' hm _ hp
     simp only [appDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -79,7 +79,7 @@ theorem appF.eval (xs ys : List GroundTerm) (hxs : ∀ u ∈ xs, c₀.sortOf u =
     -- app-cons
     refine Eval.clause (cl := appConsCl) (σ := enumFrom 0 [t, tsOf ts, tsOf ys]) appDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (hxs t (List.mem_cons_self ..)) (.cons (sort_ts hts) (.cons (sort_ts hys) .nil))))
-      (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) .nil))
+      (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) .nil))
       (fun _ h => by cases h) Holds.top ?_ rfl ?_ (fun _ h => by cases h) Holds.top
     · intro cl' hm _ hp
       simp only [appDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -90,24 +90,24 @@ theorem appF.eval (xs ys : List GroundTerm) (hxs : ∀ u ∈ xs, c₀.sortOf u =
       cases hr : appF ts ys with
       | none =>
         rw [hr] at ih
-        exact EvalTerm.ctor (σ := enumFrom 0 [t, tsOf ts, tsOf ys]) (rs := [some t, none]) ctor_407
-          (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_447 notHook_447 notParam_447) .nil))
+        exact EvalTerm.ctor (σ := enumFrom 0 [t, tsOf ts, tsOf ys]) (rs := [some t, none]) ctor_409
+          (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_456 notHook_456 notParam_456) .nil))
       | some r =>
         rw [hr] at ih
-        exact ev_ctor (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_447 notHook_447 notParam_447) .nil)) ctor_407
+        exact ev_ctor (.cons (ev_var rfl) (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_456 notHook_456 notParam_456) .nil)) ctor_409
 
 theorem appF.eval_iff (xs ys : List GroundTerm) (hxs : ∀ u ∈ xs, c₀.sortOf u = some 33) (hys : ∀ u ∈ ys, c₀.sortOf u = some 33) {r : Option GroundTerm} :
-    Eval c₀ 447 [tsOf xs, tsOf ys] r ↔ r = (appF xs ys).map tsOf :=
+    Eval c₀ 456 [tsOf xs, tsOf ys] r ↔ r = (appF xs ys).map tsOf :=
   ⟨fun h => Eval.functional coherent h (appF.eval xs ys hxs hys), fun e => e ▸ appF.eval xs ys hxs hys⟩
 
 /-! ## `mkInj` -/
 
 /-- The clause of `mkInj` from kore.k's rule `inj-compose`. -/
 def injComposeCl : Clause :=
-  { vars := [3, 3, 33, 3, 3],
-    pats := [.var 3, .var 4, .app 424 [.var 0, .var 1, .var 2]],
+  { vars := [3, 33, 3, 3, 3],
+    pats := [.var 2, .var 3, .app 429 [.var 4, .var 0, .var 1]],
     req := none,
-    rhs := .app 424 [.var 0, .var 4, .var 2],
+    rhs := .app 429 [.var 4, .var 3, .var 1],
     ens := none,
     prio := 50,
     aside := false,
@@ -117,10 +117,10 @@ def injComposeCl : Clause :=
 
 /-- The clause of `mkInj` from kore.k's rule `inj-bot`. -/
 def injBotCl : Clause :=
-  { vars := [3, 33, 3],
-    pats := [.var 2, .var 0, .as (.app 412 []) 1],
+  { vars := [3, 3, 33],
+    pats := [.var 0, .var 1, .as (.app 414 []) 2],
     req := none,
-    rhs := .var 1,
+    rhs := .var 2,
     ens := none,
     prio := 50,
     aside := false,
@@ -133,7 +133,7 @@ def injNewCl : Clause :=
   { vars := [3, 3, 33],
     pats := [.var 0, .var 1, .var 2],
     req := none,
-    rhs := .app 424 [.var 0, .var 1, .var 2],
+    rhs := .app 429 [.var 0, .var 1, .var 2],
     ens := none,
     prio := 200,
     aside := false,
@@ -141,36 +141,36 @@ def injNewCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `mkInj` (symbol 493) as the definition's semantics holds it. -/
+/-- `mkInj` (symbol 508) as the definition's semantics holds it. -/
 def mkInjDef : Fn :=
-  { label := 493, args := [3, 3, 33], result := 33,
+  { label := 508, args := [3, 3, 33], result := 33,
     clauses := [injComposeCl, injBotCl, injNewCl], total := false }
 
-theorem mkInjDef_lookup : c₀.lookupFn 493 = some mkInjDef := by kernel_rfl
+theorem mkInjDef_lookup : c₀.lookupFn 508 = some mkInjDef := by kernel_rfl
 
 /-- kore.k's `mkInj` as a cascade. -/
 def mkInjF (a b t : GroundTerm) : Option GroundTerm :=
   match t with
-  | .ctor 424 [c, _, t2] => some (.ctor 424 [c, b, t2])
+  | .ctor 429 [c, _, t2] => some (.ctor 429 [c, b, t2])
   | _ =>
     match t with
-    | .ctor 412 [] => some t
-    | _ => some (.ctor 424 [a, b, t])
+    | .ctor 414 [] => some t
+    | _ => some (.ctor 429 [a, b, t])
 
 spike_hb in
 theorem mkInjF.eval (a b t : GroundTerm) (ha : c₀.sortOf a = some 3) (hb : c₀.sortOf b = some 3) (ht : c₀.sortOf t = some 33) :
-    Eval c₀ 493 [a, b, t] (mkInjF a b t) := by
+    Eval c₀ 508 [a, b, t] (mkInjF a b t) := by
   unfold mkInjF
   split
-  · next c v1 t2 =>
-      obtain ⟨hc, hr⟩ := sorts_cons_inv (sort_args ht args_424)
-      obtain ⟨hv1, hr⟩ := sorts_cons_inv hr
+  · next c v0 t2 =>
+      obtain ⟨hc, hr⟩ := sorts_cons_inv (sort_args ht args_429)
+      obtain ⟨hv0, hr⟩ := sorts_cons_inv hr
       obtain ⟨ht2, -⟩ := sorts_cons_inv hr
       -- inj-compose
-      refine Eval.clause (cl := injComposeCl) (σ := enumFrom 0 [c, v1, t2, a, b]) mkInjDef_lookup (List.mem_cons_self ..)
-        (ws_enum (.cons hc (.cons hv1 (.cons ht2 (.cons ha (.cons hb .nil))))))
-        (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)))
-        (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))) ctor_424) (fun _ h => by cases h) Holds.top
+      refine Eval.clause (cl := injComposeCl) (σ := enumFrom 0 [v0, t2, a, b, c]) mkInjDef_lookup (List.mem_cons_self ..)
+        (ws_enum (.cons hv0 (.cons ht2 (.cons ha (.cons hb (.cons hc .nil))))))
+        (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)))
+        (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))) ctor_429) (fun _ h => by cases h) Holds.top
       intro cl' hm _ hp
       simp only [mkInjDef, List.mem_cons, List.not_mem_nil, or_false] at hm
       rcases hm with rfl | rfl | rfl
@@ -180,9 +180,9 @@ theorem mkInjF.eval (a b t : GroundTerm) (ha : c₀.sortOf a = some 3) (hb : c�
   · next hn1 =>
       split
       · -- inj-bot
-        refine Eval.clause (cl := injBotCl) (σ := enumFrom 0 [b, .ctor 412 [], a]) mkInjDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-          (ws_enum (.cons hb (.cons ht (.cons ha .nil))))
-          (.cons (.var rfl) (.cons (.var rfl) (.cons (.as (.ctor ctor_412 .nil) rfl) .nil)))
+        refine Eval.clause (cl := injBotCl) (σ := enumFrom 0 [a, b, .ctor 414 []]) mkInjDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+          (ws_enum (.cons ha (.cons hb (.cons ht .nil))))
+          (.cons (.var rfl) (.cons (.var rfl) (.cons (.as (.ctor ctor_414 .nil) rfl) .nil)))
           (fun _ h => by cases h) Holds.top ?_ rfl (ev_var rfl) (fun _ h => by cases h) Holds.top
         intro cl' hm _ hp
         simp only [mkInjDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -195,34 +195,34 @@ theorem mkInjF.eval (a b t : GroundTerm) (ha : c₀.sortOf a = some 3) (hb : c�
           refine Eval.clause (cl := injNewCl) (σ := enumFrom 0 [a, b, t]) mkInjDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
             (ws_enum (.cons ha (.cons hb (.cons ht .nil))))
             (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))
-            (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))) ctor_424) (fun _ h => by cases h) Holds.top
+            (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))) ctor_429) (fun _ h => by cases h) Holds.top
           intro cl' hm _ hp
           simp only [mkInjDef, List.mem_cons, List.not_mem_nil, or_false] at hm
           rcases hm with rfl | rfl | rfl
           · refine .intro fun σ _ hm => ?_
             rcases hm with _ | ⟨_, _ | ⟨_, _ | ⟨hv2, _⟩⟩⟩
-            obtain ⟨xs, he, hxs⟩ := pv_ctor hv2 ctor_424 noHook_424
+            obtain ⟨xs, he, hxs⟩ := pv_ctor hv2 ctor_429 noHook_429
             rcases hxs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | _⟩⟩⟩
             exact (hn1 _ _ _ he).elim
           · refine .intro fun σ _ hm => ?_
             rcases hm with _ | ⟨_, _ | ⟨_, _ | ⟨hv2, _⟩⟩⟩
-            obtain ⟨xs, he, hxs⟩ := pv_ctor (PatVal.as_inv hv2).1 ctor_412 noHook_412
+            obtain ⟨xs, he, hxs⟩ := pv_ctor (PatVal.as_inv hv2).1 ctor_414 noHook_414
             rcases hxs with _ | _
             exact (hn2 he).elim
           · exact absurd hp (by decide)
 
 theorem mkInjF.eval_iff (a b t : GroundTerm) (ha : c₀.sortOf a = some 3) (hb : c₀.sortOf b = some 3) (ht : c₀.sortOf t = some 33) {r : Option GroundTerm} :
-    Eval c₀ 493 [a, b, t] r ↔ r = mkInjF a b t :=
+    Eval c₀ 508 [a, b, t] r ↔ r = mkInjF a b t :=
   ⟨fun h => Eval.functional coherent h (mkInjF.eval a b t ha hb ht), fun e => e ▸ mkInjF.eval a b t ha hb ht⟩
 
 /-! ## `lookup` -/
 
 /-- The clause of `lookup` from kore.k's rule `lookup-hit`. -/
 def lookupHitCl : Clause :=
-  { vars := [3, 3, 35, 39],
-    pats := [.var 0, .app 421 [.var 1, .var 2, .var 3]],
+  { vars := [3, 3, 36, 40],
+    pats := [.var 0, .app 425 [.var 1, .var 2, .var 3]],
     req := some (.app 23 [.var 0, .var 1]),
-    rhs := .app 422 [.var 2],
+    rhs := .app 426 [.var 2],
     ens := none,
     prio := 50,
     aside := false,
@@ -232,10 +232,10 @@ def lookupHitCl : Clause :=
 
 /-- The clause of `lookup` from kore.k's rule `lookup-miss`. -/
 def lookupMissCl : Clause :=
-  { vars := [3, 3, 35, 39],
-    pats := [.var 0, .app 421 [.var 1, .var 2, .var 3]],
+  { vars := [3, 3, 36, 40],
+    pats := [.var 0, .app 425 [.var 1, .var 2, .var 3]],
     req := some (.app 24 [.var 0, .var 1]),
-    rhs := .app 485 [.var 0, .var 3],
+    rhs := .app 500 [.var 0, .var 3],
     ens := none,
     prio := 50,
     aside := false,
@@ -246,9 +246,9 @@ def lookupMissCl : Clause :=
 /-- The clause of `lookup` from kore.k's rule `lookup-nil`. -/
 def lookupNilCl : Clause :=
   { vars := [3],
-    pats := [.var 0, .app 402 []],
+    pats := [.var 0, .app 404 []],
     req := none,
-    rhs := .app 432 [],
+    rhs := .app 438 [],
     ens := none,
     prio := 50,
     aside := false,
@@ -256,12 +256,12 @@ def lookupNilCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `lookup` (symbol 485) as the definition's semantics holds it. -/
+/-- `lookup` (symbol 500) as the definition's semantics holds it. -/
 def lookupDef : Fn :=
-  { label := 485, args := [3, 39], result := 40,
+  { label := 500, args := [3, 40], result := 41,
     clauses := [lookupHitCl, lookupMissCl, lookupNilCl], total := false }
 
-theorem lookupDef_lookup : c₀.lookupFn 485 = some lookupDef := by kernel_rfl
+theorem lookupDef_lookup : c₀.lookupFn 500 = some lookupDef := by kernel_rfl
 
 /-- kore.k's `lookup` as a cascade. -/
 def lookupF : Int → List (Int × GroundTerm) → Option (Option GroundTerm)
@@ -269,12 +269,12 @@ def lookupF : Int → List (Int × GroundTerm) → Option (Option GroundTerm)
   | _, [] => some none
 
 spike_hb in
-theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ fs, c₀.sortOf p.2 = some 35) :
-    Eval c₀ 485 [.dv 3 (.int f), fnsOf fs] ((lookupF f fs).map lookOf) := by
+theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ fs, c₀.sortOf p.2 = some 36) :
+    Eval c₀ 500 [.dv 3 (.int f), fnsOf fs] ((lookupF f fs).map lookOf) := by
   induction fs with
   | cons e₀ fs ih =>
     obtain ⟨g, cs⟩ := e₀
-    have hfs' : ∀ p ∈ fs, c₀.sortOf p.2 = some 35 := fun p hp => hfs p (List.mem_cons_of_mem _ hp)
+    have hfs' : ∀ p ∈ fs, c₀.sortOf p.2 = some 36 := fun p hp => hfs p (List.mem_cons_of_mem _ hp)
     have ih := ih hfs'
     rw [lookupF]
     by_cases h1 : f = g
@@ -282,8 +282,8 @@ theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ 
       -- lookup-hit
       refine Eval.clause (cl := lookupHitCl) (σ := enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs]) lookupDef_lookup (List.mem_cons_self ..)
         (ws_enum (.cons (sort_int f) (.cons (sort_int g) (.cons (hfs (g, cs) (List.mem_cons_self ..)) (.cons (sort_fns hfs') .nil)))))
-        (.cons (.var rfl) (.cons (.ctor ctor_421 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
-        ?_ Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) .nil) ctor_422) (fun _ h => by cases h) Holds.top
+        (.cons (.var rfl) (.cons (.ctor ctor_425 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
+        ?_ Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) .nil) ctor_426) (fun _ h => by cases h) Holds.top
       · intro tq htq
         cases htq
         have hq := ev_int2 (σ := enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs]) (P := (· = ·)) hook_intEq (ev_var (i := 0) rfl) (ev_var (i := 1) rfl) notCtor_23 isHook_23
@@ -300,8 +300,8 @@ theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ 
         -- lookup-miss
         refine Eval.clause (cl := lookupMissCl) (σ := enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs]) lookupDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
           (ws_enum (.cons (sort_int f) (.cons (sort_int g) (.cons (hfs (g, cs) (List.mem_cons_self ..)) (.cons (sort_fns hfs') .nil)))))
-          (.cons (.var rfl) (.cons (.ctor ctor_421 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
-          ?_ Holds.top ?_ rfl (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_485 notHook_485 notParam_485) (fun _ h => by cases h) Holds.top
+          (.cons (.var rfl) (.cons (.ctor ctor_425 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
+          ?_ Holds.top ?_ rfl (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_500 notHook_500 notParam_500) (fun _ h => by cases h) Holds.top
         · intro tq htq
           cases htq
           have hq := ev_int2 (σ := enumFrom 0 [.dv 3 (.int f), .dv 3 (.int g), cs, fnsOf fs]) (P := (· ≠ ·)) hook_intNe (ev_var (i := 0) rfl) (ev_var (i := 1) rfl) notCtor_24 isHook_24
@@ -320,7 +320,7 @@ theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ 
         rcases hm with rfl | rfl | rfl
         · refine .intro fun σ _ hm => ?_
           rcases hm with _ | ⟨hv0, _ | ⟨hv1, _⟩⟩
-          obtain ⟨xs1, he1, hxs1⟩ := pv_ctor hv1 ctor_421 noHook_421
+          obtain ⟨xs1, he1, hxs1⟩ := pv_ctor hv1 ctor_425 noHook_425
           cases he1
           rcases hxs1 with _ | ⟨hx1_0, _ | ⟨_, _ | ⟨_, _ | _⟩⟩⟩
           refine .intro rfl (ev_int2 (P := (· = ·)) hook_intEq (ev_var (PatVal.var_inv hv0)) (ev_var (PatVal.var_inv hx1_0)) notCtor_23 isHook_23) ?_
@@ -328,7 +328,7 @@ theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ 
           exact fun e => absurd (bool_inj (Option.some.inj e)) (by decide)
         · refine .intro fun σ _ hm => ?_
           rcases hm with _ | ⟨hv0, _ | ⟨hv1, _⟩⟩
-          obtain ⟨xs1, he1, hxs1⟩ := pv_ctor hv1 ctor_421 noHook_421
+          obtain ⟨xs1, he1, hxs1⟩ := pv_ctor hv1 ctor_425 noHook_425
           cases he1
           rcases hxs1 with _ | ⟨hx1_0, _ | ⟨_, _ | ⟨_, _ | _⟩⟩⟩
           refine .intro rfl (ev_int2 (P := (· ≠ ·)) hook_intNe (ev_var (PatVal.var_inv hv0)) (ev_var (PatVal.var_inv hx1_0)) notCtor_24 isHook_24) ?_
@@ -336,14 +336,14 @@ theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ 
           exact fun e => absurd (bool_inj (Option.some.inj e)) (by decide)
         · refine .intro fun σ _ hm => ?_
           rcases hm with _ | ⟨_, _ | ⟨hv1, _⟩⟩
-          obtain ⟨xs, he, -⟩ := pv_ctor hv1 ctor_402 noHook_402
+          obtain ⟨xs, he, -⟩ := pv_ctor hv1 ctor_404 noHook_404
           exact absurd (GroundTerm.ctor.inj he).1 (by decide)
   | nil =>
     -- lookup-nil
     refine Eval.clause (cl := lookupNilCl) (σ := enumFrom 0 [.dv 3 (.int f)]) lookupDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
       (ws_enum (.cons (sort_int f) .nil))
-      (.cons (.var rfl) (.cons (.ctor ctor_402 .nil) .nil))
-      (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor .nil ctor_432) (fun _ h => by cases h) Holds.top
+      (.cons (.var rfl) (.cons (.ctor ctor_404 .nil) .nil))
+      (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor .nil ctor_438) (fun _ h => by cases h) Holds.top
     intro cl' hm _ hp
     simp only [lookupDef, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with rfl | rfl | rfl
@@ -351,8 +351,8 @@ theorem lookupF.eval (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ 
     · exact absurd hp (by decide)
     · exact absurd hp (by decide)
 
-theorem lookupF.eval_iff (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ fs, c₀.sortOf p.2 = some 35) {r : Option GroundTerm} :
-    Eval c₀ 485 [.dv 3 (.int f), fnsOf fs] r ↔ r = (lookupF f fs).map lookOf :=
+theorem lookupF.eval_iff (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p ∈ fs, c₀.sortOf p.2 = some 36) {r : Option GroundTerm} :
+    Eval c₀ 500 [.dv 3 (.int f), fnsOf fs] r ↔ r = (lookupF f fs).map lookOf :=
   ⟨fun h => Eval.functional coherent h (lookupF.eval f fs hfs), fun e => e ▸ lookupF.eval f fs hfs⟩
 
 /-! ## `valOf` -/
@@ -360,7 +360,7 @@ theorem lookupF.eval_iff (f : Int) (fs : List (Int × GroundTerm)) (hfs : ∀ p 
 /-- The clause of `valOf` from kore.k's rule `val-of`. -/
 def valOfCl : Clause :=
   { vars := [33],
-    pats := [.app 439 [.var 0]],
+    pats := [.app 448 [.var 0]],
     req := none,
     rhs := .var 0,
     ens := none,
@@ -370,30 +370,30 @@ def valOfCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `valOf` (symbol 516) as the definition's semantics holds it. -/
+/-- `valOf` (symbol 540) as the definition's semantics holds it. -/
 def valOfDef : Fn :=
-  { label := 516, args := [41], result := 33,
+  { label := 540, args := [42], result := 33,
     clauses := [valOfCl], total := false }
 
-theorem valOfDef_lookup : c₀.lookupFn 516 = some valOfDef := by kernel_rfl
+theorem valOfDef_lookup : c₀.lookupFn 540 = some valOfDef := by kernel_rfl
 
 /-- kore.k's `valOf` as a cascade. -/
 def valOfF (x : GroundTerm) : Option GroundTerm :=
   match x with
-  | .ctor 439 [t] => some t
+  | .ctor 448 [t] => some t
   | _ => none
 
 spike_hb in
-theorem valOfF.eval (x : GroundTerm) (hx : c₀.sortOf x = some 41) :
-    Eval c₀ 516 [x] (valOfF x) := by
+theorem valOfF.eval (x : GroundTerm) (hx : c₀.sortOf x = some 42) :
+    Eval c₀ 540 [x] (valOfF x) := by
   unfold valOfF
   split
   · next t =>
-      obtain ⟨ht, -⟩ := sorts_cons_inv (sort_args hx args_439)
+      obtain ⟨ht, -⟩ := sorts_cons_inv (sort_args hx args_448)
       -- val-of
       refine Eval.clause (cl := valOfCl) (σ := enumFrom 0 [t]) valOfDef_lookup (List.mem_cons_self ..)
         (ws_enum (.cons ht .nil))
-        (.cons (.ctor ctor_439 (.cons (.var rfl) .nil)) .nil)
+        (.cons (.ctor ctor_448 (.cons (.var rfl) .nil)) .nil)
         (fun _ h => by cases h) Holds.top ?_ rfl (ev_var rfl) (fun _ h => by cases h) Holds.top
       intro cl' hm _ hp
       simp only [valOfDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -407,20 +407,20 @@ theorem valOfF.eval (x : GroundTerm) (hx : c₀.sortOf x = some 41) :
       rcases hm with rfl
       · refine .intro fun σ _ hm => ?_
         rcases hm with _ | ⟨hv0, _⟩
-        obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_439 noHook_439
+        obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_448 noHook_448
         rcases hxs with _ | ⟨_, _ | _⟩
         exact (hn1 _ he).elim
 
-theorem valOfF.eval_iff (x : GroundTerm) (hx : c₀.sortOf x = some 41) {r : Option GroundTerm} :
-    Eval c₀ 516 [x] r ↔ r = valOfF x :=
+theorem valOfF.eval_iff (x : GroundTerm) (hx : c₀.sortOf x = some 42) {r : Option GroundTerm} :
+    Eval c₀ 540 [x] r ↔ r = valOfF x :=
   ⟨fun h => Eval.functional coherent h (valOfF.eval x hx), fun e => e ▸ valOfF.eval x hx⟩
 
 /-! ## `subsOf` -/
 
 /-- The clause of `subsOf` from kore.k's rule `subs-of`. -/
 def subsOfCl : Clause :=
-  { vars := [32, 39, 42],
-    pats := [.app 417 [.var 0, .var 1, .var 2]],
+  { vars := [32, 40, 43, 32],
+    pats := [.app 420 [.var 0, .var 1, .var 2, .var 3]],
     req := none,
     rhs := .var 0,
     ens := none,
@@ -430,32 +430,33 @@ def subsOfCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `subsOf` (symbol 509) as the definition's semantics holds it. -/
+/-- `subsOf` (symbol 530) as the definition's semantics holds it. -/
 def subsOfDef : Fn :=
-  { label := 509, args := [45], result := 32,
+  { label := 530, args := [47], result := 32,
     clauses := [subsOfCl], total := false }
 
-theorem subsOfDef_lookup : c₀.lookupFn 509 = some subsOfDef := by kernel_rfl
+theorem subsOfDef_lookup : c₀.lookupFn 530 = some subsOfDef := by kernel_rfl
 
 /-- kore.k's `subsOf` as a cascade. -/
 def subsOfF (d : GroundTerm) : Option GroundTerm :=
   match d with
-  | .ctor 417 [s, _, _] => some s
+  | .ctor 420 [s, _, _, _] => some s
   | _ => none
 
 spike_hb in
-theorem subsOfF.eval (d : GroundTerm) (hd : c₀.sortOf d = some 45) :
-    Eval c₀ 509 [d] (subsOfF d) := by
+theorem subsOfF.eval (d : GroundTerm) (hd : c₀.sortOf d = some 47) :
+    Eval c₀ 530 [d] (subsOfF d) := by
   unfold subsOfF
   split
-  · next s v1 v2 =>
-      obtain ⟨hs, hr⟩ := sorts_cons_inv (sort_args hd args_417)
+  · next s v1 v2 v3 =>
+      obtain ⟨hs, hr⟩ := sorts_cons_inv (sort_args hd args_420)
       obtain ⟨hv1, hr⟩ := sorts_cons_inv hr
-      obtain ⟨hv2, -⟩ := sorts_cons_inv hr
+      obtain ⟨hv2, hr⟩ := sorts_cons_inv hr
+      obtain ⟨hv3, -⟩ := sorts_cons_inv hr
       -- subs-of
-      refine Eval.clause (cl := subsOfCl) (σ := enumFrom 0 [s, v1, v2]) subsOfDef_lookup (List.mem_cons_self ..)
-        (ws_enum (.cons hs (.cons hv1 (.cons hv2 .nil))))
-        (.cons (.ctor ctor_417 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)
+      refine Eval.clause (cl := subsOfCl) (σ := enumFrom 0 [s, v1, v2, v3]) subsOfDef_lookup (List.mem_cons_self ..)
+        (ws_enum (.cons hs (.cons hv1 (.cons hv2 (.cons hv3 .nil)))))
+        (.cons (.ctor ctor_420 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))) .nil)
         (fun _ h => by cases h) Holds.top ?_ rfl (ev_var rfl) (fun _ h => by cases h) Holds.top
       intro cl' hm _ hp
       simp only [subsOfDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -469,12 +470,12 @@ theorem subsOfF.eval (d : GroundTerm) (hd : c₀.sortOf d = some 45) :
       rcases hm with rfl
       · refine .intro fun σ _ hm => ?_
         rcases hm with _ | ⟨hv0, _⟩
-        obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_417 noHook_417
-        rcases hxs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | _⟩⟩⟩
-        exact (hn1 _ _ _ he).elim
+        obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_420 noHook_420
+        rcases hxs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | _⟩⟩⟩⟩
+        exact (hn1 _ _ _ _ he).elim
 
-theorem subsOfF.eval_iff (d : GroundTerm) (hd : c₀.sortOf d = some 45) {r : Option GroundTerm} :
-    Eval c₀ 509 [d] r ↔ r = subsOfF d :=
+theorem subsOfF.eval_iff (d : GroundTerm) (hd : c₀.sortOf d = some 47) {r : Option GroundTerm} :
+    Eval c₀ 530 [d] r ↔ r = subsOfF d :=
   ⟨fun h => Eval.functional coherent h (subsOfF.eval d hd), fun e => e ▸ subsOfF.eval d hd⟩
 
 /-! ## `cmpI` -/
@@ -518,12 +519,12 @@ def cmpiGtCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `cmpI` (symbol 457) as the definition's semantics holds it. -/
+/-- `cmpI` (symbol 467) as the definition's semantics holds it. -/
 def cmpIDef : Fn :=
-  { label := 457, args := [3, 3], result := 3,
+  { label := 467, args := [3, 3], result := 3,
     clauses := [cmpiLtCl, cmpiEqCl, cmpiGtCl], total := false }
 
-theorem cmpIDef_lookup : c₀.lookupFn 457 = some cmpIDef := by kernel_rfl
+theorem cmpIDef_lookup : c₀.lookupFn 467 = some cmpIDef := by kernel_rfl
 
 /-- kore.k's `cmpI` as a cascade. -/
 def cmpIF (x y : Int) : Option GroundTerm :=
@@ -531,7 +532,7 @@ def cmpIF (x y : Int) : Option GroundTerm :=
 
 spike_hb in
 theorem cmpIF.eval (x y : Int) :
-    Eval c₀ 457 [.dv 3 (.int x), .dv 3 (.int y)] (cmpIF x y) := by
+    Eval c₀ 467 [.dv 3 (.int x), .dv 3 (.int y)] (cmpIF x y) := by
   unfold cmpIF
   by_cases h1 : x < y
   · rw [ite_pos h1]
@@ -609,15 +610,15 @@ theorem cmpIF.eval (x y : Int) :
           exact fun e => absurd (bool_inj (Option.some.inj e)) (by decide)
 
 theorem cmpIF.eval_iff (x y : Int) {r : Option GroundTerm} :
-    Eval c₀ 457 [.dv 3 (.int x), .dv 3 (.int y)] r ↔ r = cmpIF x y :=
+    Eval c₀ 467 [.dv 3 (.int x), .dv 3 (.int y)] r ↔ r = cmpIF x y :=
   ⟨fun h => Eval.functional coherent h (cmpIF.eval x y), fun e => e ▸ cmpIF.eval x y⟩
 
 /-! ## `tag` -/
 
 /-- The clause of `tag` from kore.k's rule `tag-app`. -/
 def tagAppCl : Clause :=
-  { vars := [3, 43],
-    pats := [.app 408 [.var 0, .var 1]],
+  { vars := [3, 45],
+    pats := [.app 410 [.var 0, .var 1]],
     req := none,
     rhs := .dv 3 (.int 2),
     ens := none,
@@ -630,7 +631,7 @@ def tagAppCl : Clause :=
 /-- The clause of `tag` from kore.k's rule `tag-bool`. -/
 def tagBoolCl : Clause :=
   { vars := [2],
-    pats := [.app 413 [.var 0]],
+    pats := [.app 415 [.var 0]],
     req := none,
     rhs := .dv 3 (.int 1),
     ens := none,
@@ -642,8 +643,8 @@ def tagBoolCl : Clause :=
 
 /-- The clause of `tag` from kore.k's rule `tag-col`. -/
 def tagColCl : Clause :=
-  { vars := [3, 43, 34],
-    pats := [.app 416 [.var 2, .var 0, .var 1]],
+  { vars := [34, 3, 45],
+    pats := [.app 418 [.var 0, .var 1, .var 2]],
     req := none,
     rhs := .dv 3 (.int 4),
     ens := none,
@@ -655,8 +656,8 @@ def tagColCl : Clause :=
 
 /-- The clause of `tag` from kore.k's rule `tag-inj`. -/
 def tagInjCl : Clause :=
-  { vars := [33, 3, 3],
-    pats := [.app 424 [.var 1, .var 2, .var 0]],
+  { vars := [3, 3, 33],
+    pats := [.app 429 [.var 0, .var 1, .var 2]],
     req := none,
     rhs := .dv 3 (.int 3),
     ens := none,
@@ -669,7 +670,7 @@ def tagInjCl : Clause :=
 /-- The clause of `tag` from kore.k's rule `tag-int`. -/
 def tagIntCl : Clause :=
   { vars := [3],
-    pats := [.app 425 [.var 0]],
+    pats := [.app 431 [.var 0]],
     req := none,
     rhs := .dv 3 (.int 0),
     ens := none,
@@ -682,7 +683,7 @@ def tagIntCl : Clause :=
 /-- The clause of `tag` from kore.k's rule `tag-tok`. -/
 def tagTokCl : Clause :=
   { vars := [3, 10],
-    pats := [.app 443 [.var 0, .var 1]],
+    pats := [.app 452 [.var 0, .var 1]],
     req := none,
     rhs := .dv 3 (.int 5),
     ens := none,
@@ -705,46 +706,46 @@ def tagOtherCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `tag` (symbol 511) as the definition's semantics holds it. -/
+/-- `tag` (symbol 532) as the definition's semantics holds it. -/
 def tagDef : Fn :=
-  { label := 511, args := [33], result := 3,
+  { label := 532, args := [33], result := 3,
     clauses := [tagAppCl, tagBoolCl, tagColCl, tagInjCl, tagIntCl, tagTokCl, tagOtherCl], total := false }
 
-theorem tagDef_lookup : c₀.lookupFn 511 = some tagDef := by kernel_rfl
+theorem tagDef_lookup : c₀.lookupFn 532 = some tagDef := by kernel_rfl
 
 /-- kore.k's `tag` as a cascade. -/
 def tagF (t : GroundTerm) : Option GroundTerm :=
   match t with
-  | .ctor 408 [_, _] => some (.dv 3 (.int 2))
+  | .ctor 410 [_, _] => some (.dv 3 (.int 2))
   | _ =>
     match t with
-    | .ctor 413 [_] => some (.dv 3 (.int 1))
+    | .ctor 415 [_] => some (.dv 3 (.int 1))
     | _ =>
       match t with
-      | .ctor 416 [_, _, _] => some (.dv 3 (.int 4))
+      | .ctor 418 [_, _, _] => some (.dv 3 (.int 4))
       | _ =>
         match t with
-        | .ctor 424 [_, _, _] => some (.dv 3 (.int 3))
+        | .ctor 429 [_, _, _] => some (.dv 3 (.int 3))
         | _ =>
           match t with
-          | .ctor 425 [_] => some (.dv 3 (.int 0))
+          | .ctor 431 [_] => some (.dv 3 (.int 0))
           | _ =>
             match t with
-            | .ctor 443 [_, _] => some (.dv 3 (.int 5))
+            | .ctor 452 [_, _] => some (.dv 3 (.int 5))
             | _ => some (.dv 3 (.int 6))
 
 spike_hb in
 theorem tagF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
-    Eval c₀ 511 [t] (tagF t) := by
+    Eval c₀ 532 [t] (tagF t) := by
   unfold tagF
   split
   · next v0 v1 =>
-      obtain ⟨hv0, hr⟩ := sorts_cons_inv (sort_args ht args_408)
+      obtain ⟨hv0, hr⟩ := sorts_cons_inv (sort_args ht args_410)
       obtain ⟨hv1, -⟩ := sorts_cons_inv hr
       -- tag-app
       refine Eval.clause (cl := tagAppCl) (σ := enumFrom 0 [v0, v1]) tagDef_lookup (List.mem_cons_self ..)
         (ws_enum (.cons hv0 (.cons hv1 .nil)))
-        (.cons (.ctor ctor_408 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
+        (.cons (.ctor ctor_410 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
         (fun _ h => by cases h) Holds.top ?_ rfl EvalTerm.dv (fun _ h => by cases h) Holds.top
       intro cl' hm _ hp
       simp only [tagDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -759,11 +760,11 @@ theorem tagF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
   · next hn1 =>
       split
       · next v0 =>
-          obtain ⟨hv0, -⟩ := sorts_cons_inv (sort_args ht args_413)
+          obtain ⟨hv0, -⟩ := sorts_cons_inv (sort_args ht args_415)
           -- tag-bool
           refine Eval.clause (cl := tagBoolCl) (σ := enumFrom 0 [v0]) tagDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
             (ws_enum (.cons hv0 .nil))
-            (.cons (.ctor ctor_413 (.cons (.var rfl) .nil)) .nil)
+            (.cons (.ctor ctor_415 (.cons (.var rfl) .nil)) .nil)
             (fun _ h => by cases h) Holds.top ?_ rfl EvalTerm.dv (fun _ h => by cases h) Holds.top
           intro cl' hm _ hp
           simp only [tagDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -777,14 +778,14 @@ theorem tagF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
           · exact absurd hp (by decide)
       · next hn2 =>
           split
-          · next v2 v0 v1 =>
-              obtain ⟨hv2, hr⟩ := sorts_cons_inv (sort_args ht args_416)
-              obtain ⟨hv0, hr⟩ := sorts_cons_inv hr
-              obtain ⟨hv1, -⟩ := sorts_cons_inv hr
+          · next v0 v1 v2 =>
+              obtain ⟨hv0, hr⟩ := sorts_cons_inv (sort_args ht args_418)
+              obtain ⟨hv1, hr⟩ := sorts_cons_inv hr
+              obtain ⟨hv2, -⟩ := sorts_cons_inv hr
               -- tag-col
               refine Eval.clause (cl := tagColCl) (σ := enumFrom 0 [v0, v1, v2]) tagDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
                 (ws_enum (.cons hv0 (.cons hv1 (.cons hv2 .nil))))
-                (.cons (.ctor ctor_416 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)
+                (.cons (.ctor ctor_418 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)
                 (fun _ h => by cases h) Holds.top ?_ rfl EvalTerm.dv (fun _ h => by cases h) Holds.top
               intro cl' hm _ hp
               simp only [tagDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -798,14 +799,14 @@ theorem tagF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
               · exact absurd hp (by decide)
           · next hn3 =>
               split
-              · next v1 v2 v0 =>
-                  obtain ⟨hv1, hr⟩ := sorts_cons_inv (sort_args ht args_424)
-                  obtain ⟨hv2, hr⟩ := sorts_cons_inv hr
-                  obtain ⟨hv0, -⟩ := sorts_cons_inv hr
+              · next v0 v1 v2 =>
+                  obtain ⟨hv0, hr⟩ := sorts_cons_inv (sort_args ht args_429)
+                  obtain ⟨hv1, hr⟩ := sorts_cons_inv hr
+                  obtain ⟨hv2, -⟩ := sorts_cons_inv hr
                   -- tag-inj
                   refine Eval.clause (cl := tagInjCl) (σ := enumFrom 0 [v0, v1, v2]) tagDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))
                     (ws_enum (.cons hv0 (.cons hv1 (.cons hv2 .nil))))
-                    (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)
+                    (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil)
                     (fun _ h => by cases h) Holds.top ?_ rfl EvalTerm.dv (fun _ h => by cases h) Holds.top
                   intro cl' hm _ hp
                   simp only [tagDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -820,11 +821,11 @@ theorem tagF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
               · next hn4 =>
                   split
                   · next v0 =>
-                      obtain ⟨hv0, -⟩ := sorts_cons_inv (sort_args ht args_425)
+                      obtain ⟨hv0, -⟩ := sorts_cons_inv (sort_args ht args_431)
                       -- tag-int
                       refine Eval.clause (cl := tagIntCl) (σ := enumFrom 0 [v0]) tagDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))
                         (ws_enum (.cons hv0 .nil))
-                        (.cons (.ctor ctor_425 (.cons (.var rfl) .nil)) .nil)
+                        (.cons (.ctor ctor_431 (.cons (.var rfl) .nil)) .nil)
                         (fun _ h => by cases h) Holds.top ?_ rfl EvalTerm.dv (fun _ h => by cases h) Holds.top
                       intro cl' hm _ hp
                       simp only [tagDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -839,12 +840,12 @@ theorem tagF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
                   · next hn5 =>
                       split
                       · next v0 v1 =>
-                          obtain ⟨hv0, hr⟩ := sorts_cons_inv (sort_args ht args_443)
+                          obtain ⟨hv0, hr⟩ := sorts_cons_inv (sort_args ht args_452)
                           obtain ⟨hv1, -⟩ := sorts_cons_inv hr
                           -- tag-tok
                           refine Eval.clause (cl := tagTokCl) (σ := enumFrom 0 [v0, v1]) tagDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))
                             (ws_enum (.cons hv0 (.cons hv1 .nil)))
-                            (.cons (.ctor ctor_443 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
+                            (.cons (.ctor ctor_452 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
                             (fun _ h => by cases h) Holds.top ?_ rfl EvalTerm.dv (fun _ h => by cases h) Holds.top
                           intro cl' hm _ hp
                           simp only [tagDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -867,38 +868,38 @@ theorem tagF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
                           rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl
                           · refine .intro fun σ _ hm => ?_
                             rcases hm with _ | ⟨hv0, _⟩
-                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_408 noHook_408
+                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_410 noHook_410
                             rcases hxs with _ | ⟨_, _ | ⟨_, _ | _⟩⟩
                             exact (hn1 _ _ he).elim
                           · refine .intro fun σ _ hm => ?_
                             rcases hm with _ | ⟨hv0, _⟩
-                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_413 noHook_413
+                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_415 noHook_415
                             rcases hxs with _ | ⟨_, _ | _⟩
                             exact (hn2 _ he).elim
                           · refine .intro fun σ _ hm => ?_
                             rcases hm with _ | ⟨hv0, _⟩
-                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_416 noHook_416
+                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_418 noHook_418
                             rcases hxs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | _⟩⟩⟩
                             exact (hn3 _ _ _ he).elim
                           · refine .intro fun σ _ hm => ?_
                             rcases hm with _ | ⟨hv0, _⟩
-                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_424 noHook_424
+                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_429 noHook_429
                             rcases hxs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | _⟩⟩⟩
                             exact (hn4 _ _ _ he).elim
                           · refine .intro fun σ _ hm => ?_
                             rcases hm with _ | ⟨hv0, _⟩
-                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_425 noHook_425
+                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_431 noHook_431
                             rcases hxs with _ | ⟨_, _ | _⟩
                             exact (hn5 _ he).elim
                           · refine .intro fun σ _ hm => ?_
                             rcases hm with _ | ⟨hv0, _⟩
-                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_443 noHook_443
+                            obtain ⟨xs, he, hxs⟩ := pv_ctor hv0 ctor_452 noHook_452
                             rcases hxs with _ | ⟨_, _ | ⟨_, _ | _⟩⟩
                             exact (hn6 _ _ he).elim
                           · exact absurd hp (by decide)
 
 theorem tagF.eval_iff (t : GroundTerm) (ht : c₀.sortOf t = some 33) {r : Option GroundTerm} :
-    Eval c₀ 511 [t] r ↔ r = tagF t :=
+    Eval c₀ 532 [t] r ↔ r = tagF t :=
   ⟨fun h => Eval.functional coherent h (tagF.eval t ht), fun e => e ▸ tagF.eval t ht⟩
 
 /-! ## `mkEl` -/
@@ -906,7 +907,7 @@ theorem tagF.eval_iff (t : GroundTerm) (ht : c₀.sortOf t = some 33) {r : Optio
 /-- The clause of `mkEl` from kore.k's rule `el-bot`. -/
 def elBotCl : Clause :=
   { vars := [33],
-    pats := [.as (.app 412 []) 0],
+    pats := [.as (.app 414 []) 0],
     req := none,
     rhs := .var 0,
     ens := none,
@@ -921,7 +922,7 @@ def elDefCl : Clause :=
   { vars := [33],
     pats := [.var 0],
     req := none,
-    rhs := .app 419 [.var 0],
+    rhs := .app 422 [.var 0],
     ens := none,
     prio := 200,
     aside := false,
@@ -929,28 +930,28 @@ def elDefCl : Clause :=
     pre := .top,
     post := .top }
 
-/-- `mkEl` (symbol 492) as the definition's semantics holds it. -/
+/-- `mkEl` (symbol 507) as the definition's semantics holds it. -/
 def mkElDef : Fn :=
-  { label := 492, args := [33], result := 33,
+  { label := 507, args := [33], result := 33,
     clauses := [elBotCl, elDefCl], total := false }
 
-theorem mkElDef_lookup : c₀.lookupFn 492 = some mkElDef := by kernel_rfl
+theorem mkElDef_lookup : c₀.lookupFn 507 = some mkElDef := by kernel_rfl
 
 /-- kore.k's `mkEl` as a cascade. -/
 def mkElF (t : GroundTerm) : Option GroundTerm :=
   match t with
-  | .ctor 412 [] => some t
-  | _ => some (.ctor 419 [t])
+  | .ctor 414 [] => some t
+  | _ => some (.ctor 422 [t])
 
 spike_hb in
 theorem mkElF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
-    Eval c₀ 492 [t] (mkElF t) := by
+    Eval c₀ 507 [t] (mkElF t) := by
   unfold mkElF
   split
   · -- el-bot
-    refine Eval.clause (cl := elBotCl) (σ := enumFrom 0 [.ctor 412 []]) mkElDef_lookup (List.mem_cons_self ..)
+    refine Eval.clause (cl := elBotCl) (σ := enumFrom 0 [.ctor 414 []]) mkElDef_lookup (List.mem_cons_self ..)
       (ws_enum (.cons ht .nil))
-      (.cons (.as (.ctor ctor_412 .nil) rfl) .nil)
+      (.cons (.as (.ctor ctor_414 .nil) rfl) .nil)
       (fun _ h => by cases h) Holds.top ?_ rfl (ev_var rfl) (fun _ h => by cases h) Holds.top
     intro cl' hm _ hp
     simp only [mkElDef, List.mem_cons, List.not_mem_nil, or_false] at hm
@@ -962,19 +963,19 @@ theorem mkElF.eval (t : GroundTerm) (ht : c₀.sortOf t = some 33) :
       refine Eval.clause (cl := elDefCl) (σ := enumFrom 0 [t]) mkElDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
         (ws_enum (.cons ht .nil))
         (.cons (.var rfl) .nil)
-        (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) .nil) ctor_419) (fun _ h => by cases h) Holds.top
+        (fun _ h => by cases h) Holds.top ?_ rfl (ev_ctor (.cons (ev_var rfl) .nil) ctor_422) (fun _ h => by cases h) Holds.top
       intro cl' hm _ hp
       simp only [mkElDef, List.mem_cons, List.not_mem_nil, or_false] at hm
       rcases hm with rfl | rfl
       · refine .intro fun σ _ hm => ?_
         rcases hm with _ | ⟨hv0, _⟩
-        obtain ⟨xs, he, hxs⟩ := pv_ctor (PatVal.as_inv hv0).1 ctor_412 noHook_412
+        obtain ⟨xs, he, hxs⟩ := pv_ctor (PatVal.as_inv hv0).1 ctor_414 noHook_414
         rcases hxs with _ | _
         exact (hn1 he).elim
       · exact absurd hp (by decide)
 
 theorem mkElF.eval_iff (t : GroundTerm) (ht : c₀.sortOf t = some 33) {r : Option GroundTerm} :
-    Eval c₀ 492 [t] r ↔ r = mkElF t :=
+    Eval c₀ 507 [t] r ↔ r = mkElF t :=
   ⟨fun h => Eval.functional coherent h (mkElF.eval t ht), fun e => e ▸ mkElF.eval t ht⟩
 
 end KK.CascadeE
@@ -995,7 +996,7 @@ theorem appF.bridge (xs ys : List T) :
 
 spike_hb in
 theorem appF.eval (xs ys : List T) :
-    Eval (K₀ sig) 447 [embTs xs, embTs ys] ((appF xs ys).map embTs) := by
+    Eval (K₀ sig) 456 [embTs xs, embTs ys] ((appF xs ys).map embTs) := by
   have h := _root_.KK.CascadeE.appF.eval (xs.map emb) (ys.map emb) (by simp only [List.mem_map]; rintro _ ⟨e, -, rfl⟩; exact emb_sorted_c₀ e) (by simp only [List.mem_map]; rintro _ ⟨e, -, rfl⟩; exact emb_sorted_c₀ e)
   rw [appF.bridge] at h
   try rw [Option.map_map] at h
@@ -1003,7 +1004,7 @@ theorem appF.eval (xs ys : List T) :
   exact h
 
 theorem appF.eval_iff (xs ys : List T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 447 [embTs xs, embTs ys] r ↔ r = (appF xs ys).map embTs :=
+    Eval (K₀ sig) 456 [embTs xs, embTs ys] r ↔ r = (appF xs ys).map embTs :=
   evalF_iff (appF.eval xs ys)
 
 /-! ## `mkInj` over its mirrors -/
@@ -1024,14 +1025,14 @@ theorem mkInjF.bridge (a b : Int) (t : T) :
 
 spike_hb in
 theorem mkInjF.eval (a b : Int) (t : T) :
-    Eval (K₀ sig) 493 [GroundTerm.dv 3 (.int a), GroundTerm.dv 3 (.int b), emb t] ((mkInjF a b t).map emb) := by
+    Eval (K₀ sig) 508 [GroundTerm.dv 3 (.int a), GroundTerm.dv 3 (.int b), emb t] ((mkInjF a b t).map emb) := by
   have h := _root_.KK.CascadeE.mkInjF.eval (GroundTerm.dv 3 (.int a)) (GroundTerm.dv 3 (.int b)) (emb t) (_root_.KK.Kit.sort_int a) (_root_.KK.Kit.sort_int b) (emb_sorted_c₀ t)
   rw [mkInjF.bridge] at h
   try rw [Option.map_map] at h
   exact h
 
 theorem mkInjF.eval_iff (a b : Int) (t : T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 493 [GroundTerm.dv 3 (.int a), GroundTerm.dv 3 (.int b), emb t] r ↔ r = (mkInjF a b t).map emb :=
+    Eval (K₀ sig) 508 [GroundTerm.dv 3 (.int a), GroundTerm.dv 3 (.int b), emb t] r ↔ r = (mkInjF a b t).map emb :=
   evalF_iff (mkInjF.eval a b t)
 
 /-! ## `lookup` over its mirrors -/
@@ -1048,7 +1049,7 @@ theorem lookupF.bridge (f : Int) (fs : List (Int × List Cl)) :
 
 spike_hb in
 theorem lookupF.eval (f : Int) (fs : List (Int × List Cl)) :
-    Eval (K₀ sig) 485 [GroundTerm.dv 3 (.int f), embFns fs] ((lookupF f fs).map embLook) := by
+    Eval (K₀ sig) 500 [GroundTerm.dv 3 (.int f), embFns fs] ((lookupF f fs).map embLook) := by
   have h := _root_.KK.CascadeE.lookupF.eval f (fs.map (fun p => (p.1, embCls p.2))) (by simp only [List.mem_map]; rintro _ ⟨e, -, rfl⟩; exact embCls_sorted_c₀ e.2)
   rw [lookupF.bridge] at h
   try rw [Option.map_map] at h
@@ -1056,7 +1057,7 @@ theorem lookupF.eval (f : Int) (fs : List (Int × List Cl)) :
   exact h
 
 theorem lookupF.eval_iff (f : Int) (fs : List (Int × List Cl)) {r : Option GroundTerm} :
-    Eval (K₀ sig) 485 [GroundTerm.dv 3 (.int f), embFns fs] r ↔ r = (lookupF f fs).map embLook :=
+    Eval (K₀ sig) 500 [GroundTerm.dv 3 (.int f), embFns fs] r ↔ r = (lookupF f fs).map embLook :=
   evalF_iff (lookupF.eval f fs)
 
 /-! ## `valOf` over its mirrors -/
@@ -1074,14 +1075,14 @@ theorem valOfF.bridge (x : Option T) :
 
 spike_hb in
 theorem valOfF.eval (x : Option T) :
-    Eval (K₀ sig) 516 [embRes x] ((valOfF x).map emb) := by
+    Eval (K₀ sig) 540 [embRes x] ((valOfF x).map emb) := by
   have h := _root_.KK.CascadeE.valOfF.eval (embRes x) (embRes_sorted_c₀ x)
   rw [valOfF.bridge] at h
   try rw [Option.map_map] at h
   exact h
 
 theorem valOfF.eval_iff (x : Option T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 516 [embRes x] r ↔ r = (valOfF x).map emb :=
+    Eval (K₀ sig) 540 [embRes x] r ↔ r = (valOfF x).map emb :=
   evalF_iff (valOfF.eval x)
 
 /-! ## `subsOf` over its mirrors -/
@@ -1098,14 +1099,14 @@ theorem subsOfF.bridge (d : D) :
 
 spike_hb in
 theorem subsOfF.eval (d : D) :
-    Eval (K₀ sig) 509 [embD d] ((subsOfF d).map embS) := by
+    Eval (K₀ sig) 530 [embD d] ((subsOfF d).map embS) := by
   have h := _root_.KK.CascadeE.subsOfF.eval (embD d) (embD_sorted_c₀ d)
   rw [subsOfF.bridge] at h
   try rw [Option.map_map] at h
   exact h
 
 theorem subsOfF.eval_iff (d : D) {r : Option GroundTerm} :
-    Eval (K₀ sig) 509 [embD d] r ↔ r = (subsOfF d).map embS :=
+    Eval (K₀ sig) 530 [embD d] r ↔ r = (subsOfF d).map embS :=
   evalF_iff (subsOfF.eval d)
 
 /-! ## `cmpI` over its mirrors -/
@@ -1135,14 +1136,14 @@ theorem cmpIF.bridge (x y : Int) :
 
 spike_hb in
 theorem cmpIF.eval (x y : Int) :
-    Eval (K₀ sig) 457 [GroundTerm.dv 3 (.int x), GroundTerm.dv 3 (.int y)] ((cmpIF x y).map (fun x => GroundTerm.dv 3 (.int x))) := by
+    Eval (K₀ sig) 467 [GroundTerm.dv 3 (.int x), GroundTerm.dv 3 (.int y)] ((cmpIF x y).map (fun x => GroundTerm.dv 3 (.int x))) := by
   have h := _root_.KK.CascadeE.cmpIF.eval x y
   rw [cmpIF.bridge] at h
   try rw [Option.map_map] at h
   exact h
 
 theorem cmpIF.eval_iff (x y : Int) {r : Option GroundTerm} :
-    Eval (K₀ sig) 457 [GroundTerm.dv 3 (.int x), GroundTerm.dv 3 (.int y)] r ↔ r = (cmpIF x y).map (fun x => GroundTerm.dv 3 (.int x)) :=
+    Eval (K₀ sig) 467 [GroundTerm.dv 3 (.int x), GroundTerm.dv 3 (.int y)] r ↔ r = (cmpIF x y).map (fun x => GroundTerm.dv 3 (.int x)) :=
   evalF_iff (cmpIF.eval x y)
 
 /-! ## `tag` over its mirrors -/
@@ -1175,14 +1176,14 @@ theorem tagF.bridge (t : T) :
 
 spike_hb in
 theorem tagF.eval (t : T) :
-    Eval (K₀ sig) 511 [emb t] ((tagF t).map (fun x => GroundTerm.dv 3 (.int x))) := by
+    Eval (K₀ sig) 532 [emb t] ((tagF t).map (fun x => GroundTerm.dv 3 (.int x))) := by
   have h := _root_.KK.CascadeE.tagF.eval (emb t) (emb_sorted_c₀ t)
   rw [tagF.bridge] at h
   try rw [Option.map_map] at h
   exact h
 
 theorem tagF.eval_iff (t : T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 511 [emb t] r ↔ r = (tagF t).map (fun x => GroundTerm.dv 3 (.int x)) :=
+    Eval (K₀ sig) 532 [emb t] r ↔ r = (tagF t).map (fun x => GroundTerm.dv 3 (.int x)) :=
   evalF_iff (tagF.eval t)
 
 /-! ## `mkEl` over its mirrors -/
@@ -1200,14 +1201,14 @@ theorem mkElF.bridge (t : T) :
 
 spike_hb in
 theorem mkElF.eval (t : T) :
-    Eval (K₀ sig) 492 [emb t] ((mkElF t).map emb) := by
+    Eval (K₀ sig) 507 [emb t] ((mkElF t).map emb) := by
   have h := _root_.KK.CascadeE.mkElF.eval (emb t) (emb_sorted_c₀ t)
   rw [mkElF.bridge] at h
   try rw [Option.map_map] at h
   exact h
 
 theorem mkElF.eval_iff (t : T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 492 [emb t] r ↔ r = (mkElF t).map emb :=
+    Eval (K₀ sig) 507 [emb t] r ↔ r = (mkElF t).map emb :=
   evalF_iff (mkElF.eval t)
 
 end KCore.KK.Gen

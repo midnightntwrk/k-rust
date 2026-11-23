@@ -1,6 +1,6 @@
 /-
   The rewrite rules of kore.k's text as kompile wrote it
-  (`examples/ref-kk/RefKk/definition.kore`, user module `KORE`, sentences 408 to 417), in the
+  (`examples/ref-kk/RefKk/definition.kore`, user module `KORE`, sentences 438 to 448), in the
   direction from Γ to the text (W2), on the literals `kore` and `defn`. Nothing here reads
   `Parse.parse` or `emit`. Run from the package root: `lake env lean test/TieKkW2.lean`.
 
@@ -10,7 +10,7 @@
     in Γ's table is the translation of the sentence's right side in the sentence's own table; and
     without the third conjunct Γ's axiom is the sentence (`TieKkRules.rules_checked`, repeated
     here as `ruleOKB`). One kernel decision.
-  - `rules_w2_all`: in a model of Γ, for every H, each of the 10 sentences holds at each valuation
+  - `rules_w2_all`: in a model of Γ, for every H, each of the 11 sentences holds at each valuation
     at which its right side holds an element: there the third conjunct holds of every
     configuration, and Γ's axiom gives the sentence (`tieRule_more`).
   - `rules_w2`: the same at the valuations that send the sentence's variables to values
@@ -71,8 +71,10 @@ def rightTerm : Kore.Pattern → Kore.Pattern
 noncomputable abbrev C0 : Kore.KSort := srtOf c topCellSort
 
 /-- The account's rewrite sentences, in text order, which is the order of `c.rules`. -/
+-- kk/tie-data.py: BEGIN ruleText
 noncomputable def ruleText : List AxiomDecl :=
-  [U.ax408, U.ax409, U.ax410, U.ax411, U.ax412, U.ax413, U.ax414, U.ax415, U.ax416, U.ax417]
+  [U.ax438, U.ax439, U.ax440, U.ax441, U.ax442, U.ax443, U.ax444, U.ax445, U.ax446, U.ax447, U.ax448]
+-- kk/tie-data.py: END ruleText
 
 /-- Γ's axiom of the rule is the text's sentence with a third conjunct on its left side, with one
 variable table and one list of free variables. -/
@@ -116,7 +118,7 @@ theorem top_numbered (H : HookParams) : topCellSort < nRegSorts + (cH H).sortNam
 def RightDefined {M : Type} (I : Interpretation KoreAML.Sym M) (e : Valuation M) (ad : AxiomDecl) : Prop :=
   ∃ b, (tr ⟨tableOf ad.ax.sortVars ad.ax.pattern, kore.aliasNames⟩ (rightOf ad.ax.pattern)).interpret I e b
 
-/-- **W2 for the 10 rules, at every valuation**: in a model of Γ, for every H, the j-th rewrite
+/-- **W2 for the 11 rules, at every valuation**: in a model of Γ, for every H, the j-th rewrite
 sentence holds at each valuation at which its right side holds an element. Γ's axiom of the j-th
 rule is the sentence with the definedness of the right side on its left side (`w2_checked`),
 which holds of every configuration there. -/
@@ -172,7 +174,7 @@ theorem rules_w2_all (H : HookParams) {M : Type} [Inhabited M] {I : Interpretati
   · obtain ⟨b, hb⟩ := hdef
     exact ⟨b, htr ▸ hb⟩
 
-/-- **W2 for the 10 rules** (`AtValues` with the guard): in a model of Γ, for every H, the j-th
+/-- **W2 for the 11 rules** (`AtValues` with the guard): in a model of Γ, for every H, the j-th
 rewrite sentence holds at each valuation that sends its variables to values and at which its right
 side holds an element. No rule has one of a smaller priority, so the guard has no second part. -/
 theorem rules_w2 (H : HookParams) : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
