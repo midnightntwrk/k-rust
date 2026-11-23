@@ -149,7 +149,7 @@ A browser engine meters no fuel itself; the browser host meters it by instrument
 The browser host meters fuel by rewriting the module before the page instantiates it (`k-rust-hook-meter`, HM-60b; `k-rust-wasm`'s `instantiation_bytes` is where the rewritten bytes replace the validated ones).
 The rewrite appends two globals and exports them under the [reserved names](#reserved-exports), charges each function body and `loop` body its operator count when control enters it and each bulk memory or table operation its length before it runs, and, when a charge exceeds the fuel left, sets `k_rust_meter_exhausted` and traps.
 The module's own code cannot reach the two globals, since it was validated against an index space without them, so no outcome depends on the fuel.
-Before a call the host sets `k_rust_meter_exhausted` to 0 and `k_rust_meter_fuel` to its budget; after a trap it reports `Exhausted::Memory` if its cap refused a `memory.grow`, else `Exhausted::Fuel` if the flag is set, else `Exhausted::Stack` for a stack overflow, else `Failed`.
+Before a call the host sets `k_rust_meter_exhausted` to 0 and `k_rust_meter_fuel` to its budget. A call after which the memory exceeds the host's cap is `Exhausted::Memory`, whatever the module did next (the page cannot intercept a `memory.grow`, so it applies the cap after the call); otherwise a trap is `Exhausted::Fuel` when the flag is set, `Exhausted::Stack` for a stack overflow, and `Failed` for anything else.
 Its fuel counts are not wasmtime's; like the budget, they are the host's and not part of this ABI.
 A wall-clock limit (`Time`) may bound a call as well.
 
