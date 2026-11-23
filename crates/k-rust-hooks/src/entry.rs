@@ -191,7 +191,7 @@ impl Entry {
             (Some(_), false) => return Err(error(EntryDefect::UnusedMismatchOutcome)),
             (None, false) => {}
             (Some(outcome), true) => {
-                self.check_static_outcome(outcome).map_err(error)?;
+                self.check_outcome(outcome).map_err(error)?;
                 if self.definedness == Definedness::OnEveryArgument
                     && !matches!(outcome, Outcome::Value(_))
                 {
@@ -202,9 +202,16 @@ impl Entry {
         Ok(())
     }
 
-    /// Checks an outcome the entry declares (its mismatch outcome): its values are of the
-    /// result kind, its argument alternatives name parameters, and its class is declared.
-    fn check_static_outcome(&self, outcome: &Outcome) -> Result<(), EntryDefect> {
+    /// Checks an outcome against the entry: its values are of the result kind, its argument
+    /// alternatives name parameters, and its class is declared. Registration checks the declared
+    /// mismatch outcome with it; a host checks a module's outcomes with it, so both routes judge
+    /// an outcome alike (a host also checks what the entry cannot know, such as a constructed
+    /// value at a requirement its definition leaves unidentified).
+    ///
+    /// # Errors
+    ///
+    /// The first defect found.
+    pub fn check_outcome(&self, outcome: &Outcome) -> Result<(), EntryDefect> {
         let of_result = |value: &Value| {
             if value.conforms(&self.result, &self.requirements) {
                 Ok(())

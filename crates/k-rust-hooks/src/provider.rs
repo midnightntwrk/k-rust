@@ -63,6 +63,9 @@ pub enum Exhausted {
     Memory,
     /// A wall-clock limit enforced outside the module (the browser's backstop).
     Time,
+    /// The engine's call stack. Its depth is a property of the engine, not of the module, so a
+    /// stack overflow is a resource limit like fuel, not a failure of the hook.
+    Stack,
 }
 
 /// A poll that never stops, for evaluations outside any run (tests, tools).

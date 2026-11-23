@@ -1228,6 +1228,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "k-rust-hooks-abi"
+version = "0.1.0"
+dependencies = [
+ "k-rust-hooks",
+]
+
+[[package]]
 name = "k-rust-hooks-krypto"
 version = "0.1.0"
 dependencies = [

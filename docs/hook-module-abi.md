@@ -120,9 +120,9 @@ A call of `evaluate` ends in exactly one of three ways.
 
 - **An outcome.** The call returned, the span lies in memory, its bytes decode as an outcome, and the outcome passes the checks below: the host takes it as the provider's `Outcome`.
   A module reports its own failures (a broken invariant, a request it cannot read) as `Outcome::Failed`.
-- **A failure.** The call trapped (`unreachable`, an out-of-bounds access, an integer division by zero, a stack overflow, a Rust panic under `panic = "abort"`), or `alloc` trapped, or the span lies outside memory, or its bytes do not decode, or the outcome fails a check: the host gives `Outcome::Failed` with a message naming the module and the cause.
+- **A failure.** The call trapped (`unreachable`, an out-of-bounds access, an integer division by zero, a Rust panic under `panic = "abort"`), or `alloc` trapped, or the span lies outside memory, or its bytes do not decode, or the outcome fails a check: the host gives `Outcome::Failed` with a message naming the module and the cause.
   `Failed` is a hook failure of the run, never `\bottom`: `\bottom` would be a claim about the hook's meaning, and a trap is a defect of the module.
-- **A stop.** The host's runtime exhausted a resource it meters during the call: the host reports `StopPoll::exhausted(Exhausted::Fuel)` for its instruction budget, `Exhausted::Memory` for its memory cap, `Exhausted::Time` for a wall-clock limit enforced outside the module, and returns the `Stopped` it gives.
+- **A stop.** The host's runtime exhausted a resource it meters during the call: the host reports `StopPoll::exhausted(Exhausted::Fuel)` for its instruction budget, `Exhausted::Memory` for its memory cap, `Exhausted::Time` for a wall-clock limit enforced outside the module, `Exhausted::Stack` for the engine's call stack (whose depth is the engine's, not the module's, so an overflow must not be a failure that differs between hosts), and returns the `Stopped` it gives.
   A stop is never an outcome: the call gave no value, and a value obtained under a limit would depend on the host's limit, not on the hook's meaning.
 
 A host must report `Exhausted::Memory` when its cap refused a `memory.grow` during the call, whatever the module did next: a module whose allocation fails typically traps, and that trap is a consequence of the host's limit, not a defect of the module.
