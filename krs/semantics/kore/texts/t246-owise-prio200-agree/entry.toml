@@ -1,0 +1,68 @@
+id = "t246-owise-prio200-agree"
+kind = "text"
+subject = "A rule that carries both owise and priority(200), a function equation or a rewrite rule alike, where the two marks state the same number: what its priority is, beside rules of smaller priority."
+retro = ["P4", "P5"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+
+[text]
+files = ["t246-owise-prio200-agree.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "A rule that carries both owise and priority(200) has the one priority 200, whether it is a function equation or a rewrite rule: each of the two marks states the number 200. Beside rules of smaller priority it is tried only where every one of them has been shown not to apply. In the text, f(x) = x for every x > 0 and f(x) = 0 for every x <= 0, and the rewrite rule, the text's only one, steps every a(n) to b(f(n)). The entry rules only where the two marks agree on 200 and the other rules have smaller priorities: where the marks state two numbers (kk:t112-prio-owise-written-rejected, kk:t212-eq-owise-prio40, kk:t213-rule-owise-prio40) the point stays open, and beside a rule of a priority above 200 the question of kk:t211-eq-owise-prio250 returns."
+reason = """
+(1) Each rule is assigned one numerical priority, implicitly or explicitly, and rules are tried in increasing order of it (user_manual.md:1727-1730).
+(2) The priority attribute specifies the number (user_manual.md:1732-1733), and the manual writes the owise equation of its example, rule foo(_) => 1 [owise] (user_manual.md:1716-1720), equivalently as rule foo(_) => 1 [priority(200)] (user_manual.md:1732-1737); owise is implicitly setting the priority of the rule to 200 (user_manual.md:1739-1741). So each of the two marks states the number 200, and a rule that carries both has the one number they state: no sentence is needed to choose between them. The manual's example is a function equation, and the same sentences give a rewrite rule its number (kk:t04-rule-priority-owise) and an equation its number (kk:t12-eq-priority-owise); nothing in them sets the two apart.
+(3) A rule with no attribute indicating its priority has 50 (user_manual.md:1748-1749), so f(X) => X requires X >Int 0 has 50 and f(_) => 0 is tried only where it has been shown not to apply (user_manual.md:1722-1724; kk:t12-eq-priority-owise). An equation applies where its argument pattern matches and its requires is true (kk:t11-eq-applies): at x > 0 the equation of 50 gives x (domains.md:1324-1325), and at x <= 0 it does not apply and f(_) => 0, which matches every integer, gives 0.
+(4) The rewrite rule is the text's only rule, so no rule of a smaller number is tried before it; its left side a(X) matches every a(n) and it has no requires, so it applies (kk:t01-rule-applies), and a(n) has the one successor b(f(n)) (kk:t02-step-successors)."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1720 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1737 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute. For example, I could equivalently write the second rule above as: ... rule foo(_) => 1 [priority(200)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1722-1724 (K 7.1.337)"
+quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[ruling.kore]
+statement = "kompile keeps both attributes on the axioms of f(_) => 0 and of the rewrite rule (kore.txt:155, 97), and writes the equation's premise as the negation of the pattern and requires of f(X) => X requires X >Int 0 (kore.txt:122-139): it states f(x) = 0 at x <= 0 only. The written sentences state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:155"
+quote = '''[UNIQUE'Unds'ID{}("7a7ee3d0f1070ab3fd7c4a183529bf9d6b66eef17988f7323fe13f910a5af8f5"), owise{}(), priority{}("200")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:97"
+quote = '''[UNIQUE'Unds'ID{}("38903ed44a626a005d2a8d5b13d88174ae350156dbf2a7b9b83a80b673dd4a94"), owise{}(), priority{}("200")]'''

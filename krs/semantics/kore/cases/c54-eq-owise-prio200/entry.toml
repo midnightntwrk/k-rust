@@ -1,7 +1,7 @@
 id = "c54-eq-owise-prio200"
 kind = "case"
 subject = "An equation with both owise and priority(200), written before an equation of the default priority: the two marks state one priority, 200."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t246-owise-prio200-agree"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -11,7 +11,7 @@ kompile = "accepts"
 status = "settled"
 finals = ["out(5, 0)"]
 reason = """
-(1) owise sets the priority of a rule to 200 (user_manual.md:1739-1741), and the priority attribute gives it the number written (user_manual.md:1732-1733). The equation f(_) => 0 carries both, and both state the number 200, so its priority is 200 whichever of the two marks is read. f(X) => X requires X >Int 0 has no attribute indicating its priority and has 50 (user_manual.md:1748-1749). Equations are tried in increasing order of priority, the text's order among them playing no part (user_manual.md:1727-1730): one of 200 only where every one of 50 has been shown not to apply (user_manual.md:1722-1724; kk:t12-eq-priority-owise). An equation applies where its argument pattern matches and its requires is true (kk:t11-eq-applies).
+(1) owise sets the priority of a rule to 200 (user_manual.md:1739-1741), and the priority attribute gives it the number written (user_manual.md:1732-1733). The equation f(_) => 0 carries both, and both state the number 200, so its priority is 200 (kk:t246-owise-prio200-agree). f(X) => X requires X >Int 0 has no attribute indicating its priority and has 50 (user_manual.md:1748-1749). Equations are tried in increasing order of priority, the text's order among them playing no part (user_manual.md:1727-1730): one of 200 only where every one of 50 has been shown not to apply (user_manual.md:1722-1724; kk:t12-eq-priority-owise). An equation applies where its argument pattern matches and its requires is true (kk:t11-eq-applies).
 (2) f(5): 5 >Int 0 is true (domains.md:1324-1325), so the equation of 50 applies and f(5) = 5; the equation of 200 is not tried. f(0 -Int 5) is f(-5) (domains.md:1238; kk:t10-fn-innermost): -5 >Int 0 is false, so the equation of 50 does not apply, and f(_) => 0, which matches every integer, does: f(-5) = 0.
 (3) The one rule matches go(5) and applies (kk:t01-rule-applies), giving the one successor out(5, 0) (kk:t02-step-successors). No rule's left side matches it, so it is final (kk:t06-final-configuration), and it is the only final configuration."""
 

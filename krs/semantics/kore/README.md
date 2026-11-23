@@ -109,7 +109,7 @@ Keep the object search finite: on a cycle the haskell backend's search does not 
 
 ## Cases
 
-61 cases, each a small object definition for one point of the reading above; beside them, 131 text entries under `texts/`, each a ruling on a K text, a KORE text or a quoted declaration (`SCHEMA.md`, section 3), on which the cases' rulings rest.
+61 cases, each a small object definition for one point of the reading above; beside them, 132 text entries under `texts/`, each a ruling on a K text, a KORE text or a quoted declaration (`SCHEMA.md`, section 3), on which the cases' rulings rest.
 A case's ruling is its final configurations, derived in its `entry.toml` from the K text and the entries it rests on; where the text does not settle a point, the case is unsettled, names the entry whose question it is, gives one reading per answer, and names the reading `kore.k` computes.
 The last column gives, for a settled case, the implementations whose result is not the ruling (`differs`); for an unsettled one, the reading each implementation's result is (`reading:<name>`), `coincides:<name>` where its finals equal a reading's by a route the text does not admit, or `differs` where it is no reading. `kore.k` is named there only where its result is not the ruling or the reading the ruling column names for it. The reason of each is the `[[disposition]]` of the case's `entry.toml`.
 
@@ -168,16 +168,16 @@ The last column gives, for a settled case, the implementations whose result is n
 | c51-fn-ensures-owise | c50 beside `half(_) => 0 [owise]`: the first equation decides at -4, so the `[owise]` one does not apply and `half(-4)` has no value, not 0 | unsettled | on `kk:t03-applied-rule-blocks`: readings `applied-blocks`, `undefined-rhs-does-not-block`; `kore.k` computes `applied-blocks` | haskell reading:applied-blocks, llvm differs |
 | c52-subsort-one-entry | one stated subsort `Int < Val` and a sort `Other` with none: an `Int` matches `V:Val` through the subsort and not `X:Other`, a walk of the subsort table as long as the table | settled | `done(3)` | none |
 | c53-eq-several-owise | three `[owise]` equations of one function, of one priority and unordered, two of which apply at 20 and agree | settled | `out(0, 1, 1, 2)` | none |
-| c54-eq-owise-prio200 | an equation `[owise, priority(200)]` written before one of the default priority: the two marks state one priority | settled | `out(5, 0)` | haskell differs (kore-exec refuses an axiom with both `owise` and `priority`) |
+| c54-eq-owise-prio200 | an equation `[owise, priority(200)]` written before one of the default priority: the two marks state one priority (`kk:t246-owise-prio200-agree`) | settled | `out(5, 0)` | haskell differs (kore-exec refuses an axiom with both `owise` and `priority`) |
 | c55-eq-prio200-no-owise | an equation `[priority(200)]` written before one of the default priority: tried only where the other does not apply | settled | `out(5, 0)` | none |
-| c56-rule-owise-prio200-only | a rule `[owise, priority(200)]`, the text's only rule | settled | `b(1)` | none |
+| c56-rule-owise-prio200-only | a rule `[owise, priority(200)]`, the text's only rule (`kk:t246-owise-prio200-agree`) | settled | `b(1)` | none |
 | c57-string-lt-prefix | `<String` at a proper prefix, at a string and itself, and the longer string first | settled | `b(true, false, false, false)` | none |
 | c58-ctor-library-name | a constructor of the text's own sort declared under the name `_+Int_`, no INT imported, matched in a left side | settled | `ok(z)` | none |
 | c59-eq-owise-prio40 | an equation `[owise, priority(40)]` beside one of the default priority: which priority it has | unsettled | on `kk:t212-eq-owise-prio40`: readings `priority-40`, `owise-200`; `kore.k` computes `owise-200` | haskell differs (kore-exec refuses the axiom), llvm reading:owise-200 |
 | c60-eq-owise-prio250 | an equation of priority 250 beside an `[owise]` one: which gives `f(3)` | unsettled | on `kk:t211-eq-owise-prio250`: readings `priority-order`, `owise-last`; `kore.k` computes `priority-order` | haskell reading:owise-last, llvm reading:priority-order |
 | c61-rule-owise-prio40-only | a rule `[owise, priority(40)]`, the text's only rule: both readings give the one step | unsettled | on `kk:t213-rule-owise-prio40`: readings `priority-40`, `owise-200`, of equal finals; `kore.k` computes `owise-200` | haskell, llvm reading:owise-200 |
 
-Counted by `tools/check.py` on this tree: 192 entries, 149 settled and 43 unsettled; of the 61 cases 51 are settled and 10 unsettled, of the 131 text entries 98 settled and 33 unsettled.
+Counted by `tools/check.py` on this tree: 193 entries, 150 settled and 43 unsettled; of the 61 cases 51 are settled and 10 unsettled, of the 132 text entries 99 settled and 33 unsettled.
 Recorded differences: llvm 21 (14 settled cases, where it aborts, does not evaluate an `ensures`, or gives `_Set_` a value on a common element (c28), and 7 unsettled ones, where its result is no reading), haskell 1 (c33, where its search stops with an error), and, counted apart, `kore.k` 1 (c42: its finals are those of `value-false`, reached by giving the `total` function no value, which the text excludes). No `kcore` row is recorded.
 Both backends' results are kept in each case's `evidence.json`, labelled with the K release and backend that produced them.
 
@@ -203,7 +203,7 @@ An entry passes when its record is consistent with itself (`SCHEMA.md`, section 
 An implementation that differs from the ruling under a disposition is not a failure, whichever implementation it is.
 It prints one line per entry, its status and how each implementation stands (`=`, `reading:<name>`, `coincides:<name>`, `differs`), and a `PASS` or `FAIL` summary that counts the entries, settled and unsettled, and the recorded differences per implementation, `kore.k`'s apart; it exits 0 only when every entry passes.
 
-Measured in this tree: 192 of 192 entries pass (149 settled, 43 unsettled); recorded differences haskell 3, llvm 21, `kore.k` 1; each `krust krun` process takes 45 to 125 ms, the whole command about 4 s warm.
+Measured in this tree: 193 of 193 entries pass (150 settled, 43 unsettled); recorded differences haskell 3, llvm 21, `kore.k` 1; each `krust krun` process takes 45 to 125 ms, the whole command about 4 s warm.
 
 ## The kink corpus
 
@@ -308,7 +308,7 @@ A half port, part of the definition in KRS and part in K, would leave two defini
 
 ## Status
 
-Done: the definition, with `Map`, `Set` and `List`; the encoder and the case builder, with configurations of several cells and `Map` cell collections, `==K`, token sorts, sort predicates, `ensures` and `String` values; 61 cases and 131 text entries, each with its ruling and its evidence; the kink corpus with this tree's coverage and kill matrix; and `tools/check.py`, which checks each entry's record and runs `kore.k` on every case.
+Done: the definition, with `Map`, `Set` and `List`; the encoder and the case builder, with configurations of several cells and `Map` cell collections, `==K`, token sorts, sort predicates, `ensures` and `String` values; 61 cases and 132 text entries, each with its ruling and its evidence; the kink corpus with this tree's coverage and kill matrix; and `tools/check.py`, which checks each entry's record and runs `kore.k` on every case.
 
 Not verified here: `kore.k` is checked against the rulings of these 61 cases, with the two backends' results recorded beside them; that a ruling follows from the sentences it quotes is a reader's check, and `tools/case.py --verify-quotes` checks only that each quote stands at its locator; no case exercises a definition outside the fragment, so the encoder's refusals are untested; this tree's encoder was rerun on every case from its kompiled text and reproduces every committed `kore.pgm` and `symbols.json` (c41's were re-encoded: the committed ones came from the encoder before the `ensures` change and differed only in the numbers of two symbols); a `Map` or `Set` value's canonical order is `cmp`'s, which the decoders replace by the order of the elements' texts, so the order itself is checked through `kore.k`'s own equalities (c25) and through the expectations, which `tools/expect.py` writes in `cmp`'s order as `kore.k` states it; kink's verdicts rest on k-rust's execution of `kore.k`, which is the same engine `tools/check.py` uses.
 

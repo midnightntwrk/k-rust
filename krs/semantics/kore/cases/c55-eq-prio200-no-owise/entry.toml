@@ -12,7 +12,7 @@ status = "settled"
 finals = ["out(5, 0)"]
 reason = """
 (1) The priority attribute gives f(_) => 0 the priority 200 (user_manual.md:1732-1733); f(X) => X requires X >Int 0 has no attribute indicating its priority and has 50 (user_manual.md:1748-1749). Equations are tried in increasing order of priority, the text's order among them playing no part (user_manual.md:1727-1730): the one of 200 only where the one of 50 has been shown not to apply (user_manual.md:1722-1724; kk:t12-eq-priority-owise). An equation applies where its argument pattern matches and its requires is true (kk:t11-eq-applies).
-(2) f(5): 5 >Int 0 is true (domains.md:1324-1325), so f(5) = 5 and the equation of 200 is not tried. f(0 -Int 5) is f(-5) (domains.md:1238; kk:t10-fn-innermost): the equation of 50 does not apply, and f(_) => 0 does: f(-5) = 0. So the equation of 200 gives the value exactly where an [owise] equation of the same right side would (user_manual.md:1739-1741).
+(2) f(5): 5 >Int 0 is true (domains.md:1324-1325), so f(5) = 5 and the equation of 200 is not tried. f(0 -Int 5) is f(-5) (domains.md:1238; kk:t10-fn-innermost): the equation of 50 does not apply, and f(_) => 0 does: f(-5) = 0. So the equation of 200 gives the value exactly where an [owise] equation of the same right side would: the manual writes such an equation, rule foo(_) => 1 [owise], equivalently with [priority(200)] (user_manual.md:1716-1720, 1732-1737), owise setting the priority to 200 (user_manual.md:1739-1741).
 (3) The one rule matches go(5) and applies (kk:t01-rule-applies), giving the one successor out(5, 0) (kk:t02-step-successors). No rule's left side matches it, so it is final (kk:t06-final-configuration), and it is the only final configuration."""
 
 [[ruling.basis]]
@@ -34,6 +34,16 @@ quote = "In practice, each rule in your semantics is implicitly or explicitly as
 source = "manual"
 locator = "docs/user_manual.md:1722-1724 (K 7.1.337)"
 quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1720 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1737 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute. For example, I could equivalently write the second rule above as: ... rule foo(_) => 1 [priority(200)]"
 
 [[ruling.basis]]
 source = "manual"

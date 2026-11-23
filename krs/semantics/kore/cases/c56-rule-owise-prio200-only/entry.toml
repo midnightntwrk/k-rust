@@ -1,7 +1,7 @@
 id = "c56-rule-owise-prio200-only"
 kind = "case"
 subject = "A rewrite rule with both owise and priority(200), the text's only rule: the two marks state one priority, and the rule applies."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t06-final-configuration"]
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t246-owise-prio200-agree"]
 
 [text]
 files = ["def.k", "pgm"]
@@ -11,7 +11,7 @@ kompile = "accepts"
 status = "settled"
 finals = ["b(1)"]
 reason = """
-(1) owise sets the priority of a rule to 200 (user_manual.md:1739-1741), and the priority attribute gives it the number written (user_manual.md:1732-1733). The one rule carries both, and both state 200, so its priority is 200 whichever is read (kk:t04-rule-priority-owise). It is the text's only rule, so no rule of a smaller number is tried before it.
+(1) owise sets the priority of a rule to 200 (user_manual.md:1739-1741), and the priority attribute gives it the number written (user_manual.md:1732-1733). The one rule carries both, and both state 200, so its priority is 200 (kk:t246-owise-prio200-agree). It is the text's only rule, so no rule of a smaller number is tried before it.
 (2) Its left side a(X) matches a(1) and it has no requires, so it applies (kk:t01-rule-applies): a(1) has the one successor b(1) (kk:t02-step-successors).
 (3) No rule's left side matches b(1), so it is final (kk:t06-final-configuration), and it is the only final configuration."""
 
