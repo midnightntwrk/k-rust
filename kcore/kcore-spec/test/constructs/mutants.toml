@@ -12,7 +12,8 @@
 #             (the reader's account is computed with this tree's kcore)
 #   theorems  the row's theorem module, a Lean file relative to kcore-spec that reads the fixture's
 #             text at elaboration (`definition_of`); checked when the account does not change
-#   expect    "killed" (the run fails otherwise) or "survives", with `why` (an equivalent mutant)
+#   expect    "killed" (the run fails otherwise) or "survives", with `why` (an equivalent mutant;
+#             or one no fixture of the tree reaches, the why naming the fixture that would kill it)
 #   patch     a unified diff, paths relative to kcore-spec (a/..., b/...), applied with `patch -p1`;
 #             it may change the reader's sources only (KcoreSpec/Parse*.lean, KcoreSpec/Account.lean,
 #             KcoreSpec/ReadFns.lean, KcoreSpec/Kore/Read.lean)
@@ -1097,12 +1098,12 @@ patch = '''
 '''
 
 [mutant."held-user-hooked-sort-read"]
-summary = "a hooked sort of the user module whose hook no reading of the reader gives (KVAR.KVar here) is read as a sort"
-breaks = "RefusalReason.userHookedSort: a hooked sort of the user's text whose hook is no collection's, no library carrier's and no builtin token sort's is a sort the hook says is interpreted, by a domain the reader does not give it; read as a plain sort, its elements are the terms of the text's constructors only"
-row = 'E6 hook:KVAR.KVar:SortKVar'
-fixture = "e6-user-kvar-hook"
+summary = "a hooked sort of the user module whose hook no reading of the reader gives (KVAR.KVar without `token` here) is read as a sort"
+breaks = "RefusalReason.userHookedSort: a hooked sort of the user's text whose hook is no collection's and no library carrier's, and which is no token sort (Parse.ownTokenHookedSort?: with `token` its values are its literals, and it is read), is a sort the hook says is interpreted, by a domain the reader does not give it; read as a plain sort, its elements are the terms of the text's constructors only"
+row = 'E5 translateSorts:hooked-#2'
+fixture = "hw-user-hooked-sort-notoken"
 expect = "killed"
-killed_by = "account: `1 refused userHookedSort [user]` gone, `1 read [user]` becomes `2` (e6-user-kvar-hook; 2026-11-22, re-anchored at bf10ec702)"
+killed_by = "account: `1 refused userHookedSort [user]` gone, `1 read [user]` becomes `2`; Lblgo's unknownSort (Name) no longer names the declaration's refusal (hw-user-hooked-sort-notoken; 2026-11-24, at fd40408e6. Before: e6-user-kvar-hook, whose `syntax Name [token, hook(KVAR.KVar)]` q-route reads as a token sort of the text's own (ownTokenHookedSort?), so the arm the patch changes is not reached there)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
@@ -1160,12 +1161,12 @@ patch = '''
 '''
 
 [mutant."held-sort-var-as-k"]
-summary = "a sort variable is read as the sort K (Names.sortE), not refused parametricSort: the text's sort-parametric hooked symbol pick{S} (KEQUAL.ite) is read as a parameter at K, and f's equation applying pick{Foo} is refused in its place"
-breaks = "RefusalReason.parametricSort: a sort variable names no sort of the definition; read as K, the declaration pick{S}(Bool, S, S) : S, one symbol at each sort S, is read as one parameter at Bool, K, K → K, which the text does not declare"
-row = 'E6 hook:KEQUAL.ite:Lblite'
-fixture = "rdr-ite-pick-hook"
-expect = "killed"
-killed_by = "account: the stage refusal `1 parametricSort` (sentence 100, Lblpick) becomes `parametricSymbol (Lblpick)` at sentence 257 (Lblf) (rdr-ite-pick-hook; 2026-11-20)"
+summary = "a sort without a name that Names.sortE reads (a sort variable, or an instance of a sort-parametric sort, MInt{8}) is read as the sort K, not refused parametricSort"
+breaks = "RefusalReason.parametricSort: a sort variable, or a sort-parametric sort's instance, names no sort of the definition (the reader numbers sorts without parameters only); read as K, a pattern at it is read at a sort the text does not give it (a literal of MInt{8} as one of K)"
+row = 'E5 translateSorts:hooked-#2'
+fixture = "e3-mint"
+expect = "survives"
+why = "not an equivalent mutant: no fixture of the tree reaches the arm the patch changes, so the mutant escapes the row's evidence until one does. Since q-route, classify unreads every sort-parametric declaration of the text (parametricUnused) but the registry's ite declared again (regIteDeclIoh) and one under a registry symbol's name (refused registrySymbolName, fd40408e6), so no read sentence brings a sort variable to Names.sortE: on rdr-ite-pick-hook, the fixture before 2026-11-24, pick{S}'s declaration is unread and f's equation is refused parametricSymbol (Lblpick) with and without the mutant. An instance such as SortMInt{Sort8{}} meets sortNameE first wherever kompile writes it in the fixtures (under inj, at a variable, in a declaration's sorts). At fd40408e6 the mutant's account equals the reader's on all 668 kfix fixtures and on f2-examples' allbuiltins, strbytes, silentflt, e6-param-bytes and e6-mod-mint kompiled texts. The arm is reached where a domain value at such a sort is the first unnamed sort of a read sentence (Parse.term's .dv arm): e3-mint's rule edited to `<k> b(1) => a(3p8) ... </k>` (Lbla over MInt{8} applied to a literal, not under inj) is refused parametricSort by the reader and read by the mutant (a probe of 2026-11-24, not committed). The sharper check: a fixture of that rule, a refused case of this row beside e3-mint, as this mutant's fixture with expect killed"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
@@ -1184,9 +1185,9 @@ patch = '''
 summary = "in a text declaring its own sort-parametric Lblite, an application of Lblite at a sort the definition does not have is not refused iteShape (the check's condition false at every text that declares Lblite): it is taken among K's ite instances, at a sort the definition does not have"
 breaks = "RefusalReason.iteShape (the module's): the text's Lblite is its own function; an application at a sort without a declaration of it has no number, and read as K's ite it is a function the text does not declare"
 row = 'E6 hook:KEQUAL.ite:Lblite'
-fixture = "rdr-ite-own-hooked-sort"
+fixture = "hw-ite-own-undeclared-sort"
 expect = "killed"
-killed_by = "account: the module's refusal `iteShape (Lblite{Name})` becomes `unknownSort (Name)` (rdr-ite-own-hooked-sort; 2026-11-20)"
+killed_by = "account: the module's refusal `iteShape (Lblite{Bar})` becomes `unknownSort (Bar)` (hw-ite-own-undeclared-sort; 2026-11-24, at fd40408e6. Before: rdr-ite-own-hooked-sort, whose sort Name q-route reads as a token sort of the text's own (ownTokenHookedSort?), so Lblite{Name} is an instance at a sort the definition has and the check the patch disables is not reached there)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
@@ -3008,9 +3009,9 @@ patch = '''
 summary = "a sort name the definition does not declare is read as sort 0 (Parse.srtE's need given a default)"
 breaks = "RefusalReason.unknownSort: a sort is the definition's only by its declaration (or the registry's); a pattern at an undeclared sort is at no sort of Γ, and read at sort 0 it is at another sort"
 row = 'E5 translateSorts:hooked-#2'
-fixture = "e6-user-kvar-hook"
+fixture = "hw-user-hooked-sort-notoken"
 expect = "killed"
-killed_by = "account: `unknownSort (Name)` at sentence 98 gone (e6-user-kvar-hook; 2026-11-20)"
+killed_by = "account: the stage refusal `unknownSort (Name)` at sentence 98 (Lblgo) gone (stage refusals 1 → 0), and six sentences over Name (LblisName's, inj's, Lblproject:Name's) read and not accounted for (hw-user-hooked-sort-notoken; 2026-11-24, at fd40408e6. Before: e6-user-kvar-hook, where q-route reads Name as a token sort of the text's own, so no sort there is undeclared)"
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
