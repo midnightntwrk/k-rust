@@ -1386,6 +1386,12 @@ pub struct BackendDefinition {
     /// the contradicted claims, allowance refusals and unsupported hooks of the critical-pair
     /// check, the discharge and the claims' definedness, in first-observed order.
     load_record: Vec<crate::path_facts::PathFact>,
+    /// The provided hooks the load evaluated (`crate::provided_hooks`), anywhere in its
+    /// construction: every proof on this definition reads the verdicts they decided
+    /// (value claims, discharged definedness, the claims' stated definedness, the lemmas' written
+    /// left sides) without evaluating them again, so it reports them with its own
+    /// ([`crate::proof::ProofResult::provided_hooks`]).
+    load_provided_hooks: crate::provided_hooks::ProvidedHooks,
     /// Whether some simplification axiom states an equation between terms but was filed in
     /// `predicate_simplification_theory`, because its left-hand side is not a term pattern (an
     /// `\and` of term patterns). The term simplifier never tries it. Set by `internalize`; see
@@ -2841,8 +2847,33 @@ impl BackendDefinition {
         }
     }
 
-    #[deny(clippy::wildcard_enum_match_arm)]
+    /// Every constructor ends here ([`Self::internalize`], [`Self::internalize_with_hook_table`],
+    /// the source-execution variants and [`crate::session::BackendSession::add_module`]), so the
+    /// record of the provided hooks the load evaluates is opened here, around the whole
+    /// construction: the load's analyses run on both sides of its path-facts record (the predicate
+    /// lemmas' written left sides before it, the critical-pair check, the discharge and the claims'
+    /// definedness inside it). It is the load's own record (`provided_hooks::capture`): a load run
+    /// while a proof's record is open holds only what the load evaluated, and the proof's record
+    /// gains it too, an over-report, sound. The memos a load could be served from are keyed by
+    /// the address of the definition being built, so no result an enclosing run computed is served
+    /// to it unrecorded.
     fn internalize_canonical(
+        definition: &kore::Definition,
+        main_module: &str,
+        added: &BTreeSet<&str>,
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<Self, DefinitionError> {
+        let (loaded, evaluated) = crate::provided_hooks::capture(|| {
+            Self::internalize_uncaptured(definition, main_module, added, hooks)
+        });
+        loaded.map(|mut loaded| {
+            loaded.load_provided_hooks = evaluated;
+            loaded
+        })
+    }
+
+    #[deny(clippy::wildcard_enum_match_arm)]
+    fn internalize_uncaptured(
         definition: &kore::Definition,
         main_module: &str,
         added: &BTreeSet<&str>,
@@ -3248,6 +3279,7 @@ impl BackendDefinition {
             inhabited_sorts: OnceLock::new(),
             value_claims: crate::confluence::ValueClaims::withheld(),
             load_record: Vec::new(),
+            load_provided_hooks: crate::provided_hooks::ProvidedHooks::new(),
             discharge_counts: DischargeCounts::default(),
             term_equation_in_predicate_theory: false,
             declares_claims: false,
@@ -3417,6 +3449,14 @@ impl BackendDefinition {
     /// (`rewrite::ExecutionResult`, `search::SearchResult`), and no leaf carries.
     pub(crate) fn load_record(&self) -> &[crate::path_facts::PathFact] {
         &self.load_record
+    }
+
+    /// The provided hooks this definition's load evaluated, each by its hook-table entry's name
+    /// (`crate::provided_hooks`), which every proof on it reports with its own
+    /// ([`crate::proof::ProofResult::provided_hooks`]): the load's verdicts hold of the providers
+    /// that gave these values.
+    pub fn load_provided_hooks(&self) -> &crate::provided_hooks::ProvidedHooks {
+        &self.load_provided_hooks
     }
 
     /// The verdict of the load-time critical-pair check: which term indexes may carry value
