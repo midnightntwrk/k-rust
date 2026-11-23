@@ -13437,7 +13437,7 @@ fn kprove_does_not_reuse_a_proof_saved_under_the_earlier_claim_reading() {
             trusted: &BTreeSet::new(),
             smt_prelude: None,
             allow_vacuous: false,
-            hook_modules: &[],
+            providers: &[],
         },
         None,
     );
@@ -22549,6 +22549,226 @@ fn kcompile_krun_and_kprove_serve_a_hook_module() {
     assert_eq!(
         timings["hook_modules"][0]["path"],
         module.display().to_string()
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A definition whose `keccak` is `KRYPTO.keccak256`, which the default table's built-in provider
+/// computes. `DEP-SPEC.hashed` holds only by the digest's value, so its proof evaluates it;
+/// `DEP-SPEC.free` and `FREE-SPEC.free` hold of the rules alone. No rule mentions the digest, so
+/// the definition's load evaluates none in `FREE-SPEC`.
+const KECCAK_DEPENDENCE: &str = r#"
+requires "domains.md"
+module DEP-SYNTAX
+  imports STRING-SYNTAX
+  syntax Pgm ::= hold(String) | "stay" | "done"
+endmodule
+module DEP
+  imports DEP-SYNTAX
+  imports STRING
+  imports BYTES
+  syntax String ::= keccak(Bytes) [function, hook(KRYPTO.keccak256), symbol(keccak)]
+  configuration <k> $PGM:Pgm </k>
+  rule <k> hold(S) => S ... </k>
+  rule <k> stay => done ... </k>
+endmodule
+module DEP-SPEC
+  imports DEP
+  claim [hashed]: <k> hold(keccak(String2Bytes("abc"))) => keccak(String2Bytes("abc")) ... </k>
+  claim [free]: <k> stay => done ... </k>
+endmodule
+module FREE-SPEC
+  imports DEP
+  claim [free]: <k> stay => done ... </k>
+endmodule
+"#;
+
+/// The line `kprove` prints for the claim `name` when it depends on `KRYPTO.keccak256`, up to
+/// how it does.
+fn keccak_relative(name: &str) -> String {
+    format!(
+        "provided hooks of claim {name}, relative to k-rust-hooks-krypto (built in): \
+         KRYPTO.keccak256 ("
+    )
+}
+
+/// The lines of `output` that name a claim's provided hooks.
+fn dependence_lines(output: &Output) -> Vec<String> {
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| line.starts_with("provided hooks of claim "))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// HM-40b: `kprove` names, after the claims, the provided hooks each claim depends on, by
+/// provider: a claim whose proof evaluated the digest names it `evaluated`, and every other claim
+/// of the run names it too, since the run proves each claim with every other as a circularity
+/// (`dependence_through_circularities`). A run whose claims evaluate no provided hook prints
+/// nothing more. `--require-implementation-independent` fails a run with a dependent claim,
+/// naming it, and passes a run without one.
+#[test]
+fn kprove_names_the_provided_hooks_a_claim_depends_on() {
+    let (root, definition) = fixture();
+    fs::write(&definition, KECCAK_DEPENDENCE).unwrap();
+    let dependent = root.join("dependent");
+    kcompile_for_proving(&definition, "DEP-SPEC", "DEP", &dependent);
+    let independent = root.join("independent");
+    kcompile_for_proving(&definition, "FREE-SPEC", "DEP", &independent);
+    let stdout = |output: &Output| String::from_utf8_lossy(&output.stdout).into_owned();
+    let stderr = |output: &Output| String::from_utf8_lossy(&output.stderr).into_owned();
+
+    // The whole run: the hashed claim evaluated the digest; the free claim may apply the hashed
+    // one as a circularity, so it depends on the digest too.
+    let run = kprove_compiled(&dependent, "DEP-SPEC", &[]);
+    assert!(run.status.success(), "{}{}", stdout(&run), stderr(&run));
+    let lines = dependence_lines(&run);
+    assert_eq!(lines.len(), 2, "{}", stdout(&run));
+    assert!(
+        lines.contains(&format!("{}evaluated)", keccak_relative("DEP-SPEC.hashed"))),
+        "{lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.starts_with(&keccak_relative("DEP-SPEC.free"))),
+        "{lines:?}"
+    );
+    // The claims' status lines are as before, and the dependence follows them.
+    assert!(
+        claim_lines(&run)
+            .iter()
+            .all(|line| line.contains(": proven (")),
+        "{}",
+        stdout(&run)
+    );
+    let text = stdout(&run);
+    assert!(
+        text.rfind(": proven (").unwrap() < text.find("provided hooks of claim ").unwrap(),
+        "{text}"
+    );
+
+    // The flag fails a claim that evaluated the digest, naming it, after its report.
+    let refused = kprove_compiled(
+        &dependent,
+        "DEP-SPEC",
+        &["--claim", "hashed", "--require-implementation-independent"],
+    );
+    assert!(!refused.status.success(), "{}", stdout(&refused));
+    assert_eq!(
+        dependence_lines(&refused),
+        [format!("{}evaluated)", keccak_relative("DEP-SPEC.hashed"))],
+        "{}",
+        stdout(&refused)
+    );
+    let message = stderr(&refused);
+    assert!(
+        message.contains("--require-implementation-independent")
+            && message.contains("DEP-SPEC.hashed"),
+        "{message}"
+    );
+
+    // A run whose claims evaluate no provided hook passes, and names none.
+    let passed = kprove_compiled(
+        &independent,
+        "FREE-SPEC",
+        &["--require-implementation-independent"],
+    );
+    assert!(
+        passed.status.success(),
+        "{}{}",
+        stdout(&passed),
+        stderr(&passed)
+    );
+    assert!(
+        matches!(claim_lines(&passed).as_slice(),
+            [line] if line.starts_with("claim FREE-SPEC.free: proven (")),
+        "{}",
+        stdout(&passed)
+    );
+    assert!(dependence_lines(&passed).is_empty(), "{}", stdout(&passed));
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// HM-40b: a saved proof carries the provided hooks its claim depends on
+/// (`kRustProvidedHooks`), and a later run that reuses it reports them, `saved`; the flag fails
+/// the reused claim as it fails a proof made in the run.
+#[test]
+fn kprove_saves_and_reuses_a_claim_s_provided_hooks() {
+    let (root, definition) = fixture();
+    fs::write(&definition, KECCAK_DEPENDENCE).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_proving(&definition, "DEP-SPEC", "DEP", &compiled);
+    let saved = root.join("proofs.kore");
+    let saving = [
+        "--claim",
+        "hashed",
+        "--save-proofs",
+        saved.to_str().unwrap(),
+    ];
+    let first = kprove_compiled(&compiled, "DEP-SPEC", &saving);
+    assert!(first.status.success(), "{:?}", claim_lines(&first));
+    let file = fs::read_to_string(&saved).unwrap();
+    assert!(
+        file.contains(r#"kRustProvidedHooks{}("KRYPTO.keccak256")"#),
+        "{file}"
+    );
+
+    let again = kprove_compiled(&compiled, "DEP-SPEC", &saving);
+    assert!(again.status.success(), "{:?}", claim_lines(&again));
+    assert_eq!(
+        claim_lines(&again),
+        ["claim DEP-SPEC.hashed: proven (saved)"]
+    );
+    assert_eq!(
+        dependence_lines(&again),
+        [format!("{}saved)", keccak_relative("DEP-SPEC.hashed"))]
+    );
+    let mut refusing = saving.to_vec();
+    refusing.push("--require-implementation-independent");
+    let refused = kprove_compiled(&compiled, "DEP-SPEC", &refusing);
+    assert!(!refused.status.success(), "{:?}", claim_lines(&refused));
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// HM-40b: the claim proven through the toy hook module depends on `TOY.triple`, and its line
+/// names the module by its identity, the SHA-256 of its bytes.
+#[test]
+fn kprove_names_the_hook_module_a_claim_depends_on() {
+    use sha2::{Digest, Sha256};
+    let (root, definition) = fixture();
+    fs::write(&definition, TOY_HOOKED).unwrap();
+    let bytes = toy_hook_module("");
+    let module = root.join("toy.wasm");
+    fs::write(&module, &bytes).unwrap();
+    let digest = Sha256::digest(&bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .arg("kprove")
+        .arg(&definition)
+        .args([
+            "--main-module",
+            "HOOKED-SPEC",
+            "--definition-module",
+            "HOOKED",
+            "--hook-module",
+        ])
+        .arg(&module)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{:?}", claim_lines(&output));
+    assert_eq!(
+        dependence_lines(&output),
+        [format!(
+            "provided hooks of claim #1, relative to toy (hook module {digest}): TOY.triple \
+             (evaluated)"
+        )]
     );
 
     fs::remove_dir_all(root).unwrap();

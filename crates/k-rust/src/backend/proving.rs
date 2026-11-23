@@ -1,19 +1,21 @@
 //! Claim selection, saved-proof bookkeeping, and proof orchestration.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     error::Error,
     fs, io,
     path::{Path, PathBuf},
 };
 
 use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
+pub use k_rust_backend::provided_hooks::ProvidedHooks;
 use k_rust_backend::{
     claim::{ReachabilityClaim, ReachabilityMode},
     definition::BackendDefinition,
     proof::{ProofError, ProofOptions, ProofResult, prove_claim},
     smt::SmtSolver,
 };
+use k_rust_hooks::{HookTable, Manifest};
 use k_rust_kore::{
     kore::{
         ast::{Attributes, Definition, KoreString, Module, Pattern, Sentence, Sort, Symbol},
@@ -22,6 +24,8 @@ use k_rust_kore::{
     },
     names::KoreAttribute,
 };
+
+use serde::Serialize;
 
 use super::BackendError;
 
@@ -40,6 +44,13 @@ pub const SAVED_PROOFS_MODULE: &str =
 /// trusted, and together with the digest of the definition the proofs were made under
 /// ([`SAVED_PROOFS_DEFINITION`]). A later change of what a saved proof certifies defines `V3`
 /// and rejects `V2` files the same way.
+///
+/// Each claim of a `V2` file also carries the provided hooks its proof depends on
+/// ([`PROVIDED_HOOKS_ATTRIBUTE`]). That changes what the file records beside each proof, not what
+/// a proof certifies, and every file written before the attribute was carries a digest that no
+/// run now computes ([`saved_proofs_digest`] names the hook providers), so its proofs are set
+/// aside by the digest, with its warning, and the format keeps `V2`. A claim that carries no such
+/// attribute is not reused either.
 const SAVED_PROOFS_FORMAT: &str = "kRustSavedProofsV2";
 
 /// The prefix every k-rust saved-proof format marker from V2 on shares.
@@ -52,6 +63,13 @@ const EARLIER_SAVED_PROOFS_FORMATS: &[&str] = &["kRustModalitySafeProofsV1"];
 /// what the proofs were made under: the compiled definition without its claims and the run's
 /// assumptions ([`saved_proofs_digest`]). Proofs are reused only under the same digest.
 pub const SAVED_PROOFS_DEFINITION: &str = "kRustSavedProofsDefinition";
+
+/// The attribute of each claim of a saved-proof module that lists, as string arguments in order,
+/// the provided hooks its proof depends on ([`dependence_through_circularities`]): their entry
+/// names (`k_rust_backend::provided_hooks`). A claim proven with no provided hook's value carries
+/// it with no argument. The proof is reused with that set, so a claim reported proven from a
+/// saved proof states the same dependence as when it was proven.
+pub const PROVIDED_HOOKS_ATTRIBUTE: &str = "kRustProvidedHooks";
 
 /// The unique id `k-rust-backend` gives a claim with neither a unique id nor a label, which every
 /// such claim shares: it names no claim.
@@ -185,6 +203,99 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 /// still holds.
 const CLAIM_READING: &str = "discarded-operand-conjunction-definedness-6";
 
+/// The provider of a definition's hook table that computes some of its provided hooks
+/// (`k_rust_backend::hook_table`), by its identity: what a proof that evaluated one of its hooks
+/// is relative to.
+///
+/// A hook module is named by the SHA-256 of its bytes, which fixes every value it computes. A
+/// provider built into k-rust (`k-rust-hooks-krypto` in the default table) has no bytes of its
+/// own and is named by its name: its code is k-rust's, so a change to what it computes is a
+/// change of k-rust, which names a new `CLAIM_READING` where it can turn a `proven` answer into
+/// another, as any other correction does.
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+pub struct ProviderIdentity {
+    /// The provider's name, as its manifest declares it.
+    pub provider: String,
+    /// The identity of the hook module it was loaded from, 64 lowercase hexadecimal digits;
+    /// `None` for a provider built into k-rust.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub module: Option<String>,
+}
+
+impl ProviderIdentity {
+    /// The identity of the provider whose manifest is `manifest`: the hook module `module_of`
+    /// names for one of the namespaces it serves, else built in. A module serves the namespaces
+    /// its manifest declares and no other provider of the table serves them, so a namespace
+    /// tells the module that serves it apart even from another module with the same provider
+    /// name.
+    fn of(manifest: &Manifest, module_of: &dyn Fn(&str) -> Option<String>) -> Self {
+        Self {
+            provider: manifest.provider.clone(),
+            module: manifest
+                .namespaces
+                .iter()
+                .find_map(|namespace| module_of(namespace)),
+        }
+    }
+}
+
+impl std::fmt::Display for ProviderIdentity {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.module {
+            Some(module) => write!(formatter, "{} (hook module {module})", self.provider),
+            None => write!(formatter, "{} (built in)", self.provider),
+        }
+    }
+}
+
+/// One provided hook of a definition: an entry of its hook table, by the entry's name (the name
+/// a proof's record uses, `k_rust_backend::provided_hooks`, for an application of the entry's
+/// alias too), and the provider that computes it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct ProvidedHook {
+    /// The entry's name (`KRYPTO.keccak256`).
+    pub hook: String,
+    /// Its provider.
+    #[serde(flatten)]
+    pub provider: ProviderIdentity,
+}
+
+/// Every provided hook of `table`, sorted by name, each with its provider's identity
+/// (`ProviderIdentity::of`); `module_of` gives the identity of the hook module that serves a
+/// namespace, `None` for a namespace no module serves.
+pub fn provided_hooks(
+    table: &HookTable,
+    module_of: &dyn Fn(&str) -> Option<String>,
+) -> Vec<ProvidedHook> {
+    let mut hooks = table
+        .providers()
+        .flat_map(|provider| {
+            let manifest = provider.manifest();
+            let identity = ProviderIdentity::of(manifest, module_of);
+            manifest.entries.iter().map(move |entry| ProvidedHook {
+                hook: entry.name.clone(),
+                provider: identity.clone(),
+            })
+        })
+        .collect::<Vec<_>>();
+    hooks.sort_by(|left, right| left.hook.cmp(&right.hook));
+    hooks
+}
+
+/// The identity of every provider of `table` (`ProviderIdentity::of`), sorted.
+pub fn provider_identities(
+    table: &HookTable,
+    module_of: &dyn Fn(&str) -> Option<String>,
+) -> Vec<ProviderIdentity> {
+    let mut identities = table
+        .providers()
+        .map(|provider| ProviderIdentity::of(provider.manifest(), module_of))
+        .collect::<Vec<_>>();
+    identities.sort_unstable();
+    identities.dedup();
+    identities
+}
+
 /// The assumptions of a proof run that change what a `proven` claim certifies, beside the
 /// compiled definition ([`saved_proofs_digest`]).
 pub struct ProofAssumptions<'a> {
@@ -195,10 +306,11 @@ pub struct ProofAssumptions<'a> {
     pub smt_prelude: Option<&'a str>,
     /// Whether the run accepts branches that reach no configuration.
     pub allow_vacuous: bool,
-    /// The identities (64 hexadecimal digits each) of the hook modules the run's table serves
-    /// beside the default table (`kprove --hook-module`): a proof certifies its claim for the
-    /// functions those modules compute, so it holds for those modules only.
-    pub hook_modules: &'a [String],
+    /// The identity of every provider of the run's hook table ([`provider_identities`]): the
+    /// default table's and those of the hook modules `kprove --hook-module` adds. A proof that
+    /// evaluated a provided hook certifies its claim for the function that hook's provider
+    /// computes, so it holds for that provider only.
+    pub providers: &'a [ProviderIdentity],
 }
 
 /// The digest a run's saved proofs are bound to: the `CLAIM_READING`, the
@@ -212,10 +324,18 @@ pub struct ProofAssumptions<'a> {
 /// claim sentence without one then counts as trusted, which can only make the digest differ more
 /// often. The run's bounds (depth, breadth, timeouts, search order, counterexample count,
 /// simplification iterations, minimum depth) decide only whether a proof is
-/// found, not what a found one certifies, and are not bound. The hook modules are hashed by
-/// identity in sorted order, since the names they serve are disjoint and their order changes no
-/// evaluation; a run with none adds nothing, so its digest is the one a k-rust without hook
-/// modules wrote.
+/// found, not what a found one certifies, and are not bound. The providers of the run's hook
+/// table are hashed by identity in sorted order, since the names they serve are disjoint and
+/// their order changes no evaluation; every run hashes them, a run whose table has none
+/// included, so a saved proof is reused only under the providers it was made with. The
+/// providers are named as a whole rather than those a proof evaluated, which the file records
+/// claim by claim ([`PROVIDED_HOOKS_ATTRIBUTE`]): a provider whose hooks a proof did not
+/// evaluate does not change what it certifies, but the digest binds the whole file at once.
+///
+/// A digest written before the providers were named (by a k-rust that saved no claim's
+/// [`PROVIDED_HOOKS_ATTRIBUTE`]) never equals one written now, so such a file's proofs are not
+/// reused: none of them says which provided hooks it evaluated, and reusing one would report its
+/// claim as independent of every provider whether or not it is.
 pub fn saved_proofs_digest(
     definition: &Definition,
     spec_module: &str,
@@ -276,15 +396,20 @@ pub fn saved_proofs_digest_under_reading(
     } else {
         b"reject-vacuous"
     });
-    if !assumptions.hook_modules.is_empty() {
-        let mut modules = assumptions.hook_modules.to_vec();
-        modules.sort_unstable();
-        modules.dedup();
-        part(b"hook-modules");
-        part(&(modules.len() as u64).to_le_bytes());
-        for module in &modules {
-            part(module.as_bytes());
+    let mut providers = assumptions.providers.to_vec();
+    providers.sort_unstable();
+    providers.dedup();
+    part(b"providers");
+    part(&(providers.len() as u64).to_le_bytes());
+    for provider in &providers {
+        match &provider.module {
+            Some(module) => {
+                part(b"module");
+                part(module.as_bytes());
+            }
+            None => part(b"built-in"),
         }
+        part(provider.provider.as_bytes());
     }
     hasher
         .finalize()
@@ -504,9 +629,10 @@ impl SavedProofs {
         if digest != Some(definition) {
             eprintln!(
                 "warning: saved proof file `{}` was written for another compiled definition, \
-                 under other assumptions (trusted claims, SMT prelude, --allow-vacuous) or by a \
-                 k-rust that read claims otherwise (digest {}, this run's {definition}); its \
-                 proofs are not reused, and the file is rewritten with this run's",
+                 under other assumptions (trusted claims, SMT prelude, --allow-vacuous, hook \
+                 providers) or by a k-rust that read claims otherwise (digest {}, this run's \
+                 {definition}); its proofs are not reused, and the file is rewritten with this \
+                 run's",
                 path.display(),
                 digest.unwrap_or("missing"),
             );
@@ -527,33 +653,46 @@ impl SavedProofs {
     }
 
     /// The proof identities of the claims of `spec_module` a saved proof supports, among those
-    /// whose id is in `reusable` ([`reusable_proof_ids`]).
+    /// whose id is in `reusable` ([`reusable_proof_ids`]), each with the provided hooks the
+    /// saved proofs that support it depend on ([`PROVIDED_HOOKS_ATTRIBUTE`]; their union, when
+    /// several do). A saved claim without the attribute supports none: what its proof depends on
+    /// is unknown, and no set may stand for it.
     pub fn proven_ids(
         &self,
         spec_module: &Module,
         reusable: &BTreeSet<String>,
-    ) -> BTreeSet<ProvenClaim> {
+    ) -> BTreeMap<ProvenClaim, ProvidedHooks> {
         spec_module
             .sentences
             .iter()
             .filter_map(|sentence| {
                 let id = claim_proof_key(sentence)?;
-                (reusable.contains(&id.id)
-                    && self
-                        .claims
-                        .iter()
-                        .any(|saved| saved_claim_supports(saved, sentence)))
-                .then_some(id)
+                if !reusable.contains(&id.id) {
+                    return None;
+                }
+                let mut supported = false;
+                let mut hooks = ProvidedHooks::new();
+                for saved in &self.claims {
+                    if !saved_claim_supports(saved, sentence) {
+                        continue;
+                    }
+                    if let Some(saved_hooks) = saved_claim_provided_hooks(saved) {
+                        supported = true;
+                        hooks.extend(saved_hooks);
+                    }
+                }
+                supported.then_some((id, hooks))
             })
             .collect()
     }
 
-    /// Write the claims of `spec_module` whose identity is in `proven_ids`, under the definition
-    /// digest `definition`.
+    /// Write the claims of `spec_module` whose identity is in `proven_ids`, each with the
+    /// provided hooks it maps to ([`PROVIDED_HOOKS_ATTRIBUTE`]), under the definition digest
+    /// `definition`.
     pub fn save(
         &self,
         spec_module: &Module,
-        proven_ids: &BTreeSet<ProvenClaim>,
+        proven_ids: &BTreeMap<ProvenClaim, ProvidedHooks>,
         definition: &str,
     ) -> Result<(), Box<dyn Error>> {
         let Some(path) = &self.path else {
@@ -568,7 +707,7 @@ impl SavedProofs {
 #[doc(hidden)]
 pub fn saved_proof_definition(
     spec_module: &Module,
-    proven_ids: &BTreeSet<ProvenClaim>,
+    proven_ids: &BTreeMap<ProvenClaim, ProvidedHooks>,
     definition: &str,
 ) -> Definition {
     let declarations = spec_module
@@ -576,11 +715,18 @@ pub fn saved_proof_definition(
         .iter()
         .filter(|sentence| !matches!(sentence, Sentence::Axiom { .. } | Sentence::Claim { .. }))
         .cloned();
-    let claims = spec_module
-        .sentences
-        .iter()
-        .filter(|sentence| claim_proof_key(sentence).is_some_and(|id| proven_ids.contains(&id)))
-        .cloned();
+    let claims = spec_module.sentences.iter().filter_map(|sentence| {
+        let hooks = proven_ids.get(&claim_proof_key(sentence)?)?;
+        let mut sentence = sentence.clone();
+        if let Sentence::Claim { attributes, .. } = &mut sentence {
+            attributes.0.retain(|attribute| {
+                !matches!(attribute, Pattern::Application { symbol, .. }
+                    if symbol.name == PROVIDED_HOOKS_ATTRIBUTE)
+            });
+            attributes.0.push(provided_hooks_attribute(hooks));
+        }
+        Some(sentence)
+    });
     Definition {
         attributes: Attributes::default(),
         modules: vec![Module {
@@ -600,6 +746,93 @@ pub fn saved_proof_definition(
             ]),
         }],
     }
+}
+
+/// The [`PROVIDED_HOOKS_ATTRIBUTE`] of a saved claim whose proof depends on `hooks`.
+fn provided_hooks_attribute(hooks: &ProvidedHooks) -> Pattern {
+    Pattern::Application {
+        symbol: Symbol {
+            name: PROVIDED_HOOKS_ATTRIBUTE.into(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: hooks
+            .iter()
+            .map(|hook| Pattern::String(KoreString::from_bytes(hook.as_bytes())))
+            .collect(),
+    }
+}
+
+/// The provided hooks a saved claim's [`PROVIDED_HOOKS_ATTRIBUTE`] lists; `None` when it has no
+/// such attribute, or one that is not a list of strings, so its dependence is unknown.
+#[doc(hidden)]
+pub fn saved_claim_provided_hooks(sentence: &Sentence) -> Option<ProvidedHooks> {
+    let Sentence::Claim { attributes, .. } = sentence else {
+        return None;
+    };
+    let arguments = attributes.0.iter().find_map(|attribute| match attribute {
+        Pattern::Application { symbol, arguments } if symbol.name == PROVIDED_HOOKS_ATTRIBUTE => {
+            Some(arguments)
+        }
+        _ => None,
+    })?;
+    arguments
+        .iter()
+        .map(|argument| match argument {
+            Pattern::String(hook) => hook.as_utf8().ok().map(str::to_owned),
+            _ => None,
+        })
+        .collect()
+}
+
+/// How a claim of a proof run was settled, for [`dependence_through_circularities`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ClaimSettlement {
+    /// The run proved it, or tried to, with every claim of the run available as a circularity;
+    /// with the provided hooks its own proof evaluated (`ProofResult::provided_hooks`).
+    Proved(ProvidedHooks),
+    /// A saved proof proves it ([`SavedProofs::proven_ids`]), which depends on these hooks.
+    Saved(ProvidedHooks),
+    /// No proof: the claim is trusted (an assumption, which reads no hook) or refused.
+    Unproved,
+}
+
+/// The provided hooks each claim of a run depends on, given how each was settled: those its own
+/// proof evaluated, and those of every claim it may apply as a circularity, transitively.
+///
+/// Every claim of a `kprove` run is a circularity of every proof of it (`prove_claim`'s
+/// `circularities`), so a claim the run proved may apply each claim of the run, and each claim
+/// that one may apply in turn. The relation "may apply" is the same for every proof the run
+/// makes, so its transitive closure is the relation itself, and the fixed point of the union
+/// along it is reached in one step: a proved claim depends on the union `U` of what every proved
+/// claim evaluated and every saved proof depends on. A saved proof was made in an earlier run,
+/// which recorded its whole dependence then, its own circularities included, and applies none
+/// of this run's claims, so it keeps its set; an unproved claim depends on nothing, and an
+/// assumption another proof applies adds nothing to it.
+///
+/// It is a bound, not what each proof applied. A proof's leaves record the claims applied on
+/// their paths, and the dependence could be read from them only if every application a verdict
+/// rests on reached a reported leaf, which nothing here establishes (a branch the proof found
+/// empty after applying a claim, for one). The bound over-reports a proof that applied no claim
+/// at all, which is sound: a proof stated relative to more providers than it read holds for each
+/// of them.
+pub fn dependence_through_circularities(claims: &[ClaimSettlement]) -> Vec<ProvidedHooks> {
+    let mut union = ProvidedHooks::new();
+    for claim in claims {
+        match claim {
+            ClaimSettlement::Proved(hooks) | ClaimSettlement::Saved(hooks) => {
+                union.extend(hooks.iter().cloned());
+            }
+            ClaimSettlement::Unproved => {}
+        }
+    }
+    claims
+        .iter()
+        .map(|claim| match claim {
+            ClaimSettlement::Proved(_) => union.clone(),
+            ClaimSettlement::Saved(hooks) => hooks.clone(),
+            ClaimSettlement::Unproved => ProvidedHooks::new(),
+        })
+        .collect()
 }
 
 #[doc(hidden)]
@@ -842,4 +1075,152 @@ pub fn run_claim(
     with_evaluation(EvaluationMode::Proof, || {
         prove_claim(definition, claim, circularities, options, solver)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hooks(names: &[&str]) -> ProvidedHooks {
+        names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    /// Every claim the run proves may apply every claim of the run, so each depends on what any
+    /// of them evaluated and on what the saved proofs it may apply depend on, whatever order the
+    /// claims were proven in: the first claim depends on what the last evaluated. A saved proof
+    /// keeps its recorded set, and a trusted or refused claim depends on nothing and adds nothing.
+    #[test]
+    fn a_claim_depends_on_every_claim_it_may_apply_as_a_circularity() {
+        let settlements = [
+            ClaimSettlement::Proved(ProvidedHooks::new()),
+            ClaimSettlement::Unproved,
+            ClaimSettlement::Saved(hooks(&["KRYPTO.sha256"])),
+            ClaimSettlement::Proved(hooks(&["KRYPTO.keccak256"])),
+        ];
+        let all = hooks(&["KRYPTO.keccak256", "KRYPTO.sha256"]);
+        assert_eq!(
+            dependence_through_circularities(&settlements),
+            [
+                all.clone(),
+                ProvidedHooks::new(),
+                hooks(&["KRYPTO.sha256"]),
+                all,
+            ]
+        );
+        // Claims that evaluate none, with no saved proof among them, depend on none.
+        assert_eq!(
+            dependence_through_circularities(&[
+                ClaimSettlement::Proved(ProvidedHooks::new()),
+                ClaimSettlement::Unproved,
+            ]),
+            [ProvidedHooks::new(), ProvidedHooks::new()]
+        );
+    }
+
+    fn digest_with(definition: &Definition, providers: &[ProviderIdentity]) -> String {
+        saved_proofs_digest(
+            definition,
+            "SPEC",
+            &ProofAssumptions {
+                trusted: &BTreeSet::new(),
+                smt_prelude: None,
+                allow_vacuous: false,
+                providers,
+            },
+        )
+    }
+
+    /// The saved-proof digest names every provider of the run's table by its identity: a
+    /// built-in provider by its name, a hook module by its SHA-256. Another module, another
+    /// built-in provider, or one provider fewer gives another digest; the order the providers
+    /// are given in does not.
+    #[test]
+    fn the_saved_proof_digest_names_each_provider_s_identity() {
+        let definition = parse_definition(
+            r#"[]
+            module SPEC
+              sort SortS{} []
+            endmodule []"#,
+        )
+        .unwrap();
+        let krypto = ProviderIdentity {
+            provider: "k-rust-hooks-krypto".into(),
+            module: None,
+        };
+        let module = |digest: char| ProviderIdentity {
+            provider: "toy".into(),
+            module: Some(std::iter::repeat_n(digest, 64).collect()),
+        };
+        let with_module = digest_with(&definition, &[krypto.clone(), module('a')]);
+        assert_eq!(
+            with_module,
+            digest_with(&definition, &[module('a'), krypto.clone()])
+        );
+        assert_ne!(
+            with_module,
+            digest_with(&definition, &[krypto.clone(), module('b')])
+        );
+        let built_in = digest_with(&definition, std::slice::from_ref(&krypto));
+        assert_ne!(with_module, built_in);
+        assert_ne!(built_in, digest_with(&definition, &[]));
+        assert_ne!(
+            built_in,
+            digest_with(
+                &definition,
+                &[ProviderIdentity {
+                    provider: "another-krypto".into(),
+                    module: None,
+                }]
+            )
+        );
+    }
+
+    /// A saved claim is reused with the provided hooks it was saved with, and a saved claim that
+    /// carries none (written before they were saved) is not reused: its dependence is unknown.
+    #[test]
+    fn a_saved_claim_is_reused_with_its_provided_hooks_and_only_with_them() {
+        let definition = parse_definition(
+            r#"[]
+            module SPEC
+              sort SortS{} []
+              claim{} \implies{SortS{}}(\top{SortS{}}(), weakAlwaysFinally{SortS{}}(\top{SortS{}}())) [UNIQUE'Unds'ID{}("first")]
+            endmodule []"#,
+        )
+        .unwrap();
+        let spec = &definition.modules[0];
+        let first = ProvenClaim {
+            id: "first".into(),
+            mode: ReachabilityMode::AllPath,
+        };
+        let reusable = BTreeSet::from(["first".to_owned()]);
+        let keccak = hooks(&["KRYPTO.keccak256"]);
+        let file = saved_proof_definition(
+            spec,
+            &BTreeMap::from([(first.clone(), keccak.clone())]),
+            "digest",
+        );
+        let saved = SavedProofs {
+            path: None,
+            claims: file.modules[0]
+                .sentences
+                .iter()
+                .filter(|sentence| matches!(sentence, Sentence::Claim { .. }))
+                .cloned()
+                .collect(),
+        };
+        assert_eq!(
+            saved.proven_ids(spec, &reusable),
+            BTreeMap::from([(first, keccak)])
+        );
+        let unrecorded = SavedProofs {
+            path: None,
+            claims: spec
+                .sentences
+                .iter()
+                .filter(|sentence| matches!(sentence, Sentence::Claim { .. }))
+                .cloned()
+                .collect(),
+        };
+        assert!(unrecorded.proven_ids(spec, &reusable).is_empty());
+    }
 }

@@ -57,7 +57,7 @@ pub enum TermOutput {
     Kast,
     /// The `krs-exec` JSON report (`parse` prints the KAST JSON envelope, as `kast --output json` does).
     Json,
-    /// One `krs-exec/2` JSON document per line: a proof report as each claim ends, then a summary
+    /// One `krs-exec/9` JSON document per line: a proof report as each claim ends, then a summary
     /// (`prove` only).
     JsonLines,
     /// KORE text.
@@ -203,6 +203,9 @@ pub struct ProveRequest {
     /// `--claim-timeout`: the wall-clock time each claim's proof may take
     /// ([`ProveOptions::claim_timeout`]).
     pub claim_timeout: Option<std::time::Duration>,
+    /// `--require-implementation-independent`: a claim whose proof evaluated a provided hook
+    /// ([`krs_exec::ProofReport::depends_on_provided_hooks`]) is a finding, whatever its verdict.
+    pub require_implementation_independent: bool,
 }
 
 impl ColorChoice {
@@ -2369,6 +2372,7 @@ fn prove(semantics: &mut Semantics, request: &ProveRequest) -> Result<CommandOut
     let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
     let mut printed = ProveOutput::new(
         request.output,
+        request.require_implementation_independent,
         SolverReport::of(semantics.solver()),
         &mut stdout,
         &mut stderr,
@@ -2386,7 +2390,13 @@ fn prove(semantics: &mut Semantics, request: &ProveRequest) -> Result<CommandOut
             .transpose()
             .map_err(|error| buffer_write(&error))?;
         printed
-            .finished(serialized, report.verdict, &text, &warnings)
+            .finished(
+                serialized,
+                report.verdict,
+                report.depends_on_provided_hooks(),
+                &text,
+                &warnings,
+            )
             .map_err(|error| buffer_write(&error))?;
     }
     prints.verdict()?;
@@ -2411,9 +2421,10 @@ fn buffer_write(error: &std::io::Error) -> Failure {
     Failure::Read(format!("could not write the proof output: {error}"))
 }
 
-/// The text `--output pretty`, `kast` or `kore` prints for `report`: its verdict line, then what
-/// the proof applied, then, unless it is proven or trusted, each residual leaf; empty for the
-/// JSON outputs. A print's warnings go to `warnings`.
+/// The text `--output pretty`, `kast` or `kore` prints for `report`: its verdict line, then the
+/// provided hooks its proof evaluated, with their providers (nothing when it evaluated none),
+/// then what the proof applied, then, unless it is proven or trusted, each residual leaf; empty
+/// for the JSON outputs. A print's warnings go to `warnings`.
 fn claim_text(
     semantics: &mut Semantics,
     request: &ProveRequest,
@@ -2433,6 +2444,27 @@ fn claim_text(
         report.claim,
         status_word(report.verdict.as_str(), smt)
     );
+    // The verdict holds for the functions these hooks' providers compute.
+    for hook in report.evaluated_hooks() {
+        let _ = match &hook.module {
+            Some(module) => writeln!(
+                stdout,
+                "  evaluated provided hook {} ({}, hook module {module})",
+                hook.hook, hook.provider
+            ),
+            None => writeln!(
+                stdout,
+                "  evaluated provided hook {} ({}, built in)",
+                hook.hook, hook.provider
+            ),
+        };
+    }
+    if request.require_implementation_independent && report.depends_on_provided_hooks() {
+        let _ = writeln!(
+            stdout,
+            "  refused: it depends on a provided hook's value (--require-implementation-independent)"
+        );
+    }
     for leaf in &report.leaves {
         if leaf.vacuous {
             let _ = writeln!(

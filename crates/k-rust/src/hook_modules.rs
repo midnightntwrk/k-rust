@@ -18,9 +18,10 @@
 //!   table's providers followed by one provider per module;
 //! - **reports**: `krun --timings` and `kprove --timings` name each module by its identity, the
 //!   SHA-256 digest of its bytes, which the validator requires to be the stripped module
-//!   ([`HookModuleReport`]); `kprove` prints them before its claims, and binds its saved proofs to
-//!   them (`k_rust::backend::proving::ProofAssumptions::hook_modules`), since a proof certifies a
-//!   claim for the functions the modules compute.
+//!   ([`HookModuleReport`]); `kprove` prints them before its claims, names the providers of the
+//!   hooks each claim depends on after them, and binds its saved proofs to every provider's
+//!   identity (`k_rust::backend::proving::ProofAssumptions::providers`), since a proof certifies a
+//!   claim for the functions the providers compute.
 //!
 //! The KORE text names a module's namespace only, not its identity (`hook{}("NS.name")`); so a
 //! compiled definition runs with whichever module serves that namespace, and the reports are
@@ -82,12 +83,29 @@ impl HookModules {
         &self.reports
     }
 
-    /// Each module's identity, in the order they were given.
-    pub(crate) fn digests(&self) -> Vec<String> {
+    /// The identity of the module that serves `namespace`, if one does: the namespaces of the
+    /// modules and of the default table are disjoint (`load_modules`).
+    pub(crate) fn module_of(&self, namespace: &str) -> Option<String> {
         self.reports
             .iter()
+            .find(|report| report.namespaces.iter().any(|served| served == namespace))
             .map(|report| report.digest.clone())
-            .collect()
+    }
+
+    /// The identity of every provider of [`Self::table`], the default table's and the modules',
+    /// sorted: what a saved proof is bound to
+    /// (`k_rust::backend::proving::ProofAssumptions::providers`).
+    pub(crate) fn provider_identities(&self) -> Vec<k_rust::backend::proving::ProviderIdentity> {
+        k_rust::backend::proving::provider_identities(&self.table(), &|namespace| {
+            self.module_of(namespace)
+        })
+    }
+
+    /// Every provided hook of [`Self::table`], sorted by name, with its provider's identity.
+    pub(crate) fn provided_hooks(&self) -> Vec<k_rust::backend::proving::ProvidedHook> {
+        k_rust::backend::proving::provided_hooks(&self.table(), &|namespace| {
+            self.module_of(namespace)
+        })
     }
 
     /// The [`k_rust::kompile::CompileOptions::hook_namespaces`] of a compilation for `backend`

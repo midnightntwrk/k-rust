@@ -16,7 +16,7 @@
 //! - [`Semantics::evaluate`] computes a function's value as a consequence of the definition, and [`Semantics::cell_views`] resolves the views a comparison applies to cells; the documentation of [`views`] is their normative statement.
 //!
 //! The crate is filesystem-free: the caller supplies Definition IR, program text, and (optionally) the authored source text that trace origins are positioned in.
-//! The serialized reports form the `krs-exec` JSON shapes that `--output json` prints: `krs-exec/7` for a run ([`RUN_REPORT_SCHEMA`]; `krs-exec/8` for a definition that declares ends, [`RUN_REPORT_SCHEMA_DECLARED_ENDS`]), `krs-exec/1` for a search ([`SEARCH_REPORT_SCHEMA`]), `krs-exec/2` for a proof ([`PROVE_REPORT_SCHEMA`]).
+//! The serialized reports form the `krs-exec` JSON shapes that `--output json` prints: `krs-exec/7` for a run ([`RUN_REPORT_SCHEMA`]; `krs-exec/8` for a definition that declares ends, [`RUN_REPORT_SCHEMA_DECLARED_ENDS`]), `krs-exec/1` for a search ([`SEARCH_REPORT_SCHEMA`]), `krs-exec/9` for a proof ([`PROVE_REPORT_SCHEMA`]).
 //! Every operation can recurse deeply through large terms: callers run it on a thread with a large stack, as the CLI and the gate session do (64 MiB).
 //!
 //! # Features
@@ -134,9 +134,9 @@ pub use read_back::{PrintedCell, ReadBack};
 pub use report::{
     Capabilities, ClaimInfo, ConfigVariable, Coverage, CoveredRule, Crash, Halt, Modality,
     NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PassedStop, ProofLeaf, ProofReport,
-    RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS, RuleKind, RunReport, SEARCH_REPORT_SCHEMA,
-    SearchReport, Solution, SolverBuild, SolverReport, SourceSpan, Step, StepOrigin, Stop, StopAt,
-    Term, Undecided, Verdict, run_report_schema,
+    ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS, RuleKind, RunReport,
+    SEARCH_REPORT_SCHEMA, SearchReport, Solution, SolverBuild, SolverReport, SourceSpan, Step,
+    StepOrigin, Stop, StopAt, Term, Undecided, Verdict, run_report_schema,
 };
 pub use values::{Ctor, Decl, Float, SortRef, Value, ValueError, ValueIndex};
 pub use view::{CellError, StateView, View};
@@ -4098,6 +4098,7 @@ impl Semantics {
         options: &ProveOptions,
         claim: &ClaimInfo,
     ) -> Result<ProofReport, ExecError> {
+        let provided = self.provided_hooks();
         let prover = self.prover(options.module.as_deref())?;
         // A claim read back from its serialization has lost its backend label: find it again.
         let claim = if claim.backend_label.is_empty() {
@@ -4109,10 +4110,31 @@ impl Semantics {
         prove_claim(
             prover.backend,
             prover.sort_hooks,
+            &provided,
             claim,
             options.depth,
             options.claim_timeout,
         )
+    }
+
+    /// Every provided hook of the table every backend of these semantics is loaded with (the
+    /// default table, with one provider per hook module), sorted by name, each with its
+    /// provider's identity: a hook module's by the SHA-256 of its bytes.
+    fn provided_hooks(&self) -> Vec<k_rust::backend::proving::ProvidedHook> {
+        let default;
+        let table = match &self.hook_table {
+            Some(table) => table,
+            None => {
+                default = k_rust::k_rust_backend::hook_table::default_table();
+                &default
+            }
+        };
+        k_rust::backend::proving::provided_hooks(table, &|namespace| {
+            self.hook_modules
+                .iter()
+                .find(|module| module.namespace() == namespace)
+                .map(HookModule::sha256)
+        })
     }
 
     /// The backend and claim catalog of the spec module `module` (`None`: the generated
@@ -4595,17 +4617,18 @@ struct Prover<'a> {
 fn prove_claim(
     backend: &mut Backend,
     sort_hooks: &HashMap<String, String>,
+    provided: &[k_rust::backend::proving::ProvidedHook],
     claim: &ClaimInfo,
     depth: Option<u64>,
     timeout: Option<std::time::Duration>,
 ) -> Result<ProofReport, ExecError> {
     let Some(timeout) = timeout else {
-        return prove_claim_within(backend, sort_hooks, claim, depth, None);
+        return prove_claim_within(backend, sort_hooks, provided, claim, depth, None);
     };
     let token = k_rust::backend::CancellationToken::new();
     if timeout.is_zero() {
         token.cancel();
-        return prove_claim_within(backend, sort_hooks, claim, depth, Some(&token));
+        return prove_claim_within(backend, sort_hooks, provided, claim, depth, Some(&token));
     }
     // The wall: a thread that cancels the proof's token when `timeout` passes, unless the proof
     // ends first and drops the channel's sender, which wakes it.
@@ -4617,7 +4640,7 @@ fn prove_claim(
                 cancel.cancel();
             }
         });
-        let report = prove_claim_within(backend, sort_hooks, claim, depth, Some(&token));
+        let report = prove_claim_within(backend, sort_hooks, provided, claim, depth, Some(&token));
         drop(ended);
         report
     })
@@ -4628,9 +4651,16 @@ fn prove_claim(
 /// proven before it refutes the claim (a counterexample or a failure, which more time cannot
 /// undo). The report keeps the leaves of the disjuncts whose proofs ended before the cancelled
 /// one, the evidence of such a refutation among them, and has none of the cancelled one's.
+///
+/// The report lists `provided`, the definition's provided hooks, each marked evaluated when a
+/// disjunct's proof evaluated it ([`ProofReport::provided_hooks`]): the claim holds only if every
+/// disjunct does, so it depends on what any of them read. Each disjunct's proof applies only
+/// itself and the trusted claims as circularities (the backend's default), and a trusted claim
+/// is an assumption that reads no hook, so no other claim's dependence is added.
 fn prove_claim_within(
     backend: &mut Backend,
     sort_hooks: &HashMap<String, String>,
+    provided: &[k_rust::backend::proving::ProvidedHook],
     claim: &ClaimInfo,
     depth: Option<u64>,
     token: Option<&k_rust::backend::CancellationToken>,
@@ -4648,6 +4678,9 @@ fn prove_claim_within(
     let mut verdict = Verdict::Proven;
     let mut leaves = Vec::new();
     let mut trusted_claims = std::collections::BTreeSet::new();
+    // The provided hooks the disjuncts' proofs evaluated; `None` once a cancelled proof lost its
+    // record.
+    let mut evaluated = Some(BTreeSet::new());
     for selector in selectors {
         let request = ProveRequest {
             claim: Some(selector),
@@ -4667,6 +4700,7 @@ fn prove_claim_within(
                     && token.is_some() =>
             {
                 verdict = verdict.weakest(Verdict::Timeout);
+                evaluated = None;
                 break;
             }
             result => result?,
@@ -4676,6 +4710,9 @@ fn prove_claim_within(
         })?;
         verdict = verdict.weakest(disjunct);
         trusted_claims.extend(result.trusted_claims);
+        if let Some(evaluated) = &mut evaluated {
+            evaluated.extend(result.provided_hooks);
+        }
         for leaf in result.leaves {
             leaves.push(ProofLeaf {
                 state: term(leaf.state, sort_hooks)?,
@@ -4707,15 +4744,56 @@ fn prove_claim_within(
     if claim.trusted && verdict == Verdict::Proven {
         verdict = Verdict::Trusted;
     }
+    // A trusted claim is assumed, not proven: no evaluation decided it, whatever the
+    // definition's load evaluated.
+    if verdict == Verdict::Trusted {
+        evaluated = Some(BTreeSet::new());
+    }
+    let provided_hooks = evaluated
+        .map(|evaluated| provided_hook_reports(provided, &evaluated))
+        .transpose()?;
     Ok(ProofReport {
         claim: claim.label,
         modality: claim.modality,
         origin: claim.origin,
         verdict,
         trusted_claims: trusted_claims.into_iter().collect(),
+        provided_hooks,
         leaves,
         crash: None,
     })
+}
+
+/// Each provided hook of `provided`, marked evaluated when `evaluated` names it.
+///
+/// # Errors
+///
+/// [`ExecError::Result`] for a name of `evaluated` that `provided` does not list: every name a
+/// proof records is an entry of the table its definition was loaded with, which `provided`
+/// lists, so such a name is a defect, and dropping it would report the claim as independent of a
+/// hook it read.
+fn provided_hook_reports(
+    provided: &[k_rust::backend::proving::ProvidedHook],
+    evaluated: &BTreeSet<String>,
+) -> Result<Vec<ProvidedHookReport>, ExecError> {
+    if let Some(unknown) = evaluated
+        .iter()
+        .find(|name| !provided.iter().any(|hook| &hook.hook == *name))
+    {
+        return Err(ExecError::Result(format!(
+            "the proof evaluated the provided hook `{unknown}`, which no provider of the \
+             definition's hook table serves"
+        )));
+    }
+    Ok(provided
+        .iter()
+        .map(|hook| ProvidedHookReport {
+            hook: hook.hook.clone(),
+            provider: hook.provider.provider.clone(),
+            module: hook.provider.module.clone(),
+            evaluated: evaluated.contains(&hook.hook),
+        })
+        .collect())
 }
 
 /// The `io::log` lines among committed backend effects, in order.
