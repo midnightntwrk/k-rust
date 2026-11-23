@@ -477,7 +477,7 @@ pub enum HookNamespace {
     MInt,
     String,
     Substitution,
-    /// `KRYPTO`, `HASH`, `SECP256K1`: `builtin::krypto`.
+    /// `KRYPTO`, `HASH`, `SECP256K1`: served by the default hook table (`crate::default_hooks`).
     Plugin,
     Other,
 }

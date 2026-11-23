@@ -211,7 +211,9 @@ jobs:
           -p k-rust -p k-rust-wasm --lib --test inner_parser --test definition_regex
 
       - name: Test the backend without Z3
-        run: cargo nextest run --locked --no-fail-fast --profile ci -p k-rust-backend -p k-rust-domain
+        run: >-
+          cargo nextest run --locked --no-fail-fast --profile ci -p k-rust-backend -p k-rust-domain
+          -p k-rust-hooks -p k-rust-hooks-krypto
 
       - name: Check WebAssembly compatibility
         run: cargo build -p k-rust-wasm --target wasm32-unknown-unknown --locked
@@ -225,3 +227,12 @@ jobs:
         run: |
           cargo build -p k-rust-regex --target wasm32-unknown-unknown --locked
           test "$(cargo tree -p k-rust-regex -e normal --prefix none | wc -l)" -eq 1
+
+      # The KRYPTO provider builds as a wasm module and for the backend's default table without
+      # the backend: of k-rust's crates its graph holds only itself and the interface crate
+      # k-rust-hooks, beside the crypto crates.
+      - name: Check the KRYPTO hook provider builds for WebAssembly without the backend
+        run: |
+          cargo build -p k-rust-hooks-krypto --target wasm32-unknown-unknown --locked
+          test "$(cargo tree -p k-rust-hooks-krypto -e normal --prefix none | grep -c '^k-rust')" -eq 2
+          test "$(cargo tree -p k-rust-hooks-krypto -e normal --prefix none | wc -l)" -eq 99
