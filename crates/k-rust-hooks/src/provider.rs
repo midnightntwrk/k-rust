@@ -44,6 +44,25 @@ pub trait StopPoll {
     ///
     /// [`Stopped`] when the host has raised a stop.
     fn check(&mut self) -> Result<(), Stopped>;
+
+    /// Records that a module runtime exhausted `resource` during the evaluation, and gives the
+    /// [`Stopped`] to return. A runtime that meters a module (wasm fuel, a memory cap) reports
+    /// through here, so the host keeps the cause of every stop, as it does for the stops its own
+    /// [`check`](Self::check) raises. Native providers never call it.
+    fn exhausted(&mut self, resource: Exhausted) -> Stopped;
+}
+
+/// A resource a module runtime meters, whose exhaustion stops an evaluation (a resource limit,
+/// not a value: the host reports it as a stop, never as an outcome).
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
+pub enum Exhausted {
+    /// The runtime's fuel (instruction budget).
+    Fuel,
+    /// The module's memory cap.
+    Memory,
+    /// A wall-clock limit enforced outside the module (the browser's backstop).
+    Time,
 }
 
 /// A poll that never stops, for evaluations outside any run (tests, tools).
@@ -53,6 +72,10 @@ pub struct NeverStop;
 impl StopPoll for NeverStop {
     fn check(&mut self) -> Result<(), Stopped> {
         Ok(())
+    }
+
+    fn exhausted(&mut self, _resource: Exhausted) -> Stopped {
+        Stopped::raised()
     }
 }
 

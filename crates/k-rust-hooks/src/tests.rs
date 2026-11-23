@@ -4,9 +4,9 @@ use num_bigint::BigInt;
 
 use crate::{
     Alternative, BuiltinSort, ChosenClass, ConstructorRequirement, Definedness, Entry, EntryDefect,
-    EntryIndex, FnEntry, FnProvider, HookProvider, HookTable, Kind, ListReading, ManifestError,
-    NeverStop, Outcome, Reading, RequirementIndex, StopPoll, Stopped, TableError, Undefinedness,
-    Value,
+    EntryIndex, Exhausted, FnEntry, FnProvider, HookProvider, HookTable, Kind, ListReading,
+    ManifestError, NeverStop, Outcome, Reading, RequirementIndex, StopPoll, Stopped, TableError,
+    Undefinedness, Value,
 };
 
 use BuiltinSort::{Bool, Bytes, Int, String as Str};
@@ -460,6 +460,9 @@ impl StopPoll for Bounded {
         } else {
             Ok(())
         }
+    }
+    fn exhausted(&mut self, _resource: Exhausted) -> Stopped {
+        Stopped::raised()
     }
 }
 

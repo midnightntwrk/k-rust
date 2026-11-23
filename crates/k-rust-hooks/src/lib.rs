@@ -49,7 +49,8 @@
 //!      second bit says so, takes an alternative ([`Alternative::Argument`] is the argument term
 //!      as received) if it is a value of the application's sort;
 //!    - [`Outcome::Failed`] is a hook failure of the run, never `\bottom`;
-//! 7. reads a [`Stopped`] back as the stop its poll raised.
+//! 7. reads a [`Stopped`] back as the stop its poll raised, or the exhaustion a module runtime
+//!    reported through [`StopPoll::exhausted`].
 //!
 //! [`krypto_mapping`] maps every behaviour of k-rust's KRYPTO evaluator at `fa837730b` onto this
 //! protocol: the evidence that the interface expresses it exactly.
@@ -66,7 +67,8 @@ pub use entry::{
 };
 pub use outcome::{Alternative, ChosenClass, Outcome, Undefinedness};
 pub use provider::{
-    EntryIndex, Evaluator, FnEntry, FnProvider, HookProvider, NeverStop, StopPoll, Stopped,
+    EntryIndex, Evaluator, Exhausted, FnEntry, FnProvider, HookProvider, NeverStop, StopPoll,
+    Stopped,
 };
 pub use table::{HookTable, Served, TableError};
 pub use value::{BuiltinSort, Kind, ListReading, Reading, RequirementIndex, Value};
