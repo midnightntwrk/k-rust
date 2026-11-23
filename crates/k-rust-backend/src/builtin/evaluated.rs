@@ -1,4 +1,4 @@
-//! Which hooks the evaluator applies: [`evaluates`]; a responsibility, not an algorithm; no
+//! Which hooks the evaluator applies: [`evaluates_with`]; a responsibility, not an algorithm; no
 //! counter of its own, no worklist.
 //!
 //! The simplifier evaluates a hooked application by its builtin before any equation, and applies
@@ -12,9 +12,9 @@
 //! A hook outside the backend's own namespaces is evaluated by the hook table the definition is
 //! loaded with (`crate::hook_table`), and only by an entry of it: which of those the evaluator
 //! applies is the set of names the table's entries serve, not a list kept here and not the
-//! namespaces the table serves. It is read from the definition's own table where a definition is
-//! at hand ([`BackendDefinition::evaluates_hook`]), from the default table where none is
-//! ([`evaluates`]).
+//! namespaces the table serves. Every reader asks the definition's own table
+//! ([`BackendDefinition::evaluates_hook`]), so a definition loaded with a table of its own is
+//! judged by that table, never by the default one.
 
 use k_rust_hooks::HookTable;
 
@@ -122,8 +122,10 @@ pub(crate) fn evaluates_with(table: &HookTable, hook: &str) -> bool {
     }
 }
 
-/// [`evaluates_with`] the default table (`crate::hook_table::default_table`): for a reader with
-/// no definition at hand, or whose definition is loaded with the default table.
+/// [`evaluates_with`] the default table (`crate::hook_table::default_table`), for tests: every
+/// other reader has a definition at hand and asks the table it is loaded with
+/// ([`BackendDefinition::evaluates_hook`]).
+#[cfg(test)]
 #[must_use]
 pub(crate) fn evaluates(hook: &str) -> bool {
     evaluates_with(crate::hook_table::context_free().table(), hook)

@@ -606,7 +606,14 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// simplification whose rounds walk a growing term reach the budget sooner, and one that
 /// reaches it decides nothing, so an overlap can only stay not joined where it was joined: the
 /// check lists at least the pairs it listed, and kink can only refuse more.
-const CONFLUENCE_RS: &str = "6c867ace7f768655110a4516c8ef73cc57b16ed9e563f2577d3511a0b7e2ee49";
+/// hook-modules HM-11d: 6c867ace -> 2172757e: the hook census reads the hook table the definition
+/// is loaded with (`definition.evaluates_hook`) where it read the default table
+/// (`builtin::evaluates`). Under the default table, the only one kink loads, the two answers are
+/// equal on every hook, so the census, the pairs the check runs and the counts kink reads are
+/// unchanged; a definition loaded with a table of its own is now judged by that table, so an
+/// equation at a hook one of its entries serves is paired with the hook's written meaning rather
+/// than counted unevaluated.
+const CONFLUENCE_RS: &str = "2172757e441f06276e0dceb9ae1bf606cdddd0cb5b3b554bf868603184cf9a10";
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin
