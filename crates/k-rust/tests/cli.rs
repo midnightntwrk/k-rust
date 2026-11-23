@@ -22337,16 +22337,28 @@ fn kcompile_warns_when_a_plugin_hook_namespace_is_not_selected() {
 /// named, so `wat` writes no `name` section, a custom section the validator refuses.
 fn toy_hook_module(imports: &str) -> Vec<u8> {
     use k_rust_hooks::{BuiltinSort, Entry, Kind, Manifest, Outcome, Value, num_bigint::BigInt};
-    const OUTCOME_AT: u64 = 2048;
     let int = Kind::Sort(BuiltinSort::Int);
-    let manifest = k_rust_hooks_abi::encode_manifest(&Manifest {
-        provider: "toy".into(),
-        namespaces: vec!["TOY".into()],
-        entries: vec![Entry::new("TOY.triple", vec![int.clone()], int)],
-    })
-    .unwrap();
-    let outcome =
-        k_rust_hooks_abi::encode_outcome(&Outcome::Value(Value::Int(BigInt::from(42)))).unwrap();
+    constant_hook_module(
+        imports,
+        &Manifest {
+            provider: "toy".into(),
+            namespaces: vec!["TOY".into()],
+            entries: vec![Entry::new("TOY.triple", vec![int.clone()], int)],
+        },
+        &Outcome::Value(Value::Int(BigInt::from(42))),
+    )
+}
+
+/// A hand-made hook module serving `manifest`, whose `evaluate` returns `outcome` whatever the
+/// entry and the arguments, laid out as [`toy_hook_module`] describes.
+fn constant_hook_module(
+    imports: &str,
+    manifest: &k_rust_hooks::Manifest,
+    outcome: &k_rust_hooks::Outcome,
+) -> Vec<u8> {
+    const OUTCOME_AT: u64 = 2048;
+    let manifest = k_rust_hooks_abi::encode_manifest(manifest).unwrap();
+    let outcome = k_rust_hooks_abi::encode_outcome(outcome).unwrap();
     assert!((manifest.len() as u64) < OUTCOME_AT);
     let data = |bytes: &[u8]| {
         bytes
@@ -23053,6 +23065,181 @@ fn check_hook_laws_without_the_module_reports_that_no_hook_is_provided() {
     assert!(stdout.contains("provided hooks: none\n"), "{stdout}");
     assert!(
         stdout.contains("no equation of HOOKED-INJECTIVE mentions a provided hook\n"),
+        "{stdout}"
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A definition whose `add` is hooked to the module's `TOY.add`; `ATTRIBUTES` stands for `add`'s
+/// attributes beside its hook.
+const TOY_PARTIAL_ADD: &str = r#"
+requires "domains.md"
+module HOOKED-SYNTAX
+  imports INT-SYNTAX
+  syntax Pgm ::= go(Int)
+endmodule
+module HOOKED
+  imports HOOKED-SYNTAX
+  imports INT
+  syntax Int ::= add(Int, Int) [ATTRIBUTES, hook(TOY.add), symbol(add)]
+  configuration <k> $PGM:Pgm </k>
+  rule <k> go(I) => add(I, I) ... </k>
+endmodule
+"#;
+
+/// A hook module serving `TOY.add(Int, Int) -> Int`, an entry declared partial (`Entry::new`'s
+/// default), whose `evaluate` states `\bottom` on every argument.
+fn undefined_add_module() -> Vec<u8> {
+    use k_rust_hooks::{BuiltinSort, Entry, Kind, Manifest, Outcome, Undefinedness};
+    let int = Kind::Sort(BuiltinSort::Int);
+    constant_hook_module(
+        "",
+        &Manifest {
+            provider: "toy".into(),
+            namespaces: vec!["TOY".into()],
+            entries: vec![Entry::new("TOY.add", vec![int.clone(), int.clone()], int)],
+        },
+        &Outcome::Undefined(Undefinedness::Stated),
+    )
+}
+
+/// The `definition.k:LINE:COLUMN: ` position of the production of `text` that begins with
+/// `production`: a symbol declaration's `Location` begins at its production's first character.
+fn production_position(text: &str, production: &str) -> String {
+    let (line, column) = text
+        .lines()
+        .enumerate()
+        .find_map(|(index, line)| line.find(production).map(|column| (index + 1, column + 1)))
+        .unwrap_or_else(|| panic!("no line holds {production}"));
+    format!("definition.k:{line}:{column}: ")
+}
+
+/// `krust check-hook-laws` (HM-51b): a symbol the text declares `total`, served by an entry
+/// declared partial whose module gives `\bottom`, is reported as a `ParamsTotal` counterexample
+/// at the written position of its declaration, once for the symbol and once per counterexample
+/// with the arguments as the module reads them; the command fails.
+#[test]
+fn check_hook_laws_reports_params_total_at_a_total_symbol_over_a_partial_entry() {
+    let (root, definition) = fixture();
+    let text = TOY_PARTIAL_ADD.replace("ATTRIBUTES", "function, total");
+    fs::write(&definition, &text).unwrap();
+    let module = root.join("toy.wasm");
+    fs::write(&module, undefined_add_module()).unwrap();
+
+    let output = check_hook_laws(&definition, "HOOKED", Some(&module));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains(
+            "the definition's hook providers give no value to 1 symbols it declares total, on \
+             some argument (ParamsTotal)"
+        ),
+        "{stderr}"
+    );
+
+    let at = production_position(&text, "add(Int, Int)");
+    let symbol = stdout
+        .lines()
+        .filter(|line| line.contains("total symbol "))
+        .collect::<Vec<_>>();
+    assert_eq!(symbol.len(), 1, "{stdout}");
+    assert!(
+        symbol[0].contains(&at)
+            && symbol[0].contains(
+                "total symbol Lbladd on TOY.add (toy), whose entry TOY.add is declared partial: \
+                 ParamsTotal refuted: "
+            ),
+        "{stdout}"
+    );
+    let counterexamples = stdout
+        .lines()
+        .filter(|line| line.contains("ParamsTotal counterexample at Lbladd: "))
+        .collect::<Vec<_>>();
+    assert!(!counterexamples.is_empty(), "{stdout}");
+    for line in &counterexamples {
+        assert!(line.contains(&at), "{line}");
+        assert!(line.contains(": TOY.add(Int("), "{line}");
+        assert!(
+            line.ends_with(") gives Undefined(Stated) (Provider): [Undefined]"),
+            "{line}"
+        );
+    }
+    assert!(
+        stdout.contains(
+            "ParamsTotal of HOOKED: 1 symbols declared total over a partial entry; 1 sampled, 1 \
+             with a counterexample, 0 not sampled (seed "
+        ),
+        "{stdout}"
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The same module at a symbol the text does not declare `total`: the entry claims nothing, so
+/// nothing is owed and the report has no `ParamsTotal` line.
+#[test]
+fn check_hook_laws_samples_no_params_total_at_a_symbol_not_declared_total() {
+    let (root, definition) = fixture();
+    let text = TOY_PARTIAL_ADD.replace("ATTRIBUTES", "function");
+    fs::write(&definition, &text).unwrap();
+    let module = root.join("toy.wasm");
+    fs::write(&module, undefined_add_module()).unwrap();
+
+    let output = check_hook_laws(&definition, "HOOKED", Some(&module));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    assert!(
+        stdout.contains("provided hooks: TOY.add (toy)\n"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("total symbol "), "{stdout}");
+    assert!(!stdout.contains("ParamsTotal"), "{stdout}");
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A `total` symbol over a partial entry whose module gives a value on every argument: no
+/// counterexample in the instances sampled, and the command succeeds.
+#[test]
+fn check_hook_laws_finds_no_params_total_counterexample_where_the_module_has_a_value() {
+    let (root, definition) = fixture();
+    let text = TOY_HOOKED.replace(
+        "[function, hook(TOY.triple)",
+        "[function, total, hook(TOY.triple)",
+    );
+    assert_ne!(text, TOY_HOOKED);
+    fs::write(&definition, &text).unwrap();
+    let module = root.join("toy.wasm");
+    fs::write(&module, toy_hook_module("")).unwrap();
+
+    let output = check_hook_laws(&definition, "HOOKED", Some(&module));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    let at = production_position(&text, "triple(Int)");
+    let symbol = stdout
+        .lines()
+        .filter(|line| line.contains("total symbol "))
+        .collect::<Vec<_>>();
+    assert_eq!(symbol.len(), 1, "{stdout}");
+    assert!(
+        symbol[0].contains(&at)
+            && symbol[0].contains(
+                "total symbol Lbltriple on TOY.triple (toy), whose entry TOY.triple is declared \
+                 partial: ParamsTotal: no counterexample: "
+            ),
+        "{stdout}"
+    );
+    assert!(
+        !symbol[0].contains("no counterexample: 0 instances"),
+        "{stdout}"
+    );
+    assert!(!stdout.contains("ParamsTotal counterexample"), "{stdout}");
+    assert!(
+        stdout.contains("; 1 sampled, 0 with a counterexample, 0 not sampled (seed "),
         "{stdout}"
     );
 

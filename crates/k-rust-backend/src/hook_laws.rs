@@ -343,6 +343,21 @@ pub fn provided_hooks(definition: &BackendDefinition) -> BTreeMap<String, String
         .collect()
 }
 
+/// The values [`check`] generates for a variable of `sort` in `definition` (the edge values of a
+/// builtin sort's domain, applications of the sort's free constructors to generated arguments
+/// nested at most two deep), in order; `None` when it generates none (a collection sort, a sort
+/// without constructors or domain values it reaches, a sort with parameters).
+#[must_use]
+pub fn generated_values(definition: &BackendDefinition, sort: Sort) -> Option<Arc<[Term]>> {
+    let options = LawCheckOptions::default();
+    let mut checker = Checker {
+        definition,
+        options: &options,
+        values: BTreeMap::new(),
+    };
+    checker.values_of(sort, CONSTRUCTOR_DEPTH)
+}
+
 /// Samples every equation of `definition` that mentions a provided hook against the
 /// definition's providers (see the module documentation).
 ///
@@ -977,6 +992,16 @@ fn bindings(valuation: &Substitution) -> Vec<Binding> {
 /// are all of them.
 fn assignments(domains: &[Arc<[Term]>], cap: usize, seed: u64) -> (Vec<Vec<usize>>, bool) {
     let lengths: Vec<usize> = domains.iter().map(|domain| domain.len()).collect();
+    assignment_indices(&lengths, cap, seed)
+}
+
+/// The assignments [`check`] tries over domains of `lengths` values, at most `cap` of them under
+/// `seed`, as index vectors (one index per domain), and whether they are every assignment: every
+/// one when their number is at most `cap`; otherwise the diagonal (every domain at its i-th
+/// value), then pseudorandom ones. Other samplers over generated values (`k_rust`'s `ParamsTotal`
+/// evidence) take their assignments here, so that one seed means the same sample everywhere.
+#[must_use]
+pub fn assignment_indices(lengths: &[usize], cap: usize, seed: u64) -> (Vec<Vec<usize>>, bool) {
     let product = lengths
         .iter()
         .try_fold(1_usize, |product, length| product.checked_mul(*length));
@@ -987,7 +1012,7 @@ fn assignments(domains: &[Arc<[Term]>], cap: usize, seed: u64) -> (Vec<Vec<usize
             .map(|mut number| {
                 // Mixed radix, the last variable fastest.
                 let mut indices = vec![0; lengths.len()];
-                for (index, length) in indices.iter_mut().zip(&lengths).rev() {
+                for (index, length) in indices.iter_mut().zip(lengths).rev() {
                     *index = number % length;
                     number /= length;
                 }
