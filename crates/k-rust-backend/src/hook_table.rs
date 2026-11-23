@@ -311,15 +311,8 @@ fn law_refusals<'a>(
 impl HookHost {
     /// [`Self::resolve`] for a definition being loaded, refusing it when a symbol `table`
     /// serves declares a law of its function ([`LawAttribute`]): the definition would make the
-    /// backend assume what the provider does not state.
-    ///
-    /// Not yet the load's binding: `BackendDefinition::internalize_canonical` still calls
-    /// [`Self::resolve`] (`definition.rs`, where the overload graph is built); replacing that call
-    /// with this one, under `?`, makes the refusal a load error, and removes this expectation.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the load calls resolve until HM-17's call-site change")
-    )]
+    /// backend assume what the provider does not state. The load's binding
+    /// (`BackendDefinition::internalize_canonical`, once the overload graph is built).
     pub(crate) fn bind<'a>(
         table: HookTable,
         symbols: impl Iterator<Item = &'a Arc<Symbol>> + Clone,
@@ -1762,6 +1755,16 @@ mod tests {
         assert!(!message.contains("LblgasSucc"), "{message}");
         assert!(!message.contains("`injective`"), "{message}");
         assert!(HookHost::bind(new_table(), symbols, overloads).is_ok());
+        // The load binds the same way: under the serving table the definition is refused.
+        match BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table()) {
+            Err(DefinitionError::MalformedAttribute(message)) => {
+                for part in ["Lblsucc", "TOY.successor", "`overload`"] {
+                    assert!(message.contains(part), "{part}: {message}");
+                }
+            }
+            Err(other) => panic!("expected the load to refuse the overload, got {other:?}"),
+            Ok(_) => panic!("expected the load to refuse the overload"),
+        }
     }
 
     #[test]

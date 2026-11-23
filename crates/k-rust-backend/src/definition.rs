@@ -3183,9 +3183,10 @@ impl BackendDefinition {
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
-        // Resolved here, when the definition is built: every hook evaluation of the load's
-        // analyses below already reads this table.
-        let hooks = crate::hook_table::HookHost::resolve(hooks, symbols.values());
+        // Bound here, when the definition is built: every hook evaluation of the load's
+        // analyses below already reads this table. A symbol the table serves may not declare a
+        // law of its function (`injective`, an overload): the provider does not state it.
+        let hooks = crate::hook_table::HookHost::bind(hooks, symbols.values(), &overloads)?;
         let mut result = Self {
             main_module: main_module.into(),
             modules: ordered
