@@ -1,7 +1,8 @@
 //! The `hook-fn` package (`krs/tests/hook-fn/`) end to end: a semantics whose `total` function
 //! `addOne` and `partial` function `half` are computed by its hooks crate's module runs, searches
-//! and proves under krs; the same semantics over a hooks crate whose module imports a function
-//! fails with the hook loader's diagnostic.
+//! and proves under krs, and `krs check` and `krs parse` accept it; the same semantics over a
+//! hooks crate whose module imports a function fails with the hook loader's diagnostic, under
+//! `krs run` and `krs check` alike.
 //!
 //! Each test builds a release wasm32 hook module with the pinned toolchain (rustup's `1.99.0` with
 //! the `wasm32-unknown-unknown` target), as `hook_modules.rs` does, so both are ignored by default:
@@ -242,9 +243,47 @@ fn a_package_with_a_total_and_a_partial_hook_runs_searches_and_proves() {
     );
 }
 
+/// `krs check` judges the definition load of `krs run`, `search` and `prove`, which serves the
+/// project hooks by the package's module: it builds the module as they do, and passes. The
+/// `native-llvm` route cannot run a project hook, which is that route's limit, so the check judges
+/// the `native-rust` route and warns. `krs parse` loads the same backend to read a program.
+///
+/// The package serves its own namespace, so its module's wrapper directory is apart from the
+/// other tests' in the shared fixture target.
+#[test]
+#[ignore = "builds a release wasm32 hook module with the pinned toolchain; run by name"]
+fn a_package_with_project_hooks_is_checked_and_parsed_with_its_hook_module() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let package = Package {
+        target: target.path(),
+        manifest: materialize(temporary.path(), HOOKS, "HOOKFN_CHECK"),
+    };
+
+    let check = package.krs("check", &[]);
+    assert_eq!(check.status.code(), Some(0), "{}", stderr(&check));
+    assert!(
+        stdout(&check).starts_with("KRS check passed: "),
+        "{}",
+        stdout(&check)
+    );
+    assert!(
+        target
+            .path()
+            .join("krs/hook-modules/HOOKFN_CHECK/module.wasm")
+            .is_file(),
+        "krs check built no hook module"
+    );
+
+    let parse = package.krs("parse", &[&package.program("inc.prog", "inc 41")]);
+    assert_eq!(parse.status.code(), Some(0), "{}", stderr(&parse));
+    assert!(!stdout(&parse).is_empty(), "{}", stderr(&parse));
+}
+
 /// The module of a hooks crate that calls a function of its host imports that function; the
 /// loader refuses it, and `krs run` fails with the loader's diagnostic: the module's namespace,
 /// its identity (the SHA-256 of the bytes krs built), and the validator's refusal of those bytes.
+/// `krs check`, which loads the definition as `krs run` does, fails with the same diagnostic.
 #[test]
 #[ignore = "builds a release wasm32 hook module with the pinned toolchain; run by name"]
 fn a_hook_module_that_imports_a_function_is_refused_with_the_loaders_diagnostic() {
@@ -298,5 +337,14 @@ fn a_hook_module_that_imports_a_function_is_refused_with_the_loaders_diagnostic(
         diagnostic.contains(r#"the module imports "host" "host_offset" (at offset 0x"#)
             && diagnostic.ends_with("); a hook module imports nothing"),
         "{diagnostic}"
+    );
+
+    let check = package.krs("check", &[]);
+    assert_eq!(check.status.code(), Some(2), "{}", stderr(&check));
+    let printed = stderr(&check);
+    assert_eq!(
+        printed.lines().find(|line| line.starts_with("error[")),
+        Some(diagnostic),
+        "{printed}"
     );
 }
