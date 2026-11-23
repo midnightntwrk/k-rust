@@ -22,6 +22,8 @@
 //! - [`target`]: targets and their judgement.
 //! - [`report`]: the canonical JSON report.
 //! - [`error`]: the errors [`Campaign::new`] reports.
+//! - [`hook_totality`]: totality and sort fuzzing of hook entries declared defined on every
+//!   argument, over any hook provider.
 
 // The unit tests share the integration tests' fixture module (tests/support), declared once
 // here as `crate::support`, so that crate-private code is tested against the real fixtures. The
@@ -41,6 +43,7 @@ pub mod filter;
 mod findings;
 mod graph;
 pub mod holes;
+pub mod hook_totality;
 mod proposers;
 pub mod report;
 mod score;
