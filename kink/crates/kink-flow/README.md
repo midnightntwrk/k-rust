@@ -891,7 +891,7 @@ What only a run shows (a timeout, a final configuration kink does not compare, a
 It prints one JSON document:
 
 ```json
-{"schema": "kink-flow-check", "version": 26, "k_rust_revision": "...", "profile": "no-z3",
+{"schema": "kink-flow-check", "version": 27, "k_rust_revision": "...", "profile": "no-z3",
  "spec": {"outcome": "admitted", "stage": null, "reason": null, "detail": null,
           "files": [{"name": "calc.k", "sha256": "..."}], "exclusion": null,
           "short_circuit": null, "baseline_findings": null},

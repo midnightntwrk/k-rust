@@ -272,6 +272,11 @@ pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// that reads declared ends does, with the same keys and meanings, and admission may refuse the
 /// declaration at stage `ends`. A K flow without `[[end]]` writes the document it wrote, and
 /// `[[end]]` did not decode before, so no document written before changes.
+/// Still 18 (kc2 KC2-A, D5 and R10) since a program row's refused end with no reason function has
+/// `reason_text` null where it had `""`, and a K flow's unmet expectation's `kink-k-ends/1`
+/// difference has `configuration` beside `end`, as in the run document (version 54): no command
+/// reads a query document back, and a flow with no such end and no unmet K flow expectation gives
+/// the document it gave.
 pub const QUERY_VERSION: u64 = 18;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";

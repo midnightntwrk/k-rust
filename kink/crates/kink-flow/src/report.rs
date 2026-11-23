@@ -436,7 +436,14 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// meanings, and admission may refuse the declaration at stage `ends`. A K flow without `[[end]]`
 /// writes the document it wrote, and `[[end]]` did not decode before, so no document written before
 /// changes.
-pub const RUN_VERSION: u64 = 53;
+/// 54 (kc2 KC2-A, D5 and R10) since a refused end with no reason function states no reason, so
+/// its end summary's `reason_text` is null where version 53 wrote `""` (`reason` was null
+/// already), under either front end; and since a K flow's unmet expectation shows the end it
+/// failed on: its `kink-k-ends/1` difference has `configuration`, the end printed as kill
+/// evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow
+/// with no such refused end and no unmet K flow expectation gives version 53's document but for
+/// its version.
+pub const RUN_VERSION: u64 = 54;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
 /// "What a run compares where it looks for a return"): `{cycle_states, cells}`, each cell

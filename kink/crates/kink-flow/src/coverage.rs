@@ -517,7 +517,14 @@ pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
 /// the same keys and meanings, and admission may refuse the declaration at stage `ends`. A K flow
 /// without `[[end]]` writes the document it wrote, and `[[end]]` did not decode before, so no
 /// document written before changes.
-pub const COVERAGE_VERSION: u64 = 31;
+/// 32 (kc2 KC2-A, D5 and R10) since a refused end with no reason function states no reason, so
+/// its end summary's `reason_text` is null where version 31 wrote `""` (`reason` was null
+/// already), under either front end; and since a K flow's unmet expectation shows the end it
+/// failed on: its `kink-k-ends/1` difference has `configuration`, the end printed as kill
+/// evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow
+/// with no such refused end and no unmet K flow expectation gives version 31's document but for
+/// its version. (R13's `expectations:` line of `--output text` is no part of the document.)
+pub const COVERAGE_VERSION: u64 = 32;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";

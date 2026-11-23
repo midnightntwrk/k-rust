@@ -3807,7 +3807,12 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// so they have no record and witness no rule, and `decides` can be true in a flow that holds
 /// one, where it was always false. Every member keeps its meaning, which the document now gives
 /// such a flow too; a flow without such a program gives the document it gave.
-pub const CHECK_VERSION: u64 = 26;
+/// 27 (kc2 KC2-A, R10) since a K flow's unmet expectation shows the end it failed on: its
+/// `kink-k-ends/1` difference has `configuration`, the end printed as kill evidence prints a value
+/// (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow with no unmet K flow
+/// expectation gives version 26's document but for its version. (The check document states no
+/// declared class, so D5's null `reason_text` does not reach it.)
+pub const CHECK_VERSION: u64 = 27;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it
