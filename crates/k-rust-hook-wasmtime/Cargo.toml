@@ -1,0 +1,19 @@
+[package]
+name = "k-rust-hook-wasmtime"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The wasmtime provider of k-rust hook modules, for desktop builds"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+k-rust-hooks.workspace = true
+k-rust-hooks-abi.workspace = true
+k-rust-hook-validate = { path = "../k-rust-hook-validate" }
+# Pinned to a release at least two weeks old (50.0.1, 2026-10-29); Cranelift only, no WASI, no
+# component model (D6), no cache or parallel compilation threads beyond the defaults wasmtime needs.
+wasmtime = { version = "=50.0.1", default-features = false, features = ["runtime", "cranelift", "std"] }
+
+[dev-dependencies]
+wat = { workspace = true }
