@@ -43,7 +43,7 @@
 //! ```toml algorithm
 //! id = "backend.smt.check"
 //! name = "bounded sufficient proof attempt and Z3 satisfiability check"
-//! sites = ["measured_check", "Z3Solver::solve_uncached", "Z3Solver::solve_model", "Z3Solver::check_predicates_inner", "Z3Solver::prove_with_observation_aliases"]
+//! sites = ["measured_check", "Z3Solver::solve_uncached", "Z3Solver::solve_model", "Z3Solver::check_predicates_inner", "Z3Solver::decide_validity_uncached", "Z3Solver::prove_with_observation_aliases"]
 //! variable = "R = Z3 resource-limit units consumed by one check"
 //! counters = ["SmtSolverRuns", "SmtRlimitCount", "SmtOpaqueAtomDomains", "SmtLemmasLeftOut"]
 //! span = "per call"
@@ -427,6 +427,12 @@ fn parameters((clock, units): AttemptLimit) -> Params {
 #[derive(Clone, Debug)]
 pub struct Z3Solver {
     prelude: SmtPrelude,
+    /// The provided hooks the prelude's construction read: it prepares the domains of the
+    /// `smt-lemma`s' operands (`smt::prepare_lemma_domains`), which reads a hook's value on
+    /// literal arguments (`builtin::hook_domain`), and whether and how a lemma is stated then
+    /// depends on that value. Every answer of the solver reads the prelude, and the solver outlives
+    /// the claim or request that built it, so each answer records them again.
+    prelude_hooks: Arc<crate::provided_hooks::ProvidedHooks>,
     options: Z3Options,
     /// The kinds the definition gives `SortInt` and `SortBool`, with which a model's values of
     /// those sorts are built; a sort the definition gives no kind has no values to build.
@@ -569,11 +575,13 @@ impl Z3Solver {
         options: Z3Options,
         prelude: Option<&str>,
     ) -> Result<Self, SmtError> {
+        let (prelude, prelude_hooks) = crate::provided_hooks::capture(|| match prelude {
+            Some(prelude) => SmtPrelude::from_definition_with_prelude(definition, prelude),
+            None => SmtPrelude::from_definition(definition),
+        });
         let solver = Self {
-            prelude: match prelude {
-                Some(prelude) => SmtPrelude::from_definition_with_prelude(definition, prelude)?,
-                None => SmtPrelude::from_definition(definition)?,
-            },
+            prelude: prelude?,
+            prelude_hooks: Arc::new(prelude_hooks),
             options,
             model_kinds: ModelKinds {
                 int: definition.domain_kind(&Sort::builtin(BuiltinSort::Int)),
@@ -1101,6 +1109,9 @@ fn decide_validity<E>(
 }
 
 impl Z3Solver {
+    /// The answer the typed cache keeps for `inputs`. A hit records again the provided hooks its
+    /// preparation read (`crate::provided_hooks::replay`): the answer read their values, in
+    /// whichever claim or request prepared it.
     fn typed_answer(
         &self,
         inputs: &typed_cache::Query<'_>,
@@ -1121,18 +1132,23 @@ impl Z3Solver {
         } else {
             Counter::SmtTypedCacheMisses
         });
-        Ok(answer)
+        Ok(answer.map(|(answer, evaluated)| {
+            crate::provided_hooks::replay(&evaluated);
+            answer
+        }))
     }
+    /// Keep `answer` for `inputs`, with `evaluated`, the provided hooks its preparation read.
     fn remember_typed(
         &self,
         inputs: &typed_cache::Query<'_>,
         answer: typed_cache::Answer,
+        evaluated: crate::provided_hooks::ProvidedHooks,
     ) -> Stoppable<()> {
         if let Some(source) = &self.prelude.source {
             self.typed_cache
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
-                .insert(inputs, answer, source.definition())?;
+                .insert(inputs, answer, evaluated, source.definition())?;
         }
         Ok(())
     }
@@ -1157,6 +1173,30 @@ impl Z3Solver {
         if let Some(typed_cache::Answer::Validity(answer)) = self.typed_answer(&inputs)? {
             return Ok(Ok(answer));
         }
+        // Everything from here to the answer is its preparation: the sufficient conditions and
+        // their own checks (hits included), the query, and the alias attempt.
+        let (answer, evaluated) = crate::provided_hooks::capture(|| {
+            self.decide_validity_uncached(known, substitution, checked, allow_observation_aliases)
+        });
+        let answer = answer?;
+        if let Ok(answer) = &answer {
+            self.remember_typed(
+                &inputs,
+                typed_cache::Answer::Validity(answer.clone()),
+                evaluated,
+            )?;
+        }
+        Ok(answer)
+    }
+
+    /// [`Z3Solver::check_predicates_inner`] past its typed cache.
+    fn decide_validity_uncached(
+        &self,
+        known: &[Predicate],
+        substitution: &Substitution,
+        checked: &[Predicate],
+        allow_observation_aliases: bool,
+    ) -> Stoppable<Result<Validity, SmtError>> {
         if let Some(goals) = super::congruence::sufficient(&self.prelude, checked)? {
             // Preparing the sufficient conjunction together can demand useful source/domain
             // links shared by its conditions. If that does not prove it, try independently:
@@ -1193,7 +1233,6 @@ impl Z3Solver {
             if valid {
                 self.check_prelude()?;
                 stop::check()?;
-                self.remember_typed(&inputs, typed_cache::Answer::Validity(Validity::Valid))?;
                 return Ok(Ok(Validity::Valid));
             }
         }
@@ -1218,9 +1257,6 @@ impl Z3Solver {
             self.check_prelude()?;
             stop::check()?;
             answer = Ok(Validity::Valid);
-        }
-        if let Ok(answer) = &answer {
-            self.remember_typed(&inputs, typed_cache::Answer::Validity(answer.clone()))?;
         }
         Ok(answer)
     }
@@ -1278,12 +1314,15 @@ impl Z3Solver {
 /// Each query is one poll of an enclosing run ([`stop::as_one_poll`]), whatever its caches hold,
 /// its preparation and its attempts take, and whether its prelude was checked before: what
 /// outlives the request moves no run's count.
+///
+/// Each answer records the provided hooks the prelude's construction read (`prelude_hooks`).
 impl SmtSolver for Z3Solver {
     fn is_sat(
         &self,
         predicates: &[Predicate],
         substitution: &Substitution,
     ) -> Stoppable<Result<Satisfiability, SmtError>> {
+        crate::provided_hooks::replay(&self.prelude_hooks);
         stop::as_one_poll(|| self.is_sat_uncounted(predicates, substitution))
     }
 
@@ -1293,10 +1332,12 @@ impl SmtSolver for Z3Solver {
         substitution: &Substitution,
         checked: &[Predicate],
     ) -> Stoppable<Result<Validity, SmtError>> {
+        crate::provided_hooks::replay(&self.prelude_hooks);
         stop::as_one_poll(|| self.check_predicates_inner(known, substitution, checked, true))
     }
 
     fn get_model(&self, query: &ModelQuery<'_>) -> Stoppable<Result<ModelResult, SmtError>> {
+        crate::provided_hooks::replay(&self.prelude_hooks);
         stop::as_one_poll(|| self.get_model_uncounted(query))
     }
 
@@ -1324,15 +1365,21 @@ impl Z3Solver {
         if let Some(typed_cache::Answer::Sat(answer)) = self.typed_answer(&inputs)? {
             return Ok(Ok(answer));
         }
-        #[cfg(test)]
-        self.preparation_count.fetch_add(1, Ordering::Relaxed);
-        let query = match self.prelude.query(predicates, substitution, &[], false)? {
-            Ok(query) => query,
-            Err(error) => return Ok(Err(error.into())),
-        };
-        let answer = self.solve_query(&query, None)?;
+        // The query's preparation and its solving: the answer reads what they evaluated.
+        let (answer, evaluated) = crate::provided_hooks::capture(
+            || -> Stoppable<Result<Satisfiability, SmtError>> {
+                #[cfg(test)]
+                self.preparation_count.fetch_add(1, Ordering::Relaxed);
+                let query = match self.prelude.query(predicates, substitution, &[], false)? {
+                    Ok(query) => query,
+                    Err(error) => return Ok(Err(error.into())),
+                };
+                self.solve_query(&query, None)
+            },
+        );
+        let answer = answer?;
         if let Ok(answer) = &answer {
-            self.remember_typed(&inputs, typed_cache::Answer::Sat(answer.clone()))?;
+            self.remember_typed(&inputs, typed_cache::Answer::Sat(answer.clone()), evaluated)?;
         }
         Ok(answer)
     }
@@ -1526,6 +1573,158 @@ mod tests {
         );
         let other = with_prelude(&definition, "(assert false)").unwrap();
         assert_eq!(cause(other.is_sat(&q, &s)), Err(INCONSISTENT));
+    }
+
+    /// HM-40a3: a typed answer reports the provided hooks its preparation read to every claim
+    /// it serves. The domain of a BN128 sum of two curve points is read off the hook's value
+    /// (`builtin::hook_domain`), so the preparation of `\ceil(add(G, G))` evaluates
+    /// `KRYPTO.bn128add`. One solver serves the claims and requests of a backend: each claim
+    /// below is the record `proof::prove_claim` opens (`provided_hooks::Scope`), and a later claim
+    /// served from the entry, which reaches no evaluator, still reports the hook, whichever
+    /// claim or request filled the entry and whatever that one's record already held.
+    #[test]
+    fn a_typed_answer_reports_the_provided_hooks_its_preparation_read_to_every_claim_it_serves() {
+        use crate::provided_hooks::{ProvidedHooks, Scope, capture, is_open, record};
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                sort SortG1Point{} []
+                symbol g1{}(SortInt{}, SortInt{}) : SortG1Point{} [constructor{}()]
+                hooked-symbol add{}(SortG1Point{}, SortG1Point{}) : SortG1Point{}
+                    [function{}(), hook{}("KRYPTO.bn128add")]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let generator = r#"g1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))"#;
+        let checked = [Predicate::Ceil(term(
+            &definition,
+            &format!("add{{}}({generator}, {generator})"),
+        ))];
+        let s = Substitution::new();
+        let bn128add: ProvidedHooks = ["KRYPTO.bn128add".to_owned()].into_iter().collect();
+        let prepared = |solver: &Z3Solver| solver.preparation_count.load(Ordering::Relaxed);
+
+        // Two claims on one solver: the first prepares the query, the second is served.
+        let solver = Z3Solver::new(&definition).unwrap();
+        {
+            let claim = Scope::open();
+            assert_eq!(
+                solver.check_predicates(&[], &s, &checked),
+                Ok(Ok(Validity::Valid))
+            );
+            assert_eq!(claim.evaluated(), bn128add, "the preparation reads the sum");
+        }
+        let filled = prepared(&solver);
+        assert!(filled > 0);
+        {
+            let claim = Scope::open();
+            assert_eq!(
+                solver.clone().check_predicates(&[], &s, &checked),
+                Ok(Ok(Validity::Valid))
+            );
+            assert_eq!(prepared(&solver), filled, "the second claim is served");
+            assert_eq!(claim.evaluated(), bn128add);
+        }
+        // Served with no record open (a request outside any proof): nothing is recorded, and the
+        // entry still serves the next claim.
+        assert!(!is_open());
+        assert_eq!(
+            solver.check_predicates(&[], &s, &checked),
+            Ok(Ok(Validity::Valid))
+        );
+        assert!(!is_open());
+
+        // A request outside any proof fills the entries, of both query kinds, and a proof is
+        // served from them.
+        let solver = Z3Solver::new(&definition).unwrap();
+        let (answers, filled) = capture(|| {
+            (
+                solver.check_predicates(&[], &s, &checked),
+                solver.is_sat(&checked, &s),
+            )
+        });
+        assert_eq!(
+            answers,
+            (Ok(Ok(Validity::Valid)), Ok(Ok(Satisfiability::Sat)))
+        );
+        assert_eq!(filled, bn128add);
+        let before = prepared(&solver);
+        {
+            let claim = Scope::open();
+            assert_eq!(
+                solver.check_predicates(&[], &s, &checked),
+                Ok(Ok(Validity::Valid))
+            );
+            assert_eq!(claim.evaluated(), bn128add);
+        }
+        {
+            let claim = Scope::open();
+            assert_eq!(solver.is_sat(&checked, &s), Ok(Ok(Satisfiability::Sat)));
+            assert_eq!(claim.evaluated(), bn128add);
+        }
+        assert_eq!(prepared(&solver), before, "the proofs are served");
+
+        // A claim that read the hook before its query keeps it in the entry all the same.
+        let solver = Z3Solver::new(&definition).unwrap();
+        {
+            let _claim = Scope::open();
+            record("KRYPTO.bn128add");
+            assert_eq!(
+                solver.check_predicates(&[], &s, &checked),
+                Ok(Ok(Validity::Valid))
+            );
+        }
+        let filled = prepared(&solver);
+        let claim = Scope::open();
+        assert_eq!(
+            solver.check_predicates(&[], &s, &checked),
+            Ok(Ok(Validity::Valid))
+        );
+        assert_eq!(prepared(&solver), filled);
+        assert_eq!(claim.evaluated(), bn128add);
+    }
+
+    /// Every answer of a solver records the provided hooks its prelude's construction read,
+    /// whichever claim or request built the solver: a claim on a solver whose prelude read
+    /// `KRYPTO.bn128add` reports it from each kind of query, typed hits included. (The set is put
+    /// in place here; the construction's capture is `with_options_and_prelude`'s.)
+    #[test]
+    fn every_answer_records_the_provided_hooks_its_prelude_read() {
+        use crate::provided_hooks::{ProvidedHooks, Scope};
+        let definition = definition();
+        let plain = Z3Solver::new(&definition).unwrap();
+        assert!(plain.prelude_hooks.is_empty());
+        let bn128add: ProvidedHooks = ["KRYPTO.bn128add".to_owned()].into_iter().collect();
+        let mut solver = plain.clone();
+        solver.prelude_hooks = Arc::new(bn128add.clone());
+        let s = Substitution::new();
+        let q = [Predicate::Equals(Term::variable(x()), Term::int(5))];
+        for _ in 0..2 {
+            let claim = Scope::open();
+            assert_eq!(solver.is_sat(&q, &s), Ok(Ok(Satisfiability::Sat)));
+            assert_eq!(claim.evaluated(), bn128add);
+        }
+        let claim = Scope::open();
+        assert_eq!(
+            solver.check_predicates(&[], &s, &[]),
+            Ok(Ok(Validity::Valid))
+        );
+        assert_eq!(claim.evaluated(), bn128add);
+        drop(claim);
+        let claim = Scope::open();
+        assert!(matches!(
+            solver.get_model(&ModelQuery::for_solver_tests(&q, &s)),
+            Ok(Ok(ModelResult::Sat(_)))
+        ));
+        assert_eq!(claim.evaluated(), bn128add);
+        drop(claim);
+        let claim = Scope::open();
+        assert_eq!(plain.is_sat(&q, &s), Ok(Ok(Satisfiability::Sat)));
+        assert_eq!(claim.evaluated(), ProvidedHooks::new());
     }
 
     #[test]

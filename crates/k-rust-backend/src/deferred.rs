@@ -894,15 +894,20 @@ fn evaluate_pure_hook(
             .and_then(|values| values.entry(mode, application))
             .map(|entry| entry.result.clone())
     });
-    if let Some(Some((result, facts))) = seen {
-        // The served read took the value the evaluation took: its path read it too.
+    if let Some(Some((result, facts, hooks))) = seen {
+        // The served read took the value the evaluation took: its path read it too, and it read
+        // the provided hooks the evaluation read, which the work it serves may not have recorded
+        // (an entry filled before a capture opened, `crate::provided_hooks`).
         crate::path_facts::replay(&facts);
+        crate::provided_hooks::replay(&hooks);
         return Ok(result);
     }
     #[cfg(test)]
     tests::HOOK_EVALUATIONS.with(|count| count.set(count.get() + 1));
     let marker = crate::path_facts::marker();
-    let result = evaluate_in_definition(application, definition)?;
+    let (result, hooks) =
+        crate::provided_hooks::capture(|| evaluate_in_definition(application, definition));
+    let result = result?;
     let facts = crate::path_facts::since(marker);
     // `SUBSTITUTION.substOne` is `impure` (substitution.md), so it is never kept here: each
     // application is evaluated, and noted, where it is read.
@@ -923,7 +928,7 @@ fn evaluate_pure_hook(
             .iter_mut()
             .find(|entry| entry.names(mode, application))
         {
-            entry.result = Some((result.clone(), facts));
+            entry.result = Some((result.clone(), facts, hooks));
             return;
         }
         if values.entries.len() >= HOOK_VALUES_CAPACITY {
@@ -950,8 +955,13 @@ struct HookValue {
     sort_arguments: Sorts,
     arguments: Vec<NodeIdentity>,
     /// The evaluator's result, kept from the second read on, with the path facts its evaluation
-    /// noted (`crate::path_facts`), which every read it serves notes again.
-    result: Option<(Result<BuiltinResult, BuiltinError>, FactSet)>,
+    /// noted (`crate::path_facts`) and the provided hooks it read (`crate::provided_hooks`),
+    /// which every read it serves notes and records again.
+    result: Option<(
+        Result<BuiltinResult, BuiltinError>,
+        FactSet,
+        crate::provided_hooks::ProvidedHooks,
+    )>,
 }
 
 impl HookValue {
@@ -2190,6 +2200,43 @@ mod tests {
                 .collect::<Vec<_>>();
             assert_eq!(counts, [1, 1, 0], "the third read is served");
         });
+    }
+
+    /// A served read records the provided hooks its evaluation read (`crate::provided_hooks`):
+    /// each of three reads of a BN128 sum of two curve points, the third served from the scope,
+    /// is captured reading `KRYPTO.bn128add`. Without that, a capture opened after the entry was
+    /// kept (a solver query's preparation, whose answer outlives the proof) would miss the hook.
+    #[test]
+    fn a_served_read_records_the_provided_hooks_of_its_evaluation() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                sort SortG1Point{} []
+                symbol g1{}(SortInt{}, SortInt{}) : SortG1Point{} [constructor{}()]
+                hooked-symbol add{}(SortG1Point{}, SortG1Point{}) : SortG1Point{}
+                    [function{}(), hook{}("KRYPTO.bn128add")]
+            endmodule []"#,
+        )
+        .expect("the definition parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes");
+        let generator = r#"g1{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))"#;
+        let application = term(&definition, &format!("add{{}}({generator}, {generator})"));
+        let bn128add: crate::provided_hooks::ProvidedHooks =
+            ["KRYPTO.bn128add".to_owned()].into_iter().collect();
+        let _scope = HookValueScope::enter(&definition);
+        let counts = (0..3)
+            .map(|_| {
+                let ((count, value), hooks) =
+                    crate::provided_hooks::capture(|| evaluations(&definition, &application));
+                assert!(matches!(value, BuiltinResult::Value(_)), "{value:?}");
+                assert_eq!(hooks, bn128add);
+                count
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(counts, [1, 1, 0], "the third read is served");
     }
 
     #[test]
