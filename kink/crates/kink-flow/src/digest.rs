@@ -859,18 +859,20 @@ mod tests {
         );
     }
 
-    /// Admission refuses a manifest that names modules before it loads anything (kink-flow does
-    /// not load them), and its record names each module by path and identity; a manifest
-    /// without modules has a record without the member.
+    /// Admission loads a manifest's modules before anything else (stage `hook-modules`), so a
+    /// file that is no module the loader admits refuses it there, reason `refused`, and its
+    /// record names each module by path and identity whether or not it is admitted; a manifest
+    /// without modules has a record without the member. (Until HM-41c admission refused every
+    /// module, reason `unsupported`; tests/hook_modules.rs admits a valid one.)
     #[test]
-    fn admission_refuses_modules_and_its_record_names_them() {
+    fn admission_loads_modules_and_its_record_names_them() {
         let dir = directory("admission", &[("a.wasm", b"\0asm one")]);
         let (record, admitted) = crate::admit::admit_spec(&with_modules(&dir, &["a.wasm"]));
         assert!(admitted.is_none());
         let refusal = record.refusal.as_ref().unwrap();
         assert_eq!(
             (refusal.stage.as_str(), refusal.reason.as_str()),
-            ("hook-modules", "unsupported")
+            ("hook-modules", "refused")
         );
         assert!(refusal.detail.contains("a.wasm"), "{}", refusal.detail);
         assert_eq!(
@@ -890,8 +892,9 @@ mod tests {
     /// the modules too: over calc's admitted specification, the execution payload and digest,
     /// the mutant ends' digest and the tier-1 context's digest each differ with a module from
     /// without, differ between two module contents, do not depend on the modules' order, and
-    /// are unchanged by an empty list. Admission refuses a manifest that names modules, so the
-    /// modules are set on the admitted manifest's copy here, as a later loader would admit them.
+    /// are unchanged by an empty list. The modules are set on the admitted manifest's copy here
+    /// (their bytes are no modules a loader admits): the keys are functions of the manifest's
+    /// identities alone, whatever the admission loaded.
     #[test]
     fn the_execution_digest_and_the_outcome_context_name_the_modules() {
         use super::{
