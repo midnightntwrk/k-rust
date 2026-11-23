@@ -7,11 +7,25 @@ rust-version = "1.99"
 license = "MIT OR Apache-2.0"
 publish = false
 
-# A leaf crate. A hooks crate is also built alone as a wasm module, so this crate depends on
+# A hooks crate is also built alone as a wasm module, so this crate's library depends on
 # neither krs-ir nor serde_json (whose number formatting brings float instructions into the
-# module), nor on k-rust-hooks' value types (num-bigint), which the collector graph does not
-# need: the descriptor states the signature in its own small types.
+# module), nor, natively, on k-rust-hooks' value types (num-bigint), which the collector graph
+# does not need: the descriptor states the signature in its own small types. krs-macros is a
+# proc-macro crate, built for the host only, so `#[k::hook_fn]` brings nothing into the module.
 [dependencies]
+krs-macros = { path = "../krs-macros" }
+
+# The module build (`--cfg krs_hook_module`, set by the wrapper krs generates over a hooks
+# crate): the guest glue and, through its re-export, k-rust-hooks, which `#[k::hook_fn]`'s
+# adapters call. Cargo resolves this table on every platform, so the lockfiles of every crate
+# depending on krs-hooks list these packages, but a build without the cfg compiles none of them.
+[target.'cfg(krs_hook_module)'.dependencies]
+k-rust-hooks-guest.workspace = true
+
+# The module side's conversions compiled natively, for the test that maps every mirror type of
+# this crate onto k-rust-hooks' type; a dev-dependency, so the library graph stays num-bigint-free.
+[dev-dependencies]
+k-rust-hooks.workspace = true
 
 [lints]
 workspace = true

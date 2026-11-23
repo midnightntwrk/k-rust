@@ -197,8 +197,12 @@ impl Decoder<'_> {
 /// The host reference of the hook function whose entry is `entry`, as `wire` writes it.
 ///
 /// No path check is made: rustc resolved the authored path to `entry`'s marker type, possibly
-/// through a `use` or a rename, so the two spellings need not agree.
+/// through a `use` or a rename, so the two spellings need not agree. The entry itself is
+/// validated ([`HookEntry::validate`]): `HookFn` can be implemented by hand.
 fn hook_reference(entry: &HookEntry, wire: WireHookReference) -> HostHookReference {
+    if let Err(defect) = entry.validate() {
+        panic!("KRS hook entry `{}` is invalid: {defect}", entry.rust_path);
+    }
     let package = HostPackageKey::new(
         entry.package.name,
         entry.package.version,

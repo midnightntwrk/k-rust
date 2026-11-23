@@ -1,0 +1,22 @@
+[package]
+name = "krs-macros-hook-fn"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# A hooks crate: its library holds a hook function of every accepted signature, checked natively,
+# natively under `--cfg krs_hook_module`, and for wasm32-unknown-unknown under that cfg; each
+# binary holds one refused signature (`//~ ERROR` directives, krs-test-support's compile fixtures).
+[workspace]
+
+[dependencies]
+k = { package = "krs-hooks", path = "../../../../krs-hooks" }
+num-bigint = "0.4.8"
+
+[lints.rust]
+# The fixture's own module tests name the cfg; `#[k::hook_fn]`'s expansion needs no declaration.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(krs_hook_module)'] }
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"

@@ -39,6 +39,21 @@ fn function_macro(entry: FunctionMacro, input: TokenStream) -> TokenStream {
     ))
 }
 
+/// Marks a hooks crate's `pub fn` as a hook entry, which a production names by path
+/// (`hook = my_hooks::f`); the `krs-hooks` facade re-exports it and documents the accepted
+/// signatures.
+///
+/// Unlike the other attributes it is no KRS declaration of a semantics crate, so it is not an
+/// [`AttributeMacro`]: it expands through [`krs_expand::hook_fn::expand`] alone.
+#[proc_macro_attribute]
+pub fn hook_fn(attributes: TokenStream, item: TokenStream) -> TokenStream {
+    finish(krs_expand::hook_fn::expand(
+        &ProcMacroEnvironment,
+        attributes.into(),
+        item.into(),
+    ))
+}
+
 /// Declares an open K sort on its empty Rust marker trait:
 /// `#[k::sort(alias = Expr)] pub trait ExprSort {}` beside
 /// `pub type Expr = k::Term<dyn ExprSort>;`, with `parents = [..]` naming one
