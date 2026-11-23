@@ -27,9 +27,12 @@
 //   stop names no hook or module. Inside a hook call or not, it is the job's
 //   time that ran out. The worker never replies "time" to a hook call itself
 //   (hook-module reply 0x03 0x02): a call that does not end never replies.
-// - The limit is KrsCompilerOptions.timeLimitMs: DEFAULT_TIME_LIMIT_MS when it
-//   is absent, no limit when it is null. It applies to every job, and today
-//   every job is a compile.
+// - The limit is KrsCompilerOptions.timeLimitMs, for every job; null means
+//   none. When the option is absent, a compile has no limit: nothing recorded
+//   bounds a cold in-browser rustc and collector compile (the docs-lesson
+//   harness allows one 300 s), so a default would risk stopping an ordinary
+//   compile. A job that runs k-rust-wasm, of which none is wired in yet, is to
+//   take DEFAULT_RUN_TIME_LIMIT_MS when the option is absent.
 // - Terminating a worker discards all of its state: its WebAssembly instances
 //   and their memories (today rustc's and the collector's; once runs come here,
 //   k-rust-wasm's with its backend, and the hook modules it compiled, validated
@@ -76,32 +79,35 @@ export interface KrsCompilerOptions {
    */
   lease?: string;
   /**
-   * A job's wall-clock limit in milliseconds (see "Time limit" above). The
-   * default is DEFAULT_TIME_LIMIT_MS, and null means no limit. A number must be
-   * an integer from 1 to MAX_TIME_LIMIT_MS: setTimeout fires at once for a
-   * delay it cannot represent, which would make every job stop at once.
+   * A job's wall-clock limit in milliseconds (see "Time limit" above), or
+   * null for none. When it is absent, a compile has no limit, and a job that
+   * runs k-rust-wasm (none yet) has DEFAULT_RUN_TIME_LIMIT_MS. A number must
+   * be an integer from 1 to MAX_TIME_LIMIT_MS. setTimeout fires at once for a
+   * delay it cannot represent, which would stop every job immediately.
    */
   timeLimitMs?: number | null;
 }
 
 /**
- * The default wall-clock limit of a job: two minutes. It is a backstop for
- * a job that does not end, such as a hook call that loops, or a run of a
- * definition that does not terminate and has no depth bound. It is not a
- * budget. A hook's stop should normally come from fuel (HM-60b) or the
- * memory cap, which the module's own execution determines; how far a job
- * gets in a given time depends on the machine. The value is a judgement, not
- * a measurement: it is meant to sit well above an ordinary cold build on a
- * slow machine, so that the backstop does not turn one into a stop.
+ * The default wall-clock limit of a job that runs k-rust-wasm: two minutes.
+ * No such job exists yet. When one is wired into the worker, it takes this
+ * limit when KrsCompilerOptions.timeLimitMs is absent; a compile never does.
+ * It is a backstop for a run that does not end, such as a hook call that
+ * loops, or a run of a definition that does not terminate and has no depth
+ * bound. It is not a budget. A hook's stop should normally come from fuel
+ * (HM-60b) or the memory cap, which the module's own execution determines;
+ * how far a run gets in a given time depends on the machine. The value is a
+ * judgement, not a measurement.
  */
-export const DEFAULT_TIME_LIMIT_MS = 120_000;
+export const DEFAULT_RUN_TIME_LIMIT_MS = 120_000;
 
 /** The largest delay setTimeout represents (2^31 - 1 ms, about 24.8 days). */
 export const MAX_TIME_LIMIT_MS = 2 ** 31 - 1;
 
+// The limit of a compile job: today's only kind of job, and unlimited unless the
+// option sets a limit.
 function timeLimitOf(option: number | null | undefined): number | null {
-  if (option === undefined) return DEFAULT_TIME_LIMIT_MS;
-  if (option === null) return null;
+  if (option === undefined || option === null) return null;
   if (!Number.isInteger(option) || option < 1 || option > MAX_TIME_LIMIT_MS) {
     throw new RangeError(`timeLimitMs must be null or an integer from 1 to ${MAX_TIME_LIMIT_MS}, not ${option}`);
   }

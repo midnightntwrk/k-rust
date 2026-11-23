@@ -290,7 +290,7 @@ async function runBrowser(browser: "chromium" | "firefox", port: number, tour: L
       const lesson = lessonManifest(c.lesson, tour);
       const request = { label: c.id, source: fixtureText(c.fixture), lesson, debugEvidence: true, keepBundle: true, faultInjection: resolveFault(c.faultInjection) };
       const result = (await session.evaluate(`return await window.krsWorker.runSource(${JSON.stringify(request)});`)) as { wallMs: number; events: Array<Record<string, any>> };
-      const terminal = result.events.find((e) => e.type === "success" || e.type === "failure" || e.type === "cancelled") ?? null;
+      const terminal = result.events.find((e) => e.type === "success" || e.type === "failure" || e.type === "cancelled" || e.type === "stopped") ?? null;
       const rawDiagnostics = result.events.filter((e) => e.type === "diagnostics").flatMap((e) => e.entries as BrowserDiagnostic[]);
       const evidence = terminal?.evidence as { rustc?: { lesson?: { stderr: string }; collector?: { stderr: string } }; fault?: unknown } | undefined;
       const run: CaseRun = {
