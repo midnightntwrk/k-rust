@@ -23,6 +23,7 @@ all=(
 "imp-sec-leaky|ImpSecLeaky|--wf"
 "ph|Ph|--wf"
 "kryp|Kryp|--wf"
+"proj-hook|ProjHook|--wf"
 "vault|Vault|--wf --high sec"
 "vault-leaky|VaultLeaky|--wf --high sec"
 "colls-list|CollsList|--wf"
