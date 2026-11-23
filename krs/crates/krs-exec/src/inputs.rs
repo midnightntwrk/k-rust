@@ -275,21 +275,33 @@
 //! - `instances`: the instances the run starts with, of the optional and repeated cells it names
 //!   ("Instances", below).
 //! - `expect`: the end the case expects of its run ("Expectations", below).
-//! - `expect_for`: ends the case expects of its run on a named definition,
-//!   a non-empty table of expected ends by non-empty definition name (a facet, as `--definition` names it),
-//!   each a table read as `expect` is;
-//!   a command on a definition checks `expect` and the one scoped to its own definition,
-//!   both where both are given ([`Case::expectations`]), and reads none scoped to another,
-//!   so an expectation true of one definition only is unmet on no other.
+//! - `expect_for`: the ends the case expects of its run on named definitions,
+//!   a non-empty table of expected ends by non-empty definition name, each written as `expect` is,
+//!   a definition named by its facet, as `--definition` names it (`[expect_for.static]`).
+//!   `expect` is a claim about the case on every definition that runs it, and a scoped expectation a claim about it on that definition,
+//!   so a command checks `expect` and the expectation scoped to the definition it runs on, both where both are given
+//!   ([`Case::expectations`]), and reads none scoped to another definition:
+//!   `krs kink` the flow's own definition, and `krs run --case`, `krs search --case`, `krs cases` and `krs compare --expect` the facet `--definition` names.
+//!   Each expectation is checked with its own views and observer,
+//!   and the verdict is `unmet` where either is unmet, else `inconclusive` where either is, else `met`;
+//!   of two, the verdict's line names the expectation that decided it (``expectation `expect_for.static` unmet``),
+//!   and an inconclusive verdict's `reason` starts with that expectation's key.
 //!   Neither `expect` nor a scoped expectation holds `rejected`, which is refused at its position:
-//!   it is how a kink flow's `[[program]]` or `files` entry states that a program must be rejected
-//!   before it runs, at the parse of its text or at the reading of its inputs,
-//!   which a case document, whose typed inputs are never parsed, does not state.
+//!   a case document's typed inputs are never parsed,
+//!   so that a program must be rejected before it runs is stated on a flow's `[[program]]` or `files` entry,
+//!   `expect = { rejected = "parse" }` or `{ rejected = "input" }`, whose text `krs kink` parses
+//!   (kink-flow's README, "Programs rejected before they run").
+//!   Such a program runs nothing, whether the statement is met or not:
+//!   its row's class is `rejected` or `accepted`, with its expectation,
+//!   and `run`, `coverage`, `query`, `fuzz` and `prune` skip it;
+//!   `compare` judges a met one as a program the definition rejects (below, `[[implementation]]`).
 //! - `provenance`: which tool or person found the case and why it is in its corpus,
 //!   a table of `found_by` and `reason`, each optional and a non-empty string,
 //!   at least one given, and no other key ([`CaseProvenance`]).
 //!   It is an authored fact about the case: no run, input or expectation reads it,
-//!   so it changes nothing a case computes.
+//!   and `krs kink` shows it on the case's row of its `check`, `coverage`, `run` and `query` documents
+//!   and holds it in no digest, cache key or lock.
+//!   `krs kink admit` prints a case found elsewhere with the `provenance` its `--found-by` and `--reason` give (the corpus loop, below).
 //!
 //! A document of one case holds these keys at its top, and no other.
 //! A document of named cases holds `case`, the *list* of its cases,

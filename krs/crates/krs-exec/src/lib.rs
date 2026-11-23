@@ -4122,12 +4122,11 @@ impl Semantics {
     /// provider's identity: a hook module's by the SHA-256 of its bytes.
     fn provided_hooks(&self) -> Vec<k_rust::backend::proving::ProvidedHook> {
         let default;
-        let table = match &self.hook_table {
-            Some(table) => table,
-            None => {
-                default = k_rust::k_rust_backend::hook_table::default_table();
-                &default
-            }
+        let table = if let Some(table) = &self.hook_table {
+            table
+        } else {
+            default = k_rust::k_rust_backend::hook_table::default_table();
+            &default
         };
         k_rust::backend::proving::provided_hooks(table, &|namespace| {
             self.hook_modules

@@ -830,6 +830,10 @@ fn a_run_is_undefined_only_when_every_leaf_is() {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One proof report read end to end: its verdicts, its evidence and what it omits for a timeout."
+)]
 fn proof_reports_keep_empty_success_and_render_its_contradiction_terms_as_kast() {
     use k_rust::{
         builtin::embedded,

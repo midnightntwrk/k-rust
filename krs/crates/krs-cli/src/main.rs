@@ -1033,6 +1033,10 @@ struct FormatRequest {
 
 /// Options of the run-family commands (`parse`, `run`, `search`, `prove`), with the spelling of each given option.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each bool is an independent command-line flag; no two of them form a state."
+)]
 struct ExecOptions {
     given: Vec<&'static str>,
     inputs: Vec<OsString>,
