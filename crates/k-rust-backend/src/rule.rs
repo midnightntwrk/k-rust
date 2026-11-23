@@ -4650,7 +4650,6 @@ pub(crate) fn rename_apart<S>(
 ) -> Option<RenamedApart<RewriteRule>>
 where
     S: VariableLookup + ?Sized,
-    for<'a> &'a S: IntoIterator<Item = &'a Variable>,
 {
     let computed = &rule.computed_attributes;
     let term_clash = !disjoint(&computed.variables, subject);
@@ -4666,7 +4665,13 @@ where
         return None;
     }
     let mut scope = constraint_variables;
-    scope.extend(subject.into_iter().cloned());
+    // Every variable of `subject`: a test that never holds visits them all. (A bound
+    // `for<'a> &'a S: IntoIterator` would also do, but rustc's search for it recurses through
+    // wasmtime's regalloc2 `impl IntoIterator for &UnsafeSendSync<T>` when that crate is linked.)
+    subject.any_variable(&mut |variable| {
+        scope.insert(variable.clone());
+        false
+    });
     let renaming = fresh_renaming(&computed.variables, &scope);
     let rename = |variable: &Variable| {
         renaming

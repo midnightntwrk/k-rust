@@ -1443,6 +1443,7 @@ dependencies = [
  "insta",
  "k-rust-backend",
  "k-rust-domain",
+ "k-rust-hook-wasmtime",
  "k-rust-hooks",
  "k-rust-hooks-krypto",
  "k-rust-kore",
