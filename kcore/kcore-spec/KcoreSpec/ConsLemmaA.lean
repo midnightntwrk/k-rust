@@ -4,8 +4,7 @@
   (DetachedB.names c ss ks)`, `detachedB c ss ks`), the elements of a well-sorted term's translation,
   at a valuation of its variables in their sorts, lie in its sort, for a term whose translation
   names none of the names (`clean`). It is `rhsSort_at` / `condTerm_inh` (CondPredAt.lean) with the
-  model of `Γ c` weakened to a model of `Γown`. Run from the package root:
-  `lake env lean test/LemmaAOwn.lean`.
+  model of `Γ c` weakened to a model of `Γown`.
 
   The proof reads three facts of the model, each an item of `Γown`:
   - a domain value of a sort without a name is one element of that sort (`elemOf_spec_own`, under
@@ -23,6 +22,7 @@
 -/
 import KcoreSpec.CondPredAt
 import KcoreSpec.ConsOwnValues
+import KcoreSpec.HoldsModel
 
 set_option autoImplicit false
 
@@ -284,6 +284,39 @@ theorem condTerm_inh_own {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Ty
     ∀ a, (KoreAML.tr ⟨tbl, []⟩ (Term.kore c (canonVars c vars) t)).interpret I e a → Inh I τ a := fun a ha =>
   (KoreAML.interp_inhOf_of (hτ tbl e)).mp
     (HoldsShape.inhOf_srtOf_inS.mpr (rhsSort_own hd hI hg fns_headsOK ht hc hin a ha))
+
+/-! ## Lemma B: the binders of a well-sorted condition that `Cond.bound` accepts have numbered sorts
+
+A binder an atom holds has its sort from the atom's sorting; a binder no atom holds has a sort
+`Cond.bound` asks to be confined or to have a value. Each of these is numbered. -/
+
+section
+variable {c : Semantics}
+
+/-- **The sort of an `\exists` binder that `Cond.bound` accepts is numbered**: a confined sort is
+Bool or a sort of constructor terms, and a sort with a value is the sort of that value. -/
+theorem exBinder_numbered (h : c.coreOK = true) (hm : Model.HypModelCore c) {s : Srt}
+    (hs : c.confined s = true ∨ c.hasValue s = true) : s < nRegSorts + c.sortNames.length := by
+  rcases hs with hs | hs
+  · exact Model.confined_numberedStdI hm hs
+  · obtain ⟨v, hv⟩ := hasValue_value h hs
+    exact Model.sortOf_numbered hm hv
+
+/-- **The sort of an `exMatch` binder that `Cond.bound` accepts is numbered**: its variable is held
+under constructors by the sorted pattern, whose sort is numbered, or its sort is confined. -/
+theorem matchBinder_numbered (hm : Model.HypModelCore c) {vars ys : List Srt} {s : Srt} {p : Term}
+    (hp : sortOfTerm c.patCtxNF (vars ++ ys) p = some s) (hn : s < nRegSorts + c.sortNames.length)
+    {j : Nat} {y : Srt} (hy : ys[j]? = some y)
+    (hb : (ctorOccs c p).contains (vars.length + j) = true ∨ c.confined y = true) :
+    y < nRegSorts + c.sortNames.length := by
+  rcases hb with hb | hb
+  · refine Model.varOccs_num hm p (sortOfTerm_all_of_nf hp) hn (vars.length + j)
+      (Model.ctorOccs_varOccsStdI p _ (List.contains_iff_mem.mp hb)) y ?_
+    rw [List.getElem?_append_right (by omega)]
+    simpa using hy
+  · exact Model.confined_numberedStdI hm hb
+
+end
 
 end Faithful
 

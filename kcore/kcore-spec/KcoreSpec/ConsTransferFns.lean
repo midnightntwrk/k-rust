@@ -62,7 +62,7 @@ theorem rpred_rfrag_fn {S : String → Prop} (t : VarTable) (hRt : VarKey.sortVa
     (hp : RFrag S p) :
     ∀ (B : List VarKey) (G : List (EVar × String)), (∀ k ∈ KoreAML.varsOf p, k ∈ t) →
       (∀ k ∈ B, (t.ev k, keySortName k) ∈ G) → (∀ k ∈ KoreAML.freeOf B p, (t.ev k, keySortName k) ∈ G) →
-      RPred (fun _ => False) S (t.ev (.sortVar "R")) G (KoreAML.tr ⟨t, []⟩ p) := by
+      RPred (fun _ => False) S (fun _ _ _ => False) (t.ev (.sortVar "R")) G (KoreAML.tr ⟨t, []⟩ p) := by
   have hO : ∀ N, S N → ¬ (fun _ : KoreAML.Sym => False) (.sort N) := fun _ _ h => h
   have hV : ∀ {B : List VarKey} {G : List (EVar × String)} {q : Kore.Pattern},
       (∀ k ∈ B, (t.ev k, keySortName k) ∈ G) → (∀ k ∈ KoreAML.freeOf B q, (t.ev k, keySortName k) ∈ G) →
@@ -151,9 +151,10 @@ theorem rpred_rfrag_fn {S : String → Prop} (t : VarTable) (hRt : VarKey.sortVa
 /-- `D` reaches a pattern of the class `RPred` only through its symbols: a pattern of the class at
 any set of names, none of whose symbols is in `D`, is of the class at `D`, and each sort it is at
 is outside `D`. -/
-theorem rpred_clean_fn {D D' : KoreAML.Sym → Prop} {O : String → Prop} {R : EVar}
-    {G : List (EVar × String)} {π : KoreAML.P} (h : RPred D' O R G π) :
-    (∀ σ ∈ psyms π, ¬ D σ) → RPred D (fun N => O N ∧ ¬ D (.sort N)) R G π := by
+theorem rpred_clean_fn {D D' : KoreAML.Sym → Prop} {O : String → Prop}
+    {W : List (EVar × String) → String → KoreAML.P → Prop} {R : EVar}
+    {G : List (EVar × String)} {π : KoreAML.P} (h : RPred D' O W R G π) :
+    (∀ σ ∈ psyms π, ¬ D σ) → RPred D (fun N => O N ∧ ¬ D (.sort N)) W R G π := by
   induction h with
   | ceil hN hψ hw =>
     intro hn
@@ -474,7 +475,7 @@ theorem sat_own_fns (hI : I ⊧ᴵP Γown c D) (hne : ∃ τ, IsSort I τ ∧ �
       exact ⟨hnD, sortSing_own_fn hD hI hs hnD⟩
     have hRt : VarKey.sortVar "R" ∈ KoreAML.tableOf [KoreAML.Rv] P :=
       List.mem_eraseDups.mpr (List.mem_append_left _ (List.mem_cons_self ..))
-    refine transfer_trAxiom_R hD hDI hc hO hne 0 "kernel" hsort (fun key hk => ?_) ?_ hI'
+    refine transfer_trAxiom_R hD hDI hc hO WSound.none hne 0 "kernel" hsort (fun key hk => ?_) ?_ hI'
     · obtain ⟨n, C, rfl⟩ := freeOf_rfrag_fn hfrag [] hk
       exact ⟨n, C, rfl, hn _ (psyms_trAxiom_free_fn hk)⟩
     · refine rpred_clean_fn (rpred_rfrag_fn _ hRt hfrag [] _

@@ -251,7 +251,7 @@ theorem transfer_fnEq (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat) (hne : ∃ τ, IsS
   have hO' : ∀ N, N = "Sort" ++ s → ¬ D (.sort N) := fun N hN => (hO N hN).1
   have hfr : KoreAML.freeOf [] (fnEqIdPat f s) =
       [.evar "X0" S, .evar "VarA" S, .evar "X0" S, .evar "VarA" S] := rfl
-  refine transfer_trAxiom_R hD hI hc hO hne 0 "kernel" rfl ?_ ?_ h
+  refine transfer_trAxiom_R hD hI hc hO WSound.none hne 0 "kernel" rfl ?_ ?_ h
   · rw [hfr]
     intro key hk
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hk

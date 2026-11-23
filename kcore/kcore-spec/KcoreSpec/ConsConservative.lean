@@ -16,6 +16,7 @@
 -/
 import KcoreSpec.ConsTransferFns
 import KcoreSpec.ModelFnsPre
+import KcoreSpec.ConsLemmaA
 
 set_option autoImplicit false
 
