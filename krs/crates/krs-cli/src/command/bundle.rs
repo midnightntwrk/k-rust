@@ -500,6 +500,8 @@ mod tests {
             namespace: namespace.to_owned(),
             sha256: sha256(&bytes),
             bytes,
+            #[cfg(feature = "kink")]
+            path: std::path::PathBuf::new(),
         }
     }
 

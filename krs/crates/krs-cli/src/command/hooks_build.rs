@@ -106,6 +106,11 @@ pub(crate) struct HookModule {
     pub(crate) bytes: Vec<u8>,
     /// The module's identity: the SHA-256 of `bytes`, 64 lowercase hexadecimal digits.
     pub(crate) sha256: String,
+    /// The file the build wrote `bytes` to, under the target directory
+    /// (`krs/hook-modules/<NAMESPACE>/module.wasm`): where a tool that reads the module from a
+    /// file (`krs kink`'s engine, kink-flow) reads these bytes.
+    #[cfg(feature = "kink")]
+    pub(crate) path: PathBuf,
 }
 
 /// The entries one namespace's module serves: each local name with the function's path from its
@@ -488,6 +493,8 @@ fn build_module(namespace: &str, wrapper: &Path) -> Result<HookModule, CommandEr
         namespace: namespace.to_owned(),
         bytes,
         sha256,
+        #[cfg(feature = "kink")]
+        path: stripped,
     })
 }
 

@@ -189,6 +189,10 @@ pub struct FlowManifest {
     /// and the admission record names each module by path and identity. Admission loads them
     /// (stage `hook-modules`, `crate::admit`): every side of the definition is compiled admitting
     /// their namespaces and loaded with the default hook table followed by their providers.
+    /// A K flow names them in its manifest; a flow a front end binds is given them by the front
+    /// end that builds them ([`Self::with_hook_modules`]: the krs front end builds a package's
+    /// modules from its hooks crate, as `krs run` and `krs prove` do), and its manifest may not
+    /// name any.
     pub hook_modules: Vec<HookModule>,
     /// The front end's stop condition, which asks `[stop] when` at each arrival
     /// ([`Self::with_stop_when`]). A decoded `FLOW.toml` has none: kink-flow reads no values of
@@ -1042,13 +1046,30 @@ pub struct ManifestFile {
 /// from and its identity.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HookModule {
-    /// The path as written, relative to the manifest's directory.
+    /// The path as written, relative to the manifest's directory; or, for a module a front end
+    /// built ([`FlowManifest::with_hook_modules`]), the absolute path of the file it wrote the
+    /// module to. Admission reads the module from it again (`crate::admit`, stage `hook-modules`),
+    /// and the admission record names the module by it. No digest or key reads it.
     pub path: String,
     /// The module's identity: the SHA-256 of its bytes as read at decode. This is
     /// `k_rust_hook_validate::Identity::of` of the bytes, the digest `krust --hook-module` reports
     /// and krs's stage key names: the validator admits only a module whose bytes are already
     /// stripped, so the identity of every module a loader accepts is the digest of its file.
     pub sha256: kink_patch::Sha256Digest,
+}
+
+impl HookModule {
+    /// The module a front end built, whose bytes `bytes` it wrote to `path` (absolute): named by
+    /// the SHA-256 of `bytes`, the bytes the front end built and loads itself, so that the
+    /// identity every key of the flow names is the one the front end reports. Admission reads
+    /// `path` again and refuses the flow when its bytes are not these (reason `changed`).
+    #[must_use]
+    pub fn built(path: impl Into<String>, bytes: &[u8]) -> Self {
+        Self {
+            path: path.into(),
+            sha256: kink_patch::sha256(bytes),
+        }
+    }
 }
 
 /// How a manifest's `[spec]` declares its specification.
@@ -1157,7 +1178,8 @@ impl ManifestFile {
         )?;
         let spec_value = top.get("spec").ok_or_else(|| missing("spec"))?;
         let spec = spec(spec_value)?;
-        // `spec` refused the key beside `spec.krs`, whose front end supplies the definition.
+        // `spec` refused the key beside `spec.krs`, whose front end supplies the definition and
+        // the modules it is run with (`FlowManifest::with_hook_modules`).
         let hook_modules = hook_modules(table(spec_value, "spec")?, directory)?;
         let corpus = top
             .get("corpus")
@@ -1754,6 +1776,18 @@ impl FlowManifest {
         self
     }
 
+    /// This manifest with `modules` as the hook modules its definition is run with
+    /// ([`Self::hook_modules`]), in place of any it had: a front end that builds the modules of
+    /// the definition it binds (the krs front end, from the package's hooks crate) sets them on
+    /// the manifest it decoded, before any command reads it, so that admission loads them, every
+    /// side is compiled and run with them, and every digest and key of the flow names each
+    /// module's identity (`crate::digest`, "Hook modules"), as the record does (`crate::lock`).
+    #[must_use]
+    pub fn with_hook_modules(mut self, modules: Vec<HookModule>) -> Self {
+        self.hook_modules = modules;
+        self
+    }
+
     /// This manifest with `assumed` as its definition's assumed totalities, each a symbol and its
     /// reason ([`Self::assumed_totals`]).
     #[must_use]
@@ -1950,10 +1984,16 @@ fn spec(value: &Value) -> Result<SpecDecl, ManifestError> {
     )?;
     if let Some(krs) = spec.get("krs") {
         if let Some(key) = K_SPEC_KEYS.iter().find(|key| spec.contains_key(**key)) {
-            return Err(ManifestError::new(
-                join("spec", key),
-                "not allowed with spec.krs: the krs front end supplies it",
-            ));
+            // A list written here could name other bytes than the package's hooks crate builds
+            // to, and so judge another semantics than `krs run` and `krs prove` run.
+            let detail = if *key == "hook_modules" {
+                "not allowed with spec.krs: the krs front end builds the package's hook modules \
+                 from its hooks crate (`[package.metadata.krs] hooks`), as `krs run` and `krs \
+                 prove` do, and supplies them"
+            } else {
+                "not allowed with spec.krs: the krs front end supplies it"
+            };
+            return Err(ManifestError::new(join("spec", key), detail));
         }
         let krs = table(krs, "spec.krs")?;
         known_keys(krs, "spec.krs", &["package", "definition"])?;

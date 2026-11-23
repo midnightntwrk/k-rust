@@ -27,6 +27,16 @@
 //! wrong for the section the last command did not write, and a `run` on another Z3 build would
 //! make `coverage --locked` stale for a change `coverage` did not make.
 //!
+//! # Hook modules
+//!
+//! A definition run with hook modules ([`crate::manifest::FlowManifest::hook_modules`]) has its
+//! hooks' values computed by them, so each section states the identities of the modules its
+//! verdicts were computed with (`[<command>.spec] hook_modules`, sorted, [`Lock::with_hook_modules`]),
+//! as it states the solver build. A module that changed changes no K, and its new values may move
+//! no verdict on today's corpus, so without the identities `--locked` would confirm a section
+//! computed with other modules; with them, the section's header differs and `--locked` finds it
+//! stale. A definition without modules writes no such key: its section is the bytes it was.
+//!
 //! A section is the lines from its `[run]`, `[coverage]`, `[compare]` or `[query]` line to the next such line
 //! (or the end of the file), trailing blank lines aside: it is the command's verdicts rendering
 //! after the record's header ([`crate::verdicts::lock_section`]), so a file only one command has
@@ -358,6 +368,9 @@ pub struct Lock {
     /// The definition's assumed totalities, each its symbol and its reason
     /// ([`Lock::with_assumed_totals`]), which a write states in the command's section.
     pub assumed_totals: Vec<(String, String)>,
+    /// The identities of the hook modules the definition is run with, sorted
+    /// ([`Lock::with_hook_modules`]), which a write states in the command's section.
+    pub hook_modules: Vec<String>,
 }
 
 /// An old file a front end kept a command's lock in before version 24, still beside the record.
@@ -540,6 +553,28 @@ impl Lock {
     #[must_use]
     pub fn with_assumed_totals(mut self, assumed: &[(String, String)]) -> Self {
         self.assumed_totals = assumed.to_vec();
+        self
+    }
+
+    /// The lock as the record of a definition run with the hook modules `modules`
+    /// ([`crate::manifest::FlowManifest::hook_modules`]), whose identities, sorted, a write states
+    /// in the command's `[<command>.spec]` table (`hook_modules`,
+    /// [`crate::verdicts::lock_section_with`]); never their paths, which name where a module was
+    /// read, not what it is. A module computes the values of the hooks its namespace serves, so
+    /// every verdict of the section is relative to its bytes, and a module whose bytes changed
+    /// changes no K and may move no verdict on today's corpus: the identities are what tell a
+    /// section computed with other modules. A changed module therefore changes the section's
+    /// header, and `--locked` finds it stale, naming `spec.hook_modules` among its header
+    /// changes; a definition without modules writes no such key, so its section is the one it
+    /// was.
+    #[must_use]
+    pub fn with_hook_modules(mut self, modules: &[crate::manifest::HookModule]) -> Self {
+        let mut identities = modules
+            .iter()
+            .map(|module| module.sha256.to_string())
+            .collect::<Vec<_>>();
+        identities.sort();
+        self.hook_modules = identities;
         self
     }
 
@@ -745,6 +780,7 @@ impl Lock {
             definition: None,
             recorded_definition,
             assumed_totals: Vec::new(),
+            hook_modules: Vec::new(),
         })
     }
 
@@ -963,7 +999,7 @@ impl Lock {
         // those values ([`crate::clock`]).
         let clock = crate::clock::keep(self, document);
         let document = &clock.document;
-        let section = match lock_section_with(document, &self.assumed_totals) {
+        let section = match lock_section_with(document, &self.assumed_totals, &self.hook_modules) {
             Ok(section) if LockKind::of(document) == self.kind => section,
             _ => return (self.not_written("refused"), true),
         };
@@ -2271,11 +2307,11 @@ mod tests {
     fn the_assumed_totalities_are_in_the_section_and_a_change_of_them_is_stale() {
         let document = run_document(&[("m1", "killed", Some("p1")), ("m2", "survived", None)]);
         assert_eq!(
-            crate::verdicts::lock_section_with(&document, &[]).unwrap(),
+            crate::verdicts::lock_section_with(&document, &[], &[]).unwrap(),
             lock_section(&document).unwrap()
         );
         let first = [("Lblsame".to_owned(), "the first reason".to_owned())];
-        let section = crate::verdicts::lock_section_with(&document, &first).unwrap();
+        let section = crate::verdicts::lock_section_with(&document, &first, &[]).unwrap();
         assert!(
             section.contains("\n[run.assumed_totals]\n")
                 && section.contains("\n\"Lblsame\" = \"the first reason\"\n"),
@@ -2321,6 +2357,92 @@ mod tests {
             fs::read_to_string(&path)
                 .unwrap()
                 .contains("another reason")
+        );
+    }
+
+    /// A definition run without hook modules writes the section it wrote before; one run with
+    /// some states their identities, sorted and without their paths, in the section's `spec`
+    /// table, before its rows, which the verdicts rendering never holds. A changed module, with
+    /// every verdict the same, makes the section stale under `--locked`, naming
+    /// `spec.hook_modules` among the header changes; a run without `--locked` rewrites it.
+    #[test]
+    fn the_hook_module_identities_are_in_the_section_and_a_changed_module_is_stale() {
+        use crate::manifest::HookModule;
+        let document = run_document(&[("m1", "killed", Some("p1")), ("m2", "survived", None)]);
+        assert_eq!(
+            crate::verdicts::lock_section_with(&document, &[], &[]).unwrap(),
+            lock_section(&document).unwrap()
+        );
+        assert_eq!(
+            Lock::default().with_hook_modules(&[]).hook_modules,
+            Vec::<String>::new()
+        );
+        let one = HookModule::built("/target/krs/hook-modules/B/module.wasm", b"\0asm one");
+        let two = HookModule::built("/target/krs/hook-modules/A/module.wasm", b"\0asm two");
+        let changed = HookModule::built("/target/krs/hook-modules/B/module.wasm", b"\0asm 1");
+        let mut sorted = [one.sha256.to_string(), two.sha256.to_string()];
+        sorted.sort();
+        let modules = [one.clone(), two.clone()];
+        let lock = Lock::default().with_hook_modules(&modules);
+        assert_eq!(lock.hook_modules, sorted);
+        // The order the modules are given in does not change the record.
+        assert_eq!(
+            Lock::default()
+                .with_hook_modules(&[two.clone(), one.clone()])
+                .hook_modules,
+            sorted
+        );
+        let section =
+            crate::verdicts::lock_section_with(&document, &[], &lock.hook_modules).unwrap();
+        let expected = format!(
+            "\n[run.spec]\noutcome = \"admitted\"\nhook_modules = [\n  \"{}\",\n  \"{}\",\n]\n",
+            sorted[0], sorted[1]
+        );
+        assert!(section.contains(&expected), "{section}");
+        assert!(!section.contains("module.wasm"), "{section}");
+        assert!(section.find("hook_modules") < section.find("[[run.mutation]]"));
+        assert!(!lock_text(&document).unwrap().contains("hook_modules"));
+
+        let dir = scratch("hook-modules");
+        let path = dir.join(LOCK_FILE);
+        let store = Store::new(&dir);
+        let read = |modules: &[HookModule]| {
+            Lock::read_kind(&path, LockKind::Run)
+                .unwrap()
+                .with_hook_modules(modules)
+        };
+        let (value, ok) = read(&modules).settle(&store, &document, WRITE);
+        assert!(ok);
+        assert_eq!(value["status"], "created", "{value:#}");
+        let written = fs::read_to_string(&path).unwrap();
+        let (value, _) = read(&modules).settle(&store, &document, LOCKED);
+        assert_eq!(value["status"], "unchanged", "{value:#}");
+
+        for other in [
+            &[one.clone(), changed.clone()][..],
+            &[two.clone()][..],
+            &[][..],
+        ] {
+            let (value, _) = read(other).settle(&store, &document, LOCKED);
+            assert_eq!(value["status"], "stale", "{value:#}");
+            assert_eq!(value["header"], true, "{value:#}");
+            assert_eq!(value["changes"], json!([]), "{value:#}");
+            let keys = value["header_changes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|change| change["key"].as_str().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(keys, ["spec.hook_modules"], "{value:#}");
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), written);
+        // A run without --locked rewrites the section with the modules it ran with.
+        let (value, _) = read(&[one, changed.clone()]).settle(&store, &document, WRITE);
+        assert_eq!(value["status"], "written", "{value:#}");
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains(&changed.sha256.to_string())
         );
     }
 

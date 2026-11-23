@@ -310,6 +310,11 @@ pub const VERDICTS_SCHEMA: &str = "kink-flow-verdicts";
 /// lists) and the `[[run.projection]]` counts were added at 29 for the same reason (projections
 /// PJ-11): only a flow that declares `[[projection]]` has them, no committed record's flow does,
 /// and a flow that declares none renders the bytes it rendered.
+/// A section's `[<command>.spec] hook_modules` (the identities of the hook modules the
+/// definition was run with, sorted, HM-41d) was added at 29 for the same reason: only a flow run
+/// with hook modules has it (a K flow's `[spec] hook_modules`, or the modules the krs front end
+/// builds for a package with a hooks crate), no committed record's flow is, and a flow without
+/// modules renders the bytes it rendered.
 pub const VERDICTS_VERSION: u64 = 29;
 
 /// The comment a record opens with, before its `schema`: what the file is, which section each
@@ -481,8 +486,12 @@ pub fn lock_text(document: &Value) -> Result<String, String> {
 /// `[run]` or `[coverage]` line, ending with one newline. The error names what the document is
 /// when it is neither a run nor a coverage document.
 pub fn lock_section(document: &Value) -> Result<String, String> {
-    lock_section_with(document, &[])
+    lock_section_with(document, &[], &[])
 }
+
+/// The key of a lock section's `[<command>.spec]` table that states the identities of the hook
+/// modules the definition was run with ([`lock_section_with`]).
+pub const HOOK_MODULES: &str = "hook_modules";
 
 /// The name of the table of a lock section that states the definition's assumed totalities
 /// ([`lock_section_with`]).
@@ -495,16 +504,23 @@ pub const ASSUMED_TOTALS_PREAMBLE: &[&str] = &[
 ];
 
 /// [`lock_section`] of a definition whose functions `assumed` (each a symbol and its reason) are
-/// total on its author's word ([`crate::lock::Lock::with_assumed_totals`]): the section, with,
-/// where `assumed` is not empty, a table `[<command>.assumed_totals]` after the section's header
-/// tables and before its rows, one `"<symbol>" = "<reason>"` line per function, in the given
-/// order. The verdicts rendering (`--output verdicts`) never holds it: the list is the record's,
-/// to tell a section written on another list, and no output prints it.
+/// total on its author's word ([`crate::lock::Lock::with_assumed_totals`]), run with the hook
+/// modules whose identities are `hook_modules` ([`crate::lock::Lock::with_hook_modules`]): the
+/// section, with, where `assumed` is not empty, a table `[<command>.assumed_totals]` after the
+/// section's header tables and before its rows, one `"<symbol>" = "<reason>"` line per function,
+/// in the given order; and, where `hook_modules` is not empty and the section has a `spec` table,
+/// that table's last key [`HOOK_MODULES`], the identities as given (sorted by the caller), one
+/// per line. The verdicts rendering (`--output verdicts`) never holds either: both are the
+/// record's, to tell a section written on another list or other modules.
 ///
 /// # Errors
 ///
 /// As [`lock_section`].
-pub fn lock_section_with(document: &Value, assumed: &[(String, String)]) -> Result<String, String> {
+pub fn lock_section_with(
+    document: &Value,
+    assumed: &[(String, String)],
+    hook_modules: &[String],
+) -> Result<String, String> {
     let schema = &document["schema"];
     if schema != crate::report::RUN_SCHEMA
         && schema != crate::coverage::COVERAGE_SCHEMA
@@ -516,7 +532,7 @@ pub fn lock_section_with(document: &Value, assumed: &[(String, String)]) -> Resu
         );
     }
     let kind = section_name(document)?;
-    Ok(section(document, kind, false, assumed))
+    Ok(section(document, kind, false, assumed, hook_modules))
 }
 
 /// The header of a record, before its first section: [`RECORD_PREAMBLE`], `schema`, and
@@ -547,7 +563,7 @@ fn render(document: &Value, killed_by: bool) -> Result<String, String> {
     Ok(format!(
         "{}\n{}",
         record_header(definition_of(document)),
-        section(document, kind, killed_by, &[])
+        section(document, kind, killed_by, &[], &[])
     ))
 }
 
@@ -578,7 +594,13 @@ fn section_name(document: &Value) -> Result<&'static str, String> {
 }
 
 /// The section `kind` (`run`, `coverage`) of `document` (module documentation).
-fn section(document: &Value, kind: &str, killed_by: bool, assumed: &[(String, String)]) -> String {
+fn section(
+    document: &Value,
+    kind: &str,
+    killed_by: bool,
+    assumed: &[(String, String)],
+    hook_modules: &[String],
+) -> String {
     let mut text = format!("[{kind}]\n");
     comment(
         &mut text,
@@ -655,6 +677,13 @@ fn section(document: &Value, kind: &str, killed_by: bool, assumed: &[(String, St
             if let Some(value) = object.get(key).and_then(Value::as_str) {
                 line(&mut text, key, &string(value));
             }
+        }
+        // The identities of the hook modules the specification was admitted and run with: a
+        // module computes the values of the hooks its namespace serves, so every verdict of the
+        // section is relative to its bytes, and a changed module, which changes no K, changes
+        // the section (`crate::lock`, "Hook modules").
+        if table == "spec" && !hook_modules.is_empty() {
+            line(&mut text, HOOK_MODULES, &strings(hook_modules));
         }
     }
     if !assumed.is_empty() {

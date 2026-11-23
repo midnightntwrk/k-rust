@@ -144,7 +144,7 @@ use kink_flow::{
 };
 use krs_exec::{
     CellInfo, CellViews, Compared, Comparison, CompiledStage, DIFFERENCE_FORMAT, End, EndClass,
-    EndError, Ends, Expectation, Halt, Semantics, Side,
+    EndError, Ends, Expectation, Halt, HookModule, Semantics, Side,
 };
 use krs_ir::measure::Timings;
 use krs_ir_levels::DefinitionIr;
@@ -222,6 +222,10 @@ pub(crate) struct Observers {
     bound: Mutex<Vec<BoundViews>>,
     /// How many sets of views were bound: one per set and pair of instances.
     bindings: AtomicUsize,
+    /// The modules that compute the project hooks of the definition the cases run on, which
+    /// every observer's compile carries ([`Observer::compile`]): an observer composes that
+    /// definition, so a project hook it holds is one of the definition's.
+    hook_modules: Vec<HookModule>,
 }
 
 /// Views bound in one observer instance for one compared definition instance, each named by the
@@ -238,13 +242,20 @@ struct BoundViews {
 pub(crate) type Prepared = Result<Option<Arc<Observer>>, String>;
 
 impl Observers {
-    pub(crate) fn new(request: CommandRequest, sources: DiagnosticSources) -> Self {
+    /// The observers of a command on `request`'s selection, whose diagnostics `sources` render,
+    /// each compiled carrying `hook_modules`, the modules of the definition the cases run on.
+    pub(crate) fn new(
+        request: CommandRequest,
+        sources: DiagnosticSources,
+        hook_modules: Vec<HookModule>,
+    ) -> Self {
         Self {
             request,
             sources,
             prepared: Mutex::new(BTreeMap::new()),
             bound: Mutex::new(Vec::new()),
             bindings: AtomicUsize::new(0),
+            hook_modules,
         }
     }
 
@@ -308,7 +319,10 @@ impl Observers {
             crate::command::observer_definition(&self.request, name, &self.sources).and_then(
                 |definition| {
                     definition
-                        .map(|definition| Observer::compile(name, definition).map(Arc::new))
+                        .map(|definition| {
+                            Observer::compile(name, definition, self.hook_modules.clone())
+                                .map(Arc::new)
+                        })
                         .transpose()
                 },
             )
@@ -332,10 +346,22 @@ impl Observer {
         &self.definition
     }
 
-    pub(crate) fn compile(name: &str, definition: DefinitionIr) -> Result<Self, String> {
+    /// The observer `name` of Definition IR `definition`, compiled carrying `hook_modules`, the
+    /// modules that compute its project hooks (`krs_exec::CompiledStage::with_hook_modules`):
+    /// its semantics serves them as `krs run` does, and refuses to load where a project hook of
+    /// the definition has no module among them.
+    pub(crate) fn compile(
+        name: &str,
+        definition: DefinitionIr,
+        hook_modules: Vec<HookModule>,
+    ) -> Result<Self, String> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
-        let stage = CompiledStage::compile(&definition, &mut Timings::disabled())
-            .map_err(|error| format!("the observer `{name}` cannot be compiled: {error}"))?;
+        let stage = CompiledStage::compile_with_hook_modules(
+            &definition,
+            hook_modules,
+            &mut Timings::disabled(),
+        )
+        .map_err(|error| format!("the observer `{name}` cannot be compiled: {error}"))?;
         Ok(Self {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
             name: name.to_owned(),

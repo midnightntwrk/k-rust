@@ -121,6 +121,23 @@
 //! cannot read) to its emission, is answered by krs's diagnostics on stderr and the verb's
 //! document with its specification refused at stage `krs-build`, reason `krs-refused`; `emit`'s
 //! document has the refusal as its `refusal`.
+//!
+//! A package whose productions name project hooks (`hook = path`) is run with the hook modules
+//! its hooks crate builds to, and a verdict about it is about them too: a module computes the
+//! values of its namespace's hooks, so the definition judged without them, or with others, would
+//! be another semantics than the one `krs run` and `krs prove` run. Every verb that runs the
+//! definition (all but `emit` and `report`) builds them once the package is emitted, by the
+//! function those commands build them with (`CollectedDefinition::hook_modules`), so the bytes,
+//! and the identity `krs prove` reports, are theirs; a module that does not build refuses the
+//! command at stage `krs-build`, reason `krs-refused`. The front end gives kink-flow each module
+//! as the file the build wrote and the SHA-256 of the bytes it built
+//! ([`kink_flow::FlowManifest::with_hook_modules`]; a KRS corpus's manifest cannot name modules
+//! itself): admission loads them, after checking that the file still holds those bytes, every
+//! side of the flow is compiled and run with them, and every digest and cache key of the flow
+//! names each identity, as each section of `kink.lock` does, so `--locked` finds a section
+//! computed with another module stale. The front end's own compiles of the definition (the
+//! typed inputs' decoder, `[stop] when`, `[observe]`, and the observers an expectation names)
+//! carry the same modules.
 
 mod annotate;
 mod cells;
@@ -399,9 +416,11 @@ pub fn condition_flips_reading(
         Ok(declared) => declared,
         Err(error) => return Err(refuse(outcome, error.to_string())),
     };
-    let (emitted, kept) = match build(planned, &mut outcome, measurement, true) {
-        Ok((emitted, Some(kept))) => (emitted, kept),
-        Ok((_, None)) => unreachable!("a retained build keeps its lowering"),
+    // The flips are judged by the front end's checks, which read the lowering and run nothing:
+    // no hook module is built.
+    let (emitted, kept) = match build(planned, &mut outcome, measurement, true, false) {
+        Ok((emitted, Some(kept), _)) => (emitted, kept),
+        Ok((_, None, _)) => unreachable!("a retained build keeps its lowering"),
         Err(error) => {
             let detail = krs_refused_detail(&error);
             outcome.error = Some(error);
@@ -670,19 +689,22 @@ fn flow_command(
     }
     let retain = judges_mutations(&command);
     tell_progress(&command, "run: building the package and emitting its K");
-    let (emitted, kept) = match build(planned, &mut outcome, measurement, retain) {
-        Ok(built) => built,
-        Err(error) => {
-            let document = refused(
-                &command,
-                "krs-build",
-                "krs-refused",
-                &krs_refused_detail(&error),
-            );
-            outcome.error = Some(error);
-            return finish(outcome, &document, EXIT_UNASKED, output);
-        }
-    };
+    // Every verb that reaches here runs the definition, so it runs it with the package's hook
+    // modules, built as `krs run` builds them.
+    let (emitted, kept, hook_modules) =
+        match build(planned, &mut outcome, measurement, retain, true) {
+            Ok(built) => built,
+            Err(error) => {
+                let document = refused(
+                    &command,
+                    "krs-build",
+                    "krs-refused",
+                    &krs_refused_detail(&error),
+                );
+                outcome.error = Some(error);
+                return finish(outcome, &document, EXIT_UNASKED, output);
+            }
+        };
     let definition_path = corpus.join(DEFINITION_FILE);
     let status = measurement.timings.span("kink.definition", |_| {
         emit::freshen(&definition_path, &emitted.definition, !request.locked)
@@ -711,7 +733,11 @@ fn flow_command(
         return finish(outcome, &document, EXIT_UNASKED, output);
     }
     let definition = emit::definition_value(&shown, status, &name);
-    let observers = render::Observers::new(selection_request(request), outcome.sources.clone());
+    let observers = render::Observers::new(
+        selection_request(request),
+        outcome.sources.clone(),
+        hook_modules.exec.clone(),
+    );
     let packages = Arc::new(patterns::KrsPackages::new(
         &declared.patterns,
         selection_request(request),
@@ -731,6 +757,7 @@ fn flow_command(
         Built {
             emitted: &emitted,
             kept,
+            hook_modules,
             observers,
             packages,
             lock,
@@ -908,6 +935,8 @@ struct KeptLowering {
 struct Built<'a> {
     emitted: &'a EmittedDefinition,
     kept: Option<KeptLowering>,
+    /// The package's hook modules ([`HookModules`]).
+    hook_modules: HookModules,
     observers: render::Observers,
     packages: Arc<patterns::KrsPackages>,
     /// The corpus record's path as kink-flow reads it, and as documents show it.
@@ -932,6 +961,7 @@ fn run_flow(
     let Built {
         emitted,
         kept,
+        hook_modules,
         observers,
         packages,
         lock,
@@ -942,14 +972,24 @@ fn run_flow(
     tell_progress(&command, "run: binding the corpus to the emitted K");
     let sources = outcome.sources.clone();
     let (guard_names, syntax) = front_syntax(emitted, &sources);
-    let (manifest, names, resolvers) =
-        match bound_manifest(&command, declared, emitted, observers, &syntax, &packages) {
-            Ok(bound) => bound,
-            Err(mut document) => {
-                document["definition"] = definition;
-                return finish(outcome, &document, EXIT_UNASKED, output);
-            }
-        };
+    let bound = bound_manifest(
+        &command,
+        declared,
+        Bound {
+            emitted,
+            hook_modules,
+            observers,
+            syntax: &syntax,
+            packages: &packages,
+        },
+    );
+    let (manifest, names, resolvers) = match bound {
+        Ok(bound) => bound,
+        Err(mut document) => {
+            document["definition"] = definition;
+            return finish(outcome, &document, EXIT_UNASKED, output);
+        }
+    };
     resolve_rule(&mut command, emitted);
     let annotator = naming_guards(
         names
@@ -1278,14 +1318,21 @@ impl BoundNames {
 fn bound_manifest(
     command: &FlowCommand,
     declared: ManifestFile,
-    emitted: &EmittedDefinition,
-    observers: render::Observers,
-    syntax: &syntax::KrsSyntax,
-    packages: &Arc<patterns::KrsPackages>,
+    bound: Bound<'_>,
 ) -> Result<(kink_flow::FlowManifest, BoundNames, Resolvers), Value> {
+    let Bound {
+        emitted,
+        hook_modules,
+        observers,
+        syntax,
+        packages,
+    } = bound;
+    // The modules are the manifest's before anything reads it: every digest and key of the flow
+    // names their identities.
     let manifest = declared
         .bind(Some(bound_spec(emitted)))
-        .map_err(|error| command.manifest_refused(&error))?;
+        .map_err(|error| command.manifest_refused(&error))?
+        .with_hook_modules(hook_modules.flow);
     let names = cells::CellNames::of(&emitted.ir);
     let (manifest, readings) = cells::bind(manifest, &names)
         .map_err(|unbound| refused(command, "result", unbound.reason, &unbound.detail))?;
@@ -1293,7 +1340,10 @@ fn bound_manifest(
     // The decoder reads typed inputs and binds programs, and fuzz templates' own, to the main
     // parameter; it compiles nothing until one needs it, and the stop's names resolve over the
     // same compile.
-    let decoder = Arc::new(inputs::KrsInputs::new(emitted.ir.clone()));
+    let decoder = Arc::new(inputs::KrsInputs::new(
+        emitted.ir.clone(),
+        hook_modules.exec,
+    ));
     let observers = Arc::new(observers);
     // A selection that names one binder twice is refused as a manifest is: no run records it.
     let manifest = with_front_end_facts(manifest, emitted, decoder.clone(), Arc::clone(&observers))
@@ -1342,6 +1392,61 @@ fn bound_manifest(
             krs_patterns: Arc::clone(packages),
         },
     ))
+}
+
+/// What [`bound_manifest`] binds a corpus to: the emission, the package's hook modules, the
+/// observers its expectations name, the syntax family's selection and the corpus's KRS patterns
+/// packages.
+struct Bound<'a> {
+    emitted: &'a EmittedDefinition,
+    hook_modules: HookModules,
+    observers: render::Observers,
+    syntax: &'a syntax::KrsSyntax,
+    packages: &'a Arc<patterns::KrsPackages>,
+}
+
+/// A package's hook modules as krs built them (`CollectedDefinition::hook_modules`, the function
+/// `krs run` and `krs prove` build them with), in the two forms the front end hands them on: to
+/// krs-exec, whose compiles of the definition carry them, and to kink-flow, which reads each from
+/// the file the build wrote and names it by the SHA-256 of the bytes built. Empty for a package
+/// without a project hook.
+#[derive(Clone, Debug, Default)]
+struct HookModules {
+    exec: Vec<krs_exec::HookModule>,
+    flow: Vec<kink_flow::HookModule>,
+}
+
+impl HookModules {
+    /// The modules `built`.
+    ///
+    /// # Errors
+    ///
+    /// A module whose file's path is not UTF-8, which kink-flow cannot name.
+    fn of(built: &[crate::command::BuiltHookModule]) -> Result<Self, CommandError> {
+        let mut modules = Self::default();
+        for module in built {
+            let path = module.path.to_str().ok_or_else(|| {
+                CommandError::InvalidRequest(format!(
+                    "the hook module of the namespace `{}` was written to {}, which is not UTF-8: \
+                     kink reads a module from a path it can name",
+                    module.namespace,
+                    module.path.display()
+                ))
+            })?;
+            let flow = kink_flow::HookModule::built(path, &module.bytes);
+            debug_assert_eq!(
+                flow.sha256.to_string(),
+                module.sha256,
+                "the build's identity"
+            );
+            modules.flow.push(flow);
+            modules.exec.push(krs_exec::HookModule::new(
+                module.namespace.clone(),
+                module.bytes.clone(),
+            ));
+        }
+        Ok(modules)
+    }
 }
 
 /// The resolvers of a corpus's KRS spellings over the decoder's compile: of
@@ -1452,16 +1557,19 @@ fn selection_request(request: &KinkRequest) -> CommandRequest {
 }
 
 /// Collect, lower and emit the planned package; `outcome` takes the definition's warnings. With
-/// `retain`, the lowering the K is emitted from is kept beside the emission.
+/// `retain`, the lowering the K is emitted from is kept beside the emission. With `modules`, the
+/// package's hook modules are built for the emitted definition, as `krs run` builds them
+/// ([`HookModules`]); without, none.
 fn build(
     planned: crate::command::PlannedCollection,
     outcome: &mut KinkOutcome,
     measurement: &mut Measurement,
     retain: bool,
-) -> Result<(EmittedDefinition, Option<KeptLowering>), CommandError> {
+    modules: bool,
+) -> Result<(EmittedDefinition, Option<KeptLowering>, HookModules), CommandError> {
     let collected = planned.collect(measurement)?;
     let bundle = collected.bundle.clone();
-    let built = if retain {
+    let (emitted, kept) = if retain {
         let crate::RetainedEmission {
             emitted,
             retained,
@@ -1471,8 +1579,13 @@ fn build(
     } else {
         (collected.emit_k_measured(bundle, measurement)?, None)
     };
-    outcome.warnings = built.0.warnings.clone();
-    Ok(built)
+    outcome.warnings = emitted.warnings.clone();
+    let hook_modules = if modules {
+        HookModules::of(&collected.hook_modules(&emitted.ir, measurement)?)?
+    } else {
+        HookModules::default()
+    };
+    Ok((emitted, kept, hook_modules))
 }
 
 /// Why a stale `definition.k` at `shown` stops a command run with `flag` (`--locked`, `emit
@@ -1521,8 +1634,9 @@ fn emit_command(
         let document = emit::emit_document(&shown, None, check, Some(&detail));
         return outcome.json(&document, EXIT_UNASKED);
     }
-    let emitted = match build(planned, &mut outcome, measurement, false) {
-        Ok((emitted, _)) => emitted,
+    // `emit` writes the K, which no hook module changes: none is built.
+    let emitted = match build(planned, &mut outcome, measurement, false, false) {
+        Ok((emitted, _, _)) => emitted,
         Err(error) => {
             let document =
                 emit::emit_document(&shown, None, check, Some(&krs_refused_detail(&error)));

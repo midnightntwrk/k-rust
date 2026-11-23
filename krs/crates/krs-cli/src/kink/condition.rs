@@ -94,8 +94,14 @@ impl KrsCondition {
         let (observer, subject) = match named {
             Some(observer) => (observer, Subject::Inputs(Arc::clone(inputs))),
             None => (
+                // The definition itself, with the modules that compute its project hooks.
                 Arc::new(
-                    Observer::compile("the definition", definition.clone()).map_err(unresolved)?,
+                    Observer::compile(
+                        "the definition",
+                        definition.clone(),
+                        inputs.hook_modules().to_vec(),
+                    )
+                    .map_err(unresolved)?,
                 ),
                 Subject::Observer,
             ),

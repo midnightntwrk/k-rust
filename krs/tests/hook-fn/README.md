@@ -15,7 +15,7 @@ k-namespace = "KRS-HOOK-FN"
 hooks = { crate = "language_hooks", namespace = "HOOKFN" }
 ```
 
-The accepted package serves `HOOKFN`, or `HOOKFN_CHECK` in the test of `krs check` and `krs parse`, `HOOKFN_CASES` in the test of `krs cases` and `krs compare`, and `HOOKFN_OBSERVE` in the test of the observer. The refused one serves `HOOKFN_IMPORT`. A module's wrapper lives under `<target>/krs/hook-modules/<NAMESPACE>/`, so tests that share a fixture target keep their modules apart.
+The accepted package serves `HOOKFN`, or `HOOKFN_CHECK` in the test of `krs check` and `krs parse`, `HOOKFN_CASES` in the test of `krs cases` and `krs compare`, `HOOKFN_OBSERVE` in the test of the observer, and `HOOKFN_KINK` in the test of `krs kink`. The refused one serves `HOOKFN_IMPORT`. A module's wrapper lives under `<target>/krs/hook-modules/<NAMESPACE>/`, so tests that share a fixture target keep their modules apart.
 The observer's test writes a workspace of the hooks crate, the semantics and `observe`, a package that depends on the semantics and whose view `Bumped` applies its `addOne`. The observer composes the semantics, its project hooks included, so krs builds its hook modules from its own composition and loads it with them.
 
 The test builds each package's hook module for `wasm32-unknown-unknown`, as a release build with the pinned toolchain (rustup's `1.99.0` with that target). The tests are therefore ignored by default and run by name:
@@ -42,4 +42,5 @@ The test pins these results:
 | `krs cases` | `inc 41` expecting `done 7` under the observer's view `Bumped` (`addOne(41)` of any `k`) | met |
 | `krs compare` | the ends of `inc 41` and `halve 14`, on `k` | differ without the view; equal under `Bumped` in the observer |
 | `krs run` | `inc 41`, with `import-hooks` | exit 2, with `error[krs::exec::backend]` naming the module's identity and the validator's import refusal |
+| `krs kink run` | `inc -1`, two mutations of `inc` | admitted; `addOne(addOne(n))` killed, `half(addOne(n))` survived (`half(0)` is 0); `kink.lock`'s `[run.spec] hook_modules` names the module's identity, `run --locked` passes, and after an edit of `half` that changes the module's bytes but no value here it is stale on `spec.hook_modules` alone |
 | `krs check` | `import-hooks` | exit 1 (a command that executes nothing exits 1 on any failure but a usage error), with the same diagnostic |
