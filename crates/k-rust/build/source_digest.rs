@@ -49,7 +49,15 @@ use std::{
 
 /// The crates whose sources make up k-rust: k-rust and its normal path dependencies,
 /// transitively. `tests/build_identity.rs` checks the list against the manifests.
-pub const MEMBERS: &[&str] = &["k-rust", "k-rust-kore", "k-rust-backend", "k-rust-regex"];
+pub const MEMBERS: &[&str] = &[
+    "k-rust",
+    "k-rust-kore",
+    "k-rust-backend",
+    "k-rust-regex",
+    "k-rust-domain",
+    "k-rust-hooks",
+    "k-rust-hooks-krypto",
+];
 
 /// A digest and its rerun triggers.
 #[derive(Debug)]

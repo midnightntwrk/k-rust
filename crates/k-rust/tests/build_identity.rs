@@ -94,6 +94,9 @@ fn the_digest_names_exactly_the_files_the_compiler_reads() {
             "crates/k-rust/src/a.rs",
             "crates/k-rust/src/lib.rs",
             "crates/k-rust-backend/src/lib.rs",
+            "crates/k-rust-domain/src/lib.rs",
+            "crates/k-rust-hooks/src/lib.rs",
+            "crates/k-rust-hooks-krypto/src/lib.rs",
             "crates/k-rust-kore/src/lib.rs",
             "crates/k-rust-regex/src/lib.rs",
         ]
