@@ -4,7 +4,10 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Bn128PointSignature;
+use crate::{
+    Bn128PointSignature, HookChosenClass, HookConstructorRequirement, HookDefinedness,
+    HookFunctionSignature, HookKind, HookSort,
+};
 
 /// A sort constraint in a hook's declared-point signature.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -88,6 +91,107 @@ impl HookSignature {
     }
 }
 
+/// The provider whose entries the hook catalog names: k-rust's `KRYPTO`, `HASH` and
+/// `SECP256K1` hooks (`crates/k-rust-hooks-krypto`, its `PROVIDER`).
+pub const HOOK_CATALOG_PROVIDER: &str = "k-rust-hooks-krypto";
+
+/// A parameter or result kind of a catalogued hook's entry: [`HookKind`] in a form a constant
+/// can hold.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HookEntryKind {
+    /// A value of a builtin domain sort.
+    Sort(HookSort),
+    /// A term written with the constructor of the requirement at this index of
+    /// [`HookEntrySpec::requirements`].
+    Constructor(usize),
+    /// A K `List` whose elements are of the inner kind.
+    List(&'static HookEntryKind),
+}
+
+impl HookEntryKind {
+    /// The kind in the terms of a hook signature.
+    #[must_use]
+    pub fn hook_kind(self) -> HookKind {
+        match self {
+            Self::Sort(sort) => HookKind::Sort(sort),
+            Self::Constructor(index) => HookKind::Constructor(index),
+            Self::List(element) => HookKind::List(Box::new(element.hook_kind())),
+        }
+    }
+}
+
+/// A constructor shape a catalogued hook's entry reads or builds: [`HookConstructorRequirement`]
+/// in a form a constant can hold.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HookEntryRequirement {
+    /// The result sort's name as K declares it (`G1Point`).
+    pub sort: &'static str,
+    /// The constructor's argument sorts, in order.
+    pub fields: &'static [HookSort],
+}
+
+/// The entry of [`HOOK_CATALOG_PROVIDER`] that a catalogued hook names: its names and its
+/// signature in the terms of k-rust's hook interface, as the provider declares them.
+///
+/// The rows are written out, so that the catalog stays constant and `krs-ir` keeps a dependency
+/// closure without the provider's crypto crates (`krs-ir` is in every KRS package's
+/// proc-macro and collector graph and in the browser pack). `tests/hook_registry_sync.rs`
+/// checks every row against the provider's manifest, so a row that differs from its entry
+/// fails there.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HookEntrySpec {
+    /// The entry's name, `NAMESPACE.local`: the hook KRS emits.
+    pub name: &'static str,
+    /// The entry's other names, in the provider's order.
+    pub aliases: &'static [&'static str],
+    /// The constructor shapes the parameters and the result refer to, by index.
+    pub requirements: &'static [HookEntryRequirement],
+    /// The parameters, in order; their number is the arity.
+    pub parameters: &'static [HookEntryKind],
+    /// The result.
+    pub result: HookEntryKind,
+    /// Definedness by signature.
+    pub definedness: HookDefinedness,
+    /// The classes of implementation-chosen values the entry's outcomes may carry.
+    pub chosen_classes: &'static [HookChosenClass],
+}
+
+impl HookEntrySpec {
+    /// The entry's name, then its aliases.
+    pub fn names(&self) -> impl Iterator<Item = &'static str> {
+        std::iter::once(self.name).chain(self.aliases.iter().copied())
+    }
+
+    /// The number of parameters.
+    #[must_use]
+    pub const fn arity(&self) -> usize {
+        self.parameters.len()
+    }
+
+    /// The entry's signature, as a project hook's descriptor carries one.
+    #[must_use]
+    pub fn signature(&self) -> HookFunctionSignature {
+        HookFunctionSignature {
+            requirements: self
+                .requirements
+                .iter()
+                .map(|requirement| HookConstructorRequirement {
+                    sort: requirement.sort.to_owned(),
+                    fields: requirement.fields.to_vec(),
+                })
+                .collect(),
+            parameters: self
+                .parameters
+                .iter()
+                .map(|kind| kind.hook_kind())
+                .collect(),
+            result: self.result.hook_kind(),
+            definedness: self.definedness,
+            chosen_classes: self.chosen_classes.to_vec(),
+        }
+    }
+}
+
 /// Per-hook facts shared by the Rust facade and pinned K adapters.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct HookOperationSpec {
@@ -95,8 +199,10 @@ pub struct HookOperationSpec {
     pub rust_module: &'static str,
     /// Rust hook name within the module.
     pub rust_name: &'static str,
-    /// Exact native frontend hook spelling.
+    /// Exact native frontend hook spelling: the entry's name ([`HookEntrySpec::name`]).
     pub k_hook: &'static str,
+    /// The provider's entry the hook names.
+    pub entry: HookEntrySpec,
     /// Production signature and backend constructor constraints.
     pub signature: HookSignature,
 }
@@ -110,7 +216,15 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoKeccak256Raw {
                 rust_module: krypto,
                 rust_name: keccak256_raw,
-                k_hook: "KRYPTO.keccak256raw",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.keccak256raw",
+                    aliases: &[],
+                    requirements: &[],
+                    parameters: &[$crate::HookEntryKind::Sort($crate::HookSort::Bytes)],
+                    result: $crate::HookEntryKind::Sort($crate::HookSort::Bytes),
+                    definedness: $crate::HookDefinedness::OnEveryArgument,
+                    chosen_classes: &[],
+                },
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes],
@@ -121,7 +235,15 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoSha256Raw {
                 rust_module: krypto,
                 rust_name: sha256_raw,
-                k_hook: "KRYPTO.sha256raw",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.sha256raw",
+                    aliases: &[],
+                    requirements: &[],
+                    parameters: &[$crate::HookEntryKind::Sort($crate::HookSort::Bytes)],
+                    result: $crate::HookEntryKind::Sort($crate::HookSort::Bytes),
+                    definedness: $crate::HookDefinedness::OnEveryArgument,
+                    chosen_classes: &[],
+                },
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes],
@@ -132,7 +254,15 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoRipemd160Raw {
                 rust_module: krypto,
                 rust_name: ripemd160_raw,
-                k_hook: "KRYPTO.ripemd160raw",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.ripemd160raw",
+                    aliases: &[],
+                    requirements: &[],
+                    parameters: &[$crate::HookEntryKind::Sort($crate::HookSort::Bytes)],
+                    result: $crate::HookEntryKind::Sort($crate::HookSort::Bytes),
+                    definedness: $crate::HookDefinedness::OnEveryArgument,
+                    chosen_classes: &[],
+                },
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes],
@@ -143,7 +273,20 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoEcdsaRecover {
                 rust_module: krypto,
                 rust_name: ecdsa_recover,
-                k_hook: "KRYPTO.ecdsaRecover",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.ecdsaRecover",
+                    aliases: &["SECP256K1.ecdsaRecover"],
+                    requirements: &[],
+                    parameters: &[
+                        $crate::HookEntryKind::Sort($crate::HookSort::Bytes),
+                        $crate::HookEntryKind::Sort($crate::HookSort::Int),
+                        $crate::HookEntryKind::Sort($crate::HookSort::Bytes),
+                        $crate::HookEntryKind::Sort($crate::HookSort::Bytes),
+                    ],
+                    result: $crate::HookEntryKind::Sort($crate::HookSort::Bytes),
+                    definedness: $crate::HookDefinedness::Partial,
+                    chosen_classes: &[$crate::HookChosenClass::OutsideDomain],
+                },
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bytes,
                     argument_sorts: &[$crate::BuiltinSort::Bytes, $crate::BuiltinSort::Int, $crate::BuiltinSort::Bytes, $crate::BuiltinSort::Bytes],
@@ -158,7 +301,20 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoBn128Valid {
                 rust_module: krypto,
                 rust_name: bn128_valid,
-                k_hook: "KRYPTO.bn128valid",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.bn128valid",
+                    aliases: &[],
+                    requirements: &[
+                        $crate::HookEntryRequirement {
+                            sort: "G1Point",
+                            fields: &[$crate::HookSort::Int, $crate::HookSort::Int],
+                        },
+                    ],
+                    parameters: &[$crate::HookEntryKind::Constructor(0)],
+                    result: $crate::HookEntryKind::Sort($crate::HookSort::Bool),
+                    definedness: $crate::HookDefinedness::OnEveryArgument,
+                    chosen_classes: &[],
+                },
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Builtin($crate::BuiltinSort::Bool),
                     argument_sorts: &[$crate::HookSortConstraint::Declared],
@@ -172,7 +328,23 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoBn128Add {
                 rust_module: krypto,
                 rust_name: bn128_add,
-                k_hook: "KRYPTO.bn128add",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.bn128add",
+                    aliases: &[],
+                    requirements: &[
+                        $crate::HookEntryRequirement {
+                            sort: "G1Point",
+                            fields: &[$crate::HookSort::Int, $crate::HookSort::Int],
+                        },
+                    ],
+                    parameters: &[
+                        $crate::HookEntryKind::Constructor(0),
+                        $crate::HookEntryKind::Constructor(0),
+                    ],
+                    result: $crate::HookEntryKind::Constructor(0),
+                    definedness: $crate::HookDefinedness::Partial,
+                    chosen_classes: &[$crate::HookChosenClass::OutsideDomain],
+                },
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Declared,
                     argument_sorts: &[$crate::HookSortConstraint::Result, $crate::HookSortConstraint::Result],
@@ -187,7 +359,23 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoBn128Mul {
                 rust_module: krypto,
                 rust_name: bn128_mul,
-                k_hook: "KRYPTO.bn128mul",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.bn128mul",
+                    aliases: &[],
+                    requirements: &[
+                        $crate::HookEntryRequirement {
+                            sort: "G1Point",
+                            fields: &[$crate::HookSort::Int, $crate::HookSort::Int],
+                        },
+                    ],
+                    parameters: &[
+                        $crate::HookEntryKind::Constructor(0),
+                        $crate::HookEntryKind::Sort($crate::HookSort::Int),
+                    ],
+                    result: $crate::HookEntryKind::Constructor(0),
+                    definedness: $crate::HookDefinedness::Partial,
+                    chosen_classes: &[$crate::HookChosenClass::OutsideDomain],
+                },
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Declared,
                     argument_sorts: &[$crate::HookSortConstraint::Result, $crate::HookSortConstraint::Builtin($crate::BuiltinSort::Int)],
@@ -202,7 +390,25 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoBn128G2Valid {
                 rust_module: krypto,
                 rust_name: bn128_g2_valid,
-                k_hook: "KRYPTO.bn128g2valid",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.bn128g2valid",
+                    aliases: &[],
+                    requirements: &[
+                        $crate::HookEntryRequirement {
+                            sort: "G2Point",
+                            fields: &[
+                                $crate::HookSort::Int,
+                                $crate::HookSort::Int,
+                                $crate::HookSort::Int,
+                                $crate::HookSort::Int,
+                            ],
+                        },
+                    ],
+                    parameters: &[$crate::HookEntryKind::Constructor(0)],
+                    result: $crate::HookEntryKind::Sort($crate::HookSort::Bool),
+                    definedness: $crate::HookDefinedness::OnEveryArgument,
+                    chosen_classes: &[],
+                },
                 signature: $crate::HookSignature::DeclaredPoint {
                     result_sort: $crate::HookSortConstraint::Builtin($crate::BuiltinSort::Bool),
                     argument_sorts: &[$crate::HookSortConstraint::Declared],
@@ -217,7 +423,32 @@ macro_rules! __krs_hook_operation_catalog {
             KryptoBn128Ate {
                 rust_module: krypto,
                 rust_name: bn128_ate,
-                k_hook: "KRYPTO.bn128ate",
+                entry: $crate::HookEntrySpec {
+                    name: "KRYPTO.bn128ate",
+                    aliases: &[],
+                    requirements: &[
+                        $crate::HookEntryRequirement {
+                            sort: "G1Point",
+                            fields: &[$crate::HookSort::Int, $crate::HookSort::Int],
+                        },
+                        $crate::HookEntryRequirement {
+                            sort: "G2Point",
+                            fields: &[
+                                $crate::HookSort::Int,
+                                $crate::HookSort::Int,
+                                $crate::HookSort::Int,
+                                $crate::HookSort::Int,
+                            ],
+                        },
+                    ],
+                    parameters: &[
+                        $crate::HookEntryKind::List(&$crate::HookEntryKind::Constructor(0)),
+                        $crate::HookEntryKind::List(&$crate::HookEntryKind::Constructor(1)),
+                    ],
+                    result: $crate::HookEntryKind::Sort($crate::HookSort::Bool),
+                    definedness: $crate::HookDefinedness::Partial,
+                    chosen_classes: &[$crate::HookChosenClass::OutsideDomain],
+                },
                 signature: $crate::HookSignature::Builtin {
                     result_sort: $crate::BuiltinSort::Bool,
                     argument_sorts: &[$crate::BuiltinSort::List, $crate::BuiltinSort::List],
@@ -241,7 +472,7 @@ macro_rules! define_hook_operations {
     ($( $(#[$meta:meta])* $variant:ident {
         rust_module: $module:ident,
         rust_name: $name:ident,
-        k_hook: $hook:literal,
+        entry: $entry:expr,
         signature: $signature:expr
     })*) => {
         /// Exact backend hook identities selected by qualified KRS semantics.
@@ -263,10 +494,12 @@ macro_rules! define_hook_operations {
             pub const fn spec(self) -> &'static HookOperationSpec {
                 match self {
                     $(Self::$variant => {
+                        const ENTRY: HookEntrySpec = $entry;
                         const SPEC: HookOperationSpec = HookOperationSpec {
                             rust_module: stringify!($module),
                             rust_name: stringify!($name),
-                            k_hook: $hook,
+                            k_hook: ENTRY.name,
+                            entry: ENTRY,
                             signature: $signature,
                         };
                         &SPEC

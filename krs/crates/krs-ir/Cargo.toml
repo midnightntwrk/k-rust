@@ -16,8 +16,12 @@ proc-macro2 = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 
+# The KRYPTO provider, only to check that the hook catalog's rows are its entries
+# (`tests/hook_registry_sync.rs`); a dev-dependency, so the library's closure, which every KRS
+# package's proc-macro and collector graph and the browser pack contain, gains no crypto crate.
 [dev-dependencies]
 expect-test = { workspace = true }
+k-rust-hooks-krypto.workspace = true
 krs-ir = { path = ".", features = ["test-support"] }
 krs-test-support = { path = "../krs-test-support" }
 static_assertions = "1.1.0"
