@@ -1,0 +1,20 @@
+[package]
+name = "k-rust-hook-validate"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The static check of a hook module against the hook-module ABI v1, and its identity"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+keywords = ["k-framework", "hooks", "wasm"]
+categories = ["compilers", "wasm"]
+
+# Both hosts use this crate before they instantiate a module: the wasmtime provider on desktop
+# (HM-21b) and k-rust-wasm in the browser (HM-60a), so it builds for wasm32-unknown-unknown and
+# depends on no k-rust crate.
+[dependencies]
+sha2.workspace = true
+wasmparser.workspace = true
+
+[dev-dependencies]
+wat.workspace = true
