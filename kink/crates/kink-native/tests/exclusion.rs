@@ -1074,10 +1074,16 @@ fn hook_attributes(text: &str) -> BTreeSet<String> {
 
 /// Re-pin R0c-fix-2 deliverable 7 (R0c-fix-1 review minor): a hook k-rust evaluates that no
 /// builtin file it ships documents has a value the definition does not specify, so it is on the
-/// census list (`UNDOCUMENTED_EVALUATED_HOOKS`). The evaluated set is read from k-rust-backend's
-/// dispatch source (every hook literal of a match arm in `builtin.rs` and `builtin/`) and pinned,
-/// so a re-pin that adds an evaluated hook fails here; the documented set is every `hook(..)` the
+/// census list (`UNDOCUMENTED_EVALUATED_HOOKS`). The evaluated set is the union of what
+/// k-rust-backend's dispatch source evaluates (every hook literal of a match arm in `builtin.rs`
+/// and `builtin/`) and what its default hook table serves
+/// (`k_rust_backend::hook_table::default_table_names`), and it is pinned, so a re-pin that adds
+/// an evaluated hook, by either route, fails here; the documented set is every `hook(..)` the
 /// builtin files declare.
+///
+/// hook-modules HM-13: a hook leaves the dispatch's match arms when its provider moves onto the
+/// default table (HM-10e, the `KRYPTO`, `HASH` and `SECP256K1` names), so the evaluated set takes
+/// the table's names as well as the scrape; a hook evaluated by either route is judged the same.
 ///
 /// rtb2 RTB2-1: the twenty such hooks, the `KRYPTO`, `HASH` and `SECP256K1` ones, are documented
 /// by k-rust's crypto contract (`K_RUST_CRYPTO_CONTRACT_HOOKS`, which `census.rs`
@@ -1104,6 +1110,7 @@ fn evaluated_hooks_no_builtin_file_documents_are_open() {
     let evaluated = files
         .iter()
         .flat_map(|path| dispatch_arm_hooks(&std::fs::read_to_string(path).unwrap()))
+        .chain(k_rust_backend::hook_table::default_table_names().map(str::to_owned))
         .collect::<BTreeSet<_>>();
     assert_eq!(
         evaluated,
@@ -1144,6 +1151,16 @@ fn evaluated_hooks_no_builtin_file_documents_are_open() {
     for hook in K_RUST_CRYPTO_CONTRACT_HOOKS {
         assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(hook), "{hook}");
         assert!(!census_hook(hook), "{hook}");
+    }
+}
+
+/// hook-modules HM-13: every name k-rust-backend's default hook table serves, aliases included,
+/// is one of `K_RUST_EVALUATED_HOOKS`, so the table's half of the evaluated set above is swept.
+/// Vacuous while the table is empty; binding once `KRYPTO`'s provider serves from it (HM-10e).
+#[test]
+fn default_table_hooks_are_evaluated_hooks() {
+    for hook in k_rust_backend::hook_table::default_table_names() {
+        assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook} unswept");
     }
 }
 
