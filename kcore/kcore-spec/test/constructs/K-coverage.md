@@ -33,12 +33,12 @@ Nested entries by status:
 | E2 | 70 | 11 | 0 | 2 | 0 | 57 | 0 | 0 |
 | E3 | 96 | 72 | 0 | 2 | 0 | 22 | 0 | 0 |
 | E4 | 63 | 20 | 0 | 6 | 0 | 37 | 0 | 0 |
-| E5 | 81 | 42 | 1 | 2 | 0 | 36 | 0 | 0 |
+| E5 | 82 | 42 | 1 | 2 | 0 | 37 | 0 | 0 |
 | E6 | 41 | 11 | 3 | 0 | 0 | 27 | 0 | 0 |
 | E7 | 10 | 5 | 0 | 0 | 0 | 5 | 0 | 0 |
 | E8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | C3 | 37 | 17 | 0 | 2 | 1 | 17 | 0 | 0 |
-| all | 409 | 182 | 6 | 15 | 1 | 205 | 0 | 0 |
+| all | 410 | 182 | 6 | 15 | 1 | 206 | 0 | 0 |
 
 Refused rows by class:
 
@@ -63,12 +63,12 @@ Refused nested entries by class:
 | E2 | 57 | 4 | 4 | 1 | 48 |
 | E3 | 22 | 16 | 0 | 1 | 5 |
 | E4 | 37 | 14 | 15 | 0 | 8 |
-| E5 | 36 | 13 | 8 | 1 | 14 |
+| E5 | 37 | 14 | 8 | 1 | 14 |
 | E6 | 27 | 8 | 2 | 0 | 17 |
 | E7 | 5 | 1 | 0 | 0 | 4 |
 | E8 | 0 | 0 | 0 | 0 | 0 |
 | C3 | 17 | 8 | 4 | 0 | 5 |
-| all | 205 | 64 | 33 | 4 | 104 |
+| all | 206 | 65 | 33 | 4 | 104 |
 
 Supported entries (rows and nested): 1022; 26 of them have an owed fact and are counted by their best fixture: **15 proved** (the owed fact proved on a fixture the entry names: these count as supported under the headline statements), 0 open and 11 false (counted apart: the headline statements' hypothesis is not shown on their fixtures). The other 996 have no owed fact.
 
@@ -1116,6 +1116,7 @@ The `cell` entries of `core-manifest.toml`: a row and a column of the release sc
 | cases[4]: a user sort hooked to INT.Int, BOOL.Bool, FLOAT.Float, STRING.String or BYTES.Bytes under its own name | supported |  | the fixture holds INT.Int; scanCarrier gives the other four library carriers the same reading (carrierOf?) | KCore.Lib.carrier (via KCore.dvOK): a literal of the sort is a value of its carrier's, the value of the sort itself apart from the carrier's; that each such sort is an own sort of the definition, named once, over a library carrier is Semantics.carriersOK, which wf asks (Semantics.ok) and the cone do… |  | e5-hooked-int |  |  | Parse.scanCarrier (the sort and its carrier, Lib.carriers), Parse.classify's hooked-sort arm (read where scanCarrier gives a carrier); fixtures/e5-hooked-int/account.txt (\`syntax MyInt [hook(INT.Int)]\`, kore.txt \`hooked-sort SortMyInt{} [hasDomainValues{}(), hook{}("INT.Int"), ...]\`): \`8 read [user]… |
 | cases[5]: a user sort hooked under its own name to a hook that is no collection's and no library carrier's, as KVAR-SYNTAX declare… | supported |  |  | none (reader only): the sort is a token sort of the definition (Semantics.lib's token sorts' reading of an own sort); no kernel declaration changes |  | e6-user-kvar-hook |  |  | fixtures/e6-user-kvar-hook/account.txt: \`2 read [user]\`, \`stage refusals (of sentences classified read): 0\`, \`parse: ok; wf true; failing: []\`, \`coreOK: true; failing: []\` (\`hooked-sort SortName{} [hasDomainValues{}(), hook{}("KVAR.KVar"), ... token{}()]\`, and the constructor go over Name read); the… |
 | cases[6]: the same declaration without token (\`hooked-sort SortName{} [hasDomainValues{}(), hook{}("KVAR.KVar")]\`): no token sort,… | refused | R-a | a hooked sort whose hook no library sort has, declared neither as a token sort nor as a collection or a sort hooked to a library carrier, is read with no domain, so it is refused rather than read as a sort the hook does not describe |  | none (R-a): the hook says the sort's values are a domain the hook names, and neither the library nor a sentence of the text gives that domain; without token the declaration does not say they are its literals | hw-user-hooked-sort-notoken |  |  | fixtures/hw-user-hooked-sort-notoken/account.txt: \`1 refused userHookedSort [user]\`, then the constructor over the sort \`sentence 98 (Lblgo): unknownSort (Name)\` (e6-user-kvar-hook's text with token{}() removed from SortName's declaration) |
+| cases[7]: MINT.MInt{Width}: a literal of an instance (3p8 at MInt{8}) applied by a constructor of the text, not under inj | refused | R-a | A literal of MInt{8} is a value of an instance of the sort-parametric MInt{Width}, which names no sort of KCore (Parse.sortE): the rule holding it is refused parametricSort, as every sentence over an instance is (cases[3], MINT.MInt{Width}, fixture e3-mint). Decision Q11: sort-parametric MInt is out… |  | none (R-a): a sort with sort parameters (MInt{N} and the like) names no sort of KCore, so a sentence over it is outside the fragment (KCORE-SPEC.md Q11; DONE-0 R-3) | e5-mint-literal |  |  | fixtures/e5-mint-literal/account.txt: \`2 parametricSort\`, \`sentence 140 (Lbla): parametricSort\` (the constructor a over MInt{8}) and \`sentence 463 (Lbl'-LT-'generatedTop'-GT-'): parametricSort\` (the rule of e5-mint-literal.k:8, \`b(1) => a(3p8)\`, whose right side applies a to the literal 3p8 of MInt{… |
 | `translateSorts:sort#1` | supported |  | The site writes \`sort X{} [atts]\` for every sort (after \`hooked-\` for a hooked one). A sort declaration states that the sort exists; with hasDomainValues it states its values are literals. Both are read: a plain sort (scanPlainSort), a user token sort with or without its place (scanTokenSort, scanLo… | none (reader only) |  | base |  |  | Parse.lean:1521-1546; fixtures e1-syntax (B1), e2-token (B2: a sort with \`hasDomainValues{}()\` and \`token{}()\`), both parse ok, wf true |
 | cases[0]: B1 user sort | supported |  |  |  |  | e1-syntax |  |  |  |
 | cases[1]: B2 user token sort | supported |  |  |  |  | e2-token |  |  |  |
