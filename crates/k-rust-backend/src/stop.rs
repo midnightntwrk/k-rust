@@ -78,6 +78,17 @@ pub enum StopCause {
     },
 }
 
+/// Whether a hook module's exhaustion of `resource` depends on the host rather than on the module
+/// and the application: `Time` (a wall clock) and `Stack` (the engine's call stack) do, `Fuel`
+/// and `Memory` (metered by the module's own operators and its own growths against the cap) do
+/// not. A resource a later interface adds counts as host-dependent until this backend learns it,
+/// so that no outcome is taken for a function of its inputs on an unknown limit. A runtime that
+/// reports a failed allocation of the host's own as `Memory` (the wasmtime provider does) makes
+/// that report host-dependent too; it is not counted here.
+const fn is_host_dependent(resource: Exhausted) -> bool {
+    !matches!(resource, Exhausted::Fuel | Exhausted::Memory)
+}
+
 /// The words for a hook module's exhausted resource, after `exhausted its `.
 fn exhausted_resource(resource: Exhausted) -> &'static str {
     match resource {
@@ -296,9 +307,15 @@ impl Stop {
     }
 
     /// The runtime of the hook module `provider` reported `resource` exhausted
-    /// (`hook_table`'s `HostPoll`).
+    /// (`hook_table`'s `HostPoll`). An exhaustion that depends on the host
+    /// ([`is_host_dependent`]) is recorded as a stack stop is, in the enclosing
+    /// [`with_poll_budget`] and [`OperationRecord`] scopes, so that one a site dismisses still
+    /// marks the work's outcome as resting on the host.
     #[cfg_attr(debug_assertions, track_caller)]
     pub(crate) fn hook_exhausted(provider: &str, resource: Exhausted) -> Self {
+        if is_host_dependent(resource) {
+            REGISTRY.with(|registry| registry.borrow().record_stack_stop());
+        }
         Self::mint(StopCause::HookExhausted {
             provider: provider.into(),
             resource,
@@ -441,14 +458,16 @@ struct PollBudget {
 }
 
 /// What a [`with_poll_budget`] scope met: whether its budget refused a poll, and whether a stop
-/// for lack of native stack was minted on its thread while it ran, whether or not that stop
-/// reached the scope's caller (a site that only refines a sound outcome may dismiss it,
-/// [`Stop::forgo_refinement`]).
+/// for lack of native stack, or a hook module's exhaustion of a host-dependent resource, was
+/// minted on its thread while it ran, whether or not that stop reached the scope's caller (a
+/// site that only refines a sound outcome may dismiss it, [`Stop::forgo_refinement`]).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PollBudgetRecord {
     /// The budget refused a poll.
     pub budget_exhausted: bool,
-    /// A stop for lack of native stack was minted on the scope's thread while it ran.
+    /// A stop for lack of native stack, or a hook module's exhaustion of its `Time` or `Stack`
+    /// ([`StopCause::HookExhausted`]; any resource but `Fuel` and `Memory`), was minted on the
+    /// scope's thread while it ran: either depends on the host, not on the work.
     pub stack_exhausted: bool,
 }
 
@@ -537,9 +556,9 @@ impl Registry {
         None
     }
 
-    /// Note in the enclosing [`with_poll_budget`] scope, if any, that a stop for lack of native
-    /// stack was minted.
-    #[cfg(not(target_family = "wasm"))]
+    /// Note in the enclosing [`with_poll_budget`] scope and [`OperationRecord`], if any, that a
+    /// stop for lack of native stack, or a hook module's exhaustion of a host-dependent resource
+    /// ([`Stop::hook_exhausted`], on every target), was minted.
     fn record_stack_stop(&self) {
         if let Some(budget) = &self.polls {
             budget.record.set(PollBudgetRecord {
@@ -1162,7 +1181,9 @@ pub struct OperationRecord {
     /// while the work ran, whether they ended a computation or a site that only refines a sound
     /// outcome dismissed them ([`Stop::forgo_refinement`]): such a stop leaves no trace in the
     /// outcome, and whether it happens depends on the thread's stack and on the stack other
-    /// threads hold.
+    /// threads hold. A hook module's exhaustion of its `Time` or `Stack`
+    /// ([`StopCause::HookExhausted`]; any resource but `Fuel` and `Memory`) is counted here too:
+    /// it depends on the host's clock or engine, not on the module and the application.
     pub stack_stops: usize,
 }
 
@@ -2356,5 +2377,31 @@ mod tests {
         assert!(budget.stack_exhausted && !budget.budget_exhausted);
         assert!(registry_is_empty());
         assert!(!OperationRecord::default().any());
+    }
+
+    /// A hook module's exhaustion of `Time` or `Stack`, which depends on the host, is recorded
+    /// as a stack stop is, by the poll budget and the operation record around it, also when a
+    /// site dismisses it; one of `Fuel` or `Memory`, a function of the module and the
+    /// application, is recorded by neither.
+    #[test]
+    fn a_dismissed_host_dependent_hook_exhaustion_is_counted_as_a_stack_stop() {
+        let exhaust = |resource| Stop::hook_exhausted("p", resource).forgo_refinement();
+        let (((), own), budget) = with_poll_budget(u64::MAX, MANUAL, || {
+            with_operation_record(|| {
+                exhaust(Exhausted::Time);
+                exhaust(Exhausted::Stack);
+            })
+        });
+        assert_eq!(own.stack_stops, 2);
+        assert!(budget.stack_exhausted && !budget.budget_exhausted);
+        let (((), own), budget) = with_poll_budget(u64::MAX, MANUAL, || {
+            with_operation_record(|| {
+                exhaust(Exhausted::Fuel);
+                exhaust(Exhausted::Memory);
+            })
+        });
+        assert!(!own.any(), "{own:?}");
+        assert!(!budget.any(), "{budget:?}");
+        assert!(registry_is_empty());
     }
 }
