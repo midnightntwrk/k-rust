@@ -1,0 +1,21 @@
+[package]
+name = "k-rust-hooks-krypto-module"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "k-rust's KRYPTO, HASH and SECP256K1 hooks as a hook module (a wasm32 cdylib)"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+keywords = ["k-framework", "hooks", "cryptography", "wasm"]
+categories = ["compilers", "cryptography", "wasm"]
+
+# The module is the provider and the guest glue, nothing else: what the module computes is
+# k-rust-hooks-krypto's, and its exports are k-rust-hooks-guest's. `tests/module/check.sh` builds
+# it for wasm32-unknown-unknown and checks it; natively the crate builds as a type check of the
+# provider (the macro emits no exports off wasm32).
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+k-rust-hooks-guest.workspace = true
+k-rust-hooks-krypto.workspace = true
