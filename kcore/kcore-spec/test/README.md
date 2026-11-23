@@ -2305,6 +2305,13 @@ table above, on the tree before String and Bytes). Not investigated here.
   check of Γ's function items against the text), so in a model `f` at an inhabitant x of Int holds,
   among the inhabitants of Int, exactly x (`eqn_at`); the sentence's guard puts `@S` inside Int's
   inhabitants, and application is pointwise, so both sides hold exactly `@S` there.
+- `test/InertE1RequireKBuiltinPath.lean`: the C2 evidence of the inert simplification
+  `rule (X +Int 2) -Int 2 => X [simplification]` in a user's file at a path ending
+  `include/kframework/builtin/lemmas.k` (fixture e1-require-k-builtin-path, axiom 161): its Source is
+  a K installation's builtin file and it is no sentence of the library's text by content
+  (`lem_place`), so it is the user's lemma, inert (`lem_class`); it holds at values for every H
+  (`lem_ev`, `LibEv.Eqn.entailed_reg`), the direction of a lemma over the registry's `_+Int_` and
+  `_-Int_`, whose graphs Γ states at values on an unconfined Int.
 - `test/InertSemPairs.lean`, `test/InertPassAttrs.lean`: inert constructs that leave a mark in the text
   and no sentence the reading states: the fixture's text and its companion's have one semantics, so at
   every H one Γ and one `Step` (`sem_eq`, `withHooks_eq`, `gamma_eq`): `--disable-ceil-simplification-rules`

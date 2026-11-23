@@ -85,6 +85,7 @@ differs f2-examples/cooleq.kompile.kore
 differs f2-examples/defcfg.kompile.kore
 differs f2-examples/e1-module.kompile.kore
 differs f2-examples/e1-param-two-sort.kompile.kore
+differs f2-examples/e1-require-k-builtin-path.kompile.kore
 differs f2-examples/e1-sentences-nocoollike.kore
 differs f2-examples/e1-sentences.kompile.kore
 differs f2-examples/e1-starinit.kompile.kore
@@ -287,6 +288,7 @@ differs f2-examples/e6-param-set.kompile.kore
 differs f2-examples/e6-param-string.kompile.kore
 differs f2-examples/e6-param-timer.kompile.kore
 differs f2-examples/e6-param-unification.kompile.kore
+differs f2-examples/e6-user-kvar-hook.kompile.kore
 differs f2-examples/e6cfg.kompile.kore
 differs f2-examples/e6ite.kompile.kore
 differs f2-examples/e6rm.kompile.kore
@@ -449,6 +451,7 @@ differs f2-examples/rdr-hook-assoc.kompile.kore
 differs f2-examples/rdr-ite-own-eq.kompile.kore
 differs f2-examples/rdr-ite-own-hook-eq.kompile.kore
 differs f2-examples/rdr-ite-own-hook.kompile.kore
+differs f2-examples/rdr-ite-own-hooked-sort.kompile.kore
 differs f2-examples/rdr-ite-own.kompile.kore
 differs f2-examples/rdr-ite-two-eq.kompile.kore
 differs f2-examples/rdr-ite-two.kompile.kore
