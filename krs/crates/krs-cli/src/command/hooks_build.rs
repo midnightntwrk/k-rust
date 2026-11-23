@@ -185,7 +185,7 @@ fn project_hook_entries(
     let attributes = definition
         .modules()
         .iter()
-        .flat_map(|module| module.sentences())
+        .flat_map(krs_ir_levels::DefinitionModule::sentences)
         .filter_map(|sentence| match sentence {
             DefinitionSentence::Production(production) => Some(production.attributes()),
             _ => None,
@@ -473,12 +473,12 @@ fn build_module(namespace: &str, wrapper: &Path) -> Result<HookModule, CommandEr
     }
     crate::process::run("hook module build", &mut build)?;
 
-    let built = target.join(TARGET).join(PROFILE).join(WRAPPER_ARTIFACT);
-    let bytes = fs::read(&built).map_err(|source| io_error(&built, source))?;
+    let artifact = target.join(TARGET).join(PROFILE).join(WRAPPER_ARTIFACT);
+    let bytes = fs::read(&artifact).map_err(|source| io_error(&artifact, source))?;
     let bytes = strip_custom_sections(&bytes).map_err(|defect| {
         CommandError::InvalidRequest(format!(
             "the hook module built at `{}` is not a WebAssembly module: {defect}",
-            built.display()
+            artifact.display()
         ))
     })?;
     let stripped = wrapper.join("module.wasm");

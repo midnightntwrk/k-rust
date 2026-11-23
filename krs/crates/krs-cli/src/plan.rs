@@ -1340,7 +1340,7 @@ fn resolve_facet<'a>(
 /// - the namespaces its default hook table serves
 ///   (`k_rust_backend::hook_table::default_table_namespaces`: `KRYPTO`, `HASH`, `SECP256K1`);
 /// - the namespaces a hook loader refuses a module for (`k_rust_hook_validate::RESERVED_NAMESPACES`:
-///   the backend's and KCore's registry, which adds `RANGEMAP`), so that a namespace the loader
+///   the backend's and `KCore`'s registry, which adds `RANGEMAP`), so that a namespace the loader
 ///   would refuse is refused here first, at planning;
 /// - every namespace of a `hook(..)` attribute in the K sources k-rust ships
 ///   (`crates/k-rust/builtin`, `k_rust::builtin::embedded`), such as `JSON`, `KREFLECTION` and
@@ -2037,12 +2037,13 @@ impl ToDiagnostic for PlanningError {
             PlanningErrorKind::MissingKrsMetadata => codes::plan::MISSING_KRS_METADATA,
             PlanningErrorKind::MissingNamespace => codes::plan::MISSING_NAMESPACE,
             PlanningErrorKind::MissingDefinition => codes::plan::MISSING_DEFINITION,
-            PlanningErrorKind::InvalidDefinition => codes::plan::INVALID_DEFINITION,
+            // Invalid hooks metadata has no code of its own yet: one is krs-diagnostic's to register.
+            PlanningErrorKind::InvalidDefinition | PlanningErrorKind::InvalidHooksMetadata => {
+                codes::plan::INVALID_DEFINITION
+            }
             PlanningErrorKind::RemovedFacetKey => codes::plan::REMOVED_FACET_KEY,
             PlanningErrorKind::InvalidIntLiterals => codes::plan::INVALID_INT_LITERALS,
             PlanningErrorKind::InvalidRawKMetadata => codes::plan::INVALID_RAW_K_METADATA,
-            // A code of its own is krs-diagnostic's to register.
-            PlanningErrorKind::InvalidHooksMetadata => codes::plan::INVALID_DEFINITION,
             PlanningErrorKind::MissingLibraryTarget => codes::plan::MISSING_LIBRARY_TARGET,
             PlanningErrorKind::AmbiguousLibraryTarget => codes::plan::AMBIGUOUS_LIBRARY_TARGET,
             PlanningErrorKind::InvalidPackageContext => codes::plan::INVALID_PACKAGE_CONTEXT,

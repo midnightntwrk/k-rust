@@ -914,7 +914,7 @@ mod tests {
         let unserved = definition(false);
         let found = |definition: &BackendDefinition| {
             HookSymbols::of(definition)
-                .find("TOY.successor", std::slice::from_ref(&int), int.clone())
+                .find("TOY.successor", std::slice::from_ref(&int), int)
                 .is_some()
         };
         assert!(found(&served));

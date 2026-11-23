@@ -1231,7 +1231,7 @@ mod tests {
             item(Term::int(41)),
         ] {
             assert_eq!(
-                result(&host, "TOY.successor", &[opaque.clone()]),
+                result(&host, "TOY.successor", std::slice::from_ref(&opaque)),
                 Ok(BuiltinResult::NotApplicable),
                 "{opaque:?}"
             );

@@ -159,7 +159,7 @@ pub(crate) fn require_modules(
     let unserved = definition
         .modules()
         .iter()
-        .flat_map(|module| module.sentences())
+        .flat_map(krs_ir_levels::DefinitionModule::sentences)
         .filter_map(|sentence| match sentence {
             DefinitionSentence::Production(production) => Some(production.attributes()),
             _ => None,

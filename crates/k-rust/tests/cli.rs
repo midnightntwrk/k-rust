@@ -22499,7 +22499,11 @@ fn kcompile_krun_and_kprove_serve_a_hook_module() {
         succeeded(name, &output);
         let stdout = String::from_utf8(output.stdout).unwrap();
         assert!(stdout.contains(result), "{name}: {stdout}");
-        assert_eq!(reported_digests(&timings), [digest.clone()], "{name}");
+        assert_eq!(
+            reported_digests(&timings),
+            std::slice::from_ref(&digest),
+            "{name}"
+        );
     }
     let output = krust(&[
         "krun".as_ref(),
@@ -22540,7 +22544,7 @@ fn kcompile_krun_and_kprove_serve_a_hook_module() {
         "{stdout}"
     );
     assert!(stdout.contains("claim #1: proven"), "{stdout}");
-    assert_eq!(reported_digests(&timings), [digest.clone()]);
+    assert_eq!(reported_digests(&timings), std::slice::from_ref(&digest));
     let timings: serde_json::Value = serde_json::from_slice(&fs::read(&timings).unwrap()).unwrap();
     assert_eq!(
         timings["hook_modules"][0]["path"],

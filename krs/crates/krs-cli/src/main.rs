@@ -1215,6 +1215,10 @@ fn parse(arguments: Vec<OsString>) -> Result<ParseResult, UsageError> {
     parse_run(&mut parser, kind).map_err(|error| error.of(kind.as_str()))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "One arm per option keeps the whole command line's grammar in one match."
+)]
 fn parse_run(parser: &mut lexopt::Parser, kind: CommandKind) -> Result<ParseResult, UsageError> {
     let mut options = RunOptions::default();
     while let Some(argument) = parser.next()? {
@@ -2225,6 +2229,10 @@ fn term_output(kind: CommandKind, output: Option<PathBuf>) -> Result<TermOutput,
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "One arm per command keeps every command's execution path in one dispatch."
+)]
 fn exec_command(
     kind: CommandKind,
     mut exec: ExecOptions,
@@ -3338,7 +3346,14 @@ mod tests {
             (&["--output", "out"][..], "missing --k-rust-wasm"),
             (&["--k-rust-wasm", "generated"][..], "missing --output"),
             (
-                &["--k-rust-wasm", "g", "--output", "o", "--backend", "haskell"][..],
+                &[
+                    "--k-rust-wasm",
+                    "g",
+                    "--output",
+                    "o",
+                    "--backend",
+                    "haskell",
+                ][..],
                 "--backend does not apply to krs bundle",
             ),
             (

@@ -41,7 +41,7 @@ const STORY: &str = include_str!("../../../../docs-site/story/plus/src/lib.rs");
 const GUARDS: &str = include_str!("fixtures/guard-mutations/src/lib.rs");
 
 /// A package whose one rule writes a `Bytes` literal (rtb2 RTB2-2).
-const BYTES: &str = r##"
+const BYTES: &str = r#"
 use k::builtin::{Bytes, KSequence};
 use k::{KItem, KResult};
 
@@ -79,7 +79,7 @@ k::rules! {
 
     sample: { k: [Sample(), ..], tag: _ } => { k: [..], tag: k::bytes!(b"abc") };
 }
-"##;
+"#;
 
 fn krs_path() -> String {
     let krs = Path::new(env!("CARGO_MANIFEST_DIR"))

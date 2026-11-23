@@ -505,7 +505,10 @@ mod tests {
             assert_eq!(entry["bytes"], file.bytes.len());
         }
         assert_eq!(manifest["definition"]["mainModule"], "MAIN");
-        assert_eq!(manifest["definition"]["definitionIrSha256"], "ab".repeat(32));
+        assert_eq!(
+            manifest["definition"]["definitionIrSha256"],
+            "ab".repeat(32)
+        );
         assert_eq!(manifest["hookModules"][0]["namespace"], "PROJ");
         assert_eq!(manifest["hookModules"][0]["path"], "hooks/PROJ.wasm");
         // The module's entry names its identity: the digest of the bytes shipped, which are the

@@ -188,7 +188,7 @@ fn a_refused_module_fails_with_the_loaders_diagnostic() {
             r#"(import "env" "clock" (func (result i64)))"#,
         ),
     );
-    let message = refusal(&[imports.clone()]);
+    let message = refusal(std::slice::from_ref(&imports));
     assert!(
         message.starts_with(&format!(
             "the hook module of the namespace `FIXTURE` ({}) is refused: the module is refused: ",

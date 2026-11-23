@@ -26,9 +26,9 @@ mod string;
 mod substitution;
 mod symbolic;
 
-pub(crate) use symbolic::reduce as reduce_symbolic;
 #[cfg(test)]
 pub(crate) use evaluated::evaluates;
+pub(crate) use symbolic::reduce as reduce_symbolic;
 
 pub use crate::collection_role::{
     CollectionKind, CollectionRole, RoleDeclaration, misfit as collection_role_misfit,

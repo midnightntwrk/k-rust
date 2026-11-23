@@ -1439,6 +1439,10 @@ impl Semantics {
     /// # Errors
     ///
     /// Fails exactly when [`Self::from_stage`] fails.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "It consumes the stage's fields in dependency order; helpers would only thread them through."
+    )]
     pub fn from_stage_with_solver(
         definition: &DefinitionIr,
         stage: CompiledStage,

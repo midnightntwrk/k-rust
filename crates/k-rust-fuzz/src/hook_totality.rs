@@ -5,7 +5,7 @@
 //! declared `total` (the declaration reads the entry). That is an obligation on the provider
 //! which no registration can check: on every ground, well-sorted argument the provider must give
 //! a value of the entry's result kind, or a chosen value whose class is defined in every model
-//! (the `Definedness` documentation). It is stronger than KCore's `ParamsTotal`, which covers
+//! (the `Definedness` documentation). It is stronger than `KCore`'s `ParamsTotal`, which covers
 //! only the symbols the text declares `total`. [`check_totality`] backs it with evidence: it
 //! evaluates every such entry of a provider, native or module (anything implementing
 //! [`HookProvider`]), on generated arguments, and reports each outcome that breaks the
@@ -60,11 +60,11 @@
 use std::fmt;
 
 use k_rust_hooks::num_bigint::{BigInt, Sign};
+use k_rust_hooks::{BuiltinSort, RequirementIndex};
 use k_rust_hooks::{
     ChosenClass, Definedness, Entry, EntryDefect, EntryIndex, Exhausted, HookProvider, Kind,
     ListReading, ManifestError, Outcome, Reading, StopPoll, Stopped, Value,
 };
-use k_rust_hooks::{BuiltinSort, RequirementIndex};
 use rand::{Rng as _, SeedableRng as _};
 use rand_chacha::ChaCha20Rng;
 
@@ -326,7 +326,7 @@ fn run_case(
     report: &mut EntryReport,
 ) {
     report.cases += 1;
-    let (source, outcome) = if arguments.iter().any(|reading| *reading == Reading::Mismatch) {
+    let (source, outcome) = if arguments.contains(&Reading::Mismatch) {
         match &entry.mismatch {
             Some(outcome) => (OutcomeSource::DeclaredMismatch, outcome.clone()),
             // A valid manifest declares a mismatch outcome wherever a parameter is a
@@ -522,10 +522,7 @@ impl<'a> Generator<'a> {
                 } else {
                     Reading::Value(Value::Constructed {
                         requirement: *requirement,
-                        fields: fields
-                            .iter()
-                            .map(|sort| edge_value(*sort, case))
-                            .collect(),
+                        fields: fields.iter().map(|sort| edge_value(*sort, case)).collect(),
                     })
                 }
             }
@@ -597,7 +594,11 @@ impl<'a> Generator<'a> {
             let words = self.rng.random_range(1..=self.config.max_int_words.max(1));
             BigInt::new(Sign::Plus, (0..words).map(|_| self.rng.random()).collect())
         };
-        if self.rng.random() { -magnitude } else { magnitude }
+        if self.rng.random() {
+            -magnitude
+        } else {
+            magnitude
+        }
     }
 
     /// A character from one of five bands: printable ASCII, control characters, two-byte,
@@ -782,6 +783,10 @@ fn write_value(formatter: &mut fmt::Formatter<'_>, value: &Value) -> fmt::Result
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "The toy evaluators have the provider signature, which returns a Result."
+)]
 mod tests {
     use k_rust_hooks::{
         Alternative, ConstructorRequirement, Evaluator, FnEntry, FnProvider, Manifest,
@@ -811,7 +816,11 @@ mod tests {
     /// `TOY.<local>`: `Bytes` to `String`, defined on every argument, evaluated by `evaluate`.
     fn digest_like(local: &str, evaluate: Evaluator) -> FnEntry {
         FnEntry::new(
-            everywhere(local, vec![sort(BuiltinSort::Bytes)], sort(BuiltinSort::String)),
+            everywhere(
+                local,
+                vec![sort(BuiltinSort::Bytes)],
+                sort(BuiltinSort::String),
+            ),
             evaluate,
         )
     }
@@ -922,7 +931,9 @@ mod tests {
         _: &mut dyn StopPoll,
     ) -> Result<Outcome, Stopped> {
         let [Reading::Value(Value::Constructed { fields, .. })] = readings else {
-            return Ok(Outcome::Failed("a reading the host never passes".to_owned()));
+            return Ok(Outcome::Failed(
+                "a reading the host never passes".to_owned(),
+            ));
         };
         let negative = fields
             .iter()
@@ -982,8 +993,12 @@ mod tests {
                 undescribed,
             ),
             FnEntry::new(
-                everywhere("chosen", vec![sort(BuiltinSort::Bytes)], sort(BuiltinSort::String))
-                    .chosen(ChosenClass::OutsideDomain),
+                everywhere(
+                    "chosen",
+                    vec![sort(BuiltinSort::Bytes)],
+                    sort(BuiltinSort::String),
+                )
+                .chosen(ChosenClass::OutsideDomain),
                 chosen,
             ),
             digest_like("ill_sorted", ill_sorted),
@@ -1022,7 +1037,11 @@ mod tests {
             int_to_int("fails_on_wide", fails_on_wide),
             on_pair("never_sees_mismatch", never_sees_mismatch),
             on_pair("fails_on_negative_field", fails_on_negative_field),
-            on_list("fails_on_mismatch_element", point(), fails_on_mismatch_element),
+            on_list(
+                "fails_on_mismatch_element",
+                point(),
+                fails_on_mismatch_element,
+            ),
             on_list(
                 "fails_on_long_list",
                 sort(BuiltinSort::Int),
@@ -1077,9 +1096,7 @@ mod tests {
         let fuzzed: Vec<&EntryReport> = report.fuzzed().collect();
         assert_eq!(fuzzed.len(), 10, "{report}");
         assert!(
-            fuzzed
-                .iter()
-                .all(|entry| entry.cases > config.random_cases),
+            fuzzed.iter().all(|entry| entry.cases > config.random_cases),
             "{report}"
         );
     }
@@ -1110,7 +1127,7 @@ mod tests {
             for defect in &entry.defects {
                 assert_eq!(defect.name, format!("TOY.{local}"));
                 assert_eq!(defect.entry, entry.entry);
-                assert_eq!(defect.classes, [class.clone()], "{defect}");
+                assert_eq!(defect.classes, std::slice::from_ref(&class), "{defect}");
                 assert_eq!(defect.arguments.len(), 1);
             }
         }
@@ -1120,7 +1137,10 @@ mod tests {
             matches!(&panic.outcome, Outcome::Failed(message) if message.contains("toy panic")),
             "{panic}"
         );
-        assert_eq!(entry(&report, "failed").defects[0].source, OutcomeSource::Provider);
+        assert_eq!(
+            entry(&report, "failed").defects[0].source,
+            OutcomeSource::Provider
+        );
         assert_eq!(
             entry(&report, "failed").defects[0].outcome,
             Outcome::Failed("toy failure".to_owned())
@@ -1142,31 +1162,39 @@ mod tests {
         found("undefined_on_empty", &|reading| {
             *reading == Reading::Value(Value::Bytes(Vec::new()))
         });
-        found("fails_on_long", &|reading| {
-            matches!(reading, Reading::Value(Value::Bytes(bytes)) if bytes.len() == LONG_BYTES)
-        });
-        found("fails_on_negative", &|reading| {
-            matches!(reading, Reading::Value(Value::Int(value)) if value.sign() == Sign::Minus)
-        });
-        found("fails_on_wide", &|reading| {
-            matches!(reading, Reading::Value(Value::Int(value)) if value.bits() > 64)
-        });
+        found(
+            "fails_on_long",
+            &|reading| matches!(reading, Reading::Value(Value::Bytes(bytes)) if bytes.len() == LONG_BYTES),
+        );
+        found(
+            "fails_on_negative",
+            &|reading| matches!(reading, Reading::Value(Value::Int(value)) if value.sign() == Sign::Minus),
+        );
+        found(
+            "fails_on_wide",
+            &|reading| matches!(reading, Reading::Value(Value::Int(value)) if value.bits() > 64),
+        );
         found("fails_on_negative_field", &|reading| {
             matches!(reading, Reading::Value(Value::Constructed { .. }))
         });
-        found("fails_on_mismatch_element", &|reading| {
-            matches!(reading, Reading::List(list) if list.elements.contains(&Reading::Mismatch))
-        });
-        found("fails_on_long_list", &|reading| {
-            matches!(reading, Reading::List(list) if list.elements.len() > 3)
-        });
+        found(
+            "fails_on_mismatch_element",
+            &|reading| matches!(reading, Reading::List(list) if list.elements.contains(&Reading::Mismatch)),
+        );
+        found(
+            "fails_on_long_list",
+            &|reading| matches!(reading, Reading::List(list) if list.elements.len() > 3),
+        );
     }
 
     #[test]
     fn a_top_level_mismatch_takes_the_declared_outcome_and_partial_entries_are_skipped() {
         let report = check(&toy(edge_entries()), &TotalityConfig::default());
         let clean = entry(&report, "never_sees_mismatch");
-        assert!(clean.fuzzed && clean.cases > 0 && clean.defect_count == 0, "{report}");
+        assert!(
+            clean.fuzzed && clean.cases > 0 && clean.defect_count == 0,
+            "{report}"
+        );
         let partial = entry(&report, "partial");
         assert!(!partial.fuzzed && partial.cases == 0 && partial.defect_count == 0);
     }
@@ -1238,7 +1266,10 @@ mod tests {
         ] {
             let entry = entry(&report, local);
             assert_eq!(entry.stop_count, entry.cases, "{report}");
-            assert!(entry.stops.iter().all(|stop| stop.cause == cause), "{report}");
+            assert!(
+                entry.stops.iter().all(|stop| stop.cause == cause),
+                "{report}"
+            );
         }
         let unbounded = check(&provider, &TotalityConfig::default());
         assert_eq!(entry(&unbounded, "polls_once").stop_count, 0, "{unbounded}");
@@ -1339,7 +1370,11 @@ mod tests {
 
     #[test]
     fn a_chosen_value_judged_ill_sorted_carries_both_classes() {
-        let entry = everywhere("chosen", vec![sort(BuiltinSort::Bytes)], sort(BuiltinSort::String));
+        let entry = everywhere(
+            "chosen",
+            vec![sort(BuiltinSort::Bytes)],
+            sort(BuiltinSort::String),
+        );
         let outcome = Outcome::Chosen {
             value: Value::String(String::new()),
             class: ChosenClass::OutsideDomain,
