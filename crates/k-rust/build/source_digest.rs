@@ -48,7 +48,9 @@ use std::{
 };
 
 /// The crates whose sources make up k-rust: k-rust and its normal path dependencies,
-/// transitively. `tests/build_identity.rs` checks the list against the manifests.
+/// transitively, target-specific and optional ones included (`k-rust-hook-wasmtime`, the
+/// `hook-modules` feature's, and its path dependencies), since features are not part of the
+/// identity. `tests/build_identity.rs` checks the list against the manifests.
 pub const MEMBERS: &[&str] = &[
     "k-rust",
     "k-rust-kore",
@@ -57,6 +59,9 @@ pub const MEMBERS: &[&str] = &[
     "k-rust-domain",
     "k-rust-hooks",
     "k-rust-hooks-krypto",
+    "k-rust-hooks-abi",
+    "k-rust-hook-validate",
+    "k-rust-hook-wasmtime",
 ];
 
 /// A digest and its rerun triggers.

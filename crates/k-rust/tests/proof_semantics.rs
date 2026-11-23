@@ -3259,6 +3259,7 @@ fn partial_condition_correction_invalidates_saved_proofs_from_the_previous_readi
         trusted: &trusted,
         smt_prelude: None,
         allow_vacuous: false,
+        hook_modules: &[],
     };
     let previous = saved_proofs_digest_under_reading(
         &definition,
@@ -3290,6 +3291,7 @@ fn solver_definedness_correction_invalidates_saved_proofs_from_the_previous_read
         trusted: &trusted,
         smt_prelude: None,
         allow_vacuous: false,
+        hook_modules: &[],
     };
     let previous = saved_proofs_digest_under_reading(
         &definition,

@@ -195,6 +195,10 @@ pub struct ProofAssumptions<'a> {
     pub smt_prelude: Option<&'a str>,
     /// Whether the run accepts branches that reach no configuration.
     pub allow_vacuous: bool,
+    /// The identities (64 hexadecimal digits each) of the hook modules the run's table serves
+    /// beside the default table (`kprove --hook-module`): a proof certifies its claim for the
+    /// functions those modules compute, so it holds for those modules only.
+    pub hook_modules: &'a [String],
 }
 
 /// The digest a run's saved proofs are bound to: the `CLAIM_READING`, the
@@ -208,7 +212,10 @@ pub struct ProofAssumptions<'a> {
 /// claim sentence without one then counts as trusted, which can only make the digest differ more
 /// often. The run's bounds (depth, breadth, timeouts, search order, counterexample count,
 /// simplification iterations, minimum depth) decide only whether a proof is
-/// found, not what a found one certifies, and are not bound.
+/// found, not what a found one certifies, and are not bound. The hook modules are hashed by
+/// identity in sorted order, since the names they serve are disjoint and their order changes no
+/// evaluation; a run with none adds nothing, so its digest is the one a k-rust without hook
+/// modules wrote.
 pub fn saved_proofs_digest(
     definition: &Definition,
     spec_module: &str,
@@ -269,6 +276,16 @@ pub fn saved_proofs_digest_under_reading(
     } else {
         b"reject-vacuous"
     });
+    if !assumptions.hook_modules.is_empty() {
+        let mut modules = assumptions.hook_modules.to_vec();
+        modules.sort_unstable();
+        modules.dedup();
+        part(b"hook-modules");
+        part(&(modules.len() as u64).to_le_bytes());
+        for module in &modules {
+            part(module.as_bytes());
+        }
+    }
     hasher
         .finalize()
         .iter()

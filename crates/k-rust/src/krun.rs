@@ -160,6 +160,25 @@ impl<'a> KrunDefinition<'a> {
         )
     }
 
+    /// [`Self::internalize`], evaluated with `hooks` in place of the default hook table: the
+    /// default table's providers and those of the hook modules the run loads, for example.
+    ///
+    /// # Errors
+    ///
+    /// When the backend refuses the definition.
+    pub fn internalize_with_hook_table(
+        &self,
+        syntax: &KoreDefinition,
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<BackendDefinition, BackendError> {
+        Backend::internalize_source_definition_with_hook_table(
+            syntax,
+            self.main_module,
+            self.execution_rewrite_order,
+            hooks,
+        )
+    }
+
     /// The backend krun runs configurations of this definition on: [`Self::parse_kore`], then
     /// [`Self::internalize`], then [`Backend::from_internalized`] with `options`.
     ///
