@@ -18,7 +18,7 @@ The rules below remove each of them:
 - a module imports nothing, so it reads nothing but its request;
 - a module contains no floating-point code, so no NaN bit pattern can differ between engines;
 - exhaustion of a resource the host meters (fuel, memory, time) is a stop, and a trap is a failure, never an outcome, so no outcome depends on a host's limits;
-- a module keeps no state from one call to the next.
+- what a call returns depends on no state an earlier call left.
 
 ## The module
 
@@ -111,7 +111,8 @@ A native build of the same provider may poll more often (KRYPTO's digests poll o
 ### State between calls
 
 The outcome of `evaluate` must depend only on the module's bytes and the request.
-A module must not read anything that an earlier call (of `evaluate`, `manifest` or `alloc`) left in its memory or globals.
+The bytes a call returns (an encoded manifest or outcome) must depend only on the module and that call's request, never on anything an earlier call (of `evaluate`, `manifest` or `alloc`) left in its memory or globals.
+A module's allocator may read its own bookkeeping, since that decides only where a buffer lies, not what it holds.
 A host should run each call in a fresh instance or in an instance reset to its state after instantiation; a host that reuses an instance as it is relies on the module meeting this rule.
 
 ## Outcomes, failures and stops
