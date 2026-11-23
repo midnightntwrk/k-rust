@@ -1085,15 +1085,15 @@ killed_by = "account: `1 unread parametricUnused [builtin]` gone and `8 read ref
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7124,7 +7124,7 @@
-       -- a sort-parametric hooked symbol (K-REFLECTION's `#unparseKORE`, MINT's, SUBSTITUTION's) is
-       -- not read, but the registry's `ite` declared again (`regIteDeclIoh`), whose meaning the
-       -- registry gives at each sort
--      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s then unreadOr (.unread .parametricUnused)
-+      else if false && !s.symbol.sortVars.isEmpty && !regIteDeclIoh s then unreadOr (.unread .parametricUnused)
+@@ -7257,7 +7257,7 @@
+       -- is K's `ite` there, `iteNames`), so the declaration is no unused one; it is read, and
+       -- `parse` refuses it (`registrySymbolName`) rather than give the name the registry's meaning
+       -- where the text declares it with another shape or hook
+-      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s && !regHas s.symbol.ident.ident.name then
++      else if false && !s.symbol.sortVars.isEmpty && !regIteDeclIoh s && !regHas s.symbol.ident.ident.name then
+         unreadOr (.unread .parametricUnused)
        else if isReflectionSentence (.hookedSymbol s) then unreadOr (.readAs .reflectionAsOwn)
        else unreadOr .read
-   | .sort s => if isLibrarySentence (.sort s) then .read
 '''
 
 [mutant."held-user-hooked-sort-read"]
