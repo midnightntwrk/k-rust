@@ -450,7 +450,7 @@ mod catalog_entries {
         let namespaces = HOOK_REGISTRY
             .iter()
             .filter(|hook| hook.is_plugin())
-            .map(|hook| hook.namespace())
+            .map(krs_ir::hook_registry::RegisteredHook::namespace)
             .collect::<BTreeSet<_>>();
         assert_eq!(
             namespaces,
