@@ -261,7 +261,7 @@ theorem no_model : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.
   obtain ⟨w, hw, -⟩ := e2.mp hx1
   -- `plusInt(0, 0)` is nothing, by `ΓFallback`: `plusInt` has no clause, so its guarded fallback
   -- equation's guard holds in every model (`restGuard_nil`) and the equation is its rest's graph
-  have hnn : NamesNumbered c := by decide_cheap
+  have hnn : NamesNumbered c := namesNumbered_spec (by decide_cheap)
   have h1 := fallback_den hI hnn plusInt_allFns sorts00
     (sat_rest hI plusInt_allFns sorts00 (fun _ h => absurd h List.not_mem_nil))
     (exclScoped_nil (c := c) rfl) (restGuard_nil rfl) KoreAML.val0 w
