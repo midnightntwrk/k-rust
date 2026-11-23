@@ -84,7 +84,9 @@
 #   kk-tie-data kk/tie-data.py --check: the data the tie's files hold in their generated blocks
 #               (classes, positions, sentence lists, the ranges of their decisions) are the pinned
 #               text's (one run of the Lean definitions on the text, tiegen's probe; kk/tie-data.py
-#               --write regenerates them after a pin moves)
+#               --write regenerates them after a pin moves), and that every theorem of the tie
+#               test/constructs/rows.toml cites is declared and each e6_tie item on the text cites the
+#               sentence at its row's Location (--remap-rows renumbers them after a pin moves)
 #   kk-kompile  test/kk-kompile.sh: the same of the command recorded for ref-kk's text, kore.k's
 #               kompiled KORE, and kore.k has the recorded SHA-256 (nothing is kompiled)
 #   member      test/member.sh: why each text is or is not tied, the frozen registry table

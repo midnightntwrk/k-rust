@@ -1,18 +1,29 @@
 """The data of kore.k's tie (test/TieKk*.lean and the other files kk-tie.toml names), from the text.
 
 Usage (from anywhere; the library and `kcore` built first):
-  python3 -I kk/tie-data.py --check     the generated blocks of the tie files against the text (exit 1 on drift)
+  python3 -I kk/tie-data.py --check     the generated blocks of the tie files against the text, and the rows'
+                                        citations of the tie's theorems (--check-rows; exit 1 on drift or a
+                                        failing citation)
+  python3 -I kk/tie-data.py --check-rows
+                                        the citations only, with no probe: every `KCore.TieKk*` theorem
+                                        test/constructs/rows.toml names is declared, and every e6_tie item on
+                                        the text cites an axiom at the row key's Location (rows_check)
   python3 -I kk/tie-data.py --write     rewrite the generated blocks
   python3 -I kk/tie-data.py --remap OLD.kore [--write]
                                         renumber the sentence indices written by hand in the tie files
                                         (outside the generated blocks) from the text OLD.kore to this one
+  python3 -I kk/tie-data.py --remap-rows OLD.kore [--write]
+                                        the same of test/constructs/rows.toml's e6_tie items on the text: the
+                                        axiom N and the indices in the theorem's name (no probe; exit 1 when a
+                                        cited sentence has no counterpart, each reported with its row)
   python3 -I kk/tie-data.py --dump FILE.json [--text KORE]
                                         write the probe's data (of KORE, by default the pinned text) as JSON;
                                         `--probe-json FILE.json` with --check, --write or --remap reads it
                                         instead of running the probe (the run takes about two minutes)
 
-After a pin moves (a new examples/ref-kk/RefKk/definition.kore): --remap with the previous text, then
---write; then the files' kernel runs (the test/X rows, kk-tie-atvalues), and test/kk-tie.toml's counts
+After a pin moves (a new examples/ref-kk/RefKk/definition.kore): --remap and --remap-rows with the
+previous text, then --write; then test/constructs/e6map.py --check (its computed e6_tie must be the
+remapped one), then the files' kernel runs (the test/X rows, kk-tie-atvalues), and test/kk-tie.toml's counts
 (test/kk-tie.sh checks them against the files) and its `text_sha256`.
 
 The text is examples/ref-kk/RefKk/definition.kore, the one the tie files read (test/kk-kompile.toml
@@ -645,7 +656,159 @@ def remap(D, old, write):
     return 0
 
 
+# ------------------------------------------------------------------------------------------------
+# test/constructs/rows.toml: the citations of the tie's theorems
+
+ROWS = os.path.join(KS, 'test', 'constructs', 'rows.toml')
+ROWS_REL = 'test/constructs/rows.toml'
+# any citation of a theorem of the tie: of the namespace KCore.TieKkF, in the file it names
+# ("THEOREM (test/FILE.lean; ...)") or else in test/TieKkF.lean
+CITE = re.compile(r"KCore\.(TieKk\w*)\.([\w'.]*[\w'])(?: \((test/[\w/]+\.lean)[;)])?")
+# an e6_tie item on this text (test/constructs/e6map.py): "THEOREM (FILE; TEXT axiom N)"
+ITEM = re.compile(r"(KCore\.(TieKk\w*)\.)([\w'.]*[\w'])( \(test/(TieKk\w*)\.lean; " + re.escape(TEXT_REL)
+                  + r" axiom )(\d+)(\))")
+AXIOM_SPLIT = r'\n(?=\s*(?:axiom|symbol|hooked-symbol|sort|hooked-sort|import|alias|claim)\b)'
+
+
+def text_axioms(path):
+    """The text's axioms in text order, every module counted, as texts: the axiom of AxiomDecl.index
+    N is the N-th (1-based)."""
+    out = []
+    for body in re.findall(r'^module \S+\n(.*?)^endmodule', open(path).read(), re.M | re.S):
+        out += [p.strip() for p in re.split(AXIOM_SPLIT, '\n' + body) if p.strip().startswith('axiom')]
+    return out
+
+
+def text_first(path):
+    """The AxiomDecl.index of the first axiom of the module MOD of the text."""
+    n = 0
+    for name, body in re.findall(r'^module (\S+)\n(.*?)^endmodule', open(path).read(), re.M | re.S):
+        if name == MOD:
+            return n + 1
+        n += sum(1 for p in re.split(AXIOM_SPLIT, '\n' + body) if p.strip().startswith('axiom'))
+    sys.exit(f'tie-data: {path} has no module {MOD}')
+
+
+def rows_check():
+    """rows.toml's citations of the tie's theorems against the files and this text: (the failures, the
+    number of citations, the number of e6_tie items on this text).
+    - every `KCore.TieKkF.NAME` names a theorem declared in the file the citation names, or else in
+      test/TieKkF.lean (as rest.py's `declared`, c2-evidence's check, reads the file);
+    - every e6_tie item "KCore.TieKkF.NAME (test/TieKkF.lean; TEXT axiom N)" on this text has N an axiom
+      of the text whose Location is the line and column of the row's key (`axiom:M:L:C`, `lemma:M:L:C`),
+      and a NAME carrying a sentence index (`ev802_lib`, `s554_210_refuted`) carries N first.
+    A pin that moves the text moves the indices: an item left at the old N names another sentence, or
+    a theorem no longer declared."""
+    spec = importlib.util.spec_from_file_location('rest', os.path.join(KS, 'test', 'constructs', 'rest.py'))
+    rest = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rest)
+    ax = text_axioms(TEXT)
+    rows = tomllib.load(open(ROWS, 'rb'))
+    bad, ncite, nitem = [], 0, 0
+
+    def strings(o):
+        if isinstance(o, dict):
+            for v in o.values():
+                yield from strings(v)
+        elif isinstance(o, list):
+            for v in o:
+                yield from strings(v)
+        elif isinstance(o, str):
+            yield o
+
+    for lvl, sec in rows.items():
+        if not isinstance(sec, dict):
+            continue
+        for key, e in sec.items():
+            if not isinstance(e, dict):
+                continue
+            for s in strings(e):
+                for m in CITE.finditer(s):
+                    ncite += 1
+                    th, f = f'KCore.{m.group(1)}.{m.group(2)}', m.group(3) or f'test/{m.group(1)}.lean'
+                    if not rest.declared(th, [f]):
+                        bad.append(f'{lvl} {key}: {th} is not declared in {f}')
+            v = e.get('e6_tie')
+            for s in (v if isinstance(v, list) else [v] if isinstance(v, str) else []):
+                for m in ITEM.finditer(s):
+                    nitem += 1
+                    name, n = m.group(2) + '.' + m.group(3), int(m.group(6))
+                    km = re.match(r'(?:axiom|lemma):[^:]+:(\d+):(\d+)', key)
+                    loc = re.search(r'Location\{\}\("Location\((\d+),(\d+),', ax[n - 1]) if 1 <= n <= len(ax) else None
+                    if not loc:
+                        bad.append(f'{lvl} {key}: {name}: axiom {n} is no axiom of {TEXT_REL} with a Location')
+                    elif km and loc.groups() != km.groups():
+                        bad.append(f'{lvl} {key}: {name}: axiom {n} of {TEXT_REL} is at line {loc.group(1)}, '
+                                   f'column {loc.group(2)}, not the row\'s')
+                    lead = IDENT.match(m.group(3))
+                    if lead and lead.group(1) != 'U.ax' and int(lead.group(2)) != n:
+                        bad.append(f'{lvl} {key}: {name} is named after sentence {lead.group(2)}, cited at axiom {n}')
+    return bad, ncite, nitem
+
+
+def remap_rows(old, write):
+    """rows.toml's e6_tie items on this text, from the text OLD.kore to this one: each item's axiom N and
+    the sentence indices of its theorem's name, by the map of --remap (the sentence of this text with
+    the same text up to Location, Source and UNIQUE'Unds'ID). An index of a sentence with no
+    counterpart is reported with its row and left as it is (the row then fails --check)."""
+    fo, fn = text_first(old), text_first(TEXT)
+    o, n = kore_axioms(old), kore_axioms(TEXT)
+    pool = {}
+    for j, p in enumerate(n):
+        pool.setdefault(norm(p), []).append(j + fn)
+    mp = {}
+    for i, p in enumerate(o):
+        if pool.get(norm(p)):
+            mp[i + fo] = pool[norm(p)].pop(0)
+    lo, hi = fo, fo + len(o) - 1
+    t = open(ROWS).read()
+    miss, items, changed = set(), 0, 0
+    row = [None]
+
+    def m(k):
+        k = int(k)
+        if lo <= k <= hi and k not in mp:
+            miss.add((row[0], k))
+        return str(mp.get(k, k))
+
+    def item(g):
+        nonlocal items, changed
+        items += 1
+        name = g.group(3)
+        if IDENT.match(name):
+            name = IDENT.sub(lambda h: h.group(1) + m(h.group(2)) + ''.join('_' + m(x) for x in h.group(3).split('_')[1:]),
+                             name, count=1)
+        r = g.group(1) + name + g.group(4) + m(g.group(6)) + g.group(7)
+        changed += r != g.group(0)
+        return r
+
+    out = []
+    for line in t.split('\n'):
+        k = re.match(r'"([^"]+)" = \{', line)
+        row[0] = k.group(1) if k else row[0]
+        out.append(ITEM.sub(item, line))
+    out = '\n'.join(out)
+    if write and out != t:
+        open(ROWS, 'w').write(out)
+    print(f'tie-data: remap-rows {old}: {len(mp)} of {len(o)} sentences mapped; {changed} of {items} e6_tie item(s) '
+          f'on {TEXT_REL} changed' + ('' if write else ' (not written: --write)'))
+    for r, k in sorted(miss, key=lambda x: (str(x[0]), x[1])):
+        print(f'tie-data: {ROWS_REL} {r}: sentence {k} of {old} has no counterpart in this text (left as it is)')
+    return 1 if miss else 0
+
+
 def main(argv):
+    if '--remap-rows' in argv:
+        return remap_rows(argv[argv.index('--remap-rows') + 1], '--write' in argv)
+    rbad = []
+    if '--check' in argv or '--check-rows' in argv:
+        rbad, ncite, nitem = rows_check()
+        for x in rbad:
+            print(f'{ROWS_REL}: {x}')
+        print(f'tie-data: rows {"FAIL" if rbad else "ok"}: {ncite} citation(s) of test/TieKk*.lean theorems, '
+              f'{nitem} e6_tie item(s) on {TEXT_REL}; {len(rbad)} failure(s)')
+        if '--check-rows' in argv:
+            return 1 if rbad else 0
     if '--probe-json' in argv:
         d = json.load(open(argv[argv.index('--probe-json') + 1]))
     else:
@@ -663,7 +826,7 @@ def main(argv):
         print(('wrote ' if write else 'drift: ') + x)
     if not write:
         print(f'tie-data: {"FAIL" if drift else "ok"}: {len(drift)} block(s) differ from the text\'s data ({TEXT_REL}, {d["sha"][:8]}…)')
-        return 1 if drift else 0
+        return 1 if drift or rbad else 0
     print(f'tie-data: wrote {len(drift)} block(s)')
     return 0
 
