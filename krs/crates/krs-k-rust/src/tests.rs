@@ -17,9 +17,12 @@ use krs_ir::SentenceKind;
 
 use crate::{
     Backend, CapabilityAvailability, CompileOptions, FRONTEND_CAPABILITIES, FRONTEND_PIN,
-    LoadedDefinition, adapt_definition, compile_definition, compile_loaded_definition,
-    prepare_definition,
-    test_fixtures::{MODULE, smoke_definition, smoke_definition_with_cell},
+    LoadedDefinition, adapt_definition, admitted_hook_namespaces, compile_definition,
+    compile_loaded_definition, prepare_definition, project_hook_namespaces,
+    test_fixtures::{
+        MODULE, PROJECT_HOOK_NAME, PROJECT_HOOK_NAMESPACE, smoke_definition,
+        smoke_definition_with_cell, smoke_definition_with_project_hook,
+    },
 };
 
 fn truth() -> Term {
@@ -368,6 +371,109 @@ fn the_registry_plugin_hooks_are_the_namespaces_each_backend_admits() {
             .default_hook_namespaces()
             .is_empty(),
         "the raw-hook note says `--backend llvm` admits no plugin hook namespace"
+    );
+}
+
+/// The namespaces a compile admits are the backend's default list (the namespaces its default
+/// hook table serves, [`CompilationBackend::default_hook_namespaces`]) followed by the
+/// definition's project-hook namespaces on the k-rust backend, whose table also serves the
+/// package's hook modules; LLVM's table serves no hook module, so it admits its default alone.
+/// A definition without a project hook admits exactly the default list, so its KORE is the one
+/// the default admission emitted.
+#[test]
+fn a_compile_admits_the_default_namespaces_and_the_project_hook_namespaces() {
+    let project = project_hook_namespaces(&smoke_definition_with_project_hook());
+    assert_eq!(
+        project,
+        std::collections::BTreeSet::from([PROJECT_HOOK_NAMESPACE.to_owned()])
+    );
+    let mut expected = CompilationBackend::Rust.default_hook_namespaces();
+    assert!(!expected.is_empty(), "the default table serves namespaces");
+    assert!(
+        !expected
+            .iter()
+            .any(|namespace| namespace == PROJECT_HOOK_NAMESPACE)
+    );
+    expected.push(PROJECT_HOOK_NAMESPACE.to_owned());
+    assert_eq!(
+        admitted_hook_namespaces(Backend::Haskell, &project),
+        expected
+    );
+    assert_eq!(
+        admitted_hook_namespaces(Backend::Llvm, &project),
+        CompilationBackend::Llvm.default_hook_namespaces()
+    );
+
+    let none = project_hook_namespaces(&smoke_definition());
+    assert!(none.is_empty());
+    assert_eq!(
+        admitted_hook_namespaces(Backend::Haskell, &none),
+        CompilationBackend::Rust.default_hook_namespaces()
+    );
+    assert_eq!(
+        admitted_hook_namespaces(Backend::Llvm, &none),
+        CompilationBackend::Llvm.default_hook_namespaces()
+    );
+}
+
+/// On the k-rust backend a project hook's function is a hooked symbol whose `hook` is
+/// `NS.name` in the namespace its package's hook module serves, so the table that loads the
+/// module evaluates it; the frontend does not warn that the namespace is unadmitted. No other
+/// attribute names the module: its identity is the stage's and the reports', not the KORE's.
+#[test]
+fn a_project_hook_is_emitted_as_a_hooked_symbol_of_its_namespace() {
+    use k_rust::kore::ast::Sentence as KoreSentence;
+
+    let artifacts = compile_definition(
+        &smoke_definition_with_project_hook(),
+        CompileOptions {
+            backend: Backend::Haskell,
+            ..CompileOptions::default()
+        },
+    )
+    .expect("the project-hook smoke IR must compile on the k-rust backend");
+    let hook = format!("hook{{}}(\"{PROJECT_HOOK_NAMESPACE}.{PROJECT_HOOK_NAME}\")");
+    let kore = parse_definition(&artifacts.definition_kore).unwrap();
+    let declarations = kore
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            KoreSentence::SymbolDeclaration {
+                hooked, attributes, ..
+            } => {
+                let attributes = attributes
+                    .0
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>();
+                attributes.contains(&hook).then_some((*hooked, attributes))
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(declarations.len(), 1, "{}", artifacts.definition_kore);
+    let (hooked, attributes) = &declarations[0];
+    assert!(*hooked, "{attributes:?}");
+    assert!(
+        attributes
+            .iter()
+            .any(|attribute| attribute == "function{}()"),
+        "{attributes:?}"
+    );
+    assert!(
+        !attributes
+            .iter()
+            .any(|attribute| attribute.starts_with("hookModule")),
+        "{attributes:?}"
+    );
+    assert!(
+        !artifacts
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains(PROJECT_HOOK_NAMESPACE)),
+        "{:?}",
+        artifacts.diagnostics
     );
 }
 

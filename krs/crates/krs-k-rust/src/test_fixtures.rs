@@ -1,11 +1,13 @@
 use krs_ir::{
     ApplicationRef, ConfigurationRoot, FixedCell, FixedConfiguration, FixedConfigurationVariable,
-    FixedInitializerCell, ModuleId, NodeOrigin, SemanticId, SentenceKind,
+    FixedInitializerCell, HookDefinedness, HookFunctionSignature, HookKind, HookPackageName,
+    HookSort, ModuleId, NodeOrigin, ProductionFieldId, SemanticId, SentenceKind,
 };
 use krs_ir_levels::{
-    DefinitionIr, DefinitionModule, DefinitionSentence, DefinitionSortRef, DefinitionTerm, LabelId,
-    LabelIdentity, ProductionItem as IrProductionItem, ProductionSentence, RuleSentence,
-    SubsortSentence, SymbolId, SymbolIdentity, SymbolKind, SyntaxSortSentence,
+    DefinitionIr, DefinitionModule, DefinitionProductionAttribute, DefinitionSentence,
+    DefinitionSortRef, DefinitionTerm, LabelId, LabelIdentity, ProductionItem as IrProductionItem,
+    ProductionSentence, RuleSentence, SubsortSentence, SymbolId, SymbolIdentity, SymbolKind,
+    SyntaxSortSentence,
 };
 
 pub(crate) const MODULE: &str = "KRS-ADAPTER-TEST";
@@ -15,12 +17,70 @@ pub(crate) fn smoke_definition() -> DefinitionIr {
 }
 
 pub(crate) fn smoke_definition_with_cell(rule_kind: SentenceKind, cell_name: &str) -> DefinitionIr {
-    smoke_definition_of(rule_kind, cell_name, false)
+    smoke_definition_of(rule_kind, cell_name, false, false)
 }
 
 /// The smoke definition whose program input `$PGM` declares the default `foo`.
 pub(crate) fn smoke_definition_with_program_default() -> DefinitionIr {
-    smoke_definition_of(SentenceKind::Transition, "k", true)
+    smoke_definition_of(SentenceKind::Transition, "k", true, false)
+}
+
+/// The namespace the package of [`smoke_definition_with_project_hook`] declares its hooks crate
+/// serves.
+pub(crate) const PROJECT_HOOK_NAMESPACE: &str = "LANGHOOKS";
+
+/// The hook name, after the namespace, of [`smoke_definition_with_project_hook`]'s function.
+pub(crate) const PROJECT_HOOK_NAME: &str = "add_one";
+
+/// The smoke definition whose main module also declares the total function `addOne(Int) -> Int`
+/// with the project hook `LANGHOOKS.add_one` (`hook = language_hooks::add_one`).
+pub(crate) fn smoke_definition_with_project_hook() -> DefinitionIr {
+    smoke_definition_of(SentenceKind::Transition, "k", false, true)
+}
+
+/// `addOne(n: Int) -> Int`, a total function computed by the project hook
+/// `LANGHOOKS.add_one`.
+pub(crate) fn project_hook_production() -> ProductionSentence {
+    ProductionSentence::new(
+        node("def.production.add-one"),
+        symbol("production.add-one", "AddOne", SymbolKind::Production),
+        DefinitionSortRef::int(),
+        vec![
+            IrProductionItem::terminal(node("def.production.add-one.open"), "addOne(").unwrap(),
+            IrProductionItem::non_terminal(
+                node("def.production.add-one.n"),
+                ProductionFieldId::new("n").unwrap(),
+                DefinitionSortRef::int(),
+            ),
+            IrProductionItem::terminal(node("def.production.add-one.close"), ")").unwrap(),
+        ],
+        vec![
+            DefinitionProductionAttribute::Function {
+                origin: node("def.production.add-one.function"),
+            },
+            DefinitionProductionAttribute::Total {
+                origin: node("def.production.add-one.total"),
+            },
+            DefinitionProductionAttribute::ProjectHook {
+                origin: node("def.production.add-one.hook"),
+                package: HookPackageName {
+                    cargo_name: "language-hooks".to_owned(),
+                    cargo_version: "0.1.0".to_owned(),
+                },
+                rust_path: "language_hooks::add_one".to_owned(),
+                namespace: PROJECT_HOOK_NAMESPACE.to_owned(),
+                name: PROJECT_HOOK_NAME.to_owned(),
+                signature: HookFunctionSignature {
+                    requirements: Vec::new(),
+                    parameters: vec![HookKind::Sort(HookSort::Int)],
+                    result: HookKind::Sort(HookSort::Int),
+                    definedness: HookDefinedness::OnEveryArgument,
+                    chosen_classes: Vec::new(),
+                },
+            },
+        ],
+    )
+    .unwrap()
 }
 
 #[expect(
@@ -31,6 +91,7 @@ fn smoke_definition_of(
     rule_kind: SentenceKind,
     cell_name: &str,
     program_default: bool,
+    project_hook: bool,
 ) -> DefinitionIr {
     let k_item = SymbolId::new("sort.kitem").unwrap();
     let k_result = SymbolId::new("sort.kresult").unwrap();
@@ -191,12 +252,16 @@ fn smoke_definition_of(
         )
         .unwrap(),
     );
+    let mut main_sentences = vec![configuration, rule];
+    if project_hook {
+        main_sentences.push(DefinitionSentence::Production(project_hook_production()));
+    }
     let main = DefinitionModule::new(
         node("def.module.main"),
         main_id.clone(),
         vec![syntax_id],
         Vec::new(),
-        vec![configuration, rule],
+        main_sentences,
     );
     DefinitionIr::new(main_id, vec![main, syntax]).unwrap()
 }

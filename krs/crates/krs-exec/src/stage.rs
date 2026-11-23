@@ -63,6 +63,10 @@ impl CompiledStage {
     /// [`Self::compile`] for a definition whose project hooks `hook_modules` compute, which the
     /// stage carries ([`Self::with_hook_modules`]).
     ///
+    /// The KORE does not depend on `hook_modules`: the frontend admits the namespaces of the
+    /// definition's own project hooks, so each is a hooked symbol `hook{}("NS.name")`, and the
+    /// modules, which serve exactly those namespaces, only evaluate them.
+    ///
     /// # Errors
     ///
     /// Returns [`ExecError::Compile`] when the native frontend rejects the definition.

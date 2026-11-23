@@ -11,10 +11,9 @@
 //!   --features z3-inference,kink --test hook_modules -- --ignored --nocapture
 //! ```
 //!
-//! It needs the native frontend to admit the package's hook namespace (HM-33b). Until then the
-//! frontend warns (`UnadmittedHookNamespace`) and compiles the production as an unhooked
-//! function, so the KORE names no hook for the loaded module to serve: the run succeeds with
-//! `addOne(41)` unevaluated, and the test fails at its first result assertion.
+//! The native frontend admits the package's hook namespace beside the backend's default ones
+//! (`krs_k_rust`'s `admitted_hook_namespaces`), so the KORE declares `addOne` a hooked symbol of
+//! `LANGHOOKS.add_one`, the entry the loaded module serves.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -143,7 +142,7 @@ fn result(output: &Output) -> String {
 /// carries the module, with the same result; a changed hook body is another module, so another
 /// stage entry, and the run evaluates the new body (43).
 #[test]
-#[ignore = "builds a release wasm32 hook module with the pinned toolchain, and needs HM-33b's admission; run by name"]
+#[ignore = "builds a release wasm32 hook module with the pinned toolchain; run by name"]
 fn krs_run_evaluates_a_project_hook_through_its_module() {
     let target = shared_fixture_target();
     let temporary = temp_dir();
