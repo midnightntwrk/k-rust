@@ -37,14 +37,18 @@ the order kore.k states). The pattern of a set of finals is then the one term <k
              kore.k whose reason names the open point of an unsettled entry the case rests on
              (tools/korek.py, REFUSALS) says that the text leaves that point open, which is what
              the ruling says, so `ends` also lists <k> refused(W) </k> for each such reason W.
-A reading whose answer is prose has no finals, so no pattern can state the ends it admits; a case
-with one has no `[expect]` (a list without it would call a run at that reading unmet), and its
-document says so.
+A reading whose answer is prose has no finals in the ruling, so no list of ends states what it
+admits; a case with one has no `[expect]` (a list without it would call a run at that reading
+unmet). Its document names the readings a pattern states, each with finals and each prose reading
+PATTERNS.toml writes as one (its note `<case id>, reading <name>: ...`, for example c11's any-member,
+b(N) with N a variable), and the readings none states, whose answer is no one end (`rest`: a final
+configuration per interpretation); `query` asks the patterns (README.md, "The kink corpus").
 
 --check   writes nothing: exit 1 when some case's document is not the one this script writes.
 """
 import json
 import os
+import re
 import sys
 import tomllib
 
@@ -53,6 +57,8 @@ sys.path.insert(0, os.path.join(PACKAGE, 'tools'))
 from check import answer_hash, index_of, refusal_reasons  # noqa: E402
 
 DOCUMENT = 'case.toml'
+PATTERNS = 'PATTERNS.toml'
+NOTE = re.compile(r'(c\d\d+-[a-z0-9-]+), reading ([^:\s]+):')
 HEADER = """\
 # The kink case document of this case (FLOW.toml, `[[program]] cases`), written by tools/expect.py
 # from entry.toml's ruling (evidence.json's ruling_canonical) and symbols.json. Do not edit: rerun
@@ -299,8 +305,37 @@ def pattern(finals, syms):
 
 # ------------------------------------------------------------------ the document
 
+def wrap(text, width=100):
+    """text as comment lines of at most `width` characters."""
+    out, line = [], '#'
+    for w in text.split():
+        if len(line) + 1 + len(w) > width and line != '#':
+            out.append(line)
+            line = '#'
+        line += ' ' + w
+    return out + [line]
+
+
 def toml_string(s):
     return json.dumps(s, ensure_ascii=False)
+
+
+def patterned():
+    """{(case id, reading)} of the readings PATTERNS.toml states, by each pattern's note."""
+    path = os.path.join(PACKAGE, PATTERNS)
+    if not os.path.exists(path):
+        return set()
+    out = set()
+    for p in tomllib.load(open(path, 'rb')).get('pattern', []):
+        m = NOTE.match(p.get('note') or '')
+        if not m:
+            raise ValueError(f'{PATTERNS}: pattern {p.get("id")!r}: its note does not start `<case id>, reading <name>:`')
+        out.add((m.group(1), m.group(2)))
+    return out
+
+
+def listed(ns):
+    return ns[0] if len(ns) == 1 else ', '.join(ns[:-1]) + ' and ' + ns[-1]
 
 
 def document(directory, index=None):
@@ -321,11 +356,21 @@ def document(directory, index=None):
         readings = [r['name'] for r in entry.get('reading', [])]
         prose = [n for n in readings if n not in (canon.get('readings') or {})]
         if prose:
+            cid = os.path.basename(os.path.normpath(directory))
+            stated = patterned()
+            some = [n for n in readings if n not in prose or (cid, n) in stated]
+            none = [n for n in prose if (cid, n) not in stated]
             one = len(prose) == 1
-            lines += ['# The ruling is unsettled, and the answer' + ('' if one else 's') + ' of the reading'
-                      + ('' if one else 's') + ' ' + ' and '.join([', '.join(prose[:-1]), prose[-1]] if len(prose) > 1 else prose)
-                      + (' is' if one else ' are') + ' prose:',
-                      '# no pattern states the ends ' + ('it admits' if one else 'they admit') + ', so the case states no expectation.']
+            text = ('The ruling is unsettled, and the answer' + ('' if one else 's') + ' of the reading' + ('' if one else 's')
+                    + ' ' + listed(prose) + (' is' if one else ' are') + ' prose: no list of ends states every end the ruling'
+                    ' admits, so the case states no expectation.')
+            if some:
+                text += (' A pattern of ' + PATTERNS + ' states ' + ('the reading ' if len(some) == 1 else 'each of the readings ')
+                         + listed(some) + ', which `kink-flow query` asks.')
+            if none:
+                text += (' No pattern states ' + listed(none) + (', whose answer is' if len(none) == 1 else ', whose answers are')
+                         + ' no one end.')
+            lines += wrap(text)
         else:
             pats, names = [], {}
             for n in readings:

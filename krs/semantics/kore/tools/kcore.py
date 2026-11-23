@@ -26,15 +26,16 @@ corpus's encoder (tools/korek.py, Encoder.unfold) as kcore-spec's kk/agree-kore-
                                       compare checks that both refuse for the one reason
   {"end": "could-not-apply", "reason": R}
                                       KCore read the text and gave no answer (for example its fuel
-                                      ran out: `outOfFuel`, or its search did not end in time), or
+                                      ran out: `outOfFuel`, a bound of KCore's own), or
                                       the program is not one KCore can be given (no case document,
                                       the inputs are not the case's kore.pgm, a malformed program:
                                       no KORE text); R says which
   {"end": "unavailable", "reason": R}
                                       KCore is not set up on this host: no kcore (or one that
                                       cannot be started), no build directory, or no kompiled text
-                                      of the case's present def.k and pgm in it; R says which and
-                                      how to set it up. kink reads
+                                      of the case's present def.k and pgm in it; or kcore oracle
+                                      did not end within the 50 s timeout, which is the host's
+                                      speed, not an answer; R says which. kink reads
                                       it as a failure of the run, no verdict, and asks again on the
                                       next run
 
@@ -177,7 +178,8 @@ def answer(request):
         try:
             r = subprocess.run([KCORE, 'oracle', cases], capture_output=True, text=True, timeout=TIMEOUT_S, cwd=tmp)
         except subprocess.TimeoutExpired:
-            raise NotApplied(f'{cid}: kcore oracle did not end within {TIMEOUT_S} s')
+            raise Unavailable(f'{cid}: kcore oracle did not end within the {TIMEOUT_S} s timeout of tools/kcore.py, '
+                              'a bound of the host\'s speed, not KCore\'s answer (its own bound is its fuel)')
         except OSError as err:
             raise Unavailable(f'kcore at {KCORE} cannot be started: {err}')
     lines = []
