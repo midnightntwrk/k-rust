@@ -267,6 +267,14 @@ export interface CreateBackendOptions {
   definitionKore: string
   moduleName: string
   /**
+   * The order in which a run tries the rewrite rules of one priority: the `UNIQUE_ID`s of the
+   * rules KRS items write, as `krs bundle` writes them (`rewrite-order.json`); listed rules come
+   * first in this order, the others after them by `UNIQUE_ID`. Absent, the rules keep the
+   * definition's order. The backend is evaluated with the default hook table and every hook
+   * module registered before the call.
+   */
+  rewriteOrder?: readonly string[]
+  /**
    * Bound each solver query by the clock instead of Z3 resource units: this many milliseconds
    * for its first attempt, doubled on each retry. Answers then depend on the machine's speed and
    * load. Never with `smtResourceLimit`.

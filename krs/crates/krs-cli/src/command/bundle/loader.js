@@ -1,8 +1,9 @@
 // The loader of a krs browser bundle (`krs bundle`, krs/crates/krs-cli/src/command/bundle.rs).
 //
 // A bundle is the engine k-rust-wasm (its module and the wasm-bindgen glue generated with it),
-// the compiled definition (`definition.kore`, the KORE a desktop run hands its backend), the hook
-// modules (the bytes whose SHA-256 is each module's identity), this file, and `manifest.json`,
+// the compiled definition (`definition.kore`, the KORE a desktop run hands its backend, and
+// `rewrite-order.json`, the order in which a desktop run tries the rewrite rules of one priority),
+// the hook modules (the bytes whose SHA-256 is each module's identity), this file, and `manifest.json`,
 // which lists every file with its length and SHA-256. `loadBundle` fetches each file, checks it
 // against the manifest, and uses only the bytes it checked:
 //
@@ -10,11 +11,12 @@
 //    module's bytes, so neither is fetched a second time;
 // 2. each hook module, in manifest order, through the page's `HookHost`
 //    (krs/browser/worker/src/hooks.ts): k-rust-wasm validates it and computes its identity,
-//    then the host compiles it, reads its manifest, and k-rust-wasm registers it. The identity
-//    k-rust-wasm reports must be the manifest's digest (the digest of the bytes shipped, not of
-//    the instrumented copy a host may instantiate), and the module must serve the namespace the
-//    manifest names;
-// 3. the definition, decoded as UTF-8, handed to a backend constructor (`createBackend`).
+//    and instruments it with a fuel meter, then the host compiles the instrumented copy, reads its
+//    manifest, and k-rust-wasm registers it. The identity k-rust-wasm reports must be the
+//    manifest's digest (the digest of the bytes shipped, not of the instrumented copy the host
+//    instantiates), and the module must serve the namespace the manifest names;
+// 3. the definition, decoded as UTF-8, and its rewrite order, handed to a backend constructor
+//    (`createBackend`).
 //
 // The page supplies the hook host: its `HookHost` class and `installHookHost`, which makes the
 // host the import k-rust-wasm calls. k-rust-wasm calls the host synchronously and the host
@@ -22,15 +24,14 @@
 // are computed with `crypto.subtle`, which a secure context (https, or localhost) provides. The
 // manifest itself is checked only when the page pins its digest (`manifestSha256`).
 //
-// The backend seam: k-rust-wasm's only backend constructor, `createBackendWasm`, serves the
-// default hook table, so a backend it creates does not serve the registered modules. Without
-// modules the default `createBackend` uses it; with modules it refuses, naming the missing API,
-// rather than return a backend on which the definition's project hooks are unserved. A page
-// passes its own `createBackend` once k-rust-wasm takes a table that serves the registered
-// providers.
+// The backend: the default `createBackend` calls k-rust-wasm's `createBackendWasm`, which
+// evaluates the definition with the default hook table and every module registered before the
+// call (step 2), and tries the rewrite rules of one priority in the bundle's order, so that a run
+// takes the path a desktop run of the same definition takes. A page may pass its own
+// `createBackend` (to set solver options, for one); it should pass `rewriteOrder` on.
 
 /** The manifest format this loader reads (bundle.rs `FORMAT`). */
-export const BUNDLE_FORMAT = "krs-browser-bundle/1";
+export const BUNDLE_FORMAT = "krs-browser-bundle/2";
 
 /** The manifest's file name, in the bundle's directory. */
 const MANIFEST = "manifest.json";
@@ -46,7 +47,7 @@ const MANIFEST = "manifest.json";
  * @typedef {object} BundleManifest
  * @property {string} format
  * @property {{ wasm: BundleFile, glue: BundleFile }} engine
- * @property {BundleFile & { mainModule: string, definitionIrSha256: string | null }} definition
+ * @property {BundleFile & { mainModule: string, definitionIrSha256: string | null, rewriteOrder: BundleFile }} definition
  * @property {Array<BundleFile & { namespace: string }>} hookModules
  * @property {BundleFile} loader
  */
@@ -79,6 +80,7 @@ const MANIFEST = "manifest.json";
  * @property {Engine} engine The initialized k-rust-wasm.
  * @property {string} definitionKore The definition's text.
  * @property {string} mainModule The module the backend is created on.
+ * @property {string[]} rewriteOrder The `UNIQUE_ID`s of the rules KRS items write, in the order a desktop run tries them (`rewrite-order.json`).
  * @property {RegisteredHookModule[]} registered The hook modules registered, in manifest order.
  */
 
@@ -102,6 +104,7 @@ const MANIFEST = "manifest.json";
  * @property {H} host
  * @property {RegisteredHookModule[]} registered
  * @property {string} definitionKore
+ * @property {string[]} rewriteOrder
  * @property {unknown} backend
  */
 
@@ -171,30 +174,41 @@ export async function loadBundle(base, options) {
     registered.push(loaded);
   }
 
-  // 3. The definition.
+  // 3. The definition and its rewrite order.
   const definitionKore = utf8(manifest.definition.path, await read(manifest.definition));
+  const orderFile = manifest.definition.rewriteOrder;
+  const rewriteOrder = stringArray(orderFile.path, JSON.parse(utf8(orderFile.path, await read(orderFile))));
   const backend = createBackend({
     engine,
     definitionKore,
     mainModule: manifest.definition.mainModule,
+    rewriteOrder,
     registered,
   });
-  return { manifest, engine, host, registered, definitionKore, backend };
+  return { manifest, engine, host, registered, definitionKore, rewriteOrder, backend };
 }
 
 /**
- * The default backend seam: `createBackendWasm` when no hook module is registered.
+ * The default backend: `createBackendWasm`, whose table serves the modules registered (step 2),
+ * with the bundle's rewrite order.
  * @param {BackendInput} input
  * @returns {unknown}
  */
-function createDefaultBackend({ engine, definitionKore, mainModule, registered }) {
-  if (registered.length > 0) {
-    throw new Error(
-      "k-rust-wasm has no backend constructor whose hook table serves registered hook modules " +
-        "(createBackendWasm serves the default table); pass loadBundle a createBackend that does",
-    );
+function createDefaultBackend({ engine, definitionKore, mainModule, rewriteOrder }) {
+  return engine.createBackendWasm(JSON.stringify({ definitionKore, moduleName: mainModule, rewriteOrder }));
+}
+
+/**
+ * `value`, checked to be an array of strings.
+ * @param {string} what
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+function stringArray(what, value) {
+  if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
+    throw new Error(`${what}: not a JSON array of strings`);
   }
-  return engine.createBackendWasm(JSON.stringify({ definitionKore, moduleName: mainModule }));
+  return value;
 }
 
 /**

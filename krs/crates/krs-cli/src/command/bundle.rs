@@ -10,10 +10,14 @@
 //!   does not run wasm-pack or npm, and a page that ships several languages ships one engine.
 //!   The glue is part of the engine: its import shims are generated for that module and no other.
 //! - **the definition**: `definition.kore`, the KORE text a desktop `krs run`, `search` or
-//!   `prove` hands its backend: [`krs_exec::compile_definition`] of the Definition IR
-//!   (the symbolic dialect with its default options), which [`krs_exec::CompiledStage`] holds
-//!   and `Semantics::from_stage` parses. Its main module, which a backend is created on, is in
-//!   the manifest.
+//!   `prove` hands its backend: the [`krs_exec::CompiledStage`] of the Definition IR, compiled
+//!   by [`krs_exec::CompiledStage::compile`] as a desktop run compiles it (`exec.rs`
+//!   `compiled_stage`), which `Semantics::from_stage` parses. Its main module, which a backend is
+//!   created on, is in the manifest. Beside it, `rewrite-order.json` is the order in which a run
+//!   tries the rewrite rules of one priority ([`krs_exec::CompiledStage::item_rewrite_order`]): a
+//!   desktop run computes it from the sentences' provenance, which the KORE text does not carry,
+//!   so the bundle carries it and k-rust-wasm applies it (`createBackendWasm`'s `rewriteOrder`),
+//!   and a step where several rules of one priority apply takes the same rule on both hosts.
 //! - **the hook modules**: the stripped bytes [`hooks_build::build_hook_modules`] builds for
 //!   the definition, the bytes a desktop run loads, one per namespace, under
 //!   `hooks/<NAMESPACE>.wasm`. Each one's SHA-256 is its identity (`docs/hook-module-abi.md`).
@@ -25,7 +29,8 @@
 //! it reads the manifest, checks each file's digest, initializes k-rust-wasm from the checked
 //! bytes, loads each hook module through the page's `HookHost`
 //! (`krs/browser/worker/src/hooks.ts`), checks the identity k-rust-wasm computes against the
-//! manifest, then creates the backend on the definition.
+//! manifest, then creates the backend on the definition with the rewrite order, evaluated with
+//! a table that serves the registered modules.
 //!
 //! The output directory is KRS-owned, as `build`'s is: an existing non-empty directory must
 //! carry KRS's marker. The manifest is removed first and written last, so a directory with a
@@ -43,7 +48,7 @@ use std::io;
 use std::path::Path;
 
 /// The format of `manifest.json`; a change to the layout or to what an entry states changes it.
-pub(crate) const FORMAT: &str = "krs-browser-bundle/1";
+pub(crate) const FORMAT: &str = "krs-browser-bundle/2";
 
 /// The manifest's file name.
 const MANIFEST: &str = "manifest.json";
@@ -56,6 +61,9 @@ pub(crate) const LOADER_SOURCE: &str = include_str!("bundle/loader.js");
 
 /// The definition's file name.
 const DEFINITION: &str = "definition.kore";
+
+/// The rewrite order's file name: a JSON array of `UNIQUE_ID`s.
+const REWRITE_ORDER: &str = "rewrite-order.json";
 
 /// The directory of the engine's two files, in the bundle.
 const ENGINE_DIRECTORY: &str = "k-rust-wasm";
@@ -106,11 +114,14 @@ impl Engine {
     }
 }
 
-/// The compiled definition: the KORE text a desktop run's backend parses, and its main module.
+/// The compiled definition: the KORE text a desktop run's backend parses, its main module, and
+/// the order of its rewrite rules.
 #[derive(Debug)]
 pub(super) struct CompiledDefinition {
     kore: String,
     main_module: String,
+    /// [`krs_exec::CompiledStage::item_rewrite_order`].
+    rewrite_order: Vec<String>,
     /// The SHA-256 of the Definition IR's canonical JSON it was compiled from, when it has one
     /// (the stage cache's key).
     definition_ir_sha256: Option<String>,
@@ -139,6 +150,7 @@ pub(super) struct Bundle {
     engine_wasm: File,
     engine_glue: File,
     definition: File,
+    rewrite_order: File,
     main_module: String,
     definition_ir_sha256: Option<String>,
     /// Each module's namespace, file, and identity as the build computed it.
@@ -170,6 +182,7 @@ struct DefinitionEntry<'a> {
     file: FileEntry<'a>,
     main_module: &'a str,
     definition_ir_sha256: Option<&'a str>,
+    rewrite_order: FileEntry<'a>,
 }
 
 #[derive(Serialize)]
@@ -221,6 +234,9 @@ impl Bundle {
                 Ok((module.namespace, file, module.sha256))
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let mut rewrite_order =
+            serde_json::to_vec(&definition.rewrite_order).expect("a list of strings serializes");
+        rewrite_order.push(b'\n');
         Ok(Self {
             engine_wasm: File {
                 path: format!("{ENGINE_DIRECTORY}/{ENGINE_WASM}"),
@@ -234,6 +250,10 @@ impl Bundle {
                 path: DEFINITION.to_owned(),
                 bytes: definition.kore.into_bytes(),
             },
+            rewrite_order: File {
+                path: REWRITE_ORDER.to_owned(),
+                bytes: rewrite_order,
+            },
             main_module: definition.main_module,
             definition_ir_sha256: definition.definition_ir_sha256,
             hook_modules,
@@ -246,10 +266,15 @@ impl Bundle {
 
     /// The files other than the manifest, in the order the manifest lists them.
     fn files(&self) -> impl Iterator<Item = &File> {
-        [&self.engine_wasm, &self.engine_glue, &self.definition]
-            .into_iter()
-            .chain(self.hook_modules.iter().map(|(_, file, _)| file))
-            .chain(std::iter::once(&self.loader))
+        [
+            &self.engine_wasm,
+            &self.engine_glue,
+            &self.definition,
+            &self.rewrite_order,
+        ]
+        .into_iter()
+        .chain(self.hook_modules.iter().map(|(_, file, _)| file))
+        .chain(std::iter::once(&self.loader))
     }
 
     /// `manifest.json`'s text: pretty JSON with a final newline.
@@ -264,6 +289,7 @@ impl Bundle {
                 file: self.definition.entry(),
                 main_module: &self.main_module,
                 definition_ir_sha256: self.definition_ir_sha256.as_deref(),
+                rewrite_order: self.rewrite_order.entry(),
             },
             hook_modules: self
                 .hook_modules
@@ -362,19 +388,26 @@ fn remove_if_present(path: &Path) -> Result<(), CommandError> {
     }
 }
 
-/// The definition `definition` compiled as a desktop run compiles it ([`krs_exec::compile_definition`]).
+/// The definition `definition` compiled as a desktop run compiles it: its stage, by
+/// [`krs_exec::CompiledStage::compile`], the function `exec.rs`'s `compiled_stage` compiles with,
+/// so what changes the desktop's compilation changes the bundle's.
 fn compile(
     definition: &super::RunDefinition,
     timings: &mut Timings,
 ) -> Result<CompiledDefinition, CommandError> {
-    let (artifacts, context) = krs_exec::compile_definition(definition.definition(), timings)
-        .map_err(|error| match definition.source_map() {
-            Some(source_map) => native_command_error(source_map, error),
-            None => CommandError::Native(error),
-        })?;
+    let stage = krs_exec::CompiledStage::compile(definition.definition(), timings).map_err(
+        |error| match (error, definition.source_map()) {
+            (krs_exec::ExecError::Compile(error), Some(source_map)) => {
+                native_command_error(source_map, error)
+            }
+            (krs_exec::ExecError::Compile(error), None) => CommandError::Native(error),
+            (error, _) => CommandError::Exec(error),
+        },
+    )?;
     Ok(CompiledDefinition {
-        kore: artifacts.definition_kore,
-        main_module: context.frontend_definition.main_module,
+        kore: stage.definition_kore().to_owned(),
+        main_module: stage.main_module().to_owned(),
+        rewrite_order: stage.item_rewrite_order(),
         definition_ir_sha256: definition.definition_sha256().map(str::to_owned),
     })
 }
@@ -479,6 +512,7 @@ mod tests {
             CompiledDefinition {
                 kore: "[] module MAIN endmodule []\n".to_owned(),
                 main_module: "MAIN".to_owned(),
+                rewrite_order: vec!["second".to_owned(), "first".to_owned()],
                 definition_ir_sha256: Some("ab".repeat(32)),
             },
             hook_modules,
@@ -496,6 +530,10 @@ mod tests {
             (&manifest["engine"]["wasm"], &bundle.engine_wasm),
             (&manifest["engine"]["glue"], &bundle.engine_glue),
             (&manifest["definition"], &bundle.definition),
+            (
+                &manifest["definition"]["rewriteOrder"],
+                &bundle.rewrite_order,
+            ),
             (&manifest["hookModules"][0], &bundle.hook_modules[0].1),
             (&manifest["loader"], &bundle.loader),
         ];
@@ -509,6 +547,9 @@ mod tests {
             manifest["definition"]["definitionIrSha256"],
             "ab".repeat(32)
         );
+        // The order is the stage's, unchanged: a JSON array with a final newline.
+        assert_eq!(bundle.rewrite_order.path, REWRITE_ORDER);
+        assert_eq!(bundle.rewrite_order.bytes, b"[\"second\",\"first\"]\n");
         assert_eq!(manifest["hookModules"][0]["namespace"], "PROJ");
         assert_eq!(manifest["hookModules"][0]["path"], "hooks/PROJ.wasm");
         // The module's entry names its identity: the digest of the bytes shipped, which are the
@@ -529,6 +570,7 @@ mod tests {
         let definition = || CompiledDefinition {
             kore: String::new(),
             main_module: "MAIN".to_owned(),
+            rewrite_order: Vec::new(),
             definition_ir_sha256: None,
         };
         let mut wrong = module("PROJ", wasm(b"a"));
@@ -592,7 +634,7 @@ mod tests {
         assert_eq!(
             bundle.stdout(),
             "bundled k-rust-wasm/bindings_bg.wasm, k-rust-wasm/bindings.js, definition.kore, \
-             hooks/PROJ.wasm, loader.js, manifest.json\n"
+             rewrite-order.json, hooks/PROJ.wasm, loader.js, manifest.json\n"
         );
     }
 
@@ -617,6 +659,7 @@ mod tests {
             "glue",
             "definition",
             "mainModule",
+            "rewriteOrder",
             "hookModules",
             "namespace",
             "sha256",

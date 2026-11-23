@@ -326,9 +326,83 @@ export interface StoredAssets {
   };
 }
 
+// ---------------------------------------------------------------- runs (k-rust-wasm)
+
+/**
+ * The krs bundle (`krs bundle`, krs/crates/krs-cli/src/command/bundle.rs) a worker runs
+ * definitions from. Every worker loads it in its `init`, before it reports ready, through the
+ * bundle's own loader (`loader.js`, checked against the manifest): k-rust-wasm, then each hook
+ * module (validated, instrumented with a fuel meter, compiled and registered), then the backend
+ * over a table that serves them, with the bundle's rewrite order. A replacement worker replays
+ * the same `init`, so a run never depends on what an earlier job left in a worker.
+ */
+export interface RunBundle {
+  /** The bundle's directory, an absolute URL. */
+  url: string;
+  /** The manifest's SHA-256, when the page pins it; without it the manifest itself is unchecked. */
+  manifestSha256?: string;
+}
+
+/** The backend operations a run may ask for: k-rust-wasm `WasmBackend` methods taking the request's JSON. */
+export type RunOperation =
+  | "execute"
+  | "executeObserved"
+  | "search"
+  | "searchPaths"
+  | "searchPattern"
+  | "searchPatternPaths"
+  | "searchObserved"
+  | "searchPathsObserved"
+  | "searchPatternObserved"
+  | "searchPatternPathsObserved"
+  | "simplify"
+  | "implies"
+  | "getModel"
+  | "prove";
+
+export const RUN_OPERATIONS: readonly RunOperation[] = [
+  "execute",
+  "executeObserved",
+  "search",
+  "searchPaths",
+  "searchPattern",
+  "searchPatternPaths",
+  "searchObserved",
+  "searchPathsObserved",
+  "searchPatternObserved",
+  "searchPatternPathsObserved",
+  "simplify",
+  "implies",
+  "getModel",
+  "prove",
+];
+
+export interface RunRequest {
+  /** Monotonic per controller, shared with compile requests. */
+  generation: number;
+  operation: RunOperation;
+  /** The operation's request, as k-rust-wasm reads it (JSON text). */
+  options: string;
+}
+
+/**
+ * How a run ended. A run's result reports a hook's fuel, memory or stack stop itself (k-rust's
+ * stop cause); `stopped` is the page ending the run at its wall-clock limit (controller.ts, "Time
+ * limit"), as for a compile.
+ */
+export type RunEvent =
+  | { type: "result"; generation: number; operation: RunOperation; result: string }
+  | {
+      type: "error";
+      generation: number;
+      /** The backend refused the request, or the worker could not run it. */
+      message: string;
+    }
+  | Extract<CompileEvent, { type: "cancelled" | "stopped" }>;
+
 // ---------------------------------------------------------------- worker messages (internal)
 
-export const WORKER_PROTOCOL = 1;
+export const WORKER_PROTOCOL = 2;
 
 export type ToWorker =
   | {
@@ -338,6 +412,8 @@ export type ToWorker =
       assets: VerifiedAssets;
       /** Web Locks name the worker holds in shared mode for its lifetime (pack-cache.ts cleanup lease). */
       lease?: string;
+      /** The bundle runs use, loaded before the worker reports ready (RunBundle). */
+      run?: RunBundle;
     }
   | {
       type: "init-stored";
@@ -346,11 +422,21 @@ export type ToWorker =
       stored: StoredAssets;
       /** As for init; taken before the worker reads the store, so cleanup cannot delete it mid-read. */
       lease?: string;
+      run?: RunBundle;
     }
-  | { type: "compile"; request: CompileRequest };
+  | {
+      /** A worker that only runs: no pack, so a compile it receives fails. */
+      type: "init-run";
+      protocol: number;
+      run: RunBundle;
+      lease?: string;
+    }
+  | { type: "compile"; request: CompileRequest }
+  | { type: "run"; request: RunRequest };
 
 export type FromWorker =
   | { type: "ready"; protocol: number }
   | { type: "init-error"; message: string }
   | { type: "event"; event: CompileEvent }
+  | { type: "run-event"; event: RunEvent }
   | { type: "done"; generation: number; replaceWorker: boolean };

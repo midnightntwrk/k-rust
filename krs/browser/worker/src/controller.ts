@@ -1,8 +1,11 @@
 // Page-side controller: owns the worker, generations, queueing, and
 // cancellation. docs-site imports this module and protocol.ts only.
 //
-// - One build runs per worker. A compile() while one runs is queued; a newer
-//   compile() supersedes the queued one, which ends with `cancelled`
+// - A job is a build (compile()) or a run (run(), on the krs bundle named by
+//   KrsCompilerOptions.run; KrsCompiler.createRunner makes a controller that
+//   only runs, with no pack).
+// - One job runs per worker. A job submitted while one runs is queued; a newer
+//   job supersedes the queued one, which ends with `cancelled`
 //   (reason "superseded").
 // - cancel() terminates the worker, ends the running and queued generations
 //   with `cancelled` (reason "cancel"), and starts a fresh worker from the same
@@ -12,8 +15,8 @@
 //   out-of-memory) replaces the worker before the next build.
 //
 // Time limit (hook-timeout, HM-60c). A job runs synchronously in the worker:
-// a rustc stage today, and a k-rust-wasm run once one is wired in here, whose
-// hook calls are synchronous calls into a module's instance (hooks.ts).
+// a rustc stage, or a k-rust-wasm run (run.ts), whose hook calls are
+// synchronous calls into a module's instance (hooks.ts).
 // Nothing inside the worker can end a synchronous call, so the limit is
 // enforced here, on the page:
 // - A job's clock starts when its `compile` message is posted to a worker that
@@ -31,12 +34,11 @@
 //   none. When the option is absent, a compile has no limit: nothing recorded
 //   bounds a cold in-browser rustc and collector compile (the docs-lesson
 //   harness allows one 300 s), so a default would risk stopping an ordinary
-//   compile. A job that runs k-rust-wasm, of which none is wired in yet, is to
-//   take DEFAULT_RUN_TIME_LIMIT_MS when the option is absent.
+//   compile. A run takes DEFAULT_RUN_TIME_LIMIT_MS when the option is absent.
 // - Terminating a worker discards all of its state: its WebAssembly instances
-//   and their memories (today rustc's and the collector's; once runs come here,
-//   k-rust-wasm's with its backend, and the hook modules it compiled, validated
-//   and registered), its VFS, and its Web Locks lease. The replacement is
+//   and their memories (rustc's and the collector's; k-rust-wasm's with its
+//   backend, and the hook modules it validated, instrumented, compiled and
+//   registered), its VFS, and its Web Locks lease. The replacement is
 //   initialized from the same `init` (the same assets and lease), so the next
 //   job sees what the first job of a newly created KrsCompiler sees. Nothing of
 //   the stopped job carries over. State that a later job depends on must
@@ -50,6 +52,9 @@ import {
   type CompileRequest,
   type FromWorker,
   type PackManifest,
+  type RunBundle,
+  type RunEvent,
+  type RunRequest,
   type Stage,
   type StoredAssets,
   type ToWorker,
@@ -80,18 +85,23 @@ export interface KrsCompilerOptions {
   lease?: string;
   /**
    * A job's wall-clock limit in milliseconds (see "Time limit" above), or
-   * null for none. When it is absent, a compile has no limit, and a job that
-   * runs k-rust-wasm (none yet) has DEFAULT_RUN_TIME_LIMIT_MS. A number must
-   * be an integer from 1 to MAX_TIME_LIMIT_MS. setTimeout fires at once for a
-   * delay it cannot represent, which would stop every job immediately.
+   * null for none. When it is absent, a compile has no limit, and a run has
+   * DEFAULT_RUN_TIME_LIMIT_MS. A number must be an integer from 1 to
+   * MAX_TIME_LIMIT_MS. setTimeout fires at once for a delay it cannot
+   * represent, which would stop every job immediately.
    */
   timeLimitMs?: number | null;
+  /**
+   * The krs bundle runs use. Every worker loads it in its `init` (run.ts), so
+   * a replacement worker has it again; run() needs it.
+   */
+  run?: RunBundle;
 }
 
 /**
- * The default wall-clock limit of a job that runs k-rust-wasm: two minutes.
- * No such job exists yet. When one is wired into the worker, it takes this
- * limit when KrsCompilerOptions.timeLimitMs is absent; a compile never does.
+ * The default wall-clock limit of a job that runs k-rust-wasm (run()): two
+ * minutes, when KrsCompilerOptions.timeLimitMs is absent; a compile never
+ * takes it.
  * It is a backstop for a run that does not end, such as a hook call that
  * loops, or a run of a definition that does not terminate and has no depth
  * bound. It is not a budget. A hook's stop should normally come from fuel
@@ -104,14 +114,24 @@ export const DEFAULT_RUN_TIME_LIMIT_MS = 120_000;
 /** The largest delay setTimeout represents (2^31 - 1 ms, about 24.8 days). */
 export const MAX_TIME_LIMIT_MS = 2 ** 31 - 1;
 
-// The limit of a compile job: today's only kind of job, and unlimited unless the
-// option sets a limit.
-function timeLimitOf(option: number | null | undefined): number | null {
-  if (option === undefined || option === null) return null;
+/** The kinds of job, which differ in their default time limit. */
+type JobKind = "compile" | "run";
+
+// The option, checked: absent, null, or an integer the timer represents.
+function checkedTimeLimit(option: number | null | undefined): number | null | undefined {
+  if (option === undefined || option === null) return option;
   if (!Number.isInteger(option) || option < 1 || option > MAX_TIME_LIMIT_MS) {
     throw new RangeError(`timeLimitMs must be null or an integer from 1 to ${MAX_TIME_LIMIT_MS}, not ${option}`);
   }
   return option;
+}
+
+// The limit of a job of `kind` under the checked option: the option when it is
+// given (null for none); when it is absent, none for a compile and
+// DEFAULT_RUN_TIME_LIMIT_MS for a run.
+function timeLimitOf(kind: JobKind, option: number | null | undefined): number | null {
+  if (option !== undefined) return option;
+  return kind === "run" ? DEFAULT_RUN_TIME_LIMIT_MS : null;
 }
 
 /** Push-based async iterable with an explicit end. */
@@ -155,13 +175,57 @@ class EventChannel implements AsyncIterable<CompileEvent> {
   }
 }
 
+/** The events every kind of job can end with, which the controller itself emits. */
+type ControllerEnd = Extract<CompileEvent, { type: "cancelled" | "stopped" }>;
+
 interface Job {
-  request: CompileRequest;
-  channel: EventChannel;
+  kind: JobKind;
+  generation: number;
+  /** The message that starts the job in a ready worker. */
+  start: ToWorker;
+  /** Delivers one of the job's events; nothing is delivered after `close`. */
+  push(event: CompileEvent | RunEvent): void;
+  /** Ends the job's delivery (a compile's channel closes; a run that got no event gets an error). */
+  close(): void;
+  /** Reports that the job could not run or its worker died (a compile's failure, a run's error). */
+  fail(code: "compiler-trap" | "pack-integrity", message: string): void;
   /** The job's time limit, armed once it is posted to a ready worker. */
   timer: ReturnType<typeof setTimeout> | null;
   /** The stage of the last `progress` start received, for the stop's report. */
   stage: Stage | null;
+}
+
+function compileJob(request: CompileRequest, channel: EventChannel): Job {
+  return {
+    kind: "compile",
+    generation: request.generation,
+    start: { type: "compile", request },
+    push: (event) => channel.push(event as CompileEvent),
+    close: () => channel.close(),
+    fail: (code, message) =>
+      channel.push({ type: "failure", generation: request.generation, stage: "assets", code, message, diagnostics: [] }),
+    timer: null,
+    stage: null,
+  };
+}
+
+function runJob(request: RunRequest, settle: (event: RunEvent) => void): Job {
+  let settled = false;
+  const deliver = (event: RunEvent) => {
+    if (settled) return;
+    settled = true;
+    settle(event);
+  };
+  return {
+    kind: "run",
+    generation: request.generation,
+    start: { type: "run", request },
+    push: (event) => deliver(event as RunEvent),
+    close: () => deliver({ type: "error", generation: request.generation, message: "the worker ended the run without an outcome" }),
+    fail: (_code, message) => deliver({ type: "error", generation: request.generation, message }),
+    timer: null,
+    stage: null,
+  };
 }
 
 interface WorkerSlot {
@@ -170,10 +234,11 @@ interface WorkerSlot {
 }
 
 export class KrsCompiler {
-  private readonly pack: PackManifest;
-  private readonly assets: VerifiedAssets | StoredAssets;
+  /** The pack builds use; null for a controller that only runs (createRunner). */
+  private readonly compileAssets: { pack: PackManifest; assets: VerifiedAssets | StoredAssets } | null;
   private readonly options: KrsCompilerOptions;
-  private readonly timeLimitMs: number | null;
+  /** KrsCompilerOptions.timeLimitMs, checked; timeLimitOf gives each job's limit. */
+  private readonly timeLimitOption: number | null | undefined;
   private slot: WorkerSlot;
   private generation = 0;
   private running: Job | null = null;
@@ -182,11 +247,13 @@ export class KrsCompiler {
   /** Number of workers started (1 + replacements); observable for tests. */
   workersStarted = 0;
 
-  private constructor(pack: PackManifest, assets: VerifiedAssets | StoredAssets, options: KrsCompilerOptions) {
-    this.pack = pack;
-    this.assets = assets;
+  private constructor(
+    compileAssets: { pack: PackManifest; assets: VerifiedAssets | StoredAssets } | null,
+    options: KrsCompilerOptions,
+  ) {
+    this.compileAssets = compileAssets;
     this.options = options;
-    this.timeLimitMs = timeLimitOf(options.timeLimitMs);
+    this.timeLimitOption = checkedTimeLimit(options.timeLimitMs);
     this.slot = this.spawn();
   }
 
@@ -196,7 +263,18 @@ export class KrsCompiler {
    * the store; only the compiled modules are cloned).
    */
   static async create(pack: PackManifest, assets: VerifiedAssets | StoredAssets, options: KrsCompilerOptions): Promise<KrsCompiler> {
-    const compiler = new KrsCompiler(pack, assets, options);
+    const compiler = new KrsCompiler({ pack, assets }, options);
+    await compiler.slot.ready;
+    return compiler;
+  }
+
+  /**
+   * A controller whose workers only run, on the bundle `options.run`: no pack
+   * is loaded, so compile() ends with a failure. It resolves once the first
+   * worker has loaded the bundle.
+   */
+  static async createRunner(options: KrsCompilerOptions & { run: RunBundle }): Promise<KrsCompiler> {
+    const compiler = new KrsCompiler(null, options);
     await compiler.slot.ready;
     return compiler;
   }
@@ -218,9 +296,18 @@ export class KrsCompiler {
       };
     });
     const lease = this.options.lease ? { lease: this.options.lease } : {};
-    const init: ToWorker = "store" in this.assets
-      ? { type: "init-stored", protocol: WORKER_PROTOCOL, pack: this.pack, stored: this.assets, ...lease }
-      : { type: "init", protocol: WORKER_PROTOCOL, pack: this.pack, assets: this.assets, ...lease };
+    const run = this.options.run;
+    const compile = this.compileAssets;
+    let init: ToWorker;
+    if (compile === null) {
+      if (run === undefined) throw new Error("a controller without a pack needs KrsCompilerOptions.run");
+      init = { type: "init-run", protocol: WORKER_PROTOCOL, run, ...lease };
+    } else {
+      const bundle = run === undefined ? {} : { run };
+      init = "store" in compile.assets
+        ? { type: "init-stored", protocol: WORKER_PROTOCOL, pack: compile.pack, stored: compile.assets, ...lease, ...bundle }
+        : { type: "init", protocol: WORKER_PROTOCOL, pack: compile.pack, assets: compile.assets, ...lease, ...bundle };
+    }
     worker.postMessage(init);
     return { worker, ready };
   }
@@ -235,14 +322,20 @@ export class KrsCompiler {
     if (job === null) return;
     if (message.type === "event") {
       const event = message.event;
-      if (event.generation !== job.request.generation) return;
+      if (event.generation !== job.generation || job.kind !== "compile") return;
       if (event.type === "progress" && event.state === "start") job.stage = event.stage;
-      job.channel.push(event);
+      job.push(event);
       return;
     }
-    if (message.type === "done" && message.generation === job.request.generation) {
+    if (message.type === "run-event") {
+      const event = message.event;
+      if (event.generation !== job.generation || job.kind !== "run") return;
+      job.push(event);
+      return;
+    }
+    if (message.type === "done" && message.generation === job.generation) {
       disarm(job);
-      job.channel.close();
+      job.close();
       this.running = null;
       if (message.replaceWorker) this.replaceWorker();
       this.startNext();
@@ -253,15 +346,8 @@ export class KrsCompiler {
     const job = this.running;
     if (job !== null) {
       disarm(job);
-      job.channel.push({
-        type: "failure",
-        generation: job.request.generation,
-        stage: "assets",
-        code: "compiler-trap",
-        message: `worker crashed: ${text}`,
-        diagnostics: [],
-      });
-      job.channel.close();
+      job.fail("compiler-trap", `worker crashed: ${text}`);
+      job.close();
       this.running = null;
     }
     this.replaceWorker();
@@ -277,23 +363,15 @@ export class KrsCompiler {
     slot.ready.then(
       () => {
         if (this.running === job && this.slot === slot) {
-          const message: ToWorker = { type: "compile", request: job.request };
-          slot.worker.postMessage(message);
+          slot.worker.postMessage(job.start);
           this.arm(job, slot);
         }
       },
       (error: unknown) => {
         if (this.running !== job) return;
         disarm(job);
-        job.channel.push({
-          type: "failure",
-          generation: job.request.generation,
-          stage: "assets",
-          code: "pack-integrity",
-          message: `worker did not initialize: ${String(error)}`,
-          diagnostics: [],
-        });
-        job.channel.close();
+        job.fail("pack-integrity", `worker did not initialize: ${String(error)}`);
+        job.close();
         this.running = null;
       },
     );
@@ -303,7 +381,7 @@ export class KrsCompiler {
   // fires while the job still runs there, the worker is ended and replaced, and
   // the job ends with a time stop ("Time limit" above).
   private arm(job: Job, slot: WorkerSlot): void {
-    const limitMs = this.timeLimitMs;
+    const limitMs = timeLimitOf(job.kind, this.timeLimitOption);
     if (limitMs === null) return;
     const started = performance.now();
     job.timer = setTimeout(() => {
@@ -315,34 +393,55 @@ export class KrsCompiler {
       // Whatever it posted earlier and the page has not handled yet is dropped,
       // because it comes from a worker that is no longer the slot's.
       this.replaceWorker();
-      job.channel.push({
+      const stopped: ControllerEnd = {
         type: "stopped",
-        generation: job.request.generation,
+        generation: job.generation,
         resource: "time",
         limitMs,
         elapsedMs,
         ...(job.stage === null ? {} : { stage: job.stage }),
-      });
-      job.channel.close();
+      };
+      job.push(stopped);
+      job.close();
       this.startNext();
     }, limitMs);
   }
 
   compile(request: Omit<CompileRequest, "generation">): AsyncIterable<CompileEvent> {
     const channel = new EventChannel();
-    const job: Job = { request: { ...request, generation: ++this.generation }, channel, timer: null, stage: null };
+    this.submit(compileJob({ ...request, generation: ++this.generation }, channel));
+    return channel;
+  }
+
+  /**
+   * Runs one backend operation on the bundle KrsCompilerOptions.run names,
+   * under the run time limit ("Time limit" above). Resolves with how it ended:
+   * a result, an error, a cancellation, or a time stop; never rejects.
+   */
+  run(request: Omit<RunRequest, "generation">): Promise<RunEvent> {
+    return new Promise((resolve) => {
+      const generation = ++this.generation;
+      if (this.options.run === undefined && !this.disposed) {
+        resolve({ type: "error", generation, message: "this controller has no bundle to run (KrsCompilerOptions.run)" });
+        return;
+      }
+      this.submit(runJob({ ...request, generation }, resolve));
+    });
+  }
+
+  // Queues `job`, superseding a queued one, or ends it at once when disposed.
+  private submit(job: Job): void {
     if (this.disposed) {
-      channel.push({ type: "cancelled", generation: job.request.generation, reason: "disposed" });
-      channel.close();
-      return channel;
+      job.push({ type: "cancelled", generation: job.generation, reason: "disposed" });
+      job.close();
+      return;
     }
     if (this.queued !== null) {
-      this.queued.channel.push({ type: "cancelled", generation: this.queued.request.generation, reason: "superseded" });
-      this.queued.channel.close();
+      this.queued.push({ type: "cancelled", generation: this.queued.generation, reason: "superseded" });
+      this.queued.close();
     }
     this.queued = job;
     this.startNext();
-    return channel;
   }
 
   /** The generation most recently handed out. */
@@ -354,8 +453,8 @@ export class KrsCompiler {
     for (const job of [this.running, this.queued]) {
       if (job === null) continue;
       disarm(job);
-      job.channel.push({ type: "cancelled", generation: job.request.generation, reason });
-      job.channel.close();
+      job.push({ type: "cancelled", generation: job.generation, reason });
+      job.close();
     }
     this.running = null;
     this.queued = null;
