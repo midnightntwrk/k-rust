@@ -4320,19 +4320,18 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     release_at_exit(syntax);
     // A claim that depends on a provided hook is proven for its provider's function only, which
     // `--require-implementation-independent` refuses, whatever its status.
-    let refused_dependence = (options.require_implementation_independent
-        && !dependent.is_empty())
-    .then(|| {
-        format!(
-            "{} on a provided hook's value (--require-implementation-independent): {}",
-            if dependent.len() == 1 {
-                "a claim depends"
-            } else {
-                "claims depend"
-            },
-            dependent.join(", ")
-        )
-    });
+    let refused_dependence = (options.require_implementation_independent && !dependent.is_empty())
+        .then(|| {
+            format!(
+                "{} on a provided hook's value (--require-implementation-independent): {}",
+                if dependent.len() == 1 {
+                    "a claim depends"
+                } else {
+                    "claims depend"
+                },
+                dependent.join(", ")
+            )
+        });
     if !all_proven {
         if let Some(refused) = &refused_dependence {
             eprintln!("error: {refused}");

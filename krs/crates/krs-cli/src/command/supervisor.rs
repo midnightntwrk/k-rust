@@ -799,7 +799,8 @@ mod tests {
         let (refused, summary) = status(true, true);
         assert_eq!(refused, exit_status::NO);
         assert!(
-            summary.contains("1 depending on a provided hook (--require-implementation-independent)"),
+            summary
+                .contains("1 depending on a provided hook (--require-implementation-independent)"),
             "{summary}"
         );
         assert_eq!(status(true, false).0, exit_status::YES);

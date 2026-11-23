@@ -210,7 +210,7 @@ const CLAIM_READING: &str = "discarded-operand-conjunction-definedness-6";
 /// A hook module is named by the SHA-256 of its bytes, which fixes every value it computes. A
 /// provider built into k-rust (`k-rust-hooks-krypto` in the default table) has no bytes of its
 /// own and is named by its name: its code is k-rust's, so a change to what it computes is a
-/// change of k-rust, which names a new [`CLAIM_READING`] where it can turn a `proven` answer into
+/// change of k-rust, which names a new `CLAIM_READING` where it can turn a `proven` answer into
 /// another, as any other correction does.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 pub struct ProviderIdentity {
@@ -261,7 +261,7 @@ pub struct ProvidedHook {
 }
 
 /// Every provided hook of `table`, sorted by name, each with its provider's identity
-/// ([`ProviderIdentity::of`]); `module_of` gives the identity of the hook module that serves a
+/// (`ProviderIdentity::of`); `module_of` gives the identity of the hook module that serves a
 /// namespace, `None` for a namespace no module serves.
 pub fn provided_hooks(
     table: &HookTable,
@@ -282,7 +282,7 @@ pub fn provided_hooks(
     hooks
 }
 
-/// The identity of every provider of `table` ([`ProviderIdentity::of`]), sorted.
+/// The identity of every provider of `table` (`ProviderIdentity::of`), sorted.
 pub fn provider_identities(
     table: &HookTable,
     module_of: &dyn Fn(&str) -> Option<String>,

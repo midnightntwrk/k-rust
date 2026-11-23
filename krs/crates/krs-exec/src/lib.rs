@@ -134,9 +134,9 @@ pub use read_back::{PrintedCell, ReadBack};
 pub use report::{
     Capabilities, ClaimInfo, ConfigVariable, Coverage, CoveredRule, Crash, Halt, Modality,
     NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PassedStop, ProofLeaf, ProofReport,
-    ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS, RuleKind, RunReport, SEARCH_REPORT_SCHEMA,
-    SearchReport, Solution, SolverBuild, SolverReport, SourceSpan, Step, StepOrigin, Stop, StopAt,
-    Term, Undecided, Verdict, run_report_schema,
+    ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS, RuleKind, RunReport,
+    SEARCH_REPORT_SCHEMA, SearchReport, Solution, SolverBuild, SolverReport, SourceSpan, Step,
+    StepOrigin, Stop, StopAt, Term, Undecided, Verdict, run_report_schema,
 };
 pub use values::{Ctor, Decl, Float, SortRef, Value, ValueError, ValueIndex};
 pub use view::{CellError, StateView, View};
@@ -4640,8 +4640,7 @@ fn prove_claim(
                 cancel.cancel();
             }
         });
-        let report =
-            prove_claim_within(backend, sort_hooks, provided, claim, depth, Some(&token));
+        let report = prove_claim_within(backend, sort_hooks, provided, claim, depth, Some(&token));
         drop(ended);
         report
     })

@@ -22702,7 +22702,12 @@ fn kprove_saves_and_reuses_a_claim_s_provided_hooks() {
     let compiled = root.join("compiled");
     kcompile_for_proving(&definition, "DEP-SPEC", "DEP", &compiled);
     let saved = root.join("proofs.kore");
-    let saving = ["--claim", "hashed", "--save-proofs", saved.to_str().unwrap()];
+    let saving = [
+        "--claim",
+        "hashed",
+        "--save-proofs",
+        saved.to_str().unwrap(),
+    ];
     let first = kprove_compiled(&compiled, "DEP-SPEC", &saving);
     assert!(first.status.success(), "{:?}", claim_lines(&first));
     let file = fs::read_to_string(&saved).unwrap();
@@ -22713,7 +22718,10 @@ fn kprove_saves_and_reuses_a_claim_s_provided_hooks() {
 
     let again = kprove_compiled(&compiled, "DEP-SPEC", &saving);
     assert!(again.status.success(), "{:?}", claim_lines(&again));
-    assert_eq!(claim_lines(&again), ["claim DEP-SPEC.hashed: proven (saved)"]);
+    assert_eq!(
+        claim_lines(&again),
+        ["claim DEP-SPEC.hashed: proven (saved)"]
+    );
     assert_eq!(
         dependence_lines(&again),
         [format!("{}saved)", keccak_relative("DEP-SPEC.hashed"))]
