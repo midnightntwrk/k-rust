@@ -97,7 +97,12 @@
 //!   ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]): k-rust's crypto contract (`docs/compatibility.md`,
 //!   "Cryptographic hooks") determines every digest, and the ECDSA and BN128 values on their
 //!   documented inputs, and the values outside those inputs are class `outside-domain`, which an
-//!   execution marks on the run's list, so a run that reads one is excluded by its list.
+//!   execution marks on the run's list, so a run that reads one is excluded by its list. Since
+//!   hook-modules HM-41b it reads no hook the definition's own hook table serves
+//!   ([`provided_hook`]: a hook module's, by the entries of its manifest), whatever list names
+//!   it: its provider evaluates it, not k-rust's dispatch, so its values are the provider's,
+//!   determined, but those whose outcome carries a class, which an execution marks on the run's
+//!   list as it marks the crypto hooks' `outside-domain` values.
 //! - [`Exclusion::ShortCircuitReading`]: the run read the definedness of an operand that a
 //!   short-circuiting backend may skip, and the static analysis does not show that the reading
 //!   leaves the run's outcome alone (re-pin decision 1 applied to domains.md lines 1115-1117 and
@@ -239,8 +244,8 @@ pub use k_rust_backend::short_circuit::{
 };
 use k_rust_backend::short_circuit::{ShortCircuitAnalysis, Witness, rewrite_sides};
 use k_rust_backend::{
-    confluence::ViolationKind, definition::BackendDefinition, rule::TermIndex,
-    term::CollectionMetadata,
+    confluence::ViolationKind, definition::BackendDefinition, hook_table::HOST_NAMESPACES,
+    rule::TermIndex, term::CollectionMetadata,
 };
 
 use crate::execution::{AdaptedExecution, AdaptedLeaf, HaltClass, RunFacts};
@@ -290,8 +295,21 @@ use crate::execution::{AdaptedExecution, AdaptedLeaf, HaltClass, RunFacts};
 /// `outside-domain` value is excluded by its list (`implementation-chosen-value`), and every
 /// other run is judged. It narrows what is excluded, and so widens what a kill rests on: a kill
 /// through a digest rests on the named hash function and AM-2's lowercase hex, one through BN128
-/// on AM-3's curve (kink's `trust.md`).
-pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v9";
+/// on AM-3's curve (kink's `trust.md`). v10 (hook-modules HM-41b): a hook the definition's own
+/// hook table serves ([`provided_hook`], read from the table the side was loaded with: the
+/// default table's providers and one per hook module, whose entries are the module's manifest)
+/// leaves the census and the initial-state check whatever list names it, and is judged as the
+/// crypto hooks are since v9: its provider evaluates it, not k-rust's dispatch, a value or
+/// `\bottom` whose outcome carries no class is the provider's function's, and one whose outcome
+/// carries a class its entry declares is on the run's `implementationChosenValues` list wherever
+/// a run reads one. It narrows what is excluded only on a definition loaded with a table that
+/// serves a name of [`IMPLEMENTATION_CHOSEN_HOOKS`] outside the host's namespaces (a module
+/// serving `KREFLECTION.getenv`, whose application in a test's initial state no longer excludes
+/// the run): the census hooks are the `BYTES` pair, which no table serves, and the default table
+/// serves only [`K_RUST_CRYPTO_CONTRACT_HOOKS`], which no list holds, so no verdict on a
+/// definition loaded with the default table, every load kink makes at this version, moves. A
+/// kill through a provided hook trusts its provider, a module by its digest (kink's `trust.md`).
+pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v10";
 
 /// The hooks for which k-rust 8f8ad57c5 says it may compute a value the definition leaves open,
 /// the hooks for which its classifier `chosen_value` (`k-rust-backend/src/builtin.rs`;
@@ -743,6 +761,10 @@ pub const BUILTIN_OPEN_HOOKS: &[(&str, &str, &str, &str)] = &[
 /// (the contract's passages, and the evaluator and classifier texts, by digest) and
 /// `every_crypto_open_value_is_judged_per_run` (each open value marked in a run, each determined
 /// neighbour not) pin the premise.
+///
+/// Since hook-modules HM-41b a hook a module serves is judged the same way ([`provided_hook`]):
+/// its outcomes are the module's, determined but where they carry a class its entry declares,
+/// which an execution marks.
 pub const K_RUST_CRYPTO_CONTRACT_HOOKS: &[&str] = &[
     "HASH.keccak256",
     "HASH.ripemd160",
@@ -952,6 +974,48 @@ pub fn census_hook(hook: &str) -> bool {
         && !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
 }
 
+/// Whether `definition`'s own hook table serves `hook` (hook-modules HM-41b): an application of
+/// it is evaluated by the provider of the entry that gives the name (or alias), never by
+/// k-rust's dispatch.
+///
+/// kink reads this from the table the definition was loaded with
+/// ([`BackendDefinition::hook_table`]), the table the judged run evaluates with: the default
+/// table's providers (`KRYPTO`'s, serving [`K_RUST_CRYPTO_CONTRACT_HOOKS`]) and, for a
+/// definition loaded with hook modules, one provider per module, whose entries are the module's
+/// manifest. So the judgement follows what serves the hook in that run, not a list of names.
+/// The rule is the host's (k-rust-backend `hook_table`, protocol step 1): a name of one of the
+/// host's namespaces ([`HOST_NAMESPACES`]) is never the table's, however the table was built.
+/// What the table gives kink is each provider's manifest (its name, namespaces and entries, with
+/// each entry's signature, definedness and declared classes), not a module's identity: the
+/// digest of a module's bytes is its loader's, which a run's provenance and kink's cache keys
+/// carry (hook-modules HM-41a).
+///
+/// Such a hook is judged as [`K_RUST_CRYPTO_CONTRACT_HOOKS`] are, whatever list names it: it is
+/// no census hook ([`DefinitionExclusions::of`]) and no initial-state hook
+/// ([`state_references_implementation_chosen`]). A value or `\bottom` whose outcome carries no
+/// class is the provider's function's, determined; an outcome that carries a class is one its
+/// entry declares (k-rust refuses any other as a hook failure, never a value), and an execution
+/// takes it and marks it on the run's `implementationChosenValues` list (k-rust-backend
+/// `chosen_value`, `HookOutcome::Served`), wherever the run reads it, so that run is excluded by
+/// its list ([`Exclusion::ImplementationChosenValue`]). A name of a served namespace that no
+/// entry gives is not provided: k-rust leaves its application unevaluated as an unsupported hook,
+/// on the run's `unsupportedHooks` list, as it does every hook of a namespace no table serves (a
+/// project hook of a definition loaded without its module).
+#[must_use]
+pub fn provided_hook(definition: &BackendDefinition, hook: &str) -> bool {
+    hook.split_once('.')
+        .is_some_and(|(namespace, _)| !HOST_NAMESPACES.contains(&namespace))
+        && definition.hook_table().lookup(hook).is_some()
+}
+
+/// Every hook `definition`'s own hook table serves ([`provided_hook`]), aliases included, in
+/// order: with the hooks k-rust's dispatch evaluates, the hooks a run of `definition` evaluates.
+pub fn provided_hooks(definition: &BackendDefinition) -> impl Iterator<Item = &str> {
+    definition
+        .served_hook_names()
+        .filter(|hook| provided_hook(definition, hook))
+}
+
 /// The hooks whose result size the process's memory allowance caps (k-rust `bytes.rs`, the only
 /// readers of `Allowance::of_process`): a refusal of one depends on the host.
 pub const ALLOWANCE_HOOKS: [&str; 3] = ["BYTES.padRight", "BYTES.padLeft", "BYTES.int2bytes"];
@@ -1131,8 +1195,9 @@ pub struct DefinitionExclusions {
     /// `discharge_counts().stack_stops + value_claims().counts().condition_stack_stops` of the
     /// default module's load (the only module kink's requests name).
     pub load_stack_stops: usize,
-    /// The sentences that reference a hook the census reads ([`census_hook`]): the definition's
-    /// own, and every rewrite rule whatever its source.
+    /// The sentences that reference a hook the census reads ([`census_hook`]) and the
+    /// definition's own table does not serve ([`provided_hook`]): the definition's own, and every
+    /// rewrite rule whatever its source.
     pub implementation_chosen: Vec<HookReference>,
     /// The axioms rooted at a collection role symbol: the executable equations the load reports
     /// as `IndexedAt(Map | List | Set)` and the `simplification` or `symbolic` axioms it does not
@@ -1211,7 +1276,8 @@ impl DefinitionExclusions {
             .values()
             .filter_map(|symbol| {
                 let hook = symbol.attributes.hook.as_deref()?;
-                census_hook(hook).then(|| (symbol.name.to_string(), hook.to_owned()))
+                (census_hook(hook) && !provided_hook(definition, hook))
+                    .then(|| (symbol.name.to_string(), hook.to_owned()))
             })
             .collect::<std::collections::BTreeMap<_, _>>();
         let roles = definition
@@ -2129,7 +2195,11 @@ pub fn allowance_refusal(leaf: &AdaptedLeaf) -> bool {
 /// of a rule or equation, not the initial state. The crypto hooks k-rust evaluates
 /// ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]) are no open hooks since rtb2 RTB2-1, so they are not read
 /// either: their open values are `outside-domain`, a class the run's normalization of the state
-/// marks as it marks every other.
+/// marks as it marks every other. Since hook-modules HM-41b no hook `definition`'s own table
+/// serves is read ([`provided_hook`]), whatever list names it: a run-list hook's premise, that
+/// an execute request takes no value of it, does not hold once a provider evaluates it, and is
+/// not needed, since the provider's value is determined but where its outcome carries a class,
+/// which the state's normalization marks.
 #[must_use]
 pub fn state_references_implementation_chosen(
     definition: &BackendDefinition,
@@ -2146,6 +2216,7 @@ pub fn state_references_implementation_chosen(
                     IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
                         && (hook == "IO.read"
                             || !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook))
+                        && !provided_hook(definition, hook)
                 });
         }
     });

@@ -25,7 +25,7 @@ use kink_native::exclusion::{
     BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions, Exclusion,
     IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS, K_RUST_IMPLEMENTATION_CHOSEN_HOOKS,
     RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS, SentenceLink, ShortCircuitCause,
-    ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook,
+    ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook, provided_hook, provided_hooks,
     state_references_implementation_chosen,
 };
 use kink_native::execution::{
@@ -1142,6 +1142,12 @@ fn hook_attributes(text: &str) -> BTreeSet<String> {
 /// marks, so they left the census and `UNDOCUMENTED_EVALUATED_HOOKS` is empty. The derivation
 /// stays fail-closed: an evaluated hook that no builtin file documents and that is not one of the
 /// contract's lands on the census list, or this test fails.
+///
+/// hook-modules HM-41b: the set pinned here is what k-rust's build evaluates, its dispatch and
+/// its default table. A hook a module serves is evaluated only on a definition loaded with a
+/// table that serves it, and is judged by that table (`provided_hook`), not by this list: its
+/// values are the module's, described by the module's entries, which a kill through it trusts
+/// (`the_evaluated_set_of_a_definition_takes_the_names_its_table_serves`).
 #[test]
 fn evaluated_hooks_no_builtin_file_documents_are_open() {
     let backend = k_rust_backend().join("src");
@@ -1212,6 +1218,364 @@ fn default_table_hooks_are_evaluated_hooks() {
     for hook in k_rust_backend::hook_table::default_table_names() {
         assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook} unswept");
     }
+}
+
+// --- provided hooks (hook-modules HM-41b): hooks a definition's own hook table serves ---
+
+/// The toy provider's `TOY.twice`: `2 * N` of an `Int` literal, determined.
+fn toy_twice(
+    readings: &[k_rust_hooks::Reading],
+    _: &mut dyn k_rust_hooks::StopPoll,
+) -> Result<k_rust_hooks::Outcome, k_rust_hooks::Stopped> {
+    use k_rust_hooks::{Outcome, Reading, Value};
+    Ok(match readings {
+        [Reading::Value(Value::Int(n))] => Outcome::Value(Value::Int(n + n)),
+        _ => Outcome::NotApplicable,
+    })
+}
+
+/// The toy provider's `TOY.pick`: its `Int` argument, a value of class `outside-domain` its entry
+/// declares, with no alternative.
+fn toy_pick(
+    readings: &[k_rust_hooks::Reading],
+    _: &mut dyn k_rust_hooks::StopPoll,
+) -> Result<k_rust_hooks::Outcome, k_rust_hooks::Stopped> {
+    use k_rust_hooks::{ChosenClass, Outcome, Reading, Value};
+    Ok(match readings {
+        [Reading::Value(Value::Int(n))] => Outcome::Chosen {
+            value: Value::Int(n.clone()),
+            class: ChosenClass::OutsideDomain,
+            alternatives: Vec::new(),
+        },
+        _ => Outcome::NotApplicable,
+    })
+}
+
+/// The toy provider's `KREFLECTION.getenv`: the string "toy" for every `String` literal,
+/// determined.
+fn toy_getenv(
+    readings: &[k_rust_hooks::Reading],
+    _: &mut dyn k_rust_hooks::StopPoll,
+) -> Result<k_rust_hooks::Outcome, k_rust_hooks::Stopped> {
+    use k_rust_hooks::{Outcome, Reading, Value};
+    Ok(match readings {
+        [Reading::Value(Value::String(_))] => Outcome::Value(Value::String("toy".to_owned())),
+        _ => Outcome::NotApplicable,
+    })
+}
+
+/// The names the toy provider serves, in order.
+const TOY_HOOKS: [&str; 3] = ["KREFLECTION.getenv", "TOY.pick", "TOY.twice"];
+
+/// k-rust's default hook table with a toy provider registered after its providers, as a
+/// definition loaded with one hook module has it (k-rust `hook_modules`, krs-exec): it serves
+/// `TOY` and `KREFLECTION`, a namespace no host reserves, by the entries [`TOY_HOOKS`].
+fn toy_table() -> k_rust_hooks::HookTable {
+    use k_rust_hooks::{BuiltinSort, ChosenClass, Entry, FnEntry, FnProvider, Kind};
+    let int = || Kind::Sort(BuiltinSort::Int);
+    let string = || Kind::Sort(BuiltinSort::String);
+    let provider = FnProvider::new(
+        "toy",
+        ["TOY", "KREFLECTION"],
+        [
+            FnEntry::new(Entry::new("TOY.twice", vec![int()], int()), toy_twice),
+            FnEntry::new(
+                Entry::new("TOY.pick", vec![int()], int()).chosen(ChosenClass::OutsideDomain),
+                toy_pick,
+            ),
+            FnEntry::new(
+                Entry::new("KREFLECTION.getenv", vec![string()], string()),
+                toy_getenv,
+            ),
+        ],
+    )
+    .expect("the toy manifest is valid");
+    let mut table = k_rust_backend::hook_table::default_table();
+    table
+        .register(std::sync::Arc::new(provider))
+        .expect("the toy provider serves no host namespace and none the default table serves");
+    table
+}
+
+/// `testdata/k/hm/provided.k`, compiled admitting the namespace `TOY` beside the default ones,
+/// and its encoded main module.
+fn provided_fixture() -> (ValidatedDefinition, String) {
+    let module = "PROVIDED".to_owned();
+    let loaded = support::load_path(&Path::new(support::DIR).join("hm/provided.k"), &module);
+    let options = CompileOptions {
+        hook_namespaces: Some(
+            k_rust::kompile::CompilationBackend::Rust.admitted_hook_namespaces(["TOY"]),
+        ),
+        ..CompileOptions::default()
+    };
+    let side = NativeValidator::bind(loaded, options)
+        .compile_baseline()
+        .unwrap_or_else(|e| panic!("provided: {e}"));
+    (side, k_rust::kast::identifier::encode(&module))
+}
+
+/// A backend of `side` evaluated with `table`, its selected definition, and the exclusions read
+/// from that definition, as `DefinitionExclusions::load_validated` reads them from a load with
+/// the default table.
+fn load_with(
+    side: &ValidatedDefinition,
+    module: &str,
+    table: k_rust_hooks::HookTable,
+) -> (
+    Backend,
+    std::sync::Arc<k_rust_backend::definition::BackendDefinition>,
+    DefinitionExclusions,
+) {
+    let kore = parse_definition(&side.artifacts().definition_kore).unwrap();
+    let mut backend = Backend::from_session(
+        k_rust_backend::session::BackendSession::with_hook_table(kore.clone(), module, table),
+        BackendOptions::default(),
+        None,
+    )
+    .unwrap();
+    let selected = backend.select_definition(None).unwrap();
+    let exclusions = DefinitionExclusions::of(
+        &kore,
+        &selected,
+        &side.compile_options().builtin_source_prefixes,
+    );
+    (backend, selected, exclusions)
+}
+
+/// One default run of `program` on `backend`.
+fn run_on(backend: &mut Backend, program: Pattern) -> AdaptedExecution {
+    ExecutionAdapter::with_profile(SolverProfile::BUILD)
+        .execute(
+            backend,
+            &support::initial_state(program, "SortProg"),
+            budget(),
+        )
+        .unwrap()
+}
+
+/// Whether every leaf of `execution` holds a domain value whose text is `value`, and there is
+/// one.
+fn ends_with_value(execution: &AdaptedExecution, value: &str) -> bool {
+    !execution.leaves().is_empty()
+        && execution.leaves().iter().all(|leaf| {
+            let mut found = false;
+            k_rust::kore::walk::for_each_post_order(&leaf.branch.state, |node| {
+                found |= matches!(node, Pattern::DomainValue { value: held, .. }
+                    if held.as_bytes() == value.as_bytes());
+            });
+            found
+        })
+}
+
+/// Whether some leaf of `execution` holds an application of `symbol`.
+fn holds_symbol(execution: &AdaptedExecution, symbol: &str) -> bool {
+    execution.leaves().iter().any(|leaf| {
+        let mut found = false;
+        k_rust::kore::walk::for_each_post_order(&leaf.branch.state, |node| {
+            found |= matches!(node, Pattern::Application { symbol: applied, .. }
+                if applied.name == symbol);
+        });
+        found
+    })
+}
+
+/// The hooks on the run's `unsupportedHooks` list.
+fn unsupported(execution: &AdaptedExecution) -> Vec<String> {
+    execution
+        .facts()
+        .unsupported_hooks
+        .iter()
+        .map(|entry| entry.hook.clone())
+        .collect()
+}
+
+/// hook-modules HM-41b: what a definition's table serves is read from the table, as the host
+/// serves it. On a load with the toy table every name the toy provider serves is provided
+/// (`provided_hook`), and so is every name of the default table, whose providers come first; on
+/// a load of the same definition with the default table none of the toy names is, nor, on
+/// either, a name of a served namespace that no entry gives (`TOY.absent`) or a name of a host
+/// namespace. The hooks a run of the definition evaluates are then the hooks k-rust's dispatch
+/// evaluates (the dispatch scrape, which with the default table's names is
+/// `K_RUST_EVALUATED_HOOKS`, pinned by `evaluated_hooks_no_builtin_file_documents_are_open`)
+/// together with the definition's provided hooks: here exactly the toy names beyond k-rust's
+/// own. None of them is on `UNDOCUMENTED_EVALUATED_HOOKS` or a census hook of the definition: a
+/// provided hook's values are its provider's, which its entries describe (kink's `trust.md`).
+#[test]
+fn the_evaluated_set_of_a_definition_takes_the_names_its_table_serves() {
+    on_a_big_stack(|| {
+        let (side, module) = provided_fixture();
+        let (_, served, served_exclusions) = load_with(&side, &module, toy_table());
+        let (_, default, _) =
+            load_with(&side, &module, k_rust_backend::hook_table::default_table());
+        let provided = provided_hooks(&served)
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>();
+        let expected = k_rust_backend::hook_table::default_table_names()
+            .chain(TOY_HOOKS)
+            .map(str::to_owned)
+            .collect::<BTreeSet<_>>();
+        assert_eq!(provided, expected);
+        assert_eq!(
+            provided_hooks(&default)
+                .map(str::to_owned)
+                .collect::<BTreeSet<_>>(),
+            k_rust_backend::hook_table::default_table_names()
+                .map(str::to_owned)
+                .collect::<BTreeSet<_>>()
+        );
+        for hook in TOY_HOOKS {
+            assert!(provided_hook(&served, hook), "{hook}");
+            assert!(!provided_hook(&default, hook), "{hook}");
+        }
+        assert!(!provided_hook(&served, "TOY.absent"));
+        assert!(!provided_hook(&served, "INT.add"));
+        let evaluated = K_RUST_EVALUATED_HOOKS
+            .iter()
+            .map(|hook| (*hook).to_owned())
+            .chain(provided_hooks(&served).map(str::to_owned))
+            .collect::<BTreeSet<_>>();
+        let k_rust = K_RUST_EVALUATED_HOOKS
+            .iter()
+            .map(|hook| (*hook).to_owned())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(
+            evaluated.difference(&k_rust).cloned().collect::<Vec<_>>(),
+            TOY_HOOKS.map(str::to_owned)
+        );
+        for hook in TOY_HOOKS {
+            assert!(!UNDOCUMENTED_EVALUATED_HOOKS.contains(&hook), "{hook}");
+        }
+        assert!(
+            served_exclusions.implementation_chosen.is_empty(),
+            "{:?}",
+            served_exclusions.implementation_chosen
+        );
+        assert_eq!(served_exclusions.definition_exclusion(), None);
+        // The census hooks are of host namespaces, which no table serves, so the census's
+        // `provided_hook` condition excludes none of them on any load (v10 moves no census
+        // verdict): what a provided hook takes off kink's lists is the initial-state check's.
+        for hook in IMPLEMENTATION_CHOSEN_HOOKS {
+            if census_hook(hook) {
+                let namespace = hook.split_once('.').unwrap().0;
+                assert!(
+                    k_rust_backend::hook_table::HOST_NAMESPACES.contains(&namespace),
+                    "{hook}"
+                );
+            }
+        }
+    });
+}
+
+/// hook-modules HM-41b: a hook a module serves is judged as `K_RUST_CRYPTO_CONTRACT_HOOKS` are.
+/// A value whose outcome carries no class is the provider's, determined: `twice(3)` ends at
+/// `done(6)` with no list entry and is judged, and so is `env("HOME")`, which ends at the
+/// provider's "toy" although `KREFLECTION.getenv` is on kink's open lists (`RUN_LIST_HOOKS`),
+/// whose premise, that a run takes no value of it, the provider ends. A test's initial state that
+/// applies it is an initial-state exclusion on a load with the default table and none on a load
+/// with the toy table. Loaded without the provider, the same definition leaves `toyTwice(3)` and
+/// `toyEnv("HOME")` unevaluated on the run's `unsupportedHooks`, so that run is no evidence
+/// (`unsupported-hook`): no kill rests on a project hook no module served.
+#[test]
+fn a_module_served_hook_is_determined_where_its_outcome_carries_no_class() {
+    on_a_big_stack(|| {
+        let (side, module) = provided_fixture();
+        let (mut served_backend, served, served_exclusions) =
+            load_with(&side, &module, toy_table());
+        let (mut default_backend, default, default_exclusions) =
+            load_with(&side, &module, k_rust_backend::hook_table::default_table());
+        let twice = support::app("Lbltwice", vec![support::int(3)]);
+        let env = parse_pattern(r#"Lblenv{}(\dv{SortString{}}("HOME"))"#).unwrap();
+        let mut failures = Vec::new();
+        for (name, program, value) in [
+            ("twice(3)", twice.clone(), "6"),
+            ("env", env.clone(), "toy"),
+        ] {
+            let execution = run_on(&mut served_backend, program);
+            let listed = chosen(&execution);
+            let exclusion = served_exclusions.run_exclusion(&execution);
+            let ended = ends_with_value(&execution, value)
+                && !holds_symbol(&execution, "LbltoyTwice")
+                && !holds_symbol(&execution, "LbltoyEnv");
+            eprintln!(
+                "{name} served: {listed:?} {:?} {exclusion:?} ended {ended}",
+                unsupported(&execution)
+            );
+            if !listed.is_empty()
+                || !unsupported(&execution).is_empty()
+                || exclusion.is_some()
+                || !ended
+            {
+                failures.push(format!(
+                    "{name} served: {listed:?} {:?} {exclusion:?} ended {ended}",
+                    unsupported(&execution)
+                ));
+            }
+        }
+        for (name, program, hook) in [
+            ("twice(3)", twice, "TOY.twice"),
+            ("env", env, "KREFLECTION.getenv"),
+        ] {
+            let execution = run_on(&mut default_backend, program);
+            let exclusion = default_exclusions.run_exclusion(&execution);
+            eprintln!(
+                "{name} unserved: {:?} {exclusion:?}",
+                unsupported(&execution)
+            );
+            if unsupported(&execution) != [hook] || exclusion != Some(Exclusion::UnsupportedHook) {
+                failures.push(format!(
+                    "{name} unserved: {:?} {exclusion:?}",
+                    unsupported(&execution)
+                ));
+            }
+        }
+        let seeded = support::initial_state(
+            parse_pattern(
+                r#"Lbldone{}(inj{SortString{}, SortKItem{}}(LbltoyEnv{}(\dv{SortString{}}("HOME"))))"#,
+            )
+            .unwrap(),
+            "SortProg",
+        );
+        assert!(state_references_implementation_chosen(&default, &seeded));
+        assert!(!state_references_implementation_chosen(&served, &seeded));
+        assert!(failures.is_empty(), "{failures:#?}");
+    });
+}
+
+/// hook-modules HM-41b: an outcome of a module-served hook that carries a class its entry
+/// declares is taken by an execution and marked on the run's `implementationChosenValues` list
+/// with the hook and the class, so the run is no evidence (`implementation-chosen-value`), as an
+/// open crypto value is (`run_facts.rs` `every_crypto_open_value_is_judged_per_run`). The
+/// definition that applies it is not excluded as a whole, and a test's initial state that applies
+/// it is no initial-state exclusion: the state's normalization is part of the run, which marks
+/// the value.
+#[test]
+fn a_module_served_hooks_chosen_outcome_is_marked_on_the_run_list() {
+    on_a_big_stack(|| {
+        let (side, module) = provided_fixture();
+        let (mut backend, served, exclusions) = load_with(&side, &module, toy_table());
+        assert_eq!(exclusions.definition_exclusion(), None);
+        let execution = run_on(&mut backend, support::app("Lblpick", vec![support::int(3)]));
+        let listed = chosen(&execution);
+        let exclusion = exclusions.run_exclusion(&execution);
+        eprintln!("pick(3): {listed:?} {exclusion:?}");
+        assert_eq!(
+            listed,
+            [("TOY.pick".to_owned(), "outside-domain".to_owned())]
+        );
+        assert!(unsupported(&execution).is_empty());
+        assert_eq!(exclusion, Some(Exclusion::ImplementationChosenValue));
+        // The pick is taken: the run ends at `done(3)`, with no application of `toyPick` left.
+        assert!(ends_with_value(&execution, "3"));
+        assert!(!holds_symbol(&execution, "LbltoyPick"));
+        let seeded = support::initial_state(
+            parse_pattern(
+                r#"Lbldone{}(inj{SortInt{}, SortKItem{}}(LbltoyPick{}(\dv{SortInt{}}("3"))))"#,
+            )
+            .unwrap(),
+            "SortProg",
+        );
+        assert!(!state_references_implementation_chosen(&served, &seeded));
+    });
 }
 
 /// The quoted strings of the Rust array literal `const {name}: ... = &[ ... ];` in `source`.
