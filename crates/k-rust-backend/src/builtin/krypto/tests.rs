@@ -9,10 +9,9 @@ use num_bigint::BigInt;
 use sha2::{Digest, Sha256};
 use sha3::Keccak256;
 
-use super::*;
-use crate::builtin::{BuiltinResult, Undefinedness};
+use crate::builtin::{BuiltinResult, Undefinedness, bytes};
 use crate::hook_table::{HookHost, context_free, default_table};
-use crate::term::{Sort, TermKind};
+use crate::term::{Sort, Term, TermKind};
 use crate::{
     builtin::HookResult,
     stop::{CancellationToken, StopCause, Unwind},

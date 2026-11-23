@@ -311,15 +311,19 @@ fn bn128_mul(readings: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stop
     })
 }
 
-/// The order r of G1. Every point P of G1 satisfies r*P = O.
-const G1_ORDER: &str =
-    "21888242871839275222246405745257275088548364400416034343698204186575808495617";
+/// The order r of G1, big-endian:
+/// `0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001`, decimal
+/// 21888242871839275222246405745257275088548364400416034343698204186575808495617. Every point P
+/// of G1 satisfies r*P = O. It is built from its bytes, not parsed from its decimal
+/// digits: num-bigint parses a decimal string through `f64` arithmetic, which a hook module must
+/// not contain (`wasm-tools validate --features=-floats`).
+const G1_ORDER: [u8; 32] = [
+    0x30, 0x64, 0x4e, 0x72, 0xe1, 0x31, 0xa0, 0x29, 0xb8, 0x50, 0x45, 0xb6, 0x81, 0x81, 0x58, 0x5d,
+    0x28, 0x33, 0xe8, 0x48, 0x79, 0xb9, 0x70, 0x91, 0x43, 0xe1, 0xf5, 0x93, 0xf0, 0x00, 0x00, 0x01,
+];
 
-static G1_ORDER_INT: LazyLock<BigInt> = LazyLock::new(|| {
-    G1_ORDER
-        .parse()
-        .expect("the G1 order constant is a decimal integer")
-});
+static G1_ORDER_INT: LazyLock<BigInt> =
+    LazyLock::new(|| BigInt::from_bytes_be(Sign::Plus, &G1_ORDER));
 
 /// Scalar multiplication in G1 is the Z-module action of `Int` on the group, defined for every
 /// integer n. Because G1 has prime order r, n*P = (n mod r)*P with the non-negative residue, so
@@ -778,10 +782,20 @@ mod tests {
     }
 
     #[test]
+    fn the_g1_order_bytes_are_the_decimal_order() {
+        assert_eq!(
+            *G1_ORDER_INT,
+            decimal(
+                "21888242871839275222246405745257275088548364400416034343698204186575808495617"
+            )
+        );
+    }
+
+    #[test]
     fn multiplies_concrete_bn128_g1_points_with_reduced_scalars() {
         let scalar = |value: BigInt| Reading::Value(Value::Int(value));
         let mul = |point: Reading, value: BigInt| host(Operation::Mul, &[point, scalar(value)]);
-        let group_order = decimal(G1_ORDER);
+        let group_order = G1_ORDER_INT.clone();
 
         assert_eq!(mul(generator(), 2.into()), point(doubled()));
         assert_eq!(

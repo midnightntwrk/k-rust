@@ -128,11 +128,34 @@ fn arm_hooks(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// The names k-rust's default hook table serves whose entry declares a class its outcomes may
+/// carry (`chosen_classes`): the served hooks a value of which may be open. Each of them declares
+/// `outside-domain` only, the one class a served outcome can carry (`k_rust_hooks::ChosenClass`).
+fn served_open_hooks() -> BTreeSet<String> {
+    let table = k_rust_backend::hook_table::default_table();
+    k_rust_backend::hook_table::default_table_names()
+        .filter(|name| {
+            let classes = &table
+                .lookup(name)
+                .expect("a served name")
+                .entry()
+                .chosen_classes;
+            assert!(
+                classes.iter().all(|class| class.name() == "outside-domain"),
+                "{name}: {classes:?}"
+            );
+            !classes.is_empty()
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The text of the function `name` in `source`, from its signature to its closing brace at the
-/// signature's indentation.
+/// signature's indentation; a generic function's signature is `fn name<`.
 fn function<'s>(source: &'s str, name: &str) -> &'s str {
     let start = source
         .find(&format!("fn {name}("))
+        .or_else(|| source.find(&format!("fn {name}<")))
         .unwrap_or_else(|| panic!("k-rust has no fn {name}"));
     let line_start = source[..start].rfind('\n').map_or(0, |at| at + 1);
     let indent = source[line_start..start]
@@ -268,6 +291,16 @@ fn k_rust_backend() -> PathBuf {
 /// `chosen_value` is unchanged. So of the K1 hooks the census reads the byte conversions alone,
 /// and it is the census at 501f18b9 less exactly those twenty: a definition that applies one is
 /// now judged run by run, and no other hook left.
+///
+/// hook-modules HM-10d: a hook k-rust's hook table serves is classified by its outcome, never by
+/// its name: `chosen_value` returns the class a served outcome carries (`HookOutcome::Served`,
+/// its first statement) and loses its arms of the six crypto hooks with open values (the BN128
+/// sum, product and pairing in its `\bottom` arm, and the ECDSA arm reading the failure value),
+/// which the default table serves; their entries declare the class instead
+/// ([`served_open_hooks`], `the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned`).
+/// So the classifier's set is its arms' hooks and the served hooks whose entries declare a class:
+/// the same 27 hooks of the arms before (the six move from the arms to the entries), so the set
+/// is unchanged and no status moves.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -284,8 +317,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let nan = function(&float, "nan_sign");
     let zeros = function(&float, "signed_zeros");
     // The exact texts at k-rust 8f8ad57c5, `chosen_value`'s at GAP A1 on A2 (e3a79aae ->
-    // 111edafc at A2, the Float arms narrowed; -> c25b0d29 at A1, the arms A1 removed; as the doc
-    // above says),
+    // 111edafc at A2, the Float arms narrowed; -> c25b0d29 at A1, the arms A1 removed; -> 82d32941
+    // at hook-modules HM-10d, the served hooks classified by their outcome; as the doc above says),
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged); a changed text needs the hook
@@ -303,7 +336,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "c25b0d29db6d630096d800a77fac164484cc18433e5e5ed7ba405fbbb1569087".to_owned()
+                "82d32941d49d321b391898e05160c97493b8e986ab5ea47848917c7e5883b2ee".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -330,12 +363,28 @@ fn implementation_chosen_hooks_are_k_rusts() {
             && chosen.contains("float::signed_zeros(hook, arguments),"),
         "{chosen}"
     );
+    // HM-10d: a served outcome's class is the provider's, before any arm, and no arm names a
+    // served hook; the served hooks whose entries declare a class join the arms' hooks.
+    assert!(
+        chosen.contains(
+            "    if let HookOutcome::Served(class) = outcome {\n        return class.map(|class| ChosenValue::of_application(hook.into(), class, total));\n    }\n    let fires ="
+        ),
+        "{chosen}"
+    );
     let mut hooks = arm_hooks(chosen);
+    for hook in k_rust_backend::hook_table::default_table_names() {
+        assert!(
+            !hooks.contains(hook),
+            "{hook}: a served hook is classified by its outcome"
+        );
+    }
+    let served = served_open_hooks();
     assert_eq!(
-        hooks.len(),
+        hooks.len() + served.len(),
         8 + K_RUST_GAP_K1_HOOKS.len() + K_RUST_GAP_K2_HOOKS.len() - K_RUST_GAP_A1_HOOKS.len(),
         "{chosen}"
     );
+    hooks.extend(served);
     assert!(mixed.contains("BinaryOperation::of(hook)?"), "{mixed}");
     let operations = arm_hooks(of);
     assert_eq!(operations.len(), 6, "{operations:?}");
@@ -1488,19 +1537,28 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// - The evaluator (k-rust-hooks-krypto's `digest.rs`, `ecdsa.rs` and `bn128.rs`, their non-test
 ///   parts: the provider k-rust-backend's default hook table holds under its default feature
 ///   `krypto`): each module's `entries`, which bind the names and aliases to their functions and
-///   state their kinds, definedness, declared mismatch outcome and classes, the digest, ECDSA and
-///   BN128 functions, and k-rust-backend `builtin/krypto.rs`'s `is_failure_value`, by digest.
-///   Every `\bottom` the provider gives is `Undescribed`, built in one place (`undescribed`, which
-///   `non_point` and the pairing of lists of different lengths give), the label `chosen_value`'s
-///   `\bottom` arm classifies; it states no other `\bottom`.
-/// - The classifier (`chosen_value`, whose text `implementation_chosen_hooks_are_k_rusts` pins by
-///   digest) names of the list exactly the six hooks with open values: the BN128 sum, product and
-///   pairing in its `\bottom` arm and the three ECDSA spellings by their failure value. A route
-///   that classifies an evaluator's outcome by itself (`withheld_in_proof`) reads it there; on
-///   the evaluation's own route the host (k-rust-backend `hook_table`, not pinned here) takes a
-///   served hook's class from the provider's outcome, which the six give exactly at those open
-///   values: the ECDSA failure value is a chosen value and the BN128 `\bottom` undescribed, both
-///   `outside-domain` by the entries.
+///   state their kinds, definedness, declared mismatch outcome and classes, and the digest, ECDSA
+///   and BN128 functions, by digest. Every `\bottom` the provider gives is `Undescribed`, built in
+///   one place (`undescribed`, which `non_point` and the pairing of lists of different lengths
+///   give), whose class is `outside-domain`; it states no other `\bottom`.
+/// - The classification (since hook-modules HM-10d, from the outcome, never from the name): the
+///   host (k-rust-backend `hook_table`'s `outcome_result`, and `declared_class`, by digest) turns a
+///   served outcome into the backend's result and leaves the class the outcome carries, one its
+///   entry declares, for every value and `\bottom`; the composition hands that class to the
+///   classifier as `HookOutcome::Served` (`builtin.rs`'s `composed_outcome`, by digest), on the
+///   evaluation's own route (`evaluate_composed`) and on the route that classifies an outcome by
+///   itself (`withheld_in_proof`), and `chosen_value` (whose text
+///   `implementation_chosen_hooks_are_k_rusts` pins by digest) returns that class before any arm,
+///   and names none of the list. Of the list, the entries declaring a class are exactly the six
+///   hooks with open values: the BN128 sum, product and pairing, whose outcome is undescribed
+///   exactly on a non-point or on pairing lists of different lengths, and the three ECDSA
+///   spellings, whose outcome is a chosen value exactly at the failure value, all
+///   `outside-domain`.
+///
+/// Re-pin hook-modules HM-10d: `builtin/krypto.rs`'s `is_failure_value` (d347eda4) is gone with
+/// the ECDSA arm that read it, and the two exact texts of `chosen_value`'s crypto arms are
+/// replaced by the check that no arm names a crypto hook and that the entries declare the six;
+/// `outcome_result`, `declared_class` and `composed_outcome` are newly pinned.
 ///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
@@ -1579,7 +1637,6 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
         ("digest.rs", source(provider.join("digest.rs"))),
         ("ecdsa.rs", source(provider.join("ecdsa.rs"))),
         ("bn128.rs", source(provider.join("bn128.rs"))),
-        ("krypto.rs", source(backend.join("src/builtin/krypto.rs"))),
     ];
     let item = |file: &str, name: &str| {
         let text = &files
@@ -1616,7 +1673,6 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
         ("bn128.rs", "bn128_add"),
         ("bn128.rs", "bn128_mul"),
         ("bn128.rs", "bn128_ate"),
-        ("krypto.rs", "is_failure_value"),
     ]
     .map(|(file, name)| (file, name, item(file, name)));
     assert_eq!(
@@ -1727,17 +1783,12 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "bn128_ate",
                 "274c47f6034ab306635735a6d38ee041939e73902438c7e389d4065ef1ee585f",
             ),
-            (
-                "krypto.rs",
-                "is_failure_value",
-                "d347eda467f874a2aec046cfdfe5a412141c210928dfd079d51b28675799b78e",
-            ),
         ]
         .map(|(file, name, digest)| (file, name, digest.to_owned()))
     );
-    // Every `\bottom` the provider gives is `Undescribed`, the label `chosen_value`'s `\bottom`
-    // arm classifies: one construction (`undescribed`), and no other undefinedness.
-    let provided = files[..3]
+    // Every `\bottom` the provider gives is `Undescribed`, of class `outside-domain`: one
+    // construction (`undescribed`), and no other undefinedness.
+    let provided = files
         .iter()
         .map(|(_, text)| text.as_str())
         .collect::<String>();
@@ -1750,15 +1801,67 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
     );
     assert_eq!(bottoms, 1);
     assert_eq!(provided.matches("Undefinedness::Stated").count(), 0);
-    // The classifier's arms name exactly the six hooks of the list with open values.
+    // The host's classification of a served outcome, and the composition's hand-off of it to
+    // the classifier, on both routes.
     let builtin = std::fs::read_to_string(backend.join("src/builtin.rs")).unwrap();
-    let chosen = function(&builtin, "chosen_value");
-    let named = arm_hooks(chosen)
-        .into_iter()
-        .filter(|hook| K_RUST_CRYPTO_CONTRACT_HOOKS.contains(&hook.as_str()))
-        .collect::<BTreeSet<_>>();
+    let hook_table = std::fs::read_to_string(backend.join("src/hook_table.rs")).unwrap();
+    let composed = function(&builtin, "composed_outcome");
+    let classification = [
+        (
+            "hook_table.rs",
+            "outcome_result",
+            function(&hook_table, "outcome_result"),
+        ),
+        (
+            "hook_table.rs",
+            "declared_class",
+            function(&hook_table, "declared_class"),
+        ),
+        ("builtin.rs", "composed_outcome", composed),
+    ]
+    .map(|(file, name, text)| (file, name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
-        named,
+        classification,
+        [
+            (
+                "hook_table.rs",
+                "outcome_result",
+                "6fc7420ff37d349332cd11b60fd93c28f72ce59c9649320cf27c4c51f4b99ae6",
+            ),
+            (
+                "hook_table.rs",
+                "declared_class",
+                "a4f103e09e0be1d596cbfb28914e3244dda2f3a29eb9fa87870b9a2fc20280d0",
+            ),
+            (
+                "builtin.rs",
+                "composed_outcome",
+                "23abfaea7f9815b362a14d451e42422bdfc4acf5f24c4e2172918996f7427597",
+            ),
+        ]
+        .map(|(file, name, digest)| (file, name, digest.to_owned()))
+    );
+    for route in ["evaluate_composed", "withheld_in_proof"] {
+        assert!(
+            function(&builtin, route).contains("composed_outcome("),
+            "{route} classifies through the served outcome"
+        );
+    }
+    // The classifier names none of the list, and the entries that declare a class are exactly
+    // the six hooks of the list with open values.
+    let chosen = function(&builtin, "chosen_value");
+    assert!(
+        arm_hooks(chosen)
+            .iter()
+            .all(|hook| !K_RUST_CRYPTO_CONTRACT_HOOKS.contains(&hook.as_str())),
+        "{chosen}"
+    );
+    assert!(
+        chosen.contains("if let HookOutcome::Served(class) = outcome {"),
+        "{chosen}"
+    );
+    assert_eq!(
+        served_open_hooks(),
         [
             "KRYPTO.bn128add",
             "KRYPTO.bn128ate",
@@ -1770,18 +1873,6 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
         .map(str::to_owned)
         .into_iter()
         .collect::<BTreeSet<_>>()
-    );
-    assert!(
-        chosen.contains(
-            "| \"KRYPTO.bn128ate\"\n            if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>"
-        ),
-        "{chosen}"
-    );
-    assert!(
-        chosen.contains(
-            "\"KRYPTO.ecdsaRecover\" | \"SECP256K1.ecdsaRecover\" | \"KRYPTO.ecdsaPubKey\" => fires(\n            ChosenClass::OutsideDomain,\n            krypto::is_failure_value(hook, value()?),"
-        ),
-        "{chosen}"
     );
     for hook in K_RUST_CRYPTO_CONTRACT_HOOKS {
         assert!(!census_hook(hook), "{hook}");
