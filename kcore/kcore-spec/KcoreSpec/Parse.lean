@@ -7252,8 +7252,13 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
       else if isLibrarySentence (.hookedSymbol s) then .read
       -- a sort-parametric hooked symbol (K-REFLECTION's `#unparseKORE`, MINT's, SUBSTITUTION's) is
       -- not read, but the registry's `ite` declared again (`regIteDeclIoh`), whose meaning the
-      -- registry gives at each sort
-      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s then unreadOr (.unread .parametricUnused)
+      -- registry gives at each sort, and one under a registry symbol's name (`regHas`): the reader
+      -- reads that name's applications as the registry's symbol (an instance of `Lblite` at a sort
+      -- is K's `ite` there, `iteNames`), so the declaration is no unused one; it is read, and
+      -- `parse` refuses it (`registrySymbolName`) rather than give the name the registry's meaning
+      -- where the text declares it with another shape or hook
+      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s && !regHas s.symbol.ident.ident.name then
+        unreadOr (.unread .parametricUnused)
       else if isReflectionSentence (.hookedSymbol s) then unreadOr (.readAs .reflectionAsOwn)
       else unreadOr .read
   | .sort s => if isLibrarySentence (.sort s) then .read
