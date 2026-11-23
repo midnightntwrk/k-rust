@@ -34,7 +34,7 @@ The obligations are what the semantics states about `H`:
 
 | Obligation | Who establishes it |
 | --- | --- |
-| The outcome is a function of the arguments' values | the module loader: a module imports nothing, contains no float instruction and keeps no state between calls ([What a module may not do](#what-a-module-may-not-do)) |
+| The outcome is a function of the arguments' values | the loader refuses a module that imports anything or contains a float instruction, and the desktop host runs each call in a fresh instance ([What a module may not do](#what-a-module-may-not-do)) |
 | A value has the declared result sort | KRS checks the function's signature against the production; the host checks every outcome against the entry's result kind |
 | A value wherever the symbol is declared `total` | trusted; evidence from fuzzing ([Gathering evidence](#gathering-evidence-for-the-obligations)) |
 | A value on every argument where the entry declares one (`-> T`) | trusted; evidence from fuzzing |
@@ -136,7 +136,7 @@ The attribute reads types by their spelling, so a type alias is refused.
 The production must be a function, and KRS checks the function's signature against the production's sorts:
 
 - a different number of arguments, or an argument or result of another sort, is an error naming the hook and the mismatch;
-- a `total` production over a partial function (one returning `Option<T>` or `HookOutcome<T>`) is an error: "the production is declared `total`, but the function of its hook HOOKFN.half is partial (it returns `Option<T>`), so some arguments may have no value; declare the production `partial`, or give the function a value on every argument";
+- a `total` production over a partial function (one returning `Option<T>` or `HookOutcome<T>`) is an error of the form "the production is declared `total`, but the function of its hook HOOKFN.half is partial (it returns `Option<T>`), so some arguments may have no value; declare the production `partial`, or give the function a value on every argument" (here for `half` declared `total`);
 - a `partial` production may name either kind of function.
 
 So in a KRS package, every symbol declared `total` whose function is a project hook has an entry that declares a value on every argument.
@@ -252,7 +252,8 @@ Use it for claims meant to hold for any implementation of the hooks: a claim tha
 ## What a module may not do
 
 A hook module's outcome must be a function of the module's bytes and the request alone, the same on every host.
-The [hook-module ABI](https://github.com/midnightntwrk/k-rust/blob/main/docs/hook-module-abi.md) states the rules, and the loader checks the bytes before it instantiates them:
+The [hook-module ABI](https://github.com/midnightntwrk/k-rust/blob/main/docs/hook-module-abi.md) states the rules.
+The loader checks the first five on the module's bytes before it instantiates them, and the namespace on the manifest the module returns when first instantiated:
 
 - **No imports.** A module imports nothing: no function, memory, table, global or tag, so it reads nothing but its request.
 - **No floats.** No `f32` or `f64` type anywhere and no floating-point or float vector instruction, so no NaN bit pattern can differ between engines.
@@ -262,7 +263,9 @@ The [hook-module ABI](https://github.com/midnightntwrk/k-rust/blob/main/docs/hoo
   krs strips the custom sections itself, so the loaded bytes are the bytes the identity names.
 - **No reserved exports**: `k_rust_meter_fuel` and `k_rust_meter_exhausted` belong to the browser's fuel instrumentation.
 - **No reserved namespace**: the module serves its package's namespace only, and the loader refuses one that a builtin, KCore's registry, the K library k-rust ships, or another loaded provider serves.
-- **No state between calls**: what a call returns may not depend on anything an earlier call left in the module's memory or globals.
+
+One rule cannot be checked on the bytes: what a call returns may not depend on anything an earlier call left in the module's memory or globals.
+The desktop host makes it hold by running every call in a fresh instance, which it drops afterwards.
 
 At run time, a call that traps (a Rust panic, under `panic = "abort"`, is a trap) or returns an outcome its entry does not admit is a hook failure of the run, the builtin failure `hook-failed`, never `\bottom`: `\bottom` would be a claim about the hook's meaning, and a trap is a defect of the module.
 A call that exhausts the host's fuel, memory or stack is a stop, never an outcome, since a value obtained under a limit would depend on the limit.
