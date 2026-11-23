@@ -2764,7 +2764,23 @@ impl BackendDefinition {
         main_module: &str,
         rewrite_order: &[T],
     ) -> Result<Self, DefinitionError> {
-        let mut result = Self::internalize(definition, main_module)?;
+        Self::internalize_for_source_execution_with_hook_table(
+            definition,
+            main_module,
+            rewrite_order,
+            crate::hook_table::default_table(),
+        )
+    }
+
+    /// [`Self::internalize_for_source_execution`], evaluated with `hooks` in place of the default
+    /// table, as [`Self::internalize_with_hook_table`] is.
+    pub fn internalize_for_source_execution_with_hook_table<T: AsRef<str>>(
+        definition: &kore::Definition,
+        main_module: &str,
+        rewrite_order: &[T],
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<Self, DefinitionError> {
+        let mut result = Self::internalize_with_hook_table(definition, main_module, hooks)?;
         let mut ranks = BTreeMap::new();
         for (rank, unique_id) in rewrite_order.iter().enumerate() {
             let unique_id = unique_id.as_ref();

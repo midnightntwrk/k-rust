@@ -95,7 +95,10 @@ fn the_digest_names_exactly_the_files_the_compiler_reads() {
             "crates/k-rust/src/lib.rs",
             "crates/k-rust-backend/src/lib.rs",
             "crates/k-rust-domain/src/lib.rs",
+            "crates/k-rust-hook-validate/src/lib.rs",
+            "crates/k-rust-hook-wasmtime/src/lib.rs",
             "crates/k-rust-hooks/src/lib.rs",
+            "crates/k-rust-hooks-abi/src/lib.rs",
             "crates/k-rust-hooks-krypto/src/lib.rs",
             "crates/k-rust-kore/src/lib.rs",
             "crates/k-rust-regex/src/lib.rs",
@@ -158,8 +161,9 @@ fn a_missing_member_makes_the_build_unverified() {
     assert_eq!(digest_of(&root).digest, None);
 }
 
-/// The hashed members are k-rust's normal path dependencies, transitively: a new path
-/// dependency must join `MEMBERS`, or its sources would be left out of the identity.
+/// The hashed members are k-rust's normal path dependencies, transitively, those of a
+/// `[target.'cfg(..)'.dependencies]` table included: a new path dependency must join `MEMBERS`,
+/// or its sources would be left out of the identity.
 #[test]
 fn the_members_are_k_rusts_path_dependency_closure() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -179,10 +183,20 @@ fn the_members_are_k_rusts_path_dependency_closure() {
             &fs::read_to_string(crates.join(&closure[index]).join("Cargo.toml")).unwrap(),
         )
         .unwrap();
-        for table in ["dependencies", "build-dependencies"] {
-            let Some(dependencies) = manifest.get(table).and_then(toml::Value::as_table) else {
-                continue;
-            };
+        let targets = manifest
+            .get("target")
+            .and_then(toml::Value::as_table)
+            .into_iter()
+            .flat_map(|targets| targets.values().filter_map(toml::Value::as_table));
+        let tables = std::iter::once(&manifest)
+            .chain(targets)
+            .flat_map(|table| {
+                ["dependencies", "build-dependencies"]
+                    .into_iter()
+                    .filter_map(|name| table.get(name).and_then(toml::Value::as_table))
+            })
+            .collect::<Vec<_>>();
+        for dependencies in tables {
             for (name, value) in dependencies {
                 let is_path = value.get("path").is_some()
                     || (value.get("workspace").is_some() && workspace_paths.contains(name));

@@ -94,8 +94,11 @@ use k_rust_backend::{
 use serde::{Deserialize, Serialize};
 use tracing_subscriber::prelude::*;
 
+mod hook_modules;
 mod rpc;
 mod trace_aggregate;
+
+use hook_modules::{HookModuleReport, HookModules};
 
 #[cfg(feature = "measure")]
 #[global_allocator]
@@ -526,6 +529,13 @@ struct KcompileArgs {
     )]
     hook_namespaces: Option<Vec<String>>,
 
+    /// Load this hook module (a WebAssembly module of the hook-module ABI) and admit the
+    /// namespaces it serves as hooked symbols, besides the default ones or those
+    /// `--hook-namespaces` names. A module the loader refuses fails the compilation. May be
+    /// repeated; requires `--backend rust`.
+    #[arg(long = "hook-module", value_name = "PATH")]
+    hook_modules: Vec<PathBuf>,
+
     /// Directory in which generated KORE files are written.
     #[arg(short = 'o', long, default_value = ".", value_name = "DIR")]
     output_directory: PathBuf,
@@ -843,6 +853,14 @@ struct KrunArgs {
     /// unspecified) or explore every applicable rule (`all`, kore-exec's default).
     #[arg(long, value_enum, default_value_t = ExecutionStrategyArg::Any)]
     strategy: ExecutionStrategyArg,
+
+    /// Serve the hooks of this hook module (a WebAssembly module of the hook-module ABI) beside
+    /// the default ones. A source definition is compiled with its namespaces admitted; a
+    /// `--definition` directory must have been compiled with them (`kcompile --hook-module`).
+    /// `--timings` names each module by its digest. A module the loader refuses fails the run.
+    /// May be repeated.
+    #[arg(long = "hook-module", value_name = "PATH")]
+    hook_modules: Vec<PathBuf>,
 
     #[command(flatten)]
     search: SearchArgs,
@@ -1176,6 +1194,15 @@ struct KproveArgs {
     #[arg(long)]
     moving_average: bool,
 
+    /// Serve the hooks of this hook module (a WebAssembly module of the hook-module ABI) beside
+    /// the default ones. A source definition is compiled with its namespaces admitted; a
+    /// `--compiled-definition` must have been compiled with them (`kcompile --hook-module`).
+    /// The output and `--timings` name each module by its digest, and `--save-proofs` reuses
+    /// only proofs made with the same modules. A module the loader refuses fails the run. May
+    /// be repeated.
+    #[arg(long = "hook-module", value_name = "PATH")]
+    hook_modules: Vec<PathBuf>,
+
     #[command(flatten)]
     smt: SmtArgs,
 
@@ -1224,6 +1251,7 @@ struct KcompileOptions {
     common: CommonOptions,
     backend: CompilationBackend,
     hook_namespaces: Option<Vec<String>>,
+    hook_modules: Vec<PathBuf>,
     syntax_module: Option<String>,
     gen_bison_parser: bool,
     gen_glr_bison_parser: bool,
@@ -1358,6 +1386,7 @@ struct KrunOptions {
     step_timeout: Option<Duration>,
     moving_average_timeout: bool,
     smt: BackendOptions,
+    hook_modules: Vec<PathBuf>,
     timings: Option<PathBuf>,
     trace: Option<PathBuf>,
     trace_aggregate: Option<PathBuf>,
@@ -1418,6 +1447,7 @@ struct KproveOptions {
     step_timeout: Option<Duration>,
     moving_average_timeout: bool,
     smt: BackendOptions,
+    hook_modules: Vec<PathBuf>,
     load_only: bool,
     timings: Option<PathBuf>,
     trace: Option<PathBuf>,
@@ -1435,6 +1465,9 @@ struct ProofTimings {
     proof_seconds: f64,
     claims: Vec<ClaimTiming>,
     solver: SolverReport,
+    /// The hook modules the proofs were made with, by digest; absent when none was given.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    hook_modules: Vec<HookModuleReport>,
 }
 
 impl ProofTimings {
@@ -1447,6 +1480,7 @@ impl ProofTimings {
             proof_seconds: 0.0,
             claims: Vec::new(),
             solver: SolverReport::of(solver),
+            hook_modules: Vec::new(),
         }
     }
 }
@@ -1533,6 +1567,10 @@ struct KrunTimings {
     internalize_seconds: f64,
     execute_seconds: f64,
     output_seconds: f64,
+    /// The hook modules the run's definition was loaded with, by digest; absent when none was
+    /// given.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    hook_modules: Vec<HookModuleReport>,
 }
 
 impl KrunTimings {
@@ -1713,6 +1751,7 @@ impl From<KcompileArgs> for KcompileOptions {
             hook_namespaces: arguments
                 .hook_namespaces
                 .map(|values| split_hook_namespaces(&values)),
+            hook_modules: arguments.hook_modules,
             syntax_module: arguments.syntax_module,
             gen_bison_parser: arguments.gen_bison_parser,
             gen_glr_bison_parser: arguments.gen_glr_bison_parser,
@@ -1835,6 +1874,7 @@ impl From<KrunArgs> for KrunOptions {
             step_timeout: arguments.timeout.timeout(),
             moving_average_timeout: arguments.timeout.moving_average,
             smt: arguments.smt.options(),
+            hook_modules: arguments.hook_modules,
             timings: arguments.timings,
             trace: arguments.trace,
             trace_aggregate: arguments.trace_aggregate,
@@ -1928,6 +1968,7 @@ impl From<KproveArgs> for KproveOptions {
                 .map(|seconds| Duration::from_secs(seconds.get() as u64)),
             moving_average_timeout: arguments.moving_average,
             smt: arguments.smt.options(),
+            hook_modules: arguments.hook_modules,
             load_only: arguments.load_only,
             timings: arguments.timings,
             trace: arguments.trace,
@@ -2041,6 +2082,10 @@ fn kcompile(options: KcompileOptions) -> Result<(), Box<dyn Error>> {
             "--bison-parser-library requires --gen-bison-parser or --gen-glr-bison-parser".into(),
         );
     }
+    // The modules are loaded before the definition, so a refused one ends the run first.
+    let hook_modules = HookModules::load(&options.hook_modules)?;
+    let hook_namespaces =
+        hook_modules.hook_namespaces(options.backend, options.hook_namespaces.clone())?;
     let configuration_module = options.for_proving.then(|| {
         options
             .definition_module
@@ -2085,11 +2130,12 @@ fn kcompile(options: KcompileOptions) -> Result<(), Box<dyn Error>> {
     let mut write_timings = PhaseTimings::default();
     let compiled = kcompile_after_load(
         &options,
+        &hook_modules,
         &loaded,
         &syntax_module.name,
         CompileOptions {
             backend: options.backend,
-            hook_namespaces: options.hook_namespaces.clone(),
+            hook_namespaces,
             default_claims_to_all_path: options.for_proving,
             check_mode: configuration_module.map_or(CheckMode::Definition, |module| {
                 CheckMode::Proof {
@@ -2136,6 +2182,7 @@ const LOAD_TIME_CHECKS_PHASE: &str = "load-time checks";
 /// the Bison and write phases in `write_timings` whatever the outcome.
 fn kcompile_after_load(
     options: &KcompileOptions,
+    hook_modules: &HookModules,
     loaded: &k_rust::outer::LoadedDefinition,
     syntax_module: &str,
     compile_options: CompileOptions,
@@ -2149,10 +2196,11 @@ fn kcompile_after_load(
             let findings = (options.backend == CompilationBackend::Rust && !options.for_proving)
                 .then(|| {
                     timings.time(LOAD_TIME_CHECKS_PHASE, || {
-                        options
-                            .common
-                            .diagnostics
-                            .apply(value_claim_diagnostics(&artifacts, &options.common.module))
+                        options.common.diagnostics.apply(value_claim_diagnostics(
+                            &artifacts,
+                            &options.common.module,
+                            hook_modules,
+                        ))
                     })
                 });
             (artifacts, findings)
@@ -2556,6 +2604,8 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                 .into(),
         );
     }
+    // The modules are loaded before the definition, so a refused one ends the run first.
+    let hook_modules = HookModules::load(&options.hook_modules)?;
     let compiled = if let Some(directory) = &options.compiled_definition {
         let started = Instant::now();
         let artifact = load_runnable_artifact(directory)?;
@@ -2627,12 +2677,14 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
             loaded.extend_diagnostics(common.diagnostics.apply(vec![warning]));
         }
         let builtin_source_prefixes = common.builtin_source_prefixes();
+        let hook_namespaces = hook_modules.hook_namespaces(CompilationBackend::Rust, None)?;
         let mut compile_timings = PhaseTimings::default();
         let artifacts = match compile_timings.span(|timings| {
             compile_loaded_definition_with_timings(
                 &loaded,
                 CompileOptions {
                     backend: CompilationBackend::Rust,
+                    hook_namespaces: hook_namespaces.clone(),
                     diagnostics: common.diagnostics,
                     builtin_source_prefixes,
                     ..CompileOptions::default()
@@ -2656,6 +2708,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                     internalize_seconds: 0.0,
                     execute_seconds: 0.0,
                     output_seconds: 0.0,
+                    hook_modules: hook_modules.reports().to_vec(),
                 }
                 .write(options.timings.as_deref());
                 return finish_with_timings(Err(error.into()), written);
@@ -2819,7 +2872,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     let internalize_phase =
         tracing::info_span!("phase", name = tracing::field::display("internalize")).entered();
     let started = Instant::now();
-    let backend = definition.internalize(&syntax)?;
+    let backend = definition.internalize_with_hook_table(&syntax, hook_modules.table())?;
     for warning in k_rust::backend::execution::value_claim_warnings(&backend) {
         eprintln!("{warning}");
     }
@@ -2918,6 +2971,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         internalize_seconds,
         execute_seconds,
         output_seconds,
+        hook_modules: hook_modules.reports().to_vec(),
     }
     .write(options.timings.as_deref())?;
     let exit_code = ExitCode::from(output.exit_code);
@@ -3484,7 +3538,9 @@ fn compile_proof_source(
     common: &CommonOptions,
     definition_module: &str,
     prepared: Option<&Path>,
+    hook_modules: &HookModules,
 ) -> Result<KoreDefinition, Box<dyn Error>> {
+    let hook_namespaces = hook_modules.hook_namespaces(CompilationBackend::Rust, None)?;
     let loaded = if let Some(prepared) = prepared {
         load_definition_against_prepared(common, definition_module, prepared)?.0
     } else {
@@ -3500,6 +3556,7 @@ fn compile_proof_source(
         CompileOptions {
             backend: CompilationBackend::Rust,
             default_claims_to_all_path: true,
+            hook_namespaces,
             diagnostics: common.diagnostics,
             check_mode: CheckMode::Proof {
                 definition_module: definition_module.to_owned(),
@@ -3703,28 +3760,39 @@ fn kprove_stop_message(cause: StopCause) -> String {
 fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     let _trace = start_trace(options.trace.as_deref(), options.trace_aggregate.as_deref())?;
     let started = Instant::now();
+    // The modules are loaded before the definition, so a refused one ends the run first; their
+    // load is part of the input phase.
+    let hook_modules = HookModules::load(&options.hook_modules)?;
     let syntax = {
         let _phase =
             tracing::info_span!("phase", name = tracing::field::display("input")).entered();
         match &options.input {
             KproveInput::Source(common) => {
-                compile_proof_source(common, &options.definition_module, None)?
+                compile_proof_source(common, &options.definition_module, None, &hook_modules)?
             }
             KproveInput::Compiled(path) => load_compiled_definition(path)?,
-            KproveInput::SourceWithCompiled { source, compiled } => {
-                compile_proof_source(source, &options.definition_module, Some(compiled))?
-            }
+            KproveInput::SourceWithCompiled { source, compiled } => compile_proof_source(
+                source,
+                &options.definition_module,
+                Some(compiled),
+                &hook_modules,
+            )?,
         }
     };
     let mut timings = ProofTimings {
         input_seconds: started.elapsed().as_secs_f64(),
+        hook_modules: hook_modules.reports().to_vec(),
         ..ProofTimings::new(options.smt)
     };
     let started = Instant::now();
     let definition = {
         let _phase =
             tracing::info_span!("phase", name = tracing::field::display("internalize")).entered();
-        Backend::internalize_definition(&syntax, &options.module)?
+        Backend::internalize_definition_with_hook_table(
+            &syntax,
+            &options.module,
+            hook_modules.table(),
+        )?
     };
     timings.internalize_seconds = started.elapsed().as_secs_f64();
     for warning in k_rust::backend::execution::value_claim_warnings(&definition) {
@@ -3778,6 +3846,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         .filter(|claim| claim.attributes.trusted)
         .map(|claim| claim.attributes.unique_id.clone())
         .collect::<BTreeSet<_>>();
+    let hook_module_digests = hook_modules.digests();
     let proofs_digest = options
         .save_proofs
         .as_ref()
@@ -3789,6 +3858,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                     trusted: &trusted_ids,
                     smt_prelude: smt_prelude.as_deref(),
                     allow_vacuous: options.allow_vacuous,
+                    hook_modules: &hook_module_digests,
                 },
             )
         })
@@ -3804,6 +3874,17 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     timings.proof_setup_seconds = setup_started.elapsed().as_secs_f64();
     drop(setup_phase);
     let mut output = io::stdout().lock();
+    // The verdicts below hold for the functions these modules compute, so the report names them.
+    for module in hook_modules.reports() {
+        writeln!(
+            output,
+            "hook module {}: {} ({}, serving {})",
+            module.path,
+            module.digest,
+            module.provider,
+            module.namespaces.join(", ")
+        )?;
+    }
     let mut all_proven = true;
     let proof_phase =
         tracing::info_span!("phase", name = tracing::field::display("proof")).entered();
@@ -4211,7 +4292,8 @@ fn read_stdin_for_stream() -> io::Result<Vec<u8>> {
 }
 
 /// The located load-time findings on the definition a Rust compilation emits, which is
-/// internalized as `krun` loads it: the ill-formed uses and the `smt-lemma`s the solver's prelude
+/// internalized as `krun` loads it, with the default table and the providers of `hook_modules`:
+/// the ill-formed uses and the `smt-lemma`s the solver's prelude
 /// leaves out, of every definition (`k_rust::backend::execution::form_diagnostics`), and with
 /// them the findings of the backend's critical-pair check for a definition with an `anywhere`
 /// symbol (`k_rust::backend::execution::value_claim_diagnostics`). Without an `anywhere` symbol the
@@ -4221,11 +4303,14 @@ fn read_stdin_for_stream() -> io::Result<Vec<u8>> {
 fn value_claim_diagnostics(
     artifacts: &k_rust::kompile::CompiledKoreArtifacts,
     module: &str,
+    hook_modules: &HookModules,
 ) -> Vec<Diagnostic> {
     let Ok(syntax) = parse_kore_definition(&artifacts.definition_kore) else {
         return Vec::new();
     };
-    let Ok(definition) = Backend::internalize_definition(&syntax, module) else {
+    let Ok(definition) =
+        Backend::internalize_definition_with_hook_table(&syntax, module, hook_modules.table())
+    else {
         return Vec::new();
     };
     let provenance = &artifacts.sentence_provenance;

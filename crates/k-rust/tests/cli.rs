@@ -13437,6 +13437,7 @@ fn kprove_does_not_reuse_a_proof_saved_under_the_earlier_claim_reading() {
             trusted: &BTreeSet::new(),
             smt_prelude: None,
             allow_vacuous: false,
+            hook_modules: &[],
         },
         None,
     );
@@ -22326,6 +22327,339 @@ fn kcompile_warns_when_a_plugin_hook_namespace_is_not_selected() {
     );
     assert!(stderr.contains("hook(A.f)"), "{stderr}");
     assert!(stderr.contains("hook(B.g)"), "{stderr}");
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A hand-made hook module serving `TOY.triple(Int) -> Int`, whose `evaluate` returns 42 whatever
+/// its argument: the manifest and the outcome in the ABI's encoding, at fixed addresses of its
+/// memory, and the module in WAT. `imports` is placed first, before every definition. No item is
+/// named, so `wat` writes no `name` section, a custom section the validator refuses.
+fn toy_hook_module(imports: &str) -> Vec<u8> {
+    use k_rust_hooks::{BuiltinSort, Entry, Kind, Manifest, Outcome, Value, num_bigint::BigInt};
+    const OUTCOME_AT: u64 = 2048;
+    let int = Kind::Sort(BuiltinSort::Int);
+    let manifest = k_rust_hooks_abi::encode_manifest(&Manifest {
+        provider: "toy".into(),
+        namespaces: vec!["TOY".into()],
+        entries: vec![Entry::new("TOY.triple", vec![int.clone()], int)],
+    })
+    .unwrap();
+    let outcome =
+        k_rust_hooks_abi::encode_outcome(&Outcome::Value(Value::Int(BigInt::from(42)))).unwrap();
+    assert!((manifest.len() as u64) < OUTCOME_AT);
+    let data = |bytes: &[u8]| {
+        bytes
+            .iter()
+            .map(|byte| format!("\\{byte:02x}"))
+            .collect::<String>()
+    };
+    let text = format!(
+        r#"(module
+  {imports}
+  (memory (export "memory") 1)
+  (global (mut i32) (i32.const 4096))
+  (data (i32.const 0) "{manifest_data}")
+  (data (i32.const {OUTCOME_AT}) "{outcome_data}")
+  (func (export "alloc") (param i32) (result i32)
+    global.get 0
+    global.get 0
+    local.get 0
+    i32.add
+    global.set 0)
+  (func (export "dealloc") (param i32 i32))
+  (func (export "manifest") (result i64) i64.const {manifest_span})
+  (func (export "evaluate") (param i32 i32) (result i64) i64.const {outcome_span}))"#,
+        manifest_data = data(&manifest),
+        outcome_data = data(&outcome),
+        manifest_span = (manifest.len() as u64) << 32,
+        outcome_span = (outcome.len() as u64) << 32 | OUTCOME_AT,
+    );
+    wat::parse_str(text).expect("valid WAT")
+}
+
+/// A definition whose `triple` is hooked to the toy module's `TOY.triple`, and a claim that
+/// holds exactly when the hook evaluates to 42.
+const TOY_HOOKED: &str = r#"
+requires "domains.md"
+module HOOKED-SYNTAX
+  imports INT-SYNTAX
+  syntax Pgm ::= go(Int)
+endmodule
+module HOOKED
+  imports HOOKED-SYNTAX
+  imports INT
+  syntax Int ::= triple(Int) [function, hook(TOY.triple), symbol(triple)]
+  configuration <k> $PGM:Pgm </k>
+  rule <k> go(I) => triple(I) ... </k>
+endmodule
+module HOOKED-SPEC
+  imports HOOKED
+  claim <k> go(1) => 42 ... </k>
+endmodule
+"#;
+
+/// `--hook-module PATH` (HM-23): kcompile admits the module's namespace, so `triple` is emitted
+/// as a hooked symbol; krun and kprove evaluate it through the module, and their reports name the
+/// module by the SHA-256 digest of its bytes. Without the module the namespace is not admitted
+/// and nothing evaluates `triple`.
+#[test]
+fn kcompile_krun_and_kprove_serve_a_hook_module() {
+    use sha2::{Digest, Sha256};
+    let (root, definition) = fixture();
+    fs::write(&definition, TOY_HOOKED).unwrap();
+    let bytes = toy_hook_module("");
+    let module = root.join("toy.wasm");
+    fs::write(&module, &bytes).unwrap();
+    let digest = Sha256::digest(&bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    let krust = |arguments: &[&std::ffi::OsStr]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(arguments)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let succeeded = |name: &str, output: &Output| {
+        assert!(
+            output.status.success(),
+            "{name}: {}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    let reported_digests = |path: &Path| {
+        let timings: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        timings["hook_modules"]
+            .as_array()
+            .unwrap_or_else(|| panic!("no hook_modules in {timings}"))
+            .iter()
+            .map(|module| {
+                assert_eq!(module["provider"], "toy", "{module}");
+                assert_eq!(module["namespaces"], serde_json::json!(["TOY"]), "{module}");
+                module["digest"].as_str().unwrap().to_owned()
+            })
+            .collect::<Vec<_>>()
+    };
+
+    // kcompile: the namespace is admitted with the module, and only with it.
+    let compiled = root.join("compiled");
+    let output = krust(&[
+        "kcompile".as_ref(),
+        definition.as_os_str(),
+        "-m".as_ref(),
+        "HOOKED".as_ref(),
+        "-o".as_ref(),
+        compiled.as_os_str(),
+        "--hook-module".as_ref(),
+        module.as_os_str(),
+    ]);
+    succeeded("kcompile", &output);
+    let kore = fs::read_to_string(compiled.join("definition.kore")).unwrap();
+    assert!(kore.contains("hooked-symbol Lbltriple{}"), "{kore}");
+    assert!(kore.contains(r#"hook{}("TOY.triple")"#), "{kore}");
+    let unadmitted = root.join("unadmitted");
+    let output = krust(&[
+        "kcompile".as_ref(),
+        definition.as_os_str(),
+        "-m".as_ref(),
+        "HOOKED".as_ref(),
+        "-o".as_ref(),
+        unadmitted.as_os_str(),
+    ]);
+    succeeded("kcompile without the module", &output);
+    let kore = fs::read_to_string(unadmitted.join("definition.kore")).unwrap();
+    assert!(!kore.contains("hooked-symbol Lbltriple{}"), "{kore}");
+
+    // krun, of the source and of the compiled directory: the module computes `triple`.
+    let result = r#"\dv{SortInt{}}("42")"#;
+    let source: [&std::ffi::OsStr; 3] = [definition.as_os_str(), "-m".as_ref(), "HOOKED".as_ref()];
+    let artifact: [&std::ffi::OsStr; 2] = ["--definition".as_ref(), compiled.as_os_str()];
+    for (name, input) in [
+        ("krun source", &source[..]),
+        ("krun compiled", &artifact[..]),
+    ] {
+        let timings = root.join(format!("{name}.json"));
+        let rest: [&std::ffi::OsStr; 8] = [
+            "-s".as_ref(),
+            "Pgm".as_ref(),
+            "-e".as_ref(),
+            "go(1)".as_ref(),
+            "--hook-module".as_ref(),
+            module.as_os_str(),
+            "--timings".as_ref(),
+            timings.as_os_str(),
+        ];
+        let mut arguments: Vec<&std::ffi::OsStr> = vec!["krun".as_ref()];
+        arguments.extend_from_slice(input);
+        arguments.extend_from_slice(&rest);
+        let output = krust(&arguments);
+        succeeded(name, &output);
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        assert!(stdout.contains(result), "{name}: {stdout}");
+        assert_eq!(reported_digests(&timings), [digest.clone()], "{name}");
+    }
+    let output = krust(&[
+        "krun".as_ref(),
+        "--definition".as_ref(),
+        unadmitted.as_os_str(),
+        "-s".as_ref(),
+        "Pgm".as_ref(),
+        "-e".as_ref(),
+        "go(1)".as_ref(),
+    ]);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        !stdout.contains(result),
+        "krun without the module: {stdout}"
+    );
+
+    // kprove: the claim holds through the module, and the report names it.
+    let timings = root.join("kprove.json");
+    let output = krust(&[
+        "kprove".as_ref(),
+        definition.as_os_str(),
+        "--main-module".as_ref(),
+        "HOOKED-SPEC".as_ref(),
+        "--definition-module".as_ref(),
+        "HOOKED".as_ref(),
+        "--hook-module".as_ref(),
+        module.as_os_str(),
+        "--timings".as_ref(),
+        timings.as_os_str(),
+    ]);
+    succeeded("kprove", &output);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains(&format!(
+            "hook module {}: {digest} (toy, serving TOY)",
+            module.display()
+        )),
+        "{stdout}"
+    );
+    assert!(stdout.contains("claim #1: proven"), "{stdout}");
+    assert_eq!(reported_digests(&timings), [digest.clone()]);
+    let timings: serde_json::Value = serde_json::from_slice(&fs::read(&timings).unwrap()).unwrap();
+    assert_eq!(
+        timings["hook_modules"][0]["path"],
+        module.display().to_string()
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A module the loader refuses fails each command with the loader's diagnostic, naming the file;
+/// so does a module serving a namespace the default table serves, and a module given for a backend
+/// without a hook table.
+#[test]
+fn a_hook_module_the_loader_refuses_fails_the_command() {
+    let (root, definition) = fixture();
+    fs::write(&definition, TOY_HOOKED).unwrap();
+    let importing = root.join("importing.wasm");
+    fs::write(&importing, toy_hook_module(r#"(import "env" "f" (func))"#)).unwrap();
+    let toy = root.join("toy.wasm");
+    fs::write(&toy, toy_hook_module("")).unwrap();
+    let krust = |arguments: &[&std::ffi::OsStr]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(arguments)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let refused = |name: &str, output: Output, expected: &[&str]| {
+        assert_eq!(output.status.code(), Some(1), "{name}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        for expected in expected {
+            assert!(stderr.contains(expected), "{name}: {stderr}");
+        }
+    };
+    let import_refusal = format!("hook module `{}` is refused: ", importing.display());
+    let import_refusal = [
+        import_refusal.as_str(),
+        r#"the module imports "env" "f""#,
+        "a hook module imports nothing",
+    ];
+    let output_directory = root.join("out");
+    refused(
+        "kcompile",
+        krust(&[
+            "kcompile".as_ref(),
+            definition.as_os_str(),
+            "-m".as_ref(),
+            "HOOKED".as_ref(),
+            "-o".as_ref(),
+            output_directory.as_os_str(),
+            "--hook-module".as_ref(),
+            importing.as_os_str(),
+        ]),
+        &import_refusal[..],
+    );
+    assert!(!output_directory.join("definition.kore").exists());
+    refused(
+        "krun",
+        krust(&[
+            "krun".as_ref(),
+            definition.as_os_str(),
+            "-m".as_ref(),
+            "HOOKED".as_ref(),
+            "-s".as_ref(),
+            "Pgm".as_ref(),
+            "-e".as_ref(),
+            "go(1)".as_ref(),
+            "--hook-module".as_ref(),
+            importing.as_os_str(),
+        ]),
+        &import_refusal[..],
+    );
+    refused(
+        "kprove",
+        krust(&[
+            "kprove".as_ref(),
+            definition.as_os_str(),
+            "--main-module".as_ref(),
+            "HOOKED-SPEC".as_ref(),
+            "--definition-module".as_ref(),
+            "HOOKED".as_ref(),
+            "--hook-module".as_ref(),
+            importing.as_os_str(),
+        ]),
+        &import_refusal[..],
+    );
+    // The same module twice: the second serves a namespace a loaded provider serves.
+    refused(
+        "kcompile twice",
+        krust(&[
+            "kcompile".as_ref(),
+            definition.as_os_str(),
+            "-m".as_ref(),
+            "HOOKED".as_ref(),
+            "-o".as_ref(),
+            output_directory.as_os_str(),
+            "--hook-module".as_ref(),
+            toy.as_os_str(),
+            "--hook-module".as_ref(),
+            toy.as_os_str(),
+        ]),
+        &["the manifest serves the namespace TOY, which a loaded provider already serves"][..],
+    );
+    refused(
+        "kcompile llvm",
+        krust(&[
+            "kcompile".as_ref(),
+            definition.as_os_str(),
+            "-m".as_ref(),
+            "HOOKED".as_ref(),
+            "-o".as_ref(),
+            output_directory.as_os_str(),
+            "--backend".as_ref(),
+            "llvm".as_ref(),
+            "--hook-module".as_ref(),
+            toy.as_os_str(),
+        ]),
+        &["--hook-module requires --backend rust"][..],
+    );
 
     fs::remove_dir_all(root).unwrap();
 }

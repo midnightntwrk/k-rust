@@ -31,6 +31,8 @@ required-features = ["choice-sampling"]
 clap = { workspace = true, optional = true }
 k-rust-backend.workspace = true
 k-rust-domain.workspace = true
+# The hook interface: a definition's table (`HookTable`) and the providers a host registers in it.
+k-rust-hooks.workspace = true
 k-rust-kore.workspace = true
 k-rust-regex.workspace = true
 libc = { version = "0.2", optional = true }
@@ -56,6 +58,9 @@ z3 = { workspace = true, optional = true }
 # call-stack limit is invisible to the module, so the growth is absent there.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 stacker.workspace = true
+# `krust --hook-module` serves a hook module through wasmtime (feature `hook-modules`): a desktop
+# runtime, which never reaches a wasm32 build of k-rust (k-rust-wasm), whatever its features.
+k-rust-hook-wasmtime = { path = "../k-rust-hook-wasmtime", optional = true }
 
 # The build script hashes the Z3 archive a static link takes (`build/z3_archive.rs`).
 [build-dependencies]
@@ -64,6 +69,10 @@ sha2.workspace = true
 [dev-dependencies]
 indoc.workspace = true
 insta.workspace = true
+# `tests/cli.rs` writes hand-made hook modules for `--hook-module`: their manifest and outcome in
+# the ABI's encoding, the module in WAT.
+k-rust-hooks-abi.workspace = true
+wat.workspace = true
 # Test builds count work through `k_rust_kore::measure`, build backend domain values without a
 # definition (`raw-domain-values`) and may turn the backend's claim checks off (`test-switches`);
 # `cargo build` stays feature-off.
@@ -80,8 +89,13 @@ cli = [
   "dep:socket2",
   "dep:tracing-chrome",
   "dep:tracing-subscriber",
+  "hook-modules",
   "z3-inference",
 ]
+# `krust kcompile`, `krun` and `kprove --hook-module PATH`: load a hook module with wasmtime and
+# serve its namespace. The dependency is desktop-only, so on a wasm target the feature is inert and
+# krust refuses the flag.
+hook-modules = ["dep:k-rust-hook-wasmtime"]
 # Run the kompile invariant checkers (docs in k-rust/src/kompile/invariants.rs) in builds without
 # debug assertions, such as the conformance and reference gates.
 kompile-invariant-checks = []

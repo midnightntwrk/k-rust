@@ -3119,6 +3119,34 @@ impl Backend {
         .map_err(error("could not internalize source execution definition"))
     }
 
+    /// [`Self::internalize_definition`], evaluated with `hooks` in place of the default hook
+    /// table ([`BackendDefinition::internalize_with_hook_table`]).
+    pub fn internalize_definition_with_hook_table(
+        syntax: &k_rust_kore::kore::ast::Definition,
+        module_name: &str,
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<BackendDefinition, BackendError> {
+        BackendDefinition::internalize_with_hook_table(syntax, module_name, hooks)
+            .map_err(error("could not internalize KORE definition"))
+    }
+
+    /// [`Self::internalize_source_definition`], evaluated with `hooks` in place of the default
+    /// hook table.
+    pub fn internalize_source_definition_with_hook_table(
+        syntax: &k_rust_kore::kore::ast::Definition,
+        module_name: &str,
+        execution_rewrite_order: &[String],
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<BackendDefinition, BackendError> {
+        BackendDefinition::internalize_for_source_execution_with_hook_table(
+            syntax,
+            module_name,
+            execution_rewrite_order,
+            hooks,
+        )
+        .map_err(error("could not internalize source execution definition"))
+    }
+
     pub fn from_definition_with_prelude(
         syntax: k_rust_kore::kore::ast::Definition,
         module_name: impl Into<String>,
