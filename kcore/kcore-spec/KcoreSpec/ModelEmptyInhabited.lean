@@ -171,6 +171,13 @@ theorem prioEquation_plus (f : Fn) (cl : Clause) : prioEquation (plus c E) f cl 
     termKoreList_plus_fun, condKore_plus_fun, symName_plus]
   rfl
 
+/-- A function's guarded fallback item is the same in `plus c E` where its rest is. -/
+theorem fallbackItems_plus {fn : Fn} {vs : List GroundTerm} (h : (plus c E).fnRest fn vs = c.fnRest fn vs) :
+    fallbackItems (plus c E) fn vs = fallbackItems c fn vs := by
+  simp only [fallbackItems, fallbackEquation, restRhs, h, exclusion_plus, eqnSentence, symApp_plus, koreList_plus_fun,
+    gKore_plus, symName_plus]
+  rfl
+
 theorem fnItems_plus : fnItems (plus c E) = fnItems c := by
   have h : prioEquation (plus c E) = prioEquation c := funext fun f => funext (prioEquation_plus f)
   simp only [fnItems, fnEquationsK, h]
@@ -496,12 +503,11 @@ theorem premises_sub (hovl : c.ovls = []) (hfresh : ∀ k ∈ c.ctorSigs, k.name
       exact .inl (.inr (by unfold ΓRules; rw [ruleItems_plus]; exact hφ))
     · -- the fallback
       refine .inr ?_
-      rcases hφ with ⟨k, vs, hk, hvs, hh, hs, rfl⟩ | ⟨fn, vs, hfn, hvs, hf, rfl⟩
+      rcases hφ with ⟨k, vs, hk, hvs, hh, hs, rfl⟩ | ⟨fn, vs, hfn, hvs, hf, it, hit, rfl⟩
       · refine .inl ⟨k, vs, hk, sortsOf_plus hvs, hh, hs, ?_⟩
         simp only [symApp_plus, koreList_plus_fun, den_plus, hfb k hk vs hvs hh hs]
       · obtain ⟨hf', hrest⟩ := hfails fn hfn vs hvs hf
-        refine .inr ⟨fn, vs, hfn, sortsOf_plus hvs, hf', ?_⟩
-        simp only [symApp_plus, koreList_plus_fun, den_plus, hrest]
+        exact .inr ⟨fn, vs, hfn, sortsOf_plus hvs, hf', it, by rw [fallbackItems_plus hrest]; exact hit, rfl⟩
   · obtain ⟨hr, hl, rfl⟩ := hφ
     exact .inl (.inr ⟨hrc hr, hlit hl, boolClosed_plus.symm⟩)
   · refine .inr ?_
