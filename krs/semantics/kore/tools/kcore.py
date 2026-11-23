@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """KCore as an implementation of the kink corpus (FLOW.toml, `[[implementation]] kcore`): answers
-whether KCore accepts each case, under kink's protocol `kink-implementation/3` (kink-flow README,
-"Comparing implementations", "Acceptance" and "Comparing implementations on a K flow").
+whether KCore accepts each case, under kink's protocol `kink-implementation/4` (kink-flow README,
+"Comparing implementations", "Acceptance", "Not set up on this host" and "Comparing implementations
+on a K flow").
 
   kink-flow compare FLOW.toml        runs  python3 -I tools/kcore.py  once per case, in this directory
+
+The malformed programs (malformed/<id>/) are outside the domain of KCore's view (FLOW.toml,
+projection `kore-text`): they are encodings of no KORE text, so kink does not ask about them.
 
 The request (JSON on stdin) names the case by its program id, cases/<id>/case.toml, and gives its
 inputs, the text of cases/<id>/kore.pgm as PGM. kore.pgm is kore.k's encoding of the case; KCore
@@ -22,9 +26,17 @@ corpus's encoder (tools/korek.py, Encoder.unfold) as kcore-spec's kk/agree-kore-
                                       compare checks that both refuse for the one reason
   {"end": "could-not-apply", "reason": R}
                                       KCore read the text and gave no answer (for example its fuel
-                                      ran out: `outOfFuel`), or the case cannot be put to KCore
-                                      here (no kompiled text, no kcore, the inputs are not the
-                                      case's kore.pgm); R says which
+                                      ran out: `outOfFuel`, or its search did not end in time), or
+                                      the program is not one KCore can be given (no case document,
+                                      the inputs are not the case's kore.pgm, a malformed program:
+                                      no KORE text); R says which
+  {"end": "unavailable", "reason": R}
+                                      KCore is not set up on this host: no kcore (or one that
+                                      cannot be started), no build directory, or no kompiled text
+                                      of the case's present def.k and pgm in it; R says which and
+                                      how to set it up. kink reads
+                                      it as a failure of the run, no verdict, and asks again on the
+                                      next run
 
 The program always exits 0 with an answer: a nonzero exit is a crash, which kink reads as a
 rejection that differs from the definition's acceptance.
@@ -33,8 +45,9 @@ The kompiled texts are not committed (README.md, "A case"). They are read from t
 tools/case.py writes them to, $KORE_IN_K_BUILD (default kore-in-k under the system temporary
 directory), as <id>/hs/definition.kore beside the stamp <id>/inputs.json, the SHA-256 of the def.k
 and pgm it was kompiled from; a text whose stamp is not the case's present def.k and pgm is not
-used. `python3 tools/case.py --no-backends cases/<id>` builds one. kcore is $KCORE, else
-kcore/kcore-spec/.lake/build/bin/kcore of this repository. Each kcore run has a 50 s timeout.
+used, and the case is `unavailable` until it is rebuilt. `python3 tools/case.py --no-backends
+cases/<id>` builds one. kcore is $KCORE, else kcore/kcore-spec/.lake/build/bin/kcore of this
+repository. Each kcore run has a 50 s timeout.
 """
 import hashlib
 import json
@@ -73,7 +86,11 @@ REFUSED_END = {
 
 
 class NotApplied(Exception):
-    pass
+    """KCore cannot be given the program, or gave no answer on it: `could-not-apply`."""
+
+
+class Unavailable(Exception):
+    """KCore is not set up on this host: `unavailable`, a fact of the host, not of the program."""
 
 
 def sha(path):
@@ -134,16 +151,24 @@ def kompiled(directory, cid):
     except (OSError, ValueError):
         current = False
     if not current:
-        raise NotApplied(f'{cid}: no kompiled text of the present def.k and pgm at {BUILD}/{cid}: '
+        raise Unavailable(f'{cid}: no kompiled text of the present def.k and pgm at {BUILD}/{cid}: '
                          f'run `python3 tools/case.py --no-backends cases/{cid}` (or set KORE_IN_K_BUILD)')
     return defn
 
 
+def available():
+    """Raises Unavailable where kcore or the build directory is not on this host."""
+    if not os.access(KCORE, os.X_OK):
+        raise Unavailable(f'no kcore at {KCORE}: set KCORE, or `lake build kcore` in kcore/kcore-spec')
+    if not os.path.isdir(BUILD):
+        raise Unavailable(f'no build directory of the kompiled texts at {BUILD}: set KORE_IN_K_BUILD, or '
+                          'run `python3 tools/case.py --no-backends cases/<id>` for each case')
+
+
 def answer(request):
     directory, cid = case_of(request)
+    available()
     defn = kompiled(directory, cid)
-    if not os.access(KCORE, os.X_OK):
-        raise NotApplied(f'no kcore at {KCORE}: set KCORE, or `lake build kcore` in kcore/kcore-spec')
     init = initial(open(defn).read(), open(os.path.join(directory, 'pgm.kore')).read().strip())
     with tempfile.TemporaryDirectory() as tmp:
         cases = os.path.join(tmp, 'case.jsonl')
@@ -153,6 +178,8 @@ def answer(request):
             r = subprocess.run([KCORE, 'oracle', cases], capture_output=True, text=True, timeout=TIMEOUT_S, cwd=tmp)
         except subprocess.TimeoutExpired:
             raise NotApplied(f'{cid}: kcore oracle did not end within {TIMEOUT_S} s')
+        except OSError as err:
+            raise Unavailable(f'kcore at {KCORE} cannot be started: {err}')
     lines = []
     for line in r.stdout.splitlines():
         try:
@@ -183,6 +210,8 @@ def main():
         out = answer(request)
     except NotApplied as err:
         out = {'end': 'could-not-apply', 'reason': str(err)}
+    except Unavailable as err:
+        out = {'end': 'unavailable', 'reason': str(err)}
     except Exception as err:  # noqa: BLE001 - a fault here is no rejection by KCore
         out = {'end': 'could-not-apply', 'reason': f'tools/kcore.py failed: {type(err).__name__}: {err}'}
     json.dump(out, sys.stdout)

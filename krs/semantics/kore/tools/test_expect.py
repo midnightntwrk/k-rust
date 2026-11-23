@@ -7,7 +7,9 @@ import os
 import stat
 import sys
 import tempfile
+import tomllib
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -50,6 +52,33 @@ class Expect(unittest.TestCase):
         self.assertEqual(code, 0, out.getvalue())
 
 
+class Readings(unittest.TestCase):
+    """PATTERNS.toml: each reading's pattern is the one expect.pattern writes from the case's
+    ruling_canonical and symbols.json, and every reading but `rest` has one."""
+
+    def load(self, cid):
+        d = os.path.join(kcore.PACKAGE, 'cases', cid)
+        return (json.load(open(os.path.join(d, 'evidence.json')))['ruling_canonical'],
+                json.load(open(os.path.join(d, 'symbols.json'))))
+
+    def test_patterns_are_the_readings(self):
+        got = {p['id']: p['pattern'] for p in
+               tomllib.load(open(os.path.join(kcore.PACKAGE, 'PATTERNS.toml'), 'rb'))['pattern']}
+        c11, s11 = self.load('c11-fn-no-equation')
+        c42, s42 = self.load('c42-total-no-equation')
+        self.assertEqual(sorted(c11['readings']), ['closure-none+applied-blocks', 'closure-none+undefined-rhs-does-not-block'])
+        self.assertEqual(sorted(c42['readings']), ['value-false', 'value-true'])
+        # any-member: b(N) final, N any integer; the pattern of b(0) with the integer a variable
+        b0 = expect.pattern(["inj{SortS,SortKItem}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(0))"], s11)
+        self.assertEqual(got, {
+            'c11-closure-none-applied-blocks': expect.pattern(c11['readings']['closure-none+applied-blocks'], s11),
+            'c11-closure-none-rhs-does-not-block': expect.pattern(c11['readings']['closure-none+undefined-rhs-does-not-block'], s11),
+            'c11-any-member': b0.replace('iv(0)', 'iv(N:Int)'),
+            'c42-value-true': expect.pattern(c42['readings']['value-true'], s42),
+            'c42-value-false': expect.pattern(c42['readings']['value-false'], s42),
+        })
+
+
 class KCore(unittest.TestCase):
     CASE = 'c03-nondet'
 
@@ -60,7 +89,7 @@ class KCore(unittest.TestCase):
             self.addCleanup(setattr, kcore, name, getattr(kcore, name))
         self.directory = os.path.join(kcore.PACKAGE, 'cases', self.CASE)
         pgm = open(os.path.join(self.directory, 'kore.pgm')).read()
-        self.request = {'protocol': 'kink-implementation/3', 'program': f'cases/{self.CASE}/case.toml',
+        self.request = {'protocol': 'kink-implementation/4', 'program': f'cases/{self.CASE}/case.toml',
                         'inputs': {'PGM': {'$text': pgm}}}
 
     def fake_kcore(self, line):
@@ -85,6 +114,15 @@ class KCore(unittest.TestCase):
             return kcore.answer(self.request)
         except kcore.NotApplied as err:
             return {'end': 'could-not-apply', 'reason': str(err)}
+        except kcore.Unavailable as err:
+            return {'end': 'unavailable', 'reason': str(err)}
+
+    def main_answer(self):
+        """kcore.py's whole answer, as kink reads it from its stdout."""
+        out = io.StringIO()
+        with mock.patch('sys.stdin', io.StringIO(json.dumps(self.request))), mock.patch('sys.stdout', out):
+            self.assertEqual(kcore.main(), 0)
+        return json.loads(out.getvalue())
 
     def test_accepts(self):
         self.build()
@@ -135,8 +173,32 @@ class KCore(unittest.TestCase):
         self.build(stamp={'def.k': '0', 'pgm': '0'})
         self.fake_kcore({'id': self.CASE, 'oracle': True})
         a = self.answer()
-        self.assertEqual(a['end'], 'could-not-apply')
+        self.assertEqual(a['end'], 'unavailable')
         self.assertIn('no kompiled text', a['reason'])
+
+    def test_no_kcore_unavailable(self):
+        self.build()
+        kcore.KCORE = os.path.join(self.tmp.name, 'no-kcore')
+        a = self.main_answer()
+        self.assertEqual(sorted(a), ['end', 'reason'])
+        self.assertEqual(a['end'], 'unavailable')
+        self.assertIn('no kcore at', a['reason'])
+
+    def test_no_build_directory_unavailable(self):
+        self.fake_kcore({'id': self.CASE, 'oracle': True})
+        kcore.BUILD = os.path.join(self.tmp.name, 'no-build')
+        a = self.main_answer()
+        self.assertEqual((sorted(a), a['end']), (['end', 'reason'], 'unavailable'))
+        self.assertIn('no build directory', a['reason'])
+
+    def test_kcore_that_cannot_start_unavailable(self):
+        self.build()
+        path = os.path.join(self.tmp.name, 'kcore')
+        with open(path, 'w') as f:
+            f.write('not a program\n')
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        kcore.KCORE = path
+        self.assertEqual(self.answer()['end'], 'unavailable')
 
     def test_inputs_not_the_case(self):
         self.build()
