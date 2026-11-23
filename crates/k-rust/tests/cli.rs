@@ -21819,7 +21819,7 @@ fn kcompile_rejects_missing_user_syntax_module_and_warns_on_missing_default() {
 
 #[test]
 fn warning_flags_are_exposed_by_every_diagnostic_subcommand() {
-    for command in ["kcompile", "kast", "krun", "kprove"] {
+    for command in ["kcompile", "kast", "krun", "kprove", "check-hook-laws"] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([command, "--help"])
             .output()
@@ -22659,6 +22659,166 @@ fn a_hook_module_the_loader_refuses_fails_the_command() {
             toy.as_os_str(),
         ]),
         &["--hook-module requires --backend rust"][..],
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Lemmas about the toy module's `TOY.triple`, which is 42 on every argument (appended to
+/// [`TOY_HOOKED`]): injectivity, false of a constant function, and idempotence, true of it.
+const TOY_HOOK_LAWS: &str = r#"
+module HOOKED-INJECTIVE
+  imports HOOKED
+  rule [triple-injective]: triple(X) ==Int triple(Y) => X ==Int Y [simplification]
+endmodule
+module HOOKED-IDEMPOTENT
+  imports HOOKED
+  rule [triple-idempotent]: triple(triple(X)) => triple(X) [simplification]
+endmodule
+"#;
+
+/// The `definition.k:LINE:3` position of the sentence of `text` whose line begins with `start`
+/// after its two-space indentation: the column of `rule`, as the definition writes it.
+fn written_position(text: &str, start: &str) -> String {
+    let line = text
+        .lines()
+        .position(|line| line.starts_with(&format!("  {start}")))
+        .unwrap_or_else(|| panic!("no line begins with {start}"));
+    format!("definition.k:{}:3: ", line + 1)
+}
+
+/// Runs `krust check-hook-laws` on the toy definition at `module`, with the toy module when
+/// `module_path` is given.
+fn check_hook_laws(definition: &Path, module: &str, module_path: Option<&Path>) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+    command.arg("check-hook-laws").arg(definition).args([
+        "--main-module",
+        module,
+        "--definition-module",
+        "HOOKED",
+    ]);
+    if let Some(path) = module_path {
+        command.arg("--hook-module").arg(path);
+    }
+    command.stdin(Stdio::null()).output().unwrap()
+}
+
+/// `krust check-hook-laws` (HM-50b): an equation the definition states about a hook its module
+/// serves, false of that module, is reported with its written position, once for the equation
+/// and once per counterexample, with the assignment and both sides; the command fails. The
+/// rewrite rule that applies the hook is listed as not checked: it states no equation.
+#[test]
+fn check_hook_laws_reports_an_equation_its_hook_module_falsifies() {
+    let (root, definition) = fixture();
+    let text = format!("{TOY_HOOKED}{TOY_HOOK_LAWS}");
+    fs::write(&definition, &text).unwrap();
+    let module = root.join("toy.wasm");
+    fs::write(&module, toy_hook_module("")).unwrap();
+
+    let output = check_hook_laws(&definition, "HOOKED-INJECTIVE", Some(&module));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(output.status.code(), Some(1), "{stdout}\n{stderr}");
+    assert!(
+        stderr.contains("error: the definition's hook providers falsify its equations: 1 refuted"),
+        "{stderr}"
+    );
+    assert!(
+        stdout.contains(&format!("hook module {}: ", module.display()))
+            && stdout.contains("(toy, serving TOY)"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("provided hooks: TOY.triple (toy)\n"),
+        "{stdout}"
+    );
+
+    let lemma = written_position(&text, "rule [triple-injective]:");
+    let law = stdout
+        .lines()
+        .filter(|line| line.contains(&lemma) && line.contains("simplification"))
+        .collect::<Vec<_>>();
+    assert_eq!(law.len(), 1, "{stdout}");
+    assert!(law[0].contains("triple-injective"), "{stdout}");
+    assert!(
+        law[0].contains(" on TOY.triple (toy): refuted: "),
+        "{stdout}"
+    );
+    // Every assignment of two distinct Ints is a counterexample: both sides are decided, and
+    // `triple` agrees on them where `==Int` does not.
+    let counterexamples = stdout
+        .lines()
+        .filter(|line| line.contains("counterexample to "))
+        .collect::<Vec<_>>();
+    assert!(!counterexamples.is_empty(), "{stdout}");
+    for line in &counterexamples {
+        assert!(line.contains(&lemma), "{line}");
+        assert!(line.contains("triple-injective"), "{line}");
+        assert!(line.contains(r#" = \dv{SortInt{}}(""#), "{line}");
+        assert!(
+            line.ends_with(
+                r#"left-hand side \dv{SortBool{}}("true"), right-hand side \dv{SortBool{}}("false")"#
+            ),
+            "{line}"
+        );
+    }
+
+    let rewrite = written_position(&text, "rule <k> go(I) => triple(I)");
+    assert!(
+        stdout.lines().any(|line| line.contains(&rewrite)
+            && line.contains("rewrite rule")
+            && line.contains("not checked: a rewrite rule states a transition")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains(", 1 refuted, 0 with a provider failure, "),
+        "{stdout}"
+    );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `krust check-hook-laws` of an equation true of the module: no counterexample in the instances
+/// that agreed, and the command succeeds. Without the module the namespace is not admitted, no
+/// hook is provided, and the report says that no equation was checked.
+#[test]
+fn check_hook_laws_passes_an_equation_its_hook_module_satisfies() {
+    let (root, definition) = fixture();
+    let text = format!("{TOY_HOOKED}{TOY_HOOK_LAWS}");
+    fs::write(&definition, &text).unwrap();
+    let module = root.join("toy.wasm");
+    fs::write(&module, toy_hook_module("")).unwrap();
+
+    let output = check_hook_laws(&definition, "HOOKED-IDEMPOTENT", Some(&module));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    let lemma = written_position(&text, "rule [triple-idempotent]:");
+    let law = stdout
+        .lines()
+        .filter(|line| line.contains(&lemma) && line.contains("simplification"))
+        .collect::<Vec<_>>();
+    assert_eq!(law.len(), 1, "{stdout}");
+    assert!(law[0].contains("triple-idempotent"), "{stdout}");
+    assert!(
+        law[0].contains(" on TOY.triple (toy): no counterexample: "),
+        "{stdout}"
+    );
+    assert!(!law[0].contains("no counterexample: 0 of"), "{stdout}");
+    assert!(!stdout.contains("counterexample to "), "{stdout}");
+    assert!(
+        stdout.contains(", 0 refuted, 0 with a provider failure, "),
+        "{stdout}"
+    );
+
+    let output = check_hook_laws(&definition, "HOOKED-INJECTIVE", None);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{stdout}\n{stderr}");
+    assert!(stdout.contains("provided hooks: none\n"), "{stdout}");
+    assert!(
+        stdout.contains("no equation of HOOKED-INJECTIVE mentions a provided hook\n"),
+        "{stdout}"
     );
 
     fs::remove_dir_all(root).unwrap();

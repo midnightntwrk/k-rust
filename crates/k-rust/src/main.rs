@@ -285,6 +285,9 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
             kore_match_disjunction_command(options).map(|()| ExitCode::SUCCESS)
         }
         Command::Kprove(options) => kprove(options.into()).map(|()| ExitCode::SUCCESS),
+        Command::CheckHookLaws(options) => {
+            check_hook_laws(options.into()).map(|()| ExitCode::SUCCESS)
+        }
         Command::Fuzz(options) => Ok(fuzz(options)),
     }
 }
@@ -432,6 +435,9 @@ enum Command {
     KoreMatchDisjunction(KoreMatchDisjunctionArgs),
     /// Compile and prove modal reachability claims with the in-process Rust backend.
     Kprove(KproveArgs),
+    /// Sample the equations a definition states about its provided hooks against the providers
+    /// that serve them, and report each instance that refutes one.
+    CheckHookLaws(CheckHookLawsArgs),
     /// Craft input values that make a program reach a target, with the `krust-fuzz` executable
     /// installed beside krust (`krust fuzz --help` shows its options).
     #[command(disable_help_flag = true)]
@@ -1211,6 +1217,108 @@ struct KproveArgs {
 
     #[command(flatten)]
     source: SourceArgs,
+}
+
+/// `krust check-hook-laws`: the equation checker (`k_rust_backend::hook_laws`) over a definition
+/// loaded as `kprove` loads it, with the hook table its hook modules give.
+#[derive(Debug, Args)]
+#[command(group(
+    ArgGroup::new("check_hook_laws_input")
+        .args(["definition", "compiled_definition"])
+        .required(true)
+        .multiple(true)
+))]
+struct CheckHookLawsArgs {
+    /// K definition or specification whose equations are checked. It is compiled for the Rust
+    /// backend as `kprove` compiles it, so the lemmas of a specification module are checked with
+    /// those of the semantics it imports.
+    #[arg(value_name = "DEFINITION")]
+    definition: Option<PathBuf>,
+
+    /// Compiled KORE file or `kcompile` output directory (its `definition.kore`) to check; with
+    /// DEFINITION, the `kcompile --for-proving` directory the specification is loaded against.
+    #[arg(long, value_name = "PATH")]
+    compiled_definition: Option<PathBuf>,
+
+    /// Module whose equations are checked: every equation it has, its imports' included.
+    #[arg(short = 'm', long = "main-module", value_name = "MODULE")]
+    module: String,
+
+    /// Semantics module that owns the configuration; defaults to the main module.
+    #[arg(long, visible_alias = "def-module", value_name = "MODULE")]
+    definition_module: Option<String>,
+
+    /// Serve the hooks of this hook module (a WebAssembly module of the hook-module ABI) beside
+    /// the default ones, so the equations about its hooks are checked against it. A source
+    /// definition is compiled with its namespaces admitted; a `--compiled-definition` must have
+    /// been compiled with them (`kcompile --hook-module`). The report names each module by its
+    /// digest. A module the loader refuses fails the command. May be repeated.
+    #[arg(long = "hook-module", value_name = "PATH")]
+    hook_modules: Vec<PathBuf>,
+
+    /// The most assignments of generated values tried per equation. When its variables' values
+    /// give no more, every assignment is tried; otherwise those giving variables of one sort
+    /// equal values first, then pseudorandom ones.
+    #[arg(long, default_value = "512", value_name = "COUNT")]
+    max_assignments: NonZeroUsize,
+
+    /// The most counterexamples, and provider failures, printed per equation; every one is
+    /// counted.
+    #[arg(long, default_value_t = 8, value_name = "COUNT")]
+    max_counterexamples: usize,
+
+    /// Seed of the pseudorandom assignments; the same seed gives the same report. Defaults to a
+    /// fixed seed.
+    #[arg(long, value_name = "SEED")]
+    seed: Option<u64>,
+
+    #[command(flatten)]
+    warnings: WarningArgs,
+
+    #[command(flatten)]
+    source: SourceArgs,
+}
+
+#[derive(Debug)]
+struct CheckHookLawsOptions {
+    input: KproveInput,
+    module: String,
+    definition_module: String,
+    hook_modules: Vec<PathBuf>,
+    laws: k_rust_backend::hook_laws::LawCheckOptions,
+}
+
+impl From<CheckHookLawsArgs> for CheckHookLawsOptions {
+    fn from(arguments: CheckHookLawsArgs) -> Self {
+        let module = arguments.module;
+        let definition_module = arguments
+            .definition_module
+            .unwrap_or_else(|| module.clone());
+        let policy = arguments.warnings.policy();
+        let input = match (arguments.definition, arguments.compiled_definition) {
+            (Some(definition), Some(compiled)) => KproveInput::SourceWithCompiled {
+                source: arguments.source.common(definition, module.clone(), policy),
+                compiled,
+            },
+            (Some(definition), None) => {
+                KproveInput::Source(arguments.source.common(definition, module.clone(), policy))
+            }
+            (None, Some(compiled)) => KproveInput::Compiled(compiled),
+            (None, None) => unreachable!("clap requires an input"),
+        };
+        let defaults = k_rust_backend::hook_laws::LawCheckOptions::default();
+        Self {
+            input,
+            module,
+            definition_module,
+            hook_modules: arguments.hook_modules,
+            laws: k_rust_backend::hook_laws::LawCheckOptions {
+                max_assignments: arguments.max_assignments.get(),
+                max_counterexamples: arguments.max_counterexamples,
+                seed: arguments.seed.unwrap_or(defaults.seed),
+            },
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -4174,6 +4282,313 @@ fn load_compiled_definition(path: &Path) -> Result<KoreDefinition, Box<dyn Error
     })
 }
 
+/// `krust check-hook-laws`: load the definition as `kprove` does, with the hook table of the
+/// default providers and of `--hook-module`, sample every equation of it that mentions a provided
+/// hook against the provider serving it (`k_rust_backend::hook_laws::check`), and print the
+/// report on standard output.
+///
+/// A hook a provider serves is a parameter of the semantics, and an equation about it is an
+/// obligation on the provider; an instance on which the provider makes the equation false is a
+/// counterexample, which makes a proof that used the equation unfounded for that provider. The
+/// report prints, for each such equation, the written position of its sentence, the hooks it
+/// mentions with their providers, and what its instances gave; for each counterexample, and
+/// each instance on which a provider failed, one line beginning with that position.
+///
+/// Sampling is evidence, never a proof: an equation without a counterexample is reported as "no
+/// counterexample in N instances".
+///
+/// The command fails (exit status 1), after printing the report, when an instance refutes an
+/// equation or a provider fails on one; it succeeds otherwise, even when no equation mentions a
+/// provided hook, which the report states.
+#[deny(clippy::wildcard_enum_match_arm)]
+fn check_hook_laws(options: CheckHookLawsOptions) -> Result<(), Box<dyn Error>> {
+    use k_rust_backend::hook_laws::{self, LawVerdict};
+
+    // The modules are loaded before the definition, so a refused one ends the run first.
+    let hook_modules = HookModules::load(&options.hook_modules)?;
+    let syntax = match &options.input {
+        KproveInput::Source(common) => {
+            compile_proof_source(common, &options.definition_module, None, &hook_modules)?
+        }
+        KproveInput::Compiled(path) => load_compiled_definition(path)?,
+        KproveInput::SourceWithCompiled { source, compiled } => compile_proof_source(
+            source,
+            &options.definition_module,
+            Some(compiled),
+            &hook_modules,
+        )?,
+    };
+    let definition = Backend::internalize_definition_with_hook_table(
+        &syntax,
+        &options.module,
+        hook_modules.table(),
+    )?;
+    // The checker evaluates the definition's own equations, instantiated with small generated
+    // values, so it runs on the stack that holds the definition's recursive passes.
+    let report = definition
+        .with_stack_for(&[], || hook_laws::check(&definition, &options.laws))?
+        .map_err(|stop| format!("the hook-law check stopped: {}", stop.into_cause()))?;
+
+    let mut output = io::stdout().lock();
+    // The findings are about the functions these modules compute, so the report names them.
+    for module in hook_modules.reports() {
+        writeln!(
+            output,
+            "hook module {}: {} ({}, serving {})",
+            module.path,
+            module.digest,
+            module.provider,
+            module.namespaces.join(", ")
+        )?;
+    }
+    let provided = hook_laws::provided_hooks(&definition);
+    if provided.is_empty() {
+        writeln!(output, "provided hooks: none")?;
+    } else {
+        writeln!(output, "provided hooks: {}", hook_list(&provided))?;
+    }
+    let mut sampled = 0;
+    let mut refuted = 0;
+    let mut failed = 0;
+    let mut not_checked = 0;
+    for evidence in &report.laws {
+        let at = law_position(&evidence.law);
+        let name = law_name(&evidence.law);
+        let kind = law_kind(evidence.law.kind);
+        let hooks = hook_list(&evidence.hooks);
+        match &evidence.verdict {
+            LawVerdict::NotChecked(reason) => {
+                not_checked += 1;
+                writeln!(
+                    output,
+                    "{at}: {kind} {name} on {hooks}: not checked: {}",
+                    not_checked_reason(reason)
+                )?;
+            }
+            LawVerdict::Sampled(sampling) => {
+                sampled += 1;
+                let tried = format!(
+                    "{} instances ({})",
+                    sampling.tried,
+                    if sampling.exhaustive {
+                        "every assignment of the generated values"
+                    } else {
+                        "a sample of the assignments"
+                    }
+                );
+                let skipped = skipped_summary(&sampling.skipped);
+                if sampling.refuted > 0 || sampling.failed > 0 {
+                    refuted += usize::from(sampling.refuted > 0);
+                    failed += usize::from(sampling.failed > 0);
+                    writeln!(
+                        output,
+                        "{at}: {kind} {name} on {hooks}: refuted: {} counterexamples and {} \
+                         provider failures in {tried}; {} agreed{skipped}",
+                        sampling.refuted, sampling.failed, sampling.agreed
+                    )?;
+                } else {
+                    writeln!(
+                        output,
+                        "{at}: {kind} {name} on {hooks}: no counterexample: {} of {tried} \
+                         agreed{skipped}",
+                        sampling.agreed
+                    )?;
+                }
+                for counterexample in &sampling.counterexamples {
+                    writeln!(
+                        output,
+                        "{at}: counterexample to {name}: {}: {}",
+                        assignment_text(&counterexample.assignment),
+                        refutation_text(counterexample)
+                    )?;
+                }
+                for failure in &sampling.failures {
+                    writeln!(
+                        output,
+                        "{at}: provider failure on {name}: {}: {} ({}) failed: {}",
+                        assignment_text(&failure.assignment),
+                        failure.hook,
+                        failure.provider,
+                        failure.message
+                    )?;
+                }
+                let unprinted = sampling
+                    .refuted
+                    .saturating_sub(sampling.counterexamples.len())
+                    + sampling.failed.saturating_sub(sampling.failures.len());
+                if unprinted > 0 {
+                    writeln!(
+                        output,
+                        "{at}: {unprinted} more instances of {name} not printed \
+                         (--max-counterexamples {})",
+                        options.laws.max_counterexamples
+                    )?;
+                }
+            }
+        }
+    }
+    if report.laws.is_empty() {
+        writeln!(
+            output,
+            "no equation of {} mentions a provided hook",
+            options.module
+        )?;
+    }
+    writeln!(
+        output,
+        "hook laws of {}: {} mention a provided hook; {sampled} sampled, {refuted} refuted, \
+         {failed} with a provider failure, {not_checked} not checked (seed {}, at most {} \
+         assignments per equation)",
+        options.module,
+        report.laws.len(),
+        options.laws.seed,
+        options.laws.max_assignments
+    )?;
+    output.flush()?;
+    if report.refuted() {
+        return Err(format!(
+            "the definition's hook providers falsify its equations: {refuted} refuted, {failed} \
+             with a provider failure"
+        )
+        .into());
+    }
+    Ok(())
+}
+
+/// The written positions of `law`'s sentences, `path:line:column`, or a statement that the
+/// definition carries none (an equation the compiler generated).
+fn law_position(law: &k_rust_backend::hook_laws::LawIdentity) -> String {
+    let positions = law.positions();
+    if positions.is_empty() {
+        "(no source location)".to_owned()
+    } else {
+        positions.join(", ")
+    }
+}
+
+/// `law` as the definition names it: its label, else its unique id, with its position among the
+/// rules of its axiom when the axiom gave several.
+fn law_name(law: &k_rust_backend::hook_laws::LawIdentity) -> String {
+    let name = law
+        .label
+        .as_deref()
+        .or(law.unique_id.as_deref())
+        .map_or_else(
+            || "an unnamed sentence".to_owned(),
+            |name| format!("`{name}`"),
+        );
+    match law.lhs_alternative {
+        Some(alternative) => format!("{name} (left-hand side #{alternative})"),
+        None => name,
+    }
+}
+
+#[deny(clippy::wildcard_enum_match_arm)]
+fn law_kind(kind: k_rust_backend::hook_laws::LawKind) -> &'static str {
+    use k_rust_backend::hook_laws::LawKind;
+    match kind {
+        LawKind::Function => "function equation",
+        LawKind::Simplification => "simplification",
+        LawKind::Ceil => "ceil equation",
+        LawKind::Predicate => "predicate simplification",
+        LawKind::Rewrite => "rewrite rule",
+    }
+}
+
+/// `hook (provider), ...`.
+fn hook_list(hooks: &BTreeMap<String, String>) -> String {
+    hooks
+        .iter()
+        .map(|(hook, provider)| format!("{hook} ({provider})"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[deny(clippy::wildcard_enum_match_arm)]
+fn not_checked_reason(reason: &k_rust_backend::hook_laws::NotChecked) -> String {
+    use k_rust_backend::hook_laws::NotChecked;
+    match reason {
+        NotChecked::NotAnEquation => {
+            "a rewrite rule states a transition, not an equation a provider could falsify"
+                .to_owned()
+        }
+        NotChecked::UngeneratedSort { variable, sort } => format!(
+            "no values are generated for its variable {variable} of sort {}",
+            externalize::sort(sort)
+        ),
+        NotChecked::SetVariable { variable } => {
+            format!("its variable {variable} is a set variable")
+        }
+        NotChecked::RightSideForm => {
+            "its right-hand side is of a form the checker does not evaluate".to_owned()
+        }
+    }
+}
+
+/// `; N skipped (R requires false, ...)`, listing the nonzero reasons, or nothing.
+fn skipped_summary(skipped: &k_rust_backend::hook_laws::Skipped) -> String {
+    if skipped.total() == 0 {
+        return String::new();
+    }
+    let reasons = [
+        (skipped.requires_false, "requires false"),
+        (skipped.requires_undecided, "requires undecided"),
+        (skipped.preempted, "preempted by a higher-priority equation"),
+        (skipped.self_applied, "evaluated by the equation itself"),
+        (skipped.unevaluated, "left unevaluated"),
+    ]
+    .into_iter()
+    .filter(|(count, _)| *count > 0)
+    .map(|(count, reason)| format!("{count} {reason}"))
+    .collect::<Vec<_>>()
+    .join(", ");
+    format!("; {} skipped ({reasons})", skipped.total())
+}
+
+/// `X = value, ...`, each variable as the definition writes it and its value in KORE.
+fn assignment_text(assignment: &[k_rust_backend::hook_laws::Binding]) -> String {
+    if assignment.is_empty() {
+        return "no variables".to_owned();
+    }
+    assignment
+        .iter()
+        .map(|binding| {
+            format!(
+                "{} = {}",
+                binding.written,
+                KorePrinter::compact().print_pattern(&externalize::term(&binding.value))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[deny(clippy::wildcard_enum_match_arm)]
+fn side_text(side: &k_rust_backend::hook_laws::Side) -> String {
+    use k_rust_backend::hook_laws::Side;
+    match side {
+        Side::Value(term) => KorePrinter::compact().print_pattern(&externalize::term(term)),
+        Side::Bottom => r"\bottom".to_owned(),
+        Side::Holds(true) => "holds".to_owned(),
+        Side::Holds(false) => "does not hold".to_owned(),
+    }
+}
+
+#[deny(clippy::wildcard_enum_match_arm)]
+fn refutation_text(counterexample: &k_rust_backend::hook_laws::Counterexample) -> String {
+    use k_rust_backend::hook_laws::Refutation;
+    let left = side_text(&counterexample.left);
+    match counterexample.refutation {
+        Refutation::Sides => format!(
+            "left-hand side {left}, right-hand side {}",
+            side_text(&counterexample.right)
+        ),
+        Refutation::Ensures => {
+            format!("both sides are {left}, and its ensures is false")
+        }
+    }
+}
+
 fn proof_status(status: ProofStatus) -> &'static str {
     match status {
         ProofStatus::Proven => "proven",
@@ -6570,6 +6985,91 @@ mod tests {
                 "--main-module",
                 "SPEC",
                 "--load-only",
+            ])
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn parses_check_hook_laws_options() {
+        let cli = Cli::try_parse_from([
+            "krust",
+            "check-hook-laws",
+            "spec.k",
+            "-m",
+            "SPEC",
+            "--definition-module",
+            "SEMANTICS",
+            "--hook-module",
+            "a.wasm",
+            "--hook-module",
+            "b.wasm",
+            "--max-assignments",
+            "30",
+            "--max-counterexamples",
+            "2",
+            "--seed",
+            "7",
+        ])
+        .unwrap();
+        let Command::CheckHookLaws(options) = cli.command else {
+            panic!("expected check-hook-laws command");
+        };
+        let options = CheckHookLawsOptions::from(options);
+        let KproveInput::Source(source) = &options.input else {
+            panic!("expected source input");
+        };
+        assert_eq!(source.definition, Path::new("spec.k"));
+        assert_eq!(options.module, "SPEC");
+        assert_eq!(options.definition_module, "SEMANTICS");
+        assert_eq!(
+            options.hook_modules,
+            [PathBuf::from("a.wasm"), PathBuf::from("b.wasm")]
+        );
+        assert_eq!(
+            options.laws,
+            k_rust_backend::hook_laws::LawCheckOptions {
+                max_assignments: 30,
+                max_counterexamples: 2,
+                seed: 7,
+            }
+        );
+
+        let cli = Cli::try_parse_from([
+            "krust",
+            "check-hook-laws",
+            "--compiled-definition",
+            "kompiled",
+            "--main-module",
+            "MAIN",
+        ])
+        .unwrap();
+        let Command::CheckHookLaws(options) = cli.command else {
+            panic!("expected check-hook-laws command");
+        };
+        let options = CheckHookLawsOptions::from(options);
+        let KproveInput::Compiled(path) = &options.input else {
+            panic!("expected compiled input");
+        };
+        assert_eq!(path, Path::new("kompiled"));
+        assert_eq!(options.definition_module, "MAIN");
+        assert_eq!(
+            options.laws,
+            k_rust_backend::hook_laws::LawCheckOptions::default()
+        );
+
+        // An input and the main module are required; no assignment budget is no check.
+        assert!(Cli::try_parse_from(["krust", "check-hook-laws", "-m", "MAIN"]).is_err());
+        assert!(Cli::try_parse_from(["krust", "check-hook-laws", "d.k"]).is_err());
+        assert!(
+            Cli::try_parse_from([
+                "krust",
+                "check-hook-laws",
+                "d.k",
+                "-m",
+                "MAIN",
+                "--max-assignments",
+                "0",
             ])
             .is_err()
         );
