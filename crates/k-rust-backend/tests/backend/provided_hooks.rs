@@ -54,21 +54,21 @@ module MAIN
     weakAlwaysFinally{SortS{}}(digest{}(
       \dv{SortString{}}("c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470")
     ))
-  ) [label{}("keccak")]
+  ) [label{}("keccak-claim")]
   claim{} \implies{SortS{}}(
     \and{SortS{}}(aliasHashing{}(\dv{SortBytes{}}("")), \top{SortS{}}()),
     weakAlwaysFinally{SortS{}}(digest{}(
       \dv{SortString{}}("c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470")
     ))
-  ) [label{}("alias-keccak")]
+  ) [label{}("alias-keccak-claim")]
   claim{} \implies{SortS{}}(
     \and{SortS{}}(recovering{}(\dv{SortBytes{}}("")), \top{SortS{}}()),
     weakAlwaysFinally{SortS{}}(recovered{}(\dv{SortBytes{}}("")))
-  ) [label{}("recover")]
+  ) [label{}("recover-claim")]
   claim{} \implies{SortS{}}(
     \and{SortS{}}(start{}(), \top{SortS{}}()),
     weakAlwaysFinally{SortS{}}(done{}())
-  ) [label{}("plain")]
+  ) [label{}("plain-claim")]
 endmodule []"#;
 
 fn definition() -> BackendDefinition {
@@ -95,7 +95,7 @@ fn names(names: &[&str]) -> ProvidedHooks {
 #[test]
 fn a_proof_evaluating_keccak_reports_it() {
     let definition = definition();
-    for label in ["keccak", "alias-keccak"] {
+    for label in ["keccak-claim", "alias-keccak-claim"] {
         let result = prove(&definition, label);
         assert_eq!(result.status, ProofStatus::Proven, "{label}: {result:#?}");
         assert_eq!(
@@ -111,11 +111,11 @@ fn a_proof_evaluating_keccak_reports_it() {
 #[test]
 fn a_claim_proven_twice_reports_the_same_hooks_and_nothing_passes_to_the_next_proof() {
     let definition = definition();
-    let first = prove(&definition, "keccak");
-    let second = prove(&definition, "keccak");
+    let first = prove(&definition, "keccak-claim");
+    let second = prove(&definition, "keccak-claim");
     assert_eq!(first.provided_hooks, names(&["KRYPTO.keccak256"]));
     assert_eq!(first.provided_hooks, second.provided_hooks);
-    let plain = prove(&definition, "plain");
+    let plain = prove(&definition, "plain-claim");
     assert_eq!(plain.provided_hooks, ProvidedHooks::new());
 }
 
@@ -127,13 +127,15 @@ fn a_claim_proven_twice_reports_the_same_hooks_and_nothing_passes_to_the_next_pr
 #[test]
 fn a_withheld_ecdsa_failure_value_is_not_reported() {
     let definition = definition();
-    let withheld = prove(&definition, "recover");
+    let withheld = prove(&definition, "recover-claim");
     assert_eq!(
         withheld.provided_hooks,
         ProvidedHooks::new(),
         "{withheld:#?}"
     );
-    let taken = with_evaluation(EvaluationMode::Execution, || prove(&definition, "recover"));
+    let taken = with_evaluation(EvaluationMode::Execution, || {
+        prove(&definition, "recover-claim")
+    });
     assert_eq!(
         taken.provided_hooks,
         names(&["KRYPTO.ecdsaRecover"]),

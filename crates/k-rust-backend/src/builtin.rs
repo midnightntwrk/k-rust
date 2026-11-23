@@ -1555,7 +1555,7 @@ pub use k_rust_domain::{
 /// collection, and one that introduces a collection (`LIST.unit`, `MAP.keys`, ...) declines.
 ///
 /// It consults the default table (`crate::hook_table::context_free`) without the composition
-/// ([`evaluate_composed`]), so it records what it reads of a provided hook itself, by the same rule
+/// (`evaluate_composed`), so it records what it reads of a provided hook itself, by the same rule
 /// (`crate::provided_hooks`).
 pub fn evaluate_hook(
     hook: &str,

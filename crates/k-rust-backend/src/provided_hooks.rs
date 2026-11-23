@@ -10,7 +10,7 @@
 //!
 //! # The record
 //!
-//! A thread-local set of entry names, open while a [`Scope`] is alive. Every evaluation of a
+//! A thread-local set of entry names, open while a `Scope` is alive. Every evaluation of a
 //! proof runs on the proof's thread (`crate::evaluation`), so the thread's set sees all of them.
 //! It only grows while open: no evaluation inside removes a name, whether its work was kept,
 //! discarded or set aside, so it over-reports speculative work, which is sound, and never depends
@@ -30,7 +30,7 @@
 //!
 //! The composition of a hook's evaluation (`builtin::evaluate_composed`) records the served entry
 //! at every exit for an application the table serves, except where the exit reads nothing of the
-//! provider beyond its entry's declaration ([`records`]).
+//! provider beyond its entry's declaration (`records`).
 
 use std::{cell::RefCell, collections::BTreeSet, marker::PhantomData};
 
