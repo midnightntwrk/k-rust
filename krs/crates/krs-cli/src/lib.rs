@@ -49,7 +49,7 @@ pub use plan::valid_identifier_segment;
 pub use plan::{
     CollectorEntrypoint, CollectorPlan, CollectorRequest, CollectorRuntime, DeclaredComposition,
     DefinitionRequest, FacetSelector, KrsCfg, PackageSelector, PlanningError, PlanningErrorKind,
-    RegistrationMode, ResolvedFacet, ResolvedPackage,
+    RegistrationMode, ResolvedFacet, ResolvedHooks, ResolvedPackage,
 };
 
 pub use render::DiagnosticSources;

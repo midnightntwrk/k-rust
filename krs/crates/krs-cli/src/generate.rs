@@ -348,6 +348,23 @@ fn render_production_main(plan: &CollectorPlan, mut output: String) -> String {
                 }
             });
         }
+        // The package's hooks crate: its `hooks` settings and the package the crate name
+        // resolves to, whose entries alone the package's productions may name.
+        if let Some(hooks) = &facet.hooks {
+            output.push_str(".with_hooks(");
+            for value in [
+                hooks.crate_name.as_str(),
+                hooks.namespace.as_str(),
+                hooks.package_name.as_str(),
+                hooks.package_version.as_str(),
+            ] {
+                output.push_str(&rust_string(value));
+                output.push_str(", ");
+            }
+            output.push_str("std::path::Path::new(");
+            output.push_str(&rust_string(&hooks.manifest_path.to_string_lossy()));
+            output.push_str("))");
+        }
         output.push_str(",\n");
     }
     output.push_str("    ];\n");
