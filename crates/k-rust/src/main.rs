@@ -3694,7 +3694,8 @@ fn kprove_stop_message(cause: StopCause) -> String {
         | StopCause::Cancelled
         | StopCause::PollBound(_)
         | StopCause::Deadline(_)
-        | StopCause::StackExhausted(_) => cause.to_string(),
+        | StopCause::StackExhausted(_)
+        | StopCause::HookExhausted { .. } => cause.to_string(),
     }
 }
 

@@ -1237,6 +1237,7 @@ export type BuiltinFailure =
   | { kind: 'alternative-sorts-differ'; thenSort: string; elseSort: string }
   | { kind: 'incompatible-map-sorts'; left: string; right: string }
   | { kind: 'invalid-float-token'; hook: string; token: string }
+  | { kind: 'hook-failed'; hook: string; provider: string; message: string }
 
 export type TranslationFailure =
   | { kind: 'non-boolean-and'; term: Kore }

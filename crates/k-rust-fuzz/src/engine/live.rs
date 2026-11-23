@@ -9,7 +9,7 @@ use std::{
 };
 
 use k_rust::{
-    backend::{Backend, CancellationToken, HaltReasonOutput, StopCause},
+    backend::{Backend, CancellationToken, Exhausted, HaltReasonOutput, StopCause},
     k_rust_backend::{
         data_term::{DataHeads, Finding, names::Refusal},
         definition::BackendDefinition,
@@ -1854,7 +1854,14 @@ fn cut_of(result: &CaseResult) -> Cut {
             || result.failure.as_ref().is_some_and(|failure| {
                 matches!(
                     failure.cause,
-                    FailureCause::Stop(StopCause::Cancelled | StopCause::Deadline(_))
+                    FailureCause::Stop(
+                        StopCause::Cancelled
+                            | StopCause::Deadline(_)
+                            | StopCause::HookExhausted {
+                                resource: Exhausted::Time,
+                                ..
+                            }
+                    )
                 )
             }),
     }

@@ -466,6 +466,14 @@ impl Display for BuiltinError {
                 formatter,
                 "hook {hook} cannot read {token} as a floating-point number"
             ),
+            Self::HookFailed {
+                hook,
+                provider,
+                message,
+            } => write!(
+                formatter,
+                "hook {hook} failed in its provider {provider}: {message}"
+            ),
         }
     }
 }

@@ -16,7 +16,7 @@
 //! is gone.
 
 use k_rust::backend::{
-    BuiltinFailureOutput, HaltReasonOutput, SatisfiabilityOutput, SearchFailureOutput,
+    BuiltinFailureOutput, Exhausted, HaltReasonOutput, SatisfiabilityOutput, SearchFailureOutput,
     SmtFailureOutput, StopCause,
 };
 use serde::{Deserialize, Serialize};
@@ -658,14 +658,34 @@ impl UnjudgedReason {
     /// `rejected`, the second aborts the campaign); they read as an internal error.
     pub fn of_failure(failure: &CaseFailure) -> Self {
         match &failure.cause {
-            FailureCause::Stop(StopCause::StackExhausted(_)) => Self::StackExhausted,
-            FailureCause::Stop(StopCause::Deadline(_)) => Self::Clock,
+            // A hook module's engine stack is the host's, as the simplifier's is, and its time
+            // limit a clock.
+            FailureCause::Stop(
+                StopCause::StackExhausted(_)
+                | StopCause::HookExhausted {
+                    resource: Exhausted::Stack,
+                    ..
+                },
+            ) => Self::StackExhausted,
+            FailureCause::Stop(
+                StopCause::Deadline(_)
+                | StopCause::HookExhausted {
+                    resource: Exhausted::Time,
+                    ..
+                },
+            ) => Self::Clock,
             FailureCause::Stop(StopCause::Cancelled) => Self::Cancelled,
             FailureCause::TooDeep => Self::TooDeep,
             FailureCause::StackMappingRefused => Self::StackMappingRefused,
             FailureCause::Panic(_) => Self::Panic,
-            // An execution's bound of polls ends it with a leaf, never an `Err`.
-            FailureCause::Stop(StopCause::SolverPrelude(_) | StopCause::PollBound(_))
+            // An execution's bound of polls ends it with a leaf, never an `Err`. A hook module's
+            // fuel or memory cap leaves the run without an answer, and no campaign loads a
+            // hook module, so meeting one is the backend's error.
+            FailureCause::Stop(
+                StopCause::SolverPrelude(_)
+                | StopCause::PollBound(_)
+                | StopCause::HookExhausted { .. },
+            )
             | FailureCause::StateRefused
             | FailureCause::Other => Self::InternalError,
         }
@@ -979,6 +999,9 @@ fn builtin_site(error: &BuiltinFailureOutput) -> String {
         }
         BuiltinFailureOutput::InvalidFloatToken { hook, .. } => {
             cause_site(BUILTIN_SITE, &["invalid-float-token", hook])
+        }
+        BuiltinFailureOutput::HookFailed { hook, .. } => {
+            cause_site(BUILTIN_SITE, &["hook-failed", hook])
         }
     }
 }

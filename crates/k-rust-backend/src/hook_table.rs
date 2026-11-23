@@ -17,11 +17,15 @@
 //! 4. a top-level [`Reading::Mismatch`] takes the entry's declared mismatch outcome, without
 //!    calling the provider;
 //! 5. otherwise the provider evaluates the readings, polling through a `HostPoll`, which is
-//!    `crate::stop::check`;
+//!    `crate::stop::check`, and whose `exhausted` is the stop
+//!    [`StopCause::HookExhausted`](crate::stop::StopCause::HookExhausted) of the module
+//!    runtime's limit;
 //! 6. the outcome becomes the backend's result (`HookHost::serve`); a `Chosen` outcome is
 //!    sampled there, where the evaluator returns, on every route; an `Undescribed` one carries its
 //!    alternatives out (`Provided`) to the composition (`builtin::evaluate_composed`), which
-//!    samples them only where the outcome is taken.
+//!    samples them only where the outcome is taken. A failure (`Outcome::Failed`, a panic, a stop
+//!    no poll raised, an outcome the entry does not admit) is the builtin failure
+//!    [`BuiltinError::HookFailed`], never `\bottom` and never an unsupported hook.
 //!
 //! A host namespace (`BOOL`, `INT`, the collections, ...) is never served by a table: a registry
 //! hook's meaning is the semantics', which a provider is no model of. [`new_table`] reserves
@@ -360,22 +364,9 @@ impl HookHost {
                 Outcome::Failed("a mismatching argument, and no declared mismatch outcome".into())
             })
         } else {
-            match call(served, &readings)? {
-                Ok(outcome) => outcome,
-                Err(resource) => {
-                    return Ok(failure(
-                        hook,
-                        served,
-                        &format!(
-                            "its runtime exhausted the {} it may use, a stop for which this \
-                             backend has no stop cause",
-                            exhausted_name(resource)
-                        ),
-                    ));
-                }
-            }
+            call(served, &readings)?
         };
-        Ok(self.outcome_result(hook, served, arguments, outcome, provided))
+        self.outcome_result(hook, served, arguments, outcome, provided)
     }
 
     /// The backend's result of `outcome`, the outcome of `served` (called `hook`) on
@@ -388,7 +379,7 @@ impl HookHost {
         arguments: &[Term],
         outcome: Outcome,
         provided: &mut Option<Provided>,
-    ) -> BuiltinResult {
+    ) -> HookResult<BuiltinResult> {
         let entry = served.entry();
         let result = match outcome {
             Outcome::Value(value) => self.result_term(entry, &value).map(BuiltinResult::Value),
@@ -429,7 +420,7 @@ impl HookHost {
             Outcome::NotApplicable => Ok(BuiltinResult::NotApplicable),
             Outcome::Failed(message) => Err(message),
         };
-        result.unwrap_or_else(|detail| failure(hook, served, &detail))
+        result.map_err(|detail| failure(hook, served, detail).into())
     }
 
     /// The term of `value`, an outcome's value at `entry`'s result kind.
@@ -518,46 +509,56 @@ pub(crate) fn evaluate(
     Some(host.serve(hook, served, arguments, provided))
 }
 
-/// The provider's evaluation of `served` on `readings`: its outcome (a panic is a failure),
-/// `Err` of the resource a module runtime reported exhausted, or the stop a poll raised, which
-/// wins over whatever the provider returned.
-fn call(served: Served<'_>, readings: &[Reading]) -> Result<Result<Outcome, Exhausted>, Stop> {
-    let mut poll = HostPoll::default();
+/// The provider's evaluation of `served` on `readings`: its outcome (a panic, and a stop
+/// returned that no poll raised, are failures), or the stop its poll holds, which wins over
+/// whatever the provider returned: one a [`check`](StopPoll::check) raised, or the module
+/// runtime's exhaustion ([`StopCause::HookExhausted`](crate::stop::StopCause::HookExhausted)).
+fn call(served: Served<'_>, readings: &[Reading]) -> Result<Outcome, Stop> {
+    let mut poll = HostPoll::new(&served.provider().manifest().provider);
     let returned =
         std::panic::catch_unwind(AssertUnwindSafe(|| served.evaluate(readings, &mut poll)));
     if let Some(stop) = poll.stop {
         return Err(stop);
     }
-    Ok(match (returned, poll.exhausted) {
-        (_, Some(resource)) => Err(resource),
-        (Ok(Ok(outcome)), None) => Ok(outcome),
-        (Ok(Err(_stopped)), None) => Ok(Outcome::Failed(
-            "it returned a stop that no poll raised".into(),
-        )),
-        (Err(panic), None) => Ok(Outcome::Failed(format!(
+    Ok(match returned {
+        Ok(Ok(outcome)) => outcome,
+        Ok(Err(_stopped)) => Outcome::Failed("it returned a stop that no poll raised".into()),
+        Err(panic) => Outcome::Failed(format!(
             "it panicked: {}",
             panic
                 .downcast_ref::<&str>()
                 .copied()
                 .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
                 .unwrap_or("(no message)")
-        ))),
+        )),
     })
 }
 
-/// The host's [`StopPoll`]: [`check`](StopPoll::check) is `crate::stop::check`, and the first
-/// stop it raises is kept, to be returned when the provider does; a module runtime's exhaustion
-/// is kept as reported.
-#[derive(Debug, Default)]
-pub(crate) struct HostPoll {
+/// The host's [`StopPoll`] for one evaluation by the provider named `provider`:
+/// [`check`](StopPoll::check) is `crate::stop::check`, and
+/// [`exhausted`](StopPoll::exhausted) mints the stop of the module runtime's exhaustion
+/// ([`StopCause::HookExhausted`](crate::stop::StopCause::HookExhausted)). The first stop either
+/// raises is kept, to be returned when the provider does; once one is kept, every later poll
+/// and report is that stop, so no second stop is minted for the same evaluation.
+#[derive(Debug)]
+pub(crate) struct HostPoll<'a> {
+    provider: &'a str,
     stop: Option<Stop>,
-    exhausted: Option<Exhausted>,
 }
 
-impl StopPoll for HostPoll {
+impl<'a> HostPoll<'a> {
+    pub(crate) const fn new(provider: &'a str) -> Self {
+        Self {
+            provider,
+            stop: None,
+        }
+    }
+}
+
+impl StopPoll for HostPoll<'_> {
     fn check(&mut self) -> Result<(), Stopped> {
         // Once stopped, the evaluation stays stopped, without another poll of the run.
-        if self.stop.is_some() || self.exhausted.is_some() {
+        if self.stop.is_some() {
             return Err(Stopped::raised());
         }
         match crate::stop::check() {
@@ -570,30 +571,23 @@ impl StopPoll for HostPoll {
     }
 
     fn exhausted(&mut self, resource: Exhausted) -> Stopped {
-        self.exhausted.get_or_insert(resource);
+        if self.stop.is_none() {
+            self.stop = Some(Stop::hook_exhausted(self.provider, resource));
+        }
         Stopped::raised()
     }
 }
 
-fn exhausted_name(resource: Exhausted) -> &'static str {
-    match resource {
-        Exhausted::Fuel => "fuel",
-        Exhausted::Memory => "memory",
-        Exhausted::Time => "time",
-        _ => "resource",
+/// A hook failure of `served`, called `hook` ([`BuiltinError::HookFailed`]): never `\bottom`,
+/// which would be a claim about the hook's meaning, and no fact about the arguments, but a defect
+/// of the provider (or of the host's reading of it) that leaves the application without a
+/// result, which every route reports as the failure it is.
+fn failure(hook: &str, served: Served<'_>, message: String) -> BuiltinError {
+    BuiltinError::HookFailed {
+        hook: hook.into(),
+        provider: served.provider().manifest().provider.clone(),
+        message,
     }
-}
-
-/// A hook failure of `served`, called `hook`: never `\bottom`, which would be a claim about the
-/// hook's meaning, but an application the backend does not compute, which a run on
-/// constructor-like arguments reports as an unsupported hook.
-fn failure(hook: &str, served: Served<'_>, detail: &str) -> BuiltinResult {
-    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
-        detail: format!(
-            "{hook} failed in its provider {}: {detail}",
-            served.provider().manifest().provider
-        ),
-    })
 }
 
 /// The backend's class of `class`, which `entry` must declare among its outcomes' classes.
@@ -741,6 +735,26 @@ mod tests {
         Err(poll.exhausted(Exhausted::Fuel))
     }
 
+    /// A runtime that reports its stack exhausted, is told by its poll that it is stopped, reports
+    /// its fuel exhausted too, and returns a value all the same.
+    fn exhausts_and_carries_on(_: &[Reading], poll: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        let _first = poll.exhausted(Exhausted::Stack);
+        assert!(
+            poll.check().is_err(),
+            "an exhausted evaluation stays stopped"
+        );
+        let _second = poll.exhausted(Exhausted::Fuel);
+        Ok(Outcome::Value(Value::Bool(true)))
+    }
+
+    fn gives_a_list(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(Outcome::Value(Value::List(vec![int(1)])))
+    }
+
+    fn names_no_argument(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(undescribed_outcome(vec![Alternative::Argument(3)]))
+    }
+
     fn unraised(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
         Err(Stopped::raised())
     }
@@ -807,6 +821,19 @@ mod tests {
                     FnEntry::new(Entry::new("TOY.polls", vec![], BOOL), polls),
                     FnEntry::new(Entry::new("TOY.ignores", vec![], BOOL), ignores_its_stop),
                     FnEntry::new(Entry::new("TOY.exhausts", vec![], BOOL), exhausts),
+                    FnEntry::new(
+                        Entry::new("TOY.exhaustsAndCarriesOn", vec![], BOOL),
+                        exhausts_and_carries_on,
+                    ),
+                    FnEntry::new(
+                        Entry::new("TOY.list", vec![], Kind::List(Box::new(INT))),
+                        gives_a_list,
+                    ),
+                    FnEntry::new(
+                        Entry::new("TOY.namesNoArgument", vec![INT], INT)
+                            .chosen(HookClass::OutsideDomain),
+                        names_no_argument,
+                    ),
                     FnEntry::new(Entry::new("TOY.unraised", vec![], BOOL), unraised),
                     FnEntry::new(
                         point("TOY.point")
@@ -857,12 +884,30 @@ mod tests {
         run(host, hook, arguments).0
     }
 
+    /// The message of a hook failure of the toy provider, which must be the result: a failure,
+    /// never a `\bottom` or an unsupported hook, naming the hook as called and the provider.
     fn failure_detail(result: HookResult<BuiltinResult>) -> String {
         match result {
-            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
-                detail,
-            })) => detail,
+            Err(Unwind::Fail(failure)) => match *failure {
+                BuiltinError::HookFailed {
+                    hook,
+                    provider,
+                    message,
+                } => {
+                    assert!(hook.starts_with("TOY."), "{hook}");
+                    assert_eq!(provider, "toy");
+                    message
+                }
+                other => panic!("expected a hook failure, got {other:?}"),
+            },
             other => panic!("expected a hook failure, got {other:?}"),
+        }
+    }
+
+    fn toy_exhausted(resource: Exhausted) -> StopCause {
+        StopCause::HookExhausted {
+            provider: "toy".into(),
+            resource,
         }
     }
 
@@ -1147,16 +1192,100 @@ mod tests {
     }
 
     #[test]
-    fn an_exhausted_runtime_and_an_unraised_stop_are_hook_failures() {
+    fn an_exhausted_runtime_is_a_stop_with_its_provider_and_resource() {
         let host = host(&[]);
-        let detail = failure_detail(result(&host, "TOY.exhausts", &[]));
-        assert!(detail.contains("fuel"), "{detail}");
-        let detail = failure_detail(result(&host, "TOY.unraised", &[]));
-        assert!(detail.contains("no poll raised"), "{detail}");
-        let mut poll = HostPoll::default();
+        let cause = stop_cause(result(&host, "TOY.exhausts", &[]));
+        assert_eq!(cause, toy_exhausted(Exhausted::Fuel));
+        assert_eq!(cause.scope(), crate::stop::StopScope::Step);
+        assert_eq!(
+            cause.to_string(),
+            "hook module exhausted: the runtime of toy exhausted its fuel"
+        );
+        // The first exhaustion is the stop, whatever the provider reports or returns after it.
+        assert_eq!(
+            stop_cause(result(&host, "TOY.exhaustsAndCarriesOn", &[])),
+            toy_exhausted(Exhausted::Stack)
+        );
+        // A stop the run raised first is the one returned; an exhaustion after it mints none.
+        let token = CancellationToken::new();
+        token.cancel();
+        let mut poll = HostPoll::new("toy");
+        token.scope(|| assert!(poll.check().is_err()));
+        let _ignored = poll.exhausted(Exhausted::Memory);
+        let kept = poll.stop.take().expect("the poll keeps the run's stop");
+        assert_eq!(kept.into_cause(), StopCause::Cancelled);
+        let mut poll = HostPoll::new("toy");
         let _stopped = poll.exhausted(Exhausted::Memory);
         assert!(poll.check().is_err());
-        assert_eq!(poll.exhausted, Some(Exhausted::Memory));
+        let _again = poll.exhausted(Exhausted::Time);
+        let kept = poll.stop.take().expect("the poll keeps the exhaustion");
+        assert_eq!(kept.into_cause(), toy_exhausted(Exhausted::Memory));
+        for (resource, words) in [
+            (Exhausted::Memory, "memory cap"),
+            (Exhausted::Time, "time limit"),
+            (Exhausted::Stack, "engine's call stack"),
+        ] {
+            assert!(
+                toy_exhausted(resource).to_string().ends_with(words),
+                "{resource:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_unraised_stop_a_list_value_and_a_missing_argument_are_hook_failures() {
+        let host = host(&[]);
+        let detail = failure_detail(result(&host, "TOY.unraised", &[]));
+        assert!(detail.contains("no poll raised"), "{detail}");
+        let detail = failure_detail(result(&host, "TOY.list", &[]));
+        assert!(detail.contains("List value"), "{detail}");
+        let detail = failure_detail(result(&host, "TOY.namesNoArgument", &[Term::int(0)]));
+        assert!(detail.contains("argument 3"), "{detail}");
+    }
+
+    /// Through the composition, on a loaded definition: a hook failure is the simplification's
+    /// failure, on ground and on symbolic arguments alike (an unsupported hook would leave a
+    /// symbolic application unevaluated), and an exhausted runtime is the simplification's stop.
+    #[test]
+    fn a_hook_failure_fails_a_simplification_and_an_exhaustion_stops_it() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol Lblfailed{}() : SortBool{} [function{}(), hook{}("TOY.failed")]
+                hooked-symbol Lblexhausts{}() : SortBool{} [function{}(), hook{}("TOY.exhausts")]
+                hooked-symbol LblnamesNoArgument{}(SortInt{}) : SortInt{}
+                    [function{}(), hook{}("TOY.namesNoArgument")]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        let simplified = |source: &str| {
+            let pattern =
+                k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses");
+            let term = definition
+                .internalize_term(&pattern, &[])
+                .expect("the term internalizes");
+            crate::simplify::simplify(&definition, &term, Default::default())
+        };
+        for source in [
+            "Lblfailed{}()",
+            r#"LblnamesNoArgument{}(\dv{SortInt{}}("0"))"#,
+            "LblnamesNoArgument{}(X:SortInt{})",
+        ] {
+            match simplified(source) {
+                Ok(Err(crate::simplify::SimplificationError::Builtin(
+                    BuiltinError::HookFailed { provider, .. },
+                ))) => assert_eq!(provider, "toy"),
+                other => panic!("{source}: expected a hook failure, got {other:?}"),
+            }
+        }
+        match simplified("Lblexhausts{}()") {
+            Err(stop) => assert_eq!(stop.into_cause(), toy_exhausted(Exhausted::Fuel)),
+            Ok(other) => panic!("expected a stop, got {other:?}"),
+        }
     }
 
     #[test]

@@ -1,9 +1,10 @@
 //! Stops: a computation ended before producing its answer because a resource or context it runs
 //! under ran out or failed (design CBC-04).
 //!
-//! There are five such causes: the request was cancelled, the run spent its bound of polls, the
+//! There are six such causes: the request was cancelled, the run spent its bound of polls, the
 //! deadline of the active rewrite or proof step passed, the simplifier's recursion exhausted its
-//! native stack, or the solver's prelude failed. Each resource belongs to an owner (the step, the request, the operation that
+//! native stack, a hook module's runtime exhausted a resource it meters, or the solver's prelude
+//! failed. Each resource belongs to an owner (the step, the request, the operation that
 //! uses the solver), so a site below that owner cannot know what the missing answer means for the
 //! owner's outcome, and must not substitute a value for it. A stop is therefore carried as a
 //! [`Stop`] and propagated with `?` up to its owner, which publishes it with
@@ -42,6 +43,8 @@ use std::{
     },
 };
 
+pub use k_rust_hooks::Exhausted;
+
 use crate::{smt::SmtSolver, timeout::StepTimeoutMode};
 
 /// Why a computation stopped. Deliberately not `#[non_exhaustive]`: every consumer decides every
@@ -62,6 +65,30 @@ pub enum StopCause {
     /// later poll of the run, raises it. Where it is raised is a function of the run's own work,
     /// not of the clock, so it is no fault of the host.
     PollBound(u64),
+    /// The runtime of the hook module `provider` (a provider of the definition's hook table,
+    /// named by its manifest) exhausted `resource`, a resource it meters, while it evaluated one
+    /// application of a hook the provider serves (`hook_table`'s `HostPoll`). The application has
+    /// no answer, which is no claim about the hook's meaning: a limit of the module's runtime,
+    /// like the simplifier's native stack ([`Self::StackExhausted`]), it ends the step that
+    /// needed the application. `Fuel` and `Memory` are a function of the module and the
+    /// application; `Time` and `Stack` are of the host and its engine.
+    HookExhausted {
+        provider: Arc<str>,
+        resource: Exhausted,
+    },
+}
+
+/// The words for a hook module's exhausted resource, after `exhausted its `.
+fn exhausted_resource(resource: Exhausted) -> &'static str {
+    match resource {
+        Exhausted::Fuel => "fuel",
+        Exhausted::Memory => "memory cap",
+        Exhausted::Time => "time limit",
+        Exhausted::Stack => "engine's call stack",
+        // `Exhausted` is `#[non_exhaustive]`: a resource a later interface adds is named here
+        // when this backend learns it.
+        _ => "a metered resource",
+    }
 }
 
 /// The limit that refused the simplifier's recursion another stack segment
@@ -160,10 +187,13 @@ impl fmt::Display for PreludeFailure {
 }
 
 /// The fault texts the surfaces print for each cause: a cancelled request is `Request cancelled`,
-/// a failed prelude `could not initialize Z3: <failure>`, and an exhausted stack
+/// a failed prelude `could not initialize Z3: <failure>`, an exhausted stack
 /// `simplification exhausted its native stack: <limit>`, where the limit is the
 /// [`StackLimit`]'s text, for example `the thread's stack and its budget of 1 GiB more are used
-/// up: a recursion went too deep`.
+/// up: a recursion went too deep`, and a hook module's exhausted resource
+/// `hook module exhausted: the runtime of <provider> exhausted its <resource>`, for example
+/// `hook module exhausted: the runtime of k-rust-hooks-krypto exhausted its fuel`; the prefix
+/// `hook module exhausted` is the cause's stable name.
 impl fmt::Display for StopCause {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -187,6 +217,11 @@ impl fmt::Display for StopCause {
             Self::PollBound(bound) => {
                 write!(formatter, "the run reached its bound of {bound} polls")
             }
+            Self::HookExhausted { provider, resource } => write!(
+                formatter,
+                "hook module exhausted: the runtime of {provider} exhausted its {}",
+                exhausted_resource(*resource)
+            ),
         }
     }
 }
@@ -194,7 +229,8 @@ impl fmt::Display for StopCause {
 /// What a stop ends. A cause that ends more work outranks one that ends less.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum StopScope {
-    /// The state being stepped: the deadline of its step, or the thread's stack.
+    /// The state being stepped: the deadline of its step, the thread's stack, or the resource
+    /// a hook module's runtime metered for one of the step's hook applications.
     Step,
     /// Every remaining state of the request: its cancellation, or its run's bound of polls.
     Request,
@@ -206,7 +242,12 @@ impl StopCause {
     /// The work this cause ends; the one definition of precedence between simultaneous causes.
     pub const fn scope(&self) -> StopScope {
         match self {
-            Self::Deadline(_) | Self::StackExhausted(_) => StopScope::Step,
+            // A hook module's exhaustion is minted once, where the module reported it, and no
+            // signal stays raised for a later poll to mint again, so it can end no more than the
+            // step whose application it left without an answer.
+            Self::Deadline(_) | Self::StackExhausted(_) | Self::HookExhausted { .. } => {
+                StopScope::Step
+            }
             Self::Cancelled | Self::PollBound(_) => StopScope::Request,
             Self::SolverPrelude(_) => StopScope::Solver,
         }
@@ -215,8 +256,8 @@ impl StopCause {
 
 /// Evidence that a stop was observed.
 ///
-/// Minted only by [`check`], `as_one_poll`, `with_stack_headroom`, [`operation`] and
-/// `Stop::solver_prelude`; consumed
+/// Minted only by [`check`], `as_one_poll`, `with_stack_headroom`, [`operation`],
+/// `Stop::solver_prelude` and `Stop::hook_exhausted`; consumed
 /// only by `?`, [`Stop::into_cause`], [`Stop::merge`] or [`Stop::forgo_refinement`]. In debug
 /// builds dropping it any other way panics, naming where it was minted: the drop is a fallback
 /// that decided an outcome from a missing answer.
@@ -252,6 +293,16 @@ impl Stop {
     #[cfg_attr(debug_assertions, track_caller)]
     pub(crate) fn solver_prelude(failure: PreludeFailure) -> Self {
         Self::mint(StopCause::SolverPrelude(failure))
+    }
+
+    /// The runtime of the hook module `provider` reported `resource` exhausted
+    /// (`hook_table`'s `HostPoll`).
+    #[cfg_attr(debug_assertions, track_caller)]
+    pub(crate) fn hook_exhausted(provider: &str, resource: Exhausted) -> Self {
+        Self::mint(StopCause::HookExhausted {
+            provider: provider.into(),
+            resource,
+        })
     }
 
     /// The simplifier's recursion was refused another stack segment by `limit`; the enclosing

@@ -62,7 +62,10 @@ use crate::{
 /// public entry points separate them with [`Layered::layered`].
 pub(crate) type HookResult<T> = Result<T, Unwind<BuiltinError>>;
 
-/// A failure determined by a hook's arguments, separate from a stop of its evaluation.
+/// A failure of a hook's evaluation, separate from a stop of it: one determined by the hook's
+/// arguments (an arity or a sort the hook's declaration does not admit, a malformed token), or a
+/// hook provider's failure ([`HookFailed`](Self::HookFailed)). Neither is a claim about the
+/// application's value: every route reports it as the failure it is.
 ///
 /// An interruption cannot be constructed as a builtin failure:
 ///
@@ -100,6 +103,20 @@ pub enum BuiltinError {
     InvalidFloatToken {
         hook: String,
         token: String,
+    },
+    /// The provider of the definition's hook table that serves `hook` (named `provider` by its
+    /// manifest) failed to evaluate an application of it, for `message`: it reported a failure,
+    /// panicked, returned a stop that no poll raised, or gave an outcome its entry does not admit
+    /// (a class the entry does not declare or this backend does not know, a value not of the
+    /// entry's result kind, a constructed value of a requirement the definition identifies no
+    /// constructor of, a List value, an alternative naming no argument), or a mismatching
+    /// argument met an entry that declares no mismatch outcome (`hook_table`). It is no claim
+    /// about the hook's meaning (never `\bottom`) and no fault of the arguments (never an
+    /// unsupported hook): the application has no result, by a defect of the provider.
+    HookFailed {
+        hook: String,
+        provider: String,
+        message: String,
     },
 }
 

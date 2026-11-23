@@ -6,8 +6,8 @@
 //! these paths goes away.
 
 use k_rust::backend::{
-    Backend, BackendError, BackendOptions, CancellationToken, PreludeFailure, SegmentRefused,
-    StackLimit, StepTimeoutMode, StopCause, StopScope, VARIABLE_IDENTITY,
+    Backend, BackendError, BackendOptions, CancellationToken, Exhausted, PreludeFailure,
+    SegmentRefused, StackLimit, StepTimeoutMode, StopCause, StopScope, VARIABLE_IDENTITY,
 };
 use k_rust::k_rust_backend::{definition::BackendDefinition, smt::SmtSolver};
 use std::time::Duration;
@@ -61,6 +61,24 @@ fn cause_name(cause: &StopCause) -> &'static str {
         StopCause::SolverPrelude(PreludeFailure::Inconsistent) => "inconsistent prelude",
         StopCause::SolverPrelude(PreludeFailure::Unknown(_)) => "undecided prelude",
         StopCause::SolverPrelude(PreludeFailure::Malformed(_)) => "malformed prelude",
+        StopCause::HookExhausted {
+            resource: Exhausted::Fuel,
+            ..
+        } => "hook fuel",
+        StopCause::HookExhausted {
+            resource: Exhausted::Memory,
+            ..
+        } => "hook memory",
+        StopCause::HookExhausted {
+            resource: Exhausted::Time,
+            ..
+        } => "hook time",
+        StopCause::HookExhausted {
+            resource: Exhausted::Stack,
+            ..
+        } => "hook stack",
+        // `Exhausted` is `#[non_exhaustive]`.
+        StopCause::HookExhausted { .. } => "hook resource",
     }
 }
 

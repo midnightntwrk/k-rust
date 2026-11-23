@@ -10,7 +10,7 @@
 //! Besides its own items, it re-exports by name the backend items a host needs to bound an
 //! operation and to match or construct the cause of a stop ([`CancellationToken`],
 //! [`StopCause`], [`StopScope`], [`StackLimit`], [`SegmentRefused`], [`PreludeFailure`],
-//! [`StepTimeoutMode`]) and the [`VARIABLE_IDENTITY`] contract version beside
+//! [`Exhausted`], [`StepTimeoutMode`]) and the [`VARIABLE_IDENTITY`] contract version beside
 //! [`BACKEND_SCHEMA_VERSION`].
 //! The backend types that [`Backend::with_solver`] and the internalizing constructors carry are
 //! named through [`crate::k_rust_backend`], which makes no stability promise of its own.
@@ -238,7 +238,7 @@ pub use k_rust_backend::rewrite::{
     StopDecision, StopSide, SuccessorCandidate, SuccessorReading,
 };
 pub use k_rust_backend::stop::{
-    CancellationToken, PreludeFailure, StackLimit, StopCause, StopScope,
+    CancellationToken, Exhausted, PreludeFailure, StackLimit, StopCause, StopScope,
 };
 pub use k_rust_backend::term::names::VARIABLE_IDENTITY;
 pub use k_rust_backend::timeout::StepTimeoutMode;
@@ -3035,7 +3035,8 @@ impl std::error::Error for BackendError {}
 /// The error of an operation that stopped before producing its answer. It keeps the cause
 /// ([`BackendError::stop_cause`]), and its text is the cause's own text, which names it
 /// (`Request cancelled`, the step's timeout, the exhausted stack, `could not initialize Z3:
-/// <failure>`), so a caller whose error is text reads the same message.
+/// <failure>`, `hook module exhausted: <what>`), so a caller whose error is text reads the same
+/// message.
 impl From<StopCause> for BackendError {
     #[deny(clippy::wildcard_enum_match_arm)]
     fn from(cause: StopCause) -> Self {
@@ -3044,6 +3045,7 @@ impl From<StopCause> for BackendError {
             | StopCause::PollBound(_)
             | StopCause::Deadline(_)
             | StopCause::StackExhausted(_)
+            | StopCause::HookExhausted { .. }
             | StopCause::SolverPrelude(_) => Self {
                 message: cause.to_string(),
                 stop: Some(cause),
@@ -4348,8 +4350,9 @@ impl Backend {
             // the state it stopped, so no leaf names it. No answer of the solver means anything
             // under a failed prelude, so that is the operation's error. A cancellation is too,
             // unless the verdict no longer depends on the work it prevented
-            // (`cancellation_keeps_verdict`). A passed step deadline and an exhausted stack stop
-            // one state, which their leaves report.
+            // (`cancellation_keeps_verdict`). A passed step deadline, an exhausted stack and a
+            // hook module's exhausted resource stop one state, which their leaves report (the
+            // last as the operation's error, `proof_leaf_outcome`).
             match &result.stopped {
                 Some(cause @ StopCause::SolverPrelude(_)) => {
                     return Err(BackendError::from(cause.clone()));
@@ -4362,7 +4365,8 @@ impl Backend {
                     StopCause::Cancelled
                     | StopCause::PollBound(_)
                     | StopCause::Deadline(_)
-                    | StopCause::StackExhausted(_),
+                    | StopCause::StackExhausted(_)
+                    | StopCause::HookExhausted { .. },
                 )
                 | None => {}
             }
@@ -4747,7 +4751,9 @@ fn halt_reason(
 /// `timeout`; an exhausted stack keeps the `simplification-error` kind the
 /// failure it used to be spelled as had, with the stop as its detail and `stack-exhausted` as
 /// its structured cause (`ExecutionLeaf::cause`). A failed solver prelude
-/// leaves no answer of the operation meaningful, so it is the operation's error, not a leaf.
+/// leaves no answer of the operation meaningful, so it is the operation's error, not a leaf; so
+/// is a hook module's exhausted resource, which the wire has no leaf for: the run stops with it
+/// as the error's cause ([`BackendError::stop_cause`]).
 #[deny(clippy::wildcard_enum_match_arm)]
 fn stopped_halt_reason(
     cause: &StopCause,
@@ -4760,7 +4766,9 @@ fn stopped_halt_reason(
             HaltReasonOutput::SimplificationError,
             Some(cause.to_string()),
         )),
-        StopCause::SolverPrelude(_) => Err(BackendError::from(cause.clone())),
+        StopCause::SolverPrelude(_) | StopCause::HookExhausted { .. } => {
+            Err(BackendError::from(cause.clone()))
+        }
     }
 }
 
@@ -4841,8 +4849,13 @@ pub fn proof_leaf_outcome(
                 Some(cause.to_string()),
             ),
             // A proof counts no bound of polls; were one to stop it, it would end the proof
-            // as a cancellation does, with no leaf.
-            StopCause::Cancelled | StopCause::PollBound(_) | StopCause::SolverPrelude(_) => {
+            // as a cancellation does, with no leaf. A hook module's exhausted resource stops
+            // its state's step, and the wire has no leaf outcome for it: the proof stops with
+            // it as the operation's error.
+            StopCause::Cancelled
+            | StopCause::PollBound(_)
+            | StopCause::SolverPrelude(_)
+            | StopCause::HookExhausted { .. } => {
                 return Err(BackendError::from(cause.clone()));
             }
         },
