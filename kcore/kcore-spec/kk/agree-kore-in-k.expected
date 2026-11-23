@@ -1,4 +1,4 @@
-# counts (kcore agree's summary): agree 76, agree-at-none 2, differ 6, differ-at-none 0, no-reference 16, not-runnable 4; an -at-none verdict read the interpretation of the parameters and is outside the agree and differ counts
+# counts (kcore agree's summary): agree 85, agree-at-none 2, differ 6, differ-at-none 0, no-reference 17, not-runnable 12; an -at-none verdict read the interpretation of the parameters and is outside the agree and differ counts
 agree c01-fn-prio/haskell by:CExec
 agree c01-fn-prio/llvm by:CExec
 agree c02-rule-prio/haskell by:CExec
@@ -103,3 +103,21 @@ agree c51-fn-ensures-owise/haskell by:CExec  # as c50: at -4 the first equation 
 differ c51-fn-ensures-owise/llvm by:CExec  # as haskell: KCore done(2); the backend gives done(-2) too (ensures not checked)
 agree c52-subsort-one-entry/haskell by:CExec
 agree c52-subsort-one-entry/llvm by:CExec
+agree c53-eq-several-owise/haskell by:CExec
+agree c53-eq-several-owise/llvm by:CExec
+no-reference c54-eq-owise-prio200/haskell  # the backend's search stops with an error: kore-exec refuses an axiom with both owise and priority(200)
+agree c54-eq-owise-prio200/llvm by:CExec
+agree c55-eq-prio200-no-owise/haskell by:CExec
+agree c55-eq-prio200-no-owise/llvm by:CExec
+agree c56-rule-owise-prio200-only/haskell by:CExec
+agree c56-rule-owise-prio200-only/llvm by:CExec
+agree c57-string-lt-prefix/haskell by:CExec
+agree c57-string-lt-prefix/llvm by:CExec
+not-runnable c58-ctor-library-name/haskell  # refused by the reader: registrySymbolName (the user constructor carries the name _+Int_ of INT's symbol, INT not imported)
+not-runnable c58-ctor-library-name/llvm  # as haskell
+not-runnable c59-eq-owise-prio40/haskell  # refused by the reader: owisePriority (an equation with owise and priority(40): two priorities)
+not-runnable c59-eq-owise-prio40/llvm  # as haskell
+not-runnable c60-eq-owise-prio250/haskell  # refused by the reader: owisePriority (an [owise] equation beside one of priority 250)
+not-runnable c60-eq-owise-prio250/llvm  # as haskell
+not-runnable c61-rule-owise-prio40-only/haskell  # refused by the reader: ruleAttribute (a rule with owise and priority(40))
+not-runnable c61-rule-owise-prio40-only/llvm  # as haskell

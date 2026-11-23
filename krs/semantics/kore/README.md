@@ -287,6 +287,7 @@ c14's lone kill (`fn-undefined-requires-holds`) is shared with c48. c07, c15 and
 
 Configurations of several cells, `Map` cell collections, `==K`, token sorts, sort predicates, `#as`, `total` functions and `ensures` are done (above). What remains:
 
+- Expectations of c11 and c42, a known gap: a reading of each has a prose answer (c11: `any-member` and `rest`; c42: `rest`), so no list of patterns states every end its ruling admits, and `tools/expect.py` writes no `[expect]` for them; a list of the other readings alone would call a run at a prose reading `unmet`. `tools/check.py` still checks both against their readings.
 - Conditions on results: a `total` function's value that the definition leaves open (c42) has no value in `kore.k`; carrying the condition the haskell backend reports needs symbolic terms in `kore.k`.
 - Cell collections of `type="Set"` and `type="List"`, and cells of multiplicity `?`.
 - Other collection hooks as small definitions meet them (`keys`, `values`, `-Map`, `-Set`, `List:get` with its negative indices, `range`), and the other `String` and equality hooks.
