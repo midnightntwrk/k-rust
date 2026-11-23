@@ -2,7 +2,8 @@
 //! stages (`kink_corpus::admission`), with kink-corpus's stage names and refusal reasons.
 //!
 //! The order is kink-corpus's, without the stages that only a corpus manifest has (source
-//! pins, solver profile, oracles): the below-floor case check of the entry (stage
+//! pins, solver profile, oracles), after the hook-module check (stage `hook-modules`, reason
+//! `unsupported`: [`hook_modules_unsupported`]): the below-floor case check of the entry (stage
 //! `refused-case`), the load (`kink_corpus::load_source`, which records every non-builtin file
 //! read), the below-floor case check of every loaded file, the semantic-input canonical check,
 //! the compile with its kompile warnings, the representation gate (TB-03), the declaration
@@ -99,7 +100,7 @@ use k_rust::{
 use kink_campaign::TestCase;
 use kink_corpus::{
     CorpusSource, InputAssembler, InputError, InputGrammar, LoadedSource, ProgramSource,
-    VariableInput,
+    SourceFile, VariableInput,
     admission::{
         AdmissionRecord, AdmissionRefusal, below_floor_cases, check_initial_state,
         check_loaded_refused_cases, check_loaded_semantic_input, check_refused_cases,
@@ -1667,6 +1668,34 @@ pub fn corpus_source(manifest: &FlowManifest) -> CorpusSource {
     }
 }
 
+/// Stage `hook-modules`: a manifest that names hook modules is refused, reason `unsupported`,
+/// before anything is loaded. Every backend kink builds evaluates with k-rust's default hook
+/// table, and its compile admits only the default hook namespaces, so a hook of a module's
+/// namespace would be compiled as an unhooked function: every run, and every verdict, would be
+/// of another definition than the one the manifest names, under keys that name the modules
+/// (`crate::digest`, "Hook modules"). The admission record still names each module
+/// (`AdmissionRecord::hook_modules`), so the refusal says which were declared.
+fn hook_modules_unsupported(manifest: &FlowManifest) -> Result<(), AdmissionRefusal> {
+    if manifest.hook_modules.is_empty() {
+        return Ok(());
+    }
+    Err(AdmissionRefusal {
+        stage: "hook-modules".into(),
+        reason: "unsupported".into(),
+        detail: format!(
+            "kink-flow does not load hook modules yet ({}): it evaluates the definition with \
+             k-rust's default hook table, so a hook a module serves would be compiled and run as \
+             an unhooked function; `krust --hook-module` runs the definition with them",
+            manifest
+                .hook_modules
+                .iter()
+                .map(|module| format!("{} (sha256 {})", module.path, module.sha256))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    })
+}
+
 fn admit_definition(
     manifest: &FlowManifest,
     record: &mut AdmissionRecord,
@@ -1675,6 +1704,15 @@ fn admit_definition(
         &ValidatedDefinition,
     ) -> Result<DeclarationCensus, CensusError>,
 ) -> Result<(AdmittedSpec, Backend), AdmissionRefusal> {
+    record.hook_modules = manifest
+        .hook_modules
+        .iter()
+        .map(|module| SourceFile {
+            name: module.path.clone(),
+            sha256: module.sha256,
+        })
+        .collect();
+    hook_modules_unsupported(manifest)?;
     projections_supported(manifest)?;
     crate::declared_ends::bound_flow_declares_none(manifest)?;
     let spec = &manifest.spec;

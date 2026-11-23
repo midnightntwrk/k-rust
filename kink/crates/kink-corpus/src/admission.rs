@@ -65,6 +65,14 @@ pub struct AdmissionRecord {
     pub representation: Option<Value>,
     /// Compile fidelity only; no admission decision reads this list.
     pub kompile_warnings: Option<Vec<KompileWarning>>,
+    /// The hook modules the definition is declared to be run with, each by the path it was read
+    /// from (`name`) and its identity (`sha256`: the SHA-256 of its bytes, which is
+    /// `k_rust_hook_validate::Identity` and the digest `krust --hook-module` reports, since the
+    /// validator admits only a module whose bytes are already stripped). A module computes the
+    /// values of the hooks its namespace serves, so a verdict about the definition is about it
+    /// too, and the record names it. Empty for a definition without modules (every corpus
+    /// manifest's), whose record then has no `hook_modules` member.
+    pub hook_modules: Vec<SourceFile>,
 }
 impl AdmissionRecord {
     /// An empty record for `definition`: no refusal and no stage output yet.
@@ -76,9 +84,30 @@ impl AdmissionRecord {
             census: None,
             representation: None,
             kompile_warnings: None,
+            hook_modules: Vec::new(),
         }
     }
+    /// The record as stored and compared (`runner::admission_difference`). `hook_modules` is a
+    /// member only when there are modules, sorted by identity then path, so the declared order
+    /// does not change the record and a record without modules is the record it was before
+    /// modules existed (its text, and every stored admission compared with it, unchanged).
     pub fn value(&self) -> Value {
+        let mut value = self.base_value();
+        if !self.hook_modules.is_empty() {
+            let mut modules = self
+                .hook_modules
+                .iter()
+                .map(|module| (module.sha256.to_string(), module.name.clone()))
+                .collect::<Vec<_>>();
+            modules.sort();
+            value["hook_modules"] = modules
+                .into_iter()
+                .map(|(sha256, name)| json!({"name": name, "sha256": sha256}))
+                .collect();
+        }
+        value
+    }
+    fn base_value(&self) -> Value {
         json!({"definition": self.definition, "outcome": if self.refusal.is_some() { "refused" } else { "admitted" },
             "stage": self.refusal.as_ref().map(|r| &r.stage), "reason": self.refusal.as_ref().map(|r| &r.reason), "detail": self.refusal.as_ref().map(|r| &r.detail),
             "files": self.files.iter().map(|f| json!({"name": f.name, "sha256": f.sha256.to_string()})).collect::<Vec<_>>(),
@@ -892,5 +921,61 @@ mod tests {
         );
         let syntax = kink_patch::parse_json("{").unwrap_err();
         assert_eq!(kore_input_reason(&syntax), "parse");
+    }
+
+    /// hook-modules HM-41a: a record names each hook module by path and identity, in an order
+    /// that does not depend on the declaration's, and a record without modules has exactly the
+    /// members it had before modules existed, so stored admissions keep comparing equal.
+    #[test]
+    fn the_record_names_hook_modules_only_when_there_are_some() {
+        use super::{AdmissionRecord, SourceFile};
+        let plain = AdmissionRecord::new("spec");
+        let mut members = plain
+            .value()
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        members.sort();
+        assert_eq!(
+            members,
+            [
+                "census",
+                "definition",
+                "detail",
+                "files",
+                "kompile_warnings",
+                "outcome",
+                "reason",
+                "representation",
+                "stage",
+            ]
+        );
+        let module = |name: &str, bytes: &[u8]| SourceFile {
+            name: name.into(),
+            sha256: kink_patch::sha256(bytes),
+        };
+        let (a, b) = (module("a.wasm", b"one"), module("b.wasm", b"two"));
+        let mut forward = AdmissionRecord::new("spec");
+        forward.hook_modules = vec![a.clone(), b.clone()];
+        let mut backward = AdmissionRecord::new("spec");
+        backward.hook_modules = vec![b.clone(), a.clone()];
+        assert_eq!(forward.text(), backward.text());
+        assert_ne!(forward.text(), plain.text());
+        let named = forward.value()["hook_modules"].clone();
+        assert_eq!(named.as_array().unwrap().len(), 2);
+        for module in [&a, &b] {
+            assert!(
+                named.as_array().unwrap().contains(&serde_json::json!({
+                    "name": module.name,
+                    "sha256": module.sha256.to_string(),
+                })),
+                "{named}"
+            );
+        }
+        let mut changed = AdmissionRecord::new("spec");
+        changed.hook_modules = vec![a, module("b.wasm", b"three")];
+        assert_ne!(changed.text(), forward.text());
     }
 }

@@ -12,6 +12,20 @@
 //! Every digest is `payload_digest(domain, canonical JSON)` (kink-patch), so it depends on
 //! values, never on how `FLOW.toml` or `MUTATIONS.toml` is formatted, and a program's id enters
 //! none: renaming a program keeps its cached result and outcomes.
+//!
+//! **Hook modules** (hook-modules HM-41a). A hook module computes the values of the hooks its
+//! namespace serves, so a run of a definition that hooks into it is a function of the module's
+//! bytes as much as of the definition's: the same KORE text names only the namespace
+//! (`hook{}("NS.name")`), and runs with whichever module serves it. So each module of
+//! `[spec] hook_modules` ([`crate::manifest::HookModule`]) is a member of both the specification
+//! payload and the execution payload ([`hook_modules_member`]): every store keyed on either
+//! digest, the result cache, tier 1's outcome context, the mutant ends, the pattern cache, the
+//! definition traces and the resolution and census memos, misses when a module's bytes change.
+//! The member names each module by its identity only, sorted, so the order the modules are
+//! written in and the paths they are read from are no input of a key (the identity is the
+//! content; a namespace is a function of it); and it is absent without modules, so a
+//! specification without modules keeps its digests and every store written before modules
+//! existed stays valid.
 
 use crate::{
     admit::{AdmittedSpec, CaseInputs},
@@ -36,8 +50,9 @@ pub const PROGRAM_DOMAIN: &str = "kink-flow/program/v1";
 /// The payload of the specification digest: the k-rust revision and solver profile of this
 /// build, how the specification is loaded, every non-builtin source file the load read
 /// (`files`, kink-corpus `load_source`), as `{name, sha256}` sorted by name, and the
-/// `assume_joined` premises when there are any, and the cells the result record keeps
-/// (`FlowManifest::record_cells`, sorted) when the projections narrow them. Builtin sources are fixed by the k-rust revision.
+/// `assume_joined` premises when there are any, the cells the result record keeps
+/// (`FlowManifest::record_cells`, sorted) when the projections narrow them, and the hook modules
+/// ([`hook_modules_member`]) when there are any. Builtin sources are fixed by the k-rust revision.
 pub fn spec_payload(manifest: &FlowManifest, files: &[SourceFile]) -> Value {
     let spec = &manifest.spec;
     let mut files = files
@@ -75,7 +90,33 @@ pub fn spec_payload(manifest: &FlowManifest, files: &[SourceFile]) -> Value {
         cells.dedup();
         payload["result_cells"] = json!(cells);
     }
+    if let Some(modules) = hook_modules_member(manifest) {
+        payload["hook_modules"] = modules;
+    }
     payload
+}
+
+/// The `hook_modules` member of the specification and execution payloads (module docs, "Hook
+/// modules"): `[{sha256}]`, one per module of `[spec] hook_modules`, its identity, sorted; `None`
+/// when the manifest names no module, so the payloads then have the members they had before
+/// modules existed. A module named twice under two paths stays twice (a loader refuses the
+/// second, whose namespace the first already serves).
+pub fn hook_modules_member(manifest: &FlowManifest) -> Option<Value> {
+    if manifest.hook_modules.is_empty() {
+        return None;
+    }
+    let mut identities = manifest
+        .hook_modules
+        .iter()
+        .map(|module| module.sha256.to_string())
+        .collect::<Vec<_>>();
+    identities.sort();
+    Some(
+        identities
+            .into_iter()
+            .map(|sha256| json!({"sha256": sha256}))
+            .collect(),
+    )
 }
 
 /// The specification digest of README 5.3.
@@ -321,8 +362,9 @@ fn builtin_prefixes(spec: &AdmittedSpec) -> Vec<String> {
 
 /// The payload of the execution digest of the admitted `spec`: `{k_rust_revision, profile,
 /// main_module, syntax_module, definition}`, plus `assumed` when `[spec] assume_joined` is not
-/// empty and `result_cells` (sorted) when the projections narrow the record; `None` when
-/// [`definition_value`] is `None`.
+/// empty, `result_cells` (sorted) when the projections narrow the record and `hook_modules`
+/// ([`hook_modules_member`]) when the manifest names modules; `None` when [`definition_value`]
+/// is `None`.
 ///
 /// - `syntax_module` is the module the loader resolved, which programs are parsed in.
 /// - `definition` is [`definition_value`] of the loaded baseline, which also holds every
@@ -334,6 +376,9 @@ fn builtin_prefixes(spec: &AdmittedSpec) -> Vec<String> {
 ///   line inserted above the named equations leaves the member as it was; a name that is not
 ///   an undecided finding's refuses the specification at admission, before any store is read.
 /// - `result_cells` is the specification digest's member, with its presence rule.
+/// - `hook_modules` is the specification digest's member, with its presence rule: the loaded
+///   definition names a module's namespace, never the module, so the definition alone does not
+///   determine what its hooks compute.
 ///
 /// The entry, the include directories, the Markdown selector and the file list are not members:
 /// they decide which definition is loaded, and the loaded definition is the member.
@@ -361,6 +406,9 @@ pub fn execution_payload(manifest: &FlowManifest, spec: &AdmittedSpec) -> Option
         cells.sort();
         cells.dedup();
         payload["result_cells"] = json!(cells);
+    }
+    if let Some(modules) = hook_modules_member(manifest) {
+        payload["hook_modules"] = modules;
     }
     Some(payload)
 }
@@ -643,4 +691,197 @@ pub fn resolved_identity(
         ));
     }
     Some(identity)
+}
+
+#[cfg(test)]
+mod tests {
+    //! hook-modules HM-41a: the hook modules a manifest names are members of the specification
+    //! and execution payloads by identity, sorted, and absent without modules.
+
+    use super::{SPEC_DOMAIN, hook_modules_member, spec_digest, spec_payload};
+    use crate::manifest::FlowManifest;
+    use kink_native::{K_RUST_REVISION, execution::SolverProfile};
+    use kink_patch::{canonical_json, payload_digest, sha256};
+    use serde_json::json;
+    use std::{fs, path::PathBuf};
+
+    const SPEC: &str = "[spec]\nentry = \"main.k\"\nmain_module = \"MAIN\"\n";
+
+    /// A fresh directory of this test process for the test `name`, holding `files`.
+    fn directory(name: &str, files: &[(&str, &[u8])]) -> PathBuf {
+        let dir = std::env::temp_dir()
+            .join(format!("kink-flow-digest-unit-{}", std::process::id()))
+            .join(name);
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        for (path, bytes) in files {
+            fs::write(dir.join(path), bytes).unwrap();
+        }
+        dir
+    }
+
+    /// The manifest `SPEC` with `[spec] hook_modules = modules`, decoded in `dir`.
+    fn with_modules(dir: &std::path::Path, modules: &[&str]) -> FlowManifest {
+        let list = modules
+            .iter()
+            .map(|path| format!("{path:?}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        FlowManifest::decode(&format!("{SPEC}hook_modules = [{list}]\n"), dir).unwrap()
+    }
+
+    /// A specification without modules has the payload, and so the digest, it had before
+    /// modules existed: built here member by member from the manifest's values, the key every
+    /// store written before HM-41a was keyed by.
+    #[test]
+    fn a_specification_without_modules_keeps_its_digest() {
+        let dir = directory("plain", &[]);
+        let plain = FlowManifest::decode(SPEC, &dir).unwrap();
+        assert!(plain.hook_modules.is_empty());
+        assert_eq!(hook_modules_member(&plain), None);
+        let before = json!({
+            "k_rust_revision": K_RUST_REVISION,
+            "profile": SolverProfile::BUILD.name(),
+            "entry": "main.k",
+            "main_module": "MAIN",
+            "syntax_module": null,
+            "md_selector": "k",
+            "include_dirs": ["."],
+            "files": [],
+        });
+        assert_eq!(spec_payload(&plain, &[]), before);
+        assert_eq!(
+            spec_digest(&plain, &[]),
+            payload_digest(SPEC_DOMAIN, canonical_json(&before).as_bytes())
+        );
+        // An empty list is no module.
+        assert_eq!(
+            spec_digest(&with_modules(&dir, &[]), &[]),
+            spec_digest(&plain, &[])
+        );
+    }
+
+    /// A module is a member by its identity, the SHA-256 of its bytes; two different modules give
+    /// two digests, and a module whose bytes change changes the digest, so every store keyed on
+    /// it misses.
+    #[test]
+    fn a_module_and_its_bytes_are_in_the_digest() {
+        let dir = directory("bytes", &[("a.wasm", b"\0asm one")]);
+        let plain = FlowManifest::decode(SPEC, &dir).unwrap();
+        let one = with_modules(&dir, &["a.wasm"]);
+        assert_eq!(one.hook_modules[0].sha256, sha256(b"\0asm one"));
+        assert_eq!(
+            spec_payload(&one, &[])["hook_modules"],
+            json!([{"sha256": sha256(b"\0asm one").to_string()}])
+        );
+        assert_ne!(spec_digest(&one, &[]), spec_digest(&plain, &[]));
+        fs::write(dir.join("a.wasm"), b"\0asm two").unwrap();
+        let two = with_modules(&dir, &["a.wasm"]);
+        assert_ne!(spec_digest(&two, &[]), spec_digest(&one, &[]));
+        assert_ne!(spec_digest(&two, &[]), spec_digest(&plain, &[]));
+        // Without the member the two payloads are equal: the bytes are the only difference.
+        let strip = |manifest: &FlowManifest| {
+            let mut payload = spec_payload(manifest, &[]);
+            payload.as_object_mut().unwrap().remove("hook_modules");
+            payload
+        };
+        assert_eq!(strip(&one), strip(&two));
+        assert_eq!(strip(&one), spec_payload(&plain, &[]));
+    }
+
+    /// Neither the order the modules are written in nor the paths they are read from is an input:
+    /// the member is the sorted identities.
+    #[test]
+    fn module_order_and_paths_are_not_in_the_digest() {
+        let dir = directory(
+            "order",
+            &[
+                ("a.wasm", b"\0asm alpha"),
+                ("b.wasm", b"\0asm beta"),
+                ("c.wasm", b"\0asm beta"),
+            ],
+        );
+        let forward = with_modules(&dir, &["a.wasm", "b.wasm"]);
+        let backward = with_modules(&dir, &["b.wasm", "a.wasm"]);
+        assert_eq!(forward.hook_modules[0].path, "a.wasm");
+        assert_eq!(backward.hook_modules[0].path, "b.wasm");
+        assert_eq!(spec_digest(&forward, &[]), spec_digest(&backward, &[]));
+        let moved = with_modules(&dir, &["c.wasm", "a.wasm"]);
+        assert_eq!(spec_digest(&moved, &[]), spec_digest(&forward, &[]));
+        let mut identities = [sha256(b"\0asm alpha"), sha256(b"\0asm beta")]
+            .map(|digest| digest.to_string())
+            .to_vec();
+        identities.sort();
+        assert_eq!(
+            hook_modules_member(&backward),
+            Some(json!([
+                {"sha256": identities[0]},
+                {"sha256": identities[1]},
+            ]))
+        );
+        // One module fewer is another specification.
+        assert_ne!(
+            spec_digest(&with_modules(&dir, &["a.wasm"]), &[]),
+            spec_digest(&forward, &[])
+        );
+    }
+
+    /// The declaration's errors: a path written twice, a file that cannot be read, a path that
+    /// leaves the manifest's directory, and the key beside `spec.krs`, whose front end supplies
+    /// the definition.
+    #[test]
+    fn a_malformed_module_list_is_refused_at_decode() {
+        let dir = directory("errors", &[("a.wasm", b"\0asm")]);
+        let error = |text: &str| FlowManifest::decode(text, &dir).unwrap_err().to_string();
+        assert!(
+            error(&format!("{SPEC}hook_modules = [\"a.wasm\", \"a.wasm\"]\n"))
+                .starts_with("spec.hook_modules[1]")
+        );
+        assert!(
+            error(&format!("{SPEC}hook_modules = [\"missing.wasm\"]\n"))
+                .starts_with("spec.hook_modules[0]")
+        );
+        assert!(
+            error(&format!("{SPEC}hook_modules = [\"../a.wasm\"]\n"))
+                .starts_with("spec.hook_modules[0]")
+        );
+        assert!(
+            error(&format!("{SPEC}hook_modules = \"a.wasm\"\n")).starts_with("spec.hook_modules")
+        );
+        let krs =
+            "[spec]\nkrs = { package = \"p\", definition = \"d\" }\nhook_modules = [\"a.wasm\"]\n";
+        assert!(
+            crate::manifest::ManifestFile::decode(krs, &dir)
+                .unwrap_err()
+                .to_string()
+                .starts_with("spec.hook_modules")
+        );
+    }
+
+    /// Admission refuses a manifest that names modules before it loads anything (kink-flow does
+    /// not load them), and its record names each module by path and identity; a manifest
+    /// without modules has a record without the member.
+    #[test]
+    fn admission_refuses_modules_and_its_record_names_them() {
+        let dir = directory("admission", &[("a.wasm", b"\0asm one")]);
+        let (record, admitted) = crate::admit::admit_spec(&with_modules(&dir, &["a.wasm"]));
+        assert!(admitted.is_none());
+        let refusal = record.refusal.as_ref().unwrap();
+        assert_eq!(
+            (refusal.stage.as_str(), refusal.reason.as_str()),
+            ("hook-modules", "unsupported")
+        );
+        assert!(refusal.detail.contains("a.wasm"), "{}", refusal.detail);
+        assert_eq!(
+            record.value()["hook_modules"],
+            json!([{"name": "a.wasm", "sha256": sha256(b"\0asm one").to_string()}])
+        );
+        let plain = FlowManifest::decode(SPEC, &dir).unwrap();
+        let (record, _) = crate::admit::admit_spec(&plain);
+        assert!(record.value().get("hook_modules").is_none());
+        assert_ne!(
+            record.refusal.map(|refusal| refusal.stage),
+            Some("hook-modules".into())
+        );
+    }
 }

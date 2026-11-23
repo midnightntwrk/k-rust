@@ -180,6 +180,16 @@ pub struct FlowManifest {
     /// names the flow by its manifest alone reads them ([`crate::prune`], "Several flows"), so
     /// they are in no digest or key.
     pub mutation_lists: Vec<String>,
+    /// `[spec] hook_modules`: the hook modules the definition is run with, in the order written,
+    /// each read when the manifest is decoded ([`HookModule`]); empty when the manifest names
+    /// none. A module computes the values of the hooks of the namespace it serves
+    /// (`docs/hook-module-abi.md`), so every run of the definition, and every verdict kink makes
+    /// of one, depends on its bytes: each module's identity is a member of the specification and
+    /// execution digests, and so of every key built on them (`crate::digest`, "Hook modules"),
+    /// and the admission record names each module by path and identity. kink-flow does not load
+    /// modules yet, so admission refuses a manifest that names any (stage `hook-modules`, reason
+    /// `unsupported`).
+    pub hook_modules: Vec<HookModule>,
     /// The front end's stop condition, which asks `[stop] when` at each arrival
     /// ([`Self::with_stop_when`]). A decoded `FLOW.toml` has none: kink-flow reads no values of
     /// the definition, so admission refuses a `when` without it (stage `stop`,
@@ -1024,6 +1034,21 @@ pub struct ManifestFile {
     pub patterns: Vec<PatternsEntry>,
     /// `[mutations] lists`, as [`FlowManifest::mutation_lists`].
     pub mutation_lists: Vec<String>,
+    /// `[spec] hook_modules`, as [`FlowManifest::hook_modules`].
+    pub hook_modules: Vec<HookModule>,
+}
+
+/// One hook module of `[spec] hook_modules` ([`FlowManifest::hook_modules`]): the path it is read
+/// from and its identity.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HookModule {
+    /// The path as written, relative to the manifest's directory.
+    pub path: String,
+    /// The module's identity: the SHA-256 of its bytes as read at decode. This is
+    /// `k_rust_hook_validate::Identity::of` of the bytes, the digest `krust --hook-module` reports
+    /// and krs's stage key names: the validator admits only a module whose bytes are already
+    /// stripped, so the identity of every module a loader accepts is the digest of its file.
+    pub sha256: kink_patch::Sha256Digest,
 }
 
 /// How a manifest's `[spec]` declares its specification.
@@ -1072,12 +1097,13 @@ impl KrsSpec {
 }
 
 /// The keys of `[spec]` that say how K is loaded, which a KRS declaration leaves to its front end.
-const K_SPEC_KEYS: [&str; 5] = [
+const K_SPEC_KEYS: [&str; 6] = [
     "entry",
     "main_module",
     "syntax_module",
     "include_dirs",
     "md_selector",
+    "hook_modules",
 ];
 
 impl ManifestFile {
@@ -1129,7 +1155,10 @@ impl ManifestFile {
                 "mutations",
             ],
         )?;
-        let spec = spec(top.get("spec").ok_or_else(|| missing("spec"))?)?;
+        let spec_value = top.get("spec").ok_or_else(|| missing("spec"))?;
+        let spec = spec(spec_value)?;
+        // `spec` refused the key beside `spec.krs`, whose front end supplies the definition.
+        let hook_modules = hook_modules(table(spec_value, "spec")?, directory)?;
         let corpus = top
             .get("corpus")
             .map(|value| corpus(value, directory))
@@ -1237,6 +1266,7 @@ impl ManifestFile {
             ends,
             patterns,
             mutation_lists,
+            hook_modules,
         })
     }
 
@@ -1300,6 +1330,7 @@ impl ManifestFile {
             implementations: self.implementations,
             patterns: self.patterns,
             mutation_lists: self.mutation_lists,
+            hook_modules: self.hook_modules,
             stop_when: StopWhenSlot::default(),
             observe_functions: ObserveFunctionsSlot::default(),
             input_decoder: Decoder::default(),
@@ -1913,6 +1944,7 @@ fn spec(value: &Value) -> Result<SpecDecl, ManifestError> {
             "include_dirs",
             "md_selector",
             "assume_joined",
+            "hook_modules",
             "krs",
         ],
     )?;
@@ -1975,6 +2007,41 @@ fn spec(value: &Value) -> Result<SpecDecl, ManifestError> {
             .unwrap_or_else(|| DEFAULT_MD_SELECTOR.to_owned()),
         assume_joined,
     }))
+}
+
+/// `[spec] hook_modules`: each a path inside the manifest's directory, read now and named by
+/// the SHA-256 of its bytes ([`HookModule`]), in the order written; a path written twice is
+/// refused, and so is a file that cannot be read. Absent: no modules.
+fn hook_modules(spec: &Table, directory: &Path) -> Result<Vec<HookModule>, ManifestError> {
+    let paths = match spec.get("hook_modules") {
+        None => return Ok(Vec::new()),
+        Some(Value::Array(paths)) => paths,
+        Some(_) => {
+            return Err(ManifestError::new(
+                "spec.hook_modules",
+                "expected an array of paths, each a hook module's file",
+            ));
+        }
+    };
+    let mut modules = Vec::<HookModule>::with_capacity(paths.len());
+    for (i, path) in paths.iter().enumerate() {
+        let key = format!("spec.hook_modules[{i}]");
+        let path = relative_path(path, &key)?;
+        if modules.iter().any(|module| module.path == path) {
+            return Err(ManifestError::new(
+                key,
+                format!("{path:?} is named twice: a module is loaded once"),
+            ));
+        }
+        let bytes = fs::read(directory.join(&path)).map_err(|error| {
+            ManifestError::new(&key, format!("cannot read hook module {path:?}: {error}"))
+        })?;
+        modules.push(HookModule {
+            path,
+            sha256: kink_patch::sha256(&bytes),
+        });
+    }
+    Ok(modules)
 }
 
 /// `[spec] assume_joined`: sorted, without repeats.
