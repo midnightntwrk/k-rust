@@ -517,7 +517,14 @@ pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
 /// the same keys and meanings, and admission may refuse the declaration at stage `ends`. A K flow
 /// without `[[end]]` writes the document it wrote, and `[[end]]` did not decode before, so no
 /// document written before changes.
-pub const COVERAGE_VERSION: u64 = 31;
+/// 32 (kc2 KC2-A, D5 and R10) since a refused end with no reason function states no reason, so
+/// its end summary's `reason_text` is null where version 31 wrote `""` (`reason` was null
+/// already), under either front end; and since a K flow's unmet expectation shows the end it
+/// failed on: its `kink-k-ends/1` difference has `configuration`, the end printed as kill
+/// evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow
+/// with no such refused end and no unmet K flow expectation gives version 31's document but for
+/// its version. (R13's `expectations:` line of `--output text` is no part of the document.)
+pub const COVERAGE_VERSION: u64 = 32;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";
@@ -4992,7 +4999,49 @@ fn percent(measure: &Value) -> String {
         .map_or_else(|| "-".to_owned(), |ratio| format!("{:.1}%", ratio * 100.0))
 }
 
-/// The `--output text` rendering of a coverage document: one line per family with covered /
+/// The `expectations:` line of the text rendering ([`text`]): the programs whose expectation is
+/// `met`, `unmet` and `inconclusive`, then the programs that state none (their row carries no
+/// `expectation`: the case states no expectation its flow checks), so the four counts add up to
+/// the programs. Every program that states one has a row with its `expectation` (a refused case's
+/// is `inconclusive`), so none is stated and unchecked, as a mutation of the run document's
+/// `expectations.unchecked` is. `None` where no program has an expectation: the line would say
+/// only that none states one.
+fn expectations_line(document: &Value) -> Option<String> {
+    use crate::expect::ExpectationVerdict;
+    let programs = document["programs"].as_array()?;
+    let verdicts = [
+        ExpectationVerdict::Met,
+        ExpectationVerdict::Unmet,
+        ExpectationVerdict::Inconclusive,
+    ];
+    let count = |verdict: ExpectationVerdict| {
+        programs
+            .iter()
+            .filter(|program| program["expectation"]["verdict"] == verdict.as_str())
+            .count()
+    };
+    let stating_none = programs
+        .iter()
+        .filter(|program| program.get("expectation").is_none_or(Value::is_null))
+        .count();
+    if stating_none == programs.len() {
+        return None;
+    }
+    let counts = verdicts
+        .into_iter()
+        .map(|verdict| format!("{} {}", count(verdict), verdict.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let none = if stating_none == 1 {
+        "1 program states none".to_owned()
+    } else {
+        format!("{stating_none} programs state none")
+    };
+    Some(format!("expectations: {counts}; {none}\n"))
+}
+
+/// The `--output text` rendering of a coverage document: the counts, the expectations' verdicts
+/// where some program has an expectation ([`expectations_line`]), one line per family with covered /
 /// obligations and the measure, the programs that cannot count, then one line per open target
 /// with its position, its pattern and its fuzz hint. It is a reading aid, not a lock: its
 /// wording may change without any coverage changing (`--output verdicts` is the lock format). The error names what
@@ -5032,6 +5081,9 @@ pub fn text(document: &Value) -> Result<String, String> {
         summary["programs"],
         summary["comparable"]
     ));
+    if let Some(line) = expectations_line(document) {
+        out.push_str(&line);
+    }
     let families = &document["families"];
     for family in ["rules", "requirements"] {
         let value = &families[family];

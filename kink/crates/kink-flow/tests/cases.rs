@@ -1613,7 +1613,7 @@ fn a_case_expectation_is_checked_by_the_front_ends_renderer() {
         )
     });
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{check:#}");
-    assert_eq!(check["version"], 26, "{check:#}");
+    assert_eq!(check["version"], 27, "{check:#}");
     assert_eq!(expectations(&check), reported, "{check:#}");
 
     // A refused expectation refuses its case.
@@ -1886,7 +1886,7 @@ fn check_warns_of_a_scope_no_flow_given_reads() {
 
     let (alone, status) = checked(Vec::new(), None);
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{alone:#}");
-    assert_eq!(alone["version"], 26, "{alone:#}");
+    assert_eq!(alone["version"], 27, "{alone:#}");
     assert_eq!(alone.get("with"), None, "{alone:#}");
     assert!(warnings(&alone).is_empty(), "{alone:#}");
 
@@ -2239,7 +2239,7 @@ impl kink_flow::EndRenderer for DeclaringRenderer {
                         kink_flow::DeclaredEnd::Refused {
                             item: "four".into(),
                             reason: None,
-                            text: "four is refused".into(),
+                            text: Some("four is refused".into()),
                         }
                     } else {
                         kink_flow::DeclaredEnd::Undecided(format!(
@@ -2569,7 +2569,7 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
             },
         )
     });
-    assert_eq!(document["version"], 53, "{document:#}");
+    assert_eq!(document["version"], 54, "{document:#}");
     let row = |id: &str| {
         document["mutations"]
             .as_array()
@@ -3234,7 +3234,7 @@ fn admit_judges_each_candidate_on_a_mutation_list() {
     // `1 + 2` is accepted at the stop and `1 plus 2` rejected at parse, as stated; no kill
     // decides the status.
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 7, "{document:#}");
+    assert_eq!(document["version"], 8, "{document:#}");
     assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
     assert_eq!(
         kills(&document, "newly_killed"),

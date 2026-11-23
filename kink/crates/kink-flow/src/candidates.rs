@@ -136,7 +136,14 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// Still 7 (KC-D) since a candidate's `fragment` states `provenance` first, as one inline table,
 /// then `inputs`, `expect` and `expect_for` ([`fragment`]), where its keys were in sorted order:
 /// the text reads as the same TOML document, so every member keeps its meaning.
-pub const ADMIT_VERSION: u64 = 7;
+/// v8 (kc2 KC2-A, D5 and R10): a candidate's `ends` and `expectation` are its coverage row's, as
+/// the coverage document's version 32 writes them: a refused end with no reason function states
+/// no reason, so its `reason_text` is null where version 7 wrote `""` (`reason` was null
+/// already), under either front end; and a K flow's unmet expectation has `configuration`, the
+/// end printed as kill evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its
+/// index `end` in its `kink-k-ends/1` difference. A corpus with no such refused end and no unmet K
+/// flow expectation writes version 7's document but for its version.
+pub const ADMIT_VERSION: u64 = 8;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).

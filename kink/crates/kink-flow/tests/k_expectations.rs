@@ -234,6 +234,18 @@ fn an_end_no_pattern_matches_is_unmet() {
     assert_eq!(wrong["verdict"], "unmet", "{document:#}");
     assert_eq!(wrong["difference"]["format"], "kink-k-ends/1", "{wrong:#}");
     assert_eq!(wrong["difference"]["end"], 0, "{wrong:#}");
+    // Beside its index, the end it failed on, printed on one line as kill evidence prints a
+    // value.
+    assert_eq!(
+        wrong["difference"]["configuration"],
+        serde_json::json!({
+            "text": "<generatedTop> <k> 3 ~> .K </k> <steps> 1 </steps> <scratch> 7 </scratch> \
+                     </generatedTop>",
+            "rendering": "k",
+            "truncated": false,
+        }),
+        "{wrong:#}"
+    );
     assert_eq!(
         wrong["difference"]["ends"],
         serde_json::json!(["<k> 4 </k>"]),
@@ -245,12 +257,24 @@ fn an_end_no_pattern_matches_is_unmet() {
     let end = usize::try_from(two["expectation"]["difference"]["end"].as_u64().unwrap()).unwrap();
     assert_eq!(two["ends"][end]["head"]["text"], "2", "{two:#}");
     assert_eq!(two["ends"][1 - end]["head"]["text"], "1", "{two:#}");
+    // The text rendering counts the expectations' verdicts.
+    let text = kink_flow::coverage::text(&document).unwrap();
+    assert!(
+        text.contains("\nexpectations: 1 met, 2 unmet, 0 inconclusive; 0 programs state none\n"),
+        "{text}"
+    );
     // `check` runs nothing, so its expectations decide no exit status.
     let (checked, status) = check(&dir);
     assert_eq!(status, EXIT_YES, "{checked:#}");
     assert_eq!(
         verdict(&checked, "cases/wrong.toml"),
         "unmet",
+        "{checked:#}"
+    );
+    // `check` checks against the record, and shows the same end.
+    assert_eq!(
+        row(&checked, "cases/wrong.toml")["expectation"]["difference"],
+        wrong["difference"],
         "{checked:#}"
     );
 }
@@ -368,6 +392,14 @@ fn a_cell_the_ends_leave_out_is_refuted_only_where_no_pattern_states_it() {
         verdict(&document, "cases/differs.toml"),
         "unmet",
         "{document:#}"
+    );
+    // The unmet end is shown as it is recorded: the left-out cell's content is its placeholder,
+    // never the variable the match put in its place.
+    let shown = &row(&document, "cases/differs.toml")["expectation"]["difference"]["configuration"];
+    let text = shown["text"].as_str().unwrap();
+    assert!(
+        text.contains("<k> 3 ~> .K </k>") && text.contains("#Top") && !text.contains("VarKinkEnd"),
+        "{shown:#}"
     );
     assert_eq!(
         verdict(&document, "cases/states-differs.toml"),

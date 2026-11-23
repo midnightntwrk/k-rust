@@ -897,6 +897,8 @@ mod kink_tier {
         assert!(!verdicts.contains("irq"), "no program list: {verdicts}");
         // The text rendering lists the targets in the document's order.
         let text = kink_flow::coverage::text(&document).unwrap();
+        // No program states an expectation, so the text has no `expectations:` line.
+        assert!(!text.contains("expectations:"), "{text}");
         let listed = text
             .lines()
             .skip_while(|line| *line != "targets:")
@@ -1768,7 +1770,7 @@ text = 'h(opaque(1), 2)'
         // checks an argued item's invariant by its connection; its eighteenth also by its
         // evidence on runs.
         assert_eq!(document["schema"], "kink-flow-coverage");
-        assert_eq!(document["version"], 31);
+        assert_eq!(document["version"], 32);
         // GUIDE-USABILITY 5 (KINK-R4 fix round): every kink-flow document names k-rust's build
         // identity, not the version alone.
         assert_eq!(document["k_rust_revision"], k_rust::build_identity());
@@ -3443,7 +3445,7 @@ fn a_program_rejected_before_it_runs_covers_nothing_and_is_no_failure() {
     );
     let (document, status) = run(&manifest, false);
     assert_eq!(status, EXIT_NO, "{document:#}");
-    assert_eq!(document["version"], 31);
+    assert_eq!(document["version"], 32);
     assert_eq!(
         rows(&document),
         expect(&[

@@ -110,7 +110,8 @@
 //! The summary of such an end of a definition that declares ends adds `declared` (`finished`,
 //! `refused`, `none` where no declared end holds, `undecided`, or `overlap` where ends of both
 //! classes hold), `declared_by` (the item of the declared end that holds), `reason` and
-//! `reason_text` (a refused end's reason, as the front end writes it) and `declared_detail` (why
+//! `reason_text` (a refused end's reason, as the front end writes it; both null for an end
+//! without a reason function, which states none) and `declared_detail` (why
 //! it is undecided or of both classes).
 //! The ends a front end is given are the slot's: where the slot leaves a cell out, that cell's
 //! content is not known, and a class that depends on it is undecided.
@@ -373,11 +374,12 @@ pub enum DeclaredEnd {
     /// A declared `finished` end holds, the first in the definition's order: its item.
     Finished { item: String },
     /// A declared `refused` end holds: its item, and its reason's document (`None` where the
-    /// value has none) and text.
+    /// value has none) and text (`None` where the end has no reason function: no reason is
+    /// stated there, which is not a reason of empty text).
     Refused {
         item: String,
         reason: Option<Value>,
-        text: String,
+        text: Option<String>,
     },
     /// No declared end holds: a gap.
     None,
@@ -403,7 +405,8 @@ impl DeclaredEnd {
 
     /// Adds the class to an end summary (module documentation, "Declared ends"): `declared`,
     /// with `declared_by` for a finished or a refused end, `reason` and `reason_text` for a
-    /// refused one, and `declared_detail` for one undecided or of both classes.
+    /// refused one (each null where the end states no reason), and `declared_detail` for one
+    /// undecided or of both classes.
     pub fn annotate(&self, summary: &mut Value) {
         summary["declared"] = json!(self.word());
         match self {
