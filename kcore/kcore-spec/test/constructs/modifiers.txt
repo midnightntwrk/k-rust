@@ -621,4 +621,4 @@ text difference with no Semantics difference: 31
     E8 --disable-ceil-simplification-rules [supported]
     E5 translateSymbol:hooked-#1 [parameter]
     E8 --hook-namespaces [parameter]
-entries whose fixture has no companion (not computable here): 1211; pairs not computable: 0
+entries whose fixture has no companion (not computable here): 1212; pairs not computable: 0
