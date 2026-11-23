@@ -1,0 +1,328 @@
+---
+title: Hook a Rust function
+description: Compute a KRS function with the package's own Rust code, served by a hook module, and know what a run and a proof then rest on.
+---
+
+# Hooking a Rust function from a KRS package
+
+{/* tour-concepts: project-hooks */}
+
+A KRS function is usually defined by its equations.
+A *project hook* defines it by a Rust function that the package itself supplies: the package names a *hooks crate*, marks functions of that crate `#[k::hook_fn]`, and binds a production to one of them with `hook = my_hooks::f`.
+krs builds the hooks crate into a *hook module*, a WebAssembly module, and the in-process k-rust backend evaluates the function through it in `krs run`, `krs search` and `krs prove`.
+
+This guide walks through the worked example in `krs/tests/hook-fn/`: a semantics crate whose `total` function `addOne` and `partial` function `half` are computed by its hooks crate.
+The test `krs/crates/krs-cli/tests/hook_fn_package.rs` runs it end to end, and the outputs below are the ones that test pins.
+The [typed hook catalog](/advanced/language-scale#typed-hooks) (`hook = krypto::keccak256_raw`) is a different thing: it names hooks k-rust provides, and needs no hooks crate.
+
+## What a project hook means
+
+The semantics fixes the meaning of the builtin domains' hooks, such as those of `Int`, `Bool` and `Map`: every evaluator must agree with it.
+A project hook is not one of them.
+Its symbol is a *parameter* of the semantics: the semantics states its name, its signature, whether it is `total`, and the equations the definition writes about it, and leaves the function itself open.
+Call the function a definition is run with `H`.
+The hook module is one `H`, restricted to the symbols it serves.
+k-rust's own `KRYPTO`, `HASH` and `SECP256K1` hooks are parameters in the same way, served by a provider built into k-rust through the same interface ([Cryptographic hooks](/k-rust/compatibility#cryptographic-hooks)).
+
+What follows from that:
+
+- A run always evaluates the hook with the module, so a run's result is a result for that `H`.
+- A proof that never reads a provided hook's value holds for every `H` that meets the hook's obligations (below): leaving an application unevaluated treats it as an unknown function of its arguments.
+- A proof that reads one holds *relative to* the module it read, which its report names by the module's identity ([What a proof report says](#what-a-proof-report-says)).
+
+The obligations are what the semantics states about `H`:
+
+| Obligation | Who establishes it |
+| --- | --- |
+| The outcome is a function of the arguments' values | the loader refuses a module that imports anything or contains a float instruction, and the desktop host runs each call in a fresh instance ([What a module may not do](#what-a-module-may-not-do)) |
+| A value has the declared result sort | KRS checks the function's signature against the production; the host checks every outcome against the entry's result kind |
+| A value wherever the symbol is declared `total` | trusted; evidence from fuzzing ([Gathering evidence](#gathering-evidence-for-the-obligations)) |
+| A value on every argument where the entry declares one (`-> T`) | trusted; evidence from fuzzing |
+| The definition's equations about the symbol hold of the function | trusted; evidence from the equation checker |
+
+The last three cannot be proved about Rust code.
+They are named assumptions of every result that uses the module, recorded with its identity.
+
+## The package
+
+The semantics package depends on the hooks crate and names it, with the namespace its hooks are served in, in its KRS metadata.
+These are the manifests the test writes for the example (it writes the path dependencies as absolute paths, since it builds the package in a temporary directory):
+
+```toml [language/Cargo.toml]
+[package]
+name = "krs-hook-fn"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+krs = { path = "…/krs/crates/krs" }
+language_hooks = { package = "language-hooks", path = "../hooks" }
+
+[package.metadata.krs]
+k-namespace = "KRS-HOOK-FN"
+hooks = { crate = "language_hooks", namespace = "HOOKFN" }
+
+[package.metadata.krs.definitions.main]
+```
+
+```toml [hooks/Cargo.toml]
+[package]
+name = "language-hooks"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+k = { package = "krs-hooks", path = "…/krs/crates/krs-hooks" }
+num-bigint = "0.4"
+```
+
+`hooks` takes exactly two keys, and krs checks them when it plans the build:
+
+- `crate` is the crate name by which the semantics library depends on the hooks crate (Cargo's `-` written `_`), one of its normal dependencies.
+  It may not be `krypto`, since a two-segment `krypto::` path names the typed catalog.
+  The hooks crate is a package of its own, not a selected semantics package, and it depends on `krs-hooks`.
+- `namespace` is the hook namespace of the crate's functions: the production bound to `add_one` is hooked to `HOOKFN.add_one`.
+  It is an uppercase ASCII letter followed by uppercase letters, digits and `_`.
+  It is given, not derived from the crate name, so renaming the crate does not rename the definition's hooks.
+  It may not be a namespace whose hooks k-rust already gives a meaning to: `BOOL`, `BUFFER`, `BYTES`, `FFI`, `FLOAT`, `HASH`, `INT`, `IO`, `JSON`, `K`, `KEQUAL`, `KREFLECTION`, `KRYPTO`, `KVAR`, `LIST`, `MAP`, `MINT`, `RANGEMAP`, `RAT`, `SECP256K1`, `SET`, `STRING`, `SUBSTITUTION`, `TIMER` and `UNIFICATION`.
+  Two packages of one build may not declare the same namespace.
+
+The hooks crate depends on `krs-hooks` under the name `k`, which is where `#[k::hook_fn]` comes from, and on a `num-bigint` semver-compatible with 0.4 for `Int` values.
+
+## Writing a hook function
+
+```rust [tests/hook-fn/hooks/src/lib.rs]
+// [!include ~/snippets/hook-fn/hooks.rs]
+```
+
+An *entry* of the module is one `#[k::hook_fn]` function.
+Its local name is the function's name, served as `NAMESPACE.name`, and its signature is read from the Rust types as they are written:
+
+| Rust type | K sort |
+| --- | --- |
+| `BigInt` | `Int` |
+| `bool` | `Bool` |
+| `Vec<u8>` | `Bytes` |
+| `String` | `String` |
+| `Vec<T>`, `T` another type of this table | `List` of `T`'s sort |
+| `&BigInt`, `&[u8]`, `&str` (parameters only, also as `Vec` elements) | `Int`, `Bytes`, `String` |
+
+A fixed-width integer is not an `Int`: K's `Int` is unbounded, and a function of an `i64` would have no value on most arguments of its signature.
+
+The result type states the entry's definedness:
+
+- `-> T` is defined on every argument: the returned value is the application's value.
+  `add_one` is such an entry.
+- `-> Option<T>` is partial: `None` means the application has no value, `\bottom` in every model.
+  `half` returns `None` at every odd argument.
+  This is the hook function's own convention for stating undefinedness; a partial KRS function is not an `Option` ([static semantics](/semantics/static-semantics)).
+- `-> k::HookOutcome<T>` is partial and may also give a value the description leaves open (`Chosen`, of class `OutsideDomain`, with the values other implementations may give), or say that the description is silent on these arguments (`Undescribed`).
+  A run takes the chosen value and marks it; a proof withholds it and leaves the application unevaluated.
+  A project hook whose meaning its author fixes everywhere needs neither, and should return `T` or `Option<T>`.
+
+The function must be `pub` and reachable from its crate's root through `pub` modules, since the module krs generates names it by that path.
+A function that is not `pub`, is generic, `async` or `unsafe`, has an ABI or a receiver, or has a type outside the table is refused at expansion.
+The attribute reads types by their spelling, so a type alias is refused.
+
+## Binding a production to it
+
+```rust [tests/hook-fn/language/src/lib.rs]
+// [!include ~/snippets/hook-fn/functions.rs]
+```
+
+`hook = language_hooks::add_one` is a Rust path, which rustc resolves: a misspelled function, one without `#[k::hook_fn]`, or a private one is a Rust error at the production.
+The production must be a function, and KRS checks the function's signature against the production's sorts:
+
+- a different number of arguments, or an argument or result of another sort, is an error naming the hook and the mismatch;
+- a `total` production over a partial function (one returning `Option<T>` or `HookOutcome<T>`) is an error of the form "the production is declared `total`, but the function of its hook HOOKFN.half is partial (it returns `Option<T>`), so some arguments may have no value; declare the production `partial`, or give the function a value on every argument" (here for `half` declared `total`);
+- a `partial` production may name either kind of function.
+
+So in a KRS package, every symbol declared `total` whose function is a project hook has an entry that declares a value on every argument.
+
+Rules use the functions as they use any other:
+
+```rust [tests/hook-fn/language/src/lib.rs]
+// [!include ~/snippets/hook-fn/rules.rs]
+```
+
+A rule whose result applies `half` to an odd number reaches no state, since the result has no value.
+
+## Building and running
+
+The module is built with a pinned toolchain, Rust 1.99.0 for `wasm32-unknown-unknown`, selected through rustup whatever toolchain the command itself runs under.
+Install it once:
+
+```sh
+rustup toolchain install 1.99.0 --target wasm32-unknown-unknown
+```
+
+A command that builds the module and finds another `rustc` under that toolchain fails with a message giving this command.
+
+`krs run`, `krs search` and `krs prove` build the package's hook modules before they load the definition: one module per namespace whose functions a production names, holding the entries the productions name.
+krs generates a wrapper crate over the hooks crate under the package's Cargo target directory, `krs/hook-modules/NAMESPACE/`, builds it with `--cfg krs_hook_module` (under which `#[k::hook_fn]` emits the module side) in a release profile with `panic = "abort"`, strips its custom sections, and writes the stripped bytes to `module.wasm` there.
+The wrapper's `Cargo.lock` is seeded from the package workspace's, so the module builds with the dependency versions the package does.
+
+```sh
+echo 'inc 41' > inc.prog
+krs run --package krs-hook-fn --definition main inc.prog
+```
+
+```text [stdout, pinned by crates/krs-cli/tests/hook_fn_package.rs]
+<k>
+  done 42 ~> .K
+</k>
+```
+
+and standard error ends with ``krs run: stuck after 1 step; <k> starts with `done 42` ``.
+The test pins these results:
+
+| Command | Input | Result |
+| --- | --- | --- |
+| `krs run` | `inc 41` | stuck after 1 step at `done 42` |
+| `krs run` | `halve 8` | stuck after 1 step at `done 4` |
+| `krs run` | `halve 7` | `undefined` after 0 steps at `halve 7`, since `half(7)` has no value |
+| `krs search` | `either 40` | 2 solutions, `done 41` and `done 20` |
+| `krs search` | `either 41` | 1 solution, `done 42`: the `either_halve` successor has no value |
+| `krs prove` | every claim | `increments`, `halves` and `prunes` are `proven`, `branches` is `disproved` (exit status 1) |
+
+The claims are these:
+
+```rust [tests/hook-fn/language/src/lib.rs]
+// [!include ~/snippets/hook-fn/claims.rs]
+```
+
+### The module's identity
+
+A module's *identity* is the SHA-256 of its stripped bytes.
+krs fixes every input that reaches the bytes (the toolchain, the profile given on the command line, the flags, no compiler cache, and a path remapping for every machine-specific path a panic location could name), so the identity names the sources, the lock file, the toolchain, the profile and the flags, not where the module was built.
+A changed function body is a different module, with another identity.
+
+The identity is what names the module wherever a result depends on it:
+
+- **The stage cache.** krs keeps the compiled definition between commands in its stage cache; a stage that carries hook modules is keyed by each module's namespace and identity as well, so a stage is restored only with the modules it was compiled with.
+  `krs/crates/krs-cli/tests/hook_modules.rs` checks this: a warm run restores the stage, and after a change to the hook's body the run builds a new stage and evaluates the new body.
+- **Proof reports**, below.
+- **The KORE does not.** The emitted KORE declares the production hooked to `HOOKFN.add_one`, the namespace and name only; the identity lives in reports and cache keys.
+
+A module the loader refuses fails the command.
+The example's `import-hooks` crate gives the same two entries, but its `add_one` reads an offset from a function the module imports from its host:
+
+```rust [tests/hook-fn/import-hooks/src/lib.rs]
+// [!include ~/snippets/hook-fn/import-hooks.rs]
+```
+
+`krs run` with it exits with status 2 and prints nothing on standard output; its error names the namespace, the identity of the bytes krs built, and the validator's refusal:
+
+```text [pinned by crates/krs-cli/tests/hook_fn_package.rs]
+error[krs::exec::backend]: the hook module of the namespace `HOOKFN_IMPORT` (<identity>) is refused: the module is refused: the module imports "host" "host_offset" (at offset 0x…); a hook module imports nothing
+```
+
+### Commands that do not load the module
+
+- `krs build --backend llvm` (the default backend) refuses a project hook with a capability refusal, as do the Java K reference routes: none of them loads a hook module, so they would run the function as an unknown hook.
+- `krs build --backend haskell` writes the KORE, which names the hook but carries no module.
+- Commands that load the definition without building its modules, such as `krs cases` and `krs compare`, refuse a definition that names a project hook, naming the hook.
+  An observer (`--observer`) that composes a project hook is refused too.
+
+## What a proof report says
+
+Each claim's `krs prove --output json` report (`krs-exec/9`) has a `provided_hooks` list: every provided hook of the definition, the entries of the built-in `KRYPTO` provider and of each hook module, sorted by name, with its provider, and whether the claim's proof evaluated it.
+A module's entries name the module by its identity and its provider by the hooks package's name, so the report of `increments` lists, among the others:
+
+```json
+{ "hook": "HOOKFN.add_one", "provider": "language-hooks", "module": "<identity>", "evaluated": true }
+```
+
+A hook is `evaluated` when the proof read its value, its `\bottom`, or a definedness its declaration does not state, directly or through what the definition's load or a cached solver answer computed with it.
+In the example, a proof of `increments` must reduce `addOne(41)` to `42` to reach `done 42`, so it reads `HOOKFN.add_one`; a proof of `prunes` holds because `half(41)` has no value, which it reads from `HOOKFN.half`.
+Both verdicts hold for the functions `language-hooks` computes, not for every function the declarations admit.
+A claim none of whose hooks is `evaluated` is proven, or refuted, for every implementation meeting the obligations.
+A `trusted` claim evaluated none; a `crashed` or `timeout` claim has no `provided_hooks`, since what its proof read is unknown.
+
+The text outputs print one line under a claim's verdict for each provided hook its proof evaluated, `evaluated provided hook HOOKFN.add_one (language-hooks, hook module <identity>)`, and nothing for a claim that evaluated none.
+
+`krs prove --require-implementation-independent` makes a claim whose proof evaluated a provided hook a finding (exit status 1), whatever its verdict.
+Its text output adds `refused: it depends on a provided hook's value (--require-implementation-independent)` under such a claim, and the count on standard error names how many claims depend on one.
+Use it for claims meant to hold for any implementation of the hooks: a claim that passes it was proved without reading any provider's function.
+
+[Reachability claims](/verification/reachability-claims#proving-a-batch-of-claims) describes the rest of the report, and `krust kprove`'s form of the same record.
+
+## What a module may not do
+
+A hook module's outcome must be a function of the module's bytes and the request alone, the same on every host.
+The [hook-module ABI](https://github.com/midnightntwrk/k-rust/blob/main/docs/hook-module-abi.md) states the rules.
+The loader checks the first five on the module's bytes before it instantiates them, and the namespace on the manifest the module returns when first instantiated:
+
+- **No imports.** A module imports nothing: no function, memory, table, global or tag, so it reads nothing but its request.
+- **No floats.** No `f32` or `f64` type anywhere and no floating-point or float vector instruction, so no NaN bit pattern can differ between engines.
+  Formatting or parsing a `BigInt` in decimal (`Display`, `Debug`, `to_string`, `parse`) goes through `f64` in num-bigint, so a hook function must not do it.
+- **A closed set of features**: mutable globals, sign extension, multiple values, bulk memory and `funcref` reference types beyond WebAssembly 1.0; no SIMD, threads, 64-bit or multiple memories, exceptions, tail calls or GC.
+- **No start function, no custom sections**, exactly one 32-bit unshared memory, exported.
+  krs strips the custom sections itself, so the loaded bytes are the bytes the identity names.
+- **No reserved exports**: `k_rust_meter_fuel` and `k_rust_meter_exhausted` belong to the browser's fuel instrumentation.
+- **No reserved namespace**: the module serves its package's namespace only, and the loader refuses one that a builtin, KCore's registry, the K library k-rust ships, or another loaded provider serves.
+
+One rule cannot be checked on the bytes: what a call returns may not depend on anything an earlier call left in the module's memory or globals.
+The desktop host makes it hold by running every call in a fresh instance, which it drops afterwards.
+
+At run time, a call that traps (a Rust panic, under `panic = "abort"`, is a trap) or returns an outcome its entry does not admit is a hook failure of the run, the builtin failure `hook-failed`, never `\bottom`: `\bottom` would be a claim about the hook's meaning, and a trap is a defect of the module.
+A call that exhausts the host's fuel, memory or stack is a stop, never an outcome, since a value obtained under a limit would depend on the limit.
+The desktop host gives each call 10^9 units of fuel, a 256 MiB memory cap and a 512 KiB stack.
+
+## Gathering evidence for the obligations
+
+Neither tool below proves an obligation: each samples the module, and "no counterexample" is evidence.
+
+### Equations: `krust check-hook-laws`
+
+An equation the definition states about a hooked symbol, a `simplification` say, is an obligation on the module: k-rust applies the definition's equations and its solver reads them, so an instance the module makes false makes a proof that used the equation unfounded for that module.
+`krust check-hook-laws` loads a K definition as `kprove` loads it, with the hook modules `--hook-module` names, samples every equation that mentions a provided hook against the provider serving it, and prints, for each, its written position, the hooks it mentions with their providers, and what its instances gave; for each counterexample, a line beginning with that position.
+It fails (exit status 1) when an instance refutes an equation or a provider fails on one.
+`--max-assignments`, `--max-counterexamples` and `--seed` bound and fix the sampling.
+
+The command reads a K definition, not a KRS package, and no `krs` command runs it yet.
+For a package, its inputs are the K that `krs emit-k` writes, which declares each project hook as `hook(NAMESPACE.name)`, and the module krs built:
+
+```sh
+krs emit-k --package krs-hook-fn --definition main --output out
+krust check-hook-laws out/spec.k --main-module KRS-HOOK-FN-SPEC --definition-module KRS-HOOK-FN \
+  --hook-module target/krs/hook-modules/HOOKFN/module.wasm
+```
+
+`target/` is the package's Cargo target directory.
+No test runs this route on a KRS package; the command's own tests run it on K definitions.
+
+### Definedness: the totality fuzzer
+
+An entry that declares a value on every argument (`-> T`) makes k-rust read an application as defined wherever its arguments are, whether or not the symbol is declared `total`; with KRS's signature check, that covers every `total` symbol a project hook computes.
+The obligation is that on every well-sorted argument the module gives a value of the result sort: a trap, an undefined outcome, or an ill-sorted value breaks it.
+`k_rust_fuzz::hook_totality::check_totality` checks this for any provider, native or a loaded module: it evaluates each entry declared defined on every argument, first on edge values of its sorts (zero, ±1, integers around 2^64 and 2^256, empty and long byte strings and strings, empty and long lists), then on seeded pseudorandom arguments, and reports each defect apart from the stops.
+It skips partial entries, which claim nothing.
+It is a library function of `k-rust-fuzz`; no command runs it yet.
+
+### The entry's declaration
+
+The definedness the entry declares is the module author's: KRS reads it from the Rust result type, and nothing checks that the function honours it beyond the sampling above.
+A function returning `T` cannot return `\bottom`, so the only ways it breaks its declaration are to trap on some argument or to run without end on one.
+
+## What is trusted
+
+A result that evaluated a project hook rests on these, beside k-rust itself:
+
+- **The module's obligations**: a value wherever the symbol is `total`, a value on every argument where the entry declares one, and the definition's equations about the symbol, none of which is checked; the evidence above backs them.
+  They are assumptions about the module with that identity, so a module with other bytes is another premise.
+- **The host that runs it**: the validator (`k-rust-hook-validate`) that checks the bytes, and the engine that runs them (wasmtime on the desktop; in the browser, the page's own engine and the instrumentation that meters its fuel).
+- **Not the toolchain**: the identity names the bytes that ran, not the source, so a result holds of the module it names whatever compiled it.
+  Reading it as a statement about the Rust source is what rests on the toolchain.
+
+kink's mutation verdicts rest on the same premises, and its trust document states them for a kill through a project hook, in [What a kill trusts](https://github.com/midnightntwrk/k-rust/blob/main/kink/trust.md#what-a-kill-trusts): the module is trusted to be a function of its arguments, to satisfy the obligations above, and its digest names the premise.
+
+## In the browser
+
+`krs bundle --package P --definition D --k-rust-wasm DIRECTORY --output DIRECTORY` writes what a page needs to run the definition: the engine k-rust-wasm (copied from the directory `--k-rust-wasm` names), the compiled definition `definition.kore` with `rewrite-order.json`, each hook module unchanged under `hooks/NAMESPACE.wasm`, a `manifest.json` listing every file's SHA-256, and a `loader.js` that checks each digest before it loads the file.
+The modules are the bytes a desktop run loads, so a browser run names the same identities.
+The browser host meters a module's fuel by instrumenting it before instantiation, and names it by the digest of the bytes it loaded and validated, not of the instrumented copy.
+
+Running such a bundle in a real browser, and getting the desktop's results there, has not been accepted yet.

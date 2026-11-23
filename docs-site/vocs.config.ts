@@ -67,6 +67,7 @@ export default defineConfig({
       items: [
         { text: 'Language-scale state', link: '/advanced/language-scale' },
         { text: 'Compose definitions', link: '/advanced/composition' },
+        { text: 'Hook a Rust function', link: '/advanced/hook-functions' },
       ],
     },
     {

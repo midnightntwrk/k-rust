@@ -132,6 +132,7 @@ After collection, KRS validates the declared operand and result sorts while cons
 This is a bounded catalog of checked paths.
 A hook outside it can be named only by its exact K spelling, `hook = "KRYPTO.keccak256"`, in a package that sets `allow-raw-k = true`: KRS knows only that the hook exists, so it checks the name against the pinned hook registry but not the signature, and every build warns ([raw K escapes](/reference/language#raw-k-escapes)).
 There is no general raw-K-attribute escape hatch.
+A function the package computes with its own Rust code is a third kind, a project hook (`hook = my_hooks::f`), which [Hook a Rust function](/advanced/hook-functions) teaches.
 
 ```rust [crates/krs-macros/tests/fixtures/positive/src/main.rs]
 // [!include ~/snippets/typed-hook.rs]

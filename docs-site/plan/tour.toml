@@ -32,7 +32,7 @@ cli_commands = ["fmt", "check", "expand", "emit-k", "build", "parse", "run", "se
 metadata_keys = ["k-namespace", "int-literals", "allow-raw-k", "profile"]
 macro_exports = ["absent", "alias", "anonymous", "associativity", "bracket", "bytes", "cell", "cells", "claim", "claims", "configuration", "constant", "constructor", "constructors", "context", "context_alias", "desugar", "ensures", "equation", "equations", "exists", "fragment", "fresh", "function", "id", "init", "is", "k", "layout", "lexeme", "lexical", "map", "matches", "or_bool", "patterns", "precedence", "priority", "project", "raw_k", "requires", "rewrite", "rule", "rules", "seqstrict", "simplification", "sort", "sorts", "spec_module", "strict", "subsort", "symbol", "syntax_list", "term", "token"]
 builtin_operations = ["abs", "add", "and", "and_then", "big_endian", "bit_and", "bit_not", "bit_or", "bit_range", "bit_xor", "ceil", "chr", "concat", "contains", "difference", "div", "div_euclid", "divides", "empty", "eq", "exponent_bits", "find", "floor", "from_bool", "from_int", "from_int_no_len", "from_list", "from_string", "ge", "get", "get_or_default", "gt", "implies", "in_keys", "intersect", "is_infinite", "is_nan", "is_subset", "ite", "item", "keys", "keys_list", "le", "length", "little_endian", "log", "log2", "lt", "make", "max", "max_value", "min", "mul", "ne", "neg", "not", "or", "or_else", "ord", "pad_left", "pad_right", "pow", "pow_mod", "precision", "putc", "range", "rem", "rem_euclid", "remove", "remove_all", "replace_at", "reverse", "root", "round", "shift_left", "shift_right", "sign", "sign_extend_bit_range", "signed", "size", "sqrt", "sub", "substr", "to_bool", "to_int", "to_list", "to_string", "trunc", "union", "unsigned", "update", "update_all", "values", "write", "xor"]
-topic_status_sha256 = "45b4c2143945ce0d88de4dc7a68f7e9f047ef50900ecd0301a8053245dd20893"
+topic_status_sha256 = "272ab0a1318fbb9e03ee184b5decdc884908539074a12b57bdd60e875ebd2b61"
 
 # Browser lessons: pages that compile a checked fixture in the reader's browser.
 # `seed` is the docs-site mirror the editor starts from; sync-snippets.mjs keeps
@@ -887,9 +887,21 @@ replaced_by = ["L10", "L38", "K1"]
 retired = false
 
 [[page]]
-id = "workflow"
+id = "hook-functions"
 owner = "KRS language and documentation maintainers"
 order = 16
+route = "/advanced/hook-functions"
+title = "Hooking a Rust function from a KRS package"
+outcome = "Compute a function with the package's own Rust code: write #[k::hook_fn] functions, bind productions with hook = path, run and prove with the hook module krs builds, read what a proof depends on, and gather evidence for the module's obligations."
+specimen = "tests/hook-fn and crates/krs-cli/tests/hook_fn_package.rs"
+disposition = "keep"
+replaced_by = []
+retired = false
+
+[[page]]
+id = "workflow"
+owner = "KRS language and documentation maintainers"
+order = 17
 route = "/reference/workflow"
 title = "Daily workflow"
 outcome = "Use fmt, check, expand, emit-k, build, source maps, diagnostics, and rust-analyzer within their supported boundaries."
@@ -901,7 +913,7 @@ retired = false
 [[page]]
 id = "reference"
 owner = "KRS language and documentation maintainers"
-order = 17
+order = 18
 route = "/reference/language"
 title = "Feature and builtin reference"
 outcome = "Find every current macro, attribute, builtin sort, builtin operation, and explicit surface form."
@@ -913,7 +925,7 @@ retired = false
 [[page]]
 id = "limits"
 owner = "KRS language and documentation maintainers"
-order = 18
+order = 19
 route = "/reference/boundaries"
 title = "Current boundaries and open questions"
 outcome = "Recognize intentional restrictions, qualified subsets, open decisions, and syntax that does not exist yet."
@@ -1503,6 +1515,16 @@ concept = "builtin-hooks-and-scale-domains"
 prerequisites = ["functions", "extended-builtins"]
 evidence = ["semantics/kevm/src/lib.rs", "crates/krs-macros/tests/fixtures.rs"]
 note = "Catalog paths are checked. A quoted hook (`hook = \"NS.name\"`) and `k::raw_k!` are unchecked escapes that need `allow-raw-k = true`; do not imply a general raw-attribute escape hatch."
+
+[[topic]]
+id = "project-hooks"
+title = "Project hooks: a package's own #[k::hook_fn] functions, served by its hook module"
+status = "current"
+coverage = "reference"
+page = "/advanced/hook-functions"
+prerequisites = ["typed-hooks"]
+evidence = ["tests/hook-fn/README.md", "crates/krs-cli/tests/hook_fn_package.rs", "crates/krs-cli/tests/hook_modules.rs"]
+note = "A project hook is a parameter of the semantics: a proof that evaluated one holds relative to the module, named by its SHA-256. krs builds the module for run, search, prove and bundle; the LLVM and Java routes refuse a project hook; acceptance in a real browser is pending."
 
 [[topic]]
 id = "fmt-check"
