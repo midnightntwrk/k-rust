@@ -10,7 +10,7 @@ mod error;
 pub mod lift;
 mod provenance;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use k_rust::kore::ast::Pattern;
 use k_rust::{
@@ -22,7 +22,7 @@ use k_rust::{
     outer::{LoadOptions as NativeLoadOptions, load_structured},
 };
 use krs_ir::measure::Timings;
-use krs_ir_levels::DefinitionIr;
+use krs_ir_levels::{DefinitionIr, DefinitionProductionAttribute, DefinitionSentence};
 
 use error::attribute_diagnostics;
 use provenance::join_sentence_provenance;
@@ -524,8 +524,13 @@ fn compile_ir(
         // k-rust appends the stages that ran on failure too, so a failed
         // compile keeps its children.
         let mut phases = NativePhaseTimings::default();
-        let compiled =
-            compile_loaded_definition_with(&loaded, options, definition_module, &mut phases);
+        let compiled = compile_loaded_definition_with(
+            &loaded,
+            options,
+            definition_module,
+            &project_hook_namespaces(ir),
+            &mut phases,
+        );
         for phase in phases.phases {
             timings.record(phase.name, phase.seconds, phase.depth);
         }
@@ -647,18 +652,60 @@ pub fn compile_loaded_definition_timed(
     options: CompileOptions,
 ) -> Result<(RawCompiledArtifacts, NativePhaseTimings), CompileError> {
     let mut phases = NativePhaseTimings::default();
-    compile_loaded_definition_with(loaded, options, None, &mut phases)
+    compile_loaded_definition_with(loaded, options, None, &BTreeSet::new(), &mut phases)
         .map(|artifacts| (artifacts, phases))
+}
+
+/// The namespaces of the project hooks (`hook = my_hooks::f`) the productions of `ir` name: the
+/// namespaces the package declares its hooks crates serve, whose hook modules compute those
+/// productions' functions.
+pub(crate) fn project_hook_namespaces(ir: &DefinitionIr) -> BTreeSet<String> {
+    ir.modules()
+        .iter()
+        .flat_map(krs_ir_levels::DefinitionModule::sentences)
+        .filter_map(|sentence| match sentence {
+            DefinitionSentence::Production(production) => Some(production.attributes()),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|attribute| match attribute {
+            DefinitionProductionAttribute::ProjectHook { namespace, .. } => Some(namespace.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The hook namespaces a definition compiled for `backend` admits as hooked symbols beyond K's
+/// builtin set: exactly the namespaces of the hook table the definition is evaluated with.
+///
+/// On the in-process k-rust backend that table is the default table together with one provider
+/// per hook module of `project_namespaces` (`krs_exec`'s `hook_table`), so both are admitted,
+/// and a project hook's production is declared hooked by the `hook{}("NS.name")` its module
+/// serves. LLVM's table serves no hook module: the route refuses a project hook
+/// ([`ROUTE_CAPABILITIES`], `ProjectHook`), and its default stays the namespaces it serves.
+pub(crate) fn admitted_hook_namespaces(
+    backend: Backend,
+    project_namespaces: &BTreeSet<String>,
+) -> Vec<String> {
+    match backend {
+        Backend::Llvm => kompile::CompilationBackend::Llvm.default_hook_namespaces(),
+        // upstream k-rust/backend-haskell-spelling (reviewed, not a request).
+        Backend::Haskell => {
+            kompile::CompilationBackend::Rust.admitted_hook_namespaces(project_namespaces)
+        }
+    }
 }
 
 /// [`compile_loaded_definition`], checking a proof definition whose
 /// definition module is `definition_module` when one is given (an author spec
-/// module's proof definition, KF-041), and appending every k-rust stage that
-/// ran to `phases`, whether the compile succeeds or fails.
+/// module's proof definition, KF-041), admitting the hook namespaces of
+/// `project_namespaces` ([`admitted_hook_namespaces`]), and appending every
+/// k-rust stage that ran to `phases`, whether the compile succeeds or fails.
 fn compile_loaded_definition_with(
     loaded: &LoadedDefinition,
     options: CompileOptions,
     definition_module: Option<String>,
+    project_namespaces: &BTreeSet<String>,
     phases: &mut NativePhaseTimings,
 ) -> Result<RawCompiledArtifacts, CompileError> {
     let backend = match options.backend {
@@ -672,13 +719,15 @@ fn compile_loaded_definition_with(
             backend,
             kore_width: options.kore_width,
             default_claims_to_all_path: false,
-            // upstream k-rust/krypto-hook-namespace (fixed): `None` admits the
-            // namespaces the target's hook table serves (on the Rust backend the
-            // default table's, KRYPTO among them; none on LLVM). A project hook
-            // namespace (HM-33b) is admitted with
-            // `Some(backend.admitted_hook_namespaces(project_namespaces))`, since
-            // `Some` replaces the default.
-            hook_namespaces: None,
+            // upstream k-rust/krypto-hook-namespace (fixed): `Some` replaces the
+            // target's default namespaces rather than extending them, so this is
+            // the default list (`CompilationBackend::default_hook_namespaces`, on
+            // the Rust backend the default hook table's) followed by the project
+            // namespaces; without a project hook it is the default list itself.
+            hook_namespaces: Some(admitted_hook_namespaces(
+                options.backend,
+                project_namespaces,
+            )),
             // Definition IR represents a self-contained proof unit: when it
             // contains claims, the semantics and specification intentionally
             // share the selected main module. Tell the upstream checker to use

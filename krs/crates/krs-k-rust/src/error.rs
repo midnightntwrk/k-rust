@@ -256,8 +256,9 @@ const fn native_kind(code: NativeDiagnosticCode) -> CodeKind {
 /// Advice in KRS's terms for a native diagnostic whose own advice names a k-rust option.
 const fn native_help(code: NativeDiagnosticCode) -> Option<&'static str> {
     match code {
-        // KRS passes no hook namespaces of its own: the backend the author selects admits the
-        // plugin namespaces it implements.
+        // KRS takes no hook namespaces from the author: the backend the author selects admits
+        // the plugin namespaces it implements, and on `--backend haskell` also the namespaces of
+        // the package's hook modules (`admitted_hook_namespaces`).
         NativeDiagnosticCode::UnadmittedHookNamespace => Some(
             "KRS has no `--hook-namespaces`: `--backend llvm` admits no plugin hook namespace, and `--backend haskell` admits those its backend implements",
         ),

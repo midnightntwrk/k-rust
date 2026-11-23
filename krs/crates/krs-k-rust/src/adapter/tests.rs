@@ -32,7 +32,10 @@ use super::{
 use crate::{
     Backend, CompileOptions, NativeNodePlace, SentenceNodeRole, adapt_definition,
     compile_definition, prepare_definition,
-    test_fixtures::{MODULE, node, semantic_id, smoke_definition, symbol},
+    test_fixtures::{
+        MODULE, PROJECT_HOOK_NAME, PROJECT_HOOK_NAMESPACE, node, project_hook_production,
+        semantic_id, smoke_definition, smoke_definition_with_project_hook, symbol,
+    },
 };
 
 /// K qualifies a label by its module exactly when the emitted sentence names it in brackets
@@ -192,6 +195,26 @@ fn typed_hooks_map_to_exact_native_frontend_attributes() {
         assert!(attributes.get("function").is_some());
         assert!(attributes.get("total").is_some());
     }
+}
+
+/// A project hook (`hook = my_hooks::f`) is the hook `NS.name` in the namespace the package
+/// declares its hooks crate serves, the one its hook module's manifest serves; nothing beside it
+/// names the module.
+#[test]
+fn a_project_hook_is_the_hook_of_its_namespace() {
+    let definition = smoke_definition_with_project_hook();
+    let mut adapter = Adapter::new(&definition, true);
+    let native = adapter
+        .production(&project_hook_production(), MODULE, 0)
+        .unwrap();
+    let Sentence::Production { attributes, .. } = native else {
+        panic!("a project-hooked function must remain a native production")
+    };
+    let expected = format!("{PROJECT_HOOK_NAMESPACE}.{PROJECT_HOOK_NAME}");
+    assert_eq!(attributes.get_str("hook"), Some(expected.as_str()));
+    assert!(attributes.get("function").is_some());
+    assert!(attributes.get("total").is_some());
+    assert!(attributes.get("hookModule").is_none());
 }
 
 #[test]
