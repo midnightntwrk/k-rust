@@ -105,7 +105,32 @@ export type CompileEvent =
       diagnostics: Diagnostic[];
       evidence?: Evidence;
     }
-  | { type: "cancelled"; generation: number; reason: "cancel" | "superseded" | "disposed" };
+  | { type: "cancelled"; generation: number; reason: "cancel" | "superseded" | "disposed" }
+  | {
+      /**
+       * The job was ended because a resource ran out (controller.ts, "Time limit"). It is a stop:
+       * there is no result and no claim about the input. It is not a failure and not a
+       * cancellation, so a UI must show it as neither. The controller reports only `"time"`:
+       * the job's wall-clock limit, which the page enforces by terminating the worker. The page
+       * cannot see what the job was doing when the limit fell, so the stop names no hook or
+       * module.
+       */
+      type: "stopped";
+      generation: number;
+      resource: ExhaustedResource;
+      /** The limit that ended the job, in milliseconds (KrsCompilerOptions.timeLimitMs). */
+      limitMs: number;
+      /** How long the job had run when the page ended it: at least `limitMs`, more when the page's timers were late. */
+      elapsedMs: number;
+      /** The stage of the last `progress` start the page received before the stop; absent when there was none. */
+      stage?: Stage;
+    };
+
+/**
+ * A resource whose exhaustion is a stop, never a failure (docs/hook-module-abi.md, "Outcomes,
+ * failures and stops"), named as k-rust-hooks' `Exhausted` names it.
+ */
+export type ExhaustedResource = "fuel" | "memory" | "time" | "stack";
 
 export type FailureCode =
   | "pack-integrity"
