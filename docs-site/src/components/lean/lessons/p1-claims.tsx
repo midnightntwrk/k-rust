@@ -1,7 +1,7 @@
 'use client'
 
 // Part 1: what is claimed, in words. It uses only what its first scene introduces (c, Step, the
-// theory Γ_c, KORE, the tie); the exact Lean text of each statement is lesson 5's (statements).
+// theory Γ_c, KORE, the tie); the exact Lean text of each statement is lesson 6's (statements).
 // Its sentences paraphrase kcore-spec's test/Pins.lean (SoundC, CompleteC, ExactC, coreOK, FnHyp);
 // keep each one true of that text, in particular for rules that leave part of their result open.
 
@@ -202,7 +202,7 @@ export const claims1: Lesson = {
         { text: { k: okFull }, notes: [note('k', 1, 'Lean computes it: true or false', 'coreOK')] },
         { text: { h: fnBadCases }, hl: { h: [5, 6] }, notes: [note('h', 5, 'both apply at zero')] },
         { text: { h: fnBadEqs }, hl: { h: [9] }, notes: [note('h', 9, 'contradiction', 'f(0) = 1 and f(0) = 2')], say: 'A contradictory theory has no model and entails everything, so Γ_c no longer describes what running the definition does.' },
-        { text: { h: fnFull }, notes: [note('h', 1, 'needs a proof, like termination', 'FnHyp')], say: '[Lesson 5](/lean/statements) reads both conditions in full.' },
+        { text: { h: fnFull }, notes: [note('h', 1, 'needs a proof, like termination', 'FnHyp')], say: '[Lesson 6](/lean/statements) reads both conditions in full.' },
       ],
     },
     {
@@ -245,7 +245,7 @@ export const claims1: Lesson = {
       visual: exact,
       frames: [
         { say: 'The third theorem, ==exactness== (`ExactC`), says `Step` takes `x` to `y` exactly when the theory (+ axiom) does not disallow the step.' },
-        { say: 'That is to say, every step is possible with some model, and no model allows any other step (and you can pick a single model that works for all steps you care to allow) ([lesson 5](/lean/statements)).' },
+        { say: 'That is to say, every step is possible with some model, and no model allows any other step (and you can pick a single model that works for all steps you care to allow) ([lesson 6](/lean/statements)).' },
       ],
     },
   ],
@@ -270,6 +270,6 @@ export const claims1: Lesson = {
     },
   ],
   checked: [
-    'This lesson states the theorems in words. Their exact Lean text is pinned by the library\'s tests, so that any change to a statement fails the build; [lesson 5](/lean/statements) reads it line by line.',
+    'This lesson states the theorems in words. Their exact Lean text is pinned by the library\'s tests, so that any change to a statement fails the build; [lesson 6](/lean/statements) reads it line by line.',
   ],
 }
