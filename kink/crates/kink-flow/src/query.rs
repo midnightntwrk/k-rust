@@ -272,12 +272,14 @@ pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// that reads declared ends does, with the same keys and meanings, and admission may refuse the
 /// declaration at stage `ends`. A K flow without `[[end]]` writes the document it wrote, and
 /// `[[end]]` did not decode before, so no document written before changes.
-/// Still 18 (kc2 KC2-A, D5 and R10) since a program row's refused end with no reason function has
-/// `reason_text` null where it had `""`, and a K flow's unmet expectation's `kink-k-ends/1`
-/// difference has `configuration` beside `end`, as in the run document (version 54): no command
-/// reads a query document back, and a flow with no such end and no unmet K flow expectation gives
-/// the document it gave.
-pub const QUERY_VERSION: u64 = 18;
+/// 19 (kc2 KC2-A, D5 and R10) since a refused end with no reason function states no reason, so
+/// a program row's end summary has `reason_text` null where version 18 wrote `""` (`reason` was
+/// null already), under either front end; and since a K flow's unmet expectation shows the end it
+/// failed on: its `kink-k-ends/1` difference has `configuration`, the end printed as kill evidence
+/// prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`, as in the run
+/// document's version 54. A flow with no such refused end and no unmet K flow expectation gives
+/// version 18's document but for its version.
+pub const QUERY_VERSION: u64 = 19;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";
 /// The record's format and what its answers mean: it changes whenever what counts as a hit or a

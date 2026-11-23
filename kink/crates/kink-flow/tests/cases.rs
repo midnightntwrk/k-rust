@@ -3234,7 +3234,7 @@ fn admit_judges_each_candidate_on_a_mutation_list() {
     // `1 + 2` is accepted at the stop and `1 plus 2` rejected at parse, as stated; no kill
     // decides the status.
     assert_eq!(status, kink_flow::cli::EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 7, "{document:#}");
+    assert_eq!(document["version"], 8, "{document:#}");
     assert_eq!(kills(&document, "kills"), killed("default"), "{document:#}");
     assert_eq!(
         kills(&document, "newly_killed"),
