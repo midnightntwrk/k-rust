@@ -36,6 +36,7 @@ mod counters;
 mod definition_cache;
 mod exec;
 mod failed_items;
+mod hooks_build;
 mod output;
 mod result_cache;
 mod skipped_operand;
@@ -539,9 +540,20 @@ fn execute_composed(
             Some(&plan),
             measurement,
         )?;
+        // The commands that evaluate the definition's functions build the modules that compute
+        // its project hooks; a plan without a hooks crate builds none.
+        let hook_modules = if matches!(
+            request.command,
+            Command::Run(_) | Command::Search(_) | Command::Prove(_)
+        ) {
+            hooks_build::build_hook_modules(&plan, definition.definition(), metadata, measurement)?
+        } else {
+            Vec::new()
+        };
         return execute_on(
             definition,
             unstored,
+            &hook_modules,
             request,
             &observer_dependencies,
             sources,
@@ -799,9 +811,19 @@ fn plan_collector(
 /// A definition the frontend just lowered comes with its record `unstored`, which is stored
 /// while the command runs: storing checks that the record decodes to the same definition,
 /// which the run need not wait for.
+///
+/// `hook_modules` are the modules that compute the definition's project hooks
+/// ([`hooks_build::build_hook_modules`]), one per namespace, empty for a definition without
+/// one. Loading them into the definition's hook table is not done yet: until it is, a
+/// definition with a project hook fails closed at compilation (its namespace is not admitted).
 fn execute_on(
     definition: RunDefinition,
     unstored: Option<Unstored>,
+    #[expect(
+        unused_variables,
+        reason = "HM-31b passes the modules to exec_command, which loads them into the stage"
+    )]
+    hook_modules: &[hooks_build::HookModule],
     request: &CommandRequest,
     observer_dependencies: &[FacetSelector],
     sources: &mut crate::DiagnosticSources,

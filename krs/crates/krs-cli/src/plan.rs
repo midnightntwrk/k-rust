@@ -490,6 +490,15 @@ pub struct ResolvedHooks {
     pub package_version: String,
     pub(crate) cargo_package_id: String,
     pub(crate) manifest_path: PathBuf,
+    /// The crate name of the hooks package's library target, its own name for itself: the
+    /// first segment of each entry's `rust_path` (`module_path!()`), by which the hook module's
+    /// wrapper depends on it.
+    pub(crate) library_name: String,
+    /// The manifest of the `krs-hooks` package the hooks crate depends on, whose
+    /// `module::HookModuleFn` its `#[k::hook_fn]` markers implement; the hook module's wrapper
+    /// depends on that same package. `None` when the hooks crate has no such dependency (it then
+    /// has no `#[k::hook_fn]`, and building its module is refused).
+    pub(crate) krs_hooks_manifest: Option<PathBuf>,
 }
 
 /// One package in the root package's resolved Cargo closure.
@@ -1322,28 +1331,52 @@ fn resolve_facet<'a>(
     })
 }
 
-/// Hook namespaces a package's hooks crate may not take: the namespaces k-rust's backend
-/// evaluates itself (`k_rust_backend::hook_table::HOST_NAMESPACES`, which a hook table refuses a
-/// provider for) and the namespaces its default hook table serves
-/// (`k_rust_backend::hook_table::default_table_namespaces`, `KRYPTO` among them). krs-cli reaches
-/// k-rust only under its optional `kink` feature, so the lists are copied; the
-/// `reserved_hook_namespaces_cover_the_backend` test compares them.
-const RESERVED_HOOK_NAMESPACES: [&str; 15] = [
+/// Hook namespaces a package's hooks crate may not take, sorted.
+///
+/// A project hook `NS.f` is evaluated by the package's hook module, so `NS` must not already
+/// name hooks that something else gives a meaning to:
+/// - the namespaces k-rust's backend evaluates itself
+///   (`k_rust_backend::hook_table::HOST_NAMESPACES`, which a hook table refuses a provider for);
+/// - the namespaces its default hook table serves
+///   (`k_rust_backend::hook_table::default_table_namespaces`: `KRYPTO`, `HASH`, `SECP256K1`);
+/// - the namespaces a hook loader refuses a module for (`k_rust_hook_validate::RESERVED_NAMESPACES`:
+///   the backend's and KCore's registry, which adds `RANGEMAP`), so that a namespace the loader
+///   would refuse is refused here first, at planning;
+/// - every namespace of a `hook(..)` attribute in the K sources k-rust ships
+///   (`crates/k-rust/builtin`, `k_rust::builtin::embedded`), such as `JSON`, `KREFLECTION` and
+///   `TIMER`: a definition that requires one of those files declares hooked symbols in that
+///   namespace for the operations the file documents, and a module serving the namespace would
+///   answer for those symbols too.
+///
+/// krs-cli reaches k-rust only under its optional `kink` feature, so the list is copied; the
+/// `reserved_hook_namespaces_are_derived_from_their_sources` test derives it again from the four
+/// sources (scanning the builtin files) and requires the two to be equal.
+const RESERVED_HOOK_NAMESPACES: [&str; 25] = [
     "BOOL",
+    "BUFFER",
     "BYTES",
+    "FFI",
     "FLOAT",
+    "HASH",
     "INT",
     "IO",
+    "JSON",
+    "K",
     "KEQUAL",
+    "KREFLECTION",
+    "KRYPTO",
+    "KVAR",
     "LIST",
     "MAP",
     "MINT",
+    "RANGEMAP",
+    "RAT",
+    "SECP256K1",
     "SET",
     "STRING",
     "SUBSTITUTION",
-    "KRYPTO",
-    "HASH",
-    "SECP256K1",
+    "TIMER",
+    "UNIFICATION",
 ];
 
 /// Reads the package's `hooks` metadata, `hooks = { crate = "my_hooks", namespace = "MYHOOKS" }`,
@@ -1358,8 +1391,8 @@ const RESERVED_HOOK_NAMESPACES: [&str; 15] = [
 /// - `namespace` is the hook namespace of the crate's entries, which a production's hook is
 ///   written in (`MYHOOKS.f`). It is required, not derived from the crate name: it is part of
 ///   the definition's hook names, which a crate rename must not move. It is
-///   `[A-Z][A-Z0-9_]*`, and none of [`RESERVED_HOOK_NAMESPACES`], whose hooks the backend
-///   evaluates itself.
+///   `[A-Z][A-Z0-9_]*`, and none of [`RESERVED_HOOK_NAMESPACES`], whose hooks k-rust gives a
+///   meaning to.
 /// - No other key is accepted.
 fn hooks_metadata(
     krs: &serde_json::Map<String, serde_json::Value>,
@@ -1420,7 +1453,7 @@ fn hooks_metadata(
     }
     if RESERVED_HOOK_NAMESPACES.contains(&namespace.as_str()) {
         return Err(invalid(format!(
-            "package `{}` sets `hooks.namespace = \"{namespace}\"`, a namespace whose hooks k-rust evaluates itself; choose another",
+            "package `{}` sets `hooks.namespace = \"{namespace}\"`, a namespace k-rust reserves (its backend or its default hook table serves it, a hook loader refuses it, or a K file k-rust ships declares hooks in it); choose another",
             package.name
         )));
     }
@@ -1478,6 +1511,27 @@ fn resolve_hooks_crate(
             ),
         ));
     }
+    let library = hooks_package
+        .targets
+        .iter()
+        .find(|target| is_linkable_library_target(target))
+        .ok_or_else(|| {
+            PlanningError::new(
+                PlanningErrorKind::InvalidHooksMetadata,
+                format!(
+                    "package `{}` names `{}` as its hooks crate, which has no linkable Rust library target",
+                    package.name, hooks_package.name
+                ),
+            )
+        })?;
+    let krs_hooks_manifest = nodes
+        .get(hooks_package.id.as_str())
+        .into_iter()
+        .flat_map(|node| &node.deps)
+        .filter(|dependency| dependency.is_normal())
+        .filter_map(|dependency| packages.get(dependency.pkg.as_str()).copied())
+        .find(|dependency| dependency.name == "krs-hooks")
+        .map(|krs_hooks| PathBuf::from(&krs_hooks.manifest_path));
     Ok(ResolvedHooks {
         crate_name: hooks.crate_name.clone(),
         namespace: hooks.namespace.clone(),
@@ -1485,6 +1539,8 @@ fn resolve_hooks_crate(
         package_version: hooks_package.version.clone(),
         cargo_package_id: hooks_package.id.clone(),
         manifest_path: PathBuf::from(&hooks_package.manifest_path),
+        library_name: library.name.replace('-', "_"),
+        krs_hooks_manifest,
     })
 }
 
@@ -2127,33 +2183,109 @@ mod tests {
     }
 
     #[test]
-    fn a_namespace_the_backend_evaluates_is_refused() {
-        for namespace in ["INT", "BYTES", "KRYPTO", "SECP256K1"] {
+    fn a_reserved_namespace_is_refused() {
+        for namespace in [
+            "INT",
+            "BYTES",
+            "KRYPTO",
+            "SECP256K1",
+            "RANGEMAP",
+            "JSON",
+            "KREFLECTION",
+        ] {
             let error =
                 read(Some(json!({ "crate": "my_hooks", "namespace": namespace }))).unwrap_err();
             assert_eq!(error.kind(), PlanningErrorKind::InvalidHooksMetadata);
             assert!(
-                error
-                    .to_string()
-                    .contains("whose hooks k-rust evaluates itself"),
+                error.to_string().contains("a namespace k-rust reserves"),
                 "{namespace}: {error}"
             );
         }
     }
 
-    /// The copied list is k-rust's: every namespace its backend evaluates itself or its default
-    /// hook table serves, and no other.
+    /// The namespaces of the `hook(..)` attributes of `text`, a K source: each `hook(NS.` whose
+    /// `hook` is a whole attribute key (not `smt-hook(` or `hook-..(`), with `NS` of the form
+    /// of a hook namespace. A sort hook (`hook(BYTES.Bytes)`) counts, as does a hook in a block
+    /// a K file leaves out of its definition: reserving a namespace too many is safe.
+    fn hook_attribute_namespaces(text: &str) -> std::collections::BTreeSet<String> {
+        let mut namespaces = std::collections::BTreeSet::new();
+        for (at, _) in text.match_indices("hook(") {
+            let key_starts = text[..at]
+                .chars()
+                .next_back()
+                .is_none_or(|before| !(before.is_ascii_alphanumeric() || "-_.".contains(before)));
+            let rest = &text[at + "hook(".len()..];
+            let Some((namespace, _)) = rest.split_once('.') else {
+                continue;
+            };
+            if key_starts && super::is_hook_namespace(namespace) {
+                namespaces.insert(namespace.to_owned());
+            }
+        }
+        namespaces
+    }
+
     #[test]
-    fn reserved_hook_namespaces_cover_the_backend() {
+    fn the_builtin_scan_reads_attribute_keys_only() {
+        let text = "syntax Float ::= \"--Float\" Float [function, smt-hook(fp.neg), hook(FLOAT.neg)]\n\
+                    syntax Bytes [hook(BYTES.Bytes)]\n\
+                    syntax K ::= f(K) [my-hook(OTHER.f), hook(lower.x)]";
+        assert_eq!(
+            hook_attribute_namespaces(text)
+                .into_iter()
+                .collect::<Vec<_>>(),
+            ["BYTES", "FLOAT"]
+        );
+    }
+
+    /// The copied list is the union of its sources: every namespace k-rust's backend evaluates
+    /// itself or its default hook table serves, every namespace a hook loader refuses, and every
+    /// namespace of a `hook(..)` attribute in the K sources k-rust ships, read from the files, so
+    /// a namespace a new or edited builtin file brings fails this test until it is reserved.
+    #[test]
+    fn reserved_hook_namespaces_are_derived_from_their_sources() {
         use k_rust::k_rust_backend::hook_table::{HOST_NAMESPACES, default_table_namespaces};
-        let mut backend = HOST_NAMESPACES
+        let builtin =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/k-rust/builtin");
+        let mut scanned = std::collections::BTreeSet::new();
+        let mut files = 0_usize;
+        for file in std::fs::read_dir(&builtin).unwrap() {
+            let file = file.unwrap();
+            let name = file.file_name().into_string().unwrap();
+            let text = std::fs::read_to_string(file.path()).unwrap();
+            // The directory is what k-rust ships: each file is the embedded source of its name.
+            let embedded = k_rust::builtin::embedded(&name)
+                .unwrap_or_else(|| panic!("{name} is in {} but not shipped", builtin.display()));
+            assert_eq!(embedded.text, text, "{name}");
+            scanned.extend(hook_attribute_namespaces(&text));
+            files += 1;
+        }
+        assert!(files >= 9, "{files} builtin files in {}", builtin.display());
+        for namespace in ["JSON", "KREFLECTION", "RANGEMAP", "INT"] {
+            assert!(scanned.contains(namespace), "{namespace}: {scanned:?}");
+        }
+        let derived = HOST_NAMESPACES
             .iter()
             .copied()
             .chain(default_table_namespaces())
-            .collect::<Vec<_>>();
-        let mut reserved = RESERVED_HOOK_NAMESPACES.to_vec();
-        backend.sort_unstable();
-        reserved.sort_unstable();
-        assert_eq!(reserved, backend);
+            .chain(k_rust_hook_validate::RESERVED_NAMESPACES)
+            .map(str::to_owned)
+            .chain(scanned)
+            .collect::<std::collections::BTreeSet<_>>();
+        let reserved = RESERVED_HOOK_NAMESPACES
+            .iter()
+            .copied()
+            .map(str::to_owned)
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            reserved.len(),
+            RESERVED_HOOK_NAMESPACES.len(),
+            "a namespace twice"
+        );
+        assert!(
+            RESERVED_HOOK_NAMESPACES.is_sorted(),
+            "RESERVED_HOOK_NAMESPACES is sorted"
+        );
+        assert_eq!(reserved, derived);
     }
 }
