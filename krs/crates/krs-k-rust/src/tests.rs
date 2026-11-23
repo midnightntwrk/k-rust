@@ -355,6 +355,14 @@ fn the_registry_plugin_hooks_are_the_namespaces_each_backend_admits() {
         plugin, haskell,
         "the raw-hook note's plugin set on `--backend haskell`"
     );
+    assert_eq!(
+        krs_ir::hook_registry::PROVIDED_NAMESPACES
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<std::collections::BTreeSet<_>>(),
+        haskell,
+        "the namespaces krs-ir's registry calls provided are the default table's"
+    );
     assert!(
         CompilationBackend::Llvm
             .default_hook_namespaces()

@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use krs_ir::hook_registry::{
-    HOOK_REGISTRY, NativeHookCapability, catalogued_hook, registered_hook,
+    HOOK_REGISTRY, NativeHookCapability, PROVIDED_NAMESPACES, catalogued_hook, registered_hook,
 };
 
 fn names(item: &toml_edit::Item) -> Vec<String> {
@@ -103,12 +103,20 @@ fn registry_matches_k_rust_hook_capabilities() {
     );
 }
 
+/// The pin's crypto hooks, which carry an arity, are exactly the hooks a provider serves, so a
+/// caller asking either question gets one answer.
 #[test]
-fn the_crypto_hooks_are_the_plugin_namespaces() {
+fn the_crypto_hooks_are_the_provided_ones() {
     for hook in HOOK_REGISTRY {
         assert_eq!(
             hook.is_plugin(),
-            ["HASH", "KRYPTO", "SECP256K1"].contains(&hook.namespace()),
+            hook.crypto_arity.is_some(),
+            "{}",
+            hook.name
+        );
+        assert_eq!(
+            hook.is_plugin(),
+            PROVIDED_NAMESPACES.contains(&hook.namespace()),
             "{}",
             hook.name
         );
@@ -402,6 +410,20 @@ mod catalog_entries {
         assert_eq!(
             uncatalogued,
             UNCATALOGUED.iter().map(|name| (*name).to_owned()).collect()
+        );
+    }
+
+    #[test]
+    fn the_provided_namespaces_are_the_provider_s() {
+        assert_eq!(
+            krs_ir::hook_registry::PROVIDED_NAMESPACES
+                .into_iter()
+                .collect::<BTreeSet<_>>(),
+            k_rust_hooks_krypto::NAMESPACES.into_iter().collect()
+        );
+        assert!(
+            krs_ir::hook_registry::PROVIDED_NAMESPACES.is_sorted(),
+            "the provided namespaces are sorted"
         );
     }
 
