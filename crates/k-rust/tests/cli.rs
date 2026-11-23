@@ -22779,8 +22779,7 @@ fn check_hook_laws_reports_an_equation_its_hook_module_falsifies() {
 }
 
 /// `krust check-hook-laws` of an equation true of the module: no counterexample in the instances
-/// that agreed, and the command succeeds. Without the module the namespace is not admitted, no
-/// hook is provided, and the report says that no equation was checked.
+/// that agreed, and the command succeeds.
 #[test]
 fn check_hook_laws_passes_an_equation_its_hook_module_satisfies() {
     let (root, definition) = fixture();
@@ -22810,6 +22809,18 @@ fn check_hook_laws_passes_an_equation_its_hook_module_satisfies() {
         stdout.contains(", 0 refuted, 0 with a provider failure, "),
         "{stdout}"
     );
+
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `krust check-hook-laws` without the module: `TOY` is not admitted, so `triple` compiles as an
+/// unhooked function, no hook is provided, and the report says that no equation was checked
+/// rather than passing silently.
+#[test]
+fn check_hook_laws_without_the_module_reports_that_no_hook_is_provided() {
+    let (root, definition) = fixture();
+    let text = format!("{TOY_HOOKED}{TOY_HOOK_LAWS}");
+    fs::write(&definition, &text).unwrap();
 
     let output = check_hook_laws(&definition, "HOOKED-INJECTIVE", None);
     let stdout = String::from_utf8(output.stdout).unwrap();
