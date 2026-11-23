@@ -128,8 +128,9 @@ pub struct ModuleToKoreOptions {
     pub generate_map_ceil_axioms: bool,
     /// Treat otherwise-unqualified claims as all-path reachability claims.
     pub default_claims_to_all_path: bool,
-    /// Plugin hook namespaces admitted as hooked symbols in addition to K's builtin set, the
-    /// counterpart of `kompile --hook-namespaces`.
+    /// Hook namespaces admitted as hooked symbols in addition to K's builtin set, the
+    /// counterpart of `kompile --hook-namespaces`
+    /// ([`CompilationBackend::default_hook_namespaces`] when it is not given).
     pub hook_namespaces: Vec<String>,
     /// The kompiled definition module of a proof compilation. The claims of every module the
     /// specification imports are emitted unless the definition module's import closure already
@@ -139,7 +140,8 @@ pub struct ModuleToKoreOptions {
 }
 
 impl Default for ModuleToKoreOptions {
-    /// Defaults target the in-process Rust backend, so its plugin namespaces are admitted.
+    /// Defaults target the in-process Rust backend, so the namespaces its default hook table
+    /// serves are admitted.
     fn default() -> Self {
         Self {
             backend: CompilationBackend::Rust,
@@ -151,11 +153,12 @@ impl Default for ModuleToKoreOptions {
     }
 }
 
-/// The plugin hook namespaces the in-process Rust backend dispatches natively.
+/// The hook namespaces the in-process Rust backend's default hook table serves
+/// (`k_rust_backend::hook_table::default_table_namespaces`): a provider evaluates their hooks,
+/// so KORE emitted for that table admits them as hooked symbols.
 pub fn rust_backend_hook_namespaces() -> Vec<String> {
-    k_rust_backend::builtin::PLUGIN_HOOK_NAMESPACES
-        .iter()
-        .map(|namespace| (*namespace).to_owned())
+    k_rust_backend::hook_table::default_table_namespaces()
+        .map(str::to_owned)
         .collect()
 }
 

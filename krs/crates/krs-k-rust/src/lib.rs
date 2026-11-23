@@ -672,8 +672,12 @@ fn compile_loaded_definition_with(
             backend,
             kore_width: options.kore_width,
             default_claims_to_all_path: false,
-            // upstream k-rust/krypto-hook-namespace (fixed): the backend's default
-            // hook inventory includes KRYPTO, so KRS passes none.
+            // upstream k-rust/krypto-hook-namespace (fixed): `None` admits the
+            // namespaces the target's hook table serves (on the Rust backend the
+            // default table's, KRYPTO among them; none on LLVM). A project hook
+            // namespace (HM-33b) is admitted with
+            // `Some(backend.admitted_hook_namespaces(project_namespaces))`, since
+            // `Some` replaces the default.
             hook_namespaces: None,
             // Definition IR represents a self-contained proof unit: when it
             // contains claims, the semantics and specification intentionally
