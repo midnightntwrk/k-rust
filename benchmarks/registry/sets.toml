@@ -114,3 +114,14 @@ workloads = [
   "kmir/compile",
   "kmir/load",
 ]
+
+[[set]]
+name = "hook-krypto"
+description = "Keccak-heavy KEVM execution, to compare two ways of serving KRYPTO (HM-22c: the native provider against the wasm hook module); the storage-loop control runs the same driver with no hash (compare budget not yet measured)."
+workloads = [
+  "kevm/sha3-loop",
+  "kevm/storage-loop-control",
+]
+# The control's 13 opcodes per iteration contain no SHA3, so the two binaries should be within
+# noise there; 512 keeps three ladder values.
+ladder_max = { "kevm/storage-loop-control" = 512 }

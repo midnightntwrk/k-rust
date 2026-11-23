@@ -148,6 +148,7 @@ The budgets were measured on 2026-10-16 with the release krust at load 5 to 10, 
 | `slowness-simplifier` | `toy/growth-predicate-ornot-chain` (to d = 8000), `toy/growth-predicate-implies-chain` (to d = 32,000), `toy/shared-rpc-simplify` | 2 min |
 | `slowness` | the four above | 22 min |
 | `regression` | 38 fast workloads: parse, compile, spec-compile, load, execute, search, prove, and rpc on IMP, FUN, SIMPLE, KOOL, KEVM, KWASM, and KMIR (the registry has no KEVM, KWASM, or KMIR `rpc` workload yet) | 14 min |
+| `hook-krypto` | `kevm/sha3-loop` (one `KRYPTO.keccak256` per 12 opcodes) and `kevm/storage-loop-control` (to 512 slots, no hash): two ways of serving `KRYPTO` (HM-22c) | not measured |
 
 The caps drop the values that cost 15 to 35 s per run and keep at least three sizes above 0.05 s for each growth exponent; `--full-ladders` runs the registry's ladders.
 A change is decided on its topic's set and shown harmless on `regression`.
