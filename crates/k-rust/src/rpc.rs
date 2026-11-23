@@ -585,8 +585,8 @@ impl From<BackendError> for RpcFault {
 
 /// The fault of a request whose work stopped before producing its answer, for every method and
 /// for the operation boundary (`Backend::with_solver`): a cancelled request is the cancelled
-/// fault; an exhausted stack and a failed solver prelude are runtime errors with the cause's
-/// text. The stack fault ends this request only: the thread unwound to the request's entry, so
+/// fault; an exhausted stack, a hook module's exhausted resource and a failed solver prelude are
+/// runtime errors with the cause's text. The stack fault ends this request only: the thread unwound to the request's entry, so
 /// the connection keeps serving. A step deadline is armed only by `execute`'s and proofs' steps,
 /// which publish it in-band ([`execute_stop_reason`]), so reaching a fault with one is a runtime
 /// error that names it.
@@ -596,6 +596,7 @@ impl From<StopCause> for RpcFault {
         match cause {
             StopCause::Cancelled => Self::cancelled(),
             StopCause::StackExhausted(_)
+            | StopCause::HookExhausted { .. }
             | StopCause::SolverPrelude(_)
             | StopCause::Deadline(_)
             | StopCause::PollBound(_) => Self::runtime(cause.to_string(), None),
@@ -1323,6 +1324,7 @@ fn execute_stop_reason(cause: &StopCause) -> Result<&'static str, RpcFault> {
         StopCause::Cancelled
         | StopCause::PollBound(_)
         | StopCause::StackExhausted(_)
+        | StopCause::HookExhausted { .. }
         | StopCause::SolverPrelude(_) => Err(RpcFault::from(cause.clone())),
     }
 }

@@ -482,14 +482,14 @@ fn programs_rcf_run(value: &Pattern) -> Pattern {
 /// `StopCause` at 927b9ce6 (no wildcard: a new variant fails to compile here) and mirrors the
 /// facade's `stopped_halt_reason` (`k-rust/src/backend/mod.rs`): a stopped leaf is `Cancelled`
 /// (Cancelled), `Timeout` (Deadline) or `SimplificationError` (StackExhausted), and a failed
-/// solver prelude fails the operation. Each published halt maps to an incomplete path stop or a
+/// solver prelude or a hook module's exhausted resource (HookExhausted) fails the operation. Each published halt maps to an incomplete path stop or a
 /// contract violation, never to a complete leaf; each cause that fails an operation, and
 /// `DefinitionError::InsufficientStack` (a refused request, published as a `BackendError`),
 /// is an adapter `Backend` failure or a declaration `Internalization` failure, never a value.
 #[test]
 fn audit_so_every_stop_cause_is_a_non_complete_stop() {
     use k_rust::backend::{BackendError, HaltReasonOutput};
-    use k_rust_backend::stop::{PreludeFailure, StackLimit, StopCause};
+    use k_rust_backend::stop::{Exhausted, PreludeFailure, StackLimit, StopCause};
     use k_rust_backend::timeout::StepTimeoutMode;
     use kink_native::bridge::halt_stop;
     use kink_native::execution::ExecutionAdapterFailure;
@@ -500,7 +500,7 @@ fn audit_so_every_stop_cause_is_a_non_complete_stop() {
             StopCause::PollBound(_) => Some(HaltReasonOutput::PollBound),
             StopCause::Deadline(_) => Some(HaltReasonOutput::Timeout),
             StopCause::StackExhausted(_) => Some(HaltReasonOutput::SimplificationError),
-            StopCause::SolverPrelude(_) => None,
+            StopCause::SolverPrelude(_) | StopCause::HookExhausted { .. } => None,
         }
     }
     let causes = [
@@ -512,6 +512,10 @@ fn audit_so_every_stop_cause_is_a_non_complete_stop() {
         StopCause::StackExhausted(StackLimit::ProcessBudget(1)),
         StopCause::SolverPrelude(PreludeFailure::Inconsistent),
         StopCause::SolverPrelude(PreludeFailure::Unknown("unknown".into())),
+        StopCause::HookExhausted {
+            provider: "provider".into(),
+            resource: Exhausted::Fuel,
+        },
     ];
     for cause in causes {
         if let Some(output) = published(&cause) {

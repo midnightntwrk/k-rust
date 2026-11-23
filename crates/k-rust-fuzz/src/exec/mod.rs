@@ -22,7 +22,7 @@ mod watchdog;
 
 use k_rust::{
     backend::{
-        CancelledResultOutput, ConditionCollection, ExecuteRequest, ExecutionStrategy,
+        CancelledResultOutput, ConditionCollection, ExecuteRequest, ExecutionStrategy, Exhausted,
         HaltReasonOutput, ResultModalityOutput, RunCoverageOutput, StateMatchRequest, StopCause,
     },
     kore::ast::Pattern as KorePattern,
@@ -632,7 +632,17 @@ impl CaseResult {
                 | FailureCause::Other => None,
             });
         if self.safety_limit_hit
-            || matches!(stop, Some(StopCause::Cancelled | StopCause::Deadline(_)))
+            || matches!(
+                stop,
+                Some(
+                    StopCause::Cancelled
+                        | StopCause::Deadline(_)
+                        | StopCause::HookExhausted {
+                            resource: Exhausted::Time,
+                            ..
+                        }
+                )
+            )
             || self.leaves.iter().any(|leaf| {
                 matches!(
                     leaf.halt,
@@ -646,7 +656,16 @@ impl CaseResult {
             breaks.push(DeterminismBreak::SmtUnknowns);
         }
         if self.stack_stops > 0
-            || matches!(stop, Some(StopCause::StackExhausted(_)))
+            || matches!(
+                stop,
+                Some(
+                    StopCause::StackExhausted(_)
+                        | StopCause::HookExhausted {
+                            resource: Exhausted::Stack,
+                            ..
+                        }
+                )
+            )
             || self
                 .failure
                 .as_ref()
@@ -1124,11 +1143,21 @@ fn failure_class(result: &CaseResult, failure: &CaseFailure) -> OutcomeClass {
         return OutcomeClass::Timeout;
     }
     match &failure.cause {
-        FailureCause::Stop(StopCause::Cancelled | StopCause::Deadline(_)) => OutcomeClass::Timeout,
+        FailureCause::Stop(
+            StopCause::Cancelled
+            | StopCause::Deadline(_)
+            | StopCause::HookExhausted {
+                resource: Exhausted::Time,
+                ..
+            },
+        ) => OutcomeClass::Timeout,
         FailureCause::StateRefused => OutcomeClass::Rejected,
         // An execution's bound of polls ends it with a leaf, never an `Err`.
         FailureCause::Stop(
-            StopCause::StackExhausted(_) | StopCause::SolverPrelude(_) | StopCause::PollBound(_),
+            StopCause::StackExhausted(_)
+            | StopCause::SolverPrelude(_)
+            | StopCause::PollBound(_)
+            | StopCause::HookExhausted { .. },
         )
         | FailureCause::TooDeep
         | FailureCause::StackMappingRefused

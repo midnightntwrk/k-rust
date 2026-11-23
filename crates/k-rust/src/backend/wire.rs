@@ -672,6 +672,13 @@ pub enum BuiltinFailureOutput {
         hook: String,
         token: String,
     },
+    /// The provider of the definition's hook table that serves `hook` failed to evaluate an
+    /// application of it (`BuiltinError::HookFailed`); `message` says how, in words for a reader.
+    HookFailed {
+        hook: String,
+        provider: String,
+        message: String,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1590,8 +1597,8 @@ fn path_witness_output<K: WireKore>(
 }
 
 /// Search publishes builtin failures only inside a simplification failure. A builtin failure is
-/// a fact about the hook's arguments; a hook's stop reaches search on the outer layer of the
-/// simplifier's result, never as a failure.
+/// a fact about the hook's arguments, or a hook provider's failure (`hook-failed`); a hook's stop
+/// reaches search on the outer layer of the simplifier's result, never as a failure.
 fn builtin_failure_output(error: BuiltinError) -> Result<BuiltinFailureOutput, BackendError> {
     Ok(match error {
         BuiltinError::WrongArity {
@@ -1628,6 +1635,15 @@ fn builtin_failure_output(error: BuiltinError) -> Result<BuiltinFailureOutput, B
         BuiltinError::InvalidFloatToken { hook, token } => {
             BuiltinFailureOutput::InvalidFloatToken { hook, token }
         }
+        BuiltinError::HookFailed {
+            hook,
+            provider,
+            message,
+        } => BuiltinFailureOutput::HookFailed {
+            hook,
+            provider,
+            message,
+        },
     })
 }
 
@@ -2097,7 +2113,9 @@ fn incomplete_search_output<K: WireKore>(
 /// stack keeps the `simplification` entry with the `stack-exhausted` failure kind it is published
 /// as. Search arms no step deadline and counts no bound of polls, so a deadline or poll-bound
 /// entry is an outcome its contract cannot produce, and a failed solver prelude leaves no answer
-/// of the operation meaningful: all three are the operation's error.
+/// of the operation meaningful: all three are the operation's error. A hook module's exhausted
+/// resource ends the state's exploration, and the wire has no entry for it, so the search stops
+/// with it as the operation's error.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn stopped_search_output<K: WireKore>(
     state: SearchState,
@@ -2117,7 +2135,9 @@ fn stopped_search_output<K: WireKore>(
         StopCause::PollBound(_) => Err(BackendError::new(
             "search reported a bound of polls, but search counts no polls",
         )),
-        cause @ StopCause::SolverPrelude(_) => Err(BackendError::from(cause)),
+        cause @ (StopCause::SolverPrelude(_) | StopCause::HookExhausted { .. }) => {
+            Err(BackendError::from(cause))
+        }
     }
 }
 

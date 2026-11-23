@@ -40,7 +40,9 @@
 //! `smtUnknowns`, every budget copy of a fact), which is safe: a comparable fuzz result is
 //! comparable for kink up to kink's own rules, never the other way round.
 
-use k_rust::backend::{BackendDiagnosticOutput, ExecutionLeaf, HaltReasonOutput, StopCause};
+use k_rust::backend::{
+    BackendDiagnosticOutput, ExecutionLeaf, Exhausted, HaltReasonOutput, StopCause,
+};
 use serde::{Deserialize, Serialize};
 
 use super::{CaseResult, FailureCause, LOAD_ALLOWANCE_REFUSAL, LOAD_STACK_STOP, UncleanReason};
@@ -281,12 +283,31 @@ pub fn end_conditions(result: &CaseResult) -> Vec<ComparableCondition> {
     let mut conditions = Vec::new();
     if let Some(failure) = &result.failure {
         conditions.push(match &failure.cause {
-            FailureCause::Stop(StopCause::Cancelled | StopCause::Deadline(_)) => C::Clock,
-            FailureCause::Stop(StopCause::StackExhausted(_))
+            FailureCause::Stop(
+                StopCause::Cancelled
+                | StopCause::Deadline(_)
+                | StopCause::HookExhausted {
+                    resource: Exhausted::Time,
+                    ..
+                },
+            ) => C::Clock,
+            // A hook module's engine stack is the host's, as the simplifier's is.
+            FailureCause::Stop(
+                StopCause::StackExhausted(_)
+                | StopCause::HookExhausted {
+                    resource: Exhausted::Stack,
+                    ..
+                },
+            )
             | FailureCause::StackMappingRefused => C::StackStops,
             FailureCause::Panic(_) | FailureCause::Other => C::Crash,
-            // An execution's bound of polls ends it with a leaf, never an `Err`.
-            FailureCause::Stop(StopCause::SolverPrelude(_) | StopCause::PollBound(_))
+            // An execution's bound of polls ends it with a leaf, never an `Err`. A hook module's
+            // fuel or memory cap is a bound that is a function of the input, as `TooDeep` is.
+            FailureCause::Stop(
+                StopCause::SolverPrelude(_)
+                | StopCause::PollBound(_)
+                | StopCause::HookExhausted { .. },
+            )
             | FailureCause::StateRefused
             | FailureCause::TooDeep => C::RunFailed,
         });

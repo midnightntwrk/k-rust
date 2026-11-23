@@ -2857,7 +2857,8 @@ fn finish_explored(
 /// raised, so this poll mints its stop again, and the proof names it in [`ProofResult::stopped`]
 /// at whichever exit comes next; a stop arriving after the refinement is also observed, which
 /// only names a stop the result may not depend on. A passed step deadline ends only the step of
-/// the state just recorded, whose outcome is decided, so it is dismissed.
+/// the state just recorded, whose outcome is decided, so it is dismissed; so are an exhausted
+/// stack and a hook module's exhausted resource, which end no more than a step.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn forgone_refinement_stop() -> Option<StopCause> {
     let stop = stop::check().err()?;
@@ -2865,7 +2866,7 @@ fn forgone_refinement_stop() -> Option<StopCause> {
         StopCause::Cancelled | StopCause::PollBound(_) | StopCause::SolverPrelude(_) => {
             Some(stop.into_cause())
         }
-        StopCause::Deadline(_) | StopCause::StackExhausted(_) => {
+        StopCause::Deadline(_) | StopCause::StackExhausted(_) | StopCause::HookExhausted { .. } => {
             stop.forgo_refinement();
             None
         }
@@ -2885,15 +2886,15 @@ enum ProofStop {
 
 /// Publish a stop of the state's step. The step produced no answer, so its duration measures no
 /// step and is not recorded. A passed step deadline ends the proof after recording the state,
-/// whose step ran out of its time; an exhausted stack stops the state being stepped only, and the
-/// rest of the proof can still be decided; a cancelled request or a failed solver prelude ends
+/// whose step ran out of its time; an exhausted stack, or a hook module's exhausted resource,
+/// stops the state being stepped only, and the rest of the proof can still be decided; a cancelled request or a failed solver prelude ends
 /// every remaining state, so the proof ends with the state unexplored.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn proof_stop(cause: &StopCause, step_timer: &mut StepTimer<'_>) -> ProofStop {
     step_timer.discard_measurement();
     match cause {
         StopCause::Deadline(_) => ProofStop::LeafAndFinish,
-        StopCause::StackExhausted(_) => ProofStop::Leaf,
+        StopCause::StackExhausted(_) | StopCause::HookExhausted { .. } => ProofStop::Leaf,
         // A spent bound of polls ends every remaining state as a cancellation does; only an
         // execution counts one (`stop::counting_run_polls`).
         StopCause::Cancelled | StopCause::PollBound(_) | StopCause::SolverPrelude(_) => {

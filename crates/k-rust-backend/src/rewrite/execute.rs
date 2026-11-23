@@ -4056,12 +4056,16 @@ fn run_ending_stop() -> Option<StopCause> {
 }
 
 /// Whether a stop ends the whole execution (a cancelled request, a failed solver prelude) rather
-/// than the state being stepped only (a passed step deadline, an exhausted stack).
+/// than the state being stepped only (a passed step deadline, an exhausted stack, a hook
+/// module's exhausted resource, which ends only the step whose hook application it left without
+/// an answer).
 #[deny(clippy::wildcard_enum_match_arm)]
 const fn ends_execution(cause: &StopCause) -> bool {
     match cause {
         StopCause::Cancelled | StopCause::PollBound(_) | StopCause::SolverPrelude(_) => true,
-        StopCause::Deadline(_) | StopCause::StackExhausted(_) => false,
+        StopCause::Deadline(_) | StopCause::StackExhausted(_) | StopCause::HookExhausted { .. } => {
+            false
+        }
     }
 }
 
