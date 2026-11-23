@@ -18,8 +18,15 @@
     the term, applied in the clean translation, is not. Read with the symbols' names only
     (`clean c [] ks`), the head's arity item is clean and the hook's is not, so the two differ.
     So the arity item is clean, and is a premise of `Γown`.
+  Lemma A at any variables `vs` and table is `LemmaAAt` at the names (`lemmaA_own`), so `WA`, the
+  within-ness of a clean well-sorted term's translation, is sound there (`wsound_own`).
+
+  Lemma B: every binder of a well-sorted condition that `Cond.bound` accepts has a numbered sort
+  (`condBinders_numbered`).
+
   Nothing here reads `FnHyp` or `clausesPreTop`.
 -/
+import KcoreSpec.ConsTransferR
 import KcoreSpec.CondPredAt
 import KcoreSpec.ConsOwnValues
 import KcoreSpec.HoldsModel
@@ -285,6 +292,24 @@ theorem condTerm_inh_own {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Ty
   (KoreAML.interp_inhOf_of (hτ tbl e)).mp
     (HoldsShape.inhOf_srtOf_inS.mpr (rhsSort_own hd hI hg fns_headsOK ht hc hin a ha))
 
+section
+variable {c : Semantics} {ss : List Srt} {ks : List Sym} {M : Type} [Inhabited M]
+  {I : Interpretation KoreAML.Sym M}
+
+/-- **Lemma A at the decided names** (`LemmaAAt`), in a model of `Γown`, at any variables and any
+table: `rhsSort_own` over the right side's context of the definition's functions. -/
+theorem lemmaA_own (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    [OvlOK c] (hg : genWf c = true) : LemmaAAt c (DetachedB.names c ss ks) I :=
+  fun ht hn hin m hm => rhsSort_own hd hI hg fns_headsOK ht (clean_of_psyms hn) hin m hm
+
+/-- **`WA` is sound in a model of `Γown` at the decided names**: what `rpred_inv`'s definedness case
+reads of a clean well-sorted term on its left. -/
+theorem wsound_own (hd : detachedB c ss ks = true) (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks))
+    [OvlOK c] (hg : genWf c = true) : WSound I (WA c (DetachedB.names c ss ks)) :=
+  WSound.ofLemmaA (lemmaA_own hd hI hg)
+
+end
+
 /-! ## Lemma B: the binders of a well-sorted condition that `Cond.bound` accepts have numbered sorts
 
 A binder an atom holds has its sort from the atom's sorting; a binder no atom holds has a sort
@@ -315,6 +340,47 @@ theorem matchBinder_numbered (hm : Model.HypModelCore c) {vars ys : List Srt} {s
     rw [List.getElem?_append_right (by omega)]
     simpa using hy
   · exact Model.confined_numberedStdI hm hb
+
+/-- Every sort a binder of the condition binds (an `ex`'s, an `all`'s, each of an `exMatch`'s)
+satisfies `P`. -/
+def _root_.KCore.Cond.BindersIn (P : Srt → Prop) : Cond → Prop
+  | .not p => p.BindersIn P
+  | .and p q | .or p q | .implies p q => p.BindersIn P ∧ q.BindersIn P
+  | .exMatch ys _ _ _ body => (∀ y ∈ ys, P y) ∧ body.BindersIn P
+  | .ex s body | .all s body => P s ∧ body.BindersIn P
+  | .top | .bot | .ceil .. | .equals .. | .mem .. => True
+
+/-- **Lemma B over a condition**: every binder of a well-sorted condition (`condOK`) that
+`Cond.bound` accepts has a numbered sort, by `exBinder_numbered`, `confined_numberedStdI` and
+`matchBinder_numbered` at each binder. -/
+theorem condBinders_numbered (h : c.coreOK = true) (hm : Model.HypModelCore c) :
+    ∀ (p : Cond) {vars : List Srt}, c.condOK vars p = true → Cond.bound c vars.length p = true →
+      p.BindersIn (· < nRegSorts + c.sortNames.length)
+  | .top, _, _, _ | .bot, _, _, _ => trivial
+  | .ceil .., _, _, _ | .equals .., _, _, _ | .mem .., _, _, _ => trivial
+  | .not p, vars, hok, hb => by
+    rw [Semantics.condOK] at hok; rw [Cond.bound] at hb
+    exact condBinders_numbered h hm p hok hb
+  | .and p q, vars, hok, hb | .or p q, vars, hok, hb | .implies p q, vars, hok, hb => by
+    rw [Semantics.condOK, Bool.and_eq_true] at hok; rw [Cond.bound, Bool.and_eq_true] at hb
+    exact ⟨condBinders_numbered h hm p hok.1 hb.1, condBinders_numbered h hm q hok.2 hb.2⟩
+  | .ex s body, vars, hok, hb => by
+    rw [Semantics.condOK] at hok; rw [Cond.bound, Bool.and_eq_true, Bool.or_eq_true, Bool.and_eq_true] at hb
+    refine ⟨exBinder_numbered h hm (hb.1.imp id (·.1)), ?_⟩
+    exact condBinders_numbered h hm body hok (by simpa using hb.2)
+  | .all s body, vars, hok, hb => by
+    rw [Semantics.condOK] at hok; rw [Cond.bound, Bool.and_eq_true] at hb
+    exact ⟨Model.confined_numberedStdI hm hb.1, condBinders_numbered h hm body hok (by simpa using hb.2)⟩
+  | .exMatch ys s p t body, vars, hok, hb => by
+    have hp := Semantics.condOK_exMatch_nf c hok
+    rw [Semantics.condOK] at hok
+    simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    rw [Cond.bound, Bool.and_eq_true, List.all_eq_true] at hb
+    refine ⟨fun y hy => ?_, condBinders_numbered h hm body hok.1.2 (by simpa using hb.2)⟩
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hy
+    have hbj := hb.1 j (List.mem_range.mpr hj)
+    rw [Bool.or_eq_true, List.getElem?_eq_getElem hj] at hbj
+    exact matchBinder_numbered hm hp hok.2 (List.getElem?_eq_getElem hj) (hbj.imp id (by simpa using ·))
 
 end
 
