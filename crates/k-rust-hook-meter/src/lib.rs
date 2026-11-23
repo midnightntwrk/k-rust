@@ -16,9 +16,10 @@
 //!   `i32` exhausted flag, initially 0. They are appended, so every index the module uses keeps
 //!   its meaning and every section other than the global, export and code sections is copied byte
 //!   for byte;
-//! - exports them as [`FUEL_EXPORT`] and [`EXHAUSTED_EXPORT`]. A module that already exports
-//!   either name is refused ([`MeterError::ExportCollision`]), so the names are fixed and a host
-//!   may use the constants;
+//! - exports them as [`FUEL_EXPORT`] and [`EXHAUSTED_EXPORT`]. The hook-module ABI reserves both
+//!   names (`k_rust_hook_validate::RESERVED_EXPORTS`), so the static check has already refused a
+//!   module that exports either ([`Refusal::ReservedExport`]), on every host; the names are fixed
+//!   and a host may use the constants;
 //! - inserts a *charge* at the start of every function body and of every `loop` body, and a
 //!   *length charge* just before every bulk operation (`memory.copy`, `memory.fill`,
 //!   `memory.init`, `table.copy`, `table.fill`, `table.init`). A function with a bulk operation
@@ -164,12 +165,14 @@ use wasmparser::{
     SectionLimited,
 };
 
-/// The export name of the injected fuel global, a mutable `i64`.
-pub const FUEL_EXPORT: &str = "k_rust_meter_fuel";
+/// The export name of the injected fuel global, a mutable `i64`: the name the hook-module ABI
+/// reserves for it (`k_rust_hook_validate::METER_FUEL_EXPORT`).
+pub const FUEL_EXPORT: &str = k_rust_hook_validate::METER_FUEL_EXPORT;
 
-/// The export name of the injected exhausted flag, a mutable `i32`: nonzero when a charge stopped
-/// the call.
-pub const EXHAUSTED_EXPORT: &str = "k_rust_meter_exhausted";
+/// The export name of the injected exhausted flag, a mutable `i32`, nonzero when a charge stopped
+/// the call: the name the hook-module ABI reserves for it
+/// (`k_rust_hook_validate::METER_EXHAUSTED_EXPORT`).
+pub const EXHAUSTED_EXPORT: &str = k_rust_hook_validate::METER_EXHAUSTED_EXPORT;
 
 /// How the instrumentation charges fuel.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -230,11 +233,6 @@ impl TrapCause {
 pub enum MeterError {
     /// The module fails the static check of the hook-module ABI.
     Refused(Refusal),
-    /// The module already exports one of the meter's names.
-    ExportCollision {
-        /// The name: [`FUEL_EXPORT`] or [`EXHAUSTED_EXPORT`].
-        name: &'static str,
-    },
     /// The parser failed on bytes the validator accepted (a defect of this crate or of the
     /// parser, not of the module).
     Malformed {
@@ -258,10 +256,6 @@ impl fmt::Display for MeterError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Refused(refusal) => write!(f, "the module is refused: {refusal}"),
-            Self::ExportCollision { name } => write!(
-                f,
-                "the module already exports {name:?}, a name the fuel meter reserves"
-            ),
             Self::Malformed { message, offset } => write!(
                 f,
                 "the instrumentation could not parse the validated module: {message} (at offset {offset:#x})"
@@ -290,8 +284,8 @@ impl From<BinaryReaderError> for MeterError {
 ///
 /// # Errors
 ///
-/// [`MeterError::Refused`] for a module the static check refuses, [`MeterError::ExportCollision`]
-/// for one that exports a meter name; the other variants are defects of this crate.
+/// [`MeterError::Refused`] for a module the static check refuses, which includes one that exports
+/// a meter name ([`Refusal::ReservedExport`]); the other variants are defects of this crate.
 pub fn instrument(
     bytes: &[u8],
     limits: &Limits,
@@ -353,15 +347,11 @@ pub fn instrument(
                     module.section(&section);
                     installed
                 });
+                // The static check refused a module exporting either meter name
+                // (`Refusal::ReservedExport`), so the two names added here are new.
                 let mut section = ExportSection::new();
                 for export in reader.into_iter_with_offsets() {
                     let (offset, export) = export?;
-                    if let Some(name) = [FUEL_EXPORT, EXHAUSTED_EXPORT]
-                        .into_iter()
-                        .find(|name| *name == export.name)
-                    {
-                        return Err(MeterError::ExportCollision { name });
-                    }
                     section.export(export.name, export_kind(export.kind, offset)?, export.index);
                 }
                 section.export(FUEL_EXPORT, ExportKind::Global, installed.fuel);

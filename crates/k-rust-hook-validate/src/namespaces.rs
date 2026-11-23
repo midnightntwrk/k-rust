@@ -1,7 +1,8 @@
 //! The namespace check of a decoded manifest, shared by both loaders.
 //!
 //! `docs/hook-module-abi.md`, "Loading", step 5: a module serving a namespace of KCore's
-//! registry, of the host's builtins, or of another loaded provider is refused. The manifest is
+//! registry, of the host's builtins, of the K library k-rust ships, or of another loaded provider
+//! is refused. The manifest is
 //! decoded after the first instantiation, so this is the loader's check, not [`crate::validate`]'s;
 //! it lives here so that the desktop and browser loaders refuse alike.
 
@@ -36,22 +37,56 @@ pub const KCORE_REGISTRY_NAMESPACES: [&str; 10] = [
     "BOOL", "BYTES", "FLOAT", "INT", "KEQUAL", "LIST", "MAP", "RANGEMAP", "SET", "STRING",
 ];
 
-/// The namespaces no hook module may serve: [`K_RUST_BUILTIN_NAMESPACES`] and
-/// [`KCORE_REGISTRY_NAMESPACES`], sorted and without repetition.
-pub const RESERVED_NAMESPACES: [&str; 13] = [
+/// The other namespaces of the `hook(..)` attributes in the K sources k-rust ships
+/// (`crates/k-rust/builtin`, which `k_rust::builtin::embedded` serves to a definition that requires
+/// them): those that neither [`K_RUST_BUILTIN_NAMESPACES`] nor [`KCORE_REGISTRY_NAMESPACES`]
+/// lists, sorted.
+///
+/// Each names hooked sorts or symbols that one of those files declares, for the operations the
+/// file documents: `BUFFER` (`domains.md`, the string buffer), `FFI` (`ffi.md`), `JSON`
+/// (`json.md`), `K` (`kast.md`, the sorts `K` and `KItem`), `KREFLECTION` (`domains.md`), `KVAR`
+/// (`substitution.md`, the sort of binder variables), `RAT` (`rat.md`), `TIMER` (`timer.md`) and
+/// `UNIFICATION` (`unification.k`). Their meaning is k-rust's to give, so a module serving one of
+/// them would answer for symbols of k-rust's own library.
+pub const K_RUST_LIBRARY_NAMESPACES: [&str; 9] = [
+    "BUFFER",
+    "FFI",
+    "JSON",
+    "K",
+    "KREFLECTION",
+    "KVAR",
+    "RAT",
+    "TIMER",
+    "UNIFICATION",
+];
+
+/// The namespaces no hook module may serve: [`K_RUST_BUILTIN_NAMESPACES`],
+/// [`KCORE_REGISTRY_NAMESPACES`] and [`K_RUST_LIBRARY_NAMESPACES`], sorted and without
+/// repetition. Every one of them is the namespace of a `hook(..)` attribute in the K sources
+/// k-rust ships.
+pub const RESERVED_NAMESPACES: [&str; 22] = [
     "BOOL",
+    "BUFFER",
     "BYTES",
+    "FFI",
     "FLOAT",
     "INT",
     "IO",
+    "JSON",
+    "K",
     "KEQUAL",
+    "KREFLECTION",
+    "KVAR",
     "LIST",
     "MAP",
     "MINT",
     "RANGEMAP",
+    "RAT",
     "SET",
     "STRING",
     "SUBSTITUTION",
+    "TIMER",
+    "UNIFICATION",
 ];
 
 /// A namespace a manifest may not serve.
