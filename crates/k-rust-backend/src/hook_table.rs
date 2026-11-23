@@ -646,6 +646,18 @@ pub(crate) fn evaluate(
     Some(host.serve(hook, served, arguments, provided))
 }
 
+/// The name of the entry of `host`'s table that serves `hook` (a name or an alias), where
+/// [`evaluate`] hands its applications to that entry's provider; `None` where it leaves them to
+/// the dispatch or answers without an entry (a served namespace's unimplemented hook).
+pub(crate) fn served_entry_name<'a>(host: &'a HookHost, hook: &str) -> Option<&'a str> {
+    if host.table.is_empty() || is_host_hook(hook) {
+        return None;
+    }
+    host.table
+        .lookup(hook)
+        .map(|served| served.entry().name.as_str())
+}
+
 /// The provider's evaluation of `served` on `readings`: its outcome (a panic, and a stop
 /// returned that no poll raised, are failures), or the stop its poll holds, which wins over
 /// whatever the provider returned: one a [`check`](StopPoll::check) raised, or the module
@@ -1435,6 +1447,96 @@ mod tests {
         match simplified("Lblexhausts{}()") {
             Err(stop) => assert_eq!(stop.into_cause(), toy_exhausted(Exhausted::Fuel)),
             Ok(other) => panic!("expected a stop, got {other:?}"),
+        }
+    }
+
+    /// The record of provided hooks (`crate::provided_hooks`) through the composition, on a
+    /// loaded definition: each exit of an application the table serves is recorded by its entry's
+    /// name (an alias's too), a value, a stated `\bottom`, a failure and a stop included; an
+    /// application left as written, and an open outcome the composition withholds in a proof with
+    /// the definedness its declaration gives (`defined` equal to `total`), are not; an execution,
+    /// which takes the open outcome, records it. A name no table serves is never recorded.
+    #[test]
+    fn the_composition_records_every_served_exit_but_an_unevaluated_one() {
+        use crate::{
+            evaluation::{EvaluationMode, with_evaluation},
+            provided_hooks::{ProvidedHooks, Scope},
+        };
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-symbol Lblsucc{}(SortInt{}) : SortInt{}
+                    [function{}(), hook{}("ALIAS.successor")]
+                hooked-symbol Lblstated{}() : SortInt{} [function{}(), hook{}("TOY.stated")]
+                hooked-symbol Lblfailed{}() : SortBool{} [function{}(), hook{}("TOY.failed")]
+                hooked-symbol Lblexhausts{}() : SortBool{} [function{}(), hook{}("TOY.exhausts")]
+                hooked-symbol Lblundescribed{}(SortInt{}) : SortInt{}
+                    [function{}(), hook{}("TOY.undescribed")]
+                hooked-symbol LbltotalUndescribed{}(SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("TOY.undescribed")]
+                hooked-symbol Lblchosen{}() : SortString{} [function{}(), hook{}("TOY.chosen")]
+                hooked-symbol Lblplus{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.add")]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        let term = |source: &str| {
+            let pattern =
+                k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses");
+            definition
+                .internalize_term(&pattern, &[])
+                .expect("the term internalizes")
+        };
+        let recorded = |source: &str, mode: EvaluationMode| {
+            let term = term(source);
+            with_evaluation(mode, || {
+                let scope = Scope::open();
+                // A stop is published, as its drop check requires.
+                if let Err(stop) = crate::builtin::evaluate_in_definition(&term, &definition) {
+                    let _cause = stop.into_cause();
+                }
+                scope.evaluated()
+            })
+        };
+        let one = r#"\dv{SortInt{}}("1")"#;
+        let names = |names: &[&str]| -> ProvidedHooks {
+            names.iter().map(|name| (*name).to_owned()).collect()
+        };
+        for (source, expected) in [
+            (format!("Lblsucc{{}}({one})"), names(&["TOY.successor"])),
+            ("Lblstated{}()".to_owned(), names(&["TOY.stated"])),
+            ("Lblfailed{}()".to_owned(), names(&["TOY.failed"])),
+            ("Lblexhausts{}()".to_owned(), names(&["TOY.exhausts"])),
+            ("Lblsucc{}(X:SortInt{})".to_owned(), names(&[])),
+            (format!("Lblundescribed{{}}({one})"), names(&[])),
+            (format!("LbltotalUndescribed{{}}({one})"), names(&[])),
+            ("Lblchosen{}()".to_owned(), names(&[])),
+            (format!("Lblplus{{}}({one}, {one})"), names(&[])),
+        ] {
+            assert_eq!(
+                recorded(&source, EvaluationMode::Proof),
+                expected,
+                "{source}"
+            );
+        }
+        for (source, expected) in [
+            (
+                format!("Lblundescribed{{}}({one})"),
+                names(&["TOY.undescribed"]),
+            ),
+            (format!("LbltotalUndescribed{{}}({one})"), names(&[])),
+            ("Lblchosen{}()".to_owned(), names(&["TOY.chosen"])),
+        ] {
+            assert_eq!(
+                recorded(&source, EvaluationMode::Execution),
+                expected,
+                "{source}"
+            );
         }
     }
 

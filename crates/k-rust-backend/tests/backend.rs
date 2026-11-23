@@ -53,6 +53,9 @@ mod parametric_collection_elements;
 mod partial_equation_heads;
 #[path = "backend/properties.rs"]
 mod properties;
+#[cfg(feature = "krypto")]
+#[path = "backend/provided_hooks.rs"]
+mod provided_hooks;
 #[path = "backend/rewrite.rs"]
 mod rewrite;
 #[path = "backend/rule_index.rs"]
