@@ -590,6 +590,75 @@ fn catalog_constructor_requirements_give_the_point_constraints() {
 }
 
 #[test]
+fn every_argument_that_is_a_constructor_term_is_checked() {
+    // `bn128add` takes and gives G1 points: an argument of another declared sort is refused even
+    // where the result sort is G1Point.
+    let g1_id = testing::item("points", "G1Point", ItemKind::Sort);
+    let other_id = testing::item("points", "OtherPoint", ItemKind::Sort);
+    let g1 = SemanticSortRef::declared(g1_id.clone());
+    let other = SemanticSortRef::declared(other_id.clone());
+    let coordinates = (0..2)
+        .map(|index| {
+            GrammarProductionItem::non_terminal(
+                testing::origin("coordinate"),
+                ProductionFieldId::new(format!("coordinate{index}")).unwrap(),
+                SemanticSortRef::int(),
+            )
+        })
+        .collect::<Vec<_>>();
+    let hook_items = [g1.clone(), other.clone()]
+        .into_iter()
+        .enumerate()
+        .map(|(index, sort)| {
+            GrammarProductionItem::non_terminal(
+                testing::origin("hook-argument"),
+                ProductionFieldId::new(format!("argument{index}")).unwrap(),
+                sort,
+            )
+        })
+        .collect::<Vec<_>>();
+    let attributes = vec![ProductionAttribute::Hook {
+        origin: testing::origin("hook"),
+        operation: HookOperation::KryptoBn128Add,
+    }];
+    let error = validate_hook_constructor_requirements::<SemanticLevel>(
+        &BTreeMap::from([(&g1_id, "G1Point"), (&other_id, "OtherPoint")]),
+        vec![
+            ProductionView {
+                result_sort: &g1,
+                items: &coordinates,
+                attributes: &[],
+            },
+            ProductionView {
+                result_sort: &other,
+                items: &coordinates,
+                attributes: &[],
+            },
+            ProductionView {
+                result_sort: &g1,
+                items: &hook_items,
+                attributes: &attributes,
+            },
+        ]
+        .into_iter(),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error,
+        SemanticValidationError::InvalidBn128PointConstructor {
+            hook: HookOperation::KryptoBn128Add,
+            sort: "OtherPoint".to_owned(),
+            expected_signature: krs_ir::Bn128PointSignature::G1,
+            matching_constructors: 1,
+        }
+    );
+    assert_eq!(
+        error.to_string(),
+        "hook KRYPTO.bn128add requires a unique G1Point(Int, Int) constructor; sort OtherPoint has 1 matching constructors"
+    );
+}
+
+#[test]
 fn requirement_sort_sources_follow_the_kinds() {
     use krs_ir::{HookConstructorRequirement, HookFunctionSignature, HookKind, HookSort};
     let signature = HookFunctionSignature {
