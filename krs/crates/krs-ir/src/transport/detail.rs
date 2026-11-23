@@ -234,6 +234,7 @@ details! {
         ConstructorRegexItem => "constructor production cannot contain a regex item",
         FormatWithoutConstructorSyntax => "format metadata requires explicit constructor syntax",
         HookWithoutTotalFunction => "hook metadata requires a total function production",
+        ProjectHookWithoutFunction => "project hook metadata requires a function production",
         NominalTokenRegexGuards => "nominal token regex cannot carry precede/follow guards",
         ShortPrecedenceChain => "precedence chain requires at least two groups",
         TokenOrBracketOwnerKind => "token and bracket owners must be authored sorts",
