@@ -5,7 +5,7 @@
 #   opaque KCore.CExec.outOfFuel: a hypothesis of run_exact at one configuration and fuel: a body true too often makes run_exact say less, never something false; where it is true at every fuel tried run_exact says nothing (findings/ROOTS-run-exact-decision.md 1.3)
 # computed by #review_cone (KcoreSpec/ReviewCone.lean); rule: types of reached declarations, values of reached non-theorem definitions, proofs not entered, Init/Std/Lean trusted
 # written by kcore-spec/test/ConeV.lean to kcore-spec/.lake/cone-v.txt and by kcore-spec/test/ReviewCone.lean to kcore-spec/.lake/review-cone-core-hyp.txt; kcore-spec/test/cone.py compares either with this file
-# computed at git 9ec9eccc56a86663d00af1ecb58823b5d80bac49 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
+# computed at git a7a67572df6011015ec41bbe047ff0615587f9c8 (written by kcore-spec/test/cone-freeze.sh): the sources its declarations' texts are read at
 
 ## KcoreSpec.Kore.Base  (9 declarations, 43 lines)
   12-17      structure  KoreAML.CtorSig                              via KoreAML.Gen.argSorts
@@ -67,20 +67,20 @@
 ## KcoreSpec.Kore.Build  (22 declarations, 68 lines)
   13-14      def        KoreAML.srt                                  via KCore.srtOf
   16-17      def        KoreAML.Rv                                   via KCore.Faithful.assocAxK
-  18-18      def        KoreAML.R                                    via KCore.Faithful.assocAxK
+  18-18      def        KoreAML.R                                    via KCore.Faithful.fallbackEquation
   20-20      def        KoreAML.evar                                 via KoreAML.Var.kore
   21-21      def        KoreAML.ev                                   via KCore.Faithful.assocAxK
   22-22      def        KoreAML.ap                                   via KCore.GroundTerm.koreElems
   23-23      def        KoreAML.injP                                 via KCore.GroundTerm.kore
   36-37      def        KoreAML.axiomR                               via KoreAML.equationAt
   45-48      def        KoreAML.numbered                             via KCore.Faithful.eqnSentence
-  50-50      def        KoreAML.vars                                 via KoreAML.noJunkDisjuncts
+  50-50      def        KoreAML.vars                                 via KCore.Faithful.eqnSentence
   52-54      def        KoreAML.existsAll                            via KCore.Faithful.famEx
   89-99      def        KoreAML.noJunkName                           via KoreAML.noJunkDisjuncts
   101-107    def        KoreAML.noJunkVars                           via KoreAML.noJunkDisjuncts
   109-117    def        KoreAML.noJunkDisjuncts                      via KoreAML.Cons.noJunkAx
   119-122    def        KoreAML.argsConj                             via KCore.premise
-  128-131    def        KoreAML.anyOf                                via KCore.Faithful.competingEquation
+  128-131    def        KoreAML.anyOf                                via KCore.Faithful.fallbackEquation
   145-149    def        KoreAML.equationAt                           via KCore.Faithful.eqnSentence
   157-161    structure  KoreAML.Var                                  via KCore.Faithful.famEx
   161-161    instance   KoreAML.instInhabitedVar                     via KCore.Term.kore
@@ -710,14 +710,14 @@
   42-42      def        KCore.toK                                    via KCore.Faithful.consItemsK
   44-46      def        KCore.Gen.toK                                via KCore.Faithful.consItemsK
   94-97      def        KCore.reqPat                                 via KCore.Faithful.ruleRight
-  99-100     def        KCore.premise                                via KCore.Faithful.clauseEquation
+  99-100     def        KCore.premise                                via KCore.Faithful.fallbackEquation
   111-123    def        KCore.Term.kore                              via KCore.Faithful.ruleRight
   124-127    def        KCore.Term.koreList                          via KCore.Term.kore
   130-131    def        KCore.Cond.binder                            via KCore.Cond.kore
   133-154    def        KCore.Cond.kore                              via KCore.Cond.conj
   156-158    def        KCore.Cond.conj                              via KCore.Faithful.ruleRight
-  245-248    def        KCore.withPre                                via KCore.Faithful.clauseEquation
-  259-266    def        KCore.exclusion                              via KCore.Faithful.competingEquation
+  245-248    def        KCore.withPre                                via KCore.exclusion
+  259-266    def        KCore.exclusion                              via KCore.Faithful.fallbackEquation
 
 ## KcoreSpec.StringDomain  (38 declarations, 174 lines)
   17-18      def        KCore.KStr.occursAt                          via KCore.KStr.find
@@ -1054,85 +1054,88 @@
   269-276    def        KCore.Semantics.coreOK                       root
   301-304    def        KCore.StepIs                                 root
 
-## KcoreSpec.Faithful  (78 declarations, 601 lines)
-  44-45      def        KCore.Faithful.canonNames                    via KCore.Faithful.canonVars
-  47-49      def        KCore.Faithful.canonVars                     via KCore.Faithful.famEx
-  51-53      def        KCore.Faithful.canonRulePres                 via KCore.Faithful.prioRuleK
-  55-58      def        KCore.Faithful.canonClausePres               via KCore.Faithful.competingEquation
-  64-69      def        KCore.Faithful.kernelItems                   via KCore.Faithful.fnItems
-  71-79      def        KCore.Faithful.symApp                        via KCore.RegistryItem
-  138-139    def        KCore.Faithful.sortDeclOf                    via KCore.RegistryItem
-  141-152    def        KCore.Faithful.symArityItem                  via KCore.RegistryItem
-  160-173    def        KCore.Faithful.sigItems                      via KCore.DetachedB.listsB
-  175-183    def        KCore.Faithful.ΓSig                          via KCore.Faithful.Γ
-  187-197    def        KCore.Semantics.distGuarded                  via KCore.Faithful.consItemsK
-  199-209    def        KCore.Faithful.assocAxK                      via KCore.Faithful.lawItemsK
-  211-218    def        KCore.Faithful.idemAxK                       via KCore.Faithful.lawItemsK
-  220-227    def        KCore.Faithful.lawItemsK                     via KCore.Faithful.consItemsK
-  229-268    def        KCore.Faithful.consItemsK                    via KCore.DetachedB.listsB
-  314-324    def        KCore.Faithful.ΓCons                         via KCore.Faithful.Γ
-  328-338    def        KCore.Faithful.collNoJunk                    via KCore.RegistryItem
-  340-372    def        KCore.Faithful.ΓDomains                      via KCore.Faithful.Γ
-  374-389    def        KCore.Faithful.ΓFallback                     via KCore.Faithful.Γ
-  409-410    def        KCore.Faithful.collU                         via KCore.Faithful.mapUnitSplitAx
-  411-412    def        KCore.Faithful.collE                         via KCore.Faithful.mapElemNotUnitAx
-  413-414    def        KCore.Faithful.collC                         via KCore.Faithful.mapUnitSplitAx
-  415-416    def        KCore.Faithful.inSort                        via KCore.Faithful.mapUnitSplitAx
-  418-425    def        KCore.Faithful.mapUnitSplitAx                via KCore.Faithful.mapCollAxioms
-  427-433    def        KCore.Faithful.mapElemNotUnitAx              via KCore.Faithful.mapCollAxioms
-  435-448    def        KCore.Faithful.mapElemAtomAx                 via KCore.Faithful.mapCollAxioms
-  450-472    def        KCore.Faithful.mapDecompAx                   via KCore.Faithful.mapCollAxioms
-  474-476    def        KCore.Faithful.mapCollAxioms                 via KCore.Faithful.collAxioms
-  478-479    def        KCore.Faithful.collI                         via KCore.Faithful.setElemNotUnitAx
-  481-488    def        KCore.Faithful.listUnitSplitAx               via KCore.Faithful.listCollAxioms
-  490-494    def        KCore.Faithful.listElemNotUnitAx             via KCore.Faithful.listCollAxioms
-  496-505    def        KCore.Faithful.listElemAtomAx                via KCore.Faithful.listCollAxioms
-  507-516    def        KCore.Faithful.listElemAtomBackAx            via KCore.Faithful.listCollAxioms
-  518-537    def        KCore.Faithful.listDecompAx                  via KCore.Faithful.listCollAxioms
-  539-541    def        KCore.Faithful.listCollAxioms                via KCore.Faithful.collAxioms
-  543-550    def        KCore.Faithful.setUnitSplitAx                via KCore.Faithful.setCollAxioms
-  552-556    def        KCore.Faithful.setElemNotUnitAx              via KCore.Faithful.setCollAxioms
-  558-567    def        KCore.Faithful.setElemAtomAx                 via KCore.Faithful.setCollAxioms
-  569-588    def        KCore.Faithful.setDecompAx                   via KCore.Faithful.setCollAxioms
-  590-593    def        KCore.Faithful.setCollAxioms                 via KCore.Faithful.collAxioms
-  595-601    def        KCore.Faithful.collAxioms                    via KCore.Detached
-  605-608    def        KCore.Faithful.ΓColls                        via KCore.Faithful.Γ
-  612-617    def        KCore.Faithful.eqnSentence                   via KCore.Faithful.clauseEquation
-  634-645    def        KCore.Faithful.clauseRhs                     via KCore.Faithful.clauseEquation
-  664-672    def        KCore.Faithful.clauseEquation                via KCore.Faithful.prioEquation
-  674-683    def        KCore.Faithful.competingEquation             via KCore.Faithful.prioEquation
-  708-711    def        KCore.Faithful.lowerClauses                  via KCore.Faithful.prioEquation
-  713-718    def        KCore.Faithful.prioEquation                  via KCore.Faithful.fnEquationsK
-  720-726    def        KCore.Faithful.fnEquationsK                  via KCore.Faithful.fnItems
-  728-729    def        KCore.Faithful.fnItems                       via KCore.DetachedB.listsB
-  731-739    def        KCore.Faithful.ΓFns                          via KCore.Faithful.Γ
-  743-748    def        KCore.Faithful.ruleRight                     via KCore.Faithful.famEx
-  750-771    def        KCore.Faithful.prioRuleK                     via KCore.Faithful.ruleItems
-  790-792    def        KCore.Faithful.ruleItems                     via KCore.DetachedB.listsB
-  794-797    def        KCore.Faithful.ΓRules                        via KCore.Faithful.Γ
-  801-806    def        KCore.Faithful.Γ                             root
-  808-820    def        KCore.Faithful.stepClosureItem               via KCore.DetachedB.listsB
-  822-824    def        KCore.Faithful.Γstep                         via KCore.SoundC
-  826-829    def        KCore.Faithful.boolClosed                    via KCore.DetachedB.listsB
-  831-834    def        KCore.Faithful.Γcl                           via KCore.Faithful.Γc
-  836-837    def        KCore.Faithful.Γc                            via KCore.SoundC
-  848-854    def        KCore.Faithful.fixK                          via KCore.Faithful.famEx
-  856-863    def        KCore.Faithful.famEx                         via KCore.SoundC
-  865-873    def        KCore.Faithful.famOpen                       via KCore.Outcome.pat
-  967-970    def        KCore.Outcome.pat                            via KCore.CompleteC
-  974-980    def        KCore.Rule.condK                             via KCore.Rule.Refuted
-  981-982    def        KCore.Rule.Refuted                           via KCore.Rule.CondDecided
-  983-984    def        KCore.Rule.CondDecided                       via KCore.OpenDecided
-  986-992    def        KCore.Clause.condK                           via KCore.Clause.Refuted
-  993-994    def        KCore.Clause.Refuted                         via KCore.Clause.CondDecided
-  995-996    def        KCore.Clause.CondDecided                     via KCore.OpenDecided
-  998-1001   def        KCore.OpenDecided                            via KCore.FnHyp
-  1005-1009  def        KCore.OpenAssoc                              via KCore.OpenLaws
-  1010-1012  def        KCore.OpenIdem                               via KCore.OpenLaws
-  1013-1017  def        KCore.OpenLaws                               via KCore.FnHyp
-  1019-1023  def        KCore.OpenTotal                              root
-  1027-1029  def        KCore.LawAt                                  via KCore.FnLaws
-  1031-1032  def        KCore.FnLaws                                 root
+## KcoreSpec.Faithful  (81 declarations, 622 lines)
+  45-46      def        KCore.Faithful.canonNames                    via KCore.Faithful.canonVars
+  48-50      def        KCore.Faithful.canonVars                     via KCore.Faithful.famEx
+  52-54      def        KCore.Faithful.canonRulePres                 via KCore.Faithful.prioRuleK
+  56-59      def        KCore.Faithful.canonClausePres               via KCore.Faithful.fallbackEquation
+  65-70      def        KCore.Faithful.kernelItems                   via KCore.Faithful.fnItems
+  72-80      def        KCore.Faithful.symApp                        via KCore.RegistryItem
+  139-140    def        KCore.Faithful.sortDeclOf                    via KCore.RegistryItem
+  142-153    def        KCore.Faithful.symArityItem                  via KCore.RegistryItem
+  161-174    def        KCore.Faithful.sigItems                      via KCore.DetachedB.listsB
+  176-184    def        KCore.Faithful.ΓSig                          via KCore.Faithful.Γ
+  188-198    def        KCore.Semantics.distGuarded                  via KCore.Faithful.consItemsK
+  200-210    def        KCore.Faithful.assocAxK                      via KCore.Faithful.lawItemsK
+  212-219    def        KCore.Faithful.idemAxK                       via KCore.Faithful.lawItemsK
+  221-228    def        KCore.Faithful.lawItemsK                     via KCore.Faithful.consItemsK
+  230-269    def        KCore.Faithful.consItemsK                    via KCore.DetachedB.listsB
+  315-325    def        KCore.Faithful.ΓCons                         via KCore.Faithful.Γ
+  329-339    def        KCore.Faithful.collNoJunk                    via KCore.RegistryItem
+  341-373    def        KCore.Faithful.ΓDomains                      via KCore.Faithful.Γ
+  393-394    def        KCore.Faithful.collU                         via KCore.Faithful.mapUnitSplitAx
+  395-396    def        KCore.Faithful.collE                         via KCore.Faithful.mapElemNotUnitAx
+  397-398    def        KCore.Faithful.collC                         via KCore.Faithful.mapUnitSplitAx
+  399-400    def        KCore.Faithful.inSort                        via KCore.Faithful.mapUnitSplitAx
+  402-409    def        KCore.Faithful.mapUnitSplitAx                via KCore.Faithful.mapCollAxioms
+  411-417    def        KCore.Faithful.mapElemNotUnitAx              via KCore.Faithful.mapCollAxioms
+  419-432    def        KCore.Faithful.mapElemAtomAx                 via KCore.Faithful.mapCollAxioms
+  434-456    def        KCore.Faithful.mapDecompAx                   via KCore.Faithful.mapCollAxioms
+  458-460    def        KCore.Faithful.mapCollAxioms                 via KCore.Faithful.collAxioms
+  462-463    def        KCore.Faithful.collI                         via KCore.Faithful.setElemNotUnitAx
+  465-472    def        KCore.Faithful.listUnitSplitAx               via KCore.Faithful.listCollAxioms
+  474-478    def        KCore.Faithful.listElemNotUnitAx             via KCore.Faithful.listCollAxioms
+  480-489    def        KCore.Faithful.listElemAtomAx                via KCore.Faithful.listCollAxioms
+  491-500    def        KCore.Faithful.listElemAtomBackAx            via KCore.Faithful.listCollAxioms
+  502-521    def        KCore.Faithful.listDecompAx                  via KCore.Faithful.listCollAxioms
+  523-525    def        KCore.Faithful.listCollAxioms                via KCore.Faithful.collAxioms
+  527-534    def        KCore.Faithful.setUnitSplitAx                via KCore.Faithful.setCollAxioms
+  536-540    def        KCore.Faithful.setElemNotUnitAx              via KCore.Faithful.setCollAxioms
+  542-551    def        KCore.Faithful.setElemAtomAx                 via KCore.Faithful.setCollAxioms
+  553-572    def        KCore.Faithful.setDecompAx                   via KCore.Faithful.setCollAxioms
+  574-577    def        KCore.Faithful.setCollAxioms                 via KCore.Faithful.collAxioms
+  579-585    def        KCore.Faithful.collAxioms                    via KCore.Detached
+  589-592    def        KCore.Faithful.ΓColls                        via KCore.Faithful.Γ
+  596-601    def        KCore.Faithful.eqnSentence                   via KCore.Faithful.fallbackEquation
+  618-629    def        KCore.Faithful.clauseRhs                     via KCore.Faithful.clauseEquation
+  648-656    def        KCore.Faithful.clauseEquation                via KCore.Faithful.prioEquation
+  658-667    def        KCore.Faithful.competingEquation             via KCore.Faithful.prioEquation
+  692-695    def        KCore.Faithful.lowerClauses                  via KCore.Faithful.prioEquation
+  697-702    def        KCore.Faithful.prioEquation                  via KCore.Faithful.fnEquationsK
+  704-710    def        KCore.Faithful.fnEquationsK                  via KCore.Faithful.fnItems
+  712-713    def        KCore.Faithful.fnItems                       via KCore.DetachedB.listsB
+  715-724    def        KCore.Faithful.ΓFns                          via KCore.Faithful.Γ
+  728-733    def        KCore.Faithful.restRhs                       via KCore.Faithful.fallbackEquation
+  735-746    def        KCore.Faithful.fallbackEquation              via KCore.Faithful.fallbackItems
+  748-750    def        KCore.Faithful.fallbackItems                 via KCore.Faithful.ΓFallback
+  752-766    def        KCore.Faithful.ΓFallback                     via KCore.Faithful.Γ
+  770-775    def        KCore.Faithful.ruleRight                     via KCore.Faithful.famEx
+  777-798    def        KCore.Faithful.prioRuleK                     via KCore.Faithful.ruleItems
+  817-819    def        KCore.Faithful.ruleItems                     via KCore.DetachedB.listsB
+  821-824    def        KCore.Faithful.ΓRules                        via KCore.Faithful.Γ
+  828-833    def        KCore.Faithful.Γ                             root
+  835-847    def        KCore.Faithful.stepClosureItem               via KCore.DetachedB.listsB
+  849-851    def        KCore.Faithful.Γstep                         via KCore.SoundC
+  853-856    def        KCore.Faithful.boolClosed                    via KCore.DetachedB.listsB
+  858-861    def        KCore.Faithful.Γcl                           via KCore.Faithful.Γc
+  863-864    def        KCore.Faithful.Γc                            via KCore.SoundC
+  875-881    def        KCore.Faithful.fixK                          via KCore.Faithful.famEx
+  883-890    def        KCore.Faithful.famEx                         via KCore.SoundC
+  892-900    def        KCore.Faithful.famOpen                       via KCore.Outcome.pat
+  994-997    def        KCore.Outcome.pat                            via KCore.CompleteC
+  1001-1007  def        KCore.Rule.condK                             via KCore.Rule.Refuted
+  1008-1009  def        KCore.Rule.Refuted                           via KCore.Rule.CondDecided
+  1010-1011  def        KCore.Rule.CondDecided                       via KCore.OpenDecided
+  1013-1019  def        KCore.Clause.condK                           via KCore.Clause.Refuted
+  1020-1021  def        KCore.Clause.Refuted                         via KCore.Clause.CondDecided
+  1022-1023  def        KCore.Clause.CondDecided                     via KCore.OpenDecided
+  1025-1028  def        KCore.OpenDecided                            via KCore.FnHyp
+  1032-1036  def        KCore.OpenAssoc                              via KCore.OpenLaws
+  1037-1039  def        KCore.OpenIdem                               via KCore.OpenLaws
+  1040-1044  def        KCore.OpenLaws                               via KCore.FnHyp
+  1046-1050  def        KCore.OpenTotal                              root
+  1054-1056  def        KCore.LawAt                                  via KCore.FnLaws
+  1058-1059  def        KCore.FnLaws                                 root
 
 ## KcoreSpec.Obligations  (1 declarations, 15 lines)
   20-34      def        KCore.FnHyp                                  root
@@ -1389,14 +1392,14 @@
   122    16    378    KcoreSpec.EvalFunctionalDefs
   10     1     104    KcoreSpec.ClausesAgree
   116    23    306    KcoreSpec.Statements
-  601    78    1053   KcoreSpec.Faithful
+  622    81    1080   KcoreSpec.Faithful
   15     1     316    KcoreSpec.Obligations
   3      1     825    KcoreSpec.Terminates
   34     5     65     KcoreSpec.SoundDefs
   7      1     99     KcoreSpec.ClausePreFn
   3      1     247    KcoreSpec.ModelFnsExGoal
   60     6     126    KcoreSpec.RegistryOwn
-  66     12    643    KcoreSpec.DetachedB
+  66     12    1258   KcoreSpec.DetachedB
   10     3     154    KcoreSpec.Reachability
   6      1     468    KcoreSpec.ParamsTotal
   11     2     127    KcoreSpec.RunsSound
@@ -1411,7 +1414,7 @@
   215    41    393    KcoreSpec.KKEncDef
   48     9     218    KcoreSpec.TieInstArity
   15     2     43     KcoreSpec.TieTotals
-  7452   1214  23269  total
+  7473   1217  23911  total
 
 ## roots, as elaborated (type of a theorem, value of a definition)
   KCore.SoundC :=
