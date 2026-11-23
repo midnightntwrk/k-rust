@@ -35,6 +35,74 @@ set_option maxRecDepth 1000000
 
 open KCore ML Faithful KoreAML LibEv
 
+namespace KCore.C3HookEqOwn
+
+/-! ### `Parse.regLemmaEqn` decided over the declarations it reads
+
+`Parse.regLemmaEqn (Parse.scan l)` reads two parts of the scan, the symbol declarations and the
+text's own hooked symbols (`Scan.syms`, `Scan.userHooked`), each the sentences of `l` that `isReadIn`
+classifies read; of those it looks only at a declaration of the equation's symbol (`genEqnFn`) or a
+hooked symbol of that name (`eqnHookedHead?`). Decided as written, the kernel classifies every
+sentence of `l`, each compared by content with the library's text (`kBuiltinModule?`): on these
+kompiled texts that one decision peaks at 10 GiB. `regLemmaEqn_scan` states the same function with
+each sentence classified after the name test, so that only those declarations are classified. -/
+
+theorem any_filterMap_filter {α β : Type} (p : α → Bool) (g : α → Option β) (q : β → Bool) (l : List α) :
+    ((l.filter p).filterMap g).any q = l.any (fun s => (g s).any q && p s) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.filter_cons, List.any_cons]
+    cases hp : p a <;> cases hg : g a <;> simp [hg, ih]
+
+theorem find?_filter_filterMap_filter {α β : Type} (p : α → Bool) (g : α → Option β) (r q : β → Bool)
+    (l : List α) :
+    (((l.filter p).filterMap g).filter r).find? q =
+      l.findSome? (fun s => (g s).filter (fun h => q h && r h && p s)) := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.findSome?_cons]
+    cases hp : p a
+    · rw [List.filter_cons_of_neg (by simp [hp]), ih]
+      cases g a <;> simp [Option.filter]
+    · rw [List.filter_cons_of_pos hp]
+      cases hg : g a with
+      | none => rw [List.filterMap_cons_none hg, ih]; rfl
+      | some b =>
+        rw [List.filterMap_cons_some hg]
+        cases hr : r b
+        · rw [List.filter_cons_of_neg (by simp [hr]), ih]
+          simp only [Option.filter, hr, Bool.and_false, Bool.false_and]; rfl
+        · rw [List.filter_cons_of_pos hr]
+          cases hq : q b
+          · rw [List.find?_cons_of_neg (by simp [hq]), ih]
+            simp only [Option.filter, hq, Bool.false_and]; rfl
+          · rw [List.find?_cons_of_pos (by simp [hq])]
+            simp only [Option.filter, hq, hr, Bool.and_true, ite_true]
+
+/-- `Parse.regLemmaEqn` at the scan of the sentences `l`, each sentence of `l` classified
+(`isReadIn`) only where it declares the equation's symbol. -/
+theorem regLemmaEqn_scan (l : List Kore.Sentence) :
+    Parse.regLemmaEqn (Parse.scan l) = fun e =>
+      !e.dom && !Parse.hasAttr e.attrs "symbol-overload" &&
+      !l.any (fun s => (Parse.scanSym s).any (fun x => x.symbol.ident.ident.name == e.fn &&
+          (Parse.genDeclShape x || Parse.isKernelSentence (.symbol x))) && Parse.isReadIn (Parse.scanCtx l) s) &&
+      (Parse.regHas e.fn ||
+        (l.findSome? fun s => (Parse.scanUserHooked s).filter fun h =>
+          (h.symbol.ident.ident.name == e.fn ||
+            (!h.symbol.sortVars.isEmpty && Parse.instNameOf h.symbol.ident.ident.name e.fn)) &&
+          !Parse.hookFnSym (Parse.scan l) h && Parse.isReadIn (Parse.scanCtx l) s).any
+          (fun h => (Parse.attrStr? h.attributes "hook").isSome)) := by
+  funext e
+  simp only [Parse.regLemmaEqn, Parse.genEqnFn, Parse.eqnHookedHead?]
+  rw [show (Parse.scan l).syms = (l.filter (Parse.isReadIn (Parse.scanCtx l))).filterMap Parse.scanSym from rfl,
+    show (Parse.scan l).userHooked =
+      (l.filter (Parse.isReadIn (Parse.scanCtx l))).filterMap Parse.scanUserHooked from rfl,
+    any_filterMap_filter, find?_filter_filterMap_filter]
+
+end KCore.C3HookEqOwn
+
 /-! ## `plus(X, 0) => X` -/
 
 namespace KCore.C3HookEqOwn.Eq
@@ -89,7 +157,7 @@ theorem text : lemAx.ax.pattern = E.patternP c ∧ lemAx.ax.sortVars = [KoreAML.
 it leaves it out of Γ, owed. -/
 theorem regLemma : (Parse.rawEqn? lemAx.ax).any
     (Parse.regLemmaEqn (Parse.scan ((kore.modules.getLast?.map (·.sentences)).getD []))) = true := by
-  decide +kernel
+  rw [regLemmaEqn_scan]; decide +kernel
 
 theorem holds (H : HookParams) : E.HoldsP (cH H) := by
   intro σ hσ _ hm
@@ -156,7 +224,7 @@ theorem text : lemAx.ax.pattern = E.patternP c ∧ lemAx.ax.sortVars = [KoreAML.
 
 theorem regLemma : (Parse.rawEqn? lemAx.ax).any
     (Parse.regLemmaEqn (Parse.scan ((kore.modules.getLast?.map (·.sentences)).getD []))) = true := by
-  decide +kernel
+  rw [regLemmaEqn_scan]; decide +kernel
 
 theorem holds (H : HookParams) : E.HoldsP (cH H) := by
   intro σ hσ hq hm
@@ -224,7 +292,7 @@ theorem text : lemAx.ax.pattern = E.patternP c ∧ lemAx.ax.sortVars = [KoreAML.
 
 theorem regLemma : (Parse.rawEqn? lemAx.ax).any
     (Parse.regLemmaEqn (Parse.scan ((kore.modules.getLast?.map (·.sentences)).getD []))) = true := by
-  decide +kernel
+  rw [regLemmaEqn_scan]; decide +kernel
 
 theorem holds (H : HookParams) : E.HoldsP (cH H) := by
   intro σ _ _ hm
@@ -307,7 +375,7 @@ theorem text239 : U.ax239.ax.pattern =
 
 theorem regLemma : [U.ax239, U.ax240].all (fun ad => (Parse.rawEqn? ad.ax).any
     (Parse.regLemmaEqn (Parse.scan ((kore.modules.getLast?.map (·.sentences)).getD [])))) = true := by
-  decide +kernel
+  rw [regLemmaEqn_scan]; decide +kernel
 
 theorem holds0 (H : HookParams) : E0.HoldsP (cH H) := by
   intro σ hσ _ hm
@@ -394,7 +462,7 @@ theorem text : lemAx.ax.pattern = E.patternP c ∧ lemAx.ax.sortVars = [KoreAML.
 
 theorem regLemma : (Parse.rawEqn? lemAx.ax).any
     (Parse.regLemmaEqn (Parse.scan ((kore.modules.getLast?.map (·.sentences)).getD []))) = true := by
-  decide +kernel
+  rw [regLemmaEqn_scan]; decide +kernel
 
 theorem holds (H : HookParams) : E.HoldsP (cH H) := by
   intro σ hσ _ hm
