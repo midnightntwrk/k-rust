@@ -11,9 +11,10 @@
 //! - `selected`: the claims the request selects, in order (`claims`, each as `krs-exec` serializes
 //!   a claim), resolved once, before any is proved;
 //! - `started`: the claim the worker proves next (`claim`, its label);
-//! - `finished`: that claim's label (`claim`) and `verdict`, its `report` (a `krs-exec/2` proof
-//!   report) when the output is JSON, the `text` the text outputs print for it and the `warnings`
-//!   its prints raised;
+//! - `finished`: that claim's label (`claim`) and `verdict`, `dependent: true` when its proof
+//!   evaluated a provided hook ([`ProofReport::depends_on_provided_hooks`]; absent otherwise),
+//!   its `report` (a `krs-exec/9` proof report) when the output is JSON, the `text` the text
+//!   outputs print for it and the `warnings` its prints raised;
 //! - `end`: every selected claim finished and the worker's checks passed.
 //!
 //! A report's leaves are KAST JSON, which nests about two levels per term level, so a report can
@@ -58,6 +59,11 @@ use super::exit_status;
 /// document at the end; stderr ends with the count of proven claims.
 pub(super) struct ProveOutput<'a> {
     output: TermOutput,
+    /// `--require-implementation-independent`: a claim whose proof evaluated a provided hook is
+    /// a finding.
+    require_independent: bool,
+    /// The claims [`Self::require_independent`] refused.
+    refused_dependent: usize,
     /// The solver the claims are proved with, which the JSON outputs name.
     solver: SolverReport,
     stdout: &'a mut dyn Write,
@@ -74,12 +80,15 @@ pub(super) struct ProveOutput<'a> {
 impl<'a> ProveOutput<'a> {
     pub(super) fn new(
         output: TermOutput,
+        require_independent: bool,
         solver: SolverReport,
         stdout: &'a mut dyn Write,
         stderr: &'a mut dyn Write,
     ) -> Self {
         Self {
             output,
+            require_independent,
+            refused_dependent: 0,
             solver,
             stdout,
             stderr,
@@ -101,18 +110,27 @@ impl<'a> ProveOutput<'a> {
     }
 
     /// A claim's proof ended with `verdict`: `report` is its serialized report (needed only when
-    /// [`Self::wants_report`]), `text` what the text outputs print for it, `warnings` what its
-    /// prints raised.
+    /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook, `text`
+    /// what the text outputs print for it, `warnings` what its prints raised.
+    ///
+    /// Under `--require-implementation-independent` a dependent claim is a finding
+    /// ([`exit_status::NO`]), whatever its verdict: its verdict holds for the functions its
+    /// hooks' providers compute, not for every function their entries admit.
     pub(super) fn finished(
         &mut self,
         report: Option<Box<RawValue>>,
         verdict: Verdict,
+        dependent: bool,
         text: &str,
         warnings: &str,
     ) -> std::io::Result<()> {
         self.claims += 1;
         *self.verdicts.entry(verdict.as_str()).or_default() += 1;
         self.status = exit_status::join(self.status, verdict_status(verdict));
+        if self.require_independent && dependent {
+            self.refused_dependent += 1;
+            self.status = exit_status::join(self.status, exit_status::NO);
+        }
         let report =
             || report.ok_or_else(|| std::io::Error::other("a JSON output's claim has no report"));
         match self.output {
@@ -155,7 +173,7 @@ impl<'a> ProveOutput<'a> {
             .wants_report()
             .then(|| serialize_report(report))
             .transpose()?;
-        self.finished(value, Verdict::Crashed, &text, "")
+        self.finished(value, Verdict::Crashed, false, &text, "")
     }
 
     /// Print what follows the last claim, and return the batch's exit status, the
@@ -206,6 +224,13 @@ impl<'a> ProveOutput<'a> {
         }
         if timeout != 0 {
             let _ = write!(also, ", {timeout} timed out");
+        }
+        if self.refused_dependent != 0 {
+            let _ = write!(
+                also,
+                ", {} depending on a provided hook (--require-implementation-independent)",
+                self.refused_dependent
+            );
         }
         line(
             self.stderr,
@@ -291,6 +316,7 @@ pub(super) fn send_finished(
         &Event {
             claim: Some(report.claim.clone()),
             verdict: Some(report.verdict),
+            dependent: report.depends_on_provided_hooks(),
             report: serialized,
             text: Some(text.to_owned()),
             warnings: Some(warnings.to_owned()),
@@ -393,6 +419,7 @@ pub fn supervise_prove(arguments: &[OsString], request: &ProveRequest) -> i32 {
     let mut stderr = std::io::stderr();
     let mut printed = ProveOutput::new(
         request.output,
+        request.require_implementation_independent,
         SolverReport::of(request.solver),
         &mut stdout,
         &mut stderr,
@@ -591,6 +618,9 @@ struct Event {
     claim: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verdict: Option<Verdict>,
+    /// A `finished` claim's proof evaluated a provided hook; absent when it did not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    dependent: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     report: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -609,6 +639,7 @@ impl Event {
             kind: event.to_owned(),
             claim: None,
             verdict: None,
+            dependent: false,
             report: None,
             text: None,
             warnings: None,
@@ -681,6 +712,7 @@ fn event(
                 .finished(
                     event.report,
                     verdict,
+                    event.dependent,
                     event.text.as_deref().unwrap_or_default(),
                     event.warnings.as_deref().unwrap_or_default(),
                 )
@@ -728,7 +760,7 @@ mod tests {
         }
     }
 
-    use super::{Ended, ProveOutput, Stop, event};
+    use super::{Ended, ProveOutput, Stop, Verdict, event, exit_status};
     use crate::command::exec::TermOutput;
     use std::collections::BTreeSet;
     use std::process::ExitStatus;
@@ -741,6 +773,51 @@ mod tests {
             end: false,
             status: ExitStatus::default(),
         }
+    }
+
+    /// HM-40b: under `--require-implementation-independent` a claim whose proof evaluated a
+    /// provided hook is a finding, whatever its verdict, and the summary counts it; a claim that
+    /// evaluated none keeps its verdict's status, and without the flag a dependent claim does
+    /// too. The worker says which claims depend in its `finished` events.
+    #[test]
+    fn the_requirement_of_independence_fails_a_dependent_claim() {
+        let status = |require: bool, dependent: bool| {
+            let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+            let mut printed = ProveOutput::new(
+                TermOutput::Pretty,
+                require,
+                krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
+                &mut stdout,
+                &mut stderr,
+            );
+            printed
+                .finished(None, Verdict::Proven, dependent, "SPEC.c: proven\n", "")
+                .unwrap();
+            let status = printed.close().unwrap();
+            (status, String::from_utf8(stderr).unwrap())
+        };
+        let (refused, summary) = status(true, true);
+        assert_eq!(refused, exit_status::NO);
+        assert!(
+            summary
+                .contains("1 depending on a provided hook (--require-implementation-independent)"),
+            "{summary}"
+        );
+        assert_eq!(status(true, false).0, exit_status::YES);
+        assert_eq!(status(false, true).0, exit_status::YES);
+
+        let line = r#"{"event":"finished","claim":"SPEC.deep","verdict":"proven","dependent":true,"text":"","warnings":""}"#;
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let mut printed = ProveOutput::new(
+            TermOutput::Pretty,
+            true,
+            krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
+            &mut stdout,
+            &mut stderr,
+        );
+        let (mut done, mut ended) = (BTreeSet::new(), ended());
+        assert!(event(line, &mut printed, &mut done, &mut ended).is_ok());
+        assert_eq!(printed.close().unwrap(), exit_status::NO);
     }
 
     /// A report nested far deeper than `serde_json`'s default limit of 128 (a deep leaf's KAST
@@ -759,6 +836,7 @@ mod tests {
         let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
         let mut printed = ProveOutput::new(
             TermOutput::JsonLines,
+            false,
             krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
             &mut stdout,
             &mut stderr,
@@ -770,7 +848,7 @@ mod tests {
         drop(printed);
         assert_eq!(
             String::from_utf8(stdout).unwrap(),
-            format!("{{\"proof\":{report},\"schema\":\"krs-exec/2\"}}\n")
+            format!("{{\"proof\":{report},\"schema\":\"krs-exec/9\"}}\n")
         );
     }
 
@@ -781,6 +859,7 @@ mod tests {
         let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
         let mut printed = ProveOutput::new(
             TermOutput::Json,
+            false,
             krs_exec::SolverReport::of(krs_exec::BackendOptions::DEFAULT),
             &mut stdout,
             &mut stderr,

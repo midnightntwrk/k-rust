@@ -2825,6 +2825,14 @@ pub struct ProofResultOutput<K> {
     /// when trusted. This does not enumerate every axiom of the definition or SMT prelude.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub trusted_claims: Vec<String>,
+    /// The provided hooks the proof evaluated, by the name of the hook-table entry that serves
+    /// each (`k_rust_backend::provided_hooks`), those the definition's load evaluated included:
+    /// the status holds for the functions these hooks' providers compute. Absent when it
+    /// evaluated none, where the status holds for every provider meeting its entries'
+    /// declarations. It does not include what the circularities the request names depend on,
+    /// which the caller that proves them knows.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub provided_hooks: BTreeSet<String>,
     pub leaves: Vec<ProofLeafOutput<K>>,
 }
 
@@ -4438,6 +4446,7 @@ impl Backend {
                     .collect::<BTreeSet<_>>()
                     .into_iter()
                     .collect(),
+                provided_hooks: result.provided_hooks,
                 leaves: result
                     .leaves
                     .into_iter()
