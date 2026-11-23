@@ -397,13 +397,13 @@ killed_by = "account: the line `1 user lemma at values [user]` gone, `1 read [us
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7379,7 +7379,7 @@
+@@ -7535,7 +7535,7 @@
  neither that `Γ` with it has no model nor that it is no hypothesis on `H`); where it applies one it
  is a parameter lemma, owed as a hypothesis on `H` (the account's class, `isParamLemma`'s condition). -/
  def regLemmaEqn (S : Scan) (e : RawEqn) : Bool :=
 -  !e.dom && !hasAttr e.attrs "symbol-overload" && !genEqnFn S e.fn &&
 +  false && !e.dom && !hasAttr e.attrs "symbol-overload" && !genEqnFn S e.fn &&
-     (regSymNames.contains e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
+     (regHas e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
  
  /-- The refusal of an equation by the symbol heading its left side, with its detail: a hooked
 '''
@@ -2825,15 +2825,15 @@ killed_by = "account: `builtinModule (krust-builtin://domains.md)` at sentence 2
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6025,7 +6025,7 @@
-   | some k =>
-     if libraryPlacedKeys.contains k then
-       let b := bare s
--      (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (·.1)
-+      (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (fun _ => 0)
-     else none
+@@ -6150,7 +6150,7 @@
+     let h := strHash k
+     let b := bare s
+     ((libraryPlacedHashes.zip libraryPlaced).find? fun (h', (_, t)) =>
+-      h' == h && libKey? t == some k && decide (t = b)).map (·.2.1)
++      h' == h && libKey? t == some k && decide (t = b)).map (fun _ => 0)
  
  /-- A sentence of the library's, by its content (`kBuiltinModule?`). -/
+ def isLibrarySentence (s : Kore.Sentence) : Bool := (kBuiltinModule? s).isSome
 '''
 
 [mutant."mr-ref-library-content"]
@@ -2846,15 +2846,15 @@ killed_by = "account: `1 refused builtinText [builtin]` gone, the sentence read 
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -6025,7 +6025,7 @@
-   | some k =>
-     if libraryPlacedKeys.contains k then
-       let b := bare s
--      (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (·.1)
-+      (libraryPlaced.find? fun (_, t) => libKey? t == some k).map (·.1)
-     else none
+@@ -6150,7 +6150,7 @@
+     let h := strHash k
+     let b := bare s
+     ((libraryPlacedHashes.zip libraryPlaced).find? fun (h', (_, t)) =>
+-      h' == h && libKey? t == some k && decide (t = b)).map (·.2.1)
++      h' == h && libKey? t == some k).map (·.2.1)
  
  /-- A sentence of the library's, by its content (`kBuiltinModule?`). -/
+ def isLibrarySentence (s : Kore.Sentence) : Bool := (kBuiltinModule? s).isSome
 '''
 
 [mutant."mr-ref-builtin-incomplete"]
@@ -3433,12 +3433,12 @@ killed_by = "account: the stage refusal `sentence 52 (Lbl'UndsPlus'Int'Unds'): r
 patch = '''
 --- a/KcoreSpec/Parse.lean
 +++ b/KcoreSpec/Parse.lean
-@@ -7304,7 +7304,7 @@
-     (S.userSyms.filter (isUserSource ·.attributes)).map (fun s => (s.symbol.ident.ident.name, .symbol s)) ++
-     (S.userHooked.filter (fun h => isUserSource h.attributes && !regIteDeclIoh h)).map
+@@ -7720,7 +7720,7 @@
+     S.userSyms.map (fun s => (s.symbol.ident.ident.name, .symbol s)) ++
+     (S.userHooked.filter (!regIteDeclIoh ·)).map
        (fun h => (h.symbol.ident.ident.name, .hookedSymbol h))
--  match userDecls.find? (fun d => regSymNames.contains d.1) with
-+  match userDecls.find? (fun d => false && regSymNames.contains d.1) with
+-  match userDecls.find? (fun d => regHas d.1) with
++  match userDecls.find? (fun d => false && regHas d.1) with
    | some (n, s) => Rd.within (.sentence s) (fail .registrySymbolName n)
    | none => pure ()
    -- an equation of a symbol that is no function (`eqnHeadFault?`)

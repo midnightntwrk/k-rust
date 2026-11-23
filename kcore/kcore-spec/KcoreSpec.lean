@@ -121,6 +121,7 @@ import KcoreSpec.OvlLawsFn
 import KcoreSpec.PatCtxNF
 import KcoreSpec.Params
 import KcoreSpec.Parse
+import KcoreSpec.ParseHash
 import KcoreSpec.Prelude
 import KcoreSpec.Reachability
 import KcoreSpec.ReviewCone
