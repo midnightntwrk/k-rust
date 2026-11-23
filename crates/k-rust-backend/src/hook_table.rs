@@ -1776,7 +1776,8 @@ mod tests {
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-symbol Lblsucc{}(SortInt{}) : SortInt{}
                     [function{}(), hook{}("TOY.successor")]
-                symbol Lblc{}(SortInt{}) : SortInt{} [constructor{}(), functional{}(), injective{}()]
+                sort SortK{} []
+                symbol Lblc{}(SortInt{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
             endmodule []"#,
         )
         .expect("the fixture parses");
