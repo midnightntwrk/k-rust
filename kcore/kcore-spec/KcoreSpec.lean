@@ -295,6 +295,7 @@ import KcoreSpec.ConsTransferCons
 import KcoreSpec.ConsTransferDomains
 import KcoreSpec.ConsTransferFrag
 import KcoreSpec.ConsTransferFns
+import KcoreSpec.ConsLemmaA
 import KcoreSpec.ConsConservative
 import KcoreSpec.LibEv
 import KcoreSpec.LibEvInt
@@ -474,3 +475,4 @@ import KcoreSpec.InertEvBool
 import KcoreSpec.DetachedBHooks
 import KcoreSpec.NameCodesReg
 import KcoreSpec.TieTotals
+import KcoreSpec.FallbackGuard

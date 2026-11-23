@@ -234,16 +234,6 @@ theorem ΓDomains_inGH (h : c.coreOK = true) : ∀ φ, ΓDomains c φ → InGH c
   · exact inGH_neg (inGH_and (den_val h hv) (den_val h hw))
   · exact collNoJunk_inGH h hk
 
-/-- **What the interpretation decides where the text is silent applies Γ's heads only**, under
-`coreOK`: the graphs of the interpreted hooked symbols at their silent points, and of each
-function where every clause fails. -/
-theorem ΓFallback_inGH (h : c.coreOK = true) : ∀ φ, ΓFallback c φ → InGH c φ := by
-  rintro φ (⟨k, vs, hk, hvs, -, -, rfl⟩ | ⟨fn, vs, hfn, hvs, -, rfl⟩)
-  · refine inGH_eq (symApp_val h (ks_hook hk) hvs) (den_opt h fun v hfv => ?_)
-    exact ⟨_, c.fallback_sorted (hookSigs_lookup k hk) hfv⟩
-  · refine inGH_eq (symApp_val h (k := fn.sig) (ks_fn hfn) hvs) (den_opt h fun v hfv => ?_)
-    exact ⟨_, Semantics.fnRest_sorted hfv⟩
-
 end GHVal
 
 end KCore

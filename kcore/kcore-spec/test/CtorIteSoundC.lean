@@ -529,7 +529,7 @@ theorem not_allFail {fn : Fn} (hfn : fn ∈ c.allFns) {vs : List GroundTerm} (hs
     cases h
 
 theorem satI_fallback {φ : KoreAML.P} (h : ΓFallback c φ) : I ⊧ᴵ φ := by
-  rcases h with ⟨k, vs, hk, hs, hh, hsil, rfl⟩ | ⟨fn, vs, hfn, hs, hall, rfl⟩
+  rcases h with ⟨k, vs, hk, hs, hh, hsil, rfl⟩ | ⟨fn, vs, hfn, hs, hall, -⟩
   · apply sat_of_ren
     have hs' : c2.sortsOf vs = some k.args := by rw [← sortsOf_eq]; exact hs
     rcases hfb : c.fallback k.name vs with _ | v

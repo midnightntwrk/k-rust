@@ -52,11 +52,12 @@
     The point is reached (`setIdem_reached`): were `_Set_` a key of `silentTable`, which
     `silentKey_fixed` forbids, its value at a common member would be the interpretation's.
   - `rest_undetermined`, the statement of what replaced G0: at an argument list where every clause
-    of a function fails, `Γ` holds the graph of the function's rest (`gamma_rest`), so over all
-    interpretations it entails neither that the function has no value there nor that it has a
-    given one (`rest_undetermined`, every semantics `coreOK` accepts, from two interpretations,
-    one giving no rest and one giving the value; `RestOpen.F0_undetermined`, a function with no
-    clause at 0). With G1 it says where the text speaks (an `ensures` that is not `true`: ⊥ under
+    of a function fails, `Γ` holds the function's rest where no clause applies in the model (its
+    guarded fallback equation, `gamma_rest`), and over all interpretations it entails neither that
+    the function has no value there nor that it has a given one (`rest_undetermined`, every
+    semantics `coreOK` accepts, from two interpretations under which every clause fails, one giving
+    no rest and one giving the value, each read in its value model; `RestOpen.F0_undetermined`, a
+    function with no clause at 0). With G1 it says where the text speaks (an `ensures` that is not `true`: ⊥ under
     every H) and where it does not (every clause fails: the interpretation's).
   - G8, `ruleRightDefined`: for every semantics and every rule with no existential variables and
     whose predicates `pre` and `post` are `\top`, so under every interpretation, the rule's axiom
@@ -899,21 +900,43 @@ end RestOpen
 abbrev fnApp (c : Semantics) (f : Sym) (vs : List GroundTerm) : KoreAML.P :=
   KoreAML.den (symApp c f (GroundTerm.koreList c vs))
 
-/-- At values where every clause of a function fails, `Γ` holds the graph of its rest. -/
+/-- At values where every clause of a function fails, `Γ` holds its guarded fallback equation: its
+rest where no clause applies in the model (`fallbackItems`). -/
 theorem gamma_rest {c : Semantics} {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {vs : List GroundTerm}
     (hvs : c.sortsOf vs = some fn.args) (hfail : ∀ cl ∈ fn.clauses, Fails c vs cl) :
-    Γ c (fnApp c f vs ≡ (match c.fnRest fn vs with
-      | some v => den c v
-      | none => ⊥)) := by
-  obtain ⟨hmem, hl⟩ := lookupFn_spec hfn
-  subst hl
-  exact Or.inr (Or.inr ⟨fn, vs, hmem, hvs, hfail, rfl⟩)
+    ∀ it ∈ fallbackItems c fn vs, Γ c it.pat := by
+  obtain ⟨hmem, -⟩ := lookupFn_spec hfn
+  exact fun it hit => Or.inr (Or.inr ⟨fn, vs, hmem, hvs, hfail, it, hit, rfl⟩)
+
+/-- **The value model of a semantics `coreOK` accepts whose functions meet `FnHyp`** satisfies `Γ`
+(`stdI_V_model_coreEx`, the model `consistent_of_coreEx` exhibits), and where every clause of a
+function fails at values of its argument sorts it holds the function's rest graph there
+(`AtT.sat_restGraph`: `f` at those values is `Eval`'s result, which `Eval.rest` and `FnDet` make
+the rest). -/
+theorem valueModel_rest (c : Semantics) (hok : c.coreOK = true) (hf : FnHyp c) :
+    (Model.stdI_T c (Model.StepV c) ⊧ᴵP Γ c) ∧
+    ∀ {fn : Fn} {vs : List GroundTerm}, fn ∈ c.allFns → c.sortsOf vs = some fn.args →
+      (∀ cl ∈ fn.clauses, Fails c vs cl) →
+      Model.stdI_T c (Model.StepV c) ⊧ᴵ (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs)) ≡
+        (match c.fnRest fn vs with
+          | some v => den c v
+          | none => ⊥)) := by
+  have h := Semantics.coreOK_iff_ex.mp hok
+  have hm := Model.hypModelCore_of_coreEx h (fnModel_of_fnHypCEx h hf).1
+  refine ⟨fun φ hφ => Model.stdI_V_model_coreEx hm (fnModel_of_fnHypCEx h hf).2
+    (fun fn hfn cl hcl =>
+      have hcp := (Semantics.sortedOKClEx_parts (Semantics.sortedOKClEx_of_sortedOKEx
+        (Semantics.coreOKEx_parts h).1)).2.1 fn hfn cl hcl
+      ⟨hcp.1, (Semantics.clausePlainOpenEx_parts hcp.2).1, (Semantics.clausePlainOpenEx_parts hcp.2).2.1⟩)
+    (clausePreDecided_of_fnHypCEx h hf) (clausePostDecided_of_fnHypCEx h hf) hf.2.2.2.2.2 φ (Or.inl hφ),
+    fun hfn hvs hfail => Model.AtT.sat_restGraph hm hfn hvs hfail⟩
 
 /-- **`rest_undetermined`: `Γ` does not determine a function where every clause fails.** At an
 argument list where every clause of `f` fails under H₀ and under Hv, H₀ giving no rest and Hv the
 rest `v`: over all interpretations `Γ` entails neither that `f(vs)` has no value nor that it is `v`.
-Under H₀ it is ⊥ in every model, under Hv it is `v` in every model, and both theories have models
-(`sound_hyp`). -/
+Under H₀ it is ⊥, under Hv it is `v`, in the value model of each (`valueModel_rest`), which is a
+model of `Γ`. `Γ` itself states the rest only where no clause applies in the model (the guarded
+`fallbackEquation`), a guard the value model meets at values where every clause fails. -/
 theorem rest_undetermined (c : Semantics) (hok : c.coreOK = true) (hr : ∀ k ∈ c.params, k.raw = false)
     {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {vs : List GroundTerm} (hvs : c.sortsOf vs = some fn.args)
     {v : GroundTerm} (hv : c.sortOf v = some fn.result) {H₀ Hv : HookParams}
@@ -926,31 +949,30 @@ theorem rest_undetermined (c : Semantics) (hok : c.coreOK = true) (hr : ∀ k �
   have hl : ∀ H, (c.withHooks H).lookupFn f = some fn := fun H => by rw [Semantics.lookupFn_withHooks]; exact hfn
   have hs : ∀ H, (c.withHooks H).sortsOf vs = some fn.args := fun H => by
     rw [Semantics.sortsOf_withHooks c H hr]; exact hvs
+  have hlab : fn.label = f := (lookupFn_spec hfn).2
   constructor
   · intro hall
-    obtain ⟨M, _, I, hI⟩ := (sound_hyp (c.withHooks Hv) ((Semantics.coreOK_withHooks c _).trans hok) hfnv).1
-    have hIΓ : I ⊧ᴵP Γ (c.withHooks Hv) := fun φ h => hI φ (Or.inl (Or.inl h))
+    obtain ⟨hIΓ, hgr⟩ := valueModel_rest (c.withHooks Hv) ((Semantics.coreOK_withHooks c _).trans hok) hfnv
     have hD := defOK hIΓ
-    have hfb := hIΓ _ (gamma_rest (hl Hv) (hs Hv) hfailv)
-    rw [h1] at hfb
+    have hfb := hgr (lookupFn_spec (hl Hv)).1 (hs Hv) hfailv
+    rw [h1, hlab] at hfb
     have hbot := hall Hv hIΓ
     obtain ⟨a, ha, -⟩ := den_single hIΓ (c := c.withHooks Hv)
       (by rw [Semantics.sortOf_withHooks c _ hr]; exact hv) KoreAML.val0
     have e1 := (KoreAML.interp_equal hD).mp (hfb KoreAML.val0 default) a
     have e2 := (KoreAML.interp_equal hD).mp (hbot KoreAML.val0 default) a
-    exact absurd ((e2.mp (e1.mpr ((ha a).mpr rfl)))) (by simp [Pattern.interpret])
+    exact absurd (e2.mp (e1.mpr ((ha a).mpr rfl))) (by simp [Pattern.interpret])
   · intro hall
-    obtain ⟨M, _, I, hI⟩ := (sound_hyp (c.withHooks H₀) ((Semantics.coreOK_withHooks c _).trans hok) hfn₀).1
-    have hIΓ : I ⊧ᴵP Γ (c.withHooks H₀) := fun φ h => hI φ (Or.inl (Or.inl h))
+    obtain ⟨hIΓ, hgr⟩ := valueModel_rest (c.withHooks H₀) ((Semantics.coreOK_withHooks c _).trans hok) hfn₀
     have hD := defOK hIΓ
-    have hfb := hIΓ _ (gamma_rest (hl H₀) (hs H₀) hfail₀)
-    rw [h0] at hfb
+    have hfb := hgr (lookupFn_spec (hl H₀)).1 (hs H₀) hfail₀
+    rw [h0, hlab] at hfb
     have hval := hall H₀ hIΓ
     obtain ⟨a, ha, -⟩ := den_single hIΓ (c := c.withHooks H₀)
       (by rw [Semantics.sortOf_withHooks c _ hr]; exact hv) KoreAML.val0
     have e1 := (KoreAML.interp_equal hD).mp (hfb KoreAML.val0 default) a
     have e2 := (KoreAML.interp_equal hD).mp (hval KoreAML.val0 default) a
-    exact absurd (e1.mp (e2.mpr ((ha a).mpr rfl))) (by simp [Pattern.interpret])
+    exact e1.mp (e2.mpr ((ha a).mpr rfl))
 
 namespace RestOpen
 
@@ -3783,9 +3805,7 @@ def GammaFamily.holds : GammaFamily → Semantics → Premises KoreAML.Sym
         | none => ⊥))
   | .fallbackRest, c => fun φ => ∃ (fn : Fn) (vs : List GroundTerm),
       fn ∈ c.allFns ∧ c.sortsOf vs = some fn.args ∧ (∀ cl ∈ fn.clauses, Fails c vs cl) ∧
-      φ = (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs)) ≡ (match c.fnRest fn vs with
-        | some v => den c v
-        | none => ⊥))
+      ∃ it ∈ fallbackItems c fn vs, it.pat = φ
   | .fnEquations, c => fun φ => ∃ it ∈ fnItems c, it.pat = φ
   | .ruleAxioms, c => fun φ => ∃ it ∈ ruleItems c, it.pat = φ
   | .boolClosed, c => Γcl c
@@ -3985,7 +4005,7 @@ theorem registry_everyH (c : Semantics) (H : HookParams) (ss : List Srt) (ks : L
     ExactOwn (c.withHooks H) (DetachedB.names (c.withHooks H) ss ks) :=
   have h := (Semantics.coreOK_withHooks c H).trans hok
   have hp := (Semantics.clausesPreTop_withHooks c H).trans hpre
-  ⟨detached_of_decided _ ss ks h hd, registry_conservative _ hp ss ks h hf hd, exact_own _ hp ss ks h hf hd⟩
+  ⟨detached_of_decided _ ss ks h hd, registry_conservative _ ss ks h (fnModel_of_fnHyp h hf).1 hd, exact_own _ hp ss ks h hf hd⟩
 
 /-- **A definition without rules has no step, for every H**: next's arity at the configuration
 sort, which `ΓSig` states whether or not the text has a rule, speaks of no step there. -/
@@ -4682,7 +4702,7 @@ def gammaFamily : GammaFamily → GuardEntry
       guard := [.decl ``KCore.Guards.rest_undetermined, .decl ``KCore.Guards.gamma_rest],
       companion := [.decl ``KCore.Guards.RestOpen.F0_undetermined],
       invariant := [``KCore.Semantics.fnRest, ``KCore.Fails],
-      note := "at values of a function's argument sorts where every clause fails, the function's rest, from the interpretation, ⊥ where it is undefined: the text states no value there (a function with no applying equation is undetermined at that point). Γ holds that graph (gamma_rest), and over all H it entails neither ⊥ nor a value there (rest_undetermined, every semantics with coreOK); the point is reached at a function with no clause (F0_undetermined)" }
+      note := "at values of a function's argument sorts where every clause fails, the function's rest, from the interpretation, ⊥ where it is undefined: the text states no value there (a function with no applying equation is undetermined at that point). Γ holds it under the guard that no clause applies in the model (gamma_rest, fallbackEquation), and at a function without clauses, where the guard always holds, over all H it entails neither ⊥ nor a value there (rest_undetermined, every semantics with coreOK); the point is reached at a function with no clause (F0_undetermined)" }
   | .fnEquations =>
     { status := .stated,
       guard := [.test "test/TieEns.lean" "fns_from_text", .test "test/TieKimp.lean" "fns_from_text",

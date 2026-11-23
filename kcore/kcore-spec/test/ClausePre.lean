@@ -750,10 +750,10 @@ theorem hpreR_c (hIc : I ⊧ᴵP Γc c) :
     ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre ≠ .top → PreRead c I cl :=
   preReadAll_of_core coreOK_ok hIc
 
-/-- `hneg` of `eval_den4ClPre` at `c`: `gCl1`, which `gCl2`'s sentence negates, has an empty
-exclusion where it fails. -/
+/-- `hneg` of `eval_den4ClPre` at `c`: each clause, `gCl1` (which `gCl2`'s sentence negates)
+among them, has an empty exclusion where it fails. -/
 theorem hneg_c (hIc : I ⊧ᴵP Γc c) :
-    ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmptyCl c I fn cl := by
+    ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl := by
   obtain ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩ := hypSound_of_core coreOK_ok
   haveI : OvlOK c := hno
   exact neg_of_coreCl hIc (Semantics.sortedOKCl_of_sortedOK_noExs hok (Semantics.fnsNoExs_of_all (by decide +kernel))) hsr (Semantics.coreOK_parts coreOK_ok).2.1 hph
@@ -765,8 +765,7 @@ theorem gFn_all : gFn ∈ c.allFns := List.mem_append_left _ (by simp [c])
 `gCl2` negates it. -/
 theorem gCl1_read (hIc : I ⊧ᴵP Γc c) : PreRead c I gCl1 ∧ ExclEmptyCl c I gFn gCl1 :=
   ⟨hpreR_c hIc gFn gFn_all gCl1 (List.mem_cons_self ..) (fun h => Cond.noConfusion (show Cond.ceil Srt.int uX = Cond.top from h)),
-    hneg_c hIc gFn gFn_all gCl1 (List.mem_cons_self ..)
-      ⟨gCl2, List.mem_cons_of_mem _ (List.mem_singleton_self _), by decide⟩⟩
+    hneg_c hIc gFn gFn_all gCl1 (List.mem_cons_self ..)⟩
 
 /-- **`eval_den4ClPre` at `g`**: in every model of `Γc c`, `g` applied to the element of an Int x
 is what its result denotes, 1 where x > 0 and 0 elsewhere. -/

@@ -443,6 +443,19 @@ theorem varsOf_exclusion {fn : Fn} {cl : Clause} {i : Nat} (hpre : cl.pre = .top
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
   exact List.mem_map_of_mem (List.getElem_mem hlt)
 
+/-- **The exclusions of a function of the first three stages are scoped** (`ExclScoped`): every
+clause's predicate is `\top` (`clausesPreTop`), so its exclusion binds the variables of its patterns,
+which hold every variable of the clause (`clause_ctx`), and has the formal arguments as its only free
+variables (`freeOf_exclusion`). -/
+theorem exclScoped_of_ctx (hpreTop : c.clausesPreTop = true) (hok : c.sortedOK = true)
+    (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true)
+    {fn : Fn} (hfn : fn ∈ c.allFns) : ExclScoped c fn := fun cl hcl => by
+  have hpre := clause_preTop (hpreTop := hpreTop) hok hfn hcl
+  obtain ⟨hp, hb, L, -, hrq, -⟩ := clause_ctx hok hbc hfn hcl
+  refine ⟨fun k hk => freeOf_exclusion hpre hp (fun t ht => varOccs_lt t (hrq t ht)) (binds_of_forall hb) hk,
+    fun i hi _ => varsOf_exclusion hpre (binds_of_forall hb) hi, fun hpt => ?_⟩
+  rw [hpre] at hpt; cases hpt
+
 theorem varsOf_applies {r : Rule} {i : Nat} (hpre : r.pre = .top)
     (hb : binds r.vars.length (varOccs r.lhs) = true) (hi : i < r.vars.length) :
     canonKey c r.vars i ∈ KoreAML.varsOf (applies c r (canonRulePres r)) := by
@@ -451,52 +464,6 @@ theorem varsOf_applies {r : Rule} {i : Nat} (hpre : r.pre = .top)
   refine varsOf_existsAll_binder (S := srtOf c topCellSort) (body := .and _ _) _ ?_
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
   exact List.mem_map_of_mem (List.getElem_mem hlt)
-
-theorem anyOf_eq : ∀ comps : List Kore.Pattern, KoreAML.anyOf comps = anyOfC KoreAML.R comps
-  | [] => rfl
-  | e :: es => by rw [KoreAML.anyOf, anyOfC, anyOf_eq es]
-
-theorem mem_freeOf_anyOfC {S : Kore.KSort} {bound : List VarKey} {k : VarKey} : ∀ {comps : List Kore.Pattern},
-    k ∈ KoreAML.freeOf bound (anyOfC S comps) → ∃ φ ∈ comps, k ∈ KoreAML.freeOf bound φ
-  | [], h => by rw [anyOfC, KoreAML.freeOf] at h; cases h
-  | φ :: comps, h => by
-    rw [anyOfC, KoreAML.freeOf, KoreAML.freeOfList, KoreAML.freeOfList, KoreAML.freeOfList] at h
-    simp only [List.append_nil, List.mem_append] at h
-    rcases h with h | h
-    · exact ⟨φ, List.mem_cons_self .., h⟩
-    · obtain ⟨ψ, hψ, h⟩ := mem_freeOf_anyOfC h
-      exact ⟨ψ, List.mem_cons_of_mem _ hψ, h⟩
-
-theorem mem_varsOf_anyOfC {S : Kore.KSort} {k : VarKey} {φ : Kore.Pattern} : ∀ {comps : List Kore.Pattern},
-    φ ∈ comps → k ∈ KoreAML.varsOf φ → k ∈ KoreAML.varsOf (anyOfC S comps)
-  | [], h, _ => absurd h List.not_mem_nil
-  | ψ :: comps, h, hk => by
-    rw [anyOfC, KoreAML.varsOf, KoreAML.varsOfList, KoreAML.varsOfList]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact List.mem_append_right _ (List.mem_append_left _ hk)
-    · exact List.mem_append_right _ (List.mem_append_right _ (List.mem_append_left _ (mem_varsOf_anyOfC h hk)))
-
-end
-
-section
-variable {M : Type} {I : Interpretation KoreAML.Sym M}
-
-/-- A disjunction whose disjuncts are all empty at an element is empty there. -/
-theorem anyOfC_empty (hD : DefOK I) {tbl : VarTable} {S : Kore.KSort} (hS : (KoreAML.trSort tbl S).isFreeEvar KoreAML.topVar = false)
-    {e : Valuation M} {m : M} : ∀ comps : List Kore.Pattern,
-    (∀ φ ∈ comps, ¬ (KoreAML.tr ⟨tbl, []⟩ φ).interpret I e m) → ¬ (KoreAML.tr ⟨tbl, []⟩ (anyOfC S comps)).interpret I e m
-  | [], _, h => by
-    rw [anyOfC, KoreAML.tr] at h
-    unfold KoreAML.sBot at h
-    rw [KoreAML.interp_sNot, KoreAML.interp_sTop hD hS] at h
-    exact h.1 h.2
-  | φ :: comps, hall, h => by
-    rw [anyOfC, KoreAML.tr] at h
-    simp only [KoreAML.trOrList] at h
-    rw [KoreAML.interp_sOr] at h
-    rcases h.2 with h | h
-    · exact hall φ (List.mem_cons_self ..) h
-    · exact anyOfC_empty hD hS comps (fun ψ hψ => hall ψ (List.mem_cons_of_mem _ hψ)) h
 
 end
 
@@ -760,7 +727,11 @@ mutual
     | _, _, _, .rest (fn := fn') hfn' hnone, fn, hfn, hws, _, e, m => by
       rw [hfn] at hfn'; cases hfn'
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
-      have h := rest_den hI hmem hws hnone e m
+      have hguard := restGuard_of_plain hI hst.1 hsc.trans hnn.1 hws fun cl hcl => by
+        obtain ⟨hp', hb', -⟩ := clause_ctx hok hbc hmem hcl
+        exact ⟨clause_preTop (hpreTop := hpreTop) hok hmem hcl, hp', hb', (hst.2.2 _ hmem cl hcl).1,
+          fails_den2 (hpreTop := hpreTop) (hnone cl hcl) hmem hcl⟩
+      have h := rest_den hI hnn hmem hws hnone (exclScoped_of_ctx hpreTop hok hbc hmem) hguard e m
       rwa [hlab] at h
     | _, _, _, h@(.ensFails ..), fn, hfn, hws, hcall, e, m => by
       -- a callable function has a value at every argument list of its sorts, so none is its result

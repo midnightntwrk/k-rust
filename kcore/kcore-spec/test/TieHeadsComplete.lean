@@ -11,6 +11,8 @@ open KCore KCore.Faithful KCore.GHWalk KCore.GHAml KCore.GHComplete
 
 #check @GHComplete.kernelItems_inGH
 #check @GHComplete.fnItems_inGH
+#check @GHComplete.fallbackEquation_ghk
+#check @GHComplete.ΓFallback_inGH
 #check @GHComplete.ruleItems_inGH
 #check @GHComplete.closureDisjunct_inGH
 #check @GHComplete.Γstep_inGH
@@ -50,6 +52,7 @@ example (c : Semantics) (h : c.coreOK = true) (φ : KoreAML.P) (hφ : (Γc c ∪
     ∃ k ∈ kernelSyms c, n = (gammaHead c k.name).1 :=
   (premise_symbol_names c h φ hφ n hn).resolve_left hni
 
+#print axioms GHComplete.ΓFallback_inGH
 #print axioms GHComplete.gamma_heads_complete
 #print axioms GHComplete.headP_mem_iff
 #print axioms GHComplete.gamma_lacks_head

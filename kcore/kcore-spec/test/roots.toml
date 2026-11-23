@@ -16,8 +16,8 @@
 # consistent, sound_at, complete_at, run_exact and totals_withHooks; the consumer's statement), C10
 # (kore.k's three, and encodable, the definitions they apply to) and C14 (the theory, the
 # translation, the tie's statement definitions, the total flag's check AttrsAgree.totals, and the
-# registry family's two statements at the decided check, registry_conservative and exact_own, with
-# detached_of_decided) mention: among them the hypotheses of consistent_of on the functions (FnDet,
+# registry family's two statements at the decided check, registry_conservative under FnDet and
+# exact_own under FnHyp, with detached_of_decided) mention: among them the hypotheses of consistent_of on the functions (FnDet,
 # FnSolves), eventually, and the facts the tie owes on the interpretation (OpenTotal, FnLaws,
 # ParamsTotal, and a function-overloaded symbol's OvlFnTotal, OvlFnInj, OvlFnDist). A proposition
 # such a statement takes or concludes is a root, or is named in kcore/core-manifest.toml's
@@ -118,8 +118,9 @@ roots = [
   "KCore.Faithful.OvlFnInj",
   "KCore.Faithful.OvlFnDist",
   # C14, the registry family: registry_conservative, exact_own and detached_of_decided (pinned by type
-  # in test/Pins.lean) at the decided check detachedB, every clause's predicate \top (clausesPreTop),
-  # and the definitions their statements' bodies read
+  # in test/Pins.lean) at the decided check detachedB; exact_own alone still takes every clause's
+  # predicate \top (clausesPreTop), which goes once its statement drops it; and the definitions
+  # their statements' bodies read
   "KCore.Semantics.clausesPreTop",
   "KCore.RegistryConservative",
   "KCore.ExactOwn",

@@ -14,6 +14,10 @@
   `transfer_R`: the extension satisfies `π = ⊤_R` where the model does, for a model in which some
   sort has an element. At that sort the sentence gives that `π` holds, and then it holds at every
   detached sort name.
+
+  A definedness symbol's `ψ` lies within its sort by its form, or because the model says so (`W`,
+  sound by `WSound`). `WA` is the `W` of a well-sorted term's translation, sound wherever lemma A
+  holds (`WSound.ofLemmaA`, with `LemmaAAt` lemma A's statement at the names `D`).
 -/
 import KcoreSpec.ConsTransfer
 
@@ -25,42 +29,47 @@ open ML Faithful
 open KoreAML (DefOK Inh IsSort)
 
 /-- `ψ` lies within the sort named `N`, at a valuation that gives each variable of `G` an element
-of its sort. -/
-inductive WithinS (G : List (EVar × String)) (N : String) : KoreAML.P → Prop
-  | not {φ} : WithinS G N (KoreAML.sNot (KoreAML.sym (.sort N)) φ)
-  | var {x φ} : (x, N) ∈ G → WithinS G N (KoreAML.sAnd (.evar x) φ)
-  | and {φ ψ} : WithinS G N φ → WithinS G N (KoreAML.sAnd φ ψ)
+of its sort: by its form, or because `W` says so (`hyp`). `W` holds the patterns whose
+within-ness is a fact of the model rather than of their form, such as a well-sorted term's
+translation (`WSound` states what `W` must give). -/
+inductive WithinS (W : List (EVar × String) → String → KoreAML.P → Prop) (G : List (EVar × String)) (N : String) :
+    KoreAML.P → Prop
+  | not {φ} : WithinS W G N (KoreAML.sNot (KoreAML.sym (.sort N)) φ)
+  | var {x φ} : (x, N) ∈ G → WithinS W G N (KoreAML.sAnd (.evar x) φ)
+  | and {φ ψ} : WithinS W G N φ → WithinS W G N (KoreAML.sAnd φ ψ)
+  | hyp {φ} : W G N φ → WithinS W G N φ
 
 /-- **The patterns at the sort variable `R`**, with free variables among those of `G`, each at the
 sort named beside it; `O` names the sorts that may occur. -/
-inductive RPred (D : KoreAML.Sym → Prop) (O : String → Prop) (R : EVar) : List (EVar × String) → KoreAML.P → Prop
-  | ceil {G N ψ} : O N → OwnSorted D (G.map (·.1)) [] .ex ψ → WithinS G N ψ →
-      RPred D O R G (KoreAML.sCeil (KoreAML.sym (.sort N)) (.evar R) ψ)
-  | top {G} : RPred D O R G (KoreAML.sTop (.evar R))
-  | not {G π} : RPred D O R G π → RPred D O R G (KoreAML.sNot (.evar R) π)
-  | and {G π π'} : RPred D O R G π → RPred D O R G π' → RPred D O R G (KoreAML.sAnd π π')
-  | ex {G x N π} : O N → x ≠ R → RPred D O R ((x, N) :: G.filter (·.1 ≠ x)) π →
-      RPred D O R G (KoreAML.sExists x (KoreAML.sym (.sort N)) π)
+inductive RPred (D : KoreAML.Sym → Prop) (O : String → Prop) (W : List (EVar × String) → String → KoreAML.P → Prop)
+    (R : EVar) : List (EVar × String) → KoreAML.P → Prop
+  | ceil {G N ψ} : O N → OwnSorted D (G.map (·.1)) [] .ex ψ → WithinS W G N ψ →
+      RPred D O W R G (KoreAML.sCeil (KoreAML.sym (.sort N)) (.evar R) ψ)
+  | top {G} : RPred D O W R G (KoreAML.sTop (.evar R))
+  | not {G π} : RPred D O W R G π → RPred D O W R G (KoreAML.sNot (.evar R) π)
+  | and {G π π'} : RPred D O W R G π → RPred D O W R G π' → RPred D O W R G (KoreAML.sAnd π π')
+  | ex {G x N π} : O N → x ≠ R → RPred D O W R ((x, N) :: G.filter (·.1 ≠ x)) π →
+      RPred D O W R G (KoreAML.sExists x (KoreAML.sym (.sort N)) π)
 
 namespace RPred
-variable {D : KoreAML.Sym → Prop} {O : String → Prop} {R : EVar} {G : List (EVar × String)}
+variable {D : KoreAML.Sym → Prop} {O : String → Prop} {W : List (EVar × String) → String → KoreAML.P → Prop} {R : EVar} {G : List (EVar × String)}
   {π π' φ ψ : KoreAML.P} {N : String}
 
-theorem sBot : RPred D O R G (KoreAML.sBot (.evar R)) := .not .top
+theorem sBot : RPred D O W R G (KoreAML.sBot (.evar R)) := .not .top
 
 /-- A quantifier whose variable is none of the free variables. -/
-theorem exFresh {x : EVar} (hN : O N) (hx : x ≠ R) (hG : x ∉ G.map (·.1)) (h : RPred D O R ((x, N) :: G) π) :
-    RPred D O R G (KoreAML.sExists x (KoreAML.sym (.sort N)) π) := by
+theorem exFresh {x : EVar} (hN : O N) (hx : x ≠ R) (hG : x ∉ G.map (·.1)) (h : RPred D O W R ((x, N) :: G) π) :
+    RPred D O W R G (KoreAML.sExists x (KoreAML.sym (.sort N)) π) := by
   refine .ex hN hx ?_
   have : G.filter (·.1 ≠ x) = G := List.filter_eq_self.mpr fun p hp =>
     decide_eq_true fun hh => hG (hh ▸ List.mem_map.mpr ⟨p, hp, rfl⟩)
   rw [this]
   exact h
-theorem sOr (h1 : RPred D O R G π) (h2 : RPred D O R G π') : RPred D O R G (KoreAML.sOr (.evar R) π π') :=
+theorem sOr (h1 : RPred D O W R G π) (h2 : RPred D O W R G π') : RPred D O W R G (KoreAML.sOr (.evar R) π π') :=
   .not (.and (.not h1) (.not h2))
-theorem sImp (h1 : RPred D O R G π) (h2 : RPred D O R G π') : RPred D O R G (KoreAML.sImp (.evar R) π π') :=
+theorem sImp (h1 : RPred D O W R G π) (h2 : RPred D O W R G π') : RPred D O W R G (KoreAML.sImp (.evar R) π π') :=
   sOr (.not h1) h2
-theorem sIff (h1 : RPred D O R G π) (h2 : RPred D O R G π') : RPred D O R G (KoreAML.sIff (.evar R) π π') :=
+theorem sIff (h1 : RPred D O W R G π) (h2 : RPred D O W R G π') : RPred D O W R G (KoreAML.sIff (.evar R) π π') :=
   .and (sImp h1 h2) (sImp h2 h1)
 
 variable (hO : ∀ N, O N → ¬ D (.sort N))
@@ -68,22 +77,22 @@ include hO
 
 /-- `⌊φ⌋{S,R}`. -/
 theorem sFloor (hN : O N) (h : OwnSorted D (G.map (·.1)) [] .old φ) :
-    RPred D O R G (KoreAML.sFloor (KoreAML.sym (.sort N)) (.evar R) φ) :=
+    RPred D O W R G (KoreAML.sFloor (KoreAML.sym (.sort N)) (.evar R) φ) :=
   .not (.ceil hN (.sNot (.sortC (hO N hN)) h) .not)
 
 /-- `φ ={S,R} ψ`. -/
 theorem sEquals (hN : O N) (h1 : OwnSorted D (G.map (·.1)) [] .old φ) (h2 : OwnSorted D (G.map (·.1)) [] .old ψ) :
-    RPred D O R G (KoreAML.sEquals (KoreAML.sym (.sort N)) (.evar R) φ ψ) :=
+    RPred D O W R G (KoreAML.sEquals (KoreAML.sym (.sort N)) (.evar R) φ ψ) :=
   sFloor hO hN (OwnSorted.toOld (.sIff (.sortC (hO N hN)) h1 h2))
 
 omit hO in
 /-- `x ∈{S,R} φ`, for a variable `x` of the sort `S`. -/
 theorem sIn {x : EVar} (hN : O N) (hx : (x, N) ∈ G) (h : OwnSorted D (G.map (·.1)) [] .old φ) :
-    RPred D O R G (KoreAML.sIn (KoreAML.sym (.sort N)) (.evar R) (.evar x) φ) :=
+    RPred D O W R G (KoreAML.sIn (KoreAML.sym (.sort N)) (.evar R) (.evar x) φ) :=
   .ceil hN (.sAnd (.evar (List.mem_map.mpr ⟨_, hx, rfl⟩)) h) (.var hx)
 
 /-- At an old sort `R` the pattern is of the class `OwnSorted`. -/
-theorem ownSorted (hRt : R ≠ KoreAML.topVar) (h : RPred D O R G π) :
+theorem ownSorted (hRt : R ≠ KoreAML.topVar) (h : RPred D O W R G π) :
     OwnSorted D (R :: G.map (·.1)) [] .ex π := by
   induction h with
   | ceil hN hψ _ =>
@@ -106,6 +115,29 @@ theorem ownSorted (hRt : R ≠ KoreAML.topVar) (h : RPred D O R G π) :
       exact .inr (.inr (List.mem_map.mpr ⟨p, (List.mem_filter.mp hp).1, rfl⟩))
 
 end RPred
+
+/-- **The patterns whose within-ness lemma A gives**, a `W` for `WithinS`: the translation, through
+any table `tbl` and any variables `vs`, of a term `t` of the sort `s` over the right side's context
+at the variable sorts `vars`, at the sort name of `s`. Its symbols are none of `D`, and `G` holds
+the index of each variable of `t` beside the sort name `vars` gives that variable. `WSound.ofLemmaA`
+states when it is sound. -/
+def WA (c : Semantics) (D : KoreAML.Sym → Prop) (G : List (EVar × String)) (N : String) (ψ : KoreAML.P) : Prop :=
+  ∃ (vars : List Srt) (vs : List KoreAML.Var) (tbl : KoreAML.VarTable) (t : Term) (s : Srt),
+    sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s ∧ N = "Sort" ++ c.sortName s ∧
+    ψ = KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs t) ∧ (∀ σ ∈ psyms ψ, ¬ D σ) ∧
+    ∀ i ∈ varOccs t, (tbl.ev (keyAt vs i), "Sort" ++ c.sortName (vars.getD i 0)) ∈ G
+
+/-- **Lemma A's statement at the names `D`**: in `I`, the elements of a well-sorted term's
+translation whose symbols are none of `D`, at a valuation of the term's variables in their sorts,
+lie in the term's sort. ConsLemmaA.lean proves it in a model of `Γown` at the decided names
+(`lemmaA_own`). -/
+def LemmaAAt {M : Type} [Inhabited M] (c : Semantics) (D : KoreAML.Sym → Prop)
+    (I : Interpretation KoreAML.Sym M) : Prop :=
+  ∀ {vars : List Srt} {vs : List KoreAML.Var} {tbl : KoreAML.VarTable} {e : Valuation M} {t : Term} {s : Srt},
+    sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s →
+    (∀ σ ∈ psyms (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs t)), ¬ D σ) →
+    (∀ i ∈ varOccs t, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i)))) →
+    ∀ m, (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs t)).interpret I e m → InS I (c.sortName s) m
 
 section
 variable {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
@@ -174,12 +206,34 @@ theorem ceilE_new {σ b : M} {n : String} {x : Ext M} :
 def SortedAt (I : Interpretation KoreAML.Sym M) (G : List (EVar × String)) (e : Valuation M) : Prop :=
   ∀ p ∈ G, (KoreAML.inhOf (KoreAML.sym (.sort p.2))).interpret I e (e.evalEvar p.1)
 
+/-- What `W` must give for `WithinS W` to mean within-ness in `I`: a pattern `W` names lies
+within its sort at every valuation that gives each variable of `G` an element of its sort. -/
+def WSound (I : Interpretation KoreAML.Sym M) (W : List (EVar × String) → String → KoreAML.P → Prop) : Prop :=
+  ∀ G N ψ, W G N ψ → ∀ e, SortedAt I G e → ∀ σ, (∀ a, I.evalSymb (.sort N) a ↔ a = σ) →
+    ∀ a, ψ.interpret I e a → Inh I σ a
+
 omit [Inhabited M] in
-theorem within_inh {G : List (EVar × String)} {N : String} {ψ : KoreAML.P} (hw : WithinS G N ψ)
+/-- No pattern named: within-ness by form alone. -/
+theorem WSound.none : WSound I (fun _ _ _ => False) := fun _ _ _ h => h.elim
+
+/-- **`WA` is sound where lemma A holds**: `SortedAt` gives the term's variables elements of their
+sorts, lemma A puts the term's elements in its sort, and the sort name's one element `σ` is that
+sort. -/
+theorem WSound.ofLemmaA (hA : LemmaAAt c D I) : WSound I (WA c D) := by
+  rintro G N ψ ⟨vars, vs, tbl, t, s, ht, rfl, rfl, hn, hG⟩ e hs σ hσ a ha
+  have hin : ∀ i ∈ varOccs t, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))) :=
+    fun i hi => (inS_iff e).mp (hs _ (hG i hi))
+  have hS : ∀ a, (KoreAML.sym (.sort ("Sort" ++ c.sortName s))).interpret I e a ↔ a = σ := hσ
+  exact (KoreAML.interp_inhOf_of hS).mp ((inS_iff e).mpr (hA ht hn hin a ha))
+
+omit [Inhabited M] in
+theorem within_inh {W : List (EVar × String) → String → KoreAML.P → Prop} (hW : WSound I W)
+    {G : List (EVar × String)} {N : String} {ψ : KoreAML.P} (hw : WithinS W G N ψ)
     {e : Valuation M} (hG : SortedAt I G e) {σ : M} (hσ : ∀ a, I.evalSymb (.sort N) a ↔ a = σ) :
     ∀ a, ψ.interpret I e a → Inh I σ a := by
   have hS : ∀ a, (KoreAML.sym (.sort N)).interpret I e a ↔ a = σ := hσ
   induction hw with
+  | hyp h => exact hW _ _ _ h e hG σ hσ
   | not => intro a h; rw [KoreAML.interp_sNot] at h; exact (KoreAML.interp_inhOf_of hS).mp h.2
   | var hx =>
     intro a h
@@ -192,12 +246,13 @@ theorem within_inh {G : List (EVar × String)} {N : String} {ψ : KoreAML.P} (hw
 variable (hD : ∀ σ, D σ → plainSym σ) (hI : DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat)
   {O : String → Prop}
   (hO : ∀ N, O N → ¬ D (.sort N) ∧ ∃ σ, IsSort I σ ∧ ∀ a, I.evalSymb (.sort N) a ↔ a = σ)
+  {W : List (EVar × String) → String → KoreAML.P → Prop} (hW : WSound I W)
   {R : EVar} (hRt : R ≠ KoreAML.topVar)
-include hD hI hc hO hRt
+include hD hI hc hO hW hRt
 
 /-- **A pattern at the sort variable `R` denotes `R` or nothing, the same at an old sort in the
 model and at a detached sort name in the extension.** -/
-theorem rpred_inv {n : String} {G : List (EVar × String)} {π : KoreAML.P} (h : RPred D O R G π) :
+theorem rpred_inv {n : String} {G : List (EVar × String)} {π : KoreAML.P} (h : RPred D O W R G π) :
     ∀ (e : Valuation M) (e' : Valuation (Ext M)), OwnRel (G.map (·.1)) [] e e' → SortedAt I G e →
       IsSort I (e.evalEvar R) → e'.evalEvar R = .inr (.srt n) →
       ∃ tv : Prop, (∀ a, π.interpret I e a ↔ tv ∧ Inh I (e.evalEvar R) a) ∧
@@ -213,7 +268,7 @@ theorem rpred_inv {n : String} {G : List (EVar × String)} {π : KoreAML.P} (h :
   | @ceil G N ψ hN hψ hw =>
     intro e e' hr hs hτ hR'
     obtain ⟨hnD, σ, hσ, hσN⟩ := hO _ hN
-    have hin := within_inh hw hs hσN
+    have hin := within_inh hW hw hs hσN
     have hinv := transfer_rel (c := c) hD hI hψ e e' hr
     refine ⟨∃ b, ψ.interpret I e b, fun a => ?_, fun x => ?_⟩
     · exact KoreAML.interp_sCeil hI hc (S := KoreAML.sym (.sort N)) (fun a => hσN a) (hRI e) hσ hτ hin a
@@ -321,7 +376,7 @@ theorem rpred_inv {n : String} {G : List (EVar × String)} {π : KoreAML.P} (h :
 the guards of `R` and of the variables of `G`, where the model does, for a model in which some
 sort has an element. A variable of `G` has a sort outside `D`, which need not be a sort of `O`. -/
 theorem transfer_R (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m) {G : List (EVar × String)}
-    (hG : ∀ p ∈ G, ¬ D (.sort p.2)) (hR : R ∉ G.map (·.1)) {π : KoreAML.P} (hπ : RPred D O R G π)
+    (hG : ∀ p ∈ G, ¬ D (.sort p.2)) (hR : R ∉ G.map (·.1)) {π : KoreAML.P} (hπ : RPred D O W R G π)
     (h : I ⊧ᴵ KoreAML.guarded (KoreAML.sortGuard R :: memGs (G.map fun p => (p.1, KoreAML.sym (.sort p.2))))
       (π ≡ KoreAML.inhOf (.evar R))) :
     extModel c D I ⊧ᴵ KoreAML.guarded (KoreAML.sortGuard R :: memGs (G.map fun p => (p.1, KoreAML.sym (.sort p.2))))
@@ -389,7 +444,7 @@ theorem transfer_R (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m) {G : List (
       exact hin
     have hsorted : SortedAt I G e := fun q hq =>
       hmem (q.1, KoreAML.sym (.sort q.2)) (hgs ▸ List.mem_map.mpr ⟨q, hq, rfl⟩)
-    obtain ⟨tv, h1, h2⟩ := rpred_inv hD hI hc hO hRt (n := n) hπ e e' hrel hsorted (heR ▸ hτ) hRv
+    obtain ⟨tv, h1, h2⟩ := rpred_inv hD hI hc hO hW hRt (n := n) hπ e e' hrel hsorted (heR ▸ hτ) hRv
     have hRσ : ∀ a, (Pattern.evar R : KoreAML.P).interpret I e a ↔ a = τ := fun a => by
       rw [KoreAML.interp_evar, heR]
     have hI1 := guarded_iff.mp (h e default) fun w hw' => by
@@ -422,7 +477,7 @@ theorem transfer_trAxiom_R (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m) {P 
     {attrs : List Kore.AppPattern} (i : Nat) (md : String)
     (hsort : KoreAML.sortOf [] P = some KoreAML.R)
     (hfree : ∀ key ∈ KoreAML.freeOf [] P, ∃ x C, key = .evar x (.ctor C []) ∧ ¬ D (.sort C.ident.name))
-    (hπ : RPred D O ((KoreAML.tableOf [KoreAML.Rv] P).ev (.sortVar "R"))
+    (hπ : RPred D O W ((KoreAML.tableOf [KoreAML.Rv] P).ev (.sortVar "R"))
       (((KoreAML.freeOf [] P).filter fun b => b != KoreAML.VarKey.sortVar "R").eraseDups.map fun key =>
         ((KoreAML.tableOf [KoreAML.Rv] P).ev key, keySortName key))
       (KoreAML.tr ⟨KoreAML.tableOf [KoreAML.Rv] P, []⟩ P))
@@ -476,8 +531,41 @@ theorem transfer_trAxiom_R (hne : ∃ τ, IsSort I τ ∧ ∃ m, Inh I τ m) {P 
     have := congrArg EVar.val hh
     simp [KoreAML.VarTable.ev, KoreAML.VarTable.index, KoreAML.topVar] at this
   rw [hpat] at h ⊢
-  exact transfer_R hD hI hc hO hRt hne hG hR hπ h
+  exact transfer_R hD hI hc hO hW hRt hne hG hR hπ h
 
 end
+
+/-- **A term's translation is of `WA`**, at bound keys `B` and the free keys of the term, each held
+by `G` beside its sort name, where each variable of the term has in `vs` the sort `vars` gives it:
+a variable of the term is bound or free (`kore_freeOfBEx`). -/
+theorem WA.of_free {c : Semantics} {D : KoreAML.Sym → Prop} {G : List (EVar × String)}
+    {tbl : KoreAML.VarTable} {vs : List KoreAML.Var} {vars : List Srt} {t : Term} {s : Srt}
+    {B : List KoreAML.VarKey}
+    (ht : sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s)
+    (hal : ∀ i ∈ varOccs t, (vs.getD i default).sort = c.sortName (vars.getD i 0))
+    (hn : ∀ σ ∈ psyms (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs t)), ¬ D σ)
+    (hB : ∀ k ∈ B, (tbl.ev k, keySortName k) ∈ G)
+    (hf : ∀ k ∈ KoreAML.freeOf B (Term.kore c vs t), (tbl.ev k, keySortName k) ∈ G) :
+    WA c D G ("Sort" ++ c.sortName s) (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs t)) := by
+  refine ⟨vars, vs, tbl, t, s, ht, rfl, rfl, hn, fun i hi => ?_⟩
+  rw [← hal i hi]
+  show (tbl.ev (keyAt vs i), keySortName (keyAt vs i)) ∈ G
+  cases hb : B.contains (keyAt vs i) with
+  | true => exact hB _ (List.contains_iff_mem.mp hb)
+  | false => exact hf _ (Model.kore_freeOfBEx c vs t hi hb)
+
+/-- **Within-ness by `WA` moves to other names** for a pattern none of whose symbols is in `D`, as
+`rpred_clean_fn` moves an `RPred`. -/
+theorem WithinS.wa_clean {c : Semantics} {D D' : KoreAML.Sym → Prop} {G : List (EVar × String)} {N : String}
+    {ψ : KoreAML.P} (h : WithinS (WA c D') G N ψ) (hn : ∀ σ ∈ psyms ψ, ¬ D σ) :
+    WithinS (WA c D) G N ψ := by
+  induction h with
+  | not => exact .not
+  | var hx => exact .var hx
+  | and _ ih => exact .and (ih fun σ hσ => hn σ (by simp [psyms, KoreAML.sAnd, Pattern.conjunction,
+      Pattern.disjunction, Pattern.negation, hσ]))
+  | hyp h =>
+    obtain ⟨vars, vs, tbl, t, s, ht, hN, hψ, -, hG⟩ := h
+    exact .hyp ⟨vars, vs, tbl, t, s, ht, hN, hψ, hn, hG⟩
 
 end KCore.Cons

@@ -2500,6 +2500,19 @@ theorem exclusion_empty {fn : Fn} {cl : Clause} (hpre : cl.pre = .top)
   exact reqFalse_empty hI (S' := KoreAML.R) (fun a => by rw [trSort_R, KoreAML.interp_evar, he'R, hR]) hσR hr hrs hden m hreq
 
 include hnm in
+/-- **The guard where every clause is plain and fails in the model**: at arguments of `fn`'s sorts
+where each clause, its predicate `\top`, its patterns plain and binding every variable, fails in the
+model (`ModelFails`), each exclusion is empty (`exclusion_empty`), so `RestGuard` holds: the keys it
+gives are those of the variables of the patterns and conditions (`leftVars`), here every variable. -/
+theorem restGuard_of_plain {fn : Fn} {ws : List GroundTerm} (hws : c.sortsOf ws = some fn.args)
+    (hcls : ∀ cl ∈ fn.clauses, cl.pre = .top ∧ sortsOfTerms c.patCtxAll cl.vars cl.pats = some fn.args ∧
+      (∀ i < cl.vars.length, i ∈ varOccsList cl.pats) ∧ plainPats c cl.pats = true ∧ ModelFails c I cl ws) :
+    RestGuard c I fn ws := fun cl hcl _ hk _ hXk hRk _ hX _ hR hσR m =>
+  have ⟨hpre, hpats, hbinds, hplain, hfail⟩ := hcls cl hcl
+  exclusion_empty hI hg htr hnm hpre hpats hbinds hplain hws (fun i hi => hk i hi (List.mem_append_left _ (hbinds i hi)))
+    hXk hRk hX hR hσR hfail m
+
+include hnm in
 /-- **The core lemma for rules.** If a rule does not apply to a configuration in the model, the
 configuration's element is not in the rule's `applies` pattern `∃x̄. (lhs ∧ ⌈req = true⌉)`. -/
 theorem applies_empty {r : Rule} (hlhs : sortOfTerm c.patCtxAll r.vars r.lhs = some topCellSort)
@@ -3093,10 +3106,61 @@ theorem normDen_of : NormDen c I := by
 
 end
 
-/-- **L4.** In the first stage, every step of `Step` is a consequence of `Γ`: in every model, the
-configuration `x` has the configuration `y` as a successor. -/
+/-- **No sort predicate reaches its rest**: at a value of `K`, its clause `X:K`, with no
+`requires` and the predicate `\top`, does not fail. -/
+theorem sortPreds_notAllFail {c : Semantics} {fn : Fn} (hfn : fn ∈ c.sortPreds) {ws : List GroundTerm}
+    (hws : c.sortsOf ws = some fn.args) : ∃ cl ∈ fn.clauses, ¬ Fails c ws cl := by
+  have hvar : ∀ {cl : Clause} {v : GroundTerm}, cl.vars = [Srt.k] → cl.pats = [.var 0] → cl.req = none →
+      cl.pre = .top → c.sortOf v = some Srt.k → ¬ Fails c [v] cl := by
+    intro cl v hv hp hreq hpre hs ⟨h⟩
+    have hσ : c.WellSortedAt cl.vars cl.leftVars [(0, v)] := fun i _ s' hi => by
+      rw [hv] at hi
+      cases i with
+      | zero => cases hi; exact ⟨v, rfl, hs⟩
+      | succ i => simp at hi
+    cases h _ hσ (by rw [hp]; exact .cons (.var rfl) .nil) with
+    | intro ht _ _ => rw [hreq] at ht; cases ht
+    | pre h => rw [hpre] at h; exact absurd (Holds.top_eq h) (by simp)
+  have hone : fn.args = [Srt.k] → ∃ v, ws = [v] ∧ c.sortOf v = some Srt.k := fun ha => by
+    rw [ha] at hws
+    match ws, hws with
+    | [], h => simp [Semantics.sortsOf] at h
+    | v :: vs, h =>
+      obtain ⟨s, ss, hv, hvs, h'⟩ := sortsOf_cons.mp h
+      cases h'
+      exact ⟨v, by rw [sortsOf_nil_eq hvs], hv⟩
+  simp only [Semantics.sortPreds, List.mem_append, List.mem_cons, List.mem_filterMap, List.not_mem_nil,
+    or_false, Option.map_eq_some_iff] at hfn
+  rcases hfn with (rfl | rfl) | ⟨X, -, p, -, rfl⟩
+  · obtain ⟨v, rfl, hv⟩ := hone rfl
+    exact ⟨_, List.mem_cons_self, hvar rfl rfl rfl rfl hv⟩
+  · obtain ⟨v, rfl, hv⟩ := hone rfl
+    exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hvar rfl rfl rfl rfl hv⟩
+  · obtain ⟨v, rfl, hv⟩ := hone rfl
+    exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, hvar rfl rfl rfl rfl hv⟩
+
+/-- **The guard of the first stage from the user's functions'**: no sort predicate reaches its rest
+(`sortPreds_notAllFail`), so `RestGuards` asks the guard of the user's functions only. -/
+theorem restGuards_of_fns {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (h : ∀ fn ∈ c.fns, ∀ ws, c.sortsOf ws = some fn.args → (∀ cl ∈ fn.clauses, Fails c ws cl) → RestGuard c I fn ws) :
+    RestGuards c I := fun fn hfn ws hws hall =>
+  (List.mem_append.mp hfn).elim (fun hu => h fn hu ws hws hall) fun hp =>
+    absurd hall (fun hall' => (sortPreds_notAllFail hp hws).elim fun cl ⟨hcl, hnf⟩ => hnf (hall' cl hcl))
+
+/-- **Scoped in the first stage from the user's functions**: no sort predicate reaches its rest
+(`sortPreds_notAllFail`), so `ExclScopeds` asks the scoping of the user's functions only. -/
+theorem exclScopeds_of_fns {c : Semantics} (h : ∀ fn ∈ c.fns, ExclScoped c fn) : ExclScopeds c :=
+  fun fn hfn ws hws hall =>
+    (List.mem_append.mp hfn).elim (fun hu => h fn hu) fun hp =>
+      absurd hall (fun hall' => (sortPreds_notAllFail hp hws).elim fun cl ⟨hcl, hnf⟩ => hnf (hall' cl hcl))
+
+/-- **L4.** In the first stage, every step of `Step` is a consequence of `Γ`: in every model where
+each function's rest is guarded (`RestGuards`), the user's functions' exclusions being scoped
+(`ExclScopeds`), the configuration `x` has the configuration `y` as a successor. -/
 theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈ c.rules, binds r.vars.length (varOccs r.lhs) = true) (htop : ∀ r ∈ c.rules, r.pre = .top ∧ r.post = .top)
-    (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hs : Stage1 c) :
+    (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hs : Stage1 c)
+    (hrg : ∀ {M : Type} [Inhabited M] (I : Interpretation KoreAML.Sym M), I ⊧ᴵP Γ c → RestGuards c I)
+    (hxs : ExclScopeds c) :
     ∀ x y : Config c, Step c x y → Γ c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) := by
   have hpreTop := Semantics.preTop_of_okAll hy.1
   have hy : HypCore c := hy.core (Semantics.overloadsOK_pats OvlOK.ok)
@@ -3186,10 +3250,10 @@ theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
           reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))])])
       (.and (srtOf c topCellSort) [Term.kore c vs r.rhs,
         reqPat (srtOf c topCellSort) (r.ens.map (Term.kore c vs))]))).interpret I e' a := hP
-  have hrhsR := fun b => evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) heval fns_headsOK hσ (canonVars_length c r.vars) hag hrhss
+  have hrhsR := fun b => evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) hxs heval fns_headsOK hσ (canonVars_length c r.vars) hag hrhss
     (fun g hg => hcalls g (List.mem_append_left _ (List.mem_append_left _ hg))) b
   have hrightR := right_den hI hrhsR (fun a' ha' => reqPat_holds hI (fun t ht b =>
-    evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hens t ht) fns_headsOK hσ (canonVars_length c r.vars) hag
+    evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) hxs (hens t ht) fns_headsOK hσ (canonVars_length c r.vars) hag
       (hensS t ht) (fun g hg => hcalls g (List.mem_append_right _ (by rw [ht]; exact hg))) b) ha')
   rw [KoreAML.tr] at hP'
   unfold KoreAML.sRewrites at hP'
@@ -3213,7 +3277,7 @@ theorem step_sound_stage1 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
       simp only [Option.map_some, reqPat]
       rw [KoreAML.tr, KoreAML.interp_sEquals hD hc (by rw [trSort_srt]; exact hσB1) hSC hσB2 hσC2]
       refine ⟨haC, fun b _ => ?_⟩
-      rw [evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hreq t hq) fns_headsOK hσ (canonVars_length c r.vars) hag (hreqs t hq)
+      rw [evalTerm_den (hpreTop := hpreTop) hI hnn hsc hs hy.1 hbc hmi (normDen_of hI hsc.trans) (hrg I hI) hxs (hreq t hq) fns_headsOK hσ (canonVars_length c r.vars) hag (hreqs t hq)
         (fun g hg => hcalls g (List.mem_append_left _ (List.mem_append_right _ (by rw [hq]; exact hg)))) b, KoreAML.tr_dv]
       show (den c (bool true)).interpret I e' b ↔ _
       unfold den KoreAML.den bool

@@ -437,6 +437,18 @@ theorem varsOf_exclusion_preCl {fn : Fn} {cl : Clause} (hpt : cl.pre.isTop = fal
   rw [exclusion_canon_mapPre]
   exact Model.varsOf_existsAll_bodyEx (HoldsShape.varsOf_withPre_pre hpt hk) _
 
+/-- **The exclusions of a function whose clauses have well-sorted predicates are scoped**
+(`ExclScoped`): an exclusion binds the variables of its clause's patterns and conditions, which hold
+those of its `requires` and predicate, so its only free variables are the formal arguments
+(`freeOf_exclusionCl`), and binds every variable the clause binds and its predicate's
+(`varsOf_exclusionCl`, `varsOf_exclusion_preCl`). -/
+theorem exclScoped_of_cl {fn : Fn}
+    (h : ∀ cl ∈ fn.clauses, c.condOK cl.vars cl.pre = true ∧ sortsOfTerms c.patCtxAll cl.vars cl.pats = some fn.args ∧
+      ∀ t, cl.req = some t → ∀ i ∈ varOccs t, i < cl.vars.length) : ExclScoped c fn := fun cl hcl =>
+  let ⟨hpreOK, hpats, hreqv⟩ := h cl hcl
+  ⟨fun _ hk => freeOf_exclusionCl hpreOK hpats hreqv hk, fun _ hi hil => varsOf_exclusionCl hi hil,
+    fun hpt _ hk => varsOf_exclusion_preCl hpt hk⟩
+
 /-- The equation of a clause without existential variables: its premise with its predicate, the
 right side `rhs ∧ ens`. -/
 theorem clauseEquation_nilPre {f : Fn} {cl : Clause} (hex : cl.exs = []) :

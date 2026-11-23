@@ -121,7 +121,11 @@ mutual
     | _, ws, _, .rest (fn := fn') hfn' hnone, fn, hfn, hws, e, m => by
       rw [hfn] at hfn'; cases hfn'
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
-      have h := rest_den hI hmem hws hnone e m
+      have hguard := restGuard_of_plain hI hst.1 hsc.trans hnn.1 hws fun cl hcl => by
+        obtain ⟨hp', hb', -⟩ := clause_ctx hok hbc hmem hcl
+        exact ⟨clause_preTop (hpreTop := hpreTop) hok hmem hcl, hp', hb', hst.2.2 _ hmem cl hcl,
+          fails_den3 (hpreTop := hpreTop) (hnone cl hcl) hmem hcl⟩
+      have h := rest_den hI hnn hmem hws hnone (exclScoped_of_ctx hpreTop hok hbc hmem) hguard e m
       rwa [hlab] at h
     | _, _, _, .clauseEx (fn := fn') hfn' hcl _ _ _ _ _ hne _ _ _ _, fn, hfn, _, _, _ => by
       rw [hfn] at hfn'; cases hfn'

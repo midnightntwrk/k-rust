@@ -96,7 +96,7 @@ theorem step_sound_core (c : Semantics) (hpreTop : c.clausesPreTop = true) (h : 
         (Semantics.pats_nf (OvlOK.hyp inferInstance hsc.trans) hfn hcl hp') hb' (collPats_of_sorted hph' hp') hws hkeys hXkeys
         hRkey hX hR hσR hfail m
   refine step_at4 (hpreTop := hpreTop) hI hnn hsc hok hbc hph
-    (fun fn hfn cl hcl _ => hex fn hfn cl hcl) hb htop (fun r hr _ => ?_) hstep e m hm
+    (fun fn hfn cl hcl => hex fn hfn cl hcl) hb htop (fun r hr _ => ?_) hstep e m hm
   obtain ⟨hlhs, -⟩ := rule_ctx hok hr
   exact fun hx _ hkeys e hfail =>
     applies_emptyC hI hph hcs hcso hg hsc.trans hnn.1 (Semantics.lhs_nf OvlOK.ok hr hlhs) (Exec.binds_all (hb _ hr)) (collPat_of_sorted hph' hlhs) (htop _ hr).1 hx hkeys e hfail
@@ -120,7 +120,7 @@ theorem eval_none_sound_core (c : Semantics) (hpreTop : c.clausesPreTop = true) 
         hRkey hX hR hσR hfail m
   rw [KoreAML.interp_equal (defOK hI)]
   intro a
-  rw [eval_den4 (hpreTop := hpreTop) hI hnn hsc hok hbc hph (fun fn hfn cl hcl _ => hex fn hfn cl hcl) hE hfn hvs e a]
+  rw [eval_den4 (hpreTop := hpreTop) hI hnn hsc hok hbc hph (fun fn hfn cl hcl => hex fn hfn cl hcl) hE hfn hvs e a]
   exact ⟨fun h => h.elim, fun h => by simp [Pattern.interpret] at h⟩
 
 /-- **Step soundness** under `HypSound`: `step_sound_core`. -/

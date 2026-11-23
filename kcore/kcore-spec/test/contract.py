@@ -574,9 +574,10 @@ def generate(recf):
         nc += ["**That `FnHyp` is necessary.** Where a statement takes `FnHyp` it is a sufficient hypothesis on "
                "the functions; a text whose functions do not meet it is not thereby shown to have no model."]
     if names("RegistryConservative", all_texts) or names("ExactOwn", all_texts):
-        nc += ["**Registry conservativity beyond its hypotheses.** `registry_conservative` and `exact_own` take "
-               "`coreOK`, `FnHyp`, the decided check `detachedB` and that every clause predicate is top "
-               "(`clausesPreTop`); the statement above is under the hypotheses it writes."]
+        nc += ["**Registry conservativity beyond its hypotheses.** `registry_conservative` takes `coreOK`, `FnDet` "
+               "and the decided check `detachedB`, whatever the clause predicates are; `exact_own` takes `coreOK`, "
+               "`FnHyp`, `detachedB` and that every clause predicate is top (`clausesPreTop`); the statement above "
+               "is under the hypotheses it writes."]
     o += [f"{i}. {x}" for i, x in enumerate(nc, 1)] + [""]
     return ct["out"], "\n".join(o)
 

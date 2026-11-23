@@ -78,9 +78,21 @@ theorem stage4a : Stage4a c := by
     simp [hlt] at this
   · exact List.all_eq_true.mp (List.all_eq_true.mp clauses_ok fn hfn) cl hcl
 
+/-- Every clause of kimp is plain, so in every model of `Γ` each has an empty exclusion where it
+fails (`exclEmpty_of_plain`), those read positively only among them: what a function's rest reads. -/
+theorem hexTop : ∀ {M : Type} [Inhabited M] (I : ML.Interpretation KoreAML.Sym M), I ⊧ᴵP Γ c →
+    ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ¬ ClauseNeg c fn cl → ExclEmpty c I fn cl := by
+  intro M _ I hI fn hfn cl hcl _
+  have hpreTop := Semantics.preTop_of_okAll hyp.1
+  have hy : HypCore c := hyp.core (Semantics.overloadsOK_pats OvlOK.ok)
+  have hsc := sortCtx_of_all hy.1 hy.2.1 (OvlOK.ovlCase inferInstance)
+  obtain ⟨hp', hb', -⟩ := clause_ctx hy.1 clauses_bind hfn hcl
+  exact @exclEmpty_of_plain c M _ I hI genWf_ok _ hsc.trans namesNumbered.1 fn cl
+    (clause_preTop (hpreTop := hpreTop) hy.1 hfn hcl) hp' hb' (List.all_eq_true.mp (List.all_eq_true.mp clauses_ok fn hfn) cl hcl)
+
 /-- Every step of kimp is a theorem of `Γ`, by the fourth stage's theorem. -/
 theorem step_sound_stage4a' : ∀ x y : Config c, Step c x y → Γ c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) :=
-  step_sound_stage4a c hyp rules_bind rules_top clauses_bind stage4a
+  step_sound_stage4a c hyp rules_bind rules_top clauses_bind stage4a hexTop
 
 theorem mapSort_ok : mapSortOK c = true := by decide +kernel
 
