@@ -103,6 +103,30 @@ const snippets = [
     start: '#[language_host::function(\n    total,\n    sort = language_host::builtin::Bytes,\n    syntax = "Keccak256raw({value})"',
     end: '#[language_host::function(\n    total,\n    sort = language_host::builtin::Bytes,\n    syntax = "Sha256raw({value})"',
   },
+  { source: '../krs/tests/hook-fn/hooks/src/lib.rs', mirror: 'src/snippets/hook-fn/hooks.rs' },
+  {
+    source: '../krs/tests/hook-fn/language/src/lib.rs',
+    mirror: 'src/snippets/hook-fn/functions.rs',
+    start: '/// One more than `n`, computed by the hooks crate',
+    end: '#[krs::configuration]',
+  },
+  {
+    source: '../krs/tests/hook-fn/language/src/lib.rs',
+    mirror: 'src/snippets/hook-fn/rules.rs',
+    start: 'krs::rules! {',
+    end: 'krs::claims! {',
+  },
+  {
+    source: '../krs/tests/hook-fn/language/src/lib.rs',
+    mirror: 'src/snippets/hook-fn/claims.rs',
+    start: 'krs::claims! {',
+  },
+  {
+    source: '../krs/tests/hook-fn/import-hooks/src/lib.rs',
+    mirror: 'src/snippets/hook-fn/import-hooks.rs',
+    start: '#[cfg(krs_hook_module)]',
+    end: '/// Half of `n` where `n` is even, as the package',
+  },
   {
     source: '../krs/tests/grammar-lexing/packages/tokens/src/lib.rs',
     mirror: 'src/snippets/token.rs',
