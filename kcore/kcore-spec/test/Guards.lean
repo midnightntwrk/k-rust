@@ -53,10 +53,10 @@
     `silentKey_fixed` forbids, its value at a common member would be the interpretation's.
   - `rest_undetermined`, the statement of what replaced G0: at an argument list where every clause
     of a function fails, `Γ` holds the function's rest where no clause applies in the model (its
-    guarded fallback equation, `gamma_rest`); at a function without clauses, where that guard
-    always holds, over all interpretations it entails neither that the function has no value there
-    nor that it has a given one (`rest_undetermined`, every semantics `coreOK` accepts, from two
-    interpretations, one giving no rest and one giving the value; `RestOpen.F0_undetermined`, a
+    guarded fallback equation, `gamma_rest`), and over all interpretations it entails neither that
+    the function has no value there nor that it has a given one (`rest_undetermined`, every
+    semantics `coreOK` accepts, from two interpretations under which every clause fails, one giving
+    no rest and one giving the value, each read in its value model; `RestOpen.F0_undetermined`, a
     function with no clause at 0). With G1 it says where the text speaks (an `ensures` that is not `true`: ⊥ under
     every H) and where it does not (every clause fails: the interpretation's).
   - G8, `ruleRightDefined`: for every semantics and every rule with no existential variables and
@@ -908,17 +908,40 @@ theorem gamma_rest {c : Semantics} {f : Sym} {fn : Fn} (hfn : c.lookupFn f = som
   obtain ⟨hmem, -⟩ := lookupFn_spec hfn
   exact fun it hit => Or.inr (Or.inr ⟨fn, vs, hmem, hvs, hfail, it, hit, rfl⟩)
 
-/-- **`rest_undetermined`: `Γ` does not determine a function without clauses.** At an argument list
-of a function with no clause, under H₀ giving no rest and Hv the rest `v`: over all interpretations
-`Γ` entails neither that `f(vs)` has no value nor that it is `v`. Under H₀ it is ⊥ in every model,
-under Hv it is `v` in every model (`rest_den`: with no clause the guard of the fallback equation
-holds in every model, `restGuard_nil`), and both theories have models (`sound_hyp`). At a function
-with clauses that all fail at `vs`, `Γ` states the rest only where no clause applies in the model
-(`fallbackEquation`), which a model need not meet where a clause's variables range over elements no
-value denotes (test/FallbackGenlessWitness.lean). -/
+/-- **The value model of a semantics `coreOK` accepts whose functions meet `FnHyp`** satisfies `Γ`
+(`stdI_V_model_coreEx`, the model `consistent_of_coreEx` exhibits), and where every clause of a
+function fails at values of its argument sorts it holds the function's rest graph there
+(`AtT.sat_restGraph`: `f` at those values is `Eval`'s result, which `Eval.rest` and `FnDet` make
+the rest). -/
+theorem valueModel_rest (c : Semantics) (hok : c.coreOK = true) (hf : FnHyp c) :
+    (Model.stdI_T c (Model.StepV c) ⊧ᴵP Γ c) ∧
+    ∀ {fn : Fn} {vs : List GroundTerm}, fn ∈ c.allFns → c.sortsOf vs = some fn.args →
+      (∀ cl ∈ fn.clauses, Fails c vs cl) →
+      Model.stdI_T c (Model.StepV c) ⊧ᴵ (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs)) ≡
+        (match c.fnRest fn vs with
+          | some v => den c v
+          | none => ⊥)) := by
+  have h := Semantics.coreOK_iff_ex.mp hok
+  have hm := Model.hypModelCore_of_coreEx h (fnModel_of_fnHypCEx h hf).1
+  refine ⟨fun φ hφ => Model.stdI_V_model_coreEx hm (fnModel_of_fnHypCEx h hf).2
+    (fun fn hfn cl hcl =>
+      have hcp := (Semantics.sortedOKClEx_parts (Semantics.sortedOKClEx_of_sortedOKEx
+        (Semantics.coreOKEx_parts h).1)).2.1 fn hfn cl hcl
+      ⟨hcp.1, (Semantics.clausePlainOpenEx_parts hcp.2).1, (Semantics.clausePlainOpenEx_parts hcp.2).2.1⟩)
+    (clausePreDecided_of_fnHypCEx h hf) (clausePostDecided_of_fnHypCEx h hf) hf.2.2.2.2.2 φ (Or.inl hφ),
+    fun hfn hvs hfail => Model.AtT.sat_restGraph hm hfn hvs hfail⟩
+
+/-- **`rest_undetermined`: `Γ` does not determine a function where every clause fails.** At an
+argument list where every clause of `f` fails under H₀ and under Hv, H₀ giving no rest and Hv the
+rest `v`: over all interpretations `Γ` entails neither that `f(vs)` has no value nor that it is `v`.
+Under H₀ it is ⊥, under Hv it is `v`, in the value model of each (`valueModel_rest`), which is a
+model of `Γ`. `Γ` itself states the rest only where no clause applies in the model (the guarded
+`fallbackEquation`), a guard the value model meets at values where every clause fails. -/
 theorem rest_undetermined (c : Semantics) (hok : c.coreOK = true) (hr : ∀ k ∈ c.params, k.raw = false)
     {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {vs : List GroundTerm} (hvs : c.sortsOf vs = some fn.args)
-    {v : GroundTerm} (hv : c.sortOf v = some fn.result) {H₀ Hv : HookParams} (hnil : fn.clauses = [])
+    {v : GroundTerm} (hv : c.sortOf v = some fn.result) {H₀ Hv : HookParams}
+    (hfail₀ : ∀ cl ∈ fn.clauses, Fails (c.withHooks H₀) vs cl)
+    (hfailv : ∀ cl ∈ fn.clauses, Fails (c.withHooks Hv) vs cl)
     (h0 : (c.withHooks H₀).fnRest fn vs = none) (h1 : (c.withHooks Hv).fnRest fn vs = some v)
     (hfn₀ : FnHyp (c.withHooks H₀)) (hfnv : FnHyp (c.withHooks Hv)) :
     ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (fnApp (c.withHooks H) f vs ≡ ⊥)) ∧
@@ -927,38 +950,27 @@ theorem rest_undetermined (c : Semantics) (hok : c.coreOK = true) (hr : ∀ k �
   have hs : ∀ H, (c.withHooks H).sortsOf vs = some fn.args := fun H => by
     rw [Semantics.sortsOf_withHooks c H hr]; exact hvs
   have hlab : fn.label = f := (lookupFn_spec hfn).2
-  have hden : ∀ (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
-      I ⊧ᴵP Γ (c.withHooks H) → ∀ a : M,
-      (fnApp (c.withHooks H) f vs).interpret I KoreAML.val0 a ↔
-        Res (c.withHooks H) I KoreAML.val0 ((c.withHooks H).fnRest fn vs) a := by
-    intro H M _ I hIΓ a
-    obtain ⟨-, -, hnn, -, -, -, -, -, hno⟩ :=
-      hypSoundEx_of_coreEx (Semantics.coreOK_iff_ex.mp ((Semantics.coreOK_withHooks c H).trans hok))
-    haveI : OvlOK (c.withHooks H) := hno
-    have h := rest_den hIΓ hnn (lookupFn_spec (hl H)).1 (hs H) (fun cl hcl => by rw [hnil] at hcl; cases hcl)
-      (exclScoped_nil hnil) (restGuard_nil hnil) KoreAML.val0 a
-    rwa [hlab] at h
   constructor
   · intro hall
-    obtain ⟨M, _, I, hI⟩ := (sound_hyp (c.withHooks Hv) ((Semantics.coreOK_withHooks c _).trans hok) hfnv).1
-    have hIΓ : I ⊧ᴵP Γ (c.withHooks Hv) := fun φ h => hI φ (Or.inl (Or.inl h))
+    obtain ⟨hIΓ, hgr⟩ := valueModel_rest (c.withHooks Hv) ((Semantics.coreOK_withHooks c _).trans hok) hfnv
     have hD := defOK hIΓ
+    have hfb := hgr (lookupFn_spec (hl Hv)).1 (hs Hv) hfailv
+    rw [h1, hlab] at hfb
     have hbot := hall Hv hIΓ
     obtain ⟨a, ha, -⟩ := den_single hIΓ (c := c.withHooks Hv)
       (by rw [Semantics.sortOf_withHooks c _ hr]; exact hv) KoreAML.val0
-    have e1 := hden Hv hIΓ a
-    rw [h1] at e1
+    have e1 := (KoreAML.interp_equal hD).mp (hfb KoreAML.val0 default) a
     have e2 := (KoreAML.interp_equal hD).mp (hbot KoreAML.val0 default) a
     exact absurd (e2.mp (e1.mpr ((ha a).mpr rfl))) (by simp [Pattern.interpret])
   · intro hall
-    obtain ⟨M, _, I, hI⟩ := (sound_hyp (c.withHooks H₀) ((Semantics.coreOK_withHooks c _).trans hok) hfn₀).1
-    have hIΓ : I ⊧ᴵP Γ (c.withHooks H₀) := fun φ h => hI φ (Or.inl (Or.inl h))
+    obtain ⟨hIΓ, hgr⟩ := valueModel_rest (c.withHooks H₀) ((Semantics.coreOK_withHooks c _).trans hok) hfn₀
     have hD := defOK hIΓ
+    have hfb := hgr (lookupFn_spec (hl H₀)).1 (hs H₀) hfail₀
+    rw [h0, hlab] at hfb
     have hval := hall H₀ hIΓ
     obtain ⟨a, ha, -⟩ := den_single hIΓ (c := c.withHooks H₀)
       (by rw [Semantics.sortOf_withHooks c _ hr]; exact hv) KoreAML.val0
-    have e1 := hden H₀ hIΓ a
-    rw [h0] at e1
+    have e1 := (KoreAML.interp_equal hD).mp (hfb KoreAML.val0 default) a
     have e2 := (KoreAML.interp_equal hD).mp (hval KoreAML.val0 default) a
     exact e1.mp (e2.mpr ((ha a).mpr rfl))
 
@@ -992,7 +1004,7 @@ theorem F0_undetermined :
     ¬ (∀ H : HookParams, Γ (nc.withHooks H) ⊧ (fnApp (nc.withHooks H) F [int 0] ≡ ⊥)) ∧
     ¬ (∀ H : HookParams, Γ (nc.withHooks H) ⊧ (fnApp (nc.withHooks H) F [int 0] ≡ den (nc.withHooks H) (int 0))) :=
   rest_undetermined nc nc_coreOK nc_noRaw (f := F) (fn := fnF) rfl (by decide +kernel) (v := int 0) (by decide +kernel)
-    (H₀ := HookParams.none) (Hv := Hc) rfl
+    (H₀ := HookParams.none) (Hv := Hc) (fun cl hcl => by simp [fnF] at hcl) (fun cl hcl => by simp [fnF] at hcl)
     (by decide +kernel) (by decide +kernel) (nc_fnHyp _) (nc_fnHyp _)
 
 end RestOpen
