@@ -394,7 +394,7 @@ theorem rfindCharEq_lib (c : Semantics) : (c.withHooks HookParams.lib).rfindChar
             rw [h2]
             show some ((KStr.substrString (ch :: t) 0 1).map strV) = _
             unfold KStr.substrString KStr.substr
-            simp
+            simp; omega
           have hlen : (c.withHooks HookParams.lib).hv stringLength [s2] = some (int (ch :: t).length) := by
             refine hv_of_value ?_
             show some ((asStr s2).map fun x => int x.length) = _
@@ -407,7 +407,7 @@ theorem rfindCharEq_lib (c : Semantics) : (c.withHooks HookParams.lib).rfindChar
             rw [h2]
             show some ((KStr.substrString (ch :: t) 1 (ch :: t).length).map strV) = _
             unfold KStr.substrString KStr.substr
-            simp
+            simp; omega
           rw [hsub0, Option.bind_some, hlen, Option.bind_some, hsub1, Option.bind_some]
           simp only [KStr.rfindChar] at hh
           cases ha : KStr.rfind x [ch] j with
