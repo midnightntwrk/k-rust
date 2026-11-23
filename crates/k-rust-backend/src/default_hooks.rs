@@ -11,6 +11,9 @@
 //! Under the test-only feature `krypto-module` the table serves the same hooks from `KRYPTO`'s
 //! hook module through the wasmtime provider instead ([`module`]).
 //!
+//! This module names `KRYPTO` because it is where the default table's provider is chosen; the
+//! rest of the backend outside tests reads a served hook only through the table's entries.
+//!
 //! [`BackendDefinition::internalize`]: crate::definition::BackendDefinition::internalize
 
 use k_rust_hooks::HookTable;
