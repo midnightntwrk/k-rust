@@ -25,6 +25,7 @@ Files of an entry:
 | `evidence.json` | `tools/case.py` only | section 4 |
 | `kompile.txt`, `kore.txt` | `tools/case.py` only | kompile's command, release, exit code and messages, with the entry's directory and K's paths replaced by names and the process numbers kore-exec prints by `PID`; the sentences the text adds to an empty module (those of the main module that come from no builtin file of K and that the main module of an empty module does not hold), each after a line `//@ N`, N its index among the main module's sentences, without their `Source` and `Location` attributes and with the variables kompile generates renumbered, so that no absolute path is committed. A rebuild of the same text need not write the same `kore.txt`: kompile writes the disjuncts of an `[owise]` premise in an order that depends on the absolute path of the text it kompiles (seen on c48), and a rebuild in another directory that reorders them changes the file, its hash in `evidence.json`, and the lines a `kompiled` locator names. No `kore.txt` where kompile refused the text |
 | `pgm.kore`, `kore.pgm`, `symbols.json` | `tools/case.py`, cases only | the initial term's KORE, the encoded program for `kore.k`, and the encoder's numbering |
+| `case.toml` | `tools/expect.py`, cases only | the kink case document: the program `kore.pgm` and `[expect] ends`, the ends of `kore.k`'s run the ruling admits (`ruling_canonical`, by `symbols.json`) |
 
 
 ## 2. `entry.toml`

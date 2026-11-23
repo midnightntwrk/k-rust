@@ -13,7 +13,7 @@ import sys
 
 
 def case_id(program):
-    """cases/<id>/kore.pgm -> <id>"""
+    """cases/<id>/case.toml -> <id>"""
     parts = program.split('/')
     return parts[1] if len(parts) == 3 and parts[0] == 'cases' else program
 

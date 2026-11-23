@@ -1,10 +1,20 @@
 # kink-flow corpus for kore.k: each program is one case's encoded object definition and initial
-# term (cases/<id>/kore.pgm, written by tools/case.py from cases/<id>/def.k and pgm).
+# term (cases/<id>/kore.pgm, written by tools/case.py from cases/<id>/def.k and pgm), read through
+# the case's document cases/<id>/case.toml, which tools/expect.py writes from the case's ruling: its
+# `[expect] ends` are the ends of kore.k's run the ruling admits, which `coverage` checks.
 
+# The specification is kore.k, read through flow.k, which imports kore.k's main module KORE and adds
+# only the end functions below, so that kore.k's text is unchanged. Every rule is still kore.k's.
 [spec]
-entry = "kore.k"
-main_module = "KORE"
+entry = "flow.k"
+main_module = "KORE-FLOW"
 syntax_module = "KORE-SYNTAX"
+
+# Declared ends (flow.k): a run of kore.k that ends, ends at done(Fs), which has finished. kore.k
+# refuses no program, so no end is declared refused.
+[[end]]
+class = "finished"
+function = "finished"   # finished(KCell): the search is done
 
 [budget]
 time_ms = 20000
@@ -12,8 +22,7 @@ max_depth = 100000
 work_factor = 4
 
 [[program]]
-files = "cases/*/kore.pgm"
-start_sort = "Pgm"
+cases = "cases/*/case.toml"
 
 [[coverage.argued]]
 item = "rule:KORE.ins-dup"
@@ -42,3 +51,16 @@ argument = "as rule:KORE.leq-refl: leq never receives two equal sorts"
 [[coverage.argued]]
 item = "requirement:KORE.leq-up:refuted"
 argument = "A =/=Int B is false only where A and B are equal, which leq never receives (rule:KORE.leq-refl)"
+
+# KCore as an implementation (tools/kcore.py): `compare` asks it, per case, whether KCore accepts
+# the case's object definition (kompile's text of def.k, which KCore reads; kore.pgm is kore.k's
+# encoding of it), and compares that with kore.k's acceptance, read from the declared end above.
+# A refusal of KCore's reader is a rejection, its reason the answer's message; kore.k declares no
+# refused end for it to name.
+[[implementation]]
+name = "kcore"
+protocol = "kink-implementation/3"
+command = ["python3", "-I", "tools/kcore.py"]
+given = "inputs"
+time_ms = 60000
+views = [{ name = "accepts", kind = "accepts", required = true }]

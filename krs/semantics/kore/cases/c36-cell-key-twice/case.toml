@@ -1,0 +1,16 @@
+# The kink case document of this case (FLOW.toml, `[[program]] cases`), written by tools/expect.py
+# from entry.toml's ruling (evidence.json's ruling_canonical) and symbols.json. Do not edit: rerun
+# `python3 tools/expect.py` after case.py.
+
+start_sort = "Pgm"
+
+[inputs]
+PGM = { "$file" = "kore.pgm" }
+
+# The ruling is unsettled: kore.k's end is done(Fs), Fs the finals of one of its readings,
+# whichever (pattern 1: applied-blocks; pattern 2: undefined-rhs-does-not-block).
+[expect]
+ends = [
+  "<k> done(ap(7, ap(5, ap(4, ij(10, 11, ap(12, iv(1) ; iv(10) ; .Ts)) ; ap(3, .Ts) ; .Ts) ; .Ts) ; ap(6, co(map, 12, kv(ap(8, iv(1) ; .Ts), ap(10, ap(8, iv(1) ; .Ts) ; ap(9, iv(10) ; .Ts) ; .Ts)) ; kv(ap(8, iv(2) ; .Ts), ap(10, ap(8, iv(2) ; .Ts) ; ap(9, iv(20) ; .Ts) ; .Ts)) ; .Ts) ; .Ts) ; .Ts) ; ap(7, ap(5, ap(4, ij(10, 11, ap(12, iv(2) ; iv(20) ; .Ts)) ; ap(3, .Ts) ; .Ts) ; .Ts) ; ap(6, co(map, 12, kv(ap(8, iv(1) ; .Ts), ap(10, ap(8, iv(1) ; .Ts) ; ap(9, iv(10) ; .Ts) ; .Ts)) ; kv(ap(8, iv(2) ; .Ts), ap(10, ap(8, iv(2) ; .Ts) ; ap(9, iv(20) ; .Ts) ; .Ts)) ; .Ts) ; .Ts) ; .Ts) ; .Ts) </k>",
+  "<k> done(ap(7, ap(5, ap(4, ij(10, 11, ap(2, ap(1, iv(1) ; iv(20) ; .Ts) ; ap(14, .Ts) ; .Ts)) ; ap(3, .Ts) ; .Ts) ; .Ts) ; ap(6, co(map, 12, kv(ap(8, iv(1) ; .Ts), ap(10, ap(8, iv(1) ; .Ts) ; ap(9, iv(10) ; .Ts) ; .Ts)) ; .Ts) ; .Ts) ; .Ts) ; ap(7, ap(5, ap(4, ij(10, 11, ap(12, iv(1) ; iv(10) ; .Ts)) ; ap(3, .Ts) ; .Ts) ; .Ts) ; ap(6, co(map, 12, kv(ap(8, iv(1) ; .Ts), ap(10, ap(8, iv(1) ; .Ts) ; ap(9, iv(10) ; .Ts) ; .Ts)) ; kv(ap(8, iv(2) ; .Ts), ap(10, ap(8, iv(2) ; .Ts) ; ap(9, iv(20) ; .Ts) ; .Ts)) ; .Ts) ; .Ts) ; .Ts) ; ap(7, ap(5, ap(4, ij(10, 11, ap(12, iv(2) ; iv(20) ; .Ts)) ; ap(3, .Ts) ; .Ts) ; .Ts) ; ap(6, co(map, 12, kv(ap(8, iv(1) ; .Ts), ap(10, ap(8, iv(1) ; .Ts) ; ap(9, iv(10) ; .Ts) ; .Ts)) ; kv(ap(8, iv(2) ; .Ts), ap(10, ap(8, iv(2) ; .Ts) ; ap(9, iv(20) ; .Ts) ; .Ts)) ; .Ts) ; .Ts) ; .Ts) ; .Ts) </k>",
+]

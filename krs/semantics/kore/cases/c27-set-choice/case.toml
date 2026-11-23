@@ -1,0 +1,12 @@
+# The kink case document of this case (FLOW.toml, `[[program]] cases`), written by tools/expect.py
+# from entry.toml's ruling (evidence.json's ruling_canonical) and symbols.json. Do not edit: rerun
+# `python3 tools/expect.py` after case.py.
+
+start_sort = "Pgm"
+
+[inputs]
+PGM = { "$file" = "kore.pgm" }
+
+# The ruling is settled: kore.k's end is done(Fs), Fs its finals.
+[expect]
+ends = ["<k> done(ij(10, 11, ap(2, iv(1) ; co(set, 12, el(ij(1, 11, iv(2))) ; el(ij(1, 11, iv(3))) ; el(ij(1, 11, iv(11))) ; .Ts) ; .Ts)) ; ij(10, 11, ap(2, iv(2) ; co(set, 12, el(ij(1, 11, iv(1))) ; el(ij(1, 11, iv(3))) ; el(ij(1, 11, iv(12))) ; .Ts) ; .Ts)) ; ij(10, 11, ap(2, iv(3) ; co(set, 12, el(ij(1, 11, iv(1))) ; el(ij(1, 11, iv(2))) ; el(ij(1, 11, iv(13))) ; .Ts) ; .Ts)) ; .Ts) </k>"]

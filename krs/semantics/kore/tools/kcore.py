@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""KCore as an implementation of the kink corpus (FLOW.toml, `[[implementation]] kcore`): answers
+whether KCore accepts each case, under kink's protocol `kink-implementation/3` (kink-flow README,
+"Comparing implementations", "Acceptance" and "Comparing implementations on a K flow").
+
+  kink-flow compare FLOW.toml        runs  python3 -I tools/kcore.py  once per case, in this directory
+
+The request (JSON on stdin) names the case by its program id, cases/<id>/case.toml, and gives its
+inputs, the text of cases/<id>/kore.pgm as PGM. kore.pgm is kore.k's encoding of the case; KCore
+reads the case's own object definition, kompile's definition.kore of cases/<id>/def.k, and its
+initial configuration, kompile's initGeneratedTopCell at $PGM |-> pgm.kore, unfolded by the
+corpus's encoder (tools/korek.py, Encoder.unfold) as kcore-spec's kk/agree-kore-in-k.py builds it.
+`kcore oracle` searches every final configuration from it (mode search-final). The answer:
+
+  {"end": "final"}                    KCore read the text and its search ended: KCore accepts the
+                                      case (its finals are not compared: the view is acceptance)
+  {"end": "rejected", "message": R}   KCore's reader refused the text, R the refusal it names
+                                      (`the text is refused by the reader (...: REASON (...))`).
+                                      kore.k declares no refused end (flow.k), so the answer names
+                                      none (`refused`), and R is the implementation's diagnostic
+  {"end": "could-not-apply", "reason": R}
+                                      KCore read the text and gave no answer (for example its fuel
+                                      ran out: `outOfFuel`), or the case cannot be put to KCore
+                                      here (no kompiled text, no kcore, the inputs are not the
+                                      case's kore.pgm); R says which
+
+The program always exits 0 with an answer: a nonzero exit is a crash, which kink reads as a
+rejection that differs from the definition's acceptance.
+
+The kompiled texts are not committed (README.md, "A case"). They are read from the build directory
+tools/case.py writes them to, $KORE_IN_K_BUILD (default kore-in-k under the system temporary
+directory), as <id>/hs/definition.kore beside the stamp <id>/inputs.json, the SHA-256 of the def.k
+and pgm it was kompiled from; a text whose stamp is not the case's present def.k and pgm is not
+used. `python3 tools/case.py --no-backends cases/<id>` builds one. kcore is $KCORE, else
+kcore/kcore-spec/.lake/build/bin/kcore of this repository. Each kcore run has a 50 s timeout.
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPOSITORY = os.path.dirname(os.path.dirname(os.path.dirname(PACKAGE)))
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(PACKAGE, 'tools'))
+import korek  # noqa: E402
+
+BUILD = os.environ.get('KORE_IN_K_BUILD', os.path.join(tempfile.gettempdir(), 'kore-in-k'))
+KCORE = os.environ.get('KCORE') or os.path.join(REPOSITORY, 'kcore', 'kcore-spec', '.lake', 'build', 'bin', 'kcore')
+TIMEOUT_S = 50
+PROGRAM = re.compile(r'cases/(c\d\d+-[a-z0-9-]+)/case\.toml\Z')
+READER = re.compile(r'refused by the reader \(.*?: (\w+)')
+
+
+class NotApplied(Exception):
+    pass
+
+
+def sha(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def kore_of(p):
+    """A pattern as tools/korek.py holds it, printed as KORE."""
+    def srt(s):
+        return s[0] if s[1] is None else s[0] + '{' + ', '.join(srt(a) for a in s[1]) + '}'
+    if p[0] == 'str':
+        return json.dumps(p[1])
+    if p[0] == 'var':
+        raise NotApplied(f'a variable in the initial configuration: {p[1]}')
+    _, name, sorts, args = p
+    return name + '{' + ', '.join(srt(s) for s in sorts) + '}(' + ', '.join(kore_of(a) for a in args) + ')'
+
+
+def initial(defn, pgm):
+    """kompile's initGeneratedTopCell at $PGM |-> pgm, its initializer equations unfolded."""
+    head = defn.split('\n', 1)[0]
+    src = re.search(r'Source\{\}\("Source\(([^)]*)\)"\)', head)
+    ti = re.search(r'topCellInitializer\{\}\((\S+?)\{\}\(\)\)', head)
+    if not src or not ti:
+        raise NotApplied('the kompiled text names no Source or no topCellInitializer')
+    e = korek.Encoder(korek.read_definition(defn), src.group(1), ti.group(1))
+    t = e.unfold(('app', ti.group(1), (), (('var', 'Init', None),)), {'Init': None}, korek.read_pattern(pgm))
+    return kore_of(t)
+
+
+def case_of(request):
+    """(the case's directory, its id), or NotApplied."""
+    m = PROGRAM.match(request.get('program') or '')
+    if not m:
+        raise NotApplied(f'the program {request.get("program")!r} is no case document cases/<id>/case.toml')
+    cid = m.group(1)
+    directory = os.path.join(PACKAGE, 'cases', cid)
+    pgm = ((request.get('inputs') or {}).get('PGM') or {}).get('$text')
+    try:
+        own = open(os.path.join(directory, 'kore.pgm')).read()
+    except OSError as err:
+        raise NotApplied(f'{cid}: {err}')
+    if pgm != own:
+        raise NotApplied(f"{cid}: the request's PGM is not the case's kore.pgm, so its def.k is not the program asked about")
+    return directory, cid
+
+
+def kompiled(directory, cid):
+    defn = os.path.join(BUILD, cid, 'hs', 'definition.kore')
+    stamp = os.path.join(BUILD, cid, 'inputs.json')
+    key = {'def.k': sha(os.path.join(directory, 'def.k')), 'pgm': sha(os.path.join(directory, 'pgm'))}
+    try:
+        current = json.load(open(stamp)) == key and os.path.isfile(defn)
+    except (OSError, ValueError):
+        current = False
+    if not current:
+        raise NotApplied(f'{cid}: no kompiled text of the present def.k and pgm at {BUILD}/{cid}: '
+                         f'run `python3 tools/case.py --no-backends cases/{cid}` (or set KORE_IN_K_BUILD)')
+    return defn
+
+
+def answer(request):
+    directory, cid = case_of(request)
+    defn = kompiled(directory, cid)
+    if not os.access(KCORE, os.X_OK):
+        raise NotApplied(f'no kcore at {KCORE}: set KCORE, or `lake build kcore` in kcore/kcore-spec')
+    init = initial(open(defn).read(), open(os.path.join(directory, 'pgm.kore')).read().strip())
+    with tempfile.TemporaryDirectory() as tmp:
+        cases = os.path.join(tmp, 'case.jsonl')
+        with open(cases, 'w') as f:
+            f.write(json.dumps({'id': cid, 'definition': defn, 'input': init, 'mode': 'search-final'}) + '\n')
+        try:
+            r = subprocess.run([KCORE, 'oracle', cases], capture_output=True, text=True, timeout=TIMEOUT_S, cwd=tmp)
+        except subprocess.TimeoutExpired:
+            raise NotApplied(f'{cid}: kcore oracle did not end within {TIMEOUT_S} s')
+    lines = []
+    for line in r.stdout.splitlines():
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(j, dict) and j.get('id') == cid:
+            lines.append(j)
+    if len(lines) != 1:
+        raise NotApplied(f'{cid}: kcore oracle gave {len(lines)} answers (exit {r.returncode}): {r.stderr[-300:]}')
+    j = lines[0]
+    if j.get('oracle') is True:
+        return {'end': 'final'}
+    reason = j.get('reason') or 'no reason given'
+    if READER.search(reason):
+        return {'end': 'rejected', 'message': f'KCore: {reason}'}
+    raise NotApplied(f'KCore gave no answer: {reason}')
+
+
+def main():
+    try:
+        request = json.load(sys.stdin)
+        out = answer(request)
+    except NotApplied as err:
+        out = {'end': 'could-not-apply', 'reason': str(err)}
+    except Exception as err:  # noqa: BLE001 - a fault here is no rejection by KCore
+        out = {'end': 'could-not-apply', 'reason': f'tools/kcore.py failed: {type(err).__name__}: {err}'}
+    json.dump(out, sys.stdout)
+    sys.stdout.write('\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
