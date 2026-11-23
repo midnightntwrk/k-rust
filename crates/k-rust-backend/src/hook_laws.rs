@@ -998,7 +998,7 @@ fn assignments(domains: &[Arc<[Term]>], cap: usize, seed: u64) -> (Vec<Vec<usize
 /// The assignments [`check`] tries over domains of `lengths` values, at most `cap` of them under
 /// `seed`, as index vectors (one index per domain), and whether they are every assignment: every
 /// one when their number is at most `cap`; otherwise the diagonal (every domain at its i-th
-/// value), then pseudorandom ones. Other samplers over generated values (`k_rust`'s ParamsTotal
+/// value), then pseudorandom ones. Other samplers over generated values (`k_rust`'s `ParamsTotal`
 /// evidence) take their assignments here, so that one seed means the same sample everywhere.
 #[must_use]
 pub fn assignment_indices(lengths: &[usize], cap: usize, seed: u64) -> (Vec<Vec<usize>>, bool) {

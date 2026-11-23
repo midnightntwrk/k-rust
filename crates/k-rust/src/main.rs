@@ -1264,7 +1264,7 @@ struct CheckHookLawsArgs {
     max_assignments: NonZeroUsize,
 
     /// The most counterexamples, and provider failures, printed per equation, and the most
-    /// ParamsTotal counterexamples printed per symbol; every one is counted.
+    /// `ParamsTotal` counterexamples printed per symbol; every one is counted.
     #[arg(long, default_value_t = 8, value_name = "COUNT")]
     max_counterexamples: usize,
 

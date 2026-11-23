@@ -23019,7 +23019,7 @@ fn check_hook_laws_finds_no_params_total_counterexample_where_the_module_has_a_v
     );
     assert!(!stdout.contains("ParamsTotal counterexample"), "{stdout}");
     assert!(
-        stdout.contains(", 1 sampled, 0 with a counterexample, 0 not sampled (seed "),
+        stdout.contains("; 1 sampled, 0 with a counterexample, 0 not sampled (seed "),
         "{stdout}"
     );
 
