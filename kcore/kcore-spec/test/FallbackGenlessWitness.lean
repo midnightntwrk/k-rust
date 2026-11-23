@@ -36,10 +36,13 @@
     step, the false `CondDecided`, the failing `FnHyp`, consistency and `not_eight`.
 
   Owed: that Γc with G-nonempty (`JunkWitness.ΓNonempty`) has a model, the post-fix form of the
-  pre-fix `no_model_nonempty`. The value model of `cP` gives an element only to a sort some value of
-  `cP` has, and `ΓNonempty` speaks of every kernel sort, registry sorts included (IOError is one with
-  no value in ModelJunkNonemptyWitness.lean); a model would need an element added to each valueless
-  sort, as `EmptyInh.plus` adds one to Empty, with `FnHyp` re-proved there.
+  pre-fix `no_model_nonempty`. `ΓNonempty` speaks of every kernel sort (34 here), registry sorts
+  included, and the value model of `cP` gives an element only to a sort some value of `cP` has. At
+  this text IOError is a kernel sort at which no constructor, subsort, collection, carrier, literal,
+  overloading symbol or parameter of c ends (checked by `decide` when this was written, not kept
+  here), so by `EmptyInh.value_E_eq`'s argument no value of `cP` has it, and 12 or more kernel sorts
+  are not `Semantics.valued` in `cP`. A model would need an element added to each valueless sort, as
+  `EmptyInh.plus` adds one to Empty, with `FnHyp` re-proved there.
 -/
 import KcoreSpec
 
@@ -400,7 +403,8 @@ theorem stepBy_goP : StepBy cP rG σG xGP y7P where
 
 /-! ## The value model of `cP` -/
 
-/-- In `cP` nothing is owed: with e, S is confined, and `g`'s clause needs no witness. -/
+/-- In `cP` nothing is owed: no rule or clause is owed (`owedRules`, `owedClauses` empty) and `g`'s
+clause is named only for match independence. -/
 theorem namedP : cP.coreOK = true ∧ cP.heldObligations = [] ∧
     cP.rankObligations [isCS, gS, hS] ++ cP.decObligationsL = [] ∧ cP.totalObligationsRP [isCS, gS, hS] [] = [] ∧
     cP.agreeObligationsI = [] ∧ cP.matchObligationsL = [(gS, 0)] ∧ cP.owedRules = [] ∧ cP.owedClauses = [] := by
