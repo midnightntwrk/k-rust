@@ -154,6 +154,13 @@ impl HookEngine {
     /// canonicalisation is off and irrelevant, since a hook module contains no float instruction. There is no WASI and
     /// no component model: the crate does not enable them, and a module has no import to bind.
     ///
+    /// Each instance's memory reserves the memory cap of `limits` of address space (plus
+    /// wasmtime's guard region), not wasmtime's default of 4 GiB: no memory grows past the cap,
+    /// so it never moves, and evaluations running in parallel under an address-space limit
+    /// (`RLIMIT_AS`) do not fail to map their memories, which the host would report as
+    /// [`Exhausted::Memory`], a stop that depends on how many other evaluations are live. The
+    /// price is an explicit bounds check on memory accesses, which a 4 GiB reservation elides.
+    ///
     /// # Errors
     ///
     /// wasmtime's refusal of the configuration (a stack limit of zero, for example).
@@ -164,6 +171,7 @@ impl HookEngine {
             .cranelift_nan_canonicalization(false)
             .consume_fuel(true)
             .max_wasm_stack(limits.max_wasm_stack_bytes)
+            .memory_reservation(limits.memory_cap_bytes)
             .wasm_backtrace_max_frames(None)
             .wasm_features(WasmFeatures::all().difference(ABI_FEATURES), false)
             .wasm_features(ABI_FEATURES, true);
