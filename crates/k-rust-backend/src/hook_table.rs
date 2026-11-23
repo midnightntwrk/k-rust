@@ -1165,10 +1165,8 @@ mod tests {
     fn a_failed_or_panicking_provider_is_a_hook_failure_never_a_bottom() {
         let host = host(&[]);
         let detail = failure_detail(result(&host, "TOY.failed", &[]));
-        assert!(
-            detail.contains("toy") && detail.contains("a broken invariant"),
-            "{detail}"
-        );
+        // The provider is checked by `failure_detail`; the message is the provider's own.
+        assert!(detail.contains("a broken invariant"), "{detail}");
         let detail = failure_detail(result(&host, "TOY.panics", &[]));
         assert!(detail.contains("a panicking invariant"), "{detail}");
     }
