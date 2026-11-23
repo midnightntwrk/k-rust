@@ -339,8 +339,10 @@ fn a_hook_module_that_imports_a_function_is_refused_with_the_loaders_diagnostic(
         "{diagnostic}"
     );
 
+    // `krs check` executes nothing: a failure other than a usage error exits 1
+    // (`CommandError::exit_code`), where `krs run`'s refused load exits 2.
     let check = package.krs("check", &[]);
-    assert_eq!(check.status.code(), Some(2), "{}", stderr(&check));
+    assert_eq!(check.status.code(), Some(1), "{}", stderr(&check));
     let printed = stderr(&check);
     assert_eq!(
         printed.lines().find(|line| line.starts_with("error[")),

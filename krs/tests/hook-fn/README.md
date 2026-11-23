@@ -37,4 +37,4 @@ The test pins these results:
 | `krs check` | the package | passes; `KRS check passed: …` (the `native-llvm` route cannot run a project hook, a warning) |
 | `krs parse` | `inc 41` | exit 0 |
 | `krs run` | `inc 41`, with `import-hooks` | exit 2, with `error[krs::exec::backend]` naming the module's identity and the validator's import refusal |
-| `krs check` | `import-hooks` | exit 2, with the same diagnostic |
+| `krs check` | `import-hooks` | exit 1 (a command that executes nothing exits 1 on any failure but a usage error), with the same diagnostic |
