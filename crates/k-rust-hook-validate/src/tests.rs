@@ -162,10 +162,10 @@ fn every_feature_of_the_closed_set_is_accepted() {
           (memory.fill (i32.const 0) (i32.const 0) (i32.const 4))
           (memory.init $passive (i32.const 0) (i32.const 0) (i32.const 3))
           data.drop $passive)
-        ;; reference types: a funcref table, ref.func, table.get, call_indirect, externref
+        ;; reference types: a funcref table, ref.func, table.get, call_indirect
         (table $functions 2 funcref)
         (elem declare func $sign_ext)
-        (func $refs (param externref) (result i32)
+        (func $refs (result i32)
           (table.set $functions (i32.const 0) (ref.func $sign_ext))
           (drop (table.get $functions (i32.const 0)))
           (call_indirect $functions (param i32) (result i32) (i32.const 7) (i32.const 0)))
@@ -176,6 +176,20 @@ fn every_feature_of_the_closed_set_is_accepted() {
         "#,
     );
     validate(&bytes, &LIMITS).expect("accepted");
+}
+
+#[test]
+fn externref_is_refused() {
+    let bytes = wat::parse_str(
+        r#"(module (memory (export "memory") 1)
+          (func (export "alloc") (param i32) (result i32) i32.const 0)
+          (func (export "dealloc") (param i32 i32))
+          (func (export "manifest") (result i64) i64.const 0)
+          (func (export "evaluate") (param i32 i32) (result i64) i64.const 0)
+          (func (param externref)))"#,
+    )
+    .expect("wat");
+    assert!(validate(&bytes, &LIMITS).is_err());
 }
 
 // --- identity ---

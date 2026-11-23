@@ -28,7 +28,7 @@ A hook module must be a WebAssembly core module in the binary format, not a comp
 - **Floats.** A module must not contain a floating-point value type (`f32`, `f64`) anywhere (a parameter, a result, a local, a global, a block type) nor any floating-point or float vector instruction (arithmetic, comparisons, conversions, `reinterpret`).
   A host must refuse such a module at load, before instantiating it; validating the module with the `floats` feature disabled (wasmparser's `WasmFeatures::FLOATS`) is a complete check.
   A host must not substitute NaN canonicalisation for this rule: a browser engine offers none, so canonicalisation would make the outcome depend on the host.
-- **Features.** A module may use these features beyond the WebAssembly 1.0 core: mutable globals, sign extension, multiple values, bulk memory and reference types (rustc's `wasm32-unknown-unknown` default; its `nontrapping-fptoint` instructions are float instructions, which the float rule already excludes).
+- **Features.** A module may use these features beyond the WebAssembly 1.0 core: mutable globals, sign extension, multiple values, bulk memory and reference types restricted to `funcref` (no `externref`: a module imports nothing, so no host reference can reach it) (rustc's `wasm32-unknown-unknown` default; its `nontrapping-fptoint` instructions are float instructions, which the float rule already excludes).
   A module must not use any other feature: no SIMD, threads or shared memory, 64-bit memory, multiple memories, exceptions, tail calls or garbage collection; a host must refuse such a module.
 - **Start.** A module must not declare a start function, so instantiating it runs no code.
 - **Memory.** A module must define exactly one memory, 32-bit and not shared, and export it.
@@ -126,6 +126,7 @@ A call of `evaluate` ends in exactly one of three ways.
 - **A stop.** The host's runtime exhausted a resource it meters during the call: the host reports `StopPoll::exhausted(Exhausted::Fuel)` for its instruction budget, `Exhausted::Memory` for its memory cap, `Exhausted::Time` for a wall-clock limit enforced outside the module, `Exhausted::Stack` for the engine's call stack (whose depth is the engine's, not the module's, so an overflow must not be a failure that differs between hosts), and returns the `Stopped` it gives.
   A stop is never an outcome: the call gave no value, and a value obtained under a limit would depend on the host's limit, not on the hook's meaning.
 
+A host may cap a module's tables as it caps its memory; a refused `table.grow` under that cap is `Exhausted::Memory` as well.
 A host must report `Exhausted::Memory` when its cap refused a `memory.grow` during the call, whatever the module did next: a module whose allocation fails typically traps, and that trap is a consequence of the host's limit, not a defect of the module.
 A host's limits (the fuel budget, the memory cap, the wall-clock limit) are the host's and are not part of this ABI; no outcome may depend on them.
 A browser engine meters no fuel, so there the bound is the engine's own and a wall-clock limit (`Time`).

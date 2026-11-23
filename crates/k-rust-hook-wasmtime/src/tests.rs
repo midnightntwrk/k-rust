@@ -496,19 +496,11 @@ fn a_module_the_static_check_refuses_is_not_compiled() {
 }
 
 #[test]
-fn a_module_using_externref_passes_the_static_check_and_does_not_compile() {
-    // The ABI admits reference types, `externref` included; this wasmtime is built without its
-    // `gc` feature, which `externref` needs.
+fn a_module_using_externref_is_refused_before_compiling() {
+    // The ABI admits reference types for funcref only (k_rust_hook_validate::FEATURES).
     let bytes = module(&[], "i64.const 0", "(func (param externref))");
-    k_rust_hook_validate::validate(
-        &bytes,
-        &k_rust_hook_validate::Limits {
-            memory_cap_bytes: LIMITS.memory_cap_bytes,
-        },
-    )
-    .expect("the static check admits externref");
     let error = load_error(&bytes);
-    assert!(matches!(error, LoadError::Compile(_)), "{error}");
+    assert!(matches!(error, LoadError::Refused(_)), "{error}");
 }
 
 /// A module whose `manifest` runs `body`.

@@ -59,14 +59,15 @@ pub use namespaces::{
 };
 
 /// The features a hook module may use (`docs/hook-module-abi.md`, "Features"): mutable globals,
-/// sign extension, multiple values, bulk memory and reference types, beyond the 1.0 core.
+/// sign extension, multiple values, bulk memory and reference types restricted to `funcref`,
+/// beyond the 1.0 core.
 ///
 /// Every other wasmparser feature is off: `floats` (so the validator refuses every float type and
 /// instruction), SIMD, threads, 64-bit and multiple memories, exceptions, tail calls, GC, the
-/// component model and the rest. `GC_TYPES` is not a proposal but wasmparser's gate on `externref`,
-/// which the reference-types proposal defines; it admits no GC type without `GC`.
-pub const FEATURES: WasmFeatures = WasmFeatures::GC_TYPES
-    .union(WasmFeatures::MUTABLE_GLOBAL)
+/// component model and the rest. `GC_TYPES`, wasmparser's gate on `externref`, is off too: a
+/// module imports nothing, so no host reference can reach it and `externref` has no use, and a
+/// host engine built without GC support (the wasmtime provider) could not compile it.
+pub const FEATURES: WasmFeatures = WasmFeatures::MUTABLE_GLOBAL
     .union(WasmFeatures::SIGN_EXTENSION)
     .union(WasmFeatures::MULTI_VALUE)
     .union(WasmFeatures::BULK_MEMORY)
