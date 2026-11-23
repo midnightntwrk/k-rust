@@ -63,12 +63,12 @@ impl<'d> HookSymbols<'d> {
 
     /// A symbol carrying `hook` with exactly the argument sorts `arguments` and the result sort
     /// `result`, the first by name among every such candidate, when the evaluator applies `hook`
-    /// (`builtin::evaluates`). A helper of a written meaning must denote the builtin itself: a
+    /// in the definition, as its hook table reads ([`BackendDefinition::evaluates_hook`]). A helper of a written meaning must denote the builtin itself: a
     /// symbol whose hook takes no builtin step means whatever the definition's equations make it,
     /// which no fixed identity of a builtin may read. Every candidate with the signature denotes
     /// the builtin at it, so any of them states the same identity.
     fn find(&self, hook: &str, arguments: &[Sort], result: Sort) -> Option<Arc<Symbol>> {
-        if !crate::builtin::evaluates(hook) {
+        if !self.definition.evaluates_hook(hook) {
             return None;
         }
         self.by_hook.get(hook)?.iter().find_map(|symbol| {
@@ -630,8 +630,9 @@ pub(crate) fn without_replace_lemma<R>(run: impl FnOnce() -> R) -> R {
 enum Row {
     /// The `replace` symbol being checked.
     Replace(Vec<Row>),
-    /// An application of a symbol whose hook the evaluator applies (`builtin::evaluates`), with
-    /// that hook, the argument sorts of its arguments and the builtin result sort `result`.
+    /// An application of a symbol whose hook the evaluator applies in the definition
+    /// (`BackendDefinition::evaluates_hook`), with that hook, the argument sorts of its arguments
+    /// and the builtin result sort `result`.
     Builtin(&'static str, BuiltinSort, Vec<Row>),
     /// A variable, numbered: equal numbers are one variable, different numbers different ones.
     Variable(usize),
@@ -684,7 +685,7 @@ fn matches_row(
             },
         ) => {
             symbol.attributes.hook.as_deref() == Some(*hook)
-                && crate::builtin::evaluates(hook)
+                && definition.evaluates_hook(hook)
                 && symbol.sort_variables.is_empty()
                 && symbol.result_sort == Sort::builtin(*result)
                 && symbol.argument_sorts == arguments.iter().map(Term::sort).collect::<Vec<_>>()
@@ -850,5 +851,73 @@ pub(super) fn root_hook(lhs: &Term) -> Option<Name> {
     match collapse_conjunctions(lhs).kind() {
         TermKind::Application { symbol, .. } => symbol.attributes.hook.as_deref().map(Name::from),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use k_rust_hooks::{
+        BuiltinSort as HookSort, Entry, FnEntry, FnProvider, Kind, Outcome, Reading, StopPoll,
+        Stopped, Value,
+    };
+    use k_rust_kore::{kore::parser::parse_definition, names::BuiltinSort};
+
+    use super::HookSymbols;
+    use crate::{definition::BackendDefinition, hook_table::new_table, term::Sort};
+
+    fn successor(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(Outcome::Value(Value::Int(0.into())))
+    }
+
+    /// A definition declaring `TOY.successor` at `Int -> Int`, loaded with a table serving the
+    /// namespace `TOY` when `served`, with an empty table otherwise.
+    fn definition(served: bool) -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-symbol Lblsuccessor{}(SortInt{}) : SortInt{}
+                    [function{}(), hook{}("TOY.successor")]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let mut table = new_table();
+        if served {
+            let int = Kind::Sort(HookSort::Int);
+            table
+                .register(Arc::new(
+                    FnProvider::new(
+                        "toy",
+                        ["TOY"],
+                        [FnEntry::new(
+                            Entry::new("TOY.successor", vec![int.clone()], int),
+                            successor,
+                        )],
+                    )
+                    .expect("the toy manifest is valid"),
+                ))
+                .expect("TOY is no host namespace");
+        }
+        BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table)
+            .expect("the fixture loads")
+    }
+
+    /// A written meaning's helper is found only at a hook the definition's own table makes the
+    /// evaluator apply: the same symbol is a helper under a table serving its namespace and none
+    /// under an empty table.
+    #[test]
+    fn a_helper_is_found_as_the_definitions_table_serves_its_hook() {
+        let int = Sort::builtin(BuiltinSort::Int);
+        let served = definition(true);
+        let unserved = definition(false);
+        let found = |definition: &BackendDefinition| {
+            HookSymbols::of(definition)
+                .find("TOY.successor", std::slice::from_ref(&int), int.clone())
+                .is_some()
+        };
+        assert!(found(&served));
+        assert!(!found(&unserved));
     }
 }
