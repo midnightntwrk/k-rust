@@ -35,6 +35,7 @@ pub mod matching;
 pub mod model;
 pub mod path_facts;
 pub mod proof;
+pub mod provided_hooks;
 pub mod rewrite;
 pub mod rule;
 pub mod search;

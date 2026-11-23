@@ -302,6 +302,13 @@ pub struct ProofResult {
     /// without one) and no refinement of a leaf forwent a stop. Always set when
     /// [`ProofResult::stopped`] is `None`.
     pub settled: bool,
+    /// The provided hooks the proof evaluated, each by the name of the hook table's entry that
+    /// serves it (`crate::provided_hooks`): the verdict holds of every provider that meets its
+    /// entry's declaration, given the values these hooks' providers gave. Empty when the proof
+    /// read no provided hook's value. A proof run inside another proof reports also what the
+    /// enclosing one had read when it began. It does not yet hold what the definition's load
+    /// evaluated, nor what a solver's answer cache serves from an earlier request.
+    pub provided_hooks: crate::provided_hooks::ProvidedHooks,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -344,6 +351,12 @@ pub fn prove_claim(
     options: ProofOptions,
     solver: &dyn SmtSolver,
 ) -> Result<ProofResult, ProofError> {
+    // The record of the provided hooks the proof evaluates (`crate::provided_hooks`), opened
+    // before the memo scopes below and closed after them, on every exit. Those scopes are
+    // crate-private and no caller in this crate holds one around a proof, so each starts empty
+    // here, or shares one that an enclosing proof filled while its record, which this one shares,
+    // was open. So every result they serve was recorded when it was computed.
+    let provided_hooks = crate::provided_hooks::Scope::open();
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
@@ -385,6 +398,7 @@ pub fn prove_claim(
             unexplored_states: 0,
             stopped: None,
             settled: true,
+            provided_hooks: provided_hooks.evaluated(),
         });
     }
 
@@ -408,6 +422,7 @@ pub fn prove_claim(
         &mut unexplored,
     )?;
     report_leaves(&mut result, &unexplored, options, &names);
+    result.provided_hooks = provided_hooks.evaluated();
     Ok(result)
 }
 
@@ -2672,6 +2687,7 @@ fn finish(leaves: Vec<ProofLeaf>, explored_states: u64, unexplored_states: u64) 
         unexplored_states,
         stopped: None,
         settled: true,
+        provided_hooks: crate::provided_hooks::ProvidedHooks::new(),
     }
 }
 

@@ -1210,6 +1210,15 @@ fn evaluate_composed(
     provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let _application = choice_sampling::Application::enter(total);
+    // The record of the provided hooks this evaluation reads (`crate::provided_hooks`): the
+    // entry of the table the dispatch consults, at every exit but the ones that read nothing of
+    // its provider beyond its declaration, which pass the result through `exit`. A failure or a
+    // stop propagated below is recorded.
+    let hooks = match loaded.definition {
+        Some(definition) => definition.hook_host(),
+        None => crate::hook_table::context_free(),
+    };
+    let evaluation = crate::provided_hooks::Evaluation::enter(hooks, hook, total);
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
     // of `SortFloat` for a Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and
     // `bitwidthMInt` takes 8 for any term of that sort. That is the element the argument denotes
@@ -1227,7 +1236,7 @@ fn evaluate_composed(
             .iter()
             .any(|argument| misread_by_name(argument, facts))
     {
-        return Ok(BuiltinResult::NotApplicable);
+        return evaluation.exit(Ok(BuiltinResult::NotApplicable));
     }
     // With a definition's declarations, every domain value the hook builds is recorded with the
     // kind it is built with, for the checks below.
@@ -1256,7 +1265,7 @@ fn evaluate_composed(
             if let (Some(facts), Some(built)) = (facts, &built)
                 && !built.of_their_sorts_kinds(facts)
             {
-                return Ok(BuiltinResult::NotApplicable);
+                return evaluation.exit(Ok(BuiltinResult::NotApplicable));
             }
             // The value is a value of the application's sort itself, or its injection when its
             // sort is a strict subsort of it, for every hook: KORE has no implicit subsorting, so
@@ -1266,7 +1275,7 @@ fn evaluate_composed(
             // result sort is kept.
             let Some(value) = hook_signature::member_of_result(value, Some(result_sort), facts)
             else {
-                return Ok(BuiltinResult::NotApplicable);
+                return evaluation.exit(Ok(BuiltinResult::NotApplicable));
             };
             BuiltinResult::Value(value)
         }
@@ -1282,7 +1291,7 @@ fn evaluate_composed(
     // none: the application is defined and its value unknown on every route, with no pick to
     // take or mark, as `String2Token` of a text that names no element is at a `total` symbol.
     if total && result == BuiltinResult::Bottom(Undefinedness::Undescribed) {
-        return Ok(BuiltinResult::Unsupported(
+        return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::Unspecified {
                 detail: format!(
                     "{hook} outside the arguments its description covers, declared total: a \
@@ -1290,7 +1299,7 @@ fn evaluate_composed(
                 ),
                 defined: true,
             },
-        ));
+        )));
     }
     let outcome = composed_outcome(&result, provided.as_ref());
     // Every scoped site's hook is named in `chosen_value`, so its `\bottom` is never taken as
@@ -1327,12 +1336,12 @@ fn evaluate_composed(
         // simplifier records no normal-form certificate for it: its value claim would let
         // apartness tell it from a written list.
         if mode == Some(EvaluationMode::Proof) && chosen.withheld_in_proof {
-            return Ok(BuiltinResult::Unsupported(
+            return evaluation.exit(Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: chosen_detail(&chosen, arguments),
                     defined: chosen.defined,
                 },
-            ));
+            )));
         }
         // The outcome is taken: the paths that read it are one model's (`crate::path_facts`).
         // Only an `Execution` gets here; the context-free evaluation (no mode) is no run's.
@@ -1367,10 +1376,10 @@ fn evaluate_composed(
         {
             // The value is another model's, not the outcome the provider gave.
             *provided = None;
-            return Ok(BuiltinResult::Value(value));
+            return evaluation.exit(Ok(BuiltinResult::Value(value)));
         }
     }
-    Ok(result)
+    evaluation.exit(Ok(result))
 }
 
 /// The outcome [`chosen_value`] reads of `result`, the composition's result of an application:
@@ -1544,11 +1553,17 @@ pub use k_rust_domain::{
 /// Evaluate `hook` on `arguments` without an applied symbol, so without a declared result sort:
 /// a collection hook that transforms a collection argument builds its result in that argument's
 /// collection, and one that introduces a collection (`LIST.unit`, `MAP.keys`, ...) declines.
+///
+/// It consults the default table (`crate::hook_table::context_free`) without the composition
+/// (`evaluate_composed`), so it records what it reads of a provided hook itself, by the same rule
+/// (`crate::provided_hooks`).
 pub fn evaluate_hook(
     hook: &str,
     arguments: &[Term],
 ) -> Stoppable<Result<BuiltinResult, BuiltinError>> {
-    evaluate_hook_with_context(
+    let evaluation =
+        crate::provided_hooks::Evaluation::enter(crate::hook_table::context_free(), hook, false);
+    let result = evaluate_hook_with_context(
         hook,
         arguments,
         None,
@@ -1559,8 +1574,8 @@ pub fn evaluate_hook(
         None,
         false,
         &mut None,
-    )
-    .layered()
+    );
+    evaluation.exit(result).layered()
 }
 
 /// Evaluate `hook` on `arguments` as an application whose declared result sort's collection is
