@@ -1404,6 +1404,7 @@ name = "krs"
 version = "0.1.0"
 dependencies = [
  "inventory",
+ "krs-hooks",
  "krs-ir",
  "krs-macros",
  "serde",
@@ -1579,6 +1580,10 @@ dependencies = [
  "sha2 0.10.9",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "krs-hooks"
+version = "0.1.0"
 
 [[package]]
 name = "krs-ir"

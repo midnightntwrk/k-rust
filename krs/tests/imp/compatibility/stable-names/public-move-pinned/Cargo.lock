@@ -44,6 +44,7 @@ name = "krs"
 version = "0.1.0"
 dependencies = [
  "inventory",
+ "krs-hooks",
  "krs-ir",
  "krs-macros",
 ]
@@ -70,6 +71,10 @@ dependencies = [
  "serde_json",
  "syn 2.0.119",
 ]
+
+[[package]]
+name = "krs-hooks"
+version = "0.1.0"
 
 [[package]]
 name = "krs-imp-stable-public-move-pinned"

@@ -44,6 +44,7 @@ name = "krs"
 version = "0.1.0"
 dependencies = [
  "inventory",
+ "krs-hooks",
  "krs-ir",
  "krs-macros",
 ]
@@ -190,6 +191,10 @@ version = "0.1.0"
 dependencies = [
  "krs",
 ]
+
+[[package]]
+name = "krs-hooks"
+version = "0.1.0"
 
 [[package]]
 name = "krs-ir"
