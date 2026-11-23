@@ -3,7 +3,7 @@ place/sources | no parse line | equationAttribute(classified) functionInPattern(
 krs/imp | parse: ok; wf true | none | strip same swap same kinst same
 krs/native-claims | parse: ok; wf true | none | strip same swap same kinst same
 krs/peano | parse: ok; wf true | none | strip same swap same kinst same
-krs/shared-memory | parse: ok; wf false | none | strip same swap same kinst same
+krs/shared-memory | parse: ok; wf true | none | strip same swap same kinst same
 krs/sources-raw | parse: ok; wf true | none | strip same swap same kinst same
 krs/sources | no parse line | equationAttribute(classified) functionInPattern(org_krs_sources--mark) inertMismatch(LblexpSyntaxStop)  | strip same swap same kinst same
 ref-kk | parse: ok; wf true | none | strip same swap same kinst same
@@ -14,6 +14,11 @@ f2-examples/intre.kompile.kore | parse: ok; wf true | none | strip same swap sam
 f2-examples/lazy.kore | parse: ok; wf true | none | strip same swap same kinst same
 f2-examples/projapp.kore | parse: ok; wf true | none | strip same swap same kinst same
 prelude/f1-none.kore | no parse line | none | strip same swap same kinst same
+f2-examples/cells.kompile.kore | parse: ok; wf true | unit(Lbl'-LT-'opt'-GT-')  | strip same swap same kinst same
+f2-examples/e2-cells.kompile.kore | parse: ok; wf true | unit(Lbl'-LT-'opt'-GT-')  | strip same swap same kinst same
+f2-examples/optcell.kompile.kore | parse: ok; wf true | unit(Lbl'-LT-'one'-GT-')  | strip same swap same kinst same
+f2-examples/freshcfg.kompile.kore | parse: ok; wf true | none | strip same swap same kinst same
+f2-examples/e7-freshconfig.kompile.kore | parse: ok; wf true | none | strip same swap same kinst same
 e1-require-k-builtin-path | parse: ok; wf true | none | strip same swap same kinst same
 e1-registry-sort-name | no parse line | registrySortName(SortBytes)  | strip same swap same kinst same
 e2-registry-symbol-name | no parse line | registrySymbolName(Lbl'UndsPlus'Int'Unds')  | strip same swap same kinst same
