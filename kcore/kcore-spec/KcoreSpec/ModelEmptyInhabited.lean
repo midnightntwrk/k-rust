@@ -579,40 +579,140 @@ def fallbackPrem (d : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Pattern
   .and KoreAML.R [.not KoreAML.R (KoreAML.anyOf (fn.clauses.map fun cl => exclusion d fn cl (canonClausePres cl))),
     premise (fn.args.map d.sortName) none (GroundTerm.koreList d vs)]
 
+/-- The implication of a function's guarded fallback equation (`fallbackEquation`):
+`fallbackPrem → f(X̄) = rest`. -/
+def fallbackAx (d : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Pattern :=
+  .implies KoreAML.R (fallbackPrem d fn vs)
+    (.equals (KoreAML.srt (d.sortName fn.result)) KoreAML.R
+      (symApp d fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map d.sortName))))
+      (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat (srtOf d fn.result) none]))
+
 /-- **A guarded fallback item whose guard is false holds vacuously**: in an interpretation that
-interprets `\equals` (`DefOK`), where the premise of `fallbackEquation d fn vs` holds at no
-valuation and element, its item holds. -/
+interprets `\equals` (`DefOK`), where the premise of `fallbackEquation d fn vs` holds at no element
+under any valuation that meets the item's guards (read in the item's own table), its item holds. -/
 theorem fallbackItems_vacuous {d : Semantics} {fn : Fn} {vs : List GroundTerm}
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hD : KoreAML.DefOK I)
-    (hfalse : ∀ (tbl : KoreAML.VarTable) (e : Valuation M) (a : M),
-      ¬ (KoreAML.tr ⟨tbl, []⟩ (fallbackPrem d fn vs)).interpret I e a) :
+    (hfalse : ∀ (e : Valuation M) (m a : M),
+      (∀ k ∈ (([KoreAML.Rv].map KoreAML.sortVarKey) ++ KoreAML.freeOf [] (fallbackAx d fn vs)).eraseDups,
+        (KoreAML.guardOf (KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs)) k).interpret I e m) →
+      ¬ (KoreAML.tr ⟨KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs), []⟩ (fallbackPrem d fn vs)).interpret
+        I e a) :
     ∀ it ∈ fallbackItems d fn vs, I ⊧ᴵ it.pat := by
   intro it hit
   rw [fallbackItems_eq, List.mem_singleton] at hit
   subst hit
-  generalize hpr : Kore.Pattern.and KoreAML.R [.not KoreAML.R
-      (KoreAML.anyOf (fn.clauses.map fun cl => exclusion d fn cl (canonClausePres cl))),
-    premise (fn.args.map d.sortName) none (GroundTerm.koreList d vs)] = prem
-  have hprem : prem = fallbackPrem d fn vs := by rw [← hpr]; rfl
-  generalize hq : Kore.Pattern.equals (KoreAML.srt (d.sortName fn.result)) KoreAML.R
-      (symApp d fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map d.sortName))))
-      (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat (srtOf d fn.result) none]) = concl
+  change I ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", (⟨[KoreAML.Rv], fallbackAx d fn vs, []⟩ : Kore.Axiom)⟩).pat
   intro e m
   unfold KoreAML.trAxiom
   dsimp only
-  have hsortP : KoreAML.sortOf [] (.implies KoreAML.R prem concl) = some KoreAML.R := rfl
+  have hsortP : KoreAML.sortOf [] (fallbackAx d fn vs) = some KoreAML.R := rfl
   simp only [hsortP]
   rw [interpret_impl]
-  intro _
-  generalize hP : Kore.Pattern.implies KoreAML.R prem concl = P
-  generalize htb : KoreAML.tableOf [KoreAML.Rv] P = tbl
-  have hPtr : KoreAML.tr ⟨tbl, []⟩ P = KoreAML.sImp (KoreAML.trSort tbl KoreAML.R) (KoreAML.tr ⟨tbl, []⟩ prem)
-      (KoreAML.tr ⟨tbl, []⟩ concl) := by
-    rw [← hP, KoreAML.tr]
+  intro hgs
+  have hguard : ∀ k ∈ (([KoreAML.Rv].map KoreAML.sortVarKey) ++ KoreAML.freeOf [] (fallbackAx d fn vs)).eraseDups,
+      (KoreAML.guardOf (KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs)) k).interpret I e m := fun k hk =>
+    conjList_mem hgs _ (List.mem_map.mpr ⟨k, hk, rfl⟩)
   rw [KoreAML.interp_equal hD]
   intro a
+  have hPtr : ∀ tbl : KoreAML.VarTable, KoreAML.tr ⟨tbl, []⟩ (fallbackAx d fn vs) =
+      KoreAML.sImp (KoreAML.trSort tbl KoreAML.R) (KoreAML.tr ⟨tbl, []⟩ (fallbackPrem d fn vs))
+        (KoreAML.tr ⟨tbl, []⟩ (.equals (KoreAML.srt (d.sortName fn.result)) KoreAML.R
+          (symApp d fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map d.sortName))))
+          (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat (srtOf d fn.result) none]))) := by
+    intro tbl; unfold fallbackAx; rw [KoreAML.tr]
   rw [hPtr, KoreAML.interp_sImp]
-  exact ⟨fun h' => h'.1, fun ha => ⟨ha, fun hp => (hfalse tbl e a (hprem ▸ hp)).elim⟩⟩
+  exact ⟨fun h' => h'.1, fun ha => ⟨ha, fun hp => (hfalse e m a hguard hp).elim⟩⟩
+
+open Faithful.Model in
+/-- **In the value model a guarded fallback item holds where a clause applies**: there the
+negated disjunction of the exclusions is false (`fails_of_not_exclPre`), at the valuation where the
+premise's `X̄ ∈ v̄` makes each `Xⱼ` the value `vⱼ` (`argsConj_iff`, `den_val`). -/
+theorem fallbackItems_of_applies {d : Semantics} {T : GroundTerm → GroundTerm → Prop} (h : HypModelCore d)
+    {fn : Fn} {vs : List GroundTerm} (hfn : fn ∈ d.allFns) (hvs : d.sortsOf vs = some fn.args)
+    (hF : ∀ cl ∈ fn.clauses, ExclFactsPre d fn cl)
+    (happ : ∃ cl ∈ fn.clauses, ∃ σ, d.WellSortedAt cl.vars cl.leftVars σ ∧ PatVals d σ cl.pats vs ∧
+      (∀ t, cl.req = some t → EvalTerm d σ t (some (bool true))) ∧ Holds d cl.vars.length σ cl.pre true) :
+    ∀ it ∈ fallbackItems d fn vs, stdI_T d T ⊧ᴵ it.pat := by
+  refine fallbackItems_vacuous AtT.defOK_std fun e m a hguard hprem => ?_
+  have hvP : ∀ k ∈ KoreAML.varsOf (fallbackAx d fn vs), k ∈ KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs) :=
+    fun k hk => List.mem_eraseDups.mpr (List.mem_append_right _ hk)
+  have hR : KoreAML.VarKey.sortVar "R" ∈ KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs) :=
+    List.mem_eraseDups.mpr (List.mem_append_left _ (List.mem_map.mpr ⟨KoreAML.Rv, List.mem_singleton_self _, rfl⟩))
+  have hXk : ∀ (j : Nat) (s : String), (fn.args.map d.sortName)[j]? = some s →
+      KoreAML.VarKey.evar ("X" ++ toString j) (KoreAML.srt s) ∈ KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs) :=
+    fun j s hj => by
+      refine hvP _ ?_
+      unfold fallbackAx
+      rw [KoreAML.varsOf]
+      refine List.mem_append_right _ ?_
+      rw [KoreAML.varsOf]
+      refine List.mem_append_left _ (List.mem_append_right _ ?_)
+      refine AtT.mem_varsOf_symApp _ _ ?_
+      have := X_mem_varsOf_call _ 0 j s hj
+      rwa [Nat.zero_add] at this
+  have hvN : ∀ k ∈ KoreAML.varsOf (.not KoreAML.R (KoreAML.anyOf
+      (fn.clauses.map fun cl => exclusion d fn cl (canonClausePres cl)))), k ∈ KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs) :=
+    fun k hk => hvP k (by
+      unfold fallbackAx
+      rw [KoreAML.varsOf]
+      exact List.mem_append_left _ (List.mem_append_right _ (varsOf_and_mem (List.mem_cons_self ..) hk)))
+  generalize htb : KoreAML.tableOf [KoreAML.Rv] (fallbackAx d fn vs) = tbl at hguard hprem hR hXk hvN
+  have hn := h.namesK
+  have hfs := h.fnSorts hfn
+  have hfreeP : ∀ k ∈ KoreAML.freeOf [] (fallbackAx d fn vs),
+      k ∈ (([KoreAML.Rv].map KoreAML.sortVarKey) ++ KoreAML.freeOf [] (fallbackAx d fn vs)).eraseDups :=
+    fun k hk => List.mem_eraseDups.mpr (List.mem_append_right _ hk)
+  have hRs : KoreAML.IsSort (stdI_T d T) (e.evalEvar (tbl.ev (.sortVar "R"))) := by
+    have := hguard (.sortVar "R") (List.mem_eraseDups.mpr (List.mem_append_left _
+      (List.mem_map.mpr ⟨KoreAML.Rv, List.mem_singleton_self _, rfl⟩)))
+    obtain ⟨s, hs, he⟩ := AtT.sortGuard_iff.mp this
+    rw [he]; exact (AtT.isSort_iff _).mpr ⟨s, hs, rfl⟩
+  have hcallF : ∀ j s, (fn.args.map d.sortName)[j]? = some s →
+      KoreAML.VarKey.evar ("X" ++ toString j) (KoreAML.srt s) ∈ KoreAML.freeOf [] (fallbackAx d fn vs) := fun j s hj => by
+    unfold fallbackAx
+    rw [KoreAML.freeOf]
+    refine List.mem_append_right _ ?_
+    rw [KoreAML.freeOf]
+    refine List.mem_append_left _ ?_
+    rw [freeOf_symApp]
+    have := X_mem_call _ 0 j s hj
+    rwa [Nat.zero_add] at this
+  unfold fallbackPrem at hprem
+  rw [tr_and2, KoreAML.interp_sAnd] at hprem
+  obtain ⟨hnot, hprem⟩ := hprem
+  unfold premise at hprem
+  rw [tr_and2, KoreAML.interp_sAnd] at hprem
+  obtain ⟨-, hargs⟩ := hprem
+  rw [AtT.argsConj_iff (AtT.R_read e) hRs 0 _ (fun n s p hn' => ?_)] at hargs
+  · obtain ⟨-, hall⟩ := hargs
+    have hX : ∀ (j : Nat) (w : GroundTerm) (s : String), vs[j]? = some w → (fn.args.map d.sortName)[j]? = some s →
+        e.evalEvar (tbl.ev (.evar ("X" ++ toString j) (KoreAML.srt s))) = .val w := fun j w s hw hs => by
+      have hl : ((fn.args.map d.sortName).zip (GroundTerm.koreList d vs))[j]? = some (s, w.kore d) := by
+        rw [List.getElem?_zip_eq_some]
+        exact ⟨hs, by rw [groundKoreList_getElem?, hw]; rfl⟩
+      have hw' := hall j s _ hl
+      rw [Nat.zero_add, kground_tr (kore_ground d w) tbl [] []] at hw'
+      rw [List.getElem?_map] at hs
+      obtain ⟨a0, ha0, -⟩ := Option.map_eq_some_iff.mp hs
+      obtain ⟨w', hw'', hsw⟩ := sortsOf_get hvs ha0
+      rw [hw] at hw''; cases hw''
+      exact (AtT.den_val h w hsw e _).mp hw'
+    have hA : ArgsAt d tbl e fn.args vs := ⟨hvs, fun s hs => hfs s (List.mem_cons_of_mem _ hs), hX⟩
+    obtain ⟨-, hfails⟩ := AtT.fails_of_not_exclPre (T := T) h hfn hF hR hXk hRs hA
+      (fun cl' hcl' i hi hil => hvN _ (varsOf_not_exclPre hcl' hi hil))
+      (fun cl' hcl' hpt k hk => hvN _ (varsOf_not_excl_prePre hcl' hpt hk)) hnot
+    obtain ⟨cl, hcl, σ, hw, hp, hq, hpre⟩ := happ
+    exact hfails cl hcl σ ⟨hw, hp, hq, hpre⟩
+  · obtain ⟨hs, -⟩ := List.getElem?_zip_eq_some.mp hn'
+    rw [List.getElem?_map] at hs
+    obtain ⟨a0, ha0, rfl⟩ := Option.map_eq_some_iff.mp hs
+    have hnum := hfs a0 (List.mem_cons_of_mem _ (List.mem_of_getElem? ha0))
+    refine ⟨.srt a0, fun b => by rw [trSort_srt]; exact AtT.sort_den hn hnum e b,
+      (AtT.isSort_iff _).mpr ⟨a0, List.mem_range.mpr hnum, rfl⟩, ?_⟩
+    have hg := hguard _ (hfreeP _ (hcallF n _ (by rw [List.getElem?_map, ha0]; rfl)))
+    rw [KoreAML.interp_guard_evar AtT.defOK_std, trSort_srt] at hg
+    rw [Nat.zero_add, AtT.inh_srt]
+    exact (AtT.inhOf_sort hn hnum e _).mp hg
 
 /-- **A model of `plus c E`'s theory is one of c's where c's guarded fallback items hold in it**
 at the values where every clause of their function fails in c but not in `plus c E`
