@@ -1,40 +1,45 @@
 /-
   The 2d text of findings/work/creview-2026-11-23/n3-genless.md (ticket
-  CORE2.fallback-genless-witness): `f2-examples/fbgenless.k`, `syntax S ::= "a" | c(Empty)` (`syntax
-  Empty`, no production), `isC(S)` total with `isC(c(_)) => true` and `isC(_) => false [owise]`,
-  `g(Int)` with the one equation `rule g(_) => 1 requires isC(H:S) [unboundVariables(H)]` (no
-  `[owise]`), `h(Int)` with `rule h(N) => 7 requires g(N) ==Int 1` and `rule h(_) => 8 [owise]`, and
-  `rule <k> go => h(0) </k>`. The text is `f2-examples/fbgenless.kompile.kore`. Run from the package
-  root: `lake env lean -j1 test/FallbackGenlessWitness.lean`. Everything is at `HookParams.none`, the
+  CORE2.fallback-genless-witness), read after `ΓFallback`'s function disjunct was guarded at model
+  level (CORE2.fallback-guard; regression test of CORE2.fallback-guard-c, `fixed`):
+  `f2-examples/fbgenless.k`, `syntax S ::= "a" | c(Empty)` (`syntax Empty`, no production),
+  `isC(S)` total with `isC(c(_)) => true` and `isC(_) => false [owise]`, `g(Int)` with the one
+  equation `rule g(_) => 1 requires isC(H:S) [unboundVariables(H)]` (no `[owise]`), `h(Int)` with
+  `rule h(N) => 7 requires g(N) ==Int 1` and `rule h(_) => 8 [owise]`, and `rule <k> go => h(0) </k>`.
+  The text is `f2-examples/fbgenless.kompile.kore`. Run from the package root:
+  `lake env lean -j1 test/FallbackGenlessWitness.lean`. Everything is at `HookParams.none`, the
   interpretation the parsed data carries (`cH_none`).
 
   - Evaluation: `isC` is `false` at every value of S (Empty has no value: `no_E`), so `g`'s clause
     fails at every argument (`clG_fails`); its rest is none, so `g(0)` has no result (`eval_g0`);
     `g(0) ==Int 1` is then undefined, `h`'s first clause fails at 0 (`h1_fails`) and `h(0)` is 8
     (`eval_h0`). `Step` takes `<k> go </k>` to `<k> 8 </k>` (`step_go`).
-  - `ΓFallback` states `g(0) ≡ ⊥`, its function disjunct holding at 0 because every clause of `g`
-    `Fails` there, a fact about the values of H. `g`'s equation in `ΓFns` quantifies over every
-    element of S: read at an element s with `isC(s) = true` it makes `g(0)` the element of 1
-    (`g0_at`). So no model of Γc has such an s, and `g`'s clause, whose `CondDecided` the account
-    owes, is `Refuted` (`refuted`): the owed fact holds.
-  - Hence `FnHyp` (`fnHyp`), consistency (`consistent`) and every hypothesis of `sound_at` at the
-    step of `go`, which concludes that in every model of Γc `<k> go </k>` steps into the instances of
-    the application, `<k> 8 </k>` alone (`sound_go`, `witness`).
-  - Γc with G-nonempty (`JunkWitness.ΓNonempty`) has no model (`no_model_nonempty`): Empty's element
-    j gives the element `c(j)` of S (Cons-Fun), at which `isC` is `true` (`isC_at`, `isC`'s first
-    equation read at elements), so `g`'s conditions are satisfied, against `refuted`. The text has
-    models, so Γc is not entailed by the text.
+  - `cP := EmptyInh.plus c 33` adds an element e to Empty. There `c(e)` is a value of S at which
+    `isC` is `true` (`isC_ce`), so `g`'s clause applies at every argument (`clG_appliesP`), `g(0)`
+    is 1, `h(0)` is 7 (`eval_h0P`) and the rule takes `<k> go </k>` to `<k> 7 </k>` (`stepBy_goP`).
+    Nothing is owed in `cP` and `FnHyp cP` holds (`fnHypP`), so its value model is a model of its
+    theory with the step's closure (`modelP`).
+  - That value model is a model of c's theory too (`modelC`): every premise of c's is one of `cP`'s
+    or a guarded fallback item of `g` at an argument (`EmptyInh.premises_split`), whose negated
+    exclusion is false there because `g`'s clause applies under H ↦ `c(e)`
+    (`EmptyInh.fallbackItems_of_applies`). So Γc with the step's closure has a model (`consistent`).
+  - `g`'s clause owes its `CondDecided`, which is false (`not_condDecided`): it is not `Witnessed`,
+    `isC` being `false` at every value of S (`not_witnessed`), and not `Refuted`, since in that model
+    the element of e gives the element `c(e)` of S at which `isC` is `true` (`isC_at`, `isC`'s first
+    equation read at elements; `not_refuted`). Hence `FnHyp c` fails (`not_fnHyp`) and `sound_at`
+    claims nothing at the step of `go`.
+  - The regression test (`not_eight`): Γc does not entail that the instances of the application are
+    `<k> 8 </k>`, the conclusion `sound_at` drew here while `ΓFallback` stated `g(0) ≡ ⊥` on
+    value-level `Fails` alone. In the model above they are `<k> 7 </k>`, as in every model of the
+    text (n3-genless.md section 2d: its sorted logic makes every carrier non-empty, kk:t192, so Empty
+    has an element y, `isC(c(y))` is `true`, `g(0)` is 1 and `h(0)` is 7). `fixed` bundles the
+    step, the false `CondDecided`, the failing `FnHyp`, consistency and `not_eight`.
 
-  In every model of the text (its sorted logic makes every carrier non-empty, kk:t192) Empty has an
-  element y; `c(y)` is an element of S at which `isC` is `true` (`isC`'s first equation, over all
-  elements); `g`'s equation then makes `g(0)` 1, `g(0) ==Int 1` is `true`, `h`'s first equation makes
-  `h(0)` 7, and the premise of its `[owise]` equation is false. So `<k> 8 </k>` is no instance of the
-  rule's right side in any model of the text, and the conclusion of `sound_go` is false there: the
-  item `g(0) ≡ ⊥` of `ΓFallback` is a sentence every model of the text refutes.
-
-  Once `ΓFallback`'s function disjunct is guarded at model level (cone:fallback-guarded), the
-  expectation is that `g`'s clause is no longer `Refuted` (its `CondDecided` false), so `sound_at`
-  claims nothing here; that theorem is to be added then.
+  Owed: that Γc with G-nonempty (`JunkWitness.ΓNonempty`) has a model, the post-fix form of the
+  pre-fix `no_model_nonempty`. The value model of `cP` gives an element only to a sort some value of
+  `cP` has, and `ΓNonempty` speaks of every kernel sort, registry sorts included (IOError is one with
+  no value in ModelJunkNonemptyWitness.lean); a model would need an element added to each valueless
+  sort, as `EmptyInh.plus` adds one to Empty, with `FnHyp` re-proved there.
 -/
 import KcoreSpec
 
@@ -261,201 +266,9 @@ theorem stepBy_go : StepBy c rG σG xG y8 where
 /-- **`Step` takes `<k> go </k>` to `<k> 8 </k>`.** -/
 theorem step_go : Step c xG y8 := step_iff_by.mpr ⟨rG, σG, stepBy_go⟩
 
-/-! ## `g`'s equation read at an element of S that no value denotes -/
+/-! ## The obligations of c -/
 
 theorem coreOK : c.coreOK = true := by decide_cheap
-
-theorem fG_mem : fG ∈ c.allFns := List.mem_append_left _ (by rw [text]; simp)
-
-/-- The key of the clause's variable H in its equation's table. -/
-noncomputable def kH : VarKey := canonKey c clG.vars 1
-/-- The key of the formal argument X0. -/
-noncomputable def kX : VarKey := .evar ("X" ++ toString 0) (KoreAML.srt (c.sortName Srt.int))
-noncomputable abbrev axG : Kore.Axiom := clauseAxiom c fG clG
-noncomputable def tblG : VarTable := KoreAML.tableOf axG.sortVars axG.pattern
-
-theorem free_keys : ∀ k ∈ KoreAML.freeOf [] axG.pattern, k = kX ∨ k = canonKey c clG.vars 0 ∨ k = kH := by
-  decide +kernel
-
-theorem keys_ne : kX ≠ kH ∧ canonKey c clG.vars 0 ≠ kH ∧ kX ≠ .sortVar "R" ∧ canonKey c clG.vars 0 ≠ .sortVar "R" ∧
-    kH ≠ .sortVar "R" := by
-  decide +kernel
-
-theorem keys_mem : kH ∈ tblG ∧ kX ∈ tblG ∧ canonKey c clG.vars 0 ∈ tblG ∧ VarKey.sortVar "R" ∈ tblG := by
-  decide +kernel
-
-theorem key0_eq : canonKey c [Srt.int] 0 = canonKey c clG.vars 0 := by decide +kernel
-
-theorem pats_eq : Term.koreList c (canonVars c clG.vars) clG.pats = Term.koreList c (canonVars c [Srt.int]) [.var 0] := by
-  decide +kernel
-
-open Classical in
-/-- The valuation of the equation's keys: R the sort Int, H the element s, X0 and X the element a0. -/
-noncomputable def valG {M : Type} (σr s a0 : M) (k : VarKey) : M :=
-  if k = .sortVar "R" then σr else if k = kH then s else a0
-
-section
-variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-
-/-- **`g(0)` is 1 in a model of Γ that has an element s of S at which `isC(s) = true`.** The
-clause `g(X) => 1 requires isC(H)` read at X ↦ 0 and H ↦ s (the equation quantifies over every
-element of S, not over values): its premise holds, so `g(0)` is the element of 1. -/
-theorem g0_at (hI : I ⊧ᴵP Γ c) (s : M) (hs : InS I (c.sortName 32) s)
-    (hreq : ∀ (e' : Valuation M) (σr m0 : M), e'.evalEvar (tblG.ev kH) = s →
-      (∀ a, (KoreAML.trSort tblG KoreAML.R).interpret I e' a ↔ a = σr) → IsSort I σr → Inh I σr m0 →
-      (KoreAML.tr ⟨tblG, []⟩ (reqPat KoreAML.R (some (Term.kore c (canonVars c clG.vars) (.app isCS [.var 1]))))).interpret
-        I e' m0)
-    (e0 : Valuation M) : (KoreAML.den (symApp c gS (GroundTerm.koreList c [i0]))).interpret I e0 (elemOf c I i1) := by
-  have hD := defOK hI
-  have hc := sat_sigItem hI (sig_ceilDef (c := c))
-  obtain ⟨hsok, hsr, hnn, -, -, -, -, -, hno⟩ := hypSound_of_core coreOK
-  haveI : OvlOK c := hno
-  have htr := (sortCtx_of_all hsok hsr (OvlOK.ovlCase hno)).trans
-  obtain ⟨σr, hσr1, hσr2⟩ := sortSing hI (hnn.2.2 fG fG_mem fG.result (List.mem_cons_self ..))
-  obtain ⟨hHm, hXm, h0m, hRm⟩ := keys_mem
-  obtain ⟨hXH, h0H, hXR, h0R, hHR⟩ := keys_ne
-  let e' : Valuation M := valOf tblG (valG σr s (elemOf c I i0))
-  have hRv : ∀ a, (KoreAML.trSort tblG KoreAML.R).interpret I e' a ↔ a = σr := fun a => by
-    rw [trSort_R, KoreAML.interp_evar, valOf_ev hRm]
-    simp [valG]
-  have hHv : e'.evalEvar (tblG.ev kH) = s := by
-    rw [valOf_ev hHm]; simp [valG, hHR]
-  have hXv : e'.evalEvar (tblG.ev kX) = elemOf c I i0 := by
-    rw [valOf_ev hXm]; simp [valG, hXR, hXH]
-  have h0v : e'.evalEvar (tblG.ev (canonKey c clG.vars 0)) = elemOf c I i0 := by
-    rw [valOf_ev h0m]; simp [valG, h0R, h0H]
-  have hg : ∀ k ∈ (axG.sortVars.map KoreAML.sortVarKey ++ KoreAML.freeOf [] axG.pattern).eraseDups, ∀ m,
-      (KoreAML.guardOf tblG k).interpret I e' m := by
-    intro k hk m'
-    rcases List.mem_append.mp (List.mem_eraseDups.mp hk) with hk | hk
-    · obtain ⟨_, h1, rfl⟩ := List.mem_map.mp hk
-      rw [mem_one h1]
-      show (KoreAML.guardOf tblG (.sortVar "R")).interpret I e' m'
-      rw [KoreAML.interp_guard_sortVar hD, valOf_ev hRm]
-      simpa [valG] using hσr2
-    · rcases free_keys k hk with rfl | rfl | rfl
-      · show (KoreAML.guardOf tblG (.evar _ _)).interpret I e' m'
-        rw [KoreAML.interp_guard_evar hD, trSort_srt]
-        rw [show e'.evalEvar (tblG.ev (.evar ("X" ++ toString 0) (KoreAML.srt (c.sortName Srt.int)))) = elemOf c I i0
-          from hXv]
-        exact (elemOf_spec hI i0_sort e').2
-      · have hk0 := canonKey_eq c (show 0 < clG.vars.length by decide)
-        rw [hk0, KoreAML.interp_guard_evar hD, trSort_srt, ← hk0, h0v]
-        exact (elemOf_spec hI i0_sort e').2
-      · have hk1 := canonKey_eq c (show 1 < clG.vars.length by decide)
-        rw [show kH = canonKey c clG.vars 1 from rfl, hk1, KoreAML.interp_guard_evar hD, trSort_srt, ← hk1,
-          show canonKey c clG.vars 1 = kH from rfl, hHv]
-        exact (inS_iff e').mpr hs
-  have hmem := clause_item_mem fG_mem (cl := clG) (by simp [fG]) (by decide) rfl rfl
-  have hax := sat_fns hI (Or.inl ⟨_, hmem, rfl⟩)
-  have hi1 := elemOf_spec hI i1_sort e'
-  have hm0 : Inh I σr (elemOf c I i1) := (KoreAML.interp_inhOf_of (S := KoreAML.sym _) hσr1).mp hi1.2
-  have hP := (KoreAML.trAxiom_at hD hax e' hg (elemOf c I i1)).mpr (by
-    show (KoreAML.inhOf (KoreAML.trSort tblG KoreAML.R)).interpret I e' (elemOf c I i1)
-    rw [KoreAML.interp_inhOf_of hRv]; exact hm0)
-  have hP' : (KoreAML.tr ⟨tblG, []⟩ (.implies KoreAML.R (clausePrem c fG clG) (clauseConcl c fG clG))).interpret
-      I e' (elemOf c I i1) := hP
-  rw [KoreAML.tr, KoreAML.interp_sImp] at hP'
-  obtain ⟨-, himp⟩ := hP'
-  have hprem : (KoreAML.tr ⟨tblG, []⟩ (clausePrem c fG clG)).interpret I e' (elemOf c I i1) := by
-    unfold clausePrem premise
-    rw [tr_and2, KoreAML.interp_sAnd]
-    refine ⟨hreq e' σr _ hHv hRv hσr2 hm0, ?_⟩
-    rw [pats_eq]
-    refine argsConj_den hI hnn.1 htr (σ' := [(0, i0)]) (vars := [Srt.int]) (vs := canonVars c [Srt.int])
-      (fun i s hs => ?_) (canonVars_length _ _) (fun i v hi hl m => ?_) hRv hσr2 hm0 (.cons (.var rfl) .nil) [Srt.int] 0
-      (by decide +kernel) (by decide +kernel) (by decide) (fun k s w hk hw m => ?_)
-    · match i, hs with
-      | 0, hs => cases (show some Srt.int = some s from hs); exact ⟨i0, rfl, i0_sort⟩
-      | _ + 1, hs => cases (show (none : Option Srt) = some s from hs)
-    · rw [canonVars_length] at hi
-      match i, hi, hl with
-      | 0, _, hl =>
-        cases (show some i0 = some v from hl)
-        show m = e'.evalEvar (tblG.ev (canonKey c [Srt.int] 0)) ↔ _
-        rw [key0_eq, h0v]
-        exact ((elemOf_spec hI i0_sort e').1 m).symm
-    · match k, hk, hw with
-      | 0, hk, hw =>
-        cases (show some Srt.int = some s from hk); cases (show some i0 = some w from hw)
-        show m = e'.evalEvar (tblG.ev kX) ↔ _
-        rw [hXv]
-        exact ((elemOf_spec hI i0_sort e').1 m).symm
-  have hconcl := himp hprem
-  unfold clauseConcl at hconcl
-  rw [KoreAML.tr, KoreAML.interp_sEquals hD hc (by rw [trSort_srt]; exact hσr1) hRv hσr2 hσr2] at hconcl
-  obtain ⟨-, hall⟩ := hconcl
-  have hright : (KoreAML.tr ⟨tblG, []⟩ (clauseRight c fG clG)).interpret I e' (elemOf c I i1) := by
-    refine (right_iff hI hnn fG_mem (r := some i1) (fun v hv => by cases hv; exact i1_sort) (fun m => ?_)
-      (fun t ht => by cases ht) _).mpr ((hi1.1 _).mpr rfl)
-    show _ ↔ (den c i1).interpret I e' m
-    unfold den KoreAML.den
-    simp only [clG, Term.kore, i1, GroundTerm.kore, KoreAML.tr_dv]
-    exact Iff.rfl
-  have hge := (hall _ hm0).mpr hright
-  unfold KoreAML.den
-  rw [tr_symApp]
-  rw [tr_symApp] at hge
-  refine (call_congr (e0 := e0) (e' := e') (fG.args.map c.sortName) [i0] 0 _ _ rfl (fun k s w hk hw m => ?_)
-    (fun m => symHead_congr (e := e0) (e' := e') _ m) _).mpr hge
-  match k, hk, hw with
-  | 0, hk, hw =>
-    cases (show some (c.sortName Srt.int) = some s from hk); cases (show some i0 = some w from hw)
-    rw [Nat.zero_add]
-    show _ ↔ m = e'.evalEvar (tblG.ev kX)
-    rw [hXv]
-    exact (elemOf_spec hI i0_sort e0).1 m
-
-end
-
-/-! ## `g`'s clause is `Refuted` -/
-
-theorem condK_eq : clG.condK c = KoreAML.existsAll (srtOf c Srt.bool) [((canonVars c clG.vars).getD 1 default).kore]
-    (.and (srtOf c Srt.bool) [reqPat (srtOf c Srt.bool) (some (Term.kore c (canonVars c clG.vars) (.app isCS [.var 1])))]) := by
-  decide +kernel
-
-/-- **The owed `CondDecided` of `g`'s clause holds, by `Refuted`**: in every model of Γc, no element
-H of S has `isC(H) = true`. Were there one, `g`'s equation at it would make `g(0)` the element of
-1 (`g0_at`), while `ΓFallback`'s item for `g` at 0 (its clause fails at every value: `clG_fails`;
-the rest at `HookParams.none` is none) states `g(0) ≡ ⊥`. -/
-theorem refuted : clG.Refuted c := by
-  intro M _ I hIc e m
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
-  have hD := defOK hI
-  obtain ⟨-, -, -, -, -, -, -, -, hno⟩ := hypSound_of_core coreOK
-  haveI : OvlOK c := hno
-  obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  have hB : ∀ (tb : VarTable) (ev : Valuation M) (a : M), (KoreAML.trSort tb (srtOf c Srt.bool)).interpret I ev a ↔ a = σB :=
-    fun tb ev a => by unfold srtOf; rw [trSort_srt]; exact hσB1 a
-  rw [interpret_neg]
-  intro hm
-  unfold KoreAML.denB at hm
-  rw [condK_eq] at hm
-  generalize htbl : KoreAML.tableOf [] _ = tbl2 at hm
-  obtain ⟨e2, -, hin, hbody⟩ := existsAll_elim hD [((canonVars c clG.vars).getD 1 default).kore] e m
-    (by simp) (fun b hb => by rw [List.mem_singleton] at hb; subst hb; exact ⟨c.sortName 32, by decide +kernel⟩) hm
-  let s := e2.evalEvar (tbl2.ev (KoreAML.evarKey ((canonVars c clG.vars).getD 1 default).kore))
-  have hs : InS I (c.sortName 32) s := hin _ (List.mem_singleton_self _) _ (by decide +kernel)
-  have hreq2 : (KoreAML.tr ⟨tbl2, []⟩ (reqPat (srtOf c Srt.bool)
-      (some (Term.kore c (canonVars c clG.vars) (.app isCS [.var 1]))))).interpret I e2 m := by
-    rw [KoreAML.tr] at hbody
-    simpa [KoreAML.trAndList] using hbody
-  have hg0 := g0_at hI s hs (fun e' σr m0 hH hRv hσr hm0 => by
-    have h1 := (reqPat_congrCl hI (hB tbl2 e2) (hB tblG e') hσB2 (t := .app isCS [.var 1])
-      (fun i hi => by
-        have hi1 : i = 1 := by simpa [varOccs, varOccsList] using hi
-        subst hi1
-        exact hH.symm) m).mp hreq2
-    exact reqPat_resortCl hI (hB tblG e') hσB2 hRv hσr hm0 h1) KoreAML.val0
-  have hfb := sat_rest hI fG_mem (vs := [i0]) (sortsOf_cons.mpr ⟨_, _, i0_sort, sortsOf_nil, rfl⟩)
-    (fun cl hcl => by simp only [fG, List.mem_singleton] at hcl; subst hcl; exact clG_fails _)
-  rw [rest_g] at hfb
-  have h := hfb KoreAML.val0 (elemOf c I i1)
-  rw [KoreAML.interp_equal hD] at h
-  have := (h (elemOf c I i1)).mp hg0
-  simp at this
-
-/-! ## `FnHyp` at `HookParams.none` -/
 
 /-- The rank `isC`, `g`, `h` shows the functions terminate; only `g`'s clause is named, for match
 independence; that clause owes its `CondDecided`, and needs a witness. -/
@@ -464,71 +277,251 @@ theorem named : c.heldObligations = [] ∧ c.rankObligations [isCS, gS, hS] ++ c
     c.owedRules = [] ∧ c.owedClauses = [(0, 0)] ∧ clG.needsWitness c = true := by
   decide_cheap
 
-theorem matchG : MatchIndependent c clG := by
+/-! ## `cP`: Empty with an element e
+
+`cP := EmptyInh.plus c 33` adds a constant e of sort Empty. There `c(e)` is a value of S at which
+`isC` is `true`, so `g`'s clause applies at every argument, `g(0)` is 1, `h(0)` is 7 and the rule
+takes `<k> go </k>` to `<k> 7 </k>`. -/
+
+/-- `c(e)`. -/
+noncomputable def ce : GroundTerm := .ctor cS [EmptyInh.eVal c]
+
+theorem ce_sort : cP.sortOf ce = some 32 :=
+  sortOf_ctor_intro ⟨⟨cS, [33], 32⟩, by decide +kernel, sortsOf_cons.mpr ⟨_, _, sortOf_e, sortsOf_nil, rfl⟩, rfl⟩
+
+theorem lookupGP : cP.lookupFn gS = some fG := by rfl
+theorem lookupHP : cP.lookupFn hS = some fH := by rfl
+theorem lookupIsCP : cP.lookupFn isCS = some fIsC := by rfl
+
+/-- **`isC(c(e))` is `true` in `cP`**, by `isC(c(_)) => true`. -/
+theorem isC_ce : Eval cP isCS [ce] (some (bool true)) :=
+  .clause (cl := ic1) (σ := [(0, EmptyInh.eVal c)]) lookupIsCP (by simp [fIsC])
+    (fun i s hs => by
+      cases i with
+      | zero => cases (show some (33 : Srt) = some s from hs); exact ⟨_, rfl, sortOf_e⟩
+      | succ i => cases (show (none : Option Srt) = some s from hs))
+    (.cons (.ctor (by decide +kernel) (.cons (.var rfl) .nil)) .nil) (fun _ ht => by cases ht) .top
+    (fun cl' hcl' _ hlt => by
+      simp only [fIsC, List.mem_cons, List.not_mem_nil, or_false] at hcl'
+      rcases hcl' with rfl | rfl
+      · exact absurd hlt (by decide)
+      · exact absurd hlt (by decide))
+    rfl .dv (fun _ ht => by cases ht) .top
+
+/-- X ↦ v, H ↦ `c(e)`. -/
+noncomputable def σv (v : GroundTerm) : Subst := [(0, v), (1, ce)]
+
+theorem reqP (v : GroundTerm) : EvalTerm cP (σv v) (.app isCS [.var 1]) (some (bool true)) :=
+  .call (vs := [ce]) (by decide +kernel) (by decide +kernel) (.cons .var .nil) rfl isC_ce (by decide +kernel)
+
+theorem wsP {v : GroundTerm} (hv : cP.sortOf v = some Srt.int) : cP.WellSorted clG.vars (σv v) := fun i s hs => by
+  match i, hs with
+  | 0, hs => cases (show some Srt.int = some s from hs); exact ⟨v, rfl, hv⟩
+  | 1, hs => cases (show some (32 : Srt) = some s from hs); exact ⟨ce, rfl, ce_sort⟩
+  | _ + 2, hs => cases (show (none : Option Srt) = some s from hs)
+
+/-- **`g`'s clause applies in `cP` at every argument**, under X ↦ v and H ↦ `c(e)`. -/
+theorem clG_appliesP {v : GroundTerm} (hv : cP.sortOf v = some Srt.int) :
+    cP.WellSortedAt clG.vars clG.leftVars (σv v) ∧ PatVals cP (σv v) clG.pats [v] ∧
+      (∀ t, clG.req = some t → EvalTerm cP (σv v) t (some (bool true))) ∧
+      Holds cP clG.vars.length (σv v) clG.pre true :=
+  ⟨fun i _ s hs => wsP hv i s hs, .cons (.var rfl) .nil, fun t ht => by cases ht; exact reqP v, .top⟩
+
+/-- **`g(0)` is 1 in `cP`.** -/
+theorem eval_g0P : Eval cP gS [i0] (some i1) :=
+  .clause (cl := clG) (σ := σv i0) lookupGP (by simp [fG]) (wsP (EmptyInh.sortOf_plus i0_sort))
+    (.cons (.var rfl) .nil) (fun t ht => by cases ht; exact reqP i0) .top
+    (fun cl' hcl' _ hlt => by
+      simp only [fG, List.mem_singleton] at hcl'; subst hcl'; exact absurd hlt (Nat.lt_irrefl _))
+    rfl .dv (fun _ ht => by cases ht) .top
+
+def i7 : GroundTerm := .dv Srt.int (.int 7)
+
+/-- `g(0) ==Int 1` is `true` in `cP`. -/
+theorem req_h1P : EvalTerm cP [(0, i0)] (.app intEq [.app gS [.var 0], .dv Srt.int (.int 1)]) (some (bool true)) :=
+  .hook (rs := [some i1, some i1]) (by decide +kernel) (by decide +kernel)
+    (.cons (.call (vs := [i0]) (by decide +kernel) (by decide +kernel) (.cons .var .nil) rfl eval_g0P
+      (by decide +kernel)) (.cons .dv .nil))
+    (fun vs h => by
+      rw [show allSome [some i1, some i1] = some [i1, i1] from rfl, Option.some.injEq] at h
+      subst h; decide +kernel)
+    (fun h => by simp [allSome] at h)
+
+/-- **`h(0)` is 7 in `cP`**, by `h`'s first clause. -/
+theorem eval_h0P : Eval cP hS [i0] (some i7) :=
+  .clause (cl := h1) (σ := [(0, i0)]) lookupHP (by simp [fH])
+    (fun i s hs => by
+      cases i with
+      | zero => cases (show some Srt.int = some s from hs); exact ⟨i0, rfl, EmptyInh.sortOf_plus i0_sort⟩
+      | succ i => cases (show (none : Option Srt) = some s from hs))
+    (.cons (.var rfl) .nil) (fun t ht => by cases ht; exact req_h1P) .top
+    (fun cl' hcl' _ hlt => by
+      simp only [fH, List.mem_cons, List.not_mem_nil, or_false] at hcl'
+      rcases hcl' with rfl | rfl
+      · exact absurd hlt (Nat.lt_irrefl _)
+      · exact absurd hlt (by decide))
+    rfl .dv (fun _ ht => by cases ht) .top
+
+def y7v : GroundTerm := cfgG (injNormal Srt.int Srt.kitem i7)
+
+theorem y7_sort : c.sortOf y7v = some topCellSort := by decide +kernel
+
+/-- `<k> 7 </k>`, in `cP`. -/
+noncomputable def y7P : Config cP := ⟨y7v, EmptyInh.sortOf_plus y7_sort⟩
+
+theorem syms_goP : cP.isCtor topLabel = true ∧ cP.isCtor kC = true ∧ cP.isCtor kseq = true ∧
+    cP.isCtor goS = true ∧ cP.isCtor dotk = true ∧ cP.isCtor hS = false ∧ isHook hS = false ∧
+    cP.isParam hS = false := by
+  decide +kernel
+
+/-- `<k> go </k>`, in `cP`. -/
+noncomputable def xGP : Config cP := ⟨xv, EmptyInh.sortOf_plus cfg_sorts.1⟩
+
+/-- **In `cP` the rule takes `<k> go </k>` to `<k> 7 </k>`**, `h(0)` being 7. -/
+theorem stepBy_goP : StepBy cP rG σG xGP y7P where
+  mem := by rw [show cP.rules = [rG] from rfl]; exact List.mem_singleton_self _
+  hσ := fun i s hs => by
+    match i, hs with
+    | 0, hs => cases (show some Srt.counter = some s from hs); exact ⟨u0, rfl, EmptyInh.sortOf_plus cfg_sorts.2.2⟩
+    | _ + 1, hs => cases (show (none : Option Srt) = some s from hs)
+  hmatch := .ctor syms_goP.1 (.cons (.ctor syms_goP.2.1 (.cons (.ctor syms_goP.2.2.1
+    (.cons (.ctor syms_goP.2.2.2.1 .nil) (.cons (.ctor syms_goP.2.2.2.2.1 .nil) .nil))) .nil)) (.cons (.var rfl) .nil))
+  hreq := fun _ h => nomatch h
+  hpre := .top
+  heval := .ctor syms_goP.1 (.cons (.ctor syms_goP.2.1 (.cons (.ctor syms_goP.2.2.1
+    (.cons (.inj (.call (vs := [i0]) syms_goP.2.2.2.2.2.1 syms_goP.2.2.2.2.2.2.1 (.cons .dv .nil) rfl eval_h0P
+      syms_goP.2.2.2.2.2.2.2)) (.cons (.ctor syms_goP.2.2.2.2.1 .nil) .nil))) .nil)) (.cons .var .nil))
+  hens := fun _ h => nomatch h
+  hpost := .top
+  hprio := fun r' hr' hlt => by
+    rw [show cP.rules = [rG] from rfl, List.mem_singleton] at hr'
+    subst hr'
+    exact absurd hlt (Nat.lt_irrefl _)
+
+/-! ## The value model of `cP` -/
+
+/-- In `cP` nothing is owed: with e, S is confined, and `g`'s clause needs no witness. -/
+theorem namedP : cP.coreOK = true ∧ cP.heldObligations = [] ∧
+    cP.rankObligations [isCS, gS, hS] ++ cP.decObligationsL = [] ∧ cP.totalObligationsRP [isCS, gS, hS] [] = [] ∧
+    cP.agreeObligationsI = [] ∧ cP.matchObligationsL = [(gS, 0)] ∧ cP.owedRules = [] ∧ cP.owedClauses = [] := by
+  decide_cheap
+
+theorem coreP : cP.coreOK = true := namedP.1
+
+theorem matchG (d : Semantics) : MatchIndependent d clG := by
   have hx : clG.exs = [] := rfl
   refine (matchIndependent_iff_noExs hx).mpr fun vs σ σ' _ _ _ _ _ _ _ => .inl
     ⟨hx, hx, rfl, rfl, fun i hi => ?_, fun t ht => by cases ht⟩
   cases hi
 
-theorem openLaws : OpenLaws c := openLaws_of_plain (by decide +kernel)
+theorem openLawsP : OpenLaws cP := by
+  intro k hk _
+  have hk' : k ∈ c.params ++ [EmptyInh.eParam c 33] := hk
+  rw [facts.2.1, List.nil_append, List.mem_singleton] at hk'
+  subst hk'
+  exact ⟨fun h => by simp [EmptyInh.eParam] at h, fun h => by simp [EmptyInh.eParam] at h⟩
 
-theorem obl : FnObligations c [isCS, gS, hS] [] := by
-  obtain ⟨-, hterm, htot, hagr, hmat, howR, howC, -⟩ := named
+theorem openDecidedP : OpenDecided cP :=
+  ⟨openRules_of_owed (by rw [namedP.2.2.2.2.2.2.1]; intro i hi; cases hi),
+   openClauses_of_owed (by rw [namedP.2.2.2.2.2.2.2]; intro p hp; cases hp)⟩
+
+theorem oblP : FnObligations cP [isCS, gS, hS] [] := by
+  obtain ⟨-, -, hterm, htot, hagr, hmat, -, -⟩ := namedP
   refine ⟨fun f hf => (by rw [hterm] at hf; cases hf), fun f hf => (by rw [htot] at hf; cases hf),
-    fun f hf => (by rw [hagr] at hf; cases hf), fun p hp fn hfn cl hcl => ?_,
-    ⟨openRules_of_owed (by rw [howR]; intro i hi; cases hi),
-     openClauses_of_owed (by
-      rw [howC]
-      intro p hp fn hfn cl hcl
-      rw [List.mem_singleton] at hp
-      subst hp
-      rw [text] at hfn
-      cases hfn
-      cases hcl
-      exact .inr refuted)⟩, openLaws⟩
+    fun f hf => (by rw [hagr] at hf; cases hf), fun p hp fn hfn cl hcl => ?_, openDecidedP, openLawsP⟩
   rw [hmat, List.mem_singleton] at hp
   subst hp
-  rw [lookupG] at hfn
+  rw [lookupGP] at hfn
   cases hfn
   cases hcl
-  exact matchG
+  exact matchG cP
 
-/-- **`FnHyp` holds at `HookParams.none`**, the clause's owed `CondDecided` by `Refuted`. -/
-theorem fnHyp : FnHyp c :=
-  fnHyp_of_fnObligationsN coreOK (by rw [named.1]; intro f hf; cases hf) ParamsTotal.nil obl
+/-- **`FnHyp` holds at `cP`.** -/
+theorem fnHypP : FnHyp cP :=
+  fnHyp_of_fnObligationsN coreP (by rw [namedP.2.1]; intro f hf; cases hf) ParamsTotal.nil oblP
 
-/-! ## The statements, all hypotheses met -/
+/-- The value model of `cP` at its own step. -/
+noncomputable abbrev J : Interpretation KoreAML.Sym Elem := stdI_T cP (StepV cP)
 
-/-- **Γc with the step's closure has a model** (`sound_hyp`'s first half, from `FnHyp`). -/
-theorem consistent : Consistent c := (sound_hyp c coreOK fnHyp).1
+theorem hmP : HypModelCore cP :=
+  hypModelCore_of_coreEx (Semantics.coreOK_iff_ex.mp coreP)
+    (fnModel_of_fnHypCEx (Semantics.coreOK_iff_ex.mp coreP) fnHypP).1
 
-/-- **`sound_at` at the step of `go`**, every hypothesis met: in every model of Γc, `<k> go </k>` has
-a successor among the instances of the application, and those instances are `<k> 8 </k>` alone
-(`famEx_closed`, the rule having no existential variable). -/
-theorem sound_go : (Γc c ⊧ (den c xG.val ⇒ KoreAML.sNext (famEx c rG σG))) ∧
-    (Γc c ⊧ (den c y8.val ⇒ famEx c rG σG)) ∧ (Γc c ⊧ (famEx c rG σG ≡ den c y8.val)) :=
-  have hc := fnHyp.2.2.2.2.1.2
-  ⟨(sound_at c coreOK xG y8 rG σG stepBy_go (fun r' hr' hlt _ _ => by
-      rw [rules_eq, List.mem_singleton] at hr'; subst hr'; exact absurd hlt (Nat.lt_irrefl _)) hc).1,
-   (sound_at c coreOK xG y8 rG σG stepBy_go (fun r' hr' hlt _ _ => by
-      rw [rules_eq, List.mem_singleton] at hr'; subst hr'; exact absurd hlt (Nat.lt_irrefl _)) hc).2,
-   famEx_closed c coreOK stepBy_go rfl hc⟩
+/-- **The value model of `cP` is a model of `cP`'s theory with the step's closure.** -/
+theorem modelP : J ⊧ᴵP (Γc cP ∪ Γstep cP) := by
+  have h' := Semantics.coreOK_iff_ex.mp coreP
+  have hf := fnModel_of_fnHypCEx h' fnHypP
+  have hV := stdI_V_model_coreEx hmP hf.2 (hypModelCore_clsFactsCe hmP) (clausePreDecided_of_fnHypCEx h' fnHypP)
+    (clausePostDecided_of_fnHypCEx h' fnHypP) fnHypP.2.2.2.2.2
+  intro φ hφ
+  rcases hφ with (hφ | hφ) | hφ
+  · exact hV φ (Or.inl hφ)
+  · obtain ⟨-, hlit, rfl⟩ := hφ
+    exact boolClosed_modelClT hmP hlit
+  · exact hV φ (Or.inr hφ)
 
-/-- **The witness at `HookParams.none`**: `coreOK`; `FnHyp`, `g`'s owed `CondDecided` holding by
-`Refuted`; Γc with the step's closure has a model; `Step` takes `<k> go </k>` to `<k> 8 </k>`; and
-`sound_at` concludes, in every model of Γc, that `<k> go </k>` steps into the instances of the
-application, which are `<k> 8 </k>` alone. -/
-theorem witness : (cH HookParams.none).coreOK = true ∧ FnHyp (cH HookParams.none) ∧
-    clG.Refuted (cH HookParams.none) ∧ Consistent (cH HookParams.none) ∧ Step c xG y8 ∧
-    (Γc c ⊧ (den c xG.val ⇒ KoreAML.sNext (famEx c rG σG))) ∧ (Γc c ⊧ (famEx c rG σG ≡ den c y8.val)) :=
-  ⟨coreOK, fnHyp, refuted, consistent, step_go, sound_go.1, sound_go.2.2⟩
+/-! ## The value model of `cP` is a model of c's theory
 
-/-! ## Γc with G-nonempty has no model
+Every premise of c's theory is one of `cP`'s or a guarded fallback item of c at values where every
+clause of its function fails in c but not in `cP` (`EmptyInh.premises_split`). Only `g`'s clause
+fails anywhere in c, and in `cP` it applies at every argument, so the item's negated exclusion is
+false in the value model of `cP` and the item holds there (`EmptyInh.fallbackItems_of_applies`). -/
 
-`isC(c(y)) = true` at an element y of Empty, by `isC`'s first equation read at elements; with
-G-nonempty for Empty that makes `g`'s clause's conditions satisfied, against `refuted`. -/
+theorem confP : cP.readsConfined = true ∧ cP.litSort Srt.bool = true := by decide +kernel
 
-/-- One-argument application of a plain symbol, read in a model. -/
+theorem exclP : ExclFactsPre cP fG clG := by
+  have hfn : fG ∈ cP.fns := by show fG ∈ [fG, fH, fIsC]; simp
+  have hL : HeadsOK cP (cP.fns.map Fn.sig) := fun k hk => by
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hk
+    exact ⟨g, List.mem_append_left _ hg, rfl⟩
+  have hcl := hypModelCore_clsFactsCe hmP fG hfn clG (by simp [fG])
+  exact (eqnFactsEx_of_sorted hmP (List.mem_append_left _ hfn) hL hcl.1 hcl.2.1).toExclFactsPre
+
+/-- **c's guarded fallback items hold in the value model of `cP`** wherever every clause of their
+function fails in c: there the function is `g` (`h`'s and `isC`'s `[owise]` clauses and the sort
+predicates' clauses never fail), whose clause applies in `cP`. -/
+theorem vac : ∀ fn ∈ c.allFns, ∀ vs, c.sortsOf vs = some fn.args → (∀ cl ∈ fn.clauses, Fails c vs cl) →
+    ¬ (∀ cl ∈ fn.clauses, Fails cP vs cl) → ∀ it ∈ fallbackItems c fn vs, J ⊧ᴵ it.pat := by
+  intro fn hfn vs hvs hf _
+  rcases List.mem_append.mp hfn with hu | hs
+  · rw [text] at hu
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+    rcases hu with rfl | rfl | rfl
+    · obtain ⟨v, rfl, hv⟩ := EmptyInh.sortsOf_single hvs
+      rw [← EmptyInh.fallbackItems_plus (E := 33) (EmptyInh.fnRest_plus_of_none hooksNone fG [v])]
+      exact EmptyInh.fallbackItems_of_applies hmP (List.mem_append_left _ (by show fG ∈ [fG, fH, fIsC]; simp))
+        (EmptyInh.sortsOf_plus hvs)
+        (fun cl hcl => by simp only [fG, List.mem_singleton] at hcl; subst hcl; exact exclP)
+        ⟨clG, by simp [fG], σv v, clG_appliesP (EmptyInh.sortOf_plus hv)⟩
+    · obtain ⟨v, rfl, hv⟩ := EmptyInh.sortsOf_single hvs
+      exact absurd (hf hO (by simp [fH])) (EmptyInh.not_fails_var rfl rfl rfl rfl hv)
+    · obtain ⟨v, rfl, hv⟩ := EmptyInh.sortsOf_single hvs
+      exact absurd (hf ic2 (by simp [fIsC])) (EmptyInh.not_fails_var rfl rfl rfl rfl hv)
+  · obtain ⟨cl, hcl, hnf⟩ := EmptyInh.sortPreds_noFail fn hs vs hvs
+    exact absurd (hf cl hcl) hnf
+
+/-- **The value model of `cP` is a model of c's theory with the step's closure.** -/
+theorem modelC : J ⊧ᴵP (Γc c ∪ Γstep c) :=
+  EmptyInh.model_of_plus_guarded
+    (EmptyInh.premises_split facts.1 fresh facts.2.2.2 (fun k hk => by rw [facts.2.1] at hk; cases hk)
+      (fun k _ vs _ _ _ => EmptyInh.fallback_plus_of_none hooksNone k.name vs)
+      (fun fn _ vs _ _ => EmptyInh.fnRest_plus_of_none hooksNone fn vs) (fun _ => confP.1) (fun _ => confP.2))
+    modelP vac
+
+/-- **Γc with the step's closure has a model.** -/
+theorem consistent : Consistent c := ⟨Elem, inferInstance, J, modelC⟩
+
+/-! ## `g`'s clause: its `CondDecided` is false -/
+
+/-- **`g`'s clause is not `Witnessed`**: at every value of S, `isC` is `false`. -/
+theorem not_witnessed : ¬ clG.Witnessed c := by
+  rintro ⟨σ, hσ, hreq, -, -⟩
+  obtain ⟨v, h1, hv⟩ := hσ 1 (by decide +kernel) 32 rfl
+  have := (hreq _ rfl).2 _ (call_isC h1 hv)
+  simp [bool] at this
+
+/-! ## `isC` at an element of S that `c` builds from an element of Empty -/
+
 theorem app1 {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (name : String) {tbl : VarTable}
     {e : Valuation M} (x : Kore.EVar) (a : M) :
     (KoreAML.tr ⟨tbl, []⟩ (.app ⟨⟨name⟩⟩ [] [.var (.evar x)])).interpret I e a ↔
@@ -660,32 +653,18 @@ theorem isC_at (hI : I ⊧ᴵP Γ c) {σB : M} (hσB1 : ∀ a, I.evalSymb (.sort
 
 end
 
-/-- **Γc with G-nonempty (`ΓNonempty`, the item `sigItems` leaves out) has no model**, while the
-text, whose logic makes every carrier non-empty, has models: Γc is not entailed by the text. In a
-model, Empty holds an element j (G-nonempty), `c(j)` is an element z of S (Cons-Fun), `isC(z)` is
-`true` (`isC_at`), so `g`'s clause's conditions are satisfied at H ↦ z, against `refuted`. -/
-theorem no_model_nonempty : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
-    ¬ (I ⊧ᴵP (Γc c ∪ Faithful.JunkWitness.ΓNonempty c)) := by
-  intro M _ I hI'
-  have hIc : I ⊧ᴵP Γc c := fun φ h => hI' φ (Or.inl h)
+/-- **`g`'s clause is not `Refuted` where a model of Γc has an element j of Empty**: `c(j)` is an
+element z of S (Cons-Fun), `isC(z)` is `true` (`isC_at`), so `g`'s clause's conditions are satisfied
+at H ↦ z. -/
+theorem not_refuted_of {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hIc : I ⊧ᴵP Γc c)
+    {j : M} (hjS : InS I (c.sortName 33) j) : ¬ clG.Refuted c := by
   have hI : I ⊧ᴵP Γ c := fun φ h => hIc φ (Or.inl h)
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := c))
   obtain ⟨-, -, -, -, -, -, -, -, hno⟩ := hypSound_of_core coreOK
   haveI : OvlOK c := hno
   obtain ⟨σB, hσB1, hσB2⟩ := sortSing hI (bool_numbered (c := c))
-  obtain ⟨σE, hσE1, hσE2⟩ := sortSing hI (s := 33) (by decide +kernel)
-  obtain ⟨-, -, -, -, -, -, -, -, -, hnE, hnB⟩ := keysI
-  -- an element of Empty, from G-nonempty
-  obtain ⟨j, hj⟩ : ∃ j, Inh I σE j := by
-    have hne := hI' _ (Or.inr ⟨33, by decide +kernel, rfl⟩) KoreAML.val0 default
-    simp only [KoreAML.nonemptyItem, Faithful.sortDeclOf, KoreAML.guarded, List.map_nil,
-      KoreAML.appList] at hne
-    rw [KoreAML.interp_notEqual hD] at hne
-    refine Classical.byContradiction fun hn => hne fun a => ?_
-    rw [KoreAML.interp_inhOf_of (fun b => (show _ ↔ b = σE from hnE ▸ hσE1 b)), interpret_bottom]
-    exact ⟨fun h => hn ⟨a, h⟩, False.elim⟩
-  have hjS : InS I (c.sortName 33) j := (inS_iff KoreAML.val0).mp ((KoreAML.interp_inhOf_of (S := KoreAML.sym _) hσE1).mpr hj)
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hnB⟩ := keysI
   -- the element `c(j)` of S
   obtain ⟨z, hz, hgs⟩ := gen_fun hI (N := 32) (by decide +kernel) (g := Gen.ctor ⟨cS, [33], 32⟩)
     (List.mem_filter.mpr ⟨List.mem_of_getElem? (i := 1) (show (c.gens 32)[1]? = some (Gen.ctor ⟨cS, [33], 32⟩) from rfl), rfl⟩)
@@ -712,7 +691,7 @@ theorem no_model_nonempty : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation
   have hsT : c.sortOf (bool true) = some Srt.bool := by decide +kernel
   refine Clause.not_refuted_at hIc (cl := clG) (by decide +kernel) (tbl := tbl) (e := e) (fun i hi hcv => ?_)
     (fun t ht i hi => ?_) (S := srtOf c Srt.bool) (hB tbl e) hσB2 (m := elemOf c I (bool true)) (fun t ht => ?_)
-    (fun h => absurd h (by decide)) refuted
+    (fun h => absurd h (by decide))
   · have hcv1 : clG.condVars = [1] := by decide +kernel
     rw [hcv1, List.mem_singleton] at hcv
     subst hcv
@@ -730,11 +709,50 @@ theorem no_model_nonempty : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation
     rw [GroundTerm.kore, hnB, KoreAML.tr_dv, KoreAML.tr_dv]
     rfl
 
+
+/-- **`g`'s clause is not `Refuted`**: the value model of `cP` is a model of Γc (`modelC`) in which
+the element of e is an element of Empty. -/
+theorem not_refuted : ¬ clG.Refuted c :=
+  have hΓP : J ⊧ᴵP Γ cP := fun φ h => modelP φ (Or.inl (Or.inl h))
+  not_refuted_of (fun φ h => modelC φ (Or.inl h)) (j := elemOf cP J (EmptyInh.eVal c))
+    ((inS_iff KoreAML.val0).mp (elemOf_spec hΓP sortOf_e KoreAML.val0).2)
+
+/-- **The owed `CondDecided` of `g`'s clause is false**: it is neither `Witnessed` nor `Refuted`. -/
+theorem not_condDecided : ¬ clG.CondDecided c := fun h => h.elim not_witnessed not_refuted
+
+/-- **`FnHyp` fails at c**: `g`'s clause needs a witness and its `CondDecided` is false. -/
+theorem not_fnHyp : ¬ FnHyp c := fun h =>
+  not_condDecided (h.2.2.2.2.1.2 fG (by rw [text]; simp) clG (by simp [fG]) named.2.2.2.2.2.2.2)
+
+/-! ## The regression test: KCore no longer concludes `<k> 8 </k>` -/
+
+/-- **Γc does not entail that the instances of the application are `<k> 8 </k>`**, the conclusion
+`sound_at` drew here before `ΓFallback` was guarded. In the value model of `cP`, a model of Γc
+(`modelC`), they are `<k> 7 </k>` (`famEx_closed` at `cP`'s step `stepBy_goP`), a value other than
+`<k> 8 </k>` (`den_val`). -/
+theorem not_eight : ¬ (Γc c ⊧ (famEx c rG σG ≡ den c y8.val)) := by
+  intro h
+  have hΓcP : J ⊧ᴵP Γc cP := fun φ hφ => modelP φ (Or.inl hφ)
+  have hD := defOK (fun φ hφ => hΓcP φ (Or.inl hφ))
+  have h8 := h (fun φ hφ => modelC φ (Or.inl hφ)) KoreAML.val0 default
+  have h7 := famEx_closed cP coreP stepBy_goP rfl openDecidedP.2 hΓcP KoreAML.val0 default
+  rw [show famEx cP rG σG = famEx c rG σG from rfl, show den cP y7P.val = den c y7v from EmptyInh.den_plus _] at h7
+  rw [KoreAML.interp_equal hD] at h7 h8
+  have s7 := AtT.den_val (T := StepV cP) hmP y7v (EmptyInh.sortOf_plus y7_sort) KoreAML.val0
+  have s8 := AtT.den_val (T := StepV cP) hmP y8v (EmptyInh.sortOf_plus cfg_sorts.2.1) KoreAML.val0
+  rw [EmptyInh.den_plus] at s7 s8
+  have h78 := (s8 (.val y7v)).mp ((h8 _).mp ((h7 _).mpr ((s7 _).mpr rfl)))
+  exact absurd (Elem.val.inj h78) (by decide +kernel)
+
+/-- **The fix at fbgenless** (`test:fallback-genless-fixed`): `Step` still takes `<k> go </k>` to
+`<k> 8 </k>`, but `g`'s owed `CondDecided` is false, so `FnHyp` fails and `sound_at` claims nothing
+here; Γc with the step's closure has a model; and Γc does not entail the false conclusion that the
+instances of the application are `<k> 8 </k>`. -/
+theorem fixed : Step c xG y8 ∧ ¬ clG.CondDecided c ∧ ¬ FnHyp c ∧ Consistent c ∧
+    ¬ (Γc c ⊧ (famEx c rG σG ≡ den c y8.val)) :=
+  ⟨step_go, not_condDecided, not_fnHyp, consistent, not_eight⟩
+
 end KCore.FallbackGenlessWitness
 
-/-- info: 'KCore.FallbackGenlessWitness.witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.FallbackGenlessWitness.witness
-/-- info: 'KCore.FallbackGenlessWitness.refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.FallbackGenlessWitness.refuted
-/-- info: 'KCore.FallbackGenlessWitness.no_model_nonempty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.FallbackGenlessWitness.no_model_nonempty
+/-- info: 'KCore.FallbackGenlessWitness.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.FallbackGenlessWitness.fixed
