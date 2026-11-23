@@ -1,0 +1,29 @@
+[package]
+name = "k-rust-hook-meter"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Fuel metering of a k-rust hook module by instrumentation, for hosts whose engine meters no fuel (the browser)"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+keywords = ["k-framework", "hooks", "wasm"]
+categories = ["compilers", "wasm"]
+
+# k-rust-wasm instruments each module in the page before the page's engine instantiates it
+# (HM-60a), so this crate builds for wasm32-unknown-unknown and depends on no k-rust crate but
+# the validator. The dependency choice is recorded in the crate documentation (src/lib.rs).
+[dependencies]
+k-rust-hook-validate = { path = "../k-rust-hook-validate" }
+# The same wasm-tools release as wasmparser (0.263.0, 2026-10-30). No default features: the
+# optional `wasmparser` feature (the `reencode` module) would turn on wasmparser's `simd`, which
+# would unify into the validator's wasmparser; the instrumentation copies operator bytes and needs
+# only the section and instruction encoders.
+wasm-encoder = { version = "=0.263.0", default-features = false, features = ["std"] }
+wasmparser.workspace = true
+
+[dev-dependencies]
+# The workspace's pin, with k-rust-hook-wasmtime's features, so the shared target's build is reused.
+# The tests run the instrumented modules with wasmtime's own fuel off: a stop they observe is the
+# instrumentation's.
+wasmtime = { version = "=50.0.1", default-features = false, features = ["runtime", "cranelift", "std"] }
+wat.workspace = true
