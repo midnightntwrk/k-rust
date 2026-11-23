@@ -288,6 +288,11 @@ impl WasmBackend {
 /// the default table and every hook module registered before the call
 /// (`registerHookModule`). With `rewriteOrder`, the rewrite rules of each priority are tried in
 /// that order (`order_rewrites_as_shipped`).
+///
+/// With a registered module or a `rewriteOrder`, the backend holds the main module's definition
+/// alone (`Backend::from_internalized`): a request naming another module, and `addModule`, which
+/// internalizes the added module over the definition's syntax, are refused or see an empty
+/// definition. Without either, it is the lazy session over the whole definition it always was.
 #[wasm_bindgen(js_name = createBackendWasm)]
 pub fn create_backend_wasm(options: &str) -> Result<WasmBackend, JsError> {
     let options: CreateBackendOptions = serde_json::from_str(options).map_err(js_error)?;
@@ -341,6 +346,13 @@ pub fn backend(
 ) -> Result<Backend, String> {
     let syntax = parse_definition(definition_kore)
         .map_err(|error| format!("could not parse KORE definition: {error}"))?;
+    if rewrite_order.is_none() && hooks::registered_providers().is_empty() {
+        // The instance's table is then the default table, which a session over the syntax
+        // evaluates with; that session also serves the definition's other modules and
+        // `addModule`. (k-rust has no session over syntax with an explicit table at this commit;
+        // HM-31b adds `BackendSession::with_hook_table`.)
+        return Backend::from_definition(syntax, module_name, solver).map_err(display_error);
+    }
     let table = hooks::registered_hook_table()?;
     let mut internalized =
         Backend::internalize_definition_with_hook_table(&syntax, module_name, table)
