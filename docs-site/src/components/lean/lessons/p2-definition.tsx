@@ -29,15 +29,16 @@ const piece = {
   sn: ['S(n)', 'LblnatSyntaxS{}(VarN:SortNat{})'],
   app: ['pred(X0)', 'Lblpred{}(X0:SortNat{})'],
   res: ['the result: n, with no ensures', '\\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())'],
-  eq: ['the =>: pred(X0) equals the result', '\\equals{SortNat{}, R}(\n  Lblpred{}(X0:SortNat{}),\n  \\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())\n)'],
+  eq: ['pred(X0) equals the result', '\\equals{SortNat{}, R}(\n  Lblpred{}(X0:SortNat{}),\n  \\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())\n)'],
   match: ['X0 matches S(n)', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'],
+  conds: ['the conditions: no requires, and X0 matches S(n)', '\\and{R}(\n  \\top{R}(),\n  \\and{R}(\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{})), \\top{R}())\n)'],
 } as const
 const intro = 'pred_s:  (S(n)) => n;  a row of the table for Pred, so: pred(S(n)) = n'
 const view = (...ps: (readonly [string, string])[]) => pieces(predS, ps, intro)
 const b0 = view()
 const bEvery = view(piece.every)
 const bAlways = view(piece.every, piece.always)
-const order = [piece.ens, piece.req, piece.n, piece.sn, piece.app, piece.res, piece.eq, piece.match]
+const order = [piece.ens, piece.req, piece.n, piece.sn, piece.app, piece.res, piece.eq, piece.match, piece.conds]
 /** The pieces up to and including the `count`-th. */
 const built = (count: number) => view(...order.slice(0, count))
 const b2 = built(2)
@@ -47,6 +48,9 @@ const b5 = built(5)
 const b6 = built(6)
 const b7 = built(7)
 const b8 = built(8)
+const b9 = built(9)
+/** The `count` lines of a piece. */
+const lines = (v: typeof b0, p: readonly [string, string], count: number) => [...Array(count).keys()].map((d) => at(v, p) + d)
 /** The line under a piece's comment. */
 const at = (v: typeof b0, p: readonly [string, string]) => lineOf(v, `/* ${p[0]} */`) + 1
 /** The lines of the axiom, by what is on them. */
@@ -265,7 +269,7 @@ export const definition2: Lesson = {
         },
         {
           text: { p: b7 },
-          say: '`\\equals` is a condition: it holds when its two sides stand for the same values. Its braces give two sorts: the sort of the two sides, then the sort of the condition, left open as `R`. The `=>` of `pred_s` becomes `pred(X0)` `\\equals` the result.',
+          say: '`\\equals` is a condition: it holds when its two sides stand for the same values. Its braces give two sorts: the sort of the two sides, then the sort of the condition, left open as `R`. Here it says `pred(X0)` equals the result. On its own this does not say when that is true: it is what must be true when the axiom’s conditions hold. The conditions, and `\\implies`, which joins them to it, come after.',
           hl: { p: [at(b7, piece.app), at(b7, piece.res), ...[0, 1, 2, 3].map((d) => at(b7, piece.eq) + d)] },
           notes: [
             note('p', at(b7, piece.eq), 'the sides are `Nat`s; the condition is at sort `R`', '{SortNat{}, R}'),
@@ -274,9 +278,9 @@ export const definition2: Lesson = {
           ],
         },
         {
-          say: 'The `=>` in the axiom.',
+          say: '`pred(X0)` equals the result, in the axiom.',
           hl: { p: [0, 1, 2, 3].map((d) => at(b7, piece.eq) + d), o: [ax.eq, ax.app, ax.res, ax.res + 1] },
-          notes: [note('o', ax.eq, 'the `=>`', '\\equals')],
+          notes: [note('o', ax.eq, 'what must be true when the conditions hold', '\\equals')],
         },
         {
           text: { p: b8 },
@@ -296,16 +300,32 @@ export const definition2: Lesson = {
           ],
         },
         {
-          say: 'The glue. `\\implies` joins a condition to a conclusion: if the condition holds, then the conclusion does. `\\and` joins the conditions, and `axiom` makes the whole a sentence of the theory.',
-          hl: { o: [ax.top, ax.implies, ax.conds, ax.req, ax.match] },
+          text: { p: b9 },
+          say: '`\\and` joins conditions too: the joined condition holds where both hold. An equation’s conditions are its requires and, for each argument, that it matches its pattern; `\\top` ends that list. `pred` has one argument, so the list has one `\\in`.',
+          hl: { p: lines(b9, piece.conds, 4) },
           notes: [
-            note('o', ax.implies, 'if …, then …', '\\implies'),
-            note('o', ax.conds, 'the conditions: no requires, and the argument matches', '\\and{R}('),
-            note('o', ax.match, 'ends the list of argument matches, one per argument', '\\top{R}()'),
+            note('p', at(b9, piece.conds), 'both must hold', '\\and{R}('),
+            note('p', at(b9, piece.conds) + 1, 'the no-requires piece', '\\top{R}()'),
+            note('p', at(b9, piece.conds) + 2, 'the `X0` matches `S(n)` piece', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'),
+            note('p', at(b9, piece.conds) + 2, 'ends the list of argument matches', '\\top{R}()'),
           ],
         },
         {
-          say: '`axiom{R}` states the axiom whichever sort the open sort `R` is. `R` is the sort of its conditions, not of `n`, which is always a `Nat`. In all: for every `X0` and `n`, if `X0` matches `S(n)`, then `pred(X0)` equals `n`.',
+          say: 'The conditions in the axiom.',
+          hl: { p: lines(b9, piece.conds, 4), o: [ax.conds, ax.req, ax.match, ax.match + 1] },
+          notes: [note('o', ax.conds, 'the conditions', '\\and{R}(')],
+        },
+        {
+          say: '`\\implies` joins a condition to a conclusion: if the condition holds, then the conclusion does. Here: if the conditions hold, then `pred(X0)` equals the result.',
+          hl: { p: [...lines(b9, piece.conds, 4), ...lines(b9, piece.eq, 4)], o: [ax.implies, ax.conds, ax.req, ax.match, ax.match + 1, ax.eq, ax.app, ax.res, ax.res + 1] },
+          notes: [
+            note('o', ax.implies, 'if …, then …', '\\implies'),
+            note('o', ax.conds, 'if: the conditions', '\\and{R}('),
+            note('o', ax.eq, 'then: `pred(X0)` equals the result', '\\equals'),
+          ],
+        },
+        {
+          say: '`axiom` makes the whole a sentence of the theory. `axiom{R}` states the axiom whichever sort the open sort `R` is. `R` is the sort of its conditions, not of `n`, which is always a `Nat`. In all: for every `X0` and `n`, if `X0` matches `S(n)`, then `pred(X0)` equals `n`.',
           hl: { o: [ax.top] },
           notes: [note('o', ax.top, 'whichever sort `R` is', 'axiom{R}')],
         },
