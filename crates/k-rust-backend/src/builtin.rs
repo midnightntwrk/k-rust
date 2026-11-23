@@ -1145,6 +1145,9 @@ fn evaluate_composed(
     // With a definition's declarations, every domain value the hook builds is recorded with the
     // kind it is built with, for the checks below.
     let built = facts.map(|_| BuiltDomainValues::record());
+    // What a hook table's provider gave beyond the result: its outcome's class and an
+    // undescribed outcome's alternatives (`crate::hook_table`).
+    let mut provided = None;
     let result = evaluate_hook_with_context(
         hook,
         arguments,
@@ -1155,6 +1158,7 @@ fn evaluate_composed(
         loaded.definition,
         loaded.execution,
         total,
+        &mut provided,
     )?;
     let result = match result {
         BuiltinResult::Value(value) => {
@@ -1207,9 +1211,10 @@ fn evaluate_composed(
         _ => None,
     };
     // Every scoped site's hook is named in `chosen_value`, so its `\bottom` is never taken as
-    // determined: it is `outside-domain`.
+    // determined: it is `outside-domain`. A provided outcome carries its class itself.
     debug_assert!(
         result != BuiltinResult::Bottom(Undefinedness::Undescribed)
+            || provided.is_some()
             || chosen_value(
                 hook,
                 arguments,
@@ -1219,9 +1224,15 @@ fn evaluate_composed(
             .is_some_and(|chosen| chosen.class == ChosenClass::OutsideDomain),
         "{hook}: an undescribed \\bottom that chosen_value does not classify"
     );
-    if let Some(outcome) = outcome
-        && let Some(chosen) = chosen_value(hook, arguments, outcome, total)
-    {
+    // A provided outcome's class is the provider's statement ([`k_rust_hooks::Outcome`]);
+    // every other hook's is `chosen_value`'s reading of its evaluator's outcome.
+    let chosen = match &provided {
+        Some(provided) => provided
+            .class
+            .map(|class| ChosenValue::of_application(hook.into(), class, total)),
+        None => outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total)),
+    };
+    if let Some(chosen) = chosen {
         // An outcome the definition leaves to the implementation (every class of `chosen_value`:
         // the order of `keys_list`, `values` and `Set2List` of two or more items, the item
         // `choice` gives, the result format of a Float operation over a binary32 and a binary64
@@ -1257,9 +1268,15 @@ fn evaluate_composed(
     // mark above is the one k-rust's own outcome notes; so a run whose definedness check of such
     // an application dropped its mark (a `suspend`ed evaluation, `crate::path_facts`) changes
     // under the seed without one.
+    // A provided outcome offers its own alternatives, the argument ones as received.
     if result == BuiltinResult::Bottom(Undefinedness::Undescribed)
         && let Some(seed) = choice_sampling::seed()
-        && let Some(value) = undescribed_value(hook, arguments)
+        && let Some(value) = match &provided {
+            Some(provided) => {
+                crate::hook_table::undescribed_alternative(seed, &provided.undescribed).cloned()
+            }
+            None => undescribed_value(hook, arguments),
+        }
     {
         choice_sampling::taken(ChosenClass::OutsideDomain);
         if choice_sampling::defines(seed)
@@ -1442,6 +1459,7 @@ pub fn evaluate_hook(
         None,
         None,
         false,
+        &mut None,
     )
     .layered()
 }
@@ -1464,6 +1482,7 @@ pub(crate) fn evaluate_hook_into(
         None,
         None,
         false,
+        &mut None,
     )
     .layered()
 }
@@ -1476,7 +1495,12 @@ pub(crate) fn evaluate_hook_into(
 ///
 /// `facts`: the declarations of the definition the application belongs to, which the `STRING`
 /// evaluator reads; `definition`: the loaded definition, which the `KRYPTO`, `IO` and
-/// `SUBSTITUTION` evaluators read. A loaded definition is always its own facts.
+/// `SUBSTITUTION` evaluators read, and whose hook table serves the names its providers give
+/// (without one, the default table with every constructor requirement unidentified,
+/// `crate::hook_table::context_free`). A loaded definition is always its own facts.
+///
+/// `provided`: set when the definition's hook table served the application, to what its
+/// provider's outcome gives the composition beyond the result (`crate::hook_table::Provided`).
 #[allow(clippy::too_many_arguments)]
 fn evaluate_hook_with_context(
     hook: &str,
@@ -1488,9 +1512,18 @@ fn evaluate_hook_with_context(
     definition: Option<&BackendDefinition>,
     execution: Option<&mut ExecutionEvaluationContext>,
     total: bool,
+    provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let _application = choice_sampling::Application::enter(total);
     crate::stop::check()?;
+    // A name the hook table serves is its provider's, before any namespace of the dispatch.
+    let hooks = match definition {
+        Some(definition) => definition.hook_host(),
+        None => crate::hook_table::context_free(),
+    };
+    if let Some(result) = crate::hook_table::evaluate(hooks, hook, arguments, provided) {
+        return result;
+    }
     match hook {
         "INT.ediv" => return int_partial_binary(hook, arguments, euclidean_division),
         "INT.emod" => return int_partial_binary(hook, arguments, euclidean_modulus),

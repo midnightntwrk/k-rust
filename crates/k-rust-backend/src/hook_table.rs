@@ -1,0 +1,1417 @@
+//! The host side of the hook table ([`k_rust_hooks`]): how this backend evaluates an application
+//! of a hook a provider serves.
+//!
+//! A [`BackendDefinition`](crate::definition::BackendDefinition) holds a [`HookHost`]: the
+//! definition's [`HookTable`] with each constructor requirement of its entries resolved against
+//! the definition's symbols when the definition is loaded. The builtin dispatch
+//! (`builtin::evaluate_hook_with_context`) hands every application to `evaluate` after its
+//! interruption point and before its own match, and `evaluate` follows the protocol of
+//! `k_rust_hooks`' crate docs ("The host's protocol"):
+//!
+//! 1. a name no entry gives is left to the dispatch, unless its namespace is one the table serves,
+//!    where it is the backend's unimplemented hook (`UnsupportedHookReason::NotImplemented`);
+//! 2. an argument count other than the entry's arity is `BuiltinError::WrongArity`, under the
+//!    name as called;
+//! 3. each argument is read at its parameter's kind ([`HookHost::read`]) by the rules of
+//!    [`Reading`];
+//! 4. a top-level [`Reading::Mismatch`] takes the entry's declared mismatch outcome, without
+//!    calling the provider;
+//! 5. otherwise the provider evaluates the readings, polling through a `HostPoll`, which is
+//!    `crate::stop::check`;
+//! 6. the outcome becomes the backend's result (`HookHost::serve`); a `Chosen` outcome is
+//!    sampled there, where the evaluator returns, on every route; an `Undescribed` one carries its
+//!    alternatives out (`Provided`) to the composition (`builtin::evaluate_composed`), which
+//!    samples them only where the outcome is taken.
+//!
+//! A host namespace (`BOOL`, `INT`, the collections, ...) is never served by a table: a registry
+//! hook's meaning is the semantics', which a provider is no model of. [`new_table`] reserves
+//! them, and `evaluate` does not consult a table for them however the table was built.
+//!
+//! The default table, which [`BackendDefinition::internalize`](crate::definition::BackendDefinition::internalize)
+//! loads every definition with, is empty: `KRYPTO`, `HASH` and `SECP256K1` are still evaluated by
+//! the dispatch's own match (`builtin::krypto`). The context-free evaluations (`builtin::evaluate`,
+//! `builtin::evaluate_hook`), which have no definition, consult the default table with every
+//! requirement unidentified (`context_free`).
+
+use std::{
+    collections::BTreeMap,
+    panic::AssertUnwindSafe,
+    sync::{Arc, LazyLock},
+};
+
+use k_rust_hooks::{
+    Alternative, BuiltinSort, ConstructorRequirement, Entry, Exhausted, HookTable, Kind,
+    ListReading, Outcome, Reading, RequirementIndex, Served, StopPoll, Stopped, Value,
+};
+use k_rust_kore::names::BuiltinSort as KoreBuiltinSort;
+
+use crate::{
+    builtin::{
+        BuiltinError, BuiltinResult, ChosenClass, HookResult, Undefinedness, UnsupportedHookReason,
+        read_bool, read_int,
+    },
+    choice_sampling,
+    stop::Stop,
+    term::{
+        HeadRole, Sort, SortNode, Symbol, Term, TermKind,
+        names::{HookName, HookNamespace},
+    },
+};
+
+/// The namespaces whose hooks the backend evaluates itself: a table built by [`new_table`]
+/// refuses a provider serving one of them.
+pub const HOST_NAMESPACES: [&str; 12] = [
+    "BOOL",
+    "BYTES",
+    "FLOAT",
+    "INT",
+    "IO",
+    "KEQUAL",
+    "LIST",
+    "MAP",
+    "MINT",
+    "SET",
+    "STRING",
+    "SUBSTITUTION",
+];
+
+/// An empty table that refuses a provider serving one of the [`HOST_NAMESPACES`]: the table to
+/// register a definition's providers in before
+/// [`BackendDefinition::internalize_with_hook_table`](crate::definition::BackendDefinition::internalize_with_hook_table).
+#[must_use]
+pub fn new_table() -> HookTable {
+    HookTable::with_reserved_namespaces(HOST_NAMESPACES)
+}
+
+/// The default table, built once.
+static DEFAULT_TABLE: LazyLock<HookTable> = LazyLock::new(new_table);
+
+/// The default table resolved for no definition: every requirement unidentified.
+static CONTEXT_FREE: LazyLock<HookHost> =
+    LazyLock::new(|| HookHost::unresolved(DEFAULT_TABLE.clone()));
+
+/// The table every definition is loaded with unless one is given: empty until `KRYPTO`'s
+/// provider moves onto it.
+#[must_use]
+pub fn default_table() -> HookTable {
+    DEFAULT_TABLE.clone()
+}
+
+/// Every name the default table serves, aliases included, in order.
+pub fn default_table_names() -> impl Iterator<Item = &'static str> {
+    DEFAULT_TABLE.names()
+}
+
+/// Every namespace the default table serves, in order.
+pub fn default_table_namespaces() -> impl Iterator<Item = &'static str> {
+    DEFAULT_TABLE.namespaces()
+}
+
+/// The host of the context-free evaluations: the default table, every requirement unidentified.
+pub(crate) fn context_free() -> &'static HookHost {
+    &CONTEXT_FREE
+}
+
+/// Whether `hook` lies in one of the backend's own namespaces.
+fn is_host_hook(hook: &str) -> bool {
+    HookName::parse(hook)
+        .is_some_and(|name| !matches!(name.kind(), HookNamespace::Plugin | HookNamespace::Other))
+}
+
+/// Which constructor of a definition a [`ConstructorRequirement`] names.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Resolution {
+    /// Exactly one constructor has the requirement's shape.
+    Identified(Arc<Symbol>),
+    /// No constructor has the shape, so no term of the definition is written with it.
+    Undeclared,
+    /// Several constructors have the shape, or no definition is at hand: an application of a
+    /// constructor with the shape may be the required one or not.
+    Unidentified,
+}
+
+/// A definition's hook table with its requirements resolved.
+#[derive(Clone, Debug)]
+pub struct HookHost {
+    table: HookTable,
+    /// Each requirement some entry states, resolved; a requirement absent here is unidentified
+    /// (the context-free host resolves none).
+    resolutions: BTreeMap<ConstructorRequirement, Resolution>,
+}
+
+// A provider holds no state an evaluation reads or writes (`HookProvider`), and a definition's
+// table and resolutions are not changed after it is built, so a panic during an evaluation leaves
+// nothing half-updated for a later reader: the host is as unwind-safe as the definition was
+// without it.
+impl std::panic::UnwindSafe for HookHost {}
+impl std::panic::RefUnwindSafe for HookHost {}
+
+/// What a provided hook's outcome gives the composition beyond its [`BuiltinResult`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Provided {
+    /// The class the outcome carries ([`Outcome::chosen_class`]), in the backend's terms: the
+    /// composition marks the taken value by it, or withholds it on a proof route.
+    pub(crate) class: Option<ChosenClass>,
+    /// An `Undescribed` outcome's alternatives as terms, which the composition may take instead
+    /// of `\bottom` under a sampling seed ([`undescribed_alternative`]).
+    pub(crate) undescribed: Vec<Term>,
+}
+
+/// Whether `symbol` has `requirement`'s shape: a free constructor without sort parameters whose
+/// result sort is the requirement's sort (`G1Point`, Kore `SortG1Point`) and whose argument sorts
+/// are the requirement's builtin field sorts, in order. Its name plays no part: it depends on how
+/// the definition was compiled.
+fn has_shape(requirement: &ConstructorRequirement, symbol: &Symbol) -> bool {
+    symbol.attributes.head_role() == HeadRole::FreeConstructor
+        && symbol.sort_variables.is_empty()
+        && matches!(symbol.result_sort.node(), SortNode::Application { name, arguments }
+            if arguments.is_empty()
+                && name.as_ref().strip_prefix("Sort") == Some(requirement.sort.as_str()))
+        && symbol.argument_sorts.len() == requirement.fields.len()
+        && symbol
+            .argument_sorts
+            .iter()
+            .zip(&requirement.fields)
+            .all(|(sort, field)| sort.is_builtin(kore_sort(*field)))
+}
+
+fn kore_sort(sort: BuiltinSort) -> KoreBuiltinSort {
+    match sort {
+        BuiltinSort::Int => KoreBuiltinSort::Int,
+        BuiltinSort::Bool => KoreBuiltinSort::Bool,
+        BuiltinSort::Bytes => KoreBuiltinSort::Bytes,
+        BuiltinSort::String => KoreBuiltinSort::String,
+    }
+}
+
+/// `requirement` resolved among `symbols`.
+fn resolve<'a>(
+    requirement: &ConstructorRequirement,
+    symbols: impl Iterator<Item = &'a Arc<Symbol>>,
+) -> Resolution {
+    let mut candidates = symbols.filter(|symbol| has_shape(requirement, symbol));
+    match (candidates.next(), candidates.next()) {
+        (Some(symbol), None) => Resolution::Identified(Arc::clone(symbol)),
+        (None, _) => Resolution::Undeclared,
+        (Some(_), Some(_)) => Resolution::Unidentified,
+    }
+}
+
+static UNIDENTIFIED: Resolution = Resolution::Unidentified;
+
+impl HookHost {
+    /// `table` with every requirement of its entries resolved among a definition's `symbols`
+    /// (each requirement once, however many entries state it).
+    pub(crate) fn resolve<'a>(
+        table: HookTable,
+        symbols: impl Iterator<Item = &'a Arc<Symbol>> + Clone,
+    ) -> Self {
+        let mut resolutions = BTreeMap::new();
+        for provider in table.providers() {
+            for requirement in provider
+                .manifest()
+                .entries
+                .iter()
+                .flat_map(|entry| &entry.requirements)
+            {
+                if !resolutions.contains_key(requirement) {
+                    resolutions.insert(requirement.clone(), resolve(requirement, symbols.clone()));
+                }
+            }
+        }
+        Self { table, resolutions }
+    }
+
+    /// `table` for no definition: every requirement unidentified.
+    pub(crate) fn unresolved(table: HookTable) -> Self {
+        Self {
+            table,
+            resolutions: BTreeMap::new(),
+        }
+    }
+
+    /// The table.
+    #[must_use]
+    pub fn table(&self) -> &HookTable {
+        &self.table
+    }
+
+    /// How `requirement` resolves here; unidentified for one no entry of the table states.
+    #[must_use]
+    pub fn resolution(&self, requirement: &ConstructorRequirement) -> &Resolution {
+        self.resolutions.get(requirement).unwrap_or(&UNIDENTIFIED)
+    }
+
+    /// The reading of `argument` at a parameter of `kind`, requirement indices read in
+    /// `requirements` (the entry's), by the rules [`Reading`] states.
+    #[must_use]
+    pub fn read(
+        &self,
+        kind: &Kind,
+        requirements: &[ConstructorRequirement],
+        argument: &Term,
+    ) -> Reading {
+        match kind {
+            Kind::Sort(sort) => read_sort(*sort, argument).map_or(Reading::Opaque, Reading::Value),
+            Kind::Constructor(index) => match requirements.get(index.0) {
+                Some(requirement) => self.read_constructor(*index, requirement, argument),
+                // A validated entry names only its own requirements.
+                None => Reading::Opaque,
+            },
+            Kind::List(element) => match without_injections(argument).kind() {
+                TermKind::List { heads, rest, .. } => {
+                    let tails = rest.as_ref().map(|(_, tails)| tails);
+                    Reading::List(ListReading {
+                        // A list's elements are of its element sort (`KItem` for K's `List`), so
+                        // each is read through the injection into it.
+                        elements: heads
+                            .iter()
+                            .chain(tails.into_iter().flatten())
+                            .map(|item| self.read(element, requirements, without_injections(item)))
+                            .collect(),
+                        complete: rest.is_none(),
+                    })
+                }
+                _ => Reading::Opaque,
+            },
+        }
+    }
+
+    /// The reading of `argument` at the requirement `requirement` (index `index`).
+    #[deny(clippy::wildcard_enum_match_arm)]
+    fn read_constructor(
+        &self,
+        index: RequirementIndex,
+        requirement: &ConstructorRequirement,
+        argument: &Term,
+    ) -> Reading {
+        let (symbol, arguments) = match without_injections(argument).kind() {
+            TermKind::Application {
+                symbol, arguments, ..
+            } => (symbol, arguments),
+            TermKind::Variable(_) | TermKind::And(..) => return Reading::Opaque,
+            // Constructors are free: a domain value or a collection is no constructor's
+            // application in any model.
+            TermKind::DomainValue { .. }
+            | TermKind::Injection { .. }
+            | TermKind::Map { .. }
+            | TermKind::List { .. }
+            | TermKind::Set { .. } => return Reading::Mismatch,
+        };
+        // Only a free constructor's application is read as written; any other root may denote
+        // the required application or not, by equations or evaluation the reader does not run.
+        match symbol.attributes.head_role() {
+            HeadRole::FreeConstructor => {}
+            HeadRole::EquationHead
+            | HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Residual => return Reading::Opaque,
+        }
+        match self.resolution(requirement) {
+            Resolution::Identified(constructor) if symbol.name == constructor.name => {}
+            // Another constructor never denotes the required one's application.
+            Resolution::Identified(_) | Resolution::Undeclared => return Reading::Mismatch,
+            Resolution::Unidentified if has_shape(requirement, symbol) => return Reading::Opaque,
+            Resolution::Unidentified => return Reading::Mismatch,
+        }
+        if arguments.len() != requirement.fields.len() {
+            return Reading::Mismatch;
+        }
+        let mut fields = Vec::with_capacity(arguments.len());
+        for (field, argument) in requirement.fields.iter().zip(arguments) {
+            let Some(value) = read_sort(*field, argument) else {
+                return Reading::Opaque;
+            };
+            fields.push(value);
+        }
+        Reading::Value(Value::Constructed {
+            requirement: index,
+            fields,
+        })
+    }
+
+    /// The application of `served` (called `hook`) to `arguments`: protocol steps 2 to 6.
+    fn serve(
+        &self,
+        hook: &str,
+        served: Served<'_>,
+        arguments: &[Term],
+        provided: &mut Option<Provided>,
+    ) -> HookResult<BuiltinResult> {
+        let entry = served.entry();
+        if arguments.len() != entry.arity() {
+            return Err(BuiltinError::WrongArity {
+                hook: hook.into(),
+                expected: entry.arity(),
+                actual: arguments.len(),
+            }
+            .into());
+        }
+        let readings: Vec<Reading> = entry
+            .parameters
+            .iter()
+            .zip(arguments)
+            .map(|(kind, argument)| self.read(kind, &entry.requirements, argument))
+            .collect();
+        let outcome = if readings.contains(&Reading::Mismatch) {
+            // A validated entry declares one exactly when a parameter is a requirement, the only
+            // kind that reads `Mismatch` at the top level.
+            entry.mismatch.clone().unwrap_or_else(|| {
+                Outcome::Failed("a mismatching argument, and no declared mismatch outcome".into())
+            })
+        } else {
+            match call(served, &readings)? {
+                Ok(outcome) => outcome,
+                Err(resource) => {
+                    return Ok(failure(
+                        hook,
+                        served,
+                        &format!(
+                            "its runtime exhausted the {} it may use, a stop for which this \
+                             backend has no stop cause",
+                            exhausted_name(resource)
+                        ),
+                    ));
+                }
+            }
+        };
+        Ok(self.outcome_result(hook, served, arguments, outcome, provided))
+    }
+
+    /// The backend's result of `outcome`, the outcome of `served` (called `hook`) on
+    /// `arguments`; a `Chosen` value sampled under the seed, an `Undescribed` one's alternatives
+    /// left in `provided`.
+    fn outcome_result(
+        &self,
+        hook: &str,
+        served: Served<'_>,
+        arguments: &[Term],
+        outcome: Outcome,
+        provided: &mut Option<Provided>,
+    ) -> BuiltinResult {
+        let entry = served.entry();
+        let result = match outcome {
+            Outcome::Value(value) => self.result_term(entry, &value).map(BuiltinResult::Value),
+            Outcome::Undefined(k_rust_hooks::Undefinedness::Stated) => {
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated))
+            }
+            Outcome::Undefined(k_rust_hooks::Undefinedness::Undescribed { alternatives }) => {
+                declared_class(entry, k_rust_hooks::ChosenClass::OutsideDomain).and_then(|class| {
+                    let undescribed = self.alternative_terms(entry, arguments, &alternatives)?;
+                    *provided = Some(Provided {
+                        class: Some(class),
+                        undescribed,
+                    });
+                    Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
+                })
+            }
+            Outcome::Chosen {
+                value,
+                class,
+                alternatives,
+            } => declared_class(entry, class).and_then(|class| {
+                let value = self.result_term(entry, &value)?;
+                let mut alternatives = self.alternative_terms(entry, arguments, &alternatives)?;
+                let pick = choice_sampling::seed().map_or(0, |seed| {
+                    choice_sampling::taken(class);
+                    chosen_pick(seed, alternatives.len())
+                });
+                let value = match pick.checked_sub(1) {
+                    Some(alternative) => alternatives.swap_remove(alternative),
+                    None => value,
+                };
+                *provided = Some(Provided {
+                    class: Some(class),
+                    undescribed: Vec::new(),
+                });
+                Ok(BuiltinResult::Value(value))
+            }),
+            Outcome::NotApplicable => Ok(BuiltinResult::NotApplicable),
+            Outcome::Failed(message) => Err(message),
+        };
+        result.unwrap_or_else(|detail| failure(hook, served, &detail))
+    }
+
+    /// The term of `value`, an outcome's value at `entry`'s result kind.
+    fn result_term(&self, entry: &Entry, value: &Value) -> Result<Term, String> {
+        if !value.conforms(&entry.result, &entry.requirements) {
+            return Err(format!(
+                "it gave {value:?}, which is not of the entry's result kind {:?}",
+                entry.result
+            ));
+        }
+        self.value_term(entry, value)
+    }
+
+    /// The term of `value`, requirement indices read in `entry`'s requirements.
+    fn value_term(&self, entry: &Entry, value: &Value) -> Result<Term, String> {
+        Ok(match value {
+            Value::Int(value) => Term::int(value.clone()),
+            Value::Bool(value) => Term::bool(*value),
+            Value::Bytes(value) => Term::bytes(value.as_slice()),
+            Value::String(value) => Term::string(value),
+            Value::Constructed {
+                requirement,
+                fields,
+            } => {
+                let shape = entry.requirements.get(requirement.0).ok_or_else(|| {
+                    format!("it gave a value of no requirement {}", requirement.0)
+                })?;
+                let Resolution::Identified(constructor) = self.resolution(shape) else {
+                    return Err(format!(
+                        "it gave a value of {shape:?}, which the definition identifies no \
+                         constructor of"
+                    ));
+                };
+                let fields = fields
+                    .iter()
+                    .map(|field| self.value_term(entry, field))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Term::application(Arc::clone(constructor), Vec::<Sort>::new(), fields)
+            }
+            Value::List(_) => {
+                return Err("it gave a List value, which this backend does not build".into());
+            }
+        })
+    }
+
+    /// The terms of an outcome's `alternatives` on `arguments`.
+    fn alternative_terms(
+        &self,
+        entry: &Entry,
+        arguments: &[Term],
+        alternatives: &[Alternative],
+    ) -> Result<Vec<Term>, String> {
+        alternatives
+            .iter()
+            .map(|alternative| match alternative {
+                Alternative::Value(value) => self.result_term(entry, value),
+                Alternative::Argument(index) => arguments
+                    .get(*index)
+                    .cloned()
+                    .ok_or_else(|| format!("it named argument {index}, which is not one")),
+            })
+            .collect()
+    }
+}
+
+/// The application of `hook` to `arguments` by `host`'s table, `None` when the table leaves it
+/// to the dispatch's own match (protocol step 1); `provided` receives what the composition reads
+/// of a provided outcome ([`Provided`]).
+pub(crate) fn evaluate(
+    host: &HookHost,
+    hook: &str,
+    arguments: &[Term],
+    provided: &mut Option<Provided>,
+) -> Option<HookResult<BuiltinResult>> {
+    if host.table.is_empty() || is_host_hook(hook) {
+        return None;
+    }
+    let Some(served) = host.table.lookup(hook) else {
+        return host
+            .table
+            .serves_namespace_of(hook)
+            .then_some(Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::NotImplemented,
+            )));
+    };
+    Some(host.serve(hook, served, arguments, provided))
+}
+
+/// The provider's evaluation of `served` on `readings`: its outcome (a panic is a failure),
+/// `Err` of the resource a module runtime reported exhausted, or the stop a poll raised, which
+/// wins over whatever the provider returned.
+fn call(served: Served<'_>, readings: &[Reading]) -> Result<Result<Outcome, Exhausted>, Stop> {
+    let mut poll = HostPoll::default();
+    let returned =
+        std::panic::catch_unwind(AssertUnwindSafe(|| served.evaluate(readings, &mut poll)));
+    if let Some(stop) = poll.stop {
+        return Err(stop);
+    }
+    Ok(match (returned, poll.exhausted) {
+        (_, Some(resource)) => Err(resource),
+        (Ok(Ok(outcome)), None) => Ok(outcome),
+        (Ok(Err(_stopped)), None) => Ok(Outcome::Failed(
+            "it returned a stop that no poll raised".into(),
+        )),
+        (Err(panic), None) => Ok(Outcome::Failed(format!(
+            "it panicked: {}",
+            panic
+                .downcast_ref::<&str>()
+                .copied()
+                .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+                .unwrap_or("(no message)")
+        ))),
+    })
+}
+
+/// The host's [`StopPoll`]: [`check`](StopPoll::check) is `crate::stop::check`, and the first
+/// stop it raises is kept, to be returned when the provider does; a module runtime's exhaustion
+/// is kept as reported.
+#[derive(Debug, Default)]
+pub(crate) struct HostPoll {
+    stop: Option<Stop>,
+    exhausted: Option<Exhausted>,
+}
+
+impl StopPoll for HostPoll {
+    fn check(&mut self) -> Result<(), Stopped> {
+        // Once stopped, the evaluation stays stopped, without another poll of the run.
+        if self.stop.is_some() || self.exhausted.is_some() {
+            return Err(Stopped::raised());
+        }
+        match crate::stop::check() {
+            Ok(()) => Ok(()),
+            Err(stop) => {
+                self.stop = Some(stop);
+                Err(Stopped::raised())
+            }
+        }
+    }
+
+    fn exhausted(&mut self, resource: Exhausted) -> Stopped {
+        self.exhausted.get_or_insert(resource);
+        Stopped::raised()
+    }
+}
+
+fn exhausted_name(resource: Exhausted) -> &'static str {
+    match resource {
+        Exhausted::Fuel => "fuel",
+        Exhausted::Memory => "memory",
+        Exhausted::Time => "time",
+        _ => "resource",
+    }
+}
+
+/// A hook failure of `served`, called `hook`: never `\bottom`, which would be a claim about the
+/// hook's meaning, but an application the backend does not compute, which a run on
+/// constructor-like arguments reports as an unsupported hook.
+fn failure(hook: &str, served: Served<'_>, detail: &str) -> BuiltinResult {
+    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+        detail: format!(
+            "{hook} failed in its provider {}: {detail}",
+            served.provider().manifest().provider
+        ),
+    })
+}
+
+/// The backend's class of `class`, which `entry` must declare among its outcomes' classes.
+fn declared_class(entry: &Entry, class: k_rust_hooks::ChosenClass) -> Result<ChosenClass, String> {
+    if !entry.chosen_classes.contains(&class) {
+        return Err(format!(
+            "it gave an outcome of class {}, which the entry does not declare",
+            class.name()
+        ));
+    }
+    match class {
+        k_rust_hooks::ChosenClass::OutsideDomain => Ok(ChosenClass::OutsideDomain),
+        _ => Err(format!(
+            "it gave an outcome of class {}, which this backend does not know",
+            class.name()
+        )),
+    }
+}
+
+/// Which of a `Chosen` outcome's value (0) and its `alternatives` (1 on) the seed takes: with one
+/// alternative, by the seed's first bit (`choice_sampling::bit`).
+fn chosen_pick(seed: u64, alternatives: usize) -> usize {
+    choice_sampling::item(seed, alternatives + 1)
+}
+
+/// The alternative of an `Undescribed` outcome the seed offers in place of `\bottom` (the
+/// composition takes it when `choice_sampling::defines` says so), `None` when there is none.
+pub(crate) fn undescribed_alternative(seed: u64, alternatives: &[Term]) -> Option<&Term> {
+    (!alternatives.is_empty())
+        .then(|| &alternatives[choice_sampling::item(seed, alternatives.len())])
+}
+
+fn without_injections(mut term: &Term) -> &Term {
+    while let TermKind::Injection { term: inner, .. } = term.kind() {
+        term = inner;
+    }
+    term
+}
+
+/// The value of `term` at the builtin sort `sort`: a domain value of that sort as written (no
+/// injection is looked through), whose text is one of the sort's values.
+fn read_sort(sort: BuiltinSort, term: &Term) -> Option<Value> {
+    match sort {
+        BuiltinSort::Int => read_int(term).map(Value::Int),
+        BuiltinSort::Bool => read_bool(term).map(Value::Bool),
+        BuiltinSort::Bytes | BuiltinSort::String => {
+            let TermKind::DomainValue {
+                sort: value_sort,
+                value,
+            } = term.kind()
+            else {
+                return None;
+            };
+            if !value_sort.is_builtin(kore_sort(sort)) {
+                return None;
+            }
+            match sort {
+                BuiltinSort::Bytes => Some(Value::Bytes(value.as_bytes().to_vec())),
+                _ => value.as_utf8().ok().map(|text| Value::String(text.into())),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use k_rust_hooks::{
+        ChosenClass as HookClass, FnEntry, FnProvider, HookProvider, TableError,
+        Undefinedness as HookUndefinedness,
+    };
+    use k_rust_kore::kore::parser::parse_definition;
+    use num_bigint::BigInt;
+
+    use super::*;
+    use crate::{
+        definition::BackendDefinition,
+        stop::{CancellationToken, StopCause, Unwind},
+        term::{CollectionSymbols, FunctionType, ListDefinition, SymbolType, Variable},
+    };
+
+    const INT: Kind = Kind::Sort(BuiltinSort::Int);
+    const BOOL: Kind = Kind::Sort(BuiltinSort::Bool);
+    const STRING: Kind = Kind::Sort(BuiltinSort::String);
+    const POINT: Kind = Kind::Constructor(RequirementIndex(0));
+
+    fn g1() -> ConstructorRequirement {
+        ConstructorRequirement::new("G1Point", [BuiltinSort::Int, BuiltinSort::Int])
+    }
+
+    fn int(value: i64) -> Value {
+        Value::Int(BigInt::from(value))
+    }
+
+    fn undescribed_outcome(alternatives: Vec<Alternative>) -> Outcome {
+        Outcome::Undefined(HookUndefinedness::Undescribed { alternatives })
+    }
+
+    // The toy provider's evaluators, one per outcome and stop path.
+
+    fn successor(readings: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(match readings {
+            [Reading::Value(Value::Int(value))] => Outcome::Value(Value::Int(value + 1)),
+            _ => Outcome::NotApplicable,
+        })
+    }
+
+    fn stated(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(Outcome::Undefined(HookUndefinedness::Stated))
+    }
+
+    fn undescribed(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(undescribed_outcome(vec![
+            Alternative::Argument(0),
+            Alternative::Value(int(7)),
+        ]))
+    }
+
+    fn chosen(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(Outcome::Chosen {
+            value: Value::String(String::new()),
+            class: HookClass::OutsideDomain,
+            alternatives: vec![Alternative::Value(Value::String("00".into()))],
+        })
+    }
+
+    fn failed(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(Outcome::Failed("a broken invariant".into()))
+    }
+
+    fn panics(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        panic!("a panicking invariant")
+    }
+
+    fn polls(_: &[Reading], poll: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        poll.check()?;
+        Ok(Outcome::Value(Value::Bool(true)))
+    }
+
+    fn ignores_its_stop(_: &[Reading], poll: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        let _ignored = poll.check();
+        Ok(Outcome::Value(Value::Bool(true)))
+    }
+
+    fn exhausts(_: &[Reading], poll: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Err(poll.exhausted(Exhausted::Fuel))
+    }
+
+    fn unraised(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Err(Stopped::raised())
+    }
+
+    fn echo_point(readings: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(match readings {
+            [Reading::Value(point @ Value::Constructed { .. })] => Outcome::Value(point.clone()),
+            _ => Outcome::NotApplicable,
+        })
+    }
+
+    fn origin(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(Outcome::Value(Value::Constructed {
+            requirement: RequirementIndex(0),
+            fields: vec![int(0), int(0)],
+        }))
+    }
+
+    fn sum(readings: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        let [Reading::List(list)] = readings else {
+            return Ok(Outcome::NotApplicable);
+        };
+        let Some(values) = list.values() else {
+            return Ok(Outcome::NotApplicable);
+        };
+        let mut total = BigInt::ZERO;
+        for value in values {
+            let Value::Int(value) = value else {
+                return Ok(Outcome::Failed("a list element of another sort".into()));
+            };
+            total += value;
+        }
+        Ok(Outcome::Value(Value::Int(total)))
+    }
+
+    fn of_another_kind(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+        Ok(Outcome::Value(Value::Bool(true)))
+    }
+
+    fn provider() -> Arc<dyn HookProvider> {
+        let point = |name: &str| Entry::new(name, vec![POINT], POINT).requirement(g1());
+        Arc::new(
+            FnProvider::new(
+                "toy",
+                ["TOY", "ALIAS"],
+                [
+                    FnEntry::new(
+                        Entry::new("TOY.successor", vec![INT], INT).alias("ALIAS.successor"),
+                        successor,
+                    ),
+                    FnEntry::new(Entry::new("TOY.stated", vec![], INT), stated),
+                    FnEntry::new(
+                        Entry::new("TOY.undescribed", vec![INT], INT)
+                            .chosen(HookClass::OutsideDomain),
+                        undescribed,
+                    ),
+                    FnEntry::new(
+                        Entry::new("TOY.chosen", vec![], STRING).chosen(HookClass::OutsideDomain),
+                        chosen,
+                    ),
+                    FnEntry::new(Entry::new("TOY.undeclared", vec![], STRING), chosen),
+                    FnEntry::new(Entry::new("TOY.failed", vec![], BOOL), failed),
+                    FnEntry::new(Entry::new("TOY.panics", vec![], BOOL), panics),
+                    FnEntry::new(Entry::new("TOY.polls", vec![], BOOL), polls),
+                    FnEntry::new(Entry::new("TOY.ignores", vec![], BOOL), ignores_its_stop),
+                    FnEntry::new(Entry::new("TOY.exhausts", vec![], BOOL), exhausts),
+                    FnEntry::new(Entry::new("TOY.unraised", vec![], BOOL), unraised),
+                    FnEntry::new(
+                        point("TOY.point")
+                            .on_mismatch(undescribed_outcome(vec![Alternative::Argument(0)]))
+                            .chosen(HookClass::OutsideDomain),
+                        echo_point,
+                    ),
+                    FnEntry::new(
+                        Entry::new("TOY.origin", vec![], POINT).requirement(g1()),
+                        origin,
+                    ),
+                    FnEntry::new(
+                        Entry::new("TOY.sum", vec![Kind::List(Box::new(INT))], INT),
+                        sum,
+                    ),
+                    FnEntry::new(Entry::new("TOY.anotherKind", vec![], INT), of_another_kind),
+                ],
+            )
+            .expect("the toy manifest is valid"),
+        )
+    }
+
+    fn table() -> HookTable {
+        let mut table = new_table();
+        table
+            .register(provider())
+            .expect("the toy provider registers");
+        table
+    }
+
+    /// The toy table resolved among `symbols`.
+    fn host(symbols: &[Arc<Symbol>]) -> HookHost {
+        HookHost::resolve(table(), symbols.iter())
+    }
+
+    fn run(
+        host: &HookHost,
+        hook: &str,
+        arguments: &[Term],
+    ) -> (HookResult<BuiltinResult>, Option<Provided>) {
+        let mut provided = None;
+        let result =
+            evaluate(host, hook, arguments, &mut provided).expect("the toy table serves the name");
+        (result, provided)
+    }
+
+    fn result(host: &HookHost, hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+        run(host, hook, arguments).0
+    }
+
+    fn failure_detail(result: HookResult<BuiltinResult>) -> String {
+        match result {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                detail,
+            })) => detail,
+            other => panic!("expected a hook failure, got {other:?}"),
+        }
+    }
+
+    fn stop_cause(result: HookResult<BuiltinResult>) -> StopCause {
+        match result {
+            Err(Unwind::Stop(stop)) => stop.into_cause(),
+            other => panic!("expected a stop, got {other:?}"),
+        }
+    }
+
+    fn g1_symbol(name: &str) -> Arc<Symbol> {
+        Arc::new(Symbol::constructor(
+            name,
+            vec![Sort::simple("SortInt"), Sort::simple("SortInt")],
+            Sort::simple("SortG1Point"),
+        ))
+    }
+
+    fn other_constructor() -> Arc<Symbol> {
+        Arc::new(Symbol::constructor(
+            "Lblpair",
+            vec![Sort::simple("SortInt"), Sort::simple("SortInt")],
+            Sort::simple("SortPair"),
+        ))
+    }
+
+    fn function_symbol() -> Arc<Symbol> {
+        let mut symbol = Symbol::constructor("Lblf", Vec::new(), Sort::simple("SortG1Point"));
+        symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+        Arc::new(symbol)
+    }
+
+    fn application(symbol: &Arc<Symbol>, arguments: Vec<Term>) -> Term {
+        Term::application(Arc::clone(symbol), Vec::<Sort>::new(), arguments)
+    }
+
+    fn point(symbol: &Arc<Symbol>, x: i64, y: i64) -> Term {
+        application(symbol, vec![Term::int(x), Term::int(y)])
+    }
+
+    fn variable(name: &str, sort: &str) -> Term {
+        Term::variable(Variable::new(name, Sort::simple(sort)))
+    }
+
+    fn list_definition() -> Arc<ListDefinition> {
+        Arc::new(ListDefinition {
+            symbols: CollectionSymbols {
+                unit: "Lbl'Stop'List".into(),
+                element: "LblListItem".into(),
+                concat: "Lbl'Unds'List'Unds'".into(),
+            },
+            element_sort: Sort::simple("SortKItem"),
+            list_sort: "SortList".into(),
+        })
+    }
+
+    fn item(term: Term) -> Term {
+        let sort = term.sort();
+        Term::injection(sort, Sort::simple("SortKItem"), term)
+    }
+
+    fn constructed(x: i64, y: i64) -> Reading {
+        Reading::Value(Value::Constructed {
+            requirement: RequirementIndex(0),
+            fields: vec![int(x), int(y)],
+        })
+    }
+
+    #[test]
+    fn the_default_table_is_empty_and_the_host_namespaces_are_reserved() {
+        assert!(default_table().is_empty());
+        assert_eq!(default_table_names().count(), 0);
+        assert_eq!(default_table_namespaces().count(), 0);
+        assert!(context_free().table().is_empty());
+        for namespace in HOST_NAMESPACES {
+            assert!(is_host_hook(&format!("{namespace}.op")), "{namespace}");
+            let intruder = FnProvider::new(
+                "intruder",
+                [namespace],
+                [FnEntry::new(
+                    Entry::new(format!("{namespace}.op"), vec![], INT),
+                    stated,
+                )],
+            )
+            .expect("a valid manifest");
+            assert!(matches!(
+                new_table().register(Arc::new(intruder)),
+                Err(TableError::ReservedNamespace { .. })
+            ));
+        }
+        for hook in [
+            "KRYPTO.sha256",
+            "HASH.keccak256",
+            "SECP256K1.ecdsaRecover",
+            "TOY.op",
+        ] {
+            assert!(!is_host_hook(hook), "{hook}");
+        }
+    }
+
+    #[test]
+    fn the_table_leaves_to_the_dispatch_what_it_does_not_serve() {
+        let mut provided = None;
+        // An empty table serves nothing.
+        assert!(evaluate(context_free(), "KRYPTO.sha256", &[], &mut provided).is_none());
+        // A name outside every namespace the table serves.
+        assert!(evaluate(&host(&[]), "OTHER.op", &[], &mut provided).is_none());
+        // A table built without the reservation is still never consulted for a host namespace.
+        let mut unreserved = HookTable::new();
+        unreserved
+            .register(Arc::new(
+                FnProvider::new(
+                    "intruder",
+                    ["INT"],
+                    [FnEntry::new(
+                        Entry::new("INT.add", vec![INT, INT], INT),
+                        stated,
+                    )],
+                )
+                .expect("a valid manifest"),
+            ))
+            .expect("an unreserved table accepts it");
+        let unreserved = HookHost::unresolved(unreserved);
+        assert!(
+            evaluate(
+                &unreserved,
+                "INT.add",
+                &[Term::int(1), Term::int(2)],
+                &mut provided
+            )
+            .is_none()
+        );
+        assert_eq!(provided, None);
+    }
+
+    #[test]
+    fn a_name_of_a_served_namespace_that_no_entry_gives_is_unimplemented() {
+        assert_eq!(
+            result(&host(&[]), "TOY.missing", &[]),
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::NotImplemented
+            ))
+        );
+    }
+
+    #[test]
+    fn an_arity_error_names_the_hook_as_called() {
+        for hook in ["TOY.successor", "ALIAS.successor"] {
+            assert_eq!(
+                result(&host(&[]), hook, &[]),
+                Err(Unwind::Fail(Box::new(BuiltinError::WrongArity {
+                    hook: hook.into(),
+                    expected: 1,
+                    actual: 0,
+                })))
+            );
+        }
+    }
+
+    #[test]
+    fn a_value_outcome_is_its_term_and_an_opaque_argument_leaves_the_call() {
+        let host = host(&[]);
+        for hook in ["TOY.successor", "ALIAS.successor"] {
+            assert_eq!(
+                run(&host, hook, &[Term::int(41)]),
+                (Ok(BuiltinResult::Value(Term::int(42))), None)
+            );
+        }
+        for opaque in [
+            variable("N", "SortInt"),
+            Term::string("41"),
+            item(Term::int(41)),
+        ] {
+            assert_eq!(
+                result(&host, "TOY.successor", &[opaque.clone()]),
+                Ok(BuiltinResult::NotApplicable),
+                "{opaque:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stated_bottom_is_the_backends_stated_bottom() {
+        assert_eq!(
+            run(&host(&[]), "TOY.stated", &[]),
+            (Ok(BuiltinResult::Bottom(Undefinedness::Stated)), None)
+        );
+    }
+
+    #[test]
+    fn an_undescribed_bottom_carries_its_class_and_alternatives() {
+        let argument = variable("N", "SortInt");
+        assert_eq!(
+            run(
+                &host(&[]),
+                "TOY.undescribed",
+                std::slice::from_ref(&argument)
+            ),
+            (
+                Ok(BuiltinResult::Bottom(Undefinedness::Undescribed)),
+                Some(Provided {
+                    class: Some(ChosenClass::OutsideDomain),
+                    undescribed: vec![argument, Term::int(7)],
+                })
+            )
+        );
+    }
+
+    #[test]
+    fn a_chosen_value_without_a_seed_is_the_providers_pick_with_its_class() {
+        assert_eq!(
+            run(&host(&[]), "TOY.chosen", &[]),
+            (
+                Ok(BuiltinResult::Value(Term::string(""))),
+                Some(Provided {
+                    class: Some(ChosenClass::OutsideDomain),
+                    undescribed: Vec::new(),
+                })
+            )
+        );
+    }
+
+    #[test]
+    fn the_seed_picks_among_the_chosen_value_and_its_alternatives() {
+        for seed in 0..16 {
+            assert_eq!(chosen_pick(seed, 0), 0);
+            assert_eq!(
+                chosen_pick(seed, 1),
+                usize::from(choice_sampling::bit(seed))
+            );
+            assert!(chosen_pick(seed, 3) <= 3);
+            assert_eq!(undescribed_alternative(seed, &[]), None);
+            assert_eq!(
+                undescribed_alternative(seed, &[Term::int(1)]),
+                Some(&Term::int(1))
+            );
+        }
+    }
+
+    #[test]
+    fn an_outcome_the_entry_does_not_admit_is_a_hook_failure() {
+        let host = host(&[]);
+        let detail = failure_detail(result(&host, "TOY.undeclared", &[]));
+        assert!(detail.contains("does not declare"), "{detail}");
+        let detail = failure_detail(result(&host, "TOY.anotherKind", &[]));
+        assert!(detail.contains("result kind"), "{detail}");
+        // A constructed result where the definition identifies no constructor of its shape.
+        for host in [HookHost::unresolved(table()), host] {
+            let detail = failure_detail(result(&host, "TOY.origin", &[]));
+            assert!(detail.contains("identifies no constructor"), "{detail}");
+        }
+    }
+
+    #[test]
+    fn a_failed_or_panicking_provider_is_a_hook_failure_never_a_bottom() {
+        let host = host(&[]);
+        let detail = failure_detail(result(&host, "TOY.failed", &[]));
+        assert!(
+            detail.contains("toy") && detail.contains("a broken invariant"),
+            "{detail}"
+        );
+        let detail = failure_detail(result(&host, "TOY.panics", &[]));
+        assert!(detail.contains("a panicking invariant"), "{detail}");
+    }
+
+    #[test]
+    fn the_provider_polls_the_runs_stop() {
+        let host = host(&[]);
+        assert_eq!(
+            result(&host, "TOY.polls", &[]),
+            Ok(BuiltinResult::Value(Term::bool(true)))
+        );
+        let token = CancellationToken::new();
+        token.cancel();
+        for hook in ["TOY.polls", "TOY.ignores"] {
+            assert_eq!(
+                stop_cause(token.scope(|| result(&host, hook, &[]))),
+                StopCause::Cancelled,
+                "{hook}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_exhausted_runtime_and_an_unraised_stop_are_hook_failures() {
+        let host = host(&[]);
+        let detail = failure_detail(result(&host, "TOY.exhausts", &[]));
+        assert!(detail.contains("fuel"), "{detail}");
+        let detail = failure_detail(result(&host, "TOY.unraised", &[]));
+        assert!(detail.contains("no poll raised"), "{detail}");
+        let mut poll = HostPoll::default();
+        let _stopped = poll.exhausted(Exhausted::Memory);
+        assert!(poll.check().is_err());
+        assert_eq!(poll.exhausted, Some(Exhausted::Memory));
+    }
+
+    #[test]
+    fn requirements_resolve_by_shape_not_by_name() {
+        let point = g1_symbol("Lblanything");
+        let identified = host(&[Arc::clone(&point), other_constructor(), function_symbol()]);
+        assert_eq!(
+            identified.resolution(&g1()),
+            &Resolution::Identified(Arc::clone(&point))
+        );
+        assert_eq!(
+            host(&[other_constructor()]).resolution(&g1()),
+            &Resolution::Undeclared
+        );
+        assert_eq!(
+            host(&[g1_symbol("Lbla"), g1_symbol("Lblb")]).resolution(&g1()),
+            &Resolution::Unidentified
+        );
+        assert_eq!(
+            HookHost::unresolved(table()).resolution(&g1()),
+            &Resolution::Unidentified
+        );
+        // The field sorts are part of the shape.
+        let mixed = Arc::new(Symbol::constructor(
+            "Lblmixed",
+            vec![Sort::simple("SortInt"), Sort::simple("SortBool")],
+            Sort::simple("SortG1Point"),
+        ));
+        assert!(!has_shape(&g1(), &mixed));
+        assert!(!has_shape(&g1(), &function_symbol()));
+        assert!(has_shape(&g1(), &point));
+    }
+
+    #[test]
+    fn a_constructor_argument_reads_as_value_mismatch_or_opaque() {
+        let point_symbol = g1_symbol("Lblg1Point");
+        let other = other_constructor();
+        let read = |host: &HookHost, term: &Term| host.read(&POINT, &[g1()], term);
+
+        let identified = host(&[Arc::clone(&point_symbol), Arc::clone(&other)]);
+        assert_eq!(
+            read(&identified, &point(&point_symbol, 1, 2)),
+            constructed(1, 2)
+        );
+        assert_eq!(
+            read(&identified, &item(point(&point_symbol, 1, 2))),
+            constructed(1, 2)
+        );
+        assert_eq!(
+            read(
+                &identified,
+                &application(&point_symbol, vec![Term::int(1), variable("Y", "SortInt")])
+            ),
+            Reading::Opaque
+        );
+        let opaque = [
+            variable("P", "SortG1Point"),
+            Term::and(variable("P", "SortG1Point"), point(&point_symbol, 1, 2)),
+            application(&function_symbol(), Vec::new()),
+        ];
+        for term in &opaque {
+            assert_eq!(read(&identified, term), Reading::Opaque, "{term:?}");
+        }
+        let mismatching = [
+            point(&other, 1, 2),
+            Term::int(3),
+            Term::list(list_definition(), Vec::new(), None),
+        ];
+        for term in &mismatching {
+            assert_eq!(read(&identified, term), Reading::Mismatch, "{term:?}");
+        }
+
+        // Undeclared: no term is written with the required constructor.
+        let undeclared = host(&[Arc::clone(&other)]);
+        assert_eq!(
+            read(&undeclared, &point(&point_symbol, 1, 2)),
+            Reading::Mismatch
+        );
+
+        // Unidentified, by several constructors or by no definition: a shaped application may
+        // be the required one; another constructor's is not.
+        let second = g1_symbol("Lblsecond");
+        for unidentified in [
+            host(&[Arc::clone(&point_symbol), Arc::clone(&second)]),
+            HookHost::unresolved(table()),
+        ] {
+            assert_eq!(
+                read(&unidentified, &point(&point_symbol, 1, 2)),
+                Reading::Opaque
+            );
+            assert_eq!(read(&unidentified, &point(&second, 1, 2)), Reading::Opaque);
+            assert_eq!(read(&unidentified, &point(&other, 1, 2)), Reading::Mismatch);
+            for term in &opaque {
+                assert_eq!(read(&unidentified, term), Reading::Opaque, "{term:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_mismatch_takes_the_declared_outcome_before_an_opaque_reading() {
+        let point_symbol = g1_symbol("Lblg1Point");
+        let other = other_constructor();
+        let host = host(&[Arc::clone(&point_symbol), Arc::clone(&other)]);
+        // A point is read and the result built with the identified constructor.
+        assert_eq!(
+            run(&host, "TOY.point", &[point(&point_symbol, 1, 2)]),
+            (Ok(BuiltinResult::Value(point(&point_symbol, 1, 2))), None)
+        );
+        // A non-point: the declared undescribed `\bottom`, its alternative the argument as
+        // received, without the provider (which would give `NotApplicable`).
+        let non_point = point(&other, 1, 2);
+        assert_eq!(
+            run(&host, "TOY.point", std::slice::from_ref(&non_point)),
+            (
+                Ok(BuiltinResult::Bottom(Undefinedness::Undescribed)),
+                Some(Provided {
+                    class: Some(ChosenClass::OutsideDomain),
+                    undescribed: vec![non_point],
+                })
+            )
+        );
+        // An opaque point is the provider's: here no outcome.
+        assert_eq!(
+            result(&host, "TOY.point", &[variable("P", "SortG1Point")]),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        // Context-free, every point is opaque.
+        assert_eq!(
+            result(
+                &HookHost::unresolved(table()),
+                "TOY.point",
+                &[point(&point_symbol, 1, 2)]
+            ),
+            Ok(BuiltinResult::NotApplicable)
+        );
+    }
+
+    #[test]
+    fn a_list_argument_reads_element_wise() {
+        let host = host(&[]);
+        let list_kind = Kind::List(Box::new(INT));
+        let complete = Term::list(
+            list_definition(),
+            vec![item(Term::int(1)), item(Term::int(2))],
+            None,
+        );
+        assert_eq!(
+            host.read(&list_kind, &[], &complete),
+            Reading::List(ListReading {
+                elements: vec![Reading::Value(int(1)), Reading::Value(int(2))],
+                complete: true,
+            })
+        );
+        let incomplete = Term::list(
+            list_definition(),
+            vec![item(Term::int(1))],
+            Some((
+                variable("REST", "SortList"),
+                vec![item(variable("N", "SortInt"))],
+            )),
+        );
+        assert_eq!(
+            host.read(&list_kind, &[], &incomplete),
+            Reading::List(ListReading {
+                elements: vec![Reading::Value(int(1)), Reading::Opaque],
+                complete: false,
+            })
+        );
+        assert_eq!(
+            host.read(&list_kind, &[], &variable("L", "SortList")),
+            Reading::Opaque
+        );
+        assert_eq!(
+            result(&host, "TOY.sum", &[complete]),
+            Ok(BuiltinResult::Value(Term::int(3)))
+        );
+        assert_eq!(
+            result(&host, "TOY.sum", &[incomplete]),
+            Ok(BuiltinResult::NotApplicable)
+        );
+        // A list of points reads each element at the requirement.
+        let point_symbol = g1_symbol("Lblg1Point");
+        let host = HookHost::resolve(table(), [Arc::clone(&point_symbol)].iter());
+        let points = Term::list(
+            list_definition(),
+            vec![item(point(&point_symbol, 1, 2)), Term::int(3)],
+            None,
+        );
+        assert_eq!(
+            host.read(&Kind::List(Box::new(POINT)), &[g1()], &points),
+            Reading::List(ListReading {
+                elements: vec![constructed(1, 2), Reading::Mismatch],
+                complete: true,
+            })
+        );
+    }
+
+    #[test]
+    fn a_builtin_argument_reads_as_written() {
+        let host = host(&[]);
+        let cases = [
+            (BOOL, Term::bool(true), Reading::Value(Value::Bool(true))),
+            (
+                Kind::Sort(BuiltinSort::Bytes),
+                Term::bytes(b"ab".as_slice()),
+                Reading::Value(Value::Bytes(b"ab".to_vec())),
+            ),
+            (
+                STRING,
+                Term::string("ab"),
+                Reading::Value(Value::String("ab".into())),
+            ),
+            (INT, Term::int(-5), Reading::Value(int(-5))),
+            (STRING, Term::bytes(b"ab".as_slice()), Reading::Opaque),
+            (
+                Kind::Sort(BuiltinSort::Bytes),
+                Term::string("ab"),
+                Reading::Opaque,
+            ),
+            (BOOL, item(Term::bool(true)), Reading::Opaque),
+        ];
+        for (kind, term, reading) in cases {
+            assert_eq!(host.read(&kind, &[], &term), reading, "{kind:?} {term:?}");
+        }
+    }
+
+    #[test]
+    fn a_definition_loaded_with_a_table_resolves_it_and_names_what_it_serves() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                sort SortG1Point{} []
+                symbol Lblg1Point{}(SortInt{}, SortInt{}) : SortG1Point{} [constructor{}(), functional{}()]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        assert!(matches!(
+            definition.hook_host().resolution(&g1()),
+            Resolution::Identified(symbol) if symbol.name.as_ref() == "Lblg1Point"
+        ));
+        assert!(
+            definition
+                .served_hook_names()
+                .eq(table().names().collect::<Vec<_>>())
+        );
+        assert!(
+            definition
+                .served_hook_names()
+                .any(|name| name == "ALIAS.successor")
+        );
+        let default = BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture loads");
+        assert!(default.hook_table().is_empty());
+        assert!(default.served_hook_names().eq(default_table_names()));
+    }
+}

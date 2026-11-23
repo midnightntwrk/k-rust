@@ -11,6 +11,7 @@ categories = ["compilers", "development-tools"]
 
 [dependencies]
 k-rust-domain.workspace = true
+k-rust-hooks.workspace = true
 k-rust-kore.workspace = true
 k256.workspace = true
 num-bigint.workspace = true
