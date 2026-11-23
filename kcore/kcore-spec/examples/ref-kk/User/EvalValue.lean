@@ -41,60 +41,58 @@ namespace KCore.KK
 namespace EvalV
 open _root_.KK Terms
 
-/-- `eval` (464): `ev-app`, `ev-col`, `ev-el`, `ev-en`, `ev-hook`, `ev-inj`, `ev-kv`, `ev-bool`,
+/-- `eval` (474): `ev-app`, `ev-col`, `ev-el`, `ev-en`, `ev-hook`, `ev-inj`, `ev-kv`, `ev-bool`,
 `ev-val`, `ev-int`, `ev-tok`. -/
 def evalDef_kev : Fn :=
-  { label := 464, args := [45, 33], result := 33, total := false, clauses := [
-    plainCl [45, 3, 43] [.var 0, .app 408 [.var 1, .var 2]] (.app 448 [.var 0, .var 1, .app 467 [.var 0, .var 2]]),
-    plainCl [45, 34, 3, 43] [.var 0, .app 414 [.var 1, .var 2, .var 3]]
-      (.app 459 [.var 1, .var 2, .app 467 [.var 0, .var 3]]),
-    plainCl [45, 33] [.var 0, .app 419 [.var 1]] (.app 492 [.app 464 [.var 0, .var 1]]),
-    plainCl [45, 33, 33] [.var 0, .app 420 [.var 1, .var 2]]
-      (.app 463 [.app 464 [.var 0, .var 2], .app 464 [.var 0, .var 1]]),
-    plainCl [45, 3, 43] [.var 0, .app 423 [.var 1, .var 2]] (.app 508 [.var 1, .app 467 [.var 0, .var 2]]),
-    plainCl [45, 3, 3, 33] [.var 0, .app 424 [.var 1, .var 2, .var 3]]
-      (.app 493 [.var 1, .var 2, .app 464 [.var 0, .var 3]]),
-    plainCl [45, 33, 33] [.var 0, .app 426 [.var 1, .var 2]]
-      (.app 494 [.app 464 [.var 0, .var 1], .app 464 [.var 0, .var 2]]),
-    plainCl [45, 2, 33] [.var 0, .as (.app 413 [.var 1]) 2] (.var 2),
-    plainCl [45, 34, 3, 43, 33] [.var 0, .as (.app 416 [.var 1, .var 2, .var 3]) 4] (.var 4),
-    plainCl [45, 3, 33] [.var 0, .as (.app 425 [.var 1]) 2] (.var 2),
-    plainCl [45, 3, 10, 33] [.var 0, .as (.app 443 [.var 1, .var 2]) 3] (.var 3)] }
+  { label := 474, args := [47, 33], result := 33, total := false, clauses := [
+    plainCl [47, 3, 45] [.var 0, .app 410 [.var 1, .var 2]] (.app 458 [.var 0, .var 1, .app 477 [.var 0, .var 2]]),
+    plainCl [47, 34, 3, 45] [.var 0, .app 416 [.var 1, .var 2, .var 3]]
+      (.app 469 [.var 1, .var 2, .app 477 [.var 0, .var 3]]),
+    plainCl [47, 33] [.var 0, .app 422 [.var 1]] (.app 507 [.app 474 [.var 0, .var 1]]),
+    plainCl [47, 33, 33] [.var 0, .app 423 [.var 1, .var 2]]
+      (.app 473 [.app 474 [.var 0, .var 2], .app 474 [.var 0, .var 1]]),
+    plainCl [47, 3, 45] [.var 0, .app 427 [.var 1, .var 2]] (.app 529 [.var 1, .app 477 [.var 0, .var 2]]),
+    plainCl [47, 3, 3, 33] [.var 0, .app 429 [.var 1, .var 2, .var 3]]
+      (.app 508 [.var 1, .var 2, .app 474 [.var 0, .var 3]]),
+    plainCl [47, 33, 33] [.var 0, .app 432 [.var 1, .var 2]]
+      (.app 509 [.app 474 [.var 0, .var 1], .app 474 [.var 0, .var 2]]),
+    plainCl [47, 2, 33] [.var 0, .as (.app 415 [.var 1]) 2] (.var 2),
+    plainCl [47, 34, 3, 45, 33] [.var 0, .as (.app 418 [.var 1, .var 2, .var 3]) 4] (.var 4),
+    plainCl [47, 3, 33] [.var 0, .as (.app 431 [.var 1]) 2] (.var 2),
+    plainCl [47, 3, 10, 33] [.var 0, .as (.app 452 [.var 1, .var 2]) 3] (.var 3)] }
 
-/-- `evalTs` (467): `evs-cons`, `evs-nil`. -/
+/-- `evalTs` (477): `evs-cons`, `evs-nil`. -/
 def evalTsDef_kev : Fn :=
-  { label := 467, args := [45, 43], result := 43, total := false, clauses := [
-    plainCl [45, 33, 43] [.var 0, .app 407 [.var 1, .var 2]]
-      (.app 407 [.app 464 [.var 0, .var 1], .app 467 [.var 0, .var 2]]),
-    plainCl [45, 43] [.var 0, .as (.app 406 []) 1] (.var 1)] }
+  { label := 477, args := [47, 45], result := 45, total := false, clauses := [
+    plainCl [47, 33, 45] [.var 0, .app 409 [.var 1, .var 2]]
+      (.app 409 [.app 474 [.var 0, .var 1], .app 477 [.var 0, .var 2]]),
+    plainCl [47, 45] [.var 0, .as (.app 408 []) 1] (.var 1)] }
 
-/-- `apply` (448): `apply-look`, `apply-bot`. -/
+/-- `apply` (458): `apply-look`, `apply-bot`. -/
 def applyDef_kev : Fn :=
-  { label := 448, args := [45, 3, 43], result := 33, total := false, clauses := [
-    plainCl [32, 39, 42, 45, 3, 43] [.as (.app 417 [.var 0, .var 1, .var 2]) 3, .var 4, .var 5]
-      (.app 449 [.var 3, .var 4, .var 5, .app 485 [.var 4, .var 1]])
-      (req := some (.app 3 [.app 471 [.var 5]])),
-    plainCl [45, 3, 43] [.var 0, .var 1, .var 2] (.app 412 []) (req := some (.app 471 [.var 2]))] }
+  { label := 458, args := [47, 3, 45], result := 33, total := false, clauses := [
+    plainCl [32, 40, 43, 32, 47, 3, 45] [.as (.app 420 [.var 0, .var 1, .var 2, .var 3]) 4, .var 5, .var 6] (.app 459 [.var 4, .var 5, .var 6, .app 500 [.var 5, .var 1]]) (req := some (.app 3 [.app 483 [.var 6]])),
+    plainCl [47, 3, 45] [.var 0, .var 1, .var 2] (.app 414 []) (req := some (.app 483 [.var 2]))] }
 
-/-- `applyL` (449): `apply-fn`, `apply-ctor`. -/
+/-- `applyL` (459): `apply-fn`, `apply-ctor`. -/
 def applyLDef_kev : Fn :=
-  { label := 449, args := [45, 3, 43, 40], result := 33, total := false, clauses := [
-    plainCl [45, 3, 43, 35] [.var 0, .var 1, .var 2, .app 422 [.var 3]]
-      (.app 502 [.var 1, .var 2, .app 465 [.var 0, .var 2, .var 3, .app 495 [.var 3, .app 431 []]]]),
-    plainCl [45, 3, 43] [.var 0, .var 1, .var 2, .app 432 []] (.app 408 [.var 1, .var 2])] }
+  { label := 459, args := [47, 3, 45, 41], result := 33, total := false, clauses := [
+    plainCl [47, 3, 45, 36] [.var 0, .var 1, .var 2, .app 426 [.var 3]]
+      (.app 523 [.var 1, .var 2, .app 475 [.var 0, .var 2, .var 3, .app 510 [.var 3, .app 437 []]]]),
+    plainCl [47, 3, 45] [.var 0, .var 1, .var 2, .app 438 []] (.app 410 [.var 1, .var 2])] }
 
-/-- `hasBot` (471): `hasbot-nil`, `hasbot-cons`. -/
+/-- `hasBot` (483): `hasbot-nil`, `hasbot-cons`. -/
 def hasBotDef_kev : Fn :=
-  { label := 471, args := [43], result := 2, total := false, clauses := [
-    plainCl [] [.app 406 []] (.dv 2 (.bool false)),
-    plainCl [33, 43] [.app 407 [.var 0, .var 1]]
-      (.app 6 [.app 29 [kq 0, .app 0 [.inj 33 1 (.app 412 []), .app 1 []]], .app 471 [.var 1]])] }
+  { label := 483, args := [45], result := 2, total := false, clauses := [
+    plainCl [] [.app 408 []] (.dv 2 (.bool false)),
+    plainCl [33, 45] [.app 409 [.var 0, .var 1]]
+      (.app 6 [.app 29 [kq 0, .app 0 [.inj 33 1 (.app 414 []), .app 1 []]], .app 483 [.var 1]])] }
 
-theorem evalDef_lookup_kev : c₀.lookupFn 464 = some evalDef_kev := by kernel_rfl
-theorem evalTsDef_lookup_kev : c₀.lookupFn 467 = some evalTsDef_kev := by kernel_rfl
-theorem applyDef_lookup_kev : c₀.lookupFn 448 = some applyDef_kev := by kernel_rfl
-theorem applyLDef_lookup_kev : c₀.lookupFn 449 = some applyLDef_kev := by kernel_rfl
-theorem hasBotDef_lookup_kev : c₀.lookupFn 471 = some hasBotDef_kev := by kernel_rfl
+theorem evalDef_lookup_kev : c₀.lookupFn 474 = some evalDef_kev := by kernel_rfl
+theorem evalTsDef_lookup_kev : c₀.lookupFn 477 = some evalTsDef_kev := by kernel_rfl
+theorem applyDef_lookup_kev : c₀.lookupFn 458 = some applyDef_kev := by kernel_rfl
+theorem applyLDef_lookup_kev : c₀.lookupFn 459 = some applyLDef_kev := by kernel_rfl
+theorem hasBotDef_lookup_kev : c₀.lookupFn 483 = some hasBotDef_kev := by kernel_rfl
 
 end EvalV
 
@@ -142,21 +140,21 @@ theorem not_eval_kev {σ : Subst} {a : Term} {x : Bool} (ha : EvalTerm c₀ σ a
 
 /-- `hasBot(Ts)` is false at a list without `bot`. -/
 theorem hasBot_false_kev : ∀ (ts : List T), (∀ t ∈ ts, t ≠ .bot) →
-    Eval c₀ 471 [embTs ts] (some (.dv 2 (.bool false)))
+    Eval c₀ 483 [embTs ts] (some (.dv 2 (.bool false)))
   | [], _ =>
     clause_kht (σ := enumFrom 0 []) hasBotDef_lookup_kev (List.mem_cons_self ..) (ws_enum .nil)
-      (.cons (.ctor ctor_406 .nil) .nil) (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
+      (.cons (.ctor ctor_408 .nil) .nil) (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ .dv
   | t :: ts, h => by
     have ih := hasBot_false_kev ts fun u hu => h u (List.mem_cons_of_mem _ hu)
     have hk := keqT_eval_kev (σ := enumFrom 0 [emb t, embTs ts]) (u := .bot) (ev_var (i := 0) rfl)
-      (ev_ctor .nil ctor_412)
+      (ev_ctor .nil ctor_414)
     rw [decide_eq_false (h t (List.mem_cons_self ..))] at hk
     exact clause_kht (σ := enumFrom 0 [emb t, embTs ts]) hasBotDef_lookup_kev
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (emb_sorted_c₀ t) (.cons (embTs_sorted_c₀ ts) .nil)))
-      (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
+      (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
-      (or_eval_kev hk (ev_call (.cons (ev_var rfl) .nil) ih notCtor_471 notHook_471 notParam_471))
+      (or_eval_kev hk (ev_call (.cons (ev_var rfl) .nil) ih notCtor_483 notHook_483 notParam_483))
 
 end Steps
 
@@ -166,130 +164,130 @@ section Forms
 open KCore.Det _root_.KK _root_.KK.Kit _root_.KK.Facts Terms EvalV
 
 /-- `ev-int`. -/
-theorem eval_iv_kev (E : D) (i : Int) : Eval c₀ 464 [embD E, emb (.iv i)] (some (emb (.iv i))) :=
+theorem eval_iv_kev (E : D) (i : Int) : Eval c₀ 474 [embD E, emb (.iv i)] (some (emb (.iv i))) :=
   clause_kht (σ := enumFrom 0 [embD E, .dv 3 (.int i), emb (.iv i)]) evalDef_lookup_kev
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))))))
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int i) (.cons (emb_sorted_c₀ _) .nil))))
-    (.cons (.var rfl) (.cons (.as (.ctor ctor_425 (.cons (.var rfl) .nil)) rfl) .nil))
+    (.cons (.var rfl) (.cons (.as (.ctor ctor_431 (.cons (.var rfl) .nil)) rfl) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
 
 /-- `ev-bool`. -/
-theorem eval_bv_kev (E : D) (b : Bool) : Eval c₀ 464 [embD E, emb (.bv b)] (some (emb (.bv b))) :=
+theorem eval_bv_kev (E : D) (b : Bool) : Eval c₀ 474 [embD E, emb (.bv b)] (some (emb (.bv b))) :=
   clause_kht (σ := enumFrom 0 [embD E, .dv 2 (.bool b), emb (.bv b)]) evalDef_lookup_kev
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))))
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_bool b) (.cons (emb_sorted_c₀ _) .nil))))
-    (.cons (.var rfl) (.cons (.as (.ctor ctor_413 (.cons (.var rfl) .nil)) rfl) .nil))
+    (.cons (.var rfl) (.cons (.as (.ctor ctor_415 (.cons (.var rfl) .nil)) rfl) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
 
 /-- `ev-tok`. -/
 theorem eval_tk_kev (E : D) (s : Int) (x : String) :
-    Eval c₀ 464 [embD E, emb (.tk s x)] (some (emb (.tk s x))) :=
+    Eval c₀ 474 [embD E, emb (.tk s x)] (some (emb (.tk s x))) :=
   clause_kht (σ := enumFrom 0 [embD E, .dv 3 (.int s), .dv 10 (.tok x), emb (.tk s x)]) evalDef_lookup_kev
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))))))))
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int s) (.cons (sort_string_kemb x)
       (.cons (emb_sorted_c₀ _) .nil)))))
-    (.cons (.var rfl) (.cons (.as (.ctor ctor_443 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil))
+    (.cons (.var rfl) (.cons (.as (.ctor ctor_452 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
 
 /-- `ev-val`: a collection is not evaluated again. -/
 theorem eval_co_kev (E : D) (k : Kind) (c : Int) (es : List T) :
-    Eval c₀ 464 [embD E, emb (.co k c es)] (some (emb (.co k c es))) :=
+    Eval c₀ 474 [embD E, emb (.co k c es)] (some (emb (.co k c es))) :=
   clause_kht (σ := enumFrom 0 [embD E, embK k, .dv 3 (.int c), embTs es, emb (.co k c es)]) evalDef_lookup_kev
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_self ..)))))))))
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (embK_sorted_c₀ k) (.cons (sort_int c)
       (.cons (embTs_sorted_c₀ es) (.cons (emb_sorted_c₀ _) .nil))))))
-    (.cons (.var rfl) (.cons (.as (.ctor ctor_416 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) rfl) .nil))
+    (.cons (.var rfl) (.cons (.as (.ctor ctor_418 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) rfl) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
 
 /-- `ev-inj`: `mkInj(A, B, eval(D, T))`. -/
-theorem eval_ij_kev (E : D) (a b : Int) {t u : T} (ht : Eval c₀ 464 [embD E, emb t] (some (emb t)))
-    (hu : mkInjF a b t = some u) : Eval c₀ 464 [embD E, emb (.ij a b t)] (some (emb u)) := by
+theorem eval_ij_kev (E : D) (a b : Int) {t u : T} (ht : Eval c₀ 474 [embD E, emb t] (some (emb t)))
+    (hu : mkInjF a b t = some u) : Eval c₀ 474 [embD E, emb (.ij a b t)] (some (emb u)) := by
   have hm := mkInjF_eval_c₀ a b t
   rw [hu] at hm
   exact clause_kht (σ := enumFrom 0 [embD E, .dv 3 (.int a), .dv 3 (.int b), emb t]) evalDef_lookup_kev
     (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))))))
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int a) (.cons (sort_int b) (.cons (emb_sorted_c₀ t) .nil)))))
-    (.cons (.var rfl) (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl)
-      (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ht notCtor_464 notHook_464 notParam_464) .nil)))
-      hm notCtor_493 notHook_493 notParam_493)
+      (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ht notCtor_474 notHook_474 notParam_474) .nil)))
+      hm notCtor_508 notHook_508 notParam_508)
 
 /-- `evalTs(D, Ts)` gives the list back where `eval` gives each term back. -/
-theorem evalTs_kev (E : D) : ∀ (ts : List T), (∀ t ∈ ts, Eval c₀ 464 [embD E, emb t] (some (emb t))) →
-    Eval c₀ 467 [embD E, embTs ts] (some (embTs ts))
+theorem evalTs_kev (E : D) : ∀ (ts : List T), (∀ t ∈ ts, Eval c₀ 474 [embD E, emb t] (some (emb t))) →
+    Eval c₀ 477 [embD E, embTs ts] (some (embTs ts))
   | [], _ =>
     clause_kht (σ := enumFrom 0 [embD E, embTs []]) evalTsDef_lookup_kev
       (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (embD_sorted_c₀ E) (.cons (embTs_sorted_c₀ []) .nil)))
-      (.cons (.var rfl) (.cons (.as (.ctor ctor_406 .nil) rfl) .nil))
+      (.cons (.var rfl) (.cons (.as (.ctor ctor_408 .nil) rfl) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
   | t :: ts, h => by
     have ih := evalTs_kev E ts fun u hu => h u (List.mem_cons_of_mem _ hu)
     exact clause_kht (σ := enumFrom 0 [embD E, emb t, embTs ts]) evalTsDef_lookup_kev (List.mem_cons_self ..)
       (ws_enum (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ t) (.cons (embTs_sorted_c₀ ts) .nil))))
-      (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+      (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
       (ev_ctor (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) (h t (List.mem_cons_self ..))
-          notCtor_464 notHook_464 notParam_464)
-        (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_467 notHook_467 notParam_467) .nil))
-        ctor_407)
+          notCtor_474 notHook_474 notParam_474)
+        (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ih notCtor_477 notHook_477 notParam_477) .nil))
+        ctor_409)
 
 /-- `apply-ctor`: `applyL` at `nofn` gives the application. -/
 theorem applyL_ctor_kev (E : D) (f : Int) (ts : List T) :
-    Eval c₀ 449 [embD E, .dv 3 (.int f), embTs ts, embLook none] (some (emb (.ap f ts))) :=
+    Eval c₀ 459 [embD E, .dv 3 (.int f), embTs ts, embLook none] (some (emb (.ap f ts))) :=
   clause_kht (σ := enumFrom 0 [embD E, .dv 3 (.int f), embTs ts]) applyLDef_lookup_kev
     (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int f) (.cons (embTs_sorted_c₀ ts) .nil))))
-    (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_432 .nil) .nil))))
+    (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_438 .nil) .nil))))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
-    (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_408)
+    (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) ctor_410)
 
 /-- `apply-look` then `apply-ctor`: at arguments without `bot` and a symbol `lookup` does not find,
 `apply` gives the application. -/
 theorem apply_ctor_kev (E : D) (f : Int) (ts : List T) (hb : ∀ t ∈ ts, t ≠ .bot)
     (hl : Gen.lookupF f E.fns = some none) :
-    Eval c₀ 448 [embD E, .dv 3 (.int f), embTs ts] (some (emb (.ap f ts))) := by
-  have hlook : Eval c₀ 485 [.dv 3 (.int f), embFns E.fns] (some (embLook none)) := by
+    Eval c₀ 458 [embD E, .dv 3 (.int f), embTs ts] (some (emb (.ap f ts))) := by
+  have hlook : Eval c₀ 500 [.dv 3 (.int f), embFns E.fns] (some (embLook none)) := by
     have h := Gen.lookupF.eval f E.fns
     rw [hl] at h
     exact h
-  have hnot := not_eval_kev (σ := enumFrom 0 [embS E.subs, embFns E.fns, embRls E.rules, embD E,
-      .dv 3 (.int f), embTs ts]) (ev_call (.cons (ev_var (i := 5) rfl) .nil) (hasBot_false_kev ts hb)
-      notCtor_471 notHook_471 notParam_471)
-  exact clause_kht (σ := enumFrom 0 [embS E.subs, embFns E.fns, embRls E.rules, embD E,
+  have hnot := not_eval_kev (σ := enumFrom 0 [embS E.subs, embFns E.fns, embRls E.rules, embS [], embD E,
+      .dv 3 (.int f), embTs ts]) (ev_call (.cons (ev_var (i := 6) rfl) .nil) (hasBot_false_kev ts hb)
+      notCtor_483 notHook_483 notParam_483)
+  exact clause_kht (σ := enumFrom 0 [embS E.subs, embFns E.fns, embRls E.rules, embS [], embD E,
       .dv 3 (.int f), embTs ts]) applyDef_lookup_kev (List.mem_cons_self ..)
     (ws_enum (.cons (embS_sorted_c₀ E.subs) (.cons (embFns_sorted_c₀ E.fns) (.cons (embRls_sorted_c₀ E.rules)
-      (.cons (embD_sorted_c₀ E) (.cons (sort_int f) (.cons (embTs_sorted_c₀ ts) .nil)))))))
-    (.cons (.as (.ctor ctor_417 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) rfl)
+      (.cons (embS_sorted_c₀ []) (.cons (embD_sorted_c₀ E) (.cons (sort_int f) (.cons (embTs_sorted_c₀ ts) .nil))))))))
+    (.cons (.as (.ctor ctor_420 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))) rfl)
       (.cons (.var rfl) (.cons (.var rfl) .nil)))
     (fun _ h => by cases h; exact hnot) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
-      (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) hlook notCtor_485 notHook_485 notParam_485) .nil))))
-      (applyL_ctor_kev E f ts) notCtor_449 notHook_449 notParam_449)
+      (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) hlook notCtor_500 notHook_500 notParam_500) .nil))))
+      (applyL_ctor_kev E f ts) notCtor_459 notHook_459 notParam_459)
 
 /-- `ev-app`: at arguments `eval` gives back, none `bot`, and a symbol `lookup` does not find,
 `eval` gives the application back. -/
 theorem eval_ap_kev (E : D) (f : Int) (ts : List T)
-    (hts : ∀ t ∈ ts, Eval c₀ 464 [embD E, emb t] (some (emb t))) (hb : ∀ t ∈ ts, t ≠ .bot)
+    (hts : ∀ t ∈ ts, Eval c₀ 474 [embD E, emb t] (some (emb t))) (hb : ∀ t ∈ ts, t ≠ .bot)
     (hl : Gen.lookupF f E.fns = some none) :
-    Eval c₀ 464 [embD E, emb (.ap f ts)] (some (emb (.ap f ts))) :=
+    Eval c₀ 474 [embD E, emb (.ap f ts)] (some (emb (.ap f ts))) :=
   clause_kht (σ := enumFrom 0 [embD E, .dv 3 (.int f), embTs ts]) evalDef_lookup_kev (List.mem_cons_self ..)
     (ws_enum (.cons (embD_sorted_c₀ E) (.cons (sort_int f) (.cons (embTs_sorted_c₀ ts) .nil))))
-    (.cons (.var rfl) (.cons (.ctor ctor_408 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
+    (.cons (.var rfl) (.cons (.ctor ctor_410 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl)
       (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) (evalTs_kev E ts hts)
-        notCtor_467 notHook_467 notParam_467) .nil)))
-      (apply_ctor_kev E f ts hb hl) notCtor_448 notHook_448 notParam_448)
+        notCtor_477 notHook_477 notParam_477) .nil)))
+      (apply_ctor_kev E f ts hb hl) notCtor_458 notHook_458 notParam_458)
 
 end Forms
 
@@ -341,7 +339,7 @@ theorem noRaw_kev {d : Semantics} {E : D} (hr : CExec.execReady d = true) (hE : 
 itself at `encDef d`, where no parameter of `d` is an open generator. -/
 theorem eval_value {d : Semantics} {E : D} (hE : encDef d = some E) (hraw : ∀ k ∈ d.params, k.raw = false)
     {v : GroundTerm} {s : Srt} (hv : (d₀ d).sortOf v = some s) (lv : litsV v = true) :
-    Eval (K₀ sig) 464 [embD E, emb (enc v)] (some (emb (enc v))) := by
+    Eval (K₀ sig) 474 [embD E, emb (enc v)] (some (emb (enc v))) := by
   have hc : encodable d = true := by rw [← encDef_isSome, hE]; rfl
   obtain ⟨hov, h4⟩ := encodable_heads_kev hc
   have hfns : E.fns = d.allFns.map (fun fn => ((fn.label : Int), fn.clauses.map (encCl d))) := by
@@ -349,7 +347,7 @@ theorem eval_value {d : Semantics} {E : D} (hE : encDef d = some E) (hraw : ∀ 
     rw [ite_eq_left_of_eq_true _ _ (eq_true hc)] at hE
     cases hE
     rfl
-  show Eval _root_.KK.c₀ 464 [embD E, emb (enc v)] (some (emb (enc v)))
+  show Eval _root_.KK.c₀ 474 [embD E, emb (enc v)] (some (emb (enc v)))
   induction v using gtInd_kel generalizing s with
   | hctor f vs ih =>
     simp only [litsV] at lv
@@ -404,12 +402,12 @@ theorem eval_value {d : Semantics} {E : D} (hE : encDef d = some E) (hraw : ∀ 
 /-- Its only result: `eval` at `K₀ sig` has one result (`KK.coherent`). -/
 theorem eval_value_iff {d : Semantics} {E : D} (hE : encDef d = some E) (hraw : ∀ k ∈ d.params, k.raw = false)
     {v : GroundTerm} {s : Srt} (hv : (d₀ d).sortOf v = some s) (lv : litsV v = true) {r : Option GroundTerm} :
-    Eval (K₀ sig) 464 [embD E, emb (enc v)] r ↔ r = some (emb (enc v)) :=
+    Eval (K₀ sig) 474 [embD E, emb (enc v)] r ↔ r = some (emb (enc v)) :=
   evalF_iff (eval_value hE hraw hv lv)
 
-/-- The symbol 464 is kore.k's `eval`. -/
+/-- The symbol 474 is kore.k's `eval`. -/
 theorem eval_name_kev :
-    RefKk.defn.sem.symName 464 = "Lbleval'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Term" := by
+    RefKk.defn.sem.symName 474 = "Lbleval'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Term" := by
   decide +kernel
 
 /-! ## Checks -/

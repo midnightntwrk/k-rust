@@ -18,10 +18,10 @@ open KCore KCore.Det RefKk
 
 /-- The clause of `eval` from kore.k's rule `ev-app`. -/
 def evApp : Clause :=
-  { vars := [45, 3, 43],
-    pats := [.var 0, .app 408 [.var 1, .var 2]],
+  { vars := [47, 3, 45],
+    pats := [.var 0, .app 410 [.var 1, .var 2]],
     req := none,
-    rhs := .app 448 [.var 0, .var 1, .app 467 [.var 0, .var 2]],
+    rhs := .app 458 [.var 0, .var 1, .app 477 [.var 0, .var 2]],
     ens := none,
     prio := 50,
     aside := false,
@@ -31,10 +31,10 @@ def evApp : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-col`. -/
 def evCol : Clause :=
-  { vars:= [45, 34, 3, 43],
-    pats := [.var 0, .app 414 [.var 1, .var 2, .var 3]],
+  { vars:= [47, 34, 3, 45],
+    pats := [.var 0, .app 416 [.var 1, .var 2, .var 3]],
     req := none,
-    rhs := .app 459 [.var 1, .var 2, .app 467 [.var 0, .var 3]],
+    rhs := .app 469 [.var 1, .var 2, .app 477 [.var 0, .var 3]],
     ens := none,
     prio := 50,
     aside := false,
@@ -44,10 +44,10 @@ def evCol : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-el`. -/
 def evEl : Clause :=
-  { vars:= [45, 33],
-    pats := [.var 0, .app 419 [.var 1]],
+  { vars:= [47, 33],
+    pats := [.var 0, .app 422 [.var 1]],
     req := none,
-    rhs := .app 492 [.app 464 [.var 0, .var 1]],
+    rhs := .app 507 [.app 474 [.var 0, .var 1]],
     ens := none,
     prio := 50,
     aside := false,
@@ -57,10 +57,10 @@ def evEl : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-en`. -/
 def evEn : Clause :=
-  { vars:= [45, 33, 33],
-    pats := [.var 0, .app 420 [.var 1, .var 2]],
+  { vars:= [47, 33, 33],
+    pats := [.var 0, .app 423 [.var 1, .var 2]],
     req := none,
-    rhs := .app 463 [.app 464 [.var 0, .var 2], .app 464 [.var 0, .var 1]],
+    rhs := .app 473 [.app 474 [.var 0, .var 2], .app 474 [.var 0, .var 1]],
     ens := none,
     prio := 50,
     aside := false,
@@ -70,10 +70,10 @@ def evEn : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-hook`. -/
 def evHook : Clause :=
-  { vars:= [45, 3, 43],
-    pats := [.var 0, .app 423 [.var 1, .var 2]],
+  { vars:= [47, 3, 45],
+    pats := [.var 0, .app 427 [.var 1, .var 2]],
     req := none,
-    rhs := .app 508 [.var 1, .app 467 [.var 0, .var 2]],
+    rhs := .app 529 [.var 1, .app 477 [.var 0, .var 2]],
     ens := none,
     prio := 50,
     aside := false,
@@ -83,10 +83,10 @@ def evHook : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-inj`. -/
 def evInj : Clause :=
-  { vars:= [45, 3, 3, 33],
-    pats := [.var 0, .app 424 [.var 1, .var 2, .var 3]],
+  { vars:= [47, 3, 3, 33],
+    pats := [.var 0, .app 429 [.var 1, .var 2, .var 3]],
     req := none,
-    rhs := .app 493 [.var 1, .var 2, .app 464 [.var 0, .var 3]],
+    rhs := .app 508 [.var 1, .var 2, .app 474 [.var 0, .var 3]],
     ens := none,
     prio := 50,
     aside := false,
@@ -96,10 +96,10 @@ def evInj : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-kv`. -/
 def evKv : Clause :=
-  { vars:= [45, 33, 33],
-    pats := [.var 0, .app 426 [.var 1, .var 2]],
+  { vars:= [47, 33, 33],
+    pats := [.var 0, .app 432 [.var 1, .var 2]],
     req := none,
-    rhs := .app 494 [.app 464 [.var 0, .var 1], .app 464 [.var 0, .var 2]],
+    rhs := .app 509 [.app 474 [.var 0, .var 1], .app 474 [.var 0, .var 2]],
     ens := none,
     prio := 50,
     aside := false,
@@ -109,8 +109,8 @@ def evKv : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-bool`. -/
 def evBool : Clause :=
-  { vars:= [45, 2, 33],
-    pats := [.var 0, .as (.app 413 [.var 1]) 2],
+  { vars:= [47, 2, 33],
+    pats := [.var 0, .as (.app 415 [.var 1]) 2],
     req := none,
     rhs := .var 2,
     ens := none,
@@ -122,8 +122,8 @@ def evBool : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-val`. -/
 def evVal : Clause :=
-  { vars:= [45, 34, 3, 43, 33],
-    pats := [.var 0, .as (.app 416 [.var 1, .var 2, .var 3]) 4],
+  { vars:= [47, 34, 3, 45, 33],
+    pats := [.var 0, .as (.app 418 [.var 1, .var 2, .var 3]) 4],
     req := none,
     rhs := .var 4,
     ens := none,
@@ -135,8 +135,8 @@ def evVal : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-int`. -/
 def evInt : Clause :=
-  { vars:= [45, 3, 33],
-    pats := [.var 0, .as (.app 425 [.var 1]) 2],
+  { vars:= [47, 3, 33],
+    pats := [.var 0, .as (.app 431 [.var 1]) 2],
     req := none,
     rhs := .var 2,
     ens := none,
@@ -148,8 +148,8 @@ def evInt : Clause :=
 
 /-- The clause of `eval` from kore.k's rule `ev-tok`. -/
 def evTok : Clause :=
-  { vars:= [45, 3, 10, 33],
-    pats := [.var 0, .as (.app 443 [.var 1, .var 2]) 3],
+  { vars:= [47, 3, 10, 33],
+    pats := [.var 0, .as (.app 452 [.var 1, .var 2]) 3],
     req := none,
     rhs := .var 3,
     ens := none,
@@ -159,26 +159,26 @@ def evTok : Clause :=
     pre := .top,
     post := .top }
 
-/-- `eval` (symbol 464) as the definition's semantics holds it. -/
+/-- `eval` (symbol 474) as the definition's semantics holds it. -/
 def fnEval : Fn :=
-  { label := 464, args := [45, 33], result := 33,
+  { label := 474, args := [47, 33], result := 33,
     clauses := [evApp, evCol, evEl, evEn, evHook, evInj, evKv, evBool, evVal, evInt, evTok], total := false }
 
-theorem lookup_eval : c₀.lookupFn 464 = some fnEval := by kernel_rfl
+theorem lookup_eval : c₀.lookupFn 474 = some fnEval := by kernel_rfl
 
-theorem names_eval : c₀.symName 464 = "Lbleval'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Term" ∧
-    c₀.symName 408 = "Lblap'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts" ∧
-    c₀.symName 448 = "Lblapply'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Int'Unds'Ts" ∧
-    c₀.symName 467 = "LblevalTs'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Ts" := by decide +kernel
+theorem names_eval : c₀.symName 474 = "Lbleval'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Term" ∧
+    c₀.symName 410 = "Lblap'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts" ∧
+    c₀.symName 458 = "Lblapply'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Int'Unds'Ts" ∧
+    c₀.symName 477 = "LblevalTs'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Ts" := by decide +kernel
 
 /-- A call of a function of the semantics: `apply` or `evalTs`. -/
-theorem fn_flags (f : Sym) (hf : f = 448 ∨ f = 467) :
+theorem fn_flags (f : Sym) (hf : f = 458 ∨ f = 477) :
     c₀.isCtor f = false ∧ isHook f = false ∧ c₀.isParam f = false ∧ c₀.isOvl f = false := by
   rcases hf with rfl | rfl <;> decide +kernel
 
 /-- A pattern of a constructor other than `ap` does not denote `ap(F, As)`. -/
 theorem not_ap {σ : Subst} {g : Sym} {ps : List Term} {us : List GroundTerm}
-    (h : PatVal c₀ σ (.app g ps) (.ctor 408 us)) (hg : g ≠ 408)
+    (h : PatVal c₀ σ (.app g ps) (.ctor 410 us)) (hg : g ≠ 410)
     (hc : c₀.isCtor g = true := by decide +kernel) (hp : patternHooks.contains g = false := by decide +kernel) :
     False := by
   obtain ⟨vs, he, -⟩ := pv_ctor h hc hp
@@ -186,8 +186,8 @@ theorem not_ap {σ : Subst} {g : Sym} {ps : List Term} {us : List GroundTerm}
   exact hg rfl
 
 theorem apply_args {d f : GroundTerm} {rs r : Option GroundTerm} {ws : List GroundTerm}
-    (hws : allSome [some d, some f, rs] = some ws) (hA : Eval c₀ 448 ws r) :
-    ∃ ys, rs = some ys ∧ Eval c₀ 448 [d, f, ys] r := by
+    (hws : allSome [some d, some f, rs] = some ws) (hA : Eval c₀ 458 ws r) :
+    ∃ ys, rs = some ys ∧ Eval c₀ 458 [d, f, ys] r := by
   cases rs with
   | none => simp [allSome] at hws
   | some y =>
@@ -205,9 +205,9 @@ theorem apply_none {d f : GroundTerm} {rs : Option GroundTerm} (hn : allSome [so
 `eval(D, ap(F, As))` is `apply(D, F, evalTs(D, As))`'s: `evalTs` has a result there, and the
 result is `apply`'s at it, or none where `evalTs` has none. -/
 theorem eval_app_inv {d f as : GroundTerm} {r : Option GroundTerm}
-    (hsd : c₀.sortOf d = some 45) (hsf : c₀.sortOf f = some 3) (hsa : c₀.sortOf as = some 43)
-    (h : Eval c₀ 464 [d, .ctor 408 [f, as]] r) :
-    ∃ rs, Eval c₀ 467 [d, as] rs ∧ ((∃ ys, rs = some ys ∧ Eval c₀ 448 [d, f, ys] r) ∨ (rs = none ∧ r = none)) := by
+    (hsd : c₀.sortOf d = some 47) (hsf : c₀.sortOf f = some 3) (hsa : c₀.sortOf as = some 45)
+    (h : Eval c₀ 474 [d, .ctor 410 [f, as]] r) :
+    ∃ rs, Eval c₀ 477 [d, as] rs ∧ ((∃ ys, rs = some ys ∧ Eval c₀ 458 [d, f, ys] r) ∨ (rs = none ∧ r = none)) := by
   cases h with
   | clause hfn hmem _ hmatch _ _ _ _ hrhs _ _ =>
     rw [lookup_eval, Option.some.injEq] at hfn
@@ -222,11 +222,11 @@ theorem eval_app_inv {d f as : GroundTerm} {r : Option GroundTerm}
       have hd := PatVal.var_inv h0
       have hf := PatVal.var_inv hf
       have ha := PatVal.var_inv ha
-      obtain ⟨hc, hh, hp, ho⟩ := fn_flags 448 (.inl rfl)
+      obtain ⟨hc, hh, hp, ho⟩ := fn_flags 458 (.inl rfl)
       obtain ⟨rs, hts, hcase⟩ := EvalTerm.call_inv hc hh hp ho hrhs
       rcases hts with _ | ⟨e0, _ | ⟨e1, _ | ⟨e2, _ | _⟩⟩⟩
       rw [EvalTerm.var_inv e0, EvalTerm.var_inv e1, hd, hf] at hcase
-      obtain ⟨hc', hh', hp', ho'⟩ := fn_flags 467 (.inr rfl)
+      obtain ⟨hc', hh', hp', ho'⟩ := fn_flags 477 (.inr rfl)
       obtain ⟨rs', hts', hcase'⟩ := EvalTerm.call_inv hc' hh' hp' ho' e2
       rcases hts' with _ | ⟨e3, _ | ⟨e4, _ | _⟩⟩
       rw [EvalTerm.var_inv e3, EvalTerm.var_inv e4, hd, ha] at hcase'
@@ -247,7 +247,7 @@ theorem eval_app_inv {d f as : GroundTerm} {r : Option GroundTerm}
       | 0, hs => cases hs; exact ⟨d, rfl, hsd⟩
       | 1, hs => cases hs; exact ⟨f, rfl, hsf⟩
       | 2, hs => cases hs; exact ⟨as, rfl, hsa⟩
-    have ha : evApp.AppliesAt c₀ [(0, d), (1, f), (2, as)] [d, .ctor 408 [f, as]] :=
+    have ha : evApp.AppliesAt c₀ [(0, d), (1, f), (2, as)] [d, .ctor 410 [f, as]] :=
       ⟨hw.at _, .cons (.var rfl) (.cons (.ctor (by decide +kernel) (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil),
        ⟨fun _ h => absurd h (by simp [evApp]), Holds.top⟩⟩
     exact (not_fails rfl rfl rfl ha (hnone evApp (List.mem_cons_self ..))).elim

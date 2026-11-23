@@ -45,24 +45,24 @@ namespace KCore.KK
 
 /-- Each symbol number `Spec` has a clause for has the KORE name of the function. -/
 theorem spec_names_ksm :
-    RefKk.defn.sem.symName 464 = "Lbleval'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Term" ∧
-    RefKk.defn.sem.symName 467 = "LblevalTs'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Ts" ∧
-    RefKk.defn.sem.symName 463 = "Lblensure'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Term'Unds'Term" ∧
-    RefKk.defn.sem.symName 508 = "LblstrictHook'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Int'Unds'Ts" ∧
-    RefKk.defn.sem.symName 448 = "Lblapply'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Int'Unds'Ts" ∧
-    RefKk.defn.sem.symName 449 = "LblapplyL'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Int'Unds'Ts'Unds'Look" ∧
-    RefKk.defn.sem.symName 502 = "Lblresult'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Int'Unds'Ts'Unds'Res" ∧
-    RefKk.defn.sem.symName 465 = "LblevalAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Prio" ∧
-    RefKk.defn.sem.symName 466 = "LblevalIf'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Int'Unds'Res" ∧
-    RefKk.defn.sem.symName 512 = "LbltryAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Int" ∧
-    RefKk.defn.sem.symName 497 = "LblorElse'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Int" ∧
-    RefKk.defn.sem.symName 513 = "LbltryCl'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Term'Unds'Term'Unds'Ts" ∧
-    RefKk.defn.sem.symName 514 = "LbltryM'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Term'Unds'Term'Unds'Ms" := by
+    RefKk.defn.sem.symName 474 = "Lbleval'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Term" ∧
+    RefKk.defn.sem.symName 477 = "LblevalTs'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Ts" ∧
+    RefKk.defn.sem.symName 473 = "Lblensure'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Term'Unds'Term" ∧
+    RefKk.defn.sem.symName 529 = "LblstrictHook'LParUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Int'Unds'Ts" ∧
+    RefKk.defn.sem.symName 458 = "Lblapply'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Int'Unds'Ts" ∧
+    RefKk.defn.sem.symName 459 = "LblapplyL'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Def'Unds'Int'Unds'Ts'Unds'Look" ∧
+    RefKk.defn.sem.symName 523 = "Lblresult'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Term'Unds'Int'Unds'Ts'Unds'Res" ∧
+    RefKk.defn.sem.symName 475 = "LblevalAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Prio" ∧
+    RefKk.defn.sem.symName 476 = "LblevalIf'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Int'Unds'Res" ∧
+    RefKk.defn.sem.symName 535 = "LbltryAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Int" ∧
+    RefKk.defn.sem.symName 512 = "LblorElse'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Res'Unds'Def'Unds'Ts'Unds'Clauses'Unds'Int" ∧
+    RefKk.defn.sem.symName 536 = "LbltryCl'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Ts'Unds'Term'Unds'Term'Unds'Ts" ∧
+    RefKk.defn.sem.symName 537 = "LbltryM'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Res'Unds'Def'Unds'Term'Unds'Term'Unds'Ms" := by
   decide +kernel
 
 /-- The functions `Spec` has a clause for: `eval`, `evalTs`, `ensure`, `strictHook`, `apply`,
 `applyL`, `result`, `evalAt`, `evalIf`, `tryAt`, `orElse`, `tryCl`, `tryM`. -/
-def specFns : List Sym := [464, 467, 463, 508, 448, 449, 502, 465, 466, 512, 497, 513, 514]
+def specFns : List Sym := [474, 477, 473, 529, 458, 459, 523, 475, 476, 535, 512, 536, 537]
 
 /-! ## What `eval` is asked for -/
 
@@ -270,49 +270,49 @@ def SpecTryM (d : Semantics) (E : D) (vs : List GroundTerm) (r : Option GroundTe
 the result `r`, where `E` is the kore.k definition of `d`: the clause of `f` among the thirteen
 evaluation functions, `True` at any other function. -/
 def Spec (d : Semantics) (E : D) (f : Sym) (vs : List GroundTerm) (r : Option GroundTerm) : Prop :=
-  if f = 464 then SpecEval d E vs r
-  else if f = 467 then SpecEvalTs d E vs r
-  else if f = 463 then SpecEnsure vs r
-  else if f = 508 then SpecStrictHook d vs r
-  else if f = 448 then SpecApply d E vs r
-  else if f = 449 then SpecApplyL d E vs r
-  else if f = 502 then SpecResult vs r
-  else if f = 465 then SpecEvalAt d E vs r
-  else if f = 466 then SpecEvalIf d E vs r
-  else if f = 512 then SpecTryAt d E vs r
-  else if f = 497 then SpecOrElse d E vs r
-  else if f = 513 then SpecTryCl d E vs r
-  else if f = 514 then SpecTryM d E vs r
+  if f = 474 then SpecEval d E vs r
+  else if f = 477 then SpecEvalTs d E vs r
+  else if f = 473 then SpecEnsure vs r
+  else if f = 529 then SpecStrictHook d vs r
+  else if f = 458 then SpecApply d E vs r
+  else if f = 459 then SpecApplyL d E vs r
+  else if f = 523 then SpecResult vs r
+  else if f = 475 then SpecEvalAt d E vs r
+  else if f = 476 then SpecEvalIf d E vs r
+  else if f = 535 then SpecTryAt d E vs r
+  else if f = 512 then SpecOrElse d E vs r
+  else if f = 536 then SpecTryCl d E vs r
+  else if f = 537 then SpecTryM d E vs r
   else True
 
 section
 variable (d : Semantics) (E : D) (vs : List GroundTerm) (r : Option GroundTerm)
 
-theorem Spec_eval : Spec d E 464 vs r ↔ SpecEval d E vs r := by
+theorem Spec_eval : Spec d E 474 vs r ↔ SpecEval d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_evalTs : Spec d E 467 vs r ↔ SpecEvalTs d E vs r := by
+theorem Spec_evalTs : Spec d E 477 vs r ↔ SpecEvalTs d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_ensure : Spec d E 463 vs r ↔ SpecEnsure vs r := by
+theorem Spec_ensure : Spec d E 473 vs r ↔ SpecEnsure vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_strictHook : Spec d E 508 vs r ↔ SpecStrictHook d vs r := by
+theorem Spec_strictHook : Spec d E 529 vs r ↔ SpecStrictHook d vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_apply : Spec d E 448 vs r ↔ SpecApply d E vs r := by
+theorem Spec_apply : Spec d E 458 vs r ↔ SpecApply d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_applyL : Spec d E 449 vs r ↔ SpecApplyL d E vs r := by
+theorem Spec_applyL : Spec d E 459 vs r ↔ SpecApplyL d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_result : Spec d E 502 vs r ↔ SpecResult vs r := by
+theorem Spec_result : Spec d E 523 vs r ↔ SpecResult vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_evalAt : Spec d E 465 vs r ↔ SpecEvalAt d E vs r := by
+theorem Spec_evalAt : Spec d E 475 vs r ↔ SpecEvalAt d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_evalIf : Spec d E 466 vs r ↔ SpecEvalIf d E vs r := by
+theorem Spec_evalIf : Spec d E 476 vs r ↔ SpecEvalIf d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_tryAt : Spec d E 512 vs r ↔ SpecTryAt d E vs r := by
+theorem Spec_tryAt : Spec d E 535 vs r ↔ SpecTryAt d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_orElse : Spec d E 497 vs r ↔ SpecOrElse d E vs r := by
+theorem Spec_orElse : Spec d E 512 vs r ↔ SpecOrElse d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_tryCl : Spec d E 513 vs r ↔ SpecTryCl d E vs r := by
+theorem Spec_tryCl : Spec d E 536 vs r ↔ SpecTryCl d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
-theorem Spec_tryM : Spec d E 514 vs r ↔ SpecTryM d E vs r := by
+theorem Spec_tryM : Spec d E 537 vs r ↔ SpecTryM d E vs r := by
   first | simp [Spec] | (unfold Spec; exact Iff.rfl)
 
 end
@@ -334,19 +334,19 @@ theorem Spec_else_ksm (d : Semantics) (E : D) {f : Sym} (hf : f ∉ specFns) (vs
   have hne : ∀ n : Sym, n ∈ specFns → ¬ f = n := fun n hn => ne_of_not_specFns_ksm hf hn
   unfold Spec
   exact
-    ite_of_not_ksm (hne 464 (.head _)) <|
-    ite_of_not_ksm (hne 467 (.tail _ (.head _))) <|
-    ite_of_not_ksm (hne 463 (.tail _ (.tail _ (.head _)))) <|
-    ite_of_not_ksm (hne 508 (.tail _ (.tail _ (.tail _ (.head _))))) <|
-    ite_of_not_ksm (hne 448 (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))) <|
-    ite_of_not_ksm (hne 449 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))) <|
-    ite_of_not_ksm (hne 502 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))) <|
-    ite_of_not_ksm (hne 465 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))) <|
-    ite_of_not_ksm (hne 466 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))) <|
-    ite_of_not_ksm (hne 512 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))) <|
-    ite_of_not_ksm (hne 497 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))))) <|
-    ite_of_not_ksm (hne 513 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))))) <|
-    ite_of_not_ksm (hne 514 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))))))) <|
+    ite_of_not_ksm (hne 474 (.head _)) <|
+    ite_of_not_ksm (hne 477 (.tail _ (.head _))) <|
+    ite_of_not_ksm (hne 473 (.tail _ (.tail _ (.head _)))) <|
+    ite_of_not_ksm (hne 529 (.tail _ (.tail _ (.tail _ (.head _))))) <|
+    ite_of_not_ksm (hne 458 (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))) <|
+    ite_of_not_ksm (hne 459 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))) <|
+    ite_of_not_ksm (hne 523 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))) <|
+    ite_of_not_ksm (hne 475 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))) <|
+    ite_of_not_ksm (hne 476 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))) <|
+    ite_of_not_ksm (hne 535 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))) <|
+    ite_of_not_ksm (hne 512 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))))) <|
+    ite_of_not_ksm (hne 536 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _))))))))))))) <|
+    ite_of_not_ksm (hne 537 (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.tail _ (.head _)))))))))))))) <|
     trivial
 
 /-! ## The step cases -/
@@ -377,44 +377,44 @@ variable (d : Semantics) (E : D)
 /-- The step cases to prove, one for each function of `specFns`: the terms (`eval`, `evalTs`,
 `ensure`, `strictHook`) and the clauses (`apply`, `applyL`, `result`, `evalAt`, `evalIf`, `tryAt`,
 `orElse`, `tryCl`, `tryM`). -/
-example : StepCase d E 464 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 464 vs r → SpecEval d E vs r) :=
+example : StepCase d E 474 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 474 vs r → SpecEval d E vs r) :=
   stepCase_iff_ksm (Spec_eval d E)
-example : StepCase d E 467 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 467 vs r → SpecEvalTs d E vs r) :=
+example : StepCase d E 477 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 477 vs r → SpecEvalTs d E vs r) :=
   stepCase_iff_ksm (Spec_evalTs d E)
-example : StepCase d E 463 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 463 vs r → SpecEnsure vs r) :=
+example : StepCase d E 473 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 473 vs r → SpecEnsure vs r) :=
   stepCase_iff_ksm (Spec_ensure d E)
-example : StepCase d E 508 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 508 vs r → SpecStrictHook d vs r) :=
+example : StepCase d E 529 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 529 vs r → SpecStrictHook d vs r) :=
   stepCase_iff_ksm (Spec_strictHook d E)
-example : StepCase d E 448 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 448 vs r → SpecApply d E vs r) :=
+example : StepCase d E 458 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 458 vs r → SpecApply d E vs r) :=
   stepCase_iff_ksm (Spec_apply d E)
-example : StepCase d E 449 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 449 vs r → SpecApplyL d E vs r) :=
+example : StepCase d E 459 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 459 vs r → SpecApplyL d E vs r) :=
   stepCase_iff_ksm (Spec_applyL d E)
-example : StepCase d E 502 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 502 vs r → SpecResult vs r) :=
+example : StepCase d E 523 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 523 vs r → SpecResult vs r) :=
   stepCase_iff_ksm (Spec_result d E)
-example : StepCase d E 465 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 465 vs r → SpecEvalAt d E vs r) :=
+example : StepCase d E 475 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 475 vs r → SpecEvalAt d E vs r) :=
   stepCase_iff_ksm (Spec_evalAt d E)
-example : StepCase d E 466 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 466 vs r → SpecEvalIf d E vs r) :=
+example : StepCase d E 476 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 476 vs r → SpecEvalIf d E vs r) :=
   stepCase_iff_ksm (Spec_evalIf d E)
-example : StepCase d E 512 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 512 vs r → SpecTryAt d E vs r) :=
+example : StepCase d E 535 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 535 vs r → SpecTryAt d E vs r) :=
   stepCase_iff_ksm (Spec_tryAt d E)
-example : StepCase d E 497 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 497 vs r → SpecOrElse d E vs r) :=
+example : StepCase d E 512 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 512 vs r → SpecOrElse d E vs r) :=
   stepCase_iff_ksm (Spec_orElse d E)
-example : StepCase d E 513 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 513 vs r → SpecTryCl d E vs r) :=
+example : StepCase d E 536 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 536 vs r → SpecTryCl d E vs r) :=
   stepCase_iff_ksm (Spec_tryCl d E)
-example : StepCase d E 514 ↔ (CExec.execReady d = true → encDef d = some E →
-    ∀ vs r, ByClause (K₀ sig) (Called d E) 514 vs r → SpecTryM d E vs r) :=
+example : StepCase d E 537 ↔ (CExec.execReady d = true → encDef d = some E →
+    ∀ vs r, ByClause (K₀ sig) (Called d E) 537 vs r → SpecTryM d E vs r) :=
   stepCase_iff_ksm (Spec_tryM d E)
 
 /-- A step case holds an evaluation of `f` at `vs` itself, and one of each call. -/
@@ -423,9 +423,9 @@ example {f : Sym} {vs : List GroundTerm} {r : Option GroundTerm}
   hb.eval_of_and
 
 /-- The step case at `ensure`: it makes no call, and its evaluation is `ensureF`'s. -/
-theorem stepCase_ensure : StepCase d E 463 := fun _ _ vs r hb =>
+theorem stepCase_ensure : StepCase d E 473 := fun _ _ vs r hb =>
   (Spec_ensure d E vs r).mpr fun e t hvs => by
-    have he : Eval (K₀ sig) 463 vs r := hb.eval_of_and
+    have he : Eval (K₀ sig) 473 vs r := hb.eval_of_and
     rw [hvs] at he
     exact (ensureF.eval_iff e t).mp he
 
@@ -445,7 +445,7 @@ theorem spec_of_steps {d : Semantics} {E : D} (hr : CExec.execReady d = true)
 
 /-- `Spec` at `eval` of a term's instance: the result is the encoding of a result of the term. -/
 theorem Spec.eval_term {d : Semantics} {E : D} {σ : Subst} {tm : Term} {t : T}
-    {r : Option GroundTerm} (h : Spec d E 464 [embD E, emb t] r) (hok : TermOK_ksm d σ tm)
+    {r : Option GroundTerm} (h : Spec d E 474 [embD E, emb t] r) (hok : TermOK_ksm d σ tm)
     (ht : Inst d σ tm t) : ∃ o, r = some (emb (encR o)) ∧ EvalTerm (d₀ d) σ tm o := by
   obtain ⟨u, hu, hg⟩ := (Spec_eval d E _ r).mp h σ (.term tm) t rfl
     (show TermOK_ksm d σ tm ∧ Inst d σ tm t from ⟨hok, ht⟩)
@@ -455,7 +455,7 @@ theorem Spec.eval_term {d : Semantics} {E : D} {σ : Subst} {tm : Term} {t : T}
 /-- `Spec` at `eval` of a right side with its ensures: the right side's result where the ensures
 has the result `true`, `bot` otherwise. -/
 theorem Spec.eval_en {d : Semantics} {E : D} {σ : Subst} {rhs e : Term} {p q : T}
-    {r : Option GroundTerm} (h : Spec d E 464 [embD E, emb (.en p q)] r)
+    {r : Option GroundTerm} (h : Spec d E 474 [embD E, emb (.en p q)] r)
     (hrhs : TermOK_ksm d σ rhs) (he : TermOK_ksm d σ e) (hp : Inst d σ rhs p) (hq : Inst d σ e q) :
     ∃ o w, r = some (emb (ensureF (encR w) (encR o))) ∧ EvalTerm (d₀ d) σ rhs o ∧
       EvalTerm (d₀ d) σ e w := by
@@ -470,7 +470,7 @@ theorem Spec.eval_en {d : Semantics} {E : D} {σ : Subst} {rhs e : Term} {p q : 
 /-- `Spec` at `tryCl` with the result `none`: the clause fails. -/
 theorem Spec.tryCl_none {d : Semantics} {E : D} {f : Sym} {fn : Fn} {ws : List GroundTerm}
     {cl : Clause}
-    (h : Spec d E 513 [embD E, embTs (encCl d cl).pats, emb (encCl d cl).req,
+    (h : Spec d E 536 [embD E, embTs (encCl d cl).pats, emb (encCl d cl).req,
       emb (encCl d cl).rhs, embTs (encTs ws)] (some (embRes none)))
     (hw : WalkAt_ksm d f fn ws) (hcl : cl ∈ fn.clauses) : Fails (d₀ d) ws cl := by
   obtain ⟨x, hx, -, hn⟩ := (Spec_tryCl d E _ _).mp h f fn ws cl rfl hw hcl

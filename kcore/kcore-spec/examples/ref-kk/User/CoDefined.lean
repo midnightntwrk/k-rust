@@ -217,7 +217,7 @@ theorem fixed_all {fn : Fn} (hfn : fn ∈ c₀.fns) {cl : Clause} (hcl : cl ∈ 
 
 /-- The functions the deciders confirm are all but `cmpI`, `join` and `matchCol`. -/
 theorem excl_of_not_named {fn : Fn} (hfn : fn ∈ c₀.fns)
-    (hn : fn.label ≠ 457 ∧ fn.label ≠ 479 ∧ fn.label ≠ 487) :
+    (hn : fn.label ≠ 467 ∧ fn.label ≠ 494 ∧ fn.label ≠ 502) :
     c₀.fnExclusiveI (c₀.fns.map Fn.sig) fn = true := by
   cases hx : c₀.fnExclusiveI (c₀.fns.map Fn.sig) fn
   · have h : fn.label ∈ c₀.agreeObligationsI := by
@@ -289,10 +289,10 @@ theorem pairs_matchCol : ∀ p ∈ pairs fnMatchCol.clauses, Dec p = true ∨ Ap
 theorem pairOK_all {fn : Fn} (hfn : fn ∈ c₀.fns) :
     ∀ p ∈ pairs fn.clauses, p.1.prio = p.2.prio → PairOK c₀ p.1 p.2 := by
   refine pairOK_of_parts hfn ?_
-  by_cases hn : fn.label ≠ 457 ∧ fn.label ≠ 479 ∧ fn.label ≠ 487
+  by_cases hn : fn.label ≠ 467 ∧ fn.label ≠ 494 ∧ fn.label ≠ 502
   · exact fun p hp => .inl (List.all_eq_true.mp (excl_of_not_named hfn hn) p hp)
   · have hl := lookup_self hfn
-    have h3 : fn.label = 457 ∨ fn.label = 479 ∨ fn.label = 487 := Classical.byContradiction fun hc =>
+    have h3 : fn.label = 467 ∨ fn.label = 494 ∨ fn.label = 502 := Classical.byContradiction fun hc =>
       hn ⟨fun h => hc (.inl h), fun h => hc (.inr (.inl h)), fun h => hc (.inr (.inr h))⟩
     rcases h3 with h | h | h <;> rw [h] at hl
     · rw [lookup_cmpI, Option.some.injEq] at hl; subst hl; exact pairs_cmpI

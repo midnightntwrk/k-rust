@@ -55,7 +55,7 @@ theorem native_embCls_eq : Native.embCls = embCls := by
   induction cs with
   | nil => rfl
   | cons cl r ih =>
-    rw [Native.embCls, embCls, ih, Native.embCl, embCl, native_embTs_eq, native_emb_eq]
+    rw [Native.embCls, embCls, ih, Native.embCl, embCl, native_embTs_eq, native_emb_eq]; rfl
 
 theorem native_embFns_eq : Native.embFns = embFns := by
   funext fs
@@ -67,7 +67,7 @@ theorem native_embRls_eq : Native.embRls = embRls := by
   funext rs
   induction rs with
   | nil => rfl
-  | cons rl r ih => rw [Native.embRls, embRls, ih, Native.embRl, embRl, native_emb_eq]
+  | cons rl r ih => rw [Native.embRls, embRls, ih, Native.embRl, embRl, native_emb_eq]; rfl
 
 theorem native_embD_eq : Native.embD = embD := by
   funext E
@@ -80,7 +80,7 @@ theorem native_embSt_eq : Native.embSt = embSt := by
 
 /-- The native check's embeddings are `sig`'s. -/
 theorem native_sig_knt : sig.emb = Native.emb ∧ sig.embD = Native.embD ∧ sig.embSt = Native.embSt ∧
-    sig.succs = 510 :=
+    sig.succs = 531 :=
   ⟨native_emb_eq.symm, native_embD_eq.symm, native_embSt_eq.symm, rfl⟩
 
 /-- The table of names the native check reads is the one of `emb_names`, at `RefKk.defn`. -/

@@ -25,15 +25,15 @@ set_option maxRecDepth 1000000
 
 namespace KCore.KK
 
-/-- Symbols 454, 501, 504 and 505 are kore.k's `choose`, `rest`, `split` and `splitOn`. -/
+/-- Symbols 464, 522, 525 and 526 are kore.k's `choose`, `rest`, `split` and `splitOn`. -/
 theorem colMatchEval_names_kcm2 :
-    RefKk.defn.sem.symName 454 =
+    RefKk.defn.sem.symName 464 =
       "Lblchoose'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Kind'Unds'Int'Unds'Term'Unds'Ts'Unds'Ts'Unds'Ts'Unds'Bind'Unds'Subs" ∧
-    RefKk.defn.sem.symName 501 =
+    RefKk.defn.sem.symName 522 =
       "Lblrest'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Kind'Unds'Int'Unds'Ts'Unds'Ts'Unds'Ms'Unds'Subs" ∧
-    RefKk.defn.sem.symName 504 =
+    RefKk.defn.sem.symName 525 =
       "Lblsplit'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Int'Unds'Term'Unds'Ts'Unds'Ts'Unds'Ts'Unds'Bind'Unds'Subs" ∧
-    RefKk.defn.sem.symName 505 =
+    RefKk.defn.sem.symName 526 =
       "LblsplitOn'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Int'Unds'Term'Unds'Ts'Unds'Ts'Unds'Ts'Unds'Bind'Unds'Subs" := by
   decide +kernel
 
@@ -46,65 +46,65 @@ open _root_.KK Terms
 
 /-- `ch-nil`. -/
 def chNil : Clause :=
-  plainCl [34, 3, 33, 43, 43, 46, 32] [.var 0, .var 1, .var 2, .var 3, .var 4, .app 406 [], .var 5, .var 6]
-    (.app 403 [])
+  plainCl [34, 3, 33, 45, 45, 48, 32] [.var 0, .var 1, .var 2, .var 3, .var 4, .app 408 [], .var 5, .var 6]
+    (.app 405 [])
 
 /-- `ch-cons`. -/
 def chCons : Clause :=
-  plainCl [34, 3, 33, 43, 43, 33, 43, 46, 32]
-    [.var 0, .var 1, .var 2, .var 3, .var 4, .app 407 [.var 5, .var 6], .var 7, .var 8]
-    (.app 453 [.app 501 [.var 0, .var 1, .var 3, .app 447 [.var 4, .var 6], .app 486 [.var 2, .var 5, .var 7, .var 8],
+  plainCl [34, 3, 33, 45, 45, 33, 45, 48, 32]
+    [.var 0, .var 1, .var 2, .var 3, .var 4, .app 409 [.var 5, .var 6], .var 7, .var 8]
+    (.app 463 [.app 522 [.var 0, .var 1, .var 3, .app 456 [.var 4, .var 6], .app 501 [.var 2, .var 5, .var 7, .var 8],
         .var 8],
-      .app 454 [.var 0, .var 1, .var 2, .var 3, .app 447 [.var 4, .app 407 [.var 5, .app 406 []]], .var 6, .var 7,
+      .app 464 [.var 0, .var 1, .var 2, .var 3, .app 456 [.var 4, .app 409 [.var 5, .app 408 []]], .var 6, .var 7,
         .var 8]])
 
-/-- `choose` (454). -/
+/-- `choose` (464). -/
 def chooseDef : Fn :=
-  { label := 454, args := [34, 3, 33, 43, 43, 43, 46, 32], result := 37, total := false,
+  { label := 464, args := [34, 3, 33, 45, 45, 45, 48, 32], result := 38, total := false,
     clauses := [chCons, chNil] }
 
 /-- `rest-cons`. -/
 def restCons : Clause :=
-  plainCl [34, 3, 43, 43, 46, 37, 32] [.var 0, .var 1, .var 2, .var 3, .app 428 [.var 4, .var 5], .var 6]
-    (.app 453 [.app 487 [.var 0, .var 1, .var 2, .var 3, .var 4, .var 6],
-      .app 501 [.var 0, .var 1, .var 2, .var 3, .var 5, .var 6]])
+  plainCl [34, 3, 45, 45, 48, 38, 32] [.var 0, .var 1, .var 2, .var 3, .app 434 [.var 4, .var 5], .var 6]
+    (.app 463 [.app 502 [.var 0, .var 1, .var 2, .var 3, .var 4, .var 6],
+      .app 522 [.var 0, .var 1, .var 2, .var 3, .var 5, .var 6]])
 
 /-- `rest-nil`. -/
 def restNil : Clause :=
-  plainCl [34, 3, 43, 43, 37, 32] [.var 0, .var 1, .var 2, .var 3, .as (.app 403 []) 4, .var 5] (.var 4)
+  plainCl [34, 3, 45, 45, 38, 32] [.var 0, .var 1, .var 2, .var 3, .as (.app 405 []) 4, .var 5] (.var 4)
 
-/-- `rest` (501). -/
+/-- `rest` (522). -/
 def restDef : Fn :=
-  { label := 501, args := [34, 3, 43, 43, 37, 32], result := 37, total := false, clauses := [restCons, restNil] }
+  { label := 522, args := [34, 3, 45, 45, 38, 32], result := 38, total := false, clauses := [restCons, restNil] }
 
 /-- `sp-here`. -/
 def spHere : Clause :=
-  plainCl [3, 33, 43, 43, 43, 46, 32] [.var 0, .var 1, .var 2, .var 3, .var 4, .var 5, .var 6]
-    (.app 453 [.app 501 [.app 427 [], .var 0, .var 2, .var 4,
-        .app 486 [.var 1, .app 416 [.app 427 [], .var 0, .var 3], .var 5, .var 6], .var 6],
-      .app 505 [.var 0, .var 1, .var 2, .var 3, .var 4, .var 5, .var 6]])
+  plainCl [3, 33, 45, 45, 45, 48, 32] [.var 0, .var 1, .var 2, .var 3, .var 4, .var 5, .var 6]
+    (.app 463 [.app 522 [.app 433 [], .var 0, .var 2, .var 4,
+        .app 501 [.var 1, .app 418 [.app 433 [], .var 0, .var 3], .var 5, .var 6], .var 6],
+      .app 526 [.var 0, .var 1, .var 2, .var 3, .var 4, .var 5, .var 6]])
 
-/-- `split` (504). -/
+/-- `split` (525). -/
 def splitDef : Fn :=
-  { label := 504, args := [3, 33, 43, 43, 43, 46, 32], result := 37, total := false, clauses := [spHere] }
+  { label := 525, args := [3, 33, 45, 45, 45, 48, 32], result := 38, total := false, clauses := [spHere] }
 
 /-- `sp-end`. -/
 def spEnd : Clause :=
-  plainCl [3, 33, 43, 43, 46, 32] [.var 0, .var 1, .var 2, .var 3, .app 406 [], .var 4, .var 5] (.app 403 [])
+  plainCl [3, 33, 45, 45, 48, 32] [.var 0, .var 1, .var 2, .var 3, .app 408 [], .var 4, .var 5] (.app 405 [])
 
 /-- `sp-next`. -/
 def spNext : Clause :=
-  plainCl [3, 33, 43, 43, 33, 43, 46, 32] [.var 0, .var 1, .var 2, .var 3, .app 407 [.var 4, .var 5], .var 6, .var 7]
-    (.app 504 [.var 0, .var 1, .var 2, .app 447 [.var 3, .app 407 [.var 4, .app 406 []]], .var 5, .var 6, .var 7])
+  plainCl [3, 33, 45, 45, 33, 45, 48, 32] [.var 0, .var 1, .var 2, .var 3, .app 409 [.var 4, .var 5], .var 6, .var 7]
+    (.app 525 [.var 0, .var 1, .var 2, .app 456 [.var 3, .app 409 [.var 4, .app 408 []]], .var 5, .var 6, .var 7])
 
-/-- `splitOn` (505). -/
+/-- `splitOn` (526). -/
 def splitOnDef : Fn :=
-  { label := 505, args := [3, 33, 43, 43, 43, 46, 32], result := 37, total := false, clauses := [spNext, spEnd] }
+  { label := 526, args := [3, 33, 45, 45, 45, 48, 32], result := 38, total := false, clauses := [spNext, spEnd] }
 
-theorem chooseDef_lookup : c₀.lookupFn 454 = some chooseDef := by kernel_rfl
-theorem restDef_lookup : c₀.lookupFn 501 = some restDef := by kernel_rfl
-theorem splitDef_lookup : c₀.lookupFn 504 = some splitDef := by kernel_rfl
-theorem splitOnDef_lookup : c₀.lookupFn 505 = some splitOnDef := by kernel_rfl
+theorem chooseDef_lookup : c₀.lookupFn 464 = some chooseDef := by kernel_rfl
+theorem restDef_lookup : c₀.lookupFn 522 = some restDef := by kernel_rfl
+theorem splitDef_lookup : c₀.lookupFn 525 = some splitDef := by kernel_rfl
+theorem splitOnDef_lookup : c₀.lookupFn 526 = some splitOnDef := by kernel_rfl
 
 end ColClauses
 
@@ -137,7 +137,7 @@ theorem varAt_kcm2 {σ : Subst} {ps : List Term} {vs : List GroundTerm} (hm : Pa
 
 /-- A pattern `cons(V i, _)` at position `n` holds in `V i` the first of the list there. -/
 theorem headAt_kcm2 {σ : Subst} {ps : List Term} {vs : List GroundTerm} (hm : PatVals c₀ σ ps vs) {n i : Nat}
-    {q : Term} {t : T} {ts : List T} (hp : ps[n]? = some (.app 407 [.var i, q]))
+    {q : Term} {t : T} {ts : List T} (hp : ps[n]? = some (.app 409 [.var i, q]))
     (hv : vs[n]? = some (embTs (t :: ts))) : σ.lookup i = some (emb t) := by
   obtain ⟨ws, he, hws⟩ := pv_ctor (pvs_at_kcm2 hm hp hv)
   cases he
@@ -147,10 +147,10 @@ theorem headAt_kcm2 {σ : Subst} {ps : List Term} {vs : List GroundTerm} (hm : P
 theorem ne_true_kcm2 {b : Bool} (h : b = false) : some (bool b) ≠ some (bool true) := by
   subst h; exact fun e => absurd (bool_inj (Option.some.inj e)) (by decide)
 
-theorem embK_ne_list_kcm2 {k : Kind} (hk : k ≠ .list) : ∃ h us, embK k = .ctor h us ∧ (427 : Sym) ≠ h := by
+theorem embK_ne_list_kcm2 {k : Kind} (hk : k ≠ .list) : ∃ h us, embK k = .ctor h us ∧ (433 : Sym) ≠ h := by
   cases k with
-  | map => exact ⟨429, [], rfl, by decide⟩
-  | set => exact ⟨438, [], rfl, by decide⟩
+  | map => exact ⟨435, [], rfl, by decide⟩
+  | set => exact ⟨447, [], rfl, by decide⟩
   | list => exact absurd rfl hk
 
 theorem fnMatchCol_mem_kcm2 {cl : Clause} (n : Nat) (h : fnMatchCol.clauses[n]? = some cl) :
@@ -161,13 +161,13 @@ theorem fnMatchCol_mem_kcm2 {cl : Clause} (n : Nat) (h : fnMatchCol.clauses[n]? 
 theorem matchCol_fail_kcm2 {k : Kind} {c : Int} {ps es : List T} {B : Bind} {S : List (Int × Int)}
     (h : ∀ cl ∈ fnMatchCol.clauses, cl.prio < 200 →
       Fails c₀ [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S] cl) :
-    Eval c₀ 487 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S] (some (embMs [])) :=
+    Eval c₀ 502 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S] (some (embMs [])) :=
   .clause (cl := mcFail) (σ := enumFrom 0 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S])
     lookup_matchCol (fnMatchCol_mem_kcm2 5 rfl)
     (ws_enum (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (embTs_sorted_c₀ ps) (.cons (embTs_sorted_c₀ es)
       (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))))))
     (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))))
-    (fun _ h => by cases h) .top (fun cl hm _ hlt => h cl hm hlt) rfl (ev_ctor .nil ctor_403)
+    (fun _ h => by cases h) .top (fun cl hm _ hlt => h cl hm hlt) rfl (ev_ctor .nil ctor_405)
     (fun _ h => by cases h) .top
 
 end Kit
@@ -189,7 +189,7 @@ macro "kcm2_heads" : tactic => `(tactic| (
 /-- `matchCol` at the parts `ps`, against every list of elements and substitution, evaluates to
 `matchColF`'s substitutions. -/
 def ColAtKcm2 (S : List (Int × Int)) (k : Kind) (c : Int) (ps : List T) : Prop :=
-  ∀ es B, Eval _root_.KK.c₀ 487 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S]
+  ∀ es B, Eval _root_.KK.c₀ 502 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S]
     ((matchColF S k c ps es B).map embMs)
 
 section Steps
@@ -199,7 +199,7 @@ variable (S : List (Int × Int))
 
 /-- `rest-nil`, `rest-cons`: `matchCol` under each substitution of the list, concatenated. -/
 theorem rest_eval_kcm2 {k : Kind} {c : Int} {ps : List T} (ih : ColAtKcm2 S k c ps) (es : List T) :
-    ∀ ms : Ms, Eval c₀ 501 [embK k, .dv 3 (.int c), embTs ps, embTs es, embMs ms, embS S]
+    ∀ ms : Ms, Eval c₀ 522 [embK k, .dv 3 (.int c), embTs ps, embTs es, embMs ms, embS S]
       ((restF S k c ps es ms).map embMs)
   | [] => by
     rw [restF_nil]
@@ -207,18 +207,18 @@ theorem rest_eval_kcm2 {k : Kind} {c : Int} {ps : List T} (ih : ColAtKcm2 S k c 
       restDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (embTs_sorted_c₀ ps) (.cons (embTs_sorted_c₀ es)
         (.cons (embMs_sorted_c₀ []) (.cons (embS_sorted_c₀ S) .nil)))))))
-      (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.as (.ctor ctor_403 .nil) rfl)
+      (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.as (.ctor ctor_405 .nil) rfl)
         (.cons (.var rfl) .nil))))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
   | B :: ms => by
     have h1 := ev_call (σ := enumFrom 0 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embMs ms, embS S])
-      (f := 487) (ts := [.var 0, .var 1, .var 2, .var 3, .var 4, .var 6])
+      (f := 502) (ts := [.var 0, .var 1, .var 2, .var 3, .var 4, .var 6])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
-        (.cons (ev_var rfl) .nil)))))) (ih es B) notCtor_487 notHook_487 notParam_487
+        (.cons (ev_var rfl) .nil)))))) (ih es B) notCtor_502 notHook_502 notParam_502
     have h2 := ev_call (σ := enumFrom 0 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embMs ms, embS S])
-      (f := 501) (ts := [.var 0, .var 1, .var 2, .var 3, .var 5, .var 6])
+      (f := 522) (ts := [.var 0, .var 1, .var 2, .var 3, .var 5, .var 6])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
-        (.cons (ev_var rfl) .nil)))))) (rest_eval_kcm2 ih es ms) notCtor_501 notHook_501 notParam_501
+        (.cons (ev_var rfl) .nil)))))) (rest_eval_kcm2 ih es ms) notCtor_522 notHook_522 notParam_522
     rw [restF_cons]
     refine clause_kht (cl := restCons)
       (σ := enumFrom 0 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embMs ms, embS S])
@@ -226,21 +226,21 @@ theorem rest_eval_kcm2 {k : Kind} {c : Int} {ps : List T} (ih : ColAtKcm2 S k c 
       (ws_enum (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (embTs_sorted_c₀ ps) (.cons (embTs_sorted_c₀ es)
         (.cons (embB_sorted_c₀ B) (.cons (embMs_sorted_c₀ ms) (.cons (embS_sorted_c₀ S) .nil))))))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-        (.cons (.ctor ctor_428 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) .nil))))))
+        (.cons (.ctor ctor_434 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) .nil))))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ ?_
     generalize matchColF S k c ps es B = o₁ at h1 ⊢
     generalize restF S k c ps es ms = o₂ at h2 ⊢
     cases o₁ <;> cases o₂
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_453 notHook_453 notParam_453
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_463 notHook_463 notParam_463
 
 /-- `ch-nil`, `ch-cons`: the element part against each element still to try, the other parts
 against the rest. -/
 theorem choose_eval_kcm2 {k : Kind} {c : Int} {p : T} {ps : List T} (ihp : MatchAtKme S p)
     (ih : ColAtKcm2 S k c ps) : ∀ (post pre : List T) (B : Bind),
-    Eval c₀ 454 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, embTs post, embB B, embS S]
+    Eval c₀ 464 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((chooseF S k c p ps pre post B).map embMs)
   | [], pre, B => by
     rw [chooseF_nil]
@@ -250,30 +250,30 @@ theorem choose_eval_kcm2 {k : Kind} {c : Int} {p : T} {ps : List T} (ihp : Match
       (ws_enum (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (emb_sorted_c₀ p) (.cons (embTs_sorted_c₀ ps)
         (.cons (embTs_sorted_c₀ pre) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil))))))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-        (.cons (.ctor ctor_406 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))))))
-      (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor .nil ctor_403)
+        (.cons (.ctor ctor_408 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))))))
+      (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor .nil ctor_405)
   | e :: post, pre, B => by
     have hm := ev_call
       (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
-      (f := 486) (ts := [.var 2, .var 5, .var 7, .var 8])
+      (f := 501) (ts := [.var 2, .var 5, .var 7, .var 8])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ihp e B)
-      notCtor_486 notHook_486 notParam_486
+      notCtor_501 notHook_501 notParam_501
     have happ := ev_call
       (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
-      (f := 447) (ts := [.var 4, .var 6]) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) (app_eval_khc pre post)
-      notCtor_447 notHook_447 notParam_447
+      (f := 456) (ts := [.var 4, .var 6]) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) (app_eval_khc pre post)
+      notCtor_456 notHook_456 notParam_456
     have happ' := ev_call
       (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
-      (f := 447) (ts := [.var 4, .app 407 [.var 5, .app 406 []]])
-      (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_406) .nil)) ctor_407) .nil))
-      (app_eval_khc pre [e]) notCtor_447 notHook_447 notParam_447
+      (f := 456) (ts := [.var 4, .app 409 [.var 5, .app 408 []]])
+      (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_408) .nil)) ctor_409) .nil))
+      (app_eval_khc pre [e]) notCtor_456 notHook_456 notParam_456
     have h2 := ev_call
       (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
-      (f := 454) (ts := [.var 0, .var 1, .var 2, .var 3, .app 447 [.var 4, .app 407 [.var 5, .app 406 []]], .var 6,
+      (f := 464) (ts := [.var 0, .var 1, .var 2, .var 3, .app 456 [.var 4, .app 409 [.var 5, .app 408 []]], .var 6,
         .var 7, .var 8])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons happ'
         (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))))))
-      (choose_eval_kcm2 ihp ih post (pre ++ [e]) B) notCtor_454 notHook_454 notParam_454
+      (choose_eval_kcm2 ihp ih post (pre ++ [e]) B) notCtor_464 notHook_464 notParam_464
     rw [chooseF_cons]
     refine clause_kht (cl := chCons)
       (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
@@ -282,7 +282,7 @@ theorem choose_eval_kcm2 {k : Kind} {c : Int} {p : T} {ps : List T} (ihp : Match
         (.cons (embTs_sorted_c₀ pre) (.cons (emb_sorted_c₀ e) (.cons (embTs_sorted_c₀ post) (.cons (embB_sorted_c₀ B)
           (.cons (embS_sorted_c₀ S) .nil))))))))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-        (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))))))
+        (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ ?_
     generalize chooseF S k c p ps (pre ++ [e]) post B = o₂ at h2 ⊢
     generalize matchF S p e B = o at hm ⊢
@@ -290,31 +290,31 @@ theorem choose_eval_kcm2 {k : Kind} {c : Int} {p : T} {ps : List T} (ihp : Match
     | none =>
       have h1 := EvalTerm.callUndef (c := c₀)
         (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
-        (f := 501) (ts := [.var 0, .var 1, .var 3, .app 447 [.var 4, .var 6], .app 486 [.var 2, .var 5, .var 7, .var 8],
-          .var 8]) notCtor_501 notHook_501
+        (f := 522) (ts := [.var 0, .var 1, .var 3, .app 456 [.var 4, .var 6], .app 501 [.var 2, .var 5, .var 7, .var 8],
+          .var 8]) notCtor_522 notHook_522
         (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons happ (.cons hm (.cons (ev_var rfl) .nil))))))
-        rfl notParam_501
+        rfl notParam_522
       cases o₂
-      · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-      · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
+      · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+      · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
     | some ms =>
       dsimp only
       have h1 := ev_call
         (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
-        (f := 501) (ts := [.var 0, .var 1, .var 3, .app 447 [.var 4, .var 6], .app 486 [.var 2, .var 5, .var 7, .var 8],
+        (f := 522) (ts := [.var 0, .var 1, .var 3, .app 456 [.var 4, .var 6], .app 501 [.var 2, .var 5, .var 7, .var 8],
           .var 8])
         (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons happ (.cons hm (.cons (ev_var rfl) .nil))))))
-        (rest_eval_kcm2 S ih (pre ++ post) ms) notCtor_501 notHook_501 notParam_501
+        (rest_eval_kcm2 S ih (pre ++ post) ms) notCtor_522 notHook_522 notParam_522
       generalize restF S k c ps (pre ++ post) ms = o₁ at h1 ⊢
       cases o₁ <;> cases o₂
-      · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-      · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-      · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-      · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_453 notHook_453 notParam_453
+      · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+      · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+      · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+      · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_463 notHook_463 notParam_463
 
 /-- `sp-end`: no longer prefix. -/
 theorem splitOn_nil_eval_kcm2 (c : Int) (f : T) (ps pre : List T) (B : Bind) :
-    Eval c₀ 505 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs [], embB B, embS S]
+    Eval c₀ 526 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs [], embB B, embS S]
       ((splitOnF S c f ps pre [] B).map embMs) := by
   rw [splitOnF_nil]
   exact clause_kht (cl := spEnd) (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embB B, embS S])
@@ -322,19 +322,19 @@ theorem splitOn_nil_eval_kcm2 (c : Int) (f : T) (ps pre : List T) (B : Bind) :
     (ws_enum (.cons (sort_int c) (.cons (emb_sorted_c₀ f) (.cons (embTs_sorted_c₀ ps) (.cons (embTs_sorted_c₀ pre)
       (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))))))
     (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-      (.cons (.ctor ctor_406 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil)))))))
-    (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor .nil ctor_403)
+      (.cons (.ctor ctor_408 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil)))))))
+    (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor .nil ctor_405)
 
 /-- `sp-next`: `split` with the first element moved to the end of the prefix. -/
 theorem splitOn_cons_eval_kcm2 {c : Int} {f : T} {ps pre : List T} {e : T} {post : List T} {B : Bind}
-    {r : Option GroundTerm} (h : Eval c₀ 504 [.dv 3 (.int c), emb f, embTs ps, embTs (pre ++ [e]), embTs post,
+    {r : Option GroundTerm} (h : Eval c₀ 525 [.dv 3 (.int c), emb f, embTs ps, embTs (pre ++ [e]), embTs post,
       embB B, embS S] r) :
-    Eval c₀ 505 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs (e :: post), embB B, embS S] r := by
+    Eval c₀ 526 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs (e :: post), embB B, embS S] r := by
   have happ := ev_call
     (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
-    (f := 447) (ts := [.var 3, .app 407 [.var 4, .app 406 []]])
-    (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_406) .nil)) ctor_407) .nil))
-    (app_eval_khc pre [e]) notCtor_447 notHook_447 notParam_447
+    (f := 456) (ts := [.var 3, .app 409 [.var 4, .app 408 []]])
+    (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_408) .nil)) ctor_409) .nil))
+    (app_eval_khc pre [e]) notCtor_456 notHook_456 notParam_456
   exact clause_kht (cl := spNext)
     (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, emb e, embTs post, embB B, embS S])
     splitOnDef_lookup (List.mem_cons_self ..)
@@ -342,27 +342,27 @@ theorem splitOn_cons_eval_kcm2 {c : Int} {f : T} {ps pre : List T} {e : T} {post
       (.cons (emb_sorted_c₀ e) (.cons (embTs_sorted_c₀ post) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S)
         .nil)))))))))
     (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-      (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil)))))))
+      (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil)))))))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons happ (.cons (ev_var rfl)
-      (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))))) h notCtor_504 notHook_504 notParam_504)
+      (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))))) h notCtor_525 notHook_525 notParam_525)
 
 /-- `sp-here`: the frame against the prefix and the other parts against the rest, then `splitOn`. -/
 theorem split_step_kcm2 {c : Int} {f : T} {ps : List T} (ihf : MatchAtKme S f) (ih : ColAtKcm2 S .list c ps)
     (post pre : List T) (B : Bind)
-    (hon : Eval c₀ 505 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
+    (hon : Eval c₀ 526 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((splitOnF S c f ps pre post B).map embMs)) :
-    Eval c₀ 504 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
+    Eval c₀ 525 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((splitF S c f ps pre post B).map embMs) := by
   have hm := ev_call (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S])
-    (f := 486) (ts := [.var 1, .app 416 [.app 427 [], .var 0, .var 3], .var 5, .var 6])
-    (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_ctor .nil ctor_427) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))
-      ctor_416) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ihf (.co .list c pre) B)
-    notCtor_486 notHook_486 notParam_486
+    (f := 501) (ts := [.var 1, .app 418 [.app 433 [], .var 0, .var 3], .var 5, .var 6])
+    (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_ctor .nil ctor_433) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))
+      ctor_418) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ihf (.co .list c pre) B)
+    notCtor_501 notHook_501 notParam_501
   have h2 := ev_call (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S])
-    (f := 505) (ts := [.var 0, .var 1, .var 2, .var 3, .var 4, .var 5, .var 6])
+    (f := 526) (ts := [.var 0, .var 1, .var 2, .var 3, .var 4, .var 5, .var 6])
     (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
-      (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))))) hon notCtor_505 notHook_505 notParam_505
+      (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))))) hon notCtor_526 notHook_526 notParam_526
   rw [splitF_eq]
   refine clause_kht (cl := spHere)
     (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S])
@@ -378,31 +378,31 @@ theorem split_step_kcm2 {c : Int} {f : T} {ps : List T} (ihf : MatchAtKme S f) (
   | none =>
     have h1 := EvalTerm.callUndef (c := c₀)
       (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S])
-      (f := 501) (ts := [.app 427 [], .var 0, .var 2, .var 4,
-        .app 486 [.var 1, .app 416 [.app 427 [], .var 0, .var 3], .var 5, .var 6], .var 6]) notCtor_501 notHook_501
-      (.cons (ev_ctor .nil ctor_427) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons hm
-        (.cons (ev_var rfl) .nil)))))) rfl notParam_501
+      (f := 522) (ts := [.app 433 [], .var 0, .var 2, .var 4,
+        .app 501 [.var 1, .app 418 [.app 433 [], .var 0, .var 3], .var 5, .var 6], .var 6]) notCtor_522 notHook_522
+      (.cons (ev_ctor .nil ctor_433) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons hm
+        (.cons (ev_var rfl) .nil)))))) rfl notParam_522
     cases o₂
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
   | some ms =>
     dsimp only
     have h1 := ev_call (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S])
-      (f := 501) (ts := [.app 427 [], .var 0, .var 2, .var 4,
-        .app 486 [.var 1, .app 416 [.app 427 [], .var 0, .var 3], .var 5, .var 6], .var 6])
-      (.cons (ev_ctor .nil ctor_427) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
-        (.cons hm (.cons (ev_var rfl) .nil)))))) (rest_eval_kcm2 S ih post ms) notCtor_501 notHook_501 notParam_501
+      (f := 522) (ts := [.app 433 [], .var 0, .var 2, .var 4,
+        .app 501 [.var 1, .app 418 [.app 433 [], .var 0, .var 3], .var 5, .var 6], .var 6])
+      (.cons (ev_ctor .nil ctor_433) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
+        (.cons hm (.cons (ev_var rfl) .nil)))))) (rest_eval_kcm2 S ih post ms) notCtor_522 notHook_522 notParam_522
     generalize restF S .list c ps post ms = o₁ at h1 ⊢
     cases o₁ <;> cases o₂
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_453 notHook_453 notParam_453
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_463 notHook_463 notParam_463
 
 /-- `split` at every list, by induction on the elements after the prefix. -/
 theorem split_eval_kcm2 {c : Int} {f : T} {ps : List T} (ihf : MatchAtKme S f) (ih : ColAtKcm2 S .list c ps) :
     ∀ (post pre : List T) (B : Bind),
-    Eval c₀ 504 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
+    Eval c₀ 525 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((splitF S c f ps pre post B).map embMs)
   | [], pre, B => split_step_kcm2 S ihf ih [] pre B (splitOn_nil_eval_kcm2 S c f ps pre B)
   | e :: post, pre, B => by
@@ -413,7 +413,7 @@ theorem split_eval_kcm2 {c : Int} {f : T} {ps : List T} (ihf : MatchAtKme S f) (
 /-- `splitOn` at every list, from `split`. -/
 theorem splitOn_eval_kcm2 {c : Int} {f : T} {ps : List T} (ihf : MatchAtKme S f) (ih : ColAtKcm2 S .list c ps) :
     ∀ (pre post : List T) (B : Bind),
-    Eval c₀ 505 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
+    Eval c₀ 526 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((splitOnF S c f ps pre post B).map embMs)
   | pre, [], B => splitOn_nil_eval_kcm2 S c f ps pre B
   | pre, e :: post, B => by
@@ -427,13 +427,13 @@ theorem colAt_nil_kcm2 (k : Kind) (c : Int) : ColAtKcm2 S k c [] := by
   cases es with
   | nil =>
     rw [ite_pos (rfl : ([] : List T) = [])]
-    exact clause_kht (cl := mcDone) (σ := enumFrom 0 [embK k, .dv 3 (.int c), embS S, embB B]) lookup_matchCol
+    exact clause_kht (cl := mcDone) (σ := enumFrom 0 [.dv 3 (.int c), embB B, embS S, embK k]) lookup_matchCol
       (fnMatchCol_mem_kcm2 3 rfl)
-      (ws_enum (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (embS_sorted_c₀ S) (.cons (embB_sorted_c₀ B) .nil)))))
-      (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_406 .nil) (.cons (.ctor ctor_406 .nil)
+      (ws_enum (.cons (sort_int c) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (embK_sorted_c₀ k) .nil)))))
+      (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_408 .nil) (.cons (.ctor ctor_408 .nil)
         (.cons (.var rfl) (.cons (.var rfl) .nil))))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
-      (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_403) .nil)) ctor_428)
+      (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_405) .nil)) ctor_434)
   | cons e es =>
     rw [ite_neg (List.cons_ne_nil e es)]
     apply matchCol_fail_kcm2
@@ -450,21 +450,19 @@ theorem colAt_choose_kcm2 {k : Kind} (hk : k ≠ .list) (c : Int) {p : T} {ps : 
   intro es B
   rw [matchColF_choose S hp hk]
   refine clause_kht (cl := mcChoose)
-    (σ := enumFrom 0 [embTs ps, embTs es, embB B, embS S, embK k, .dv 3 (.int c), emb p]) lookup_matchCol
+    (σ := enumFrom 0 [.dv 3 (.int c), emb p, embTs ps, embTs es, embK k, embS S, embB B]) lookup_matchCol
     (fnMatchCol_mem_kcm2 2 rfl)
-    (ws_enum (.cons (embTs_sorted_c₀ ps) (.cons (embTs_sorted_c₀ es) (.cons (embB_sorted_c₀ B)
-      (.cons (embS_sorted_c₀ S) (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (emb_sorted_c₀ p) .nil))))))))
-    (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+    (ws_enum (.cons (sort_int c) (.cons (emb_sorted_c₀ p) (.cons (embTs_sorted_c₀ ps) (.cons (embTs_sorted_c₀ es) (.cons (embK_sorted_c₀ k) (.cons (embS_sorted_c₀ S) (.cons (embB_sorted_c₀ B) .nil))))))))
+    (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil)))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))))
     (fun t hq => by
       cases hq
-      have h := ev_and_khc (ev_isElem_khc (ev_var (σ := enumFrom 0 [embTs ps, embTs es, embB B, embS S, embK k,
-        .dv 3 (.int c), emb p]) (i := 6) rfl)) (ev_kindNeT_khc (ev_var (i := 4) rfl))
+      have h := ev_and_khc (ev_isElem_khc (ev_var (σ := enumFrom 0 [.dv 3 (.int c), emb p, embTs ps, embTs es, embK k, embS S, embB B]) (i := 1) rfl)) (ev_kindNeT_khc (ev_var (i := 4) rfl))
       rwa [hp, decide_eq_false hk] at h)
     (by decide) ⟨rfl, rfl, rfl, rfl⟩
-    (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_406)
+    (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_408)
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))))))
-      (choose_eval_kcm2 S ihp ih es [] B) notCtor_454 notHook_454 notParam_454)
+      (choose_eval_kcm2 S ihp ih es [] B) notCtor_464 notHook_464 notParam_464)
 
 /-- `mc-head`: a List's element part against the first element; `mc-fail` at no element. -/
 theorem colAt_head_kcm2 (c : Int) {p : T} {ps : List T} (hp : isElemT p = true) (ihp : MatchAtKme S p)
@@ -474,43 +472,41 @@ theorem colAt_head_kcm2 (c : Int) {p : T} {ps : List T} (hp : isElemT p = true) 
   | cons e es =>
     rw [matchColF_head S hp]
     have hm := ev_call
-      (σ := enumFrom 0 [embB B, embS S, emb p, embTs ps, emb e, embTs es, .dv 3 (.int c), embK .list])
-      (f := 486) (ts := [.var 2, .var 4, .var 0, .var 1])
+      (σ := enumFrom 0 [embK .list, .dv 3 (.int c), emb p, embB B, embS S, embTs ps, emb e, embTs es])
+      (f := 501) (ts := [.var 2, .var 6, .var 3, .var 4])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ihp e B)
-      notCtor_486 notHook_486 notParam_486
+      notCtor_501 notHook_501 notParam_501
     refine clause_kht (cl := mcHead)
-      (σ := enumFrom 0 [embB B, embS S, emb p, embTs ps, emb e, embTs es, .dv 3 (.int c), embK .list])
+      (σ := enumFrom 0 [embK .list, .dv 3 (.int c), emb p, embB B, embS S, embTs ps, emb e, embTs es])
       lookup_matchCol (fnMatchCol_mem_kcm2 0 rfl)
-      (ws_enum (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (emb_sorted_c₀ p) (.cons (embTs_sorted_c₀ ps)
-        (.cons (emb_sorted_c₀ e) (.cons (embTs_sorted_c₀ es) (.cons (sort_int c) (.cons (embK_sorted_c₀ .list) .nil)))))))))
-      (.cons (.as (.ctor ctor_427 .nil) rfl) (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-        (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))))
+      (ws_enum (.cons (embK_sorted_c₀ .list) (.cons (sort_int c) (.cons (emb_sorted_c₀ p) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (embTs_sorted_c₀ ps) (.cons (emb_sorted_c₀ e) (.cons (embTs_sorted_c₀ es) .nil)))))))))
+      (.cons (.as (.ctor ctor_433 .nil) rfl) (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+        (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))))
       (fun t hq => by
         cases hq
-        have h := ev_isElem_khc (ev_var (σ := enumFrom 0 [embB B, embS S, emb p, embTs ps, emb e, embTs es,
-          .dv 3 (.int c), embK .list]) (i := 2) rfl)
+        have h := ev_isElem_khc (ev_var (σ := enumFrom 0 [embK .list, .dv 3 (.int c), emb p, embB B, embS S, embTs ps, emb e, embTs es]) (i := 2) rfl)
         rwa [hp] at h)
       (by decide) ⟨rfl, rfl, rfl, rfl⟩ ?_
     generalize matchF S p e B = o at hm ⊢
     cases o with
     | none =>
-      exact .callUndef notCtor_501 notHook_501
+      exact .callUndef notCtor_522 notHook_522
         (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons hm (.cons (ev_var rfl) .nil))))))
-        rfl notParam_501
+        rfl notParam_522
     | some ms =>
       exact ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons hm
-        (.cons (ev_var rfl) .nil)))))) (rest_eval_kcm2 S ih es ms) notCtor_501 notHook_501 notParam_501
+        (.cons (ev_var rfl) .nil)))))) (rest_eval_kcm2 S ih es ms) notCtor_522 notHook_522 notParam_522
   | nil =>
     rw [matchColF_head_nil S hp]
     apply matchCol_fail_kcm2
     kcm2_heads
     · exact failsAt_kcm2 3 rfl rfl (by decide)
-    · refine .intro fun σ _ hm => .intro rfl (ev_not_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 1) rfl rfl))))
+    · refine .intro fun σ _ hm => .intro rfl (ev_not_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 2) rfl rfl))))
         (ne_true_kcm2 (by simp [hp]))
-    · refine .intro fun σ _ hm => .intro rfl (ev_and_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 6) rfl rfl)))
+    · refine .intro fun σ _ hm => .intro rfl (ev_and_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 1) rfl rfl)))
         (ev_kindNeT_khc (ev_var (varAt_kcm2 hm (n := 0) (i := 4) rfl rfl)))) (ne_true_kcm2 (by simp))
     · exact failsAt_kcm2 2 rfl rfl (by decide)
-    · refine .intro fun σ _ hm => .intro rfl (ev_not_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 1) rfl rfl))))
+    · refine .intro fun σ _ hm => .intro rfl (ev_not_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 6) rfl rfl))))
         (ne_true_kcm2 (by simp [hp]))
 
 /-- `mc-frame`: a last part that is no element takes the elements left. -/
@@ -519,21 +515,19 @@ theorem colAt_frame_kcm2 (k : Kind) (c : Int) {f : T} (hf : isElemT f = false) (
   intro es B
   rw [matchColF_frame S hf]
   exact clause_kht (cl := mcFrame)
-    (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs es, embB B, embK k, embS S]) lookup_matchCol
+    (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb f, embTs es, embB B, embS S]) lookup_matchCol
     (fnMatchCol_mem_kcm2 1 rfl)
-    (ws_enum (.cons (sort_int c) (.cons (emb_sorted_c₀ f) (.cons (embTs_sorted_c₀ es) (.cons (embB_sorted_c₀ B)
-      (.cons (embK_sorted_c₀ k) (.cons (embS_sorted_c₀ S) .nil)))))))
-    (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.ctor ctor_406 .nil) .nil)))
+    (ws_enum (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (emb_sorted_c₀ f) (.cons (embTs_sorted_c₀ es) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))))))
+    (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.ctor ctor_408 .nil) .nil)))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))))
     (fun t hq => by
       cases hq
-      have h := ev_not_khc (ev_isElem_khc (ev_var (σ := enumFrom 0 [.dv 3 (.int c), emb f, embTs es, embB B,
-        embK k, embS S]) (i := 1) rfl))
+      have h := ev_not_khc (ev_isElem_khc (ev_var (σ := enumFrom 0 [embK k, .dv 3 (.int c), emb f, embTs es, embB B, embS S]) (i := 2) rfl))
       rwa [hf] at h)
     (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_call (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))
-      ctor_416) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ihf (.co k c es) B)
-      notCtor_486 notHook_486 notParam_486)
+      ctor_418) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ihf (.co k c es) B)
+      notCtor_501 notHook_501 notParam_501)
 
 /-- `mc-split`: a List's part that is no element, with parts after it, against each prefix. -/
 theorem colAt_split_kcm2 (c : Int) {f q : T} {qs : List T} (hf : isElemT f = false) (ihf : MatchAtKme S f)
@@ -541,23 +535,20 @@ theorem colAt_split_kcm2 (c : Int) {f q : T} {qs : List T} (hf : isElemT f = fal
   intro es B
   rw [matchColF_split S hf]
   exact clause_kht (cl := mcSplit)
-    (σ := enumFrom 0 [.dv 3 (.int c), emb f, emb q, embB B, embS S, embTs qs, embTs (q :: qs), embTs es])
+    (σ := enumFrom 0 [embTs qs, embTs (q :: qs), embTs es, embB B, embS S, .dv 3 (.int c), emb f, emb q])
     lookup_matchCol (fnMatchCol_mem_kcm2 4 rfl)
-    (ws_enum (.cons (sort_int c) (.cons (emb_sorted_c₀ f) (.cons (emb_sorted_c₀ q) (.cons (embB_sorted_c₀ B)
-      (.cons (embS_sorted_c₀ S) (.cons (embTs_sorted_c₀ qs) (.cons (embTs_sorted_c₀ (q :: qs))
-        (.cons (embTs_sorted_c₀ es) .nil)))))))))
-    (.cons (.ctor ctor_427 .nil) (.cons (.var rfl) (.cons (.ctor ctor_407 (.cons (.var rfl)
-      (.cons (.as (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)))
+    (ws_enum (.cons (embTs_sorted_c₀ qs) (.cons (embTs_sorted_c₀ (q :: qs)) (.cons (embTs_sorted_c₀ es) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (sort_int c) (.cons (emb_sorted_c₀ f) (.cons (emb_sorted_c₀ q) .nil)))))))))
+    (.cons (.ctor ctor_433 .nil) (.cons (.var rfl) (.cons (.ctor ctor_409 (.cons (.var rfl)
+      (.cons (.as (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))))
     (fun t hq => by
       cases hq
-      have h := ev_not_khc (ev_isElem_khc (ev_var (σ := enumFrom 0 [.dv 3 (.int c), emb f, emb q, embB B, embS S,
-        embTs qs, embTs (q :: qs), embTs es]) (i := 1) rfl))
+      have h := ev_not_khc (ev_isElem_khc (ev_var (σ := enumFrom 0 [embTs qs, embTs (q :: qs), embTs es, embB B, embS S, .dv 3 (.int c), emb f, emb q]) (i := 6) rfl))
       rwa [hf] at h)
     (by decide) ⟨rfl, rfl, rfl, rfl⟩
-    (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_406)
+    (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_408)
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))))))
-      (split_eval_kcm2 S ihf ih es [] B) notCtor_504 notHook_504 notParam_504)
+      (split_eval_kcm2 S ihf ih es [] B) notCtor_525 notHook_525 notParam_525)
 
 /-- `mc-fail` at a Map's or a Set's part that is no element with parts after it. -/
 theorem colAt_frameMore_kcm2 {k : Kind} (hk : k ≠ .list) (c : Int) {f q : T} {qs : List T}
@@ -575,7 +566,7 @@ theorem colAt_frameMore_kcm2 {k : Kind} (hk : k ≠ .list) (c : Int) {f q : T} {
     rcases hws with _ | ⟨-, _ | ⟨h1, -⟩⟩
     obtain ⟨_, he, -⟩ := pv_ctor h1
     exact absurd (GroundTerm.ctor.inj he).1 (by decide)
-  · refine .intro fun σ _ hm => .intro rfl (ev_and_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 6) rfl rfl)))
+  · refine .intro fun σ _ hm => .intro rfl (ev_and_khc (ev_isElem_khc (ev_var (headAt_kcm2 hm (n := 2) (i := 1) rfl rfl)))
       (ev_kindNeT_khc (ev_var (varAt_kcm2 hm (n := 0) (i := 4) rfl rfl)))) (ne_true_kcm2 (by simp [hf]))
   · exact failsAt_kcm2 2 rfl rfl (by decide)
   · exact failsAt_kcm2 0 (h := h) (us := us) rfl (by rw [List.getElem?_cons_zero, hkh]) hne
@@ -637,88 +628,88 @@ end All
 /-- **`match` on embedded mirrors is `matchF`**, at every pattern, a collection pattern included,
 every subject, substitution and subsort table. -/
 theorem match_eval_col (S : List (Int × Int)) (p a : T) (B : Bind) :
-    Eval (K₀ sig) 486 [emb p, emb a, embB B, embS S] ((matchF S p a B).map embMs) :=
+    Eval (K₀ sig) 501 [emb p, emb a, embB B, embS S] ((matchF S p a B).map embMs) :=
   matchAt_kcm2 S p a B
 
 theorem match_eval_col_iff (S : List (Int × Int)) (p a : T) (B : Bind) {r : Option GroundTerm} :
-    Eval (K₀ sig) 486 [emb p, emb a, embB B, embS S] r ↔ r = (matchF S p a B).map embMs :=
+    Eval (K₀ sig) 501 [emb p, emb a, embB B, embS S] r ↔ r = (matchF S p a B).map embMs :=
   evalF_iff (match_eval_col S p a B)
 
 /-- `matchTs` on embedded mirrors is `matchTsF` at every list of patterns. -/
 theorem matchTs_eval_col (S : List (Int × Int)) (ps ts : List T) (B : Bind) :
-    Eval (K₀ sig) 489 [embTs ps, embTs ts, embB B, embS S] ((matchTsF S ps ts B).map embMs) :=
+    Eval (K₀ sig) 504 [embTs ps, embTs ts, embB B, embS S] ((matchTsF S ps ts B).map embMs) :=
   matchTsAt_of_kme S ps (fun p _ => matchAt_kcm2 S p) ts B
 
 theorem matchTs_eval_col_iff (S : List (Int × Int)) (ps ts : List T) (B : Bind) {r : Option GroundTerm} :
-    Eval (K₀ sig) 489 [embTs ps, embTs ts, embB B, embS S] r ↔ r = (matchTsF S ps ts B).map embMs :=
+    Eval (K₀ sig) 504 [embTs ps, embTs ts, embB B, embS S] r ↔ r = (matchTsF S ps ts B).map embMs :=
   evalF_iff (matchTs_eval_col S ps ts B)
 
 /-- `matchK` on embedded mirrors is `matchKF` at every list of patterns. -/
 theorem matchK_eval_col (S : List (Int × Int)) (ms : Ms) (ps ts : List T) :
-    Eval (K₀ sig) 488 [embMs ms, embTs ps, embTs ts, embS S] ((matchKF S ms ps ts).map embMs) :=
+    Eval (K₀ sig) 503 [embMs ms, embTs ps, embTs ts, embS S] ((matchKF S ms ps ts).map embMs) :=
   matchK_eval_kme S (matchTsAt_of_kme S ps fun p _ => matchAt_kcm2 S p) ms ts
 
 theorem matchK_eval_col_iff (S : List (Int × Int)) (ms : Ms) (ps ts : List T) {r : Option GroundTerm} :
-    Eval (K₀ sig) 488 [embMs ms, embTs ps, embTs ts, embS S] r ↔ r = (matchKF S ms ps ts).map embMs :=
+    Eval (K₀ sig) 503 [embMs ms, embTs ps, embTs ts, embS S] r ↔ r = (matchKF S ms ps ts).map embMs :=
   evalF_iff (matchK_eval_col S ms ps ts)
 
 /-- **`matchCol` on embedded mirrors is `matchColF`.** -/
 theorem matchColF.eval (S : List (Int × Int)) (k : Kind) (c : Int) (ps es : List T) (B : Bind) :
-    Eval (K₀ sig) 487 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S]
+    Eval (K₀ sig) 502 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S]
       ((matchColF S k c ps es B).map embMs) :=
   colAt_kcm2 S ps (fun p _ => matchAt_kcm2 S p) k c es B
 
 theorem matchColF.eval_iff (S : List (Int × Int)) (k : Kind) (c : Int) (ps es : List T) (B : Bind)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 487 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S] r ↔
+    Eval (K₀ sig) 502 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S] r ↔
       r = (matchColF S k c ps es B).map embMs :=
   evalF_iff (matchColF.eval S k c ps es B)
 
 /-- `rest` on embedded mirrors is `restF`. -/
 theorem restF.eval (S : List (Int × Int)) (k : Kind) (c : Int) (ps es : List T) (ms : Ms) :
-    Eval (K₀ sig) 501 [embK k, .dv 3 (.int c), embTs ps, embTs es, embMs ms, embS S]
+    Eval (K₀ sig) 522 [embK k, .dv 3 (.int c), embTs ps, embTs es, embMs ms, embS S]
       ((restF S k c ps es ms).map embMs) :=
   rest_eval_kcm2 S (colAt_kcm2 S ps (fun p _ => matchAt_kcm2 S p) k c) es ms
 
 theorem restF.eval_iff (S : List (Int × Int)) (k : Kind) (c : Int) (ps es : List T) (ms : Ms)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 501 [embK k, .dv 3 (.int c), embTs ps, embTs es, embMs ms, embS S] r ↔
+    Eval (K₀ sig) 522 [embK k, .dv 3 (.int c), embTs ps, embTs es, embMs ms, embS S] r ↔
       r = (restF S k c ps es ms).map embMs :=
   evalF_iff (restF.eval S k c ps es ms)
 
 /-- `choose` on embedded mirrors is `chooseF`. -/
 theorem chooseF.eval (S : List (Int × Int)) (k : Kind) (c : Int) (p : T) (ps pre post : List T) (B : Bind) :
-    Eval (K₀ sig) 454 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, embTs post, embB B, embS S]
+    Eval (K₀ sig) 464 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((chooseF S k c p ps pre post B).map embMs) :=
   choose_eval_kcm2 S (matchAt_kcm2 S p) (colAt_kcm2 S ps (fun q _ => matchAt_kcm2 S q) k c) post pre B
 
 theorem chooseF.eval_iff (S : List (Int × Int)) (k : Kind) (c : Int) (p : T) (ps pre post : List T) (B : Bind)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 454 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, embTs post, embB B, embS S] r ↔
+    Eval (K₀ sig) 464 [embK k, .dv 3 (.int c), emb p, embTs ps, embTs pre, embTs post, embB B, embS S] r ↔
       r = (chooseF S k c p ps pre post B).map embMs :=
   evalF_iff (chooseF.eval S k c p ps pre post B)
 
 /-- `split` on embedded mirrors is `splitF`. -/
 theorem splitF.eval (S : List (Int × Int)) (c : Int) (f : T) (ps pre post : List T) (B : Bind) :
-    Eval (K₀ sig) 504 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
+    Eval (K₀ sig) 525 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((splitF S c f ps pre post B).map embMs) :=
   split_eval_kcm2 S (matchAt_kcm2 S f) (colAt_kcm2 S ps (fun q _ => matchAt_kcm2 S q) .list c) post pre B
 
 theorem splitF.eval_iff (S : List (Int × Int)) (c : Int) (f : T) (ps pre post : List T) (B : Bind)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 504 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S] r ↔
+    Eval (K₀ sig) 525 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S] r ↔
       r = (splitF S c f ps pre post B).map embMs :=
   evalF_iff (splitF.eval S c f ps pre post B)
 
 /-- `splitOn` on embedded mirrors is `splitOnF`. -/
 theorem splitOnF.eval (S : List (Int × Int)) (c : Int) (f : T) (ps pre post : List T) (B : Bind) :
-    Eval (K₀ sig) 505 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
+    Eval (K₀ sig) 526 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S]
       ((splitOnF S c f ps pre post B).map embMs) :=
   splitOn_eval_kcm2 S (matchAt_kcm2 S f) (colAt_kcm2 S ps (fun q _ => matchAt_kcm2 S q) .list c) pre post B
 
 theorem splitOnF.eval_iff (S : List (Int × Int)) (c : Int) (f : T) (ps pre post : List T) (B : Bind)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 505 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S] r ↔
+    Eval (K₀ sig) 526 [.dv 3 (.int c), emb f, embTs ps, embTs pre, embTs post, embB B, embS S] r ↔
       r = (splitOnF S c f ps pre post B).map embMs :=
   evalF_iff (splitOnF.eval S c f ps pre post B)
 

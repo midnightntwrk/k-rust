@@ -22,44 +22,44 @@ namespace KCore.KK
 
 /-- kore.k's `Bind`: `.Bind` and `bind(X, T, B)`. -/
 def embB : Bind → GroundTerm
-  | [] => .ctor 400 []
-  | (x, t) :: b => .ctor 411 [.dv 3 (.int x), emb t, embB b]
+  | [] => .ctor 402 []
+  | (x, t) :: b => .ctor 413 [.dv 3 (.int x), emb t, embB b]
 
 /-- kore.k's `Ms`: `.Ms` and `m(B, Ms)`. -/
 def embMs : Ms → GroundTerm
-  | [] => .ctor 403 []
-  | b :: ms => .ctor 428 [embB b, embMs ms]
+  | [] => .ctor 405 []
+  | b :: ms => .ctor 434 [embB b, embMs ms]
 
 /-- kore.k's `Res`: `none` and `some(T)`. -/
 def embRes : Option T → GroundTerm
-  | none => .ctor 433 []
-  | some t => .ctor 439 [emb t]
+  | none => .ctor 439 []
+  | some t => .ctor 448 [emb t]
 
 /-- kore.k's `Prio`: `noP` and `at(I)`. -/
 def embPrio : Option Int → GroundTerm
-  | none => .ctor 431 []
-  | some i => .ctor 410 [.dv 3 (.int i)]
+  | none => .ctor 437 []
+  | some i => .ctor 412 [.dv 3 (.int i)]
 
 /-- kore.k's `Look`: `nofn` and `fnd(Cs)`. -/
 def embLook : Option (List Cl) → GroundTerm
-  | none => .ctor 432 []
-  | some cs => .ctor 422 [embCls cs]
+  | none => .ctor 438 []
+  | some cs => .ctor 426 [embCls cs]
 
 /-- Each symbol number these embeddings use has the KORE name of the production written. -/
 theorem embKit_names :
-    RefKk.defn.sem.symName 400 = "Lbl'Stop'Bind'Unds'KORE'Unds'Bind" ∧
-    RefKk.defn.sem.symName 411 = "Lblbind'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Bind'Unds'Int'Unds'Term'Unds'Bind" ∧
-    RefKk.defn.sem.symName 403 = "Lbl'Stop'Ms'Unds'KORE'Unds'Ms" ∧
-    RefKk.defn.sem.symName 428 = "Lblm'LParUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Bind'Unds'Ms" ∧
-    RefKk.defn.sem.symName 433 = "Lblnone'Unds'KORE'Unds'Res" ∧
-    RefKk.defn.sem.symName 439 = "Lblsome'LParUndsRParUnds'KORE'Unds'Res'Unds'Term" ∧
-    RefKk.defn.sem.symName 431 = "LblnoP'Unds'KORE'Unds'Prio" ∧
-    RefKk.defn.sem.symName 410 = "Lblat'LParUndsRParUnds'KORE'Unds'Prio'Unds'Int" ∧
-    RefKk.defn.sem.symName 432 = "Lblnofn'Unds'KORE'Unds'Look" ∧
-    RefKk.defn.sem.symName 422 = "Lblfnd'LParUndsRParUnds'KORE'Unds'Look'Unds'Clauses" ∧
-    RefKk.defn.sem.sortName 36 = "Prio" ∧ RefKk.defn.sem.sortName 37 = "Ms" ∧
-    RefKk.defn.sem.sortName 40 = "Look" ∧ RefKk.defn.sem.sortName 41 = "Res" ∧
-    RefKk.defn.sem.sortName 46 = "Bind" := by
+    RefKk.defn.sem.symName 402 = "Lbl'Stop'Bind'Unds'KORE'Unds'Bind" ∧
+    RefKk.defn.sem.symName 413 = "Lblbind'LParUndsCommUndsCommUndsRParUnds'KORE'Unds'Bind'Unds'Int'Unds'Term'Unds'Bind" ∧
+    RefKk.defn.sem.symName 405 = "Lbl'Stop'Ms'Unds'KORE'Unds'Ms" ∧
+    RefKk.defn.sem.symName 434 = "Lblm'LParUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Bind'Unds'Ms" ∧
+    RefKk.defn.sem.symName 439 = "Lblnone'Unds'KORE'Unds'Res" ∧
+    RefKk.defn.sem.symName 448 = "Lblsome'LParUndsRParUnds'KORE'Unds'Res'Unds'Term" ∧
+    RefKk.defn.sem.symName 437 = "LblnoP'Unds'KORE'Unds'Prio" ∧
+    RefKk.defn.sem.symName 412 = "Lblat'LParUndsRParUnds'KORE'Unds'Prio'Unds'Int" ∧
+    RefKk.defn.sem.symName 438 = "Lblnofn'Unds'KORE'Unds'Look" ∧
+    RefKk.defn.sem.symName 426 = "Lblfnd'LParUndsRParUnds'KORE'Unds'Look'Unds'Clauses" ∧
+    RefKk.defn.sem.sortName 37 = "Prio" ∧ RefKk.defn.sem.sortName 38 = "Ms" ∧
+    RefKk.defn.sem.sortName 41 = "Look" ∧ RefKk.defn.sem.sortName 42 = "Res" ∧
+    RefKk.defn.sem.sortName 48 = "Bind" := by
   decide +kernel
 
 /-! ## Their sorts -/
@@ -67,44 +67,44 @@ theorem embKit_names :
 section Sorts
 open _root_.KK _root_.KK.Kit _root_.KK.Facts
 
-theorem embB_sorted_c₀ : ∀ b : Bind, c₀.sortOf (embB b) = some 46
-  | [] => sort_ctor sig_400 sorts_nil
+theorem embB_sorted_c₀ : ∀ b : Bind, c₀.sortOf (embB b) = some 48
+  | [] => sort_ctor sig_402 sorts_nil
   | (x, t) :: b =>
-    sort_ctor sig_411 (sorts_cons (sort_int x) (sorts_cons (emb_sorted_c₀ t)
+    sort_ctor sig_413 (sorts_cons (sort_int x) (sorts_cons (emb_sorted_c₀ t)
       (sorts_cons (embB_sorted_c₀ b) sorts_nil)))
 
-theorem embMs_sorted_c₀ : ∀ ms : Ms, c₀.sortOf (embMs ms) = some 37
-  | [] => sort_ctor sig_403 sorts_nil
-  | b :: ms => sort_ctor sig_428 (sorts_cons (embB_sorted_c₀ b) (sorts_cons (embMs_sorted_c₀ ms) sorts_nil))
+theorem embMs_sorted_c₀ : ∀ ms : Ms, c₀.sortOf (embMs ms) = some 38
+  | [] => sort_ctor sig_405 sorts_nil
+  | b :: ms => sort_ctor sig_434 (sorts_cons (embB_sorted_c₀ b) (sorts_cons (embMs_sorted_c₀ ms) sorts_nil))
 
-theorem embRes_sorted_c₀ : ∀ r : Option T, c₀.sortOf (embRes r) = some 41
-  | none => sort_ctor sig_433 sorts_nil
-  | some t => sort_ctor sig_439 (sorts_cons (emb_sorted_c₀ t) sorts_nil)
+theorem embRes_sorted_c₀ : ∀ r : Option T, c₀.sortOf (embRes r) = some 42
+  | none => sort_ctor sig_439 sorts_nil
+  | some t => sort_ctor sig_448 (sorts_cons (emb_sorted_c₀ t) sorts_nil)
 
-theorem embPrio_sorted_c₀ : ∀ p : Option Int, c₀.sortOf (embPrio p) = some 36
-  | none => sort_ctor sig_431 sorts_nil
-  | some i => sort_ctor sig_410 (sorts_cons (sort_int i) sorts_nil)
+theorem embPrio_sorted_c₀ : ∀ p : Option Int, c₀.sortOf (embPrio p) = some 37
+  | none => sort_ctor sig_437 sorts_nil
+  | some i => sort_ctor sig_412 (sorts_cons (sort_int i) sorts_nil)
 
-theorem embLook_sorted_c₀ : ∀ l : Option (List Cl), c₀.sortOf (embLook l) = some 40
-  | none => sort_ctor sig_432 sorts_nil
-  | some cs => sort_ctor sig_422 (sorts_cons (embCls_sorted_c₀ cs) sorts_nil)
+theorem embLook_sorted_c₀ : ∀ l : Option (List Cl), c₀.sortOf (embLook l) = some 41
+  | none => sort_ctor sig_438 sorts_nil
+  | some cs => sort_ctor sig_426 (sorts_cons (embCls_sorted_c₀ cs) sorts_nil)
 
 end Sorts
 
-theorem embB_sorted (b : Bind) : (K₀ sig).sortOf (embB b) = some 46 := embB_sorted_c₀ b
-theorem embMs_sorted (ms : Ms) : (K₀ sig).sortOf (embMs ms) = some 37 := embMs_sorted_c₀ ms
-theorem embRes_sorted (r : Option T) : (K₀ sig).sortOf (embRes r) = some 41 := embRes_sorted_c₀ r
-theorem embPrio_sorted (p : Option Int) : (K₀ sig).sortOf (embPrio p) = some 36 := embPrio_sorted_c₀ p
-theorem embLook_sorted (l : Option (List Cl)) : (K₀ sig).sortOf (embLook l) = some 40 :=
+theorem embB_sorted (b : Bind) : (K₀ sig).sortOf (embB b) = some 48 := embB_sorted_c₀ b
+theorem embMs_sorted (ms : Ms) : (K₀ sig).sortOf (embMs ms) = some 38 := embMs_sorted_c₀ ms
+theorem embRes_sorted (r : Option T) : (K₀ sig).sortOf (embRes r) = some 42 := embRes_sorted_c₀ r
+theorem embPrio_sorted (p : Option Int) : (K₀ sig).sortOf (embPrio p) = some 37 := embPrio_sorted_c₀ p
+theorem embLook_sorted (l : Option (List Cl)) : (K₀ sig).sortOf (embLook l) = some 41 :=
   embLook_sorted_c₀ l
 
 /-! ## `emb`'s inversion -/
 
 /-- The symbol `emb t` is headed by. -/
 def headOf : T → Sym
-  | .ap .. => 408 | .iv .. => 425 | .bv .. => 413 | .tk .. => 443 | .ij .. => 424 | .vr .. => 445
-  | .as .. => 409 | .hk .. => 423 | .bot => 412 | .cb .. => 414 | .co .. => 416 | .en .. => 420
-  | .kv .. => 426 | .el .. => 419
+  | .ap .. => 410 | .iv .. => 431 | .bv .. => 415 | .tk .. => 452 | .ij .. => 429 | .vr .. => 454
+  | .as .. => 411 | .hk .. => 427 | .bot => 414 | .cb .. => 416 | .co .. => 418 | .en .. => 423
+  | .kv .. => 432 | .el .. => 422
 
 /-- The arguments of `emb t`'s head. -/
 def argsOf : T → List GroundTerm
@@ -126,42 +126,42 @@ def argsOf : T → List GroundTerm
 theorem emb_ctor (t : T) : emb t = .ctor (headOf t) (argsOf t) := by
   cases t <;> rw [emb] <;> rfl
 
-theorem headOf_eq_ap {t : T} : headOf t = 408 ↔ ∃ f as, t = .ap f as := by
+theorem headOf_eq_ap {t : T} : headOf t = 410 ↔ ∃ f as, t = .ap f as := by
   cases t <;> simp [headOf]
-theorem headOf_eq_iv {t : T} : headOf t = 425 ↔ ∃ i, t = .iv i := by
+theorem headOf_eq_iv {t : T} : headOf t = 431 ↔ ∃ i, t = .iv i := by
   cases t <;> simp [headOf]
-theorem headOf_eq_bv {t : T} : headOf t = 413 ↔ ∃ b, t = .bv b := by
+theorem headOf_eq_bv {t : T} : headOf t = 415 ↔ ∃ b, t = .bv b := by
   cases t <;> simp [headOf]
-theorem headOf_eq_tk {t : T} : headOf t = 443 ↔ ∃ s x, t = .tk s x := by
+theorem headOf_eq_tk {t : T} : headOf t = 452 ↔ ∃ s x, t = .tk s x := by
   cases t <;> simp [headOf]
-theorem headOf_eq_ij {t : T} : headOf t = 424 ↔ ∃ a b u, t = .ij a b u := by
+theorem headOf_eq_ij {t : T} : headOf t = 429 ↔ ∃ a b u, t = .ij a b u := by
   cases t <;> simp [headOf]
-theorem headOf_eq_vr {t : T} : headOf t = 445 ↔ ∃ i, t = .vr i := by
+theorem headOf_eq_vr {t : T} : headOf t = 454 ↔ ∃ i, t = .vr i := by
   cases t <;> simp [headOf]
-theorem headOf_eq_as {t : T} : headOf t = 409 ↔ ∃ p i, t = .as p i := by
+theorem headOf_eq_as {t : T} : headOf t = 411 ↔ ∃ p i, t = .as p i := by
   cases t <;> simp [headOf]
-theorem headOf_eq_hk {t : T} : headOf t = 423 ↔ ∃ o as, t = .hk o as := by
+theorem headOf_eq_hk {t : T} : headOf t = 427 ↔ ∃ o as, t = .hk o as := by
   cases t <;> simp [headOf]
-theorem headOf_eq_bot {t : T} : headOf t = 412 ↔ t = .bot := by
+theorem headOf_eq_bot {t : T} : headOf t = 414 ↔ t = .bot := by
   cases t <;> simp [headOf]
-theorem headOf_eq_cb {t : T} : headOf t = 414 ↔ ∃ k c ps, t = .cb k c ps := by
+theorem headOf_eq_cb {t : T} : headOf t = 416 ↔ ∃ k c ps, t = .cb k c ps := by
   cases t <;> simp [headOf]
-theorem headOf_eq_co {t : T} : headOf t = 416 ↔ ∃ k c es, t = .co k c es := by
+theorem headOf_eq_co {t : T} : headOf t = 418 ↔ ∃ k c es, t = .co k c es := by
   cases t <;> simp [headOf]
-theorem headOf_eq_en {t : T} : headOf t = 420 ↔ ∃ u e, t = .en u e := by
+theorem headOf_eq_en {t : T} : headOf t = 423 ↔ ∃ u e, t = .en u e := by
   cases t <;> simp [headOf]
-theorem headOf_eq_kv {t : T} : headOf t = 426 ↔ ∃ a v, t = .kv a v := by
+theorem headOf_eq_kv {t : T} : headOf t = 432 ↔ ∃ a v, t = .kv a v := by
   cases t <;> simp [headOf]
-theorem headOf_eq_el {t : T} : headOf t = 419 ↔ ∃ x, t = .el x := by
+theorem headOf_eq_el {t : T} : headOf t = 422 ↔ ∃ x, t = .el x := by
   cases t <;> simp [headOf]
 
-theorem embTs_nil_iff {ts : List T} : embTs ts = .ctor 406 [] ↔ ts = [] := by
+theorem embTs_nil_iff {ts : List T} : embTs ts = .ctor 408 [] ↔ ts = [] := by
   cases ts with
   | nil => rw [embTs]; simp
   | cons t ts => rw [embTs]; simp
 
 theorem embTs_cons_iff {ts : List T} {a b : GroundTerm} :
-    embTs ts = .ctor 407 [a, b] ↔ ∃ t ts', ts = t :: ts' ∧ emb t = a ∧ embTs ts' = b := by
+    embTs ts = .ctor 409 [a, b] ↔ ∃ t ts', ts = t :: ts' ∧ emb t = a ∧ embTs ts' = b := by
   cases ts with
   | nil => rw [embTs]; simp
   | cons t ts =>

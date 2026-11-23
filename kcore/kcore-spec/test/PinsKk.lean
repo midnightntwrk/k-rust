@@ -9,7 +9,7 @@
     `KK.succs_complete : SuccsComplete KK.sig` (the propositions of KcoreSpec/KKStatements.lean),
     and `KK.kk_step`, their conjunction;
   - `KK.sig`, equal by `rfl` to its seven fields named: kore.k's semantics `RefKk.defn.sem`, the
-    symbol 510 of `succs` (`KK.succs_name` states its KORE name), the embeddings `emb`, `embD`,
+    symbol 531 of `succs` (`KK.succs_name` states its KORE name), the embeddings `emb`, `embD`,
     `embSt`, the encoding `enc` of a configuration and `encDef` of a definition;
   - what the statements rest on: `KK.enc_injective` (two configurations of `d₀ d` with one encoding
     are one, under `encDef d = some E`), `KK.emb_injective`, `KK.embSt_injective`, `KK.emb_sorted`,
@@ -49,9 +49,9 @@ example : SuccsSound sig ∧ SuccsStuck sig ∧ SuccsComplete sig := kk_step
 
 /-! ## `KK.sig` and its fields -/
 
-example : sig = ⟨RefKk.defn.sem, 510, emb, embD, embSt, enc, encDef⟩ := rfl
+example : sig = ⟨RefKk.defn.sem, 531, emb, embD, embSt, enc, encDef⟩ := rfl
 example : sig.K = RefKk.defn.sem := rfl
-example : sig.succs = 510 := rfl
+example : sig.succs = 531 := rfl
 example : sig.emb = emb := rfl
 example : sig.embD = embD := rfl
 example : sig.embSt = embSt := rfl
@@ -68,7 +68,7 @@ example : ∀ {d : Semantics} {E : D}, encDef d = some E → ∀ {x y : Config (
 example : Function.Injective emb := emb_injective
 example : Function.Injective embSt := embSt_injective
 example : ∀ t : T, (K₀ sig).sortOf (emb t) = some 33 := emb_sorted
-example : ∀ E : D, (K₀ sig).sortOf (embD E) = some 45 := embD_sorted
+example : ∀ E : D, (K₀ sig).sortOf (embD E) = some 47 := embD_sorted
 example : ∀ d : Semantics, (encDef d).isSome = encodable d := encDef_isSome
 example (d : Semantics) : encodable d = (ovlsOK d && paramsOK d && appsOK d && headsOK d &&
     litsOK d && subsortsOK d && colPatsOK d && asOK d && ensOK d && shapesOK d && collFormOK d) :=

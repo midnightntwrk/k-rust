@@ -76,13 +76,13 @@ theorem found_clause_ksc (hc : encodable d = true) {f : Sym} {fn : Fn} {ws : Lis
       rw [if_neg this]
 
 /-- **The step case at `result`.** -/
-theorem stepCase_result_ksc : StepCase d E 502 := fun _ _ vs r hb =>
+theorem stepCase_result_ksc : StepCase d E 523 := fun _ _ vs r hb =>
   (Spec_result d E vs r).mpr fun _ _ _ hvs => by
     subst hvs
     exact result_inv_ksc hb
 
 /-- **The step case at `orElse`.** -/
-theorem stepCase_orElse_ksc : StepCase d E 497 := fun _ _ vs r hb =>
+theorem stepCase_orElse_ksc : StepCase d E 512 := fun _ _ vs r hb =>
   (Spec_orElse d E vs r).mpr fun f fn ws suf P x hvs hw hsuf hb' hx => by
     subst hvs
     rcases orElse_inv_ksc hb with ⟨t, rfl, hr'⟩ | ⟨rfl, hR⟩
@@ -91,7 +91,7 @@ theorem stepCase_orElse_ksc : StepCase d E 497 := fun _ _ vs r hb =>
       exact ⟨y, hy, hf, fun h => ⟨rfl, hn h⟩⟩
 
 /-- **The step case at `tryAt`.** -/
-theorem stepCase_tryAt_ksc : StepCase d E 512 := fun _ _ vs r hb =>
+theorem stepCase_tryAt_ksc : StepCase d E 535 := fun _ _ vs r hb =>
   (Spec_tryAt d E vs r).mpr fun f fn ws suf P hvs hw hsuf hb' => by
     subst hvs
     rcases tryAt_inv_ksc called_eval_ksc hb with ⟨hnil, hr'⟩ | ⟨c, cs', hcs, hcase⟩
@@ -123,7 +123,7 @@ theorem stepCase_tryAt_ksc : StepCase d E 512 := fun _ _ vs r hb =>
         · exact hn h c hc hcP
 
 /-- **The step case at `evalIf`.** -/
-theorem stepCase_evalIf_ksc : StepCase d E 466 := fun _ _ vs r hb =>
+theorem stepCase_evalIf_ksc : StepCase d E 476 := fun _ _ vs r hb =>
   (Spec_evalIf d E vs r).mpr fun f fn ws P x hvs hw hb' hf hn => by
     subst hvs
     rcases evalIf_inv_ksc called_eval_ksc hb with ⟨t, rfl, hr'⟩ | ⟨rfl, hR⟩
@@ -131,7 +131,7 @@ theorem stepCase_evalIf_ksc : StepCase d E 466 := fun _ _ vs r hb =>
     · exact (Spec_evalAt d E _ _).mp hR.2 f fn ws _ rfl hw (below_next_ksc hb' (hn rfl))
 
 /-- **The step case at `evalAt`.** -/
-theorem stepCase_evalAt_ksc : StepCase d E 465 := fun _ _ vs r hb =>
+theorem stepCase_evalAt_ksc : StepCase d E 475 := fun _ _ vs r hb =>
   (Spec_evalAt d E vs r).mpr fun f fn ws p hvs hw hb' => by
     subst hvs
     rcases evalAt_inv_ksc hb with ⟨rfl, hr'⟩ | ⟨P, rfl, q, hq, hcase⟩
@@ -145,7 +145,7 @@ theorem stepCase_evalAt_ksc : StepCase d E 465 := fun _ _ vs r hb =>
       · rw [hx] at hn'; cases hn'
 
 /-- **The step case at `applyL`.** -/
-theorem stepCase_applyL_ksc : StepCase d E 449 := fun _ _ vs r hb =>
+theorem stepCase_applyL_ksc : StepCase d E 459 := fun _ _ vs r hb =>
   (Spec_applyL d E vs r).mpr fun f ws l hvs hlv hl => by
     subst hvs
     rcases applyL_inv_ksc called_eval_ksc hb with ⟨rfl, hr'⟩ | ⟨cs, rfl, q, hq, hcase⟩
@@ -174,7 +174,7 @@ theorem stepCase_applyL_ksc : StepCase d E 449 := fun _ _ vs r hb =>
         · rw [hx] at hn'; cases hn'
 
 /-- **The step case at `apply`.** -/
-theorem stepCase_apply_ksc : StepCase d E 448 := fun _ hE vs r hb =>
+theorem stepCase_apply_ksc : StepCase d E 458 := fun _ hE vs r hb =>
   (Spec_apply d E vs r).mpr fun f os hvs hlv => by
     subst hvs
     rcases apply_inv_ksc called_eval_ksc hb with ⟨hbot, hr'⟩ | ⟨hbot, hR⟩
@@ -193,7 +193,7 @@ theorem stepCase_apply_ksc : StepCase d E 448 := fun _ hE vs r hb =>
         (litsVL_iff.mpr fun v hv => hlv v (List.mem_map_of_mem hv)) rfl
 
 /-- **The step case at `tryM`.** -/
-theorem stepCase_tryM_ksc : StepCase d E 514 := fun hr hE vs r hb =>
+theorem stepCase_tryM_ksc : StepCase d E 537 := fun hr hE vs r hb =>
   (Spec_tryM d E vs r).mpr fun f fn ws cl ms hvs hw hcl hms => by
     subst hvs
     have hc := encodable_of_encDef_ksc hE
@@ -234,7 +234,7 @@ theorem stepCase_tryM_ksc : StepCase d E 514 := fun hr hE vs r hb =>
         exact absurd (h1 u rfl) (h2 u e)
 
 /-- **The step case at `tryCl`.** -/
-theorem stepCase_tryCl_ksc : StepCase d E 513 := fun hr hE vs r hb =>
+theorem stepCase_tryCl_ksc : StepCase d E 536 := fun hr hE vs r hb =>
   (Spec_tryCl d E vs r).mpr fun f fn ws cl hvs hw hcl => by
     subst hvs
     have hc := encodable_of_encDef_ksc hE
@@ -273,7 +273,7 @@ theorem stepCase_tryCl_ksc : StepCase d E 513 := fun hr hE vs r hb =>
 /-- **The step cases of the walk of the clauses**: `apply`, `applyL`, `result`, `evalAt`,
 `evalIf`, `tryAt`, `orElse`, `tryCl`, `tryM`, with no hypothesis. -/
 theorem stepCases_clauses_ksc (d : Semantics) (E : D) :
-    ∀ f ∈ [448, 449, 502, 465, 466, 512, 497, 513, 514], StepCase d E f := by
+    ∀ f ∈ [458, 459, 523, 475, 476, 535, 512, 536, 537], StepCase d E f := by
   intro f hf
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl

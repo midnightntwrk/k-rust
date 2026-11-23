@@ -30,37 +30,29 @@ theorem ctor_74 : c₀.isCtor 74 = true := by decide +kernel
 theorem noHook_74 : patternHooks.contains 74 = false := by decide +kernel
 theorem sig_74 : (lookupSig c₀.ctorSigs 74).map (fun k => (k.args, k.result)) = some ([], 20) := by decide +kernel
 theorem args_74 : (lookupSig c₀.ctorSigs 74).map (·.args) = some [] := by decide +kernel
-theorem ctor_398 : c₀.isCtor 398 = true := by decide +kernel
-theorem noHook_398 : patternHooks.contains 398 = false := by decide +kernel
-theorem sig_398 : (lookupSig c₀.ctorSigs 398).map (fun k => (k.args, k.result)) = some ([0], 30) := by decide +kernel
-theorem args_398 : (lookupSig c₀.ctorSigs 398).map (·.args) = some [0] := by decide +kernel
-theorem ctor_399 : c₀.isCtor 399 = true := by decide +kernel
-theorem noHook_399 : patternHooks.contains 399 = false := by decide +kernel
-theorem sig_399 : (lookupSig c₀.ctorSigs 399).map (fun k => (k.args, k.result)) = some ([], 31) := by decide +kernel
-theorem args_399 : (lookupSig c₀.ctorSigs 399).map (·.args) = some [] := by decide +kernel
 theorem ctor_400 : c₀.isCtor 400 = true := by decide +kernel
 theorem noHook_400 : patternHooks.contains 400 = false := by decide +kernel
-theorem sig_400 : (lookupSig c₀.ctorSigs 400).map (fun k => (k.args, k.result)) = some ([], 46) := by decide +kernel
-theorem args_400 : (lookupSig c₀.ctorSigs 400).map (·.args) = some [] := by decide +kernel
+theorem sig_400 : (lookupSig c₀.ctorSigs 400).map (fun k => (k.args, k.result)) = some ([0], 30) := by decide +kernel
+theorem args_400 : (lookupSig c₀.ctorSigs 400).map (·.args) = some [0] := by decide +kernel
 theorem ctor_401 : c₀.isCtor 401 = true := by decide +kernel
 theorem noHook_401 : patternHooks.contains 401 = false := by decide +kernel
-theorem sig_401 : (lookupSig c₀.ctorSigs 401).map (fun k => (k.args, k.result)) = some ([], 35) := by decide +kernel
+theorem sig_401 : (lookupSig c₀.ctorSigs 401).map (fun k => (k.args, k.result)) = some ([], 31) := by decide +kernel
 theorem args_401 : (lookupSig c₀.ctorSigs 401).map (·.args) = some [] := by decide +kernel
 theorem ctor_402 : c₀.isCtor 402 = true := by decide +kernel
 theorem noHook_402 : patternHooks.contains 402 = false := by decide +kernel
-theorem sig_402 : (lookupSig c₀.ctorSigs 402).map (fun k => (k.args, k.result)) = some ([], 39) := by decide +kernel
+theorem sig_402 : (lookupSig c₀.ctorSigs 402).map (fun k => (k.args, k.result)) = some ([], 48) := by decide +kernel
 theorem args_402 : (lookupSig c₀.ctorSigs 402).map (·.args) = some [] := by decide +kernel
 theorem ctor_403 : c₀.isCtor 403 = true := by decide +kernel
 theorem noHook_403 : patternHooks.contains 403 = false := by decide +kernel
-theorem sig_403 : (lookupSig c₀.ctorSigs 403).map (fun k => (k.args, k.result)) = some ([], 37) := by decide +kernel
+theorem sig_403 : (lookupSig c₀.ctorSigs 403).map (fun k => (k.args, k.result)) = some ([], 36) := by decide +kernel
 theorem args_403 : (lookupSig c₀.ctorSigs 403).map (·.args) = some [] := by decide +kernel
 theorem ctor_404 : c₀.isCtor 404 = true := by decide +kernel
 theorem noHook_404 : patternHooks.contains 404 = false := by decide +kernel
-theorem sig_404 : (lookupSig c₀.ctorSigs 404).map (fun k => (k.args, k.result)) = some ([], 42) := by decide +kernel
+theorem sig_404 : (lookupSig c₀.ctorSigs 404).map (fun k => (k.args, k.result)) = some ([], 40) := by decide +kernel
 theorem args_404 : (lookupSig c₀.ctorSigs 404).map (·.args) = some [] := by decide +kernel
 theorem ctor_405 : c₀.isCtor 405 = true := by decide +kernel
 theorem noHook_405 : patternHooks.contains 405 = false := by decide +kernel
-theorem sig_405 : (lookupSig c₀.ctorSigs 405).map (fun k => (k.args, k.result)) = some ([], 32) := by decide +kernel
+theorem sig_405 : (lookupSig c₀.ctorSigs 405).map (fun k => (k.args, k.result)) = some ([], 38) := by decide +kernel
 theorem args_405 : (lookupSig c₀.ctorSigs 405).map (·.args) = some [] := by decide +kernel
 theorem ctor_406 : c₀.isCtor 406 = true := by decide +kernel
 theorem noHook_406 : patternHooks.contains 406 = false := by decide +kernel
@@ -68,160 +60,196 @@ theorem sig_406 : (lookupSig c₀.ctorSigs 406).map (fun k => (k.args, k.result)
 theorem args_406 : (lookupSig c₀.ctorSigs 406).map (·.args) = some [] := by decide +kernel
 theorem ctor_407 : c₀.isCtor 407 = true := by decide +kernel
 theorem noHook_407 : patternHooks.contains 407 = false := by decide +kernel
-theorem sig_407 : (lookupSig c₀.ctorSigs 407).map (fun k => (k.args, k.result)) = some ([33, 43], 43) := by decide +kernel
-theorem args_407 : (lookupSig c₀.ctorSigs 407).map (·.args) = some [33, 43] := by decide +kernel
+theorem sig_407 : (lookupSig c₀.ctorSigs 407).map (fun k => (k.args, k.result)) = some ([], 32) := by decide +kernel
+theorem args_407 : (lookupSig c₀.ctorSigs 407).map (·.args) = some [] := by decide +kernel
 theorem ctor_408 : c₀.isCtor 408 = true := by decide +kernel
 theorem noHook_408 : patternHooks.contains 408 = false := by decide +kernel
-theorem sig_408 : (lookupSig c₀.ctorSigs 408).map (fun k => (k.args, k.result)) = some ([3, 43], 33) := by decide +kernel
-theorem args_408 : (lookupSig c₀.ctorSigs 408).map (·.args) = some [3, 43] := by decide +kernel
+theorem sig_408 : (lookupSig c₀.ctorSigs 408).map (fun k => (k.args, k.result)) = some ([], 45) := by decide +kernel
+theorem args_408 : (lookupSig c₀.ctorSigs 408).map (·.args) = some [] := by decide +kernel
 theorem ctor_409 : c₀.isCtor 409 = true := by decide +kernel
 theorem noHook_409 : patternHooks.contains 409 = false := by decide +kernel
-theorem sig_409 : (lookupSig c₀.ctorSigs 409).map (fun k => (k.args, k.result)) = some ([33, 3], 33) := by decide +kernel
-theorem args_409 : (lookupSig c₀.ctorSigs 409).map (·.args) = some [33, 3] := by decide +kernel
+theorem sig_409 : (lookupSig c₀.ctorSigs 409).map (fun k => (k.args, k.result)) = some ([33, 45], 45) := by decide +kernel
+theorem args_409 : (lookupSig c₀.ctorSigs 409).map (·.args) = some [33, 45] := by decide +kernel
 theorem ctor_410 : c₀.isCtor 410 = true := by decide +kernel
 theorem noHook_410 : patternHooks.contains 410 = false := by decide +kernel
-theorem sig_410 : (lookupSig c₀.ctorSigs 410).map (fun k => (k.args, k.result)) = some ([3], 36) := by decide +kernel
-theorem args_410 : (lookupSig c₀.ctorSigs 410).map (·.args) = some [3] := by decide +kernel
+theorem sig_410 : (lookupSig c₀.ctorSigs 410).map (fun k => (k.args, k.result)) = some ([3, 45], 33) := by decide +kernel
+theorem args_410 : (lookupSig c₀.ctorSigs 410).map (·.args) = some [3, 45] := by decide +kernel
 theorem ctor_411 : c₀.isCtor 411 = true := by decide +kernel
 theorem noHook_411 : patternHooks.contains 411 = false := by decide +kernel
-theorem sig_411 : (lookupSig c₀.ctorSigs 411).map (fun k => (k.args, k.result)) = some ([3, 33, 46], 46) := by decide +kernel
-theorem args_411 : (lookupSig c₀.ctorSigs 411).map (·.args) = some [3, 33, 46] := by decide +kernel
+theorem sig_411 : (lookupSig c₀.ctorSigs 411).map (fun k => (k.args, k.result)) = some ([33, 3], 33) := by decide +kernel
+theorem args_411 : (lookupSig c₀.ctorSigs 411).map (·.args) = some [33, 3] := by decide +kernel
 theorem ctor_412 : c₀.isCtor 412 = true := by decide +kernel
 theorem noHook_412 : patternHooks.contains 412 = false := by decide +kernel
-theorem sig_412 : (lookupSig c₀.ctorSigs 412).map (fun k => (k.args, k.result)) = some ([], 33) := by decide +kernel
-theorem args_412 : (lookupSig c₀.ctorSigs 412).map (·.args) = some [] := by decide +kernel
+theorem sig_412 : (lookupSig c₀.ctorSigs 412).map (fun k => (k.args, k.result)) = some ([3], 37) := by decide +kernel
+theorem args_412 : (lookupSig c₀.ctorSigs 412).map (·.args) = some [3] := by decide +kernel
 theorem ctor_413 : c₀.isCtor 413 = true := by decide +kernel
 theorem noHook_413 : patternHooks.contains 413 = false := by decide +kernel
-theorem sig_413 : (lookupSig c₀.ctorSigs 413).map (fun k => (k.args, k.result)) = some ([2], 33) := by decide +kernel
-theorem args_413 : (lookupSig c₀.ctorSigs 413).map (·.args) = some [2] := by decide +kernel
+theorem sig_413 : (lookupSig c₀.ctorSigs 413).map (fun k => (k.args, k.result)) = some ([3, 33, 48], 48) := by decide +kernel
+theorem args_413 : (lookupSig c₀.ctorSigs 413).map (·.args) = some [3, 33, 48] := by decide +kernel
 theorem ctor_414 : c₀.isCtor 414 = true := by decide +kernel
 theorem noHook_414 : patternHooks.contains 414 = false := by decide +kernel
-theorem sig_414 : (lookupSig c₀.ctorSigs 414).map (fun k => (k.args, k.result)) = some ([34, 3, 43], 33) := by decide +kernel
-theorem args_414 : (lookupSig c₀.ctorSigs 414).map (·.args) = some [34, 3, 43] := by decide +kernel
+theorem sig_414 : (lookupSig c₀.ctorSigs 414).map (fun k => (k.args, k.result)) = some ([], 33) := by decide +kernel
+theorem args_414 : (lookupSig c₀.ctorSigs 414).map (·.args) = some [] := by decide +kernel
 theorem ctor_415 : c₀.isCtor 415 = true := by decide +kernel
 theorem noHook_415 : patternHooks.contains 415 = false := by decide +kernel
-theorem sig_415 : (lookupSig c₀.ctorSigs 415).map (fun k => (k.args, k.result)) = some ([3, 2, 43, 33, 33, 35], 35) := by decide +kernel
-theorem args_415 : (lookupSig c₀.ctorSigs 415).map (·.args) = some [3, 2, 43, 33, 33, 35] := by decide +kernel
+theorem sig_415 : (lookupSig c₀.ctorSigs 415).map (fun k => (k.args, k.result)) = some ([2], 33) := by decide +kernel
+theorem args_415 : (lookupSig c₀.ctorSigs 415).map (·.args) = some [2] := by decide +kernel
 theorem ctor_416 : c₀.isCtor 416 = true := by decide +kernel
 theorem noHook_416 : patternHooks.contains 416 = false := by decide +kernel
-theorem sig_416 : (lookupSig c₀.ctorSigs 416).map (fun k => (k.args, k.result)) = some ([34, 3, 43], 33) := by decide +kernel
-theorem args_416 : (lookupSig c₀.ctorSigs 416).map (·.args) = some [34, 3, 43] := by decide +kernel
+theorem sig_416 : (lookupSig c₀.ctorSigs 416).map (fun k => (k.args, k.result)) = some ([34, 3, 45], 33) := by decide +kernel
+theorem args_416 : (lookupSig c₀.ctorSigs 416).map (·.args) = some [34, 3, 45] := by decide +kernel
 theorem ctor_417 : c₀.isCtor 417 = true := by decide +kernel
 theorem noHook_417 : patternHooks.contains 417 = false := by decide +kernel
-theorem sig_417 : (lookupSig c₀.ctorSigs 417).map (fun k => (k.args, k.result)) = some ([32, 39, 42], 45) := by decide +kernel
-theorem args_417 : (lookupSig c₀.ctorSigs 417).map (·.args) = some [32, 39, 42] := by decide +kernel
+theorem sig_417 : (lookupSig c₀.ctorSigs 417).map (fun k => (k.args, k.result)) = some ([44, 2, 45, 33, 33, 36], 36) := by decide +kernel
+theorem args_417 : (lookupSig c₀.ctorSigs 417).map (·.args) = some [44, 2, 45, 33, 33, 36] := by decide +kernel
 theorem ctor_418 : c₀.isCtor 418 = true := by decide +kernel
 theorem noHook_418 : patternHooks.contains 418 = false := by decide +kernel
-theorem sig_418 : (lookupSig c₀.ctorSigs 418).map (fun k => (k.args, k.result)) = some ([43], 47) := by decide +kernel
-theorem args_418 : (lookupSig c₀.ctorSigs 418).map (·.args) = some [43] := by decide +kernel
+theorem sig_418 : (lookupSig c₀.ctorSigs 418).map (fun k => (k.args, k.result)) = some ([34, 3, 45], 33) := by decide +kernel
+theorem args_418 : (lookupSig c₀.ctorSigs 418).map (·.args) = some [34, 3, 45] := by decide +kernel
 theorem ctor_419 : c₀.isCtor 419 = true := by decide +kernel
 theorem noHook_419 : patternHooks.contains 419 = false := by decide +kernel
-theorem sig_419 : (lookupSig c₀.ctorSigs 419).map (fun k => (k.args, k.result)) = some ([33], 33) := by decide +kernel
-theorem args_419 : (lookupSig c₀.ctorSigs 419).map (·.args) = some [33] := by decide +kernel
+theorem sig_419 : (lookupSig c₀.ctorSigs 419).map (fun k => (k.args, k.result)) = some ([], 35) := by decide +kernel
+theorem args_419 : (lookupSig c₀.ctorSigs 419).map (·.args) = some [] := by decide +kernel
 theorem ctor_420 : c₀.isCtor 420 = true := by decide +kernel
 theorem noHook_420 : patternHooks.contains 420 = false := by decide +kernel
-theorem sig_420 : (lookupSig c₀.ctorSigs 420).map (fun k => (k.args, k.result)) = some ([33, 33], 33) := by decide +kernel
-theorem args_420 : (lookupSig c₀.ctorSigs 420).map (·.args) = some [33, 33] := by decide +kernel
+theorem sig_420 : (lookupSig c₀.ctorSigs 420).map (fun k => (k.args, k.result)) = some ([32, 40, 43, 32], 47) := by decide +kernel
+theorem args_420 : (lookupSig c₀.ctorSigs 420).map (·.args) = some [32, 40, 43, 32] := by decide +kernel
 theorem ctor_421 : c₀.isCtor 421 = true := by decide +kernel
 theorem noHook_421 : patternHooks.contains 421 = false := by decide +kernel
-theorem sig_421 : (lookupSig c₀.ctorSigs 421).map (fun k => (k.args, k.result)) = some ([3, 35, 39], 39) := by decide +kernel
-theorem args_421 : (lookupSig c₀.ctorSigs 421).map (·.args) = some [3, 35, 39] := by decide +kernel
+theorem sig_421 : (lookupSig c₀.ctorSigs 421).map (fun k => (k.args, k.result)) = some ([45], 49) := by decide +kernel
+theorem args_421 : (lookupSig c₀.ctorSigs 421).map (·.args) = some [45] := by decide +kernel
 theorem ctor_422 : c₀.isCtor 422 = true := by decide +kernel
 theorem noHook_422 : patternHooks.contains 422 = false := by decide +kernel
-theorem sig_422 : (lookupSig c₀.ctorSigs 422).map (fun k => (k.args, k.result)) = some ([35], 40) := by decide +kernel
-theorem args_422 : (lookupSig c₀.ctorSigs 422).map (·.args) = some [35] := by decide +kernel
+theorem sig_422 : (lookupSig c₀.ctorSigs 422).map (fun k => (k.args, k.result)) = some ([33], 33) := by decide +kernel
+theorem args_422 : (lookupSig c₀.ctorSigs 422).map (·.args) = some [33] := by decide +kernel
 theorem ctor_423 : c₀.isCtor 423 = true := by decide +kernel
 theorem noHook_423 : patternHooks.contains 423 = false := by decide +kernel
-theorem sig_423 : (lookupSig c₀.ctorSigs 423).map (fun k => (k.args, k.result)) = some ([3, 43], 33) := by decide +kernel
-theorem args_423 : (lookupSig c₀.ctorSigs 423).map (·.args) = some [3, 43] := by decide +kernel
+theorem sig_423 : (lookupSig c₀.ctorSigs 423).map (fun k => (k.args, k.result)) = some ([33, 33], 33) := by decide +kernel
+theorem args_423 : (lookupSig c₀.ctorSigs 423).map (·.args) = some [33, 33] := by decide +kernel
 theorem ctor_424 : c₀.isCtor 424 = true := by decide +kernel
 theorem noHook_424 : patternHooks.contains 424 = false := by decide +kernel
-theorem sig_424 : (lookupSig c₀.ctorSigs 424).map (fun k => (k.args, k.result)) = some ([3, 3, 33], 33) := by decide +kernel
-theorem args_424 : (lookupSig c₀.ctorSigs 424).map (·.args) = some [3, 3, 33] := by decide +kernel
+theorem sig_424 : (lookupSig c₀.ctorSigs 424).map (fun k => (k.args, k.result)) = some ([], 35) := by decide +kernel
+theorem args_424 : (lookupSig c₀.ctorSigs 424).map (·.args) = some [] := by decide +kernel
 theorem ctor_425 : c₀.isCtor 425 = true := by decide +kernel
 theorem noHook_425 : patternHooks.contains 425 = false := by decide +kernel
-theorem sig_425 : (lookupSig c₀.ctorSigs 425).map (fun k => (k.args, k.result)) = some ([3], 33) := by decide +kernel
-theorem args_425 : (lookupSig c₀.ctorSigs 425).map (·.args) = some [3] := by decide +kernel
+theorem sig_425 : (lookupSig c₀.ctorSigs 425).map (fun k => (k.args, k.result)) = some ([3, 36, 40], 40) := by decide +kernel
+theorem args_425 : (lookupSig c₀.ctorSigs 425).map (·.args) = some [3, 36, 40] := by decide +kernel
 theorem ctor_426 : c₀.isCtor 426 = true := by decide +kernel
 theorem noHook_426 : patternHooks.contains 426 = false := by decide +kernel
-theorem sig_426 : (lookupSig c₀.ctorSigs 426).map (fun k => (k.args, k.result)) = some ([33, 33], 33) := by decide +kernel
-theorem args_426 : (lookupSig c₀.ctorSigs 426).map (·.args) = some [33, 33] := by decide +kernel
+theorem sig_426 : (lookupSig c₀.ctorSigs 426).map (fun k => (k.args, k.result)) = some ([36], 41) := by decide +kernel
+theorem args_426 : (lookupSig c₀.ctorSigs 426).map (·.args) = some [36] := by decide +kernel
 theorem ctor_427 : c₀.isCtor 427 = true := by decide +kernel
 theorem noHook_427 : patternHooks.contains 427 = false := by decide +kernel
-theorem sig_427 : (lookupSig c₀.ctorSigs 427).map (fun k => (k.args, k.result)) = some ([], 34) := by decide +kernel
-theorem args_427 : (lookupSig c₀.ctorSigs 427).map (·.args) = some [] := by decide +kernel
+theorem sig_427 : (lookupSig c₀.ctorSigs 427).map (fun k => (k.args, k.result)) = some ([3, 45], 33) := by decide +kernel
+theorem args_427 : (lookupSig c₀.ctorSigs 427).map (·.args) = some [3, 45] := by decide +kernel
 theorem ctor_428 : c₀.isCtor 428 = true := by decide +kernel
 theorem noHook_428 : patternHooks.contains 428 = false := by decide +kernel
-theorem sig_428 : (lookupSig c₀.ctorSigs 428).map (fun k => (k.args, k.result)) = some ([46, 37], 37) := by decide +kernel
-theorem args_428 : (lookupSig c₀.ctorSigs 428).map (·.args) = some [46, 37] := by decide +kernel
+theorem sig_428 : (lookupSig c₀.ctorSigs 428).map (fun k => (k.args, k.result)) = some ([], 35) := by decide +kernel
+theorem args_428 : (lookupSig c₀.ctorSigs 428).map (·.args) = some [] := by decide +kernel
 theorem ctor_429 : c₀.isCtor 429 = true := by decide +kernel
 theorem noHook_429 : patternHooks.contains 429 = false := by decide +kernel
-theorem sig_429 : (lookupSig c₀.ctorSigs 429).map (fun k => (k.args, k.result)) = some ([], 34) := by decide +kernel
-theorem args_429 : (lookupSig c₀.ctorSigs 429).map (·.args) = some [] := by decide +kernel
+theorem sig_429 : (lookupSig c₀.ctorSigs 429).map (fun k => (k.args, k.result)) = some ([3, 3, 33], 33) := by decide +kernel
+theorem args_429 : (lookupSig c₀.ctorSigs 429).map (·.args) = some [3, 3, 33] := by decide +kernel
 theorem ctor_430 : c₀.isCtor 430 = true := by decide +kernel
 theorem noHook_430 : patternHooks.contains 430 = false := by decide +kernel
-theorem sig_430 : (lookupSig c₀.ctorSigs 430).map (fun k => (k.args, k.result)) = some ([43], 38) := by decide +kernel
-theorem args_430 : (lookupSig c₀.ctorSigs 430).map (·.args) = some [43] := by decide +kernel
+theorem sig_430 : (lookupSig c₀.ctorSigs 430).map (fun k => (k.args, k.result)) = some ([], 35) := by decide +kernel
+theorem args_430 : (lookupSig c₀.ctorSigs 430).map (·.args) = some [] := by decide +kernel
 theorem ctor_431 : c₀.isCtor 431 = true := by decide +kernel
 theorem noHook_431 : patternHooks.contains 431 = false := by decide +kernel
-theorem sig_431 : (lookupSig c₀.ctorSigs 431).map (fun k => (k.args, k.result)) = some ([], 36) := by decide +kernel
-theorem args_431 : (lookupSig c₀.ctorSigs 431).map (·.args) = some [] := by decide +kernel
+theorem sig_431 : (lookupSig c₀.ctorSigs 431).map (fun k => (k.args, k.result)) = some ([3], 33) := by decide +kernel
+theorem args_431 : (lookupSig c₀.ctorSigs 431).map (·.args) = some [3] := by decide +kernel
 theorem ctor_432 : c₀.isCtor 432 = true := by decide +kernel
 theorem noHook_432 : patternHooks.contains 432 = false := by decide +kernel
-theorem sig_432 : (lookupSig c₀.ctorSigs 432).map (fun k => (k.args, k.result)) = some ([], 40) := by decide +kernel
-theorem args_432 : (lookupSig c₀.ctorSigs 432).map (·.args) = some [] := by decide +kernel
+theorem sig_432 : (lookupSig c₀.ctorSigs 432).map (fun k => (k.args, k.result)) = some ([33, 33], 33) := by decide +kernel
+theorem args_432 : (lookupSig c₀.ctorSigs 432).map (·.args) = some [33, 33] := by decide +kernel
 theorem ctor_433 : c₀.isCtor 433 = true := by decide +kernel
 theorem noHook_433 : patternHooks.contains 433 = false := by decide +kernel
-theorem sig_433 : (lookupSig c₀.ctorSigs 433).map (fun k => (k.args, k.result)) = some ([], 41) := by decide +kernel
+theorem sig_433 : (lookupSig c₀.ctorSigs 433).map (fun k => (k.args, k.result)) = some ([], 34) := by decide +kernel
 theorem args_433 : (lookupSig c₀.ctorSigs 433).map (·.args) = some [] := by decide +kernel
 theorem ctor_434 : c₀.isCtor 434 = true := by decide +kernel
 theorem noHook_434 : patternHooks.contains 434 = false := by decide +kernel
-theorem sig_434 : (lookupSig c₀.ctorSigs 434).map (fun k => (k.args, k.result)) = some ([45, 33], 44) := by decide +kernel
-theorem args_434 : (lookupSig c₀.ctorSigs 434).map (·.args) = some [45, 33] := by decide +kernel
+theorem sig_434 : (lookupSig c₀.ctorSigs 434).map (fun k => (k.args, k.result)) = some ([48, 38], 38) := by decide +kernel
+theorem args_434 : (lookupSig c₀.ctorSigs 434).map (·.args) = some [48, 38] := by decide +kernel
 theorem ctor_435 : c₀.isCtor 435 = true := by decide +kernel
 theorem noHook_435 : patternHooks.contains 435 = false := by decide +kernel
-theorem sig_435 : (lookupSig c₀.ctorSigs 435).map (fun k => (k.args, k.result)) = some ([45, 43, 43, 43, 43], 47) := by decide +kernel
-theorem args_435 : (lookupSig c₀.ctorSigs 435).map (·.args) = some [45, 43, 43, 43, 43] := by decide +kernel
+theorem sig_435 : (lookupSig c₀.ctorSigs 435).map (fun k => (k.args, k.result)) = some ([], 34) := by decide +kernel
+theorem args_435 : (lookupSig c₀.ctorSigs 435).map (·.args) = some [] := by decide +kernel
 theorem ctor_436 : c₀.isCtor 436 = true := by decide +kernel
 theorem noHook_436 : patternHooks.contains 436 = false := by decide +kernel
-theorem sig_436 : (lookupSig c₀.ctorSigs 436).map (fun k => (k.args, k.result)) = some ([3, 2, 33, 33, 33, 42], 42) := by decide +kernel
-theorem args_436 : (lookupSig c₀.ctorSigs 436).map (·.args) = some [3, 2, 33, 33, 33, 42] := by decide +kernel
+theorem sig_436 : (lookupSig c₀.ctorSigs 436).map (fun k => (k.args, k.result)) = some ([45], 39) := by decide +kernel
+theorem args_436 : (lookupSig c₀.ctorSigs 436).map (·.args) = some [45] := by decide +kernel
 theorem ctor_437 : c₀.isCtor 437 = true := by decide +kernel
 theorem noHook_437 : patternHooks.contains 437 = false := by decide +kernel
-theorem sig_437 : (lookupSig c₀.ctorSigs 437).map (fun k => (k.args, k.result)) = some ([45, 43, 43, 43], 47) := by decide +kernel
-theorem args_437 : (lookupSig c₀.ctorSigs 437).map (·.args) = some [45, 43, 43, 43] := by decide +kernel
+theorem sig_437 : (lookupSig c₀.ctorSigs 437).map (fun k => (k.args, k.result)) = some ([], 37) := by decide +kernel
+theorem args_437 : (lookupSig c₀.ctorSigs 437).map (·.args) = some [] := by decide +kernel
 theorem ctor_438 : c₀.isCtor 438 = true := by decide +kernel
 theorem noHook_438 : patternHooks.contains 438 = false := by decide +kernel
-theorem sig_438 : (lookupSig c₀.ctorSigs 438).map (fun k => (k.args, k.result)) = some ([], 34) := by decide +kernel
+theorem sig_438 : (lookupSig c₀.ctorSigs 438).map (fun k => (k.args, k.result)) = some ([], 41) := by decide +kernel
 theorem args_438 : (lookupSig c₀.ctorSigs 438).map (·.args) = some [] := by decide +kernel
 theorem ctor_439 : c₀.isCtor 439 = true := by decide +kernel
 theorem noHook_439 : patternHooks.contains 439 = false := by decide +kernel
-theorem sig_439 : (lookupSig c₀.ctorSigs 439).map (fun k => (k.args, k.result)) = some ([33], 41) := by decide +kernel
-theorem args_439 : (lookupSig c₀.ctorSigs 439).map (·.args) = some [33] := by decide +kernel
+theorem sig_439 : (lookupSig c₀.ctorSigs 439).map (fun k => (k.args, k.result)) = some ([], 42) := by decide +kernel
+theorem args_439 : (lookupSig c₀.ctorSigs 439).map (·.args) = some [] := by decide +kernel
 theorem ctor_440 : c₀.isCtor 440 = true := by decide +kernel
 theorem noHook_440 : patternHooks.contains 440 = false := by decide +kernel
-theorem sig_440 : (lookupSig c₀.ctorSigs 440).map (fun k => (k.args, k.result)) = some ([45, 33], 47) := by decide +kernel
-theorem args_440 : (lookupSig c₀.ctorSigs 440).map (·.args) = some [45, 33] := by decide +kernel
+theorem sig_440 : (lookupSig c₀.ctorSigs 440).map (fun k => (k.args, k.result)) = some ([], 44) := by decide +kernel
+theorem args_440 : (lookupSig c₀.ctorSigs 440).map (·.args) = some [] := by decide +kernel
 theorem ctor_441 : c₀.isCtor 441 = true := by decide +kernel
 theorem noHook_441 : patternHooks.contains 441 = false := by decide +kernel
-theorem sig_441 : (lookupSig c₀.ctorSigs 441).map (fun k => (k.args, k.result)) = some ([], 38) := by decide +kernel
+theorem sig_441 : (lookupSig c₀.ctorSigs 441).map (fun k => (k.args, k.result)) = some ([], 35) := by decide +kernel
 theorem args_441 : (lookupSig c₀.ctorSigs 441).map (·.args) = some [] := by decide +kernel
 theorem ctor_442 : c₀.isCtor 442 = true := by decide +kernel
 theorem noHook_442 : patternHooks.contains 442 = false := by decide +kernel
-theorem sig_442 : (lookupSig c₀.ctorSigs 442).map (fun k => (k.args, k.result)) = some ([3, 3, 32], 32) := by decide +kernel
-theorem args_442 : (lookupSig c₀.ctorSigs 442).map (·.args) = some [3, 3, 32] := by decide +kernel
+theorem sig_442 : (lookupSig c₀.ctorSigs 442).map (fun k => (k.args, k.result)) = some ([47, 33], 46) := by decide +kernel
+theorem args_442 : (lookupSig c₀.ctorSigs 442).map (·.args) = some [47, 33] := by decide +kernel
 theorem ctor_443 : c₀.isCtor 443 = true := by decide +kernel
 theorem noHook_443 : patternHooks.contains 443 = false := by decide +kernel
-theorem sig_443 : (lookupSig c₀.ctorSigs 443).map (fun k => (k.args, k.result)) = some ([3, 10], 33) := by decide +kernel
-theorem args_443 : (lookupSig c₀.ctorSigs 443).map (·.args) = some [3, 10] := by decide +kernel
+theorem sig_443 : (lookupSig c₀.ctorSigs 443).map (fun k => (k.args, k.result)) = some ([47, 45, 45, 45, 45], 49) := by decide +kernel
+theorem args_443 : (lookupSig c₀.ctorSigs 443).map (·.args) = some [47, 45, 45, 45, 45] := by decide +kernel
 theorem ctor_444 : c₀.isCtor 444 = true := by decide +kernel
 theorem noHook_444 : patternHooks.contains 444 = false := by decide +kernel
-theorem sig_444 : (lookupSig c₀.ctorSigs 444).map (fun k => (k.args, k.result)) = some ([45, 33, 38, 43, 43, 43], 47) := by decide +kernel
-theorem args_444 : (lookupSig c₀.ctorSigs 444).map (·.args) = some [45, 33, 38, 43, 43, 43] := by decide +kernel
+theorem sig_444 : (lookupSig c₀.ctorSigs 444).map (fun k => (k.args, k.result)) = some ([35], 49) := by decide +kernel
+theorem args_444 : (lookupSig c₀.ctorSigs 444).map (·.args) = some [35] := by decide +kernel
 theorem ctor_445 : c₀.isCtor 445 = true := by decide +kernel
 theorem noHook_445 : patternHooks.contains 445 = false := by decide +kernel
-theorem sig_445 : (lookupSig c₀.ctorSigs 445).map (fun k => (k.args, k.result)) = some ([3], 33) := by decide +kernel
-theorem args_445 : (lookupSig c₀.ctorSigs 445).map (·.args) = some [3] := by decide +kernel
+theorem sig_445 : (lookupSig c₀.ctorSigs 445).map (fun k => (k.args, k.result)) = some ([44, 2, 33, 33, 33, 43], 43) := by decide +kernel
+theorem args_445 : (lookupSig c₀.ctorSigs 445).map (·.args) = some [44, 2, 33, 33, 33, 43] := by decide +kernel
+theorem ctor_446 : c₀.isCtor 446 = true := by decide +kernel
+theorem noHook_446 : patternHooks.contains 446 = false := by decide +kernel
+theorem sig_446 : (lookupSig c₀.ctorSigs 446).map (fun k => (k.args, k.result)) = some ([47, 45, 45, 45], 49) := by decide +kernel
+theorem args_446 : (lookupSig c₀.ctorSigs 446).map (·.args) = some [47, 45, 45, 45] := by decide +kernel
+theorem ctor_447 : c₀.isCtor 447 = true := by decide +kernel
+theorem noHook_447 : patternHooks.contains 447 = false := by decide +kernel
+theorem sig_447 : (lookupSig c₀.ctorSigs 447).map (fun k => (k.args, k.result)) = some ([], 34) := by decide +kernel
+theorem args_447 : (lookupSig c₀.ctorSigs 447).map (·.args) = some [] := by decide +kernel
+theorem ctor_448 : c₀.isCtor 448 = true := by decide +kernel
+theorem noHook_448 : patternHooks.contains 448 = false := by decide +kernel
+theorem sig_448 : (lookupSig c₀.ctorSigs 448).map (fun k => (k.args, k.result)) = some ([33], 42) := by decide +kernel
+theorem args_448 : (lookupSig c₀.ctorSigs 448).map (·.args) = some [33] := by decide +kernel
+theorem ctor_449 : c₀.isCtor 449 = true := by decide +kernel
+theorem noHook_449 : patternHooks.contains 449 = false := by decide +kernel
+theorem sig_449 : (lookupSig c₀.ctorSigs 449).map (fun k => (k.args, k.result)) = some ([47, 33], 49) := by decide +kernel
+theorem args_449 : (lookupSig c₀.ctorSigs 449).map (·.args) = some [47, 33] := by decide +kernel
+theorem ctor_450 : c₀.isCtor 450 = true := by decide +kernel
+theorem noHook_450 : patternHooks.contains 450 = false := by decide +kernel
+theorem sig_450 : (lookupSig c₀.ctorSigs 450).map (fun k => (k.args, k.result)) = some ([], 39) := by decide +kernel
+theorem args_450 : (lookupSig c₀.ctorSigs 450).map (·.args) = some [] := by decide +kernel
+theorem ctor_451 : c₀.isCtor 451 = true := by decide +kernel
+theorem noHook_451 : patternHooks.contains 451 = false := by decide +kernel
+theorem sig_451 : (lookupSig c₀.ctorSigs 451).map (fun k => (k.args, k.result)) = some ([3, 3, 32], 32) := by decide +kernel
+theorem args_451 : (lookupSig c₀.ctorSigs 451).map (·.args) = some [3, 3, 32] := by decide +kernel
+theorem ctor_452 : c₀.isCtor 452 = true := by decide +kernel
+theorem noHook_452 : patternHooks.contains 452 = false := by decide +kernel
+theorem sig_452 : (lookupSig c₀.ctorSigs 452).map (fun k => (k.args, k.result)) = some ([3, 10], 33) := by decide +kernel
+theorem args_452 : (lookupSig c₀.ctorSigs 452).map (·.args) = some [3, 10] := by decide +kernel
+theorem ctor_453 : c₀.isCtor 453 = true := by decide +kernel
+theorem noHook_453 : patternHooks.contains 453 = false := by decide +kernel
+theorem sig_453 : (lookupSig c₀.ctorSigs 453).map (fun k => (k.args, k.result)) = some ([47, 33, 39, 45, 45, 45], 49) := by decide +kernel
+theorem args_453 : (lookupSig c₀.ctorSigs 453).map (·.args) = some [47, 33, 39, 45, 45, 45] := by decide +kernel
+theorem ctor_454 : c₀.isCtor 454 = true := by decide +kernel
+theorem noHook_454 : patternHooks.contains 454 = false := by decide +kernel
+theorem sig_454 : (lookupSig c₀.ctorSigs 454).map (fun k => (k.args, k.result)) = some ([3], 33) := by decide +kernel
+theorem args_454 : (lookupSig c₀.ctorSigs 454).map (·.args) = some [3] := by decide +kernel
 
 theorem notCtor_51 : c₀.isCtor 51 = false := by decide +kernel
 theorem notHook_51 : isHook 51 = false := by decide +kernel
@@ -319,33 +347,12 @@ theorem notParam_396 : c₀.isParam 396 = false := by decide +kernel
 theorem notCtor_397 : c₀.isCtor 397 = false := by decide +kernel
 theorem notHook_397 : isHook 397 = false := by decide +kernel
 theorem notParam_397 : c₀.isParam 397 = false := by decide +kernel
-theorem notCtor_446 : c₀.isCtor 446 = false := by decide +kernel
-theorem notHook_446 : isHook 446 = false := by decide +kernel
-theorem notParam_446 : c₀.isParam 446 = false := by decide +kernel
-theorem notCtor_447 : c₀.isCtor 447 = false := by decide +kernel
-theorem notHook_447 : isHook 447 = false := by decide +kernel
-theorem notParam_447 : c₀.isParam 447 = false := by decide +kernel
-theorem notCtor_448 : c₀.isCtor 448 = false := by decide +kernel
-theorem notHook_448 : isHook 448 = false := by decide +kernel
-theorem notParam_448 : c₀.isParam 448 = false := by decide +kernel
-theorem notCtor_449 : c₀.isCtor 449 = false := by decide +kernel
-theorem notHook_449 : isHook 449 = false := by decide +kernel
-theorem notParam_449 : c₀.isParam 449 = false := by decide +kernel
-theorem notCtor_450 : c₀.isCtor 450 = false := by decide +kernel
-theorem notHook_450 : isHook 450 = false := by decide +kernel
-theorem notParam_450 : c₀.isParam 450 = false := by decide +kernel
-theorem notCtor_451 : c₀.isCtor 451 = false := by decide +kernel
-theorem notHook_451 : isHook 451 = false := by decide +kernel
-theorem notParam_451 : c₀.isParam 451 = false := by decide +kernel
-theorem notCtor_452 : c₀.isCtor 452 = false := by decide +kernel
-theorem notHook_452 : isHook 452 = false := by decide +kernel
-theorem notParam_452 : c₀.isParam 452 = false := by decide +kernel
-theorem notCtor_453 : c₀.isCtor 453 = false := by decide +kernel
-theorem notHook_453 : isHook 453 = false := by decide +kernel
-theorem notParam_453 : c₀.isParam 453 = false := by decide +kernel
-theorem notCtor_454 : c₀.isCtor 454 = false := by decide +kernel
-theorem notHook_454 : isHook 454 = false := by decide +kernel
-theorem notParam_454 : c₀.isParam 454 = false := by decide +kernel
+theorem notCtor_398 : c₀.isCtor 398 = false := by decide +kernel
+theorem notHook_398 : isHook 398 = false := by decide +kernel
+theorem notParam_398 : c₀.isParam 398 = false := by decide +kernel
+theorem notCtor_399 : c₀.isCtor 399 = false := by decide +kernel
+theorem notHook_399 : isHook 399 = false := by decide +kernel
+theorem notParam_399 : c₀.isParam 399 = false := by decide +kernel
 theorem notCtor_455 : c₀.isCtor 455 = false := by decide +kernel
 theorem notHook_455 : isHook 455 = false := by decide +kernel
 theorem notParam_455 : c₀.isParam 455 = false := by decide +kernel
@@ -535,6 +542,87 @@ theorem notParam_516 : c₀.isParam 516 = false := by decide +kernel
 theorem notCtor_517 : c₀.isCtor 517 = false := by decide +kernel
 theorem notHook_517 : isHook 517 = false := by decide +kernel
 theorem notParam_517 : c₀.isParam 517 = false := by decide +kernel
+theorem notCtor_518 : c₀.isCtor 518 = false := by decide +kernel
+theorem notHook_518 : isHook 518 = false := by decide +kernel
+theorem notParam_518 : c₀.isParam 518 = false := by decide +kernel
+theorem notCtor_519 : c₀.isCtor 519 = false := by decide +kernel
+theorem notHook_519 : isHook 519 = false := by decide +kernel
+theorem notParam_519 : c₀.isParam 519 = false := by decide +kernel
+theorem notCtor_520 : c₀.isCtor 520 = false := by decide +kernel
+theorem notHook_520 : isHook 520 = false := by decide +kernel
+theorem notParam_520 : c₀.isParam 520 = false := by decide +kernel
+theorem notCtor_521 : c₀.isCtor 521 = false := by decide +kernel
+theorem notHook_521 : isHook 521 = false := by decide +kernel
+theorem notParam_521 : c₀.isParam 521 = false := by decide +kernel
+theorem notCtor_522 : c₀.isCtor 522 = false := by decide +kernel
+theorem notHook_522 : isHook 522 = false := by decide +kernel
+theorem notParam_522 : c₀.isParam 522 = false := by decide +kernel
+theorem notCtor_523 : c₀.isCtor 523 = false := by decide +kernel
+theorem notHook_523 : isHook 523 = false := by decide +kernel
+theorem notParam_523 : c₀.isParam 523 = false := by decide +kernel
+theorem notCtor_524 : c₀.isCtor 524 = false := by decide +kernel
+theorem notHook_524 : isHook 524 = false := by decide +kernel
+theorem notParam_524 : c₀.isParam 524 = false := by decide +kernel
+theorem notCtor_525 : c₀.isCtor 525 = false := by decide +kernel
+theorem notHook_525 : isHook 525 = false := by decide +kernel
+theorem notParam_525 : c₀.isParam 525 = false := by decide +kernel
+theorem notCtor_526 : c₀.isCtor 526 = false := by decide +kernel
+theorem notHook_526 : isHook 526 = false := by decide +kernel
+theorem notParam_526 : c₀.isParam 526 = false := by decide +kernel
+theorem notCtor_527 : c₀.isCtor 527 = false := by decide +kernel
+theorem notHook_527 : isHook 527 = false := by decide +kernel
+theorem notParam_527 : c₀.isParam 527 = false := by decide +kernel
+theorem notCtor_528 : c₀.isCtor 528 = false := by decide +kernel
+theorem notHook_528 : isHook 528 = false := by decide +kernel
+theorem notParam_528 : c₀.isParam 528 = false := by decide +kernel
+theorem notCtor_529 : c₀.isCtor 529 = false := by decide +kernel
+theorem notHook_529 : isHook 529 = false := by decide +kernel
+theorem notParam_529 : c₀.isParam 529 = false := by decide +kernel
+theorem notCtor_530 : c₀.isCtor 530 = false := by decide +kernel
+theorem notHook_530 : isHook 530 = false := by decide +kernel
+theorem notParam_530 : c₀.isParam 530 = false := by decide +kernel
+theorem notCtor_531 : c₀.isCtor 531 = false := by decide +kernel
+theorem notHook_531 : isHook 531 = false := by decide +kernel
+theorem notParam_531 : c₀.isParam 531 = false := by decide +kernel
+theorem notCtor_532 : c₀.isCtor 532 = false := by decide +kernel
+theorem notHook_532 : isHook 532 = false := by decide +kernel
+theorem notParam_532 : c₀.isParam 532 = false := by decide +kernel
+theorem notCtor_533 : c₀.isCtor 533 = false := by decide +kernel
+theorem notHook_533 : isHook 533 = false := by decide +kernel
+theorem notParam_533 : c₀.isParam 533 = false := by decide +kernel
+theorem notCtor_534 : c₀.isCtor 534 = false := by decide +kernel
+theorem notHook_534 : isHook 534 = false := by decide +kernel
+theorem notParam_534 : c₀.isParam 534 = false := by decide +kernel
+theorem notCtor_535 : c₀.isCtor 535 = false := by decide +kernel
+theorem notHook_535 : isHook 535 = false := by decide +kernel
+theorem notParam_535 : c₀.isParam 535 = false := by decide +kernel
+theorem notCtor_536 : c₀.isCtor 536 = false := by decide +kernel
+theorem notHook_536 : isHook 536 = false := by decide +kernel
+theorem notParam_536 : c₀.isParam 536 = false := by decide +kernel
+theorem notCtor_537 : c₀.isCtor 537 = false := by decide +kernel
+theorem notHook_537 : isHook 537 = false := by decide +kernel
+theorem notParam_537 : c₀.isParam 537 = false := by decide +kernel
+theorem notCtor_538 : c₀.isCtor 538 = false := by decide +kernel
+theorem notHook_538 : isHook 538 = false := by decide +kernel
+theorem notParam_538 : c₀.isParam 538 = false := by decide +kernel
+theorem notCtor_539 : c₀.isCtor 539 = false := by decide +kernel
+theorem notHook_539 : isHook 539 = false := by decide +kernel
+theorem notParam_539 : c₀.isParam 539 = false := by decide +kernel
+theorem notCtor_540 : c₀.isCtor 540 = false := by decide +kernel
+theorem notHook_540 : isHook 540 = false := by decide +kernel
+theorem notParam_540 : c₀.isParam 540 = false := by decide +kernel
+theorem notCtor_541 : c₀.isCtor 541 = false := by decide +kernel
+theorem notHook_541 : isHook 541 = false := by decide +kernel
+theorem notParam_541 : c₀.isParam 541 = false := by decide +kernel
+theorem notCtor_542 : c₀.isCtor 542 = false := by decide +kernel
+theorem notHook_542 : isHook 542 = false := by decide +kernel
+theorem notParam_542 : c₀.isParam 542 = false := by decide +kernel
+theorem notCtor_543 : c₀.isCtor 543 = false := by decide +kernel
+theorem notHook_543 : isHook 543 = false := by decide +kernel
+theorem notParam_543 : c₀.isParam 543 = false := by decide +kernel
+theorem notCtor_544 : c₀.isCtor 544 = false := by decide +kernel
+theorem notHook_544 : isHook 544 = false := by decide +kernel
+theorem notParam_544 : c₀.isParam 544 = false := by decide +kernel
 
 theorem notCtor_19 : c₀.isCtor 19 = false := by decide +kernel
 theorem isHook_19 : isHook 19 = true := by decide +kernel
