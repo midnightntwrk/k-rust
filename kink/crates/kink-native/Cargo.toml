@@ -9,6 +9,8 @@ publish = false
 [dependencies]
 k-rust = { path = "../../../crates/k-rust", default-features = false }
 k-rust-backend.workspace = true
+# The hook table a flow's hook modules are served by (`hook_modules`, hook-modules HM-41c).
+k-rust-hooks.workspace = true
 kink-patch.workspace = true
 kink-pattern.workspace = true
 serde_json.workspace = true
@@ -23,8 +25,6 @@ default = ["z3"]
 z3 = ["k-rust/z3-inference"]
 
 [dev-dependencies]
-# The toy hook providers of tests/exclusion.rs's provided-hooks tests (hook-modules HM-41b).
-k-rust-hooks.workspace = true
 toml.workspace = true
 
 # kink's lints, written per crate as k-rust's own crates do (the workspace table is KRS's).

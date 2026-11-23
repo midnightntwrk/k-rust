@@ -186,9 +186,9 @@ pub struct FlowManifest {
     /// (`docs/hook-module-abi.md`), so every run of the definition, and every verdict kink makes
     /// of one, depends on its bytes: each module's identity is a member of the specification and
     /// execution digests, and so of every key built on them (`crate::digest`, "Hook modules"),
-    /// and the admission record names each module by path and identity. kink-flow does not load
-    /// modules yet, so admission refuses a manifest that names any (stage `hook-modules`, reason
-    /// `unsupported`).
+    /// and the admission record names each module by path and identity. Admission loads them
+    /// (stage `hook-modules`, `crate::admit`): every side of the definition is compiled admitting
+    /// their namespaces and loaded with the default hook table followed by their providers.
     pub hook_modules: Vec<HookModule>,
     /// The front end's stop condition, which asks `[stop] when` at each arrival
     /// ([`Self::with_stop_when`]). A decoded `FLOW.toml` has none: kink-flow reads no values of

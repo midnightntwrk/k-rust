@@ -158,41 +158,28 @@ impl HookModules {
     }
 }
 
-/// The loader: wasmtime, with its default [`k_rust_hook_wasmtime::Limits`].
+/// The loader: wasmtime, with its default `k_rust_hook_wasmtime::Limits`
+/// ([`k_rust::hook_module_loader::HookModuleLoader`], which kink loads a flow's modules with too).
 #[cfg(all(feature = "hook-modules", not(target_family = "wasm")))]
 fn load_modules(paths: &[PathBuf]) -> Result<HookModules, Box<dyn Error>> {
-    use std::sync::Arc;
-
-    use k_rust_hook_wasmtime::{HookEngine, Limits};
-    use k_rust_hooks::HookProvider as _;
-
-    let engine = HookEngine::new(Limits::default())
-        .map_err(|error| format!("could not start the hook-module engine: {error}"))?;
-    let mut table = k_rust_backend::hook_table::default_table();
+    let mut loader = k_rust::hook_module_loader::HookModuleLoader::new()?;
     let mut reports = Vec::with_capacity(paths.len());
     for path in paths {
         let bytes = std::fs::read(path)
             .map_err(|error| format!("could not read hook module `{}`: {error}", path.display()))?;
-        // A module may not serve a namespace the default table or an earlier module serves: the
-        // table refuses a name two providers give, not a namespace two providers serve.
-        let loaded = table.namespaces().map(str::to_owned).collect::<Vec<_>>();
-        let provider = engine
-            .load(&bytes, &loaded)
+        let loaded = loader
+            .load(&bytes)
             .map_err(|error| format!("hook module `{}` is refused: {error}", path.display()))?;
-        let manifest = provider.manifest();
         reports.push(HookModuleReport {
             path: path.display().to_string(),
-            digest: provider.identity().to_string(),
-            provider: manifest.provider.clone(),
-            namespaces: manifest.namespaces.clone(),
+            digest: loaded.identity,
+            provider: loaded.provider,
+            namespaces: loaded.namespaces,
         });
-        table
-            .register(Arc::new(provider))
-            .map_err(|error| format!("hook module `{}` is refused: {error}", path.display()))?;
     }
     Ok(HookModules {
         reports,
-        table: Some(table),
+        table: Some(loader.into_table()),
     })
 }
 

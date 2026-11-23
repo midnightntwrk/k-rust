@@ -125,9 +125,11 @@ pub fn assemble_input(loaded: &LoadedSource, spec: &TestInputSpec) -> Result<Pat
 ///
 /// The caller must pass the compile of the same loaded value (`loaded.baseline`, bound under
 /// `CompileOptions::default()`); every caller does (kink-flow's admission, kink-corpus admission
-/// and `Store::rebuild_tests`). The guard below is structural only: it refuses a `compiled` whose
-/// options differ or whose source definition is unequal under k-rust's definition equality, and
-/// then compiles the baseline here, as without it. That equality ignores term metadata (spans,
+/// and `Store::rebuild_tests`; kink-flow's under the default options extended for the flow's hook
+/// modules, which give the grammar the same reading, `default_options_for`). The guard below is
+/// structural only: it refuses a `compiled` whose options differ or whose source definition is
+/// unequal under k-rust's definition equality, and then compiles the baseline here, as without
+/// it. That equality ignores term metadata (spans,
 /// production identity, explicit compiler sorts, origins), so a compile of a definition that
 /// differs from `loaded`'s only there passes the guard (re-pin L1-4 fix 1, review D7).
 ///
@@ -200,6 +202,23 @@ impl fmt::Debug for InputGrammar {
     }
 }
 
+/// Whether `compiled` was compiled under `CompileOptions::default()`, or, for a side compiled for
+/// hook modules (kink-native `NativeValidator::bind_with_hook_modules`), under the default options
+/// extended to admit the modules' namespaces (`HookModules::compile_options`). The grammar reads
+/// only the compile's configuration variables and whether it declares stream cells, which come
+/// from the configuration's declaration and its cells' attributes; which hook namespaces the
+/// compile admits decides only whether a hooked production's symbol carries its hook, so the two
+/// compiles give the grammar the same reading.
+fn default_options_for(compiled: &ValidatedDefinition) -> bool {
+    let default = CompileOptions::default();
+    match compiled.hook_modules() {
+        None => *compiled.compile_options() == default,
+        Some(hooks) => hooks
+            .compile_options(default)
+            .is_ok_and(|options| *compiled.compile_options() == options),
+    }
+}
+
 impl InputGrammar {
     /// The grammar of `loaded`'s baseline, with `compiled` as in [`assemble_input_with`] (the
     /// same guard: a `compiled` that is not that compile is replaced by a compile made here).
@@ -212,7 +231,7 @@ impl InputGrammar {
         let fresh;
         let compiled = match compiled {
             Some(compiled)
-                if *compiled.compile_options() == CompileOptions::default()
+                if default_options_for(compiled)
                     && compiled.definition() == loaded.baseline.definition() =>
             {
                 compiled

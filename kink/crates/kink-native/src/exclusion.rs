@@ -1499,7 +1499,8 @@ impl DefinitionExclusions {
     ) -> Result<ValidatedLoad, String> {
         let kore = k_rust::kore::parser::parse_definition(&side.artifacts().definition_kore)
             .map_err(|error| error.to_string())?;
-        let mut backend = k_rust::backend::Backend::from_definition(kore.clone(), module, solver)
+        let mut backend = side
+            .backend(kore.clone(), module, solver)
             .map_err(|error| error.to_string())?;
         let selected = backend
             .select_definition(None)
