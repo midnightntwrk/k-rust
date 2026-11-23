@@ -12,7 +12,7 @@
 set -u
 K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
 only=0; [ "${1:-}" = --build-only ] && { only=1; shift; }
-want=" ${*:-peano prio kink-imp kimp imp-sec imp-sec-leaky ph kimp-ni kryp vault vault-leaky colls-list lazy fprio colls ref-peano ref-fprio ref-kimp ref-kk} "
+want=" ${*:-peano prio kink-imp kimp imp-sec imp-sec-leaky ph kimp-ni kryp proj-hook vault vault-leaky colls-list lazy fprio colls ref-peano ref-fprio ref-kimp ref-kk} "
 on() { case "$want" in *" $1 "*) return 0;; esac; return 1; }
 # gen KORE NAME NS OPTION...: `kcore gen` into examples/NAME (skipped with --build-only)
 gen() { [ $only = 1 ] && return 0; a=$1 b=$2; shift 2; gen/gen.sh "$a" "examples/$b" "$@" || exit 1; }
@@ -32,6 +32,10 @@ if on kimp-ni; then step gen/build.sh --only --with examples/kimp --with example
   examples/kimp-ni NI.Names NI.Spec NI.Incl NI.Examples NI.Kind NI.Leak NI.Keyed; fi
 # DOMAINS, BYTES and KEVM's plugin KRYPTO: the builtin modules' hooks and KRYPTO's are parameters
 if on kryp; then gen examples/kryp/Kryp/definition.kore kryp Kryp --wf; step gen/build.sh examples/kryp; fi
+# a project hook (`hook{}("TOY.add")`) declared total, served by a hook module (User/toy_module.wasm): totalParams
+# is [add]; soundness and completeness under ParamsTotal and FnLaws, and the account of what they owe
+# the module, named by its digest (User.HookModule)
+if on proj-hook; then gen examples/proj-hook/ProjHook/definition.kore proj-hook ProjHook --wf; step gen/build.sh examples/proj-hook User.HookModule; fi
 # noninterference for a secret cell (`--high sec`, Kinds/NI.lean): vault's decided by the condition,
 # vault-leaky's one obligation refuted by two runs (User.Leak)
 if on vault; then gen f2-examples/vault.kore vault Vault --wf --high sec; step gen/build.sh examples/vault; fi
