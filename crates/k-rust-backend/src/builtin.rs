@@ -1453,7 +1453,6 @@ fn debug_assert_value_of_sort(hook: &str, value: &Term, result_sort: &Sort) {
     }
 }
 
-pub use crate::term::names::PLUGIN_HOOK_NAMESPACES;
 pub use k_rust_domain::{
     FloatTextRefusal, MAX_FLOAT_CANONICAL_BITS, MAX_INT_RESULT_BITS, canonical_float_text,
     float_canonical_bits_estimate, is_float_syntax,

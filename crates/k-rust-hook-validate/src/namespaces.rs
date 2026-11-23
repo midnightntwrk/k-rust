@@ -11,7 +11,8 @@ use std::fmt;
 /// The hook namespaces k-rust's backend evaluates itself: the namespaces `HookName::kind`
 /// (`crates/k-rust-backend/src/term/names.rs`) maps to a builtin `HookNamespace`.
 ///
-/// The plugin family `PLUGIN_HOOK_NAMESPACES` (`KRYPTO`, `HASH`, `SECP256K1`) is not here: a
+/// The crypto family (`KRYPTO`, `HASH`, `SECP256K1`, which `HookName::kind` maps to
+/// `HookNamespace::Plugin` when the default hook table serves it) is not here: a
 /// provider serves it (the native `k-rust-hooks-krypto`, or KRYPTO's hook module), so a module
 /// serving it collides only with a loaded provider that already does.
 pub const K_RUST_BUILTIN_NAMESPACES: [&str; 12] = [

@@ -64,19 +64,20 @@ use super::{ModuleToKoreOptions, rust_backend_hook_namespaces};
 pub enum CompilationBackend {
     Llvm,
     /// The in-process symbolic backend. Its KORE is the dialect `kompile --backend haskell` emits
-    /// (including the map definedness axioms) plus the plugin hook namespaces the backend
-    /// dispatches natively, so `haskell` names the same target.
+    /// (including the map definedness axioms) plus the hook namespaces its default hook table
+    /// serves, so `haskell` names the same target.
     #[default]
     Rust,
 }
 
 impl CompilationBackend {
-    /// Module attribute excluded before compilation for this backend.
-    /// Plugin hook namespaces admitted as hooked symbols when `--hook-namespaces` is not given.
+    /// Hook namespaces beyond K's builtin set admitted as hooked symbols when `--hook-namespaces`
+    /// is not given: exactly the namespaces this target's hook table serves.
     ///
-    /// The Rust backend dispatches its plugin hooks natively. Another backend is not known to
-    /// implement a plugin hook, so a plugin hook is emitted as an ordinary symbol unless
-    /// `--hook-namespaces` names its namespace.
+    /// The Rust backend loads a definition with its default hook table, whose providers evaluate
+    /// the hooks of the namespaces it serves ([`rust_backend_hook_namespaces`]). k-rust knows no
+    /// table of another backend, so none is admitted there, and a hook of such a namespace is
+    /// emitted as an ordinary symbol unless `--hook-namespaces` names it.
     pub fn default_hook_namespaces(self) -> Vec<String> {
         match self {
             Self::Rust => rust_backend_hook_namespaces(),
@@ -84,6 +85,25 @@ impl CompilationBackend {
         }
     }
 
+    /// [`Self::default_hook_namespaces`] followed by each of `extra` it lacks, in order and each
+    /// once: the [`CompileOptions::hook_namespaces`] of a compilation whose definition's table
+    /// serves `extra` besides the default table's namespaces. `Some` replaces the default rather
+    /// than extending it, so a caller admitting more namespaces passes this union.
+    pub fn admitted_hook_namespaces(
+        self,
+        extra: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Vec<String> {
+        let mut admitted = self.default_hook_namespaces();
+        for namespace in extra {
+            let namespace = namespace.into();
+            if !admitted.contains(&namespace) {
+                admitted.push(namespace);
+            }
+        }
+        admitted
+    }
+
+    /// Module attribute excluded before compilation for this backend.
     pub fn excluded_module_attribute(self) -> &'static str {
         match self {
             Self::Llvm => "symbolic",
@@ -154,8 +174,9 @@ pub struct CompileOptions {
     pub kore_width: usize,
     /// Match `kprove` by treating bare claims as all-path reachability claims.
     pub default_claims_to_all_path: bool,
-    /// Plugin hook namespaces to admit as hooked symbols (`kompile --hook-namespaces`); `None`
-    /// uses [`CompilationBackend::default_hook_namespaces`].
+    /// Hook namespaces to admit as hooked symbols beyond K's builtin set
+    /// (`kompile --hook-namespaces`); `None` uses [`CompilationBackend::default_hook_namespaces`],
+    /// and `Some` replaces it ([`CompilationBackend::admitted_hook_namespaces`] extends it).
     pub hook_namespaces: Option<Vec<String>>,
     /// Filtering and severity policy for diagnostics produced by compilation checks.
     pub diagnostics: DiagnosticPolicy,

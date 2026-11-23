@@ -1324,8 +1324,8 @@ fn resolve_facet<'a>(
 
 /// Hook namespaces a package's hooks crate may not take: the namespaces k-rust's backend
 /// evaluates itself (`k_rust_backend::hook_table::HOST_NAMESPACES`, which a hook table refuses a
-/// provider for) and the plugin namespaces it implements natively
-/// (`k_rust_backend::builtin::PLUGIN_HOOK_NAMESPACES`, `KRYPTO` among them). krs-cli reaches
+/// provider for) and the namespaces its default hook table serves
+/// (`k_rust_backend::hook_table::default_table_namespaces`, `KRYPTO` among them). krs-cli reaches
 /// k-rust only under its optional `kink` feature, so the lists are copied; the
 /// `reserved_hook_namespaces_cover_the_backend` test compares them.
 const RESERVED_HOOK_NAMESPACES: [&str; 15] = [
@@ -2141,17 +2141,15 @@ mod tests {
         }
     }
 
-    /// The copied list is k-rust's: every namespace its backend evaluates itself or as a native
-    /// plugin, and no other.
+    /// The copied list is k-rust's: every namespace its backend evaluates itself or its default
+    /// hook table serves, and no other.
     #[test]
     fn reserved_hook_namespaces_cover_the_backend() {
-        use k_rust::k_rust_backend::{
-            builtin::PLUGIN_HOOK_NAMESPACES, hook_table::HOST_NAMESPACES,
-        };
+        use k_rust::k_rust_backend::hook_table::{HOST_NAMESPACES, default_table_namespaces};
         let mut backend = HOST_NAMESPACES
             .iter()
-            .chain(PLUGIN_HOOK_NAMESPACES.iter())
             .copied()
+            .chain(default_table_namespaces())
             .collect::<Vec<_>>();
         let mut reserved = RESERVED_HOOK_NAMESPACES.to_vec();
         backend.sort_unstable();

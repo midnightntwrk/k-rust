@@ -449,20 +449,19 @@ impl<'a> HookName<'a> {
             "MINT" => HookNamespace::MInt,
             "STRING" => HookNamespace::String,
             "SUBSTITUTION" => HookNamespace::Substitution,
-            namespace if PLUGIN_HOOK_NAMESPACES.contains(&namespace) => HookNamespace::Plugin,
+            namespace
+                if crate::hook_table::default_table_namespaces()
+                    .any(|served| served == namespace) =>
+            {
+                HookNamespace::Plugin
+            }
             _ => HookNamespace::Other,
         }
     }
 }
 
-/// Hook namespaces this backend dispatches beyond K's fixed builtin set.
-///
-/// A plugin hook needs a backend that implements it, so KORE emitted for another backend treats
-/// these namespaces as hooked only when `kompile --hook-namespaces` names them; the Rust backend
-/// implements them natively, so KORE emitted for it admits them by default.
-pub const PLUGIN_HOOK_NAMESPACES: [&str; 3] = ["KRYPTO", "HASH", "SECP256K1"];
-
-/// The namespaces the backend evaluates natively or through the crypto plugin.
+/// The namespaces the backend evaluates natively, and those a provider of the default hook table
+/// serves.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum HookNamespace {
     Int,
@@ -477,14 +476,19 @@ pub enum HookNamespace {
     MInt,
     String,
     Substitution,
-    /// `KRYPTO`, `HASH`, `SECP256K1`: served by the default hook table (`crate::default_hooks`).
+    /// A namespace a provider of the default hook table serves
+    /// ([`crate::hook_table::default_table_namespaces`]): `KRYPTO`, `HASH` and `SECP256K1` under
+    /// the feature `krypto`, none without it. The classification is context-free: a namespace
+    /// only a definition's own table serves
+    /// ([`BackendDefinition::internalize_with_hook_table`](crate::definition::BackendDefinition::internalize_with_hook_table))
+    /// is `Other` here, and the dispatch consults that table itself.
     Plugin,
     Other,
 }
 
 impl HookNamespace {
-    /// The namespace's spelling; `None` for the plugin family (three spellings) and for
-    /// `Other`.
+    /// The namespace's spelling; `None` for `Plugin` (whatever the default table serves) and
+    /// for `Other`.
     pub const fn as_str(self) -> Option<&'static str> {
         match self {
             Self::Int => Some("INT"),
@@ -781,17 +785,21 @@ mod tests {
             let hook = format!("{spelling}.op");
             assert_eq!(HookName::parse(&hook).map(HookName::kind), Some(namespace));
         }
-        for plugin in PLUGIN_HOOK_NAMESPACES {
+        // The backend's tests build it with the feature `krypto`, so the default table serves
+        // the crypto family.
+        for plugin in ["KRYPTO", "HASH", "SECP256K1"] {
             let hook = format!("{plugin}.op");
             assert_eq!(
                 HookName::parse(&hook).map(HookName::kind),
                 Some(HookNamespace::Plugin)
             );
         }
-        assert_eq!(
-            HookName::parse("KVAR.KVar").map(HookName::kind),
-            Some(HookNamespace::Other)
-        );
+        for unserved in ["KVAR.KVar", "MYHOOKS.op"] {
+            assert_eq!(
+                HookName::parse(unserved).map(HookName::kind),
+                Some(HookNamespace::Other)
+            );
+        }
         assert_eq!(HookNamespace::Plugin.as_str(), None);
     }
 }
