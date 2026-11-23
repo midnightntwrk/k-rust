@@ -5000,9 +5000,12 @@ fn percent(measure: &Value) -> String {
 }
 
 /// The `expectations:` line of the text rendering ([`text`]): the programs whose expectation is
-/// `met`, `unmet` and `inconclusive`, and `unchecked`, those whose row carries none (the case
-/// states no expectation its flow checks), so the four counts add up to the programs. `None`
-/// where no program has an expectation: the line would say only that every program is unchecked.
+/// `met`, `unmet` and `inconclusive`, then the programs that state none (their row carries no
+/// `expectation`: the case states no expectation its flow checks), so the four counts add up to
+/// the programs. Every program that states one has a row with its `expectation` (a refused case's
+/// is `inconclusive`), so none is stated and unchecked, as a mutation of the run document's
+/// `expectations.unchecked` is. `None` where no program has an expectation: the line would say
+/// only that none states one.
 fn expectations_line(document: &Value) -> Option<String> {
     use crate::expect::ExpectationVerdict;
     let programs = document["programs"].as_array()?;
@@ -5017,11 +5020,11 @@ fn expectations_line(document: &Value) -> Option<String> {
             .filter(|program| program["expectation"]["verdict"] == verdict.as_str())
             .count()
     };
-    let unchecked = programs
+    let stating_none = programs
         .iter()
         .filter(|program| program.get("expectation").is_none_or(Value::is_null))
         .count();
-    if unchecked == programs.len() {
+    if stating_none == programs.len() {
         return None;
     }
     let counts = verdicts
@@ -5029,7 +5032,12 @@ fn expectations_line(document: &Value) -> Option<String> {
         .map(|verdict| format!("{} {}", count(verdict), verdict.as_str()))
         .collect::<Vec<_>>()
         .join(", ");
-    Some(format!("expectations: {counts}, {unchecked} unchecked\n"))
+    let none = if stating_none == 1 {
+        "1 program states none".to_owned()
+    } else {
+        format!("{stating_none} programs state none")
+    };
+    Some(format!("expectations: {counts}; {none}\n"))
 }
 
 /// The `--output text` rendering of a coverage document: the counts, the expectations' verdicts

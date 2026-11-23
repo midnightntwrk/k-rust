@@ -260,7 +260,7 @@ fn an_end_no_pattern_matches_is_unmet() {
     // The text rendering counts the expectations' verdicts.
     let text = kink_flow::coverage::text(&document).unwrap();
     assert!(
-        text.contains("\nexpectations: 1 met, 2 unmet, 0 inconclusive, 0 unchecked\n"),
+        text.contains("\nexpectations: 1 met, 2 unmet, 0 inconclusive; 0 programs state none\n"),
         "{text}"
     );
     // `check` runs nothing, so its expectations decide no exit status.
