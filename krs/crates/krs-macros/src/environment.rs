@@ -73,6 +73,23 @@ impl MacroEnvironment for ProcMacroEnvironment {
             )),
         }
     }
+
+    fn hooks_facade_path(&self) -> krs_expand::Result<Path> {
+        match crate_name("krs-hooks") {
+            Ok(FoundCrate::Itself) => Ok(parse_quote!(crate)),
+            Ok(FoundCrate::Name(name)) => {
+                let ident = Ident::new(&name, Span::call_site());
+                Ok(parse_quote!(::#ident))
+            }
+            Err(error) => Err(krs_expand::ExpandError::new(
+                krs_diagnostic::codes::expand::FACADE_DEPENDENCY,
+                Span::call_site(),
+                format!(
+                    "`#[k::hook_fn]` requires a direct dependency on the `krs-hooks` facade (dependency renames are supported): {error}"
+                ),
+            )),
+        }
+    }
 }
 
 /// `display` relative to `manifest_dir`, resolving a relative `display`

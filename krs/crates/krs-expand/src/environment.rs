@@ -66,6 +66,19 @@ pub trait MacroEnvironment {
     /// Returns the invocation's diagnostic when the host cannot name the
     /// facade, such as a crate without a direct `krs` dependency.
     fn facade_path(&self) -> crate::Result<Path>;
+
+    /// The path through which `#[k::hook_fn]`'s expansion names the `krs-hooks` facade, which
+    /// a hooks crate depends on instead of `krs`.
+    ///
+    /// The default is `::krs_hooks`, for hosts that expand no hooks crate.
+    ///
+    /// # Errors
+    ///
+    /// Returns the invocation's diagnostic when the host cannot name the facade, such as a
+    /// crate without a direct `krs-hooks` dependency.
+    fn hooks_facade_path(&self) -> crate::Result<Path> {
+        Ok(syn::parse_quote!(::krs_hooks))
+    }
 }
 
 /// The path of the absolute `file` relative to the absolute `manifest_dir`,
@@ -163,6 +176,10 @@ impl MacroEnvironment for FixedEnvironment {
     }
 
     fn facade_path(&self) -> crate::Result<Path> {
+        Ok(self.facade.clone())
+    }
+
+    fn hooks_facade_path(&self) -> crate::Result<Path> {
         Ok(self.facade.clone())
     }
 }

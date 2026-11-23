@@ -22,6 +22,11 @@ fn krs_macros_entries() -> (Vec<Entry>, Vec<Entry>) {
             function.sig.ident.to_string(),
             function.block.to_token_stream().to_string(),
         );
+        // `#[k::hook_fn]` is a hooks crate's attribute, not a KRS declaration: no surface
+        // variant, and its own entry (`the_hook_fn_entry_point_dispatches_to_krs_expand`).
+        if function.sig.ident == "hook_fn" {
+            continue;
+        }
         for attribute in &function.attrs {
             if attribute.path().is_ident("proc_macro_attribute") {
                 attributes.push(entry.clone());
@@ -77,4 +82,30 @@ fn every_krs_macros_entry_point_dispatches_to_its_own_variant() {
             "`{name}` must only dispatch to krs-expand"
         );
     }
+}
+
+#[test]
+fn the_hook_fn_entry_point_dispatches_to_krs_expand() {
+    let file =
+        syn::parse_file(include_str!("../src/lib.rs")).expect("krs-macros/src/lib.rs parses");
+    let body = file
+        .items
+        .iter()
+        .find_map(|item| match item {
+            syn::Item::Fn(function)
+                if function.sig.ident == "hook_fn"
+                    && function
+                        .attrs
+                        .iter()
+                        .any(|attribute| attribute.path().is_ident("proc_macro_attribute")) =>
+            {
+                Some(function.block.to_token_stream().to_string())
+            }
+            _ => None,
+        })
+        .expect("krs-macros has a `hook_fn` attribute entry point");
+    assert!(
+        body.starts_with("{ finish (krs_expand :: hook_fn :: expand (& ProcMacroEnvironment ,"),
+        "`hook_fn` must only dispatch to krs-expand: {body}"
+    );
 }

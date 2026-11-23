@@ -14,6 +14,7 @@ pub mod browser_env;
 mod environment;
 mod error;
 mod expand;
+pub mod hook_fn;
 mod islands;
 mod provenance;
 pub mod sink;
