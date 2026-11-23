@@ -1,6 +1,6 @@
 # Row KORE in K, tied (DONE-0 C14 part 3 and closure (a); [goal] column "tied"): kore.k's text as
 # kompile wrote it (examples/ref-kk/RefKk/definition.kore, the text whose SHA-256 test/kk-kompile.toml
-# records, kompiled from the kore.k that kk/PIN.toml pins as kk.k), user module KORE, 834 sentences. Per class of the account (test/TieKk.lean `classes`, `account`,
+# records, kompiled from the kore.k that kk/PIN.toml pins as kk.k), user module KORE, 915 sentences. Per class of the account (test/TieKk.lean `classes`, `account`,
 # `account_sizes`), in the order of `tieClasses`: its count, its direction, and how many of its
 # sentences are kernel-checked on this text in that direction (`proved`), entailed at values for
 # every H (`at_values`), entailed at values for every H meeting a named condition on H
@@ -21,13 +21,13 @@
 
 text = "examples/ref-kk/RefKk/definition.kore"
 # the SHA-256 of `text` the tie was made on; test/kk-tie.sh requires test/kk-kompile.toml's `sha256`
-text_sha256 = "d833ea3fa9792620b0bc9bfad8001490b2523ac166cc8535a785975182805dff"
+text_sha256 = "944fa554f3b1ada61aae2c24029e41b2c551b41f7c143e579f6d33ad4b64384c"
 # the files of the tie, which read `text` (kk/tie-data.py writes their data)
 files = ["test/TieKk.lean", "test/TieKkFns.lean", "test/TieKkOwise.lean", "test/TieKkRules.lean",
   "test/TieKkW2.lean", "test/TieKkCons.lean", "test/TieKkNoJunk.lean", "test/TieKkSig.lean",
   "test/TieKkDecls.lean", "test/TieKkAttrs.lean", "test/TotalsAgreeKk.lean", "test/TieKkRegistry.lean",
   "test/TieKkAtValues.lean", "test/TieKkRefuted.lean", "test/TieKkCountEmpty.lean"]
-sentences = 834
+sentences = 915
 
 [layer1]
 file = "test/TieKk.lean"
@@ -41,7 +41,7 @@ sig_file = "test/TieKkSig.lean"
 sig_theorems = ["sig_origin", "sig_sizes"]
 totals_file = "test/TotalsAgreeKk.lean"
 totals_theorems = ["totals_eq", "totals_agree", "examples/ref-kk/RefKk/CoreOK.lean::fns_length"]
-totals_note = "AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeKk.lean's totals_agree. On this text it ranges over the 72 functions of c.fns (fns_length), and none is total. Counted from the text, not stated in the kernel: module KORE declares 72 function symbols whose label is KORE's own (Lbl…KORE…, [function{}()]), none with total{}() or functional{}(), and none of the 72 heads a functional sentence of the text (the 32 of the class function functional are the sort predicates'); that these 72 are c.fns rests on the equal count (fns_length). With that, totals_agree gives every total flag of c.fns false"
+totals_note = "AttrsAgree.totals (DONE-0 C14 part 1, amended 2026-11-21) is test/TotalsAgreeKk.lean's totals_agree. On this text it ranges over the 90 functions of c.fns (fns_length), and none is total. Counted from the text, not stated in the kernel: module KORE declares 90 function symbols whose label is KORE's own (Lbl…KORE…, [function{}()]), none with total{}() or functional{}(), and none of the 90 heads a functional sentence of the text (the 34 of the class function functional are the sort predicates'); that these 90 are c.fns rests on the equal count (fns_length). With that, totals_agree gives every total flag of c.fns false"
 registry_file = "test/TieKkRegistry.lean"
 registry_theorems = ["registry_detached", "registry_names_detached", "surplus_registry", "kk_registry_everyH"]
 note = "the package is generated with --core: coreOK_defn (decided in the kernel), not wf; the registry family's guard detachedB is decided on the text (registry_detached), and kk_registry_everyH gives the family's conservativity at every H meeting FnHyp"
@@ -50,17 +50,17 @@ note = "the package is generated with --core: coreOK_defn (decided in the kernel
 [declarations]
 file = "test/TieKkDecls.lean"
 theorems = ["decl_lengths", "decl_params", "sorts_in_sig", "syms_in_sig", "noSym_count", "decls_entailed", "lib_decls_entailed"]
-sorts = 33
-symbols = 311
-proved = 281
-note = "the item of each of the 32 sort declarations without sort parameters and of the 249 symbol declarations without sort parameters of a symbol Gamma has is one of sigItems c, so Gamma entails it for every H; the other 63 have no direction: SortMInt{Width}, the 5 symbol declarations with sort parameters (inj, List:getMInt, List:setMInt, ite, sizeMInt) and 57 of symbols Gamma does not have"
+sorts = 35
+symbols = 340
+proved = 310
+note = "the item of each of the 34 sort declarations without sort parameters and of the 276 symbol declarations without sort parameters of a symbol Gamma has is one of sigItems c, so Gamma entails it for every H; the other 65 have no direction: SortMInt{Width}, the 5 symbol declarations with sort parameters (inj, List:getMInt, List:setMInt, ite, sizeMInt) and 59 of symbols Gamma does not have"
 
 # Consistent at one H only: an entailment for every H counts at it (closure (a)).
 [consistent]
 file = "examples/ref-kk/User/Consistent.lean"
 theorems = ["consistent"]
 pinned = "test/PinsKk.lean"
-reached = "Consistent (defn.sem.withHooks HookParams.none) is kernel-checked (KK.consistent, by consistent_of: coreOK, FnDet, FnSolves, ClausePreDecided, OpenLaws at HookParams.none), at no other H; FnHyp at every H rests on the 17 facts the package names, the termination of 14 functions and the agreement of 3 (RefKk.namedFacts; RefKk.fnHyp_withHooks_defn under OblH H). So the classes tied for every H count at HookParams.none. The 5 sentences tied under a condition on H (202, 321, 341 of hooked functional under silentTotal, 795, 802 of library under libAdmitted) are tied at HookParams.lib (funS_lib, ev795_lib, ev802_lib), where Consistent is not proved; at HookParams.none, where it is, Gamma with 202 has no model (test/TieKkCountEmpty.lean s202_none_refuted: none gives countAllOccurrences no value at its silent point (\"\", \"\")), and 321 and 341 ask a value at silent points of replaceAll and substrString where none gives none (argued, not kernel-checked). Not shown for this text: an H at which the entailments count that reaches each failing-clause or silent point a term of the text reaches (imp's TieKimpReach has no counterpart here)"
+reached = "Consistent (defn.sem.withHooks HookParams.none) is kernel-checked (KK.consistent, by consistent_of: coreOK, FnDet, FnSolves, ClausePreDecided, OpenLaws at HookParams.none), at no other H; FnHyp at every H rests on the 18 facts the package names, the termination of 15 functions and the agreement of 3 (RefKk.namedFacts; RefKk.fnHyp_withHooks_defn under OblH H). So the classes tied for every H count at HookParams.none. The 5 sentences tied under a condition on H (210, 349, 369 of hooked functional under silentTotal, 857, 864 of library under libAdmitted) are tied at HookParams.lib (funS_lib, ev857_lib, ev864_lib), where Consistent is not proved; at HookParams.none, where it is, Gamma with 210 has no model (test/TieKkCountEmpty.lean s210_none_refuted: none gives countAllOccurrences no value at its silent point (\"\", \"\")), and 349 and 369 ask a value at silent points of replaceAll and substrString where none gives none (argued, not kernel-checked). Not shown for this text: an H at which the entailments count that reaches each failing-clause or silent point a term of the text reaches (imp's TieKimpReach has no counterpart here)"
 
 [contract]
 row = "KORE in K"
@@ -73,20 +73,20 @@ closure_theorem = "readsConfined_c"
 
 [[class]]
 name = "function equation"
-count = 302
+count = 350
 direction = "equal"
-proved = 302
+proved = 350
 file = "test/TieKkFns.lean"
-theorems = ["fns_same", "fn49_renamed", "fns_entailed", "fns_from_text", "fns_positions",
+theorems = ["fns_same", "fns_entailed", "fns_from_text", "fns_positions",
   "test/TieKkOwise.lean::ow_keys", "test/TieKkOwise.lean::ow_same", "test/TieKkOwise.lean::ow_entailed",
   "test/TieKkOwise.lean::ow_from_text"]
-note = "295 by fns_entailed and fns_from_text (test/TieKkFns.lean), the 7 [owise] equations 503, 564, 628, 709, 724, 739, 817 by ow_entailed and ow_from_text (test/TieKkOwise.lean), Gamma's item and the sentence agreeing up to the order of sorted disjunctions and variable names"
+note = "339 by fns_entailed and fns_from_text (test/TieKkFns.lean), the 11 [owise] equations 536, 563, 605, 641, 671, 756, 771, 786, 799, 879, 894 by ow_entailed and ow_from_text (test/TieKkOwise.lean), Gamma's item and the sentence agreeing up to the order of sorted disjunctions and variable names"
 
 [[class]]
 name = "rewrite rule"
-count = 10
+count = 11
 direction = "weaker"
-proved = 10
+proved = 11
 file = "test/TieKkRules.lean"
 theorems = ["rules_length", "rules_checked", "rules_from_text", "test/TieKkW2.lean::w2_checked",
   "test/TieKkW2.lean::rules_w2_all", "test/TieKkW2.lean::rules_w2"]
@@ -98,22 +98,14 @@ direction = "weaker"
 
 [[class]]
 name = "constructor functional"
-count = 52
+count = 59
 direction = "entailed"
-proved = 52
+proved = 59
 file = "test/TieKkCons.lean"
 theorems = ["consText_length", "cons_checked", "cons_trS", "cons_entailed"]
 
 [[class]]
 name = "subsort"
-count = 32
-direction = "entailed"
-proved = 32
-file = "test/TieKkCons.lean"
-theorems = ["consText_length", "cons_checked", "cons_trS", "cons_entailed"]
-
-[[class]]
-name = "injectivity"
 count = 35
 direction = "entailed"
 proved = 35
@@ -121,30 +113,38 @@ file = "test/TieKkCons.lean"
 theorems = ["consText_length", "cons_checked", "cons_trS", "cons_entailed"]
 
 [[class]]
-name = "distinctness"
-count = 115
+name = "injectivity"
+count = 36
 direction = "entailed"
-proved = 115
+proved = 36
+file = "test/TieKkCons.lean"
+theorems = ["consText_length", "cons_checked", "cons_trS", "cons_entailed"]
+
+[[class]]
+name = "distinctness"
+count = 130
+direction = "entailed"
+proved = 130
 file = "test/TieKkCons.lean"
 theorems = ["consText_length", "cons_checked", "cons_trS", "cons_entailed"]
 
 [[class]]
 name = "no junk"
-count = 28
+count = 30
 direction = "entailed"
-proved = 28
+proved = 30
 file = "test/TieKkNoJunk.lean"
 theorems = ["nojunk_items", "nojunk_items_entailed", "nojunk_trivial_entailed", "nojunk_kitem_entailed"]
 
 [[class]]
 name = "function functional"
-count = 32
+count = 34
 direction = "hypothesis"
-at_values = 32
+at_values = 34
 file = "test/TieKkAtValues.lean"
 theorems = ["fnFun_checked", "fnFun_trS", "fnFun_clauses", "fnFun_at_values", "fnFun_indices"]
 indices = ["fnFun_indices"]
-note = "the 32 are the functional sentences of the sort predicates isX; each holds at values in every model of Gamma-c (EntailsAtValuesΓc), which is Gamma on this text (readsConfined = false, test/TieKkRefuted.lean readsConfined_c; Γc_plain), for every H, from the sort predicates' own results and without FnHyp (LibEv.sortPredFun_evC_withHooks)"
+note = "the 34 are the functional sentences of the sort predicates isX; each holds at values in every model of Gamma-c (EntailsAtValuesΓc), which is Gamma on this text (readsConfined = false, test/TieKkRefuted.lean readsConfined_c; Γc_plain), for every H, from the sort predicates' own results and without FnHyp (LibEv.sortPredFun_evC_withHooks)"
 
 [[class]]
 name = "hooked functional"
@@ -155,10 +155,10 @@ hypothesis = 3
 condition = "Semantics.silentTotal (cH H), the first conjunct of Semantics.libAdmitted, met at HookParams.lib (funS_lib)"
 file = "test/TieKkAtValues.lean"
 theorems = ["fun_checked", "fun_trS", "fun_entailed", "fun_indices", "funS_checked", "funS_entailed", "funS_lib", "funS_indices",
-  "test/TieKkCountEmpty.lean::s202_none_refuted"]
+  "test/TieKkCountEmpty.lean::s210_none_refuted"]
 indices = ["fun_indices", "funS_indices"]
 hypothesis_indices = ["funS_indices"]
-note = "58 of symbols that are not partial, for every H (fun_entailed); 202 (countAllOccurrences), 321 (replaceAll), 341 (substrString), declared total by the library's text where hook gives no value (totalSilentKeys), for every H meeting silentTotal (funS_entailed); at HookParams.none Gamma with 202 has no model (s202_none_refuted)"
+note = "58 of symbols that are not partial, for every H (fun_entailed); 210 (countAllOccurrences), 349 (replaceAll), 369 (substrString), declared total by the library's text where hook gives no value (totalSilentKeys), for every H meeting silentTotal (funS_entailed); at HookParams.none Gamma with 210 has no model (s210_none_refuted)"
 
 [[class]]
 name = "collection law"
@@ -176,16 +176,16 @@ direction = "atValues"
 at_values = 98
 hypothesis = 2
 refuted = 1
-condition = "Semantics.libAdmitted (cH H) (its conjuncts replaceAllEq for 795 and rfindCharEq for 802), met at HookParams.lib (ev795_lib, ev802_lib)"
+condition = "Semantics.libAdmitted (cH H) (its conjuncts replaceAllEq for 857 and rfindCharEq for 864), met at HookParams.lib (ev857_lib, ev864_lib)"
 file = "test/TieKkAtValues.lean"
-theorems = ["pred_entailed", "ev_entailed", "lib_entailed", "libSet_entailed", "libA_entailed", "ev795_lib", "ev802_lib", "lib_indices",
-  "test/TieKkCountEmpty.lean::s521_at_of", "test/TieKkCountEmpty.lean::count202_value",
-  "test/TieKkCountEmpty.lean::s521_202_refuted", "test/TieKkCountEmpty.lean::s521_refuted",
-  "test/TieKkCountEmpty.lean::s521_indices"]
-indices = ["lib_indices", "test/TieKkCountEmpty.lean::s521_indices"]
+theorems = ["pred_entailed", "ev_entailed", "lib_entailed", "libSet_entailed", "libA_entailed", "ev857_lib", "ev864_lib", "lib_indices",
+  "test/TieKkCountEmpty.lean::s554_at_of", "test/TieKkCountEmpty.lean::count210_value",
+  "test/TieKkCountEmpty.lean::s554_210_refuted", "test/TieKkCountEmpty.lean::s554_refuted",
+  "test/TieKkCountEmpty.lean::s554_indices"]
+indices = ["lib_indices", "test/TieKkCountEmpty.lean::s554_indices"]
 hypothesis_indices = ["admText"]
-refuted_indices = ["test/TieKkCountEmpty.lean::s521_indices"]
-note = "90 entailed at values for every H (lib_entailed: the 16 predicate equations of ==Int, =/=Int, ==K, =/=K and 74 term and function equations, STRING-COMMON's among them); 8, the Bool predicate sentences over set variables (392 to 395, 400, 401, 406, 407), at set values (libSet_entailed); 795 (replaceAll, domains.md 1917) and 802 (rfindChar, 1893) for every H meeting libAdmitted (libA_entailed); 521 (countAllOccurrences' second equation, 1898) refuted jointly with the class hooked functional's 202 for every H (s521_202_refuted: at the empty needle it states that the count is its own successor, and 202 gives the count a value there), and alone at every H meeting silentTotal (s521_refuted); the refutation is over Gamma, recorded as a refuted library sentence of section 0 (4)'s kind by findings/work/decision-string-1898.md (DONE-0 section 0, trusted base (4), amended 2026-11-21)"
+refuted_indices = ["test/TieKkCountEmpty.lean::s554_indices"]
+note = "90 entailed at values for every H (lib_entailed: the 16 predicate equations of ==Int, =/=Int, ==K, =/=K and 74 term and function equations, STRING-COMMON's among them); 8, the Bool predicate sentences over set variables (422 to 425, 430, 431, 436, 437), at set values (libSet_entailed); 857 (replaceAll, domains.md 1917) and 864 (rfindChar, 1893) for every H meeting libAdmitted (libA_entailed); 554 (countAllOccurrences' second equation, 1898) refuted jointly with the class hooked functional's 210 for every H (s554_210_refuted: at the empty needle it states that the count is its own successor, and 210 gives the count a value there), and alone at every H meeting silentTotal (s554_refuted); the refutation is over Gamma, recorded as a refuted library sentence of section 0 (4)'s kind by findings/work/decision-string-1898.md (DONE-0 section 0, trusted base (4), amended 2026-11-21)"
 
 [[class]]
 name = "set idempotence"
@@ -202,8 +202,8 @@ count = 6
 direction = "refuted"
 refuted = 6
 file = "test/TieKkRefuted.lean"
-theorems = ["s379_refuted", "s380_refuted", "s381_refuted", "s382_refuted", "s383_refuted", "s837_refuted",
-  "s379_one", "s380_one", "s381_one", "s382_one", "s383_one", "s837_one", "setvar_indices"]
+theorems = ["s409_refuted", "s410_refuted", "s411_refuted", "s412_refuted", "s413_refuted", "s918_refuted",
+  "s409_one", "s410_one", "s411_one", "s412_one", "s413_one", "s918_one", "setvar_indices"]
 indices = ["setvar_indices"]
 note = "each refuted at sets of values (sN_refuted) and entailed where its set variables hold at most one element (sN_one)"
 
@@ -251,17 +251,17 @@ note = "the text has no lemma of a user's file"
 
 [[class]]
 name = "no direction"
-count = 50
+count = 52
 direction = "none"
-no_direction = 50
+no_direction = 52
 file = "test/TieKk.lean"
 theorems = ["account_absent", "absent_closed", "absent_proj_below"]
-note = "the sentences that apply a symbol Gamma does not have (account_absent, absent_closed); the 31 equations of a projection project:X are of sorts X that are K, KItem or below KItem in Gamma (absent_proj_below)"
+note = "the sentences that apply a symbol Gamma does not have (account_absent, absent_closed); the 33 equations of a projection project:X are of sorts X that are K, KItem or below KItem in Gamma (absent_proj_below)"
 groups = [
-  "functional of a hooked symbol Gamma does not have: 62 (Float2String), 70 (&Int), 75 (-Map), 79 (<=Map), 116 (xorInt), 118 (|Int), 345 (updateMap), 350 (~Int)",
-  "library sentences over a hooked symbol Gamma does not have: 423 (&Int, domains.md 1428), 460 (dividesInt, domains.md 1454)",
-  "the counter cell's initialiser's functional: 247",
-  "the counter getter's equation and the cell initialisers' equations: 559 (getGeneratedCounterCell), 596 (initGeneratedCounterCell), 597 (initGeneratedTopCell), 598 (initKCell, which also applies project:Pgm)",
-  "projections: 757 to 787 (31 equations of project:X)",
-  "instances of ite at a sort Gamma does not apply it at (Gamma's kIte is applied at no sort argument): 281 (functional of ite{Sort}), 549 (findChar's equation, domains.md 1891, which applies ite{Int}), 686, 687 (the equations of ite{K}, domains.md 2357, 2358)",
+  "functional of a hooked symbol Gamma does not have: 65 (Float2String), 73 (&Int), 78 (-Map), 82 (<=Map), 119 (xorInt), 121 (|Int), 373 (updateMap), 378 (~Int)",
+  "library sentences over a hooked symbol Gamma does not have: 454 (&Int, domains.md 1428), 491 (dividesInt, domains.md 1454)",
+  "the counter cell's initialiser's functional: 263",
+  "the counter getter's equation and the cell initialisers' equations: 597 (getGeneratedCounterCell), 637 (initGeneratedCounterCell), 638 (initGeneratedTopCell), 639 (initKCell, which also applies project:Pgm)",
+  "projections: 817 to 849 (33 equations of project:X)",
+  "instances of ite at a sort Gamma does not apply it at (Gamma's kIte is applied at no sort argument): 301 (functional of ite{Sort}), 583 (findChar's equation, domains.md 1891, which applies ite{Int}), 733, 734 (the equations of ite{K}, domains.md 2357, 2358)",
 ]
