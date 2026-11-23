@@ -15,8 +15,16 @@
   side's binders and predicate are at the result sort, inside `KFrag`. The
   translation of such a pattern is of the class `RPred` (`rpred_rfrag_fn`), so
   `transfer_trAxiom_R` (ConsTransferR.lean) carries the equation.
+
+  A clause's predicate adds a definedness `\ceil{S,R}(t)`, a membership `\in{S,R}(t, u)` with a term
+  on the left and a quantifier `\forall{R}`: the class `RFragA` at `TermA` has them, a well-sorted
+  term `t` lying within its sort by `WA` (lemma A), so its translation is of the class `RPred` at
+  `W := WA` (`rpred_rfrag_wa_fn`). A well-sorted condition whose binders' sorts are numbered is of the
+  class (`rfrag_cond_fn`), and with it the equation of every clause, whatever its predicate
+  (`rfrag_prioEquation_pre_fn`).
 -/
 import KcoreSpec.ConsTransferFrag
+import KcoreSpec.ConsLemmaA
 
 set_option autoImplicit false
 
@@ -28,20 +36,41 @@ open KoreAML (DefOK Inh IsSort VarKey VarTable)
 local notation "Own0" => OwnSorted (fun _ => False)
 
 /-- **The patterns at the sort variable `R`** of a function's equation; `S` names the sort
-constants an equality, a membership or a quantifier may be at. -/
-inductive RFrag (S : String → Prop) : Kore.Pattern → Prop
-  | top : RFrag S (.top KoreAML.R)
-  | bottom : RFrag S (.bottom KoreAML.R)
-  | not {p : Kore.Pattern} : RFrag S p → RFrag S (.not KoreAML.R p)
-  | and {p q : Kore.Pattern} : RFrag S p → RFrag S q → RFrag S (.and KoreAML.R [p, q])
-  | or {p q : Kore.Pattern} : RFrag S p → RFrag S q → RFrag S (.or KoreAML.R [p, q])
-  | implies {p q : Kore.Pattern} : RFrag S p → RFrag S q → RFrag S (.implies KoreAML.R p q)
+constants an equality, a membership or a quantifier may be at, and `A N p` says that the term `p`
+lies within the sort named `N` by a fact `rpred_rfragA_fn` is told how to read (`TermA`: a
+well-sorted term, whose within-ness lemma A gives). A definedness `\ceil{S,R}(p)` and a membership
+`\in{S,R}(p, q)` with a term on the left are of the class at such a `p`. -/
+inductive RFragA (S : String → Prop) (A : String → Kore.Pattern → Prop) : Kore.Pattern → Prop
+  | top : RFragA S A (.top KoreAML.R)
+  | bottom : RFragA S A (.bottom KoreAML.R)
+  | not {p : Kore.Pattern} : RFragA S A p → RFragA S A (.not KoreAML.R p)
+  | and {p q : Kore.Pattern} : RFragA S A p → RFragA S A q → RFragA S A (.and KoreAML.R [p, q])
+  | or {p q : Kore.Pattern} : RFragA S A p → RFragA S A q → RFragA S A (.or KoreAML.R [p, q])
+  | implies {p q : Kore.Pattern} : RFragA S A p → RFragA S A q → RFragA S A (.implies KoreAML.R p q)
   | equals {C : Kore.SortIdent} {p q : Kore.Pattern} : S C.ident.name → KFrag p → KFrag q →
-      RFrag S (.equals (.ctor C []) KoreAML.R p q)
+      RFragA S A (.equals (.ctor C []) KoreAML.R p q)
   | inn {C : Kore.SortIdent} {x : Kore.EVar} {q : Kore.Pattern} : S C.ident.name → x.sort = .ctor C [] →
-      KFrag q → RFrag S (.in (.ctor C []) KoreAML.R (.var (.evar x)) q)
+      KFrag q → RFragA S A (.in (.ctor C []) KoreAML.R (.var (.evar x)) q)
   | exist {C : Kore.SortIdent} {x : Kore.EVar} {p : Kore.Pattern} : S C.ident.name → x.sort = .ctor C [] →
-      RFrag S p → RFrag S (.exist KoreAML.R x p)
+      RFragA S A p → RFragA S A (.exist KoreAML.R x p)
+  | ceil {C : Kore.SortIdent} {p : Kore.Pattern} : S C.ident.name → KFrag p → A C.ident.name p →
+      RFragA S A (.ceil (.ctor C []) KoreAML.R p)
+  | innT {C : Kore.SortIdent} {p q : Kore.Pattern} : S C.ident.name → KFrag p → KFrag q → A C.ident.name p →
+      RFragA S A (.in (.ctor C []) KoreAML.R p q)
+  | all {C : Kore.SortIdent} {x : Kore.EVar} {p : Kore.Pattern} : S C.ident.name → x.sort = .ctor C [] →
+      RFragA S A p → RFragA S A (.forall KoreAML.R x p)
+
+/-- The class with no term whose within-ness is read: the patterns of a function's equation whose
+clauses' predicates are `\top`. -/
+abbrev RFrag (S : String → Prop) : Kore.Pattern → Prop := RFragA S (fun _ _ => False)
+
+/-- **The terms whose within-ness lemma A gives**, an `A` for `RFragA`: the translation, at any
+variables `vs`, of a term `t` of the sort `s` over the right side's context at the variable sorts
+`vars`, at the sort name of `s`, where each variable of `t` has in `vs` the sort `vars` gives it. -/
+def TermA (c : Semantics) (N : String) (p : Kore.Pattern) : Prop :=
+  ∃ (vars : List Srt) (vs : List KoreAML.Var) (t : Term) (s : Srt),
+    sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s ∧ N = "Sort" ++ c.sortName s ∧
+    p = Term.kore c vs t ∧ ∀ i ∈ varOccs t, (vs.getD i default).sort = c.sortName (vars.getD i 0)
 
 /-- Two keys with one index in a table that holds one of them are one key. -/
 theorem ev_inj_fn {t : VarTable} {k k' : VarKey} (hk : k ∈ t) (h : t.ev k = t.ev k') : k = k' := by
@@ -57,12 +86,16 @@ theorem keySortName_evarKey_fn {x : Kore.EVar} {C : Kore.SortIdent} (hx : x.sort
 
 /-- **The translation of a pattern at the sort variable is of the class `RPred`**, at the names of
 no symbol, with `G` holding the indices of the bound keys `B` and of the free keys, each beside
-the name of its sort. -/
-theorem rpred_rfrag_fn {S : String → Prop} (t : VarTable) (hRt : VarKey.sortVar "R" ∈ t) {p : Kore.Pattern}
-    (hp : RFrag S p) :
+the name of its sort; a term `A` names is within its sort by `W` (`hA`), at such `B` and `G`. -/
+theorem rpred_rfragA_fn {S : String → Prop} {A : String → Kore.Pattern → Prop}
+    {W : List (EVar × String) → String → KoreAML.P → Prop} (t : VarTable) (hRt : VarKey.sortVar "R" ∈ t)
+    (hA : ∀ {B : List VarKey} {G : List (EVar × String)} {N : String} {q : Kore.Pattern}, A N q →
+      (∀ k ∈ B, (t.ev k, keySortName k) ∈ G) → (∀ k ∈ KoreAML.freeOf B q, (t.ev k, keySortName k) ∈ G) →
+      W G N (KoreAML.tr ⟨t, []⟩ q))
+    {p : Kore.Pattern} (hp : RFragA S A p) :
     ∀ (B : List VarKey) (G : List (EVar × String)), (∀ k ∈ KoreAML.varsOf p, k ∈ t) →
       (∀ k ∈ B, (t.ev k, keySortName k) ∈ G) → (∀ k ∈ KoreAML.freeOf B p, (t.ev k, keySortName k) ∈ G) →
-      RPred (fun _ => False) S (fun _ _ _ => False) (t.ev (.sortVar "R")) G (KoreAML.tr ⟨t, []⟩ p) := by
+      RPred (fun _ => False) S W (t.ev (.sortVar "R")) G (KoreAML.tr ⟨t, []⟩ p) := by
   have hO : ∀ N, S N → ¬ (fun _ : KoreAML.Sym => False) (.sort N) := fun _ _ h => h
   have hV : ∀ {B : List VarKey} {G : List (EVar × String)} {q : Kore.Pattern},
       (∀ k ∈ B, (t.ev k, keySortName k) ∈ G) → (∀ k ∈ KoreAML.freeOf B q, (t.ev k, keySortName k) ∈ G) →
@@ -147,19 +180,85 @@ theorem rpred_rfrag_fn {S : String → Prop} (t : VarTable) (hRt : VarKey.sortVa
         · rw [keySortName_evarKey_fn hx]; exact List.mem_cons_self ..
         · exact hin k (hB k hkB)
       · exact hin k (hf k hk)
+  | @ceil C q hN hq ha =>
+    intro B G _ hB hf
+    rw [KoreAML.tr, trSort_R, KoreAML.trSort_const]
+    rw [KoreAML.freeOf] at hf
+    exact .ceil hN (own_kfrag_fg t hq B _ (fun k hk => List.mem_map.mpr ⟨_, hB k hk, rfl⟩)
+      (fun k hk => List.mem_map.mpr ⟨_, hf k hk, rfl⟩)) (.hyp (hA ha hB hf))
+  | @innT C q q' hN hq hq' ha =>
+    intro B G _ hB hf
+    rw [KoreAML.tr, trSort_R, KoreAML.trSort_const]
+    rw [KoreAML.freeOf] at hf
+    have hf1 : ∀ k ∈ KoreAML.freeOf B q, (t.ev k, keySortName k) ∈ G := fun k hk => hf k (by simp [hk])
+    unfold KoreAML.sIn
+    exact .ceil hN (.sAnd (own_kfrag_fg t hq B _ (fun k hk => List.mem_map.mpr ⟨_, hB k hk, rfl⟩)
+      (fun k hk => List.mem_map.mpr ⟨_, hf1 k hk, rfl⟩)) (hV hB (fun k hk => hf k (by simp [hk])) hq'))
+      (.and (.hyp (hA ha hB hf1)))
+  | @all C x p hN hx _ ih =>
+    intro B G hv hB hf
+    rw [KoreAML.tr, hx, KoreAML.trSort_const, trSort_R]
+    rw [KoreAML.varsOf] at hv
+    rw [KoreAML.freeOf] at hf
+    have hxt : KoreAML.evarKey x ∈ t := hv _ (by simp)
+    have hne : ∀ k, k ≠ KoreAML.evarKey x → t.ev k ≠ t.ev (KoreAML.evarKey x) := fun k hk h =>
+      hk (ev_inj_fn hxt h.symm).symm
+    have hin : ∀ k, (t.ev k, keySortName k) ∈ G →
+        (t.ev k, keySortName k) ∈ (t.ev (KoreAML.evarKey x), C.ident.name) ::
+          G.filter (fun q => decide (q.1 ≠ t.ev (KoreAML.evarKey x))) := fun k hk => by
+      by_cases hkx : k = KoreAML.evarKey x
+      · subst hkx; rw [keySortName_evarKey_fn hx]; exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hk, decide_eq_true (hne k hkx)⟩)
+    unfold KoreAML.sForall
+    refine .not (.ex hN (fun h => ?_) (.not (ih (KoreAML.evarKey x :: B) _ (fun k hk => hv k (by simp [hk])) ?_ ?_)))
+    · have := ev_inj_fn hRt h.symm
+      cases this
+    · intro k hk
+      rcases List.mem_cons.mp hk with rfl | hk
+      · rw [keySortName_evarKey_fn hx]; exact List.mem_cons_self ..
+      · exact hin k (hB k hk)
+    · intro k hk
+      by_cases hkB : k ∈ KoreAML.evarKey x :: B
+      · rcases List.mem_cons.mp hkB with rfl | hkB
+        · rw [keySortName_evarKey_fn hx]; exact List.mem_cons_self ..
+        · exact hin k (hB k hkB)
+      · exact hin k (hf k hk)
+
+/-- **The translation of a pattern at the sort variable is of the class `RPred`**, at the names of
+no symbol, with `G` holding the indices of the bound keys `B` and of the free keys, each beside
+the name of its sort. -/
+theorem rpred_rfrag_fn {S : String → Prop} (t : VarTable) (hRt : VarKey.sortVar "R" ∈ t) {p : Kore.Pattern}
+    (hp : RFrag S p) :
+    ∀ (B : List VarKey) (G : List (EVar × String)), (∀ k ∈ KoreAML.varsOf p, k ∈ t) →
+      (∀ k ∈ B, (t.ev k, keySortName k) ∈ G) → (∀ k ∈ KoreAML.freeOf B p, (t.ev k, keySortName k) ∈ G) →
+      RPred (fun _ => False) S (fun _ _ _ => False) (t.ev (.sortVar "R")) G (KoreAML.tr ⟨t, []⟩ p) :=
+  rpred_rfragA_fn t hRt (fun h _ _ => h) hp
+
+/-- **A well-sorted term lies within its sort by `WA`**: the translation of a pattern of the class at
+`TermA` is of the class `RPred` at `W := WA`, at the names of no symbol. -/
+theorem rpred_rfrag_wa_fn {S : String → Prop} {c : Semantics} (t : VarTable) (hRt : VarKey.sortVar "R" ∈ t)
+    {p : Kore.Pattern} (hp : RFragA S (TermA c) p) :
+    ∀ (B : List VarKey) (G : List (EVar × String)), (∀ k ∈ KoreAML.varsOf p, k ∈ t) →
+      (∀ k ∈ B, (t.ev k, keySortName k) ∈ G) → (∀ k ∈ KoreAML.freeOf B p, (t.ev k, keySortName k) ∈ G) →
+      RPred (fun _ => False) S (WA c (fun _ => False)) (t.ev (.sortVar "R")) G (KoreAML.tr ⟨t, []⟩ p) :=
+  rpred_rfragA_fn t hRt (fun {_ _ _ _} ha hB hf => by
+    obtain ⟨vars, vs, u, s, hu, rfl, rfl, hal⟩ := ha
+    exact WA.of_free hu hal (fun _ _ h => h) hB hf) hp
 
 /-- `D` reaches a pattern of the class `RPred` only through its symbols: a pattern of the class at
-any set of names, none of whose symbols is in `D`, is of the class at `D`, and each sort it is at
-is outside `D`. -/
-theorem rpred_clean_fn {D D' : KoreAML.Sym → Prop} {O : String → Prop}
-    {W : List (EVar × String) → String → KoreAML.P → Prop} {R : EVar}
+any set of names and any `W`, none of whose symbols is in `D`, is of the class at `D` and at the
+`W'` that `hW` moves each within-ness to, and each sort it is at is outside `D`. -/
+theorem rpred_clean_within_fn {D D' : KoreAML.Sym → Prop} {O : String → Prop}
+    {W W' : List (EVar × String) → String → KoreAML.P → Prop} {R : EVar}
+    (hW : ∀ {G N ψ}, WithinS W G N ψ → (∀ σ ∈ psyms ψ, ¬ D σ) → WithinS W' G N ψ)
     {G : List (EVar × String)} {π : KoreAML.P} (h : RPred D' O W R G π) :
-    (∀ σ ∈ psyms π, ¬ D σ) → RPred D (fun N => O N ∧ ¬ D (.sort N)) W R G π := by
+    (∀ σ ∈ psyms π, ¬ D σ) → RPred D (fun N => O N ∧ ¬ D (.sort N)) W' R G π := by
   induction h with
   | ceil hN hψ hw =>
     intro hn
     exact .ceil ⟨hN, hn _ (by simp [psyms, KoreAML.sCeil, KoreAML.sym])⟩
-      (ownSorted_clean_sg hψ fun σ hσ => hn σ (by simp [psyms, KoreAML.sCeil, hσ])) hw
+      (ownSorted_clean_sg hψ fun σ hσ => hn σ (by simp [psyms, KoreAML.sCeil, hσ]))
+      (hW hw fun σ hσ => hn σ (by simp [psyms, KoreAML.sCeil, hσ]))
   | top => intro _; exact .top
   | not _ ih =>
     intro hn
@@ -180,18 +279,34 @@ theorem rpred_clean_fn {D D' : KoreAML.Sym → Prop} {O : String → Prop}
       (ih fun σ hσ => hn σ (by
         simp [psyms, KoreAML.sExists, Pattern.conjunction, Pattern.disjunction, Pattern.negation, hσ]))
 
+/-- `D` reaches a pattern of the class `RPred` only through its symbols: a pattern of the class at
+any set of names, none of whose symbols is in `D`, is of the class at `D`, and each sort it is at
+is outside `D`. -/
+theorem rpred_clean_fn {D D' : KoreAML.Sym → Prop} {O : String → Prop}
+    {W : List (EVar × String) → String → KoreAML.P → Prop} {R : EVar}
+    {G : List (EVar × String)} {π : KoreAML.P} (h : RPred D' O W R G π) :
+    (∀ σ ∈ psyms π, ¬ D σ) → RPred D (fun N => O N ∧ ¬ D (.sort N)) W R G π :=
+  rpred_clean_within_fn (fun hw _ => hw) h
+
+/-- **`rpred_clean_fn` at `W := WA`**: within-ness by `WA` moves to the names `D` with the pattern
+(`WithinS.wa_clean`). -/
+theorem rpred_clean_wa_fn {c : Semantics} {D D' : KoreAML.Sym → Prop} {O : String → Prop} {R : EVar}
+    {G : List (EVar × String)} {π : KoreAML.P} (h : RPred D' O (WA c D') R G π) :
+    (∀ σ ∈ psyms π, ¬ D σ) → RPred D (fun N => O N ∧ ¬ D (.sort N)) (WA c D) R G π :=
+  rpred_clean_within_fn (fun hw hn => WithinS.wa_clean hw hn) h
+
 /-! ## The equations' patterns are of the class -/
 
 section
-variable {S : String → Prop}
+variable {S : String → Prop} {A : String → Kore.Pattern → Prop}
 
 theorem rfrag_reqPat_fn (hB : S ("Sort" ++ "Bool")) : ∀ (r : Option Kore.Pattern), (∀ p, r = some p → KFrag p) →
-    RFrag S (reqPat KoreAML.R r)
+    RFragA S A (reqPat KoreAML.R r)
   | none, _ => by rw [reqPat]; exact .top
   | some p, h => by rw [reqPat]; exact .equals hB (h p rfl) .dv
 
 theorem rfrag_argsConj_fn : ∀ (l : List (String × Kore.Pattern)) (i : Nat),
-    (∀ sp ∈ l, S ("Sort" ++ sp.1) ∧ KFrag sp.2) → RFrag S (KoreAML.argsConj i l)
+    (∀ sp ∈ l, S ("Sort" ++ sp.1) ∧ KFrag sp.2) → RFragA S A (KoreAML.argsConj i l)
   | [], _, _ => by rw [KoreAML.argsConj]; exact .top
   | (s, p) :: l, i, h => by
     rw [KoreAML.argsConj]
@@ -201,19 +316,19 @@ theorem rfrag_argsConj_fn : ∀ (l : List (String × Kore.Pattern)) (i : Nat),
 /-- The premise of a clause whose predicate is `\top`: `⌈req = true⌉ ∧ X̄ ∈ p̄`. -/
 theorem rfrag_premise_fn (hB : S ("Sort" ++ "Bool")) {args : List String} {req : Option Kore.Pattern}
     {pats : List Kore.Pattern} (ha : ∀ s ∈ args, S ("Sort" ++ s)) (hr : ∀ p, req = some p → KFrag p)
-    (hp : ∀ p ∈ pats, KFrag p) : RFrag S (premise args req pats) := by
+    (hp : ∀ p ∈ pats, KFrag p) : RFragA S A (premise args req pats) := by
   unfold premise
   exact .and (rfrag_reqPat_fn hB req hr) (rfrag_argsConj_fn _ 0 fun sp hsp =>
     ⟨ha _ (List.of_mem_zip hsp).1, hp _ (List.of_mem_zip hsp).2⟩)
 
-theorem rfrag_existsAll_fn {body : Kore.Pattern} (hb : RFrag S body) : ∀ (bs : List Kore.EVar),
-    (∀ b ∈ bs, ∃ C, b.sort = .ctor C [] ∧ S C.ident.name) → RFrag S (KoreAML.existsAll KoreAML.R bs body)
+theorem rfrag_existsAll_fn {body : Kore.Pattern} (hb : RFragA S A body) : ∀ (bs : List Kore.EVar),
+    (∀ b ∈ bs, ∃ C, b.sort = .ctor C [] ∧ S C.ident.name) → RFragA S A (KoreAML.existsAll KoreAML.R bs body)
   | [], _ => hb
   | b :: bs, h => by
     obtain ⟨C, hC, hS⟩ := h b (List.mem_cons_self ..)
     exact .exist hS hC (rfrag_existsAll_fn hb bs fun b' h' => h b' (List.mem_cons_of_mem _ h'))
 
-theorem rfrag_anyOf_fn : ∀ (es : List Kore.Pattern), (∀ e ∈ es, RFrag S e) → RFrag S (KoreAML.anyOf es)
+theorem rfrag_anyOf_fn : ∀ (es : List Kore.Pattern), (∀ e ∈ es, RFragA S A e) → RFragA S A (KoreAML.anyOf es)
   | [], _ => by rw [KoreAML.anyOf]; exact .bottom
   | e :: es, h => by
     rw [KoreAML.anyOf]
@@ -358,10 +473,202 @@ theorem rfrag_prioEquation_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Clause}
 
 end
 
+/-! ## A clause's predicate is of the class at `TermA` -/
+
+/-- The sorts of a clause's or rule's variables are the sorts given. -/
+theorem varList_sorts_fn : ∀ (sorts names : List String),
+    (KoreAML.varList sorts names).map (·.sort) = sorts
+  | [], _ => by simp [KoreAML.varList, KoreAML.withPres]
+  | s :: ss, ns => by
+    have ih := varList_sorts_fn ss ns.tail
+    simp only [KoreAML.varList, KoreAML.withPres, List.map_cons, List.map_map] at ih ⊢
+    exact congrArg (s :: ·) ih
+
+/-- Variables whose sorts are the sort names of `vars` have at each index of `vars` the sort name
+`vars` gives. -/
+theorem sorts_getD_fn {c : Semantics} {vars : List Srt} {vs : List KoreAML.Var}
+    (h : vs.map (·.sort) = vars.map c.sortName) {i : Nat} (hi : i < vars.length) :
+    (vs.getD i default).sort = c.sortName (vars.getD i 0) := by
+  have hlen : vs.length = vars.length := by simpa using congrArg List.length h
+  have h' := congrArg (·[i]?) h
+  simp only [List.getElem?_map, List.getElem?_eq_getElem hi, List.getElem?_eq_getElem (hlen ▸ hi),
+    Option.map_some] at h'
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+    List.getElem?_eq_getElem (hlen ▸ hi), Option.getD_some, Option.getD_some]
+  exact Option.some.inj h'
+
+/-- **A well-sorted term's translation is of `TermA`**, at variables whose sorts are the sort names
+of `vars`: each variable of the term is an index of `vars` (`varOccs_lt`). -/
+theorem termA_fn {c : Semantics} {vars : List Srt} {vs : List KoreAML.Var} {t : Term} {s : Srt}
+    (ht : sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s)
+    (hal : vs.map (·.sort) = vars.map c.sortName) : TermA c ("Sort" ++ c.sortName s) (Term.kore c vs t) :=
+  ⟨vars, vs, t, s, ht, rfl, rfl, fun i hi => sorts_getD_fn hal (varOccs_lt t ht i hi)⟩
+
+/-- The sorts of an `exMatch`'s binders are the sort names of its sorts. -/
+theorem matchBinders_sorts_fn (c : Semantics) (n : Nat) (ys : List Srt) :
+    (((List.range ys.length).zip ys).map fun x : Nat × Srt => Cond.binder c (n + x.1) x.2).map (·.sort) =
+      ys.map c.sortName := by
+  rw [List.map_map]
+  have hf : ((fun v : KoreAML.Var => v.sort) ∘ fun x : Nat × Srt => Cond.binder c (n + x.1) x.2) =
+      c.sortName ∘ Prod.snd := rfl
+  rw [hf, ← List.map_map, List.map_snd_zip (by simp)]
+
+section
+variable {c : Semantics} {S : String → Prop}
+  (hS : ∀ s, s < nRegSorts + c.sortNames.length → S ("Sort" ++ c.sortName s))
+include hS
+
+/-- **A well-sorted condition is a pattern of the class at `TermA`**, at variables whose sorts are
+the sort names of the sorts in scope, where every binder's sort is numbered (lemma B,
+`condBinders_numbered`) and the numbered sorts are of `S`. A definedness `\ceil` and a membership
+`\in` are at a well-sorted term (`condOK`), so of `TermA`; a binder extends the variables in scope
+by a variable of its sort (`Cond.binder`). -/
+theorem rfrag_cond_fn : ∀ (p : Cond) {vars : List Srt} {vs : List KoreAML.Var}, c.condOK vars p = true →
+    p.BindersIn (· < nRegSorts + c.sortNames.length) → vs.map (·.sort) = vars.map c.sortName →
+    RFragA S (TermA c) (Cond.kore c vs KoreAML.R p)
+  | .top, _, _, _, _, _ => by rw [Cond.kore]; exact .top
+  | .bot, _, _, _, _, _ => by rw [Cond.kore]; exact .bottom
+  | .not p, _, _, hok, hb, hal => by
+    rw [Semantics.condOK] at hok; rw [Cond.kore]
+    exact .not (rfrag_cond_fn p hok hb hal)
+  | .and p q, _, _, hok, hb, hal => by
+    rw [Semantics.condOK, Bool.and_eq_true] at hok; rw [Cond.kore]
+    obtain ⟨hb1, hb2⟩ := hb
+    exact .and (rfrag_cond_fn p hok.1 hb1 hal) (rfrag_cond_fn q hok.2 hb2 hal)
+  | .or p q, _, _, hok, hb, hal => by
+    rw [Semantics.condOK, Bool.and_eq_true] at hok; rw [Cond.kore]
+    obtain ⟨hb1, hb2⟩ := hb
+    exact .or (rfrag_cond_fn p hok.1 hb1 hal) (rfrag_cond_fn q hok.2 hb2 hal)
+  | .implies p q, _, _, hok, hb, hal => by
+    rw [Semantics.condOK, Bool.and_eq_true] at hok; rw [Cond.kore]
+    obtain ⟨hb1, hb2⟩ := hb
+    exact .implies (rfrag_cond_fn p hok.1 hb1 hal) (rfrag_cond_fn q hok.2 hb2 hal)
+  | .ceil s t, _, vs, hok, _, hal => by
+    simp only [Semantics.condOK, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    rw [Cond.kore]
+    exact .ceil (C := ⟨⟨"Sort" ++ c.sortName s⟩⟩) (hS s hok.2) (kfrag_kore_fg c vs t) (termA_fn hok.1 hal)
+  | .equals s t u, _, vs, hok, _, _ => by
+    simp only [Semantics.condOK, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    rw [Cond.kore]
+    exact .equals (C := ⟨⟨"Sort" ++ c.sortName s⟩⟩) (hS s hok.2) (kfrag_kore_fg c vs t) (kfrag_kore_fg c vs u)
+  | .mem s t u, _, vs, hok, _, hal => by
+    simp only [Semantics.condOK, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    rw [Cond.kore]
+    exact .innT (C := ⟨⟨"Sort" ++ c.sortName s⟩⟩) (hS s hok.2) (kfrag_kore_fg c vs t) (kfrag_kore_fg c vs u)
+      (termA_fn hok.1.1 hal)
+  | .exMatch ys s p t body, _, vs, hok, hb, hal => by
+    simp only [Semantics.condOK, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    obtain ⟨⟨⟨_, ht⟩, hbody⟩, hs⟩ := hok
+    obtain ⟨hys, hb2⟩ := hb
+    rw [Cond.kore]
+    refine rfrag_existsAll_fn (.and (.innT (C := ⟨⟨"Sort" ++ c.sortName s⟩⟩) (hS s hs) (kfrag_kore_fg c vs t)
+      (kfrag_kore_fg c _ p) (termA_fn ht hal)) (rfrag_cond_fn body hbody hb2 ?_)) _ ?_
+    · rw [List.map_append, List.map_append, hal]
+      exact congrArg _ (matchBinders_sorts_fn c vs.length ys)
+    · intro b hb'
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hb'
+      obtain ⟨⟨j, y⟩, hx, rfl⟩ := List.mem_map.mp hv
+      exact ⟨⟨⟨"Sort" ++ c.sortName y⟩⟩, rfl, hS y (hys y (List.of_mem_zip hx).2)⟩
+  | .ex s body, _, vs, hok, hb, hal => by
+    rw [Semantics.condOK] at hok; rw [Cond.kore]
+    obtain ⟨hs, hb2⟩ := hb
+    exact .exist (C := ⟨⟨"Sort" ++ c.sortName s⟩⟩) (hS s hs) rfl
+      (rfrag_cond_fn body hok hb2 (by simp [List.map_append, hal, Cond.binder]))
+  | .all s body, _, vs, hok, hb, hal => by
+    rw [Semantics.condOK] at hok; rw [Cond.kore]
+    obtain ⟨hs, hb2⟩ := hb
+    exact .all (C := ⟨⟨"Sort" ++ c.sortName s⟩⟩) (hS s hs) rfl
+      (rfrag_cond_fn body hok hb2 (by simp [List.map_append, hal, Cond.binder]))
+
+/-- **A clause's premise with its predicate is of the class at `TermA`**, for a premise of the class,
+a well-sorted predicate whose binders' sorts are numbered, and variables whose sorts are the sort
+names of the clause's. -/
+theorem rfrag_withPre_fn {vs : List KoreAML.Var} {cl : Clause} {prem : Kore.Pattern}
+    (hp : RFragA S (TermA c) prem) (hok : c.condOK cl.vars cl.pre = true)
+    (hb : cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
+    (hal : vs.map (·.sort) = cl.vars.map c.sortName) : RFragA S (TermA c) (withPre c vs cl prem) := by
+  unfold withPre
+  split
+  · exact hp
+  · exact .and hp (rfrag_cond_fn hS cl.pre hok hb hal)
+
+omit hS in
+/-- The variables of a clause's exclusion and of its equations have the clause's sorts. -/
+theorem exclVars_sorts_fn (cl : Clause) (names : List String) :
+    (KoreAML.varList (cl.vars.map c.sortName) names).map (·.sort) = cl.vars.map c.sortName :=
+  varList_sorts_fn _ _
+
+/-- **The exclusion of a clause is of the class at `TermA`**, whatever its predicate:
+`∃ȳ. ⌈req = true⌉ ∧ X̄ ∈ p̄ ∧ pre`, for a well-sorted predicate whose binders' sorts are numbered. -/
+theorem rfrag_exclusion_pre_fn (hB : S ("Sort" ++ "Bool")) (f : Fn) (cl : Clause) (cp : ClausePres)
+    (ha : ∀ s ∈ f.args, S ("Sort" ++ c.sortName s)) (hv : ∀ s ∈ cl.vars, S ("Sort" ++ c.sortName s))
+    (hok : c.condOK cl.vars cl.pre = true) (hb : cl.pre.BindersIn (· < nRegSorts + c.sortNames.length)) :
+    RFragA S (TermA c) (exclusion c f cl cp) := by
+  unfold exclusion
+  refine rfrag_existsAll_fn (rfrag_withPre_fn hS (rfrag_premise_fn hB (fun s hs => ?_) (fun p hp => ?_)
+    (kfrag_koreList_fg c _ _)) hok hb (exclVars_sorts_fn cl _)) _ fun b hb => ?_
+  · obtain ⟨s', hs', rfl⟩ := List.mem_map.mp hs
+    exact ha s' hs'
+  · obtain ⟨t, -, rfl⟩ := Option.map_eq_some_iff.mp hp
+    exact kfrag_kore_fg c _ t
+  · obtain ⟨v, hv', rfl⟩ := List.mem_map.mp hb
+    obtain ⟨i, -, hi⟩ := List.mem_filterMap.mp hv'
+    obtain ⟨s', hs', hs⟩ := List.mem_map.mp (varList_sort_fn (List.mem_of_getElem? hi))
+    exact ⟨_, rfl, hs ▸ hv s' hs'⟩
+
+/-- **The equation of a clause is a sentence at the sort variable `R` whose pattern is of the class
+at `TermA`**, whatever the clauses' predicates are, where each is well sorted (`condOK`) with its
+binders' sorts numbered, the sorts of the function, of the clauses' variables, Bool and the numbered
+sorts being of `S`. -/
+theorem rfrag_prioEquation_pre_fn (hB : S ("Sort" ++ "Bool")) {f : Fn} {cl : Clause}
+    (ha : ∀ s ∈ f.result :: f.args, S ("Sort" ++ c.sortName s))
+    (hv : ∀ cl' ∈ f.clauses, ∀ s ∈ cl'.vars, S ("Sort" ++ c.sortName s))
+    (hok : ∀ cl' ∈ f.clauses, c.condOK cl'.vars cl'.pre = true)
+    (hb : ∀ cl' ∈ f.clauses, cl'.pre.BindersIn (· < nRegSorts + c.sortNames.length)) (hcl : cl ∈ f.clauses) :
+    ∃ P, prioEquation c f cl = .axiom { sortVars := [KoreAML.Rv], pattern := P, attributes := [] } ∧
+      RFragA S (TermA c) P ∧ KoreAML.sortOf [] P = some KoreAML.R := by
+  have hargs : ∀ s ∈ f.args.map c.sortName, S ("Sort" ++ s) := fun s hs => by
+    obtain ⟨s', hs', rfl⟩ := List.mem_map.mp hs
+    exact ha s' (List.mem_cons_of_mem _ hs')
+  have hprem : RFragA S (TermA c) (premise (f.args.map c.sortName)
+      (cl.req.map (Term.kore c (canonVars c cl.vars))) (Term.koreList c (canonVars c cl.vars) cl.pats)) :=
+    rfrag_premise_fn hB hargs (fun p hp => by
+      obtain ⟨t, -, rfl⟩ := Option.map_eq_some_iff.mp hp
+      exact kfrag_kore_fg c _ t) (kfrag_koreList_fg c _ _)
+  have hwp := rfrag_withPre_fn hS (vs := canonVars c cl.vars) hprem (hok cl hcl) (hb cl hcl)
+    (exclVars_sorts_fn cl (canonNames cl.vars.length))
+  have hrhs := kfrag_clauseRhs_fn c f cl
+  have heq : ∀ prem, RFragA S (TermA c) prem → RFragA S (TermA c) (.implies KoreAML.R prem
+      (.equals (KoreAML.srt (c.sortName f.result)) KoreAML.R
+        (symApp c f.label (KoreAML.vars (KoreAML.numbered "X" 0 (f.args.map c.sortName))))
+        (.and (KoreAML.srt (c.sortName f.result)) [(clauseRhs c f cl).1, (clauseRhs c f cl).2]))) :=
+    fun prem hp =>
+    .implies hp (.equals (ha _ (List.mem_cons_self ..))
+      (by
+        obtain ⟨h, xs, -, hw⟩ := symApp_head c f.label
+        rw [hw]
+        exact .app (fun s hs => by obtain ⟨x, -, rfl⟩ := List.mem_map.mp hs; exact ⟨_, rfl⟩)
+          (kfrag_numbered_fn "X" _ 0))
+      (.and fun p hp => by
+        rcases mem_two hp with rfl | rfl
+        · exact hrhs.1
+        · exact hrhs.2))
+  unfold prioEquation
+  split
+  · exact ⟨_, rfl, heq _ hwp, rfl⟩
+  · refine ⟨_, rfl, heq _ (.and (.not (rfrag_anyOf_fn _ fun e he => ?_)) hwp), rfl⟩
+    obtain ⟨cl', hcl', rfl⟩ := List.mem_map.mp he
+    have hmem : cl' ∈ f.clauses := (List.mem_filter.mp hcl').1
+    exact rfrag_exclusion_pre_fn hS hB f cl' _ (fun s hs => ha s (List.mem_cons_of_mem _ hs)) (hv cl' hmem)
+      (hok cl' hmem) (hb cl' hmem)
+
+end
+
 /-! ## The free variables of a pattern of the class -/
 
 /-- A free variable of a pattern at the sort variable is an element variable of a sort constant. -/
-theorem freeOf_rfrag_fn {S : String → Prop} {p : Kore.Pattern} (hp : RFrag S p) :
+theorem freeOf_rfrag_fn {S : String → Prop} {A : String → Kore.Pattern → Prop} {p : Kore.Pattern}
+    (hp : RFragA S A p) :
     ∀ (B : List VarKey) {k : VarKey}, k ∈ KoreAML.freeOf B p → ∃ n C, k = .evar n (.ctor C []) := by
   induction hp with
   | top | bottom => intro B k hk; rw [KoreAML.freeOf] at hk; exact absurd hk List.not_mem_nil
@@ -390,7 +697,14 @@ theorem freeOf_rfrag_fn {S : String → Prop} {p : Kore.Pattern} (hp : RFrag S p
     rcases List.mem_append.mp hk with hk | hk
     · exact freeOf_kfrag_fg (.var ⟨C, hx⟩) B hk
     · exact freeOf_kfrag_fg hq B hk
-  | exist _ _ _ ih => intro B k hk; rw [KoreAML.freeOf] at hk; exact ih _ hk
+  | exist _ _ _ ih | all _ _ _ ih => intro B k hk; rw [KoreAML.freeOf] at hk; exact ih _ hk
+  | ceil _ hq _ => intro B k hk; rw [KoreAML.freeOf] at hk; exact freeOf_kfrag_fg hq B hk
+  | innT _ hp hq _ =>
+    intro B k hk
+    rw [KoreAML.freeOf] at hk
+    rcases List.mem_append.mp hk with hk | hk
+    · exact freeOf_kfrag_fg hp B hk
+    · exact freeOf_kfrag_fg hq B hk
 
 /-! ## The symbols of a translated sentence -/
 
