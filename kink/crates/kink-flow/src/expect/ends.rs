@@ -31,7 +31,9 @@
 //! - otherwise whether it matches is undecided.
 //!
 //! The expectation is `met` when every end matches it, `unmet` when some end fails it (the first
-//! such end, in the order the row's `ends` lists them, with the patterns, is the difference), and
+//! such end, in the order the row's `ends` lists them, by its index and its configuration printed
+//! as kill evidence prints a value (`crate::evidence`, "Printing": K text on one line, cut at
+//! [`VALUE_CAP`]), with the patterns, is the difference), and
 //! `inconclusive` otherwise: an undecided end, a baseline with no end, or one that is not
 //! `comparable` (`crate::expect`). A match is of one configuration: under `[stop]` an end is where
 //! the case's run ends as the corpus observes it, at a stop event or at its own end, and the
@@ -62,6 +64,7 @@
 
 use crate::{
     admit::AdmittedSpec,
+    evidence::{EndReader, VALUE_CAP},
     expect::{CheckedExpectation, ExpectationVerdict},
     manifest::Budget,
     pattern::{Facts, LoweredPattern, Lowering, Route, Searcher, judge},
@@ -82,8 +85,11 @@ pub const ENDS: &str = "ends";
 /// The key of a K flow's expectation that lists the K modules its patterns name beside the main
 /// module, as a pattern list's `imports`.
 pub const IMPORTS: &str = "imports";
-/// The format of the difference an unmet expectation of a K flow carries: the end, by its index
-/// in the row's `ends`, that matches none of the patterns, and the patterns.
+/// The format of the difference an unmet expectation of a K flow carries: the end that matches
+/// none of the patterns, by its index in the row's `ends` (`end`) and as its configuration printed
+/// (`configuration`, `{text, rendering, truncated}`, [`EndReader::print`] at [`VALUE_CAP`]), and
+/// the patterns. The configuration is the recorded end, each left-out cell's placeholder as it is
+/// recorded; it shows a reader what the patterns were matched against, and decides nothing.
 pub const K_ENDS_FORMAT: &str = "kink-k-ends/1";
 /// The KORE symbol of `<generatedCounter>`, whose content every recorded end erases.
 const GENERATED_COUNTER: &str = "Lbl'-LT-'generatedCounter'-GT-'";
@@ -193,6 +199,8 @@ pub struct EndMatcher {
     /// Why the definition has no data (`crate::pattern::no_data`), which keeps every `no`.
     no_data: Option<String>,
     lowered: BTreeMap<(Vec<String>, String), Result<LoweredPattern, String>>,
+    /// The printer of an unmet end's configuration, built on the first unmet end.
+    printer: Option<EndReader>,
 }
 
 impl EndMatcher {
@@ -207,6 +215,7 @@ impl EndMatcher {
             searcher: Searcher::new(spec, main_module, budget)?,
             no_data: crate::pattern::no_data(&spec.data),
             lowered: BTreeMap::new(),
+            printer: None,
         })
     }
 
@@ -251,13 +260,15 @@ impl EndMatcher {
 
     /// The check of `expectation` against `ends`, a comparable baseline's ends in the order its
     /// row lists them (module documentation); `not_compared` are the cells the second slot leaves
-    /// out.
+    /// out, and `spec` the specification the matcher was built for, whose printer shows an unmet
+    /// end.
     ///
     /// # Errors
     ///
     /// Why the expectation cannot be checked: a pattern that does not lower.
     pub fn check(
         &mut self,
+        spec: &AdmittedSpec,
         expectation: &EndsExpectation,
         ends: &[Pattern],
         not_compared: &[String],
@@ -318,6 +329,10 @@ impl EndMatcher {
             }
             match first_unknown {
                 None => {
+                    let configuration = self
+                        .printer
+                        .get_or_insert_with(|| EndReader::of(&spec.compiled))
+                        .print(recorded, VALUE_CAP);
                     return Ok(CheckedExpectation {
                         verdict: ExpectationVerdict::Unmet,
                         detail: Some(format!(
@@ -328,6 +343,7 @@ impl EndMatcher {
                         difference: Some(json!({
                             "format": K_ENDS_FORMAT,
                             "end": index,
+                            "configuration": configuration,
                             ENDS: expectation.patterns,
                         })),
                     });

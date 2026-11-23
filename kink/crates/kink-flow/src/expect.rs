@@ -533,7 +533,7 @@ fn check(
         let expectation = ends::read(expect, "expect").map_err(|refusal| refusal.detail)?;
         return reader
             .with(spec, |matcher| {
-                matcher.check(&expectation, &listed, not_compared)
+                matcher.check(spec, &expectation, &listed, not_compared)
             })
             .and_then(|checked| checked)
             .map_err(|e| format!("the expectation cannot be checked: {e}"));
