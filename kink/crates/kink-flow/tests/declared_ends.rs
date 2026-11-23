@@ -215,6 +215,11 @@ fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
     let (document, _) = coverage(&dir);
     let fail = program_row(&document, "fail");
     assert_eq!(fail["ends"][0]["declared"], "undecided", "{document:#}");
+    let detail = fail["ends"][0]["declared_detail"].as_str().unwrap();
+    assert!(
+        detail.contains("`failed` holds, and the evaluation of its reason"),
+        "{detail}"
+    );
     // A refused end with no reason function states no reason: `reason_text` is null, not the
     // empty text, which a reason function could give.
     let unexplained = flow(
@@ -230,11 +235,6 @@ fn overlap_and_a_class_of_a_left_out_cell_are_findings() {
         (&end["declared"], end.get("reason"), end.get("reason_text")),
         (&json!("refused"), Some(&Value::Null), Some(&Value::Null)),
         "{unexplained:#}"
-    );
-    let detail = fail["ends"][0]["declared_detail"].as_str().unwrap();
-    assert!(
-        detail.contains("`failed` holds, and the evaluation of its reason"),
-        "{detail}"
     );
 
     let dir = flow(

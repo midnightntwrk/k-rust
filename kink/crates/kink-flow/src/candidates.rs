@@ -136,6 +136,12 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// Still 7 (KC-D) since a candidate's `fragment` states `provenance` first, as one inline table,
 /// then `inputs`, `expect` and `expect_for` ([`fragment`]), where its keys were in sorted order:
 /// the text reads as the same TOML document, so every member keeps its meaning.
+/// Still 7 (kc2 KC2-A, D5 and R10) since a candidate's `ends`, copied from its coverage row, give
+/// a refused end with no reason function `reason_text` null where they gave `""`, and its
+/// `expectation`, a K flow's unmet one, has `configuration` beside `end` in its `kink-k-ends/1`
+/// difference, as the coverage document's version 32 does: every other member keeps its
+/// meaning, and a corpus with no such end and no unmet K flow expectation writes the document it
+/// wrote.
 pub const ADMIT_VERSION: u64 = 7;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
