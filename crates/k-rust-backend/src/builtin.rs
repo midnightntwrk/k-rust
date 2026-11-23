@@ -906,32 +906,30 @@ pub fn open_applications(
     found
 }
 
-/// Whether the text describing the hook of `term`, an application, gives it a value on every
-/// argument of its declared sorts, so that it is defined wherever its arguments are although its
-/// symbol is not declared `total` (a `total` declaration states as much by itself), and whatever
-/// the arguments are, symbolic ones included. Each hook is read at the sorts its text names:
-/// - `isValidPoint` of G1 and of G2 "validates that it actually falls on the respective elliptic
-///   curve" (:100), a `Bool` for every point term, false off the curve AM-3 names. A `Bool`
-///   result; any argument sort, every term of which is a point or not.
-/// - The hex digests `Keccak256`, `Sha256`, `Sha3_256` and `RipEmd160` each "takes a byte string
-///   and returns" the hex encoding of its digest (`krypto.md`:26-30), whose spelling AM-2 fixes:
-///   one `Bytes` argument, a `String` result. They are listed under the hooks k-rust evaluates
-///   them by: the plugin's `KRYPTO` hooks and their `HASH` aliases, and for `Sha3_256`, which the
-///   plugin hooks to `KRYPTO.sha3` (:39), k-rust's `KRYPTO.sha3256` and `HASH.sha3_256`, names no
-///   K source declares; `KRYPTO.sha3` has no evaluator and is not listed (compatibility.md,
-///   "Cryptographic hooks").
-/// - The raw digests `Keccak256raw`, `Sha256raw`, `Sha512_256raw` and `RipEmd160raw` return the
-///   digest of their byte string as bytes (:47): one `Bytes` argument, a `Bytes` result.
-/// - `Bytes2String` gives the string of the same length whose code points are the bytes (AM-1
-///   of `docs/amendments.md`), for every byte sequence: one `Bytes` argument, a `String`
-///   result. `domains.md` declares it `total`; this states it at a symbol that is not.
+/// Whether `term`, an application, has a value on every argument of its declared sorts, so that
+/// it is defined wherever its arguments are although its symbol is not declared `total` (a
+/// `total` declaration states as much by itself), and whatever the arguments are, symbolic ones
+/// included.
 ///
-/// A digest declared over a `String`, which no text describes, is not listed. `String2Bytes` is
-/// not either: AM-1 gives it a value only on the code points up to 255, so at a partial symbol
-/// its definedness on a symbolic string is unknown. Neither are the BN128 sum, product and
-/// pairing, described on points only, nor the ECDSA hooks, described on their documented inputs
-/// only. The simplifier reads this where an application's `\ceil` is left opaque by its ceil
-/// theory, and where a parent's expansion would state that `\ceil` beside the parent's again
+/// A hook the definition's table serves ([`BackendDefinition::hook_table`]) is read from its
+/// entry alone: the entry declares [`Definedness::OnEveryArgument`](k_rust_hooks::Definedness),
+/// and the symbol is declared at the entry's signature ([`declared_at_entry_signature`]). That
+/// declaration is an obligation on the provider, which the table cannot check, beside what the
+/// definition's text states of the symbol: it is not an evaluation, and a proof that reads it
+/// holds only for evaluators that meet it. It is
+/// read only where the provider is the evaluator, as `hook_table::evaluate` consults the table:
+/// never at a name of one of the backend's own namespaces, and not at a name no table serves,
+/// which has no definedness by signature, its namespace served or not.
+///
+/// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives the
+/// string of the same length whose code points are the bytes (AM-1 of `docs/amendments.md`), for
+/// every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares it
+/// `total`; this states it at a symbol that is not. `String2Bytes` is not listed: AM-1 gives it a
+/// value only on the code points up to 255, so at a partial symbol its definedness on a symbolic
+/// string is unknown.
+///
+/// The simplifier reads this where an application's `\ceil` is left opaque by its ceil theory,
+/// and where a parent's expansion would state that `\ceil` beside the parent's again
 /// (`simplify`'s `defined_where_its_arguments_are`, through [`hook_definedness`]), as it reads
 /// [`ChosenValue::defined`]. Before GAP ticket K9 the digests and `Bytes2String` were not
 /// listed: the second reading was missing, and KEVM's hex parse of a symbolic argument
@@ -940,30 +938,72 @@ pub fn open_applications(
 /// and `kore_simplify_of_a_hex_parse_of_a_partial_bytes_to_string_ends_with_bounded_work` in
 /// k-rust's `cli.rs`).
 pub(crate) fn defined_on_every_argument(definition: &BackendDefinition, term: &Term) -> bool {
+    use k_rust_hooks::{BuiltinSort as Builtin, Definedness, Kind};
     let TermKind::Application { symbol, .. } = term.kind() else {
         return false;
     };
     let Some(hook) = symbol.attributes.hook.as_deref() else {
         return false;
     };
-    let kind = |sort: &Sort| definition.domain_kind(sort);
-    let from_bytes = |result: DomainKind| {
-        matches!(symbol.argument_sorts.as_slice(), [argument] if kind(argument) == Some(DomainKind::Bytes))
-            && kind(&symbol.result_sort) == Some(result)
-    };
-    match hook {
-        "KRYPTO.keccak256" | "HASH.keccak256" | "KRYPTO.sha256" | "HASH.sha256"
-        | "KRYPTO.sha3256" | "HASH.sha3_256" | "KRYPTO.ripemd160" | "HASH.ripemd160"
-        | "BYTES.bytes2string" => from_bytes(DomainKind::String),
-        "KRYPTO.keccak256raw"
-        | "KRYPTO.sha256raw"
-        | "KRYPTO.sha512_256raw"
-        | "KRYPTO.ripemd160raw" => from_bytes(DomainKind::Bytes),
-        "KRYPTO.bn128valid" | "KRYPTO.bn128g2valid" => {
-            symbol.argument_sorts.len() == 1 && kind(&symbol.result_sort) == Some(DomainKind::Bool)
-        }
-        _ => false,
+    let host = HookName::parse(hook)
+        .is_some_and(|name| !matches!(name.kind(), HookNamespace::Plugin | HookNamespace::Other));
+    if host {
+        return match hook {
+            "BYTES.bytes2string" => declared_at_entry_signature(
+                definition,
+                symbol,
+                &[Kind::Sort(Builtin::Bytes)],
+                &Kind::Sort(Builtin::String),
+            ),
+            _ => false,
+        };
     }
+    definition.hook_table().lookup(hook).is_some_and(|served| {
+        let entry = served.entry();
+        entry.definedness == Definedness::OnEveryArgument
+            && declared_at_entry_signature(definition, symbol, &entry.parameters, &entry.result)
+    })
+}
+
+/// Whether `symbol` is declared at the signature of an entry with `parameters` and `result`, as
+/// [`Definedness::OnEveryArgument`](k_rust_hooks::Definedness) states its claim: one argument
+/// sort per parameter; at a `Sort` parameter, and at the result, a declared sort of that builtin
+/// sort's domain kind in `definition`. A `Constructor` parameter is not checked: every term there
+/// is the constructor's application or not, and the entry gives both a value (the mismatch
+/// outcome registration requires). A `List` parameter or a result that is not a `Sort` is not
+/// read as agreeing with any declaration: the claim is then not read (losing it only leaves the
+/// application's definedness open). No entry of the default table declares definedness on every
+/// argument at either.
+fn declared_at_entry_signature(
+    definition: &BackendDefinition,
+    symbol: &crate::term::Symbol,
+    parameters: &[k_rust_hooks::Kind],
+    result: &k_rust_hooks::Kind,
+) -> bool {
+    use k_rust_hooks::{BuiltinSort as Builtin, Kind};
+    let of_builtin = |sort: &Sort, builtin: Builtin| {
+        definition.domain_kind(sort)
+            == Some(match builtin {
+                Builtin::Int => DomainKind::Int,
+                Builtin::Bool => DomainKind::Bool,
+                Builtin::Bytes => DomainKind::Bytes,
+                Builtin::String => DomainKind::String,
+            })
+    };
+    let Kind::Sort(result) = result else {
+        return false;
+    };
+    symbol.argument_sorts.len() == parameters.len()
+        && symbol
+            .argument_sorts
+            .iter()
+            .zip(parameters)
+            .all(|(sort, parameter)| match parameter {
+                Kind::Sort(builtin) => of_builtin(sort, *builtin),
+                Kind::Constructor(_) => true,
+                Kind::List(_) => false,
+            })
+        && of_builtin(&symbol.result_sort, *result)
 }
 
 /// k-rust's reading of the definedness of a hooked application: what its hook decides of it
@@ -985,12 +1025,13 @@ pub(crate) enum HookDefinedness {
 /// ([`hook_domain`], read by `smt::functional::domain_plan`) read this one judgement and cannot
 /// judge one term differently.
 ///
-/// [`Defined`](HookDefinedness::Defined): the hook's text gives every argument of its sorts a
-/// value ([`defined_on_every_argument`]); the value is one the definition leaves to the
+/// [`Defined`](HookDefinedness::Defined): every argument of its sorts has a value, by the entry
+/// of a hook the definition's table serves or by the text of one of the backend's own hooks
+/// ([`defined_on_every_argument`]); the value is one the definition leaves to the
 /// implementation and its class gives it one ([`implementation_chosen`], `defined`); or the
 /// evaluator's verdict says so ([`evaluated_definedness`]).
 /// [`Undefined`](HookDefinedness::Undefined) and every other answer: the evaluator's verdict.
-/// The two readings of the hook's text come first, since only the third evaluates the hook.
+/// The two readings without an evaluation come first, since only the third evaluates the hook.
 /// A failure of the evaluator is returned: the simplifier reports it, the solver reads it as an
 /// open definedness.
 pub(crate) fn hook_definedness(
@@ -5998,5 +6039,157 @@ mod tests {
                 assert_eq!(text.as_utf8().unwrap(), value.to_string());
             }
         }
+    }
+
+    /// HM-11a: definedness by signature of a hook a table serves is its entry's declaration, read
+    /// at the symbol's declared sorts. Loaded with the default table, every declaration below is
+    /// defined on every argument exactly where it was when the backend named the hooks itself
+    /// (`named_before`: the hex digests and their `HASH` aliases at one `Bytes` argument and a
+    /// `String` result, the raw digests at one `Bytes` argument and a `Bytes` result, the two
+    /// validity checks at one argument of any sort and a `Bool` result, and the backend's own
+    /// `Bytes2String` at one `Bytes` argument and a `String` result); a partial entry, a name no
+    /// entry gives, and a declaration at another signature are not. Loaded with an empty table no
+    /// provided name has definedness by signature, and `Bytes2String`, the backend's own hook,
+    /// keeps it. The simplifier's and the solver's judgements (`hook_definedness`, `hook_domain`)
+    /// read the same answer on symbolic arguments, which no evaluation decides.
+    #[test]
+    fn definedness_by_signature_reads_a_served_hooks_entry() {
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        let declarations: &[(&str, &[&str], &str)] = &[
+            ("KRYPTO.keccak256", &["SortBytes"], "SortString"),
+            ("HASH.keccak256", &["SortBytes"], "SortString"),
+            ("KRYPTO.sha256", &["SortBytes"], "SortString"),
+            ("HASH.sha256", &["SortBytes"], "SortString"),
+            ("KRYPTO.sha3256", &["SortBytes"], "SortString"),
+            ("HASH.sha3_256", &["SortBytes"], "SortString"),
+            ("KRYPTO.ripemd160", &["SortBytes"], "SortString"),
+            ("HASH.ripemd160", &["SortBytes"], "SortString"),
+            ("KRYPTO.keccak256raw", &["SortBytes"], "SortBytes"),
+            ("KRYPTO.sha256raw", &["SortBytes"], "SortBytes"),
+            ("KRYPTO.sha512_256raw", &["SortBytes"], "SortBytes"),
+            ("KRYPTO.ripemd160raw", &["SortBytes"], "SortBytes"),
+            ("KRYPTO.bn128valid", &["SortG1Point"], "SortBool"),
+            ("KRYPTO.bn128g2valid", &["SortG2Point"], "SortBool"),
+            ("KRYPTO.bn128valid", &["SortInt"], "SortBool"),
+            ("BYTES.bytes2string", &["SortBytes"], "SortString"),
+            // Another signature than the entry's.
+            ("KRYPTO.keccak256", &["SortString"], "SortString"),
+            ("KRYPTO.keccak256", &["SortBytes"], "SortBytes"),
+            ("HASH.sha256", &["SortBytes", "SortBytes"], "SortString"),
+            ("KRYPTO.sha256raw", &["SortBytes"], "SortString"),
+            ("KRYPTO.bn128valid", &["SortG1Point"], "SortInt"),
+            (
+                "KRYPTO.bn128valid",
+                &["SortG1Point", "SortG1Point"],
+                "SortBool",
+            ),
+            ("BYTES.bytes2string", &["SortString"], "SortString"),
+            // Partial entries, a served namespace's name no entry gives, a host hook not listed.
+            ("KRYPTO.ecdsaPubKey", &["SortBytes"], "SortString"),
+            (
+                "SECP256K1.ecdsaRecover",
+                &["SortBytes", "SortInt", "SortBytes", "SortBytes"],
+                "SortBytes",
+            ),
+            (
+                "KRYPTO.bn128add",
+                &["SortG1Point", "SortG1Point"],
+                "SortG1Point",
+            ),
+            ("KRYPTO.sha3", &["SortBytes"], "SortString"),
+            ("BYTES.string2bytes", &["SortString"], "SortBytes"),
+        ];
+        // The facts the backend stated by name before the entries did.
+        let named_before = |hook: &str, arguments: &[&str], result: &str| match hook {
+            "KRYPTO.keccak256" | "HASH.keccak256" | "KRYPTO.sha256" | "HASH.sha256"
+            | "KRYPTO.sha3256" | "HASH.sha3_256" | "KRYPTO.ripemd160" | "HASH.ripemd160"
+            | "BYTES.bytes2string" => arguments == ["SortBytes"] && result == "SortString",
+            "KRYPTO.keccak256raw"
+            | "KRYPTO.sha256raw"
+            | "KRYPTO.sha512_256raw"
+            | "KRYPTO.ripemd160raw" => arguments == ["SortBytes"] && result == "SortBytes",
+            "KRYPTO.bn128valid" | "KRYPTO.bn128g2valid" => {
+                arguments.len() == 1 && result == "SortBool"
+            }
+            _ => false,
+        };
+        let mut source = String::from(
+            r#"[]
+            module MAIN
+              hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+              hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+              hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+              hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+              sort SortG1Point{} []
+              sort SortG2Point{} []
+              symbol g1{}(SortInt{}, SortInt{}) : SortG1Point{} [constructor{}()]
+              symbol g2{}(SortInt{}, SortInt{}, SortInt{}, SortInt{}) : SortG2Point{} [constructor{}()]
+            "#,
+        );
+        for (index, (hook, arguments, result)) in declarations.iter().enumerate() {
+            let arguments = arguments
+                .iter()
+                .map(|sort| format!("{sort}{{}}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            source.push_str(&format!(
+                "  hooked-symbol h{index}{{}}({arguments}) : {result}{{}} \
+                 [function{{}}(), hook{{}}(\"{hook}\")]\n"
+            ));
+        }
+        source.push_str("endmodule []");
+        let syntax = parse_definition(&source).expect("the fixture parses");
+        let default = BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture loads");
+        let empty = BackendDefinition::internalize_with_hook_table(
+            &syntax,
+            "MAIN",
+            crate::hook_table::new_table(),
+        )
+        .expect("the fixture loads with an empty table");
+        assert!(empty.hook_table().is_empty());
+        let mut defined_by_default = 0;
+        for (index, (hook, arguments, result)) in declarations.iter().enumerate() {
+            let variables = (0..arguments.len())
+                .map(|position| format!("VarA{position}:{}{{}}", arguments[position]))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let pattern =
+                parse_pattern(&format!("h{index}{{}}({variables})")).expect("the term parses");
+            let expected_default = named_before(hook, arguments, result);
+            let expected_empty = *hook == "BYTES.bytes2string" && expected_default;
+            defined_by_default += usize::from(expected_default);
+            for (definition, expected, table) in [
+                (&default, expected_default, "default"),
+                (&empty, expected_empty, "empty"),
+            ] {
+                let application = definition
+                    .internalize_term(&pattern, &[])
+                    .expect("the term internalizes");
+                let case = format!("{hook} at {arguments:?} -> {result}, {table} table");
+                assert_eq!(
+                    defined_on_every_argument(definition, &application),
+                    expected,
+                    "{case}"
+                );
+                assert_eq!(
+                    hook_definedness(definition, &application)
+                        .expect("the judgement does not stop")
+                        .expect("the judgement does not fail"),
+                    if expected {
+                        HookDefinedness::Defined
+                    } else {
+                        HookDefinedness::Unknown
+                    },
+                    "{case}"
+                );
+                assert_eq!(
+                    hook_domain(definition, &application).expect("the judgement does not stop"),
+                    expected.then_some(true),
+                    "{case}"
+                );
+            }
+        }
+        assert_eq!(defined_by_default, 16);
     }
 }
