@@ -921,9 +921,10 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   (`tok_refuted`, from `Faithful.noJunk_omitted_refuted`) and `Γ` has one (`consistent`), so `Γ`
   does not entail it (`text_not_entailed`).
 - `test/MacroUnused.lean`: the reader on `f2-examples/mlmacro.kompile.kore` (the construct fixture
-  e2-macro): the four macro and alias symbols the text declares and does not apply are not read
-  (`unread macroUnused`), no other sentence is classified so, and the text is read with nothing
-  unaccounted, `f`'s clause applying none of them.
+  e2-macro): the four macro and alias symbols the text declares and does not apply are not read,
+  their declarations and their four `functional` axioms (`unread macroUnused`, eight sentences), no
+  other sentence is classified so, and the text is read with nothing unaccounted, `f`'s clause
+  applying none of them.
 - `test/H12Witnesses.lean`: a constructor whose result sort has other values is outside `coreOK`,
   by `Faithful.genWf`: hand-built semantics over one frame, in the kernel. A library constructor
   into Int or Map fails `genWf`'s third conjunct (the sort enters `consSorts` and is a literal or
