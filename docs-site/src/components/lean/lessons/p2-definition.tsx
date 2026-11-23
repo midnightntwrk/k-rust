@@ -21,8 +21,10 @@ const predOther = nativeKore('predOther')
 // checks that each piece is in the generated text, so a regeneration that changes one breaks the
 // lesson check.
 const piece = {
-  req: ['no requires', '\\top{R}()'],
+  every: ['every Nat', '\\top{SortNat{}}()'],
+  always: ['always holds, at any sort R', '\\top{R}()'],
   ens: ['no ensures', '\\top{SortNat{}}()'],
+  req: ['no requires', '\\top{R}()'],
   n: ['n', 'VarN:SortNat{}'],
   sn: ['S(n)', 'LblnatSyntaxS{}(VarN:SortNat{})'],
   app: ['pred(X0)', 'Lblpred{}(X0:SortNat{})'],
@@ -30,11 +32,14 @@ const piece = {
   eq: ['the =>: pred(X0) equals the result', '\\equals{SortNat{}, R}(\n  Lblpred{}(X0:SortNat{}),\n  \\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())\n)'],
   match: ['X0 matches S(n)', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'],
 } as const
-const order = [piece.req, piece.ens, piece.n, piece.sn, piece.app, piece.res, piece.eq, piece.match]
-const intro = 'pred_s:  (S(n)) => n;'
+const intro = 'pred_s:  (S(n)) => n;  a row of the table for Pred, so: pred(S(n)) = n'
+const view = (...ps: (readonly [string, string])[]) => pieces(predS, ps, intro)
+const b0 = view()
+const bEvery = view(piece.every)
+const bAlways = view(piece.every, piece.always)
+const order = [piece.ens, piece.req, piece.n, piece.sn, piece.app, piece.res, piece.eq, piece.match]
 /** The pieces up to and including the `count`-th. */
-const built = (count: number) => pieces(predS, order.slice(0, count), intro)
-const b0 = built(0)
+const built = (count: number) => view(...order.slice(0, count))
 const b2 = built(2)
 const b3 = built(3)
 const b4 = built(4)
@@ -138,6 +143,16 @@ export const definition2: Lesson = {
           hl: { k: span(k, '#[k::function', 'pub fn Pred'), o: span(symPred, 'symbol Lblpred', 'function{}()') },
           notes: [note('o', lineOf(symPred, 'function{}()'), 'a function: its value is given by equations', 'function{}()')],
         },
+        {
+          text: { o: pieces(predS, [], 'pred_s becomes one axiom, built piece by piece in the next scene') },
+          say: 'Next, an equation of `pred`. `k::equations!` is a table of equations for the function named at its top, `for Pred`. Each row gives the arguments and the result, so the row `pred_s` is the equation `pred(S(n)) = n`. In KORE every equation becomes an ==axiom==: a formula of the theory, true for every value of its variables. It uses more of KORE than a sort or a symbol, so the next scene builds it one piece at a time.',
+          hl: { k: [lineOf(k, 'for Pred;'), lineOf(k, 'pred_s:')] },
+          notes: [
+            note('k', lineOf(k, 'for Pred;'), 'the function every row is about', 'Pred'),
+            note('k', lineOf(k, 'pred_s:'), 'the argument of `pred`', '(S(n))'),
+            note('k', lineOf(k, 'pred_s:'), 'what `pred` gives', '=> n'),
+          ],
+        },
       ],
     },
     {
@@ -149,80 +164,139 @@ export const definition2: Lesson = {
       ],
       frames: [
         {
-          say: 'Now an equation, `pred_s`: when the argument of `pred` is `S(n)`, `pred` gives `n`. On the right is its KORE, one axiom. On the left we build it from its pieces, smallest first, and see where each one sits in the axiom.',
+          say: 'On the right is the KORE of `pred_s`: one axiom. On the left we build it from KORE’s pieces, one at a time: first what a piece means on its own, then where it sits in the axiom.',
+        },
+        {
+          text: { p: bEvery },
+          say: 'In KORE a formula is a ==pattern==: it stands for a set of values, all of one sort. The simplest is `\\top`, which stands for every value. Its sort goes in the braces.',
+          hl: { p: [at(bEvery, piece.every)] },
+          notes: [note('p', at(bEvery, piece.every), '`\\top` at sort `Nat`: every `Nat`', '\\top{SortNat{}}()')],
+        },
+        {
+          text: { p: bAlways },
+          say: 'A pattern can also serve as a condition: it holds where it stands for every value, and fails where it stands for none. So `\\top` is the condition that always holds. A condition reads the same at every sort, so KORE often leaves its sort open, as a sort variable `R`.',
+          hl: { p: [at(bAlways, piece.always)] },
+          notes: [
+            note('p', at(bAlways, piece.every), '`SortNat{}`: a sort with nothing left open, so its own braces are empty', 'SortNat{}'),
+            note('p', at(bAlways, piece.always), 'any sort', 'R'),
+          ],
         },
         {
           text: { p: b2 },
-          say: 'Where an equation has no condition, KORE writes `\\top`, which stands for everything, so it rules nothing out. An equation has two such places: its ==requires==, when it applies, and its ==ensures==, what it promises about the result.',
-          hl: { p: [at(b2, piece.req), at(b2, piece.ens)], o: [ax.req, ax.res] },
+          say: 'An equation can carry two conditions. Its ==requires== says when it applies: an equation for halving might apply only where the number is even. Its ==ensures== is a promise about its result. KORE gives every equation a place for each and fills an empty one with `\\top`. `pred_s` has no requires, and KRS equations never write an ensures.',
+          hl: { p: [at(b2, piece.ens), at(b2, piece.req)] },
           notes: [
-            note('p', at(b2, piece.req), '`pred_s` has no requires. A condition is true or false, which KORE can write at any sort, so it leaves the sort open: `R`', '\\top{R}()'),
-            note('p', at(b2, piece.ens), 'KRS equations never write an ensures. This one is at sort `Nat`, the sort of the result', '\\top{SortNat{}}()'),
+            note('p', at(b2, piece.ens), 'no ensures: it promises nothing. At sort `Nat`, the sort of the result', '\\top{SortNat{}}()'),
+            note('p', at(b2, piece.req), 'no requires: it always applies', '\\top{R}()'),
+          ],
+        },
+        {
+          say: 'Here are those two places in the axiom.',
+          hl: { p: [at(b2, piece.ens), at(b2, piece.req)], o: [ax.req, ax.res] },
+          notes: [
             note('o', ax.req, 'the requires', '\\top{R}()'),
             note('o', ax.res, 'the ensures', '\\top{SortNat{}}()'),
           ],
         },
         {
           text: { p: b3 },
-          say: 'The variable `n`. It appears twice in the axiom.',
+          say: 'A ==variable== is a pattern that stands for one value of its sort, any one. KORE writes its name, a colon and its sort, and starts the name with `Var`: the `n` of `pred_s` is `VarN`.',
+          hl: { p: [at(b3, piece.n)] },
+          notes: [note('p', at(b3, piece.n), 'the name, then the sort', 'VarN:SortNat{}')],
+        },
+        {
+          say: '`n` appears twice in the axiom.',
           hl: { p: [at(b3, piece.n)], o: [ax.match, ax.res] },
           notes: [
-            note('p', at(b3, piece.n), 'a name, a colon and a sort. KORE starts a variable’s name with `Var`; `{}`: no sort left open in `Nat`', 'VarN:SortNat{}'),
             note('o', ax.match, '`n`', 'VarN:SortNat{}'),
             note('o', ax.res, '`n`', 'VarN:SortNat{}'),
           ],
         },
         {
           text: { p: b4 },
-          say: '`S(n)`: the symbol `S`, applied to the `n` piece.',
-          hl: { p: [at(b4, piece.n), at(b4, piece.sn)], o: [ax.match] },
+          say: 'A symbol applied to patterns is written like a call. `S` applied to the `n` piece stands for the successor of `n`.',
+          hl: { p: [at(b4, piece.n), at(b4, piece.sn)] },
           notes: [
+            note('p', at(b4, piece.sn), 'the symbol `S`', 'LblnatSyntaxS{}'),
             note('p', at(b4, piece.sn), 'the `n` piece', '(VarN:SortNat{})'),
-            note('o', ax.match, '`S(n)`', 'LblnatSyntaxS{}(VarN:SortNat{})'),
+          ],
+        },
+        {
+          say: '`S(n)` appears once in the axiom.',
+          hl: { p: [at(b4, piece.sn)], o: [ax.match] },
+          notes: [note('o', ax.match, '`S(n)`', 'LblnatSyntaxS{}(VarN:SortNat{})')],
+        },
+        {
+          say: 'Step back to the equation, `pred(S(n)) = n`. Its left side is `pred(S(n))`, but KORE does not write `S(n)` inside `pred`. It splits the left side in two: `pred` applied to a plain variable for its argument, and a separate condition that the argument matches `S(n)`. KORE names a function’s arguments `X0`, `X1`, …; `pred` has one, `X0`.',
+          hl: { p: [lineOf(b4, intro)], o: [ax.app, ax.match] },
+          notes: [
+            note('p', lineOf(b4, intro), 'the left side', 'pred(S(n))'),
+            note('o', ax.app, '`pred` of its argument `X0`', 'Lblpred{}(X0:SortNat{})'),
+            note('o', ax.match, 'and a condition: `X0` matches `S(n)`', '\\in{SortNat{}, R}(X0:SortNat{}, LblnatSyntaxS{}(VarN:SortNat{}))'),
           ],
         },
         {
           text: { p: b5 },
-          say: '`pred(X0)`: `pred` applied to its argument. KORE names the arguments of a function `X0`, `X1`, …',
-          hl: { p: [at(b5, piece.app)], o: [ax.app, ax.match] },
+          say: 'First the call. A function is applied like a symbol: `pred` applied to the variable `X0`.',
+          hl: { p: [at(b5, piece.app)] },
           notes: [
-            note('p', at(b5, piece.app), 'the argument, a variable named `X0`', 'X0:SortNat{}'),
-            note('o', ax.app, '`pred(X0)`', 'Lblpred{}(X0:SortNat{})'),
-            note('o', ax.match, 'the argument again', 'X0:SortNat{}'),
+            note('p', at(b5, piece.app), 'the function `pred`', 'Lblpred{}'),
+            note('p', at(b5, piece.app), 'the argument: a variable named `X0`, of sort `Nat`', 'X0:SortNat{}'),
           ],
+        },
+        {
+          say: '`pred(X0)` in the axiom. The condition on `X0` comes later.',
+          hl: { p: [at(b5, piece.app)], o: [ax.app] },
+          notes: [note('o', ax.app, '`pred(X0)`', 'Lblpred{}(X0:SortNat{})')],
         },
         {
           text: { p: b6 },
-          say: 'The result: `n`, joined by `\\and` to the empty ensures. `\\and` keeps what both sides allow, and `\\top` allows everything, so the result is just `n`.',
-          hl: { p: [at(b6, piece.ens), at(b6, piece.n), at(b6, piece.res)], o: [ax.res] },
+          say: '`\\and` of two patterns stands for the values in both. The result of `pred_s` is `n` `\\and` the empty ensures: what is `n` and also anything, so just `n`.',
+          hl: { p: [at(b6, piece.ens), at(b6, piece.n), at(b6, piece.res)] },
           notes: [
             note('p', at(b6, piece.res), 'the `n` piece', 'VarN:SortNat{}'),
             note('p', at(b6, piece.res), 'the no-ensures piece', '\\top{SortNat{}}()'),
-            note('o', ax.res, 'the result', '\\and{SortNat{}}'),
           ],
+        },
+        {
+          say: 'The result in the axiom.',
+          hl: { p: [at(b6, piece.res)], o: [ax.res] },
+          notes: [note('o', ax.res, 'the result', '\\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())')],
         },
         {
           text: { p: b7 },
-          say: 'The `=>`: `\\equals` says that `pred(X0)` equals the result.',
-          hl: { p: [at(b7, piece.app), at(b7, piece.res), ...[0, 1, 2, 3].map((d) => at(b7, piece.eq) + d)], o: [ax.eq, ax.app, ax.res, ax.res + 1] },
+          say: '`\\equals` is a condition: it holds when its two sides stand for the same values. Its braces give two sorts: the sort of the two sides, then the sort of the condition, left open as `R`. The `=>` of `pred_s` becomes `pred(X0)` `\\equals` the result.',
+          hl: { p: [at(b7, piece.app), at(b7, piece.res), ...[0, 1, 2, 3].map((d) => at(b7, piece.eq) + d)] },
           notes: [
+            note('p', at(b7, piece.eq), 'the sides are `Nat`s; the condition is at sort `R`', '{SortNat{}, R}'),
             note('p', at(b7, piece.eq) + 1, 'the `pred(X0)` piece', 'Lblpred{}(X0:SortNat{})'),
             note('p', at(b7, piece.eq) + 2, 'the result piece', '\\and{SortNat{}}(VarN:SortNat{}, \\top{SortNat{}}())'),
-            note('o', ax.eq, 'the `=>`', '\\equals'),
           ],
         },
         {
+          say: 'The `=>` in the axiom.',
+          hl: { p: [0, 1, 2, 3].map((d) => at(b7, piece.eq) + d), o: [ax.eq, ax.app, ax.res, ax.res + 1] },
+          notes: [note('o', ax.eq, 'the `=>`', '\\equals')],
+        },
+        {
           text: { p: b8 },
-          say: 'The link: `\\in` says that `X0` matches `S(n)`. It uses the same variable `VarN` as the result, so the `n` that `pred` gives is the `n` inside its argument.',
-          hl: { p: [at(b8, piece.sn), at(b8, piece.match)], o: [ax.match, ax.res] },
+          say: '`\\in` is a condition too: it holds when the value of a variable is one of the values its other side stands for, that is, when the variable matches it. Here `X0` matches `S(n)`.',
+          hl: { p: [at(b8, piece.sn), at(b8, piece.match)] },
           notes: [
+            note('p', at(b8, piece.match), 'the variable `X0`', 'X0:SortNat{}'),
             note('p', at(b8, piece.match), 'the `S(n)` piece', 'LblnatSyntaxS{}(VarN:SortNat{})'),
+          ],
+        },
+        {
+          say: 'In the axiom, it uses the same variable `VarN` as the result, so the `n` that `pred` gives is the `n` inside its argument.',
+          hl: { p: [at(b8, piece.match)], o: [ax.match, ax.res] },
+          notes: [
             note('o', ax.match, 'this `n` …', 'VarN:SortNat{}'),
             note('o', ax.res, '… is this `n`', 'VarN:SortNat{}'),
           ],
         },
         {
-          say: 'The glue: `\\and` joins the conditions, `\\implies` says that if they hold then the `\\equals` does, and `axiom` makes it a sentence of the theory.',
+          say: 'The glue. `\\implies` joins a condition to a conclusion: if the condition holds, then the conclusion does. `\\and` joins the conditions, and `axiom` makes the whole a sentence of the theory.',
           hl: { o: [ax.top, ax.implies, ax.conds, ax.req, ax.match] },
           notes: [
             note('o', ax.implies, 'if …, then …', '\\implies'),
@@ -231,12 +305,9 @@ export const definition2: Lesson = {
           ],
         },
         {
-          say: '`\\in`, `\\equals` and `\\implies` are true or false, so they too are at the open sort `R`, and `axiom{R}` states the axiom whichever sort `R` is. `R` is the sort of these answers, not of `n`, which is always a `Nat`.',
-          hl: { o: [ax.top, ax.match, ax.eq] },
-          notes: [
-            note('o', ax.top, 'whichever sort `R` is', 'axiom{R}'),
-            note('o', ax.match, 'compares `Nat`s; answers at sort `R`', '{SortNat{}, R}'),
-          ],
+          say: '`axiom{R}` states the axiom whichever sort the open sort `R` is. `R` is the sort of its conditions, not of `n`, which is always a `Nat`. In all: for every `X0` and `n`, if `X0` matches `S(n)`, then `pred(X0)` equals `n`.',
+          hl: { o: [ax.top] },
+          notes: [note('o', ax.top, 'whichever sort `R` is', 'axiom{R}')],
         },
         {
           say: 'Its attributes name it. They do not change what it says.',

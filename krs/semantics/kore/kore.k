@@ -3,7 +3,9 @@
 // A program is pgm(D, T): D an encoded object definition (its subsorts, its functions with their
 // equations, its rewrite rules) and T an encoded initial term of its single configuration cell.
 // The result is done(Fs): every configuration reachable from T that has no successor, sorted by
-// `cmp` and without repetition, which is what a search for all final configurations returns.
+// `cmp` and without repetition, which is what a search for all final configurations returns; or
+// refused(W), where the program is no encoding of a text this interpreter reads, or where the text
+// leaves open the point that would decide its result, W the reason ("well-formedness", below).
 // Symbols and sorts are numbers given by the encoder (tools/korek.py); hooked symbols of INT,
 // BOOL, KEQUAL and the collections are operation codes (`hookOp`). A configuration of several
 // cells is the application of its top cell's constructor, a cell collection a Map.
@@ -56,7 +58,12 @@
 //     its subject: each element pattern any element (for a List: the element at its position),
 //     the frame the rest. Matching therefore gives a set of substitutions; a rewrite rule gives
 //     one result per substitution whose requires holds, and an equation the result of one such
-//     substitution (on a consistent definition they agree).
+//     substitution (on a consistent definition they agree);
+//   - a program is refused before it runs where its definition gives an [owise] axiom no single
+//     priority (two marks of two numbers on one axiom, or an [owise] equation beside an equation
+//     of priority above 200: the text leaves the order open), or where it is no encoding of a text
+//     (a Map or Set pattern with two frames, an operation code of no hook, an injection along no
+//     stated subsort).
 
 module KORE-SYNTAX
   imports INT-SYNTAX
@@ -83,10 +90,15 @@ module KORE-SYNTAX
   syntax Ts ::= ".Ts" | Term ";" Ts
 
   syntax Subs ::= ".Subs" | sub(Int, Int, Subs)                       // subsort{A, B}: A < B
-  syntax Clauses ::= ".Cls" | cl(Int, Bool, Ts, Term, Term, Clauses)  // priority, owise, arguments, requires, right side (en(R, E) with an ensures)
+  syntax Pr ::= Int | "noprio"         // an axiom's priority attribute: its number, or noprio where it has none
+  syntax Clauses ::= ".Cls" | cl(Pr, Bool, Ts, Term, Term, Clauses)   // priority, owise, arguments, requires, right side (en(R, E) with an ensures)
   syntax Fns ::= ".Fns" | fn(Int, Clauses, Fns)                        // a function symbol and its equations
-  syntax Rules ::= ".Rules" | rl(Int, Bool, Term, Term, Term, Rules)   // priority, owise, left side, requires, right side
-  syntax Def ::= def(Subs, Fns, Rules)
+  syntax Rules ::= ".Rules" | rl(Pr, Bool, Term, Term, Term, Rules)    // priority, owise, left side, requires, right side
+  // the stated subsorts matching walks; the functions; the rules; the other stated subsorts
+  // between sorts the program names (those into KItem and K, and those of generated cell sorts),
+  // which matching never walks (no pattern injects from such a sort), read only by the
+  // well-formedness check of injections
+  syntax Def ::= def(Subs, Fns, Rules, Subs)
   syntax Pgm ::= pgm(Def, Term)
 endmodule
 
@@ -105,8 +117,10 @@ module KORE
                  | visit(Def, Term, Step, Ts, Ts, Ts)  // configuration, its step, frontier, seen, finals
                  | push(Def, Ts, Ts, Ts, Ts)         // successors to push, frontier, seen, finals
                  | done(Ts)
+                 | refused(Why)                      // the program is refused, for the reason
 
-  rule [init]: pgm(D, T) => start(D, eval(D, T))
+  rule [init]: pgm(D, T) => start(D, eval(D, T)) requires fault(D, T) ==K fine
+  rule [refuse]: pgm(D, T) => refused(fault(D, T)) requires fault(D, T) =/=K fine
   rule [init-bot]: start(_, bot) => done(.Ts)
   rule [init-ok]: start(D, T) => run(D, T ; .Ts, T ; .Ts, .Ts) requires T =/=K bot
   rule [run-done]: run(_, .Ts, _, F) => done(F)
@@ -119,6 +133,111 @@ module KORE
   rule [push-seen]: push(D, S ; Ss, Fr, Seen, F) => push(D, Ss, Fr, Seen, F)
     requires member(S, Seen)
 
+  // ---------------------------------------------------------------- well-formedness
+  // A program is refused, before its search, for the first fault fault(D, T) finds:
+  //   owisePriority  the definition gives an [owise] axiom no single priority, so the text leaves
+  //                  open the order that decides the result: an axiom, an equation or a rewrite
+  //                  rule, that carries both [owise] (priority 200) and priority(N) with N other than
+  //                  200, two marks of two numbers of which no sentence says which holds (the
+  //                  unsettled entries kk:t112-prio-owise-written-rejected, kk:t212-eq-owise-prio40,
+  //                  kk:t213-rule-owise-prio40; with N = 200 the marks agree, kk:t246-owise-prio200-
+  //                  agree); or an [owise] equation beside an equation of the same function of
+  //                  priority above 200, tried after the [owise] one by the order of priorities and
+  //                  before it by the [owise] premise (the unsettled entry kk:t211-eq-owise-prio250).
+  //                  A rewrite rule of priority above 200 beside an [owise] one is tried after it
+  //                  (the settled entry kk:t04-rule-priority-owise), and an equation of priority 200
+  //                  beside an [owise] one is a point no entry rules, so neither is refused;
+  //   colFrames      a Map or Set pattern (a rule's left side, an equation's argument patterns)
+  //                  that is not element patterns followed by at most one frame: two frames match
+  //                  a union of two maps (sets), which this interpreter does not represent;
+  //   hookCode       a hooked symbol whose operation code is the code of no hook (`hookOp`);
+  //   injSubsort     an injection inj{A,B} where A < B is not a stated subsort (in the closure of
+  //                  the subsorts D states, those into KItem and K included).
+  // The last three are texts the encoder never writes; the first is one the K text writes and
+  // whose meaning it leaves open, so that no reading of it is the text's.
+  syntax Why ::= "fine" | "owisePriority" | "colFrames" | "hookCode" | "injSubsort"
+  syntax Why ::= fault(Def, Term) [function]
+  rule [fault]: fault(def(S, Fs, Rs, U), T)
+    => pick(owiseRl(Rs) orBool owiseFn(Fs), owisePriority,
+            orW(wfRl(appS(S, U), Rs), orW(wfFn(appS(S, U), Fs), tf(appS(S, U), false, T))))
+  syntax Why ::= pick(Bool, Why, Why) [function]
+  rule [pick-yes]: pick(true, W, _) => W
+  rule [pick-no]: pick(false, _, W) => W
+  syntax Why ::= orW(Why, Why) [function]   // the first fault
+  rule [orw-fine]: orW(fine, W) => W
+  rule [orw-first]: orW(W, _) => W [owise]
+
+  // the priority marks: priority(N) with [owise], N not 200; an equation of priority above 200
+  syntax Bool ::= twoMarks(Pr, Bool) [function]
+  rule [marks-two]: twoMarks(P:Int, true) => P =/=Int 200
+  rule [marks-one]: twoMarks(_, _) => false [owise]
+  syntax Bool ::= past200(Pr, Bool) [function]
+  rule [past-200]: past200(P:Int, false) => P >Int 200
+  rule [past-not]: past200(_, _) => false [owise]
+  syntax Bool ::= owiseRl(Rules) [function]
+  rule [owr-nil]: owiseRl(.Rules) => false
+  rule [owr-cons]: owiseRl(rl(P, O, _, _, _, Rs)) => twoMarks(P, O) orBool owiseRl(Rs)
+  syntax Bool ::= owiseFn(Fns) [function]
+  rule [owf-nil]: owiseFn(.Fns) => false
+  rule [owf-cons]: owiseFn(fn(_, Cs, Fs)) => owiseCl(Cs, false, false) orBool owiseFn(Fs)
+  // the equations of one function: one whose marks state two numbers, or an [owise] one (W)
+  // beside one of priority above 200 (A)
+  syntax Bool ::= owiseCl(Clauses, Bool, Bool) [function]
+  rule [owc-nil]: owiseCl(.Cls, W, A) => W andBool A
+  rule [owc-cons]: owiseCl(cl(P, O, _, _, _, Cs), W, A)
+    => twoMarks(P, O) orBool owiseCl(Cs, W orBool O, A orBool past200(P, O))
+
+  // the terms of the rules and equations: left sides and argument patterns are patterns
+  syntax Why ::= wfRl(Subs, Rules) [function]
+  rule [wfr-nil]: wfRl(_, .Rules) => fine
+  rule [wfr-cons]: wfRl(S, rl(_, _, L, R, Rhs, Rs)) => orW(tf(S, true, L), orW(tfs(S, false, R ; Rhs ; .Ts), wfRl(S, Rs)))
+  syntax Why ::= wfFn(Subs, Fns) [function]
+  rule [wff-nil]: wfFn(_, .Fns) => fine
+  rule [wff-cons]: wfFn(S, fn(_, Cs, Fs)) => orW(wfCl(S, Cs), wfFn(S, Fs))
+  syntax Why ::= wfCl(Subs, Clauses) [function]
+  rule [wfc-nil]: wfCl(_, .Cls) => fine
+  rule [wfc-cons]: wfCl(S, cl(_, _, Ps, R, Rhs, Cs)) => orW(tfs(S, true, Ps), orW(tfs(S, false, R ; Rhs ; .Ts), wfCl(S, Cs)))
+
+  // the first fault of a term (Bool: whether it is a pattern) under the stated subsorts
+  syntax Why ::= tf(Subs, Bool, Term) [function]
+  rule [tf-hook]: tf(S, P, hk(O, Ts)) => orW(hookOk(O), tfs(S, P, Ts))
+  rule [tf-inj]: tf(S, P, ij(A, B, T)) => orW(injOk(A, B, S), tf(S, P, T))
+  rule [tf-app]: tf(S, P, ap(_, Ts)) => tfs(S, P, Ts)
+  rule [tf-col]: tf(S, P, cb(K, _, Ts))
+    => orW(pick(P andBool K =/=K list andBool notBool framesOk(Ts), colFrames, fine), tfs(S, P, Ts))
+  rule [tf-kv]: tf(S, P, kv(A, V)) => tfs(S, P, A ; V ; .Ts)
+  rule [tf-el]: tf(S, P, el(X)) => tf(S, P, X)
+  rule [tf-as]: tf(S, P, as(X, _)) => tf(S, P, X)
+  rule [tf-en]: tf(S, P, en(T, E)) => tfs(S, P, T ; E ; .Ts)
+  rule [tf-leaf]: tf(_, _, _) => fine [owise]
+  syntax Why ::= tfs(Subs, Bool, Ts) [function]
+  rule [tfs-nil]: tfs(_, _, .Ts) => fine
+  rule [tfs-cons]: tfs(S, P, T ; Ts) => orW(tf(S, P, T), tfs(S, P, Ts))
+
+  // a Map or Set pattern's parts: its element patterns, then at most one frame, last
+  syntax Bool ::= framesOk(Ts) [function]
+  rule [frames-nil]: framesOk(.Ts) => true
+  rule [frames-elem]: framesOk(E ; Ps) => framesOk(Ps) requires isElem(E)
+  rule [frames-last]: framesOk(F ; .Ts) => true requires notBool isElem(F)
+  rule [frames-more]: framesOk(F ; _ ; _) => false requires notBool isElem(F)
+
+  // the operation codes of `hookOp`
+  syntax Ts ::= hookCodes() [function]
+  rule [hook-codes]: hookCodes() => iv(1) ; iv(2) ; iv(3) ; iv(4) ; iv(5) ; iv(10) ; iv(11) ; iv(12)
+    ; iv(13) ; iv(14) ; iv(15) ; iv(20) ; iv(21) ; iv(22) ; iv(23) ; iv(30) ; iv(40) ; iv(41) ; iv(42)
+    ; iv(43) ; iv(44) ; iv(45) ; iv(50) ; iv(51) ; iv(52) ; iv(60) ; iv(70) ; iv(71) ; iv(80) ; iv(81) ; .Ts
+  syntax Why ::= hookOk(Int) [function]
+  rule [hook-known]: hookOk(O) => fine requires member(iv(O), hookCodes())
+  rule [hook-unknown]: hookOk(_) => hookCode [owise]
+
+  // an injection along a stated subsort, in the closure of all the stated subsorts
+  syntax Why ::= injOk(Int, Int, Subs) [function]
+  rule [inj-stated]: injOk(A, B, S) => fine requires A =/=Int B andBool leq(A, B, S)
+  rule [inj-unstated]: injOk(_, _, _) => injSubsort [owise]
+  syntax Subs ::= appS(Subs, Subs) [function]
+  rule [apps-nil]: appS(.Subs, U) => U
+  rule [apps-cons]: appS(sub(A, B, S), U) => sub(A, B, appS(S, U))
+
   // ---------------------------------------------------------------- rewrite rules
   // Priorities are walked in ascending order. A rule applies only where no rule of a smaller
   // priority does, so the rules of a priority are tried only where none of a smaller priority
@@ -129,7 +248,7 @@ module KORE
 
   syntax Step ::= "stuck" | next(Ts)   // no rule applies; the successors
   syntax Step ::= succs(Def, Term) [function]
-  rule [succs]: succs(def(S, Fs, Rs), T) => stepAt(def(S, Fs, Rs), Rs, T, nextRl(Rs, noP))
+  rule [succs]: succs(def(S, Fs, Rs, U), T) => stepAt(def(S, Fs, Rs, U), Rs, T, nextRl(Rs, noP))
 
   // at priority P: the results of the rules of P, else the next priority, else no rule applies
   syntax Step ::= stepAt(Def, Rules, Term, Prio) [function]
@@ -166,12 +285,16 @@ module KORE
   rule [least-left]: least(at(P), at(Q)) => at(P) requires P <=Int Q
   rule [least-right]: least(at(P), at(Q)) => at(Q) requires P >Int Q
 
-  syntax Int ::= prio(Int, Bool) [function]
+  // [owise] states priority 200, priority(N) states N, and an axiom with neither has 50. An [owise]
+  // axiom that also states N other than 200 is refused before the search (owisePriority), so here
+  // an [owise] axiom states 200 alone or with priority(200), whose two marks agree (kk:t246).
+  syntax Int ::= prio(Pr, Bool) [function]
   rule [prio-owise]: prio(_, true) => 200
-  rule [prio-given]: prio(P, false) => P
-  syntax Int ::= rprio(Int, Bool) [function]   // a rule's priority
+  rule [prio-given]: prio(P:Int, false) => P
+  rule [prio-default]: prio(noprio, false) => 50
+  syntax Int ::= rprio(Pr, Bool) [function]   // a rule's priority
   rule [rprio]: rprio(P, O) => prio(P, O)
-  syntax Int ::= cprio(Int, Bool) [function]   // an equation's priority
+  syntax Int ::= cprio(Pr, Bool) [function]   // an equation's priority
   rule [cprio]: cprio(P, O) => prio(P, O)
 
   // the results of a rule: one for each substitution of its left side whose requires holds
@@ -229,7 +352,7 @@ module KORE
 
   syntax Term ::= apply(Def, Int, Ts) [function]
   rule [apply-bot]: apply(_, _, As) => bot requires hasBot(As)
-  rule [apply-look]: apply(def(S, Fs, Rs), F, As) => applyL(def(S, Fs, Rs), F, As, lookup(F, Fs))
+  rule [apply-look]: apply(def(S, Fs, Rs, U), F, As) => applyL(def(S, Fs, Rs, U), F, As, lookup(F, Fs))
     requires notBool hasBot(As)
   syntax Term ::= applyL(Def, Int, Ts, Look) [function]
   rule [apply-ctor]: applyL(_, F, As, nofn) => ap(F, As)
@@ -271,7 +394,7 @@ module KORE
     requires eval(D, inst(Req, B)) =/=K bv(true)
 
   syntax Subs ::= subsOf(Def) [function]
-  rule [subs-of]: subsOf(def(S, _, _)) => S
+  rule [subs-of]: subsOf(def(S, _, _, _)) => S
 
   // ---------------------------------------------------------------- matching
   // matching gives every substitution, in order; none when the pattern does not match

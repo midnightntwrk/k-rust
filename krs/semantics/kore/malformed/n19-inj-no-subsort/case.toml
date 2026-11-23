@@ -1,0 +1,17 @@
+# A malformed program of the kink corpus (FLOW.toml, `[[program]] cases = "malformed/*/case.toml"`),
+# written by hand, with its kore.pgm: an encoding tools/korek.py never writes, so it has no def.k,
+# pgm, entry.toml or ruling and is no case of the catalogue (tools/case.py, tools/check.py and
+# tools/expect.py read cases/ alone; README.md, "Malformed programs"). It is the kink scout's N19:
+# the initial term inj{10,11}(1) and a rule matching inj{10,11}(X), with no subsort 10 < 11 in
+# either of the definition's subsort lists. Its one admitted end is kore.k's refusal injSubsort:
+# kompile writes an injection only along a stated subsort, and no stated subsort relates 10 to 11.
+# The same program in the earlier encoding ran to done(iv(7) ; .Ts): the rule matched. No tool
+# writes this file.
+
+start_sort = "Pgm"
+
+[inputs]
+PGM = { "$file" = "kore.pgm" }
+
+[expect]
+ends = ["<k> refused(injSubsort) </k>"]

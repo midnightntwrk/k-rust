@@ -1,0 +1,39 @@
+id = "c61-rule-owise-prio40-only"
+kind = "case"
+subject = "A rewrite rule with both owise and priority(40), the text's only rule: its priority is undetermined, and both readings give the same step."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t213-rule-owise-prio40"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "unsettled"
+reason = """
+What every reading shares:
+(1) The rule is the text's only rule; its left side a(X) matches a(1) and it has no requires, so at either priority it applies (kk:t01-rule-applies): a(1) has the one successor b(1) (kk:t02-step-successors), and no rule's left side matches b(1), so it is the only final configuration (kk:t06-final-configuration).
+What the text does not determine:
+(2) owise sets the rule's priority to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); no sentence says which holds (kk:t213-rule-owise-prio40). With no other rule the two readings give the same final configuration here."""
+interpreter = "refused"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1733 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute."
+
+[[reading]]
+name = "priority-40"
+statement = "The rule has priority 40 (kk:t213-rule-owise-prio40, reading priority-40)."
+finals = ["b(1)"]
+consequence = "a(1) steps to b(1)."
+
+[[reading]]
+name = "owise-200"
+statement = "The rule has priority 200 (kk:t213-rule-owise-prio40, reading owise-200)."
+finals = ["b(1)"]
+consequence = "a(1) steps to b(1)."

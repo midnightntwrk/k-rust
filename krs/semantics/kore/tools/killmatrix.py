@@ -5,17 +5,17 @@
 
 For each mutation, by id: `status` (killed, survived, ...), `killed_by` (every case whose result
 on the mutant differs from kore.k's) and `undecided` (the cases on which the mutant's run gave no
-comparable result, so that case neither kills nor clears it), each a sorted list of case ids
-(the directory names under cases/).
+comparable result, so that case neither kills nor clears it), each a sorted list of program ids
+(the directory names under cases/ and malformed/, which no id is in both).
 """
 import json
 import sys
 
 
 def case_id(program):
-    """cases/<id>/kore.pgm -> <id>"""
+    """cases/<id>/case.toml, malformed/<id>/case.toml -> <id>"""
     parts = program.split('/')
-    return parts[1] if len(parts) == 3 and parts[0] == 'cases' else program
+    return parts[1] if len(parts) == 3 and parts[0] in ('cases', 'malformed') else program
 
 
 def main():

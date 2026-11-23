@@ -1,0 +1,56 @@
+id = "c54-eq-owise-prio200"
+kind = "case"
+subject = "An equation with both owise and priority(200), written before an equation of the default priority: the two marks state one priority, 200."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t246-owise-prio200-agree"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["out(5, 0)"]
+reason = """
+(1) owise sets the priority of a rule to 200 (user_manual.md:1739-1741), and the priority attribute gives it the number written (user_manual.md:1732-1733). The equation f(_) => 0 carries both, and both state the number 200, so its priority is 200 (kk:t246-owise-prio200-agree). f(X) => X requires X >Int 0 has no attribute indicating its priority and has 50 (user_manual.md:1748-1749). Equations are tried in increasing order of priority, the text's order among them playing no part (user_manual.md:1727-1730): one of 200 only where every one of 50 has been shown not to apply (user_manual.md:1722-1724; kk:t12-eq-priority-owise). An equation applies where its argument pattern matches and its requires is true (kk:t11-eq-applies).
+(2) f(5): 5 >Int 0 is true (domains.md:1324-1325), so the equation of 50 applies and f(5) = 5; the equation of 200 is not tried. f(0 -Int 5) is f(-5) (domains.md:1238; kk:t10-fn-innermost): -5 >Int 0 is false, so the equation of 50 does not apply, and f(_) => 0, which matches every integer, does: f(-5) = 0.
+(3) The one rule matches go(5) and applies (kk:t01-rule-applies), giving the one successor out(5, 0) (kk:t02-step-successors). No rule's left side matches it, so it is final (kk:t06-final-configuration), and it is the only final configuration."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1733 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1722-1724 (K 7.1.337)"
+quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[disposition]]
+implementation = "haskell"
+is = "difference"
+reason = "The haskell backend's search stops with an error and reports no final configuration: kore-exec refuses the axiom of f(_) => 0, \"An axiom cannot have the following combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification)\". The ruling has out(5, 0): both marks state the priority 200."

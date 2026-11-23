@@ -1,0 +1,37 @@
+id = "c53-eq-several-owise"
+kind = "case"
+subject = "Several [owise] equations of one function, of one priority and in no order among themselves, two of which apply at some arguments and agree there."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t210-eq-several-owise"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["out(0, 1, 1, 2)"]
+reason = """
+(1) f(0) => 0 has the priority 50 (user_manual.md:1748-1749) and the three [owise] equations 200 (user_manual.md:1739-1746): they have one priority and are in no order among themselves (kk:t210-eq-several-owise). An [owise] equation is tried only where f(0) => 0 has been shown not to apply (kk:t12-eq-priority-owise), and an equation applies where its argument pattern matches and its requires is true (kk:t11-eq-applies).
+(2) f(0): f(0) => 0 applies, so f(0) = 0. f(5): 5 is not 0, and of the [owise] requires only 5 >Int 0 is true (domains.md:1324-1325), so f(5) = 1. f(20): 20 >Int 0 and 20 >Int 10 are both true, so two [owise] equations apply there, and both state the value 1 (kk:t210-eq-several-owise): f(20) = 1. f(0 -Int 20) is f(-20) (domains.md:1238; kk:t10-fn-innermost), where only -20 <Int 0 is true: f(-20) = 2.
+(3) The one rule matches go(20) with no requires and applies (kk:t01-rule-applies); its right side denotes out(0, 1, 1, 2), each argument having one value (kk:t10-fn-innermost), so go(20) has the one successor out(0, 1, 1, 2) (kk:t02-step-successors).
+(4) No rule's left side matches out(0, 1, 1, 2), so it is final (kk:t06-final-configuration), and it is the only final configuration."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1746 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`. This has a couple of implications: 1. Multiple rules with the owise attribute all have the same priority and thus can apply in any order. 2. Rules with priority higher than `200` apply **after** all rules with the `owise` attribute have been tried."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "Compute the sum `+Int` or difference `-Int` of two integers."

@@ -1,0 +1,14 @@
+{
+ "sorts": {
+  "SortBool": 2,
+  "SortInt": 1,
+  "SortKItem": 11,
+  "SortS": 10
+ },
+ "symbols": {
+  "Lbl'UndsPlus'Int'Unds'": 3,
+  "Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Num": 2,
+  "Lblok'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Num": 4,
+  "Lblz'Unds'CASE-SYNTAX'Unds'Num": 1
+ }
+}

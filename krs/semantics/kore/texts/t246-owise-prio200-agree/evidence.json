@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t246-owise-prio200-agree.k": "72545e313fe861c14064a41c23a12a09ec77eb7d4c25a622b8a1cbc85a83593f"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t246-owise-prio200-agree.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "944e54fcd9176a738fe91a0ee924482f0dc35e196e94ac97ba21bfebd5a66ccc",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

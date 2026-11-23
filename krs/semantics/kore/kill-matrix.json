@@ -43,7 +43,11 @@
    "c48-fn-undef-requires-larger",
    "c49-string-bool-eq",
    "c50-fn-ensures",
-   "c51-fn-ensures-owise"
+   "c51-fn-ensures-owise",
+   "c53-eq-several-owise",
+   "c54-eq-owise-prio200",
+   "c55-eq-prio200-no-owise",
+   "c57-string-lt-prefix"
   ],
   "status": "killed",
   "undecided": []
@@ -127,6 +131,13 @@
   "status": "killed",
   "undecided": []
  },
+ "col-frames-unchecked": {
+  "killed_by": [
+   "n16-map-two-frames"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
  "col-pattern-open": {
   "killed_by": [
    "c20-map-key-fixed",
@@ -154,7 +165,8 @@
    "c07-strict-args",
    "c20-map-key-fixed",
    "c34-cells-several",
-   "c45-fn-owise-recursion"
+   "c45-fn-owise-recursion",
+   "c53-eq-several-owise"
   ],
   "status": "killed",
   "undecided": []
@@ -227,7 +239,9 @@
    "c39-tokens-preds",
    "c40-as-patterns",
    "c48-fn-undef-requires-larger",
-   "c51-fn-ensures-owise"
+   "c51-fn-ensures-owise",
+   "c54-eq-owise-prio200",
+   "c55-eq-prio200-no-owise"
   ],
   "status": "killed",
   "undecided": [
@@ -241,7 +255,10 @@
    "c14-fn-undef-requires",
    "c24-map-fn-pattern",
    "c42-total-no-equation",
-   "c48-fn-undef-requires-larger"
+   "c48-fn-undef-requires-larger",
+   "c53-eq-several-owise",
+   "c54-eq-owise-prio200",
+   "c55-eq-prio200-no-owise"
   ],
   "status": "killed",
   "undecided": []
@@ -262,6 +279,13 @@
    "c27-set-choice",
    "c30-list-positions",
    "c35-cell-map"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
+ "hook-code-unchecked": {
+  "killed_by": [
+   "n18-hook-code"
   ],
   "status": "killed",
   "undecided": []
@@ -306,6 +330,14 @@
    "c13-inj-bool",
    "c37-keq",
    "c39-tokens-preds"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
+ "inj-subsort-unchecked": {
+  "killed_by": [
+   "n19-inj-no-subsort",
+   "n19-inj-same-sort"
   ],
   "status": "killed",
   "undecided": []
@@ -456,6 +488,13 @@
   "status": "killed",
   "undecided": []
  },
+ "owise-beside-above-200-read": {
+  "killed_by": [
+   "c60-eq-owise-prio250"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
  "owise-first": {
   "killed_by": [
    "c01-fn-prio",
@@ -467,12 +506,21 @@
    "c40-as-patterns",
    "c41-total-requires",
    "c48-fn-undef-requires-larger",
-   "c51-fn-ensures-owise"
+   "c51-fn-ensures-owise",
+   "c54-eq-owise-prio200"
   ],
   "status": "killed",
   "undecided": [
    "c45-fn-owise-recursion"
   ]
+ },
+ "owise-two-marks-read-200": {
+  "killed_by": [
+   "c59-eq-owise-prio40",
+   "c61-rule-owise-prio40-only"
+  ],
+  "status": "killed",
+  "undecided": []
  },
  "priority-ignored": {
   "killed_by": [
@@ -580,7 +628,11 @@
    "c48-fn-undef-requires-larger",
    "c49-string-bool-eq",
    "c50-fn-ensures",
-   "c51-fn-ensures-owise"
+   "c51-fn-ensures-owise",
+   "c53-eq-several-owise",
+   "c54-eq-owise-prio200",
+   "c55-eq-prio200-no-owise",
+   "c57-string-lt-prefix"
   ],
   "status": "killed",
   "undecided": []
@@ -610,14 +662,16 @@
  },
  "string-eq-prefix": {
   "killed_by": [
-   "c49-string-bool-eq"
+   "c49-string-bool-eq",
+   "c57-string-lt-prefix"
   ],
   "status": "killed",
   "undecided": []
  },
  "string-lt-reversed": {
   "killed_by": [
-   "c49-string-bool-eq"
+   "c49-string-bool-eq",
+   "c57-string-lt-prefix"
   ],
   "status": "killed",
   "undecided": []
@@ -633,7 +687,8 @@
  },
  "subsort-not-transitive": {
   "killed_by": [
-   "c04-subsort"
+   "c04-subsort",
+   "c13-inj-bool"
   ],
   "status": "killed",
   "undecided": []
@@ -689,7 +744,8 @@
    "c45-fn-owise-recursion",
    "c46-prio-nonterm-requires",
    "c47-undef-rhs-same-prio",
-   "c48-fn-undef-requires-larger"
+   "c48-fn-undef-requires-larger",
+   "c56-rule-owise-prio200-only"
   ],
   "status": "killed",
   "undecided": [
@@ -721,7 +777,12 @@
    "c44-ensures-priority",
    "c49-string-bool-eq",
    "c50-fn-ensures",
-   "c51-fn-ensures-owise"
+   "c51-fn-ensures-owise",
+   "c53-eq-several-owise",
+   "c54-eq-owise-prio200",
+   "c55-eq-prio200-no-owise",
+   "c57-string-lt-prefix",
+   "c58-ctor-library-name"
   ]
  },
  "tdiv-as-ediv": {

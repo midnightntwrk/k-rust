@@ -1,0 +1,26 @@
+id = "c57-string-lt-prefix"
+kind = "case"
+subject = "<String at a proper prefix, at a string and itself, and at the longer string first."
+rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t33-string-bool-compare"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["b(true, false, false, false)"]
+reason = """
+(1) The one rule has priority 50 and no requires (user_manual.md:1748-1749); at a("a", "ab") it matches with X = "a", Y = "ab", so a("a", "ab") has one successor (kk:t02-step-successors).
+(2) Its right side (kk:t33-string-bool-compare, which states these points): "a" <String "ab" is true, "a" being a proper prefix of "ab"; "a" <String "a" is false, the order being strict; "ab" <String "a" is false; "a" ==String "ab" is false, the two being different sequences of characters (domains.md:1860-1862). It denotes b(true, false, false, false) (kk:t10-fn-innermost).
+(3) No rule's left side matches b(...), so it is final (kk:t06-final-configuration), and it is the only final configuration."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1860-1862 (K 7.1.337)"
+quote = "You can compare whether two strings are equal or unequal, or whether one string is less than, less than or equal to, greater than, or greater than or equal to another according to the natural lexicographic ordering of strings."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
