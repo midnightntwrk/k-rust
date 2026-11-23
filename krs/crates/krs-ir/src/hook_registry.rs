@@ -52,17 +52,51 @@ pub struct RegisteredHook {
     pub name: &'static str,
     /// Native capability at the pin.
     pub capability: NativeHookCapability,
-    /// Argument count of a crypto hook, from the pin's `[crypto.arities]`.
+    /// Argument count of a crypto hook, from the pin's `[crypto.arities]`, which classifies a
+    /// hook as a crypto hook independently of who serves it.
     pub crypto_arity: Option<u8>,
 }
 
+/// The hook namespaces a provider of k-rust's default hook table serves, rather than the
+/// backend itself: those of [`HOOK_CATALOG_PROVIDER`](crate::HOOK_CATALOG_PROVIDER), sorted.
+///
+/// A literal, because krs-ir is in every KRS package's proc-macro and collector graph and in the
+/// browser pack, and the provider crate would bring its crypto dependencies into all of them.
+/// `tests/hook_registry_sync.rs` checks it against the provider's `NAMESPACES`, and krs-k-rust's
+/// tests check it against the namespaces the Rust backend's default table admits.
+pub const PROVIDED_NAMESPACES: [&str; 3] = ["HASH", "KRYPTO", "SECP256K1"];
+
+/// Whether `name` is `namespace.` followed by at least one character, byte for byte.
+const fn in_namespace(name: &str, namespace: &str) -> bool {
+    let (name, namespace) = (name.as_bytes(), namespace.as_bytes());
+    if name.len() <= namespace.len() + 1 || name[namespace.len()] != b'.' {
+        return false;
+    }
+    let mut index = 0;
+    while index < namespace.len() {
+        if name[index] != namespace[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
 impl RegisteredHook {
-    /// Whether the hook is in a plugin hook namespace (`KRYPTO`, `HASH`, `SECP256K1`), outside
-    /// K's builtin ones: the pin classifies exactly those hooks as crypto hooks, which carry an
-    /// arity. A backend admits a plugin namespace only if it implements it.
+    /// Whether a provider serves the hook: its namespace is one of the [`PROVIDED_NAMESPACES`],
+    /// outside the backend's own. A backend admits such a namespace only if its hook table has
+    /// the provider, so on another backend the hook's production compiles as an unhooked
+    /// function. Whether the provider has an entry evaluating this name is [`Self::capability`].
     #[must_use]
     pub const fn is_plugin(&self) -> bool {
-        self.crypto_arity.is_some()
+        let mut index = 0;
+        while index < PROVIDED_NAMESPACES.len() {
+            if in_namespace(self.name, PROVIDED_NAMESPACES[index]) {
+                return true;
+            }
+            index += 1;
+        }
+        false
     }
 
     /// The namespace before the first `.`.

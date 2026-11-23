@@ -143,8 +143,9 @@ fn raw_hook_uses(attributes: &[DescriptorProductionAttribute]) -> Vec<RawUse<'_>
 }
 
 /// What the native routes do with the quoted hook `hook`. The registry's capability is the
-/// in-process backend's (`--backend haskell`); `--backend llvm` admits no plugin hook namespace,
-/// so there a plugin hook's production compiles as an unhooked function.
+/// in-process backend's (`--backend haskell`), whose default hook table has the providers of the
+/// plugin namespaces; `--backend llvm` admits no plugin hook namespace, so there the production
+/// of a hook a provider serves compiles as an unhooked function.
 fn native_capability(hook: &str) -> String {
     match krs_ir::hook_registry::registered_hook(hook) {
         Some(registered) if registered.is_plugin() => format!(
