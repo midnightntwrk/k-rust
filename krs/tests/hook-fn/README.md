@@ -44,3 +44,16 @@ The test pins these results:
 | `krs run` | `inc 41`, with `import-hooks` | exit 2, with `error[krs::exec::backend]` naming the module's identity and the validator's import refusal |
 | `krs kink run` | `inc -1`, two mutations of `inc` | admitted; `addOne(addOne(n))` killed, `half(addOne(n))` survived (`half(0)` is 0); `kink.lock`'s `[run.spec] hook_modules` names the module's identity, `run --locked` passes, and after an edit of `half` that changes the module's bytes but no value here it is stale on `spec.hook_modules` alone |
 | `krs check` | `import-hooks` | exit 1 (a command that executes nothing exits 1 on any failure but a usage error), with the same diagnostic |
+
+## In the browser
+
+`browser/run.sh [WORK_DIR]` is the browser acceptance of the package (HM-60e).
+It writes the package three ways (its module accepted, one that imports a function, one whose `add_one` never returns), records what the desktop answers, writes each `krs bundle`, and runs them in headless Chromium through the worker controller (`krs/browser/worker`, `driver.ts`):
+
+| Check | Result |
+| --- | --- |
+| `inc 41` through the bundle's backend | the final state `krs run` ends in (`done 42`) |
+| the importing module | refused with the desktop validator's text (`the module imports "host" "host_offset" …`) |
+| the never-returning `add_one` | the run ends with the fuel stop the desktop reports (`hook module exhausted: … exhausted its fuel`), and the page's main thread keeps running |
+
+It needs k-rust-wasm built for the web (`npm run build:wasm` in `crates/k-rust-wasm`), a krs binary (`KRS`, default `target/debug/krs`), bun, and `chromium` with `chromedriver` on `PATH`.
