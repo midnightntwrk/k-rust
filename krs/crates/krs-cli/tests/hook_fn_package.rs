@@ -227,10 +227,19 @@ fn a_package_with_a_total_and_a_partial_hook_runs_searches_and_proves() {
         .map(|(claim, verdict)| (claim.to_owned(), verdict.to_owned()))
     );
 
-    // A claim of one defined path, printed.
+    // A claim of one defined path, printed, with the provided hook its proof evaluated and the
+    // module that served it, named by the identity of the bytes krs built (HM-40b).
     let proven = package.krs("prove", &["--claim", "increments"]);
     assert_eq!(proven.status.code(), Some(0), "{}", stderr(&proven));
-    assert_eq!(stdout(&proven), "KRS-HOOK-FN-SPEC.increments: proven\n");
+    let module = fs::read(target.path().join("krs/hook-modules/HOOKFN/module.wasm")).unwrap();
+    assert_eq!(
+        stdout(&proven),
+        format!(
+            "KRS-HOOK-FN-SPEC.increments: proven\n  evaluated provided hook HOOKFN.add_one \
+             (language-hooks, hook module {})\n",
+            Identity::of(&module)
+        )
+    );
 }
 
 /// The module of a hooks crate that calls a function of its host imports that function; the

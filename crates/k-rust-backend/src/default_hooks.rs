@@ -346,9 +346,15 @@ mod per_call {
     #[test]
     #[ignore = "a timing: run it in a release build with --ignored --nocapture (HM-22c)"]
     fn keccak256_costs_per_call_natively_and_from_the_module() {
-        assert!(cfg!(not(debug_assertions)), "time a release build (--release)");
+        assert!(
+            cfg!(not(debug_assertions)),
+            "time a release build (--release)"
+        );
         let calls = calls();
-        let routes = [("native", native_table()), ("module", super::default_table())];
+        let routes = [
+            ("native", native_table()),
+            ("module", super::default_table()),
+        ];
         for size in [32_usize, 1024] {
             let input: Vec<u8> = (0..size).map(|i| (i * 31 + 7) as u8).collect();
             let expected: String = Keccak256::digest(&input)
@@ -360,7 +366,9 @@ mod per_call {
             let mut results = Vec::new();
             let mut costs = Vec::new();
             for (route, table) in &routes {
-                let served = table.lookup(HOOK).expect("the table serves KRYPTO.keccak256");
+                let served = table
+                    .lookup(HOOK)
+                    .expect("the table serves KRYPTO.keccak256");
                 let evaluate = || served.evaluate(&readings, &mut NeverStop).expect("no stop");
                 assert_eq!(
                     evaluate(),
