@@ -1080,6 +1080,12 @@ def tgNjOrder (gs : List KoreAML.Gen) : List Kore.Pattern → Option (List Nat)
     | some m => Parse.scan m.sentences
     | none => Parse.scan []
   let ixOf := fun (q : P) => (usP.filter fun (_, p, _) => p == q).map (·.1.index)
+  -- the text's selector-domain axioms without their places, for `Parse.carriedIn` below
+  let tgDoms : List Kore.Sentence := match k.modules.getLast? with
+    | some m => (m.sentences.filter fun t => match t with
+        | .axiom a => (Parse.projectionDomain? a).isSome
+        | _ => false).map Parse.bare
+    | none => []
   IO.println s!"H hasParams {c.params.any (·.impl.isNone)}"
   IO.println s!"H totalParams {d.totalParams.map c.symName}"
   IO.println s!"H noImplParams {(c.params.filter fun p => p.impl.isNone && !p.raw).map (c.symName ·.sig.name)}"
@@ -1256,11 +1262,13 @@ def tgNjOrder (gs : List KoreAML.Gen) : List Kore.Pattern → Option (List Nat)
     -- reader reads the library's text and Γ holds no item of the lemma (the class `library` is at
     -- values over symbols Γ interprets); the parameter's value is the interpretation's, so it is a
     -- parameter lemma as a user's is
-    let lpl := Parse.isKBuiltin ad.ax.attributes && AttrsAgree.has ad.ax.attributes "simplification" &&
+    let lpl := Parse.isLibrarySentence (.axiom ad.ax) && AttrsAgree.has ad.ax.attributes "simplification" &&
       appliesNoImplParam c ad.ax.pattern
     let pl := isParamLemma c (Parse.classify nmK (.axiom ad.ax)) (.axiom ad.ax) || (rl && appliesNoImplParam c ad.ax.pattern) || lpl
     let simp := Parse.classify nmK (.axiom ad.ax) == .inert .simplification
-    let usrc := Parse.isUserSource ad.ax.attributes
+    -- a lemma `emit` does not write from its own data, by its content (`Parse.carriedIn`): no
+    -- sentence of the library's or the KERNEL text, no selector-inverse lemma beside its domain axiom
+    let usrc := Parse.carriedIn [] d.pres.simpArg tgDoms (.axiom ad.ax)
     -- a lemma `--reads-h` names that applies a symbol through which evaluation may read the
     -- interpretation (`appliesHRead`), the condition on such an index; decided of those only
     let hr := (@READSH@ : List Nat).contains ad.index && appliesHRead c ad.ax.pattern
@@ -1286,7 +1294,7 @@ def tgNjOrder (gs : List KoreAML.Gen) : List Kore.Pattern → Option (List Nat)
     let ovlFn : String := if c.fnOvlSyms.isEmpty then "" else
       if tieOvlFnFunB c ad.ax then "fun" else if tieOvlFnInjB c ad.ax then "inj"
       else if tieOvlFnDistB c ad.ax then "dist" else ""
-    IO.println s!"S {ad.index}\t{absent}\t{fnJ}\t{cons}\t{plain}\t{consItem}\t{triv}\t{kitem}\t{rw}\t{eh}\t{ehk}\t{fh}\t{kind fh}\t{AttrsAgree.prioOf ad.ax.attributes}\t{pl}\t{simp}\t{usrc}\t{rl}\t{ovlEq}\t{ovlNc}\t{Parse.isOwnLibrarySentence (.axiom ad.ax)}\t{omitX}\t{hr}\t{ovlFn}"
+    IO.println s!"S {ad.index}\t{absent}\t{fnJ}\t{cons}\t{plain}\t{consItem}\t{triv}\t{kitem}\t{rw}\t{eh}\t{ehk}\t{fh}\t{kind fh}\t{AttrsAgree.prioOf ad.ax.attributes}\t{pl}\t{simp}\t{usrc}\t{rl}\t{ovlEq}\t{ovlNc}\t{Parse.isOwnLibrarySentence (.axiom ad.ax)}\t{omitX}\t{hr}\t{ovlFn}\t{Parse.isLibrarySentence (.axiom ad.ax)}"
     -- for such a sentence, each sort and generator (or pair) its predicate accepts it at, whether N is
     -- one of the semantics' sorts, and per generator: `tieOvlFnArityB`, the user sentences that are its
     -- `functional` sentence in the form `tieOvlFnFunShapeB` decides, and `Semantics.fnOvl`
@@ -1577,7 +1585,8 @@ def probe(name, path, um, order="[]", cons_head=False, sig_pos=False, decl_pos=F
                                     simp=f[15] == "true", usrc=f[16] == "true", rl=f[17] == "true",
                                     ovlEq=f[18] == "true", ovlNc=f[19] == "true", own=f[20:21] == ["true"],
                                     omit=nums(f[21]) if len(f) > 21 else [],
-                                    hr=f[22:23] == ["true"], ovlFn=f[23] if len(f) > 23 else "")
+                                    hr=f[22:23] == ["true"], ovlFn=f[23] if len(f) > 23 else "",
+                                    lib=f[24:25] == ["true"])
         elif l.startswith("OF "):
             f = l[3:].split("\t")
             gi = lambda k: dict(lit=f[k], arity=f[k + 1] == "true", fun=nums(f[k + 2]), fnOvl=f[k + 3] == "true",
@@ -1665,8 +1674,9 @@ def form_class(s, raw, builtin, laws=(), open_laws=(), raw_names=(), at_values=(
         return "rewrite rule"
     if s["pl"]:
         return PARAM_LEMMA_CLASS
-    # a lemma of a user's file (the reader's inert simplification, a `Source` outside K's
-    # installation), whatever its form: with a set variable it is no library lemma
+    # a lemma of the text's own (the reader's inert simplification that `emit` does not write from
+    # its own data, `Parse.carriedIn`, by its content whatever its place), whatever its form: with a
+    # set variable it is no library lemma
     if s["simp"] and s["usrc"] and not builtin:
         if s["idx"] in reads_h:
             return PARAM_LEMMA_CLASS
@@ -1726,7 +1736,8 @@ def classify(name, text, sents, laws=(), open_laws=(), raw_names=(), at_values=(
         pool.setdefault(s, []).append(i)
     cls, mapped, unmapped = {}, {}, []
     for i, _, s, raw in ua:
-        builtin = "/include/kframework/builtin/" in raw
+        # a sentence of the library's by its content (`Parse.isLibrarySentence`), whatever its place
+        builtin = sents[i]["lib"]
         fc = form_class(sents[i], raw, builtin, laws, open_laws, raw_names, at_values, total_params, reads_h, sq)
         # the functional sentence of a parameter without `impl` that the text does not declare total
         # has no class: the reader reads such a sentence only as the declaration (`totalParams`)
@@ -1760,7 +1771,7 @@ def classify(name, text, sents, laws=(), open_laws=(), raw_names=(), at_values=(
         raise Refused(f"{name}: --at-values names {', '.join(map(str, stray))}, no user lemma of the text "
                       f"(a sentence of a user's file that the reader classes inert simplification and that "
                       f"applies no parameter symbol without `impl`)")
-    builtin_of = {i: "/include/kframework/builtin/" in raw for i, _, _, raw in ua}
+    builtin_of = {i: sents[i]["lib"] for i, _, _, _ in ua if i in sents}
     no_lemma = sorted(i for i in reads_h if i not in sents or cls.get(i) != PARAM_LEMMA_CLASS or sents[i]["pl"]
                       or not (sents[i]["simp"] and sents[i]["usrc"]) or builtin_of.get(i, True))
     if no_lemma:

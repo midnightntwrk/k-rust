@@ -33,9 +33,10 @@
   the projection's equation (sentence 178) gives `project:Int(kseq(inj(V), dotk)) = V`. The other
   function equations (the projection's equation 178 and the sort predicates') are Γ's items
   (`shape`, `fns_entailed`, `fns_from_text`). Constructor sentences: `cons_entailed`. The deciders
-  name `project:Int`'s termination (`dec_named`), which holds for every H (`terminatesP`): at an
-  element of K the projection's equation applies, or it fails and the read clause decides with its
-  `ensures` false, its right side never evaluated. So `FnHyp` holds (`fnHypH`) and Γ with the step's
+  name no fact (`dec_named`): the termination decider skips the call in the right side of the read
+  clause, whose `ensures` is false; `terminatesP` shows the same for every H by hand: at an element
+  of K the projection's equation applies, or it fails and the read clause decides with its `ensures`
+  false, its right side never evaluated. So `FnHyp` holds (`fnHypH`) and Γ with the step's
   closure has a model (`consistent`), and so has `Pre` (`pre_model`).
 
   The expectations (C7 form (a)), from `Pre H` (the function equations as written, Γ's item `g1`
@@ -776,11 +777,11 @@ theorem eval_of {v : GroundTerm} {k : Nat} {r : Option GroundTerm} (hv : c.sortO
   TiePair.eval_withHooks hok hsr hmr noRaw H hfn
     (by rw [show fnP.args = [Srt.k] by decide +kernel]; exact OvlLaws.sortsOf_cons_iff.mpr ⟨hv, sortsOf_nil⟩) h
 
-/-- The one fact the deciders leave: `project:Int`'s termination is named
-(`decObligationsL`), since the read clause's right side is `project:Int(K)` itself, a call no
-argument shows smaller (the clause decides with its `ensures` false and never evaluates it);
-`terminatesP` proves it. -/
-theorem dec_named : c.decObligationsL = [projInt] ∧ c.rankObligations [387] = [] ∧ c.agreeObligationsI = [] ∧
+/-- The deciders leave no fact: the read clause's right side is `project:Int(K)` itself, a call no
+argument shows smaller, but the clause decides with its `ensures` false and never evaluates it, and
+the termination decider skips the calls of such a clause's right side (`decObligationsL`);
+`terminatesP` proves the same termination by hand. -/
+theorem dec_named : c.decObligationsL = [] ∧ c.rankObligations [387] = [] ∧ c.agreeObligationsI = [] ∧
     c.matchObligationsL = ([] : List (Nat × Nat)) ∧ c.totalObligationsRP [387] [] = [] := by
   decide +kernel
 
@@ -852,8 +853,7 @@ theorem terminatesP (H : HookParams) : Terminates (cH H) projInt := by
         (fun _ _ => hfail) (fun _ h => absurd h (by decide)))
       rfl rfl EvalTerm.dv (by simp [KCore.bool])⟩
 
-/-- **The facts the deciders leave of `FnHyp`**, under every H: the one named, `project:Int`'s
-termination (`terminatesP`). -/
+/-- **The facts the deciders leave of `FnHyp`**, under every H: none (`dec_named`). -/
 theorem obl (H : HookParams) : FnObligations (cH H) [387] [] := by
   obtain ⟨hd, hr, ha, hm, ht⟩ := dec_named
   have hpl : (cH H).plain = true := by rw [Semantics.plain_withHooks]; decide +kernel
@@ -862,9 +862,8 @@ theorem obl (H : HookParams) : FnObligations (cH H) [387] [] := by
       (fun fn hfn cl hcl => Clause.needsWitness_of_binds ((Semantics.plain_parts hpl).2.1 fn hfn cl hcl)),
     openLaws_of_plain (Semantics.plain_parts hpl).2.2⟩
   · rw [Semantics.rankObligations_withHooks, Semantics.decObligationsL_withHooks, hr, hd,
-      List.nil_append, List.mem_singleton] at hf
-    subst hf
-    exact terminatesP H
+      List.nil_append] at hf
+    cases hf
   · rw [Semantics.totalObligationsRP_withHooks, ht] at hf; cases hf
   · rw [Det.Semantics.agreeObligationsI_withHooks, ha] at hf; cases hf
   · rw [Det.Semantics.matchObligationsL_withHooks, hm] at hp; cases hp

@@ -6304,6 +6304,9 @@ structure Scan where
   /-- Of the hooked equalities the reader writes, `_==K_` and `_==Int_` (`readerEqs`): `(σ, false)`
   for a declaration of σ, `(σ, true)` for its sentence `hookEqSentence`, of every sentence. -/
   hookEqFacts : List (String × Bool) := []
+  /-- The sentences of a form the definition may carry as written (`scanCarried`), in the text's
+  order: `presParts` takes `Presentation.carried` from these (`carriedIn`). -/
+  carriedCands : List Kore.Sentence := []
 
 def scanSym : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol s => some s
@@ -7322,6 +7325,21 @@ def scanRefused (P : ScanCtx) (s : Kore.Sentence) : Option (RefusalReason × Str
   | .refused r => some (r, headOf s)
   | _ => none
 
+/-- A sentence of a form the definition may carry as written (`carriedIn`), by its class at `P`: a
+claim; a macro symbol's declaration or `functional` axiom (`P.macros`); a lemma (`lemmaAx`) that
+`classify` leaves inert (`InertReason.simplification`). A lemma of another class is no carried
+sentence: one the reader takes for a sentence of the library's (`isLibrarySentence`, the class's
+first arm) is read, and one of every other class refuses the text (`parse` stops at
+`Scan.refused`). Read off here, where the scan classifies each sentence already, so that
+`presParts` classifies none again. -/
+def scanCarried (P : ScanCtx) (s : Kore.Sentence) : Option Kore.Sentence :=
+  match s with
+  | .claim _ => some s
+  | .axiom a =>
+    if (lemmaAx a && classifyShapeIn P s == .inert .simplification) ||
+        (functionalAx? a).any (P.macros.contains ·.1) then some s else none
+  | _ => if (macroDecl? s).isSome then some s else none
+
 /-- The scan of the sentences `l` at the context `P` (`scanCtx`): each part from the sentences
 classified read, and the refused ones. -/
 def scanWith (P : ScanCtx) (l : List Kore.Sentence) : Scan :=
@@ -7332,7 +7350,7 @@ def scanWith (P : ScanCtx) (l : List Kore.Sentence) : Scan :=
    r.filterMap scanEvent, r.filterMap scanOr, r.filterMap scanColl, r.filterMap scanHeads,
    r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro, r.filterMap scanGenSym,
    r.filterMap scanTokenSort, l.filterMap scanParamDecl, r.filterMap scanCarrier, l.filterMap functionalSym?,
-   l.filterMap hookEqFact?⟩
+   l.filterMap hookEqFact?, l.filterMap (scanCarried P)⟩
 
 def Scan.append (a b : Scan) : Scan :=
   ⟨a.syms ++ b.syms, a.eqs ++ b.eqs, a.plainSorts ++ b.plainSorts, a.userSyms ++ b.userSyms,
@@ -7341,7 +7359,7 @@ def Scan.append (a b : Scan) : Scan :=
    a.events ++ b.events, a.ors ++ b.ors, a.colls ++ b.colls, a.heads ++ b.heads,
    a.locSorts ++ b.locSorts, a.refused ++ b.refused, a.macros ++ b.macros, a.genSyms ++ b.genSyms,
    a.tokenSorts ++ b.tokenSorts, a.paramDecls ++ b.paramDecls, a.carriers ++ b.carriers, a.fnls ++ b.fnls,
-   a.hookEqFacts ++ b.hookEqFacts⟩
+   a.hookEqFacts ++ b.hookEqFacts, a.carriedCands ++ b.carriedCands⟩
 
 /-- The context of a module's sentences' classes (`ScanCtx`): its cell-collection pairs and its macro
 symbols. -/
@@ -8921,10 +8939,15 @@ def hookAssocLawOf (f : Sym) : LawEq :=
 concatenation (`fnLawHead`), each with its position: the axioms classified as a collection's laws
 (`InertReason.collectionLaw`, `UnreadReason.setIdempotence`) by their shape alone. -/
 def fnLawAxioms (c : Semantics) (ss : List Kore.Sentence) : List (Nat × Kore.Axiom) :=
-  ss.zipIdx.filterMap fun (s, i) => match s, classifyShape s with
-    | .axiom a, .inert .collectionLaw | .axiom a, .unread .setIdempotence =>
-      if (lawHead? a).any (fnLawHead c) then some (i, a) else none
-    | _, _ => none
+  -- the head first: only an axiom whose head is such a function is classified
+  ss.zipIdx.filterMap fun (s, i) => match s with
+    | .axiom a =>
+      if (lawHead? a).any (fnLawHead c) then
+        match classifyShape s with
+        | .inert .collectionLaw | .unread .setIdempotence => some (i, a)
+        | _ => none
+      else none
+    | _ => none
 
 /-! ### The laws of open generators
 
@@ -9110,7 +9133,8 @@ def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules 
            let doms := (m.sentences.filter fun t => match t with
              | .axiom a => (projectionDomain? a).isSome
              | _ => false).map bare
-           m.sentences.filter (carriedIn S.macros E.simpArg doms) }
+           -- of the sentences the scan found of a carried form (`Scan.carriedCands`, in the text's order)
+           S.carriedCands.filter (carriedIn S.macros E.simpArg doms) }
 
 /-- The presentation (`presParts`), where each cell's initializer's equation is the one the
 presentation writes for the cell, or the initializer a function of `core` (`initValueFaults`). -/
