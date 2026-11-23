@@ -32,6 +32,12 @@ pub struct BackendSession {
     hooks: k_rust_hooks::HookTable,
 }
 
+// A provider holds no state an evaluation reads or writes (`k_rust_hooks::HookProvider`), and the
+// session's table is not changed after the session is created, so a panic leaves nothing of it
+// half-updated: the session is as unwind-safe as it was without the table, as `HookHost` is.
+impl std::panic::UnwindSafe for BackendSession {}
+impl std::panic::RefUnwindSafe for BackendSession {}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SessionError {
     Definition(DefinitionError),

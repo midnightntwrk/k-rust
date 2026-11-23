@@ -5,7 +5,7 @@
 //! `krs prove --spec-module NAME` also compiles that author spec module's proof definition ([`krs_exec::SpecStage`]); it is stored under the same key plus the module name, and the Definition IR digest covers the spec module's content.
 //! A definition with project hooks has a stage that carries its hook modules ([`krs_exec::HookModule`]); its key also names each module's namespace and identity ([`StageCache::with_hook_modules`]).
 //! Neither the Definition IR nor the `krs` executable depends on a hook's body (a body is reached only through its module), so a changed body misses through the module's identity alone.
-//! A key without modules leaves the field out, so its text is that of a key from before modules existed with the same values.
+//! A key without modules leaves the field out, so it has the fields a key had before modules existed; the stage format in it changed with them (`krs-exec-stage/3`), so entries stored before are not restored.
 //! Results are never cached: a run still runs.
 //!
 //! The store is `KRS_STAGE_CACHE_DIR`, or `${XDG_CACHE_HOME:-~/.cache}/krs/compiled-stages/v1`, and belongs to one Unix user.
@@ -43,7 +43,7 @@ struct Key {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     spec_module: Option<String>,
     /// The hook modules the stage carries, in namespace order; absent for a definition without
-    /// project hooks, whose key is then what it was before modules existed.
+    /// project hooks, whose key then has the fields it had before modules existed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     hook_modules: Vec<KeyModule>,
 }

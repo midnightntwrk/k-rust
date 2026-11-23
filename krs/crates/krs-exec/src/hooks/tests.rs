@@ -183,11 +183,21 @@ fn a_refused_module_fails_with_the_loaders_diagnostic() {
     let krypto = HookModule::new("KRYPTO", module_in("KRYPTO", &value, ""));
     if k_rust::k_rust_backend::hook_table::default_table_namespaces().any(|ns| ns == "KRYPTO") {
         let message = refusal(&[krypto]);
-        assert!(message.contains("`KRYPTO`"), "{message}");
+        assert!(
+            message.ends_with(
+                "the manifest serves the namespace KRYPTO, which a loaded provider already serves"
+            ),
+            "{message}"
+        );
     }
     let again = HookModule::new("FIXTURE", module_in("FIXTURE", &value, ""));
     let message = refusal(&[fixture(), again]);
-    assert!(message.contains("FIXTURE"), "{message}");
+    assert!(
+        message.ends_with(
+            "the manifest serves the namespace FIXTURE, which a loaded provider already serves"
+        ),
+        "{message}"
+    );
 
     // A manifest that serves another namespace than the package declares.
     let message = refusal(&[HookModule::new("DECLARED", module_in("SERVED", &value, ""))]);

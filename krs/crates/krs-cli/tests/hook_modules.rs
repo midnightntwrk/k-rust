@@ -11,9 +11,10 @@
 //!   --features z3-inference,kink --test hook_modules -- --ignored --nocapture
 //! ```
 //!
-//! It needs the native frontend to admit the package's hook namespace (HM-33b): until then the
-//! definition fails closed at compilation (`UnadmittedHookNamespace`) before any module is
-//! loaded, and the test fails there.
+//! It needs the native frontend to admit the package's hook namespace (HM-33b). Until then the
+//! frontend warns (`UnadmittedHookNamespace`) and compiles the production as an unhooked
+//! function, so the KORE names no hook for the loaded module to serve: the run succeeds with
+//! `addOne(41)` unevaluated, and the test fails at its first result assertion.
 
 use std::fs;
 use std::path::{Path, PathBuf};

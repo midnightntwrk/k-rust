@@ -12,8 +12,10 @@
 //! provider of the table serves (the default table's included) or a reserved one, and refused
 //! when the namespaces its manifest declares are not exactly the one the package declares, or
 //! when the loaded bytes are not the ones the identity names. Every refusal is the command's
-//! failure, with the loader's diagnostic: a definition is never evaluated without a hook it
-//! names a module for.
+//! failure, with the loader's diagnostic. [`require_modules`] refuses a stage that carries no
+//! module of a namespace whose project hooks its Definition IR names: such a definition is never
+//! loaded without the module that computes its hooks, where their applications would be left
+//! unevaluated.
 
 use std::fmt;
 use std::sync::Arc;
@@ -22,6 +24,8 @@ use k_rust::k_rust_backend::hook_table::default_table;
 use k_rust_hook_validate::Identity;
 use k_rust_hook_wasmtime::{HookEngine, Limits};
 use k_rust_hooks::{HookProvider, HookTable};
+
+use krs_ir_levels::{DefinitionIr, DefinitionSentence};
 
 use crate::ExecError;
 
@@ -140,6 +144,41 @@ pub(crate) fn hook_table(modules: &[HookModule]) -> Result<Option<HookTable>, Ex
             .map_err(|error| refused(&error))?;
     }
     Ok(Some(table))
+}
+
+/// Refuses `definition` loaded with `modules` when one of its productions names a project hook
+/// (`hook = my_hooks::f`) of a namespace no module of `modules` serves.
+///
+/// # Errors
+///
+/// [`ExecError::Backend`] naming the first such hook.
+pub(crate) fn require_modules(
+    definition: &DefinitionIr,
+    modules: &[HookModule],
+) -> Result<(), ExecError> {
+    let unserved = definition
+        .modules()
+        .iter()
+        .flat_map(|module| module.sentences())
+        .filter_map(|sentence| match sentence {
+            DefinitionSentence::Production(production) => Some(production.attributes()),
+            _ => None,
+        })
+        .flatten()
+        .find_map(|attribute| match attribute {
+            krs_ir::ProductionAttribute::ProjectHook {
+                namespace, name, ..
+            } if !modules.iter().any(|module| module.namespace == *namespace) => {
+                Some((namespace, name))
+            }
+            _ => None,
+        });
+    match unserved {
+        None => Ok(()),
+        Some((namespace, name)) => Err(ExecError::Backend(format!(
+            "the definition names the project hook `{namespace}.{name}`, and no hook module of the namespace `{namespace}` is loaded with it: this command does not build the package's hook modules, so it cannot evaluate the definition"
+        ))),
+    }
 }
 
 #[cfg(test)]

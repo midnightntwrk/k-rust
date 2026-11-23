@@ -815,6 +815,10 @@ fn plan_collector(
 /// `hook_modules` are the modules that compute the definition's project hooks
 /// ([`hooks_build::build_hook_modules`]), one per namespace, empty for a definition without
 /// one; the stage carries them and every backend of the command serves them ([`exec_command`]).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The command takes the definition, its record, its hook modules, the request and the observers' inputs."
+)]
 fn execute_on(
     definition: RunDefinition,
     unstored: Option<Unstored>,

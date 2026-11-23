@@ -1467,6 +1467,7 @@ impl Semantics {
         })?;
         // Loading the hook modules is part of building the backend, which serves them.
         let (hook_table, mut backend) = timings.try_span("exec.backend", |_| {
+            hooks::require_modules(definition, &hook_modules)?;
             let hook_table = hooks::hook_table(&hook_modules)?;
             let backend = backend_in_item_order(
                 &definition_kore,
