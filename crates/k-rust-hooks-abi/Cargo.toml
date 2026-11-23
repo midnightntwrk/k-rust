@@ -1,0 +1,16 @@
+[package]
+name = "k-rust-hooks-abi"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The binary encoding of the hook-module ABI, version 1: manifests, argument readings and outcomes of k-rust-hooks"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+keywords = ["k-framework", "hooks", "wasm"]
+categories = ["compilers", "encoding"]
+
+# Both sides of the ABI use this crate: the host that loads a module, and the module itself
+# (built for wasm32-unknown-unknown). It therefore depends on the interface crate only, and uses
+# no floating-point arithmetic, which a hook module must not contain.
+[dependencies]
+k-rust-hooks.workspace = true
