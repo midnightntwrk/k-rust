@@ -167,9 +167,8 @@ pub(crate) fn capture<T>(action: impl FnOnce() -> T) -> (T, ProvidedHooks) {
     }
     impl Open {
         fn close(self) -> ProvidedHooks {
-            let hooks = CAPTURES.with_borrow_mut(|captures| {
-                captures.get_mut(self.index).map(std::mem::take)
-            });
+            let hooks = CAPTURES
+                .with_borrow_mut(|captures| captures.get_mut(self.index).map(std::mem::take));
             hooks.unwrap_or_default()
         }
     }

@@ -1366,8 +1366,8 @@ impl Z3Solver {
             return Ok(Ok(answer));
         }
         // The query's preparation and its solving: the answer reads what they evaluated.
-        let (answer, evaluated) = crate::provided_hooks::capture(
-            || -> Stoppable<Result<Satisfiability, SmtError>> {
+        let (answer, evaluated) =
+            crate::provided_hooks::capture(|| -> Stoppable<Result<Satisfiability, SmtError>> {
                 #[cfg(test)]
                 self.preparation_count.fetch_add(1, Ordering::Relaxed);
                 let query = match self.prelude.query(predicates, substitution, &[], false)? {
@@ -1375,8 +1375,7 @@ impl Z3Solver {
                     Err(error) => return Ok(Err(error.into())),
                 };
                 self.solve_query(&query, None)
-            },
-        );
+            });
         let answer = answer?;
         if let Ok(answer) = &answer {
             self.remember_typed(&inputs, typed_cache::Answer::Sat(answer.clone()), evaluated)?;

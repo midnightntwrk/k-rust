@@ -612,7 +612,13 @@ mod tests {
         let q = Query::new(false, &a, &s, &[]);
         let hooks: ProvidedHooks = ["KRYPTO.bn128add".to_owned()].into_iter().collect();
         let mut c = Cache::new(4, RETENTION_LIMIT);
-        insert_with_hooks(&mut c, &q, Answer::Sat(Satisfiability::Sat), hooks.clone(), &d);
+        insert_with_hooks(
+            &mut c,
+            &q,
+            Answer::Sat(Satisfiability::Sat),
+            hooks.clone(),
+            &d,
+        );
         assert!(matches!(
             get_with_hooks(&c, &q),
             Some((Answer::Sat(Satisfiability::Sat), served)) if served == hooks

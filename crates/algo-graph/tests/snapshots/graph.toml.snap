@@ -5323,6 +5323,11 @@ symbol = "Z3Solver::check_predicates_inner"
 [[node.sites]]
 crate = "k-rust-backend"
 file = "crates/k-rust-backend/src/smt/z3.rs"
+symbol = "Z3Solver::decide_validity_uncached"
+
+[[node.sites]]
+crate = "k-rust-backend"
+file = "crates/k-rust-backend/src/smt/z3.rs"
 symbol = "Z3Solver::prove_with_observation_aliases"
 
 [[node.sites]]
