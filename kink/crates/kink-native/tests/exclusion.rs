@@ -1546,7 +1546,7 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
             .find_map(|head| krypto.find(head.as_str()))
             .unwrap_or_else(|| panic!("krypto.rs has no fn {name}"));
         let end = krypto[start..].find("\n}\n").expect("the function ends") + start;
-        kink_patch::sha256(krypto[start..end].as_bytes()).to_string()
+        kink_patch::sha256(&krypto.as_bytes()[start..end]).to_string()
     };
     let digests = [
         "evaluate_with_points",

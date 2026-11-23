@@ -15,6 +15,7 @@
 
 #![cfg(feature = "kink")]
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 use std::process::Output;
@@ -230,7 +231,7 @@ fn bytes_literal(hex: &str) -> String {
             b'"' => literal.push_str("\\\""),
             b'\\' => literal.push_str("\\\\"),
             0x20..=0x7e => literal.push(char::from(byte)),
-            _ => literal.push_str(&format!("\\x{byte:02x}")),
+            _ => write!(literal, "\\x{byte:02x}").unwrap(),
         }
     }
     literal.push('"');
