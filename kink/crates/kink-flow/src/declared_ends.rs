@@ -598,7 +598,7 @@ fn applies(pattern: &Pattern, symbol: &str) -> bool {
 }
 
 /// `text` cut after 160 characters.
-fn cut(text: &str) -> String {
+pub(crate) fn cut(text: &str) -> String {
     const SHOWN: usize = 160;
     if text.chars().count() <= SHOWN {
         text.to_owned()

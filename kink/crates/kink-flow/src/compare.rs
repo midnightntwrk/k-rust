@@ -39,7 +39,9 @@
 //! which has no end, no run and no start; a view that needs one of these is `not-compared`
 //! (`rejected-before-run`), and an implementation given `start` is not asked about it. A run of
 //! the implementation that exits non-zero, writes no answer the protocol reads, cannot be
-//! started, or that the clock cancels is a failure of the
+//! started, answers that it is not set up on this host (`unavailable`, [`Protocol::V4`]: a fact
+//! of the host, which says nothing of the program and is read as a command that cannot be
+//! started is), or that the clock cancels is a failure of the
 //! implementation, not a verdict: its row has `failure` and no verdicts, but for a crash (a
 //! failure of kind `exit`) on a program whose acceptance the definition states, which its
 //! acceptance views judge `different`. The clock (`time_ms`) only cancels a run, which then has
@@ -254,7 +256,14 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// `refused` names a declared refused end by its function's K label with no `reason`, a
 /// difference from an end's class having the format `kink-k-refusal/1`. A flow a front end binds
 /// gives version 15's document but for its version.
-pub const COMPARE_VERSION: u64 = 16;
+/// 17 (kc2, R11 and D4) since an implementation may be of `kink-implementation/4`, whose answer
+/// may be `unavailable` (with its `reason`): the implementation is not set up on the host, a
+/// failure of the run of kind `unavailable` with the reason as its `detail`, which gives no
+/// verdict (as `spawn` gives none) and is never cached; and `--output text` prints a rejected
+/// answer's `message` on a line of its row, cut and on one line, as it prints the reason of an
+/// `unavailable` answer. A flow without an implementation of the fourth protocol gives version
+/// 16's document but for its version.
+pub const COMPARE_VERSION: u64 = 17;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
@@ -1094,8 +1103,9 @@ impl TraceDifference {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Failure {
     /// `spawn` (the command cannot be started), `exit` (it exited other than with status 0, or
-    /// was killed by a signal), `malformed` (its stdout is no answer the protocol reads), or
-    /// `timeout` (the clock cancelled it).
+    /// was killed by a signal), `malformed` (its stdout is no answer the protocol reads),
+    /// `unavailable` (its answer says that it is not set up on this host, [`Protocol::V4`]; the
+    /// detail is its `reason`), or `timeout` (the clock cancelled it).
     pub kind: &'static str,
     pub detail: String,
     /// The exit status, when it exited with one.
@@ -1313,7 +1323,7 @@ pub struct Asked {
 ///
 /// Why the bytes are no answer.
 pub fn read_answer_2(bytes: &[u8], asked: Asked) -> Result<Stated, String> {
-    read_answer_of(Protocol::V2, bytes, asked)
+    read_answer_of(Protocol::V2, bytes, asked).map(AnswerRead::stated)
 }
 
 /// Read an answer document of [`Protocol::V3`]: one of [`Protocol::V2`] ([`read_answer_2`]), or
@@ -1327,14 +1337,55 @@ pub fn read_answer_2(bytes: &[u8], asked: Asked) -> Result<Stated, String> {
 ///
 /// Why the bytes are no answer.
 pub fn read_answer_3(bytes: &[u8], asked: Asked) -> Result<Stated, String> {
-    read_answer_of(Protocol::V3, bytes, asked)
+    read_answer_of(Protocol::V3, bytes, asked).map(AnswerRead::stated)
 }
 
-/// Read an answer of `protocol`, [`Protocol::V2`] or [`Protocol::V3`] ([`read_answer_2`],
-/// [`read_answer_3`]).
-fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Stated, String> {
+/// The failure kind of an answer of [`Protocol::V4`] that says the implementation is not set up
+/// on the host ([`read_answer_4`]).
+pub const UNAVAILABLE: &str = "unavailable";
+
+/// Read an answer document of [`Protocol::V4`]: one of [`Protocol::V3`] ([`read_answer_3`]), or
+/// `end: "unavailable"` with a `reason` (a nonempty string) and no other key: the implementation
+/// is not set up on the host it ran on (a toolchain or an input it needs is missing there).
+///
+/// # Errors
+///
+/// The failure of the run where the answer is none to compare: `unavailable`, its detail the
+/// answer's `reason`, which says nothing of the program, so it is no verdict and, like every
+/// failure, never cached; `malformed`, with why the bytes are no answer.
+pub fn read_answer_4(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
+    match read_answer_of(Protocol::V4, bytes, asked) {
+        Ok(AnswerRead::Answer(stated)) => Ok(stated),
+        Ok(AnswerRead::Unavailable(reason)) => Err(Failure::new(UNAVAILABLE, reason)),
+        Err(detail) => Err(Failure::new("malformed", detail)),
+    }
+}
+
+/// An answer document as [`read_answer_of`] reads it: an answer about the program, or the
+/// implementation's word that it is not set up on the host ([`Protocol::V4`]), which is none.
+enum AnswerRead {
+    Answer(Stated),
+    Unavailable(String),
+}
+
+impl AnswerRead {
+    /// The answer of a protocol without unavailability, which reads none.
+    fn stated(self) -> Stated {
+        match self {
+            Self::Answer(stated) => stated,
+            Self::Unavailable(_) => {
+                unreachable!("only a protocol with unavailability reads `unavailable`")
+            }
+        }
+    }
+}
+
+/// Read an answer of `protocol`, [`Protocol::V2`] or a later one ([`read_answer_2`],
+/// [`read_answer_3`], [`read_answer_4`]).
+fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
     let rejections = protocol.has_rejections();
     let metrics = protocol.has_metrics();
+    let unavailability = protocol.has_unavailability();
     let protocol = protocol.as_str();
     let document: Value = serde_json::from_slice(bytes)
         .map_err(|error| format!("stdout is not one JSON document: {error}"))?;
@@ -1358,7 +1409,9 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Stat
             )
         });
     }
-    let words = if rejections {
+    let words = if unavailability {
+        "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply` or `unavailable`"
+    } else if rejections {
         "`stopped`, `final`, `horizon`, `rejected` or `could-not-apply`"
     } else {
         "`stopped`, `final`, `horizon` or `could-not-apply`"
@@ -1368,10 +1421,11 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Stat
         .and_then(Value::as_str)
         .ok_or_else(|| format!("the answer has no `end` string ({words})"))?;
     if end != "rejected" {
+        let article = if end == "unavailable" { "an" } else { "a" };
         for key in ["message", "refused"] {
             if object.contains_key(key) {
                 return Err(format!(
-                    "a `{end}` answer states no `{key}`: only a `rejected` answer does"
+                    "{article} `{end}` answer states no `{key}`: only a `rejected` answer does"
                 ));
             }
         }
@@ -1424,12 +1478,26 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Stat
                 .and_then(Value::as_str)
                 .filter(|reason| !reason.trim().is_empty())
                 .ok_or("a `could-not-apply` answer gives its `reason`, a nonempty string")?;
-            return Ok(Stated {
+            return Ok(AnswerRead::Answer(Stated {
                 end: StatedEnd::CouldNotApply(reason.to_owned()),
                 cells: None,
                 observations: None,
                 metrics: None,
-            });
+            }));
+        }
+        // No answer about the program: it states nothing of a run, so nothing but its reason.
+        "unavailable" if unavailability => {
+            for key in ["cells", "observations", "metrics"] {
+                if object.contains_key(key) {
+                    return Err(format!("an `unavailable` answer states no `{key}`"));
+                }
+            }
+            let reason = object
+                .get("reason")
+                .and_then(Value::as_str)
+                .filter(|reason| !reason.trim().is_empty())
+                .ok_or("an `unavailable` answer gives its `reason`, a nonempty string")?;
+            return Ok(AnswerRead::Unavailable(reason.to_owned()));
         }
         other => {
             return Err(format!("`end` is `{other}`, not {words}"));
@@ -1488,12 +1556,12 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Stat
         .remove("metrics")
         .map(crate::metric::read_metrics)
         .transpose()?;
-    Ok(Stated {
+    Ok(AnswerRead::Answer(Stated {
         end,
         cells,
         observations,
         metrics,
-    })
+    }))
 }
 
 /// Check that an answer's `observations` names the channels the request asked for: an object
@@ -3610,12 +3678,15 @@ fn compared_selected(
             let answer = stdout.and_then(|stdout| {
                 // Each answer is read by its implementation's protocol, so an answer of the
                 // second is never read as one of the first, nor the reverse.
+                // An `unavailable` answer is a failure here, before the cache is written: it is a
+                // fact of this host, which a host where the implementation is set up must not read.
+                let malformed = |detail| Failure::new("malformed", detail);
                 let stated = match implementation.protocol() {
-                    Some(Protocol::V2) => read_answer_2(&stdout, asks),
-                    Some(Protocol::V3) => read_answer_3(&stdout, asks),
-                    _ => read_answer(&stdout).map(Stated::from),
-                }
-                .map_err(|detail| Failure::new("malformed", detail))?;
+                    Some(Protocol::V4) => read_answer_4(&stdout, asks),
+                    Some(Protocol::V3) => read_answer_3(&stdout, asks).map_err(malformed),
+                    Some(Protocol::V2) => read_answer_2(&stdout, asks).map_err(malformed),
+                    _ => read_answer(&stdout).map(Stated::from).map_err(malformed),
+                }?;
                 if fresh && let Some(key) = &key {
                     // A cache that cannot be written costs the next run a start, nothing else.
                     key.write(&answers, &stdout);
@@ -5048,7 +5119,8 @@ pub fn view_counts<'a>(entries: impl IntoIterator<Item = ViewEntry<'a>>) -> Vec<
 }
 
 /// The `--output text` rendering of a `compare` document: one line per (implementation,
-/// program, view) verdict and per failure, then the summary.
+/// program, view) verdict, per failure and per rejected answer with a `message` (its text on one
+/// line, cut: [`quoted_line`]), then the summary.
 ///
 /// # Errors
 ///
@@ -5082,11 +5154,22 @@ pub fn text(document: &Value) -> Result<String, String> {
         );
         // A failed run has no verdict but those its acceptance views judge (a crash).
         if let Some(failure) = row["failure"].as_object() {
-            text.push_str(&format!(
-                "{name}: failed ({}): {}\n",
-                failure["kind"].as_str().unwrap_or("?"),
-                failure["detail"].as_str().unwrap_or("")
-            ));
+            let kind = failure["kind"].as_str().unwrap_or("?");
+            let detail = failure["detail"].as_str().unwrap_or("");
+            // An `unavailable` answer's reason is the implementation's text.
+            let detail = if kind == UNAVAILABLE {
+                quoted_line(detail)
+            } else {
+                detail.to_owned()
+            };
+            text.push_str(&format!("{name}: failed ({kind}): {detail}\n"));
+        }
+        // A rejection's diagnostic, which no verdict compares (D4).
+        if row["answer"]["end"] == "rejected"
+            && let Some(message) = row["answer"]["message"].as_str()
+            && !message.trim().is_empty()
+        {
+            text.push_str(&format!("{name}: rejected: {}\n", quoted_line(message)));
         }
         for view in row["views"].as_array().into_iter().flatten() {
             let required = if view["required"] == true {
@@ -5221,6 +5304,13 @@ pub fn text(document: &Value) -> Result<String, String> {
         ));
     }
     Ok(text)
+}
+
+/// Text an implementation wrote (a rejection's `message`, an `unavailable` answer's reason), of
+/// any length and over any lines, as a text line quotes it: each run of whitespace one space, cut
+/// after 160 characters ([`crate::declared_ends::cut`]). The document holds it whole.
+fn quoted_line(text: &str) -> String {
+    crate::declared_ends::cut(&text.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// A metric entry's `metric` member as a line says it: `: VALUE` and, against a baseline,
@@ -6309,6 +6399,74 @@ mod tests {
         );
     }
 
+    /// A fourth protocol answer may say that the implementation is not set up on the host
+    /// (`unavailable`, with its reason and nothing else): a failure of kind `unavailable`, never
+    /// an answer; every third protocol answer reads as before; under the third protocol the word
+    /// is no answer (`malformed`).
+    #[test]
+    fn a_fourth_protocol_answer_may_say_the_implementation_is_unavailable() {
+        let traced = Asked {
+            observe: true,
+            end_view: true,
+        };
+        let failure = read_answer_4(
+            br#"{"end": "unavailable", "reason": "no cc on PATH"}"#,
+            traced,
+        )
+        .unwrap_err();
+        assert_eq!(
+            (failure.kind, failure.detail.as_str()),
+            (UNAVAILABLE, "no cc on PATH")
+        );
+        assert_eq!(failure.status(), EXIT_UNASKED);
+        assert_eq!(
+            failure.value(),
+            json!({"kind": "unavailable", "detail": "no cc on PATH", "exit_code": null,
+                   "stderr": null})
+        );
+        let ended = Asked {
+            observe: false,
+            end_view: false,
+        };
+        let rejected = br#"{"end": "rejected", "message": "bad", "metrics": {"steps": 2}}"#;
+        assert_eq!(
+            read_answer_4(rejected, ended).unwrap(),
+            read_answer_3(rejected, ended).unwrap()
+        );
+        for (bytes, expected) in [
+            (
+                &br#"{"end": "unavailable"}"#[..],
+                "an `unavailable` answer gives its `reason`",
+            ),
+            (
+                br#"{"end": "unavailable", "reason": " "}"#,
+                "an `unavailable` answer gives its `reason`",
+            ),
+            (
+                br#"{"end": "unavailable", "reason": "x", "cells": {}}"#,
+                "an `unavailable` answer states no `cells`",
+            ),
+            (
+                br#"{"end": "unavailable", "reason": "x", "metrics": {}}"#,
+                "an `unavailable` answer states no `metrics`",
+            ),
+            (
+                br#"{"end": "unavailable", "reason": "x", "message": "m"}"#,
+                "an `unavailable` answer states no `message`",
+            ),
+            (
+                br#"{"end": "unavailable", "reason": "x", "why": 1}"#,
+                "the answer has the key `why`",
+            ),
+        ] {
+            let failure = read_answer_4(bytes, ended).unwrap_err();
+            assert_eq!(failure.kind, "malformed", "{}", failure.detail);
+            assert!(failure.detail.starts_with(expected), "{}", failure.detail);
+        }
+        let error = read_answer_3(br#"{"end": "unavailable", "reason": "x"}"#, ended).unwrap_err();
+        assert!(error.starts_with("`end` is `unavailable`, not"), "{error}");
+    }
+
     /// A view judged by acceptance: equal where both sides accept, or both reject and agree on
     /// the parts of the refusal both state; different otherwise, naming both sides; a crash
     /// differs where the definition states its acceptance, and has no verdict where it does not.
@@ -7284,6 +7442,58 @@ mod tests {
     /// The rows, the summary and the text of an implementation of the first protocol are what
     /// they were before a second existed, but for each entry's `distance` and each view's
     /// agreement (version 5): no key and no word of a trace.
+    /// D4 (kc2): the text prints a rejected answer's `message`, which the document holds whole, on
+    /// one line of its row and cut, as it prints an `unavailable` answer's reason; a rejection
+    /// without a message, or with a blank one, adds no line.
+    #[test]
+    fn the_text_prints_a_rejection_s_message_on_one_line() {
+        let long = format!("unexpected `buy`\r\n  at line 1:\t{}", "x".repeat(200));
+        let accepts = json!([{"view": "accepts", "required": true, "verdict": "equal"}]);
+        let row = |program: &str, answer: Value, failure: Value| {
+            json!({"implementation": "sh", "program": program, "required": true,
+                   "answer": answer, "failure": failure, "views": accepts})
+        };
+        let rows = [
+            row(
+                "p0",
+                json!({"end": "rejected", "reason": null, "message": long, "refused": null}),
+                Value::Null,
+            ),
+            row(
+                "p1",
+                json!({"end": "rejected", "reason": null, "message": null, "refused": null}),
+                Value::Null,
+            ),
+            row(
+                "p2",
+                json!({"end": "rejected", "reason": null, "message": " ", "refused": null}),
+                Value::Null,
+            ),
+            row(
+                "p3",
+                Value::Null,
+                json!({"kind": "unavailable", "detail": "no awk\non PATH"}),
+            ),
+        ];
+        let document = json!({"schema": COMPARE_SCHEMA, "rows": rows});
+        let text = text(&document).unwrap();
+        let shown = format!("unexpected `buy` at line 1: {}", "x".repeat(200));
+        let cut = format!("{}...", shown.chars().take(160).collect::<String>());
+        assert_eq!(
+            text.lines().collect::<Vec<_>>(),
+            [
+                format!("sh p0: rejected: {cut}"),
+                "sh p0 accepts (required): equal".to_owned(),
+                "sh p1 accepts (required): equal".to_owned(),
+                "sh p2 accepts (required): equal".to_owned(),
+                "sh p3: failed (unavailable): no awk on PATH".to_owned(),
+                "sh p3 accepts (required): equal".to_owned(),
+            ],
+            "{text}"
+        );
+        assert_eq!(document["rows"][0]["answer"]["message"], json!(long));
+    }
+
     #[test]
     fn a_first_protocol_row_summary_and_text_are_unchanged() {
         let manifest = decoded(ONE).unwrap();

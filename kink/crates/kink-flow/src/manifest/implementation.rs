@@ -12,8 +12,9 @@
 //! *trace view* (`channels`), which compares the elements the implementation states for
 //! channels of the flow's `[observe]` with the definition's, or an *acceptance view*
 //! (`kind = "accepts"`), which compares whether each side accepts the program. Only an
-//! implementation of [`Protocol::V2`] or [`Protocol::V3`] is asked for a trace, and only one of
-//! [`Protocol::V3`] can answer that it rejects a program.
+//! implementation of [`Protocol::V2`] or a later protocol is asked for a trace, only one of
+//! [`Protocol::V3`] or [`Protocol::V4`] can answer that it rejects a program, and only one of
+//! [`Protocol::V4`] that it is not set up on the host.
 //!
 //! A view written inline is an anonymous projection. A view may instead name one of the flow's
 //! projections, `{ projection = NAME, required = BOOL }` ([`super::ProjectionSection`]): its
@@ -79,11 +80,15 @@ pub enum Protocol {
     /// rejects the program (`end: "rejected"`, with its `message` and the definition's refused
     /// end it names, `refused`), and state metrics of its run (`metrics`).
     V3,
+    /// `kink-implementation/4`: `/3`, where an answer may also say that the implementation is
+    /// not set up on the host it ran on (`end: "unavailable"`, with its `reason`): a toolchain
+    /// or an input it needs is missing there. Such an answer is no answer about the program.
+    V4,
 }
 
 impl Protocol {
     /// Every protocol, in order.
-    pub const ALL: [Self; 3] = [Self::V1, Self::V2, Self::V3];
+    pub const ALL: [Self; 4] = [Self::V1, Self::V2, Self::V3, Self::V4];
 
     /// The protocol's name, as `protocol` and a request spell it.
     #[must_use]
@@ -92,6 +97,7 @@ impl Protocol {
             Self::V1 => "kink-implementation/1",
             Self::V2 => "kink-implementation/2",
             Self::V3 => "kink-implementation/3",
+            Self::V4 => "kink-implementation/4",
         }
     }
 
@@ -107,20 +113,27 @@ impl Protocol {
     /// declare a trace view.
     #[must_use]
     pub const fn has_traces(self) -> bool {
-        matches!(self, Self::V2 | Self::V3)
+        matches!(self, Self::V2 | Self::V3 | Self::V4)
     }
 
     /// Whether an answer of the protocol can say that the implementation rejects the program.
     #[must_use]
     pub const fn has_rejections(self) -> bool {
-        matches!(self, Self::V3)
+        matches!(self, Self::V3 | Self::V4)
     }
 
     /// Whether an answer of the protocol can state metrics (`metrics`), which a view naming a
     /// `metric` projection measures.
     #[must_use]
     pub const fn has_metrics(self) -> bool {
-        matches!(self, Self::V3)
+        matches!(self, Self::V3 | Self::V4)
+    }
+
+    /// Whether an answer of the protocol can say that the implementation is not set up on the
+    /// host (`end: "unavailable"`), which is a failure of the run, not a verdict.
+    #[must_use]
+    pub const fn has_unavailability(self) -> bool {
+        matches!(self, Self::V4)
     }
 }
 
@@ -937,11 +950,12 @@ mod tests {
             ),
             (
                 x(
-                    "protocol = \"kink-implementation/4\"\n",
+                    "protocol = \"kink-implementation/5\"\n",
                     "{ name = \"end\" }",
                 ),
-                "implementation `x`: protocol: `kink-implementation/4` is no protocol: \
-                 `kink-implementation/1` or `kink-implementation/2` or `kink-implementation/3`",
+                "implementation `x`: protocol: `kink-implementation/5` is no protocol: \
+                 `kink-implementation/1` or `kink-implementation/2` or `kink-implementation/3` \
+                 or `kink-implementation/4`",
             ),
         ] {
             let manifest = decoded(&text).unwrap();

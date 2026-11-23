@@ -1,7 +1,7 @@
 //! What kink-flow's own front end gives `compare` on a K flow ([`OwnVocabulary`]): an
 //! implementation compared by acceptance alone (README, "Comparing implementations on a K flow").
 //!
-//! The protocol (`kink-implementation/1` to `/3`) gives an implementation the program's inputs
+//! The protocol (`kink-implementation/1` to `/4`) gives an implementation the program's inputs
 //! and, where it is given `start`, the definition's start, and reads its end; an end view and a
 //! trace view compare cell values and channel elements, each in the definition's cell vocabulary,
 //! a typed encoding of the definition's values, which a front end that reads the definition's

@@ -102,7 +102,12 @@ pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 /// `accepts` projection on a K flow is accepted where version 2 refused the command
 /// (`unsupported-front-end`); a flow a front end binds gives version 2's document but for its
 /// version.
-pub const ACCEPT_VERSION: u64 = 3;
+/// 4 (kc2, R11) since an implementation of `kink-implementation/4` may answer `unavailable`
+/// (`compare` version 17): a case whose answer it is is `not-accepted` with the reason
+/// `unavailable` and the implementation's reason as its detail, as a case whose command cannot
+/// be started is with the reason `spawn`, and its file is left as it is; a flow without an
+/// implementation of the fourth protocol gives version 3's document but for its version.
+pub const ACCEPT_VERSION: u64 = 4;
 
 /// The outcome of a case rejected before it runs (module documentation, "Cases rejected before
 /// they run").
