@@ -117,6 +117,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "k-rust-hooks"
+version = "0.1.0"
+dependencies = [
+ "num-bigint",
+ "num-traits",
+]
+
+[[package]]
+name = "k-rust-hooks-abi"
+version = "0.1.0"
+dependencies = [
+ "k-rust-hooks",
+]
+
+[[package]]
+name = "k-rust-hooks-guest"
+version = "0.1.0"
+dependencies = [
+ "k-rust-hooks",
+ "k-rust-hooks-abi",
+]
+
+[[package]]
 name = "krs"
 version = "0.1.0"
 dependencies = [
@@ -186,6 +209,10 @@ dependencies = [
 [[package]]
 name = "krs-hooks"
 version = "0.1.0"
+dependencies = [
+ "k-rust-hooks-guest",
+ "krs-macros",
+]
 
 [[package]]
 name = "krs-ir"

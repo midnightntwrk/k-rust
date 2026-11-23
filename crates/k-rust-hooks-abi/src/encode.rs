@@ -185,7 +185,6 @@ impl Writer {
     fn class(&mut self, class: ChosenClass) -> Result<()> {
         match class {
             ChosenClass::OutsideDomain => self.byte(tag::class::OUTSIDE_DOMAIN),
-            other => return Err(EncodeError::UnsupportedClass(other)),
         }
         Ok(())
     }
@@ -387,8 +386,7 @@ pub fn encode_alternative(alternative: &Alternative) -> Result<Vec<u8>> {
 ///
 /// # Errors
 ///
-/// As [`encode_value`], and [`EncodeError::UnsupportedClass`] for a class this ABI version has
-/// no code for.
+/// As [`encode_value`].
 pub fn encode_outcome(outcome: &Outcome) -> Result<Vec<u8>> {
     with(|writer| writer.outcome(outcome))
 }

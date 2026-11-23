@@ -1900,6 +1900,11 @@ dependencies = [
 [[package]]
 name = "krs-hooks"
 version = "0.1.0"
+dependencies = [
+ "k-rust-hooks",
+ "k-rust-hooks-guest",
+ "krs-macros",
+]
 
 [[package]]
 name = "krs-ir"

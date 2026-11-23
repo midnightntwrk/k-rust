@@ -2,8 +2,6 @@
 
 use std::fmt;
 
-use k_rust_hooks::ChosenClass;
-
 /// A value the ABI cannot encode.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EncodeError {
@@ -13,8 +11,6 @@ pub enum EncodeError {
     IndexTooLarge(usize),
     /// Values, readings or kinds nest deeper than [`MAX_DEPTH`](crate::MAX_DEPTH).
     TooDeep,
-    /// A chosen class this ABI version has no code for.
-    UnsupportedClass(ChosenClass),
 }
 
 impl fmt::Display for EncodeError {
@@ -23,12 +19,6 @@ impl fmt::Display for EncodeError {
             Self::TooLong(length) => write!(formatter, "a length of {length} exceeds u32::MAX"),
             Self::IndexTooLarge(index) => write!(formatter, "the index {index} exceeds u32::MAX"),
             Self::TooDeep => write!(formatter, "nesting deeper than {} levels", crate::MAX_DEPTH),
-            Self::UnsupportedClass(class) => write!(
-                formatter,
-                "the chosen class `{}` has no code in ABI version {}",
-                class.name(),
-                crate::ABI_VERSION
-            ),
         }
     }
 }

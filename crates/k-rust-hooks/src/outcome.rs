@@ -7,8 +7,11 @@ use crate::value::Value;
 /// The host maps each class to its own classification of implementation-chosen values (k-rust's
 /// `ChosenClass`, named in `docs/compatibility.md`, "Implementation-chosen hook values"), which an
 /// execution marks and a proof withholds.
+///
+/// Closed on purpose (not `#[non_exhaustive]`): a new class is a new ABI tag and a new kink
+/// judgement, so every match on it, the krs-hooks mirror included, must fail to compile until it
+/// handles the class.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-#[non_exhaustive]
 pub enum ChosenClass {
     /// An outcome where the hook's description gives none and excludes no value: `\bottom` and
     /// every value of the result sort are models. Every [`Undefinedness::Undescribed`] outcome is

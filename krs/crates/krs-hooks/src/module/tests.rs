@@ -3,9 +3,8 @@
 //! The forward maps (`super`) match every mirror variant and destructure every mirror struct;
 //! the backward maps here match every interface variant and destructure every interface struct,
 //! with no `..`. So a variant or a field added on either side fails to compile here or in
-//! `super`, and the round trips below fail for a variant mapped to another. The one exception
-//! is `ChosenClass`, which k-rust-hooks declares `#[non_exhaustive]`: its backward map needs a
-//! wildcard arm, so a class added there fails only `every_interface_class` (once listed).
+//! `super`, and the round trips below fail for a variant mapped to another. k-rust-hooks'
+//! `ChosenClass` is a closed enum, so its backward map is exhaustive too.
 
 use super::k_rust_hooks as interface;
 use super::{
@@ -56,8 +55,6 @@ fn definedness_back(definedness: interface::Definedness) -> Definedness {
 fn class_back(class: interface::ChosenClass) -> ChosenClass {
     match class {
         interface::ChosenClass::OutsideDomain => ChosenClass::OutsideDomain,
-        // `#[non_exhaustive]` upstream: a class k-rust-hooks adds lands here.
-        other => panic!("krs-hooks mirrors no chosen class `{}`", other.name()),
     }
 }
 

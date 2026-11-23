@@ -297,7 +297,7 @@ Any other change needs a new version:
 - a new required export, a changed signature, or a changed meaning of a call.
 
 There are no optional fields and no minor versions: a module's bytes fix its encoding, and its identity names those bytes.
-A class or a form that `k-rust-hooks` gains is not encodable in version 1 (`EncodeError::UnsupportedClass`) until a version gives it a tag.
+A class or a form that `k-rust-hooks` gains needs a new ABI version that gives it a tag; `ChosenClass` is a closed enum, so the encoder does not compile until it does.
 
 ## Design notes
 
