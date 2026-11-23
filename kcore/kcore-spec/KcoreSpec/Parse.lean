@@ -9030,10 +9030,11 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
 either of its forms (`libraryBare`), placed or not: `emit` writes it with its module
 (`Emit.libBlocks`). Wider than `isLibrarySentence`, which routes by `libraryPlaced`: the library's
 text also holds sentences without a place (MAP's definedness lemma among them), which `emit` writes
-all the same. -/
+all the same. The keys (`libKey?`) are compared first, as `kBuiltinModule?` compares them. -/
 def isLibraryText (s : Kore.Sentence) : Bool :=
   let b := bare s
-  libraryBare.any fun (_, t) => decide (t = b)
+  let k := libKey? b
+  libraryBare.any fun (_, t) => libKey? t == k && decide (t = b)
 
 /-- The selector-inverse lemma `emit` writes beside a projection's selector-domain axiom
 (`Emit.projDomainAxs`, `Emit.fnEquations`), up to places: without its places `a` is the lemma
