@@ -29,6 +29,9 @@ z3-sys = { workspace = true, optional = true }
 # wasm build carries no C build step.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 stacker.workspace = true
+# The wasmtime provider that serves `KRYPTO`'s hook module under the test-only feature
+# `krypto-module` (`default_hooks`); native only, since wasmtime does not run on wasm32.
+k-rust-hook-wasmtime = { path = "../k-rust-hook-wasmtime", optional = true }
 
 # The memory allowance (`allowance`) reads the process's resource limits and the machine's
 # physical memory through `getrlimit` and `sysconf`.
@@ -71,6 +74,13 @@ default = ["krypto"]
 # provider (`default_hooks`). Without it the default table is empty, and those names are hooks
 # without an evaluator, as any other name no table serves.
 krypto = ["dep:k-rust-hooks-krypto"]
+# The default table serves `KRYPTO`, `HASH` and `SECP256K1` from `KRYPTO`'s hook module through
+# the wasmtime provider instead of the native one (`default_hooks::module`): the parity check of
+# the module against the native provider, excluding runs bounded or counted by polls. The module
+# is named at build time by `K_RUST_KRYPTO_MODULE` (the stripped output of
+# `crates/k-rust-hooks-krypto-module/tests/module/check.sh`). For tests; native targets only;
+# no shipped crate enables it.
+krypto-module = ["krypto", "dep:k-rust-hook-wasmtime"]
 # Panic when a term marked evaluated or minted instance-normal is matched at its root by some
 # term equation of the definition (`term::head::check`), and when a simplification a proof's
 # record of normal forms serves differs from a new one (`simplify::normal_forms`). For tests;

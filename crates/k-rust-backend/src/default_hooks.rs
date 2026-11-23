@@ -8,13 +8,16 @@
 //! where the definition has equations for its symbol, a value the backend does not compute
 //! otherwise.
 //!
+//! Under the test-only feature `krypto-module` the table serves the same hooks from `KRYPTO`'s
+//! hook module through the wasmtime provider instead ([`module`]).
+//!
 //! [`BackendDefinition::internalize`]: crate::definition::BackendDefinition::internalize
 
 use k_rust_hooks::HookTable;
 
 /// The default table, its providers registered in a table that reserves the host namespaces
 /// ([`crate::hook_table::new_table`]).
-#[cfg(feature = "krypto")]
+#[cfg(all(feature = "krypto", not(feature = "krypto-module")))]
 pub(crate) fn default_table() -> HookTable {
     let mut table = crate::hook_table::new_table();
     table
@@ -23,10 +26,113 @@ pub(crate) fn default_table() -> HookTable {
     table
 }
 
+/// The default table with `KRYPTO` served by its hook module ([`module`]).
+#[cfg(feature = "krypto-module")]
+pub(crate) fn default_table() -> HookTable {
+    let mut table = crate::hook_table::new_table();
+    table
+        .register(module::provider())
+        .expect("KRYPTO's module serves no host namespace and is the table's only provider");
+    table
+}
+
 /// The default table without `KRYPTO`'s provider: empty.
 #[cfg(not(feature = "krypto"))]
 pub(crate) fn default_table() -> HookTable {
     crate::hook_table::new_table()
+}
+
+/// `KRYPTO` served from its hook module (`crates/k-rust-hooks-krypto-module`) through
+/// `k-rust-hook-wasmtime`, under the test-only feature `krypto-module` (HM-22b): the parity
+/// check runs the HM-10 test set with this table and expects the native provider's results.
+///
+/// The module is the stripped module that crate's `tests/module/check.sh` writes
+/// (`$CARGO_TARGET_DIR/krypto-module/krypto.stripped.wasm`), named at build time by the
+/// environment variable `K_RUST_KRYPTO_MODULE`, an absolute path; a build with the feature and
+/// without the variable fails. No shipped crate enables the feature, and k-rust's build identity
+/// does not cover the module's bytes or the wasmtime crates. The feature is for native targets
+/// only (wasmtime does not run on wasm32).
+///
+/// # What parity excludes
+///
+/// The native provider polls the run ([`StopPoll::check`](k_rust_hooks::StopPoll::check)) per
+/// 64 KiB chunk of a hashed input and per element of a pairing; the module is polled once per
+/// call, before it runs. So a result that counts or is bounded by polls may differ, and is not
+/// part of parity: a run under a bound of polls (`maxPolls`, its `poll-bound` halt), a reported
+/// count of polls (`polls`), any work under a poll budget whose stop falls in or after a crypto
+/// application (`stop::with_poll_budget`, the confluence check's condition budget included), and
+/// any stop (a cancellation, a deadline) raised while a call runs, which the native provider
+/// meets mid-call and the module only at its next call.
+///
+/// The module runs under [`Limits::default`] with a larger fuel budget ([`FUEL`]), and on a
+/// native stack segment that holds the engine's stack limit ([`OnItsStack`]); a
+/// [`StopCause::HookExhausted`](crate::stop::StopCause::HookExhausted) in a parity run is a limit
+/// of the module's runtime, not a divergence of `KRYPTO`'s meaning.
+#[cfg(feature = "krypto-module")]
+mod module {
+    use std::sync::Arc;
+
+    use k_rust_hook_wasmtime::{Limits, WasmProvider};
+    use k_rust_hooks::{EntryIndex, HookProvider, Manifest, Outcome, Reading, StopPoll, Stopped};
+
+    #[cfg(target_family = "wasm")]
+    compile_error!(
+        "the feature `krypto-module` runs KRYPTO's module under wasmtime, which needs a native target"
+    );
+
+    /// The module's bytes, read at build time.
+    static MODULE: &[u8] = include_bytes!(env!(
+        "K_RUST_KRYPTO_MODULE",
+        "the feature `krypto-module` needs K_RUST_KRYPTO_MODULE, the absolute path of KRYPTO's \
+         stripped hook module: run crates/k-rust-hooks-krypto-module/tests/module/check.sh, which \
+         writes $CARGO_TARGET_DIR/krypto-module/krypto.stripped.wasm"
+    ));
+
+    /// The fuel of one call: ten times the provider's default (about ten seconds of compiled
+    /// code), so that a call the native provider answers is not stopped by the budget.
+    const FUEL: u64 = 10_000_000_000;
+
+    /// The native stack the host's side of a call takes beyond the engine's stack limit
+    /// (instantiation, the entry trampolines, the reading and decoding of the outcome).
+    const HOST_STACK: usize = 256 << 10;
+
+    /// The provider on a stack that holds a call: the wasmtime provider needs
+    /// `max_wasm_stack_bytes` of native stack beyond its own use, while the simplifier keeps only
+    /// `stop::STACK_RED_ZONE` free where it applies a hook, so a call with less left runs on a
+    /// new segment.
+    struct OnItsStack(WasmProvider);
+
+    impl HookProvider for OnItsStack {
+        fn manifest(&self) -> &Manifest {
+            self.0.manifest()
+        }
+
+        fn evaluate(
+            &self,
+            entry: EntryIndex,
+            readings: &[Reading],
+            poll: &mut dyn StopPoll,
+        ) -> Result<Outcome, Stopped> {
+            let needed = self.0.limits().max_wasm_stack_bytes + HOST_STACK;
+            stacker::maybe_grow(needed, 2 * needed, || {
+                self.0.evaluate(entry, readings, poll)
+            })
+        }
+    }
+
+    /// The module loaded, refused loudly: a module that does not load is a broken build of the
+    /// test set, not a run without `KRYPTO`.
+    pub(super) fn provider() -> Arc<dyn HookProvider> {
+        let limits = Limits {
+            fuel: FUEL,
+            ..Limits::default()
+        };
+        let provider = WasmProvider::load(MODULE, limits, std::iter::empty::<&str>())
+            .unwrap_or_else(|error| {
+                panic!("KRYPTO's hook module (K_RUST_KRYPTO_MODULE) does not load: {error}")
+            });
+        Arc::new(OnItsStack(provider))
+    }
 }
 
 #[cfg(all(test, feature = "krypto"))]
