@@ -1010,16 +1010,7 @@ fn run_flow(
         &annotator,
         measurement,
     ) {
-        let (mut document, status_code) = match checked {
-            Ok(checked) => checked,
-            Err(note) => {
-                outcome.notes.push(note.into());
-                outcome.status = EXIT_UNASKED;
-                return outcome;
-            }
-        };
-        document["definition"] = definition;
-        return finish(outcome, &document, status_code, output);
+        return checked_outcome(checked, definition, outcome, output);
     }
     // `run` and a `fuzz` kill job: the mutations the front end refuses run nothing.
     let Some(refused_mutations) =
@@ -1069,6 +1060,27 @@ fn run_flow(
         }
     };
     finish(outcome, &document, status_code, output)
+}
+
+/// The outcome of `check --mutations` (`checked_mutations`): its document, with `definition`, and
+/// its status, or the note of a check that could not be made.
+fn checked_outcome(
+    checked: Result<(Value, u8), &'static str>,
+    definition: Value,
+    mut outcome: KinkOutcome,
+    output: OutputFormat,
+) -> KinkOutcome {
+    match checked {
+        Ok((mut document, status_code)) => {
+            document["definition"] = definition;
+            finish(outcome, &document, status_code, output)
+        }
+        Err(note) => {
+            outcome.notes.push(note.into());
+            outcome.status = EXIT_UNASKED;
+            outcome
+        }
+    }
 }
 
 /// The document and exit status of `check --mutations` (kink-flow's check, with the front end's

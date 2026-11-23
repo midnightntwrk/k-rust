@@ -336,17 +336,17 @@ fn a_package_with_project_hooks_is_checked_and_parsed_with_its_hook_module() {
 }
 
 /// The application of `addOne` in the rule `inc` of the emitted `definition`, as the K text
-/// writes it (`addOne ( … )`, up to its closing parenthesis): the rule is the sentence labelled
-/// `…--inc`, the one sentence of the item `inc`.
+/// writes it (`addOne ( … )`, up to its closing parenthesis): the rule is the sentence
+/// `rule [inc]:`, the one sentence of the item `inc`, up to the next sentence's `// KRS` line.
 #[cfg(feature = "kink")]
 fn inc_application(definition: &str) -> &str {
-    let label = definition
-        .find("--inc)]")
-        .unwrap_or_else(|| panic!("no sentence labelled ..--inc:\n{definition}"));
-    let rule = &definition[definition[..label]
-        .rfind("rule ")
-        .unwrap_or_else(|| panic!("no rule before the label:\n{definition}"))
-        ..label];
+    let begin = definition
+        .find("rule [inc]:")
+        .unwrap_or_else(|| panic!("no sentence `rule [inc]:`:\n{definition}"));
+    let end = definition[begin..]
+        .find("// KRS ")
+        .map_or(definition.len(), |offset| begin + offset);
+    let rule = &definition[begin..end];
     let start = rule
         .find("addOne (")
         .unwrap_or_else(|| panic!("the rule `inc` applies no addOne:\n{rule}"));
@@ -386,6 +386,10 @@ fn inc_application(definition: &str) -> &str {
 #[cfg(feature = "kink")]
 #[test]
 #[ignore = "builds a release wasm32 hook module with the pinned toolchain; run by name"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One corpus end to end: admission, verdicts, the locked identity, and a changed module."
+)]
 fn krs_kink_judges_the_package_with_its_hook_module_and_records_its_identity() {
     let target = shared_fixture_target();
     let temporary = temp_dir();
@@ -470,7 +474,7 @@ fn krs_kink_judges_the_package_with_its_hook_module_and_records_its_identity() {
     assert_eq!(document["lock"]["status"], "created", "{document:#}");
     let module = fs::read(&module_file).unwrap();
     let identity = Identity::of(&module).to_string();
-    assert_eq!(recorded(), [identity.clone()]);
+    assert_eq!(recorded(), std::slice::from_ref(&identity));
     // The identity `krs prove` names the module that served a proof's hook by.
     let proven = package.krs("prove", &["--claim", "increments"]);
     assert_eq!(proven.status.code(), Some(0), "{}", stderr(&proven));
