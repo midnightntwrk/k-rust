@@ -1,10 +1,10 @@
 {
   "artifact_sha256": {
-    "definition-ir.json": "ed101569373aa21cc852df8b027ae98b257afd6653147ced3b1e076692e727c6",
+    "definition-ir.json": "f4666f2d42b6bec0def0fabb937eb8c1c80d7f4f7a73d66c1aac614f8d4369c6",
     "definition.k": "987ad196c2e3bfd09d60b045293d99a7c32c67e9e05c7326b2d6959448eb5eae",
-    "descriptor-bundle.json": "ec7cd0f0be1313b7f33688d3aac69558edbbcc9d4eabb1d8ff47ff16ef144eb0",
+    "descriptor-bundle.json": "801615694c2c40d322ff6584edb9f5df6c3ddebff3daab94d14f4c1a8ff4cb48",
     "native-source.txt": "4fa886bf15f965304ba40d6d5abc451bb59ccd42670c33333d62b8d462bcc731",
-    "semantic-ir.json": "32d2909830b07944872f767fc3bb0a4e49b103c822788d4a9cec6a0219e0d6fd",
+    "semantic-ir.json": "e1b71a359246ff63859560173b03469ac88041f5c9700538b0c5f74d3084d81d",
     "sources.json": "567677524ffeba749caf4ac2a969cac1b91ceea3823e9d243fab7bdcf1eb3f34",
     "symbols.json": "346dffca039bbafe5de1d1839c4eb385142b3be241b315566f17d9ab9dfc4ccb",
     "spec.k": "6dfc7298b0607c89534a7221f5ca413e9ea4df5247bc8e4e7262e7794135a772"

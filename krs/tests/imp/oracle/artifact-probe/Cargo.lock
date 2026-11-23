@@ -411,19 +411,16 @@ version = "0.5.0"
 dependencies = [
  "k-rust-domain",
  "k-rust-hooks",
+ "k-rust-hooks-krypto",
  "k-rust-kore",
- "k256",
  "libc",
  "num-bigint",
  "num-traits",
  "petgraph",
- "ripemd",
  "rustc-hash",
  "serde_json",
  "sha2 0.11.0",
- "sha3",
  "stacker",
- "substrate-bn",
  "z3",
  "z3-sys",
 ]
@@ -457,6 +454,18 @@ version = "0.1.0"
 dependencies = [
  "k-rust-hooks",
  "k-rust-hooks-abi",
+]
+
+[[package]]
+name = "k-rust-hooks-krypto"
+version = "0.1.0"
+dependencies = [
+ "k-rust-hooks",
+ "k256",
+ "ripemd",
+ "sha2 0.11.0",
+ "sha3",
+ "substrate-bn",
 ]
 
 [[package]]
