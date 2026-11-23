@@ -3,7 +3,9 @@
 //!
 //! A [`BackendDefinition`](crate::definition::BackendDefinition) holds a [`HookHost`]: the
 //! definition's [`HookTable`] with each constructor requirement of its entries resolved against
-//! the definition's symbols when the definition is loaded. The builtin dispatch
+//! the definition's symbols when the definition is loaded. Binding (`HookHost::bind`) refuses a
+//! definition that declares `injective` or an overload on a symbol the table serves: the
+//! provider's function is arbitrary, and those attributes state laws of it. The builtin dispatch
 //! (`builtin::evaluate_hook_with_context`) hands every application to `evaluate` after its
 //! interruption point and before its own match, and `evaluate` follows the protocol of
 //! `k_rust_hooks`' crate docs ("The host's protocol"):
@@ -55,6 +57,7 @@ use crate::{
         read_bool, read_int,
     },
     choice_sampling,
+    definition::{DefinitionError, OverloadGraph},
     stop::Stop,
     term::{
         HeadRole, Sort, SortNode, Symbol, Term, TermKind,
@@ -202,6 +205,133 @@ fn resolve<'a>(
 }
 
 static UNIDENTIFIED: Resolution = Resolution::Unidentified;
+
+// --- binding: a definition's declarations against the table that serves its hooks ---
+
+/// An attribute of a symbol's declaration that states a law of the symbol's function, which
+/// binding refuses on a symbol a table serves.
+///
+/// A provider's function is arbitrary: the table states its signature and its outcomes, never a
+/// law relating its values at different arguments. Each of these attributes makes the backend
+/// assume such a law of a served symbol:
+/// - `injective`: the unifier and the matcher decompose two applications of an injective symbol
+///   into their arguments (`HeadRole::Function { injective: true, .. }`, read by
+///   `matching::is_application` and the unifier's decomposition), which is sound only when equal
+///   values have equal arguments;
+/// - an overload (`symbol-overload` or `overload` axiom, either side): an application of an
+///   overloaded symbol can carry the simplifier's normal-form certificate
+///   (`confluence::certified_root`), by which apartness and structural distinctness separate two
+///   applications with different arguments, which is sound only when they have different values.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum LawAttribute {
+    Injective,
+    Overload,
+}
+
+impl LawAttribute {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Injective => "injective",
+            Self::Overload => "overload",
+        }
+    }
+
+    fn assumption(self) -> &'static str {
+        match self {
+            Self::Injective => {
+                "unification and matching decompose its applications, assuming equal values have \
+                 equal arguments"
+            }
+            Self::Overload => {
+                "its applications carry the normal-form certificate by which apartness separates \
+                 them, assuming different arguments give different values"
+            }
+        }
+    }
+}
+
+/// The hook of `symbol` and the provider serving it, when `table` serves it: the evaluation of
+/// its applications reaches the provider (`evaluate`), never the backend's own match.
+fn served_by<'a>(table: &'a HookTable, symbol: &'a Symbol) -> Option<(&'a str, &'a str)> {
+    let hook = symbol.attributes.hook.as_deref()?;
+    if is_host_hook(hook) {
+        return None;
+    }
+    let served = table.lookup(hook)?;
+    Some((hook, served.provider().manifest().provider.as_str()))
+}
+
+/// The attributes of `symbol`'s declaration that state a law of its function
+/// ([`LawAttribute`]), in `overloads`, the definition's overload order.
+fn law_attributes(symbol: &Symbol, overloads: &OverloadGraph) -> Vec<LawAttribute> {
+    let injective = matches!(
+        symbol.attributes.head_role(),
+        HeadRole::Function {
+            injective: true,
+            ..
+        }
+    );
+    [
+        injective.then_some(LawAttribute::Injective),
+        overloads
+            .is_overloaded(&symbol.name)
+            .then_some(LawAttribute::Overload),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// The refusal of each symbol among `symbols` that `table` serves and whose declaration states a
+/// law of its function, one line per symbol and attribute, naming the symbol, the hook, the
+/// provider and the attribute.
+fn law_refusals<'a>(
+    table: &HookTable,
+    symbols: impl Iterator<Item = &'a Arc<Symbol>>,
+    overloads: &OverloadGraph,
+) -> Vec<String> {
+    symbols
+        .filter_map(|symbol| Some((symbol, served_by(table, symbol)?)))
+        .flat_map(|(symbol, (hook, provider))| {
+            law_attributes(symbol, overloads)
+                .into_iter()
+                .map(move |attribute| {
+                    format!(
+                        "symbol {} is served by hook {hook} (provider {provider}) and declares \
+                         `{}`: {}, which a provider's function need not satisfy",
+                        symbol.name,
+                        attribute.name(),
+                        attribute.assumption()
+                    )
+                })
+        })
+        .collect()
+}
+
+impl HookHost {
+    /// [`Self::resolve`] for a definition being loaded, refusing it when a symbol `table`
+    /// serves declares a law of its function ([`LawAttribute`]): the definition would make the
+    /// backend assume what the provider does not state.
+    ///
+    /// Not yet the load's binding: `BackendDefinition::internalize_canonical` still calls
+    /// [`Self::resolve`] (`definition.rs`, where the overload graph is built); replacing that call
+    /// with this one, under `?`, makes the refusal a load error, and removes this expectation.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the load calls resolve until HM-17's call-site change")
+    )]
+    pub(crate) fn bind<'a>(
+        table: HookTable,
+        symbols: impl Iterator<Item = &'a Arc<Symbol>> + Clone,
+        overloads: &OverloadGraph,
+    ) -> Result<Self, DefinitionError> {
+        let refusals = law_refusals(&table, symbols.clone(), overloads);
+        if !refusals.is_empty() {
+            return Err(DefinitionError::MalformedAttribute(refusals.join("; ")));
+        }
+        Ok(Self::resolve(table, symbols))
+    }
+}
 
 impl HookHost {
     /// `table` with every requirement of its entries resolved among a definition's `symbols`
@@ -665,7 +795,10 @@ mod tests {
     use crate::{
         definition::BackendDefinition,
         stop::{CancellationToken, StopCause, Unwind},
-        term::{CollectionSymbols, FunctionType, ListDefinition, SymbolType, Variable},
+        term::{
+            CollectionSymbols, FunctionType, ListDefinition, Name, SymbolAttributes, SymbolType,
+            Variable,
+        },
     };
 
     const INT: Kind = Kind::Sort(BuiltinSort::Int);
@@ -1543,5 +1676,119 @@ mod tests {
         let default = BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture loads");
         assert!(default.hook_table().names().eq(default_table_names()));
         assert!(default.served_hook_names().eq(default_table_names()));
+    }
+
+    /// A function symbol `name` from `Int` to `Int` hooked to `hook`, declared `injective` when
+    /// `injective` holds.
+    fn hooked_function(name: &str, hook: &str, injective: bool) -> Arc<Symbol> {
+        let mut symbol =
+            Symbol::constructor(name, vec![Sort::simple("SortInt")], Sort::simple("SortInt"));
+        symbol.attributes = SymbolAttributes::constructor()
+            .with_declared_function(true)
+            .with_injective(injective);
+        symbol.attributes.symbol_type = SymbolType::Function(FunctionType::Partial);
+        symbol.attributes.hook = Some(Name::from(hook));
+        Arc::new(symbol)
+    }
+
+    /// The message of a binding refusal, which must be the result.
+    fn refusal(bound: Result<HookHost, DefinitionError>) -> String {
+        match bound {
+            Err(DefinitionError::MalformedAttribute(message)) => message,
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn binding_refuses_injective_on_a_served_symbol_and_names_symbol_hook_and_attribute() {
+        let overloads = OverloadGraph::default();
+        let injective = [hooked_function("Lblsucc", "TOY.successor", true)];
+        let message = refusal(HookHost::bind(table(), injective.iter(), &overloads));
+        for part in ["Lblsucc", "TOY.successor", "toy", "`injective`"] {
+            assert!(message.contains(part), "{part}: {message}");
+        }
+        assert!(!message.contains("`overload`"), "{message}");
+        // An alias is a name the table serves.
+        let aliased = [hooked_function("Lblalias", "ALIAS.successor", true)];
+        assert!(refusal(HookHost::bind(table(), aliased.iter(), &overloads)).contains("Lblalias"));
+        // Not served: no `injective`, a namespace the table does not serve, a host hook, or a
+        // table that serves nothing.
+        for symbol in [
+            hooked_function("Lblsucc", "TOY.successor", false),
+            hooked_function("Lblother", "OTHER.successor", true),
+            hooked_function("Lbladd", "INT.add", true),
+        ] {
+            let name = symbol.name.clone();
+            assert!(
+                HookHost::bind(table(), [symbol].iter(), &overloads).is_ok(),
+                "{name}"
+            );
+        }
+        assert!(HookHost::bind(new_table(), injective.iter(), &overloads).is_ok());
+    }
+
+    #[test]
+    fn binding_refuses_an_overload_of_a_served_symbol() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                sort SortGas{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                hooked-symbol Lblsucc{}(SortInt{}) : SortInt{}
+                    [function{}(), hook{}("TOY.successor")]
+                symbol LblgasSucc{}(SortGas{}) : SortGas{} [function{}()]
+                axiom{R} \exists{R}(Val:SortGas{},
+                    \equals{SortGas{}, R}(Val:SortGas{},
+                        inj{SortInt{}, SortGas{}}(From:SortInt{})))
+                    [subsort{SortInt{}, SortGas{}}()]
+                axiom{}
+                    \equals{SortGas{}, SortGas{}}(
+                        LblgasSucc{}(inj{SortInt{}, SortGas{}}(K:SortInt{})),
+                        inj{SortInt{}, SortGas{}}(Lblsucc{}(K:SortInt{}))
+                    )
+                    [symbol-overload{}(LblgasSucc{}(), Lblsucc{}())]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        // Loaded with a table that serves nothing, which binds whatever the definition declares.
+        let definition =
+            BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", new_table())
+                .expect("the fixture loads with an empty table");
+        let overloads = definition.overloads();
+        assert!(overloads.is_overloaded(&Name::from("Lblsucc")));
+        let symbols = definition.symbols().values();
+        let message = refusal(HookHost::bind(table(), symbols.clone(), overloads));
+        for part in ["Lblsucc", "TOY.successor", "toy", "`overload`"] {
+            assert!(message.contains(part), "{part}: {message}");
+        }
+        // The greater is overloaded too but not served, and the served symbol is not injective.
+        assert!(!message.contains("LblgasSucc"), "{message}");
+        assert!(!message.contains("`injective`"), "{message}");
+        assert!(HookHost::bind(new_table(), symbols, overloads).is_ok());
+    }
+
+    #[test]
+    fn a_definition_without_law_attributes_on_served_symbols_binds() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-symbol Lblsucc{}(SortInt{}) : SortInt{}
+                    [function{}(), hook{}("TOY.successor")]
+                symbol Lblc{}(SortInt{}) : SortInt{} [constructor{}(), functional{}(), injective{}()]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition =
+            BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", new_table())
+                .expect("the fixture loads with an empty table");
+        let host = HookHost::bind(
+            table(),
+            definition.symbols().values(),
+            definition.overloads(),
+        )
+        .expect("no served symbol states a law");
+        assert!(host.table().names().eq(table().names().collect::<Vec<_>>()));
     }
 }
