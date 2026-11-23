@@ -236,6 +236,11 @@ fn census_backend(
                     attributes,
                 )?);
             }
+        } else if crate::exclusion::provided_hook(backend, hook) {
+            // A hook the definition's own table serves (a project module's entry): it has a
+            // value, so it is not inert, and no reference file declares it, so it is not judged
+            // here; the exclusion judges its outcomes (`exclusion::provided_hook`, trust.md).
+            continue;
         } else if inert_hook(hook) {
             census.inert.push(InertDeclaration {
                 symbol: symbol.name.to_string(),
@@ -278,7 +283,8 @@ fn canonical_sort_hook(sort: BuiltinSort) -> Option<&'static str> {
 }
 
 /// A hook absent from the reference (k-rust's builtin files and the pinned `krypto.md`) that
-/// k-rust leaves unimplemented. Only such hooks reach here: a reference hook goes to rule H
+/// k-rust leaves unimplemented and the definition's table does not serve (the caller asks
+/// `exclusion::provided_hook` first: `evaluate_hook` here reads the default table only). Only such hooks reach here: a reference hook goes to rule H
 /// first, whatever its name, so the constant-folding hooks of k-rust 927b9ce6 (every one a
 /// reference hook) need no exclusion here (re-pin L2-1, finding C-07, which removed the dead
 /// `FOLDED_HOOKS` clause).
