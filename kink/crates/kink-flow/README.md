@@ -1083,7 +1083,7 @@ The flips come from a front end that derives them from the definition's source a
 A document states only the tiers it computed: `settings.tiers` is `[1, 2]` where the flips ran, else `[1]`.
 `--depth N` computes depth N in place of `[coverage] depth`, to explore another depth without editing the manifest; `settings.depth` is the depth computed.
 `--lock FILE` and `--locked` keep the `[coverage]` section of the corpus record, the coverage lock ("The corpus record").
-`--output text` prints a summary for a reader: the covered, argued and open counts, one line per family with covered / obligations and the measure, the programs that count for nothing with their causes, each argued item with its argument, each needless argument, and one line per open target with its position, its pattern and its fuzz job; its wording may change with no coverage changing, so it is no lock.
+`--output text` prints a summary for a reader: the covered, argued and open counts; where some program has an expectation, one line of the programs whose expectation is met, unmet and inconclusive and of the unchecked ones, which state none their flow checks (`expectations: 2 met, 1 unmet, 0 inconclusive, 1 unchecked`; a corpus with no expectation prints no such line); one line per family with covered / obligations and the measure, the programs that count for nothing with their causes, each argued item with its argument, each needless argument, and one line per open target with its position, its pattern and its fuzz job; its wording may change with no coverage changing, so it is no lock.
 `--output verdicts` is the lock format ("Verdicts").
 
 ### Programs and the result cache

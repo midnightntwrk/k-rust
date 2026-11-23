@@ -257,6 +257,12 @@ fn an_end_no_pattern_matches_is_unmet() {
     let end = usize::try_from(two["expectation"]["difference"]["end"].as_u64().unwrap()).unwrap();
     assert_eq!(two["ends"][end]["head"]["text"], "2", "{two:#}");
     assert_eq!(two["ends"][1 - end]["head"]["text"], "1", "{two:#}");
+    // The text rendering counts the expectations' verdicts.
+    let text = kink_flow::coverage::text(&document).unwrap();
+    assert!(
+        text.contains("\nexpectations: 1 met, 2 unmet, 0 inconclusive, 0 unchecked\n"),
+        "{text}"
+    );
     // `check` runs nothing, so its expectations decide no exit status.
     let (checked, status) = check(&dir);
     assert_eq!(status, EXIT_YES, "{checked:#}");

@@ -897,6 +897,8 @@ mod kink_tier {
         assert!(!verdicts.contains("irq"), "no program list: {verdicts}");
         // The text rendering lists the targets in the document's order.
         let text = kink_flow::coverage::text(&document).unwrap();
+        // No program states an expectation, so the text has no `expectations:` line.
+        assert!(!text.contains("expectations:"), "{text}");
         let listed = text
             .lines()
             .skip_while(|line| *line != "targets:")

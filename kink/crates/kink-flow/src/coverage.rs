@@ -4992,7 +4992,41 @@ fn percent(measure: &Value) -> String {
         .map_or_else(|| "-".to_owned(), |ratio| format!("{:.1}%", ratio * 100.0))
 }
 
-/// The `--output text` rendering of a coverage document: one line per family with covered /
+/// The `expectations:` line of the text rendering ([`text`]): the programs whose expectation is
+/// `met`, `unmet` and `inconclusive`, and `unchecked`, those whose row carries none (the case
+/// states no expectation its flow checks), so the four counts add up to the programs. `None`
+/// where no program has an expectation: the line would say only that every program is unchecked.
+fn expectations_line(document: &Value) -> Option<String> {
+    use crate::expect::ExpectationVerdict;
+    let programs = document["programs"].as_array()?;
+    let verdicts = [
+        ExpectationVerdict::Met,
+        ExpectationVerdict::Unmet,
+        ExpectationVerdict::Inconclusive,
+    ];
+    let count = |verdict: ExpectationVerdict| {
+        programs
+            .iter()
+            .filter(|program| program["expectation"]["verdict"] == verdict.as_str())
+            .count()
+    };
+    let unchecked = programs
+        .iter()
+        .filter(|program| program.get("expectation").is_none_or(Value::is_null))
+        .count();
+    if unchecked == programs.len() {
+        return None;
+    }
+    let counts = verdicts
+        .into_iter()
+        .map(|verdict| format!("{} {}", count(verdict), verdict.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(format!("expectations: {counts}, {unchecked} unchecked\n"))
+}
+
+/// The `--output text` rendering of a coverage document: the counts, the expectations' verdicts
+/// where some program has an expectation ([`expectations_line`]), one line per family with covered /
 /// obligations and the measure, the programs that cannot count, then one line per open target
 /// with its position, its pattern and its fuzz hint. It is a reading aid, not a lock: its
 /// wording may change without any coverage changing (`--output verdicts` is the lock format). The error names what
@@ -5032,6 +5066,9 @@ pub fn text(document: &Value) -> Result<String, String> {
         summary["programs"],
         summary["comparable"]
     ));
+    if let Some(line) = expectations_line(document) {
+        out.push_str(&line);
+    }
     let families = &document["families"];
     for family in ["rules", "requirements"] {
         let value = &families[family];
