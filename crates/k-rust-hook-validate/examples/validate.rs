@@ -10,7 +10,9 @@ fn main() {
         cap = args[at + 1].parse().expect("--cap-bytes takes a number");
         args.drain(at..=at + 1);
     }
-    let limits = Limits { memory_cap_bytes: cap };
+    let limits = Limits {
+        memory_cap_bytes: cap,
+    };
     let mut refused = false;
     for path in args {
         let bytes = std::fs::read(&path).unwrap_or_else(|error| panic!("{path}: {error}"));

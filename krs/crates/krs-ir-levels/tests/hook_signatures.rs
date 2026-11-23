@@ -566,7 +566,7 @@ fn bn128_hooks_require_a_unique_point_constructor_with_the_expected_sort_and_sig
                 DefinitionValidationError::InvalidHookConstructorRequirement {
                     hook: hook.to_string(),
                     sort: sort.to_owned(),
-                    requirement: g1_point(),
+                    requirement: Box::new(g1_point()),
                     matching_constructors: count,
                 }
             )
@@ -583,7 +583,7 @@ fn bn128_hooks_require_a_unique_point_constructor_with_the_expected_sort_and_sig
             DefinitionValidationError::InvalidHookConstructorRequirement {
                 hook: HookOperation::KryptoBn128Ate.to_string(),
                 sort: "G2Point".to_owned(),
-                requirement: g2_point(),
+                requirement: Box::new(g2_point()),
                 matching_constructors: 0,
             }
         )
@@ -618,7 +618,7 @@ fn bn128_add_and_mul_require_g1_constructors_for_the_result_sort() {
             DefinitionValidationError::InvalidHookConstructorRequirement {
                 hook: hook.to_string(),
                 sort: "OtherPoint".to_owned(),
-                requirement: g1_point(),
+                requirement: Box::new(g1_point()),
                 matching_constructors: 1,
             }
         );
@@ -629,7 +629,7 @@ fn bn128_add_and_mul_require_g1_constructors_for_the_result_sort() {
                 DefinitionValidationError::InvalidHookConstructorRequirement {
                     hook: hook.to_string(),
                     sort: "G1Point".to_owned(),
-                    requirement: g1_point(),
+                    requirement: Box::new(g1_point()),
                     matching_constructors: 0,
                 }
             )
@@ -668,7 +668,7 @@ fn bn128_g2_valid_requires_g2_constructors_for_the_first_argument_sort() {
             DefinitionValidationError::InvalidHookConstructorRequirement {
                 hook: hook.to_string(),
                 sort: sort.to_owned(),
-                requirement: g2_point(),
+                requirement: Box::new(g2_point()),
                 matching_constructors: count,
             }
         );
@@ -711,7 +711,7 @@ fn bn128_pairing_checks_named_g1_before_named_g2() {
             DefinitionValidationError::InvalidHookConstructorRequirement {
                 hook: hook.to_string(),
                 sort: expected_sort.to_owned(),
-                requirement: expected_requirement,
+                requirement: Box::new(expected_requirement),
                 matching_constructors: 0,
             }
         );
@@ -1163,7 +1163,7 @@ fn a_project_hook_s_constructor_requirement_is_checked_in_definition_ir() {
             DefinitionValidationError::InvalidHookConstructorRequirement {
                 hook: "LANGHOOKS.swap".to_owned(),
                 sort: sort.to_owned(),
-                requirement: pair_requirement(),
+                requirement: Box::new(pair_requirement()),
                 matching_constructors,
             }
         );

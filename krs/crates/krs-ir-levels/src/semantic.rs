@@ -2142,7 +2142,7 @@ pub enum SemanticValidationError {
         /// where the production states none, or where the stated sort is not a declared one.
         sort: String,
         /// The constructor shape the hook's function requires.
-        requirement: krs_ir::HookConstructorRequirement,
+        requirement: Box<krs_ir::HookConstructorRequirement>,
         /// Constructors of `sort` whose argument sorts are the requirement's fields, in the
         /// theory.
         matching_constructors: usize,

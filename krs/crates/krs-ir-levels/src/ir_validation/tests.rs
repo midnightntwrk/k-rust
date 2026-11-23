@@ -326,7 +326,7 @@ fn bn128_point_constructors_are_checked_in_both_levels() {
                 Err(SemanticValidationError::InvalidHookConstructorRequirement {
                     hook: hook.to_string(),
                     sort: name.to_owned(),
-                    requirement: g1_point(),
+                    requirement: Box::new(g1_point()),
                     matching_constructors: count,
                 })
             );
@@ -358,7 +358,7 @@ fn bn128_point_constructors_are_checked_in_both_levels() {
             Err(SemanticValidationError::InvalidHookConstructorRequirement {
                 hook: HookOperation::KryptoBn128Valid.to_string(),
                 sort: "G1Point".to_owned(),
-                requirement: g1_point(),
+                requirement: Box::new(g1_point()),
                 matching_constructors: 0,
             })
         );
@@ -388,7 +388,7 @@ fn bn128_g2_and_pairing_require_the_four_integer_constructor() {
         Err(SemanticValidationError::InvalidHookConstructorRequirement {
             hook: HookOperation::KryptoBn128G2Valid.to_string(),
             sort: "G2Point".to_owned(),
-            requirement: g2_point(),
+            requirement: Box::new(g2_point()),
             matching_constructors: 0,
         })
     );
@@ -404,7 +404,7 @@ fn bn128_g2_and_pairing_require_the_four_integer_constructor() {
         Err(SemanticValidationError::InvalidHookConstructorRequirement {
             hook: HookOperation::KryptoBn128Ate.to_string(),
             sort: "G2Point".to_owned(),
-            requirement: g2_point(),
+            requirement: Box::new(g2_point()),
             matching_constructors: 0,
         })
     );
@@ -503,7 +503,7 @@ fn bn128_semantic_sort_names_follow_definition_lowering() {
         Err(SemanticValidationError::InvalidHookConstructorRequirement {
             hook: HookOperation::KryptoBn128Valid.to_string(),
             sort: "OtherPoint".to_owned(),
-            requirement: g1_point(),
+            requirement: Box::new(g1_point()),
             matching_constructors: 1,
         })
     );
@@ -643,7 +643,7 @@ fn every_argument_that_is_a_constructor_term_is_checked() {
         SemanticValidationError::InvalidHookConstructorRequirement {
             hook: HookOperation::KryptoBn128Add.to_string(),
             sort: "OtherPoint".to_owned(),
-            requirement: g1_point(),
+            requirement: Box::new(g1_point()),
             matching_constructors: 1,
         }
     );
@@ -804,7 +804,7 @@ fn a_project_hook_whose_constructor_requirement_is_not_met_is_refused_with_the_g
         SemanticValidationError::InvalidHookConstructorRequirement {
             hook: "LANGHOOKS.first".to_owned(),
             sort: "Pair".to_owned(),
-            requirement: pair_requirement(),
+            requirement: Box::new(pair_requirement()),
             matching_constructors: 0,
         }
     );
@@ -826,7 +826,7 @@ fn a_project_hook_whose_constructor_requirement_is_not_met_is_refused_with_the_g
         SemanticValidationError::InvalidHookConstructorRequirement {
             hook: "LANGHOOKS.first".to_owned(),
             sort: "Other".to_owned(),
-            requirement: pair_requirement(),
+            requirement: Box::new(pair_requirement()),
             matching_constructors: 1,
         }
     );
@@ -882,7 +882,7 @@ fn the_generic_check_reads_a_project_hook_s_requirements_from_its_attribute() {
             Err(SemanticValidationError::InvalidHookConstructorRequirement {
                 hook: "LANGHOOKS.first".to_owned(),
                 sort: "Pair".to_owned(),
-                requirement: pair_requirement(),
+                requirement: Box::new(pair_requirement()),
                 matching_constructors,
             })
         );
@@ -1306,7 +1306,7 @@ fn bn128_point_coordinates_must_all_have_builtin_integer_sort() {
         Err(SemanticValidationError::InvalidHookConstructorRequirement {
             hook: HookOperation::KryptoBn128Valid.to_string(),
             sort: "G1Point".to_owned(),
-            requirement: g1_point(),
+            requirement: Box::new(g1_point()),
             matching_constructors: 0,
         })
     );

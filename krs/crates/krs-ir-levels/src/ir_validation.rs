@@ -243,7 +243,7 @@ pub(crate) enum ValidationError<L: Validation> {
     InvalidHookConstructorRequirement {
         hook: String,
         sort: String,
-        requirement: krs_ir::HookConstructorRequirement,
+        requirement: Box<krs_ir::HookConstructorRequirement>,
         matching_constructors: usize,
     },
     InvalidRulePriority(L::RuleId),
@@ -4093,7 +4093,7 @@ where
                         ValidationError::InvalidHookConstructorRequirement {
                             hook,
                             sort: sort_name,
-                            requirement: requirement.clone(),
+                            requirement: Box::new(requirement.clone()),
                             matching_constructors,
                         },
                     ));

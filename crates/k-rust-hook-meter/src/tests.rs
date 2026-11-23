@@ -221,15 +221,23 @@ fn exports(bytes: &[u8]) -> Vec<(String, ExternalKind, u32)> {
     found
 }
 
+/// The validator refuses an instrumented module only for the meter's own exports, which it
+/// reserves so that no module can supply them: every check it makes before that one (the scan's
+/// imports, floats and sizes, the memory, the required exports and their shapes) still passes.
+fn refused_only_for_the_meter_exports(bytes: &[u8]) {
+    match validate(bytes, &LIMITS) {
+        Err(Refusal::ReservedExport { name, .. }) => assert_eq!(name, FUEL_EXPORT),
+        other => panic!("expected the reserved meter export, got {other:?}"),
+    }
+}
+
 #[test]
-fn the_instrumented_module_passes_the_static_check() {
+fn the_instrumented_module_passes_the_static_check_but_for_the_meter_exports() {
     let original = workout();
     let instrumented = meter(&original);
-    let again = validate(&instrumented.bytes, &LIMITS).unwrap();
-    assert_eq!(again.exports, instrumented.validated.exports);
-    assert_eq!(again.memory, instrumented.validated.memory);
+    refused_only_for_the_meter_exports(&instrumented.bytes);
     assert_eq!(instrumented.validated.identity, Identity::of(&original));
-    assert_ne!(again.identity, Identity::of(&original));
+    assert_ne!(Identity::of(&instrumented.bytes), Identity::of(&original));
     assert_eq!(
         instrumented.exports,
         MeterExports {
@@ -264,7 +272,7 @@ fn a_module_without_globals_gets_a_global_section() {
             (func (export "evaluate") (param i32 i32) (result i64) (i64.const 42)))"#,
     );
     let instrumented = meter(&original);
-    validate(&instrumented.bytes, &LIMITS).unwrap();
+    refused_only_for_the_meter_exports(&instrumented.bytes);
     let meter_exports: Vec<_> = exports(&instrumented.bytes).into_iter().skip(5).collect();
     assert_eq!(
         meter_exports,
@@ -483,7 +491,7 @@ fn a_trap_cause_is_read_from_the_flag() {
 
 /// A module built by rustc (`K_RUST_HOOK_METER_MODULE`, a stripped module such as KRYPTO's
 /// `krypto.stripped.wasm`, from `crates/k-rust-hooks-krypto-module/tests/module/check.sh`): its
-/// instrumented form passes the static check, and returns the same manifest and the same outcome
+/// instrumented form passes the static check but for the meter exports, and returns the same manifest and the same outcome
 /// bytes as the original for a `Bytes` argument on every entry index up to 32.
 #[test]
 #[ignore = "needs K_RUST_HOOK_METER_MODULE, a built hook module"]
@@ -491,7 +499,7 @@ fn a_built_module_behaves_the_same_instrumented() {
     let path = std::env::var("K_RUST_HOOK_METER_MODULE").unwrap();
     let original = std::fs::read(path).unwrap();
     let instrumented = meter(&original);
-    validate(&instrumented.bytes, &LIMITS).unwrap();
+    refused_only_for_the_meter_exports(&instrumented.bytes);
     eprintln!(
         "{} bytes, instrumented {} bytes, {} charges",
         original.len(),
