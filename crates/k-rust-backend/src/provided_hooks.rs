@@ -109,6 +109,51 @@ pub(crate) fn record(name: &str) {
     });
 }
 
+/// Run `work` with a record of its own, and return what it returns with the names its
+/// evaluations recorded: exactly those, whatever record is open around it. A result kept beyond
+/// the open scopes (a definition's load, an answer cache) states with that set what it read.
+///
+/// The set is the work's own, not the difference of the enclosing record after and before it:
+/// the record holds a name once, so a name the enclosing record already held when `work`
+/// evaluated it again would be missing from such a difference, and the kept result would
+/// under-report it. Every name the work recorded is added to the enclosing record when it ends
+/// (on an unwinding exit too), so that record still holds every name evaluated while it was open.
+///
+/// A scope opened inside `work` shares the work's record, which starts empty: it does not see the
+/// names the record around `work` held. A result served inside `work` from a memo filled outside
+/// it is not in the set; the caller keeps the work clear of such memos (the backend's memos are
+/// keyed by the definition's address, and a load builds a definition of its own).
+pub(crate) fn capture<T>(work: impl FnOnce() -> T) -> (T, ProvidedHooks) {
+    /// The enclosing record, restored with the work's names added when dropped.
+    struct Restore(Option<Option<(usize, ProvidedHooks)>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            if let Some(mut enclosing) = self.0.take() {
+                RECORD.with_borrow_mut(|record| {
+                    if let (Some((_, own)), Some((_, hooks))) = (record.take(), enclosing.as_mut())
+                    {
+                        hooks.extend(own);
+                    }
+                    *record = enclosing;
+                });
+            }
+        }
+    }
+    let restore =
+        Restore(Some(RECORD.with_borrow_mut(|record| {
+            record.replace((1, ProvidedHooks::new()))
+        })));
+    let value = work();
+    let own = RECORD.with_borrow(|record| {
+        record
+            .as_ref()
+            .map(|(_, hooks)| hooks.clone())
+            .unwrap_or_default()
+    });
+    drop(restore);
+    (value, own)
+}
+
 /// The record of one evaluation of an application of `hook` by the composition
 /// (`builtin::evaluate_composed`): when dropped, it records the entry of `host`'s table that serves
 /// `hook`, if any, into the open record, unless the exit that returned the result found it
@@ -247,6 +292,66 @@ mod tests {
         assert!(is_open());
         assert_eq!(outer.evaluated(), names(&["TOY.b"]));
         drop(outer);
+        assert!(!is_open());
+    }
+
+    #[test]
+    fn a_capture_with_no_record_open_holds_its_names_and_leaves_none_open() {
+        let ((), captured) = capture(|| {
+            assert!(is_open());
+            record("TOY.a");
+        });
+        assert_eq!(captured, names(&["TOY.a"]));
+        assert!(!is_open());
+    }
+
+    /// A name the enclosing record already holds is captured when the work evaluates it again,
+    /// which the difference of the enclosing record after and before the work would miss; one
+    /// it holds that the work does not evaluate is not; and the enclosing record keeps them all.
+    #[test]
+    fn a_capture_holds_what_its_work_recorded_and_adds_it_to_the_enclosing_record() {
+        let outer = Scope::open();
+        record("TOY.a");
+        record("TOY.b");
+        let ((), captured) = capture(|| {
+            let inner = Scope::open();
+            assert_eq!(inner.evaluated(), ProvidedHooks::new());
+            record("TOY.a");
+            record("TOY.c");
+        });
+        assert_eq!(captured, names(&["TOY.a", "TOY.c"]));
+        assert_eq!(outer.evaluated(), names(&["TOY.a", "TOY.b", "TOY.c"]));
+        let ((), nested) = capture(|| {
+            let ((), inner) = capture(|| record("TOY.d"));
+            assert_eq!(inner, names(&["TOY.d"]));
+            record("TOY.e");
+        });
+        assert_eq!(nested, names(&["TOY.d", "TOY.e"]));
+        assert_eq!(
+            outer.evaluated(),
+            names(&["TOY.a", "TOY.b", "TOY.c", "TOY.d", "TOY.e"])
+        );
+        drop(outer);
+        assert!(!is_open());
+    }
+
+    #[test]
+    fn an_unwinding_capture_restores_the_enclosing_record() {
+        let outer = Scope::open();
+        record("TOY.a");
+        let unwound = std::panic::catch_unwind(|| {
+            capture(|| {
+                let _inner = Scope::open();
+                record("TOY.b");
+                panic!("an unwinding load");
+            })
+        });
+        assert!(unwound.is_err());
+        assert_eq!(outer.evaluated(), names(&["TOY.a", "TOY.b"]));
+        drop(outer);
+        assert!(!is_open());
+        let unwound = std::panic::catch_unwind(|| capture::<()>(|| panic!("an unwinding load")));
+        assert!(unwound.is_err());
         assert!(!is_open());
     }
 

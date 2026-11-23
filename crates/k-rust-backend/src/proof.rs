@@ -306,8 +306,9 @@ pub struct ProofResult {
     /// serves it (`crate::provided_hooks`): the verdict holds of every provider that meets its
     /// entry's declaration, given the values these hooks' providers gave. Empty when the proof
     /// read no provided hook's value. A proof run inside another proof reports also what the
-    /// enclosing one had read when it began. It does not yet hold what the definition's load
-    /// evaluated, nor what a solver's answer cache serves from an earlier request.
+    /// enclosing one had read when it began. It holds what the definition's load evaluated
+    /// ([`BackendDefinition::load_provided_hooks`]), whose verdicts every proof reads, but not
+    /// yet what a solver's answer cache serves from an earlier request.
     pub provided_hooks: crate::provided_hooks::ProvidedHooks,
 }
 
@@ -398,7 +399,7 @@ pub fn prove_claim(
             unexplored_states: 0,
             stopped: None,
             settled: true,
-            provided_hooks: provided_hooks.evaluated(),
+            provided_hooks: read_provided_hooks(definition, &provided_hooks),
         });
     }
 
@@ -422,8 +423,20 @@ pub fn prove_claim(
         &mut unexplored,
     )?;
     report_leaves(&mut result, &unexplored, options, &names);
-    result.provided_hooks = provided_hooks.evaluated();
+    result.provided_hooks = read_provided_hooks(definition, &provided_hooks);
     Ok(result)
+}
+
+/// The provided hooks a proof on `definition` read, its record being `scope`: those it evaluated,
+/// and those the definition's load evaluated, whose verdicts (value claims, discharged
+/// definedness, the claims' stated definedness) the proof reads without evaluating them again.
+fn read_provided_hooks(
+    definition: &BackendDefinition,
+    scope: &crate::provided_hooks::Scope,
+) -> crate::provided_hooks::ProvidedHooks {
+    let mut hooks = scope.evaluated();
+    hooks.extend(definition.load_provided_hooks().iter().cloned());
+    hooks
 }
 
 /// The states [`search_claim`] left unexplored that its result does not list as leaves.

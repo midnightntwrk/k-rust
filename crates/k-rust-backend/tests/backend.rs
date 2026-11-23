@@ -37,6 +37,8 @@ mod left_side_key;
 mod list_shared_subject_variables;
 #[path = "backend/literal_rows.rs"]
 mod literal_rows;
+#[path = "backend/load_provided_hooks.rs"]
+mod load_provided_hooks;
 #[path = "backend/matching.rs"]
 mod matching;
 #[path = "backend/mixed_float_formats.rs"]
