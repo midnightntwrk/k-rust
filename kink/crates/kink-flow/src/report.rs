@@ -443,7 +443,15 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow
 /// with no such refused end and no unmet K flow expectation gives version 53's document but for
 /// its version.
-pub const RUN_VERSION: u64 = 54;
+/// 55 (rtb2 RTB2-1) since the cause of a mutant's `implementation-chosen-hook` failure names the
+/// census's hooks as they now are: `String2Bytes`, `Bytes2String` and an evaluated hook that
+/// neither a builtin file nor k-rust's crypto contract documents, where version 54 named "the
+/// hooks no builtin file documents", which the crypto hooks k-rust evaluates no longer are
+/// among (kink-native `exclusion::K_RUST_CRYPTO_CONTRACT_HOOKS`). A run whose mutants have no
+/// such failure gives version 54's document but for its version (that a definition applying a
+/// crypto hook is judged run by run is kink-native's definition-exclusion v9, a component of
+/// kink's semantics identity, not of this version).
+pub const RUN_VERSION: u64 = 55;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
 /// "What a run compares where it looks for a return"): `{cycle_states, cells}`, each cell
@@ -1614,7 +1622,8 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
         ExecutionFailureKind::ImplementationChosenHook => {
             "implementation-chosen-hook: the mutant uses a hook whose value k-rust chooses \
              where the definition leaves it open, with no run-level record of the value \
-             (String2Bytes, Bytes2String, and the hooks no builtin file documents)"
+             (String2Bytes, Bytes2String, and an evaluated hook that neither a builtin file nor \
+             k-rust's crypto contract documents)"
                 .into()
         }
         ExecutionFailureKind::ShortCircuitReading => {

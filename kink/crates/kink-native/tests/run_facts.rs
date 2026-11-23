@@ -909,8 +909,9 @@ mod kink_tier {
     /// converts 2^24 + 1 (no binary32 element holds it) and 0 (both zeros hold it) to binary32,
     /// `float-rounding`, against the control 2^24, which binary32 holds; `rt` takes the square root
     /// of 2 (not exact, `float-rounding`) and of -4 (no described value, `outside-domain`), against
-    /// the exact root of 4. Its other classes have no probe here, since their hooks are still on
-    /// the census (until GK-1), which would exclude `classes.k` as a whole.
+    /// the exact root of 4. Its other classes have no probe here, since their hooks were on the
+    /// census until rtb2 RTB2-1, which would have excluded `classes.k` as a whole; the crypto
+    /// hooks' are probed by `every_crypto_open_value_is_judged_per_run` (`crypto.k`).
     /// GAP A2 (`docs/amendments.md` AM-4, AM-5): `Int2Float` is IEEE 754's conversion under
     /// roundTiesToEven, 2^24 + 1 a tie to the even 2^24 and 0 the positive zero, and the square
     /// root of 2 is correctly rounded, so `i2f(16777217)`, `i2f(0)` and `rt(2)` read determined

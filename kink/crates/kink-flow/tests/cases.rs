@@ -2569,7 +2569,7 @@ fn run_judges_acceptance_without_a_finished_end_where_the_ends_decide() {
             },
         )
     });
-    assert_eq!(document["version"], 54, "{document:#}");
+    assert_eq!(document["version"], 55, "{document:#}");
     let row = |id: &str| {
         document["mutations"]
             .as_array()

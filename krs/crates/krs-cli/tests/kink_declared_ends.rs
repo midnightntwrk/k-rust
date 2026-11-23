@@ -732,7 +732,7 @@ fn run_judges_acceptance_past_the_first_difference() {
     });
     for round in 0..2 {
         let document = json_of(&package.kink("run", &["--corpus", "past"]));
-        assert_eq!(document["version"], 54, "{document:#}");
+        assert_eq!(document["version"], 55, "{document:#}");
         let rows = document["mutations"]
             .as_array()
             .unwrap_or_else(|| panic!("{document:#}"));

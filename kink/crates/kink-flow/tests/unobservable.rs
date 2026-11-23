@@ -3374,7 +3374,7 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
         quad("note-offset-emits", "emits", "killed", Some("both")),
     ];
     let document = read();
-    assert_eq!(document["version"], 54, "{document:#}");
+    assert_eq!(document["version"], 55, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]),
@@ -4012,7 +4012,7 @@ fn a_count_is_decided_where_it_passes_the_baselines_and_a_cut_past_the_first_dif
         reasons
     };
     let document = read();
-    assert_eq!(document["version"], 54, "{document:#}");
+    assert_eq!(document["version"], 55, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("go-loops", "killed"), ("go-spins", "killed")]),
@@ -4583,7 +4583,7 @@ fn behavioral(name: &str, extra: &str, patterns: bool) -> PathBuf {
 fn a_behavioral_domain_holds_the_cases_whose_baseline_hits_its_patterns() {
     let manifest = behavioral("behavioral", BEHAVIORAL, true);
     let (document, _) = dispatched(&manifest, "run");
-    assert_eq!(document["version"], 54, "{document:#}");
+    assert_eq!(document["version"], 55, "{document:#}");
     assert_eq!(
         document["projection_domains"],
         json!({"one": ["both"], "broken": ["bad"]}),
