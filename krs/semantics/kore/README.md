@@ -227,7 +227,7 @@ Each mutation of `MUTATIONS.toml` is a wrong reading of KORE, stated in its `mis
 Each `misunderstanding` ends with `[premise: …]`, the premises of the reading above that the mutation breaks, by the names `MUTATIONS.toml`'s header gives the 17 of them; a mutation no case kills is marked equivalent (`expect = "survive"`) with its argument. `python3 tools/test_mutations.py` checks both against `kill-matrix.json` and `kink.lock`, without kink.
 A case kills a mutation when the mutant's result on it, every final configuration of the object definition, differs from `kore.k`'s.
 
-Build kink-flow in a target directory of its own (the portable profile, no Z3), then run from this directory:
+Build kink-flow in a target directory of its own (the portable profile, no Z3), from k-rust `main` at `dff6130e0` or later: `FLOW.toml` declares `kink-implementation/4`, which a kink-flow from before it refuses (the kink of this branch's base among them). Then run from this directory:
 
 ```sh
 export CARGO_TARGET_DIR=/tmp/kore-in-k-target   # any directory of its own
