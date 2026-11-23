@@ -15,6 +15,7 @@ use k_rust::{
     definition::checks::check_definition,
     diagnostic::{Diagnostic, DiagnosticPolicy, Severity},
     inner::ProgramParser,
+    k_rust_backend::definition::BackendDefinition,
     kast::{
         json as kast_json,
         parser::{parse_sort, parse_term},
@@ -65,6 +66,10 @@ struct CompileDefinitionOptions {
 struct CreateBackendOptions {
     definition_kore: String,
     module_name: String,
+    /// The order in which a run tries the rewrite rules of one priority, as `krs bundle` ships it
+    /// ([`order_rewrites_as_shipped`]); absent, the rules keep the order the definition gives
+    /// them.
+    rewrite_order: Option<Vec<String>>,
     smt_timeout_ms: Option<u32>,
     smt_resource_limit: Option<u32>,
     smt_retry_limit: Option<u32>,
@@ -278,16 +283,27 @@ impl WasmBackend {
 }
 
 /// Create a persistent portable backend from an already compiled textual KORE definition.
+///
+/// The definition is evaluated with this instance's hook table ([`hooks::registered_hook_table`]):
+/// the default table and every hook module registered before the call
+/// (`registerHookModule`). With `rewriteOrder`, the rewrite rules of each priority are tried in
+/// that order (`order_rewrites_as_shipped`).
 #[wasm_bindgen(js_name = createBackendWasm)]
 pub fn create_backend_wasm(options: &str) -> Result<WasmBackend, JsError> {
     let options: CreateBackendOptions = serde_json::from_str(options).map_err(js_error)?;
     let solver = options.solver().map_err(|error| JsError::new(&error))?;
-    let inner =
-        Backend::new(&options.definition_kore, options.module_name, solver).map_err(js_error)?;
+    let inner = backend(
+        &options.definition_kore,
+        &options.module_name,
+        options.rewrite_order.as_deref(),
+        solver,
+    )
+    .map_err(|error| JsError::new(&error))?;
     Ok(WasmBackend { inner })
 }
 
-/// Compile an in-memory K definition and immediately create its portable backend.
+/// Compile an in-memory K definition and immediately create its portable backend, evaluated with
+/// this instance's hook table as [`create_backend_wasm`]'s is.
 #[wasm_bindgen(js_name = compileBackendWasm)]
 pub fn compile_backend_wasm(options: &str) -> Result<WasmBackend, JsError> {
     let module_name = serde_json::from_str::<CompileDefinitionOptions>(options)
@@ -299,9 +315,80 @@ pub fn compile_backend_wasm(options: &str) -> Result<WasmBackend, JsError> {
         .get("definitionKore")
         .and_then(Value::as_str)
         .ok_or_else(|| JsError::new("compiler output did not contain definitionKore"))?;
-    let inner =
-        Backend::new(definition_kore, module_name, BackendOptions::default()).map_err(js_error)?;
+    let inner = backend(
+        definition_kore,
+        &module_name,
+        None,
+        BackendOptions::default(),
+    )
+    .map_err(|error| JsError::new(&error))?;
     Ok(WasmBackend { inner })
+}
+
+/// The backend of the module `module_name` of the KORE definition `definition_kore`, evaluated
+/// with this instance's hook table ([`hooks::registered_hook_table`]), its rewrite rules of each
+/// priority in `rewrite_order` when one is given (`order_rewrites_as_shipped`).
+///
+/// # Errors
+///
+/// A definition that does not parse or internalize, a malformed order, or a table that refuses
+/// a registered module.
+pub fn backend(
+    definition_kore: &str,
+    module_name: &str,
+    rewrite_order: Option<&[String]>,
+    solver: BackendOptions,
+) -> Result<Backend, String> {
+    let syntax = parse_definition(definition_kore)
+        .map_err(|error| format!("could not parse KORE definition: {error}"))?;
+    let table = hooks::registered_hook_table()?;
+    let mut internalized =
+        Backend::internalize_definition_with_hook_table(&syntax, module_name, table)
+            .map_err(display_error)?;
+    if let Some(order) = rewrite_order {
+        order_rewrites_as_shipped(&mut internalized, order)?;
+    }
+    Backend::from_internalized(internalized, solver).map_err(display_error)
+}
+
+/// Orders the rewrite rules of each priority of `definition` as `order` lists them: a rule whose
+/// `UNIQUE_ID` is `order[i]` is keyed `(i, UNIQUE_ID)`, any other `(usize::MAX, UNIQUE_ID)`, and
+/// [`BackendDefinition::order_rewrites_by`] sorts each index bucket stably by that key.
+///
+/// `order` is what `krs bundle` ships: the identifiers of the rules a KRS item writes, in the
+/// order of the items (`krs_exec::CompiledStage::item_rewrite_order`). The desktop sorts by the
+/// key `(no item, item, UNIQUE_ID)` (`krs-exec`'s `choice_key`), and this key orders any two
+/// rules as that one does: two rules a KRS item writes compare by their places in `order`, which
+/// is sorted by that key; a rule a KRS item writes precedes one no item writes, the first keyed
+/// below `usize::MAX`; two rules no item writes compare by `UNIQUE_ID`, as there; and two rules
+/// with one `UNIQUE_ID` get one key on both hosts, so both keep their order. So one definition
+/// takes the same path on both hosts where several rules of one priority apply.
+///
+/// # Errors
+///
+/// An order that names one identifier twice, which no order `krs bundle` writes gives.
+fn order_rewrites_as_shipped(
+    definition: &mut BackendDefinition,
+    order: &[String],
+) -> Result<(), String> {
+    let mut ranks = BTreeMap::new();
+    for (rank, unique_id) in order.iter().enumerate() {
+        if ranks.insert(unique_id.as_str(), rank).is_some() {
+            return Err(format!(
+                "the rewrite order names the rule {unique_id:?} more than once"
+            ));
+        }
+    }
+    definition.order_rewrites_by(|rule| shipped_order_key(&ranks, &rule.attributes.unique_id));
+    Ok(())
+}
+
+/// The key [`order_rewrites_as_shipped`] sorts a rule by.
+fn shipped_order_key(ranks: &BTreeMap<&str, usize>, unique_id: &str) -> (usize, String) {
+    (
+        ranks.get(unique_id).copied().unwrap_or(usize::MAX),
+        unique_id.to_owned(),
+    )
 }
 
 /// Compile an in-memory K definition into backend-facing KORE artifacts.
@@ -683,19 +770,53 @@ mod tests {
         assert!(solver(r#", "smtResourceLimit": 0"#).is_err());
     }
 
-    fn test_backend() -> WasmBackend {
-        let inner = Backend::new(
-            r#"[]
+    const TEST_DEFINITION: &str = r#"[]
             module TEST
               sort SortK{} []
               symbol value{}() : SortK{} [constructor{}()]
               symbol wrap{}(SortK{}) : SortK{} [constructor{}()]
-            endmodule []"#,
+            endmodule []"#;
+
+    fn test_backend() -> WasmBackend {
+        let inner = Backend::new(TEST_DEFINITION, "TEST", BackendOptions::default()).unwrap();
+        WasmBackend { inner }
+    }
+
+    /// A shipped order puts the rules it lists first, in its order, and the others after them by
+    /// `UNIQUE_ID`; two rules with one `UNIQUE_ID` share a key, so a stable sort keeps their order.
+    #[test]
+    fn a_shipped_order_lists_its_rules_first_and_the_rest_by_unique_id() {
+        let ranks = BTreeMap::from([("b", 0), ("a", 1)]);
+        let mut rules = ["d", "a", "c", "b", "UNKNOWN", "a"];
+        rules.sort_by_cached_key(|unique_id| shipped_order_key(&ranks, unique_id));
+        assert_eq!(rules, ["b", "a", "a", "UNKNOWN", "c", "d"]);
+    }
+
+    #[test]
+    fn a_shipped_order_naming_a_rule_twice_is_refused() {
+        let syntax = parse_definition(TEST_DEFINITION).unwrap();
+        let mut definition = Backend::internalize_definition(&syntax, "TEST").unwrap();
+        let twice = ["a".to_owned(), "b".to_owned(), "a".to_owned()];
+        assert!(order_rewrites_as_shipped(&mut definition, &twice).is_err());
+        assert!(order_rewrites_as_shipped(&mut definition, &twice[..2]).is_ok());
+    }
+
+    /// With no hook module registered, a backend's table is the default one.
+    #[test]
+    fn the_table_without_a_registered_module_is_the_default() {
+        let table = hooks::registered_hook_table().unwrap();
+        assert!(
+            table
+                .namespaces()
+                .eq(k_rust::k_rust_backend::hook_table::default_table_namespaces())
+        );
+        backend(
+            TEST_DEFINITION,
             "TEST",
+            Some(&[]),
             BackendOptions::default(),
         )
         .unwrap();
-        WasmBackend { inner }
     }
 
     /// Printing and reparsing go through the pretty printer, which indents every nesting level,

@@ -18,6 +18,9 @@ k-rust-fuzz = { path = "../k-rust-fuzz" }
 # Hook modules in the page's own engine (src/hooks.rs, HM-60a): the static check and identity,
 # the interface, and the ABI's encoding.
 k-rust-hook-validate = { path = "../k-rust-hook-validate" }
+# The fuel meter each module is instrumented with before the page instantiates it (HM-60b,
+# src/hooks.rs "Metering"): a browser engine meters no fuel of its own.
+k-rust-hook-meter = { path = "../k-rust-hook-meter" }
 k-rust-hooks.workspace = true
 k-rust-hooks-abi.workspace = true
 serde.workspace = true

@@ -11,8 +11,9 @@
 //! # Loading
 //!
 //! 1. [`validate_hook_module`] (`validateHookModule`) runs [`k_rust_hook_validate::validate`] on
-//!    the module's bytes under [`MEMORY_CAP_BYTES`] and records the identity as validated. It
-//!    returns the identity and the bytes the page instantiates (`instantiation_bytes`).
+//!    the module's bytes under [`MEMORY_CAP_BYTES`], through [`k_rust_hook_meter::instrument`],
+//!    and records the identity as validated. It returns the identity and the bytes the page
+//!    instantiates: the module instrumented with a fuel meter ([metering](#metering)).
 //! 2. The page compiles those bytes (asynchronously, at load), instantiates them once and calls
 //!    `manifest`, and passes the [reply](#replies) to [`register_hook_module`]
 //!    (`registerHookModule`).
@@ -20,7 +21,8 @@
 //!    ([`decode_manifest`]), validates it ([`Manifest::validate`]) and checks its namespaces
 //!    ([`check_namespaces`]) against [`RESERVED_NAMESPACES`], the default table's namespaces and
 //!    those of the modules already registered. Then the module is served by a [`BrowserProvider`]
-//!    ([`registered_providers`]).
+//!    ([`registered_providers`]), and every backend this instance creates afterwards is evaluated
+//!    with a table that serves it ([`registered_hook_table`]).
 //!
 //! The diagnostics are worded as the desktop provider's (`k-rust-hook-wasmtime`'s `LoadError`),
 //! so that a module refused on both hosts is refused with the same text.
@@ -51,13 +53,22 @@
 //! [`StopPoll::exhausted`]. A reply that is none of these, or a throw from the page's host, is a
 //! failure too.
 //!
-//! # The metering seam (HM-60b)
+//! # Metering
 //!
-//! A browser engine meters no fuel. HM-60b instruments a module with a fuel counter before the
-//! page instantiates it; `instantiation_bytes` is where its instrumented bytes replace the
-//! original. The identity stays the SHA-256 of the original, validated bytes: the instrumented
-//! module is how this host meters the module the identity names. Its exhaustion reaches this
-//! crate as a reply of tag `0x03` with the fuel byte, which the page's side decides on.
+//! A browser engine meters no fuel, so the page instantiates the module as
+//! [`k_rust_hook_meter::instrument`] rewrites it (HM-60b): the rewritten module counts down an
+//! exported fuel global that the page sets before each call sequence and, when a charge finds
+//! too little, sets an exported flag and traps. The identity stays the SHA-256 of the original,
+//! validated bytes: the instrumented module is how this host meters the module the identity
+//! names, and the instrumentation is part of what a browser result trusts (`k-rust-hook-meter`'s
+//! documentation states what it preserves).
+//!
+//! [`ValidatedHookModule`] gives the page the meter's export names and [`FUEL_BUDGET`]. The page
+//! reads a trap with the flag set as the fuel running out and replies `0x03 0x00`, which this
+//! crate reads as [`Exhausted::Fuel`] and reports through [`StopPoll::exhausted`]: a stop, never
+//! a failure of the module. The budget's counts are the meter's, not wasmtime's, so the two
+//! hosts stop a long call at different points; a call that completes on one completes on the
+//! other unless it nears either budget.
 //!
 //! # What the page cannot observe
 //!
@@ -75,13 +86,14 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use k_rust::k_rust_backend::hook_table::default_table_namespaces;
+use k_rust::k_rust_backend::hook_table::{default_table, default_table_namespaces};
+use k_rust_hook_meter::{CostModel, EXHAUSTED_EXPORT, FUEL_EXPORT, instrument};
 use k_rust_hook_validate::{
     Identity, Limits, RESERVED_NAMESPACES, ValidatedModule, check_namespaces,
 };
 use k_rust_hooks::{
-    Entry, EntryDefect, EntryIndex, Exhausted, HookProvider, Manifest, Outcome, Reading, StopPoll,
-    Stopped,
+    Entry, EntryDefect, EntryIndex, Exhausted, HookProvider, HookTable, Manifest, Outcome, Reading,
+    StopPoll, Stopped,
 };
 use k_rust_hooks_abi::{decode_manifest, decode_outcome, encode_request};
 use serde::Serialize;
@@ -92,6 +104,15 @@ use wasm_bindgen::prelude::*;
 /// (`k_rust_hook_wasmtime::Limits::default`, 256 MiB), which this crate cannot depend on, so that
 /// a module refused on the desktop for its memory is refused here with the same diagnostic.
 pub const MEMORY_CAP_BYTES: u64 = 256 << 20;
+
+/// The fuel the page gives one call sequence of an instrumented module (`manifest`, or `alloc`
+/// then `evaluate`), in the meter's units ([`CostModel::OperatorsAndBulkLengths`]): 10^9, the
+/// order of the desktop provider's default (`k_rust_hook_wasmtime::Limits::default`, 10^9 of
+/// wasmtime's units), so that a call stops in about the time it would there. The two counts are
+/// not interchangeable and the value is not calibrated against them (HM-60b measured about
+/// 3 * 10^5 for a trivial KRYPTO call). Below 2^53, so a JavaScript `Number` holds it exactly,
+/// and below 2^63, the meter's bound.
+pub const FUEL_BUDGET: u64 = 1_000_000_000;
 
 /// The reply tags (crate documentation, "Replies").
 mod tag {
@@ -162,13 +183,6 @@ fn returned(bytes: &[u8]) -> Result<&[u8], Ended> {
     }
 }
 
-/// The bytes the page instantiates for a module that passed the static check: the module's own
-/// bytes. HM-60b's fuel instrumentation replaces them here (crate documentation, "The metering
-/// seam"); the identity remains that of `bytes`.
-fn instantiation_bytes(bytes: &[u8], _validated: &ValidatedModule) -> Vec<u8> {
-    bytes.to_vec()
-}
-
 /// The modules this instance of k-rust-wasm validated and has not registered yet, and those it
 /// serves. The page's wasm instance runs on one thread.
 #[derive(Default)]
@@ -181,7 +195,8 @@ thread_local! {
     static REGISTRY: RefCell<Registry> = RefCell::default();
 }
 
-/// A module that passed the static check, and the bytes the page instantiates for it.
+/// A module that passed the static check, and the bytes the page instantiates for it: the
+/// module instrumented with a fuel meter (crate documentation, "Metering").
 #[wasm_bindgen(js_name = ValidatedHookModule)]
 pub struct ValidatedHookModule {
     identity: Identity,
@@ -196,11 +211,32 @@ impl ValidatedHookModule {
         self.identity.to_string()
     }
 
-    /// The bytes the page compiles and instantiates (the validated bytes, until HM-60b's
-    /// instrumentation replaces them).
+    /// The bytes the page compiles and instantiates: the validated module instrumented with a
+    /// fuel meter. Their digest is not the identity.
     #[wasm_bindgen(getter)]
     pub fn bytes(&self) -> Vec<u8> {
         self.bytes.clone()
+    }
+
+    /// The export name of the instrumented module's fuel, a mutable `i64` global the page sets to
+    /// [`Self::fuel`] before each call sequence ([`FUEL_EXPORT`]).
+    #[wasm_bindgen(getter, js_name = fuelExport)]
+    pub fn fuel_export(&self) -> String {
+        FUEL_EXPORT.to_owned()
+    }
+
+    /// The export name of the instrumented module's exhausted flag, a mutable `i32` global the
+    /// page sets to 0 before each call sequence and reads after a trap: nonzero means the fuel ran
+    /// out ([`EXHAUSTED_EXPORT`]).
+    #[wasm_bindgen(getter, js_name = exhaustedExport)]
+    pub fn exhausted_export(&self) -> String {
+        EXHAUSTED_EXPORT.to_owned()
+    }
+
+    /// The fuel of one call sequence ([`FUEL_BUDGET`]), a JavaScript `BigInt`.
+    #[wasm_bindgen(getter)]
+    pub fn fuel(&self) -> u64 {
+        FUEL_BUDGET
     }
 
     /// The memory cap the page applies after each call ([`MEMORY_CAP_BYTES`]).
@@ -211,28 +247,31 @@ impl ValidatedHookModule {
     }
 }
 
-/// Loading steps 1 and 2: the static check and the identity of a module, before the page
-/// instantiates it.
+/// Loading steps 1 and 2: the static check and the identity of a module, and its instrumentation
+/// with a fuel meter, before the page instantiates it.
 ///
 /// # Errors
 ///
-/// The validator's refusal, worded as the desktop's (`the module is refused: …`).
+/// The validator's refusal, worded as the desktop's (`the module is refused: …`), or the meter's:
+/// a module that already exports one of the meter's names.
 #[wasm_bindgen(js_name = validateHookModule)]
 pub fn validate_hook_module(bytes: &[u8]) -> Result<ValidatedHookModule, JsError> {
-    let validated = k_rust_hook_validate::validate(
+    // `instrument` runs the validator first, and its `Refused` reads as the desktop's refusal.
+    let instrumented = instrument(
         bytes,
         &Limits {
             memory_cap_bytes: MEMORY_CAP_BYTES,
         },
+        CostModel::OperatorsAndBulkLengths,
     )
-    .map_err(|refusal| JsError::new(&format!("the module is refused: {refusal}")))?;
-    let instantiated = instantiation_bytes(bytes, &validated);
+    .map_err(|error| JsError::new(&error.to_string()))?;
+    let validated = instrumented.validated;
     REGISTRY.with_borrow_mut(|registry| {
         registry.validated.insert(validated.identity, validated);
     });
     Ok(ValidatedHookModule {
         identity: validated.identity,
-        bytes: instantiated,
+        bytes: instrumented.bytes,
     })
 }
 
@@ -315,10 +354,32 @@ pub fn register_hook_module(identity: &str, manifest_reply: &[u8]) -> Result<Str
     })
 }
 
-/// The registered modules' providers, in identity order: what a hook table of this instance
-/// registers (the wiring into a backend's table is not part of HM-60a).
+/// The registered modules' providers, in identity order: what [`registered_hook_table`]
+/// registers.
 pub fn registered_providers() -> Vec<Arc<BrowserProvider>> {
     REGISTRY.with_borrow(|registry| registry.registered.values().cloned().collect())
+}
+
+/// The table a backend of this instance is evaluated with: the default table
+/// ([`default_table`]) with each of [`registered_providers`] registered, as the desktop builds
+/// a table from its default and the modules it loaded (`k_rust::hook_modules`). With no module
+/// registered it is the default table. A provider serves the names its manifest lists, and no two
+/// providers of one table give one name, so the order of registration changes nothing a table
+/// serves.
+///
+/// # Errors
+///
+/// The table's refusal of a provider, which [`register_hook_module`]'s namespace check already
+/// excludes (a module's namespaces are disjoint from the default table's and each other's).
+pub fn registered_hook_table() -> Result<HookTable, String> {
+    let mut table = default_table();
+    for provider in registered_providers() {
+        let identity = provider.identity;
+        table
+            .register(provider)
+            .map_err(|error| format!("the hook module {identity} is refused: {error}"))?;
+    }
+    Ok(table)
 }
 
 /// A hook module served by the page's WebAssembly engine.

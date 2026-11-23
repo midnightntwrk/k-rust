@@ -1,7 +1,8 @@
 // Dedicated module worker entry: receives the verified assets once (or reads
-// them from the pack's Cache Storage namespace, pack-cache.ts), then runs
-// one build at a time and posts its events. The controller owns generations,
-// queueing, and cancellation (Worker.terminate()).
+// them from the pack's Cache Storage namespace, pack-cache.ts), and loads the
+// krs bundle runs use when `init` names one (run.ts), then runs one job at a
+// time, a build or a run, and posts its events. The controller owns
+// generations, queueing, and cancellation (Worker.terminate()).
 //
 // Time limit (hook-timeout, HM-60c): this worker takes no part in it. A job
 // runs here synchronously, and so does every hook call (hooks.ts), so no timer
@@ -12,7 +13,8 @@
 
 import { readStoredAssets } from "./pack-cache.ts";
 import { createPipelineContext, type PipelineContext, runBuild } from "./pipeline.ts";
-import { type FromWorker, type ToWorker, WORKER_PROTOCOL } from "./protocol.ts";
+import { type FromWorker, type RunRequest, type ToWorker, WORKER_PROTOCOL } from "./protocol.ts";
+import { Runner } from "./run.ts";
 
 interface WorkerScope {
   onmessage: ((event: MessageEvent<ToWorker>) => void) | null;
@@ -21,6 +23,9 @@ interface WorkerScope {
 const scope = globalThis as unknown as WorkerScope;
 
 let context: PipelineContext | null = null;
+/** The bundle's backend, when `init` names a bundle: loaded before `ready`, like the pack. */
+let runner: Runner | null = null;
+let initialized = false;
 let busy = false;
 
 /** Chromium exposes performance.memory in workers; other hosts return null. */
@@ -56,20 +61,32 @@ function withLease(lease: string | undefined, start: () => Promise<void>): void 
 
 scope.onmessage = (event) => {
   const message = event.data;
-  if (message.type === "init" || message.type === "init-stored") {
+  if (message.type === "init" || message.type === "init-stored" || message.type === "init-run") {
     if (message.protocol !== WORKER_PROTOCOL) {
       scope.postMessage({ type: "init-error", message: `worker protocol ${WORKER_PROTOCOL}, controller ${message.protocol}` });
       return;
     }
     withLease(message.lease, async () => {
-      const assets = message.type === "init" ? message.assets : await readStoredAssets(message.pack, message.stored);
-      context = createPipelineContext(message.pack, assets);
+      if (message.type !== "init-run") {
+        const assets = message.type === "init" ? message.assets : await readStoredAssets(message.pack, message.stored);
+        context = createPipelineContext(message.pack, assets);
+      }
+      if (message.run !== undefined) runner = await Runner.open(message.run);
+      initialized = true;
     });
+    return;
+  }
+  if (message.type === "run") {
+    run(message.request);
     return;
   }
   if (message.type === "compile") {
     const generation = message.request.generation;
     if (context === null || busy) {
+      const message =
+        busy ? "worker received a build while busy"
+        : initialized ? "worker was initialized without a pack, so it runs but does not build"
+        : "worker received a build before init";
       scope.postMessage({
         type: "event",
         event: {
@@ -77,11 +94,11 @@ scope.onmessage = (event) => {
           generation,
           stage: "assets",
           code: "protocol-mismatch",
-          message: context === null ? "worker received a build before init" : "worker received a build while busy",
+          message,
           diagnostics: [],
         },
       });
-      scope.postMessage({ type: "done", generation, replaceWorker: context === null });
+      scope.postMessage({ type: "done", generation, replaceWorker: context === null && !initialized });
       return;
     }
     busy = true;
@@ -104,3 +121,27 @@ scope.onmessage = (event) => {
     );
   }
 };
+
+// One run: a synchronous backend call, its outcome, then `done`. A trap of k-rust-wasm replaces
+// the worker, whose engine instance it may have left inconsistent.
+function run(request: RunRequest): void {
+  const generation = request.generation;
+  if (runner === null || busy) {
+    const message =
+      busy ? "worker received a run while busy"
+      : initialized ? "worker was initialized without a bundle, so it builds but does not run"
+      : "worker received a run before init";
+    scope.postMessage({ type: "run-event", event: { type: "error", generation, message } });
+    scope.postMessage({ type: "done", generation, replaceWorker: runner === null && !initialized });
+    return;
+  }
+  busy = true;
+  const outcome = runner.run(request.operation, request.options);
+  busy = false;
+  if (outcome.ok) {
+    scope.postMessage({ type: "run-event", event: { type: "result", generation, operation: request.operation, result: outcome.result } });
+  } else {
+    scope.postMessage({ type: "run-event", event: { type: "error", generation, message: outcome.message } });
+  }
+  scope.postMessage({ type: "done", generation, replaceWorker: !outcome.ok && outcome.trapped });
+}

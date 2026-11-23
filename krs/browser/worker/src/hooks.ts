@@ -11,6 +11,15 @@
 //
 // A call's answer is a reply, a tag byte and its body (hooks.rs, "Replies"): the span's bytes, a
 // trap, a failure without a trap, or an exhausted resource.
+//
+// Fuel (HM-60b, hooks.rs "Metering"): k-rust-wasm hands this side the module instrumented with a
+// fuel meter, which exports a fuel global and an exhausted flag. Each call sequence (`manifest`,
+// or `alloc` then `evaluate`) runs on a fresh instance whose flag is set to 0 and whose fuel is set
+// to the budget k-rust-wasm names, before any of the module's code runs: a fresh instance's fuel
+// is 0, on which the first charge fails closed. When a call throws, the memory cap is judged
+// first, then the flag: a set flag means a charge found too little fuel and ended the call with
+// `unreachable`, which the engine throws as a `WebAssembly.RuntimeError`, so the flag, not the
+// error's class, tells the fuel's stop (reply 0x03 0x00) from the module's own trap.
 
 /** The k-rust-wasm exports a host needs (`validateHookModule`, `registerHookModule`). */
 export interface HookModuleBindings {
@@ -24,10 +33,16 @@ export interface HookModuleBindings {
 export interface ValidatedHookModule {
   /** The SHA-256 of the validated bytes, lowercase hexadecimal. */
   readonly identity: string;
-  /** The bytes to instantiate (HM-60b's instrumented module replaces the original there). */
+  /** The bytes to instantiate: the module instrumented with a fuel meter (HM-60b). */
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** A call after which the module's memory exceeds this many bytes is a memory stop. */
   readonly memoryCapBytes: number;
+  /** The export name of the instrumented module's fuel, a mutable i64 global. */
+  readonly fuelExport: string;
+  /** The export name of its exhausted flag, a mutable i32 global: nonzero after the fuel ran out. */
+  readonly exhaustedExport: string;
+  /** The fuel of one call sequence. */
+  readonly fuel: bigint;
   free(): void;
 }
 
@@ -48,6 +63,7 @@ const RETURNED = 0x00;
 const TRAPPED = 0x01;
 const FAILED = 0x02;
 const EXHAUSTED = 0x03;
+const FUEL = 0x00;
 const MEMORY = 0x01;
 const STACK = 0x03;
 
@@ -62,6 +78,16 @@ interface HookExports {
 interface LoadedModule {
   module: WebAssembly.Module;
   memoryCapBytes: number;
+  fuelExport: string;
+  exhaustedExport: string;
+  fuel: bigint;
+}
+
+/** What a call of the module's code is judged by after it ends: its memory, its cap, its flag. */
+interface Meter {
+  memory: WebAssembly.Memory;
+  cap: number;
+  exhausted: WebAssembly.Global;
 }
 
 /** The span a call returned, and the request buffer the host allocated for it, if any. */
@@ -127,8 +153,11 @@ export class HookHost implements HookImport {
     let identity: string;
     let bytes: Uint8Array<ArrayBuffer>;
     let memoryCapBytes: number;
+    let fuelExport: string;
+    let exhaustedExport: string;
+    let fuel: bigint;
     try {
-      ({ identity, bytes, memoryCapBytes } = validated);
+      ({ identity, bytes, memoryCapBytes, fuelExport, exhaustedExport, fuel } = validated);
     } finally {
       validated.free();
     }
@@ -139,10 +168,10 @@ export class HookHost implements HookImport {
       throw new Error(`the module does not compile: ${messageOf(error)}`);
     }
     if (this.#modules.has(identity)) throw new Error(`the module ${identity} is already loaded`);
-    this.#modules.set(identity, { module, memoryCapBytes });
+    this.#modules.set(identity, { module, memoryCapBytes, fuelExport, exhaustedExport, fuel });
     try {
-      const manifestReply = this.#run(identity, "manifest", (exports, memory, cap) => ({
-        span: guarded(memory, cap, "manifest", () => exports.manifest()),
+      const manifestReply = this.#run(identity, "manifest", (exports, meter) => ({
+        span: guarded(meter, "manifest", () => exports.manifest()),
         request: null,
       }));
       return JSON.parse(this.#bindings.registerHookModule(identity, manifestReply)) as RegisteredHookModule;
@@ -163,14 +192,15 @@ export class HookHost implements HookImport {
    */
   callHook(module: string, entry: number, args: Uint8Array): Uint8Array {
     try {
-      return this.#run(module, "evaluate", (exports, memory, cap) => {
+      return this.#run(module, "evaluate", (exports, meter) => {
         const len = args.byteLength;
-        const ptr = guarded(memory, cap, "alloc", () => exports.alloc(len | 0)) >>> 0;
+        const memory = meter.memory;
+        const ptr = guarded(meter, "alloc", () => exports.alloc(len | 0)) >>> 0;
         // Read after alloc returns: a growth detaches the buffer read before it.
         const size = memory.buffer.byteLength;
         if (ptr + len > size) throw failed(`alloc(${len}) returned ${ptr}, a buffer outside memory (${size} bytes)`);
         new Uint8Array(memory.buffer, ptr, len).set(args);
-        const span = guarded(memory, cap, "evaluate", () => exports.evaluate(ptr | 0, len | 0));
+        const span = guarded(meter, "evaluate", () => exports.evaluate(ptr | 0, len | 0));
         return { span, request: [ptr, len] };
       });
     } catch (error) {
@@ -178,15 +208,15 @@ export class HookHost implements HookImport {
     }
   }
 
-  // One instantiation of `identity` with no imports, `call` on it, and the bytes of the span it
-  // returns, as a reply; then `dealloc` of the request and the span, after their bytes are copied
+  // One instantiation of `identity` with no imports, its meter set (the flag to 0, the fuel to
+  // the budget), `call` on it, and the bytes of the span it returns, as a reply; then `dealloc` of the request and the span, after their bytes are copied
   // out. The instance is dropped afterwards, so `dealloc` cannot affect a later call, and whatever
   // it does (a trap, a growth) is ignored: the reply is fixed before it runs, and the desktop
   // host, which the ABI lets skip it, does not run it at all.
   #run(
     identity: string,
     name: string,
-    call: (exports: HookExports, memory: WebAssembly.Memory, cap: number) => Returned,
+    call: (exports: HookExports, meter: Meter) => Returned,
   ): Uint8Array {
     const loaded = this.#modules.get(identity);
     if (loaded === undefined) return withText(FAILED, `no hook module ${identity} is loaded`);
@@ -203,7 +233,16 @@ export class HookHost implements HookImport {
       const exports = instance.exports as unknown as HookExports;
       const memory = exports.memory;
       if (!(memory instanceof WebAssembly.Memory)) throw failed("no memory export");
-      const returned = call(exports, memory, loaded.memoryCapBytes);
+      const meterExports = instance.exports as Record<string, unknown>;
+      const fuel = meterExports[loaded.fuelExport];
+      const exhaustedFlag = meterExports[loaded.exhaustedExport];
+      if (!(fuel instanceof WebAssembly.Global) || !(exhaustedFlag instanceof WebAssembly.Global)) {
+        throw failed(`no fuel meter exports (${loaded.fuelExport}, ${loaded.exhaustedExport})`);
+      }
+      // The flag first, then the fuel: an i64 global's value is a BigInt, an i32's a Number.
+      exhaustedFlag.value = 0;
+      fuel.value = loaded.fuel;
+      const returned = call(exports, { memory, cap: loaded.memoryCapBytes, exhausted: exhaustedFlag });
       const bits = BigInt.asUintN(64, returned.span);
       const ptr = Number(bits & 0xffffffffn);
       const len = Number(bits >> 32n);
@@ -231,16 +270,19 @@ export class HookHost implements HookImport {
 
 // A call of the module's code, with the desktop's order of judgement: a memory that grew past the
 // cap is a memory stop whatever the module did next (the desktop refuses that growth, and a
-// module whose growth fails typically traps), then a thrown error is classified.
-function guarded<T>(memory: WebAssembly.Memory, cap: number, what: string, call: () => T): T {
+// module whose growth fails typically traps), then a set exhausted flag is the fuel's stop (the
+// meter sets it only immediately before the `unreachable` that ends the call), then a thrown
+// error is classified.
+function guarded<T>(meter: Meter, what: string, call: () => T): T {
   let result: T;
   try {
     result = call();
   } catch (error) {
-    if (memory.buffer.byteLength > cap) throw exhausted(MEMORY);
+    if (meter.memory.buffer.byteLength > meter.cap) throw exhausted(MEMORY);
+    if (meter.exhausted.value !== 0) throw exhausted(FUEL);
     throw classify(what, error);
   }
-  if (memory.buffer.byteLength > cap) throw exhausted(MEMORY);
+  if (meter.memory.buffer.byteLength > meter.cap) throw exhausted(MEMORY);
   return result;
 }
 

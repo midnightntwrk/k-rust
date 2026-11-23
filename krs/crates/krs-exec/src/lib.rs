@@ -51,6 +51,7 @@ mod overloads;
 mod read_back;
 mod report;
 mod reversal;
+mod rewrite_order;
 mod rules;
 pub mod skipped_operand;
 mod stage;
