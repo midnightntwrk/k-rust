@@ -1651,10 +1651,10 @@ table above, on the tree before String and Bytes). Not investigated here.
   .lake/pins/kk-tie, with `coreOK` from `RefKk.coreOK_defn`: `test/TieKkAtValues.lean` (function
   functional 34 at values in every model of `Γc`; hooked functional 58 for every H and 3 under
   `silentTotal`; collection law 9; library 98 for every H, the 8 over set variables at set values,
-  and 2 under `libAdmitted`; 4.1 GiB, 103 s), `test/TieKkRefuted.lean` (set idempotence 107 and the
-  set-variable lemmas 409 to 413, 918, refuted; 2.2 GiB, 11 s), `test/TieKkCountEmpty.lean` (the
+  and 2 under `libAdmitted`; 4.0 GiB, 101 s), `test/TieKkRefuted.lean` (set idempotence 107 and the
+  set-variable lemmas 409 to 413, 918, refuted; 2.2 GiB, 8 s), `test/TieKkCountEmpty.lean` (the
   library's 554, domains.md 1898, refuted jointly with the functional sentence 210 of
-  `countAllOccurrences` for every H, and alone under `silentTotal`; 2.7 GiB, 14 s).
+  `countAllOccurrences` for every H, and alone under `silentTotal`; 2.6 GiB, 10 s).
 - `test/TieKimpRules.lean`: kimp's 79 rewrite rules (sentences 700 to 778, `rules_account`), each
   read with its rule of `defn` (`ruleTieB`, by four ranges joined by `tieAll_range`): Γ's axiom is
   the sentence with the premise `⌈r⌉` more on its left side (`rules_text`); the sentence entails it
@@ -1666,28 +1666,32 @@ table above, on the tree before String and Bytes). Not investigated here.
   partitions them into the tie's classes (`account_sizes`: function equation 350, rewrite rule 11,
   constructor functional 59, subsort 35, injectivity 36, distinctness 130, no junk 30, function
   functional 34, hooked functional 61, collection law 9, library 101, set idempotence 1,
-  set-variable lemma 6, no direction 52), `account_classes`, `account_absent`, `absent_closed`. 10.6 GiB, 202 s.
+  set-variable lemma 6, no direction 52), `account_classes`, `account_absent` (by five ranges of 200
+  sentences, `absent_all`: one decision over the 915 exceeds 12 GiB), `absent_closed`. 7.8 GiB, 278 s.
+  The figures of the TieKk files are each file's maximum RSS and wall time under the 12 GiB scope,
+  one thread, from a copy with `#axioms_here` appended (2026-11-23, the tree at 8b2367317);
+  test/TieKkRegistry.lean 9.3 GiB, 1771 s; test/TotalsAgreeKk.lean 7.0 GiB, 130 s.
 - `test/TieKkAttrs.lean`: `attrs_agree` on kore.k's text, from its five conjuncts. The semantics
   has no instance of a sort-parametric declaration (`instDecls_nil`, by ranges of its names), so
   `ctors`, `fns` and `hooks` are decided over the text's 340 symbol declarations by ranges
   (`ctorsR_a`, `fnsR_a`, `hooksR_a`); `colls` and `prios` are one decision each. Each of the first
-  three as one decision exceeds the 12 GiB scope. 8.7 GiB, 274 s.
+  three as one decision exceeds the 12 GiB scope. 11.5 GiB, 298 s.
 - `test/TieKkSig.lean`: `sig_origin` on kore.k's text (384 items: 314 declared, 70 surplus), by 19
-  ranges joined by `tieAll_range`. 11.3 GiB, 408 s.
+  ranges joined by `tieAll_range`. 11.2 GiB, 541 s.
 - `test/TieKkFns.lean`: kore.k's function equations in the order of Γ's items (`fnText`): at 339
   of the 350 positions item and sentence are one pattern up to renaming (`fns_same` by ranges),
   so Γ entails the sentence for every H (`fns_entailed`) and the item is its
   consequence (`fns_from_text`); the 11 others are `[owise]` equations whose exclusion lists the
   other equations in another order, or binds with other keys, tied in `test/TieKkOwise.lean`.
-  8.3 GiB, 282 s.
+  7.8 GiB, 340 s.
 - `test/TieKkRules.lean`: kore.k's 11 rules: the j-th item of `ruleItems` is a consequence of the
-  j-th rewrite sentence, for every H (`rules_from_text`, W1). 3.5 GiB, 17 s.
+  j-th rewrite sentence, for every H (`rules_from_text`, W1). 3.9 GiB, 11 s.
 - `test/TieKkCons.lean`: kore.k's 260 constructor sentences (functional, subsort, injectivity,
   distinctness), each entailed by Γ for every H (`cons_entailed`, `tieConsB` by 18 ranges).
-  8.4 GiB, 434 s.
+  9.3 GiB, 568 s.
 - `test/TieKkNoJunk.lean`: kore.k's 30 no-junk sentences, each entailed by Γ for every H: 24 are
   Γ's items, 5 are `\or(\top, \bottom)` of sorts without constructors, KItem's is Γ's item with
-  its disjuncts permuted. 6.7 GiB, 46 s.
+  its disjuncts permuted. 7.6 GiB, 38 s.
 - `test/KkRawFree.lean`: no parameter of kore.k's semantics is an open generator
   (`koreSem_rawFree`, by the kernel on the parse of `examples/ref-kk/RefKk/definition.kore`), so
   its sorts and configurations are the same at every interpretation, `HookParams.none` among them
@@ -1696,17 +1700,17 @@ table above, on the tree before String and Bytes). Not investigated here.
   `ow_keys`): item and sentence agree up to the order of the operands of their sorted disjunctions
   and the names of their variables (`ow_same`, `TieAlpha.acEqB` from `KcoreSpec/TieAlphaOr.lean`,
   one decision per position), so Γ entails each sentence for every H (`ow_entailed`) and each item
-  is its sentence's consequence (`ow_from_text`). 8.6 GiB, 99 s.
+  is its sentence's consequence (`ow_from_text`). 8.6 GiB, 126 s.
 - `test/TieKkW2.lean`: kore.k's 11 rules in the direction W2: Γ's axiom is the sentence with the
   definedness of its right side as a third conjunct of its left side, whose second conjunct is
   `\top` or the `requires` equation at the configuration sort (`w2_checked`, one decision); in a
   model of Γ, for every H, each sentence holds where its right side holds an element
-  (`rules_w2_all`, `rules_w2`). 3.8 GiB, 12 s.
+  (`rules_w2_all`, `rules_w2`). 4.0 GiB, 16 s.
 - `test/TieKkDecls.lean`: kore.k's declarations in the direction E (row 19): the item of each of
   the 34 sort declarations without sort parameters is in `sigItems c` (`sorts_in_sig`); each of the
   335 symbol declarations without sort parameters names no symbol of Γ (59, `noSym_count`) or its
   item is the arity item of the first of Γ's symbols under its name (`syms_in_sig`, by ranges);
-  so Γ entails each such item for every H (`decls_entailed`). 8.6 GiB, 226 s.
+  so Γ entails each such item for every H (`decls_entailed`). 8.8 GiB, 188 s.
 - `test/LibEvFnEns.lean`, `test/LibEvFnBoolIntEns.lean`, `test/LibEvFnCollEns.lean`: the library
   equations in the function form (`\in` premises, `#as`, `requires`; not `owise`) of
   `f2-examples/ens.kompile.kore` entailed at values (`EntailsAtValues`) for every H, each from the
