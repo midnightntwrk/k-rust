@@ -236,10 +236,16 @@ fn census_backend(
                     attributes,
                 )?);
             }
-        } else if crate::exclusion::provided_hook(backend, hook) {
-            // A hook the definition's own table serves (a project module's entry): it has a
-            // value, so it is not inert, and no reference file declares it, so it is not judged
-            // here; the exclusion judges its outcomes (`exclusion::provided_hook`, trust.md).
+        } else if crate::exclusion::provided_hook(backend, hook)
+            && k_rust_backend::hook_table::default_table()
+                .lookup(hook)
+                .is_none()
+        {
+            // A hook a project module serves (the definition's table serves it and the default
+            // table does not): it has a value, so it is not inert, and no reference file declares
+            // it; the exclusion judges its outcomes (`exclusion::provided_hook`, trust.md). A name
+            // the default table serves outside the reference stays a U finding: it is k-rust's
+            // own, judged against the pinned reference.
             continue;
         } else if inert_hook(hook) {
             census.inert.push(InertDeclaration {
