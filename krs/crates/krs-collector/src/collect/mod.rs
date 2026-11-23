@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 
 use krs_ir::measure::Timings;
 use krs_ir::{
-    Descriptor, DescriptorBundle, DescriptorDeclaration, HostApplicationIdentity,
-    HostBuiltinRegistry, HostDescriptor, HostItemId, HostProvenanceError, IntLiterals, ItemKind,
-    PackageId, PackageSettings, RawKProfile, SchemaVersion, StableItemId,
+    Descriptor, DescriptorBundle, DescriptorDeclaration, HookPackageName, HooksSettings,
+    HostApplicationIdentity, HostBuiltinRegistry, HostDescriptor, HostItemId, HostProvenanceError,
+    IntLiterals, ItemKind, PackageId, PackageSettings, RawKProfile, SchemaVersion, StableItemId,
 };
 
 use crate::facade::FacadeAliases;
@@ -43,6 +43,17 @@ pub struct PackageContext {
     int_literals: IntLiterals,
     allow_raw_k: bool,
     profile: RawKProfile,
+    hooks: Option<ContextHooks>,
+}
+
+/// A package's hooks crate as the caller names it: the package's `hooks` settings, and the Cargo
+/// identity of the package the crate name resolves to, by which a hook entry's package is told.
+#[derive(Clone, Debug)]
+struct ContextHooks {
+    settings: HooksSettings,
+    cargo_name: String,
+    cargo_version: String,
+    manifest_path: PathBuf,
 }
 
 impl PackageContext {
@@ -96,7 +107,45 @@ impl PackageContext {
             int_literals: IntLiterals::Signed,
             allow_raw_k: false,
             profile: RawKProfile::Standard,
+            hooks: None,
         })
+    }
+
+    /// Sets the package's `hooks` metadata: the crate name by which its library depends on its
+    /// hooks crate, the hook namespace of that crate's entries, and the Cargo name, version and
+    /// absolute manifest path of the package the crate name resolves to. A production's
+    /// `hook = path` must name a `#[k::hook_fn]` of that package, and its hook is
+    /// `namespace.name`.
+    ///
+    /// The values are checked during collection: a crate name that is not a Rust identifier, a
+    /// namespace not of the form `[A-Z][A-Z0-9_]*`, a manifest path that is not an absolute path
+    /// of a file, a hooks package that is a selected semantics package, and a namespace two
+    /// packages share are refused.
+    #[must_use]
+    pub fn with_hooks(
+        mut self,
+        crate_name: impl Into<String>,
+        namespace: impl Into<String>,
+        cargo_name: impl Into<String>,
+        cargo_version: impl Into<String>,
+        manifest_path: impl Into<PathBuf>,
+    ) -> Self {
+        self.hooks = Some(ContextHooks {
+            settings: HooksSettings {
+                crate_name: crate_name.into(),
+                namespace: namespace.into(),
+            },
+            cargo_name: cargo_name.into(),
+            cargo_version: cargo_version.into(),
+            manifest_path: manifest_path.into(),
+        });
+        self
+    }
+
+    /// Returns the package's `hooks` metadata, absent for a package without a hooks crate.
+    #[must_use]
+    pub fn hooks(&self) -> Option<&HooksSettings> {
+        self.hooks.as_ref().map(|hooks| &hooks.settings)
     }
 
     /// Sets the package's `allow-raw-k` and `profile` metadata, which decide
@@ -156,6 +205,16 @@ struct PreparedContext {
     crate_root: String,
     package_dir: PathBuf,
     facade: FacadeAliases,
+    hooks: Option<PreparedHooks>,
+}
+
+/// A context's hooks crate, its package directory canonicalized as a hook entry's is when the
+/// two are compared ([`resolve::Resolver`]'s `hook_function`).
+#[derive(Debug)]
+struct PreparedHooks {
+    settings: HooksSettings,
+    package: HookPackageName,
+    package_dir: PathBuf,
 }
 
 #[derive(Debug)]
@@ -604,6 +663,7 @@ fn resolve_pending_descriptors(
             &context_aliases,
             builtins,
             &head_targets,
+            contexts[pending.context_index].hooks.as_ref(),
         );
         payload_seconds += Timings::since(started);
         let (payload, provenance, misreads) = match payload.and_then(|mut resolved| {
@@ -672,7 +732,7 @@ fn resolve_pending_descriptors(
             int_literals: context.int_literals,
             allow_raw_k: context.allow_raw_k,
             profile: context.profile,
-            hooks: None,
+            hooks: context.hooks.as_ref().map(|hooks| hooks.settings.clone()),
         });
         let bundle = DescriptorBundle::with_declarations(resolved, declaration_metadata)
             .and_then(|bundle| bundle.with_package_settings(settings))
@@ -1061,6 +1121,7 @@ fn prepare_contexts(
     let mut lookup = BTreeMap::new();
     let mut namespaces = BTreeSet::new();
     let mut crate_names = BTreeMap::<String, PackageId>::new();
+    let mut hook_namespaces = BTreeMap::<String, PackageId>::new();
     for context in contexts {
         if !namespaces.insert(context.package.k_namespace().to_owned()) {
             return Err(CollectionError::new(
@@ -1121,6 +1182,10 @@ fn prepare_contexts(
                 ),
             ));
         }
+        let hooks = context
+            .hooks
+            .map(|hooks| prepare_hooks(hooks, &context.package, &mut hook_namespaces))
+            .transpose()?;
         prepared.push(PreparedContext {
             package: context.package,
             int_literals: context.int_literals,
@@ -1129,9 +1194,121 @@ fn prepare_contexts(
             crate_root: context.crate_root,
             package_dir: package_dir.to_owned(),
             facade: FacadeAliases::from_manifest(&manifest)?,
+            hooks,
         });
     }
+    // A hooks crate is built on its own into a module, so it is not one of the selected
+    // semantics packages, whose libraries depend on `krs`.
+    for context in &prepared {
+        if let Some(hooks) = &context.hooks
+            && lookup.contains_key(&(
+                hooks.package.cargo_name.clone(),
+                hooks.package.cargo_version.clone(),
+                hooks.package_dir.clone(),
+            ))
+        {
+            return Err(CollectionError::new(
+                CollectionErrorKind::InvalidPackageContext,
+                format!(
+                    "package `{} {}` names the selected semantics package `{} {}` as its hooks crate `{}`; a hooks crate is a package of its own",
+                    context.package.cargo_name(),
+                    context.package.cargo_version(),
+                    hooks.package.cargo_name,
+                    hooks.package.cargo_version,
+                    hooks.settings.crate_name
+                ),
+            ));
+        }
+    }
     Ok((prepared, lookup))
+}
+
+/// Checks a context's hooks settings and canonicalizes its hooks package's directory;
+/// `namespaces` holds the hook namespaces of the contexts prepared before, each by its package.
+fn prepare_hooks(
+    hooks: ContextHooks,
+    package: &PackageId,
+    namespaces: &mut BTreeMap<String, PackageId>,
+) -> Result<PreparedHooks, CollectionError> {
+    let invalid =
+        |message: String| CollectionError::new(CollectionErrorKind::InvalidPackageContext, message);
+    let ContextHooks {
+        settings,
+        cargo_name,
+        cargo_version,
+        manifest_path,
+    } = hooks;
+    if !is_rust_identifier(&settings.crate_name) {
+        return Err(invalid(format!(
+            "package `{} {}` names its hooks crate `{}`, which is not a Rust crate name",
+            package.cargo_name(),
+            package.cargo_version(),
+            settings.crate_name
+        )));
+    }
+    if !is_hook_namespace(&settings.namespace) {
+        return Err(invalid(format!(
+            "package `{} {}` gives its hooks the namespace `{}`; a hook namespace is an uppercase ASCII letter followed by uppercase ASCII letters, digits and `_`",
+            package.cargo_name(),
+            package.cargo_version(),
+            settings.namespace
+        )));
+    }
+    if let Some(other) = namespaces.insert(settings.namespace.clone(), package.clone()) {
+        return Err(invalid(format!(
+            "packages `{} {}` and `{} {}` both give their hooks the namespace `{}`",
+            other.cargo_name(),
+            other.cargo_version(),
+            package.cargo_name(),
+            package.cargo_version(),
+            settings.namespace
+        )));
+    }
+    let hook_package = HookPackageName {
+        cargo_name,
+        cargo_version,
+    };
+    if hook_package.cargo_name.trim().is_empty() || hook_package.cargo_version.trim().is_empty() {
+        return Err(invalid(format!(
+            "package `{} {}` names its hooks crate `{}` without a Cargo package name and version",
+            package.cargo_name(),
+            package.cargo_version(),
+            settings.crate_name
+        )));
+    }
+    if !manifest_path.is_absolute() {
+        return Err(invalid(format!(
+            "hooks crate manifest path `{}` must be absolute",
+            manifest_path.display()
+        )));
+    }
+    let manifest = canonicalize_path(&manifest_path, "hooks crate Cargo manifest")?;
+    let package_dir = match manifest.parent() {
+        Some(directory) if manifest.is_file() => directory.to_owned(),
+        _ => {
+            return Err(invalid(format!(
+                "hooks crate Cargo manifest `{}` is not a file",
+                manifest.display()
+            )));
+        }
+    };
+    Ok(PreparedHooks {
+        settings,
+        package: hook_package,
+        package_dir,
+    })
+}
+
+/// Whether `value` has the form of a hook namespace, `[A-Z][A-Z0-9_]*`: the part of a K hook
+/// name before its `.`.
+fn is_hook_namespace(value: &str) -> bool {
+    let mut characters = value.chars();
+    characters
+        .next()
+        .is_some_and(|first| first.is_ascii_uppercase())
+        && characters.all(|character| {
+            character.is_ascii_uppercase() || character.is_ascii_digit() || character == '_'
+        })
 }
 
 fn stable_item_id(

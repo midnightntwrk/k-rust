@@ -2179,6 +2179,9 @@ struct Resolver<'a> {
     /// The applications whose path the host stage read as a set's singleton
     /// ([`krs_ir::names_set_element`]) and which resolve to something else.
     misread_elements: BTreeSet<krs_ir::ProvenanceKey>,
+    /// The declaring package's hooks crate, whose `#[k::hook_fn]` functions alone a production's
+    /// `hook = path` may name; absent for a package without one.
+    hooks: Option<&'a super::PreparedHooks>,
 }
 
 impl Resolver<'_> {
@@ -2440,14 +2443,7 @@ impl RefMap<HostStage, DescriptorStage> for Resolver<'_> {
         &mut self,
         reference: krs_ir::HostHookReference,
     ) -> Result<krs_ir::DescriptorHookReference, Self::Error> {
-        Err(CollectionError::new(
-            CollectionErrorKind::UnresolvedTypeReference,
-            format!(
-                "`hook = {}` names a hooks crate's function `{}`, which this collector does not resolve yet",
-                reference.authored_path, reference.rust_path
-            ),
-        )
-        .with_reference_key(reference.key))
+        resolve_hook_function(reference, self.hooks)
     }
 
     fn term(&mut self, term: krs_ir::HostTerm) -> Result<krs_ir::HostTerm, Self::Error> {
@@ -2455,6 +2451,67 @@ impl RefMap<HostStage, DescriptorStage> for Resolver<'_> {
             open
         }))
     }
+}
+
+/// The hook function `reference` names, as the bundle carries it: a `#[k::hook_fn]` of the
+/// declaring package's hooks crate `hooks`, its hook in that crate's namespace.
+///
+/// rustc resolved the path, so the entry is a `#[k::hook_fn]` function; what is left to check is
+/// whose. An entry is told by its Cargo package's name, version and canonical directory, as a
+/// descriptor's package is told from the selected ones. One of another package is refused, at the
+/// `hook =` selector: a module is built over the declaring package's hooks crate alone, and the
+/// entry would not be in it.
+fn resolve_hook_function(
+    reference: krs_ir::HostHookReference,
+    hooks: Option<&super::PreparedHooks>,
+) -> Result<krs_ir::DescriptorHookReference, CollectionError> {
+    let package = crate::host_package_label(
+        reference.package.cargo_name(),
+        reference.package.cargo_version(),
+    );
+    let Some(hooks) = hooks else {
+        return Err(CollectionError::new(
+            CollectionErrorKind::PackageNotSelected,
+            format!(
+                "`hook = {}` names `{}` of {package}, but the declaring package has no hooks crate; name it in the package's `[package.metadata.krs] hooks = {{ crate = \"..\", namespace = \"..\" }}`",
+                reference.authored_path, reference.rust_path
+            ),
+        )
+        .with_reference_key(reference.key));
+    };
+    let directory = super::source::canonicalize_path(
+        reference.package.manifest_dir(),
+        "hook entry's manifest directory",
+    )
+    .map_err(|error| error.with_reference_key(reference.key.clone()))?;
+    if reference.package.cargo_name() != hooks.package.cargo_name
+        || reference.package.cargo_version() != hooks.package.cargo_version
+        || directory != hooks.package_dir
+    {
+        return Err(CollectionError::new(
+            CollectionErrorKind::PackageNotSelected,
+            format!(
+                "`hook = {}` names `{}` of {package} at `{}`, which is not the declaring package's hooks crate `{}` ({}); a production's hook may name only its package's hooks crate's functions",
+                reference.authored_path,
+                reference.rust_path,
+                reference.package.manifest_dir().display(),
+                hooks.settings.crate_name,
+                crate::host_package_label(
+                    &hooks.package.cargo_name,
+                    &hooks.package.cargo_version
+                ),
+            ),
+        )
+        .with_reference_key(reference.key));
+    }
+    Ok(krs_ir::DescriptorHookReference {
+        key: reference.key,
+        package: hooks.package.clone(),
+        rust_path: reference.rust_path,
+        namespace: hooks.settings.namespace.clone(),
+        name: reference.name,
+        signature: reference.signature,
+    })
 }
 
 /// Reads a readable record in a cell position as the group term it names
@@ -3206,6 +3263,7 @@ pub(super) fn resolve_payload(
         context_aliases,
         builtins,
         head_targets,
+        None,
     )
     .map(|resolved| (resolved.payload, resolved.discarded))
 }
@@ -3221,7 +3279,8 @@ pub(super) struct ResolvedPayload {
 }
 
 /// [`resolve_payload`], also telling whether a path that reads as a set's singleton resolves to
-/// something else.
+/// something else, with the declaring package's hooks crate `hooks`, whose functions alone a
+/// production's `hook = path` may name.
 pub(super) fn resolve_payload_reading(
     payload: &HostDescriptorPayload,
     declarations: &HashMap<HostApplicationIdentity, (StableItemId, ItemKind)>,
@@ -3229,6 +3288,7 @@ pub(super) fn resolve_payload_reading(
     context_aliases: &HashMap<HostItemId, StableItemId>,
     builtins: Option<&HostBuiltinRegistry>,
     head_targets: &[HeadRuleTarget],
+    hooks: Option<&super::PreparedHooks>,
 ) -> Result<ResolvedPayload, CollectionError> {
     let claim = matches!(
         payload,
@@ -3254,6 +3314,7 @@ pub(super) fn resolve_payload_reading(
         parameters: sort_parameters(payload),
         discarded: BTreeSet::new(),
         misread_elements: BTreeSet::new(),
+        hooks,
     };
     let payload = payload
         .clone()
@@ -3860,6 +3921,7 @@ mod tests {
             allow_builtin_application: true,
             discarded: BTreeSet::new(),
             misread_elements: BTreeSet::new(),
+            hooks: None,
         };
         let error = cell
             .try_map_refs(
@@ -5381,5 +5443,125 @@ mod tests {
         claim.sentence_kind = krs_ir::SentenceKind::Claim;
         let refused = resolve(claim).unwrap_err();
         assert_eq!(refused.kind(), CollectionErrorKind::GroupClaim);
+    }
+}
+
+#[cfg(test)]
+mod hook_function_tests {
+    use std::path::{Path, PathBuf};
+
+    use krs_ir::{
+        HookDefinedness, HookFunctionSignature, HookKind, HookPackageName, HookSort, HooksSettings,
+        HostHookReference, HostPackageKey, ProvenanceKey, ProvenanceRole,
+    };
+
+    use super::resolve_hook_function;
+    use crate::CollectionErrorKind;
+    use crate::collect::PreparedHooks;
+
+    fn directory() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .canonicalize()
+            .unwrap()
+    }
+
+    /// The hooks crate `language-hooks 0.2.0`, whose package directory stands at this crate's.
+    fn hooks() -> PreparedHooks {
+        PreparedHooks {
+            settings: HooksSettings {
+                crate_name: "my_hooks".to_owned(),
+                namespace: "MYHOOKS".to_owned(),
+            },
+            package: HookPackageName {
+                cargo_name: "language-hooks".to_owned(),
+                cargo_version: "0.2.0".to_owned(),
+            },
+            package_dir: directory(),
+        }
+    }
+
+    fn signature() -> HookFunctionSignature {
+        HookFunctionSignature {
+            requirements: Vec::new(),
+            parameters: vec![HookKind::Sort(HookSort::Bytes)],
+            result: HookKind::Sort(HookSort::Bytes),
+            definedness: HookDefinedness::OnEveryArgument,
+            chosen_classes: Vec::new(),
+        }
+    }
+
+    fn reference(name: &str, version: &str, directory: &Path) -> HostHookReference {
+        HostHookReference {
+            key: ProvenanceKey::new(ProvenanceRole::FunctionHook, 3),
+            package: HostPackageKey::new(name, version, directory).unwrap(),
+            rust_path: "language_hooks::digest".to_owned(),
+            name: "digest".to_owned(),
+            signature: signature(),
+            authored_path: "my_hooks::digest".to_owned(),
+        }
+    }
+
+    /// An entry of the declaring package's hooks crate becomes the bundle's reference: the hooks
+    /// crate's package, and the hook in the package's namespace.
+    #[test]
+    fn an_entry_of_the_declared_hooks_crate_takes_its_namespace() {
+        let hooks = hooks();
+        let resolved = resolve_hook_function(
+            reference("language-hooks", "0.2.0", &directory()),
+            Some(&hooks),
+        )
+        .unwrap();
+        assert_eq!(
+            resolved,
+            krs_ir::DescriptorHookReference {
+                key: ProvenanceKey::new(ProvenanceRole::FunctionHook, 3),
+                package: HookPackageName {
+                    cargo_name: "language-hooks".to_owned(),
+                    cargo_version: "0.2.0".to_owned(),
+                },
+                rust_path: "language_hooks::digest".to_owned(),
+                namespace: "MYHOOKS".to_owned(),
+                name: "digest".to_owned(),
+                signature: signature(),
+            }
+        );
+    }
+
+    /// An entry of another package (another name, version or directory) is refused at the
+    /// `hook =` selector, and so is any entry of a package that declares no hooks crate.
+    #[test]
+    fn an_entry_of_another_package_is_refused() {
+        let hooks = hooks();
+        let other_directory = directory().join("src");
+        for reference in [
+            reference("other-hooks", "0.2.0", &directory()),
+            reference("language-hooks", "0.3.0", &directory()),
+            reference("language-hooks", "0.2.0", &other_directory),
+        ] {
+            let error = resolve_hook_function(reference, Some(&hooks)).unwrap_err();
+            assert_eq!(error.kind(), CollectionErrorKind::PackageNotSelected);
+            assert!(
+                error
+                    .detail()
+                    .contains("which is not the declaring package's hooks crate `my_hooks`"),
+                "{}",
+                error.detail()
+            );
+            assert!(
+                format!("{error:?}").contains("FunctionHook"),
+                "the refusal names the selector: {error:?}"
+            );
+        }
+
+        let error = resolve_hook_function(reference("language-hooks", "0.2.0", &directory()), None)
+            .unwrap_err();
+        assert_eq!(error.kind(), CollectionErrorKind::PackageNotSelected);
+        assert!(
+            error
+                .detail()
+                .contains("the declaring package has no hooks crate"),
+            "{}",
+            error.detail()
+        );
     }
 }

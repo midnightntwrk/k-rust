@@ -342,3 +342,263 @@ fn writing_an_unchanged_collector_preserves_generated_file_mtimes() {
         );
     }
 }
+
+const HOOKS_LANGUAGE: &str = "language 0.1.0 (path+file:///language)";
+const HOOKS_BASE: &str = "base 0.1.0 (path+file:///base)";
+const LANGUAGE_HOOKS: &str = "language-hooks 0.2.0 (path+file:///language-hooks)";
+const BASE_HOOKS: &str = "base-hooks 0.1.0 (path+file:///base-hooks)";
+
+/// A semantics package `language` depending on the semantics package `base` and on its hooks
+/// crate `language-hooks` under the name `my_hooks` (an edge of kind `hooks_edge`, `None` for a
+/// normal one), with `language_hooks` and `base_hooks` as the packages' `hooks` metadata; `base`
+/// depends on `base-hooks` as `base_hooks`.
+fn hooks_metadata(
+    language_hooks: Option<serde_json::Value>,
+    base_hooks: Option<serde_json::Value>,
+    hooks_edge: Option<&str>,
+) -> CargoMetadata {
+    let package = |id: &str, name: &str, version: &str, krs: Option<serde_json::Value>| {
+        json!({
+            "id": id,
+            "name": name,
+            "version": version,
+            "source": null,
+            "manifest_path": format!("/{name}/Cargo.toml"),
+            "metadata": krs.map_or_else(|| json!({}), |krs| json!({ "krs": krs })),
+            "targets": [{
+                "name": name.replace('-', "_"),
+                "kind": ["lib"],
+                "crate_types": ["lib"]
+            }]
+        })
+    };
+    let semantics = |namespace: &str, definition: &str, hooks: Option<serde_json::Value>| {
+        let mut krs = json!({ "k-namespace": namespace, "definitions": { definition: {} } });
+        if let Some(hooks) = hooks {
+            krs["hooks"] = hooks;
+        }
+        krs
+    };
+    let edge = |name: &str, pkg: &str, kind: Option<&str>| json!({ "name": name, "pkg": pkg, "dep_kinds": [{ "kind": kind, "target": null }] });
+    CargoMetadata::from_json(
+        &serde_json::to_vec(&json!({
+            "packages": [
+                package(HOOKS_LANGUAGE, "language", "0.1.0", Some(semantics("ORG-EXAMPLE-LANGUAGE", "main", language_hooks))),
+                package(HOOKS_BASE, "base", "0.1.0", Some(semantics("ORG-EXAMPLE-BASE", "core", base_hooks))),
+                package(LANGUAGE_HOOKS, "language-hooks", "0.2.0", None),
+                package(BASE_HOOKS, "base-hooks", "0.1.0", None),
+            ],
+            "resolve": { "nodes": [
+                {
+                    "id": HOOKS_LANGUAGE,
+                    "features": [],
+                    "dependencies": [HOOKS_BASE, LANGUAGE_HOOKS],
+                    "deps": [
+                        edge("base", HOOKS_BASE, None),
+                        edge("my_hooks", LANGUAGE_HOOKS, hooks_edge),
+                    ]
+                },
+                {
+                    "id": HOOKS_BASE,
+                    "features": [],
+                    "dependencies": [BASE_HOOKS],
+                    "deps": [edge("base_hooks", BASE_HOOKS, None)]
+                },
+                { "id": LANGUAGE_HOOKS, "features": [], "dependencies": [] },
+                { "id": BASE_HOOKS, "features": [], "dependencies": [] },
+            ] },
+            "workspace_members": [HOOKS_LANGUAGE]
+        }))
+        .unwrap(),
+    )
+    .unwrap()
+}
+
+fn hooks_plan(metadata: &CargoMetadata) -> Result<CollectorPlan, krs_cli::PlanningError> {
+    CollectorPlan::resolve_definition(
+        metadata,
+        &DefinitionRequest {
+            root: FacetSelector {
+                package: PackageSelector::Name("language".to_owned()),
+                definition: "main".to_owned(),
+            },
+            dependencies: vec![FacetSelector {
+                package: PackageSelector::Name("base".to_owned()),
+                definition: "core".to_owned(),
+            }],
+            host_target: "x86_64-unknown-linux-gnu".to_owned(),
+            cfg: Vec::new(),
+        },
+        CollectorRuntime {
+            host_manifest: PathBuf::from("/tool/krs/Cargo.toml"),
+            collector_manifest: PathBuf::from("/tool/krs-collector/Cargo.toml"),
+        },
+    )
+}
+
+/// A package's `hooks` metadata names its hooks crate by the crate name its library depends on
+/// it by; the crate's package, and the namespace, reach the facet, the canonical selection, the
+/// package context and the generated collector. A package without one has no `hooks` key.
+#[test]
+fn a_hooks_crate_reaches_the_selection_the_contexts_and_the_generated_collector() {
+    let metadata = hooks_metadata(
+        Some(json!({ "crate": "my_hooks", "namespace": "MYHOOKS" })),
+        None,
+        None,
+    );
+    let plan = hooks_plan(&metadata).unwrap();
+    let language = plan
+        .facets()
+        .iter()
+        .find(|facet| facet.package_name == "language")
+        .unwrap();
+    let hooks = language.hooks.as_ref().unwrap();
+    assert_eq!(
+        (
+            hooks.crate_name.as_str(),
+            hooks.namespace.as_str(),
+            hooks.package_name.as_str(),
+            hooks.package_version.as_str()
+        ),
+        ("my_hooks", "MYHOOKS", "language-hooks", "0.2.0")
+    );
+    assert!(
+        plan.facets()
+            .iter()
+            .filter(|facet| facet.package_name != "language")
+            .all(|facet| facet.hooks.is_none())
+    );
+
+    let contexts = plan.package_contexts().unwrap();
+    let settings = contexts
+        .iter()
+        .map(|context| {
+            (
+                context.package().cargo_name().to_owned(),
+                context.hooks().cloned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert!(settings.contains(&(
+        "language".to_owned(),
+        Some(krs_ir::HooksSettings {
+            crate_name: "my_hooks".to_owned(),
+            namespace: "MYHOOKS".to_owned(),
+        })
+    )));
+    assert!(settings.contains(&("base".to_owned(), None)));
+
+    let generated = GeneratedCollector::from_plan(&plan).unwrap();
+    let canonical = String::from_utf8(generated.canonical_selection).unwrap();
+    assert_eq!(canonical.matches("\"hooks\"").count(), 1, "{canonical}");
+    assert!(
+        canonical.contains(
+            "\"hooks\": {\n        \"crate\": \"my_hooks\",\n        \"namespace\": \"MYHOOKS\",\n        \"package\": \"language-hooks\",\n        \"version\": \"0.2.0\"\n      }"
+        ),
+        "{canonical}"
+    );
+    assert!(!canonical.contains("/language-hooks"), "{canonical}");
+    let source = String::from_utf8(generated.main_source).unwrap();
+    assert!(
+        source.contains(
+            ".with_hooks(\"my_hooks\", \"MYHOOKS\", \"language-hooks\", \"0.2.0\", std::path::Path::new(\"/language-hooks/Cargo.toml\")),\n"
+        ),
+        "{source}"
+    );
+    assert_eq!(source.matches(".with_hooks(").count(), 1, "{source}");
+
+    // Without the metadata, no key: a selection without hooks keeps its canonical bytes.
+    let plan = hooks_plan(&hooks_metadata(None, None, None)).unwrap();
+    let canonical = String::from_utf8(plan.canonical_selection_json().unwrap()).unwrap();
+    assert!(!canonical.contains("hooks"), "{canonical}");
+    assert!(plan.facets().iter().all(|facet| facet.hooks.is_none()));
+    let source =
+        String::from_utf8(GeneratedCollector::from_plan(&plan).unwrap().main_source).unwrap();
+    assert!(!source.contains(".with_hooks("), "{source}");
+}
+
+/// The crate name must be a normal dependency of the package's library: the name of a
+/// dev-dependency, or no dependency, names nothing the library's productions can reach.
+#[test]
+fn a_hooks_crate_name_no_normal_dependency_has_is_refused() {
+    for (crate_name, edge) in [("my_hooks", Some("dev")), ("other_hooks", None)] {
+        let metadata = hooks_metadata(
+            Some(json!({ "crate": crate_name, "namespace": "MYHOOKS" })),
+            None,
+            edge,
+        );
+        let error = hooks_plan(&metadata).unwrap_err();
+        assert_eq!(error.kind(), PlanningErrorKind::InvalidHooksMetadata);
+        assert!(
+            error.to_string().contains(&format!(
+                "names its hooks crate `{crate_name}`, but its library has no normal dependency of that crate name"
+            )),
+            "{error}"
+        );
+    }
+}
+
+/// A hooks crate is built on its own, so a selected semantics package is not one.
+#[test]
+fn a_selected_semantics_package_is_no_hooks_crate() {
+    let metadata = hooks_metadata(
+        Some(json!({ "crate": "base", "namespace": "MYHOOKS" })),
+        None,
+        None,
+    );
+    let error = hooks_plan(&metadata).unwrap_err();
+    assert_eq!(error.kind(), PlanningErrorKind::InvalidHooksMetadata);
+    assert!(
+        error
+            .to_string()
+            .contains("names the selected semantics package `base` as its hooks crate `base`"),
+        "{error}"
+    );
+}
+
+/// A hook name `NS.f` names one package's entry, so two selected packages may not give their
+/// hooks one namespace.
+#[test]
+fn two_packages_may_not_share_a_hook_namespace() {
+    let metadata = hooks_metadata(
+        Some(json!({ "crate": "my_hooks", "namespace": "SHARED" })),
+        Some(json!({ "crate": "base_hooks", "namespace": "SHARED" })),
+        None,
+    );
+    let error = hooks_plan(&metadata).unwrap_err();
+    assert_eq!(error.kind(), PlanningErrorKind::InvalidHooksMetadata);
+    assert!(
+        error
+            .to_string()
+            .contains("hook namespace `SHARED` is given by the hooks crates of both"),
+        "{error}"
+    );
+
+    let metadata = hooks_metadata(
+        Some(json!({ "crate": "my_hooks", "namespace": "LANGUAGE" })),
+        Some(json!({ "crate": "base_hooks", "namespace": "BASE" })),
+        None,
+    );
+    let plan = hooks_plan(&metadata).unwrap();
+    assert_eq!(
+        plan.facets()
+            .iter()
+            .filter_map(|facet| facet.hooks.as_ref().map(|hooks| hooks.namespace.as_str()))
+            .collect::<Vec<_>>(),
+        ["LANGUAGE", "BASE"]
+    );
+}
+
+/// A hooks crate named `krypto` is refused through the whole plan too.
+#[test]
+fn a_krypto_hooks_crate_is_refused_by_the_plan() {
+    let metadata = hooks_metadata(
+        Some(json!({ "crate": "krypto", "namespace": "MYHOOKS" })),
+        None,
+        None,
+    );
+    assert_eq!(
+        hooks_plan(&metadata).unwrap_err().kind(),
+        PlanningErrorKind::InvalidHooksMetadata
+    );
+}

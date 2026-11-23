@@ -1,6 +1,7 @@
 use crate::metadata::{CargoMetadata, MetadataNode, MetadataPackage, MetadataTarget};
 use krs_collector::{IntLiterals, PackageContext, RawKProfile};
 use krs_diagnostic::{Diagnostic, Location, ToDiagnostic, codes};
+use krs_ir::HooksSettings;
 use krs_syntax::keyword;
 use serde::Serialize;
 use serde_json::Value;
@@ -465,10 +466,30 @@ pub struct ResolvedFacet {
     /// in the library's scope); `None` for the root and for a package it reaches only through
     /// another.
     pub root_crate_name: Option<String>,
+    /// The package's hooks crate (`package.metadata.krs.hooks`), whose `#[k::hook_fn]`
+    /// functions its productions name by path; `None` for a package without one.
+    pub hooks: Option<ResolvedHooks>,
     pub(crate) cargo_package_id: String,
     pub(crate) manifest_path: PathBuf,
     /// The selected library target's root source file (`src_path`).
     pub(crate) crate_root_path: PathBuf,
+}
+
+/// A semantics package's hooks crate: its `package.metadata.krs.hooks` settings and the Cargo
+/// package the crate name resolves to among the package's normal dependencies.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ResolvedHooks {
+    /// The crate name by which the semantics library depends on the hooks crate (`crate`).
+    pub crate_name: String,
+    /// The hook namespace of the crate's entries (`namespace`): a production's hook is
+    /// `namespace.name`.
+    pub namespace: String,
+    /// The hooks crate's Cargo package name.
+    pub package_name: String,
+    /// The hooks crate's Cargo package version.
+    pub package_version: String,
+    pub(crate) cargo_package_id: String,
+    pub(crate) manifest_path: PathBuf,
 }
 
 /// One package in the root package's resolved Cargo closure.
@@ -684,9 +705,17 @@ impl CollectorPlan {
                 .collect::<Vec<_>>(),
         );
 
+        ensure_unique_hook_namespaces(&facet_records)?;
         let mut facets = Vec::with_capacity(facet_records.len());
         for facet in &facet_records {
             let library_target = selected_library_target(facet.package)?;
+            let hooks = facet
+                .hooks
+                .as_ref()
+                .map(|hooks| {
+                    resolve_hooks_crate(hooks, facet.package, &nodes, &packages, &semantic_ids)
+                })
+                .transpose()?;
             facets.push(ResolvedFacet {
                 is_root: facet.is_root,
                 k_namespace: facet.k_namespace.clone(),
@@ -704,6 +733,7 @@ impl CollectorPlan {
                     .iter()
                     .find(|dependency| dependency.pkg == facet.package.id && dependency.is_normal())
                     .map(|dependency| dependency.name.clone()),
+                hooks,
                 cargo_package_id: facet.package.id.clone(),
                 manifest_path: PathBuf::from(&facet.package.manifest_path),
                 crate_root_path: library_target.src_path.as_ref().map_or_else(
@@ -933,7 +963,11 @@ impl CollectorPlan {
     /// Schema 2 adds the semantic `crate-root` selected from Cargo target
     /// metadata; readers must not interpret schema 1 bytes as carrying that
     /// identity component. Schema 3 removes the `root` and `syntax-root` facet
-    /// keys and adds the package's `int-literals` setting.
+    /// keys and adds the package's `int-literals` setting. A facet whose package
+    /// has a hooks crate carries a `hooks` key (its `crate` and `namespace`
+    /// settings and the hooks package's name and version); the key is omitted
+    /// for a package without one, so a selection without hooks has the bytes it
+    /// had before the key existed, and schema 3 is kept.
     ///
     /// # Errors
     ///
@@ -957,6 +991,12 @@ impl CollectorPlan {
                     allow_raw_k: facet.allow_raw_k,
                     profile: (facet.profile != RawKProfile::Standard)
                         .then_some(facet.profile.as_str()),
+                    hooks: facet.hooks.as_ref().map(|hooks| CanonicalHooks {
+                        crate_name: &hooks.crate_name,
+                        namespace: &hooks.namespace,
+                        package: &hooks.package_name,
+                        version: &hooks.package_version,
+                    }),
                     features: self.features_for(&facet.cargo_package_id),
                 })
                 .collect(),
@@ -1002,6 +1042,16 @@ impl CollectorPlan {
             })?
             .with_int_literals(facet.int_literals)
             .with_raw_k(facet.allow_raw_k, facet.profile);
+            let context = match &facet.hooks {
+                Some(hooks) => context.with_hooks(
+                    &hooks.crate_name,
+                    &hooks.namespace,
+                    &hooks.package_name,
+                    &hooks.package_version,
+                    &hooks.manifest_path,
+                ),
+                None => context,
+            };
             contexts.push(context);
         }
         Ok(contexts)
@@ -1040,7 +1090,18 @@ struct CanonicalFacet<'a> {
     allow_raw_k: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     profile: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hooks: Option<CanonicalHooks<'a>>,
     features: BTreeSet<&'a String>,
+}
+
+#[derive(Serialize)]
+struct CanonicalHooks<'a> {
+    #[serde(rename = "crate")]
+    crate_name: &'a str,
+    namespace: &'a str,
+    package: &'a str,
+    version: &'a str,
 }
 
 struct FacetRecord<'a> {
@@ -1050,6 +1111,8 @@ struct FacetRecord<'a> {
     int_literals: IntLiterals,
     allow_raw_k: bool,
     profile: RawKProfile,
+    /// The package's `hooks` settings, before the crate name is resolved to a package.
+    hooks: Option<HooksSettings>,
     is_root: bool,
 }
 
@@ -1245,6 +1308,7 @@ fn resolve_facet<'a>(
     };
 
     let (allow_raw_k, profile) = raw_k_metadata(krs, package)?;
+    let hooks = hooks_metadata(krs, package)?;
 
     Ok(FacetRecord {
         package,
@@ -1253,8 +1317,198 @@ fn resolve_facet<'a>(
         int_literals,
         allow_raw_k,
         profile,
+        hooks,
         is_root,
     })
+}
+
+/// Hook namespaces a package's hooks crate may not take: the namespaces k-rust's backend
+/// evaluates itself (`k_rust_backend::hook_table::HOST_NAMESPACES`, which a hook table refuses a
+/// provider for) and the plugin namespaces it implements natively
+/// (`k_rust_backend::builtin::PLUGIN_HOOK_NAMESPACES`, `KRYPTO` among them). krs-cli reaches
+/// k-rust only under its optional `kink` feature, so the lists are copied; the
+/// `reserved_hook_namespaces_cover_the_backend` test compares them.
+const RESERVED_HOOK_NAMESPACES: [&str; 15] = [
+    "BOOL",
+    "BYTES",
+    "FLOAT",
+    "INT",
+    "IO",
+    "KEQUAL",
+    "LIST",
+    "MAP",
+    "MINT",
+    "SET",
+    "STRING",
+    "SUBSTITUTION",
+    "KRYPTO",
+    "HASH",
+    "SECP256K1",
+];
+
+/// Reads the package's `hooks` metadata, `hooks = { crate = "my_hooks", namespace = "MYHOOKS" }`,
+/// absent for a package without a hooks crate. One hooks crate serves the package; its entries
+/// are `#[k::hook_fn]` functions, which the package's productions name by path
+/// (`hook = my_hooks::f`) and which are built into a module of their own.
+///
+/// - `crate` is the crate name by which the package's library depends on the hooks crate, a Rust
+///   identifier (Cargo's `-` written `_`), resolved among the library's normal dependencies.
+///   `krypto` is refused: a two-segment `krypto::` path names the hook catalog, so a crate of
+///   that name could not be reached by a path.
+/// - `namespace` is the hook namespace of the crate's entries, which a production's hook is
+///   written in (`MYHOOKS.f`). It is required, not derived from the crate name: it is part of
+///   the definition's hook names, which a crate rename must not move. It is
+///   `[A-Z][A-Z0-9_]*`, and none of [`RESERVED_HOOK_NAMESPACES`], whose hooks the backend
+///   evaluates itself.
+/// - No other key is accepted.
+fn hooks_metadata(
+    krs: &serde_json::Map<String, serde_json::Value>,
+    package: &MetadataPackage,
+) -> Result<Option<HooksSettings>, PlanningError> {
+    const EXPECTED: &str = "expected `hooks = { crate = \"my_hooks\", namespace = \"MYHOOKS\" }`";
+    let invalid =
+        |message: String| PlanningError::new(PlanningErrorKind::InvalidHooksMetadata, message);
+    let Some(value) = krs.get("hooks") else {
+        return Ok(None);
+    };
+    let table = value.as_object().ok_or_else(|| {
+        invalid(format!(
+            "package `{}` sets `hooks = {value}`; {EXPECTED}",
+            package.name
+        ))
+    })?;
+    if let Some(key) = table
+        .keys()
+        .find(|key| !matches!(key.as_str(), "crate" | "namespace"))
+    {
+        return Err(invalid(format!(
+            "package `{}` sets the unknown `hooks` key `{key}`; {EXPECTED}",
+            package.name
+        )));
+    }
+    let string = |key: &str| match table.get(key) {
+        None => Err(invalid(format!(
+            "package `{}` sets `hooks` without `{key}`; {EXPECTED}",
+            package.name
+        ))),
+        Some(value) => value.as_str().map(str::to_owned).ok_or_else(|| {
+            invalid(format!(
+                "package `{}` sets `hooks.{key} = {value}`, which is not a string; {EXPECTED}",
+                package.name
+            ))
+        }),
+    };
+    let crate_name = string("crate")?;
+    let namespace = string("namespace")?;
+    if !valid_identifier_segment(&crate_name) {
+        return Err(invalid(format!(
+            "package `{}` sets `hooks.crate = \"{crate_name}\"`, which is not a Rust crate name: name the hooks crate as the library's sources do, with `_` for Cargo's `-`",
+            package.name
+        )));
+    }
+    if crate_name == "krypto" {
+        return Err(invalid(format!(
+            "package `{}` names its hooks crate `krypto`: a two-segment `krypto::` path names KRS's hook catalog, so no function of that crate could be named; rename the dependency (`my_hooks = {{ package = \"..\" }}`)",
+            package.name
+        )));
+    }
+    if !is_hook_namespace(&namespace) {
+        return Err(invalid(format!(
+            "package `{}` sets `hooks.namespace = \"{namespace}\"`; a hook namespace is an uppercase ASCII letter followed by uppercase ASCII letters, digits and `_`",
+            package.name
+        )));
+    }
+    if RESERVED_HOOK_NAMESPACES.contains(&namespace.as_str()) {
+        return Err(invalid(format!(
+            "package `{}` sets `hooks.namespace = \"{namespace}\"`, a namespace whose hooks k-rust evaluates itself; choose another",
+            package.name
+        )));
+    }
+    Ok(Some(HooksSettings {
+        crate_name,
+        namespace,
+    }))
+}
+
+/// Whether `value` has the form of a hook namespace, `[A-Z][A-Z0-9_]*`.
+fn is_hook_namespace(value: &str) -> bool {
+    let mut bytes = value.bytes();
+    bytes.next().is_some_and(|first| first.is_ascii_uppercase())
+        && bytes.all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+/// The package the semantics package `package`'s `hooks.crate` names: its library's normal
+/// dependency of that crate name, which is not a selected semantics package (a hooks crate is
+/// built on its own into a module, and a semantics library depends on `krs`).
+fn resolve_hooks_crate(
+    hooks: &HooksSettings,
+    package: &MetadataPackage,
+    nodes: &BTreeMap<&str, &MetadataNode>,
+    packages: &BTreeMap<&str, &MetadataPackage>,
+    semantic_ids: &BTreeSet<&str>,
+) -> Result<ResolvedHooks, PlanningError> {
+    let dependency = nodes[package.id.as_str()]
+        .deps
+        .iter()
+        .find(|dependency| dependency.name == hooks.crate_name && dependency.is_normal())
+        .ok_or_else(|| {
+            PlanningError::new(
+                PlanningErrorKind::InvalidHooksMetadata,
+                format!(
+                    "package `{}` names its hooks crate `{}`, but its library has no normal dependency of that crate name",
+                    package.name, hooks.crate_name
+                ),
+            )
+        })?;
+    let hooks_package = packages.get(dependency.pkg.as_str()).ok_or_else(|| {
+        PlanningError::new(
+            PlanningErrorKind::InvalidMetadata,
+            format!(
+                "dependency `{}` of package `{}` has no corresponding package",
+                dependency.pkg, package.name
+            ),
+        )
+    })?;
+    if semantic_ids.contains(hooks_package.id.as_str()) {
+        return Err(PlanningError::new(
+            PlanningErrorKind::InvalidHooksMetadata,
+            format!(
+                "package `{}` names the selected semantics package `{}` as its hooks crate `{}`; a hooks crate is a package of its own, built apart from the semantics",
+                package.name, hooks_package.name, hooks.crate_name
+            ),
+        ));
+    }
+    Ok(ResolvedHooks {
+        crate_name: hooks.crate_name.clone(),
+        namespace: hooks.namespace.clone(),
+        package_name: hooks_package.name.clone(),
+        package_version: hooks_package.version.clone(),
+        cargo_package_id: hooks_package.id.clone(),
+        manifest_path: PathBuf::from(&hooks_package.manifest_path),
+    })
+}
+
+/// Refuses one hook namespace given by two selected packages: a hook name `NS.f` names one
+/// package's entry. Two facets of one package share its `hooks` metadata.
+fn ensure_unique_hook_namespaces(facets: &[FacetRecord<'_>]) -> Result<(), PlanningError> {
+    let mut owners = BTreeMap::<&str, &MetadataPackage>::new();
+    for facet in facets {
+        let Some(hooks) = &facet.hooks else {
+            continue;
+        };
+        if let Some(owner) = owners.insert(&hooks.namespace, facet.package)
+            && owner.id != facet.package.id
+        {
+            return Err(PlanningError::new(
+                PlanningErrorKind::InvalidHooksMetadata,
+                format!(
+                    "hook namespace `{}` is given by the hooks crates of both `{}` and `{}`",
+                    hooks.namespace, owner.name, facet.package.name
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Reads the package's `allow-raw-k` (a boolean, default `false`) and
@@ -1690,6 +1944,9 @@ pub enum PlanningErrorKind {
     InvalidIntLiterals,
     /// `allow-raw-k` is not a boolean, or `profile` is not "standard" or "strict".
     InvalidRawKMetadata,
+    /// The package's `hooks` metadata is malformed, names the `krypto` crate or a reserved or
+    /// shared namespace, or names no normal dependency of the package's library.
+    InvalidHooksMetadata,
 }
 
 /// A typed collector planning failure.
@@ -1728,6 +1985,8 @@ impl ToDiagnostic for PlanningError {
             PlanningErrorKind::RemovedFacetKey => codes::plan::REMOVED_FACET_KEY,
             PlanningErrorKind::InvalidIntLiterals => codes::plan::INVALID_INT_LITERALS,
             PlanningErrorKind::InvalidRawKMetadata => codes::plan::INVALID_RAW_K_METADATA,
+            // A code of its own is krs-diagnostic's to register.
+            PlanningErrorKind::InvalidHooksMetadata => codes::plan::INVALID_DEFINITION,
             PlanningErrorKind::MissingLibraryTarget => codes::plan::MISSING_LIBRARY_TARGET,
             PlanningErrorKind::AmbiguousLibraryTarget => codes::plan::AMBIGUOUS_LIBRARY_TARGET,
             PlanningErrorKind::InvalidPackageContext => codes::plan::INVALID_PACKAGE_CONTEXT,
@@ -1763,4 +2022,140 @@ pub(crate) fn manifest_directory(path: &Path) -> Result<&Path, PlanningError> {
             format!("manifest path `{}` has no parent directory", path.display()),
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PlanningErrorKind, RESERVED_HOOK_NAMESPACES, hooks_metadata};
+    use crate::metadata::MetadataPackage;
+    use krs_ir::HooksSettings;
+    use serde_json::{Value, json};
+
+    fn package(hooks: Option<Value>) -> MetadataPackage {
+        let mut krs = json!({ "k-namespace": "ORG-EXAMPLE", "definitions": { "main": {} } });
+        if let Some(hooks) = hooks {
+            krs["hooks"] = hooks;
+        }
+        serde_json::from_value(json!({
+            "id": "semantics 0.1.0 (path+file:///semantics)",
+            "name": "semantics",
+            "version": "0.1.0",
+            "source": null,
+            "manifest_path": "/semantics/Cargo.toml",
+            "metadata": { "krs": krs },
+            "targets": []
+        }))
+        .unwrap()
+    }
+
+    fn read(hooks: Option<Value>) -> Result<Option<HooksSettings>, super::PlanningError> {
+        let package = package(hooks);
+        let krs = package.metadata["krs"].as_object().unwrap().clone();
+        hooks_metadata(&krs, &package)
+    }
+
+    #[test]
+    fn hooks_metadata_present_and_absent() {
+        assert_eq!(read(None).unwrap(), None);
+        assert_eq!(
+            read(Some(
+                json!({ "crate": "my_hooks", "namespace": "MY_HOOKS2" })
+            ))
+            .unwrap(),
+            Some(HooksSettings {
+                crate_name: "my_hooks".into(),
+                namespace: "MY_HOOKS2".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn malformed_hooks_metadata_is_refused() {
+        for (hooks, expected) in [
+            (json!("my_hooks"), "expected `hooks = {"),
+            (json!({ "crate": "my_hooks" }), "without `namespace`"),
+            (json!({ "namespace": "MYHOOKS" }), "without `crate`"),
+            (
+                json!({ "crate": "my_hooks", "namespace": 7 }),
+                "`hooks.namespace = 7`, which is not a string",
+            ),
+            (
+                json!({ "crate": "my_hooks", "namespace": "MYHOOKS", "path": "x" }),
+                "unknown `hooks` key `path`",
+            ),
+            (
+                json!({ "crate": "my-hooks", "namespace": "MYHOOKS" }),
+                "is not a Rust crate name",
+            ),
+            (
+                json!({ "crate": "fn", "namespace": "MYHOOKS" }),
+                "is not a Rust crate name",
+            ),
+            (
+                json!({ "crate": "my_hooks", "namespace": "MyHooks" }),
+                "a hook namespace is an uppercase ASCII letter",
+            ),
+            (
+                json!({ "crate": "my_hooks", "namespace": "" }),
+                "a hook namespace is an uppercase ASCII letter",
+            ),
+            (
+                json!({ "crate": "my_hooks", "namespace": "1HOOKS" }),
+                "a hook namespace is an uppercase ASCII letter",
+            ),
+        ] {
+            let error = read(Some(hooks.clone())).unwrap_err();
+            assert_eq!(
+                error.kind(),
+                PlanningErrorKind::InvalidHooksMetadata,
+                "{hooks}"
+            );
+            assert!(error.to_string().contains(expected), "{hooks}: {error}");
+        }
+    }
+
+    /// A two-segment `krypto::` path names the hook catalog, so a hooks crate of that name could
+    /// not be reached by a path.
+    #[test]
+    fn a_hooks_crate_named_krypto_is_refused() {
+        let error = read(Some(json!({ "crate": "krypto", "namespace": "MYHOOKS" }))).unwrap_err();
+        assert_eq!(error.kind(), PlanningErrorKind::InvalidHooksMetadata);
+        assert!(
+            error.to_string().contains("names its hooks crate `krypto`"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_namespace_the_backend_evaluates_is_refused() {
+        for namespace in ["INT", "BYTES", "KRYPTO", "SECP256K1"] {
+            let error =
+                read(Some(json!({ "crate": "my_hooks", "namespace": namespace }))).unwrap_err();
+            assert_eq!(error.kind(), PlanningErrorKind::InvalidHooksMetadata);
+            assert!(
+                error
+                    .to_string()
+                    .contains("whose hooks k-rust evaluates itself"),
+                "{namespace}: {error}"
+            );
+        }
+    }
+
+    /// The copied list is k-rust's: every namespace its backend evaluates itself or as a native
+    /// plugin, and no other.
+    #[test]
+    fn reserved_hook_namespaces_cover_the_backend() {
+        use k_rust::k_rust_backend::{
+            builtin::PLUGIN_HOOK_NAMESPACES, hook_table::HOST_NAMESPACES,
+        };
+        let mut backend = HOST_NAMESPACES
+            .iter()
+            .chain(PLUGIN_HOOK_NAMESPACES.iter())
+            .copied()
+            .collect::<Vec<_>>();
+        let mut reserved = RESERVED_HOOK_NAMESPACES.to_vec();
+        backend.sort_unstable();
+        reserved.sort_unstable();
+        assert_eq!(reserved, backend);
+    }
 }
