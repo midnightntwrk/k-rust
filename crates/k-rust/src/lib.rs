@@ -7,6 +7,7 @@ mod build_identity;
 pub mod builtin;
 pub mod definition;
 pub mod diagnostic;
+pub mod hook_totality;
 pub mod inner;
 pub mod kast;
 pub mod kompile;

@@ -47,7 +47,8 @@
 //! - [`Outcome::Undefined`], stated or undescribed;
 //! - [`Outcome::Chosen`] of a class that has `\bottom` among its models: the obligation admits
 //!   only a chosen value whose class is defined in every model, and the only class,
-//!   [`ChosenClass::OutsideDomain`], has `\bottom` among its models;
+//!   [`ChosenClass::OutsideDomain`](k_rust_hooks::ChosenClass::OutsideDomain), has `\bottom`
+//!   among its models;
 //! - an ill-sorted outcome, as [`Entry::check_outcome`] judges it (the host judges a module's
 //!   outcomes with the same check).
 //!
@@ -55,25 +56,26 @@
 //! cause the fuzzer's poll recorded (its per-call bound, [`TotalityConfig::poll_bound`], or a
 //! module runtime's exhaustion).
 //!
-//! Entries declared [`Definedness::Partial`] are skipped: they claim nothing.
+//! Entries declared [`Definedness::Partial`] are skipped: they claim nothing. A definition whose
+//! text declares a symbol served by one `total` adds `ParamsTotal` there, an obligation no
+//! manifest states and only a definition locates: `krust check-hook-laws` samples it with the
+//! same judgement ([`k_rust::hook_totality::check_params_total`]).
 
 use std::fmt;
 
+use k_rust::hook_totality::{edge_count_of, edge_value, short_edge_count};
 use k_rust_hooks::num_bigint::{BigInt, Sign};
 use k_rust_hooks::{BuiltinSort, RequirementIndex};
 use k_rust_hooks::{
-    ChosenClass, Definedness, Entry, EntryDefect, EntryIndex, Exhausted, HookProvider, Kind,
-    ListReading, ManifestError, Outcome, Reading, StopPoll, Stopped, Value,
+    Definedness, Entry, EntryIndex, Exhausted, HookProvider, Kind, ListReading, ManifestError,
+    Outcome, Reading, StopPoll, Stopped, Value,
 };
 use rand::{Rng as _, SeedableRng as _};
 use rand_chacha::ChaCha20Rng;
 
-/// The length of the long byte string of the edge pass: one byte past 64 KiB, so a provider that
-/// works in 64 KiB chunks (k-rust's digests) crosses a chunk boundary.
-pub const LONG_BYTES: usize = 64 * 1024 + 1;
-
-/// The length, in characters, of the long string of the edge pass.
-const LONG_STRING: usize = 4096;
+// The judgement, the defect record and the edge values are k-rust's (`k_rust::hook_totality`),
+// shared with `krust check-hook-laws`'s `ParamsTotal` evidence, which cannot depend on this crate.
+pub use k_rust::hook_totality::{Defect, DefectClass, LONG_BYTES, OutcomeSource, judge};
 
 /// What a run of [`check_totality`] does.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -110,52 +112,6 @@ impl Default for TotalityConfig {
             max_recorded: 8,
         }
     }
-}
-
-/// Where a judged outcome came from.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum OutcomeSource {
-    /// The provider's [`HookProvider::evaluate`].
-    Provider,
-    /// A top-level argument read `Mismatch`, so the outcome is the entry's declared
-    /// [`mismatch`](Entry::mismatch) outcome, which the host applies without calling the
-    /// provider.
-    DeclaredMismatch,
-    /// The provider panicked; the outcome is the [`Outcome::Failed`] the panic stands for.
-    Panic,
-}
-
-/// Why an outcome breaks the entry's declaration of definedness on every argument.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum DefectClass {
-    /// The evaluation failed.
-    Failed,
-    /// The provider gave no outcome on ground readings.
-    NotApplicable,
-    /// The application is `\bottom`.
-    Undefined,
-    /// A chosen value whose class has `\bottom` among its models.
-    ChosenAdmitsBottom(ChosenClass),
-    /// The outcome is not of the entry's result kind, or otherwise does not fit the entry
-    /// ([`Entry::check_outcome`]'s defect).
-    IllSorted(EntryDefect),
-}
-
-/// An outcome that breaks the entry's declaration.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Defect {
-    /// The entry.
-    pub entry: EntryIndex,
-    /// The entry's name.
-    pub name: String,
-    /// The readings of the arguments, one per parameter.
-    pub arguments: Vec<Reading>,
-    /// Where the outcome came from.
-    pub source: OutcomeSource,
-    /// The outcome.
-    pub outcome: Outcome,
-    /// Every way the outcome breaks the declaration, at least one.
-    pub classes: Vec<DefectClass>,
 }
 
 /// Why an evaluation stopped.
@@ -375,36 +331,6 @@ fn run_case(
     }
 }
 
-/// Every way `outcome` breaks `entry`'s declaration of definedness on every argument.
-#[must_use]
-pub fn judge(entry: &Entry, outcome: &Outcome) -> Vec<DefectClass> {
-    let mut classes = Vec::new();
-    match outcome {
-        Outcome::Value(_) => {}
-        Outcome::Failed(_) => classes.push(DefectClass::Failed),
-        Outcome::NotApplicable => classes.push(DefectClass::NotApplicable),
-        Outcome::Undefined(_) => classes.push(DefectClass::Undefined),
-        Outcome::Chosen { class, .. } => {
-            if !defined_in_every_model(*class) {
-                classes.push(DefectClass::ChosenAdmitsBottom(*class));
-            }
-        }
-    }
-    if let Err(defect) = entry.check_outcome(outcome) {
-        classes.push(DefectClass::IllSorted(defect));
-    }
-    classes
-}
-
-/// Whether every model of `class` is defined, so that a chosen value of it is a value in every
-/// model. No wildcard: a new class must be judged here before this compiles.
-fn defined_in_every_model(class: ChosenClass) -> bool {
-    match class {
-        // `\bottom` and every value of the result sort are models.
-        ChosenClass::OutsideDomain => false,
-    }
-}
-
 /// The fuzzer's poll for one evaluation: it stops at the bound, and records the cause of every
 /// stop it raises or a runtime reports.
 struct CasePoll {
@@ -615,82 +541,6 @@ impl<'a> Generator<'a> {
     }
 }
 
-/// The number of edges of `sort` ([`edge_value`]).
-fn edge_count_of(sort: BuiltinSort) -> usize {
-    match sort {
-        BuiltinSort::Bool => 2,
-        BuiltinSort::Int => 10,
-        BuiltinSort::Bytes => 7,
-        BuiltinSort::String => 6,
-    }
-}
-
-/// The edges of `sort` the seeded cases may take: all but the long last one of `Bytes` and
-/// `String`, which the edge pass runs.
-fn short_edge_count(sort: BuiltinSort) -> usize {
-    match sort {
-        BuiltinSort::Bytes | BuiltinSort::String => edge_count_of(sort) - 1,
-        BuiltinSort::Bool | BuiltinSort::Int => edge_count_of(sort),
-    }
-}
-
-/// The edge `case` of `sort`, modulo the number of its edges; the long ones come last.
-fn edge_value(sort: BuiltinSort, case: usize) -> Value {
-    let case = case % edge_count_of(sort);
-    match sort {
-        BuiltinSort::Bool => Value::Bool(case == 1),
-        BuiltinSort::Int => {
-            let power = |bits: usize| BigInt::from(1) << bits;
-            Value::Int(match case {
-                0 => BigInt::from(0),
-                1 => BigInt::from(1),
-                2 => BigInt::from(-1),
-                3 => power(32),
-                4 => power(64) - 1,
-                5 => power(64),
-                6 => -power(64),
-                7 => power(256) - 1,
-                8 => power(256),
-                _ => -power(256) - 1,
-            })
-        }
-        BuiltinSort::Bytes => Value::Bytes(match case {
-            0 => Vec::new(),
-            1 => vec![0],
-            2 => vec![0xff],
-            3 => vec![0; 32],
-            4 => vec![0xff; 33],
-            5 => (0..=255).collect(),
-            _ => (0..=250_u8).cycle().take(LONG_BYTES).collect(),
-        }),
-        BuiltinSort::String => Value::String(match case {
-            0 => String::new(),
-            1 => "0".to_owned(),
-            2 => "\0".to_owned(),
-            3 => "\u{e9}\u{7f}\u{80}\u{ffff}".to_owned(),
-            4 => "\u{10ffff}".to_owned(),
-            _ => "a".repeat(LONG_STRING),
-        }),
-    }
-}
-
-impl fmt::Display for Defect {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}(", self.name)?;
-        for (position, argument) in self.arguments.iter().enumerate() {
-            if position > 0 {
-                formatter.write_str(", ")?;
-            }
-            write_reading(formatter, argument)?;
-        }
-        write!(
-            formatter,
-            ") gives {:?} ({:?}): {:?}",
-            self.outcome, self.source, self.classes
-        )
-    }
-}
-
 impl fmt::Display for TotalityReport {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(
@@ -718,70 +568,6 @@ impl fmt::Display for TotalityReport {
     }
 }
 
-/// A reading, with long byte strings and strings abbreviated.
-fn write_reading(formatter: &mut fmt::Formatter<'_>, reading: &Reading) -> fmt::Result {
-    match reading {
-        Reading::Value(value) => write_value(formatter, value),
-        Reading::Mismatch => formatter.write_str("Mismatch"),
-        Reading::Opaque => formatter.write_str("Opaque"),
-        Reading::List(list) => {
-            formatter.write_str("[")?;
-            for (position, element) in list.elements.iter().enumerate() {
-                if position > 0 {
-                    formatter.write_str(", ")?;
-                }
-                write_reading(formatter, element)?;
-            }
-            formatter.write_str(if list.complete { "]" } else { ", ..]" })
-        }
-    }
-}
-
-fn write_value(formatter: &mut fmt::Formatter<'_>, value: &Value) -> fmt::Result {
-    const SHOWN: usize = 16;
-    match value {
-        Value::Bytes(bytes) if bytes.len() > SHOWN => {
-            formatter.write_str("Bytes(0x")?;
-            for byte in &bytes[..SHOWN] {
-                write!(formatter, "{byte:02x}")?;
-            }
-            write!(formatter, "… {} bytes)", bytes.len())
-        }
-        Value::String(text) if text.chars().count() > SHOWN => {
-            let shown: String = text.chars().take(SHOWN).collect();
-            write!(
-                formatter,
-                "String({shown:?}… {} chars)",
-                text.chars().count()
-            )
-        }
-        Value::Constructed {
-            requirement,
-            fields,
-        } => {
-            write!(formatter, "#{}(", requirement.0)?;
-            for (position, field) in fields.iter().enumerate() {
-                if position > 0 {
-                    formatter.write_str(", ")?;
-                }
-                write_value(formatter, field)?;
-            }
-            formatter.write_str(")")
-        }
-        Value::List(elements) => {
-            formatter.write_str("[")?;
-            for (position, element) in elements.iter().enumerate() {
-                if position > 0 {
-                    formatter.write_str(", ")?;
-                }
-                write_value(formatter, element)?;
-            }
-            formatter.write_str("]")
-        }
-        other => write!(formatter, "{other:?}"),
-    }
-}
-
 #[cfg(test)]
 #[expect(
     clippy::unnecessary_wraps,
@@ -789,8 +575,8 @@ fn write_value(formatter: &mut fmt::Formatter<'_>, value: &Value) -> fmt::Result
 )]
 mod tests {
     use k_rust_hooks::{
-        Alternative, ConstructorRequirement, Evaluator, FnEntry, FnProvider, Manifest,
-        Undefinedness,
+        Alternative, ChosenClass, ConstructorRequirement, EntryDefect, Evaluator, FnEntry,
+        FnProvider, Manifest, Undefinedness,
     };
 
     use super::*;

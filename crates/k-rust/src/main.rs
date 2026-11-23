@@ -1256,14 +1256,15 @@ struct CheckHookLawsArgs {
     #[arg(long = "hook-module", value_name = "PATH")]
     hook_modules: Vec<PathBuf>,
 
-    /// The most assignments of generated values tried per equation. When its variables' values
-    /// give no more, every assignment is tried; otherwise those giving variables of one sort
-    /// equal values first, then pseudorandom ones.
+    /// The most assignments of generated values tried per equation, and per symbol declared
+    /// `total` over a partial entry. When its variables' (or arguments') values give no more,
+    /// every assignment is tried; otherwise those giving variables of one sort equal values
+    /// first, then pseudorandom ones.
     #[arg(long, default_value = "512", value_name = "COUNT")]
     max_assignments: NonZeroUsize,
 
-    /// The most counterexamples, and provider failures, printed per equation; every one is
-    /// counted.
+    /// The most counterexamples, and provider failures, printed per equation, and the most
+    /// ParamsTotal counterexamples printed per symbol; every one is counted.
     #[arg(long, default_value_t = 8, value_name = "COUNT")]
     max_counterexamples: usize,
 
@@ -4297,9 +4298,19 @@ fn load_compiled_definition(path: &Path) -> Result<KoreDefinition, Box<dyn Error
 /// Sampling is evidence, never a proof: an equation without a counterexample is reported as "no
 /// counterexample in N instances".
 ///
+/// It also samples `ParamsTotal` at each symbol the text declares `total` whose served entry is
+/// declared partial (`k_rust::hook_totality::check_params_total`): the text claims there that
+/// every application has a value, which the entry does not declare, so the claim is an
+/// obligation on the provider beyond its manifest. After the equations' summary the report prints
+/// one line per such symbol, beginning with the written position of its declaration, one line
+/// per counterexample (the arguments as the provider reads them, its outcome, and why that
+/// outcome is no value), and a summary of those symbols. A definition without such a symbol
+/// gets none of these lines.
+///
 /// The command fails (exit status 1), after printing the report, when an instance refutes an
-/// equation or a provider fails on one; it succeeds otherwise, even when no equation mentions a
-/// provided hook, which the report states.
+/// equation or a provider fails on one, or when an instance is a counterexample to `ParamsTotal`
+/// at such a symbol; it succeeds otherwise, even when no equation mentions a provided hook, which
+/// the report states.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn check_hook_laws(options: CheckHookLawsOptions) -> Result<(), Box<dyn Error>> {
     use k_rust_backend::hook_laws::{self, LawVerdict};
@@ -4328,6 +4339,8 @@ fn check_hook_laws(options: CheckHookLawsOptions) -> Result<(), Box<dyn Error>> 
     let report = definition
         .with_stack_for(&[], || hook_laws::check(&definition, &options.laws))?
         .map_err(|stop| format!("the hook-law check stopped: {}", stop.into_cause()))?;
+    let totality = k_rust::hook_totality::check_params_total(&definition, &options.laws)
+        .map_err(|stop| format!("the ParamsTotal check stopped: {}", stop.into_cause()))?;
 
     let mut output = io::stdout().lock();
     // The findings are about the functions these modules compute, so the report names them.
@@ -4444,15 +4457,169 @@ fn check_hook_laws(options: CheckHookLawsOptions) -> Result<(), Box<dyn Error>> 
         options.laws.seed,
         options.laws.max_assignments
     )?;
+    let without_value = write_params_total(&mut output, &syntax, &options, &totality)?;
     output.flush()?;
+    let mut findings = Vec::new();
     if report.refuted() {
-        return Err(format!(
+        findings.push(format!(
             "the definition's hook providers falsify its equations: {refuted} refuted, {failed} \
              with a provider failure"
-        )
-        .into());
+        ));
+    }
+    if without_value > 0 {
+        findings.push(format!(
+            "the definition's hook providers give no value to {without_value} symbols it \
+             declares total, on some argument (ParamsTotal)"
+        ));
+    }
+    if !findings.is_empty() {
+        return Err(findings.join("; ").into());
     }
     Ok(())
+}
+
+/// The `ParamsTotal` part of `krust check-hook-laws`'s report (see [`check_hook_laws`]): nothing
+/// when `totality` holds no symbol. Returns the number of symbols with a counterexample.
+#[deny(clippy::wildcard_enum_match_arm)]
+fn write_params_total(
+    output: &mut impl Write,
+    syntax: &KoreDefinition,
+    options: &CheckHookLawsOptions,
+    totality: &k_rust::hook_totality::ParamsTotalReport,
+) -> io::Result<usize> {
+    use k_rust::hook_totality::TotalSymbolVerdict;
+
+    if totality.symbols.is_empty() {
+        return Ok(0);
+    }
+    let mut sampled = 0;
+    let mut refuted = 0;
+    let mut not_sampled = 0;
+    for evidence in &totality.symbols {
+        let name = evidence.symbol.name.as_ref();
+        let at = symbol_position(syntax, name);
+        let head = format!(
+            "{at}: total symbol {name} on {} ({}), whose entry {} is declared partial",
+            evidence.hook, evidence.provider, evidence.entry
+        );
+        match &evidence.verdict {
+            TotalSymbolVerdict::NotSampled(reason) => {
+                not_sampled += 1;
+                writeln!(
+                    output,
+                    "{head}: ParamsTotal not sampled: {}",
+                    not_sampled_reason(reason)
+                )?;
+            }
+            TotalSymbolVerdict::Sampled(sampling) => {
+                sampled += 1;
+                let judged = sampling.defined + sampling.refuted;
+                let tried = if sampling.exhaustive {
+                    "every assignment of the generated arguments"
+                } else {
+                    "a sample of the assignments"
+                };
+                let stopped = if sampling.stopped > 0 {
+                    format!("; {} stopped without an outcome", sampling.stopped)
+                } else {
+                    String::new()
+                };
+                if sampling.refuted > 0 {
+                    refuted += 1;
+                    writeln!(
+                        output,
+                        "{head}: ParamsTotal refuted: {} counterexamples in {judged} instances \
+                         ({tried}){stopped}",
+                        sampling.refuted
+                    )?;
+                } else {
+                    writeln!(
+                        output,
+                        "{head}: ParamsTotal: no counterexample: {judged} instances \
+                         ({tried}){stopped}"
+                    )?;
+                }
+                for counterexample in &sampling.counterexamples {
+                    writeln!(
+                        output,
+                        "{at}: ParamsTotal counterexample at {name}: {counterexample}"
+                    )?;
+                }
+                let unprinted = sampling
+                    .refuted
+                    .saturating_sub(sampling.counterexamples.len());
+                if unprinted > 0 {
+                    writeln!(
+                        output,
+                        "{at}: {unprinted} more ParamsTotal counterexamples at {name} not printed \
+                         (--max-counterexamples {})",
+                        options.laws.max_counterexamples
+                    )?;
+                }
+            }
+        }
+    }
+    writeln!(
+        output,
+        "ParamsTotal of {}: {} symbols declared total over a partial entry; {sampled} sampled, \
+         {refuted} with a counterexample, {not_sampled} not sampled (seed {}, at most {} \
+         assignments per symbol)",
+        options.module,
+        totality.symbols.len(),
+        options.laws.seed,
+        options.laws.max_assignments
+    )?;
+    Ok(refuted)
+}
+
+/// The written position, `path:line:column`, of the declaration of the symbol named `name` in
+/// `syntax`, from its `Source` and `Location` attributes, or a statement that it carries none.
+fn symbol_position(syntax: &KoreDefinition, name: &str) -> String {
+    syntax
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .find_map(|sentence| match sentence {
+            KoreSentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } if symbol.name.as_str() == name => {
+                let read = |key| attributes.string(key).ok().flatten().map(str::to_owned);
+                k_rust_backend::rule::RuleOrigin {
+                    source: read(KoreAttribute::Source),
+                    location: read(KoreAttribute::Location),
+                    sentence: None,
+                }
+                .written_position()
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| "(no source location)".to_owned())
+}
+
+#[deny(clippy::wildcard_enum_match_arm)]
+fn not_sampled_reason(reason: &k_rust::hook_totality::NotSampled) -> String {
+    use k_rust::hook_totality::NotSampled;
+    match reason {
+        NotSampled::SortParameters => "the symbol has sort parameters".to_owned(),
+        NotSampled::Arity {
+            arguments,
+            parameters,
+        } => format!(
+            "the symbol takes {arguments} arguments and the entry {parameters}, so every \
+             application is a hook failure"
+        ),
+        NotSampled::UngeneratedSort { argument, sort } => format!(
+            "no values are generated for its argument {} of sort {}",
+            argument + 1,
+            externalize::sort(sort)
+        ),
+        NotSampled::NeverRead { argument, sort } => format!(
+            "no value generated for its argument {} of sort {} is read as a value of the \
+             entry's parameter",
+            argument + 1,
+            externalize::sort(sort)
+        ),
+    }
 }
 
 /// The written positions of `law`'s sentences, `path:line:column`, or a statement that the
