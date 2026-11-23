@@ -79,13 +79,22 @@ class Readings(unittest.TestCase):
         })
 
 
+    def test_notes_name_every_reading_but_rest(self):
+        stated = expect.patterned()
+        for cid in ('c11-fn-no-equation', 'c42-total-no-equation'):
+            entry = tomllib.load(open(os.path.join(kcore.PACKAGE, 'cases', cid, 'entry.toml'), 'rb'))
+            readings = {r['name'] for r in entry['reading']}
+            self.assertEqual({n for c, n in stated if c == cid}, readings - {'rest'}, cid)
+        self.assertEqual({c for c, _ in stated}, {'c11-fn-no-equation', 'c42-total-no-equation'})
+
+
 class KCore(unittest.TestCase):
     CASE = 'c03-nondet'
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        for name in ('BUILD', 'KCORE', 'initial'):
+        for name in ('BUILD', 'KCORE', 'initial', 'TIMEOUT_S'):
             self.addCleanup(setattr, kcore, name, getattr(kcore, name))
         self.directory = os.path.join(kcore.PACKAGE, 'cases', self.CASE)
         pgm = open(os.path.join(self.directory, 'kore.pgm')).read()
@@ -190,6 +199,18 @@ class KCore(unittest.TestCase):
         a = self.main_answer()
         self.assertEqual((sorted(a), a['end']), (['end', 'reason'], 'unavailable'))
         self.assertIn('no build directory', a['reason'])
+
+    def test_oracle_timeout_unavailable(self):
+        # the wall clock is the host's speed; KCore's own bound is its fuel (outOfFuel: could-not-apply)
+        self.build()
+        path = os.path.join(self.tmp.name, 'kcore')
+        with open(path, 'w') as f:
+            f.write('#!/bin/sh\nexec sleep 5\n')
+        os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
+        kcore.KCORE, kcore.TIMEOUT_S = path, 0.2
+        a = self.main_answer()
+        self.assertEqual((sorted(a), a['end']), (['end', 'reason'], 'unavailable'))
+        self.assertIn('timeout', a['reason'])
 
     def test_kcore_that_cannot_start_unavailable(self):
         self.build()
