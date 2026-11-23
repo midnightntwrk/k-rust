@@ -1,0 +1,24 @@
+[package]
+name = "k-rust-hooks-guest"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "The guest side of the hook-module ABI: the exports that make a k-rust-hooks provider a hook module"
+repository = "https://github.com/midnightntwrk/k-rust"
+license = "MIT OR Apache-2.0"
+keywords = ["k-framework", "hooks", "wasm"]
+categories = ["compilers", "wasm"]
+
+# Built into every hook module (wasm32-unknown-unknown), so it depends on the interface and the
+# encoding only and uses no floating-point code. The root `[workspace.dependencies]` has no entry
+# for k-rust-hooks-abi, hence the path.
+[dependencies]
+k-rust-hooks.workspace = true
+k-rust-hooks-abi = { version = "0.1.0", path = "../k-rust-hooks-abi" }
+
+# A hook module built with this crate's macro over a toy provider, for the module checks
+# (`tests/module/check.sh`). Built natively by `cargo test`, where the macro emits no exports;
+# examples link the dev-dependencies, so there are none.
+[[example]]
+name = "toy_module"
+crate-type = ["cdylib"]
