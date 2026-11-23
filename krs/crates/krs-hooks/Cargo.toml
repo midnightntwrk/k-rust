@@ -1,0 +1,17 @@
+[package]
+name = "krs-hooks"
+description = "The facade a KRS hooks crate depends on: the HookFn trait and the hook entry descriptor"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# A leaf crate. A hooks crate is also built alone as a wasm module, so this crate depends on
+# neither krs-ir nor serde_json (whose number formatting brings float instructions into the
+# module), nor on k-rust-hooks' value types (num-bigint), which the collector graph does not
+# need: the descriptor states the signature in its own small types.
+[dependencies]
+
+[lints]
+workspace = true

@@ -66,6 +66,7 @@ fn __krs_rule_descriptor_39053d92a044b0a1() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Cons")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

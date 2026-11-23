@@ -71,6 +71,7 @@ fn __krs_rule_descriptor_e677ad51b5e0e21d() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Blue")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

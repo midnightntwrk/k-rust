@@ -128,6 +128,10 @@ pub struct PackageSettings {
     /// Raw K profile (`profile`).
     #[serde(default, skip_serializing_if = "is_standard")]
     pub profile: crate::RawKProfile,
+    /// The package's hooks crate (`hooks`), whose `#[k::hook_fn]` functions its productions
+    /// name by path; `None` for a package without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hooks: Option<crate::HooksSettings>,
 }
 
 #[expect(
@@ -154,6 +158,7 @@ impl PackageSettings {
             && self.int_literals == crate::IntLiterals::default()
             && !self.allow_raw_k
             && self.profile == crate::RawKProfile::default()
+            && self.hooks.is_none()
     }
 }
 
@@ -1264,6 +1269,7 @@ stage_shape! {
                 S::Cell: Serialize,
                 S::CellDeclaration: Serialize,
                 S::InitializerOwner: Serialize,
+                S::HookFunction: Serialize,
                 H: Serialize
             ",
             deserialize = "
@@ -1278,6 +1284,7 @@ stage_shape! {
                 S::Cell: Deserialize<'de>,
                 S::CellDeclaration: Deserialize<'de>,
                 S::InitializerOwner: Deserialize<'de>,
+                S::HookFunction: Deserialize<'de>,
                 H: Deserialize<'de>
             "
         )

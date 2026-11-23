@@ -43,6 +43,7 @@ fn __krs_context_alias_2fc29f1120842568() -> ::core::result::Result<
                 ],
                 items: &[],
                 targets: &[],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

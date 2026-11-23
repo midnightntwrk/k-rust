@@ -71,6 +71,7 @@ fn __krs_configuration_claim_e2814ae737670254() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Done")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: Default::default(),

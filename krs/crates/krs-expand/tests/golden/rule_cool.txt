@@ -87,6 +87,7 @@ fn __krs_configuration_rule_e7c54aa8125722f4() -> ::core::result::Result<
                         marker: ::k::HostTypeKey(Op::__krs_variant_type_id_Add),
                     },
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

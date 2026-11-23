@@ -73,6 +73,7 @@ fn __krs_rule_descriptor_7706b185ded6a76c() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Halt")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
@@ -396,6 +397,7 @@ fn __krs_rule_descriptor_864d0604ad0c2d57() -> ::core::result::Result<
                         ::k::HostTypeKey(__krs_rule_application_864d0604ad0c2d57_9),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

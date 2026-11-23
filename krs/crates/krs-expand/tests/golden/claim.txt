@@ -163,6 +163,7 @@ fn __krs_configuration_claim_473db5d11a51e265() -> ::core::result::Result<
                         ::k::HostTypeKey(__krs_rule_application_673db5d11a51e265_1),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: Default::default(),

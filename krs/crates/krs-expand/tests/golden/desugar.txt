@@ -70,6 +70,7 @@ fn __krs_rule_descriptor_de7e25b297a661c7() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "EmptyBlock")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

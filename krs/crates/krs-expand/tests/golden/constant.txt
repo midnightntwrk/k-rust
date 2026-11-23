@@ -46,6 +46,7 @@ fn __krs_constant_descriptor_4b7d5b034b76f443() -> ::core::result::Result<
                 types: &[::k::HostTypeKey(__krs_constant_sort_4b7d5b034b76f443)],
                 items: &[],
                 targets: &[],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

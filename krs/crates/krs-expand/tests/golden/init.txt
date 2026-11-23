@@ -37,6 +37,7 @@ pub(crate) fn __krs_initializer_payload<R>(
                         marker: ::k::HostTypeKey(Object::__krs_variant_type_id_Foo),
                     },
                 ],
+                hooks: &[],
             },
         ),
         ::k::__krs_host_provenance(

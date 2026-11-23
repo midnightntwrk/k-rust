@@ -451,6 +451,13 @@ impl RefMap<DescriptorStage, DescriptorStage> for Substitution<'_> {
     ) -> Result<krs_ir::DescriptorSortReference, Self::Error> {
         Ok(reference)
     }
+
+    fn hook_function(
+        &mut self,
+        reference: krs_ir::DescriptorHookReference,
+    ) -> Result<krs_ir::DescriptorHookReference, Self::Error> {
+        Ok(reference)
+    }
 }
 
 /// Checks each constant: its value applies constructors only, never a

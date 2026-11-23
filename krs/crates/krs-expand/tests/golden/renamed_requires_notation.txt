@@ -89,6 +89,7 @@ fn __krs_rule_descriptor_75fd62d8f4ded67d() -> ::core::result::Result<
                         ),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

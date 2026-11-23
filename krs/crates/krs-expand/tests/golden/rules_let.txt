@@ -87,6 +87,7 @@ fn __krs_head_rule_descriptor_3d3454cc60ba3825() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Pair")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
@@ -479,6 +480,7 @@ fn __krs_head_rule_descriptor_8bbc915b1758017d() -> ::core::result::Result<
                         ::k::HostTypeKey(__krs_rule_application_8bbc915b1758017d_1),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

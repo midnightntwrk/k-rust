@@ -51,6 +51,7 @@ fn __krs_rule_descriptor_46529f2d42c7dff9() -> ::core::result::Result<
                         ),
                     },
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

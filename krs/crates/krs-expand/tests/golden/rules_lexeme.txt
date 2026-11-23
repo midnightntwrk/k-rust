@@ -68,6 +68,7 @@ fn __krs_head_rule_descriptor_70d08f40fc5c88be() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Halt")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

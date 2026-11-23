@@ -75,6 +75,7 @@ pub(crate) fn __krs_initializer_payload<R>(
                 ],
                 items: &[],
                 targets: &[],
+                hooks: &[],
             },
         ),
         ::k::__krs_host_provenance(

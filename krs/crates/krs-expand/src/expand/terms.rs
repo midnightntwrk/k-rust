@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use krs_ir::bytes_token;
 use krs_ir::wire::{
-    ItemSlot, TargetSlot, TypeSlot, WireApplicationReference, WireCellTermField, WireSortReference,
-    WireTerm, WireTypeReference,
+    HookSlot, ItemSlot, TargetSlot, TypeSlot, WireApplicationReference, WireCellTermField,
+    WireSortReference, WireTerm, WireTypeReference,
 };
 use krs_ir::{BuiltinSort, DescriptorApplicationHeadClass, ProductionFieldId, ProvenanceKey};
 use krs_syntax::positions::{Admission, Construct, Form, Nesting, Position, Slot};
@@ -17,7 +17,7 @@ use krs_syntax::{
     TermSymbol, TermTree, TokenRange,
 };
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::{Attribute, Ident, Path};
 
@@ -34,6 +34,7 @@ pub(super) struct WireSlots {
     types: SlotTable,
     items: SlotTable,
     targets: SlotTable,
+    hooks: SlotTable,
 }
 
 #[derive(Default)]
@@ -61,7 +62,23 @@ impl WireSlots {
             types: SlotTable::default(),
             items: SlotTable::default(),
             targets: SlotTable::default(),
+            hooks: SlotTable::default(),
         }
+    }
+
+    /// The slot of the hook function `path` names (`hook = my_hooks::f`): its entry,
+    /// `<path as HookFn>::entry()`, which rustc resolves, so the path is checked where it is
+    /// written. The witness carries the path's span, so a path to an item without
+    /// `#[k::hook_fn]` is reported there.
+    #[expect(
+        dead_code,
+        reason = "`hook = path` to a hooks crate's function is expanded by a later step of the hook-modules plan"
+    )]
+    pub(super) fn hook_slot(&mut self, path: &Path) -> HookSlot {
+        let facade = &self.facade;
+        let span = syn::spanned::Spanned::span(path);
+        let expression = quote_spanned!(span=> <#path as #facade::__private::HookFn>::entry());
+        HookSlot(self.hooks.insert(quote!(#path).to_string(), expression))
     }
 
     pub(super) fn type_slot(&mut self, expression: TokenStream) -> TypeSlot {
@@ -114,10 +131,12 @@ impl WireSlots {
         let types = &self.types.expressions;
         let items = &self.items.expressions;
         let targets = &self.targets.expressions;
+        let hooks = &self.hooks.expressions;
         quote!(#facade::__KrsSlots {
             types: &[#(#types),*],
             items: &[#(#items),*],
             targets: &[#(#targets),*],
+            hooks: &[#(#hooks),*],
         })
     }
 }

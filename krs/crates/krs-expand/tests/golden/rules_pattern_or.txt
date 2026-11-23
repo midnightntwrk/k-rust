@@ -81,6 +81,7 @@ fn __krs_head_rule_descriptor_b73018ec023e665e() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Blue")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
@@ -351,6 +352,7 @@ fn __krs_head_rule_descriptor_3baafdde062cd6bf() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Blue")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

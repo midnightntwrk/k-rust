@@ -122,6 +122,7 @@ fn __krs_rule_descriptor_6aa585d12fa6b0b2() -> ::core::result::Result<
                         ::k::HostTypeKey(__krs_rule_application_6aa585d12fa6b0b2_7),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

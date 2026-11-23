@@ -660,8 +660,8 @@ stage_shape! {
     #[serde(
         rename = "DescriptorProductionAttribute",
         bound(
-            serialize = "S::Sort: Serialize, S::Application: Serialize, S::ContextAlias: Serialize",
-            deserialize = "S::Sort: Deserialize<'de>, S::Application: Deserialize<'de>, S::ContextAlias: Deserialize<'de>"
+            serialize = "S::Sort: Serialize, S::Application: Serialize, S::ContextAlias: Serialize, S::HookFunction: Serialize",
+            deserialize = "S::Sort: Deserialize<'de>, S::Application: Deserialize<'de>, S::ContextAlias: Deserialize<'de>, S::HookFunction: Deserialize<'de>"
         ),
         tag = "attribute_kind", rename_all = "snake_case",
         deny_unknown_fields
@@ -883,6 +883,12 @@ stage_shape! {
             #[serde(default, skip_serializing_if = "Option::is_none")]
             recursive: Option<ProvenanceKey> => [keep],
         },
+        /// Selects a function of the package's hooks crate (`hook = my_hooks::f`), which
+        /// rustc resolves in the factory.
+        ProjectHook {
+            /// The function and its entry, keyed at the hook selector.
+            function: S::HookFunction => [hook_function],
+        },
     }
 }
 
@@ -958,8 +964,8 @@ stage_shape! {
     #[serde(
         rename = "DescriptorProduction",
         bound(
-            serialize = "S::Sort: Serialize, S::Application: Serialize, S::ContextAlias: Serialize",
-            deserialize = "S::Sort: Deserialize<'de>, S::Application: Deserialize<'de>, S::ContextAlias: Deserialize<'de>"
+            serialize = "S::Sort: Serialize, S::Application: Serialize, S::ContextAlias: Serialize, S::HookFunction: Serialize",
+            deserialize = "S::Sort: Deserialize<'de>, S::Application: Deserialize<'de>, S::ContextAlias: Deserialize<'de>, S::HookFunction: Deserialize<'de>"
         ),
         deny_unknown_fields
     )]
@@ -1082,8 +1088,8 @@ stage_shape! {
     #[serde(
         rename = "GrammarDescriptor",
         bound(
-            serialize = "S::Sort: Serialize, S::Application: Serialize, S::ContextAlias: Serialize",
-            deserialize = "S::Sort: Deserialize<'de>, S::Application: Deserialize<'de>, S::ContextAlias: Deserialize<'de>"
+            serialize = "S::Sort: Serialize, S::Application: Serialize, S::ContextAlias: Serialize, S::HookFunction: Serialize",
+            deserialize = "S::Sort: Deserialize<'de>, S::Application: Deserialize<'de>, S::ContextAlias: Deserialize<'de>, S::HookFunction: Deserialize<'de>"
         ),
         tag = "grammar_kind",
         content = "grammar",
@@ -3340,7 +3346,10 @@ impl DescriptorProduction {
                     "total"
                 }
                 DescriptorProductionAttribute::Hook { key, .. }
-                | DescriptorProductionAttribute::RawHook { key, .. } => {
+                | DescriptorProductionAttribute::RawHook { key, .. }
+                | DescriptorProductionAttribute::ProjectHook {
+                    function: crate::DescriptorHookReference { key, .. },
+                } => {
                     require_key(key, provenance)?;
                     "hook"
                 }
@@ -4166,7 +4175,10 @@ impl DescriptorProduction {
                     keys.define(key, ProvenanceRole::FunctionTotal)?;
                 }
                 DescriptorProductionAttribute::Hook { key, .. }
-                | DescriptorProductionAttribute::RawHook { key, .. } => {
+                | DescriptorProductionAttribute::RawHook { key, .. }
+                | DescriptorProductionAttribute::ProjectHook {
+                    function: crate::DescriptorHookReference { key, .. },
+                } => {
                     keys.define(key, ProvenanceRole::FunctionHook)?;
                 }
                 DescriptorProductionAttribute::Memo { key } => {
@@ -4784,6 +4796,14 @@ mod traversal_tests {
     #[test]
     fn production_attributes_map_aliases_and_sorts_and_preserve_metadata() {
         assert_traversal!(strictness(), ["context_alias", "sort"], "context_alias");
+        let project_hook = ProductionAttribute::<WireStage>::ProjectHook {
+            function: crate::wire::WireHookReference {
+                key: key(11),
+                slot: crate::wire::HookSlot(3),
+                authored_path: "my_hooks::f".to_owned(),
+            },
+        };
+        assert_traversal!(project_hook, ["hook_function"], "hook_function");
         let attributes: [ProductionAttribute<WireStage>; 10] = [
             ProductionAttribute::Documentation {
                 key: key(0),

@@ -60,6 +60,7 @@ fn __krs_rule_descriptor_873c7320344bed8a() -> ::core::result::Result<
                         marker: ::k::HostTypeKey(ExpSyntax::__krs_variant_type_id_Pair),
                     },
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

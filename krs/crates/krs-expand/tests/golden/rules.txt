@@ -61,6 +61,7 @@ fn __krs_head_rule_descriptor_7087aad6655bc41e() -> ::core::result::Result<
                         >(&__krs_rule_application_witness, "Bar")
                     }),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

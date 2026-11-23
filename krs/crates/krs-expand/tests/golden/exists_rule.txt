@@ -62,6 +62,7 @@ fn __krs_configuration_rule_6d7d5e1b482fed31() -> ::core::result::Result<
                         ::k::HostTypeKey(__krs_rule_application_4d7d5e1b482fed31_0),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

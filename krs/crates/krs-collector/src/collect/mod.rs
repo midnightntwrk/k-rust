@@ -672,6 +672,7 @@ fn resolve_pending_descriptors(
             int_literals: context.int_literals,
             allow_raw_k: context.allow_raw_k,
             profile: context.profile,
+            hooks: None,
         });
         let bundle = DescriptorBundle::with_declarations(resolved, declaration_metadata)
             .and_then(|bundle| bundle.with_package_settings(settings))

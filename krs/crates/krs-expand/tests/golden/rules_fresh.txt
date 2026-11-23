@@ -46,6 +46,7 @@ fn __krs_head_rule_descriptor_dcf3c11876afcc63() -> ::core::result::Result<
                 ],
                 items: &[],
                 targets: &[],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

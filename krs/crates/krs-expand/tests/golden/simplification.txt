@@ -58,6 +58,7 @@ fn __krs_rule_descriptor_c874f07f0f9e2aee() -> ::core::result::Result<
                         ::k::HostTypeKey(__krs_rule_application_c874f07f0f9e2aee_1),
                     ),
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

@@ -95,6 +95,7 @@ fn __krs_head_rule_descriptor_84fc04056855fe30() -> ::core::result::Result<
                         }),
                     },
                 ],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),

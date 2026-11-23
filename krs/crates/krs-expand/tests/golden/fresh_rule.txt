@@ -54,6 +54,7 @@ fn __krs_configuration_rule_8b8c7cd9e094a55e() -> ::core::result::Result<
                 ],
                 items: &[],
                 targets: &[],
+                hooks: &[],
             },
         ),
         cfg: ::core::default::Default::default(),
