@@ -1177,9 +1177,40 @@ def unaliasRule (a : Kore.Axiom) : Kore.Axiom :=
     | none => a
   | _ => a
 
+/-! ## Names looked up by a number of their bytes first
+
+The kernel compares two strings byte by byte, each byte at the cost of several reductions, and a
+lookup of a name in a list of names compares it with every name before its own; a tie's kernel
+decision makes such lookups for each name of the text in the registry's names and in the library's
+keys. A number of a string's bytes (`strHash`) is compared at the cost of one reduction, so each
+lookup below compares the numbers first, and the strings only where the numbers agree. The numbers
+of the registry's names and of the library's keys are computed when this module is elaborated
+(`regSymHashes`, `libraryPlacedHashes`); `ParseHash.lean` checks in the kernel that they are those
+names' numbers, and that each lookup gives what the lookup of the string gives. -/
+
+/-- A number of the string's UTF-8 bytes, below 2⁶¹ - 1. -/
+def strHash (s : String) : Nat :=
+  s.toByteArray.data.toList.foldl (fun h b => (h * 263 + b.toNat) % 2305843009213693951) 0
+
+open Lean Elab in
+/-- The list of the registry symbols' numbers (`strHash` of `regSymNames`), as a literal. -/
+elab "reg_sym_hashes%" : term => return toExpr (regSymNames.map strHash)
+
+/-- The registry symbols' numbers (`strHash`), in `regSymNames`'s order (`ParseHash.regSymHashes_eq`). -/
+def regSymHashes : List Nat := reg_sym_hashes%
+
+/-- The position of `n` among the registry's symbol names (`regSymNames.idxOf?`,
+`ParseHash.regIdx?_eq`): compared by number first (`regSymHashes`). -/
+def regIdx? (n : String) : Option Nat :=
+  if regSymHashes.contains (strHash n) then regSymNames.idxOf? n else none
+
+/-- `n` is a registry symbol's name (`regSymNames.contains`, `ParseHash.regHas_eq`): compared by
+number first (`regSymHashes`). -/
+def regHas (n : String) : Bool := regSymHashes.contains (strHash n) && regSymNames.contains n
+
 namespace Names
 def sym? (N : Names) (n : String) : Option Sym :=
-  let reg := fun (_ : Unit) => match regSymNames.idxOf? n with
+  let reg := fun (_ : Unit) => match regIdx? n with
     | some i => some i
     | none => (N.syms.idxOf? n).map (nRegSyms + ·)
   match N.own with
@@ -6085,7 +6116,7 @@ sentence the library's text writes with a place (`libraryPlaced`), whoever wrote
 where a sentence was written and nothing of what it states, so the sentence is that module's
 (the library's sentences of different modules differ: `test/LibraryContent.lean`). The keys are
 compared first (`libKey?`), which a sentence of the library's always shares with it. -/
-def kBuiltinModule? (s : Kore.Sentence) : Option Nat :=
+def kBuiltinModuleSearch? (s : Kore.Sentence) : Option Nat :=
   match libKey? s with
   | none => none
   | some k =>
@@ -6093,6 +6124,33 @@ def kBuiltinModule? (s : Kore.Sentence) : Option Nat :=
       let b := bare s
       (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (·.1)
     else none
+
+/-- The number (`strHash`) of a sentence's key (`libKey?`), 0 for a sentence without one. -/
+def libKeyHash (t : Kore.Sentence) : Nat :=
+  match libKey? t with
+  | some k => strHash k
+  | none => 0
+
+open Lean Elab in
+/-- The list of the numbers of `libraryPlaced`'s keys (`libKeyHash`), as a literal. -/
+elab "library_placed_hashes%" : term => return toExpr (libraryPlaced.map fun p => libKeyHash p.2)
+
+/-- The numbers of `libraryPlaced`'s keys (`libKeyHash`), in its order
+(`ParseHash.libraryPlacedHashes_eq`). -/
+def libraryPlacedHashes : List Nat := library_placed_hashes%
+
+/-- The library module of a sentence of the text that is, up to its place, a sentence of
+`libraryPlaced` (`kBuiltinModuleSearch?`, `ParseHash.kBuiltinModule?_eq_search`), whoever wrote it:
+the library's sentences are compared with it where their key's number (`libraryPlacedHashes`) is
+its key's, and then where their key is its key. -/
+def kBuiltinModule? (s : Kore.Sentence) : Option Nat :=
+  match libKey? s with
+  | none => none
+  | some k =>
+    let h := strHash k
+    let b := bare s
+    ((libraryPlacedHashes.zip libraryPlaced).find? fun (h', (_, t)) =>
+      h' == h && libKey? t == some k && decide (t = b)).map (·.2.1)
 
 /-- A sentence of the library's, by its content (`kBuiltinModule?`). -/
 def isLibrarySentence (s : Kore.Sentence) : Bool := (kBuiltinModule? s).isSome
@@ -7478,7 +7536,7 @@ neither that `Γ` with it has no model nor that it is no hypothesis on `H`); whe
 is a parameter lemma, owed as a hypothesis on `H` (the account's class, `isParamLemma`'s condition). -/
 def regLemmaEqn (S : Scan) (e : RawEqn) : Bool :=
   !e.dom && !hasAttr e.attrs "symbol-overload" && !genEqnFn S e.fn &&
-    (regSymNames.contains e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
+    (regHas e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
 
 /-- The refusal of an equation by the symbol heading its left side, with its detail: a hooked
 symbol of the text not read as a function (`eqnHookedHead?`) where the equation is no user's
@@ -7662,7 +7720,7 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     S.userSyms.map (fun s => (s.symbol.ident.ident.name, .symbol s)) ++
     (S.userHooked.filter (!regIteDeclIoh ·)).map
       (fun h => (h.symbol.ident.ident.name, .hookedSymbol h))
-  match userDecls.find? (fun d => regSymNames.contains d.1) with
+  match userDecls.find? (fun d => regHas d.1) with
   | some (n, s) => Rd.within (.sentence s) (fail .registrySymbolName n)
   | none => pure ()
   -- an equation of a symbol that is no function (`eqnHeadFault?`)
@@ -7696,7 +7754,7 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     -- a sort predicate `isX`; a sort's projection `project:X` and a named argument's `project:#c:x`
     (dropPrefix? "Lblis" n).isSome || (dropPrefix? "Lblproject'Coln" n).isSome ||
     n == "LblgetGeneratedCounterCell" || ((dropPrefix? "Lblinit" n).isSome && treeInits.contains n) ||
-    configSyms.contains n || (regSymNames.idxOf? n).isSome
+    configSyms.contains n || (regIdx? n).isSome
   -- the names of `Scan.heads` (ite at a sort, the generated functions) that the equations of the
   -- initializers read as functions apply (a cell's outside the top tree, `initXCell(Init) =
   -- <x>(project:S(…))`), besides those of the user's axioms
@@ -7729,7 +7787,7 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
   -- with the text's equation `project:X(kseq(inj{X,KItem}(V), dotk)) = V` (without an equation, a
   -- parameter: `genDecls`); a library sort's is numbered as the definition's own (`Names.own`)
   let projNames := (heads.flatten).eraseDups.filter fun n => (dropPrefix? "Lblproject'Coln'" n).isSome
-  let libProjNames := projNames.filter fun n => (regSymNames.idxOf? n).isSome
+  let libProjNames := projNames.filter fun n => (regIdx? n).isSome
   -- the instances of the user's sort-parametric functions that a user sentence applies: each a
   -- function of the definition's own at its sorts (a parameter when the text gives it no equation)
   let instSyms := match S.paramDecls with

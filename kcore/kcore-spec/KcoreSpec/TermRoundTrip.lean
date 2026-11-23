@@ -24,6 +24,7 @@
 import KcoreSpec.ReadFns
 import KcoreSpec.FaithfulStep
 import KcoreSpec.NameCodes
+import KcoreSpec.ParseHash
 
 set_option autoImplicit false
 
@@ -112,6 +113,7 @@ theorem symName_of_sym {N : Parse.Names} {c : Semantics} (hs : N.syms = c.symNam
   have key : (∃ i, regSymNames.idxOf? n = some i ∧ f = i) ∨ ∃ j, N.syms.idxOf? n = some j ∧ f = nRegSyms + j := by
     unfold Parse.Names.sym? at h
     dsimp only at h
+    simp only [Parse.regIdx?_eq] at h
     split at h
     · exact hreg h
     · split at h
