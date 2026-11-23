@@ -125,24 +125,20 @@ pub(crate) fn record(name: &str) {
 /// keyed by the definition's address, and a load builds a definition of its own).
 pub(crate) fn capture<T>(work: impl FnOnce() -> T) -> (T, ProvidedHooks) {
     /// The enclosing record, restored with the work's names added when dropped.
-    struct Restore(Option<Option<(usize, ProvidedHooks)>>);
+    struct Restore(Option<(usize, ProvidedHooks)>);
     impl Drop for Restore {
         fn drop(&mut self) {
-            if let Some(mut enclosing) = self.0.take() {
-                RECORD.with_borrow_mut(|record| {
-                    if let (Some((_, own)), Some((_, hooks))) = (record.take(), enclosing.as_mut())
-                    {
-                        hooks.extend(own);
-                    }
-                    *record = enclosing;
-                });
-            }
+            let mut enclosing = self.0.take();
+            RECORD.with_borrow_mut(|record| {
+                if let (Some((_, own)), Some((_, hooks))) = (record.take(), enclosing.as_mut()) {
+                    hooks.extend(own);
+                }
+                *record = enclosing;
+            });
         }
     }
     let restore =
-        Restore(Some(RECORD.with_borrow_mut(|record| {
-            record.replace((1, ProvidedHooks::new()))
-        })));
+        Restore(RECORD.with_borrow_mut(|record| record.replace((1, ProvidedHooks::new()))));
     let value = work();
     let own = RECORD.with_borrow(|record| {
         record
