@@ -17,9 +17,13 @@
 //! The comparison of cells is the front end's ([`Vocabulary`]): only a front end that reads the
 //! definition's values has a cell vocabulary an implementation can write (krs: cells by Rust
 //! field path, values as documents of the typed encoding) and views, functions of those values.
-//! kink-flow's own front end reads K terms and has neither, so it refuses the command (stage
-//! `implementation`, reason `unsupported-front-end`) for every implementation it selects
-//! ([`front_end_compares`], the rule by which `check` reports the same declarations refused).
+//! kink-flow's own front end reads K terms and has neither, so on a K flow it compares only what
+//! needs no cell vocabulary ([`crate::own_vocabulary`]): an implementation given `inputs` (the
+//! program's K texts) that omits no cell and has only acceptance views and metric views. Every
+//! other implementation it selects refuses the command before anything runs (stage
+//! `implementation`, reason `unsupported-front-end`, naming what needs the vocabulary: `given =
+//! "start"`, `omits`, an end view or a trace view); [`front_end_compares`] is that rule, by which
+//! `check` reports the same declarations refused.
 //!
 //! Each (implementation, program, view) has one verdict: `equal`, `different` (with the first
 //! difference), `could-not-apply` (the implementation's own answer, a disagreement with a reason
