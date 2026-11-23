@@ -16,12 +16,14 @@ import ProjHook.FnHyp
   bytes, `User/toy_module.wasm` (`sha256sum User/toy_module.wasm`), whose manifest `entries`
   restates as its bytes encode it (the definedness byte of each entry is 0x01, `Partial`: the
   entries are built with `Entry::new`, whose default is `Partial`). The module is the
-  `toy_module` example of `crates/k-rust-hooks-guest`, built and stripped by that crate's
-  `tests/module/check.sh` from the guest and ABI crates as they were before 407668626 (going by
-  the file's time); a build at a later tree need not give these bytes, which is why they are
-  committed: the identity names bytes, and a digest without them names nothing a reader can
-  check. `krust kcompile --hook-module User/toy_module.wasm` admits its namespace and writes the
-  KORE above, and `krust krun` of `go(5)` with it gives 10 and names it by this digest.
+  `toy_module` example of `crates/k-rust-hooks-guest`: the bytes are the stripped output of that
+  crate's `tests/module/check.sh` at this tree, which remaps every machine path so that the bytes
+  are a function of the sources, the lock file, the toolchain and the flags. A change to the
+  guest crate, `k-rust-hooks`, `k-rust-hooks-abi`, their locked dependencies or the toolchain
+  moves the identity: rebuild with check.sh, copy the stripped module here, and update `identity`
+  and `entries` from its manifest. `krust kcompile --hook-module User/toy_module.wasm` admits its
+  namespace and writes the KORE above (which carries only the namespace, so it does not move with
+  the module), and `krust krun` of `go(5)` with it gives 10 and names it by this digest.
 
   What the statements owe, and to whom:
   - `ParamsTotal` (the generated `HooksTotal`): H gives each parameter the text declares total a
@@ -71,7 +73,7 @@ structure Entry where
 
 /-- The module's identity: the SHA-256 digest of the bytes of `User/toy_module.wasm`, as 64
 lowercase hexadecimal digits (`docs/hook-module-abi.md`, "Identity"). -/
-def identity : String := "c6b55475260b7590d6463bab810d7d74797de1380868fafea1ade14015397412"
+def identity : String := "1cf868b423ce57d4b0227d8cf578ddcb470128f41cac83ac19c1ec8f100bc32e"
 
 /-- The one namespace the module's manifest declares. -/
 def ns : String := "TOY"
