@@ -1,7 +1,7 @@
 //! ```toml algorithm
 //! id = "backend.definition.internalize"
 //! name = "KORE definition validation and internalization"
-//! sites = ["BackendDefinition::internalize", "BackendDefinition::internalize_with_added", "BackendDefinition::internalize_for_source_execution", "BackendDefinition::internalize_canonical", "BackendDefinition::internalize_term", "BackendDefinition::internalize_pattern", "visit_module"]
+//! sites = ["BackendDefinition::internalize", "BackendDefinition::internalize_with_hook_table", "BackendDefinition::internalize_with_added", "BackendDefinition::internalize_for_source_execution", "BackendDefinition::internalize_canonical", "BackendDefinition::internalize_term", "BackendDefinition::internalize_pattern", "visit_module"]
 //! variable = "d = definition sentences and pattern nodes; a = axioms and claims of the modules the main module reaches, each module counted once; r = ground terms recorded by record_pattern_tokens"
 //! counters = []
 //! no_counter = "the internalize phase of kprove timings measures the whole boundary; TermConstructed, and through definedness discharge MatchingProblems, MatchingPairs and SimplifyInvocations, are bumped by callees"
@@ -1403,6 +1403,10 @@ pub struct BackendDefinition {
     /// their aliases unfolded: the depth below which the internal rules, claims, and sorts of
     /// the definition lie, and above which an operation's own patterns can be substituted.
     deepest: usize,
+    /// The hook table the definition is evaluated with, its constructor requirements resolved
+    /// against `symbols` at load (`crate::hook_table`). It is the definition's own, never the
+    /// process's, so definitions with different providers coexist.
+    hooks: crate::hook_table::HookHost,
 }
 
 /// Minted only by `BackendDefinition::equation_selection_complete`: equation selection reaches
@@ -2566,6 +2570,23 @@ impl BackendDefinition {
 
     /// The stored symbols of this semantic snapshot.
     #[inline]
+    /// The hook table the definition is evaluated with.
+    pub fn hook_table(&self) -> &k_rust_hooks::HookTable {
+        self.hooks.table()
+    }
+
+    /// Every hook name the definition's table serves, aliases included, in order: the names
+    /// its providers evaluate rather than the backend's own dispatch
+    /// ([`crate::hook_table::default_table_names`] for the default table's).
+    pub fn served_hook_names(&self) -> impl Iterator<Item = &str> {
+        self.hooks.table().names()
+    }
+
+    /// The definition's hook table with its constructor requirements resolved.
+    pub fn hook_host(&self) -> &crate::hook_table::HookHost {
+        &self.hooks
+    }
+
     pub fn symbols(&self) -> &BTreeMap<Name, Arc<Symbol>> {
         &self.symbols
     }
@@ -2686,11 +2707,27 @@ impl BackendDefinition {
             .collect()
     }
 
+    /// Internalizes `definition` at `main_module`, evaluated with the default hook table
+    /// ([`crate::hook_table::default_table`]).
     pub fn internalize(
         definition: &kore::Definition,
         main_module: &str,
     ) -> Result<Self, DefinitionError> {
         Self::internalize_with_added(definition, main_module, &BTreeSet::new())
+    }
+
+    /// Internalizes `definition` at `main_module`, evaluated with `hooks` in place of the default
+    /// table: the providers of the hooks it serves, whose constructor requirements are resolved
+    /// against the definition's symbols here, before the load's own analyses evaluate any hook.
+    /// Build it from [`crate::hook_table::new_table`], which refuses a provider of one of the
+    /// backend's own namespaces; a table's entries in those namespaces are never consulted.
+    pub fn internalize_with_hook_table(
+        definition: &kore::Definition,
+        main_module: &str,
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<Self, DefinitionError> {
+        let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
+        Self::internalize_canonical(definition, main_module, &BTreeSet::new(), hooks)
     }
 
     /// Internalizes `definition` at `main_module`, where each module named in `added` was added
@@ -2708,7 +2745,12 @@ impl BackendDefinition {
         added: &BTreeSet<&str>,
     ) -> Result<Self, DefinitionError> {
         let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
-        Self::internalize_canonical(definition, main_module, added)
+        Self::internalize_canonical(
+            definition,
+            main_module,
+            added,
+            crate::hook_table::default_table(),
+        )
     }
 
     /// Internalizes a definition and orders semantic rewrites by their stable identifiers.
@@ -2778,6 +2820,7 @@ impl BackendDefinition {
         definition: &kore::Definition,
         main_module: &str,
         added: &BTreeSet<&str>,
+        hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
         let mut module_map = BTreeMap::new();
         for module in &definition.modules {
@@ -2828,6 +2871,7 @@ impl BackendDefinition {
                 &ordered,
                 &alias_heights,
                 declared,
+                hooks,
             )
         })
         .and_then(|loaded| loaded)
@@ -2844,6 +2888,7 @@ impl BackendDefinition {
     }
 
     #[deny(clippy::wildcard_enum_match_arm)]
+    #[allow(clippy::too_many_arguments)]
     fn internalize_modules(
         definition: &kore::Definition,
         preorder: &[&kore::Module],
@@ -2852,6 +2897,7 @@ impl BackendDefinition {
         ordered: &[&kore::Module],
         alias_heights: &BTreeMap<String, usize>,
         declared: usize,
+        hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
         let aliases = collect_aliases(ordered, alias_heights)?;
 
@@ -2978,6 +3024,7 @@ impl BackendDefinition {
                 symbols,
                 aliases,
                 deepest,
+                hooks,
             )
         })?
     }
@@ -2997,6 +3044,7 @@ impl BackendDefinition {
         symbols: BTreeMap<Name, Arc<Symbol>>,
         aliases: BTreeMap<String, AliasDefinition>,
         deepest: usize,
+        hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
         // Every analysis of the load (the critical-pair check behind the value claims, the
         // rewrite rules' definedness) computes facts that proofs read later, so it evaluates only
@@ -3135,6 +3183,9 @@ impl BackendDefinition {
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
+        // Resolved here, when the definition is built: every hook evaluation of the load's
+        // analyses below already reads this table.
+        let hooks = crate::hook_table::HookHost::resolve(hooks, symbols.values());
         let mut result = Self {
             main_module: main_module.into(),
             modules: ordered
@@ -3176,6 +3227,7 @@ impl BackendDefinition {
             deepest,
             #[cfg(feature = "check-normal-forms")]
             normal_form_catalog: OnceLock::new(),
+            hooks,
         };
         let rules = result
             .classified_axioms
