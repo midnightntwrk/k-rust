@@ -2,6 +2,7 @@
 
 mod campaign;
 mod fuzz;
+pub mod hooks;
 
 use std::{collections::BTreeMap, path::Path};
 
