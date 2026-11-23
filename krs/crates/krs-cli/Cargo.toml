@@ -61,6 +61,9 @@ toml_edit = { workspace = true, features = ["display", "parse"] }
 [dev-dependencies]
 expect-test.workspace = true
 k-rust = { version = "=0.8.0", path = "../../../crates/k-rust", default-features = false }
+# The hook loader's static check and reserved namespaces, which the hook-module build's tests
+# compare krs's module and namespace list with.
+k-rust-hook-validate = { path = "../../../crates/k-rust-hook-validate" }
 num-bigint.workspace = true
 proptest.workspace = true
 krs-compiler = { path = "../krs-compiler", features = ["test-support"] }
