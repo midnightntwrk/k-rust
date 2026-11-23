@@ -228,6 +228,11 @@ pub(super) struct StageReuse<'a> {
     pub cache: Option<&'a StageCache>,
     /// Whether a stored stage may be restored (`--no-reuse` and `KRS_NO_REUSE=1` clear it); a compiled stage is stored either way.
     pub restore: bool,
+    /// The modules that compute the definition's project hooks, which its stage carries
+    /// ([`CompiledStage::with_hook_modules`]); `cache`, when given, is keyed by their identities
+    /// ([`StageCache::with_hook_modules`]). Empty for a definition without one, and for an
+    /// observer, which refuses a project hook (`prepare_observer_with`).
+    pub hook_modules: &'a [krs_exec::HookModule],
 }
 
 /// The observer definition a case's views are resolved and evaluated in, when the case names
@@ -239,23 +244,28 @@ pub(super) struct ObserverDefinition {
     pub cache: Option<StageCache>,
 }
 
-/// The compiled stage of `definition`: restored from its entry in the stage cache when `reuse`
-/// allows, else compiled and stored; returns it with whether it was restored.
+/// The compiled stage of `definition`, carrying `reuse`'s hook modules: restored from its entry
+/// in the stage cache when `reuse` allows, else compiled and stored; returns it with whether it
+/// was restored.
 pub(super) fn compiled_stage(
     definition: &DefinitionIr,
     reuse: StageReuse<'_>,
     timings: &mut Timings,
 ) -> Result<(CompiledStage, bool), ExecError> {
     let started = std::time::Instant::now();
+    // The entry's key names the modules' identities, so a restored stage carries these modules;
+    // one that does not is not this definition's stage, and is compiled again.
     let restored = reuse
         .cache
         .filter(|_| reuse.restore)
-        .and_then(StageCache::load);
+        .and_then(StageCache::load)
+        .filter(|stage| stage.hook_modules() == reuse.hook_modules);
     if let Some(stage) = restored {
         timings.record("stage.reuse", started.elapsed().as_secs_f64(), 0);
         return Ok((stage, true));
     }
-    let stage = CompiledStage::compile(definition, timings)?;
+    let stage =
+        CompiledStage::compile_with_hook_modules(definition, reuse.hook_modules.to_vec(), timings)?;
     if let Some(cache) = reuse.cache {
         timings.span("stage.store", |_| cache.store(&stage));
     }
@@ -272,6 +282,7 @@ pub(super) fn load_observer(
     let reuse = StageReuse {
         cache: observer.cache.as_ref(),
         restore,
+        hook_modules: &[],
     };
     let (stage, _) = compiled_stage(&observer.definition, reuse, timings)?;
     Semantics::from_stage_with_solver(&observer.definition, stage, None, solver, timings)
@@ -456,9 +467,11 @@ pub(super) fn judge(
                 let skipped = timings
                     .try_span("exec.skipped_operand", |_| semantics.skipped_operands())
                     .map_err(Failure::Exec)?;
+                let hook_modules = semantics.hook_modules().to_vec();
                 let fresh = StageReuse {
                     cache: None,
                     restore: false,
+                    hook_modules: &hook_modules,
                 };
                 for module in semantics.spec_modules().to_vec() {
                     load_spec_stage(&mut semantics, definition, &module, fresh, timings)?;
@@ -487,14 +500,20 @@ fn load_spec_stage(
     let restored = cache
         .as_ref()
         .filter(|_| reuse.restore)
-        .and_then(StageCache::load_spec);
+        .and_then(StageCache::load_spec)
+        .filter(|stage| stage.hook_modules() == reuse.hook_modules);
     let reused = restored.is_some();
     let stage = if let Some(stage) = restored {
         timings.record("spec_stage.reuse", started.elapsed().as_secs_f64(), 0);
         stage
     } else {
         let stage = timings.try_span("spec_stage.compile", |timings| {
-            SpecStage::compile(definition, module, timings)
+            SpecStage::compile_with_hook_modules(
+                definition,
+                module,
+                reuse.hook_modules.to_vec(),
+                timings,
+            )
         })?;
         if let Some(cache) = &cache {
             timings.span("spec_stage.store", |_| cache.store_spec(&stage));

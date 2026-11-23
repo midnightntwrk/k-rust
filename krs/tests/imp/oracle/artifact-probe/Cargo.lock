@@ -387,6 +387,7 @@ dependencies = [
  "indexmap",
  "k-rust-backend",
  "k-rust-domain",
+ "k-rust-hooks",
  "k-rust-kore",
  "k-rust-regex",
  "num-bigint",

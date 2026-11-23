@@ -3,6 +3,9 @@
 //! Each of those commands compiles its Definition IR through the native frontend before it does anything else, and that compilation dominates a short run.
 //! The compiled stage ([`krs_exec::CompiledStage`]) is stored under a key that digests the Definition IR's canonical JSON, the stage format, and the identity of the running `krs` executable, which links k-rust, so a changed definition or `krs` build (k-rust included) misses.
 //! `krs prove --spec-module NAME` also compiles that author spec module's proof definition ([`krs_exec::SpecStage`]); it is stored under the same key plus the module name, and the Definition IR digest covers the spec module's content.
+//! A definition with project hooks has a stage that carries its hook modules ([`krs_exec::HookModule`]); its key also names each module's namespace and identity ([`StageCache::with_hook_modules`]).
+//! Neither the Definition IR nor the `krs` executable depends on a hook's body (a body is reached only through its module), so a changed body misses through the module's identity alone.
+//! A key without modules leaves the field out, so it has the fields a key had before modules existed; the stage format in it changed with them (`krs-exec-stage/3`), so entries stored before are not restored.
 //! Results are never cached: a run still runs.
 //!
 //! The store is `KRS_STAGE_CACHE_DIR`, or `${XDG_CACHE_HOME:-~/.cache}/krs/compiled-stages/v1`, and belongs to one Unix user.
@@ -11,7 +14,7 @@
 //! Every failure to read or write the store only means the stage is compiled again.
 
 use super::result_cache::{Executable, executable};
-use krs_exec::{CompiledStage, SPEC_STAGE_FORMAT, STAGE_FORMAT, SpecStage};
+use krs_exec::{CompiledStage, HookModule, SPEC_STAGE_FORMAT, STAGE_FORMAT, SpecStage};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -39,6 +42,19 @@ struct Key {
     /// The author spec module of a [`SpecStage`]; absent for the definition's [`CompiledStage`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     spec_module: Option<String>,
+    /// The hook modules the stage carries, in namespace order; absent for a definition without
+    /// project hooks, whose key then has the fields it had before modules existed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    hook_modules: Vec<KeyModule>,
+}
+
+/// What a key names of one hook module.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(deny_unknown_fields)]
+struct KeyModule {
+    namespace: String,
+    /// The module's identity, the SHA-256 of its bytes.
+    sha256: String,
 }
 
 /// An entry: its key in full, then the payload digest, ahead of the payload.
@@ -104,8 +120,29 @@ impl StageCache {
             krs,
             definition_ir_sha256: definition_sha256.to_owned(),
             spec_module: None,
+            hook_modules: Vec::new(),
         };
         Self::keyed(root, key)
+    }
+
+    /// The entry for the same definition's stage carrying `modules`, the modules that compute its
+    /// project hooks: the key also names each one's namespace and identity, so a stage is
+    /// restored only for the modules it carries. The entry of [`Self::for_spec_module`] made
+    /// from it keeps them.
+    pub(super) fn with_hook_modules(self, modules: &[HookModule]) -> Option<Self> {
+        let mut hook_modules = modules
+            .iter()
+            .map(|module| KeyModule {
+                namespace: module.namespace().to_owned(),
+                sha256: module.sha256(),
+            })
+            .collect::<Vec<_>>();
+        hook_modules.sort();
+        let key = Key {
+            hook_modules,
+            ..self.key
+        };
+        Self::keyed(self.root, key)
     }
 
     fn keyed(root: PathBuf, key: Key) -> Option<Self> {
@@ -328,6 +365,73 @@ mod tests {
             krs_ir::json::from_slice(golden).expect("golden Definition IR");
         let canonical = definition.to_canonical_json().unwrap();
         assert_eq!(canonical.as_bytes(), golden);
+    }
+
+    fn key() -> Key {
+        Key {
+            stage_format: STAGE_FORMAT.to_owned(),
+            krs_version: "0.1.0".to_owned(),
+            krs: executable(&std::env::current_exe().unwrap(), true).unwrap(),
+            definition_ir_sha256: "11".repeat(32),
+            spec_module: None,
+            hook_modules: Vec::new(),
+        }
+    }
+
+    /// A key without hook modules leaves the field out, so its text has exactly the fields a key
+    /// had before modules existed; one with modules names each module, in namespace order
+    /// whatever order they are given in, and a changed module (a changed hook body) is another
+    /// key. A spec module's key keeps the modules.
+    #[test]
+    fn the_key_names_the_hook_modules_and_omits_them_when_there_are_none() {
+        let root = PathBuf::from("/nonexistent/stages");
+        let plain = StageCache::keyed(root.clone(), key()).unwrap();
+        let text = String::from_utf8(serde_json::to_vec(&plain.key).unwrap()).unwrap();
+        assert!(!text.contains("hook_modules"), "{text}");
+        let mut fields = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&text)
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        fields.sort();
+        assert_eq!(
+            fields,
+            ["definition_ir_sha256", "krs", "krs_version", "stage_format"]
+        );
+        let unchanged = StageCache::keyed(root.clone(), key())
+            .unwrap()
+            .with_hook_modules(&[])
+            .unwrap();
+        assert_eq!(unchanged.entry, plain.entry);
+
+        let alpha = HookModule::new("ALPHA", b"alpha".as_slice());
+        let beta = HookModule::new("BETA", b"beta".as_slice());
+        let keyed = |modules: &[HookModule]| {
+            StageCache::keyed(root.clone(), key())
+                .unwrap()
+                .with_hook_modules(modules)
+                .unwrap()
+        };
+        let both = keyed(&[beta.clone(), alpha.clone()]);
+        assert_eq!(both.entry, keyed(&[alpha.clone(), beta.clone()]).entry);
+        assert_ne!(both.entry, plain.entry);
+        assert_eq!(
+            both.key
+                .hook_modules
+                .iter()
+                .map(|module| (module.namespace.as_str(), module.sha256.clone()))
+                .collect::<Vec<_>>(),
+            [("ALPHA", alpha.sha256()), ("BETA", beta.sha256())]
+        );
+        let changed = HookModule::new("BETA", b"beta, changed".as_slice());
+        assert_ne!(keyed(&[alpha.clone(), changed]).entry, both.entry);
+
+        let spec = both.for_spec_module("MAIN-LEMMAS").unwrap();
+        assert_eq!(spec.key.hook_modules, both.key.hook_modules);
+        assert_ne!(
+            spec.entry,
+            plain.for_spec_module("MAIN-LEMMAS").unwrap().entry
+        );
     }
 
     #[test]

@@ -797,6 +797,7 @@ impl Feed<'_, '_> {
                     let reuse = StageReuse {
                         cache: observer.cache.as_ref(),
                         restore: self.batch.restore,
+                        hook_modules: &[],
                     };
                     let (stage, _) =
                         exec::compiled_stage(&observer.definition, reuse, self.timings).map_err(

@@ -1839,6 +1839,10 @@ name = "krs-exec"
 version = "0.1.0"
 dependencies = [
  "k-rust",
+ "k-rust-hook-validate",
+ "k-rust-hook-wasmtime",
+ "k-rust-hooks",
+ "k-rust-hooks-abi",
  "krs-ir",
  "krs-ir-levels",
  "krs-k-rust",
@@ -1848,6 +1852,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "toml",
+ "wat",
 ]
 
 [[package]]
