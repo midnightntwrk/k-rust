@@ -28,6 +28,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 mod agreement;
+mod bundle;
 mod cases;
 mod collected;
 mod collector;
@@ -75,6 +76,9 @@ pub enum CommandKind {
     Cases,
     /// Compare two sides (ends, observations), or an end against a case's expectation.
     Compare,
+    /// Write the browser bundle: k-rust-wasm, the compiled definition, its hook modules, their
+    /// manifest and a loader.
+    Bundle,
 }
 
 impl CommandKind {
@@ -92,6 +96,7 @@ impl CommandKind {
             Self::Prove => "prove",
             Self::Cases => "cases",
             Self::Compare => "compare",
+            Self::Bundle => "bundle",
         }
     }
 
@@ -238,6 +243,13 @@ pub enum Command {
     Cases(CasesRequest),
     /// Compare two sides (`krs compare`).
     Compare(CompareRequest),
+    /// Write the browser bundle of the definition (`krs bundle`).
+    Bundle {
+        /// The directory wasm-pack wrote k-rust-wasm to (`bindings_bg.wasm`, `bindings.js`).
+        k_rust_wasm: PathBuf,
+        /// Artifact directory to populate.
+        output: PathBuf,
+    },
 }
 
 pub use cases::{CASES_SCHEMA, CasesOutput, CasesRequest};
@@ -268,6 +280,7 @@ impl Command {
             Self::Prove(_) => CommandKind::Prove,
             Self::Cases(_) => CommandKind::Cases,
             Self::Compare(_) => CommandKind::Compare,
+            Self::Bundle { .. } => CommandKind::Bundle,
         }
     }
 
@@ -299,7 +312,8 @@ impl Command {
             | Self::Search(_)
             | Self::Prove(_)
             | Self::Cases(_)
-            | Self::Compare(_) => None,
+            | Self::Compare(_)
+            | Self::Bundle { .. } => None,
         }
     }
 
@@ -320,7 +334,9 @@ impl Command {
     #[must_use]
     pub fn output(&self) -> Option<&Path> {
         match self {
-            Self::EmitK { output, .. } | Self::Build { output, .. } => Some(output),
+            Self::EmitK { output, .. }
+            | Self::Build { output, .. }
+            | Self::Bundle { output, .. } => Some(output),
             Self::Check { .. }
             | Self::Expand { .. }
             | Self::Parse(_)
@@ -522,6 +538,22 @@ fn execute_composed(
     *sources = crate::DiagnosticSources::from_plan(&plan);
     let collector_directory = generate_collector(metadata, &plan, measurement)?;
     let executable = build_collector_measured(&collector_directory, &plan, None, measurement)?;
+    if let Command::Bundle {
+        k_rust_wasm,
+        output,
+    } = &request.command
+    {
+        return bundle::execute(
+            request,
+            k_rust_wasm,
+            output,
+            &plan,
+            &collector_directory,
+            &executable,
+            metadata,
+            measurement,
+        );
+    }
     if matches!(
         request.command,
         Command::Parse(_)
@@ -635,7 +667,8 @@ fn lower_and_execute(
         | Command::Search(_)
         | Command::Prove(_)
         | Command::Cases(_)
-        | Command::Compare(_) => unreachable!("an executing command returned above"),
+        | Command::Compare(_)
+        | Command::Bundle { .. } => unreachable!("an executing command returned above"),
     };
     // `KRS_CHECK_EXPANDS=1`: a package `krs check` accepts has a printed form (S6 defines a
     // readable rule as the rule `krs expand` prints).

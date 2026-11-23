@@ -54,6 +54,7 @@ Usage:
              [--claim-timeout SECONDS] [--output pretty|kast|json|jsonl|kore]
              [--color auto|always|never]
              [--smt-resource-limit UNITS | --smt-clock-ms MS] [--smt-retries N]
+  krs bundle --package P --definition D --k-rust-wasm DIRECTORY --output DIRECTORY
   krs kink <emit|check|coverage|run|report|query|fuzz|compare|prune> --package P --definition D
              [OPTIONS] (krs kink --help lists the corpus loop's options)
   krs fmt [--check] [--manifest-path PATH] [PATH ...]
@@ -76,6 +77,9 @@ Commands:
   compare                   Compare two sides of the definition, each an end document, an
                             observation document or a case's run (its end and its declared
                             observations), or check an end against a case's expectation
+  bundle                    Write the browser bundle: k-rust-wasm, the compiled definition
+                            (definition.kore) and its hook modules, unchanged, with
+                            manifest.json (each file's SHA-256) and loader.js
   kink                      The corpus loop over the package's kink/ corpus: what the cases
                             cover, mutations killed or survived, query and fuzz
   fmt                       Format Rust and KRS rules! bodies using the package's facade aliases
@@ -93,8 +97,11 @@ Options:
                              the root facet declares (package.metadata.krs.definitions.NAME.cfg)
   --backend llvm|haskell     Native target dialect (default: llvm); with check, judge only
                              that backend's route (default: every route)
-  --output DIRECTORY         Required for emit-k and build; with expand, an absent or empty
+  --output DIRECTORY         Required for emit-k, build and bundle; with expand, an absent or empty
                              directory for the changed module files, whose paths stdout lists
+  --k-rust-wasm DIRECTORY    With bundle, the directory wasm-pack writes k-rust-wasm to
+                             (bindings_bg.wasm and bindings.js; crates/k-rust-wasm/generated
+                             after npm run build:wasm), whose two files the bundle copies
   --output FORMAT            Result format: pretty (default of run, search, prove), program (parse), kast (default of parse), json, jsonl (prove), kore, end (run: the end document krs compare reads), observations (run: the krs-observations/1 document of the declared observations), none (run); human (default of cases and compare) or json for cases and compare
   FILE|-                     With run and search, bind the main parameter: the file's bytes
                              when its type is exactly Bytes, else its text, parsed at its sort
@@ -1096,6 +1103,8 @@ struct RunOptions {
     cfg: Vec<KrsCfg>,
     backend: Option<Backend>,
     output: Option<PathBuf>,
+    /// `--k-rust-wasm` (`krs bundle`).
+    k_rust_wasm: Option<PathBuf>,
     registration: Option<RegistrationMode>,
     no_reuse: bool,
     message_format: Option<MessageFormat>,
@@ -1200,6 +1209,7 @@ fn parse(arguments: Vec<OsString>) -> Result<ParseResult, UsageError> {
         "prove" => CommandKind::Prove,
         "cases" => CommandKind::Cases,
         "compare" => CommandKind::Compare,
+        "bundle" => CommandKind::Bundle,
         unknown => return Err(usage(format!("unknown command `{unknown}`"))),
     };
     parse_run(&mut parser, kind).map_err(|error| error.of(kind.as_str()))
@@ -1213,6 +1223,11 @@ fn parse_run(parser: &mut lexopt::Parser, kind: CommandKind) -> Result<ParseResu
             Long("no-reuse") => options.no_reuse = true,
             Long("partition") if kind == CommandKind::Check => options.partition = true,
             Long("ir") if kind == CommandKind::EmitK => options.ir = true,
+            Long("k-rust-wasm") if kind == CommandKind::Bundle => set_once(
+                &mut options.k_rust_wasm,
+                PathBuf::from(option_value(parser, "k-rust-wasm directory")?),
+                "--k-rust-wasm",
+            )?,
             Long("profile") => {
                 let value = option_value(parser, "profile")?;
                 let selected = krs_ir::RawKProfile::from_metadata(&value).ok_or_else(|| {
@@ -2173,7 +2188,11 @@ fn exec_options(kind: CommandKind) -> &'static [&'static str] {
             "--worker-claim",
             "--worker-color",
         ],
-        CommandKind::Check | CommandKind::Expand | CommandKind::EmitK | CommandKind::Build => &[],
+        CommandKind::Check
+        | CommandKind::Expand
+        | CommandKind::EmitK
+        | CommandKind::Build
+        | CommandKind::Bundle => &[],
     }
 }
 
@@ -2306,6 +2325,7 @@ fn exec_command(
         | CommandKind::Expand
         | CommandKind::EmitK
         | CommandKind::Build
+        | CommandKind::Bundle
         | CommandKind::Cases
         | CommandKind::Compare => {
             unreachable!("only run-family commands take run options")
@@ -2324,6 +2344,7 @@ fn finish_run(kind: CommandKind, options: RunOptions) -> Result<ParseResult, Usa
         cfg,
         backend,
         output,
+        k_rust_wasm,
         registration,
         no_reuse,
         message_format,
@@ -2378,6 +2399,15 @@ fn finish_run(kind: CommandKind, options: RunOptions) -> Result<ParseResult, Usa
         },
         CommandKind::Build => Command::Build {
             backend: backend.unwrap_or(Backend::Llvm),
+            output: output.ok_or_else(|| usage("missing --output"))?,
+        },
+        CommandKind::Bundle if backend.is_some() => {
+            return Err(usage(
+                "--backend does not apply to krs bundle; the browser runs the in-process k-rust backend",
+            ));
+        }
+        CommandKind::Bundle => Command::Bundle {
+            k_rust_wasm: k_rust_wasm.ok_or_else(|| usage("missing --k-rust-wasm"))?,
             output: output.ok_or_else(|| usage("missing --output"))?,
         },
     };
@@ -3284,6 +3314,56 @@ mod tests {
     }
 
     #[test]
+    fn parses_bundle() {
+        let (request, _) = run(&[
+            "bundle",
+            "--package",
+            "imp",
+            "--definition",
+            "main",
+            "--k-rust-wasm",
+            "generated",
+            "--output",
+            "out",
+        ]);
+        assert_eq!(
+            request.command,
+            Command::Bundle {
+                k_rust_wasm: "generated".into(),
+                output: "out".into(),
+            }
+        );
+        let base = ["bundle", "--package", "imp", "--definition", "main"];
+        for (extra, refusal) in [
+            (&["--output", "out"][..], "missing --k-rust-wasm"),
+            (&["--k-rust-wasm", "generated"][..], "missing --output"),
+            (
+                &["--k-rust-wasm", "g", "--output", "o", "--backend", "haskell"][..],
+                "--backend does not apply to krs bundle",
+            ),
+            (
+                &["--k-rust-wasm", "g", "--output", "o", "--depth", "1"][..],
+                "--depth does not apply to krs bundle",
+            ),
+        ] {
+            let message = error(&[&base[..], extra].concat());
+            assert!(message.contains(refusal), "{extra:?}: {message}");
+        }
+        let message = error(&[
+            "build",
+            "--package",
+            "imp",
+            "--definition",
+            "main",
+            "--output",
+            "out",
+            "--k-rust-wasm",
+            "generated",
+        ]);
+        assert!(message.contains("--k-rust-wasm"), "{message}");
+    }
+
+    #[test]
     fn parses_command_variants_and_repeatable_values() {
         let (request, _) = run(&[
             "emit-k",
@@ -3600,7 +3680,7 @@ mod tests {
         let general = command_usage_tail(None);
         for command in [
             "check", "expand", "emit-k", "build", "parse", "run", "search", "prove", "cases",
-            "compare", "kink", "fmt",
+            "compare", "bundle", "kink", "fmt",
         ] {
             let listed = general.contains(&format!(" {command},"))
                 || general.contains(&format!(" {command}\n"));
@@ -3618,8 +3698,8 @@ mod tests {
             general,
             format!(
                 "usage: krs COMMAND [OPTIONS], COMMAND one of check, expand, emit-k, build, parse, \
-                 run, search, cases, compare, prove, {kink}fmt\n`krs --help` lists every command \
-                 and its options"
+                 run, search, cases, compare, prove, bundle, {kink}fmt\n`krs --help` lists every \
+                 command and its options"
             )
         );
         #[cfg(not(feature = "kink"))]
