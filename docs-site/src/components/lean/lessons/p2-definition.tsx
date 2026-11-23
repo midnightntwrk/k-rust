@@ -491,7 +491,7 @@ export const definition2: Lesson = {
         },
         {
           text: { p: c7 },
-          say: 'The `k` cell holds a sequence of items, and an item has the sort `KItem`. In KORE an argument must have exactly the sort its symbol declares, so a `State` cannot stand where a `KItem` must. The KORE file declares that a `State` is a `KItem` too, and `inj` writes that: the same value, at sort `KItem`. From here we build only the side after the step.',
+          say: 'The `k` cell can only hold a sequence of items that have sort `KItem`. That means that we have to use `inj` to treat this `State` as a `KItem`.',
           hl: { p: [at(c7, cp.inj)] },
           notes: [
             note('p', at(c7, cp.inj), 'from the sort `State` to the sort `KItem`', '{SortState{}, SortKItem{}}'),
@@ -499,7 +499,7 @@ export const definition2: Lesson = {
           ],
         },
         {
-          say: 'In the axiom, `inj` wraps `Run` on both sides.',
+          say: 'In the axiom, `inj` wraps `Run` on both sides. From here we build only the side after the step; the side before it is wrapped the same way.',
           hl: { p: [at(c7, cp.inj)], o: [...cd.injL, cd.injR] },
           notes: [
             note('o', cd.injL[0], 'before the step', 'inj{SortState{}, SortKItem{}}'),
@@ -508,12 +508,12 @@ export const definition2: Lesson = {
         },
         {
           text: { p: c8 },
-          say: 'KORE builds a sequence from two symbols: `dotk`, the empty sequence, and `kseq`, which puts an item in front of a sequence. So `[Run(Pred(S(n)))]`, a sequence of one item, is `kseq` of that item and `dotk`.',
+          say: 'KORE builds a sequence from two symbols: `dotk`, the empty sequence `[]`, and `kseq`, which puts an item in front of a sequence. So `[Run(Pred(S(n)))]`, a sequence of one item, is `kseq` of that item and `dotk`.',
           hl: { p: range(at(c8, cp.seq), at(c8, cp.seq) + 3) },
           notes: [
             note('p', at(c8, cp.seq), 'puts an item in front of a sequence', 'kseq{}'),
             note('p', at(c8, cp.seq) + 1, 'the item: the `inj` piece', 'inj{SortState{}, SortKItem{}}'),
-            note('p', at(c8, cp.seq) + 2, 'the empty sequence', 'dotk{}()'),
+            note('p', at(c8, cp.seq) + 2, 'the empty sequence `[]`', 'dotk{}()'),
           ],
         },
         {
