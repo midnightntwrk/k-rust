@@ -2928,7 +2928,7 @@ fn check_pass(
             continue;
         }
         hook_census.equations += 1;
-        if !crate::builtin::evaluates(&hook) {
+        if !definition.evaluates_hook(&hook) {
             hook_census.unevaluated += 1;
             continue;
         }
