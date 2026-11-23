@@ -263,7 +263,7 @@ theorem rfind_none (t n : String) (i : Int) : hook stringRfind [sv t, sv n, int 
   · by_cases h1 : l = -1
     · simp [h, h1] <;> omega
     · by_cases h2 : l = i
-      · simp [h, h1, h2] <;> omega
+      · subst h2; simp [h, h1] <;> omega
       · simp [h, h1, h2] <;> omega
   · simp [h] <;> omega
 
