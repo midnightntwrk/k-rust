@@ -14,10 +14,13 @@ use krs_test_support::{
 // change explains stays charged against the headroom. Headroom is 10% of
 // the baseline, rounded up (bytes to the next hundred); zero pins the
 // fixture's structural counts.
+// SPANS2 (native Location): each of the 433 anchors gains an authored-item frame (origin_frames
+// +433) carrying the item's range, line and column (provenance and bundle bytes +11_404), measured
+// against main c396ce9b9 with the same fixture.
 const BOUNDS: &[(&str, u64, u64)] = &[
-    ("bundle.bytes", 148_752, 14_900),
+    ("bundle.bytes", 160_156, 16_100),
     ("bundle.other_bytes", 86_052, 8_700),
-    ("bundle.provenance_bytes", 62_700, 6_300),
+    ("bundle.provenance_bytes", 74_104, 7_500),
     ("collector.host_descriptors", 34, 4),
     ("declarations.total", 34, 4),
     ("definition.modules", 3, 0),
@@ -36,7 +39,7 @@ const BOUNDS: &[(&str, u64, u64)] = &[
     ("descriptors.kind.Sort", 3, 0),
     ("descriptors.total", 34, 4),
     ("provenance.anchors", 433, 0),
-    ("provenance.origin_frames", 1_227, 123),
+    ("provenance.origin_frames", 1_660, 166),
     ("semantic.modules", 2, 0),
 ];
 
