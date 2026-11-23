@@ -448,7 +448,7 @@ impl KEnds {
                 DeclaredEnd::Refused {
                     item,
                     reason: None,
-                    text: String::new(),
+                    text: None,
                 },
                 kept,
             );
@@ -460,7 +460,7 @@ impl KEnds {
                 DeclaredEnd::Refused {
                     item,
                     reason: None,
-                    text,
+                    text: Some(text),
                 },
                 kept,
             ),

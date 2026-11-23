@@ -976,7 +976,7 @@ fn declared_of(semantics: &mut Semantics, end: &Pattern, left_out: bool) -> Decl
             (krs_exec::DeclaredClass::Refused, Some(item), reason) => DeclaredEnd::Refused {
                 item,
                 reason: reason.as_ref().and_then(|reason| reason.document.clone()),
-                text: reason.map(|reason| reason.text).unwrap_or_default(),
+                text: reason.map(|reason| reason.text),
             },
             (class, None, _) => DeclaredEnd::Undecided(format!(
                 "a `{}` end that names no declared end",

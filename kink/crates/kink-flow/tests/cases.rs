@@ -2239,7 +2239,7 @@ impl kink_flow::EndRenderer for DeclaringRenderer {
                         kink_flow::DeclaredEnd::Refused {
                             item: "four".into(),
                             reason: None,
-                            text: "four is refused".into(),
+                            text: Some("four is refused".into()),
                         }
                     } else {
                         kink_flow::DeclaredEnd::Undecided(format!(
