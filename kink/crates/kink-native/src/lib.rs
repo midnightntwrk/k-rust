@@ -30,6 +30,7 @@ mod equivalence;
 pub mod exclusion;
 pub mod execution;
 pub mod feasibility;
+mod hook_modules;
 pub mod invariant;
 pub mod observation;
 pub mod report;
@@ -49,6 +50,7 @@ pub use coverage::{
     Authorship, COVERAGE_DOMAIN, RuleAuthors, TestCoverage, coverage_digest, coverage_text,
 };
 pub use equivalence::equivalent_compilation;
+pub use hook_modules::HookModules;
 pub use validator::{
     AHEAD_PER_WORKER, AheadChunk, KEPT_PER_WORKER, MutantRejection, NativeFailure, NativeValidator,
     ValidatedDefinition,

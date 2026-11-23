@@ -1663,12 +1663,14 @@ impl Searcher {
     pub fn new(spec: &AdmittedSpec, main_module: &str, budget: Budget) -> Result<Self, String> {
         let kore = parse_definition(&spec.compiled.artifacts().definition_kore)
             .map_err(|e| format!("cannot parse the compiled definition: {e}"))?;
-        let mut backend = Backend::from_definition(
-            kore.clone(),
-            k_rust::kast::identifier::encode(main_module),
-            budget.backend_options(),
-        )
-        .map_err(|e| format!("cannot build the search backend: {e}"))?;
+        let mut backend = spec
+            .compiled
+            .backend(
+                kore.clone(),
+                k_rust::kast::identifier::encode(main_module),
+                budget.backend_options(),
+            )
+            .map_err(|e| format!("cannot build the search backend: {e}"))?;
         // Selecting the default module loads it; its load counts are then final (as
         // kink-campaign's `Runtime::prepare` reads them).
         let definition = backend

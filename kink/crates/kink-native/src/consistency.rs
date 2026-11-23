@@ -294,12 +294,7 @@ impl CompiledEquations {
     pub fn of(side: &ValidatedDefinition) -> Result<Self, String> {
         let parsed =
             parse_definition(&side.artifacts().definition_kore).map_err(|e| e.to_string())?;
-        let definition = BackendDefinition::internalize_for_source_execution(
-            &parsed,
-            &encode(&side.definition().main_module),
-            &side.artifacts().execution_rewrite_order,
-        )
-        .map_err(|e| e.to_string())?;
+        let definition = side.internalize_for_source_execution(&parsed)?;
         Ok(Self::read(&definition, side))
     }
 
@@ -729,12 +724,13 @@ pub fn loaded_definition(
     side: &ValidatedDefinition,
 ) -> Result<std::sync::Arc<BackendDefinition>, String> {
     let parsed = parse_definition(&side.artifacts().definition_kore).map_err(|e| e.to_string())?;
-    let mut backend = k_rust::backend::Backend::from_definition(
-        parsed,
-        encode(&side.definition().main_module),
-        crate::BACKEND_OPTIONS,
-    )
-    .map_err(|e| e.to_string())?;
+    let mut backend = side
+        .backend(
+            parsed,
+            encode(&side.definition().main_module),
+            crate::BACKEND_OPTIONS,
+        )
+        .map_err(|e| e.to_string())?;
     backend.select_definition(None).map_err(|e| e.to_string())
 }
 

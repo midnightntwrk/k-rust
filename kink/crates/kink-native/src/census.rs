@@ -889,17 +889,15 @@ fn reference() -> Result<&'static Reference, CensusError> {
         .map_err(Clone::clone)
 }
 
-/// Internalizes the compiled execution definition with kompile's encoded module identity.
-/// Census audits use this same path for standalone reference modules.
+/// Internalizes the compiled execution definition with kompile's encoded module identity, with
+/// the side's hook table (`ValidatedDefinition::internalize_for_source_execution`: the default
+/// table followed by the side's hook modules), so a hook a module serves is provided here as in
+/// every run. Census audits use this same path for standalone reference modules.
 pub fn internalize(side: &ValidatedDefinition) -> Result<BackendDefinition, CensusError> {
     let parsed = parse_definition(&side.artifacts().definition_kore)
         .map_err(|e| CensusError::Backend(e.to_string()))?;
-    BackendDefinition::internalize_for_source_execution(
-        &parsed,
-        &k_rust::kast::identifier::encode(&side.definition().main_module),
-        &side.artifacts().execution_rewrite_order,
-    )
-    .map_err(|e| CensusError::Backend(e.to_string()))
+    side.internalize_for_source_execution(&parsed)
+        .map_err(CensusError::Backend)
 }
 
 // Retain the compiled declaration attributes for finding provenance.

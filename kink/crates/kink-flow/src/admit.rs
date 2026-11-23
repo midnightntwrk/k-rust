@@ -2,8 +2,9 @@
 //! stages (`kink_corpus::admission`), with kink-corpus's stage names and refusal reasons.
 //!
 //! The order is kink-corpus's, without the stages that only a corpus manifest has (source
-//! pins, solver profile, oracles), after the hook-module check (stage `hook-modules`, reason
-//! `unsupported`: [`hook_modules_unsupported`]): the below-floor case check of the entry (stage
+//! pins, solver profile, oracles), after the hook modules' load (stage `hook-modules`:
+//! [`load_hook_modules`]), whose table every side is compiled for and loaded with: the
+//! below-floor case check of the entry (stage
 //! `refused-case`), the load (`kink_corpus::load_source`, which records every non-builtin file
 //! read), the below-floor case check of every loaded file, the semantic-input canonical check,
 //! the compile with its kompile warnings, the representation gate (TB-03), the declaration
@@ -1668,32 +1669,75 @@ pub fn corpus_source(manifest: &FlowManifest) -> CorpusSource {
     }
 }
 
-/// Stage `hook-modules`: a manifest that names hook modules is refused, reason `unsupported`,
-/// before anything is loaded. Every backend kink builds evaluates with k-rust's default hook
-/// table, and its compile admits only the default hook namespaces, so a hook of a module's
-/// namespace would be compiled as an unhooked function: every run, and every verdict, would be
-/// of another definition than the one the manifest names, under keys that name the modules
-/// (`crate::digest`, "Hook modules"). The admission record still names each module
-/// (`AdmissionRecord::hook_modules`), so the refusal says which were declared.
-fn hook_modules_unsupported(manifest: &FlowManifest) -> Result<(), AdmissionRefusal> {
+/// Stage `hook-modules`: the hook modules the manifest names (`[spec] hook_modules`), loaded
+/// before anything else, in the order written, through k-rust's loader
+/// ([`k_rust::hook_module_loader::HookModuleLoader`]: the validator's static check and
+/// identity, one instantiation, the manifest's check, and a namespace no other provider serves).
+/// `None` when the manifest names none: the definition is then compiled and loaded with the
+/// default table exactly as before modules existed.
+///
+/// The modules are loaded once per admission, and the result ([`kink_native::HookModules`]: the
+/// default table followed by one provider per module) is bound to the validator every side is
+/// compiled by ([`NativeValidator::bind_with_hook_modules`]): the compile admits the modules'
+/// namespaces, so their hooks are emitted as hooked symbols, and every backend kink builds for a
+/// side of the flow evaluates them with the modules (`ValidatedDefinition::backend`).
+///
+/// A module is read again here, and its bytes must be those the manifest named when it was
+/// decoded (`HookModule::sha256`): every key of the flow names that digest (`crate::digest`,
+/// "Hook modules"), so results computed with other bytes would be stored under it. Refused, each
+/// naming the module's path: reason `unreadable` (the file cannot be read now), `changed` (its
+/// bytes are not those decoded), `refused` (the loader refuses it, with its diagnostic) or
+/// `loader` (this build has no loader, or its engine does not start).
+fn load_hook_modules(
+    manifest: &FlowManifest,
+) -> Result<Option<kink_native::HookModules>, AdmissionRefusal> {
     if manifest.hook_modules.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
-    Err(AdmissionRefusal {
+    let refusal = |reason: &str, detail: String| AdmissionRefusal {
         stage: "hook-modules".into(),
-        reason: "unsupported".into(),
-        detail: format!(
-            "kink-flow does not load hook modules yet ({}): it evaluates the definition with \
-             k-rust's default hook table, so a hook a module serves would be compiled and run as \
-             an unhooked function; `krust --hook-module` runs the definition with them",
-            manifest
-                .hook_modules
-                .iter()
-                .map(|module| format!("{} (sha256 {})", module.path, module.sha256))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    })
+        reason: reason.into(),
+        detail,
+    };
+    let mut loader = k_rust::hook_module_loader::HookModuleLoader::new()
+        .map_err(|error| refusal("loader", error))?;
+    for module in &manifest.hook_modules {
+        let path = manifest.directory.join(&module.path);
+        let bytes = fs::read(&path).map_err(|error| {
+            refusal(
+                "unreadable",
+                format!("cannot read hook module {:?}: {error}", module.path),
+            )
+        })?;
+        let read = kink_patch::sha256(&bytes);
+        if read != module.sha256 {
+            return Err(refusal(
+                "changed",
+                format!(
+                    "hook module {:?} changed after the manifest was read: its bytes are now sha256 \
+                     {read}, where every key of this flow names sha256 {}; run the command again",
+                    module.path, module.sha256
+                ),
+            ));
+        }
+        let loaded = loader.load(&bytes).map_err(|error| {
+            refusal(
+                "refused",
+                format!("hook module {:?} is refused: {error}", module.path),
+            )
+        })?;
+        if loaded.identity != module.sha256.to_string() {
+            return Err(refusal(
+                "changed",
+                format!(
+                    "hook module {:?}: the loader names it {}, where the manifest named its bytes \
+                     sha256 {}",
+                    module.path, loaded.identity, module.sha256
+                ),
+            ));
+        }
+    }
+    Ok(kink_native::HookModules::of(loader))
 }
 
 fn admit_definition(
@@ -1712,7 +1756,7 @@ fn admit_definition(
             sha256: module.sha256,
         })
         .collect();
-    hook_modules_unsupported(manifest)?;
+    let hooks = load_hook_modules(manifest)?;
     projections_supported(manifest)?;
     crate::declared_ends::bound_flow_declares_none(manifest)?;
     let spec = &manifest.spec;
@@ -1725,7 +1769,14 @@ fn admit_definition(
     // kink-corpus's loaded-file refused-case stage (shared since flow F-16).
     check_loaded_refused_cases(&cases, &manifest.directory, &root, &loaded.files)?;
     let semantic_input = check_loaded_semantic_input(&loaded)?;
-    let validator = NativeValidator::bind(loaded.baseline.clone(), Default::default());
+    // The modules' namespaces are admitted by the compile, and every side carries the modules.
+    let validator =
+        NativeValidator::bind_with_hook_modules(loaded.baseline.clone(), Default::default(), hooks)
+            .map_err(|error| AdmissionRefusal {
+                stage: "hook-modules".into(),
+                reason: "refused".into(),
+                detail: error,
+            })?;
     let compiled = compile_definition_with(&validator, record, |side| census(&loaded, side))?;
     // The compiled KORE, parsed once here: the compared cells, the input backend and the
     // definition exclusions all read it.
@@ -1748,12 +1799,13 @@ fn admit_definition(
     let projections = projection_results(manifest, &compiled, &kore);
     // The input backend (kink-corpus `input_backend`: the compiled KORE for the main module,
     // refused as `inputs`/`input-gate`), with the corpus's solver budget.
-    let mut backend = Backend::from_definition(
-        kore.clone(),
-        k_rust::kast::identifier::encode(&spec.main_module),
-        manifest.budget.backend_options(),
-    )
-    .map_err(|e| input_gate_refusal(e.to_string()))?;
+    let mut backend = compiled
+        .backend(
+            kore.clone(),
+            k_rust::kast::identifier::encode(&spec.main_module),
+            manifest.budget.backend_options(),
+        )
+        .map_err(|e| input_gate_refusal(e.to_string()))?;
     if let Some(stop) = &manifest.stop {
         stop_resolved(stop, &mut backend)?;
         stop_condition_bound(stop, &manifest.stop_when)?;

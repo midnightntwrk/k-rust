@@ -5196,7 +5196,9 @@ impl LoadedSide {
     ) -> Result<Self, Preparation> {
         let parsed = parse_definition(&side.artifacts().definition_kore)
             .map_err(|_| Preparation::Infrastructure)?;
-        let mut backend = Backend::from_definition(parsed.clone(), module, solver)
+        // The side's table: the default table, followed by its hook modules' when it has any.
+        let mut backend = side
+            .backend(parsed.clone(), module, solver)
             .map_err(|_| Preparation::Infrastructure)?;
         // Selecting the default module loads it if the backend has not yet.
         let selected = backend

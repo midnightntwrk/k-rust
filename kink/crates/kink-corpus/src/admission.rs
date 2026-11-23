@@ -540,17 +540,27 @@ fn census_detail(census: &DeclarationCensus) -> String {
     detail
 }
 
-/// The backend that gates test inputs of the compiled definition's `main_module`.
+/// The backend that gates test inputs of the compiled definition's `main_module`, with the
+/// compiled side's hook table (`ValidatedDefinition::backend`).
 pub fn input_backend(
     compiled: &ValidatedDefinition,
     main_module: &str,
 ) -> Result<Backend, AdmissionRefusal> {
-    Backend::new(
-        &compiled.artifacts().definition_kore,
-        k_rust::kast::identifier::encode(main_module),
-        kink_native::BACKEND_OPTIONS,
-    )
-    .map_err(|e| AdmissionRefusal::new("inputs", "input-gate", e))
+    let parsed = k_rust::kore::parser::parse_definition(&compiled.artifacts().definition_kore)
+        .map_err(|e| {
+            AdmissionRefusal::new(
+                "inputs",
+                "input-gate",
+                format!("could not parse KORE definition: {e}"),
+            )
+        })?;
+    compiled
+        .backend(
+            parsed,
+            k_rust::kast::identifier::encode(main_module),
+            kink_native::BACKEND_OPTIONS,
+        )
+        .map_err(|e| AdmissionRefusal::new("inputs", "input-gate", e))
 }
 
 /// Input assembly of one program: a parse failure refuses with reason `parse`, a binding of `$IO`

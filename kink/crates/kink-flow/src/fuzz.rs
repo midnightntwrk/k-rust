@@ -777,10 +777,27 @@ pub const OBSERVE_IGNORED: &str = "observation channels compare two definitions'
 const OBSERVE_IGNORED_PATTERN: &str = crate::query::OBSERVE_IGNORED;
 
 /// The refusal of a job `fuzz` cannot run on `manifest`'s corpus, before anything is admitted:
-/// a stop condition, which no case of the wire route can ask (stage `stop`), or a kill job under
-/// observations, whose campaign compares ends only (stage `observe`); both reason
-/// `unsupported-verb`, with the action. `None` for every other job.
+/// a flow with hook modules, whose cases k-rust-fuzz would run on backends of its own, built with
+/// the default hook table (stage `hook-modules`, reason `unsupported`, the stage and reason its
+/// admission refused such a flow with before kink-flow loaded modules, so the document is
+/// unchanged for it); a stop condition, which no case of the wire route can ask (stage `stop`);
+/// or a kill job under observations, whose campaign compares ends only (stage `observe`); these
+/// two reason `unsupported-verb`; each with the action. `None` for every other job.
 fn corpus_refusal(manifest: &FlowManifest, job: &FuzzJob<'_>) -> Option<(Refusal, &'static str)> {
+    if !manifest.hook_modules.is_empty() {
+        return Some((
+            Refusal::new(
+                "hook-modules",
+                "unsupported",
+                "hook modules: fuzz runs its cases through k-rust-fuzz, which builds each \
+                 definition's backend itself with k-rust's default hook table, so a hook a module \
+                 serves would not be evaluated in them, and every case would be a run of another \
+                 definition than the flow's; use `check`, `coverage`, `run` and `query`, which \
+                 load the flow's modules",
+            ),
+            "fuzz a flow without [spec] hook_modules",
+        ));
+    }
     if let Some(when) = manifest.stop.as_ref().and_then(|stop| stop.when.as_ref()) {
         return Some((
             Refusal::new(
@@ -820,12 +837,21 @@ fn corpus_refusal(manifest: &FlowManifest, job: &FuzzJob<'_>) -> Option<(Refusal
 ///
 /// # Errors
 ///
-/// k-rust-fuzz's conversion error.
+/// k-rust-fuzz's conversion error; or a side compiled for hook modules
+/// (`ValidatedDefinition::hook_modules`), whose backend k-rust-fuzz would build with the default
+/// hook table only, so its runs would not evaluate the hooks the modules serve.
 pub fn compiled_side(
     manifest: &FlowManifest,
     spec: &AdmittedSpec,
     side: &ValidatedDefinition,
 ) -> Result<CompiledDefinition, CampaignError> {
+    if side.hook_modules().is_some() {
+        return Err(CampaignError::Definition {
+            message: "the definition is run with hook modules, and k-rust-fuzz builds its \
+                      backend with the default hook table only"
+                .into(),
+        });
+    }
     let mut compiled = CompiledDefinition::from_artifacts(
         &manifest.spec.main_module,
         spec.loaded.syntax_module(),

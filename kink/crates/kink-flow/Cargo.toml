@@ -16,7 +16,10 @@ todo = "deny"
 unimplemented = "deny"
 
 [dependencies]
-k-rust = { path = "../../../crates/k-rust", default-features = false }
+# `hook-modules`: the loader of the hook modules a flow names (`[spec] hook_modules`, loaded at
+# admission through `k_rust::hook_module_loader`; hook-modules HM-41c). It is not behind a kink-flow
+# feature: a flow that names modules must be run with them, so every build of kink-flow loads them.
+k-rust = { path = "../../../crates/k-rust", default-features = false, features = ["hook-modules"] }
 # The fuzz library for `kink-flow fuzz` (fz26 P7-KINKFLOW): its portable build, as k-rust's above.
 k-rust-fuzz = { path = "../../../crates/k-rust-fuzz", default-features = false }
 kink-campaign.workspace = true
@@ -52,3 +55,8 @@ required-features = ["choice-sampling"]
 [dev-dependencies]
 # The input-grammar build counter, for `tests/check.rs` `programs_share_one_input_grammar`.
 kink-corpus = { workspace = true, features = ["measure"] }
+# The hand-made hook module of `tests/hook_modules.rs` (hook-modules HM-41c): its manifest and
+# outcome in the ABI's encoding, and its text in WAT.
+k-rust-hooks.workspace = true
+k-rust-hooks-abi.workspace = true
+wat.workspace = true

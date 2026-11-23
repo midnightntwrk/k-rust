@@ -41,11 +41,15 @@ use std::{
 };
 
 use k_rust::{
+    backend::{Backend, BackendError, BackendOptions},
     definition::Definition,
+    k_rust_backend::definition::BackendDefinition,
     kompile::{CompileError, CompileOptions, CompiledKoreArtifacts, compile_loaded_definition},
     outer::{LoadError, LoadedDefinition},
 };
 use kink_patch::{Baseline, Mutant, Patch, PatchFailure, SentenceOrigin, SentenceRef, apply};
+
+use crate::HookModules;
 
 /// Typed failure to compile the native baseline. No staged output is published.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -78,6 +82,9 @@ impl std::error::Error for NativeFailure {}
 pub struct NativeValidator {
     baseline: Baseline,
     options: CompileOptions,
+    /// The hook modules every side is compiled and loaded with
+    /// ([`NativeValidator::bind_with_hook_modules`]); `None` for the default table.
+    hooks: Option<HookModules>,
     compiled_baseline: OnceLock<Result<ValidatedDefinition, NativeFailure>>,
     ahead: Mutex<Vec<Ahead>>,
     next_chunk: AtomicU64,
@@ -88,6 +95,7 @@ impl Clone for NativeValidator {
         Self {
             baseline: self.baseline.clone(),
             options: self.options.clone(),
+            hooks: self.hooks.clone(),
             compiled_baseline: self.compiled_baseline.clone(),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
@@ -165,10 +173,39 @@ impl NativeValidator {
         Self {
             baseline,
             options,
+            hooks: None,
             compiled_baseline: OnceLock::new(),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
         }
+    }
+
+    /// [`Self::bind`] for a definition whose hooks `hooks` serve beside the default table
+    /// (`None`: exactly [`Self::bind`]). Every side it compiles, the baseline and each mutant, is
+    /// compiled with `options` admitting the modules' namespaces ([`HookModules::compile_options`])
+    /// and carries the modules ([`ValidatedDefinition::hook_modules`]), so each backend built for
+    /// it evaluates their hooks ([`ValidatedDefinition::backend`]).
+    ///
+    /// # Errors
+    ///
+    /// `options` lowers for another backend than k-rust's, which has no hook table.
+    pub fn bind_with_hook_modules(
+        baseline: Baseline,
+        options: CompileOptions,
+        hooks: Option<HookModules>,
+    ) -> Result<Self, String> {
+        let Some(hooks) = hooks else {
+            return Ok(Self::bind(baseline, options));
+        };
+        let options = hooks.compile_options(options)?;
+        let mut validator = Self::bind(baseline, options);
+        validator.hooks = Some(hooks);
+        Ok(validator)
+    }
+
+    /// The hook modules this validator's sides carry; `None` for the default table.
+    pub const fn hook_modules(&self) -> Option<&HookModules> {
+        self.hooks.as_ref()
     }
 
     pub const fn baseline(&self) -> &Baseline {
@@ -377,6 +414,7 @@ impl NativeValidator {
             definition: loaded.definition().clone(),
             artifacts,
             options: self.options.clone(),
+            hooks: self.hooks.clone(),
             origins: None,
         })
     }
@@ -413,6 +451,7 @@ impl NativeValidator {
             definition: loaded.into_definition(),
             artifacts,
             options: self.options.clone(),
+            hooks: self.hooks.clone(),
             origins: Some(mutant.origins().clone()),
         })
     }
@@ -456,6 +495,8 @@ pub struct ValidatedDefinition {
     definition: Definition,
     artifacts: CompiledKoreArtifacts,
     options: CompileOptions,
+    /// The hook modules it was compiled for, which every load of it evaluates with.
+    hooks: Option<HookModules>,
     origins: Option<BTreeMap<SentenceRef, SentenceOrigin>>,
 }
 
@@ -491,6 +532,63 @@ impl ValidatedDefinition {
     /// For a mutant, where each of its sentences came from; `None` for the baseline.
     pub const fn origins(&self) -> Option<&BTreeMap<SentenceRef, SentenceOrigin>> {
         self.origins.as_ref()
+    }
+
+    /// The hook modules it was compiled for ([`NativeValidator::bind_with_hook_modules`]);
+    /// `None` when its hooks are the default table's.
+    pub const fn hook_modules(&self) -> Option<&HookModules> {
+        self.hooks.as_ref()
+    }
+
+    /// The backend of `parsed`, this side's compiled KORE (`artifacts().definition_kore`), for
+    /// the module `module`, under `options`: kink's route (`Backend::from_definition`), whose
+    /// every definition is evaluated with the side's table, the default table followed by its
+    /// hook modules' providers when it has any. Every backend kink builds for a side is built
+    /// here, so none evaluates a side compiled for modules without them.
+    ///
+    /// # Errors
+    ///
+    /// The backend's refusal to load `parsed`.
+    pub fn backend(
+        &self,
+        parsed: k_rust::kore::ast::Definition,
+        module: impl Into<String>,
+        options: BackendOptions,
+    ) -> Result<Backend, BackendError> {
+        match &self.hooks {
+            None => Backend::from_definition(parsed, module, options),
+            Some(hooks) => Backend::from_definition_with_hook_table(
+                parsed,
+                module,
+                hooks.table().clone(),
+                options,
+            ),
+        }
+    }
+
+    /// `parsed`, this side's compiled KORE, internalized for its main module with the compiler's
+    /// rewrite order (`BackendDefinition::internalize_for_source_execution`, krun's route) and
+    /// the side's table, as [`Self::backend`].
+    ///
+    /// # Errors
+    ///
+    /// Why `parsed` does not internalize.
+    pub fn internalize_for_source_execution(
+        &self,
+        parsed: &k_rust::kore::ast::Definition,
+    ) -> Result<BackendDefinition, String> {
+        let module = k_rust::kast::identifier::encode(&self.definition.main_module);
+        let order = &self.artifacts.execution_rewrite_order;
+        match &self.hooks {
+            None => BackendDefinition::internalize_for_source_execution(parsed, &module, order),
+            Some(hooks) => BackendDefinition::internalize_for_source_execution_with_hook_table(
+                parsed,
+                &module,
+                order,
+                hooks.table().clone(),
+            ),
+        }
+        .map_err(|error| error.to_string())
     }
 }
 

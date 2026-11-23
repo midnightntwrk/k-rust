@@ -1413,13 +1413,15 @@ impl<'a> BaselineRunner<'a> {
         let loaded = parse_definition(&self.spec.compiled.artifacts().definition_kore)
             .map_err(|e| e.to_string())
             .and_then(|parsed| {
-                Backend::from_definition(
-                    parsed.clone(),
-                    k_rust::kast::identifier::encode(self.main_module),
-                    kink_native::backend_options(self.smt_resource_limit),
-                )
-                .map(|backend| (parsed, backend))
-                .map_err(|e| e.to_string())
+                self.spec
+                    .compiled
+                    .backend(
+                        parsed.clone(),
+                        k_rust::kast::identifier::encode(self.main_module),
+                        kink_native::backend_options(self.smt_resource_limit),
+                    )
+                    .map(|backend| (parsed, backend))
+                    .map_err(|e| e.to_string())
             });
         let (parsed, mut backend) = match loaded {
             Ok(loaded) => loaded,
