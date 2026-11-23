@@ -267,7 +267,7 @@ impl From<Option<Term>> for BuiltinResult {
 /// }
 /// ```
 pub fn evaluate(term: &Term) -> Stoppable<Result<BuiltinResult, BuiltinError>> {
-    evaluate_with_context(term, None, None, None, None).layered()
+    evaluate_with_context(term, None, None, None, None, &mut None).layered()
 }
 
 /// Evaluate a hooked application of `definition` in the evaluation mode of the thread
@@ -282,6 +282,7 @@ pub(crate) fn evaluate_in_definition(
         Some(definition),
         None,
         Some(crate::evaluation::current()),
+        &mut None,
     )
     .layered()
 }
@@ -357,6 +358,7 @@ pub fn evaluate_declared(
         Some(facts),
         Loaded::default(),
         Some(mode),
+        &mut None,
     )
     .layered()
 }
@@ -588,13 +590,18 @@ pub enum HookOutcome<'a> {
     Value(&'a Term),
     /// The evaluator's `\bottom`, with what makes it one.
     Bottom(Undefinedness),
+    /// The value or `\bottom` of a hook a definition's hook table serves (`crate::hook_table`),
+    /// by the class its provider's outcome carries ([`k_rust_hooks::Outcome::chosen_class`], one
+    /// the hook's entry declares among its `chosen_classes`): `None` where the outcome is
+    /// determined.
+    Served(Option<ChosenClass>),
 }
 
 impl<'a> HookOutcome<'a> {
     fn value(self) -> Option<&'a Term> {
         match self {
             Self::Value(value) => Some(value),
-            Self::Unknown | Self::Bottom(_) => None,
+            Self::Unknown | Self::Bottom(_) | Self::Served(_) => None,
         }
     }
 }
@@ -605,9 +612,20 @@ impl<'a> HookOutcome<'a> {
 /// listing is the same in every order), `None` when every model gives it the same value. `total`
 /// says whether the applied symbol is declared `total`, which gives [`ChosenValue::defined`]. The
 /// fold and the evaluation entry read it; a class that needs the value (`LetterCase`,
-/// `OutsideDomain` of the ECDSA hooks, `rootFloat`) does not fire without it. Of a `\bottom`
-/// outcome only an [`Undescribed`](Undefinedness::Undescribed) one of the scoped sites
-/// (`OutsideDomain`) is classified.
+/// `rootFloat`) does not fire without it. Of a `\bottom` outcome only an
+/// [`Undescribed`](Undefinedness::Undescribed) one of the scoped sites (`OutsideDomain`) is
+/// classified.
+///
+/// A hook a definition's hook table serves (`crate::hook_table`: by default the `KRYPTO`, `HASH`
+/// and `SECP256K1` hooks of `k_rust_hooks_krypto`) is classified by its outcome, never by its name:
+/// a [`Served`](HookOutcome::Served) outcome's class is the one its provider states, which the
+/// hook's entry declares. No arm below names a served hook, so its value or `\bottom` read without
+/// its outcome is no class. The default table's entries declare `outside-domain` for exactly the
+/// ECDSA hooks (`ecdsaRecover`, its alias `SECP256K1.ecdsaRecover`, and `ecdsaPubKey`), whose
+/// outcome is a chosen value exactly outside the documented inputs (their failure value), and the
+/// BN128 sum, product and pairing, whose outcome is an undescribed `\bottom` exactly on an
+/// argument that is no point and on pairing lists of different lengths (AM-3 fixes the curve, not
+/// these outcomes; `docs/compatibility.md`, "Cryptographic hooks").
 ///
 /// - `Order`: `keys_list(M)` and `values(M)` of a closed map with two or more bindings whose
 ///   keys are all constructor-like, and `Set2List(S)` of a closed set of two or more
@@ -631,19 +649,15 @@ impl<'a> HookOutcome<'a> {
 /// - `FreshName`: `substOne` whenever the term it substitutes into holds an application of a
 ///   `binder` production, renamed or not: KORE terms are not quotiented by renaming and the
 ///   contract fixes no names (`substitution::substitutes_under_a_binder`).
-/// - `OutsideDomain`: the failure value of `ecdsaRecover` and `ecdsaPubKey`, which the evaluator
-///   gives exactly outside the documented inputs (`krypto::is_failure_value`); `rootFloat` in a
-///   degree of 0 or below, and of a negative value or `-0.0` in an even degree
-///   (`float::root_outside_domain`; `docs/amendments.md`, AM-4 and AM-11, determine the rest); and
-///   the evaluator's `\bottom` at a site where the description
-///   covers only some arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence
-///   the encoding does not decode, `ordChar` of a string that is not one code point,
-///   `String2Int` and `String2Base` of a text off the radix's syntax, `String2Base` and
-///   `Base2String` in a radix outside `2..36`, a partial `String2Token` of a text that names no
-///   element, `L[I <- V]` and `range` out of range, `updateList` at a negative index or past
-///   the end, `replaceAtBytes` at a negative index whose end is an index, and `BN128Add`,
-///   `BN128Mul` and `BN128AtePairing` of an argument that is no point, or of pairing lists of
-///   different lengths (AM-3 fixes the curve, not these outcomes); and the value the evaluator
+/// - `OutsideDomain`: `rootFloat` in a degree of 0 or below, and of a negative value or `-0.0` in
+///   an even degree (`float::root_outside_domain`; `docs/amendments.md`, AM-4 and AM-11, determine
+///   the rest); and the evaluator's `\bottom` at a site where the description covers only some
+///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
+///   not decode, `ordChar` of a string that is not one code point, `String2Int` and
+///   `String2Base` of a text off the radix's syntax, `String2Base` and `Base2String` in a radix
+///   outside `2..36`, a partial `String2Token` of a text that names no element, `L[I <- V]` and
+///   `range` out of range, `updateList` at a negative index or past the end, and
+///   `replaceAtBytes` at a negative index whose end is an index; and the value the evaluator
 ///   gives where the description gives none: `substrString` of an empty range strictly inside its
 ///   string, outside its valid indices (`startIndex < endIndex`) and reached by no
 ///   `domains.md` rule (`string::takes_an_empty_range`); and `findString` and
@@ -666,6 +680,9 @@ pub fn chosen_value(
     outcome: HookOutcome<'_>,
     total: bool,
 ) -> Option<ChosenValue> {
+    if let HookOutcome::Served(class) = outcome {
+        return class.map(|class| ChosenValue::of_application(hook.into(), class, total));
+    }
     let fires = |class: ChosenClass, fires: bool| fires.then_some(class);
     let value = || outcome.value().map(peel_injection);
     let class = match hook {
@@ -681,9 +698,6 @@ pub fn chosen_value(
         | "LIST.range"
         | "LIST.updateAll"
         | "BYTES.replaceAt"
-        | "KRYPTO.bn128add"
-        | "KRYPTO.bn128mul"
-        | "KRYPTO.bn128ate"
             if matches!(outcome, HookOutcome::Bottom(Undefinedness::Undescribed)) =>
         {
             Some(ChosenClass::OutsideDomain)
@@ -711,10 +725,6 @@ pub fn chosen_value(
         "SUBSTITUTION.substOne" => fires(
             ChosenClass::FreshName,
             substitution::substitutes_under_a_binder(arguments),
-        ),
-        "KRYPTO.ecdsaRecover" | "SECP256K1.ecdsaRecover" | "KRYPTO.ecdsaPubKey" => fires(
-            ChosenClass::OutsideDomain,
-            krypto::is_failure_value(hook, value()?),
         ),
         "FLOAT.float2int" => fires(ChosenClass::FloatRounding, float::float2int_tie(arguments)),
         "FLOAT.root" => fires(
@@ -807,12 +817,13 @@ pub(crate) fn implementation_chosen(term: &Term) -> Option<ChosenValue> {
 /// It runs the composition without a mode, which computes the evaluator's own outcome and
 /// neither withholds nor notes it, and classifies that outcome as the composition does in
 /// `Proof`: by [`chosen_value`] on the arguments, the outcome and the symbol's `total`
-/// declaration, kept when [`ChosenValue::withheld_in_proof`]. The `\bottom` outside the
-/// arguments a description covers at a `total` symbol has no class in either. Unlike
-/// [`implementation_chosen`], it reads the outcome, so the classes that need one
-/// (`letter-case`, the ECDSA failure value, the scoped sites' `\bottom`) are found too. The two
-/// routes differ only under a `choice_sampling` seed, which may replace that `\bottom` by a
-/// value where no mode is given.
+/// declaration, kept when [`ChosenValue::withheld_in_proof`]; a hook a hook table serves by the
+/// class its provider's outcome carries ([`HookOutcome::Served`], [`composed_outcome`]). The
+/// `\bottom` outside the arguments a description covers at a `total` symbol has no class in
+/// either. Unlike [`implementation_chosen`], it reads the outcome, so the classes that need one
+/// (`letter-case`, the ECDSA failure value, the scoped sites' and the BN128 hooks' `\bottom`)
+/// are found too. The two routes differ only under a `choice_sampling` seed, which may replace
+/// that `\bottom` by a value where no mode is given.
 pub fn withheld_in_proof(
     term: &Term,
     definition: &BackendDefinition,
@@ -826,18 +837,22 @@ pub fn withheld_in_proof(
     let Some(hook) = symbol.attributes.hook.as_deref() else {
         return Ok(None);
     };
+    let mut provided = None;
     let result = evaluate_with_context(
         term,
         Some(definition.sort_graph()),
         Some(definition),
         None,
         None,
+        &mut provided,
     )
     .layered()?;
-    let outcome = match &result {
-        Ok(BuiltinResult::Value(value)) => HookOutcome::Value(value),
-        Ok(BuiltinResult::Bottom(undefinedness)) => HookOutcome::Bottom(*undefinedness),
-        Ok(_) | Err(_) => return Ok(None),
+    let Some(outcome) = result
+        .as_ref()
+        .ok()
+        .and_then(|result| composed_outcome(result, provided.as_ref()))
+    else {
+        return Ok(None);
     };
     Ok(chosen_value(
         hook,
@@ -1077,6 +1092,7 @@ pub(crate) fn evaluate_in_execution(
         Some(definition),
         Some(execution),
         Some(crate::evaluation::current()),
+        &mut None,
     )
     .layered()
 }
@@ -1094,13 +1110,15 @@ struct Loaded<'a> {
 }
 
 /// `mode`: the evaluation mode of a definition's evaluation, `None` for the context-free
-/// [`evaluate`], which computes the evaluator's own value.
+/// [`evaluate`], which computes the evaluator's own value. `provided`: as for
+/// [`evaluate_composed`].
 fn evaluate_with_context(
     term: &Term,
     sort_graph: Option<&SortGraph>,
     definition: Option<&BackendDefinition>,
     execution: Option<&mut ExecutionEvaluationContext>,
     mode: Option<EvaluationMode>,
+    provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let TermKind::Application {
         symbol, arguments, ..
@@ -1124,12 +1142,21 @@ fn evaluate_with_context(
             execution,
         },
         mode,
+        provided,
     )
 }
 
 /// The composition [`evaluate_declared`] describes. Without `facts` (the context-free
 /// [`evaluate`]) neither the kind checks nor `STRING.string2token` read a declaration; without
 /// `mode` no value is withheld.
+///
+/// `provided`: set when a hook table served the application and the result is its outcome's
+/// value or `\bottom`, to what the outcome gives beyond the result
+/// ([`crate::hook_table::Provided`]), so that a route that classifies the result
+/// ([`withheld_in_proof`]) reads the class the outcome carries ([`composed_outcome`]). A
+/// `\bottom` the composition replaces by one of its alternatives is no longer the outcome, and
+/// leaves it unset.
+#[allow(clippy::too_many_arguments)]
 fn evaluate_composed(
     hook: &str,
     arguments: &[Term],
@@ -1138,6 +1165,7 @@ fn evaluate_composed(
     facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
     loaded: Loaded<'_>,
     mode: Option<EvaluationMode>,
+    provided: &mut Option<crate::hook_table::Provided>,
 ) -> HookResult<BuiltinResult> {
     let _application = choice_sampling::Application::enter(total);
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
@@ -1164,7 +1192,7 @@ fn evaluate_composed(
     let built = facts.map(|_| BuiltDomainValues::record());
     // What a hook table's provider gave beyond the result: its outcome's class and an
     // undescribed outcome's alternatives (`crate::hook_table`).
-    let mut provided = None;
+    *provided = None;
     let result = evaluate_hook_with_context(
         hook,
         arguments,
@@ -1175,7 +1203,7 @@ fn evaluate_composed(
         loaded.definition,
         loaded.execution,
         total,
-        &mut provided,
+        provided,
     )?;
     let result = match result {
         BuiltinResult::Value(value) => {
@@ -1222,11 +1250,7 @@ fn evaluate_composed(
             },
         ));
     }
-    let outcome = match &result {
-        BuiltinResult::Value(value) => Some(HookOutcome::Value(value)),
-        BuiltinResult::Bottom(undefinedness) => Some(HookOutcome::Bottom(*undefinedness)),
-        _ => None,
-    };
+    let outcome = composed_outcome(&result, provided.as_ref());
     // Every scoped site's hook is named in `chosen_value`, so its `\bottom` is never taken as
     // determined: it is `outside-domain`. A provided outcome carries its class itself.
     debug_assert!(
@@ -1241,14 +1265,10 @@ fn evaluate_composed(
             .is_some_and(|chosen| chosen.class == ChosenClass::OutsideDomain),
         "{hook}: an undescribed \\bottom that chosen_value does not classify"
     );
-    // A provided outcome's class is the provider's statement ([`k_rust_hooks::Outcome`]);
-    // every other hook's is `chosen_value`'s reading of its evaluator's outcome.
-    let chosen = match &provided {
-        Some(provided) => provided
-            .class
-            .map(|class| ChosenValue::of_application(hook.into(), class, total)),
-        None => outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total)),
-    };
+    // A provided outcome's class is the provider's statement ([`k_rust_hooks::Outcome`],
+    // `HookOutcome::Served`); every other hook's is `chosen_value`'s reading of its evaluator's
+    // outcome.
+    let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
     if let Some(chosen) = chosen {
         // An outcome the definition leaves to the implementation (every class of `chosen_value`:
         // the order of `keys_list`, `values` and `Set2List` of two or more items, the item
@@ -1288,7 +1308,7 @@ fn evaluate_composed(
     // A provided outcome offers its own alternatives, the argument ones as received.
     if result == BuiltinResult::Bottom(Undefinedness::Undescribed)
         && let Some(seed) = choice_sampling::seed()
-        && let Some(value) = match &provided {
+        && let Some(value) = match provided.as_ref() {
             Some(provided) => {
                 crate::hook_table::undescribed_alternative(seed, &provided.undescribed).cloned()
             }
@@ -1303,10 +1323,30 @@ fn evaluate_composed(
                 .is_none_or(|(built, facts)| built.of_their_sorts_kinds(facts))
             && let Some(value) = hook_signature::member_of_result(value, Some(result_sort), facts)
         {
+            // The value is another model's, not the outcome the provider gave.
+            *provided = None;
             return Ok(BuiltinResult::Value(value));
         }
     }
     Ok(result)
+}
+
+/// The outcome [`chosen_value`] reads of `result`, the composition's result of an application:
+/// [`Served`](HookOutcome::Served) with the class the outcome carries where a hook table served it
+/// and `result` is its outcome's value or `\bottom` (`provided`, [`evaluate_composed`]), the
+/// value or `\bottom` itself otherwise; `None` for any other result.
+fn composed_outcome<'a>(
+    result: &'a BuiltinResult,
+    provided: Option<&crate::hook_table::Provided>,
+) -> Option<HookOutcome<'a>> {
+    match (result, provided) {
+        (BuiltinResult::Value(_) | BuiltinResult::Bottom(_), Some(provided)) => {
+            Some(HookOutcome::Served(provided.class))
+        }
+        (BuiltinResult::Value(value), None) => Some(HookOutcome::Value(value)),
+        (BuiltinResult::Bottom(undefinedness), None) => Some(HookOutcome::Bottom(*undefinedness)),
+        _ => None,
+    }
 }
 
 /// A value of `hook`'s result sort that some model gives the application to `arguments`, where
@@ -1314,10 +1354,13 @@ fn evaluate_composed(
 /// (`Undefinedness::Undescribed`), for the test-only chooser (`crate::choice_sampling`). The
 /// description says nothing there, so every value of the sort is a model's; the one built is
 /// the simplest the arguments give: `0` for an `Int`, `""` for a `String`, the destination
-/// list or `Bytes` unchanged for an update, a range or a replacement, the first point argument
-/// for a BN128 sum or product, and `false` for a pairing. `None` where none is built:
+/// list or `Bytes` unchanged for an update, a range or a replacement. `None` where none is built:
 /// `String2Token` of a text naming no element of its declared sort, whose values are tokens of
-/// that sort's lexical syntax, which the arguments do not give.
+/// that sort's lexical syntax, which the arguments do not give, and every hook a hook table
+/// serves, whose undescribed outcome states its own alternatives
+/// ([`k_rust_hooks::Undefinedness::Undescribed`], `crate::hook_table::Provided`), which the
+/// composition samples instead (the default table's BN128 sum and product offer their first
+/// argument, the pairing `false`).
 fn undescribed_value(hook: &str, arguments: &[Term]) -> Option<Term> {
     match hook {
         "STRING.ord" | "STRING.string2int" | "STRING.string2base" => Some(int_term(BigInt::ZERO)),
@@ -1325,8 +1368,6 @@ fn undescribed_value(hook: &str, arguments: &[Term]) -> Option<Term> {
         "LIST.update" | "LIST.range" | "LIST.updateAll" | "BYTES.replaceAt" => {
             arguments.first().cloned()
         }
-        "KRYPTO.bn128add" | "KRYPTO.bn128mul" => arguments.first().cloned(),
-        "KRYPTO.bn128ate" => Some(bool_term(false)),
         _ => None,
     }
 }
@@ -5144,6 +5185,32 @@ mod tests {
         chosen_value(hook, arguments, HookOutcome::Value(&value), false).map(|chosen| chosen.class)
     }
 
+    /// What [`chosen_value`] names for the outcome of `hook`, a hook the default table serves, on
+    /// `arguments` in the context-free evaluation (`total` when its symbol is declared `total`):
+    /// the class the provider's outcome carries, as the composition reads it
+    /// ([`composed_outcome`]).
+    fn served_chosen(hook: &str, arguments: &[Term], total: bool) -> Option<ChosenValue> {
+        let mut provided = None;
+        let result = match evaluate_hook_with_context(
+            hook,
+            arguments,
+            None,
+            ResultCollection::undeclared(None),
+            None,
+            None,
+            None,
+            None,
+            total,
+            &mut provided,
+        ) {
+            Ok(result) => result,
+            Err(_) => panic!("{hook} gives a result"),
+        };
+        assert!(provided.is_some(), "{hook} is served: {result:?}");
+        composed_outcome(&result, provided.as_ref())
+            .and_then(|outcome| chosen_value(hook, arguments, outcome, total))
+    }
+
     /// `Base2String` writes its letter digits in a case the definition leaves to the backend
     /// (`domains.md`: "determined by the backend"), so a result that holds a letter digit is
     /// `letter-case`; a radix of 10 or below has no letter digits, and a result of decimal digits
@@ -5438,17 +5505,6 @@ mod tests {
             ("FLOAT.root", vec![float_term("4.0"), Term::int(-2)]),
             ("FLOAT.root", vec![float_term("-8.0"), Term::int(-3)]),
             ("FLOAT.root", vec![float_term("0.0"), Term::int(-3)]),
-            (
-                "KRYPTO.ecdsaRecover",
-                vec![
-                    bytes::bytes_term(b""),
-                    Term::int(29),
-                    bytes::bytes_term(b""),
-                    bytes::bytes_term(b""),
-                ],
-            ),
-            ("KRYPTO.ecdsaPubKey", vec![bytes::bytes_term(b"")]),
-            ("KRYPTO.ecdsaPubKey", vec![bytes::bytes_term(&[0; 32])]),
         ];
         for (hook, arguments) in &open {
             assert_eq!(
@@ -5461,6 +5517,47 @@ mod tests {
             assert!(!partial.defined && partial.withheld_in_proof, "{hook}");
             let total = chosen_value(hook, arguments, HookOutcome::Value(&value), true).unwrap();
             assert!(total.defined, "{hook}");
+        }
+        // The ECDSA failure values are the default table's: their class is the one the provider's
+        // chosen outcome carries, and no arm names the hooks, so the value read without its
+        // outcome is no class.
+        let failures = [
+            (
+                "KRYPTO.ecdsaRecover",
+                vec![
+                    bytes::bytes_term(b""),
+                    Term::int(29),
+                    bytes::bytes_term(b""),
+                    bytes::bytes_term(b""),
+                ],
+            ),
+            (
+                "SECP256K1.ecdsaRecover",
+                vec![
+                    bytes::bytes_term(b""),
+                    Term::int(29),
+                    bytes::bytes_term(b""),
+                    bytes::bytes_term(b""),
+                ],
+            ),
+            ("KRYPTO.ecdsaPubKey", vec![bytes::bytes_term(b"")]),
+            ("KRYPTO.ecdsaPubKey", vec![bytes::bytes_term(&[0; 32])]),
+        ];
+        for (hook, arguments) in &failures {
+            let partial = served_chosen(hook, arguments, false).unwrap();
+            assert_eq!(partial.class, ChosenClass::OutsideDomain, "{hook}");
+            assert_eq!(&*partial.hook, *hook);
+            assert!(!partial.defined && partial.withheld_in_proof, "{hook}");
+            assert!(
+                served_chosen(hook, arguments, true).unwrap().defined,
+                "{hook}"
+            );
+            let value = evaluator_value(hook, arguments);
+            assert_eq!(
+                chosen_value(hook, arguments, HookOutcome::Value(&value), false),
+                None,
+                "{hook}"
+            );
         }
         let determined = [
             ("FLOAT.floor", vec![float_term("-0.5")]),
@@ -5489,20 +5586,16 @@ mod tests {
         for (hook, arguments) in &determined {
             assert_eq!(chosen_class(hook, arguments), None, "{hook}{arguments:?}");
         }
-        let key = bytes::bytes_term(&[0x5a; 64]);
-        assert_eq!(
-            chosen_value("KRYPTO.ecdsaRecover", &[], HookOutcome::Value(&key), false),
-            None
-        );
         let public_key = evaluator_value(
             "KRYPTO.ecdsaPubKey",
             &[bytes::bytes_term(b"0123456789abcdef0123456789abcdef")],
         );
         assert!(krypto_writes_a_letter_digit(&public_key), "{public_key:?}");
         assert_eq!(
-            chosen_class(
+            served_chosen(
                 "KRYPTO.ecdsaPubKey",
-                &[bytes::bytes_term(b"0123456789abcdef0123456789abcdef")]
+                &[bytes::bytes_term(b"0123456789abcdef0123456789abcdef")],
+                false
             ),
             None
         );
@@ -5732,30 +5825,82 @@ mod tests {
     /// points is determined, and so is `isValidPoint` on every argument. Their `\bottom` outside
     /// the points (and for pairing lists of different lengths), which the description does not
     /// cover, is `outside-domain`, of open definedness at a partial symbol. No other hook's
-    /// `\bottom` is classified.
+    /// `\bottom` is classified. HM-10d: the default table serves them, so the class is the one
+    /// the provider's outcome carries, which their entries declare; no arm names them.
     #[test]
     fn bn128_values_are_determined_and_a_non_point_is_outside_domain() {
         let point = Term::int(0);
-        for hook in ["KRYPTO.bn128add", "KRYPTO.bn128mul", "KRYPTO.bn128ate"] {
-            for outcome in [HookOutcome::Value(&point), HookOutcome::Unknown] {
+        let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
+        for hook in [
+            "KRYPTO.bn128add",
+            "KRYPTO.bn128mul",
+            "KRYPTO.bn128ate",
+            "KRYPTO.bn128valid",
+            "KRYPTO.bn128g2valid",
+        ] {
+            for outcome in [
+                HookOutcome::Value(&point),
+                HookOutcome::Unknown,
+                undescribed,
+            ] {
                 assert_eq!(chosen_value(hook, &[], outcome, false), None, "{hook}");
             }
-            let undescribed = HookOutcome::Bottom(Undefinedness::Undescribed);
-            let chosen = chosen_value(hook, &[], undescribed, false).unwrap();
+        }
+        // An `Int` is no point in any model: the sum and the product are the undescribed
+        // `\bottom`, the validity checks `false`.
+        for (hook, arguments) in [
+            ("KRYPTO.bn128add", vec![Term::int(0), Term::int(0)]),
+            ("KRYPTO.bn128mul", vec![Term::int(0), Term::int(1)]),
+        ] {
+            let chosen = served_chosen(hook, &arguments, false).unwrap();
             assert_eq!(chosen.class, ChosenClass::OutsideDomain, "{hook}");
             assert!(!chosen.defined && chosen.withheld_in_proof, "{hook}");
-            assert!(chosen_value(hook, &[], undescribed, true).unwrap().defined);
+            assert!(served_chosen(hook, &arguments, true).unwrap().defined);
         }
         for hook in ["KRYPTO.bn128valid", "KRYPTO.bn128g2valid"] {
-            for valid in [false, true] {
-                let value = bool_term(valid);
-                assert_eq!(
-                    chosen_value(hook, &[], HookOutcome::Value(&value), false),
-                    None,
-                    "{hook}"
-                );
-            }
+            assert_eq!(served_chosen(hook, &[Term::int(0)], false), None, "{hook}");
         }
+        // The served outcome's class is the one `chosen_value` gives, and its entry declares it:
+        // `outside-domain` for exactly the six open-valued hooks.
+        let served = HookOutcome::Served(Some(ChosenClass::OutsideDomain));
+        let chosen = chosen_value("KRYPTO.bn128ate", &[], served, false).unwrap();
+        assert_eq!(chosen.class, ChosenClass::OutsideDomain);
+        assert!(!chosen.defined && chosen.withheld_in_proof);
+        assert!(
+            chosen_value("KRYPTO.bn128ate", &[], served, true)
+                .unwrap()
+                .defined
+        );
+        assert_eq!(
+            chosen_value("KRYPTO.bn128ate", &[], HookOutcome::Served(None), false),
+            None
+        );
+        let table = crate::hook_table::default_table();
+        let open = crate::hook_table::default_table_names()
+            .filter(|name| {
+                let classes = &table.lookup(name).expect("served").entry().chosen_classes;
+                assert!(
+                    classes
+                        .iter()
+                        .all(|class| *class == k_rust_hooks::ChosenClass::OutsideDomain),
+                    "{name}"
+                );
+                !classes.is_empty()
+            })
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            open,
+            [
+                "KRYPTO.bn128add",
+                "KRYPTO.bn128ate",
+                "KRYPTO.bn128mul",
+                "KRYPTO.ecdsaPubKey",
+                "KRYPTO.ecdsaRecover",
+                "SECP256K1.ecdsaRecover",
+            ]
+            .into_iter()
+            .collect()
+        );
         assert_eq!(
             chosen_value(
                 "BYTES.string2bytes",

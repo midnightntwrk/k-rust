@@ -724,8 +724,9 @@ pub const BUILTIN_OPEN_HOOKS: &[(&str, &str, &str, &str)] = &[
 /// - `KRYPTO.bn128add`, `KRYPTO.bn128mul` and `KRYPTO.bn128ate` on points (and lists of equal
 ///   length) are the group operations and the pairing of alt_bn128 (AM-3), determined. Of a
 ///   term that is no point, or of lists of different lengths, the plugin's text gives no value,
-///   and k-rust's evaluator answers `\bottom` labelled `Undescribed`, which `chosen_value`
-///   classifies `outside-domain` whatever the hook; an execution takes it and notes the mark
+///   and k-rust's evaluator answers an undescribed `\bottom`, whose outcome carries the class
+///   `outside-domain` its entry declares (`chosen_value`'s `HookOutcome::Served`, from k-rust's
+///   hook table, `hook_table::outcome_result`); an execution takes it and notes the mark
 ///   (not suspended: a partial symbol's definedness there is itself the pick); at a symbol
 ///   declared `total` no `\bottom` is taken and the application stays unevaluated as an unknown
 ///   value of its sort on every route, which is no data in an end and decides no branch alone.
@@ -733,8 +734,8 @@ pub const BUILTIN_OPEN_HOOKS: &[(&str, &str, &str, &str)] = &[
 ///   their documented inputs (a 32-byte hash, `v` of 27 or 28 and 32-byte `r` and `s` from which
 ///   a key is recovered; a 32-byte secret in `[1, n)`) are the secp256k1 key, determined, its
 ///   hex lowercase (AM-2). Everywhere else k-rust's value is the empty `Bytes` (`String`), of a
-///   length no key has, which `chosen_value` classifies `outside-domain` by that length
-///   (`krypto::is_failure_value`), and an execution marks.
+///   length no key has, a chosen outcome of the class `outside-domain` its entry declares (read
+///   as for the BN128 `\bottom`), which an execution marks.
 ///
 /// The kink-native tests `evaluated_hooks_no_builtin_file_documents_are_open` (the list is
 /// exactly the inventory's, and every evaluated hook no builtin file documents is on it or on

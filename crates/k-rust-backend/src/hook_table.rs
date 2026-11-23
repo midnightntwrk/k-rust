@@ -150,11 +150,15 @@ pub struct HookHost {
 impl std::panic::UnwindSafe for HookHost {}
 impl std::panic::RefUnwindSafe for HookHost {}
 
-/// What a provided hook's outcome gives the composition beyond its [`BuiltinResult`].
+/// What a provided hook's outcome gives the composition beyond its [`BuiltinResult`]: set for
+/// every outcome that is a value or a `\bottom`, so that the class of a served application's
+/// value is always the one its outcome carries, never one read from its name.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Provided {
-    /// The class the outcome carries ([`Outcome::chosen_class`]), in the backend's terms: the
-    /// composition marks the taken value by it, or withholds it on a proof route.
+    /// The class the outcome carries ([`Outcome::chosen_class`]), in the backend's terms, one its
+    /// entry declares (`declared_class`); `None` for a value or `\bottom` the description
+    /// determines. The composition marks the taken value by it, or withholds it on a proof route
+    /// (`builtin::chosen_value`, `HookOutcome::Served`).
     pub(crate) class: Option<ChosenClass>,
     /// An `Undescribed` outcome's alternatives as terms, which the composition may take instead
     /// of `\bottom` under a sampling seed ([`undescribed_alternative`]).
@@ -371,7 +375,9 @@ impl HookHost {
 
     /// The backend's result of `outcome`, the outcome of `served` (called `hook`) on
     /// `arguments`; a `Chosen` value sampled under the seed, an `Undescribed` one's alternatives
-    /// left in `provided`.
+    /// left in `provided`. Every value and `\bottom` leaves its class in `provided`: the class a
+    /// `Chosen` or `Undescribed` outcome carries, which its entry must declare, and none for a
+    /// `Value` or a `Stated` `\bottom`.
     fn outcome_result(
         &self,
         hook: &str,
@@ -381,9 +387,17 @@ impl HookHost {
         provided: &mut Option<Provided>,
     ) -> HookResult<BuiltinResult> {
         let entry = served.entry();
+        let determined = || Provided {
+            class: None,
+            undescribed: Vec::new(),
+        };
         let result = match outcome {
-            Outcome::Value(value) => self.result_term(entry, &value).map(BuiltinResult::Value),
+            Outcome::Value(value) => self.result_term(entry, &value).map(|value| {
+                *provided = Some(determined());
+                BuiltinResult::Value(value)
+            }),
             Outcome::Undefined(k_rust_hooks::Undefinedness::Stated) => {
+                *provided = Some(determined());
                 Ok(BuiltinResult::Bottom(Undefinedness::Stated))
             }
             Outcome::Undefined(k_rust_hooks::Undefinedness::Undescribed { alternatives }) => {
@@ -590,7 +604,9 @@ fn failure(hook: &str, served: Served<'_>, message: String) -> BuiltinError {
     }
 }
 
-/// The backend's class of `class`, which `entry` must declare among its outcomes' classes.
+/// The backend's class of `class`, which `entry` must declare among its outcomes' classes. The
+/// interface's classes are closed (`k_rust_hooks::ChosenClass`), so a new one fails to compile
+/// here until the backend maps it.
 fn declared_class(entry: &Entry, class: k_rust_hooks::ChosenClass) -> Result<ChosenClass, String> {
     if !entry.chosen_classes.contains(&class) {
         return Err(format!(
@@ -600,10 +616,6 @@ fn declared_class(entry: &Entry, class: k_rust_hooks::ChosenClass) -> Result<Cho
     }
     match class {
         k_rust_hooks::ChosenClass::OutsideDomain => Ok(ChosenClass::OutsideDomain),
-        _ => Err(format!(
-            "it gave an outcome of class {}, which this backend does not know",
-            class.name()
-        )),
     }
 }
 
@@ -869,6 +881,14 @@ mod tests {
         HookHost::resolve(table(), symbols.iter())
     }
 
+    /// What a value or `\bottom` the description determines leaves the composition.
+    fn determined() -> Provided {
+        Provided {
+            class: None,
+            undescribed: Vec::new(),
+        }
+    }
+
     fn run(
         host: &HookHost,
         hook: &str,
@@ -1076,7 +1096,7 @@ mod tests {
         for hook in ["TOY.successor", "ALIAS.successor"] {
             assert_eq!(
                 run(&host, hook, &[Term::int(41)]),
-                (Ok(BuiltinResult::Value(Term::int(42))), None)
+                (Ok(BuiltinResult::Value(Term::int(42))), Some(determined()))
             );
         }
         for opaque in [
@@ -1096,7 +1116,10 @@ mod tests {
     fn a_stated_bottom_is_the_backends_stated_bottom() {
         assert_eq!(
             run(&host(&[]), "TOY.stated", &[]),
-            (Ok(BuiltinResult::Bottom(Undefinedness::Stated)), None)
+            (
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                Some(determined())
+            )
         );
     }
 
@@ -1393,7 +1416,10 @@ mod tests {
         // A point is read and the result built with the identified constructor.
         assert_eq!(
             run(&host, "TOY.point", &[point(&point_symbol, 1, 2)]),
-            (Ok(BuiltinResult::Value(point(&point_symbol, 1, 2))), None)
+            (
+                Ok(BuiltinResult::Value(point(&point_symbol, 1, 2))),
+                Some(determined())
+            )
         );
         // A non-point: the declared undescribed `\bottom`, its alternative the argument as
         // received, without the provider (which would give `NotApplicable`).
