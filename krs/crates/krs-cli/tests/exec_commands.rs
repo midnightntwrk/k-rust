@@ -1352,7 +1352,7 @@ fn prove_supervised_records_an_aborted_claim_and_proves_the_rest() {
     );
     assert_eq!(aborted.status.code(), Some(2), "{}", stderr(&aborted));
     let document = json(&aborted);
-    assert_eq!(document["schema"], "krs-exec/2");
+    assert_eq!(document["schema"], "krs-exec/9");
     let reports = document["prove"].as_array().unwrap();
     assert_eq!(claim_verdicts(reports), supervised_verdicts(&middle));
     let crashed = &reports[1];
@@ -1574,7 +1574,7 @@ fn prove_supervised_records_an_exit_status_in_records_and_text() {
         .map(|line| serde_json::from_str::<Value>(line).unwrap())
         .collect::<Vec<_>>();
     assert_eq!(lines.len(), 4, "{lines:?}");
-    assert!(lines.iter().all(|line| line["schema"] == "krs-exec/2"));
+    assert!(lines.iter().all(|line| line["schema"] == "krs-exec/9"));
     assert_eq!(
         claim_verdicts(lines[..3].iter().map(|line| &line["proof"])),
         supervised_verdicts(&middle)

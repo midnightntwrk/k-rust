@@ -51,7 +51,8 @@ Usage:
              [--view-budget POLLS]
              [--smt-resource-limit UNITS | --smt-clock-ms MS] [--smt-retries N]
   krs prove  --package P --definition D [--spec-module NAME] [--claim LABEL]... [--depth N]
-             [--claim-timeout SECONDS] [--output pretty|kast|json|jsonl|kore]
+             [--claim-timeout SECONDS] [--require-implementation-independent]
+             [--output pretty|kast|json|jsonl|kore]
              [--color auto|always|never]
              [--smt-resource-limit UNITS | --smt-clock-ms MS] [--smt-retries N]
   krs bundle --package P --definition D --k-rust-wasm DIRECTORY --output DIRECTORY
@@ -197,6 +198,10 @@ Options:
   --claim LABEL              Prove only this claim (exact label or unique suffix); repeatable
   --claim-timeout SECONDS    With prove, cancel a claim's proof still running after SECONDS
                              (decimal) of wall-clock time; its verdict is then timeout
+  --require-implementation-independent
+                             With prove, a claim whose proof evaluated a provided hook (one a
+                             hook provider computes, such as KRYPTO's or a hook module's) is a
+                             finding (exit status 1): it holds for that provider's function only
   --smt-resource-limit UNITS With run, search, prove, cases and compare, bound each Z3 attempt
                              by Z3 resource units, UNITS for the first and twice the previous
                              for each retry, and by no clock (the default: 370000 units)
@@ -1066,6 +1071,8 @@ struct ExecOptions {
     smt_retries: Option<u32>,
     /// `--claim-timeout`.
     claim_timeout: Option<std::time::Duration>,
+    /// `--require-implementation-independent`.
+    require_implementation_independent: bool,
     /// `--jobs`.
     jobs: Option<std::num::NonZeroUsize>,
     /// `--name`.
@@ -1330,7 +1337,7 @@ fn parse_run(parser: &mut lexopt::Parser, kind: CommandKind) -> Result<ParseResu
 const HIDDEN_OPTIONS: [&str; 3] = ["--worker-protocol", "--worker-claim", "--worker-color"];
 
 /// Long options of the run-family commands, without their leading dashes.
-const EXEC_LONG_OPTIONS: [&str; 32] = [
+const EXEC_LONG_OPTIONS: [&str; 33] = [
     "case",
     "case-name",
     "jobs",
@@ -1360,6 +1367,7 @@ const EXEC_LONG_OPTIONS: [&str; 32] = [
     "smt-clock-ms",
     "smt-retries",
     "claim-timeout",
+    "require-implementation-independent",
     "worker-protocol",
     "worker-claim",
     "worker-color",
@@ -1436,6 +1444,10 @@ fn exec_option(
         "claim" => {
             exec.note("--claim");
             exec.claims.push(option_value(parser, "claim label")?);
+        }
+        "require-implementation-independent" => {
+            exec.note("--require-implementation-independent");
+            exec.require_implementation_independent = true;
         }
         "worker-protocol" | "worker-claim" | "worker-color" => {
             worker_option(parser, exec, option)?;
@@ -2188,6 +2200,7 @@ fn exec_options(kind: CommandKind) -> &'static [&'static str] {
             "--smt-clock-ms",
             "--smt-retries",
             "--claim-timeout",
+            "--require-implementation-independent",
             "--worker-protocol",
             "--worker-claim",
             "--worker-color",
@@ -2327,6 +2340,7 @@ fn exec_command(
                 worker: exec.worker,
                 solver,
                 claim_timeout: exec.claim_timeout,
+                require_implementation_independent: exec.require_implementation_independent,
             })
         }
         CommandKind::Check
@@ -3877,8 +3891,16 @@ mod tests {
                 worker: false,
                 solver: krs_exec::BackendOptions::DEFAULT,
                 claim_timeout: None,
+                require_implementation_independent: false,
             })
         );
+        assert!(matches!(
+            with("prove", &["--require-implementation-independent"]),
+            Command::Prove(ProveRequest {
+                require_implementation_independent: true,
+                ..
+            })
+        ));
         assert_eq!(
             with("prove", &["--spec-module", "IMP-SUM-SPEC"]),
             Command::Prove(ProveRequest {
@@ -3890,6 +3912,7 @@ mod tests {
                 worker: false,
                 solver: krs_exec::BackendOptions::DEFAULT,
                 claim_timeout: None,
+                require_implementation_independent: false,
             })
         );
         assert_eq!(
@@ -4194,6 +4217,11 @@ mod tests {
         assert_eq!(
             failure("run", &["--claim-timeout", "1"]),
             "--claim-timeout does not apply to krs run"
+        );
+        // HM-40b: the requirement of independence is a proof's alone.
+        assert_eq!(
+            failure("run", &["--require-implementation-independent"]),
+            "--require-implementation-independent does not apply to krs run"
         );
         assert_eq!(
             failure("parse", &["--smt-retries", "1"]),

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use k_rust::{
     backend::{
@@ -889,11 +889,18 @@ endmodule
         trusted: false,
         backend_label: "EMPTY-EVIDENCE-SPEC.empty".into(),
     };
+    // The default table's provided hooks, which the backend was loaded with.
+    let provided = k_rust::backend::proving::provided_hooks(
+        &k_rust::k_rust_backend::hook_table::default_table(),
+        &|_| None,
+    );
     // A claim timeout of zero cancels the proof before it starts: the claim times out, with no
     // leaves, and the backend proves it as before afterwards (the token was the proof's own).
+    // What the cancelled proof evaluated is unknown, so its report lists no provided hook.
     let cancelled = super::prove_claim(
         &mut backend,
         &hooks,
+        &provided,
         &claim,
         None,
         Some(std::time::Duration::ZERO),
@@ -901,12 +908,21 @@ endmodule
     .unwrap();
     assert_eq!(cancelled.verdict, super::Verdict::Timeout);
     assert!(cancelled.leaves.is_empty());
-    let reports = [super::prove_claim(&mut backend, &hooks, &claim, None, None).unwrap()];
+    assert_eq!(cancelled.provided_hooks, None);
+    assert!(!cancelled.depends_on_provided_hooks());
+    let reports =
+        [super::prove_claim(&mut backend, &hooks, &provided, &claim, None, None).unwrap()];
     assert_eq!(reports[0].verdict, super::Verdict::Proven);
+    // A proof that read no provided hook lists each of the table's, none evaluated.
+    let listed = reports[0].provided_hooks.as_deref().unwrap();
+    assert_eq!(listed.len(), provided.len());
+    assert!(listed.iter().all(|hook| !hook.evaluated));
+    assert!(!reports[0].depends_on_provided_hooks());
     // A wall the proof does not reach changes nothing.
     let walled = super::prove_claim(
         &mut backend,
         &hooks,
+        &provided,
         &claim,
         None,
         Some(std::time::Duration::from_secs(600)),
@@ -1347,4 +1363,62 @@ fn a_timeout_is_weaker_than_an_undecided_part_and_stronger_than_a_refutation() {
     }
     assert_eq!(Timeout.as_str(), "timeout");
     assert_eq!(serde_json::to_value(Timeout).unwrap(), "timeout");
+}
+
+/// HM-40b: a claim's report lists every provided hook of the definition with its provider,
+/// marked evaluated when a proof evaluated it; a hook module is named by its identity and a
+/// built-in provider by its name alone. A name the record holds that the table does not serve is
+/// an error rather than a report that leaves it out.
+#[test]
+fn a_proof_report_names_each_provided_hook_and_whether_it_was_evaluated() {
+    use k_rust::backend::proving::{ProvidedHook, ProviderIdentity};
+    let identity = "ab".repeat(32);
+    let provided = [
+        ProvidedHook {
+            hook: "KRYPTO.keccak256".into(),
+            provider: ProviderIdentity {
+                provider: "k-rust-hooks-krypto".into(),
+                module: None,
+            },
+        },
+        ProvidedHook {
+            hook: "TOY.triple".into(),
+            provider: ProviderIdentity {
+                provider: "toy".into(),
+                module: Some(identity.clone()),
+            },
+        },
+    ];
+    let evaluated = BTreeSet::from(["KRYPTO.keccak256".to_owned()]);
+    let hooks = super::provided_hook_reports(&provided, &evaluated).unwrap();
+    let report = super::ProofReport {
+        claim: "SPEC.hashed".into(),
+        modality: super::Modality::AllPath,
+        origin: None,
+        verdict: super::Verdict::Proven,
+        trusted_claims: Vec::new(),
+        provided_hooks: Some(hooks),
+        leaves: Vec::new(),
+        crash: None,
+    };
+    assert!(report.depends_on_provided_hooks());
+    assert_eq!(
+        report
+            .evaluated_hooks()
+            .map(|hook| hook.hook.as_str())
+            .collect::<Vec<_>>(),
+        ["KRYPTO.keccak256"]
+    );
+    assert_eq!(
+        serde_json::to_value(&report).unwrap()["provided_hooks"],
+        serde_json::json!([
+            {"hook": "KRYPTO.keccak256", "provider": "k-rust-hooks-krypto", "evaluated": true},
+            {"hook": "TOY.triple", "provider": "toy", "module": identity, "evaluated": false},
+        ])
+    );
+    let independent = super::provided_hook_reports(&provided, &BTreeSet::new()).unwrap();
+    assert!(independent.iter().all(|hook| !hook.evaluated));
+    assert!(
+        super::provided_hook_reports(&provided, &BTreeSet::from(["OTHER.f".to_owned()])).is_err()
+    );
 }

@@ -141,6 +141,8 @@ fn prove(backend: &mut Backend, request: &Value) -> Result<Value, Box<dyn Error>
                 combined.trusted_claims.extend(result.trusted_claims);
                 combined.trusted_claims.sort();
                 combined.trusted_claims.dedup();
+                // The claim depends on every provided hook any disjunct's proof evaluated.
+                combined.provided_hooks.extend(result.provided_hooks);
                 combined
             }
         });

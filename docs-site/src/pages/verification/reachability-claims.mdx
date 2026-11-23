@@ -323,8 +323,8 @@ An `ml::exists` closure without exactly one typed parameter, a closure anywhere 
 `krs prove` proves the selected claims one at a time, in order, and reports each as it ends.
 Standard error names each claim as its proof starts (`proving NAT-CLAIMS-SPEC.add-one`) and ends with the count of proven claims.
 The text outputs (`--output pretty`, `kast`, `kore`) print each claim's verdict and leaves as its proof ends.
-`--output json` prints one `krs-exec/2` document after the last claim, `{"schema":"krs-exec/2","prove":[...]}`, with a report per claim.
-`--output jsonl` prints one line per claim as its proof ends, `{"schema":"krs-exec/2","proof":{...}}`, and a last line that counts the verdicts, `{"schema":"krs-exec/2","solver":{...},"summary":{"claims":3,"verdicts":{"proven":3}}}`; a run whose last line is no summary did not finish.
+`--output json` prints one `krs-exec/9` document after the last claim, `{"schema":"krs-exec/9","prove":[...]}`, with a report per claim.
+`--output jsonl` prints one line per claim as its proof ends, `{"schema":"krs-exec/9","proof":{...}}`, and a last line that counts the verdicts, `{"schema":"krs-exec/9","solver":{...},"summary":{"claims":3,"verdicts":{"proven":3}}}`; a run whose last line is no summary did not finish.
 
 Both JSON outputs name the solver the claims were proved with, `"solver":{"mode":"resource","retries":3,"units":370000,"z3":{"library_sha256":"…","version":"5.3.3.0 430d19e…"}}`: by default each Z3 attempt is bounded by Z3's own resource units, 370,000 for the first and twice the previous for each of 3 retries, and by no clock, so a verdict is a function of the claim, the solver options and the Z3 build, and a loaded host gives the verdicts an idle one gives.
 `--smt-resource-limit UNITS` changes the first attempt's units, `--smt-retries N` the retries, and `--smt-clock-ms MS` bounds each attempt by the clock instead (`"mode":"clock","clock_ms":MS`), under which whether a condition is decided depends on the host's speed and load.
@@ -345,6 +345,14 @@ Proving it alone (`--claim`) may reproduce the crash, but need not: the child th
 A crash that does not recur alone is reproduced by the batch that crashed.
 A crash before the claims are selected, or outside any claim before the child finished one, fails the whole run.
 After a crash, `--timings` and `--counters` measure only the last child, which writes them when it ends normally.
+
+A provided hook is one a hook provider computes rather than the definition: `KRYPTO`'s digests and signatures, which k-rust builds in, and the hooks of a package's hook modules.
+A proof that reads such a hook's value holds for the function that provider computes, not for every function the hook's declaration admits.
+Each claim's report lists every provided hook of the definition, sorted by name, with its provider and whether the proof evaluated it, the definition's load included, `"provided_hooks":[{"hook":"KRYPTO.keccak256","provider":"k-rust-hooks-krypto","evaluated":true},...]`; a hook module's entries name it by the SHA-256 of its bytes (`"module"`).
+The text outputs print `evaluated provided hook KRYPTO.keccak256 (k-rust-hooks-krypto, built in)` under the claim's verdict for each one it evaluated, and nothing for a claim that evaluated none.
+A trusted claim evaluated none; a `crashed` or `timeout` claim's report has no `provided_hooks`, since what its proof evaluated is unknown.
+`--require-implementation-independent` makes a claim whose proof evaluated a provided hook a finding (exit status 1), whatever its verdict, and stderr's count names how many.
+`krust kprove --require-implementation-independent` does the same for `kprove`, which proves its claims with each other as circularities: there a claim depends on the hooks any claim of the run evaluated, and `kprove` prints, after the claims, one line per claim and provider, `provided hooks of claim LABEL, relative to k-rust-hooks-krypto (built in): KRYPTO.keccak256 (evaluated)`, where a hook is `evaluated` by the claim's own proof, `through a circularity`, or `saved` for a claim a saved proof proves; a saved proof carries its claim's hooks, and `--save-proofs` reuses it only under the same hook providers.
 
 `krs prove` exits as a batch of its claims ([exit status](/reference/workflow#exit-status)).
 

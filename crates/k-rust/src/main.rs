@@ -40,7 +40,10 @@ use k_rust::{
     backend::{
         Backend, BackendError, BackendOptions, SmtBudget, SolverReport,
         execution::{BackendRunOptions, SearchRunOptions},
-        proving::{ClaimFilter, SavedProofs, filter_claims},
+        proving::{
+            ClaimFilter, ClaimSettlement, ProvidedHook, ProvidedHooks, ProviderIdentity,
+            SavedProofs, filter_claims,
+        },
         simplification::model_substitution,
     },
     definition::{
@@ -1209,6 +1212,13 @@ struct KproveArgs {
     #[arg(long = "hook-module", value_name = "PATH")]
     hook_modules: Vec<PathBuf>,
 
+    /// Fail the run when a claim depends on a provided hook's value (a hook a provider of the
+    /// hook table computes, such as KRYPTO's): its proof, or a claim it may apply as a
+    /// circularity, evaluated one, so it holds for that provider's function only. The output
+    /// names each such claim's hooks and providers either way.
+    #[arg(long)]
+    require_implementation_independent: bool,
+
     #[command(flatten)]
     smt: SmtArgs,
 
@@ -1556,6 +1566,8 @@ struct KproveOptions {
     moving_average_timeout: bool,
     smt: BackendOptions,
     hook_modules: Vec<PathBuf>,
+    /// `--require-implementation-independent`.
+    require_implementation_independent: bool,
     load_only: bool,
     timings: Option<PathBuf>,
     trace: Option<PathBuf>,
@@ -2077,6 +2089,7 @@ impl From<KproveArgs> for KproveOptions {
             moving_average_timeout: arguments.moving_average,
             smt: arguments.smt.options(),
             hook_modules: arguments.hook_modules,
+            require_implementation_independent: arguments.require_implementation_independent,
             load_only: arguments.load_only,
             timings: arguments.timings,
             trace: arguments.trace,
@@ -3954,7 +3967,8 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         .filter(|claim| claim.attributes.trusted)
         .map(|claim| claim.attributes.unique_id.clone())
         .collect::<BTreeSet<_>>();
-    let hook_module_digests = hook_modules.digests();
+    // The providers of the run's table, which a saved proof is bound to.
+    let providers = hook_modules.provider_identities();
     let proofs_digest = options
         .save_proofs
         .as_ref()
@@ -3966,15 +3980,21 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                     trusted: &trusted_ids,
                     smt_prelude: smt_prelude.as_deref(),
                     allow_vacuous: options.allow_vacuous,
-                    hook_modules: &hook_module_digests,
+                    providers: &providers,
                 },
             )
         })
         .unwrap_or_default();
     let saved_proofs = SavedProofs::load(options.save_proofs.as_deref(), &proofs_digest)?;
-    // The claims proven by a saved proof, and those all of whose disjuncts this run proves.
+    // The claims proven by a saved proof, and those all of whose disjuncts this run proves, each
+    // with the provided hooks it depends on; those this run proves get theirs once every claim
+    // has been tried (`dependence_through_circularities`).
     let saved_ids = saved_proofs.proven_ids(spec_module, &reusable);
     let mut proven_ids = saved_ids.clone();
+    // How each kept claim was settled, with its name in the output, for the provided hooks each
+    // depends on; and the proof identities this run proves, with the claim that proved each.
+    let mut settlements = Vec::with_capacity(kept.len());
+    let mut proven_in_run_ids = Vec::new();
     let circularities = kept.iter().collect::<Vec<_>>();
     let mut backend = Backend::from_internalized_with_prelude(definition, options.smt, smt_prelude)
         .map_err(|error| kprove_solver_error(error.into()))?;
@@ -4025,6 +4045,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         // trusted: its meaning cannot be stated, so it is no assumption either.
         if let Some(reason) = &claim.unstated {
             writeln!(output, "claim {name}: refused ({reason})")?;
+            settlements.push((name.clone(), ClaimSettlement::Unproved));
             timings.claims.push(ClaimTiming {
                 label: name,
                 seconds: 0.0,
@@ -4035,6 +4056,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         }
         if claim.attributes.trusted {
             writeln!(output, "claim {name}: proven (trusted)")?;
+            settlements.push((name.clone(), ClaimSettlement::Unproved));
             timings.claims.push(ClaimTiming {
                 label: name,
                 seconds: 0.0,
@@ -4042,10 +4064,29 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             });
             continue;
         }
-        if proven_ids.iter().any(|proven| {
-            proven.supports(&k_rust::backend::proving::ProvenClaim::from_claim(claim))
-        }) {
+        let identity = k_rust::backend::proving::ProvenClaim::from_claim(claim);
+        let supporting = proven_ids
+            .iter()
+            .filter(|(proven, _)| proven.supports(&identity))
+            .collect::<Vec<_>>();
+        if !supporting.is_empty() {
             writeln!(output, "claim {name}: proven (saved)")?;
+            // A proof of this run that supports the claim depends on what the run's proofs do,
+            // which is known only once they are all made; a saved one, on its recorded set.
+            let settlement = if supporting
+                .iter()
+                .any(|(proven, _)| !saved_ids.contains_key(*proven))
+            {
+                ClaimSettlement::Proved(ProvidedHooks::new())
+            } else {
+                ClaimSettlement::Saved(
+                    supporting
+                        .iter()
+                        .flat_map(|(_, hooks)| hooks.iter().cloned())
+                        .collect(),
+                )
+            };
+            settlements.push((name.clone(), settlement));
             timings.claims.push(ClaimTiming {
                 label: name,
                 seconds: 0.0,
@@ -4106,6 +4147,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             Err(KproveSolverError::Backend(error)) if error.claim_refusal().is_some() => {
                 let reason = error.claim_refusal().expect("the error refuses the claim");
                 writeln!(output, "claim {name}: refused ({reason})")?;
+                settlements.push((name.clone(), ClaimSettlement::Unproved));
                 timings.claims.push(ClaimTiming {
                     label: name,
                     seconds: started.elapsed().as_secs_f64(),
@@ -4117,6 +4159,10 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             Err(error) => return Err(kprove_solver_error(error).into()),
         };
         timings.proof_seconds += seconds;
+        settlements.push((
+            name.clone(),
+            ClaimSettlement::Proved(result.provided_hooks.clone()),
+        ));
         timings.claims.push(ClaimTiming {
             label: name.clone(),
             seconds,
@@ -4132,7 +4178,8 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         if result.status == ProofStatus::Proven {
             disjuncts_proven += 1;
             if disjuncts_proven == disjuncts && reusable.contains(&claim.attributes.unique_id) {
-                proven_ids.insert(k_rust::backend::proving::ProvenClaim::from_claim(claim));
+                proven_ids.insert(identity.clone(), ProvidedHooks::new());
+                proven_in_run_ids.push((identity, settlements.len() - 1));
                 proven_in_run.push(label);
             }
         } else {
@@ -4227,6 +4274,28 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         }
     }
     drop(proof_phase);
+    // The provided hooks each claim depends on, its proof's and those of the claims it may apply
+    // as circularities (every claim of the run): a claim that depends on one holds for the
+    // function its provider computes. A claim that depends on none is printed nothing more.
+    let dependence = k_rust::backend::proving::dependence_through_circularities(
+        &settlements
+            .iter()
+            .map(|(_, settlement)| settlement.clone())
+            .collect::<Vec<_>>(),
+    );
+    let provided = hook_modules.provided_hooks();
+    let mut dependent = Vec::new();
+    for ((name, settlement), hooks) in settlements.iter().zip(&dependence) {
+        if !hooks.is_empty() {
+            write_claim_dependence(&mut output, name, settlement, hooks, &provided)?;
+            dependent.push(name.as_str());
+        }
+    }
+    // A claim this run proves is saved with what it depends on, to which the claims proven after
+    // it may have added.
+    for (identity, index) in proven_in_run_ids {
+        proven_ids.insert(identity, dependence[index].clone());
+    }
     // Every claim of the run is a circularity of every proof of it, so a proof is sound on its
     // own only when every claim it could assume is proven, saved or trusted: otherwise none of
     // this run's proofs is saved, and the file keeps the proofs it had.
@@ -4249,8 +4318,72 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     release_at_exit(kept);
     release_at_exit(backend);
     release_at_exit(syntax);
+    // A claim that depends on a provided hook is proven for its provider's function only, which
+    // `--require-implementation-independent` refuses, whatever its status.
+    let refused_dependence = (options.require_implementation_independent
+        && !dependent.is_empty())
+    .then(|| {
+        format!(
+            "{} on a provided hook's value (--require-implementation-independent): {}",
+            if dependent.len() == 1 {
+                "a claim depends"
+            } else {
+                "claims depend"
+            },
+            dependent.join(", ")
+        )
+    });
     if !all_proven {
+        if let Some(refused) = &refused_dependence {
+            eprintln!("error: {refused}");
+        }
         return Err("one or more reachability claims were not proven".into());
+    }
+    if let Some(refused) = refused_dependence {
+        return Err(refused.into());
+    }
+    Ok(())
+}
+
+/// Print the provided hooks the claim `name` depends on (`hooks`, not empty), by provider: one
+/// line per provider, naming it by its identity (from `provided`, the run's provided hooks), with
+/// each of its hooks and how the claim depends on it: `evaluated` by the claim's own proof (its
+/// definition's load included), `through a circularity` the proof may apply, or `saved` for a
+/// claim a saved proof proves, whose record does not tell the two apart. The line does not begin
+/// `claim `, which begins a claim's status line, so a reader of statuses does not take it for one.
+fn write_claim_dependence(
+    output: &mut impl Write,
+    name: &str,
+    settlement: &ClaimSettlement,
+    hooks: &ProvidedHooks,
+    provided: &[ProvidedHook],
+) -> io::Result<()> {
+    let mut by_provider = BTreeMap::<Option<&ProviderIdentity>, Vec<String>>::new();
+    for hook in hooks {
+        let how = match settlement {
+            ClaimSettlement::Proved(own) if own.contains(hook) => "evaluated",
+            ClaimSettlement::Proved(_) => "through a circularity",
+            ClaimSettlement::Saved(_) | ClaimSettlement::Unproved => "saved",
+        };
+        let provider = provided
+            .iter()
+            .find(|provided| &provided.hook == hook)
+            .map(|provided| &provided.provider);
+        by_provider
+            .entry(provider)
+            .or_default()
+            .push(format!("{hook} ({how})"));
+    }
+    for (provider, hooks) in by_provider {
+        let provider = provider.map_or_else(
+            || "a provider this run's hook table does not have".to_owned(),
+            ToString::to_string,
+        );
+        writeln!(
+            output,
+            "provided hooks of claim {name}, relative to {provider}: {}",
+            hooks.join(", ")
+        )?;
     }
     Ok(())
 }
@@ -4761,7 +4894,7 @@ mod tests {
             execution::{RunPattern, StatesOutput, default_search_pattern, term_exit_code},
             proving::{
                 ProvenClaim, SAVED_PROOFS_MODULE, claim_unique_id, resolve_claim_labels,
-                saved_proof_definition,
+                saved_claim_provided_hooks, saved_proof_definition,
             },
         },
         kompile::initial_configuration::kore_sort,
@@ -7090,10 +7223,13 @@ mod tests {
         .unwrap();
         let saved = saved_proof_definition(
             &definition.modules[0],
-            &BTreeSet::from([ProvenClaim {
-                id: "second".into(),
-                mode: ReachabilityMode::AllPath,
-            }]),
+            &BTreeMap::from([(
+                ProvenClaim {
+                    id: "second".into(),
+                    mode: ReachabilityMode::AllPath,
+                },
+                ProvidedHooks::from(["KRYPTO.keccak256".to_owned()]),
+            )]),
             "digest",
         );
         let module = &saved.modules[0];
@@ -7111,6 +7247,12 @@ mod tests {
         assert_eq!(
             claim_unique_id(&module.sentences[2]).as_deref(),
             Some("second")
+        );
+        // The saved claim carries the provided hooks its proof depends on, which a later run
+        // reads back with it.
+        assert_eq!(
+            saved_claim_provided_hooks(&module.sentences[2]),
+            Some(ProvidedHooks::from(["KRYPTO.keccak256".to_owned()]))
         );
 
         let rendered = KorePrinter::compact().print_definition(&saved);

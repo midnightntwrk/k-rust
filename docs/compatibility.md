@@ -3188,7 +3188,7 @@ k-rust's own schema versions:
 
 - `k_rust::definition::json::PROVENANCE_VERSION` (8): the schema of the `KRUST-PROVENANCE` document, a compiled definition with its compiler provenance; its rustdoc states what each version changed.
 - `k_rust::backend::EXECUTION_DIGEST_VERSION` (1): the canonical form the [execution digest](#execution-digest) hashes.
-- `k_rust::backend::BACKEND_SCHEMA_VERSION` (1): the backend wire schema, the `schemaVersion` of the backend's requests and responses. The backend accepts only that number, so the schema has changed at version 1 without moving it: additive fields and variants (such as `coverage`, [Run coverage](#run-coverage)), and the closed-variant changes listed under [Observation events](#observation-events).
+- `k_rust::backend::BACKEND_SCHEMA_VERSION` (1): the backend wire schema, the `schemaVersion` of the backend's requests and responses. The backend accepts only that number, so the schema has changed at version 1 without moving it: additive fields and variants (such as `coverage`, [Run coverage](#run-coverage), and a proof result's `providedHooks`, the provided hooks its proof evaluated, absent when none), and the closed-variant changes listed under [Observation events](#observation-events).
 - `k_rust::backend::IMPLICATION_SCHEMA_VERSION` (2): the schema of an implication result (`ImplicationResult`).
 - `k_rust::backend::VARIABLE_IDENTITY` (3): the scheme by which the backend reads and prints variable names ([Variable names](#variable-names)); its rustdoc states what each version promises.
 - `k_rust_kore::measure::COUNTER_SCHEMA_VERSION` (28): the counter set of the `KRUST_COUNTERS` document a `measure` build writes.

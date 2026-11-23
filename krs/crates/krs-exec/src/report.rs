@@ -4,8 +4,9 @@
 //! their item with its package, which may end `stop-undecided` and count its arrivals beside its
 //! stop events, which lists the stop rules it went on past, and which summarizes the run's
 //! declared observations; a search document is `krs-exec/1` ([`SEARCH_REPORT_SCHEMA`]); a proof
-//! document is `krs-exec/2` ([`PROVE_REPORT_SCHEMA`]), whose verdicts include `crashed` and
-//! `timeout` and which names the solver its claims were proved with ([`SolverReport`]).
+//! document is `krs-exec/9` ([`PROVE_REPORT_SCHEMA`]), whose verdicts include `crashed` and
+//! `timeout`, which names the solver its claims were proved with ([`SolverReport`]), and each of
+//! whose claims says which provided hooks its proof evaluated ([`ProofReport::provided_hooks`]).
 //!
 //! The crate documentation, "Report versions", states how the versions are numbered.
 
@@ -91,11 +92,20 @@ pub const fn run_report_schema(declares_ends: bool) -> &'static str {
 /// document keeps `krs-exec/1`.
 pub const SEARCH_REPORT_SCHEMA: &str = "krs-exec/1";
 
-/// The schema name a serialized proof envelope carries: a reader of `krs-exec/1` proof documents
-/// knows no `crashed` or `timeout` verdict and no `crash` record, so a proof document is a format
-/// of its own version, while run and search documents, which that change left alone, kept
-/// theirs.
-pub const PROVE_REPORT_SCHEMA: &str = "krs-exec/2";
+/// The schema name a serialized proof envelope carries ([report versions](crate#report-versions)).
+///
+/// A reader of `krs-exec/1` proof documents knows no `crashed` or `timeout` verdict and no `crash`
+/// record, so a proof document was `krs-exec/2`, while run and search documents, which that
+/// change left alone, kept theirs.
+///
+/// Each claim's report states which provided hooks its proof evaluated, those of the
+/// definition's load included, and the provider of each ([`ProofReport::provided_hooks`]): a
+/// `proven` verdict whose proof evaluated one holds for the function that hook's provider
+/// computes, not for every function its entry admits. A `krs-exec/2` reader reads every
+/// `proven` claim as holding for the definition whatever its providers compute, which is false of
+/// such a claim, so a proof document is a format of its own version: `krs-exec/9`, the number
+/// after the highest any kind uses (`krs-exec/8`, [`RUN_REPORT_SCHEMA_DECLARED_ENDS`]).
+pub const PROVE_REPORT_SCHEMA: &str = "krs-exec/9";
 
 /// One configuration or term: its KORE pattern, and its user-facing KAST.
 ///
@@ -1039,6 +1049,26 @@ pub struct ProofLeaf {
     pub detail: Option<String>,
 }
 
+/// One provided hook of the definition a claim was proved in, and whether the claim's proof
+/// evaluated it ([`ProofReport::provided_hooks`]).
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+pub struct ProvidedHookReport {
+    /// The hook-table entry's name (`KRYPTO.keccak256`); an application of its alias
+    /// (`HASH.keccak256`) is an application of the entry.
+    pub hook: String,
+    /// The provider that computes it, by the name its manifest declares.
+    pub provider: String,
+    /// The identity of the hook module the provider was loaded from, the SHA-256 of its bytes in
+    /// 64 lowercase hexadecimal digits; absent for a provider built into k-rust
+    /// (`k-rust-hooks-krypto`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub module: Option<String>,
+    /// Whether the proof read the hook's value (or its `\bottom`, or a definedness its declaration
+    /// does not state), directly or through what the definition's load or a solver's cached
+    /// answer computed with it: its verdict then holds for this provider's function only.
+    pub evaluated: bool,
+}
+
 /// The result of proving one claim.
 #[derive(Clone, Debug, Serialize)]
 pub struct ProofReport {
@@ -1053,6 +1083,15 @@ pub struct ProofReport {
     /// Trusted reachability claims available to these proof requests, not every definition axiom.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub trusted_claims: Vec<String>,
+    /// Every provided hook of the definition (each entry of its hook table, the default table's
+    /// and its hook modules'), sorted by name, with its provider and whether the proof evaluated
+    /// it. A claim none of whose hooks is `evaluated` is proven, or refuted, for every provider
+    /// meeting its entries' declarations; one with an evaluated hook, for the functions those
+    /// hooks' providers compute ([`Self::depends_on_provided_hooks`]). A trusted claim is assumed,
+    /// so it evaluated none. Absent when what the proof evaluated is unknown: a `crashed` claim,
+    /// and a `timeout` claim, whose cancelled proof's record is lost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provided_hooks: Option<Vec<ProvidedHookReport>>,
     /// Residual leaves.
     pub leaves: Vec<ProofLeaf>,
     /// How the proof process ended, for a [`Verdict::Crashed`] claim; absent otherwise.
@@ -1071,9 +1110,28 @@ impl ProofReport {
             origin: claim.origin.clone(),
             verdict: Verdict::Crashed,
             trusted_claims: Vec::new(),
+            provided_hooks: None,
             leaves: Vec::new(),
             crash: Some(crash),
         }
+    }
+
+    /// Whether the claim's verdict depends on a provided hook's value: its proof evaluated one
+    /// ([`Self::provided_hooks`]). False where that is unknown.
+    #[must_use]
+    pub fn depends_on_provided_hooks(&self) -> bool {
+        self.provided_hooks
+            .iter()
+            .flatten()
+            .any(|hook| hook.evaluated)
+    }
+
+    /// The provided hooks the claim's proof evaluated, in order.
+    pub fn evaluated_hooks(&self) -> impl Iterator<Item = &ProvidedHookReport> {
+        self.provided_hooks
+            .iter()
+            .flatten()
+            .filter(|hook| hook.evaluated)
     }
 }
 

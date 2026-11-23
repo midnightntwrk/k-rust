@@ -1584,6 +1584,11 @@ export interface ProofResult {
   unexploredStates: number
   /** Trusted reachability claims available to the request, not all definition axioms. */
   trustedClaims?: string[]
+  /**
+   * The provided hooks the proof evaluated, by hook-table entry name; absent when it evaluated
+   * none. The status holds for the functions these hooks' providers compute.
+   */
+  providedHooks?: string[]
   leaves: ProofLeaf[]
 }
 
