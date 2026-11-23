@@ -508,12 +508,12 @@ export const definition2: Lesson = {
         },
         {
           text: { p: c8 },
-          say: 'KORE builds a sequence from two symbols: `dotk`, the empty sequence, and `kseq`, which puts an item in front of a sequence. So `[Run(Pred(S(n)))]`, a sequence of one item, is `kseq` of that item and `dotk`.',
+          say: 'KORE builds a sequence from two symbols: `dotk`, the empty sequence `[]`, and `kseq`, which puts an item in front of a sequence. So `[Run(Pred(S(n)))]`, a sequence of one item, is `kseq` of that item and `dotk`.',
           hl: { p: range(at(c8, cp.seq), at(c8, cp.seq) + 3) },
           notes: [
             note('p', at(c8, cp.seq), 'puts an item in front of a sequence', 'kseq{}'),
             note('p', at(c8, cp.seq) + 1, 'the item: the `inj` piece', 'inj{SortState{}, SortKItem{}}'),
-            note('p', at(c8, cp.seq) + 2, 'the empty sequence', 'dotk{}()'),
+            note('p', at(c8, cp.seq) + 2, 'the empty sequence `[]`', 'dotk{}()'),
           ],
         },
         {
