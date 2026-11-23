@@ -16,6 +16,10 @@ z3-inference-gh-release = ["z3-inference", "k-rust/z3-inference-gh-release"]
 
 [dependencies]
 k-rust = { version = "=0.8.0", path = "../../../crates/k-rust", default-features = false }
+# A package's project hooks: its hook modules, checked and served through wasmtime (HM-31b).
+k-rust-hook-validate = { path = "../../../crates/k-rust-hook-validate" }
+k-rust-hook-wasmtime = { path = "../../../crates/k-rust-hook-wasmtime" }
+k-rust-hooks.workspace = true
 krs-ir = { path = "../krs-ir" }
 krs-ir-levels = { path = "../krs-ir-levels" }
 krs-k-rust = { path = "../krs-k-rust", default-features = false }
@@ -27,7 +31,9 @@ sha2 = "0.10.9"
 toml.workspace = true
 
 [dev-dependencies]
+k-rust-hooks-abi.workspace = true
 krs-ir = { path = "../krs-ir", features = ["test-support"] }
+wat.workspace = true
 
 [lints]
 workspace = true

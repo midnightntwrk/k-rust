@@ -43,6 +43,7 @@ mod decided;
 pub mod declared_ends;
 mod encode;
 pub mod ends;
+mod hooks;
 pub mod inputs;
 mod instance_text;
 pub mod observations;
@@ -65,6 +66,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::{collections::HashMap, fmt};
 
+pub use hooks::HookModule;
 use k_rust::{
     backend::{
         Backend, EffectOutput, ExecuteRequest, ExecutionCandidateOutput, ExecutionStrategy,
@@ -1370,6 +1372,12 @@ pub struct Semantics {
     print_reads: BTreeMap<read_back::ReadKey, read_back::Read>,
     /// The solver options of every backend of these semantics ([`Self::solver`]).
     solver: BackendOptions,
+    /// The modules that compute the definition's project hooks ([`CompiledStage::hook_modules`]),
+    /// which every spec module's proof definition is loaded with too.
+    hook_modules: Vec<HookModule>,
+    /// The hook table built from `hook_modules` ([`hooks::hook_table`]), shared by every backend
+    /// of these semantics; `None` without a module, where each is loaded with the default table.
+    hook_table: Option<k_rust_hooks::HookTable>,
     /// The execute requests runs sent the backend ([`Self::execute_requests`]).
     execute_requests: u64,
     /// The grammar text applying a function evaluated in one instance is read back with
@@ -1447,6 +1455,7 @@ impl Semantics {
             source_table: _,
             configuration_variables,
             input_defaults,
+            hook_modules,
         } = stage;
 
         let main_module = frontend_definition.main_module.clone();
@@ -1456,8 +1465,17 @@ impl Semantics {
                 .map(|configuration| configuration.with_input_defaults(input_defaults))
                 .map_err(|error| ExecError::Backend(error.to_string()))
         })?;
-        let mut backend = timings.try_span("exec.backend", |_| {
-            backend_in_item_order(&definition_kore, &main_module, &sentence_provenance, solver)
+        // Loading the hook modules is part of building the backend, which serves them.
+        let (hook_table, mut backend) = timings.try_span("exec.backend", |_| {
+            let hook_table = hooks::hook_table(&hook_modules)?;
+            let backend = backend_in_item_order(
+                &definition_kore,
+                &main_module,
+                &sentence_provenance,
+                hook_table.clone(),
+                solver,
+            )?;
+            Ok::<_, ExecError>((hook_table, backend))
         })?;
         let sort_hooks = Arc::new(result_sort_hooks(&mut backend)?);
         // The rules first: their root package's crate name is the one the values read a
@@ -1540,6 +1558,8 @@ impl Semantics {
             main_cell,
             print_reads: BTreeMap::new(),
             solver,
+            hook_modules,
+            hook_table,
             execute_requests: 0,
             authored_parser: None,
         })
@@ -1549,6 +1569,13 @@ impl Semantics {
     #[must_use]
     pub const fn solver(&self) -> BackendOptions {
         self.solver
+    }
+
+    /// The modules that compute the definition's project hooks, which every backend of these
+    /// semantics serves ([`CompiledStage::hook_modules`]).
+    #[must_use]
+    pub fn hook_modules(&self) -> &[HookModule] {
+        &self.hook_modules
     }
 
     /// The author spec modules (KF-041), by name.
@@ -1568,17 +1595,38 @@ impl Semantics {
 
     /// Load one author spec module's compiled proof definition, which [`SpecStage::compile`] made from this Definition IR (or [`SpecStage::decode`] read back); a later proof of that module uses it instead of compiling.
     ///
+    /// The stage must carry the hook modules of the definition's stage ([`SpecStage::with_hook_modules`]): a proof of a spec module is about the hooks the definition's runs evaluate, and its backend is loaded with the definition's hook table.
+    ///
     /// # Errors
     ///
-    /// Returns [`ExecError::UnknownSpecModule`] when the stage is not of one of [`Self::spec_modules`], or [`ExecError::Backend`] when the backend cannot load it.
+    /// Returns [`ExecError::UnknownSpecModule`] when the stage is not of one of [`Self::spec_modules`], or [`ExecError::Backend`] when its hook modules are not the definition's or the backend cannot load it.
     pub fn load_spec_stage(&mut self, stage: SpecStage) -> Result<(), ExecError> {
         if !self.spec_modules.contains(&stage.module) {
             return Err(self.unknown_spec_module(&stage.module));
+        }
+        if stage.hook_modules != self.hook_modules {
+            let named = |modules: &[HookModule]| {
+                if modules.is_empty() {
+                    return "none".to_owned();
+                }
+                modules
+                    .iter()
+                    .map(|module| format!("`{}` {}", module.namespace(), module.identity()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            return Err(ExecError::Backend(format!(
+                "the proof definition of the spec module `{}` carries the hook modules {}, and the definition's stage {}: a spec stage is loaded with the hook modules of the definition it was compiled from",
+                stage.module,
+                named(&stage.hook_modules),
+                named(&self.hook_modules)
+            )));
         }
         let mut backend = backend_in_item_order(
             &stage.definition_kore,
             &stage.module,
             &stage.provenance,
+            self.hook_table.clone(),
             self.solver,
         )?;
         let sort_hooks = result_sort_hooks(&mut backend)?;
@@ -1610,7 +1658,12 @@ impl Semantics {
                 .as_deref()
                 .filter(|_| self.spec_modules.iter().any(|name| name == module))
                 .ok_or_else(|| self.unknown_spec_module(module))?;
-            let stage = SpecStage::compile(definition, module, &mut Timings::disabled())?;
+            let stage = SpecStage::compile_with_hook_modules(
+                definition,
+                module,
+                self.hook_modules.clone(),
+                &mut Timings::disabled(),
+            )?;
             self.load_spec_stage(stage)?;
         }
         Ok(self
@@ -4952,15 +5005,29 @@ fn search_backend(
 /// each author spec module's, is built here, so the path a run takes and a `one_path` claim's
 /// verdict are functions of the definition's rules and of how it names them, the same in the
 /// generated `<MAIN>-SPEC` and in an author spec module.
+///
+/// The definition is evaluated with `hooks` ([`hooks::hook_table`]) when given, through the
+/// backend's explicit-table constructor, and with the default table otherwise.
 fn backend_in_item_order(
     definition_kore: &str,
     module: &str,
     provenance: &SentenceProvenance,
+    hooks: Option<k_rust_hooks::HookTable>,
     solver: BackendOptions,
 ) -> Result<Backend, ExecError> {
     let syntax = parse_definition(definition_kore)
         .map_err(|error| ExecError::Backend(format!("could not parse KORE definition: {error}")))?;
-    let mut internalized = Backend::internalize_definition(&syntax, module)?;
+    let mut internalized = match hooks {
+        None => Backend::internalize_definition(&syntax, module)?,
+        Some(hooks) => {
+            k_rust::k_rust_backend::definition::BackendDefinition::internalize_with_hook_table(
+                &syntax, module, hooks,
+            )
+            .map_err(|error| {
+                ExecError::Backend(format!("could not internalize KORE definition: {error}"))
+            })?
+        }
+    };
     internalized.order_rewrites_by(|rule| {
         let unique_id = rule.attributes.unique_id.as_str();
         origin::choice_key(provenance.get(unique_id), unique_id)

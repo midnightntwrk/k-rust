@@ -1,7 +1,7 @@
 //! ```toml algorithm
 //! id = "backend.definition.internalize"
 //! name = "KORE definition validation and internalization"
-//! sites = ["BackendDefinition::internalize", "BackendDefinition::internalize_with_hook_table", "BackendDefinition::internalize_with_added", "BackendDefinition::internalize_for_source_execution", "BackendDefinition::internalize_canonical", "BackendDefinition::internalize_term", "BackendDefinition::internalize_pattern", "visit_module"]
+//! sites = ["BackendDefinition::internalize", "BackendDefinition::internalize_with_hook_table", "BackendDefinition::internalize_with_added", "BackendDefinition::internalize_for_source_execution", "BackendDefinition::internalize_for_source_execution_with_hook_table", "BackendDefinition::internalize_canonical", "BackendDefinition::internalize_term", "BackendDefinition::internalize_pattern", "visit_module"]
 //! variable = "d = definition sentences and pattern nodes; a = axioms and claims of the modules the main module reaches, each module counted once; r = ground terms recorded by record_pattern_tokens"
 //! counters = []
 //! no_counter = "the internalize phase of kprove timings measures the whole boundary; TermConstructed, and through definedness discharge MatchingProblems, MatchingPairs and SimplifyInvocations, are bumped by callees"
@@ -2713,7 +2713,12 @@ impl BackendDefinition {
         definition: &kore::Definition,
         main_module: &str,
     ) -> Result<Self, DefinitionError> {
-        Self::internalize_with_added(definition, main_module, &BTreeSet::new())
+        Self::internalize_with_added(
+            definition,
+            main_module,
+            &BTreeSet::new(),
+            crate::hook_table::default_table(),
+        )
     }
 
     /// Internalizes `definition` at `main_module`, evaluated with `hooks` in place of the default
@@ -2739,18 +2744,18 @@ impl BackendDefinition {
     /// size, and those of each added module one relative to that module's own size
     /// (`alias::UnfoldingBudget`), so what an addition may make the backend build is bounded by
     /// what it sent, however large the definition it extends.
+    ///
+    /// It is evaluated with `hooks`: a session passes the table of the definition it was created
+    /// with, so a module added to a definition loaded with an explicit table
+    /// ([`Self::internalize_with_hook_table`]) is evaluated by the same providers.
     pub(crate) fn internalize_with_added(
         definition: &kore::Definition,
         main_module: &str,
         added: &BTreeSet<&str>,
+        hooks: k_rust_hooks::HookTable,
     ) -> Result<Self, DefinitionError> {
         let _span = measure::algorithm_span(Algorithm::BackendDefinitionInternalize);
-        Self::internalize_canonical(
-            definition,
-            main_module,
-            added,
-            crate::hook_table::default_table(),
-        )
+        Self::internalize_canonical(definition, main_module, added, hooks)
     }
 
     /// Internalizes a definition and orders semantic rewrites by their stable identifiers.
@@ -2759,12 +2764,33 @@ impl BackendDefinition {
     /// transformed definition before KORE emission structurally sorts the rules. Function,
     /// simplification, predicate, and definedness theories keep declaration order. Every
     /// executable rewrite must have exactly one entry; extra frontend entries are accepted.
+    ///
+    /// It is evaluated with the default table; [`Self::internalize_for_source_execution_with_hook_table`]
+    /// takes an explicit one.
     pub fn internalize_for_source_execution<T: AsRef<str>>(
         definition: &kore::Definition,
         main_module: &str,
         rewrite_order: &[T],
     ) -> Result<Self, DefinitionError> {
-        let mut result = Self::internalize(definition, main_module)?;
+        Self::internalize_for_source_execution_with_hook_table(
+            definition,
+            main_module,
+            rewrite_order,
+            crate::hook_table::default_table(),
+        )
+    }
+
+    /// [`Self::internalize_for_source_execution`] evaluated with `hooks` in place of the default
+    /// table, as [`Self::internalize_with_hook_table`] is: a definition loaded again for source
+    /// execution keeps the providers it was loaded with when it is given its own table
+    /// ([`Self::hook_table`]).
+    pub fn internalize_for_source_execution_with_hook_table<T: AsRef<str>>(
+        definition: &kore::Definition,
+        main_module: &str,
+        rewrite_order: &[T],
+        hooks: k_rust_hooks::HookTable,
+    ) -> Result<Self, DefinitionError> {
+        let mut result = Self::internalize_with_hook_table(definition, main_module, hooks)?;
         let mut ranks = BTreeMap::new();
         for (rank, unique_id) in rewrite_order.iter().enumerate() {
             let unique_id = unique_id.as_ref();

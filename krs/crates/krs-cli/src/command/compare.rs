@@ -2622,6 +2622,7 @@ impl Feed<'_, '_> {
                         let reuse = StageReuse {
                             cache: observer.cache.as_ref(),
                             restore,
+                            hook_modules: &[],
                         };
                         let (stage, _) = exec::compiled_stage(&observer.definition, reuse, timings)
                             .map_err(|error| {

@@ -25,6 +25,11 @@ pub struct BackendSession {
     definitions: Mutex<BTreeMap<String, Arc<BackendDefinition>>>,
     added_sources: BTreeMap<String, String>,
     module_aliases: BTreeMap<String, String>,
+    /// The hook table every definition of the session is evaluated with: the default table for a
+    /// session created from syntax, the seeded definition's own for one created from a
+    /// definition ([`Self::with_definition`]), so that a module added to a definition loaded with
+    /// an explicit table is evaluated by the same providers.
+    hooks: k_rust_hooks::HookTable,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -77,18 +82,33 @@ impl BackendSession {
     /// Create a lazy session. The selected module is validated when first requested, allowing a
     /// session to select a module that will be supplied immediately through [`Self::add_module`].
     pub fn new(syntax: kore::Definition, default_module: impl Into<String>) -> Self {
+        Self::with_hook_table(syntax, default_module, crate::hook_table::default_table())
+    }
+
+    /// [`Self::new`], every definition of the session evaluated with `hooks` in place of the
+    /// default table ([`BackendDefinition::internalize_with_hook_table`]), the definitions of the
+    /// modules [`Self::add_module`] adds included.
+    pub fn with_hook_table(
+        syntax: kore::Definition,
+        default_module: impl Into<String>,
+        hooks: k_rust_hooks::HookTable,
+    ) -> Self {
         Self {
             syntax,
             default_module: default_module.into(),
             definitions: Mutex::new(BTreeMap::new()),
             added_sources: BTreeMap::new(),
             module_aliases: BTreeMap::new(),
+            hooks,
         }
     }
 
-    /// Seed a session with an already internalized definition.
+    /// Seed a session with an already internalized definition, whose hook table
+    /// ([`BackendDefinition::hook_table`]) every definition the session internalizes later is
+    /// evaluated with.
     pub fn with_definition(definition: BackendDefinition) -> Self {
         let default_module = definition.main_module().to_string();
+        let hooks = definition.hook_table().clone();
         let mut definitions = BTreeMap::new();
         definitions.insert(default_module.clone(), Arc::new(definition));
         Self {
@@ -100,6 +120,7 @@ impl BackendSession {
             definitions: Mutex::new(definitions),
             added_sources: BTreeMap::new(),
             module_aliases: BTreeMap::new(),
+            hooks,
         }
     }
 
@@ -138,6 +159,7 @@ impl BackendSession {
             &self.syntax,
             canonical,
             &self.added_modules(),
+            self.hooks.clone(),
         )?);
         definitions.insert(canonical.to_owned(), Arc::clone(&definition));
         Ok(definition)
@@ -236,7 +258,10 @@ impl BackendSession {
         let mut added = self.added_modules();
         added.insert(&module_id);
         let definition = Arc::new(BackendDefinition::internalize_with_added(
-            &syntax, &module_id, &added,
+            &syntax,
+            &module_id,
+            &added,
+            self.hooks.clone(),
         )?);
 
         self.syntax = syntax;
@@ -524,6 +549,61 @@ mod tests {
                 panic!("a 2 KB module with an exponential unfolding was not refused: {result:?}")
             }
         }
+    }
+
+    /// A table whose one provider serves `TOY.zero`, a name no default provider gives.
+    fn toy_table() -> k_rust_hooks::HookTable {
+        use k_rust_hooks::{
+            BuiltinSort, Entry, FnEntry, FnProvider, Kind, Outcome, Reading, StopPoll, Stopped,
+            Value,
+        };
+        fn zero(_: &[Reading], _: &mut dyn StopPoll) -> Result<Outcome, Stopped> {
+            Ok(Outcome::Value(Value::Int(0.into())))
+        }
+        let mut table = crate::hook_table::new_table();
+        table
+            .register(Arc::new(
+                FnProvider::new(
+                    "toy",
+                    ["TOY"],
+                    [FnEntry::new(
+                        Entry::new("TOY.zero", vec![], Kind::Sort(BuiltinSort::Int)),
+                        zero,
+                    )],
+                )
+                .expect("the toy manifest is valid"),
+            ))
+            .expect("TOY is no host namespace");
+        table
+    }
+
+    fn serves_toy(definition: &BackendDefinition) -> bool {
+        definition
+            .served_hook_names()
+            .any(|name| name == "TOY.zero")
+    }
+
+    /// A definition loaded with an explicit table keeps it when it is loaded again: the session's
+    /// lazily internalized definitions and the definitions of added modules are evaluated by the
+    /// same providers, and a session seeded with a definition takes that definition's table.
+    #[test]
+    fn a_session_keeps_its_hook_table_for_every_definition_it_internalizes() {
+        let syntax = parse_definition(BASE).expect("base definition should parse");
+        let mut session = BackendSession::with_hook_table(syntax.clone(), "BASE", toy_table());
+        assert!(serves_toy(&session.definition(None).unwrap()));
+        let id = add(&mut session, ADDED).unwrap();
+        assert!(serves_toy(&session.definition(Some(&id)).unwrap()));
+
+        let mut default = BackendSession::new(syntax.clone(), "BASE");
+        assert!(!serves_toy(&default.definition(None).unwrap()));
+        let id = add(&mut default, ADDED).unwrap();
+        assert!(!serves_toy(&default.definition(Some(&id)).unwrap()));
+
+        let seeded = BackendSession::with_definition(
+            BackendDefinition::internalize_with_hook_table(&syntax, "BASE", toy_table()).unwrap(),
+        );
+        assert!(serves_toy(&seeded.definition(None).unwrap()));
+        assert!(seeded.hooks.lookup("TOY.zero").is_some());
     }
 
     /// The axioms of the definition a session was created with are charged to that definition's

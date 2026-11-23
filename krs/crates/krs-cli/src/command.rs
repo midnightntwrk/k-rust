@@ -814,15 +814,10 @@ fn plan_collector(
 ///
 /// `hook_modules` are the modules that compute the definition's project hooks
 /// ([`hooks_build::build_hook_modules`]), one per namespace, empty for a definition without
-/// one. Loading them into the definition's hook table is not done yet: until it is, a
-/// definition with a project hook fails closed at compilation (its namespace is not admitted).
+/// one; the stage carries them and every backend of the command serves them ([`exec_command`]).
 fn execute_on(
     definition: RunDefinition,
     unstored: Option<Unstored>,
-    #[expect(
-        unused_variables,
-        reason = "HM-31b passes the modules to exec_command, which loads them into the stage"
-    )]
     hook_modules: &[hooks_build::HookModule],
     request: &CommandRequest,
     observer_dependencies: &[FacetSelector],
@@ -837,6 +832,7 @@ fn execute_on(
         }
         exec_command(
             &definition,
+            hook_modules,
             request,
             observer_dependencies,
             sources,
@@ -854,8 +850,19 @@ fn execute_on(
 /// `observer_dependencies` are the dependency facets the definition's closure does not hold, which
 /// the observers compose ([`composed_dependencies`]); an observer's diagnostics are rendered with
 /// its packages' sources, which `sources` gains.
+///
+/// `hook_modules` are the modules that compute the definition's project hooks: the stage carries
+/// them, so the definition's backend and each author spec module's are loaded with a hook table
+/// that serves them (`krs_exec::Semantics::from_stage`), and the stage's entry in the cache is
+/// keyed by their identities ([`StageCache::with_hook_modules`]). A module the loader refuses
+/// fails the command with the loader's diagnostic.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The command takes the prepared definition, its hook modules, the request and the observers' inputs."
+)]
 fn exec_command(
     prepared: &RunDefinition,
+    hook_modules: &[hooks_build::HookModule],
     request: &CommandRequest,
     observer_dependencies: &[FacetSelector],
     sources: &mut crate::DiagnosticSources,
@@ -871,9 +878,20 @@ fn exec_command(
     // krs-exec compiles the definition natively in the symbolic dialect.
     require_route(prepared.definition(), Route::NativeRust)
         .map_err(|error| error.warned(warnings.clone()))?;
+    let hook_modules = hook_modules
+        .iter()
+        .map(|module| {
+            let carried = krs_exec::HookModule::new(module.namespace.clone(), module.bytes.clone());
+            debug_assert_eq!(carried.sha256(), module.sha256, "the build's identity");
+            carried
+        })
+        .collect::<Vec<_>>();
     let (stage_cache, refused_store) =
         match StageCache::new(prepared.definition_sha256(), workspace_root) {
-            Ok(cache) => (cache, None),
+            Ok(cache) => (
+                cache.and_then(|cache| cache.with_hook_modules(&hook_modules)),
+                None,
+            ),
             Err(refused) => (None, Some(refused)),
         };
     if let Some(refused) = refused_store {
@@ -888,6 +906,7 @@ fn exec_command(
     let stage_reuse = exec::StageReuse {
         cache: stage_cache.as_ref(),
         restore: reuse,
+        hook_modules: &hook_modules,
     };
     let result = if let Command::Cases(cases) = &request.command {
         execute_cases(
@@ -1359,6 +1378,28 @@ pub(crate) fn observer_definition(
         .map_err(|failure| failure.render(sources))
 }
 
+/// The first project hook (`NS.name`) a production of `definition` names, if any: one whose
+/// function a package's hook module computes.
+fn project_hook_of(definition: &krs_ir_levels::DefinitionIr) -> Option<String> {
+    definition
+        .modules()
+        .iter()
+        .flat_map(|module| module.sentences())
+        .filter_map(|sentence| match sentence {
+            krs_ir_levels::DefinitionSentence::Production(production) => {
+                Some(production.attributes())
+            }
+            _ => None,
+        })
+        .flatten()
+        .find_map(|attribute| match attribute {
+            krs_ir::ProductionAttribute::ProjectHook {
+                namespace, name, ..
+            } => Some(format!("{namespace}.{name}")),
+            _ => None,
+        })
+}
+
 /// An observer definition, prepared, and the dependency facets of the request it composes.
 struct PreparedObserver {
     definition: exec::ObserverDefinition,
@@ -1398,6 +1439,15 @@ fn prepare_observer_with(
     let (prepared, _) = composed_facet(request, selector, &metadata, sources, composed)
         .map_err(|error| observer_refusal(name, Some(&outside), &error))?;
     require_route(prepared.definition(), Route::NativeRust).map_err(refuse)?;
+    // An observer is compiled and loaded without hook modules, so a project hook it composes
+    // would go unevaluated there; it is refused rather than observed on another H than the run's.
+    // The composition holds the definition the case runs on, so an observer of a package with
+    // project hooks is refused too.
+    if let Some(hook) = project_hook_of(prepared.definition()) {
+        return Err(refuse(CommandError::InvalidRequest(format!(
+            "the observer composes the project hook `{hook}`, and an observer is not loaded with hook modules yet"
+        ))));
+    }
     // A store inside the workspace is not used, as for the definition the case runs on, whose
     // command warns about it.
     let cache = StageCache::new(prepared.definition_sha256(), workspace_root)

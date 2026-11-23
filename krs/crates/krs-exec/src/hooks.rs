@@ -1,0 +1,146 @@
+//! A package's hook modules (`docs/hook-module-abi.md`): the wasm modules that compute its project
+//! hooks, carried by the compiled stage and served through wasmtime.
+//!
+//! A [`HookModule`] is the bytes `krs` built from a package's hooks crate, the namespace the
+//! package declares for them, and their identity (the SHA-256 of the bytes). The stage carries
+//! its modules ([`crate::CompiledStage::with_hook_modules`]), so every backend a
+//! [`crate::Semantics`] builds from the stage, the definition's and each author spec module's,
+//! evaluates the same hooks.
+//!
+//! [`hook_table`] loads them: each module is checked statically and compiled by
+//! [`k_rust_hook_wasmtime::HookEngine::load`], refused when it serves a namespace another
+//! provider of the table serves (the default table's included) or a reserved one, and refused
+//! when the namespaces its manifest declares are not exactly the one the package declares, or
+//! when the loaded bytes are not the ones the identity names. Every refusal is the command's
+//! failure, with the loader's diagnostic: a definition is never evaluated without a hook it
+//! names a module for.
+
+use std::fmt;
+use std::sync::Arc;
+
+use k_rust::k_rust_backend::hook_table::default_table;
+use k_rust_hook_validate::Identity;
+use k_rust_hook_wasmtime::{HookEngine, Limits};
+use k_rust_hooks::{HookProvider, HookTable};
+
+use crate::ExecError;
+
+/// One hook module of a package: the bytes a host loads, the namespace the package declares
+/// they serve, and their identity.
+#[derive(Clone, PartialEq, Eq)]
+pub struct HookModule {
+    namespace: String,
+    bytes: Arc<[u8]>,
+    identity: Identity,
+}
+
+impl fmt::Debug for HookModule {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("HookModule")
+            .field("namespace", &self.namespace)
+            .field("identity", &self.identity.to_string())
+            .field("len", &self.bytes.len())
+            .finish()
+    }
+}
+
+impl HookModule {
+    /// The module `bytes`, which the package declares serve `namespace`; its identity is the
+    /// SHA-256 of `bytes`.
+    #[must_use]
+    pub fn new(namespace: impl Into<String>, bytes: impl Into<Arc<[u8]>>) -> Self {
+        let bytes = bytes.into();
+        Self {
+            namespace: namespace.into(),
+            identity: Identity::of(&bytes),
+            bytes,
+        }
+    }
+
+    /// The namespace the package declares the module serves.
+    #[must_use]
+    pub fn namespace(&self) -> &str {
+        &self.namespace
+    }
+
+    /// The module's bytes.
+    #[must_use]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    /// The module's identity, the SHA-256 of its bytes: what a cache key and a report name it by.
+    #[must_use]
+    pub const fn identity(&self) -> Identity {
+        self.identity
+    }
+
+    /// The identity as 64 lowercase hexadecimal digits.
+    #[must_use]
+    pub fn sha256(&self) -> String {
+        self.identity.to_string()
+    }
+}
+
+/// The hook table a definition whose project hooks `modules` compute is evaluated with: the
+/// default table, with one provider per module registered in it. `None` for no module, where the
+/// definition is loaded with the default table exactly as it always was.
+///
+/// # Errors
+///
+/// [`ExecError::Backend`] naming the module, its namespace and identity, with the loader's
+/// diagnostic, when a module is refused ([`k_rust_hook_wasmtime::LoadError`]: the static check,
+/// compilation, the manifest, or a namespace another provider or module serves), when its
+/// manifest serves other namespaces than the one the package declares, or when the table refuses
+/// it ([`k_rust_hooks::TableError`]).
+pub(crate) fn hook_table(modules: &[HookModule]) -> Result<Option<HookTable>, ExecError> {
+    if modules.is_empty() {
+        return Ok(None);
+    }
+    let engine = HookEngine::new(Limits::default()).map_err(|error| {
+        ExecError::Backend(format!(
+            "the hook-module engine cannot be configured: {error}"
+        ))
+    })?;
+    let mut table = default_table();
+    for module in modules {
+        let refused = |cause: &dyn fmt::Display| {
+            ExecError::Backend(format!(
+                "the hook module of the namespace `{}` ({}) is refused: {cause}",
+                module.namespace, module.identity
+            ))
+        };
+        // The namespaces already served, the default table's and earlier modules': the table
+        // refuses a name two providers give, not a namespace two providers serve.
+        let loaded = table.namespaces().map(str::to_owned).collect::<Vec<_>>();
+        let provider = engine
+            .load(&module.bytes, &loaded)
+            .map_err(|error| refused(&error))?;
+        if provider.identity() != module.identity {
+            return Err(refused(&format_args!(
+                "the loaded module's identity is {}",
+                provider.identity()
+            )));
+        }
+        let namespaces = &provider.manifest().namespaces;
+        if namespaces.len() != 1 || namespaces[0] != module.namespace {
+            return Err(refused(&format_args!(
+                "its manifest serves {}, and the package declares its hooks crate serves `{}`",
+                namespaces
+                    .iter()
+                    .map(|namespace| format!("`{namespace}`"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                module.namespace
+            )));
+        }
+        table
+            .register(Arc::new(provider))
+            .map_err(|error| refused(&error))?;
+    }
+    Ok(Some(table))
+}
+
+#[cfg(test)]
+mod tests;
