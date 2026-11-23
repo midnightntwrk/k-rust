@@ -69,9 +69,10 @@ pub use catalog::{
     CollectionApplication, CollectionConcatenation, CollectionDomain, CollectionMethod,
     CollectionMethodSpelling, CollectionNotation, CollectionOperandSort, CollectionOperationSpec,
     CollectionReading, CollectionResultSort, DomainFact, DomainTerm, FacadeMarker, GuardMeaning,
-    HookOperationSpec, HookPointConstructor, HookPointSortSource, HookSignature,
-    HookSortConstraint, IntLiterals, MlConnective, MlOperand, OperandBound, OperationDomain,
-    OperationSort, RawKProfile, RelationLiteral,
+    HOOK_CATALOG_PROVIDER, HookEntryKind, HookEntryRequirement, HookEntrySpec, HookOperationSpec,
+    HookPointConstructor, HookPointSortSource, HookSignature, HookSortConstraint, IntLiterals,
+    MlConnective, MlOperand, OperandBound, OperationDomain, OperationSort, RawKProfile,
+    RelationLiteral,
 };
 pub use coordinates::{
     ByteRange, CoordinateError, DisplayPath, DisplayPathError, LineIndex, LineIndexError, Position,
@@ -229,7 +230,7 @@ pub struct SchemaVersion(pub u32);
 
 impl SchemaVersion {
     /// The only version this release reads and writes.
-    pub const CURRENT: Self = Self(90);
+    pub const CURRENT: Self = Self(91);
 }
 
 impl Default for SchemaVersion {
