@@ -970,13 +970,17 @@ theorem stage4_of_stage4a {c : Semantics} (h : Stage4a c) (hmo : mapSortOK c = t
     fun fn hfn cl hcl hn => mapPats_of_plain (h.2.2.2 fn hfn cl hcl hn)⟩
 
 /-- **L4, fourth stage.** Every step of `Step` is a consequence of `Γ c`, for a semantics in
-`Stage4`: in every model, the configuration `x` has the configuration `y` as a successor. A
+`Stage4`: in every model where the clauses read positively only have an empty exclusion where they
+fail (`hexTop`, which a function's rest reads), the configuration `x` has the configuration `y` as
+a successor. A
 negated premise over a map pattern, a competitor's exclusion or `applies`, is empty where the
 kernel says the competitor does not apply (`exclusion_empty4`, `applies_empty4`): a value's element
 lies in a map pattern's translation only where the pattern matches the value (`patVal_back4`),
 which the map axioms of `ΓColls` give. -/
 theorem step_sound_stage4 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈ c.rules, binds r.vars.length (varOccs r.lhs) = true) (htop : ∀ r ∈ c.rules, r.pre = .top ∧ r.post = .top)
-    (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hs : Stage4 c) :
+    (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hs : Stage4 c)
+    (hexTop : ∀ {M : Type} [Inhabited M] (I : Interpretation KoreAML.Sym M), I ⊧ᴵP Γ c →
+      ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ¬ ClauseNeg c fn cl → ExclEmpty c I fn cl) :
     ∀ x y : Config c, Step c x y → Γ c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) := by
   have hpreTop := Semantics.preTop_of_okAll hy.1
   have hy : HypCore c := hy.core (Semantics.overloadsOK_pats OvlOK.ok)
@@ -985,11 +989,13 @@ theorem step_sound_stage4 (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈
   intro x y hstep M _ I hI e m hm
   have hC : I ⊧ᴵP ΓColls c := sat_colls hI
   obtain ⟨hg, hph, hmo, hr4, hc4⟩ := hs
-  refine step_at4 (hpreTop := hpreTop) hI hnn hsc hy.1 hbc hph (fun fn hfn cl hcl hn => ?_) hb htop (fun r hr hn => ?_) hstep e m hm
-  · obtain ⟨hp', hb', -⟩ := clause_ctx hy.1 hbc hfn hcl
-    exact fun hws _ hkeys hXkeys hRkey _ hX _ hR hσR hfail m =>
-      exclusion_empty4 hI hC hph hmo hg hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hy.1 hfn hcl) hp' hb' (hc4 fn hfn cl hcl hn) hws hkeys hXkeys hRkey hX hR hσR
-        hfail m
+  refine step_at4 (hpreTop := hpreTop) hI hnn hsc hy.1 hbc hph (fun fn hfn cl hcl => ?_) hb htop (fun r hr hn => ?_) hstep e m hm
+  · by_cases hn : ClauseNeg c fn cl
+    · obtain ⟨hp', hb', -⟩ := clause_ctx hy.1 hbc hfn hcl
+      exact fun hws _ hkeys hXkeys hRkey _ hX _ hR hσR hfail m =>
+        exclusion_empty4 hI hC hph hmo hg hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hy.1 hfn hcl) hp' hb' (hc4 fn hfn cl hcl hn) hws hkeys hXkeys hRkey hX hR hσR
+          hfail m
+    · exact hexTop I hI fn hfn cl hcl hn
   · obtain ⟨hlhs, -⟩ := rule_ctx hy.1 hr
     exact fun hx _ hkeys e hfail =>
       applies_empty4 hI hC hph hmo hg hsc.trans hnn.1 hlhs (Exec.binds_all (hb _ hr)) (hr4 r hr hn) (htop _ hr).1 hx hkeys e hfail

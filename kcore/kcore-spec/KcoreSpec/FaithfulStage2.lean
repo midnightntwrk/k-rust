@@ -760,7 +760,11 @@ mutual
     | _, _, _, .rest (fn := fn') hfn' hnone, fn, hfn, hws, _, e, m => by
       rw [hfn] at hfn'; cases hfn'
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
-      have h := rest_den hI hmem hws hnone e m
+      have hguard := restGuard_of_plain hI hst.1 hsc.trans hnn.1 hws fun cl hcl => by
+        obtain ⟨hp', hb', -⟩ := clause_ctx hok hbc hmem hcl
+        exact ⟨clause_preTop (hpreTop := hpreTop) hok hmem hcl, hp', hb', (hst.2.2 _ hmem cl hcl).1,
+          fails_den2 (hpreTop := hpreTop) (hnone cl hcl) hmem hcl⟩
+      have h := rest_den hI hmem hws hnone hguard e m
       rwa [hlab] at h
     | _, _, _, h@(.ensFails ..), fn, hfn, hws, hcall, e, m => by
       -- a callable function has a value at every argument list of its sorts, so none is its result

@@ -325,7 +325,7 @@ theorem fun_refuted_Γ : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation Ko
   have hsc := sortCtx_of_allCEx hok hsr (OvlOK.ovlCase hno)
   have hmem : capNFn0 ∈ (cH HookParams.none).allFns :=
     List.mem_append_left _ (by rw [fns_H]; exact List.mem_singleton_self _)
-  have hg := rest_den hI hmem (sorts_z HookParams.none) (fun _ h => nomatch h) KoreAML.val0
+  have hg := rest_den hI hmem (sorts_z HookParams.none) (fun _ h => nomatch h) (restGuard_nil rfl) KoreAML.val0
   have hgs := ovlFnCov_gs_fn hI hsc.trans hnn (lookup_H _) (sorts_injZ _) (cover_H _) (r := none)
     (fun v hv => by cases hv) (fun m => by
       have h1 := hg m

@@ -511,6 +511,16 @@ theorem exclEmpty_of_plain (hI : I ⊧ᴵP Γ c) (hg : genWf c = true) [OvlOK c]
   fun hws _ hkeys hXkeys hRkey _ hX _ hR hσR hfail m =>
     exclusion_empty hI hg htr hnm hpre hpats hbinds hplain hws hkeys hXkeys hRkey hX hR hσR hfail m
 
+/-- **The guard from every clause's empty exclusion**: at arguments of `fn`'s sorts where each
+clause, its patterns binding every variable, fails in the model (`ModelFails`) and has an empty
+exclusion where it does (`ExclEmpty`), `RestGuard` holds: the keys it gives are those of the
+variables of the patterns and conditions (`leftVars`), here every variable. -/
+theorem restGuard_of_exclEmpty {fn : Fn} {ws : List GroundTerm} (hws : c.sortsOf ws = some fn.args)
+    (hbinds : ∀ cl ∈ fn.clauses, ∀ i < cl.vars.length, i ∈ varOccsList cl.pats)
+    (hex : ∀ cl ∈ fn.clauses, ExclEmpty c I fn cl) (hfail : ∀ cl ∈ fn.clauses, ModelFails c I cl ws) :
+    RestGuard c I fn ws := fun cl hcl _ hk _ hXk hRk _ hX _ hR hσR m =>
+  hex cl hcl hws (fun i hi => hk i hi (List.mem_append_left _ (hbinds cl hcl i hi))) hXk hRk hX hR hσR (hfail cl hcl) m
+
 /-- A rule whose left-hand side is plain has an empty `applies` where it does not apply
 (`applies_empty`). -/
 theorem appEmpty_of_plain (hI : I ⊧ᴵP Γ c) (hg : genWf c = true) [OvlOK c]
@@ -602,7 +612,7 @@ section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
   (hok : c.sortedOK = true) (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hph : patHooksApart c = true)
-  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmpty c I fn cl)
+  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmpty c I fn cl)
 include hI hnn hsc hok hbc hph hneg
 
 /-- A clause that decides, read in a model: from its right side's reading `ihright` (for the
@@ -640,7 +650,7 @@ theorem clause_den4 (hpreTop : c.clausesPreTop = true) {f : Sym} {fn : Fn} {cl :
     obtain ⟨hcl'', hna'', hlt⟩ := mem_lowerClauses.mp hcl'
     obtain ⟨hp', hb', L', hL', hrq', -⟩ := clause_ctx hok hbc hmem hcl''
     exact ⟨Semantics.pats_nf (OvlOK.hyp inferInstance hsc.trans) hmem hcl'' hp', hb', fun t ht => varOccs_lt t (hrq' t ht),
-      hneg fn hmem cl' hcl'' ⟨cl, hcl, hlt⟩, hfails cl' hcl'' hna'' hlt⟩
+      hneg fn hmem cl' hcl'', hfails cl' hcl'' hna'' hlt⟩
 
 mutual
   /-- **L3, functions, fourth stage.** A function of the semantics, at arguments of its sorts,
@@ -679,7 +689,9 @@ mutual
     | _, ws, _, .rest (fn := fn') hfn' hnone, fn, hfn, hws, e, m => by
       rw [hfn] at hfn'; cases hfn'
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
-      have h := rest_den hI hmem hws hnone e m
+      have hguard := restGuard_of_exclEmpty hws (fun cl hcl => (clause_ctx hok hbc hmem hcl).2.1)
+        (fun cl hcl => hneg _ hmem cl hcl) (fun cl hcl => fails_den4 (hpreTop := hpreTop) (hnone cl hcl) hmem hcl)
+      have h := rest_den hI hmem hws hnone hguard e m
       rwa [hlab] at h
     | _, _, _, .clauseEx (fn := fn') hfn' hcl _ _ _ _ _ hne _ _ _ _, fn, hfn, _, _, _ => by
       rw [hfn] at hfn'; cases hfn'
@@ -1147,21 +1159,26 @@ def Stage4a (c : Semantics) : Prop :=
   (∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → plainPats c cl.pats = true)
 
 /-- **L4, fourth stage, positive collection patterns.** Every step of `Step` is a consequence of
-`Γ`, for a semantics in `Stage4a`: in every model, the configuration `x` has the configuration `y`
-as a successor. Its rules' left-hand sides and its clauses' patterns may hold map and collection
+`Γ`, for a semantics in `Stage4a`: in every model where the clauses read positively only have an
+empty exclusion where they fail (`hexTop`, which a function's rest reads), the configuration `x`
+has the configuration `y` as a successor. Its rules' left-hand sides and its clauses' patterns may hold map and collection
 patterns where no negated premise reads them; those are read through the collection symbols'
 graphs on values (`patVal_den4`). -/
 theorem step_sound_stage4a (c : Semantics) [OvlOK c] (hy : Hyp c) (hb : ∀ r ∈ c.rules, binds r.vars.length (varOccs r.lhs) = true) (htop : ∀ r ∈ c.rules, r.pre = .top ∧ r.post = .top)
-    (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hs : Stage4a c) :
+    (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hs : Stage4a c)
+    (hexTop : ∀ {M : Type} [Inhabited M] (I : Interpretation KoreAML.Sym M), I ⊧ᴵP Γ c →
+      ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ¬ ClauseNeg c fn cl → ExclEmpty c I fn cl) :
     ∀ x y : Config c, Step c x y → Γ c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) := by
   have hpreTop := Semantics.preTop_of_okAll hy.1
   have hy : HypCore c := hy.core (Semantics.overloadsOK_pats OvlOK.ok)
   have hnn : NamesNumbered c := hy.2.2.2.2.2.2
   have hsc := sortCtx_of_all hy.1 hy.2.1 (OvlOK.ovlCase inferInstance)
   intro x y hstep M _ I hI e m hm
-  refine step_at4 (hpreTop := hpreTop) hI hnn hsc hy.1 hbc hs.2.1 (fun fn hfn cl hcl hn => ?_) hb htop (fun r hr hn => ?_) hstep e m hm
-  · obtain ⟨hp', hb', -⟩ := clause_ctx hy.1 hbc hfn hcl
-    exact exclEmpty_of_plain hI hs.1 hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hy.1 hfn hcl) hp' hb' (hs.2.2.2 fn hfn cl hcl hn)
+  refine step_at4 (hpreTop := hpreTop) hI hnn hsc hy.1 hbc hs.2.1 (fun fn hfn cl hcl => ?_) hb htop (fun r hr hn => ?_) hstep e m hm
+  · by_cases hn : ClauseNeg c fn cl
+    · obtain ⟨hp', hb', -⟩ := clause_ctx hy.1 hbc hfn hcl
+      exact exclEmpty_of_plain hI hs.1 hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hy.1 hfn hcl) hp' hb' (hs.2.2.2 fn hfn cl hcl hn)
+    · exact hexTop I hI fn hfn cl hcl hn
   · obtain ⟨hlhs, -⟩ := rule_ctx hy.1 hr
     exact appEmpty_of_plain hI hs.1 hsc.trans hnn.1 hlhs (Exec.binds_all (hb _ hr)) (hs.2.2.1 r hr hn) (htop _ hr).1
 

@@ -118,7 +118,7 @@ section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 variable [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c) (hsc : SortCtx c)
   (hok : c.sortedOKCl = true) (hph : patHooksApart c = true)
-  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmptyCl c I fn cl)
+  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl)
 include hI hnn hsc hok hph hneg
 
 /-- `lhs_req_hold4` for a semantics `sortedOKCl` accepts, each negated clause's exclusion empty

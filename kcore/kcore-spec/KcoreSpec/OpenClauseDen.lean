@@ -2,8 +2,9 @@
   KCore. L3 at the fourth stage for a semantics whose clauses' patterns need not bind every
   variable: `eval_den4`'s block with the clause facts asked of each clause (`ClauseOpenFacts`, which
   `clauseSortedOpen` and `clausePlainOpen` give, and `sortedOK` gives today:
-  `clauseOpenFacts_of_sortedOK`) in place of `sortedOK`, and each negated clause's exclusion empty
-  where it fails (`ExclEmptyCl`). A clause that fails fails in the model at the substitutions of
+  `clauseOpenFacts_of_sortedOK`) in place of `sortedOK`, and each clause's exclusion empty
+  where it fails (`ExclEmptyCl`: read negated by a clause of a larger priority, and at a function's
+  rest by `RestGuard`, `restGuard_of_exclEmptyCl`). A clause that fails fails in the model at the substitutions of
   values on its patterns and conditions (`fails_den4Cl`, `ModelFailsCl`), which is what
   `ExclEmptyCl` reads. The block is proved for clauses with a well-sorted predicate in the premise
   (`ClauseOpenFactsP`, the members named `…Pre`): a predicate that is not `\top` comes with the
@@ -18,6 +19,7 @@
 import KcoreSpec.OpenClauseEval
 import KcoreSpec.HoldsNode
 import KcoreSpec.HoldsRead
+import KcoreSpec.FallbackGuard
 
 set_option autoImplicit false
 
@@ -100,7 +102,7 @@ variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
   (hph : patHooksApart c = true)
   (hcls : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∃ L, HeadsOK c L ∧ ClauseOpenFactsP c fn L cl)
-  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmptyCl c I fn cl)
+  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl)
   (hpreR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre ≠ .top → HoldsShape.PreRead c I cl)
 
 omit [OvlOK c] in
@@ -129,7 +131,7 @@ theorem lowClPre {fn : Fn} {cl cl' : Clause} {ws : List GroundTerm} (hmem : fn �
       (∀ t, cl'.req = some t → ∀ i ∈ varOccs t, i < cl'.vars.length) ∧
       ExclEmptyCl c I fn cl' ∧ Fails c ws cl' ∧ ModelFailsCl c I cl' ws := by
   obtain ⟨L, -, hpats, hpre, -, -, hreqs, -⟩ := hcls fn hmem cl' hcl'
-  exact ⟨hpre, hpats, fun t ht => varOccs_lt t (hreqs t ht), hneg fn hmem cl' hcl' ⟨cl, hcl, hlt⟩, hf, hm⟩
+  exact ⟨hpre, hpats, fun t ht => varOccs_lt t (hreqs t ht), hneg fn hmem cl' hcl', hf, hm⟩
 
 mutual
   /-- **L3, functions, fourth stage.** A function of the semantics, at arguments of its sorts,
@@ -174,7 +176,9 @@ mutual
     | _, ws, _, .rest (fn := fn') hfn' hnone, fn, hfn, hws, e, m => by
       rw [hfn] at hfn'; cases hfn'
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
-      have h := rest_den hI hmem hws hnone e m
+      have hguard := restGuard_of_exclEmptyCl hws (fun cl hcl => hneg _ hmem cl hcl) hnone
+        (fun cl hcl => fails_den4ClPre (hnone cl hcl) hmem hcl)
+      have h := rest_den hI hmem hws hnone hguard e m
       rwa [hlab] at h
     | _, _, _, .clauseEx (fn := fn') hfn' hcl _ _ _ _ _ hne _ _ _ _, fn, hfn, _, _, _ => by
       rw [hfn] at hfn'; cases hfn'
@@ -548,7 +552,7 @@ variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
   (hph : patHooksApart c = true)
   (hcls : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∃ L, HeadsOK c L ∧ ClauseOpenFacts c fn L cl)
-  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmptyCl c I fn cl)
+  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl)
 
 include hI hnn hsc hph hcls hneg
 

@@ -300,16 +300,6 @@ theorem Res_closed (r : Option GroundTerm) (e e' : Valuation M) (m : M) : Res c 
   | none => exact Iff.rfl
   | some v => exact (den_closed c v).interp e e' m
 
-/-- **A function's rest, in a model.** At values of a function's argument sorts where every clause
-fails, its application denotes what its rest (`fnRest`) denotes, through `ΓFallback`. -/
-theorem rest_den [Inhabited M] (hI : I ⊧ᴵP Γ c) {fn : Fn} {vs : List GroundTerm} (hfn : fn ∈ c.allFns)
-    (hvs : c.sortsOf vs = some fn.args) (hnone : ∀ cl ∈ fn.clauses, Fails c vs cl) (e : Valuation M) (m : M) :
-    (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs))).interpret I e m ↔ Res c I e (c.fnRest fn vs) m := by
-  rw [(KoreAML.interp_equal (defOK hI)).mp (sat_rest hI hfn hvs hnone e default) m]
-  cases c.fnRest fn vs with
-  | none => simp [Res, Pattern.interpret]
-  | some v => rfl
-
 /-- The element a value denotes. -/
 noncomputable def elemOf [Inhabited M] (c : Semantics) (I : Interpretation KoreAML.Sym M) (v : GroundTerm) : M :=
   Classical.epsilon fun a => ∀ m, (den c v).interpret I ⟨fun _ => default, fun _ _ => False⟩ m ↔ m = a
@@ -324,6 +314,44 @@ theorem elemOf_spec [Inhabited M] (hI : I ⊧ᴵP Γ c) {v : GroundTerm} {s : Sr
   refine ⟨fun m => ?_, ?_⟩
   · rw [(den_closed c v).interp e ⟨fun _ => default, fun _ _ => False⟩ m, heq]; exact ha m
   · rw [heq]; exact (((Closed.sym _).app (Closed.sym _)).interp _ _ a).mp has
+
+/-- **The model-level guard at `ws`**: in I, the exclusion of every clause of `fn` is empty at a
+valuation that gives each formal argument `Xⱼ` the element of `wsⱼ` and `R` a sort, for any table
+holding the keys `ExclEmptyCl` asks. What a reading of `Eval.rest` in a model supplies (`rest_den`),
+and what the guarded fallback equation's premise needs beside the arguments (FallbackGuard.lean). -/
+def RestGuard [Inhabited M] (c : Semantics) (I : Interpretation KoreAML.Sym M) (fn : Fn) (ws : List GroundTerm) : Prop :=
+  ∀ cl ∈ fn.clauses, ∀ {tbl : VarTable},
+    (∀ i < cl.vars.length, i ∈ cl.leftVars → canonKey c cl.vars i ∈ tbl) →
+    (cl.pre.isTop = false →
+      ∀ k ∈ KoreAML.varsOf (Cond.kore c (canonVars c cl.vars) KoreAML.R cl.pre), k ∈ tbl) →
+    (∀ (j : Nat) s, fn.args[j]? = some s → VarKey.evar ("X" ++ toString j) (KoreAML.srt (c.sortName s)) ∈ tbl) →
+    VarKey.sortVar "R" ∈ tbl →
+    ∀ {e : Valuation M}, (∀ (j : Nat) w s, ws[j]? = some w → fn.args[j]? = some s →
+      e.evalEvar (tbl.ev (.evar ("X" ++ toString j) (KoreAML.srt (c.sortName s)))) = elemOf c I w) →
+    ∀ {σR : M}, e.evalEvar (tbl.ev (.sortVar "R")) = σR → IsSort I σR →
+    ∀ m, ¬ (KoreAML.tr ⟨tbl, []⟩ (exclusion c fn cl (canonClausePres cl))).interpret I e m
+
+/-- A function without clauses is guarded everywhere. -/
+theorem restGuard_nil [Inhabited M] {fn : Fn} {ws : List GroundTerm} (h : fn.clauses = []) : RestGuard c I fn ws :=
+  fun cl hcl => by rw [h] at hcl; cases hcl
+
+/-- **The guard wherever a function reaches its rest**: at every function of c and values of its
+argument sorts where every clause fails (`Eval.rest`), `RestGuard`. What the first stage's
+evaluation lemmas (`eval_den`) take of the model. -/
+def RestGuards [Inhabited M] (c : Semantics) (I : Interpretation KoreAML.Sym M) : Prop :=
+  ∀ fn ∈ c.allFns, ∀ ws, c.sortsOf ws = some fn.args → (∀ cl ∈ fn.clauses, Fails c ws cl) → RestGuard c I fn ws
+
+/-- **A function's rest, in a model.** At values of a function's argument sorts where every clause
+fails, and where in the model no clause applies (`RestGuard`), its application denotes what its
+rest (`fnRest`) denotes, through `ΓFallback`. -/
+theorem rest_den [Inhabited M] (hI : I ⊧ᴵP Γ c) {fn : Fn} {vs : List GroundTerm} (hfn : fn ∈ c.allFns)
+    (hvs : c.sortsOf vs = some fn.args) (hnone : ∀ cl ∈ fn.clauses, Fails c vs cl) (_hguard : RestGuard c I fn vs)
+    (e : Valuation M) (m : M) :
+    (KoreAML.den (symApp c fn.label (GroundTerm.koreList c vs))).interpret I e m ↔ Res c I e (c.fnRest fn vs) m := by
+  rw [(KoreAML.interp_equal (defOK hI)).mp (sat_rest hI hfn hvs hnone e default) m]
+  cases c.fnRest fn vs with
+  | none => simp [Res, Pattern.interpret]
+  | some v => rfl
 
 /-- The head `h` applied to the sorts `SortX` of `xs`, left-nested: the translation of the head of an
 application of `h` at the sort arguments `xs` (`tr_instApp`). -/
@@ -1352,7 +1380,8 @@ def NormDen [Inhabited M] (c : Semantics) (I : Interpretation KoreAML.Sym M) : P
 section
 variable [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c) (hsc : SortCtx c) (hst : Stage1 c)
   (hok : c.sortedOK = true) (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hmi : CoherentAll c) (hnd : NormDen c I)
-include hI hnn hsc hst hok hbc hmi hnd
+  (hrg : RestGuards c I)
+include hI hnn hsc hst hok hbc hmi hnd hrg
 
 mutual
   /-- **L3, functions.** A function of the semantics that is callable in the first stage, at
@@ -1381,7 +1410,7 @@ mutual
     | _, _, _, .rest (fn := fn') hfn' hnone, fn, hfn, hws, _, e, m => by
       rw [hfn] at hfn'; cases hfn'
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
-      have h := rest_den hI hmem hws hnone e m
+      have h := rest_den hI hmem hws hnone (hrg _ hmem _ hws hnone) e m
       rwa [hlab] at h
     | _, _, _, h@(.ensFails ..), fn, hfn, hws, hcall, e, m => by
       -- a callable function has a value at every argument list of its sorts, so none is its result
