@@ -21,13 +21,15 @@ implementation it is. The implementations are the rows of evidence.json and, for
 as krust runs it now: kore.k is kompiled once with `krust kcompile` (cached in the build directory
 by the SHA-256 of kore.k and of the krust executable), the case's kore.pgm is run with
 `krust krun --sort Pgm`, and the result is decoded with the case's symbols.json
-(tools/korek.py korek). No K reference tool runs.
+(tools/korek.py korek): its final configurations, or its refusal and the reason it names. No K
+reference tool runs.
 
 --no-run         does not run kore.k: the schema, the hashes and the stored results only. Needs
                  nothing but Python.
 
 One line per entry: its status and, per implementation, `=` (the ruling), `reading:<name>`,
-`coincides:<name>`, or `differs`. The summary counts the entries, settled and unsettled, and per
+`coincides:<name>`, `refused:<reason>` (kore.k, at an unsettled case whose interpreter is
+"refused"), or `differs`. The summary counts the entries, settled and unsettled, and per
 implementation the recorded differences, kore.k's apart. Exit 0 when no entry fails, 1 otherwise, 2 when
 kore.k is to be run and no krust executable is found.
 
@@ -67,6 +69,8 @@ OBSERVED = ('kore.txt', 'kompile.txt')
 # a reason is a derivation from sentences: it names none of these
 IMPLEMENTATION_WORDS = re.compile(r'\b(haskell|llvm|krust|kcore|backends?)\b|compatibility\.md', re.I)
 INTERPRETER = 'kore.k'
+# the interpreter of an unsettled case that kore.k refuses: the text leaves the point open
+REFUSED = 'refused'
 
 TOP_KEYS = {'id', 'kind', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling', 'reading',
             'disposition', 'observe', 'note'}
@@ -301,8 +305,11 @@ def schema_faults(entry, directory, index):
                 out.append(f'reading[{i}] needs a consequence')
         if kind == 'case':
             interp = ruling.get('interpreter')
-            if interp != 'outside' and interp not in names:
-                out.append('an unsettled case needs interpreter: a reading\'s name, or "outside"')
+            if interp not in ('outside', REFUSED) and interp not in names:
+                out.append('an unsettled case needs interpreter: a reading\'s name, "outside" or "refused"')
+            elif interp == REFUSED and not refusal_reasons(entry, index):
+                out.append('interpreter = "refused" needs an unsettled entry in rests_on whose open point '
+                           'a refusal of kore.k names (tools/korek.py, REFUSALS)')
             elif interp == 'outside' and INTERPRETER not in seen:
                 out.append(f'interpreter = "outside" needs a disposition for {INTERPRETER}')
             elif interp != 'outside' and INTERPRETER in seen:
@@ -387,7 +394,21 @@ def observe_faults(entry, directory):
 
 
 def shown(res):
-    return json.dumps(res['finals']) if 'finals' in res else 'error: ' + str(res.get('error', ''))
+    if 'finals' in res:
+        return json.dumps(res['finals'])
+    if 'refused' in res:
+        return f'refused({res["refused"]})'
+    return 'error: ' + str(res.get('error', ''))
+
+
+def refusal_reasons(entry, index=None):
+    """The reasons of kore.k's refusals (tools/korek.py, REFUSALS) that name the open point of an
+    unsettled entry the case rests on: a refusal by one says the text leaves that point open, which
+    an unsettled ruling is. With `index`, only entries it holds as unsettled count."""
+    rests = [r for r in entry.get('rests_on') or [] if isinstance(r, str)]
+    if index is not None:
+        rests = [r for r in rests if index.get(r[3:]) == 'unsettled']
+    return sorted(w for w, covers in korek.REFUSALS.items() if any(r in covers for r in rests))
 
 
 def compare(entry, ev, live):
@@ -427,8 +448,17 @@ def compare(entry, ev, live):
         finals = sorted(res['finals']) if 'finals' in res else None
         equal_to = [n for n, f in readings.items() if finals == f]
         how = dispositions.get(impl)
-        if how is None and impl == INTERPRETER:
-            if interp in readings and finals != readings[interp]:
+        if how is None and impl == INTERPRETER and interp == REFUSED:
+            reasons = refusal_reasons(entry)
+            if res.get('refused') in reasons:
+                marks.append(f'{impl}:refused:{res["refused"]}')
+            else:
+                bad.append(f'{impl}={shown(res)} is not a refusal for the open point of the entry the case '
+                           f'rests on ({", ".join(reasons) or "none"}), which interpreter = "refused" names')
+        elif how is None and impl == INTERPRETER:
+            if 'refused' in res:
+                bad.append(f'{impl}={shown(res)} is no reading, and interpreter is not "refused"')
+            elif interp in readings and finals != readings[interp]:
                 bad.append(f'{impl}={shown(res)} is not the reading {interp}, which interpreter names')
             else:
                 marks.append(f'{impl}:reading:{interp}')
@@ -545,7 +575,7 @@ def kompiled(exe):
 
 
 def run_interpreter(case, exe, kc):
-    """kore.k's result on a case's kore.pgm: ({'finals': [...]} or {'error': ...}, ms)."""
+    """kore.k's result on a case's kore.pgm: ({'finals': [...]}, {'refused': reason} or {'error': ...}, ms)."""
     cid = os.path.basename(case)
     out = os.path.join(BUILD, f'{cid}.kore-k.out')
     start = time.monotonic()
@@ -555,7 +585,7 @@ def run_interpreter(case, exe, kc):
     with open(out, 'w') as f:
         f.write(r.stdout)
     try:
-        return {'finals': korek.cmd_korek(os.path.join(case, 'symbols.json'), out)}, ms
+        return korek.korek_result(os.path.join(case, 'symbols.json'), out), ms
     except Exception as err:  # noqa: BLE001 - kore.k's failure on this case is its result
         return {'error': f'no result from kore.k ({err}; exit {r.returncode}: {r.stderr[-300:]})'}, ms
 

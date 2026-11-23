@@ -50,7 +50,15 @@ class AttributeChecks(unittest.TestCase):
     def test_plain_equation_encoded(self):
         f, c = encoder({}).equation(EQ, {})
         self.assertEqual(f, 'Lblhalf')
-        self.assertTrue(c.startswith('cl(50, false, vr(0) ; .Ts, bv(true), hk(4, '))
+        self.assertTrue(c.startswith('cl(noprio, false, vr(0) ; .Ts, bv(true), hk(4, '))
+
+    def test_priority_attribute_as_written(self):
+        # the number the attribute writes, noprio where there is none: [owise, priority(50)] is not
+        # [owise] alone, whose 200 is kore.k's reading
+        self.assertEqual(korek.Encoder.priority({}), ('noprio', False))
+        self.assertEqual(korek.Encoder.priority({'owise': True}), ('noprio', True))
+        self.assertEqual(korek.Encoder.priority({'owise': True, 'priority': '50'}), (50, True))
+        self.assertEqual(korek.Encoder.priority({'priority': '50'}), (50, False))
 
 
 def source(**attrs):
@@ -162,10 +170,10 @@ class ShapeChecks(unittest.TestCase):
         ax = half(requires=holds('Lblpos{}(VarN:SortInt{})', 'R'),
                   ensures=holds('Lblpos{}(VarN:SortInt{})', 'SortInt{}'))
         f, c = e.equation(korek.read_pattern(ax), {})
-        self.assertEqual((f, c), ('Lblhalf', 'cl(50, false, vr(0) ; .Ts, ap(1, vr(0) ; .Ts), '
+        self.assertEqual((f, c), ('Lblhalf', 'cl(noprio, false, vr(0) ; .Ts, ap(1, vr(0) ; .Ts), '
                                   'en(vr(0), ap(1, vr(0) ; .Ts)), '))
         r = e.rule(korek.read_pattern(rewrite()), {})
-        self.assertTrue(r.startswith('rl(50, false, ij('), r)
+        self.assertTrue(r.startswith('rl(noprio, false, ij('), r)
 
 
 if __name__ == '__main__':

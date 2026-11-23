@@ -1,7 +1,9 @@
 # kink-flow corpus for kore.k: each program is one case's encoded object definition and initial
 # term (cases/<id>/kore.pgm, written by tools/case.py from cases/<id>/def.k and pgm), read through
 # the case's document cases/<id>/case.toml, which tools/expect.py writes from the case's ruling: its
-# `[expect] ends` are the ends of kore.k's run the ruling admits, which `coverage` checks.
+# `[expect] ends` are the ends of kore.k's run the ruling admits, which `coverage` checks. Beside
+# them, the programs under malformed/<id>/ are hand-written: encodings no encoder writes, each with
+# the refusal it expects (README.md, "Malformed programs").
 
 # The specification is kore.k, read through flow.k, which imports kore.k's main module KORE and adds
 # only the end functions below, so that kore.k's text is unchanged. Every rule is still kore.k's.
@@ -10,11 +12,27 @@ entry = "flow.k"
 main_module = "KORE-FLOW"
 syntax_module = "KORE-SYNTAX"
 
-# Declared ends (flow.k): a run of kore.k that ends, ends at done(Fs), which has finished. kore.k
-# refuses no program, so no end is declared refused.
+# Declared ends (flow.k): a run of kore.k that ends, ends at done(Fs), which has finished, or at
+# refused(W), which is refused, one end for each of kore.k's reasons W (its "well-formedness").
 [[end]]
 class = "finished"
 function = "finished"   # finished(KCell): the search is done
+
+[[end]]
+class = "refused"
+function = "refusedOwisePriority"   # the definition gives an [owise] axiom no single priority
+
+[[end]]
+class = "refused"
+function = "refusedColFrames"       # a Map or Set pattern with two frames
+
+[[end]]
+class = "refused"
+function = "refusedHookCode"        # an operation code of no hook
+
+[[end]]
+class = "refused"
+function = "refusedInjSubsort"      # an injection along no stated subsort
 
 [budget]
 time_ms = 20000
@@ -23,6 +41,9 @@ work_factor = 4
 
 [[program]]
 cases = "cases/*/case.toml"
+
+[[program]]
+cases = "malformed/*/case.toml"
 
 [[coverage.argued]]
 item = "rule:KORE.ins-dup"
@@ -40,23 +61,11 @@ argument = "configurations are values (ap, iv, bv, tk, ij, co); vr, hk, as, cb a
 item = "requirement:KORE.m-tok:S:Int ==Int T:Int:false"
 argument = "a token pattern of sort S stands at a position of sort S in a well-sorted left side, and the value matched there is of sort S: a token of S itself, since a token of another sort T < S stands under inj{T,S}, which m-inj-same and m-inj-sub compare by sort before reaching the token; so m-tok never meets two tokens of different sorts"
 
-[[coverage.argued]]
-item = "rule:KORE.leq-refl"
-argument = "leq is applied only in the requires of m-inj-sub, A =/=Int C andBool leq(C, A, S); m-inj-sub is tried only where m-inj-same, of the same priority and before it in the text, does not apply, and both match ij against ij, so only where A =/=Int C: leq never receives two equal sorts; the rule is kept so that leq is the reflexive-transitive closure at every argument list, as its comment states"
-
-[[coverage.argued]]
-item = "requirement:KORE.leq-refl:held"
-argument = "as rule:KORE.leq-refl: leq never receives two equal sorts"
-
-[[coverage.argued]]
-item = "requirement:KORE.leq-up:refuted"
-argument = "A =/=Int B is false only where A and B are equal, which leq never receives (rule:KORE.leq-refl)"
-
 # KCore as an implementation (tools/kcore.py): `compare` asks it, per case, whether KCore accepts
 # the case's object definition (kompile's text of def.k, which KCore reads; kore.pgm is kore.k's
 # encoding of it), and compares that with kore.k's acceptance, read from the declared end above.
-# A refusal of KCore's reader is a rejection, its reason the answer's message; kore.k declares no
-# refused end for it to name.
+# A refusal of KCore's reader is a rejection, its reason the answer's message; where its reason is
+# one of kore.k's (tools/kcore.py, REFUSED_END), the answer names kore.k's refused end for it.
 [[implementation]]
 name = "kcore"
 protocol = "kink-implementation/3"

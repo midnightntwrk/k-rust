@@ -133,6 +133,13 @@
   "status": "killed",
   "undecided": []
  },
+ "col-frames-unchecked": {
+  "killed_by": [
+   "n16-map-two-frames"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
  "col-pattern-open": {
   "killed_by": [
    "c20-map-key-fixed",
@@ -222,8 +229,7 @@
    "c07-strict-args",
    "c24-map-fn-pattern",
    "c39-tokens-preds",
-   "c40-as-patterns",
-   "c59-eq-owise-prio40"
+   "c40-as-patterns"
   ],
   "status": "killed",
   "undecided": []
@@ -283,6 +289,13 @@
   "status": "killed",
   "undecided": []
  },
+ "hook-code-unchecked": {
+  "killed_by": [
+   "n18-hook-code"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
  "hook-undefined-is-zero": {
   "killed_by": [
    "c08-undef-rhs-blocks",
@@ -323,6 +336,14 @@
    "c13-inj-bool",
    "c37-keq",
    "c39-tokens-preds"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
+ "inj-subsort-unchecked": {
+  "killed_by": [
+   "n19-inj-no-subsort",
+   "n19-inj-same-sort"
   ],
   "status": "killed",
   "undecided": []
@@ -473,6 +494,13 @@
   "status": "killed",
   "undecided": []
  },
+ "owise-beside-above-200-read": {
+  "killed_by": [
+   "c60-eq-owise-prio250"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
  "owise-first": {
   "killed_by": [
    "c01-fn-prio",
@@ -485,21 +513,27 @@
    "c41-total-requires",
    "c48-fn-undef-requires-larger",
    "c51-fn-ensures-owise",
-   "c54-eq-owise-prio200",
-   "c59-eq-owise-prio40"
+   "c54-eq-owise-prio200"
   ],
   "status": "killed",
   "undecided": [
    "c45-fn-owise-recursion"
   ]
  },
+ "owise-two-marks-read-200": {
+  "killed_by": [
+   "c59-eq-owise-prio40",
+   "c61-rule-owise-prio40-only"
+  ],
+  "status": "killed",
+  "undecided": []
+ },
  "priority-ignored": {
   "killed_by": [
    "c01-fn-prio",
    "c02-rule-prio",
    "c08-undef-rhs-blocks",
-   "c44-ensures-priority",
-   "c60-eq-owise-prio250"
+   "c44-ensures-priority"
   ],
   "status": "killed",
   "undecided": [

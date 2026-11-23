@@ -33,7 +33,10 @@ the order kore.k states). The pattern of a set of finals is then the one term <k
 
   settled    `ends` is the ruling's pattern;
   unsettled  `ends` lists one pattern per reading (readings of equal finals give one pattern): the
-             expectation is met when kore.k's end is some reading's, whichever.
+             expectation is met when kore.k's end is some reading's, whichever. A refusal of
+             kore.k whose reason names the open point of an unsettled entry the case rests on
+             (tools/korek.py, REFUSALS) says that the text leaves that point open, which is what
+             the ruling says, so `ends` also lists <k> refused(W) </k> for each such reason W.
 A reading whose answer is prose has no finals, so no pattern can state the ends it admits; a case
 with one has no `[expect]` (a list without it would call a run at that reading unmet), and its
 document says so.
@@ -47,7 +50,7 @@ import tomllib
 
 PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(PACKAGE, 'tools'))
-from check import answer_hash  # noqa: E402
+from check import answer_hash, index_of, refusal_reasons  # noqa: E402
 
 DOCUMENT = 'case.toml'
 HEADER = """\
@@ -300,8 +303,9 @@ def toml_string(s):
     return json.dumps(s, ensure_ascii=False)
 
 
-def document(directory):
-    """The text of the case's document, or raises ValueError naming why the case has none."""
+def document(directory, index=None):
+    """The text of the case's document, or raises ValueError naming why the case has none.
+    `index` is check.index_of's status of every entry (computed here when not given)."""
     entry = tomllib.load(open(os.path.join(directory, 'entry.toml'), 'rb'))
     ev = json.load(open(os.path.join(directory, 'evidence.json')))
     if (ev.get('inputs') or {}).get('answer') != answer_hash(entry):
@@ -330,10 +334,16 @@ def document(directory):
                     pats.append(p)
                     names[p] = []
                 names[p].append(n)
+            refusals = refusal_reasons(entry, index_of(PACKAGE) if index is None else index)
             lines += ['# The ruling is unsettled: kore.k\'s end is done(Fs), Fs the finals of one of its readings,',
-                      '# whichever (' + '; '.join(f'pattern {i + 1}: {", ".join(names[p])}' for i, p in enumerate(pats)) + ').',
-                      '[expect]', 'ends = [']
+                      '# whichever (' + '; '.join(f'pattern {i + 1}: {", ".join(names[p])}' for i, p in enumerate(pats)) + ')'
+                      + ('.' if not refusals else ',')]
+            if refusals:
+                lines += ['# or its refusal, by a reason that names the open point of an entry the case rests on ('
+                          + '; '.join(f'pattern {len(pats) + i + 1}: {w}' for i, w in enumerate(refusals)) + ').']
+            lines += ['[expect]', 'ends = [']
             lines += [f'  {toml_string(p)},' for p in pats]
+            lines += [f'  {toml_string(f"<k> refused({w}) </k>")},' for w in refusals]
             lines += [']']
     return '\n'.join(lines) + '\n'
 
@@ -345,12 +355,13 @@ def main(args):
         names = sorted(os.path.join('cases', d) for d in os.listdir(os.path.join(PACKAGE, 'cases'))
                        if os.path.isfile(os.path.join(PACKAGE, 'cases', d, 'kore.pgm')))
     bad = 0
+    index = index_of(PACKAGE)
     for name in names:
         directory = name if os.path.isabs(name) else os.path.join(PACKAGE, name)
         cid = os.path.basename(os.path.normpath(directory))
         out = os.path.join(directory, DOCUMENT)
         try:
-            doc = document(directory)
+            doc = document(directory, index)
         except (ValueError, KeyError, OSError) as err:
             print(f'{cid}: no document: {err}')
             bad += 1

@@ -364,6 +364,31 @@ id = "bool-eq-as-and"
 status = "killed"
 killer = "cases/c49-string-bool-eq/case.toml"
 
+[[run.mutation]]
+id = "owise-two-marks-read-200"
+status = "killed"
+killer = "cases/c59-eq-owise-prio40/case.toml"
+
+[[run.mutation]]
+id = "owise-beside-above-200-read"
+status = "killed"
+killer = "cases/c60-eq-owise-prio250/case.toml"
+
+[[run.mutation]]
+id = "col-frames-unchecked"
+status = "killed"
+killer = "malformed/n16-map-two-frames/case.toml"
+
+[[run.mutation]]
+id = "hook-code-unchecked"
+status = "killed"
+killer = "malformed/n18-hook-code/case.toml"
+
+[[run.mutation]]
+id = "inj-subsort-unchecked"
+status = "killed"
+killer = "malformed/n19-inj-no-subsort/case.toml"
+
 [coverage]
 # The verdicts of kink's `coverage` command (`krs kink coverage`, `kink-flow coverage`): the
 # next run tries each flip's `killer` first, a run without --locked rewrites this section, and
@@ -388,7 +413,6 @@ work_factor = 4
 open = [
 ]
 argued = [
-  { id = "rule:KORE.leq-refl", standing = "text" },
   { id = "rule:KORE.tag-other", standing = "text" },
   { id = "rule:KORE.ins-dup", standing = "text" },
 ]
@@ -398,8 +422,6 @@ open = [
 ]
 argued = [
   { id = "requirement:KORE.m-tok:S:Int ==Int T:Int:false", standing = "text" },
-  { id = "requirement:KORE.leq-refl:held", standing = "text" },
-  { id = "requirement:KORE.leq-up:refuted", standing = "text" },
   { id = "requirement:KORE.ins-dup:held", standing = "text" },
 ]
 

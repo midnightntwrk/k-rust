@@ -1,0 +1,16 @@
+# A malformed program of the kink corpus (FLOW.toml, `[[program]] cases = "malformed/*/case.toml"`),
+# written by hand, with its kore.pgm: an encoding tools/korek.py never writes, so it has no def.k,
+# pgm, entry.toml or ruling and is no case of the catalogue (tools/case.py, tools/check.py and
+# tools/expect.py read cases/ alone; README.md, "Malformed programs"). It is the kink scout's N18: a
+# rule of iv(1) whose right side applies the operation code 999. Its one admitted end is kore.k's
+# refusal hookCode: 999 is the code of no hook of hookOp. The same program in the earlier encoding
+# ran to done(.Ts): the application had no value (op-undef), so iv(1) had no successor and was not
+# final. No tool writes this file.
+
+start_sort = "Pgm"
+
+[inputs]
+PGM = { "$file" = "kore.pgm" }
+
+[expect]
+ends = ["<k> refused(hookCode) </k>"]

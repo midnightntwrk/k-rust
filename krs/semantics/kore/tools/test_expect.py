@@ -100,6 +100,32 @@ class KCore(unittest.TestCase):
         self.assertIn('registrySortName', a['message'])
         self.assertNotIn('refused', a)
 
+    def test_owise_priority_names_kore_k_end(self):
+        self.build()
+        self.fake_kcore({'id': self.CASE, 'oracle': False,
+                         'reason': "the text is refused by the reader (sentence 363 (Lblf): owisePriority)"})
+        a = self.answer()
+        self.assertEqual((a['end'], a['refused']), ('rejected', {'end': 'refusedOwisePriority'}))
+
+    def test_rule_owise_priority_names_kore_k_end(self):
+        self.build()
+        self.fake_kcore({'id': self.CASE, 'oracle': False,
+                         'reason': 'the text is refused by the reader (sentence 307 (Lbl): ruleAttribute (owise and '
+                                   'priority{}("40") on a \\rewrites axiom: two priorities))'})
+        self.assertEqual(self.answer()['refused'], {'end': 'refusedOwisePriority'})
+
+    def test_other_rule_attribute_names_no_end(self):
+        self.build()
+        self.fake_kcore({'id': self.CASE, 'oracle': False,
+                         'reason': 'the text is refused by the reader (sentence 307 (Lbl): ruleAttribute (anywhere on a \\rewrites axiom))'})
+        self.assertNotIn('refused', self.answer())
+
+    def test_malformed_program_not_applied(self):
+        self.request['program'] = 'malformed/n18-hook-code/case.toml'
+        a = self.answer()
+        self.assertEqual(a['end'], 'could-not-apply')
+        self.assertIn('hand-written malformed program', a['reason'])
+
     def test_no_answer_is_not_a_rejection(self):
         self.build()
         self.fake_kcore({'id': self.CASE, 'oracle': False, 'reason': 'ran out of fuel (outOfFuel)'})

@@ -15,9 +15,11 @@ corpus's encoder (tools/korek.py, Encoder.unfold) as kcore-spec's kk/agree-kore-
   {"end": "final"}                    KCore read the text and its search ended: KCore accepts the
                                       case (its finals are not compared: the view is acceptance)
   {"end": "rejected", "message": R}   KCore's reader refused the text, R the refusal it names
-                                      (`the text is refused by the reader (...: REASON (...))`).
-                                      kore.k declares no refused end (flow.k), so the answer names
-                                      none (`refused`), and R is the implementation's diagnostic
+                                      (`the text is refused by the reader (...: REASON (...))`), R
+                                      the implementation's diagnostic; and, where REASON is one of
+                                      kore.k's (REFUSED_END), "refused": {"end": E}, E the K label
+                                      of kore.k's declared refused end for it (flow.k), so that
+                                      compare checks that both refuse for the one reason
   {"end": "could-not-apply", "reason": R}
                                       KCore read the text and gave no answer (for example its fuel
                                       ran out: `outOfFuel`), or the case cannot be put to KCore
@@ -52,7 +54,22 @@ BUILD = os.environ.get('KORE_IN_K_BUILD', os.path.join(tempfile.gettempdir(), 'k
 KCORE = os.environ.get('KCORE') or os.path.join(REPOSITORY, 'kcore', 'kcore-spec', '.lake', 'build', 'bin', 'kcore')
 TIMEOUT_S = 50
 PROGRAM = re.compile(r'cases/(c\d\d+-[a-z0-9-]+)/case\.toml\Z')
+MALFORMED = re.compile(r'malformed/[a-z0-9-]+/case\.toml\Z')
 READER = re.compile(r'refused by the reader \(.*?: (\w+)')
+# KCore's reader refusals that are kore.k's refusals, by KCore's reason, to the K label of kore.k's
+# declared refused end (flow.k, FLOW.toml). Each pair is one fault of the text, so the two refuse for
+# one reason:
+#   owisePriority   an [owise] equation whose priority is not 200, or beside an equation of priority
+#                   200 or more; kore.k's owisePriority refuses the first, and the second above 200
+#                   (at exactly 200 it reads the text, so there the two would differ, and compare
+#                   would say so: no case holds that text)
+#   ruleAttribute   with its owise and priority detail: a rewrite rule with owise and priority(N),
+#                   N not 200, which kore.k's owisePriority refuses; other ruleAttribute refusals are
+#                   none of kore.k's
+REFUSED_END = {
+    'owisePriority': (None, 'refusedOwisePriority'),
+    'ruleAttribute': (re.compile(r'ruleAttribute \(owise and priority'), 'refusedOwisePriority'),
+}
 
 
 class NotApplied(Exception):
@@ -91,6 +108,9 @@ def initial(defn, pgm):
 def case_of(request):
     """(the case's directory, its id), or NotApplied."""
     m = PROGRAM.match(request.get('program') or '')
+    if not m and MALFORMED.match(request.get('program') or ''):
+        raise NotApplied(f'{request.get("program")} is a hand-written malformed program of kore.k: it has no '
+                         'KORE text to put to KCore')
     if not m:
         raise NotApplied(f'the program {request.get("program")!r} is no case document cases/<id>/case.toml')
     cid = m.group(1)
@@ -147,8 +167,13 @@ def answer(request):
     if j.get('oracle') is True:
         return {'end': 'final'}
     reason = j.get('reason') or 'no reason given'
-    if READER.search(reason):
-        return {'end': 'rejected', 'message': f'KCore: {reason}'}
+    m = READER.search(reason)
+    if m:
+        out = {'end': 'rejected', 'message': f'KCore: {reason}'}
+        detail, end = REFUSED_END.get(m.group(1), (None, None))
+        if end is not None and (detail is None or detail.search(reason)):
+            out['refused'] = {'end': end}
+        return out
     raise NotApplied(f'KCore gave no answer: {reason}')
 
 
