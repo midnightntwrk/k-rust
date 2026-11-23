@@ -137,6 +137,85 @@ fn crypto_namespace_hooks_have_an_enforced_classification() {
     }
 }
 
+/// The `[crypto]` implemented names are exactly the names the backend's default hook table
+/// serves in the crypto namespaces, each at the arity the manifest catalogues.
+///
+/// Forward: every implemented name is given by an entry of the default table (as a name or an
+/// alias, resolved by the table's `lookup`, which is how the backend finds the entry an
+/// application is evaluated with), and that entry's parameter count is the catalogued arity.
+/// Every name of that entry is itself implemented at the same arity, since an alias is the same
+/// function under another spelling and cannot differ from it in arity or classification.
+///
+/// Backward: the manifest's `[crypto]` section is meant to be complete. Its arities and its two
+/// classifications must cover the same hooks
+/// (`crypto_namespace_hooks_have_an_enforced_classification`), so every crypto hook it knows is
+/// either implemented or unsupported, and every unsupported
+/// group's reason says the backend has no evaluator for its hooks. A name the table serves in a
+/// crypto namespace that the manifest does not list as implemented would therefore be either
+/// unclassified or classified under a reason the table contradicts. The crypto namespaces are
+/// those of the manifest's own crypto hooks, so a provider the default table may gain in another
+/// namespace is outside this check.
+#[test]
+fn crypto_implemented_hooks_are_the_default_hook_tables_entries() {
+    let manifest: CapabilityManifest =
+        toml::from_str(include_str!("fixtures/hook-capabilities.toml"))
+            .expect("hook capability manifest must be valid TOML");
+    let arities = &manifest.crypto.arities;
+    let implemented = manifest
+        .crypto
+        .implemented
+        .iter()
+        .map(String::as_str)
+        .collect::<BTreeSet<_>>();
+    let table = k_rust_backend::hook_table::default_table();
+
+    for hook in &implemented {
+        let served = table
+            .lookup(hook)
+            .unwrap_or_else(|| panic!("implemented crypto hook {hook} has no default table entry"));
+        let entry = served.entry();
+        assert_eq!(
+            entry.arity(),
+            arities[*hook],
+            "{hook}: the default table entry's arity and the catalogued arity"
+        );
+        assert!(
+            entry.names().any(|name| name == *hook),
+            "{hook}: the default table resolves it to an entry that does not name it"
+        );
+        for name in entry.names() {
+            assert!(
+                implemented.contains(name),
+                "{name}, a name of the entry serving {hook}, is not an implemented crypto hook"
+            );
+            assert_eq!(
+                arities[name], arities[*hook],
+                "{name} and {hook} name one entry but are catalogued at different arities"
+            );
+        }
+    }
+
+    let namespaces = arities
+        .keys()
+        .map(|hook| {
+            hook.split_once('.')
+                .map(|(namespace, _)| namespace)
+                .expect("catalogued hook must have a namespace")
+        })
+        .collect::<BTreeSet<_>>();
+    let served = k_rust_backend::hook_table::default_table_names()
+        .filter(|name| {
+            name.split_once('.')
+                .is_some_and(|(namespace, _)| namespaces.contains(namespace))
+        })
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        served, implemented,
+        "the names the default hook table serves in the crypto namespaces {namespaces:?} and the \
+         manifest's implemented crypto hooks"
+    );
+}
+
 #[derive(Debug, Deserialize)]
 struct UnsupportedHooks {
     reason: String,
