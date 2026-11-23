@@ -13,7 +13,7 @@ kk_sha256 = "8e5d3ab1c0bd682c6fadd9c4dddbf97fe64d22754bcd77f2bec1ec42ed9fbabb"
 copied_from = "krs/semantics/kore/kore.k"
 copied_at = "23c8c293e977c0a179bb3f2e355aee12ae777aec"
 kompiled_fixture = "kore-k"
-catalogue_compared = "408f1ab9c77cfc04a81a0a65f1d6258f359c979c"
+catalogue_compared = "1883b2f68ab5f2e335d76fc3f7a843af9c5e732a"
 #
 # The final pin moved (KKPIN, 2026-11-23): from kore.k at e1e21f905 (kk_sha256 44c41e1e...) to
 # kore.k at 23c8c293e (KK1). KK1 makes kore.k refuse, at an explicit end refused(Why), the programs
@@ -23,6 +23,19 @@ catalogue_compared = "408f1ab9c77cfc04a81a0a65f1d6258f359c979c"
 # corpus and the kink flow test read the live kore.k, so a pin kept at e1e21f905 would tie a text
 # no test runs and hide where the two differ; kk.k therefore follows kore.k once more, landing
 # together with KK1. The paragraphs below record the pin as it was finalised at e1e21f905.
+#
+# Catalogue comparison at the moved pin (KKPIN, 2026-11-23): `python3 -I kk/compare.py
+# krs/semantics/kore` with the catalogue at `catalogue_compared` (q-kk1's 1883b2f68, whose
+# krs/semantics/kore this tree holds), kk.k its kore.k, kcore of this tree and krust of the k-rust
+# checkout, the 61 cases' kompiled texts those KK1 built: kk.k without its first line is the
+# catalogue's kore.k; PASS, 61 cases; comparison 1: 0 defects (55 =, 3 no-oracle: c39-tokens-preds,
+# the reader refuses SortId; c46-prio-nonterm-requires, out of fuel; c58-ctor-library-name, the
+# reader refuses the name _+Int_ of a constructor; 3 refused:owisePriority, c59, c60, c61, where
+# kk.k ends at refused(owisePriority) and KCore's reader refuses the text for that reason);
+# comparison 2: 0 differences, 0 listed (51 settled: kk.k at the ruling at all 51, KCore at 48 and
+# no-oracle at c39, c46, c58; 10 unsettled: c08 c10 c36 c50 c51 applied-blocks, c11
+# closure-none+applied-blocks, c42 value-false on both sides, and c59, c60, c61, whose entries say
+# kore.k refuses the text (interpreter = "refused"), kk.k refused:owisePriority, KCore no-oracle).
 #
 # Final (R2-release.post-KK-pin, 2026-11-20): this is the pin DONE-0 C10 counts ("the pin moves once
 # more, node KK-pin"); after it nothing edits kk.k. No commit of k-rust main up to `final_checked_at`

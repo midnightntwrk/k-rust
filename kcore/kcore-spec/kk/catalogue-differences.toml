@@ -12,6 +12,7 @@
 # computes = "..."        what the side gives instead
 # reason = "..."          why the side is not at the ruling
 #
-# No line: kk/compare.py at PIN.toml's `catalogue_compared` (408f1ab9c, R2-release.kk-catalogue-compare)
-# finds no difference: every settled case where a side has a verdict is at its ruling, and every
-# unsettled one at a reading, on both sides (PIN.toml records the run's counts).
+# No line: kk/compare.py at PIN.toml's `catalogue_compared` (1883b2f68, KKPIN) finds no difference:
+# every settled case where a side has a verdict is at its ruling, every unsettled one at a reading on
+# both sides, and at c59, c60, c61, whose entries say kore.k refuses the text, kk.k refuses it for
+# the reason that names the case's open point (PIN.toml records the run's counts).
