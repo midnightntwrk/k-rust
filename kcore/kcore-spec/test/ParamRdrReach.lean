@@ -1,5 +1,5 @@
 /-
-  Three functions of a text with no equation, on K 7.1.337 kompile's own texts
+  Three declarations of a function with no equation, on K 7.1.337 kompile's own texts
   (`f2-examples/NAME.kompile.kore`, each the text its fixture's kompile.txt hashes, BUILTIN/ restored
   as K's builtin directory and FIXTURE/ as the fixture's directory relative to the tree):
 
@@ -10,9 +10,13 @@
     `rule f(X) => pick(false, X, b)`): f's equation applies `Lblite{SortFoo{}}`, the instance at Foo of
     the text's own one-sort function, of which the text states no equation.
   - `rdr-proj-norule` (`pe(K) [function, symbol(project:Exp)]`, no rule): the text declares
-    `Lblproject'Coln'Exp` and states no equation of it.
+    `Lblproject'Coln'Exp` and states no equation of it. Its declaration, `project:Exp : K → Exp`
+    `[function]` up to its place, is the generated projection's (`Parse.genDeclShape`), whoever wrote
+    it; no sentence applies it, so the reader numbers no symbol for it (`Parse.envOf` numbers a
+    generated function a read sentence applies) and the semantics has none (`proj_unread`): Γ states
+    nothing of it, and the text states its declaration only.
 
-  The reader reads each as a parameter symbol no hook implements (`impl = none`, `raw = false`;
+  The reader reads the two ite instances as parameter symbols no hook implements (`impl = none`, `raw = false`;
   `kcore sem-fields` of the text): its value at an argument list is the interpretation's
   (`paramVal`), and Γ holds its graph, ⊥ where the interpretation gives none.
 
@@ -23,8 +27,8 @@
   theories have models). `FnHyp` holds under every H: the one function of each ite text (`f`, not
   declared total) and the text without a function owe no fact the deciders name (`fnHyp_decided`).
   The points: `ite{Foo, Foo}` at `(a)` with `a`, `ite{Foo}` at `(false, a, b)` with `b` (the value f's
-  equation would give if the symbol were K's ite), `project:Exp` at the empty K with `a(0)`. None is
-  entailed: the text states no sentence of these symbols' graphs.
+  equation would give if the symbol were K's ite). Neither is entailed: the text states no sentence of
+  these symbols' graphs.
 
   Run from the package root: `lake env lean -j1 test/ParamRdrReach.lean`.
 -/
@@ -108,7 +112,7 @@ theorem ite_undetermined :
 
 end IteOwn
 
-/-! ## rdr-proj-norule: `project:Exp`, a function of the text with no equation -/
+/-! ## rdr-proj-norule: `project:Exp`, a declaration of the generated projection's form, no equation, no use -/
 
 namespace ProjNorule
 
@@ -125,18 +129,13 @@ theorem fnHyp (H : HookParams) : FnHyp (c.withHooks H) :=
   fnHyp_decided c coreOK noRaw (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (ord := []) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) H
 
-/-- `a(0)`, a value of sort Exp. -/
-noncomputable def a0 : GroundTerm := .ctor (symRR c "Lbla") [int 0]
-
-/-- **`project:Exp(.K)` is not determined by the text**: over all H, Γ entails neither that it has
-no value nor that it is `a(0)`. -/
-theorem proj_undetermined :
-    ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧
-      (paramApp (c.withHooks H) (paramNamed c "Lblproject'Coln'Exp").sig.name [kDotRR] ≡ ⊥)) ∧
-    ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧
-      (paramApp (c.withHooks H) (paramNamed c "Lblproject'Coln'Exp").sig.name [kDotRR] ≡
-        den (c.withHooks H) a0)) :=
-  undetermined_of_paramOK c coreOK noRaw fnHyp (by decide +kernel)
+/-- **`project:Exp` is no symbol of the semantics**: neither a parameter nor a function. Its
+declaration is the generated projection's form whatever its place, the text gives it no equation,
+and no sentence applies it, so nothing of the text is about it and the reader numbers it nowhere. -/
+theorem proj_unread :
+    (c.params.all fun k => c.symName k.sig.name != "Lblproject'Coln'Exp") = true ∧
+    (c.fns.all fun f => c.symName f.label != "Lblproject'Coln'Exp") = true := by
+  decide +kernel
 
 end ProjNorule
 
@@ -146,5 +145,5 @@ end KCore.ParamRdrReach
 #guard_msgs in #print axioms KCore.ParamRdrReach.IteTwo.ite_undetermined
 /-- info: 'KCore.ParamRdrReach.IteOwn.ite_undetermined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms KCore.ParamRdrReach.IteOwn.ite_undetermined
-/-- info: 'KCore.ParamRdrReach.ProjNorule.proj_undetermined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.ParamRdrReach.ProjNorule.proj_undetermined
+/-- info: 'KCore.ParamRdrReach.ProjNorule.proj_unread' depends on axioms: [propext] -/
+#guard_msgs in #print axioms KCore.ParamRdrReach.ProjNorule.proj_unread
