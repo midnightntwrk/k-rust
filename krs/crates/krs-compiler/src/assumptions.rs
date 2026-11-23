@@ -85,6 +85,7 @@ impl Totality {
                     attribute,
                     ProductionAttribute::Hook { .. }
                         | ProductionAttribute::RawHook { .. }
+                        | ProductionAttribute::ProjectHook { .. }
                         | ProductionAttribute::SmtHook { .. }
                 )
             }) {
@@ -246,6 +247,27 @@ mod tests {
         }
     }
 
+    fn project_hook() -> DefinitionProductionAttribute {
+        ProductionAttribute::ProjectHook {
+            origin: origin("hook"),
+            package: krs_ir::HookPackageName {
+                cargo_name: "language-hooks".to_owned(),
+                cargo_version: "0.1.0".to_owned(),
+            },
+            rust_path: "language_hooks::digest".to_owned(),
+            namespace: "LANGHOOKS".to_owned(),
+            name: "digest".to_owned(),
+            signature: krs_ir::HookFunctionSignature {
+                requirements: Vec::new(),
+                // `f()` of sort Int, as `production` builds it.
+                parameters: Vec::new(),
+                result: krs_ir::HookKind::Sort(krs_ir::HookSort::Int),
+                definedness: krs_ir::HookDefinedness::OnEveryArgument,
+                chosen_classes: Vec::new(),
+            },
+        }
+    }
+
     #[test]
     fn a_production_states_its_totality_by_its_attributes() {
         // A constructor is no function, so it states none.
@@ -268,6 +290,15 @@ mod tests {
         assert_eq!(
             Totality::of(&production(vec![function(), total(), raw_hook()])),
             Some(Totality::Hooked)
+        );
+        // So does a function of the package's hooks crate; a partial one states no totality.
+        assert_eq!(
+            Totality::of(&production(vec![function(), total(), project_hook()])),
+            Some(Totality::Hooked)
+        );
+        assert_eq!(
+            Totality::of(&production(vec![function(), project_hook()])),
+            Some(Totality::Partial)
         );
         // The author's word is what an assumed function rests on, a hook or not.
         assert_eq!(

@@ -228,6 +228,14 @@ pub(crate) enum ValidationError<L: Validation> {
     InvalidListProduction,
     InvalidFunctionProduction,
     InvalidHookSignature(HookOperation),
+    /// A project hook's function (`hook = my_hooks::f`) does not take the production's argument
+    /// sorts or give its result sort; `mismatch` says where.
+    InvalidProjectHookSignature {
+        hook: String,
+        mismatch: String,
+    },
+    /// A production declared `total` names a project hook whose function is partial.
+    PartialProjectHookOnTotalFunction(String),
     InvalidBn128PointConstructor {
         hook: HookOperation,
         sort: String,
@@ -3290,6 +3298,7 @@ pub(crate) fn validate_production_shape<L: Validation>(
     let mut smt = false;
     let mut list = false;
     let mut raw_hook = false;
+    let mut project_hook = None;
     let mut underspecified = false;
     let mut skipped_operand = false;
     let mut assumed = false;
@@ -3300,10 +3309,22 @@ pub(crate) fn validate_production_shape<L: Validation>(
             ProductionAttribute::Function { .. } => std::mem::replace(&mut function, true),
             ProductionAttribute::Total { .. } => std::mem::replace(&mut total, true),
             ProductionAttribute::Hook { operation, .. } => {
-                hook.replace(*operation).is_some() || raw_hook
+                hook.replace(*operation).is_some() || raw_hook || project_hook.is_some()
             }
             ProductionAttribute::RawHook { .. } => {
-                std::mem::replace(&mut raw_hook, true) || hook.is_some()
+                std::mem::replace(&mut raw_hook, true) || hook.is_some() || project_hook.is_some()
+            }
+            ProductionAttribute::ProjectHook {
+                namespace,
+                name,
+                signature,
+                ..
+            } => {
+                project_hook
+                    .replace((namespace.as_str(), name.as_str(), signature))
+                    .is_some()
+                    || hook.is_some()
+                    || raw_hook
             }
             ProductionAttribute::Alias { .. } => std::mem::replace(&mut alias, true),
             ProductionAttribute::Desugar { .. } => std::mem::replace(&mut desugar, true),
@@ -3390,6 +3411,7 @@ pub(crate) fn validate_production_shape<L: Validation>(
             | ProductionAttribute::Memo { .. }
             | ProductionAttribute::FreshGenerator { .. }
             | ProductionAttribute::RawHook { .. }
+            | ProductionAttribute::ProjectHook { .. }
             | ProductionAttribute::Desugar { .. } => {}
             ProductionAttribute::Underspecified { reason, .. }
             | ProductionAttribute::Assumed { reason, .. }
@@ -3439,7 +3461,15 @@ pub(crate) fn validate_production_shape<L: Validation>(
     }
     // A syntactic list is K constructor syntax: its two productions carry
     // no function, token, bracket, alias, or desugar metadata.
-    if list && (function || token || bracket || alias || desugar || hook.is_some()) {
+    if list
+        && (function
+            || token
+            || bracket
+            || alias
+            || desugar
+            || hook.is_some()
+            || project_hook.is_some())
+    {
         return Err(L::error(ValidationError::InvalidListProduction));
     }
     if alias && desugar {
@@ -3488,12 +3518,48 @@ pub(crate) fn validate_production_shape<L: Validation>(
     // A declared end's functions are functions of the configuration, which no backend hook
     // computes; the one that says whether the end holds has a value at every state.
     if let Some(role) = end
-        && (!function || hook.is_some() || raw_hook || (role == krs_ir::EndRole::Holds) != total)
+        && (!function
+            || hook.is_some()
+            || raw_hook
+            || project_hook.is_some()
+            || (role == krs_ir::EndRole::Holds) != total)
     {
         return Err(L::error(ValidationError::InvalidFunctionProduction));
     }
+    // A catalog or quoted hook names a total operation of the backend. A project hook's function
+    // may be partial (`-> Option<T>`), so it requires a function only; its totality is checked
+    // against the function's below.
     if (hook.is_some() || raw_hook) && !(function && total) {
         return Err(L::error(ValidationError::InvalidFunctionProduction));
+    }
+    if project_hook.is_some() && !function {
+        return Err(L::error(ValidationError::InvalidFunctionProduction));
+    }
+    if let Some((namespace, name, signature)) = project_hook {
+        let argument_sorts = items
+            .iter()
+            .filter_map(|item| match item.kind() {
+                GrammarProductionItemKind::NonTerminal { sort, .. } => Some(sort),
+                GrammarProductionItemKind::Terminal { .. }
+                | GrammarProductionItemKind::RegexTerminal { .. } => None,
+            })
+            .collect::<Vec<_>>();
+        let hook = || format!("{namespace}.{name}");
+        if let Some(mismatch) =
+            project_hook_signature_mismatch::<L>(result_sort, &argument_sorts, signature)
+        {
+            return Err(L::error(ValidationError::InvalidProjectHookSignature {
+                hook: hook(),
+                mismatch,
+            }));
+        }
+        // A total function has a value on every argument: a function that may have none
+        // (`-> Option<T>`) cannot compute it. A partial production takes either.
+        if total && signature.definedness == krs_ir::HookDefinedness::Partial {
+            return Err(L::error(
+                ValidationError::PartialProjectHookOnTotalFunction(hook()),
+            ));
+        }
     }
     if let Some(operation) = hook {
         let argument_sorts = items
@@ -3565,6 +3631,73 @@ pub(crate) fn validate_production_shape<L: Validation>(
         return Err(L::error(ValidationError::InvalidBracketProduction));
     }
     Ok(())
+}
+
+/// Where a project hook's function does not fit its production: the function's parameters
+/// against the production's argument sorts, in order, and its result against the production's
+/// result sort; `None` when it fits.
+///
+/// A K `List` carries no element sort, so a `List` parameter or result fits any production
+/// `List`: the element kinds are the module's to check on each argument. A constructor
+/// requirement is refused: the production states only a sort, and checking that its constructor
+/// has the required fields is the generic constructor-requirement check, which project hooks do
+/// not have yet.
+fn project_hook_signature_mismatch<L: Validation>(
+    result_sort: &L::Sort,
+    argument_sorts: &[&L::Sort],
+    signature: &krs_ir::HookFunctionSignature,
+) -> Option<String> {
+    use krs_ir::HookKind;
+    let fits = |actual: &L::Sort, kind: &HookKind| -> Result<bool, String> {
+        match kind {
+            HookKind::Sort(sort) => Ok(actual == &L::builtin_sort(sort.builtin_sort())),
+            HookKind::List(_) => Ok(actual == &L::builtin_sort(BuiltinSort::List)),
+            HookKind::Constructor(index) => Err(signature.requirements.get(*index).map_or_else(
+                || format!("it names constructor requirement {index}, which its signature does not state"),
+                |requirement| {
+                    format!(
+                        "it takes or gives a `{}` constructor term, and KRS does not check a project hook's constructor requirements yet",
+                        requirement.sort
+                    )
+                },
+            )),
+        }
+    };
+    let describe = |kind: &HookKind| match kind {
+        HookKind::Sort(sort) => format!("`{}`", sort.builtin_sort().k_name()),
+        HookKind::List(_) => "`List`".to_owned(),
+        HookKind::Constructor(_) => "a constructor term".to_owned(),
+    };
+    if argument_sorts.len() != signature.parameters.len() {
+        let count = |n: usize, noun: &str| format!("{n} {noun}{}", if n == 1 { "" } else { "s" });
+        return Some(format!(
+            "its function takes {}, and the production has {}",
+            count(signature.parameters.len(), "argument"),
+            count(argument_sorts.len(), "argument field"),
+        ));
+    }
+    for (position, (actual, kind)) in argument_sorts.iter().zip(&signature.parameters).enumerate() {
+        match fits(actual, kind) {
+            Ok(true) => {}
+            Ok(false) => {
+                return Some(format!(
+                    "argument {} of its function is {}, and the production's argument {} has another sort",
+                    position + 1,
+                    describe(kind),
+                    position + 1,
+                ));
+            }
+            Err(reason) => return Some(reason),
+        }
+    }
+    match fits(result_sort, &signature.result) {
+        Ok(true) => None,
+        Ok(false) => Some(format!(
+            "its function gives {}, and the production's result has another sort",
+            describe(&signature.result),
+        )),
+        Err(reason) => Some(reason),
+    }
 }
 
 /// Checks K's colour metadata (`color`, `colors`, `%c`, `%r`).

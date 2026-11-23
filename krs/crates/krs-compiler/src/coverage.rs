@@ -280,6 +280,7 @@ pub(crate) fn checked(production: &SemanticProduction) -> bool {
                 attribute,
                 ProductionAttribute::Hook { .. }
                     | ProductionAttribute::RawHook { .. }
+                    | ProductionAttribute::ProjectHook { .. }
                     | ProductionAttribute::SmtHook { .. }
             )
         })
@@ -388,6 +389,7 @@ fn is_constructor(production: &SemanticProduction) -> bool {
                 ProductionAttribute::Function { .. }
                     | ProductionAttribute::Hook { .. }
                     | ProductionAttribute::RawHook { .. }
+                    | ProductionAttribute::ProjectHook { .. }
                     | ProductionAttribute::Alias { .. }
                     | ProductionAttribute::Desugar { .. }
                     | ProductionAttribute::Bracket { .. }

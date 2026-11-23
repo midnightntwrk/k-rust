@@ -400,6 +400,7 @@ impl SortGraph {
                         ProductionAttribute::Function { .. }
                             | ProductionAttribute::Hook { .. }
                             | ProductionAttribute::RawHook { .. }
+                            | ProductionAttribute::ProjectHook { .. }
                             | ProductionAttribute::Memo { .. }
                             | ProductionAttribute::FreshGenerator { .. }
                             | ProductionAttribute::Alias { .. }

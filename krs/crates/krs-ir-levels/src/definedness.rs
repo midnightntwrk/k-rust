@@ -222,6 +222,7 @@ pub fn builds_values(production: &crate::SemanticProduction) -> bool {
             ProductionAttribute::Function { .. }
                 | ProductionAttribute::Hook { .. }
                 | ProductionAttribute::RawHook { .. }
+                | ProductionAttribute::ProjectHook { .. }
                 | ProductionAttribute::Alias { .. }
                 | ProductionAttribute::Desugar { .. }
                 | ProductionAttribute::Bracket { .. }

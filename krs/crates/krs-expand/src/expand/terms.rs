@@ -70,10 +70,6 @@ impl WireSlots {
     /// `<path as HookFn>::entry()`, which rustc resolves, so the path is checked where it is
     /// written. The witness carries the path's span, so a path to an item without
     /// `#[k::hook_fn]` is reported there.
-    #[expect(
-        dead_code,
-        reason = "`hook = path` to a hooks crate's function is expanded by a later step of the hook-modules plan"
-    )]
     pub(super) fn hook_slot(&mut self, path: &Path) -> HookSlot {
         let facade = &self.facade;
         let span = syn::spanned::Spanned::span(path);

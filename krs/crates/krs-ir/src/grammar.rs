@@ -627,6 +627,25 @@ pub enum ProductionAttribute<S, D> {
         /// The name of the declaring item, in the production's module.
         item: String,
     },
+    /// Selects a function of the package's hooks crate (`hook = my_hooks::f`): the backend hook
+    /// `namespace.name`, which the package's hook module computes. rustc resolved the path in
+    /// the descriptor factory, and the collector checked that the function is the declaring
+    /// package's hooks crate's.
+    ProjectHook {
+        /// Attribute provenance: the hook selector.
+        origin: NodeOrigin,
+        /// The Cargo package that defines the function, the declaring package's hooks crate.
+        package: crate::HookPackageName,
+        /// The function's path from its crate root (`my_hooks::f`), which the module built over
+        /// the hooks crate names.
+        rust_path: String,
+        /// Hook namespace, the declaring package's (`MYHOOKS`).
+        namespace: String,
+        /// Hook name after the namespace: the hook is `namespace.name`.
+        name: String,
+        /// The function's signature, from its Rust types.
+        signature: crate::HookFunctionSignature,
+    },
 }
 
 /// The class of a declared end: the closed set of words `#[k::end(..)]` takes.
@@ -723,7 +742,8 @@ impl<S, D> ProductionAttribute<S, D> {
             | Self::Underspecified { origin, .. }
             | Self::Assumed { origin, .. }
             | Self::SkippedOperand { origin, .. }
-            | Self::End { origin, .. } => origin,
+            | Self::End { origin, .. }
+            | Self::ProjectHook { origin, .. } => origin,
         }
     }
 
@@ -734,7 +754,7 @@ impl<S, D> ProductionAttribute<S, D> {
             Self::Documentation { .. } => None,
             Self::Function { .. } => Some(crate::ProductionAttributeFamily::Function),
             Self::Total { .. } => Some(crate::ProductionAttributeFamily::Total),
-            Self::Hook { .. } | Self::RawHook { .. } => {
+            Self::Hook { .. } | Self::RawHook { .. } | Self::ProjectHook { .. } => {
                 Some(crate::ProductionAttributeFamily::Hook)
             }
             Self::Alias { .. } => Some(crate::ProductionAttributeFamily::Alias),

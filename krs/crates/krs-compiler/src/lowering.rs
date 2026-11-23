@@ -4663,6 +4663,21 @@ fn lower_authored_production_attributes(
                     namespace: namespace.clone(),
                     name: name.clone(),
                 },
+                ProductionAttribute::ProjectHook {
+                    package,
+                    rust_path,
+                    namespace,
+                    name,
+                    signature,
+                    ..
+                } => ProductionAttribute::ProjectHook {
+                    origin,
+                    package: package.clone(),
+                    rust_path: rust_path.clone(),
+                    namespace: namespace.clone(),
+                    name: name.clone(),
+                    signature: signature.clone(),
+                },
                 ProductionAttribute::Overload { .. } => ProductionAttribute::Overload {
                     origin,
                     target: names.overload_root(production.id())?.ok_or_else(|| {

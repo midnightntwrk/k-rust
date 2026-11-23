@@ -2442,8 +2442,16 @@ impl<
                     form: krs_ir::EndForm::Constructor,
                     item: sample::<String>(),
                 },
+                Self::ProjectHook {
+                    origin: sample::<NodeOrigin>(),
+                    package: sample::<HookPackageName>(),
+                    rust_path: sample::<String>(),
+                    namespace: sample::<String>(),
+                    name: sample::<String>(),
+                    signature: sample::<HookFunctionSignature>(),
+                },
             ],
-            30,
+            31,
             "ProductionAttribute",
             |value| match value {
                 Self::Documentation { .. } => 0,
@@ -2476,6 +2484,7 @@ impl<
                 Self::SkippedOperand { .. } => 27,
                 Self::Assumed { .. } => 28,
                 Self::End { .. } => 29,
+                Self::ProjectHook { .. } => 30,
             },
         )
     }
