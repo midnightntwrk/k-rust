@@ -50,9 +50,11 @@
 //! provider the result is evidence, "no counterexample in N instances", never a proof. Each
 //! [`Sampling`] therefore counts the assignments tried, those that agreed and those skipped, by
 //! reason; only agreed instances are evidence. Laws a definition states by attribute (`injective`,
-//! `smt-hook`, `smtlib`, `smt-lemma` text read by the solver) are not equations of its theories
-//! and are not sampled; rewrite rules state transitions, not equations, and are listed as
-//! [`NotChecked::NotAnEquation`] when they mention a provided hook.
+//! read by unification and matching, and the theory meaning `smt-hook` or `smtlib` text gives a
+//! symbol in the solver) are not equations of its theories and are not sampled; an `smt-lemma`
+//! axiom is an equation of its theory and is sampled like the others. Rewrite rules state
+//! transitions, not equations, and are listed as [`NotChecked::NotAnEquation`] when they mention
+//! a provided hook.
 //!
 //! [`Proof`]: crate::evaluation::EvaluationMode::Proof
 
@@ -1304,11 +1306,8 @@ mod tests {
         table
     }
 
-    /// `hash` is the toy's `TOY.hash`; `eqInt`, `leInt` and `ltInt` are host hooks. The four
-    /// lemmas: injectivity (false of the toy), idempotence (true of it), a fixed range under a
-    /// `requires` (true where the `requires` holds), and a lemma that mentions no provided hook.
-    const DEFINITION: &str = r#"[]
-        module MAIN
+    /// `hash` is the toy's `TOY.hash`; `eqInt`, `leInt` and `ltInt` are host hooks.
+    const SYMBOLS: &str = r#"
             hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
             hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
             hooked-symbol hash{}(SortInt{}) : SortInt{} [function{}(), hook{}("TOY.hash")]
@@ -1317,7 +1316,10 @@ mod tests {
             hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
                 [function{}(), total{}(), hook{}("INT.le")]
             hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
-                [function{}(), total{}(), hook{}("INT.lt")]
+                [function{}(), total{}(), hook{}("INT.lt")]"#;
+
+    /// Injectivity of `hash`, false of the toy, rooted at the host hook `INT.eq`.
+    const INJECTIVITY: &str = r#"
             axiom{R} \implies{R}(
                 \top{R}(),
                 \equals{SortBool{}, R}(
@@ -1326,7 +1328,11 @@ mod tests {
                 )
             ) [simplification{}(), UNIQUE'Unds'ID{}("hash-injective"),
                org'Stop'kframework'Stop'attributes'Stop'Source{}("toy.k"),
-               org'Stop'kframework'Stop'attributes'Stop'Location{}("(3,8,3,60)")]
+               org'Stop'kframework'Stop'attributes'Stop'Location{}("(3,8,3,60)")]"#;
+
+    /// Idempotence (true of the toy), a fixed range under a `requires` (true where the
+    /// `requires` holds), and a lemma that mentions no provided hook.
+    const CONTROLS: &str = r#"
             axiom{R} \implies{R}(
                 \top{R}(),
                 \equals{SortInt{}, R}(
@@ -1356,17 +1362,31 @@ mod tests {
                     ltInt{}(X:SortInt{}, X:SortInt{}),
                     \and{SortBool{}}(\dv{SortBool{}}("false"), \top{SortBool{}}())
                 )
-            ) [simplification{}(), UNIQUE'Unds'ID{}("lt-irreflexive")]
-        endmodule []"#;
+            ) [simplification{}(), UNIQUE'Unds'ID{}("lt-irreflexive")]"#;
 
-    fn definition() -> BackendDefinition {
-        let syntax = parse_definition(DEFINITION).expect("the fixture parses");
+    /// The toy definition with `axioms`, loaded with the toy table.
+    fn loaded(axioms: &[&str]) -> BackendDefinition {
+        let source = format!(
+            "[]\nmodule MAIN\n{SYMBOLS}\n{}\nendmodule []",
+            axioms.join("\n")
+        );
+        let syntax = parse_definition(&source).expect("the fixture parses");
         BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
             .expect("the fixture loads")
     }
 
-    fn report(options: &LawCheckOptions) -> LawReport {
-        check(&definition(), options).expect("the check is not stopped")
+    /// The injectivity lemma alone.
+    fn injective() -> BackendDefinition {
+        loaded(&[INJECTIVITY])
+    }
+
+    /// Every lemma.
+    fn definition() -> BackendDefinition {
+        loaded(&[INJECTIVITY, CONTROLS])
+    }
+
+    fn report(definition: &BackendDefinition, options: &LawCheckOptions) -> LawReport {
+        check(definition, options).expect("the check is not stopped")
     }
 
     fn law<'r>(report: &'r LawReport, id: &str) -> &'r LawEvidence {
@@ -1410,7 +1430,7 @@ mod tests {
     /// source, the assignment and both results.
     #[test]
     fn an_injectivity_lemma_is_reported_false_of_a_hash_with_reachable_collisions() {
-        let report = report(&LawCheckOptions::default());
+        let report = report(&injective(), &LawCheckOptions::default());
         let evidence = law(&report, "hash-injective");
         assert_eq!(evidence.law.kind, LawKind::Simplification);
         assert_eq!(
@@ -1450,7 +1470,7 @@ mod tests {
 
     #[test]
     fn a_law_true_of_the_provider_has_no_counterexample_in_its_samples() {
-        let report = report(&LawCheckOptions::default());
+        let report = report(&definition(), &LawCheckOptions::default());
         let sampling = sampling(&report, "hash-idempotent");
         accounted(sampling);
         assert_eq!(sampling.refuted, 0, "{sampling:#?}");
@@ -1460,7 +1480,7 @@ mod tests {
 
     #[test]
     fn an_assignment_that_falsifies_the_requires_says_nothing() {
-        let report = report(&LawCheckOptions::default());
+        let report = report(&definition(), &LawCheckOptions::default());
         let sampling = sampling(&report, "hash-fixes-a-byte");
         accounted(sampling);
         assert_eq!(sampling.refuted, 0, "{sampling:#?}");
@@ -1470,7 +1490,7 @@ mod tests {
 
     #[test]
     fn a_law_that_mentions_no_provided_hook_is_not_checked() {
-        let report = report(&LawCheckOptions::default());
+        let report = report(&definition(), &LawCheckOptions::default());
         assert!(
             report
                 .laws
@@ -1495,7 +1515,7 @@ mod tests {
             max_assignments: 30,
             ..LawCheckOptions::default()
         };
-        let definition = definition();
+        let definition = injective();
         let first = check(&definition, &options).expect("the check is not stopped");
         let sampling = sampling(&first, "hash-injective");
         accounted(sampling);
