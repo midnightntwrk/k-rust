@@ -195,9 +195,17 @@ fn write_fixture(directory: &Path, krs_hooks: &Path) {
 /// identities, are equal, so the build paths do not reach them. Where `wasm-tools` is on PATH,
 /// the strip is also compared with `wasm-tools strip --all`.
 ///
+/// Both builds use one krs checkout, so the test varies the hooks crate's path, not krs-hooks';
+/// each digest is printed, so that two runs from two checkouts can be compared too.
+///
 /// It runs two release wasm32 builds of krs-hooks and its graph with the pinned toolchain
 /// (rustup's `1.99.0` with the `wasm32-unknown-unknown` target), so it is ignored by default:
-/// `cargo test -p krs-cli --lib hook_module_builds_are_valid_and_path_independent -- --ignored`.
+///
+/// ```sh
+/// with-z3-static-5.3.3 cargo +stable test -p krs-cli --no-default-features \
+///   --features z3-inference,kink --lib hook_module_builds_are_valid_and_path_independent \
+///   -- --ignored --nocapture
+/// ```
 #[test]
 #[ignore = "two release wasm32 builds with the pinned toolchain; run by name"]
 fn hook_module_builds_are_valid_and_path_independent() {
@@ -234,6 +242,12 @@ fn hook_module_builds_are_valid_and_path_independent() {
         )
         .unwrap_or_else(|refusal| panic!("copy {copy}: {refusal}"));
         assert_eq!(validated.identity.to_string(), module.sha256);
+        eprintln!(
+            "copy {copy}: {} ({} bytes stripped) from {}",
+            module.sha256,
+            module.bytes.len(),
+            directory.display()
+        );
         if let Ok(output) = std::process::Command::new("wasm-tools")
             .args(["strip", "--all"])
             .arg(wrapper.join("target/wasm32-unknown-unknown/hook-module/krs_hook_module.wasm"))
