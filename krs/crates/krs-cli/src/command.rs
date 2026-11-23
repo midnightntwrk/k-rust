@@ -572,11 +572,12 @@ fn execute_composed(
             Some(&plan),
             measurement,
         )?;
-        // The commands that evaluate the definition's functions build the modules that compute
-        // its project hooks; a plan without a hooks crate builds none.
+        // The commands that load the definition's backend build the modules that compute its
+        // project hooks, since the backend serves them (`krs parse` loads it to read the
+        // program); a plan without a hooks crate builds none.
         let hook_modules = if matches!(
             request.command,
-            Command::Run(_) | Command::Search(_) | Command::Prove(_)
+            Command::Parse(_) | Command::Run(_) | Command::Search(_) | Command::Prove(_)
         ) {
             hooks_build::build_hook_modules(&plan, definition.definition(), metadata, measurement)?
         } else {
@@ -648,10 +649,12 @@ fn lower_and_execute(
         measurement,
     )?;
     let warnings = definition_warnings(&prepared);
+    let hook_modules = checked_hook_modules(request, plan, &prepared, metadata, measurement)
+        .map_err(|error| error.warned(warnings.clone()))?;
 
     let mut outcome = match &request.command {
         Command::Check { backend, partition } => {
-            check(&prepared, *backend, *partition, measurement)
+            check(&prepared, *backend, *partition, &hook_modules, measurement)
                 .map(CommandExecution::without_artifacts)
         }
         Command::Expand { output } => measurement
@@ -685,7 +688,7 @@ fn lower_and_execute(
         && agreement::enabled()
     {
         let checked = outcome.as_ref().map(drop).map_err(ToString::to_string);
-        if let Err(disagreement) = agreement::verify(&prepared, *backend, checked) {
+        if let Err(disagreement) = agreement::verify(&prepared, *backend, &hook_modules, checked) {
             outcome = Err(disagreement);
         }
     }
@@ -706,6 +709,39 @@ fn lower_and_execute(
     outcome
         .map(|value| value.outcome)
         .map_err(|error| error.warned(warnings))
+}
+
+/// The modules that compute the project hooks of `prepared`, which `request`'s check loads:
+/// `krs check` judges the definition load of `krs run`, `search` and `prove` on the
+/// `native-rust` route ([`exec::judge`]), whose backend serves those hooks by the package's hook
+/// modules, so they are built as those commands build them, when that route is judged. Another
+/// route's capability table refuses a project hook before any load, and the other commands of
+/// [`lower_and_execute`] load no backend: none is built for them.
+///
+/// A check outcome [`lower_and_execute`] restores was judged with the modules of the same hooks
+/// crate: the package's library depends on its hooks crate, so an edit to that crate rebuilds the
+/// collector, whose identity the stored outcome is keyed by.
+fn checked_hook_modules(
+    request: &CommandRequest,
+    plan: &CollectorPlan,
+    prepared: &PreparedDefinition,
+    metadata: &crate::CargoMetadata,
+    measurement: &mut Measurement,
+) -> Result<Vec<krs_exec::HookModule>, CommandError> {
+    match &request.command {
+        Command::Check { backend, .. }
+            if backend.is_none_or(|backend| Route::native(backend) == Route::NativeRust) =>
+        {
+            let modules = hooks_build::build_hook_modules(
+                plan,
+                prepared.lowered.definition(),
+                metadata,
+                measurement,
+            )?;
+            Ok(exec_hook_modules(&modules))
+        }
+        _ => Ok(Vec::new()),
+    }
 }
 
 /// `request` with the composition of its definition: for each of the dependency facets and the
@@ -882,6 +918,19 @@ fn execute_on(
     outcome.map(|value| value.outcome)
 }
 
+/// The modules [`hooks_build::build_hook_modules`] built, as the stage carries them and the
+/// backend loads them ([`krs_exec::HookModule`]).
+fn exec_hook_modules(modules: &[hooks_build::HookModule]) -> Vec<krs_exec::HookModule> {
+    modules
+        .iter()
+        .map(|module| {
+            let carried = krs_exec::HookModule::new(module.namespace.clone(), module.bytes.clone());
+            debug_assert_eq!(carried.sha256(), module.sha256, "the build's identity");
+            carried
+        })
+        .collect()
+}
+
 /// `krs parse`, `run`, `search`, or `prove`: compile (or restore) the stage and run the command, then attach the definition's warnings ([`definition_warnings`]), the trusted claims `prove` assumes, and the stage-cache warning to its outcome or its failure.
 ///
 /// `observer_dependencies` are the dependency facets the definition's closure does not hold, which
@@ -915,14 +964,7 @@ fn exec_command(
     // krs-exec compiles the definition natively in the symbolic dialect.
     require_route(prepared.definition(), Route::NativeRust)
         .map_err(|error| error.warned(warnings.clone()))?;
-    let hook_modules = hook_modules
-        .iter()
-        .map(|module| {
-            let carried = krs_exec::HookModule::new(module.namespace.clone(), module.bytes.clone());
-            debug_assert_eq!(carried.sha256(), module.sha256, "the build's identity");
-            carried
-        })
-        .collect::<Vec<_>>();
+    let hook_modules = exec_hook_modules(hook_modules);
     let (stage_cache, refused_store) =
         match StageCache::new(prepared.definition_sha256(), workspace_root) {
             Ok(cache) => (
@@ -2009,9 +2051,10 @@ fn check(
     prepared: &PreparedDefinition,
     backend: Option<Backend>,
     partition: bool,
+    hook_modules: &[krs_exec::HookModule],
     measurement: &mut Measurement,
 ) -> Result<CommandOutcome, CommandError> {
-    let warnings = check_verdict(prepared, backend, None, measurement)?;
+    let warnings = check_verdict(prepared, backend, hook_modules, None, measurement)?;
     let stdout = if partition {
         prepared.lowered.partition().render()
     } else {
@@ -2051,12 +2094,17 @@ fn check(
 /// route ([`route_limited`]). `--backend B` narrows the claim to `emit-k` and
 /// `B`'s route.
 ///
+/// `hook_modules` are the modules that compute the definition's project hooks
+/// ([`hooks_build::build_hook_modules`]), which the `native-rust` route's load
+/// serves, as the run commands' does; empty for a definition without one.
+///
 /// [`CollectedDefinition::check`] makes the same judgement of a collected
 /// bundle, so a caller that judges many definitions (the class tests) asks
 /// exactly what `krs check` asks.
 fn check_verdict(
     prepared: &PreparedDefinition,
     backend: Option<Backend>,
+    hook_modules: &[krs_exec::HookModule],
     visit: Option<LoadVisit<'_>>,
     measurement: &mut Measurement,
 ) -> Result<crate::DiagnosticReports, CommandError> {
@@ -2107,7 +2155,14 @@ fn check_verdict(
     let mut warnings = measurement
         .timings
         .try_span("check.routes", |timings| {
-            judge_routes(prepared, &capable, several_capable, visit, timings)
+            judge_routes(
+                prepared,
+                &capable,
+                several_capable,
+                hook_modules,
+                visit,
+                timings,
+            )
         })
         .map_err(|error| error.warned(limited.clone()))?;
     extend_unique(&mut warnings, limited);
@@ -2172,6 +2227,7 @@ fn judge_routes(
     prepared: &PreparedDefinition,
     backends: &[Backend],
     several: bool,
+    hook_modules: &[krs_exec::HookModule],
     visit: Option<LoadVisit<'_>>,
     timings: &mut Timings,
 ) -> Result<crate::DiagnosticReports, CommandError> {
@@ -2224,7 +2280,7 @@ fn judge_routes(
         if let Some(failed) = route_timings.failed_span() {
             timings.mark_failed(failed);
         }
-        match judge_route(prepared, backend, compiled, visit, timings) {
+        match judge_route(prepared, backend, compiled, hook_modules, visit, timings) {
             Ok(route_warnings) => extend_unique(&mut warnings, route_warnings),
             Err(error) if refusal.is_none() => {
                 refusal = Some(if several && every {
@@ -2243,11 +2299,13 @@ fn judge_routes(
 }
 
 /// `build`'s verdict on `backend`'s route from its compile; on the
-/// `native-rust` route also the definition load of `run`, `search`, and `prove`.
+/// `native-rust` route also the definition load of `run`, `search`, and `prove`,
+/// which serves the project hooks `hook_modules` compute.
 fn judge_route(
     prepared: &PreparedDefinition,
     backend: Backend,
     compiled: Result<(CompiledArtifacts, ConfigurationContext), DefinitionCompileError>,
+    hook_modules: &[krs_exec::HookModule],
     visit: Option<LoadVisit<'_>>,
     timings: &mut Timings,
 ) -> Result<crate::DiagnosticReports, CommandError> {
@@ -2255,7 +2313,7 @@ fn judge_route(
     if Route::native(backend) == Route::NativeRust {
         let skipped = timings
             .try_span("check.load", |timings| {
-                exec::judge(prepared, artifacts, context, visit, timings)
+                exec::judge(prepared, artifacts, context, hook_modules, visit, timings)
             })
             .map_err(|error| {
                 error.attributed(

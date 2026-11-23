@@ -396,6 +396,8 @@ impl CollectedDefinition {
     ///
     /// Fails exactly when `krs check` refuses the definition, with its refusal: the note naming
     /// the route or the command that refuses it, and the warnings of the stages that completed.
+    /// It builds no hook module, so the load on the `native-rust` route refuses a definition with
+    /// a project hook (`hook = path`), where `krs check` loads the package's modules.
     pub fn check(&self, bundle: DescriptorBundle) -> Result<DiagnosticReports, CommandError> {
         self.check_visiting(bundle, None)
     }
@@ -416,7 +418,7 @@ impl CollectedDefinition {
     ) -> Result<DiagnosticReports, CommandError> {
         let mut measurement = Measurement::disabled();
         let prepared = self.prepare(bundle, &mut measurement)?;
-        check_verdict(&prepared, None, visit, &mut measurement)
+        check_verdict(&prepared, None, &[], visit, &mut measurement)
             .map_err(|error| error.warned(definition_warnings(&prepared)))
     }
 

@@ -446,10 +446,16 @@ fn counts_work(command: &Command, asked: bool) -> bool {
 /// [`CompiledStage::compile`] makes; this function runs on the same worker stack as the run commands.
 /// Once the definition is loaded, `visit` is made on it there, before the spec modules are loaded,
 /// as the run commands' semantics stand before their program is read.
+///
+/// `hook_modules` are the modules that compute the definition's project hooks: the stage carries
+/// them, as [`compiled_stage`]'s does for the run commands, so the definition's backend and each
+/// spec module's serve them, and a module the loader refuses fails the check with the loader's
+/// diagnostic. The stage is not kept in the stage cache, so no cache key names them.
 pub(super) fn judge(
     prepared: &PreparedDefinition,
     artifacts: krs_k_rust::CompiledArtifacts,
     context: krs_k_rust::ConfigurationContext,
+    hook_modules: &[krs_exec::HookModule],
     visit: Option<super::LoadVisit<'_>>,
     timings: &mut krs_ir::measure::Timings,
 ) -> Result<Vec<krs_exec::skipped_operand::SkippedOperand>, CommandError> {
@@ -459,7 +465,8 @@ pub(super) fn judge(
             .name("krs-check".into())
             .stack_size(WORKER_STACK)
             .spawn_scoped(scope, move || {
-                let stage = CompiledStage::from_compiled(artifacts, context);
+                let stage = CompiledStage::from_compiled(artifacts, context)
+                    .with_hook_modules(hook_modules.to_vec());
                 let mut semantics = Semantics::from_stage(definition, stage, None, timings)
                     .map_err(Failure::Exec)?;
                 if let Some(visit) = visit {

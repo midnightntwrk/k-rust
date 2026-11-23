@@ -80,10 +80,13 @@ impl CompileMemo {
 }
 
 /// Runs the commands a check with `backend` judges and compares their verdicts
-/// with the check's, `checked` (the check's error text on failure).
+/// with the check's, `checked` (the check's error text on failure). The run
+/// commands' load serves the project hooks `hook_modules` compute, as the
+/// check's does.
 pub(super) fn verify(
     prepared: &PreparedDefinition,
     backend: Option<Backend>,
+    hook_modules: &[krs_exec::HookModule],
     checked: Result<(), String>,
 ) -> Result<(), CommandError> {
     let scratch = tempfile::Builder::new()
@@ -126,7 +129,15 @@ pub(super) fn verify(
             let load = require_route(prepared.lowered.definition(), Route::NativeRust)
                 .and_then(|()| compile_native(prepared, backend, &mut timings))
                 .and_then(|(artifacts, context, _)| {
-                    exec::judge(prepared, artifacts, context, None, &mut timings).map(drop)
+                    exec::judge(
+                        prepared,
+                        artifacts,
+                        context,
+                        hook_modules,
+                        None,
+                        &mut timings,
+                    )
+                    .map(drop)
                 });
             verdicts.push((
                 "the definition load of krs run, search, and prove".to_owned(),

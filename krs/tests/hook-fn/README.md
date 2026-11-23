@@ -1,6 +1,6 @@
 # A KRS package with a project hook
 
-A semantics package whose functions are computed by its own hooks crate (`hook = language_hooks::f` on a `#[k::function]`, `#[k::hook_fn]` on `f`), run end to end through `krs run`, `krs search` and `krs prove`.
+A semantics package whose functions are computed by its own hooks crate (`hook = language_hooks::f` on a `#[k::function]`, `#[k::hook_fn]` on `f`), run end to end through `krs run`, `krs search` and `krs prove`, and accepted by `krs check` and `krs parse`.
 
 - `language/src/lib.rs` is the semantics. `addOne` is a `total` function with a hook. `half` is a `partial` function with a hook, and it has no value at an odd argument.
 - `hooks/src/lib.rs` is its hooks crate. `add_one` returns `BigInt`, so it has a value on every argument. `half` returns `Option<BigInt>`, so it is partial.
@@ -15,7 +15,7 @@ k-namespace = "KRS-HOOK-FN"
 hooks = { crate = "language_hooks", namespace = "HOOKFN" }
 ```
 
-The accepted package serves `HOOKFN`. The refused one serves `HOOKFN_IMPORT`. A module's wrapper lives under `<target>/krs/hook-modules/<NAMESPACE>/`, so tests that share a fixture target keep the two modules apart.
+The accepted package serves `HOOKFN`, or `HOOKFN_CHECK` in the test of `krs check` and `krs parse`. The refused one serves `HOOKFN_IMPORT`. A module's wrapper lives under `<target>/krs/hook-modules/<NAMESPACE>/`, so tests that share a fixture target keep the two modules apart.
 
 The test builds each package's hook module for `wasm32-unknown-unknown`, as a release build with the pinned toolchain (rustup's `1.99.0` with that target). The tests are therefore ignored by default and run by name:
 
@@ -34,4 +34,7 @@ The test pins these results:
 | `krs search` | `either 40` | 2 solutions: `done 41` and `done 20` |
 | `krs search` | `either 41` | 1 solution: `done 42` (the `either_halve` successor has no value) |
 | `krs prove` | all claims | `increments`, `halves` and `prunes` are `proven`, and `branches` is `disproved` (exit 1) |
+| `krs check` | the package | passes; `KRS check passed: …` (the `native-llvm` route cannot run a project hook, a warning) |
+| `krs parse` | `inc 41` | exit 0 |
 | `krs run` | `inc 41`, with `import-hooks` | exit 2, with `error[krs::exec::backend]` naming the module's identity and the validator's import refusal |
+| `krs check` | `import-hooks` | exit 2, with the same diagnostic |
