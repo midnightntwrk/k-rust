@@ -1407,6 +1407,9 @@ dependencies = [
  "k-rust",
  "k-rust-backend",
  "k-rust-domain",
+ "k-rust-hook-wasmtime",
+ "k-rust-hooks",
+ "k-rust-hooks-abi",
  "k-rust-kore",
  "k-rust-regex",
  "libc",
@@ -1427,6 +1430,7 @@ dependencies = [
  "tracing",
  "tracing-chrome",
  "tracing-subscriber",
+ "wat",
  "web-time",
  "z3",
 ]
