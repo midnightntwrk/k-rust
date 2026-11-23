@@ -10,9 +10,10 @@
 //! (`confluence/hooks.rs`).
 //!
 //! A hook outside the backend's own namespaces is evaluated by the hook table the definition is
-//! loaded with (`crate::hook_table`), so which of those the evaluator applies is read from that
-//! table, not from a list of namespaces kept here: the definition's own table where a definition
-//! is at hand ([`BackendDefinition::evaluates_hook`]), the default table where none is
+//! loaded with (`crate::hook_table`), and only by an entry of it: which of those the evaluator
+//! applies is the set of names the table's entries serve, not a list kept here and not the
+//! namespaces the table serves. It is read from the definition's own table where a definition is
+//! at hand ([`BackendDefinition::evaluates_hook`]), from the default table where none is
 //! ([`evaluates`]).
 
 use k_rust_hooks::HookTable;
@@ -94,14 +95,21 @@ const NOT_EVALUATED: &[&str] = &[
 /// Whether the evaluator takes a step at some application of `hook` in a definition loaded with
 /// `table`. A hook of one of the backend's own namespaces ([`HOST_NAMESPACES`]) is the backend's
 /// dispatch's, which a table never serves: it takes a step unless the dispatch answers
-/// `NotImplemented` for its name. Any other hook takes a step only through `table`: it reads as
-/// evaluated when `table` serves its namespace. A hook without a namespace takes no step.
+/// `NotImplemented` for its name. Any other hook takes a step only through an entry of `table`:
+/// it reads as evaluated exactly when an entry serves its name (an alias included). A hook
+/// without a namespace takes no step.
 ///
-/// Answering `true` for a hook that takes no step only costs precision (its equations are paired
-/// with a written meaning, or reported for lacking one); answering `false` for a hook that takes
-/// a step would leave its equations unchecked against it. So a hook of an evaluated namespace is
-/// read as evaluated unless the dispatch is known to answer `NotImplemented` for its name; a
-/// name of a served namespace that no entry gives is still read as evaluated here.
+/// The answer is exact outside the host namespaces, not an over-approximation: the evaluation
+/// route (`hook_table::evaluate`) applies an entry when one serves the name, answers
+/// `NotImplemented` for any other name of a namespace the table serves, and leaves the name of a
+/// namespace the table does not serve to the dispatch's match, which has no arm outside the host
+/// namespaces. So a
+/// name of a served namespace that no entry gives (`KRYPTO.sha512` under the default table) has
+/// no evaluator: the simplifier reads its symbol through its equations alone, and those
+/// equations are its meaning, as for any unhooked function, not axioms about a builtin's values.
+/// Answering `false` for a hook that takes a step would leave its equations unchecked against the
+/// builtin; answering `true` for one that takes none would state that a builtin decides it and
+/// report each of its equations for lacking a written meaning.
 #[must_use]
 pub(crate) fn evaluates_with(table: &HookTable, hook: &str) -> bool {
     let Some(name) = HookName::parse(hook) else {
@@ -110,7 +118,7 @@ pub(crate) fn evaluates_with(table: &HookTable, hook: &str) -> bool {
     if HOST_NAMESPACES.contains(&name.namespace) {
         !NOT_EVALUATED.contains(&hook)
     } else {
-        table.serves_namespace(name.namespace)
+        table.lookup(hook).is_some()
     }
 }
 
@@ -269,29 +277,56 @@ mod tests {
         table
     }
 
-    /// The names the default table serves when built with the feature `krypto`, beside names
-    /// of no table's namespace.
-    const CRYPTO: [&str; 4] = [
-        "KRYPTO.sha256",
-        "HASH.keccak256",
-        "SECP256K1.ecdsaRecover",
+    /// Names an entry of the default table serves when built with the feature `krypto`, a
+    /// `KRYPTO` spelling and two aliases.
+    const SERVED_CRYPTO: [&str; 3] = ["KRYPTO.sha256", "HASH.keccak256", "SECP256K1.ecdsaRecover"];
+
+    /// Names of the namespaces the default table serves that no entry of it gives: the
+    /// capability inventory's unsupported crypto hooks (`hook-capabilities.toml`, `[crypto]`),
+    /// which hold every hook `krypto.md` declares beyond the provider's.
+    const UNSERVED_CRYPTO: [&str; 25] = [
         "KRYPTO.sha512",
+        "KRYPTO.sha512_256",
+        "KRYPTO.sha3",
+        "KRYPTO.blake2compress",
+        "KRYPTO.sha512raw",
+        "KRYPTO.sha3raw",
+        "KRYPTO.ecdsaSign",
+        "KRYPTO.verifyKZGProof",
+        "KRYPTO.blake2b256",
+        "KRYPTO.blake2b256raw",
+        "KRYPTO.ed25519verify",
+        "KRYPTO.p256verify",
+        "KRYPTO.bls12G1Add",
+        "KRYPTO.bls12G1InSubgroup",
+        "KRYPTO.bls12G1Msm",
+        "KRYPTO.bls12G1Mul",
+        "KRYPTO.bls12G1OnCurve",
+        "KRYPTO.bls12G2Add",
+        "KRYPTO.bls12G2InSubgroup",
+        "KRYPTO.bls12G2Msm",
+        "KRYPTO.bls12G2Mul",
+        "KRYPTO.bls12G2OnCurve",
+        "KRYPTO.bls12MapFp2ToG2",
+        "KRYPTO.bls12MapFpToG1",
+        "KRYPTO.bls12PairingCheck",
     ];
 
-    /// The table is the source of truth outside the host namespaces: a table serving a new
-    /// namespace makes its names read as evaluated, an empty one makes the crypto names read as
-    /// not evaluated, whatever namespace constant the backend keeps for them.
+    /// The table is the source of truth outside the host namespaces, and only its entries are:
+    /// a table serving a new namespace makes the names its entries give read as evaluated and no
+    /// other name of that namespace, an empty one makes the crypto names read as not evaluated,
+    /// whatever namespace constant the backend keeps for them.
     #[test]
-    fn a_name_outside_the_host_namespaces_is_evaluated_as_its_table_serves_it() {
+    fn a_name_outside_the_host_namespaces_is_evaluated_as_an_entry_of_its_table_serves_it() {
         let toy = toy_table();
         let empty = new_table();
         assert!(evaluates_with(&toy, "TOY.zero"));
-        // A name of a served namespace that no entry gives still reads as evaluated (HM-16).
-        assert!(evaluates_with(&toy, "TOY.other"));
+        assert!(toy.serves_namespace_of("TOY.other"));
+        assert!(!evaluates_with(&toy, "TOY.other"));
         assert!(!evaluates_with(&empty, "TOY.zero"));
         assert!(!evaluates_with(&toy, "OTHER.zero"));
         assert!(!evaluates_with(&toy, "nonamespace"));
-        for hook in CRYPTO {
+        for hook in SERVED_CRYPTO.into_iter().chain(UNSERVED_CRYPTO) {
             assert!(!evaluates_with(&empty, hook), "{hook}");
             assert!(!evaluates_with(&toy, hook), "{hook}");
         }
@@ -326,25 +361,36 @@ mod tests {
         let empty = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", new_table())
             .expect("the fixture loads with an empty table");
         assert!(toy.evaluates_hook("TOY.zero"));
+        assert!(!toy.evaluates_hook("TOY.other"));
         assert!(!empty.evaluates_hook("TOY.zero"));
         for definition in [&toy, &empty] {
             assert!(definition.evaluates_hook("INT.add"));
-            for hook in CRYPTO {
+            for hook in SERVED_CRYPTO.into_iter().chain(UNSERVED_CRYPTO) {
                 assert!(!definition.evaluates_hook(hook), "{hook}");
             }
         }
     }
 
-    /// Behaviour preserved with the default table: every name of a namespace it serves reads as
-    /// evaluated, `KRYPTO.sha512`, which no entry gives, included (HM-16 corrects that).
+    /// With the default table a name reads as evaluated exactly when an entry serves it, and
+    /// that agrees with the dispatch: every name it serves, aliases included, is evaluated and
+    /// dispatched; a name of a namespace it serves that no entry gives (`KRYPTO.sha512`) is
+    /// neither, the evaluation route answering `NotImplemented` for it whatever its arguments.
     #[cfg(feature = "krypto")]
     #[test]
-    fn every_name_of_a_namespace_the_default_table_serves_reads_as_evaluated() {
+    fn a_name_the_default_table_serves_is_evaluated_and_no_other_name_of_its_namespaces_is() {
+        let table = crate::hook_table::default_table();
         for hook in crate::hook_table::default_table_names() {
             assert!(evaluates(hook), "{hook}");
+            assert!(dispatched(hook), "{hook}");
         }
-        for hook in CRYPTO {
+        for hook in SERVED_CRYPTO {
             assert!(evaluates(hook), "{hook}");
+        }
+        for hook in UNSERVED_CRYPTO {
+            assert!(table.serves_namespace_of(hook), "{hook}");
+            assert!(table.lookup(hook).is_none(), "{hook}");
+            assert!(!evaluates(hook), "{hook}");
+            assert!(!dispatched(hook), "{hook}");
         }
         assert!(!evaluates("TOY.zero"));
     }
@@ -353,7 +399,7 @@ mod tests {
     #[cfg(not(feature = "krypto"))]
     #[test]
     fn without_krypto_the_default_table_evaluates_no_crypto_name() {
-        for hook in CRYPTO {
+        for hook in SERVED_CRYPTO.into_iter().chain(UNSERVED_CRYPTO) {
             assert!(!evaluates(hook), "{hook}");
         }
     }
