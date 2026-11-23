@@ -1222,6 +1222,7 @@ dependencies = [
 name = "k-rust-hooks"
 version = "0.1.0"
 dependencies = [
+ "k-rust-hooks-krypto",
  "num-bigint",
  "num-traits",
 ]

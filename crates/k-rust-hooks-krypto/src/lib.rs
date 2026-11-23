@@ -17,6 +17,9 @@
 
 use k_rust_hooks::{FnEntry, FnProvider};
 
+/// The interface this provider implements, re-exported so a user names the same crate instance.
+pub use k_rust_hooks;
+
 mod bn128;
 mod digest;
 mod ecdsa;
@@ -78,20 +81,15 @@ mod tests {
     ];
 
     #[test]
-    fn the_provider_registers_and_serves_only_crypto_contract_names() {
+    fn the_provider_serves_exactly_the_crypto_contract_names() {
         let provider = super::provider();
         assert_eq!(provider.manifest().namespaces, super::NAMESPACES);
         let mut table = HookTable::new();
         table
             .register(Arc::new(provider))
             .expect("the provider registers in an empty table");
-        let unknown: Vec<&str> = table
-            .names()
-            .filter(|name| !CRYPTO_CONTRACT_HOOKS.contains(name))
-            .collect();
-        assert!(
-            unknown.is_empty(),
-            "names outside the contract: {unknown:?}"
-        );
+        let mut served: Vec<&str> = table.names().collect();
+        served.sort_unstable();
+        assert_eq!(served, CRYPTO_CONTRACT_HOOKS);
     }
 }

@@ -604,3 +604,18 @@ fn outcomes_carry_their_class_and_alternatives() {
     }
     assert_eq!(ChosenClass::OutsideDomain.name(), "outside-domain");
 }
+
+/// The KRYPTO provider's manifest has exactly the mapping's entries, in order: the spec in this
+/// file is the one the provider implements, not a copy of it. The provider links this crate's
+/// library, a different crate instance from this test's, so the entries are compared by their
+/// `Debug` form, which prints every field.
+#[test]
+fn the_krypto_provider_serves_the_mapping_entries() {
+    use k_rust_hooks_krypto::k_rust_hooks::HookProvider as _;
+    let provider = k_rust_hooks_krypto::provider();
+    let spec: Vec<Entry> = krypto_entries().into_iter().map(|e| e.entry).collect();
+    assert_eq!(
+        format!("{:#?}", provider.manifest().entries),
+        format!("{spec:#?}")
+    );
+}

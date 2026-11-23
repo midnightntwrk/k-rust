@@ -355,7 +355,10 @@ mod tests {
     }
 
     /// The concrete arguments outside the documented domain, each with its name.
-    fn invalid_recoveries() -> Vec<(&'static str, Vec<u8>, BigInt, Vec<u8>, Vec<u8>)> {
+    /// A case's name, then the message hash, `v`, `r` and `s`.
+    type Recovery = (&'static str, Vec<u8>, BigInt, Vec<u8>, Vec<u8>);
+
+    fn invalid_recoveries() -> Vec<Recovery> {
         let hash = vec![1_u8; 32];
         let scalar = vec![1_u8; 32];
         vec![
