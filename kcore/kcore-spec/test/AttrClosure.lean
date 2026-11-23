@@ -8,17 +8,17 @@
   attribute list. The edited sentence must be classed `refused` by `Parse.classify`, or be an
   equation or a rewrite axiom that `Parse.parse` of the text, with that one sentence edited,
   refuses with a detail naming the attribute (the readers of a rule and of an equation check its
-  attributes, `ruleAttrFault?`, `eqnAttrFault?`). A sentence of krust's library (a
-  `krust-builtin://` source) is read as its place only, pattern and attributes alike
-  (`Parse.scanBuiltin`), and is counted apart: the question there is not one of attributes.
+  attributes, `ruleAttrFault?`, `eqnAttrFault?`). A sentence of the library's is one by its whole
+  content (`Parse.kBuiltinModule?`), attributes included: with the attribute appended it is no
+  longer the library's sentence, and is read as any other.
 
   The texts are chosen by coverage, not by name: between them they hold a sentence of every
   constructor of `InertReason`, `UnreadReason` and `ReadingNote` that `classify` gives a sentence of
   a text of the tree, and read sentences of every kind of sentence. The two rewrite axioms with a
   vacuous left side (`InertReason.vacuousLeft`, `vacuousLeftAtBool`), which only kompiled fixture
   texts outside the tree hold (e3-ml-rule-lhs-bottom, e3-ml-rule-lhs-floor), are written out below
-  as one KORE text, with a collection sort of a K installation's file under a name of its own (read
-  as a user's, `ownBuiltinNamed`), which no text of the tree holds. The output prints, per text, the sentences tried and how each edit ended, then
+  as one KORE text, with a collection sort of a K installation's file under a name of its own (no
+  sentence of the library's, read as any other), which no text of the tree holds. The output prints, per text, the sentences tried and how each edit ended, then
   the constructors no sentence reached (each list `*All` is every constructor, `*_all` its proof),
   and every sentence that accepted the attribute: none. A text `parse` refuses unedited is marked so:
   its edited rules and equations are refused naming the attribute all the same, or are none.
@@ -134,13 +134,12 @@ endmodule []
 
 /-- How the edit of one sentence ended. -/
 inductive Outcome where
-  | classRefused | parseRefused | library | accepted (why : String)
+  | classRefused | parseRefused | accepted (why : String)
 
 /-- The edit of sentence `i` of the user module `m` of `k`, its names `N`: the outcome. `full`:
 whether `k` is a definition `parse` reads (a whole text); `synthText` is not. -/
 def tryAt (k : Kore.Definition) (m : Kore.Module) (N : Names) (full : Bool) (i : Nat)
     (s : Kore.Sentence) : Outcome :=
-  if isBuiltinSource (sentenceAttrs s) then .library else
   let s' := withAttr madeUp s
   match classify N s' with
   | .refused _ => .classRefused
@@ -172,47 +171,46 @@ def runText (path : String) (src : String) (full : Bool) :
       match tryAt k m N full i s with
       | .classRefused => n := (n.1 + 1, n.2.1, n.2.2)
       | .parseRefused => n := (n.1, n.2.1 + 1, n.2.2)
-      | .library => n := (n.1, n.2.1, n.2.2 + 1)
       | .accepted w => bad := s!"{path} sentence {i} ({kindOf s}, {c.name}): {w}" :: bad
     let unedited := if !full then "" else match parse k with
       | .ok _ => "" | .error r => s!" (the text unedited is refused: {r.reason.name})"
-    return (s!"{path}: {m.sentences.length} sentences: classify refuses {n.1}, parse refuses {n.2.1}, krust's library {n.2.2}, accepted {bad.length}{unedited}",
+    return (s!"{path}: {m.sentences.length} sentences: classify refuses {n.1}, parse refuses {n.2.1}, accepted {bad.length}{unedited}",
       reached.eraseDups, bad.reverse)
 
 end KCore.AttrClosure
 
 /--
-info: examples/ref-kimp/RefKimp/definition.kore: 1104 sentences: classify refuses 1025, parse refuses 79, krust's library 0, accepted 0
-examples/ref-kimp/claims/imp-sum-spec/spec.kore: 3 sentences: classify refuses 3, parse refuses 0, krust's library 0, accepted 0 (the text unedited is refused: preludeDiffers)
-f2-examples/mlempty.kompile.kore: 266 sentences: classify refuses 264, parse refuses 2, krust's library 0, accepted 0 (the text unedited is refused: unheldVariable)
-prelude/f1-none.kore: 162 sentences: classify refuses 111, parse refuses 0, krust's library 51, accepted 0 (the text unedited is refused: configuration)
-test/constructs/fixtures/hw-ex-unused-empty/hw-ex-unused-empty.kore: 324 sentences: classify refuses 320, parse refuses 4, krust's library 0, accepted 0
-f2-examples/c3-macro-rule-expanded.kompile.kore: 244 sentences: classify refuses 243, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-rule-rhs-and-var.kompile.kore: 245 sentences: classify refuses 244, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-setvar-nonlinear.kompile.kore: 245 sentences: classify refuses 244, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-rule-lhs-and-pats.kompile.kore: 251 sentences: classify refuses 250, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-rule-lhs-implies.kompile.kore: 251 sentences: classify refuses 250, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-rule-lhs-top.kompile.kore: 251 sentences: classify refuses 250, parse refuses 1, krust's library 0, accepted 0
-f2-examples/parsym-app.kompile.kore: 275 sentences: classify refuses 274, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-eq-exists-argname-ml.kompile.kore: 279 sentences: classify refuses 278, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-eq-exists-bool-ml.kompile.kore: 280 sentences: classify refuses 279, parse refuses 1, krust's library 0, accepted 0
-f2-examples/mlreqv.kompile.kore: 293 sentences: classify refuses 292, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-eq-rhs-or-bottom.kompile.kore: 388 sentences: classify refuses 387, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-eq-rhs-and-pred.kompile.kore: 388 sentences: classify refuses 387, parse refuses 1, krust's library 0, accepted 0
-f2-examples/mleqbot.kompile.kore: 389 sentences: classify refuses 387, parse refuses 2, krust's library 0, accepted 0
-f2-examples/mleqort.kompile.kore: 395 sentences: classify refuses 392, parse refuses 3, krust's library 0, accepted 0
-test/constructs/fixtures/hw-allpath-alias/hw-allpath-alias.kore: 401 sentences: classify refuses 400, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-req-or-unheld.kompile.kore: 402 sentences: classify refuses 401, parse refuses 1, krust's library 0, accepted 0
-f2-examples/mlreqandapp.kompile.kore: 405 sentences: classify refuses 403, parse refuses 2, krust's library 0, accepted 0
-f2-examples/mlreqnot.kompile.kore: 406 sentences: classify refuses 405, parse refuses 1, krust's library 0, accepted 0
-f2-examples/e3-ml-req-bottom.kompile.kore: 407 sentences: classify refuses 405, parse refuses 2, krust's library 0, accepted 0
-f2-examples/e3-ml-rule-rhs-and-fn.kompile.kore: 411 sentences: classify refuses 408, parse refuses 3, krust's library 0, accepted 0
-f2-examples/mapkeyfn.kompile.kore: 417 sentences: classify refuses 415, parse refuses 2, krust's library 0, accepted 0
-test/constructs/fixtures/hw-ispred-mint/hw-ispred-mint.kore: 427 sentences: classify refuses 423, parse refuses 4, krust's library 0, accepted 0
-test/constructs/fixtures/hw-ex-shadow/hw-ex-shadow.kore: 429 sentences: classify refuses 426, parse refuses 3, krust's library 0, accepted 0
-f2-examples/rdr-cell-star-sibling.kompile.kore: 456 sentences: classify refuses 456, parse refuses 0, krust's library 0, accepted 0
-f2-examples/iot-cfg.kompile.kore: 3273 sentences: classify refuses 3264, parse refuses 9, krust's library 0, accepted 0
-synthText: 3 sentences: classify refuses 3, parse refuses 0, krust's library 0, accepted 0
+info: examples/ref-kimp/RefKimp/definition.kore: 1104 sentences: classify refuses 1025, parse refuses 79, accepted 0
+examples/ref-kimp/claims/imp-sum-spec/spec.kore: 3 sentences: classify refuses 3, parse refuses 0, accepted 0 (the text unedited is refused: preludeDiffers)
+f2-examples/mlempty.kompile.kore: 266 sentences: classify refuses 264, parse refuses 2, accepted 0 (the text unedited is refused: unheldVariable)
+prelude/f1-none.kore: 162 sentences: classify refuses 162, parse refuses 0, accepted 0 (the text unedited is refused: configuration)
+test/constructs/fixtures/hw-ex-unused-empty/hw-ex-unused-empty.kore: 324 sentences: classify refuses 322, parse refuses 2, accepted 0
+f2-examples/c3-macro-rule-expanded.kompile.kore: 244 sentences: classify refuses 244, parse refuses 0, accepted 0
+f2-examples/e3-ml-rule-rhs-and-var.kompile.kore: 245 sentences: classify refuses 244, parse refuses 1, accepted 0
+f2-examples/e3-setvar-nonlinear.kompile.kore: 245 sentences: classify refuses 245, parse refuses 0, accepted 0
+f2-examples/e3-ml-rule-lhs-and-pats.kompile.kore: 251 sentences: classify refuses 250, parse refuses 1, accepted 0
+f2-examples/e3-ml-rule-lhs-implies.kompile.kore: 251 sentences: classify refuses 250, parse refuses 1, accepted 0
+f2-examples/e3-ml-rule-lhs-top.kompile.kore: 251 sentences: classify refuses 250, parse refuses 1, accepted 0
+f2-examples/parsym-app.kompile.kore: 275 sentences: classify refuses 274, parse refuses 1, accepted 0
+f2-examples/e3-eq-exists-argname-ml.kompile.kore: 279 sentences: classify refuses 279, parse refuses 0, accepted 0
+f2-examples/e3-eq-exists-bool-ml.kompile.kore: 280 sentences: classify refuses 280, parse refuses 0, accepted 0
+f2-examples/mlreqv.kompile.kore: 293 sentences: classify refuses 292, parse refuses 1, accepted 0
+f2-examples/e3-ml-eq-rhs-or-bottom.kompile.kore: 388 sentences: classify refuses 388, parse refuses 0, accepted 0
+f2-examples/e3-ml-eq-rhs-and-pred.kompile.kore: 388 sentences: classify refuses 388, parse refuses 0, accepted 0
+f2-examples/mleqbot.kompile.kore: 389 sentences: classify refuses 389, parse refuses 0, accepted 0
+f2-examples/mleqort.kompile.kore: 395 sentences: classify refuses 395, parse refuses 0, accepted 0
+test/constructs/fixtures/hw-allpath-alias/hw-allpath-alias.kore: 401 sentences: classify refuses 400, parse refuses 1, accepted 0
+f2-examples/e3-ml-req-or-unheld.kompile.kore: 402 sentences: classify refuses 401, parse refuses 1, accepted 0
+f2-examples/mlreqandapp.kompile.kore: 405 sentences: classify refuses 404, parse refuses 1, accepted 0
+f2-examples/mlreqnot.kompile.kore: 406 sentences: classify refuses 405, parse refuses 1, accepted 0
+f2-examples/e3-ml-req-bottom.kompile.kore: 407 sentences: classify refuses 405, parse refuses 2, accepted 0
+f2-examples/e3-ml-rule-rhs-and-fn.kompile.kore: 411 sentences: classify refuses 410, parse refuses 1, accepted 0
+f2-examples/mapkeyfn.kompile.kore: 417 sentences: classify refuses 416, parse refuses 1, accepted 0
+test/constructs/fixtures/hw-ispred-mint/hw-ispred-mint.kore: 427 sentences: classify refuses 426, parse refuses 1, accepted 0
+test/constructs/fixtures/hw-ex-shadow/hw-ex-shadow.kore: 429 sentences: classify refuses 426, parse refuses 3, accepted 0
+f2-examples/rdr-cell-star-sibling.kompile.kore: 456 sentences: classify refuses 456, parse refuses 0, accepted 0
+f2-examples/iot-cfg.kompile.kore: 3273 sentences: classify refuses 3264, parse refuses 9, accepted 0
+synthText: 3 sentences: classify refuses 3, parse refuses 0, accepted 0
 constructors reached by no sentence: [unread overloadConfusion, read ruleRightDefined, read equationPriority, read owiseAsPriority, read owiseDisjunctNarrower, read overloadFunction, read tokKItem, read existsBindsNothing]
 kinds read: [axiom, hooked-symbol, symbol, hooked-sort, sort]
 accepted: 0

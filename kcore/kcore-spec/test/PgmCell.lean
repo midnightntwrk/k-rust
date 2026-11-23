@@ -10,9 +10,10 @@
   - `f2-examples/pgmtk.kompile.kore` (`pgmtk.k`, `<T> <k> .K </k> <p> $PGM:Pgm </p> </T>`): `initKCell`
     projects nothing, `initPCell` projects `$PGM` to Pgm. Read likewise; the configuration's place is
     `<k>`'s declaration's, as for every text with a `<k>` cell.
-  - `pgmtk` with `$PGM` renamed `$X` in its initializer: no initializer holds `$PGM`, so no cell
-    holds it (`Presentation.pgmCell` is `none`) and `$X` is a configuration variable as `$ENV` is:
-    read, with nothing unaccounted (the sort of `$PGM` K, which no sentence `emit` writes reads).
+  - `pgmtk` with `$PGM` renamed `$X` in its initializer: no initializer holds `$PGM`, and `<p>`
+    starts as the configuration variable `$X`'s value, of which the definition holds no term (its
+    input is `$PGM` alone): refused (`generatedEquation`, `Parse.initValueFaults`), as test/cells.sh's
+    `envvar` text is.
   - `pgmt` with the projection around `$PGM` removed from `initTCell`'s right side
     (`<T>(kseq(Map:lookup(Init, $PGM), dotk))`): an initializer holds `$PGM` and none states its
     sort, refused (`pgmSort`).
@@ -46,7 +47,7 @@ def verdict (path : String) (edit : String → String := id) : IO String := do
 /--
 info: read; pgm Pgm; configLoc 11:17; unaccounted or uninduced 0; functionInPattern 0; coreOK true
 read; pgm Pgm; configLoc 11:21; unaccounted or uninduced 0; functionInPattern 0; coreOK true
-read; pgm K; configLoc 11:21; unaccounted or uninduced 0; functionInPattern 0; coreOK true
+generatedEquation LblinitPCell: the initial value of the cell p is not one the definition holds: LblinitPCell(_) = Lbl'-LT-'p'-GT-'(Lblproject'Coln'Pgm(kseq(LblMap'Coln'lookup(…, …), dotk)))
 pgmSort no cell initializer projects $PGM
 -/
 #guard_msgs in

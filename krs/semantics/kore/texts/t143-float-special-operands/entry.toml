@@ -2,6 +2,7 @@ id = "t143-float-special-operands"
 kind = "text"
 subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0."
 retro = ["FL4"]
+rests_on = ["kk:t140-float-ieee-references", "kk:t144-float-comparisons"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1566 (K 7.1.337)", quote = '| Float "/Float" Float [function, left, smt-hook((fp.div roundNearestTiesToEven #1 #2)), hook(FLOAT.div)]' }
@@ -10,8 +11,8 @@ kompile = "not-run"
 [ruling]
 status = "unsettled"
 reason = '''
-What is stated, under both readings. The prose computes the quotient /Float of two floats (domains.md:1556-1558) and rounds a float to the next lowest floating-point value which is an integer (floorFloat, 1583-1584). It writes no #False for any point of FLOAT, where INT writes that division by zero is #False (1233-1234): so no point of FLOAT is stated to have no value. floorFloat is total (1610): it has at least one value at every argument (user_manual.md:546-548); /Float is not total. The sign of a zero result is given at two points only: 0.0 -Float 0.0 is positive zero and --Float 0.0 negative zero (1552-1554).
-Where the readings part: what a zero divisor, an infinity or a NaN gives, and the sign of the other zero results (1.0 -Float 1.0). The prose's sentences have no referent there (there is no next lowest integer of an infinity). The two readings are the two answers to the owner question on how far the naming of IEEE 754 reaches; it is not answered.'''
+What is stated, under every reading. The prose computes the quotient /Float of two floats (domains.md:1556-1558) and rounds a float to the next lowest floating-point value which is an integer (floorFloat, 1583-1584). It writes no #False for any point of FLOAT, where INT writes that division by zero is #False (1233-1234): so no point of FLOAT is stated to have no value. floorFloat is total (1610): it has at least one value at every argument (user_manual.md:546-548); /Float is not total. The sign of a zero result is given at three points: 0.0 -Float 0.0 is positive zero and --Float 0.0 negative zero (1552-1554), and --Float -0.0 is positive zero: --Float is unary negation (1552), which undoes itself, so --Float -0.0 is the negation of --Float 0.0, which is 0.0. The infinities are values of the order, -Infinity below every other value and Infinity above (1541, 1496; kk:t144-float-comparisons): --Float Infinity is -Infinity and --Float -Infinity is Infinity, and absFloat(Infinity) and absFloat(-Infinity) are Infinity (1578: the absolute value of either is the infinity above every value). The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references, settled; the owner's question on how far that naming reaches is answered, 'At least S', progress/tickets-POST.toml:4976), so the standard's values are not brought in.
+Where the readings part: what a zero divisor, an infinity or a NaN gives, and the sign of the other zero results: 1.0 -Float 1.0; absFloat(-0.0), which is -0.0 if the absolute value is x where x is not below 0 (-0.0 >=Float 0.0, kk:t144-float-comparisons) and 0.0 if it is x without its sign; Int2Float(0, p, e), the Int 0 having no sign (1653); floorFloat, ceilFloat, truncFloat and roundFloat at a zero, whose value 0 both zeros have (1579-1588). The prose's sentences have no referent at the other points (there is no next lowest integer of an infinity). The text states none of these values; the readings are candidate values, and the reading rest keeps the choice open per interpretation.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -39,18 +40,44 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1
 quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
 
 [[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496 (K 7.1.337)"
+quote = "syntax Float ::= r\"[\\\\+\\\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?\" [token, prec(3)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1578 (K 7.1.337)"
+quote = "* Compute the absolute value `absFloat` of a float."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1653-1654 (K 7.1.337)"
+quote = "You can convert an integer to a floating-point number with the specified precision and exponent range."
+
+[[ruling.basis]]
 source = "manual"
 locator = "docs/user_manual.md:546-548 (K 7.1.337)"
 quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to"
 
 [[reading]]
-name = "scoped"
-statement = "The section's generic naming of IEEE 754 (domains.md:1461, 1464-1467) states no value: an operation's value is stated only by its own sentence, by the representation the literal sentence names (1478-1490), by the equality sentence (1631-1638), and by what an smt-hook attribute's own words spell."
-answer = "1.0 /Float 0.0: no stated value, and not stated to have none. floorFloat(Infinity): a value exists (total) and the text does not say which. 1.0 -Float 1.0: a zero, its sign not stated."
-consequence = "Each such point takes the value an interpretation gives; none of them is the bottom form, since FLOAT writes no #False."
+name = "signed-limits"
+statement = "A zero divisor gives the infinity of the quotient's sign, an infinite operand of floorFloat gives itself, and a zero difference of equal finite operands is positive zero."
+answer = "1.0 /Float 0.0 is Infinity, floorFloat(Infinity) is Infinity, 1.0 -Float 1.0 is 0.0."
+consequence = "Each such point has one value, an infinity or a positive zero."
 
 [[reading]]
-name = "incorporated"
-statement = "The section's naming of IEEE 754 incorporates the standard's definition of each operation, generalized to every format pNxM."
-answer = "The standard's values: 1.0 /Float 0.0 is +Infinity, floorFloat(Infinity) is Infinity, 1.0 -Float 1.0 is positive zero."
-consequence = "Each such point has the standard's value, owed by reference and not checked here."
+name = "nan-and-negative-zero"
+statement = "A zero divisor and an infinite operand of floorFloat give NaN, and a zero difference of equal finite operands is negative zero."
+answer = "1.0 /Float 0.0 is NaN, floorFloat(Infinity) is NaN, 1.0 -Float 1.0 is -0.0."
+consequence = "Each such point has one value, NaN or a negative zero."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation each such point takes some value, or for /Float none, and the text holds of it only what holds under every choice."
+answer = "1.0 /Float 0.0: the value an interpretation gives, or none (/Float is not total); it is not stated to have none, FLOAT writing no #False. floorFloat(Infinity): a value exists (total) and the text does not say which. 1.0 -Float 1.0: a value an interpretation gives, the text naming no sign of a zero result here."
+consequence = "Each such point takes the value an interpretation gives; none of them is the bottom form, since FLOAT writes no #False."

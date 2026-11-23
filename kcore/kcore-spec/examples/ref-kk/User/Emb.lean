@@ -22,106 +22,112 @@ namespace KCore.KK
 
 /-- kore.k's `Kind`: `map`, `set`, `list`. -/
 def embK : Kind → GroundTerm
-  | .map => .ctor 429 []
-  | .set => .ctor 438 []
-  | .list => .ctor 427 []
+  | .map => .ctor 435 []
+  | .set => .ctor 447 []
+  | .list => .ctor 433 []
 
 mutual
 /-- A mirror term as a kore.k value of sort `Term`. -/
 def emb : T → GroundTerm
-  | .ap f as => .ctor 408 [.dv 3 (.int f), embTs as]
-  | .iv i => .ctor 425 [.dv 3 (.int i)]
-  | .bv b => .ctor 413 [.dv 2 (.bool b)]
-  | .tk s x => .ctor 443 [.dv 3 (.int s), .dv 10 (.tok x)]
-  | .ij a b t => .ctor 424 [.dv 3 (.int a), .dv 3 (.int b), emb t]
-  | .vr i => .ctor 445 [.dv 3 (.int i)]
-  | .as p i => .ctor 409 [emb p, .dv 3 (.int i)]
-  | .hk o as => .ctor 423 [.dv 3 (.int o), embTs as]
-  | .bot => .ctor 412 []
-  | .cb k c ps => .ctor 414 [embK k, .dv 3 (.int c), embTs ps]
-  | .co k c es => .ctor 416 [embK k, .dv 3 (.int c), embTs es]
-  | .en t e => .ctor 420 [emb t, emb e]
-  | .kv a v => .ctor 426 [emb a, emb v]
-  | .el x => .ctor 419 [emb x]
+  | .ap f as => .ctor 410 [.dv 3 (.int f), embTs as]
+  | .iv i => .ctor 431 [.dv 3 (.int i)]
+  | .bv b => .ctor 415 [.dv 2 (.bool b)]
+  | .tk s x => .ctor 452 [.dv 3 (.int s), .dv 10 (.tok x)]
+  | .ij a b t => .ctor 429 [.dv 3 (.int a), .dv 3 (.int b), emb t]
+  | .vr i => .ctor 454 [.dv 3 (.int i)]
+  | .as p i => .ctor 411 [emb p, .dv 3 (.int i)]
+  | .hk o as => .ctor 427 [.dv 3 (.int o), embTs as]
+  | .bot => .ctor 414 []
+  | .cb k c ps => .ctor 416 [embK k, .dv 3 (.int c), embTs ps]
+  | .co k c es => .ctor 418 [embK k, .dv 3 (.int c), embTs es]
+  | .en t e => .ctor 423 [emb t, emb e]
+  | .kv a v => .ctor 432 [emb a, emb v]
+  | .el x => .ctor 422 [emb x]
   termination_by structural t => t
 /-- Mirror terms as a kore.k `Ts`: `.Ts` and `T ; Ts`. -/
 def embTs : List T → GroundTerm
-  | [] => .ctor 406 []
-  | t :: ts => .ctor 407 [emb t, embTs ts]
+  | [] => .ctor 408 []
+  | t :: ts => .ctor 409 [emb t, embTs ts]
   termination_by structural ts => ts
 end
 
 /-- The subsort table as a kore.k `Subs`: `.Subs` and `sub(A, B, S)`. -/
 def embS : List (Int × Int) → GroundTerm
-  | [] => .ctor 405 []
-  | (a, b) :: r => .ctor 442 [.dv 3 (.int a), .dv 3 (.int b), embS r]
+  | [] => .ctor 407 []
+  | (a, b) :: r => .ctor 451 [.dv 3 (.int a), .dv 3 (.int b), embS r]
+
+/-- A priority as a kore.k `Pr`: its number, injected from `Int` (an encoded definition states
+every priority, so `noprio` is never written). -/
+def embPr (p : Int) : GroundTerm := .inj 3 44 (.dv 3 (.int p))
 
 /-- A clause before the clauses `r`: `cl(P, O, Pats, Req, Rhs, R)`. -/
 def embCl (cl : Cl) (r : GroundTerm) : GroundTerm :=
-  .ctor 415 [.dv 3 (.int cl.prio), .dv 2 (.bool cl.owise), embTs cl.pats, emb cl.req, emb cl.rhs, r]
+  .ctor 417 [embPr cl.prio, .dv 2 (.bool cl.owise), embTs cl.pats, emb cl.req, emb cl.rhs, r]
 
 /-- Clauses as a kore.k `Clauses`: `.Cls` and `cl(…)`. -/
 def embCls : List Cl → GroundTerm
-  | [] => .ctor 401 []
+  | [] => .ctor 403 []
   | cl :: r => embCl cl (embCls r)
 
 /-- Functions with their clauses as a kore.k `Fns`: `.Fns` and `fn(G, Cs, Fs)`. -/
 def embFns : List (Int × List Cl) → GroundTerm
-  | [] => .ctor 402 []
-  | (g, cs) :: r => .ctor 421 [.dv 3 (.int g), embCls cs, embFns r]
+  | [] => .ctor 404 []
+  | (g, cs) :: r => .ctor 425 [.dv 3 (.int g), embCls cs, embFns r]
 
 /-- A rule before the rules `r`: `rl(P, O, Lhs, Req, Rhs, R)`. -/
 def embRl (rl : Rl) (r : GroundTerm) : GroundTerm :=
-  .ctor 436 [.dv 3 (.int rl.prio), .dv 2 (.bool rl.owise), emb rl.lhs, emb rl.req, emb rl.rhs, r]
+  .ctor 445 [embPr rl.prio, .dv 2 (.bool rl.owise), emb rl.lhs, emb rl.req, emb rl.rhs, r]
 
 /-- Rules as a kore.k `Rules`: `.Rules` and `rl(…)`. -/
 def embRls : List Rl → GroundTerm
-  | [] => .ctor 404 []
+  | [] => .ctor 406 []
   | rl :: r => embRl rl (embRls r)
 
-/-- A mirror definition as a kore.k `Def`: `def(Subs, Fns, Rules)`. -/
-def embD (E : D) : GroundTerm := .ctor 417 [embS E.subs, embFns E.fns, embRls E.rules]
+/-- A mirror definition as a kore.k `Def`: `def(Subs, Fns, Rules, Subs)`. The fourth part holds the
+stated subsorts the first does not; `encDef` puts every subsort of the object definition into the
+first, so the fourth is `.Subs`. -/
+def embD (E : D) : GroundTerm := .ctor 420 [embS E.subs, embFns E.fns, embRls E.rules, embS []]
 
 /-- A mirror step result as a kore.k `Step`: `stuck` and `next(Ts)`. -/
 def embSt : St → GroundTerm
-  | .stuck => .ctor 441 []
-  | .next ss => .ctor 430 [embTs ss]
+  | .stuck => .ctor 450 []
+  | .next ss => .ctor 436 [embTs ss]
 
 /-! ## The symbol numbers are the productions' -/
 
 /-- Each symbol number the embeddings use has the KORE name of the production the embedding
 writes. -/
 theorem emb_names :
-    RefKk.defn.sem.symName 401 = "Lbl'Stop'Cls'Unds'KORE-SYNTAX'Unds'Clauses" ∧
-    RefKk.defn.sem.symName 402 = "Lbl'Stop'Fns'Unds'KORE-SYNTAX'Unds'Fns" ∧
-    RefKk.defn.sem.symName 404 = "Lbl'Stop'Rules'Unds'KORE-SYNTAX'Unds'Rules" ∧
-    RefKk.defn.sem.symName 405 = "Lbl'Stop'Subs'Unds'KORE-SYNTAX'Unds'Subs" ∧
-    RefKk.defn.sem.symName 406 = "Lbl'Stop'Ts'Unds'KORE-SYNTAX'Unds'Ts" ∧
-    RefKk.defn.sem.symName 407 = "Lbl'UndsSClnUndsUnds'KORE-SYNTAX'Unds'Ts'Unds'Term'Unds'Ts" ∧
-    RefKk.defn.sem.symName 408 = "Lblap'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts" ∧
-    RefKk.defn.sem.symName 409 = "Lblas'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Int" ∧
-    RefKk.defn.sem.symName 412 = "Lblbot'Unds'KORE-SYNTAX'Unds'Term" ∧
-    RefKk.defn.sem.symName 413 = "Lblbv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Bool" ∧
-    RefKk.defn.sem.symName 414 = "Lblcb'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts" ∧
-    RefKk.defn.sem.symName 415 = "Lblcl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Clauses'Unds'Int'Unds'Bool'Unds'Ts'Unds'Term'Unds'Term'Unds'Clauses" ∧
-    RefKk.defn.sem.symName 416 = "Lblco'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts" ∧
-    RefKk.defn.sem.symName 417 = "Lbldef'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Def'Unds'Subs'Unds'Fns'Unds'Rules" ∧
-    RefKk.defn.sem.symName 419 = "Lblel'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term" ∧
-    RefKk.defn.sem.symName 420 = "Lblen'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term" ∧
-    RefKk.defn.sem.symName 421 = "Lblfn'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Fns'Unds'Int'Unds'Clauses'Unds'Fns" ∧
-    RefKk.defn.sem.symName 423 = "Lblhk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts" ∧
-    RefKk.defn.sem.symName 424 = "Lblij'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Int'Unds'Term" ∧
-    RefKk.defn.sem.symName 425 = "Lbliv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int" ∧
-    RefKk.defn.sem.symName 426 = "Lblkv'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term" ∧
-    RefKk.defn.sem.symName 427 = "Lbllist'Unds'KORE-SYNTAX'Unds'Kind" ∧
-    RefKk.defn.sem.symName 429 = "Lblmap'Unds'KORE-SYNTAX'Unds'Kind" ∧
-    RefKk.defn.sem.symName 430 = "Lblnext'LParUndsRParUnds'KORE'Unds'Step'Unds'Ts" ∧
-    RefKk.defn.sem.symName 436 = "Lblrl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Rules'Unds'Int'Unds'Bool'Unds'Term'Unds'Term'Unds'Term'Unds'Rules" ∧
-    RefKk.defn.sem.symName 438 = "Lblset'Unds'KORE-SYNTAX'Unds'Kind" ∧
-    RefKk.defn.sem.symName 441 = "Lblstuck'Unds'KORE'Unds'Step" ∧
-    RefKk.defn.sem.symName 442 = "Lblsub'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Subs'Unds'Int'Unds'Int'Unds'Subs" ∧
-    RefKk.defn.sem.symName 443 = "Lbltk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'String" ∧
-    RefKk.defn.sem.symName 445 = "Lblvr'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int" := by
+    RefKk.defn.sem.symName 403 = "Lbl'Stop'Cls'Unds'KORE-SYNTAX'Unds'Clauses" ∧
+    RefKk.defn.sem.symName 404 = "Lbl'Stop'Fns'Unds'KORE-SYNTAX'Unds'Fns" ∧
+    RefKk.defn.sem.symName 406 = "Lbl'Stop'Rules'Unds'KORE-SYNTAX'Unds'Rules" ∧
+    RefKk.defn.sem.symName 407 = "Lbl'Stop'Subs'Unds'KORE-SYNTAX'Unds'Subs" ∧
+    RefKk.defn.sem.symName 408 = "Lbl'Stop'Ts'Unds'KORE-SYNTAX'Unds'Ts" ∧
+    RefKk.defn.sem.symName 409 = "Lbl'UndsSClnUndsUnds'KORE-SYNTAX'Unds'Ts'Unds'Term'Unds'Ts" ∧
+    RefKk.defn.sem.symName 410 = "Lblap'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts" ∧
+    RefKk.defn.sem.symName 411 = "Lblas'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Int" ∧
+    RefKk.defn.sem.symName 414 = "Lblbot'Unds'KORE-SYNTAX'Unds'Term" ∧
+    RefKk.defn.sem.symName 415 = "Lblbv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Bool" ∧
+    RefKk.defn.sem.symName 416 = "Lblcb'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts" ∧
+    RefKk.defn.sem.symName 417 = "Lblcl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Clauses'Unds'Pr'Unds'Bool'Unds'Ts'Unds'Term'Unds'Term'Unds'Clauses" ∧
+    RefKk.defn.sem.symName 418 = "Lblco'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Kind'Unds'Int'Unds'Ts" ∧
+    RefKk.defn.sem.symName 420 = "Lbldef'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Def'Unds'Subs'Unds'Fns'Unds'Rules'Unds'Subs" ∧
+    RefKk.defn.sem.symName 422 = "Lblel'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term" ∧
+    RefKk.defn.sem.symName 423 = "Lblen'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term" ∧
+    RefKk.defn.sem.symName 425 = "Lblfn'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Fns'Unds'Int'Unds'Clauses'Unds'Fns" ∧
+    RefKk.defn.sem.symName 427 = "Lblhk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Ts" ∧
+    RefKk.defn.sem.symName 429 = "Lblij'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'Int'Unds'Term" ∧
+    RefKk.defn.sem.symName 431 = "Lbliv'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int" ∧
+    RefKk.defn.sem.symName 432 = "Lblkv'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Term'Unds'Term" ∧
+    RefKk.defn.sem.symName 433 = "Lbllist'Unds'KORE-SYNTAX'Unds'Kind" ∧
+    RefKk.defn.sem.symName 435 = "Lblmap'Unds'KORE-SYNTAX'Unds'Kind" ∧
+    RefKk.defn.sem.symName 436 = "Lblnext'LParUndsRParUnds'KORE'Unds'Step'Unds'Ts" ∧
+    RefKk.defn.sem.symName 445 = "Lblrl'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Rules'Unds'Pr'Unds'Bool'Unds'Term'Unds'Term'Unds'Term'Unds'Rules" ∧
+    RefKk.defn.sem.symName 447 = "Lblset'Unds'KORE-SYNTAX'Unds'Kind" ∧
+    RefKk.defn.sem.symName 450 = "Lblstuck'Unds'KORE'Unds'Step" ∧
+    RefKk.defn.sem.symName 451 = "Lblsub'LParUndsCommUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Subs'Unds'Int'Unds'Int'Unds'Subs" ∧
+    RefKk.defn.sem.symName 452 = "Lbltk'LParUndsCommUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int'Unds'String" ∧
+    RefKk.defn.sem.symName 454 = "Lblvr'LParUndsRParUnds'KORE-SYNTAX'Unds'Term'Unds'Int" := by
   decide +kernel
 
 /-! ## The list embeddings through the kit's -/
@@ -147,12 +153,12 @@ theorem sort_string_kemb (x : String) : c₀.sortOf (.dv 10 (.tok x)) = some 10 
 
 theorem embK_sorted_c₀ (k : Kind) : c₀.sortOf (embK k) = some 34 := by
   cases k
-  · exact sort_ctor sig_429 sorts_nil
-  · exact sort_ctor sig_438 sorts_nil
-  · exact sort_ctor sig_427 sorts_nil
+  · exact sort_ctor sig_435 sorts_nil
+  · exact sort_ctor sig_447 sorts_nil
+  · exact sort_ctor sig_433 sorts_nil
 
 theorem embTs_sorted_of_kemb {ts : List T} (h : ∀ t ∈ ts, c₀.sortOf (emb t) = some 33) :
-    c₀.sortOf (embTs ts) = some 43 := by
+    c₀.sortOf (embTs ts) = some 45 := by
   rw [embTs_eq]
   exact sort_ts fun u hu => by
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hu
@@ -161,67 +167,70 @@ theorem embTs_sorted_of_kemb {ts : List T} (h : ∀ t ∈ ts, c₀.sortOf (emb t
 theorem emb_sorted_c₀ (t : T) : c₀.sortOf (emb t) = some 33 := by
   induction t using tInd_kkc with
   | hap f as ih =>
-    rw [emb]; exact sort_ctor sig_408 (sorts_cons (sort_int f) (sorts_cons (embTs_sorted_of_kemb ih) sorts_nil))
-  | hiv i => rw [emb]; exact sort_ctor sig_425 (sorts_cons (sort_int i) sorts_nil)
-  | hbv b => rw [emb]; exact sort_ctor sig_413 (sorts_cons (sort_bool b) sorts_nil)
+    rw [emb]; exact sort_ctor sig_410 (sorts_cons (sort_int f) (sorts_cons (embTs_sorted_of_kemb ih) sorts_nil))
+  | hiv i => rw [emb]; exact sort_ctor sig_431 (sorts_cons (sort_int i) sorts_nil)
+  | hbv b => rw [emb]; exact sort_ctor sig_415 (sorts_cons (sort_bool b) sorts_nil)
   | htk s x =>
-    rw [emb]; exact sort_ctor sig_443 (sorts_cons (sort_int s) (sorts_cons (sort_string_kemb x) sorts_nil))
+    rw [emb]; exact sort_ctor sig_452 (sorts_cons (sort_int s) (sorts_cons (sort_string_kemb x) sorts_nil))
   | hij a b t ih =>
     rw [emb]
-    exact sort_ctor sig_424 (sorts_cons (sort_int a) (sorts_cons (sort_int b) (sorts_cons ih sorts_nil)))
-  | hvr i => rw [emb]; exact sort_ctor sig_445 (sorts_cons (sort_int i) sorts_nil)
-  | has p i ih => rw [emb]; exact sort_ctor sig_409 (sorts_cons ih (sorts_cons (sort_int i) sorts_nil))
+    exact sort_ctor sig_429 (sorts_cons (sort_int a) (sorts_cons (sort_int b) (sorts_cons ih sorts_nil)))
+  | hvr i => rw [emb]; exact sort_ctor sig_454 (sorts_cons (sort_int i) sorts_nil)
+  | has p i ih => rw [emb]; exact sort_ctor sig_411 (sorts_cons ih (sorts_cons (sort_int i) sorts_nil))
   | hhk o as ih =>
-    rw [emb]; exact sort_ctor sig_423 (sorts_cons (sort_int o) (sorts_cons (embTs_sorted_of_kemb ih) sorts_nil))
-  | hbot => rw [emb]; exact sort_ctor sig_412 sorts_nil
+    rw [emb]; exact sort_ctor sig_427 (sorts_cons (sort_int o) (sorts_cons (embTs_sorted_of_kemb ih) sorts_nil))
+  | hbot => rw [emb]; exact sort_ctor sig_414 sorts_nil
   | hcb k c ps ih =>
-    rw [emb]
-    exact sort_ctor sig_414 (sorts_cons (embK_sorted_c₀ k) (sorts_cons (sort_int c)
-      (sorts_cons (embTs_sorted_of_kemb ih) sorts_nil)))
-  | hco k c es ih =>
     rw [emb]
     exact sort_ctor sig_416 (sorts_cons (embK_sorted_c₀ k) (sorts_cons (sort_int c)
       (sorts_cons (embTs_sorted_of_kemb ih) sorts_nil)))
-  | hen t e iht ihe => rw [emb]; exact sort_ctor sig_420 (sorts_cons iht (sorts_cons ihe sorts_nil))
-  | hkv a v iha ihv => rw [emb]; exact sort_ctor sig_426 (sorts_cons iha (sorts_cons ihv sorts_nil))
-  | hel x ih => rw [emb]; exact sort_ctor sig_419 (sorts_cons ih sorts_nil)
+  | hco k c es ih =>
+    rw [emb]
+    exact sort_ctor sig_418 (sorts_cons (embK_sorted_c₀ k) (sorts_cons (sort_int c)
+      (sorts_cons (embTs_sorted_of_kemb ih) sorts_nil)))
+  | hen t e iht ihe => rw [emb]; exact sort_ctor sig_423 (sorts_cons iht (sorts_cons ihe sorts_nil))
+  | hkv a v iha ihv => rw [emb]; exact sort_ctor sig_432 (sorts_cons iha (sorts_cons ihv sorts_nil))
+  | hel x ih => rw [emb]; exact sort_ctor sig_422 (sorts_cons ih sorts_nil)
 
-theorem embTs_sorted_c₀ (ts : List T) : c₀.sortOf (embTs ts) = some 43 :=
+theorem embTs_sorted_c₀ (ts : List T) : c₀.sortOf (embTs ts) = some 45 :=
   embTs_sorted_of_kemb fun t _ => emb_sorted_c₀ t
 
 theorem embS_sorted_c₀ : ∀ s : List (Int × Int), c₀.sortOf (embS s) = some 32
-  | [] => sort_ctor sig_405 sorts_nil
+  | [] => sort_ctor sig_407 sorts_nil
   | (a, b) :: r =>
-    sort_ctor sig_442 (sorts_cons (sort_int a) (sorts_cons (sort_int b) (sorts_cons (embS_sorted_c₀ r) sorts_nil)))
+    sort_ctor sig_451 (sorts_cons (sort_int a) (sorts_cons (sort_int b) (sorts_cons (embS_sorted_c₀ r) sorts_nil)))
 
-theorem embCls_sorted_c₀ : ∀ cs : List Cl, c₀.sortOf (embCls cs) = some 35
-  | [] => sort_ctor sig_401 sorts_nil
+theorem embPr_sorted_c₀ (p : Int) : c₀.sortOf (embPr p) = some 44 :=
+  OvlLaws.sortOf_inj_iff.mpr ⟨by decide +kernel, rfl, sort_int p, rfl⟩
+
+theorem embCls_sorted_c₀ : ∀ cs : List Cl, c₀.sortOf (embCls cs) = some 36
+  | [] => sort_ctor sig_403 sorts_nil
   | cl :: r =>
-    sort_ctor sig_415 (sorts_cons (sort_int cl.prio) (sorts_cons (sort_bool cl.owise)
+    sort_ctor sig_417 (sorts_cons (embPr_sorted_c₀ cl.prio) (sorts_cons (sort_bool cl.owise)
       (sorts_cons (embTs_sorted_c₀ cl.pats) (sorts_cons (emb_sorted_c₀ cl.req)
         (sorts_cons (emb_sorted_c₀ cl.rhs) (sorts_cons (embCls_sorted_c₀ r) sorts_nil))))))
 
-theorem embFns_sorted_c₀ : ∀ fs : List (Int × List Cl), c₀.sortOf (embFns fs) = some 39
-  | [] => sort_ctor sig_402 sorts_nil
+theorem embFns_sorted_c₀ : ∀ fs : List (Int × List Cl), c₀.sortOf (embFns fs) = some 40
+  | [] => sort_ctor sig_404 sorts_nil
   | (g, cs) :: r =>
-    sort_ctor sig_421 (sorts_cons (sort_int g) (sorts_cons (embCls_sorted_c₀ cs)
+    sort_ctor sig_425 (sorts_cons (sort_int g) (sorts_cons (embCls_sorted_c₀ cs)
       (sorts_cons (embFns_sorted_c₀ r) sorts_nil)))
 
-theorem embRls_sorted_c₀ : ∀ rs : List Rl, c₀.sortOf (embRls rs) = some 42
-  | [] => sort_ctor sig_404 sorts_nil
+theorem embRls_sorted_c₀ : ∀ rs : List Rl, c₀.sortOf (embRls rs) = some 43
+  | [] => sort_ctor sig_406 sorts_nil
   | rl :: r =>
-    sort_ctor sig_436 (sorts_cons (sort_int rl.prio) (sorts_cons (sort_bool rl.owise)
+    sort_ctor sig_445 (sorts_cons (embPr_sorted_c₀ rl.prio) (sorts_cons (sort_bool rl.owise)
       (sorts_cons (emb_sorted_c₀ rl.lhs) (sorts_cons (emb_sorted_c₀ rl.req)
         (sorts_cons (emb_sorted_c₀ rl.rhs) (sorts_cons (embRls_sorted_c₀ r) sorts_nil))))))
 
-theorem embD_sorted_c₀ (E : D) : c₀.sortOf (embD E) = some 45 :=
-  sort_ctor sig_417 (sorts_cons (embS_sorted_c₀ E.subs) (sorts_cons (embFns_sorted_c₀ E.fns)
-    (sorts_cons (embRls_sorted_c₀ E.rules) sorts_nil)))
+theorem embD_sorted_c₀ (E : D) : c₀.sortOf (embD E) = some 47 :=
+  sort_ctor sig_420 (sorts_cons (embS_sorted_c₀ E.subs) (sorts_cons (embFns_sorted_c₀ E.fns)
+    (sorts_cons (embRls_sorted_c₀ E.rules) (sorts_cons (embS_sorted_c₀ []) sorts_nil))))
 
-theorem embSt_sorted_c₀ (s : St) : c₀.sortOf (embSt s) = some 38 := by
+theorem embSt_sorted_c₀ (s : St) : c₀.sortOf (embSt s) = some 39 := by
   cases s with
-  | stuck => exact sort_ctor sig_441 sorts_nil
-  | next ss => exact sort_ctor sig_430 (sorts_cons (embTs_sorted_c₀ ss) sorts_nil)
+  | stuck => exact sort_ctor sig_450 sorts_nil
+  | next ss => exact sort_ctor sig_436 (sorts_cons (embTs_sorted_c₀ ss) sorts_nil)
 
 end Sorts
 

@@ -7,14 +7,18 @@ kore.k's result and the reference backends' results in one canonical form.
       term as KORE (kast --output kore); writes kore.k's program and the numbering of symbols and
       sorts.
   korek.py ref SYMBOLS.json KRUN-OUTPUT.kore          -> JSON list of canonical final terms
-  korek.py korek SYMBOLS.json KORE-K-OUTPUT.kore      -> JSON list of canonical final terms
+  korek.py korek SYMBOLS.json KORE-K-OUTPUT.kore      -> {"finals": canonical final terms} or
+                                                         {"refused": kore.k's reason}
 
 KRUN-OUTPUT is `krun --search --output kore` on the object definition; KORE-K-OUTPUT is
 `krust krun --definition <kore.k kompiled by krust kcompile> --sort Pgm` on the encoded program.
 
 The encoder is mechanical: it reads the axioms whose Source is the object definition's file
-(rewrite rules and function equations), the stated subsort axioms except those into KItem and K
-and those between generated cell sorts, and the declarations of the symbols the axioms apply.
+(rewrite rules and function equations), the stated subsort axioms, and the declarations of the
+symbols the axioms apply. It writes the subsorts in two lists: those matching walks, all but those
+into KItem and K and those of generated cell sorts; and those others whose two sorts the program
+names, which kore.k reads only to check its injections. An axiom's priority attribute is written
+as its number, or noprio where the axiom has none.
 A configuration of the one cell <k> (<generatedTop>(<k>(kseq(inj{S,KItem}(X), dotk())), DotVar))
 is stripped to the item inj{S,KItem}(X) the cell holds; a configuration of several cells to its top
 cell (<generatedTop>(<T>(...), DotVar) -> <T>(...)), every cell an application of its constructor
@@ -489,10 +493,14 @@ class Encoder:
 
     @staticmethod
     def priority(attrs):
+        """(the priority attribute's number, or noprio where the axiom has none; owise). The
+        encoder writes what the axiom carries: the number an axiom without either attribute has,
+        and the one [owise] states, are kore.k's reading (`prio`), and an [owise] axiom with
+        priority(50) is not an [owise] axiom without a priority attribute."""
         owise = 'owise' in attrs
         if 'priority' in attrs:
             return int(attrs['priority']), owise
-        return 50, owise
+        return 'noprio', owise
 
     def rule(self, ax, attrs):
         # \rewrites(\and(LHS, REQ), \and(RHS, \top))
@@ -581,19 +589,25 @@ class Encoder:
         self.vars = {}
         self.where = 'the initial configuration'
         t = self.initial(init)
-        # the stated subsorts, but those into KItem and K and those of the generated configuration
-        # cells, which no term of the single cell reaches
+        # the stated subsorts matching walks: all but those into KItem and K and those of the
+        # generated configuration cells, which no pattern injects from
         def kept(a, b):
             return b[0] not in ('SortKItem', 'SortK') and not any(
                 re.search(r'Cell(Opt|Fragment|Map|List|Set|Bag)?$', x[0]) for x in (a, b))
         sub_items = [(self.sort(a), self.sort(b)) for (a, b) in self.subsorts if kept(a, b)]
         sub_enc = ''.join(f'sub({x}, {y}, ' for x, y in sub_items) + '.Subs' + ')' * len(sub_items)
+        # the other stated subsorts, between sorts the program names: kore.k reads them only to
+        # check that each injection is along a stated subsort (an injection's two sorts are
+        # numbered by the time this runs, so every subsort an injection needs is among them)
+        up_items = [(self.sorts[a[0]], self.sorts[b[0]]) for (a, b) in self.subsorts
+                    if not kept(a, b) and a[0] in self.sorts and b[0] in self.sorts]
+        up_enc = ''.join(f'sub({x}, {y}, ' for x, y in up_items) + '.Subs' + ')' * len(up_items)
         fn_enc = ''
         for f, cls in fns.items():
             fn_enc += f'fn({self.sym(f)}, ' + ''.join(cls) + '.Cls' + ')' * len(cls) + ', '
         fn_enc += '.Fns' + ')' * len(fns)
         rule_enc = ''.join(rules) + '.Rules' + ')' * len(rules)
-        return f'pgm(def({sub_enc}, {fn_enc}, {rule_enc}), {t})\n'
+        return f'pgm(def({sub_enc}, {fn_enc}, {rule_enc}, {up_enc}), {t})\n'
 
 
 def cmd_encode(defn, pgm, out, syms):
@@ -762,19 +776,49 @@ def find(p, pred):
     return None
 
 
-def cmd_korek(syms, outfile):
+# kore.k's reasons for refusing a program (its "well-formedness" section), each with the unsettled
+# entries of the catalogue whose open point it is the refusal of: a refusal by such a reason says
+# that the text leaves that point open. The other reasons name programs that are no encoding of a
+# text (none the encoder writes), and say nothing of a ruling.
+REFUSALS = {
+    'owisePriority': ('kk:t112-prio-owise-written-rejected', 'kk:t211-eq-owise-prio250',
+                      'kk:t212-eq-owise-prio40', 'kk:t213-rule-owise-prio40'),
+    'colFrames': (),
+    'hookCode': (),
+    'injSubsort': (),
+}
+
+
+def korek_result(syms, outfile):
+    """kore.k's result (KORE-K-OUTPUT): {'finals': canonical final terms, sorted} for its end
+    done(Fs), or {'refused': reason} for its end refused(W), W one of REFUSALS."""
     s = json.load(open(syms))
     rsym = {v: k for k, v in s['symbols'].items()}
     rsort = {v: k for k, v in s['sorts'].items()}
-    finals = []
+    results = []
     for d in disjuncts(read_pattern(open(outfile).read())):
         done = find(d, lambda p: p[0] == 'app' and p[1].startswith("Lbldone'"))
-        if done is None:
-            raise ValueError('no done(...) in the result')
-        finals.append([korek_value(v, rsym, rsort) for v in korek_list(done[3][0])])
-    if len(finals) != 1:
-        raise ValueError(f'{len(finals)} results of kore.k')
-    return sorted(set(finals[0]))
+        refused = find(d, lambda p: p[0] == 'app' and p[1].startswith("Lblrefused'"))
+        if done is not None:
+            results.append({'finals': sorted(set(korek_value(v, rsym, rsort) for v in korek_list(done[3][0])))})
+        elif refused is not None:
+            why = refused[3][0]
+            name = why[1][3:].split("'", 1)[0] if why[0] == 'app' and why[1].startswith('Lbl') else None
+            if name not in REFUSALS:
+                raise ValueError(f'kore.k refused for no reason it declares: {why}')
+            results.append({'refused': name})
+        else:
+            raise ValueError('no done(...) or refused(...) in the result')
+    if len(results) != 1:
+        raise ValueError(f'{len(results)} results of kore.k')
+    return results[0]
+
+
+def cmd_korek(syms, outfile):
+    r = korek_result(syms, outfile)
+    if 'refused' in r:
+        raise ValueError(f'kore.k refused the program: {r["refused"]}')
+    return r['finals']
 
 
 if __name__ == '__main__':
@@ -784,6 +828,6 @@ if __name__ == '__main__':
     elif a[0] == 'ref':
         print(json.dumps(cmd_ref(*a[1:])))
     elif a[0] == 'korek':
-        print(json.dumps(cmd_korek(*a[1:])))
+        print(json.dumps(korek_result(*a[1:])))
     else:
         sys.exit('usage: korek.py encode|ref|korek ...')

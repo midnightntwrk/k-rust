@@ -29,10 +29,13 @@
   - `sortAt_sig`: a numbered sort's pattern denotes a sort, in an interpretation with the
     signature's facts. `tie_of_iff`: where Γ's item j and a sentence hold in the same
     interpretations with those facts, the item is a consequence of the sentence with definedness
-    and `ΓSig`, and Γ entails the sentence.
+    and `ΓSig`, and Γ entails the sentence. `tie_of_iff_inh`: the same where they agree only where
+    a sort has an element, with the text's nonemptiness item of the sort beside the sentence, and
+    an exhibited value of the sort for Γ.
   - `eqnPat_congr_on`, `eqnPat_of_body`: the sentences with two right sides that hold the same
     elements of the sort, at the valuations satisfying the guards, hold in the same interpretations.
-  - `exVac_body`: `∃x. φ` is φ where φ does not hold x; `exVar_body`, `exVarTop_body`: `∃x. x` and
+  - `exVac_body`: `∃x. φ` is φ where φ does not hold x; `exVac_of`: the same at a binder of another
+    sort than the equation's, given an element of it; `exVar_body`, `exVarTop_body`: `∃x. x` and
     `∃x. x ∧ ⊤` hold every element of the sort.
   - `topCut_body`: `∃z. z ∧ (⊤ ∧ (z ∈ X ∧ ψ'))` is `X ∧ ψ`, ψ' and ψ holding an element together
     (`sNot_congr_body` carries that under a `\not`); `ceilEx_body`: `∃y. ⌈y⌉ ∧ (y ∈ t ∧ y ∈ u)` is
@@ -49,6 +52,7 @@ import KcoreSpec.TieExHoistB
 import KcoreSpec.TieRename
 import KcoreSpec.TiePairs
 import KcoreSpec.TieFRSig
+import KcoreSpec.Inhabited
 
 set_option autoImplicit false
 
@@ -546,6 +550,46 @@ theorem tie_of_iff {c : Semantics} (hcore : c.coreOK = true) {j : Nat} {text ite
     rw [← hp]
     exact hI _ (TiePair.mem_Γ_fns (Or.inl ⟨it, List.mem_of_getElem? hit, rfl⟩))
 
+/-- **The two directions between a sentence and Γ's item j where they agree at a sort with an
+element**: from their holding in the same interpretations among those with the signature's facts
+in which the sort `s` has an element, the item is a consequence of the sentence with definedness,
+`ΓSig` and the text's nonemptiness item of s (`nonemptyItem`: the text's theory gives every sort it
+declares an element), and `Γ` entails the sentence: in its models s has an element where the reader
+exhibits a value of s (`Faithful.inhabited_of_exhibit_withHooks`). For every H. -/
+theorem tie_of_iff_inh {c : Semantics} (H : HookParams) (hcore : (c.withHooks H).coreOK = true)
+    {j : Nat} {text item : P} {s : Srt} {v : GroundTerm} (b : Bool) (hex : Parse.exhibit? c s = some v)
+    (hitem : (TiePair.gammaPats (c.withHooks H))[j]? = some item)
+    (hiff : ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}, TieFRSig.SigFacts (c.withHooks H) I →
+      TieFRSig.TermsInSortNI (c.withHooks H) I →
+      (∀ e : Valuation M, ∃ a, (inhOf (Cons.sortP ((c.withHooks H).sortName s))).interpret I e a) →
+      ((I ⊧ᴵ item) ↔ (I ⊧ᴵ text))) :
+    (∀ it, (Faithful.fnItems (c.withHooks H))[j]? = some it →
+      (TiePair.Texts [text, (nonemptyItem ⟨"Sort" ++ (c.withHooks H).sortName s, [], b⟩).pat] ∪
+        Faithful.ΓSig (c.withHooks H)) ⊧ it.pat) ∧
+      (Faithful.Γ (c.withHooks H) ⊧ text) := by
+  constructor
+  · intro it hit M _ I hI
+    have hD : DefOK I := TiePair.defOK_texts fun φ hφ => hI φ (Or.inl hφ)
+    obtain ⟨F, hTS⟩ := TieFRSig.sig_of_core hcore hD fun φ hφ => hI φ (Or.inr hφ)
+    have hN : I ⊧ᴵ (nonemptyItem ⟨"Sort" ++ (c.withHooks H).sortName s, [], b⟩).pat :=
+      hI _ (Or.inl (Or.inl (List.mem_cons_of_mem _ (List.mem_singleton_self _))))
+    have h : (TiePair.gammaPats (c.withHooks H))[j]? = some it.pat := by
+      unfold TiePair.gammaPats; rw [List.getElem?_map, hit]; rfl
+    rw [hitem] at h
+    rw [← Option.some.inj h]
+    exact (hiff F hTS fun _ => KoreAML.nonempty_of hD hN).mpr
+      (hI _ (Or.inl (Or.inl (List.mem_cons_self ..))))
+  · intro M _ I hI
+    have hD : DefOK I := Faithful.defOK hI
+    obtain ⟨F, hTS⟩ := TieFRSig.sig_of_core hcore hD
+      fun φ hφ => hI φ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl hφ))))))
+    unfold TiePair.gammaPats at hitem
+    rw [List.getElem?_map] at hitem
+    obtain ⟨it, hit, hp⟩ := Option.map_eq_some_iff.mp hitem
+    refine (hiff F hTS fun e => Faithful.inhabited_of_exhibit_withHooks H hI hex e).mp ?_
+    rw [← hp]
+    exact hI _ (TiePair.mem_Γ_fns (Or.inl ⟨it, List.mem_of_getElem? hit, rfl⟩))
+
 /-! ## A binder its body does not hold, a variable alone, the top cut, `\ceil` under a binder, the cut
 of alternatives -/
 
@@ -581,6 +625,16 @@ theorem exVac_body {x : EVar} {S φ : P} {σ : M} (hS : SortAt I S σ) (hφ : φ
     (sExists x S φ).interpret I e a ↔ φ.interpret I e a := by
   rw [exS_iff hD hS]
   exact ⟨fun ⟨b, _, h⟩ => (upd_irrel hφ e b a).mp h, fun h => ⟨a, ha, (upd_irrel hφ e a a).mpr h⟩⟩
+
+/-- **A binder whose variable the body does not hold, of a sort with an element: `∃x:s. φ` is φ**
+at every element: the sort s denotes τ, and an element of τ is given (in a model of the text's
+theory, its signature's nonemptiness item of s; in a model of `Γ`, an exhibited value of s,
+`Faithful.inhabited_of_exhibit_withHooks`). Without one, `∃x:s. φ` is empty. -/
+theorem exVac_of {x : EVar} {s φ : P} {τ : M} (hs : SortAt I s τ) (hφ : φ.isFreeEvar x = false)
+    {b : M} (hb : Inh I τ b) {e : Valuation M} {a : M} :
+    (sExists x s φ).interpret I e a ↔ φ.interpret I e a := by
+  rw [exS_iff hD hs]
+  exact ⟨fun ⟨b', _, h⟩ => (upd_irrel hφ e b' a).mp h, fun h => ⟨b, hb, (upd_irrel hφ e b a).mpr h⟩⟩
 
 /-- **`∃x:S. x` holds every element of S.** -/
 theorem exVar_body {x : EVar} {S : P} {σ : M} (hS : SortAt I S σ) {e : Valuation M} {a : M}

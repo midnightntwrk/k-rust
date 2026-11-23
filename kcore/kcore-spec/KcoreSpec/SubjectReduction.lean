@@ -786,9 +786,9 @@ theorem thinHooks_sorted_ftw {f : Sym} {g : List GroundTerm → Option GroundTer
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnNearest?_datum' p e) h) hev
-  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnNearest?_datum' p e) h) hev
-  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnNearest?_datum' p e) h) hev
+  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnHeld?_datum' p e) h) hev
+  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnHeld?_datum' p e) h) hev
+  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnHeld?_datum' p e) h) hev
   · exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.tnQuot?_datum h) hev
   · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.remainderBy_datum (KFloat.tnHeld?_datum' p e) h) hev
   · exact tfl1_sorted (fun _ _ u _ _ hu h => by
@@ -842,9 +842,9 @@ theorem floatHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} {
                 exact floatV_sorted (asFloat_spec ha) _
               · cases h)
        · first
-           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnNearest?_datum' p e) h) h
-           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnNearest?_datum' p e) h) h
-           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnNearest?_datum' p e) h) h
+           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnHeld?_datum' p e) h) h
+           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnHeld?_datum' p e) h) h
+           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnHeld?_datum' p e) h) h
            | exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.tnQuot?_datum h) h
            | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.remainderBy_datum (KFloat.tnHeld?_datum' p e) h) h
            | exact tfl1_sorted (fun _ _ u _ _ hu h => by

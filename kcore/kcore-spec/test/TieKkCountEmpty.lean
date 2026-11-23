@@ -1,26 +1,26 @@
 /-
-  Row KORE in K: `countAllOccurrences`' second equation (domains.md 1898, sentence 521 of kore.k's
+  Row KORE in K: `countAllOccurrences`' second equation (domains.md 1898, sentence 554 of kore.k's
   text as kompile wrote it, `examples/ref-kk/RefKk/definition.kore`, user module `KORE`) at the
   empty needle, in models of Γ, and with the text's `functional` sentence of `countAllOccurrences`
-  (sentence 202, `\exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val, countAllOccurrences(K0, K1)))`),
+  (sentence 210, `\exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val, countAllOccurrences(K0, K1)))`),
   on the generated package's semantics `RefKk.defn.sem` with its `coreOK` (`RefKk.coreOK_defn`).
   Run from the package root with the package built (test/kk-tie-atvalues.sh does both).
 
   At `Source = ""`, `ToCount = ""` the `requires` `findString("", "", 0) >=Int 0` is `true`, the
   patterns match, the left side is the count c at `("", "")` and the right side `1 +Int c`
   (`substrString("", 0 +Int 0, 0)` is `""`). Hence:
-  - `s521_at_of`: for every H under which the count has an Int value at `("", "")`, in every model
+  - `s554_at_of`: for every H under which the count has an Int value at `("", "")`, in every model
     of Γ (cH H) the sentence fails at that valuation.
-  - `s521_at`, `s521_refuted`: so for every H meeting `Semantics.silentTotal`, and Γ (cH H) with the
-    sentence has no model; `s521_refuted_lib` at `HookParams.lib`.
-  - `count202_value`: for every H, in a model of Γ (cH H) where sentence 202 holds, the count has an
+  - `s554_at`, `s554_refuted`: so for every H meeting `Semantics.silentTotal`, and Γ (cH H) with the
+    sentence has no model; `s554_refuted_lib` at `HookParams.lib`.
+  - `count210_value`: for every H, in a model of Γ (cH H) where sentence 210 holds, the count has an
     Int value at `("", "")`.
-  - `s521_202_refuted`: for every H, Γ (cH H) with sentences 202 and 521 has no model.
-  - `s521_none`: where H gives the count no value at `("", "")`, both sides have no value there.
-  - `s202_none_refuted`: at `HookParams.none`, which gives the count no value at `("", "")`, Γ with
-    sentence 202 has no model.
+  - `s554_210_refuted`: for every H, Γ (cH H) with sentences 210 and 554 has no model.
+  - `s554_none`: where H gives the count no value at `("", "")`, both sides have no value there.
+  - `s210_none_refuted`: at `HookParams.none`, which gives the count no value at `("", "")`, Γ with
+    sentence 210 has no model.
 
-  So sentence 521 is refuted jointly with sentence 202, a sentence of the same library text.
+  So sentence 554 is refuted jointly with sentence 210, a sentence of the same library text.
 -/
 import RefKk.CoreOK
 
@@ -58,15 +58,15 @@ def fnCountRecCe : FnEqn :=
 /-- The valuation at the empty needle: `Source`, `ToCount`, `X0`, `X1` all `""`. -/
 def σCe : Subst := [(0, foS ""), (1, foS ""), (2, foS ""), (3, foS "")]
 
-kernel_rfl patternCe : ∀ H : HookParams, U.ax521.ax.pattern = fnCountRecCe.patternP (cH H)
+kernel_rfl patternCe : ∀ H : HookParams, U.ax554.ax.pattern = fnCountRecCe.patternP (cH H)
 kernel_rfl typedCe : ∀ H : HookParams, fnCountRecCe.typedPT (cH H) = fnCountRecCe.typedPT c
 kernel_rfl vkeyCe_wh : ∀ (H : HookParams) (vars : Vars) (i : Nat), vkey (cH H) vars i = vkey c vars i
 kernel_rfl keysCe_wh : ∀ (H : HookParams) (vars : Vars), keysRPT (cH H) vars = keysRPT c vars
 
-theorem textCe : U.ax521.ax.sortVars = [KoreAML.Rv] ∧ fnCountRecCe.typedPT c = true ∧
-    (trS U.ax521).pat = (trAxiom [] [] U.ax521).pat ∧
-    (∀ k ∈ KoreAML.freeOf [] U.ax521.ax.pattern, ∃ i, i < fnCountRecCe.av.length ∧ k = vkey c fnCountRecCe.av i) ∧
-    ((keysRPT c fnCountRecCe.av).map (KoreAML.tableOf U.ax521.ax.sortVars U.ax521.ax.pattern).idxOf).Nodup := by
+theorem textCe : U.ax554.ax.sortVars = [KoreAML.Rv] ∧ fnCountRecCe.typedPT c = true ∧
+    (trS U.ax554).pat = (trAxiom [] [] U.ax554).pat ∧
+    (∀ k ∈ KoreAML.freeOf [] U.ax554.ax.pattern, ∃ i, i < fnCountRecCe.av.length ∧ k = vkey c fnCountRecCe.av i) ∧
+    ((keysRPT c fnCountRecCe.av).map (KoreAML.tableOf U.ax554.ax.sortVars U.ax554.ax.pattern).idxOf).Nodup := by
   decide +kernel
 
 /-- An interpreted hooked symbol's value in `valP` is `Semantics.hv`'s. -/
@@ -135,16 +135,16 @@ theorem totalCe {d : Semantics} (hs : d.shapesOK = true) (ht : d.silentTotal) :
   rfl
 
 /-- **Under every H giving the count an Int value at `("", "")`, in every model of Γ (cH H),
-sentence 521 fails at the valuation sending its variables to `""`.** -/
-theorem s521_at_of (H : HookParams) (hv : ∃ n, (cH H).hv stringCountAll [foS "", foS ""] = some (int n))
+sentence 554 fails at the valuation sending its variables to `""`.** -/
+theorem s554_at_of (H : HookParams) (hv : ∃ n, (cH H).hv stringCountAll [foS "", foS ""] = some (int n))
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ (cH H)) :
-    ∃ e : Valuation M, AtValues (cH H) I e U.ax521.ax ∧ SetVarsAtValues (cH H) I e U.ax521.ax ∧
-      ¬ (trS U.ax521).pat.interpret I e default := by
+    ∃ e : Valuation M, AtValues (cH H) I e U.ax554.ax ∧ SetVarsAtValues (cH H) I e U.ax554.ax ∧
+      ¬ (trS U.ax554).pat.interpret I e default := by
   rw [textCe.2.2.1]
   obtain ⟨hq, hm, hl, hr⟩ := partsCe (cH H)
   obtain ⟨n, hn⟩ := hv
   refine FnEqn.refutedPT_at (coreOKH H) fnCountRecCe ((typedCe H).trans textCe.2.1) σCe ?_
-    (fun q hq' => by cases hq'; exact hq) hm ?_ U.ax521 (patternCe H) textCe.1
+    (fun q hq' => by cases hq'; exact hq) hm ?_ U.ax554 (patternCe H) textCe.1
     (fun k hk => by simp only [vkeyCe_wh]; exact textCe.2.2.2.1 k hk) (by rw [keysCe_wh]; exact textCe.2.2.2.2) hI
   · intro i p hp
     have hs : (cH H).sortOf (foS "") = some Srt.string := by simp [foS, Semantics.sortOf, dvOK]
@@ -158,71 +158,71 @@ theorem s521_at_of (H : HookParams) (hv : ∃ n, (cH H).hv stringCountAll [foS "
     have : n = 1 + n := by simpa [int] using he
     omega
 
-/-- **Under every H meeting `silentTotal`, in every model of Γ (cH H), sentence 521 fails at the
+/-- **Under every H meeting `silentTotal`, in every model of Γ (cH H), sentence 554 fails at the
 valuation sending its variables to `""`.** -/
-theorem s521_at (H : HookParams) (ht : (cH H).silentTotal) {M : Type} [Inhabited M]
+theorem s554_at (H : HookParams) (ht : (cH H).silentTotal) {M : Type} [Inhabited M]
     {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ (cH H)) :
-    ∃ e : Valuation M, AtValues (cH H) I e U.ax521.ax ∧ SetVarsAtValues (cH H) I e U.ax521.ax ∧
-      ¬ (trS U.ax521).pat.interpret I e default :=
-  s521_at_of H (totalCe (shapesOKH H) ht) hI
+    ∃ e : Valuation M, AtValues (cH H) I e U.ax554.ax ∧ SetVarsAtValues (cH H) I e U.ax554.ax ∧
+      ¬ (trS U.ax554).pat.interpret I e default :=
+  s554_at_of H (totalCe (shapesOKH H) ht) hI
 
-/-- **Γ (cH H) with sentence 521 has no model, for every H meeting `silentTotal`.** -/
-theorem s521_refuted (H : HookParams) (ht : (cH H).silentTotal) :
+/-- **Γ (cH H) with sentence 554 has no model, for every H meeting `silentTotal`.** -/
+theorem s554_refuted (H : HookParams) (ht : (cH H).silentTotal) :
     ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
-      I ⊧ᴵP Γ (cH H) → ¬ (I ⊧ᴵ (trS U.ax521).pat) := by
+      I ⊧ᴵP Γ (cH H) → ¬ (I ⊧ᴵ (trS U.ax554).pat) := by
   intro M _ I hI hax
-  obtain ⟨e, -, -, hn⟩ := s521_at H ht hI
+  obtain ⟨e, -, -, hn⟩ := s554_at H ht hI
   exact hn (hax e default)
 
-theorem s521_refuted_lib : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
-    I ⊧ᴵP Γ (cH HookParams.lib) → ¬ (I ⊧ᴵ (trS U.ax521).pat) :=
-  s521_refuted HookParams.lib (silentTotal_of_libAdmitted (libAdmitted_lib_of_coreOK coreOK))
+theorem s554_refuted_lib : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
+    I ⊧ᴵP Γ (cH HookParams.lib) → ¬ (I ⊧ᴵ (trS U.ax554).pat) :=
+  s554_refuted HookParams.lib (silentTotal_of_libAdmitted (libAdmitted_lib_of_coreOK coreOK))
 
 /-- Where the interpretation gives the count no value at `("", "")`, both sides have none there. -/
-theorem s521_none (H : HookParams) (h : (cH H).hv stringCountAll [foS "", foS ""] = none) :
+theorem s554_none (H : HookParams) (h : (cH H).hv stringCountAll [foS "", foS ""] = none) :
     valP (cH H) σCe fnCountRecCe.lhs = valP (cH H) σCe fnCountRecCe.rhs := by
   obtain ⟨-, -, hl, hr⟩ := partsCe (cH H)
   rw [hl, hr, h]; rfl
 
-/-! ## Sentence 202 -/
+/-! ## Sentence 210 -/
 
 /-- `countAllOccurrences`' signature in the registry. -/
 def kCe : CtorSig := ⟨stringCountAll, [Srt.string, Srt.string], Srt.int⟩
 
-kernel_rfl pattern202 : U.ax202.ax.pattern = LibEv.funPatR kCe
+kernel_rfl pattern210 : U.ax210.ax.pattern = LibEv.funPatR kCe
 
-/-- Sentence 202 as `LibEv.functional_ev` reads such a sentence: one sort variable `R`, the
+/-- Sentence 210 as `LibEv.functional_ev` reads such a sentence: one sort variable `R`, the
 registry's names, `trS` the translation over no declarations, free variables `K0` and `K1`, and
 places in its table apart for `R`, `K0`, `K1` and the bound `Val`. -/
-theorem text202 : U.ax202.ax.sortVars = [KoreAML.Rv] ∧ LibEv.funReg kCe = true ∧
-    (trS U.ax202).pat = (trAxiom [] [] U.ax202).pat ∧
-    (U.ax202.ax.sortVars.map KoreAML.sortVarKey ++ KoreAML.freeOf [] U.ax202.ax.pattern).eraseDups =
+theorem text210 : U.ax210.ax.sortVars = [KoreAML.Rv] ∧ LibEv.funReg kCe = true ∧
+    (trS U.ax210).pat = (trAxiom [] [] U.ax210).pat ∧
+    (U.ax210.ax.sortVars.map KoreAML.sortVarKey ++ KoreAML.freeOf [] U.ax210.ax.pattern).eraseDups =
       [.sortVar "R", .evar "K0" (regSrtK Srt.string), .evar "K1" (regSrtK Srt.string)] ∧
-    (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.evar "K0" (regSrtK Srt.string)) ≠
-      (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.sortVar "R") ∧
-    (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.evar "K1" (regSrtK Srt.string)) ≠
-      (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.sortVar "R") ∧
-    (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.evar "K0" (regSrtK Srt.string)) ≠
-      (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.evar "Val" (regSrtK Srt.int)) ∧
-    (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.evar "K1" (regSrtK Srt.string)) ≠
-      (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.evar "Val" (regSrtK Srt.int)) ∧
-    (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.sortVar "R") ≠
-      (KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern).ev (.evar "Val" (regSrtK Srt.int)) := by
+    (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.evar "K0" (regSrtK Srt.string)) ≠
+      (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.sortVar "R") ∧
+    (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.evar "K1" (regSrtK Srt.string)) ≠
+      (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.sortVar "R") ∧
+    (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.evar "K0" (regSrtK Srt.string)) ≠
+      (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.evar "Val" (regSrtK Srt.int)) ∧
+    (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.evar "K1" (regSrtK Srt.string)) ≠
+      (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.evar "Val" (regSrtK Srt.int)) ∧
+    (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.sortVar "R") ≠
+      (KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern).ev (.evar "Val" (regSrtK Srt.int)) := by
   decide +kernel
 
 /-- `K0` and `K1` both at `""`. -/
-def σ202 : Subst := [(0, foS ""), (1, foS "")]
+def σ210 : Subst := [(0, foS ""), (1, foS "")]
 
-/-- **In a model of Γ (cH H) where sentence 202 holds, the count has an Int value at `("", "")`,
+/-- **In a model of Γ (cH H) where sentence 210 holds, the count has an Int value at `("", "")`,
 for every H.** -/
-theorem count202_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    (hI : I ⊧ᴵP Γ (cH H)) (h202 : I ⊧ᴵ (trS U.ax202).pat) :
+theorem count210_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Γ (cH H)) (h210 : I ⊧ᴵ (trS U.ax210).pat) :
     ∃ n, (cH H).hv stringCountAll [foS "", foS ""] = some (int n) := by
   have h := coreOKH H
   haveI : OvlOK (cH H) := ovlOK_of_core h
   have hD := defOK hI
   have hc := sat_sigItem hI (sig_ceilDef (c := cH H))
-  obtain ⟨hsv, hreg, htr, hfree, hK0R, hK1R, hK0V, hK1V, hRV⟩ := text202
+  obtain ⟨hsv, hreg, htr, hfree, hK0R, hK1R, hK0V, hK1V, hRV⟩ := text210
   have hk : kCe ∈ hookSigs :=
     (lookupSig_spec (show lookupSig hookSigs stringCountAll = some kCe by decide +kernel)).1
   have hnum : ∀ {s : Srt}, s < nRegSorts → s < nRegSorts + (cH H).sortNames.length :=
@@ -234,11 +234,11 @@ theorem count202_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpreta
   have hsE : (cH H).sortOf (foS "") = some Srt.string := by simp [foS, Semantics.sortOf, dvOK]
   have hsZ : (cH H).sortOf (int 0) = some Srt.int := by simp [int, Semantics.sortOf, dvOK]
   -- the translated sentence at a valuation meeting its guards
-  have h202' : I ⊧ᴵ (KoreAML.trAxiom [] [] U.ax202).pat := htr ▸ h202
-  have hA := KoreAML.trAxiom_at hD h202'
+  have h210' : I ⊧ᴵ (KoreAML.trAxiom [] [] U.ax210).pat := htr ▸ h210
+  have hA := KoreAML.trAxiom_at hD h210'
   rw [hfree] at hA
-  generalize KoreAML.tableOf U.ax202.ax.sortVars U.ax202.ax.pattern = t at hA hK0R hK1R hK0V hK1V hRV
-  rw [pattern202, ← LibEv.funPat_reg (cH H) hreg] at hA
+  generalize KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern = t at hA hK0R hK1R hK0V hK1V hRV
+  rw [pattern210, ← LibEv.funPat_reg (cH H) hreg] at hA
   unfold LibEv.funPat at hA
   simp only [KoreAML.sortOf] at hA
   -- the valuation: `R` at Int's sort, every other variable at the element of `""`
@@ -287,13 +287,13 @@ theorem count202_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpreta
   have hexV : ex.evalEvar (t.ev (LibEv.valKey (srtOf (cH H) kCe.result))) = x := Function.update_same _ _ _
   -- the application at `K0`, `K1` denotes the value of the count at `("", "")`
   have hσ : ∀ i p, (LibEv.funVars kCe)[i]? = some p →
-      ∃ v, σ202.lookup i = some v ∧ (cH H).sortOf v = some p.2 := by
+      ∃ v, σ210.lookup i = some v ∧ (cH H).sortOf v = some p.2 := by
     intro i p hp
     match i, hp with
     | 0, hp => cases hp; exact ⟨_, rfl, hsE⟩
     | 1, hp => cases hp; exact ⟨_, rfl, hsE⟩
     | _ + 2, hp => simp [LibEv.funVars, LibEv.funVarsFrom, kCe] at hp
-  have hag : ∀ i v, i < (LibEv.funVars kCe).length → σ202.lookup i = some v →
+  have hag : ∀ i v, i < (LibEv.funVars kCe).length → σ210.lookup i = some v →
       ∀ m, m = ex.evalEvar (t.ev (vkey (cH H) (LibEv.funVars kCe) i)) ↔ (den (cH H) v).interpret I ex m := by
     intro i v hi hv m
     match i, hi, hv with
@@ -321,8 +321,8 @@ theorem count202_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpreta
     rw [LibEv.srt?, hookSigs_lookup kCe hk]
     simp only [Option.bind_some, hsrts, beq_self_eq_true, ite_true]
   have hDV := LibEv.den_val (tbl := t) (e := ex) h hI hσ hag (LibEv.funTerm kCe) hsrt
-  have hval : LibEv.val (cH H) σ202 (LibEv.funTerm kCe) = (cH H).hv stringCountAll [foS "", foS ""] := rfl
-  -- sentence 202 at `x`: `Val`, which is `x`, is the application
+  have hval : LibEv.val (cH H) σ210 (LibEv.funTerm kCe) = (cH H).hv stringCountAll [foS "", foS ""] := rfl
+  -- sentence 210 at `x`: `Val`, which is `x`, is the application
   have hRv : ∀ b, (KoreAML.trSort t KoreAML.R).interpret I ex b ↔ b = τI :=
     fun b => by rw [trSort_R, KoreAML.interp_evar, hexR]
   have hx' : (KoreAML.sEquals (KoreAML.trSort t (srtOf (cH H) Srt.int)) (KoreAML.trSort t KoreAML.R)
@@ -350,40 +350,40 @@ theorem count202_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpreta
     obtain ⟨n, rfl⟩ := shape_int (shapesOKH H) hws
     exact ⟨n, rfl⟩
 
-/-- **For every H, Γ (cH H) with sentences 202 and 521 has no model**: sentence 202 gives the count
-a value at `("", "")`, where sentence 521 fails. -/
-theorem s521_202_refuted (H : HookParams) :
+/-- **For every H, Γ (cH H) with sentences 210 and 554 has no model**: sentence 210 gives the count
+a value at `("", "")`, where sentence 554 fails. -/
+theorem s554_210_refuted (H : HookParams) :
     ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
-      I ⊧ᴵP Γ (cH H) → I ⊧ᴵ (trS U.ax202).pat → ¬ (I ⊧ᴵ (trS U.ax521).pat) := by
-  intro M _ I hI h202 hax
-  obtain ⟨e, -, -, hn⟩ := s521_at_of H (count202_value H hI h202) hI
+      I ⊧ᴵP Γ (cH H) → I ⊧ᴵ (trS U.ax210).pat → ¬ (I ⊧ᴵ (trS U.ax554).pat) := by
+  intro M _ I hI h210 hax
+  obtain ⟨e, -, -, hn⟩ := s554_at_of H (count210_value H hI h210) hI
   exact hn (hax e default)
 
-/-- **At `HookParams.none`, Γ with sentence 202 has no model**: the interpretation gives the count
-no value at `("", "")`, a silent point, and sentence 202 asks one there (`count202_value`). -/
-theorem s202_none_refuted : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
-    I ⊧ᴵP Γ (cH HookParams.none) → ¬ (I ⊧ᴵ (trS U.ax202).pat) := by
-  intro M _ I hI h202
-  obtain ⟨n, hn⟩ := count202_value HookParams.none hI h202
+/-- **At `HookParams.none`, Γ with sentence 210 has no model**: the interpretation gives the count
+no value at `("", "")`, a silent point, and sentence 210 asks one there (`count210_value`). -/
+theorem s210_none_refuted : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.Sym M),
+    I ⊧ᴵP Γ (cH HookParams.none) → ¬ (I ⊧ᴵ (trS U.ax210).pat) := by
+  intro M _ I hI h210
+  obtain ⟨n, hn⟩ := count210_value HookParams.none hI h210
   have h0 : (cH HookParams.none).hv stringCountAll [foS "", foS ""] = none := by decide +kernel
   rw [h0] at hn
   cases hn
 
 /-- The sentence of the library class refuted here. -/
-theorem s521_indices : [U.ax521].map (·.index) = [521] := by decide +kernel
+theorem s554_indices : [U.ax554].map (·.index) = [554] := by decide +kernel
 
 end KCore.TieKkCountEmpty
 
-/-- info: 'KCore.TieKkCountEmpty.s521_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.TieKkCountEmpty.s521_refuted
-/-- info: 'KCore.TieKkCountEmpty.s521_refuted_lib' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.TieKkCountEmpty.s521_refuted_lib
-/-- info: 'KCore.TieKkCountEmpty.s521_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.TieKkCountEmpty.s521_none
-/-- info: 'KCore.TieKkCountEmpty.count202_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.TieKkCountEmpty.count202_value
-/-- info: 'KCore.TieKkCountEmpty.s521_202_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.TieKkCountEmpty.s521_202_refuted
-#check @KCore.TieKkCountEmpty.s521_indices
-/-- info: 'KCore.TieKkCountEmpty.s202_none_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in #print axioms KCore.TieKkCountEmpty.s202_none_refuted
+/-- info: 'KCore.TieKkCountEmpty.s554_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.TieKkCountEmpty.s554_refuted
+/-- info: 'KCore.TieKkCountEmpty.s554_refuted_lib' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.TieKkCountEmpty.s554_refuted_lib
+/-- info: 'KCore.TieKkCountEmpty.s554_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.TieKkCountEmpty.s554_none
+/-- info: 'KCore.TieKkCountEmpty.count210_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.TieKkCountEmpty.count210_value
+/-- info: 'KCore.TieKkCountEmpty.s554_210_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.TieKkCountEmpty.s554_210_refuted
+#check @KCore.TieKkCountEmpty.s554_indices
+/-- info: 'KCore.TieKkCountEmpty.s210_none_refuted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms KCore.TieKkCountEmpty.s210_none_refuted

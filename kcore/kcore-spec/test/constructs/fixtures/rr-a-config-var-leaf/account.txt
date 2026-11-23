@@ -1,0 +1,19 @@
+out/definition.kore: 5 modules; prelude agrees
+user module RR-A-CONFIG-VAR-LEAF: 476 sentences
+  1 inert import [generated]
+  249 read [generated]
+  183 read [builtin]
+  7 read [user]
+  7 inert injectivity [generated]
+  9 inert collectionLaw [generated]
+  1 unread setIdempotence [generated]
+  1 inert distinctCtors [generated]
+  1 inert parametricFunctional [generated]
+  16 inert noJunk [generated]
+  1 inert simplification [generated]
+stage refusals (of sentences classified read): 1
+  1 generatedEquation
+      sentence 419 (LblinitModeCell): generatedEquation (LblinitModeCell: the initial value of the cell mode is not one the definition holds: LblinitModeCell(_) = Lbl'-LT-'mode'-GT-'(Lblproject'Coln'Mode(kseq(LblMap'Coln'lookup(…, …), dotk))))
+        [generated] (no label) at no source location: axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortMap{}, R}(X0:SortMap{}, VarInit:SortMap{}), \top{R}())), \equals{SortModeCell{}, R}(LblinitModeCell{}(X0:SortMap{}), \and{SortModeCell{}}(Lbl'-LT-'mode'-GT-'{}(Lblproject'Coln'Mode{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{}, inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$MODE"))), dotk{}()))), \top{SortModeCell{}}()))) [UNIQU …
+finish: sentence 419 (LblinitModeCell): generatedEquation (LblinitModeCell: the initial value of the cell mode is not one the definition holds: LblinitModeCell(_) = Lbl'-LT-'mode'-GT-'(Lblproject'Coln'Mode(kseq(LblMap'Coln'lookup(…, …), dotk))))
+(exit 0)

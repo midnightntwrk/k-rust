@@ -76,7 +76,7 @@ def refusals (k : Kore.Definition) : List Refusal :=
   | some m =>
     let off := preludeLength k
     let pre := if k.modules.dropLast = preludeModules then [] else [preludeRefusal k]
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     let cls := m.sentences.zipIdx.filterMap fun (s, i) => match classifyShapeIn P s with
       | .refused r => some (⟨some (off + i), headOf s, r, classDetail m s r⟩ : Refusal)
       | _ => none
@@ -178,18 +178,17 @@ def genEqClassOK (E : Env) (d : Definition) (eqs : List RawEqn) (e : RawEqn)
 /-- A sentence of `kconfigModule`'s text (the kernel text's sentences naming `#KConfigValue` or
 `#unboxKConfigValue`, `namesKconfig`), compared with that text in the form the definition selects
 (`kernelText`), where the definition imports `kconfigModule` (`Env.imports`): the library module's
-own sentence, which `emit` writes with the module (`#unboxKConfigValue(#KConfigValue(X)) = X`). -/
+own sentence, which `emit` writes with the module (`#unboxKConfigValue(#KConfigValue(X)) = X`), up to
+its place. -/
 def kconfigOwnSentence (E : Env) (s : Kore.Sentence) : Bool :=
-  E.imports.contains kconfigIdx && namesKconfig s && (kernelText E.simpArg).contains s
+  E.imports.contains kconfigIdx && namesKconfig s &&
+    (let b := bare s; (kernelText E.simpArg).any fun t => decide (t = b))
 
 /-- The sentence classified read that the definition `d` read off the user module `m` (scanned
 as `S`, named as `E`) accounts for:
-- a builtin module's sentence with a location names a library module (the definition imports
-  it); so does a sentence of a K installation's builtin file, which is a library module's
-  sentence up to its place (`kBuiltinModule?`), but for the default configuration's cell
-  (`isDefaultConfig`), a symbol declaration of `d`, and the sentences read as the definition's own
-  (`isOwnLibrarySentence`: K-REFLECTION's, a stream module's rule), which are accounted for as the
-  user's;
+- a sentence of the library's, up to its place a sentence the library's text writes with one
+  (`kBuiltinModule?`), names a library module, which the definition imports; every other sentence
+  is accounted for as below, whoever wrote it;
 - a sort or symbol declaration declares a sort or symbol of `d` (the registry's or its own), or
   a projection `project:…` (a sort's, or a named argument's), a cell's initializer or the
   counter's getter, which K declares (none is applied unless `d` numbers it, as a parameter);
@@ -256,9 +255,8 @@ def consumedWith (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s : K
   let ovlPair := fun (as : List Kore.AppPattern) => match overloadSyms? as with
     | some (f, g) => c.ovls.any fun o => c.symName o.sig.name == f && o.over.any (c.symName · == g)
     | none => false
-  match scanBuiltin s with
-  | some (src, l) => (moduleAt src l).isSome
-  | none => if isKBuiltin (sentenceAttrs s) && !isDefaultConfig s && !isOwnLibrarySentence s then (kBuiltinModule? s).isSome else match s with
+  -- a sentence of the library's, by its content: `d` imports its module (`kBuiltinModule?`)
+  if isLibrarySentence s then true else match s with
   | .sort x => sortHas (sortOfName x.sort.ident.name)
   | .hookedSort x => sortHas (sortOfName x.sort.ident.name)
   | .symbol x => let f := x.symbol.ident.ident.name
@@ -280,13 +278,14 @@ def consumedWith (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s : K
       -- a sort predicate's equation that is its clause, or an instance of one at a constructor
       -- pattern with its `[owise]` equation (`predInstAcc`), or a sort's projection's that no symbol
       -- of `d` reads and, registry-numbered, no premise of `Γ` names (`predProjAcc`), whoever
-      -- wrote it; or, generated (no user source), a
-      -- constructor argument's projection's (`genEqClassOK`) or a sentence of `kconfigModule`'s
-      -- text where `d` imports that module (`kconfigOwnSentence`)
+      -- wrote it; or a constructor argument's projection's (`genEqClassOK`) or a sentence of
+      -- `kconfigModule`'s text where `d` imports that module (`kconfigOwnSentence`), by their
+      -- content, whoever wrote them
       (generated && (predProjAcc E.N E.src S.eqs c e pf || predInstAcc E.N E.src S.eqs c e ||
-        (!isUserSource a.attributes && !isOwnBuiltin s && (genEqClassOK E d S.eqs e pf || kconfigOwnSentence E s))))
+        genEqClassOK E d S.eqs e pf || kconfigOwnSentence E s))
     | none => match scanEvent s with
-      -- a macro symbol's functional axiom: of a symbol that is not part of the reading
+      -- a macro symbol's functional axiom of another shape than `functionalAx?`'s (which is classified
+      -- `unread macroUnused` and carried): of a symbol that is not part of the reading
       | some (.inl f) => S.macros.contains f || c.ctors.any (fun k => c.symName k.name == f) ||
         (symHas f && (c.fns.all fun fn => c.symName fn.label != f || fn.total) && !paramNotTotal f) ||
         openGen f ||
@@ -347,9 +346,8 @@ def consumedWithArr (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s 
   let ovlPair := fun (as : List Kore.AppPattern) => match overloadSyms? as with
     | some (f, g) => c.ovls.any fun o => c.symName o.sig.name == f && o.over.any (c.symName · == g)
     | none => false
-  match scanBuiltin s with
-  | some (src, l) => (moduleAt src l).isSome
-  | none => if isKBuiltin (sentenceAttrs s) && !isDefaultConfig s && !isOwnLibrarySentence s then (kBuiltinModule? s).isSome else match s with
+  -- a sentence of the library's, by its content: `d` imports its module (`kBuiltinModule?`)
+  if isLibrarySentence s then true else match s with
   | .sort x => sortHas (sortOfName x.sort.ident.name)
   | .hookedSort x => sortHas (sortOfName x.sort.ident.name)
   | .symbol x => let f := x.symbol.ident.ident.name
@@ -371,13 +369,14 @@ def consumedWithArr (generated : Bool) (S : Scan) (E : Env) (d : Definition) (s 
       -- a sort predicate's equation that is its clause, or an instance of one at a constructor
       -- pattern with its `[owise]` equation (`predInstAcc`), or a sort's projection's that no symbol
       -- of `d` reads and, registry-numbered, no premise of `Γ` names (`predProjAcc`), whoever
-      -- wrote it; or, generated (no user source), a
-      -- constructor argument's projection's (`genEqClassOK`) or a sentence of `kconfigModule`'s
-      -- text where `d` imports that module (`kconfigOwnSentence`)
+      -- wrote it; or a constructor argument's projection's (`genEqClassOK`) or a sentence of
+      -- `kconfigModule`'s text where `d` imports that module (`kconfigOwnSentence`), by their
+      -- content, whoever wrote them
       (generated && (predProjAcc E.N E.src S.eqs c e pf || predInstAcc E.N E.src S.eqs c e ||
-        (!isUserSource a.attributes && !isOwnBuiltin s && (genEqClassOK E d S.eqs e pf || kconfigOwnSentence E s))))
+        genEqClassOK E d S.eqs e pf || kconfigOwnSentence E s))
     | none => match scanEvent s with
-      -- a macro symbol's functional axiom: of a symbol that is not part of the reading
+      -- a macro symbol's functional axiom of another shape than `functionalAx?`'s (which is classified
+      -- `unread macroUnused` and carried): of a symbol that is not part of the reading
       | some (.inl f) => S.macros.contains f || c.ctors.any (fun k => c.symName k.name == f) ||
         (symHas f && (c.fns.all fun fn => symA fn.label != f || fn.total) && !paramNotTotal f) ||
         openGen f ||
@@ -415,7 +414,7 @@ def generatedEqs (k : Kore.Definition) (d : Definition) : List (Nat × String ×
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && consumed S E d s && !consumedWith false S E d s then
           match s with
@@ -436,7 +435,7 @@ def generatedEqsIdx (k : Kore.Definition) (d : Definition) : List (Nat × String
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       let pf := regProjFreeIdx (Thunk.mk fun _ => Std.HashSet.ofList (GenEqs.freeBlockNames d.sem)) d.sem
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && consumedWith true S E d s pf && !consumedWith false S E d s then
@@ -453,8 +452,7 @@ def generatedEqsIdx (k : Kore.Definition) (d : Definition) : List (Nat × String
 
 /-- What a sentence classified read is, as `consumed` reads it. -/
 def readKind (s : Kore.Sentence) : String :=
-  if (scanBuiltin s).isSome || (isKBuiltin (sentenceAttrs s) && !isDefaultConfig s && !isOwnLibrarySentence s) then
-    "builtin sentence" else match s with
+  if isLibrarySentence s then "builtin sentence" else match s with
   | .sort _ | .hookedSort _ => "sort declaration"
   | .symbol _ | .hookedSymbol _ => "symbol declaration"
   | .axiom a =>
@@ -464,7 +462,7 @@ def readKind (s : Kore.Sentence) : String :=
     -- macro for `ListItem(I) L`): the registry fixes the symbol's meaning (Hooks.lean), and the
     -- equation states more of it, here that two distinct lists are one; no function of the
     -- definition has it as a clause
-    | some e => if isUserSource a.attributes && regSymNames.contains e.fn then
+    | some e => if regSymNames.contains e.fn then
         "equation of a symbol the registry interprets" else "equation"
     | none => match scanEvent s with
       | some (.inl _) => "functional axiom"
@@ -472,15 +470,15 @@ def readKind (s : Kore.Sentence) : String :=
       | none => "KItem no-junk axiom"
   | _ => "sentence"
 
-/-- The reason and detail of a read sentence `consumed` does not account for: a generated equation
-(no user source) of a registry symbol, sort predicate or projection outside `genEqClassOK`'s classes
-is `generatedEquation`, naming the symbol and the shape (`eqnShape`); any other is `unaccounted`,
+/-- The reason and detail of a read sentence `consumed` does not account for: an equation of a
+registry symbol, sort predicate or projection outside `genEqClassOK`'s classes is
+`generatedEquation`, naming the symbol and the shape (`eqnShape`); any other is `unaccounted`,
 saying what the sentence is (`readKind`). -/
 def unconsumedWhy (s : Kore.Sentence) : RefusalReason × String :=
   match s with
   | .axiom a => match (rawEqn? a).orElse fun _ => projDomainEqn? a with
     | some e =>
-      if !isUserSource a.attributes && !isOwnBuiltin s && (regSymNames.contains e.fn || (dropPrefix? "Lblis" e.fn).isSome ||
+      if (regSymNames.contains e.fn || (dropPrefix? "Lblis" e.fn).isSome ||
           (dropPrefix? "Lblproject'Coln" e.fn).isSome) then
         (.generatedEquation, s!"{e.fn}: {eqnShape e}")
       else (.unaccounted, readKind s)
@@ -498,7 +496,7 @@ def unconsumed (k : Kore.Definition) (d : Definition) : List Refusal :=
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && !consumed S E d s then
           let (r, why) := unconsumedWhy s
@@ -518,7 +516,7 @@ def unconsumedIdx (k : Kore.Definition) (d : Definition) : List Refusal :=
     | .error _ => []
     | .ok E =>
       let off := preludeLength k
-      let P := cellCollPairs m.sentences
+      let P := scanCtx m.sentences
       let pf := regProjFreeIdx (Thunk.mk fun _ => Std.HashSet.ofList (GenEqs.freeBlockNames d.sem)) d.sem
       m.sentences.zipIdx.filterMap fun (s, i) =>
         if isReadIn P s && !consumedWith true S E d s pf then
@@ -821,14 +819,14 @@ def cellCollUnmatched (k : Kore.Definition) (d : Definition) : List Refusal :=
   | some m =>
     let c := d.sem
     let pairs := c.colls.map fun cs => (c.sortName ((cs.val.getD cs.key)), c.sortName cs.sort)
-    let sortsOf : Kore.Axiom → List (String × String) := fun a => match a.attributes, a.pattern with
+    let sortsOf : Kore.Axiom → List (String × String) := fun a => match placeFree a.attributes, a.pattern with
       | [⟨⟨⟨"subsort"⟩⟩, [A, B], []⟩], _ => match sortName? A, sortName? B with
         | some x, some y => [(x, y)]
         | _, _ => []
       | _, .or _ ds => ds.filterMap fun dj => injSorts? (binders eqnFuel dj).2
       | _, _ => []
     let off := preludeLength k
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     m.sentences.zipIdx.filterMap fun (s, i) => match s, classifyShapeIn P s with
       | .axiom a, .unread .cellCollectionInjection =>
         if (sortsOf a).all pairs.contains then none
@@ -1207,8 +1205,8 @@ def kernelAbsent (k : Kore.Definition) (d : Definition) : List Kore.Sentence :=
     let held := m.sentences.map alphaKey
     (kernelText d.pres.simpArg (hasKconfig d.sem)).filter fun t => !held.contains (alphaKey t)
 
-/-- An inert constructor axiom's reason, at the cell-collection pairs `P` (`cellCollPairs`). -/
-def ctorInert? (P : List (String × String)) (s : Kore.Sentence) : Option InertReason :=
+/-- An inert constructor axiom's reason, at the module's context `P` (`scanCtx`). -/
+def ctorInert? (P : Parse.ScanCtx) (s : Kore.Sentence) : Option InertReason :=
   match classifyShapeIn P s with
   | .inert .distinctCtors => some .distinctCtors
   | .inert .injectivity => some .injectivity
@@ -1291,7 +1289,7 @@ def uninduced (k : Kore.Definition) (d : Definition) : List Refusal :=
     -- the no-junk axiom of an open generator's result sort is `openInduced`'s alone: `emit`'s,
     -- without the open generators, would take a text whose axiom does not list them
     let rawSorts := ((c.params.filter (·.raw)).map (·.sig.result)).map (srtOf c)
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     let emitted := (userModule d.sem d.pres).sentences.filter fun s => match s, ctorInert? P s with
       | .axiom a, some .noJunk => match a.pattern with
         | .or S _ => !rawSorts.any fun T => decide (S = T)
@@ -1315,7 +1313,7 @@ def overloadConfusions (k : Kore.Definition) (d : Definition) : List (Nat × Str
   | none => []
   | some m =>
     let off := preludeLength k
-    let P := cellCollPairs m.sentences
+    let P := scanCtx m.sentences
     m.sentences.zipIdx.filterMap fun (s, i) => match s, ctorInert? P s with
       | .axiom a, some .distinctCtors => if ovlConfused d.sem a then some (off + i, headOf s) else none
       | _, _ => none

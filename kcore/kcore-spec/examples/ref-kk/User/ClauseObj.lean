@@ -506,7 +506,7 @@ theorem reqEval_spec_ksc (hc : encodable d = true) {vars : List Srt} {req : Opti
     (he : ∀ t, req = some t → encTerm d t = some (encReq d req)) (hv : VarsNF_ksc vars)
     {B : Bind} {t : T} (ht : instF (encReq d req) B = some t) {σ₀ : Subst} (hB₀ : BindAgree B σ₀)
     (hσ₀ : (d₀ d).WellSorted vars σ₀) {q : Option GroundTerm}
-    (hq : Called d E 464 [embD E, emb t] q) :
+    (hq : Called d E 474 [embD E, emb t] q) :
     ∃ u, q = some (emb u) ∧ (req = none → u = .bv true) ∧
       ∀ tq, req = some tq → ∀ σ, BindAgree B σ → (d₀ d).WellSorted vars σ →
         ∃ o, u = encR o ∧ EvalTerm (d₀ d) σ tq o := by
@@ -539,7 +539,7 @@ theorem rhsEval_spec_ksc (hc : encodable d = true) {vars : List Srt} {rhs : Term
     (he : encTerm d rhs = some (encT d rhs)) (hee : ∀ e, ens = some e → encTerm d e = some (encT d e))
     (hv : VarsNF_ksc vars) {B : Bind} {t : T} (ht : instF (encRhs d rhs ens) B = some t)
     {σ₀ : Subst} (hB₀ : BindAgree B σ₀) (hσ₀ : (d₀ d).WellSorted vars σ₀) {q : Option GroundTerm}
-    (hq : Called d E 464 [embD E, emb t] q) :
+    (hq : Called d E 474 [embD E, emb t] q) :
     ∃ u, q = some (emb u) ∧ ∀ σ, BindAgree B σ → (d₀ d).WellSorted vars σ →
       ∃ o, EvalTerm (d₀ d) σ rhs o ∧
         ((ens = none ∧ u = encR o) ∨
@@ -575,7 +575,7 @@ theorem clauseReqEval_ksc (hr : CExec.execReady d = true) (hc : encodable d = tr
     (hfn : fn ∈ (d₀ d).allFns) {cl : Clause} (hcl : cl ∈ fn.clauses) {B : Bind} {t : T}
     (ht : instF (encCl d cl).req B = some t) {σ₀ : Subst} (hB₀ : BindAgree B σ₀)
     (hσ₀ : (d₀ d).WellSorted cl.vars σ₀) {q : Option GroundTerm}
-    (hq : Called d E 464 [embD E, emb t] q) :
+    (hq : Called d E 474 [embD E, emb t] q) :
     ∃ u, q = some (emb u) ∧ (cl.req = none → u = .bv true) ∧
       ∀ tq, cl.req = some tq → ∀ σ, BindAgree B σ → (d₀ d).WellSorted cl.vars σ →
         ∃ o, u = encR o ∧ EvalTerm (d₀ d) σ tq o := by
@@ -588,7 +588,7 @@ theorem clauseRhsEval_ksc (hr : CExec.execReady d = true) (hc : encodable d = tr
     (hfn : fn ∈ (d₀ d).allFns) {cl : Clause} (hcl : cl ∈ fn.clauses) {B : Bind} {t : T}
     (ht : instF (encCl d cl).rhs B = some t) {σ₀ : Subst} (hB₀ : BindAgree B σ₀)
     (hσ₀ : (d₀ d).WellSorted cl.vars σ₀) {q : Option GroundTerm}
-    (hq : Called d E 464 [embD E, emb t] q) :
+    (hq : Called d E 474 [embD E, emb t] q) :
     ∃ u, q = some (emb u) ∧ ∀ σ, BindAgree B σ → (d₀ d).WellSorted cl.vars σ →
       ∃ o, EvalTerm (d₀ d) σ cl.rhs o ∧
         ((cl.ens = none ∧ u = encR o) ∨

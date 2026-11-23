@@ -20,349 +20,606 @@ outcome = "admitted"
 # `horizon`, those that agreed only up to an observation horizon), equivalent or unkillable (no
 # program can tell the mutant apart), timeout, unknown or error (no verdict), invalid-mutation
 # or not-admitted (its author must fix it; `reason` says why).
+# Each row's `projections` gives the mutation's status under each projection `run` lists, with
+# its `killer` where it is killed there (kept while it still kills there), or undecided (`run`
+# does not judge that projection).
 [[run.mutation]]
 id = "owise-first"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "owise-as-default"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "priority-ignored"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "rule-owise-ignored"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "fn-owise-ignored"
 status = "killed"
 killer = "cases/c07-strict-args/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c07-strict-args/case.toml" },
+]
 
 [[run.mutation]]
 id = "rule-priority-reversed"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "fn-priority-reversed"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "fn-first-applicable"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "fn-last-of-priority"
 status = "survived"
+projections = [
+  { name = "default", status = "survived" },
+]
 
 [[run.mutation]]
 id = "rule-priority-ignored"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "rule-requires-ignored"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "fn-requires-ignored"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "rule-undefined-requires-holds"
 status = "killed"
 killer = "cases/c09-undef-requires/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c09-undef-requires/case.toml" },
+]
 
 [[run.mutation]]
 id = "fn-undefined-requires-holds"
 status = "killed"
 killer = "cases/c14-fn-undef-requires/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c14-fn-undef-requires/case.toml" },
+]
 
 [[run.mutation]]
 id = "subsort-dropped"
 status = "killed"
 killer = "cases/c04-subsort/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c04-subsort/case.toml" },
+]
 
 [[run.mutation]]
 id = "subsort-not-transitive"
 status = "killed"
 killer = "cases/c04-subsort/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c04-subsort/case.toml" },
+]
 
 [[run.mutation]]
 id = "subsort-unchecked"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
+]
 
 [[run.mutation]]
 id = "subsort-reversed"
 status = "killed"
 killer = "cases/c04-subsort/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c04-subsort/case.toml" },
+]
 
 [[run.mutation]]
 id = "subsort-walk-out-holds"
 status = "killed"
 killer = "cases/c52-subsort-one-entry/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c52-subsort-one-entry/case.toml" },
+]
 
 [[run.mutation]]
 id = "inj-not-composed"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
+]
 
 [[run.mutation]]
 id = "inj-composed-outer-source"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
+]
 
 [[run.mutation]]
 id = "nonlinear-ignored"
 status = "killed"
 killer = "cases/c15-nonlinear-rule/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c15-nonlinear-rule/case.toml" },
+]
 
 [[run.mutation]]
 id = "dv-any-value"
 status = "killed"
 killer = "cases/c07-strict-args/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c07-strict-args/case.toml" },
+]
 
 [[run.mutation]]
 id = "bool-dv-any-value"
 status = "killed"
 killer = "cases/c16-bool-pattern/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c16-bool-pattern/case.toml" },
+]
 
 [[run.mutation]]
 id = "symbol-unchecked"
 status = "killed"
 killer = "cases/c02-rule-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c02-rule-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "args-unevaluated"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "init-unevaluated"
 status = "killed"
 killer = "cases/c17-init-function/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c17-init-function/case.toml" },
+]
 
 [[run.mutation]]
 id = "rule-rhs-unevaluated"
 status = "killed"
 killer = "cases/c01-fn-prio/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c01-fn-prio/case.toml" },
+]
 
 [[run.mutation]]
 id = "undefined-arg-passed"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
+]
 
 [[run.mutation]]
 id = "no-equation-kept"
 status = "killed"
 killer = "cases/c11-fn-no-equation/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c11-fn-no-equation/case.toml" },
+]
 
 [[run.mutation]]
 id = "ite-lazy"
 status = "killed"
 killer = "cases/c10-strict-ite/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c10-strict-ite/case.toml" },
+]
 
 [[run.mutation]]
 id = "hook-undefined-is-zero"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
+]
 
 [[run.mutation]]
 id = "tdiv-as-ediv"
 status = "killed"
 killer = "cases/c18-div-signs/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c18-div-signs/case.toml" },
+]
 
 [[run.mutation]]
 id = "tmod-as-emod"
 status = "killed"
 killer = "cases/c18-div-signs/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c18-div-signs/case.toml" },
+]
 
 [[run.mutation]]
 id = "nondeterminism-first-match"
 status = "killed"
 killer = "cases/c03-nondet/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c03-nondet/case.toml" },
+]
 
 [[run.mutation]]
 id = "undefined-step-is-final"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
+]
 
 [[run.mutation]]
 id = "undefined-result-does-not-block"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
+]
 
 [[run.mutation]]
 id = "bottom-is-configuration"
 status = "killed"
 killer = "cases/c08-undef-rhs-blocks/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c08-undef-rhs-blocks/case.toml" },
+]
 
 [[run.mutation]]
 id = "undefined-result-empties-step"
 status = "killed"
 killer = "cases/c13-inj-bool/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c13-inj-bool/case.toml" },
+]
 
 [[run.mutation]]
 id = "undefined-init-is-final"
 status = "killed"
 killer = "cases/c12-undef-init/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c12-undef-init/case.toml" },
+]
 
 [[run.mutation]]
 id = "keq-undefined-false"
 status = "killed"
 killer = "cases/c38-keq-strict/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c38-keq-strict/case.toml" },
+]
 
 [[run.mutation]]
 id = "token-any-value"
 status = "killed"
 killer = "cases/c39-tokens-preds/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c39-tokens-preds/case.toml" },
+]
 
 [[run.mutation]]
 id = "token-sort-ignored"
 status = "killed"
 killer = "cases/c39-tokens-preds/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c39-tokens-preds/case.toml" },
+]
 
 [[run.mutation]]
 id = "as-first-subst-only"
 status = "killed"
 killer = "cases/c36-cell-key-twice/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c36-cell-key-twice/case.toml" },
+]
 
 [[run.mutation]]
 id = "as-alias-rebinds"
 status = "killed"
 killer = "cases/c40-as-patterns/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c40-as-patterns/case.toml" },
+]
 
 [[run.mutation]]
 id = "ensures-ignored"
 status = "killed"
 killer = "cases/c43-ensures/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c43-ensures/case.toml" },
+]
 
 [[run.mutation]]
 id = "ensures-false-not-applied"
 status = "killed"
 killer = "cases/c43-ensures/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c43-ensures/case.toml" },
+]
 
 [[run.mutation]]
 id = "ensures-as-requires"
 status = "killed"
 killer = "cases/c51-fn-ensures-owise/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c51-fn-ensures-owise/case.toml" },
+]
 
 [[run.mutation]]
 id = "subst-first-only"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
+]
 
 [[run.mutation]]
 id = "fn-first-subst-only"
 status = "killed"
 killer = "cases/c24-map-fn-pattern/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c24-map-fn-pattern/case.toml" },
+]
 
 [[run.mutation]]
 id = "frame-dropped"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
+]
 
 [[run.mutation]]
 id = "col-pattern-open"
 status = "killed"
 killer = "cases/c20-map-key-fixed/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c20-map-key-fixed/case.toml" },
+]
 
 [[run.mutation]]
 id = "col-first-split-only"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
+]
 
 [[run.mutation]]
 id = "map-duplicate-keys"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
+]
 
 [[run.mutation]]
 id = "map-concat-overrides"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
+]
 
 [[run.mutation]]
 id = "col-unordered"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
+]
 
 [[run.mutation]]
 id = "map-lookup-missing-defined"
 status = "killed"
 killer = "cases/c23-map-lookup-missing/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c23-map-lookup-missing/case.toml" },
+]
 
 [[run.mutation]]
 id = "map-update-duplicates"
 status = "killed"
 killer = "cases/c22-map-hooks/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c22-map-hooks/case.toml" },
+]
 
 [[run.mutation]]
 id = "map-entry-by-position"
 status = "killed"
 killer = "cases/c19-map-choice/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c19-map-choice/case.toml" },
+]
 
 [[run.mutation]]
 id = "col-frame-not-rebuilt"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
+]
 
 [[run.mutation]]
 id = "map-keyed-by-entry"
 status = "killed"
 killer = "cases/c21-map-concat/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c21-map-concat/case.toml" },
+]
 
 [[run.mutation]]
 id = "set-idempotent"
 status = "killed"
 killer = "cases/c28-set-overlap/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c28-set-overlap/case.toml" },
+]
 
 [[run.mutation]]
 id = "set-union-partial"
 status = "killed"
 killer = "cases/c28-set-overlap/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c28-set-overlap/case.toml" },
+]
 
 [[run.mutation]]
 id = "list-match-commutative"
 status = "killed"
 killer = "cases/c30-list-positions/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c30-list-positions/case.toml" },
+]
 
 [[run.mutation]]
 id = "list-split-at-head"
 status = "killed"
 killer = "cases/c30-list-positions/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c30-list-positions/case.toml" },
+]
 
 [[run.mutation]]
 id = "list-as-set"
 status = "killed"
 killer = "cases/c30-list-positions/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c30-list-positions/case.toml" },
+]
 
 [[run.mutation]]
 id = "string-lt-reversed"
 status = "killed"
 killer = "cases/c49-string-bool-eq/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c49-string-bool-eq/case.toml" },
+]
 
 [[run.mutation]]
 id = "string-eq-prefix"
 status = "killed"
 killer = "cases/c49-string-bool-eq/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c49-string-bool-eq/case.toml" },
+]
 
 [[run.mutation]]
 id = "bool-eq-as-and"
 status = "killed"
 killer = "cases/c49-string-bool-eq/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c49-string-bool-eq/case.toml" },
+]
+
+[[run.mutation]]
+id = "owise-two-marks-read-200"
+status = "killed"
+killer = "cases/c59-eq-owise-prio40/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c59-eq-owise-prio40/case.toml" },
+]
+
+[[run.mutation]]
+id = "owise-beside-above-200-read"
+status = "killed"
+killer = "cases/c60-eq-owise-prio250/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "cases/c60-eq-owise-prio250/case.toml" },
+]
+
+[[run.mutation]]
+id = "col-frames-unchecked"
+status = "killed"
+killer = "malformed/n16-map-two-frames/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "malformed/n16-map-two-frames/case.toml" },
+]
+
+[[run.mutation]]
+id = "hook-code-unchecked"
+status = "killed"
+killer = "malformed/n18-hook-code/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "malformed/n18-hook-code/case.toml" },
+]
+
+[[run.mutation]]
+id = "inj-subsort-unchecked"
+status = "killed"
+killer = "malformed/n19-inj-no-subsort/case.toml"
+projections = [
+  { name = "default", status = "killed", killer = "malformed/n19-inj-no-subsort/case.toml" },
+]
+
+# Each [[run.projection]] counts the mutations above under one projection: `killed`, those
+# killed under it, and `survivors`, those that survived, timed out or are unknown under it.
+[[run.projection]]
+name = "default"
+killed = 73
+survivors = 1
 
 [coverage]
 # The verdicts of kink's `coverage` command (`krs kink coverage`, `kink-flow coverage`): the
@@ -388,7 +645,6 @@ work_factor = 4
 open = [
 ]
 argued = [
-  { id = "rule:KORE.leq-refl", standing = "text" },
   { id = "rule:KORE.tag-other", standing = "text" },
   { id = "rule:KORE.ins-dup", standing = "text" },
 ]
@@ -398,8 +654,6 @@ open = [
 ]
 argued = [
   { id = "requirement:KORE.m-tok:S:Int ==Int T:Int:false", standing = "text" },
-  { id = "requirement:KORE.leq-refl:held", standing = "text" },
-  { id = "requirement:KORE.leq-up:refuted", standing = "text" },
   { id = "requirement:KORE.ins-dup:held", standing = "text" },
 ]
 

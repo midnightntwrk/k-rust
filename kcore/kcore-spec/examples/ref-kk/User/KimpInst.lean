@@ -4,7 +4,7 @@
 
   - `encDef_kimp`: `encDef RefKimp.defn.sem = some E₀`, with `E₀` written out (29 subsort pairs,
     20 functions, 79 rules). The kernel evaluates `encDef` on kimp's semantics.
-  - `succs_at`: `Eval KK.c₀ 510 [embD E₀, t₀] (some r₀)`: kore.k's `succs` (symbol 510), at its
+  - `succs_at`: `Eval KK.c₀ 531 [embD E₀, t₀] (some r₀)`: kore.k's `succs` (symbol 531), at its
     member `KK.c₀` (`K₀ sig`, by `rfl`), has the result `r₀` at the definition `E₀` and the term
     `t₀`. The kernel evaluates the checked executor on kore.k's semantics (`succs_run`), and
     `CExec.evalF_sound` makes the result an `Eval`; kore.k's semantics is ready for the executor
@@ -3299,94 +3299,94 @@ def y₀ : GroundTerm :=
 /-- The configuration as a value of kore.k's sort `Term`. -/
 def t₀ : GroundTerm :=
   GroundTerm.ctor
-  408
+  410
   [GroundTerm.dv 3 (Lit.int 71),
    GroundTerm.ctor
-     407
+     409
      [GroundTerm.ctor
-        408
+        410
         [GroundTerm.dv 3 (Lit.int 388),
          GroundTerm.ctor
-           407
+           409
            [GroundTerm.ctor
-              408
+              410
               [GroundTerm.dv 3 (Lit.int 0),
                GroundTerm.ctor
-                 407
+                 409
                  [GroundTerm.ctor
-                    424
+                    429
                     [GroundTerm.dv 3 (Lit.int 36),
                      GroundTerm.dv 3 (Lit.int 1),
                      GroundTerm.ctor
-                       408
+                       410
                        [GroundTerm.dv 3 (Lit.int 436),
                         GroundTerm.ctor
-                          407
+                          409
                           [GroundTerm.ctor
-                             408
+                             410
                              [GroundTerm.dv 3 (Lit.int 392),
                               GroundTerm.ctor
-                                407
+                                409
                                 [GroundTerm.ctor
-                                   408
+                                   410
                                    [GroundTerm.dv 3 (Lit.int 426),
                                     GroundTerm.ctor
-                                      407
+                                      409
                                       [GroundTerm.ctor
-                                         424
+                                         429
                                          [GroundTerm.dv 3 (Lit.int 9),
                                           GroundTerm.dv 3 (Lit.int 34),
                                           GroundTerm.ctor
-                                            443
+                                            452
                                             [GroundTerm.dv 3 (Lit.int 9),
                                              GroundTerm.dv 10 (Lit.tok "$n")]],
                                        GroundTerm.ctor
-                                         407
+                                         409
                                          [GroundTerm.ctor
-                                            424
+                                            429
                                             [GroundTerm.dv 3 (Lit.int 3),
                                              GroundTerm.dv 3 (Lit.int 34),
                                              GroundTerm.ctor
-                                               425
+                                               431
                                                [GroundTerm.dv 3 (Lit.int 0)]],
-                                          GroundTerm.ctor 406 []]]],
-                                 GroundTerm.ctor 406 []]],
+                                          GroundTerm.ctor 408 []]]],
+                                 GroundTerm.ctor 408 []]],
                            GroundTerm.ctor
-                             407
+                             409
                              [GroundTerm.ctor
-                                408
+                                410
                                 [GroundTerm.dv 3 (Lit.int 437),
                                  GroundTerm.ctor
-                                   407
+                                   409
                                    [GroundTerm.ctor
-                                      408
+                                      410
                                       [GroundTerm.dv 3 (Lit.int 432),
                                        GroundTerm.ctor
-                                         407
+                                         409
                                          [GroundTerm.ctor
-                                            408
+                                            410
                                             [GroundTerm.dv 3 (Lit.int 429),
                                              GroundTerm.ctor
-                                               407
+                                               409
                                                [GroundTerm.ctor
-                                                  443
+                                                  452
                                                   [GroundTerm.dv 3 (Lit.int 9),
                                                    GroundTerm.dv 10 (Lit.tok "$s")],
                                                 GroundTerm.ctor
-                                                  407
+                                                  409
                                                   [GroundTerm.ctor
-                                                     408
+                                                     410
                                                      [GroundTerm.dv 3 (Lit.int 423),
                                                       GroundTerm.ctor
-                                                        407
+                                                        409
                                                         [GroundTerm.ctor
-                                                           424
+                                                           429
                                                            [GroundTerm.dv 3 (Lit.int 9),
                                                             GroundTerm.dv
                                                               3
                                                               (Lit.int 34),
                                                             GroundTerm.ctor
-                                                              443
+                                                              452
                                                               [GroundTerm.dv
                                                                  3
                                                                  (Lit.int 9),
@@ -3394,9 +3394,9 @@ def t₀ : GroundTerm :=
                                                                  10
                                                                  (Lit.tok "$s")]],
                                                          GroundTerm.ctor
-                                                           407
+                                                           409
                                                            [GroundTerm.ctor
-                                                              424
+                                                              429
                                                               [GroundTerm.dv
                                                                  3
                                                                  (Lit.int 9),
@@ -3404,35 +3404,35 @@ def t₀ : GroundTerm :=
                                                                  3
                                                                  (Lit.int 34),
                                                                GroundTerm.ctor
-                                                                 443
+                                                                 452
                                                                  [GroundTerm.dv
                                                                     3
                                                                     (Lit.int 9),
                                                                   GroundTerm.dv
                                                                     10
                                                                     (Lit.tok "$n")]],
-                                                            GroundTerm.ctor 406 []]]],
-                                                   GroundTerm.ctor 406 []]]],
+                                                            GroundTerm.ctor 408 []]]],
+                                                   GroundTerm.ctor 408 []]]],
                                           GroundTerm.ctor
-                                            407
+                                            409
                                             [GroundTerm.ctor
-                                               408
+                                               410
                                                [GroundTerm.dv 3 (Lit.int 429),
                                                 GroundTerm.ctor
-                                                  407
+                                                  409
                                                   [GroundTerm.ctor
-                                                     443
+                                                     452
                                                      [GroundTerm.dv 3 (Lit.int 9),
                                                       GroundTerm.dv 10 (Lit.tok "$n")],
                                                    GroundTerm.ctor
-                                                     407
+                                                     409
                                                      [GroundTerm.ctor
-                                                        408
+                                                        410
                                                         [GroundTerm.dv 3 (Lit.int 423),
                                                          GroundTerm.ctor
-                                                           407
+                                                           409
                                                            [GroundTerm.ctor
-                                                              424
+                                                              429
                                                               [GroundTerm.dv
                                                                  3
                                                                  (Lit.int 9),
@@ -3440,7 +3440,7 @@ def t₀ : GroundTerm :=
                                                                  3
                                                                  (Lit.int 34),
                                                                GroundTerm.ctor
-                                                                 443
+                                                                 452
                                                                  [GroundTerm.dv
                                                                     3
                                                                     (Lit.int 9),
@@ -3448,9 +3448,9 @@ def t₀ : GroundTerm :=
                                                                     10
                                                                     (Lit.tok "$n")]],
                                                             GroundTerm.ctor
-                                                              407
+                                                              409
                                                               [GroundTerm.ctor
-                                                                 424
+                                                                 429
                                                                  [GroundTerm.dv
                                                                     3
                                                                     (Lit.int 3),
@@ -3458,170 +3458,170 @@ def t₀ : GroundTerm :=
                                                                     3
                                                                     (Lit.int 34),
                                                                   GroundTerm.ctor
-                                                                    425
+                                                                    431
                                                                     [GroundTerm.dv
                                                                        3
                                                                        (Lit.int (-1))]],
-                                                               GroundTerm.ctor 406 []]]],
-                                                      GroundTerm.ctor 406 []]]],
-                                             GroundTerm.ctor 406 []]]],
-                                    GroundTerm.ctor 406 []]],
-                              GroundTerm.ctor 406 []]]]],
+                                                               GroundTerm.ctor 408 []]]],
+                                                      GroundTerm.ctor 408 []]]],
+                                             GroundTerm.ctor 408 []]]],
+                                    GroundTerm.ctor 408 []]],
+                              GroundTerm.ctor 408 []]]]],
                   GroundTerm.ctor
-                    407
+                    409
                     [GroundTerm.ctor
-                       408
-                       [GroundTerm.dv 3 (Lit.int 1), GroundTerm.ctor 406 []],
-                     GroundTerm.ctor 406 []]]],
-            GroundTerm.ctor 406 []]],
+                       410
+                       [GroundTerm.dv 3 (Lit.int 1), GroundTerm.ctor 408 []],
+                     GroundTerm.ctor 408 []]]],
+            GroundTerm.ctor 408 []]],
       GroundTerm.ctor
-        407
+        409
         [GroundTerm.ctor
-           408
+           410
            [GroundTerm.dv 3 (Lit.int 390),
             GroundTerm.ctor
-              407
+              409
               [GroundTerm.ctor
-                 416
-                 [GroundTerm.ctor 429 [],
+                 418
+                 [GroundTerm.ctor 435 [],
                   GroundTerm.dv 3 (Lit.int 6),
                   GroundTerm.ctor
-                    407
+                    409
                     [GroundTerm.ctor
-                       426
+                       432
                        [GroundTerm.ctor
-                          424
+                          429
                           [GroundTerm.dv 3 (Lit.int 9),
                            GroundTerm.dv 3 (Lit.int 1),
                            GroundTerm.ctor
-                             443
+                             452
                              [GroundTerm.dv 3 (Lit.int 9),
                               GroundTerm.dv 10 (Lit.tok "$n")]],
                         GroundTerm.ctor
-                          424
+                          429
                           [GroundTerm.dv 3 (Lit.int 3),
                            GroundTerm.dv 3 (Lit.int 1),
-                           GroundTerm.ctor 425 [GroundTerm.dv 3 (Lit.int 3)]]],
+                           GroundTerm.ctor 431 [GroundTerm.dv 3 (Lit.int 3)]]],
                      GroundTerm.ctor
-                       407
+                       409
                        [GroundTerm.ctor
-                          426
+                          432
                           [GroundTerm.ctor
-                             424
+                             429
                              [GroundTerm.dv 3 (Lit.int 9),
                               GroundTerm.dv 3 (Lit.int 1),
                               GroundTerm.ctor
-                                443
+                                452
                                 [GroundTerm.dv 3 (Lit.int 9),
                                  GroundTerm.dv 10 (Lit.tok "$s")]],
                            GroundTerm.ctor
-                             424
+                             429
                              [GroundTerm.dv 3 (Lit.int 3),
                               GroundTerm.dv 3 (Lit.int 1),
-                              GroundTerm.ctor 425 [GroundTerm.dv 3 (Lit.int 0)]]],
-                        GroundTerm.ctor 406 []]]],
-               GroundTerm.ctor 406 []]],
+                              GroundTerm.ctor 431 [GroundTerm.dv 3 (Lit.int 0)]]],
+                        GroundTerm.ctor 408 []]]],
+               GroundTerm.ctor 408 []]],
          GroundTerm.ctor
-           407
+           409
            [GroundTerm.ctor
-              408
+              410
               [GroundTerm.dv 3 (Lit.int 73),
                GroundTerm.ctor
-                 407
-                 [GroundTerm.ctor 425 [GroundTerm.dv 3 (Lit.int 0)],
-                  GroundTerm.ctor 406 []]],
-            GroundTerm.ctor 406 []]]]]
+                 409
+                 [GroundTerm.ctor 431 [GroundTerm.dv 3 (Lit.int 0)],
+                  GroundTerm.ctor 408 []]],
+            GroundTerm.ctor 408 []]]]]
 
 /-- kore.k's result: `next` of the one-element list holding the successor as a `Term`. -/
 def r₀ : GroundTerm :=
   GroundTerm.ctor
-  430
+  436
   [GroundTerm.ctor
-     407
+     409
      [GroundTerm.ctor
-        408
+        410
         [GroundTerm.dv 3 (Lit.int 71),
          GroundTerm.ctor
-           407
+           409
            [GroundTerm.ctor
-              408
+              410
               [GroundTerm.dv 3 (Lit.int 388),
                GroundTerm.ctor
-                 407
+                 409
                  [GroundTerm.ctor
-                    408
+                    410
                     [GroundTerm.dv 3 (Lit.int 0),
                      GroundTerm.ctor
-                       407
+                       409
                        [GroundTerm.ctor
-                          424
+                          429
                           [GroundTerm.dv 3 (Lit.int 36),
                            GroundTerm.dv 3 (Lit.int 1),
                            GroundTerm.ctor
-                             408
+                             410
                              [GroundTerm.dv 3 (Lit.int 434),
                               GroundTerm.ctor
-                                407
+                                409
                                 [GroundTerm.ctor
-                                   408
+                                   410
                                    [GroundTerm.dv 3 (Lit.int 392),
                                     GroundTerm.ctor
-                                      407
+                                      409
                                       [GroundTerm.ctor
-                                         408
+                                         410
                                          [GroundTerm.dv 3 (Lit.int 426),
                                           GroundTerm.ctor
-                                            407
+                                            409
                                             [GroundTerm.ctor
-                                               424
+                                               429
                                                [GroundTerm.dv 3 (Lit.int 9),
                                                 GroundTerm.dv 3 (Lit.int 34),
                                                 GroundTerm.ctor
-                                                  443
+                                                  452
                                                   [GroundTerm.dv 3 (Lit.int 9),
                                                    GroundTerm.dv 10 (Lit.tok "$n")]],
                                              GroundTerm.ctor
-                                               407
+                                               409
                                                [GroundTerm.ctor
-                                                  424
+                                                  429
                                                   [GroundTerm.dv 3 (Lit.int 3),
                                                    GroundTerm.dv 3 (Lit.int 34),
                                                    GroundTerm.ctor
-                                                     425
+                                                     431
                                                      [GroundTerm.dv 3 (Lit.int 0)]],
-                                                GroundTerm.ctor 406 []]]],
-                                       GroundTerm.ctor 406 []]],
+                                                GroundTerm.ctor 408 []]]],
+                                       GroundTerm.ctor 408 []]],
                                  GroundTerm.ctor
-                                   407
+                                   409
                                    [GroundTerm.ctor
-                                      408
+                                      410
                                       [GroundTerm.dv 3 (Lit.int 437),
                                        GroundTerm.ctor
-                                         407
+                                         409
                                          [GroundTerm.ctor
-                                            408
+                                            410
                                             [GroundTerm.dv 3 (Lit.int 432),
                                              GroundTerm.ctor
-                                               407
+                                               409
                                                [GroundTerm.ctor
-                                                  408
+                                                  410
                                                   [GroundTerm.dv 3 (Lit.int 437),
                                                    GroundTerm.ctor
-                                                     407
+                                                     409
                                                      [GroundTerm.ctor
-                                                        408
+                                                        410
                                                         [GroundTerm.dv 3 (Lit.int 432),
                                                          GroundTerm.ctor
-                                                           407
+                                                           409
                                                            [GroundTerm.ctor
-                                                              408
+                                                              410
                                                               [GroundTerm.dv
                                                                  3
                                                                  (Lit.int 429),
                                                                GroundTerm.ctor
-                                                                 407
+                                                                 409
                                                                  [GroundTerm.ctor
-                                                                    443
+                                                                    452
                                                                     [GroundTerm.dv
                                                                        3
                                                                        (Lit.int 9),
@@ -3629,16 +3629,16 @@ def r₀ : GroundTerm :=
                                                                        10
                                                                        (Lit.tok "$s")],
                                                                   GroundTerm.ctor
-                                                                    407
+                                                                    409
                                                                     [GroundTerm.ctor
-                                                                       408
+                                                                       410
                                                                        [GroundTerm.dv
                                                                           3
                                                                           (Lit.int 423),
                                                                         GroundTerm.ctor
-                                                                          407
+                                                                          409
                                                                           [GroundTerm.ctor
-                                                                             424
+                                                                             429
                                                                              [GroundTerm.dv
                                                                                 3
                                                                                 (Lit.int 9),
@@ -3646,7 +3646,7 @@ def r₀ : GroundTerm :=
                                                                                 3
                                                                                 (Lit.int 34),
                                                                               GroundTerm.ctor
-                                                                                443
+                                                                                452
                                                                                 [GroundTerm.dv
                                                                                    3
                                                                                    (Lit.int
@@ -3656,9 +3656,9 @@ def r₀ : GroundTerm :=
                                                                                    (Lit.tok
                                                                                      "$s")]],
                                                                            GroundTerm.ctor
-                                                                             407
+                                                                             409
                                                                              [GroundTerm.ctor
-                                                                                424
+                                                                                429
                                                                                 [GroundTerm.dv
                                                                                    3
                                                                                    (Lit.int
@@ -3668,7 +3668,7 @@ def r₀ : GroundTerm :=
                                                                                    (Lit.int
                                                                                      34),
                                                                                  GroundTerm.ctor
-                                                                                   443
+                                                                                   452
                                                                                    [GroundTerm.dv
                                                                                       3
                                                                                       (Lit.int
@@ -3678,22 +3678,22 @@ def r₀ : GroundTerm :=
                                                                                       (Lit.tok
                                                                                         "$n")]],
                                                                               GroundTerm.ctor
-                                                                                406
+                                                                                408
                                                                                 []]]],
                                                                      GroundTerm.ctor
-                                                                       406
+                                                                       408
                                                                        []]]],
                                                             GroundTerm.ctor
-                                                              407
+                                                              409
                                                               [GroundTerm.ctor
-                                                                 408
+                                                                 410
                                                                  [GroundTerm.dv
                                                                     3
                                                                     (Lit.int 429),
                                                                   GroundTerm.ctor
-                                                                    407
+                                                                    409
                                                                     [GroundTerm.ctor
-                                                                       443
+                                                                       452
                                                                        [GroundTerm.dv
                                                                           3
                                                                           (Lit.int 9),
@@ -3701,16 +3701,16 @@ def r₀ : GroundTerm :=
                                                                           10
                                                                           (Lit.tok "$n")],
                                                                      GroundTerm.ctor
-                                                                       407
+                                                                       409
                                                                        [GroundTerm.ctor
-                                                                          408
+                                                                          410
                                                                           [GroundTerm.dv
                                                                              3
                                                                              (Lit.int 423),
                                                                            GroundTerm.ctor
-                                                                             407
+                                                                             409
                                                                              [GroundTerm.ctor
-                                                                                424
+                                                                                429
                                                                                 [GroundTerm.dv
                                                                                    3
                                                                                    (Lit.int
@@ -3720,7 +3720,7 @@ def r₀ : GroundTerm :=
                                                                                    (Lit.int
                                                                                      34),
                                                                                  GroundTerm.ctor
-                                                                                   443
+                                                                                   452
                                                                                    [GroundTerm.dv
                                                                                       3
                                                                                       (Lit.int
@@ -3730,9 +3730,9 @@ def r₀ : GroundTerm :=
                                                                                       (Lit.tok
                                                                                         "$n")]],
                                                                               GroundTerm.ctor
-                                                                                407
+                                                                                409
                                                                                 [GroundTerm.ctor
-                                                                                   424
+                                                                                   429
                                                                                    [GroundTerm.dv
                                                                                       3
                                                                                       (Lit.int
@@ -3742,42 +3742,42 @@ def r₀ : GroundTerm :=
                                                                                       (Lit.int
                                                                                         34),
                                                                                     GroundTerm.ctor
-                                                                                      425
+                                                                                      431
                                                                                       [GroundTerm.dv
                                                                                          3
                                                                                          (Lit.int
                                                                                            (-1))]],
                                                                                  GroundTerm.ctor
-                                                                                   406
+                                                                                   408
                                                                                    []]]],
                                                                         GroundTerm.ctor
-                                                                          406
+                                                                          408
                                                                           []]]],
-                                                               GroundTerm.ctor 406 []]]],
-                                                      GroundTerm.ctor 406 []]],
+                                                               GroundTerm.ctor 408 []]]],
+                                                      GroundTerm.ctor 408 []]],
                                                 GroundTerm.ctor
-                                                  407
+                                                  409
                                                   [GroundTerm.ctor
-                                                     408
+                                                     410
                                                      [GroundTerm.dv 3 (Lit.int 436),
                                                       GroundTerm.ctor
-                                                        407
+                                                        409
                                                         [GroundTerm.ctor
-                                                           408
+                                                           410
                                                            [GroundTerm.dv
                                                               3
                                                               (Lit.int 392),
                                                             GroundTerm.ctor
-                                                              407
+                                                              409
                                                               [GroundTerm.ctor
-                                                                 408
+                                                                 410
                                                                  [GroundTerm.dv
                                                                     3
                                                                     (Lit.int 426),
                                                                   GroundTerm.ctor
-                                                                    407
+                                                                    409
                                                                     [GroundTerm.ctor
-                                                                       424
+                                                                       429
                                                                        [GroundTerm.dv
                                                                           3
                                                                           (Lit.int 9),
@@ -3785,7 +3785,7 @@ def r₀ : GroundTerm :=
                                                                           3
                                                                           (Lit.int 34),
                                                                         GroundTerm.ctor
-                                                                          443
+                                                                          452
                                                                           [GroundTerm.dv
                                                                              3
                                                                              (Lit.int 9),
@@ -3793,9 +3793,9 @@ def r₀ : GroundTerm :=
                                                                              10
                                                                              (Lit.tok "$n")]],
                                                                      GroundTerm.ctor
-                                                                       407
+                                                                       409
                                                                        [GroundTerm.ctor
-                                                                          424
+                                                                          429
                                                                           [GroundTerm.dv
                                                                              3
                                                                              (Lit.int 3),
@@ -3803,39 +3803,39 @@ def r₀ : GroundTerm :=
                                                                              3
                                                                              (Lit.int 34),
                                                                            GroundTerm.ctor
-                                                                             425
+                                                                             431
                                                                              [GroundTerm.dv
                                                                                 3
                                                                                 (Lit.int 0)]],
                                                                         GroundTerm.ctor
-                                                                          406
+                                                                          408
                                                                           []]]],
-                                                               GroundTerm.ctor 406 []]],
+                                                               GroundTerm.ctor 408 []]],
                                                          GroundTerm.ctor
-                                                           407
+                                                           409
                                                            [GroundTerm.ctor
-                                                              408
+                                                              410
                                                               [GroundTerm.dv
                                                                  3
                                                                  (Lit.int 437),
                                                                GroundTerm.ctor
-                                                                 407
+                                                                 409
                                                                  [GroundTerm.ctor
-                                                                    408
+                                                                    410
                                                                     [GroundTerm.dv
                                                                        3
                                                                        (Lit.int 432),
                                                                      GroundTerm.ctor
-                                                                       407
+                                                                       409
                                                                        [GroundTerm.ctor
-                                                                          408
+                                                                          410
                                                                           [GroundTerm.dv
                                                                              3
                                                                              (Lit.int 429),
                                                                            GroundTerm.ctor
-                                                                             407
+                                                                             409
                                                                              [GroundTerm.ctor
-                                                                                443
+                                                                                452
                                                                                 [GroundTerm.dv
                                                                                    3
                                                                                    (Lit.int
@@ -3845,17 +3845,17 @@ def r₀ : GroundTerm :=
                                                                                    (Lit.tok
                                                                                      "$s")],
                                                                               GroundTerm.ctor
-                                                                                407
+                                                                                409
                                                                                 [GroundTerm.ctor
-                                                                                   408
+                                                                                   410
                                                                                    [GroundTerm.dv
                                                                                       3
                                                                                       (Lit.int
                                                                                         423),
                                                                                     GroundTerm.ctor
-                                                                                      407
+                                                                                      409
                                                                                       [GroundTerm.ctor
-                                                                                         424
+                                                                                         429
                                                                                          [GroundTerm.dv
                                                                                             3
                                                                                             (Lit.int
@@ -3865,7 +3865,7 @@ def r₀ : GroundTerm :=
                                                                                             (Lit.int
                                                                                               34),
                                                                                           GroundTerm.ctor
-                                                                                            443
+                                                                                            452
                                                                                             [GroundTerm.dv
                                                                                                3
                                                                                                (Lit.int
@@ -3875,9 +3875,9 @@ def r₀ : GroundTerm :=
                                                                                                (Lit.tok
                                                                                                  "$s")]],
                                                                                        GroundTerm.ctor
-                                                                                         407
+                                                                                         409
                                                                                          [GroundTerm.ctor
-                                                                                            424
+                                                                                            429
                                                                                             [GroundTerm.dv
                                                                                                3
                                                                                                (Lit.int
@@ -3887,7 +3887,7 @@ def r₀ : GroundTerm :=
                                                                                                (Lit.int
                                                                                                  34),
                                                                                              GroundTerm.ctor
-                                                                                               443
+                                                                                               452
                                                                                                [GroundTerm.dv
                                                                                                   3
                                                                                                   (Lit.int
@@ -3897,22 +3897,22 @@ def r₀ : GroundTerm :=
                                                                                                   (Lit.tok
                                                                                                     "$n")]],
                                                                                           GroundTerm.ctor
-                                                                                            406
+                                                                                            408
                                                                                             []]]],
                                                                                  GroundTerm.ctor
-                                                                                   406
+                                                                                   408
                                                                                    []]]],
                                                                         GroundTerm.ctor
-                                                                          407
+                                                                          409
                                                                           [GroundTerm.ctor
-                                                                             408
+                                                                             410
                                                                              [GroundTerm.dv
                                                                                 3
                                                                                 (Lit.int 429),
                                                                               GroundTerm.ctor
-                                                                                407
+                                                                                409
                                                                                 [GroundTerm.ctor
-                                                                                   443
+                                                                                   452
                                                                                    [GroundTerm.dv
                                                                                       3
                                                                                       (Lit.int
@@ -3922,17 +3922,17 @@ def r₀ : GroundTerm :=
                                                                                       (Lit.tok
                                                                                         "$n")],
                                                                                  GroundTerm.ctor
-                                                                                   407
+                                                                                   409
                                                                                    [GroundTerm.ctor
-                                                                                      408
+                                                                                      410
                                                                                       [GroundTerm.dv
                                                                                          3
                                                                                          (Lit.int
                                                                                            423),
                                                                                        GroundTerm.ctor
-                                                                                         407
+                                                                                         409
                                                                                          [GroundTerm.ctor
-                                                                                            424
+                                                                                            429
                                                                                             [GroundTerm.dv
                                                                                                3
                                                                                                (Lit.int
@@ -3942,7 +3942,7 @@ def r₀ : GroundTerm :=
                                                                                                (Lit.int
                                                                                                  34),
                                                                                              GroundTerm.ctor
-                                                                                               443
+                                                                                               452
                                                                                                [GroundTerm.dv
                                                                                                   3
                                                                                                   (Lit.int
@@ -3952,9 +3952,9 @@ def r₀ : GroundTerm :=
                                                                                                   (Lit.tok
                                                                                                     "$n")]],
                                                                                           GroundTerm.ctor
-                                                                                            407
+                                                                                            409
                                                                                             [GroundTerm.ctor
-                                                                                               424
+                                                                                               429
                                                                                                [GroundTerm.dv
                                                                                                   3
                                                                                                   (Lit.int
@@ -3964,95 +3964,96 @@ def r₀ : GroundTerm :=
                                                                                                   (Lit.int
                                                                                                     34),
                                                                                                 GroundTerm.ctor
-                                                                                                  425
+                                                                                                  431
                                                                                                   [GroundTerm.dv
                                                                                                      3
                                                                                                      (Lit.int
                                                                                                        (-1))]],
                                                                                              GroundTerm.ctor
-                                                                                               406
+                                                                                               408
                                                                                                []]]],
                                                                                     GroundTerm.ctor
-                                                                                      406
+                                                                                      408
                                                                                       []]]],
                                                                            GroundTerm.ctor
-                                                                             406
+                                                                             408
                                                                              []]]],
-                                                                  GroundTerm.ctor 406 []]],
-                                                            GroundTerm.ctor 406 []]]],
-                                                   GroundTerm.ctor 406 []]]],
-                                          GroundTerm.ctor 406 []]],
-                                    GroundTerm.ctor 406 []]]]],
+                                                                  GroundTerm.ctor 408 []]],
+                                                            GroundTerm.ctor 408 []]]],
+                                                   GroundTerm.ctor 408 []]]],
+                                          GroundTerm.ctor 408 []]],
+                                    GroundTerm.ctor 408 []]]]],
                         GroundTerm.ctor
-                          407
+                          409
                           [GroundTerm.ctor
-                             408
+                             410
                              [GroundTerm.dv 3 (Lit.int 1),
-                              GroundTerm.ctor 406 []],
-                           GroundTerm.ctor 406 []]]],
-                  GroundTerm.ctor 406 []]],
+                              GroundTerm.ctor 408 []],
+                           GroundTerm.ctor 408 []]]],
+                  GroundTerm.ctor 408 []]],
             GroundTerm.ctor
-              407
+              409
               [GroundTerm.ctor
-                 408
+                 410
                  [GroundTerm.dv 3 (Lit.int 390),
                   GroundTerm.ctor
-                    407
+                    409
                     [GroundTerm.ctor
-                       416
-                       [GroundTerm.ctor 429 [],
+                       418
+                       [GroundTerm.ctor 435 [],
                         GroundTerm.dv 3 (Lit.int 6),
                         GroundTerm.ctor
-                          407
+                          409
                           [GroundTerm.ctor
-                             426
+                             432
                              [GroundTerm.ctor
-                                424
+                                429
                                 [GroundTerm.dv 3 (Lit.int 9),
                                  GroundTerm.dv 3 (Lit.int 1),
                                  GroundTerm.ctor
-                                   443
+                                   452
                                    [GroundTerm.dv 3 (Lit.int 9),
                                     GroundTerm.dv 10 (Lit.tok "$n")]],
                               GroundTerm.ctor
-                                424
+                                429
                                 [GroundTerm.dv 3 (Lit.int 3),
                                  GroundTerm.dv 3 (Lit.int 1),
                                  GroundTerm.ctor
-                                   425
+                                   431
                                    [GroundTerm.dv 3 (Lit.int 3)]]],
                            GroundTerm.ctor
-                             407
+                             409
                              [GroundTerm.ctor
-                                426
+                                432
                                 [GroundTerm.ctor
-                                   424
+                                   429
                                    [GroundTerm.dv 3 (Lit.int 9),
                                     GroundTerm.dv 3 (Lit.int 1),
                                     GroundTerm.ctor
-                                      443
+                                      452
                                       [GroundTerm.dv 3 (Lit.int 9),
                                        GroundTerm.dv 10 (Lit.tok "$s")]],
                                  GroundTerm.ctor
-                                   424
+                                   429
                                    [GroundTerm.dv 3 (Lit.int 3),
                                     GroundTerm.dv 3 (Lit.int 1),
                                     GroundTerm.ctor
-                                      425
+                                      431
                                       [GroundTerm.dv 3 (Lit.int 0)]]],
-                              GroundTerm.ctor 406 []]]],
-                     GroundTerm.ctor 406 []]],
+                              GroundTerm.ctor 408 []]]],
+                     GroundTerm.ctor 408 []]],
                GroundTerm.ctor
-                 407
+                 409
                  [GroundTerm.ctor
-                    408
+                    410
                     [GroundTerm.dv 3 (Lit.int 73),
                      GroundTerm.ctor
-                       407
-                       [GroundTerm.ctor 425 [GroundTerm.dv 3 (Lit.int 0)],
-                        GroundTerm.ctor 406 []]],
-                  GroundTerm.ctor 406 []]]]],
-      GroundTerm.ctor 406 []]]
+                       409
+                       [GroundTerm.ctor 431 [GroundTerm.dv 3 (Lit.int 0)],
+                        GroundTerm.ctor 408 []]],
+                  GroundTerm.ctor 408 []]]]],
+      GroundTerm.ctor 408 []]]
+
 
 /- `x₀` and `y₀` are configurations of kimp at the interpretation that gives nothing. -/
 kernel_rfl x₀_sorted : (RefKimp.defn.sem.withHooks HookParams.none).sortOf x₀ = some topCellSort
@@ -4070,7 +4071,7 @@ kernel_rfl r₀_tie : embSt (.next [enc y₀]) = r₀
 theorem c₀_ready : CExec.execReady _root_.KK.c₀ = true := by decide +kernel
 
 /- The executor's result at `succs`, `E₀` and `t₀`. -/
-kernel_rfl succs_run : CExec.evalF _root_.KK.c₀ 100000 510 [embD E₀, t₀] = some (some r₀)
+kernel_rfl succs_run : CExec.evalF _root_.KK.c₀ 100000 531 [embD E₀, t₀] = some (some r₀)
 
 /-- The arguments have the sorts `succs` takes, `Def` and `Term`. -/
 theorem succs_args : _root_.KK.c₀.sortsOf [embD E₀, t₀] = some WalkR.succsDef_krw.args := by
@@ -4081,7 +4082,7 @@ theorem succs_args : _root_.KK.c₀.sortsOf [embD E₀, t₀] = some WalkR.succs
   rfl
 
 /-- **kore.k's `succs` at `E₀` and `t₀` has the result `r₀`.** -/
-theorem succs_at : Eval _root_.KK.c₀ 510 [embD E₀, t₀] (some r₀) :=
+theorem succs_at : Eval _root_.KK.c₀ 531 [embD E₀, t₀] (some r₀) :=
   have h := CExec.execReady_parts c₀_ready
   CExec.evalF_sound h.2.1 h.2.2.1 h.2.2.2.1 _ succs_run WalkR.succsDef_lookup_krw succs_args
 
@@ -4091,7 +4092,7 @@ theorem succs_at : Eval _root_.KK.c₀ 510 [embD E₀, t₀] (some r₀) :=
 theorem step_named :
     Step (RefKimp.defn.sem.withHooks HookParams.none) ⟨x₀, x₀_sorted⟩ ⟨y₀, y₀_sorted⟩ := by
   have h : SuccsAt sig E₀ x₀ (some (embSt (.next [enc y₀]))) := by
-    show Eval _root_.KK.c₀ 510 [embD E₀, emb (enc x₀)] (some (embSt (.next [enc y₀])))
+    show Eval _root_.KK.c₀ 531 [embD E₀, emb (enc x₀)] (some (embSt (.next [enc y₀])))
     rw [t₀_tie, r₀_tie]
     exact succs_at
   obtain ⟨y, hy, hst⟩ := succs_sound RefKimp.exec_ready encDef_kimp
@@ -4103,7 +4104,7 @@ theorem step_named :
 /-! ## Checks -/
 
 example : K₀ sig = _root_.KK.c₀ := rfl
-example : sig.succs = 510 := rfl
+example : sig.succs = 531 := rfl
 example : d₀ RefKimp.defn.sem = RefKimp.defn.sem.withHooks HookParams.none := rfl
 
 #check @encDef_kimp

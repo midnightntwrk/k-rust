@@ -18,6 +18,9 @@
     with its `symbol-overload{}(f(), g())` attribute alone, which gives its priority 0.
   - The selector-inverse lemma's attribute is `simplification{}("")` or `simplification{}()`
     (`Presentation.simpArg`).
+  - The sentences the presentation carries as written (`Presentation.carried`: claims, lemmas, macro
+    symbols' declarations and `functional` axioms, which no part of the semantics reads) are written
+    back unchanged, after the others.
 -/
 import KcoreSpec.DefinitionWf
 import KcoreSpec.Prelude
@@ -486,6 +489,37 @@ def initTotal (c : Semantics) (p : Presentation) (x : Cell) : Bool :=
     | .leaf n _ _ => ((p.cellValues.lookup n).map (Term.total c)).getD false
     | _ => true
 
+/-- The initializer of `x` where it is a function of the semantics with the text's equation (one of
+`Presentation.generatedFns`): an initializer of the top cell tree that a read sentence applies, one
+whose equation is not the one the presentation writes (`initBody`: a `$PGM` cell holding more than
+the projected `$PGM`, a node with an optional cell that starts absent, an initializer of a
+configuration with a fresh variable, which takes `#Configuration` too, a counter that does not
+start at 0), or one such an initializer applies; with its presentation. `emit` writes its
+declaration from the function's argument sorts and totality, and its equation from its clauses. -/
+def initFn? (c : Semantics) (p : Presentation) (x : Cell) : Option (Fn × FnPres) :=
+  (withPres c.fns p.fns).find? fun (f, _) => p.generatedFns.contains f.label && c.symName f.label == x.initLabel c
+
+/-- The declaration of the initializer of `x`: of a function of the semantics (`initFn?`), over its
+argument sorts, `functional` and `total` where the function is total; otherwise of `Init` where the
+cell reads it (`readsInit`), and `functional`, `total` where its value is always defined
+(`initTotal`). -/
+def initDecl (c : Semantics) (p : Presentation) (x : Cell) (total : Bool) : Kore.Sentence :=
+  let tot := [attr "function", attr "functional", attr "total"]
+  match initFn? c p x with
+  | some (f, _) => symbolDecl (x.initLabel c) (f.args.map c.sortName) (c.sortName x.sort) (if f.total then tot else [attr "function"])
+  | none =>
+    if x.readsInit p then symbolDecl (x.initLabel c) ["Map"] (c.sortName x.sort) [attr "function"]
+    else if total then symbolDecl (x.initLabel c) [] (c.sortName x.sort) tot
+    else symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function"]
+
+/-- The initializer's `functional` axiom, where the text holds one: of a function of the semantics
+(`initFn?`) that is total, over its argument sorts; otherwise of a cell whose value is always
+defined (`total`: `initTotal`). -/
+def initFunctionalAx (c : Semantics) (p : Presentation) (x : Cell) (total : Bool) : List Kore.Sentence :=
+  match initFn? c p x with
+  | some (f, _) => if f.total then [functionalAx (x.initLabel c) (f.args.map c.sortName) (c.sortName x.sort)] else []
+  | none => if total then [functionalAx (x.initLabel c) [] (c.sortName x.sort)] else []
+
 /-- The generated cells (the top cell and the counter) carry no location; the user's carry the
 configuration's. -/
 def isGenerated (x : Cell) : Bool := x.name == "generatedTop" || x.name == "generatedCounter"
@@ -509,37 +543,49 @@ def cellSymbols (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Senten
     | _ => []) ++
   (if x.name == "generatedCounter" && !Cell.counterOpt p.config then []
    else x.noCtor.toList.map fun k => symbolDecl (c.symName k.name) [] (c.sortName k.result) ctorAttrs) ++
-  [if x.readsInit p then symbolDecl (x.initLabel c) ["Map"] (c.sortName x.sort) [attr "function"]
-   else if initTotal c p x then symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function", attr "functional", attr "total"]
-   else symbolDecl (x.initLabel c) [] (c.sortName x.sort) [attr "function"]] ++
+  [initDecl c p x (initTotal c p x)] ++
   (if p.topCell.name == x.name then
     [symbolDecl "LblgetGeneratedCounterCell" ["GeneratedTopCell"] "GeneratedCounterCell" [attr "function"]]
    else [])
 
-/-- The initializer's equation: a leaf's initial value (`$PGM` projected to `pgmSort` for the leaf
-`pgmCell`, as a K where its content is K; 0 for the counter; the presentation's value otherwise),
-a node's children's initializers. -/
+/-- The right side of the initializer's equation as the presentation holds it: a leaf's initial
+value (`$PGM` projected to `pgmSort` for the leaf `pgmCell`, as a K where its content is K, and
+nothing beside it; 0 for the counter; the presentation's value otherwise), a node's children's
+initializers. `Parse.presOf` reads a text only where each cell's initializer's equation has this right
+side (`Parse.initValueFaults`), or the initializer is a function of the semantics (`initAxs`). -/
+def initBody (c : Semantics) (p : Presentation) (x : Cell) : Kore.Pattern :=
+  match x with
+  | .leaf n s _ =>
+    if p.pgmCell == some n then
+      let S := c.pgmSort
+      let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
+        injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
+      -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
+      -- has none) wraps it in `kseq`
+      let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
+      ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
+    else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
+    else ap (c.symName x.label)
+      [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
+  | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
+  | .coll _ => .top (srt "K")
+
+/-- The initializer's equation, its right side the presentation's (`initBody`). -/
 def initAx (c : Semantics) (p : Presentation) (x : Cell) : Kore.Sentence :=
   let uid := uidAttr ((p.cellInits.lookup x.name).getD "")
-  let body : Kore.Pattern := match x with
-    | .leaf n s _ =>
-      if p.pgmCell == some n then
-        let S := c.pgmSort
-        let pgm := ap "LblMap'Coln'lookup" [ev "VarInit" (srt "Map"),
-          injP "KConfigVar" "KItem" (.dv (srt "KConfigVar") "$PGM")]
-        -- the value of `$PGM` as a K term: krust's text unboxes `#KConfigValue`, K 7.1.337's (which
-        -- has none) wraps it in `kseq`
-        let v := ap (projLabel (c.sortName S)) [if hasKconfig c then ap "Lbl'Hash'unboxKConfigValue" [pgm] else kseq1 pgm]
-        ap (c.symName x.label) [if s == S || S == Srt.k then v else if S == Srt.kitem then kseq1 v else asK (c.sortName S) v]
-      else if n == "generatedCounter" then ap (c.symName x.label) [.dv (srt "Int") "0"]
-      else ap (c.symName x.label)
-        [((p.cellValues.lookup n).map (Term.kore c [⟨"Init", "Map"⟩])).getD (.top (srt "K"))]
-    | .node _ cs _ => ap (c.symName x.label) (cs.map (Cell.initCall c p))
-    | .coll _ => .top (srt "K")
+  let body := initBody c p x
   if x.readsInit p then
     equationAx (x.initLabel c) ["Map"] (c.sortName x.sort) (KoreAML.premise ["Map"] [ev "VarInit" (srt "Map")]) body
       (.top (srt (c.sortName x.sort))) [uid]
   else equationAx (x.initLabel c) [] (c.sortName x.sort) (KoreAML.premise [] []) body (.top (srt (c.sortName x.sort))) [uid]
+
+/-- The initializer's equations: its clauses' where it is a function of the semantics (`initFn?`),
+which hold the cell's whole initial value as the text states it; otherwise the one equation whose
+right side the presentation holds (`initAx`). -/
+def initAxs (c : Semantics) (p : Presentation) (x : Cell) : List Kore.Sentence :=
+  match initFn? c p x with
+  | some (f, fp) => fnEquations c p f fp
+  | none => [initAx c p x]
 
 /-- `getGeneratedCounterCell(<generatedTop>(_, Cell)) = Cell`. -/
 def counterAx (c : Semantics) (p : Presentation) : Kore.Sentence :=
@@ -556,9 +602,9 @@ def cellSentences (c : Semantics) (p : Presentation) : List Kore.Sentence :=
   let cells := p.topCell.all
   cells.flatMap (cellSymbols c p) ++
   p.cellCtors.flatMap (fun k => KoreAML.ctorAxioms (toK c k) []) ++
-  (cells.filter (initTotal c p)).map (fun x => functionalAx (x.initLabel c) [] (c.sortName x.sort)) ++
+  cells.flatMap (fun x => initFunctionalAx c p x (initTotal c p x)) ++
   p.cellSubsorts.map (fun (a, b) => subsortAx (c.sortName a) (c.sortName b)) ++
-  cells.map (initAx c p) ++ [counterAx c p]
+  cells.flatMap (initAxs c p) ++ [counterAx c p]
 
 /-! ## The definition -/
 
@@ -663,8 +709,9 @@ def userNoJunkAx (c : Semantics) (p : Presentation) (X : Srt) : List Kore.Senten
   if c.lib.tokenSorts.contains X || c.lib.carriers.any (·.1 == X) then [topBotAx c X] else noJunkAx c p X
 
 /-- The user module's sentences in blocks, in emit's order: the builtin part (`libBlocks`), and one
-block per production, sort, function equation and rule for the parts that grow with the definition. The tie
-compares the KORE with these blocks a slice at a time (`KoreAML.Blocks`). -/
+block per production, sort, function equation and rule for the parts that grow with the definition,
+then one block per sentence the presentation carries as written (`Presentation.carried`), unchanged.
+The tie compares the KORE with these blocks a slice at a time (`KoreAML.Blocks`). -/
 def userBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
   let U := helperSorts c
   libBlocks c p
@@ -683,6 +730,7 @@ def userBlocks (c : Semantics) (p : Presentation) : List (List Kore.Sentence) :=
   ++ U.map (fun X => let u := (uidsOf c p X).proj
       if p.libProjs.contains X || u == "" then [] else projEquations p.simpArg (c.sortName X) u)
   ++ U.map (predEquationsPE c p)
+  ++ p.carried.map (fun s => [s])
 
 def userModule (c : Semantics) (p : Presentation) : Kore.Module :=
   { name := ⟨⟨p.moduleName⟩⟩

@@ -1,0 +1,11 @@
+command: kompile --backend haskell rr-a-config-var-leaf.k -o out  (cwd: the fixture directory)
+exit: 0
+seconds: 2.8
+definition.kore bytes: 231997
+definition.kore sha256: 061d8875e2e8d0eedd41aca12a553f9331b8585c6188bc242a45a93c9b24891e
+stripped sha256: 73e364c5fef3cbb77bf0bd0eca0f98f63b0f5641902d3019c3571f5320ca9d39
+main module: 479 sentences, 135 not in base's, in kore.txt
+output:
+  [Warning] Compiler: Could not find main syntax module with name
+  RR-A-CONFIG-VAR-LEAF-SYNTAX in definition.  Use --syntax-module to specify one.
+  Using RR-A-CONFIG-VAR-LEAF as default.

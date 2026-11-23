@@ -10,28 +10,28 @@ hnamespace = "KCore.KK.Gen"
 hb = true
 
 # kore.k's list sorts as Lean values over terms, for the cascade over sorted values (as cascade.toml).
-[mirror.43] # Ts: `.Ts`, `T ; Ts`
+[mirror.45] # Ts: `.Ts`, `T ; Ts`
 kind = "list"
-nil = 406
-cons = 407
+nil = 408
+cons = 409
 tail = 1
 emb = "tsOf"
 sorted = "sort_ts"
 names = ["t", "ts"]
 
-[mirror.39] # Fns: `.Fns`, `fn(G, Cs, Fs)`
+[mirror.40] # Fns: `.Fns`, `fn(G, Cs, Fs)`
 kind = "list"
-nil = 402
-cons = 421
+nil = 404
+cons = 425
 tail = 2
 emb = "fnsOf"
 sorted = "sort_fns"
 names = ["g", "cs", "fs"]
 
-[mirror.40] # Look: `nofn`, `fnd(Cs)`
+[mirror.41] # Look: `nofn`, `fnd(Cs)`
 kind = "option"
-none = 432
-some = 422
+none = 438
+some = 426
 emb = "lookOf"
 
 # kore.k's sorts as the Lean mirrors of User.Emb and User.EmbKit: the type, the embedding, its
@@ -61,139 +61,139 @@ sorted = "emb_sorted_c₀"
 type = "Kind"
 emb = "embK"
 sorted = "embK_sorted_c₀"
-[hsort.35]
+[hsort.36]
 type = "List Cl"
 emb = "embCls"
 sorted = "embCls_sorted_c₀"
-[hsort.36]
+[hsort.37]
 type = "Option Int"
 emb = "embPrio"
 sorted = "embPrio_sorted_c₀"
-[hsort.37]
+[hsort.38]
 type = "Ms"
 emb = "embMs"
 sorted = "embMs_sorted_c₀"
-[hsort.38]
+[hsort.39]
 type = "St"
 emb = "embSt"
 sorted = "embSt_sorted_c₀"
-[hsort.39]
+[hsort.40]
 type = "List (Int × List Cl)"
 emb = "embFns"
 sorted = "embFns_sorted_c₀"
 fun = "embFns_fun"
-[hsort.40]
+[hsort.41]
 type = "Option (List Cl)"
 emb = "embLook"
 sorted = "embLook_sorted_c₀"
 fun = "embLook_fun"
-[hsort.41]
+[hsort.42]
 type = "Option T"
 emb = "embRes"
 sorted = "embRes_sorted_c₀"
-[hsort.42]
+[hsort.43]
 type = "List Rl"
 emb = "embRls"
 sorted = "embRls_sorted_c₀"
-[hsort.43]
+[hsort.45]
 type = "List T"
 emb = "embTs"
 sorted = "embTs_sorted_c₀"
 fun = "embTs_fun"
-[hsort.45]
+[hsort.47]
 type = "D"
 emb = "embD"
 sorted = "embD_sorted_c₀"
-[hsort.46]
+[hsort.48]
 type = "Bind"
 emb = "embB"
 sorted = "embB_sorted_c₀"
 
 # Each constructor as its mirror's constructor, its arguments in order.
 [hctor]
-400 = "[]"
-401 = "[]"
 402 = "[]"
 403 = "[]"
 404 = "[]"
 405 = "[]"
 406 = "[]"
-407 = "{0} :: {1}"
-408 = ".ap {0} {1}"
-409 = ".as {0} {1}"
-410 = "some {0}"
-411 = "({0}, {1}) :: {2}"
-412 = ".bot"
-413 = ".bv {0}"
-414 = ".cb {0} {1} {2}"
-415 = "⟨{0}, {1}, {2}, {3}, {4}⟩ :: {5}"
-416 = ".co {0} {1} {2}"
-417 = "⟨{0}, {1}, {2}⟩"
-419 = ".el {0}"
-420 = ".en {0} {1}"
-421 = "({0}, {1}) :: {2}"
-422 = "some {0}"
-423 = ".hk {0} {1}"
-424 = ".ij {0} {1} {2}"
-425 = ".iv {0}"
-426 = ".kv {0} {1}"
-427 = ".list"
-428 = "{0} :: {1}"
-429 = ".map"
-430 = ".next {0}"
-431 = "none"
-432 = "none"
-433 = "none"
-436 = "⟨{0}, {1}, {2}, {3}, {4}⟩ :: {5}"
-438 = ".set"
-439 = "some {0}"
-441 = ".stuck"
-442 = "({0}, {1}) :: {2}"
-443 = ".tk {0} {1}"
-445 = ".vr {0}"
+407 = "[]"
+408 = "[]"
+409 = "{0} :: {1}"
+410 = ".ap {0} {1}"
+411 = ".as {0} {1}"
+412 = "some {0}"
+413 = "({0}, {1}) :: {2}"
+414 = ".bot"
+415 = ".bv {0}"
+416 = ".cb {0} {1} {2}"
+417 = "⟨{0}, {1}, {2}, {3}, {4}⟩ :: {5}"
+418 = ".co {0} {1} {2}"
+420 = "⟨{0}, {1}, {2}⟩"
+422 = ".el {0}"
+423 = ".en {0} {1}"
+425 = "({0}, {1}) :: {2}"
+426 = "some {0}"
+427 = ".hk {0} {1}"
+429 = ".ij {0} {1} {2}"
+431 = ".iv {0}"
+432 = ".kv {0} {1}"
+433 = ".list"
+434 = "{0} :: {1}"
+435 = ".map"
+436 = ".next {0}"
+437 = "none"
+438 = "none"
+439 = "none"
+445 = "⟨{0}, {1}, {2}, {3}, {4}⟩ :: {5}"
+447 = ".set"
+448 = "some {0}"
+450 = ".stuck"
+451 = "({0}, {1}) :: {2}"
+452 = ".tk {0} {1}"
+454 = ".vr {0}"
 
 # The functions (symbol, name of F, arguments' names, Int arguments taken as terms by the cascade
 # over values).
 [[fn]]
-sym = 447
+sym = 456
 name = "app"
 args = ["xs", "ys"]
 
 [[fn]]
-sym = 493
+sym = 508
 name = "mkInj"
 args = ["a", "b", "t"]
 raw = [0, 1]
 
 [[fn]]
-sym = 485
+sym = 500
 name = "lookup"
 args = ["f", "fs"]
 
 
 
 [[fn]]
-sym = 516
+sym = 540
 name = "valOf"
 args = ["x"]
 
 [[fn]]
-sym = 509
+sym = 530
 name = "subsOf"
 args = ["d"]
 
 [[fn]]
-sym = 457
+sym = 467
 name = "cmpI"
 args = ["x", "y"]
 
 [[fn]]
-sym = 511
+sym = 532
 name = "tag"
 args = ["t"]
 
 
 [[fn]]
-sym = 492
+sym = 507
 name = "mkEl"
 args = ["t"]

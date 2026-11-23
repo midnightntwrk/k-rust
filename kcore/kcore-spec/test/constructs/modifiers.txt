@@ -2,7 +2,7 @@ pair c3-anywhere-ctor / c3-anywhere-ctor-base (differs_from): text +2 -1, Semant
     E2 OVERLOAD(overload)@frontend
     E2 SYMBOL_OVERLOAD(symbol-overload)@any
     C3 anywhere rule x constructor
-pair c3-cells-opt / e2-cells-plain (differs_from): text +6 -3, Semantics +1 -0 (ctor +1 -0): modifier
+pair c3-cells-opt / e2-cells-plain (differs_from): text +6 -3, Semantics +9 -0 (clause +4 -0, ctor +1 -0, fn +4 -0): modifier
     E2 MULTIPLICITY(multiplicity)=?@frontend
 pair c3-cells-star / c3-cells-star-base (differs_from): text +92 -73, Semantics +33 -12 (clause +7 -0, ctor +6 -9, fn +7 -0, param +10 -0, sort +3 -3): modifier
     C3 multiplicity=* x type
@@ -211,7 +211,7 @@ pair e2-frontend / e2-frontend-none (same_as): text +0 -0, Semantics +0 -0: no d
     E2 UNUSED(unused)@frontend
 pair e2-index / e2-cells-plain (same_as): text +0 -0, Semantics +0 -0: no difference
     E2 INDEX(index)@frontend
-pair e2-initial / c3-cells-opt (differs_from): text +1 -1, Semantics +0 -0: modifier
+pair e2-initial / c3-cells-opt (differs_from): text +1 -1, Semantics +0 -8 (clause +0 -4, fn +0 -4): modifier
     E2 INITIAL(initial)@frontend
 pair e2-initial-coll / c3-cells-star (differs_from): text +1 -1, Semantics +0 -0: modifier
     E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable'
@@ -578,7 +578,7 @@ modifier set: 102 entries; 0 differing fixtures that no entry names
   E8 --kore-backend-steps
   E8 --main-module
   E8 --md-selector
-text difference with no Semantics difference: 32
+text difference with no Semantics difference: 31
   c3-ctor-unit / c3-ctor-law-base: C3 unit x constructor production [inert]
   c3-eq-concrete / c3-eq-plain: E2 CONCRETE(concrete)@equation [inert]; E2 CONCRETE(concrete)@equation [inert]
   c3-eq-owise-prio200 / c3-eq-req-owise: C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation' [supported]
@@ -603,7 +603,6 @@ text difference with no Semantics difference: 32
   c3-simp-req / c3-simp-prio: E5 convertRule:axiom#1, case 'B41 simplification' [inert]; C3 simplification x requires [inert]
   c3-strict-alias / c3-strict-base: C3 strict x context alias [inert]
   e2-concrete-rule / c3-attr-rule-base: E2 CONCRETE(concrete)@rule [inert]
-  e2-initial / c3-cells-opt: E2 INITIAL(initial)@frontend [supported]
   e2-initial-coll / c3-cells-star: E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable' [supported]
   e2-sym-concrete / c3-sym-attr-base: E2 CONCRETE(concrete)@symbol [inert]; E2 SYMBOLIC(symbolic)@symbol [inert]
   e2-symbolic-rule / c3-attr-rule-base: E2 SYMBOLIC(symbolic)@rule [inert]
@@ -611,16 +610,15 @@ text difference with no Semantics difference: 32
   e8-backend-llvm / e8-ref: E8 --backend [refused]
   e8-disable-ceil-simplification-rules / e8-ref: E8 --disable-ceil-simplification-rules [supported]
   e8-hook-namespaces / e8-ref: E5 translateSymbol:hooked-#1 [parameter]; E8 --hook-namespaces [parameter]
-  of their entries, neither inert nor erased: 11
+  of their entries, neither inert nor erased: 10
     C3 equation priority x equation owise, case 'priority(200) and [owise] on one equation' [supported]
     C3 equation priority x equation owise, case "priority(200) on an equation in place of [owise] (the user manual's equivalence, rule foo(_) => 1 [priority(200)] f [supported]
     C3 hook x equation [supported]
     C3 hook x equation, case "hook x equation: an equation, written in the user's module, of a library symbol the registry interprets (X +Int 0 => X)" [supported]
     C3 rule priority x rule owise, case "priority(200) and [owise] on one rule, the text's only rewrite axiom" [supported]
-    E2 INITIAL(initial)@frontend [supported]
     E2 INITIAL(initial)@frontend, case 'initial on a cell collection (multiplicity="*", type="List") holding no configuration variable' [supported]
     E8 --backend [refused]
     E8 --disable-ceil-simplification-rules [supported]
     E5 translateSymbol:hooked-#1 [parameter]
     E8 --hook-namespaces [parameter]
-entries whose fixture has no companion (not computable here): 1210; pairs not computable: 0
+entries whose fixture has no companion (not computable here): 1212; pairs not computable: 0

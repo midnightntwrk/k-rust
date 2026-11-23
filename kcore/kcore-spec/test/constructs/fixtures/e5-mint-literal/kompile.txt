@@ -1,0 +1,11 @@
+command: kompile --backend haskell e5-mint-literal.k -o out  (cwd: the fixture directory)
+exit: 0
+seconds: 2.4
+definition.kore bytes: 284076
+definition.kore sha256: 1c5163d22c0081989cb4abfded6eebf6d9d396471bcf2225d244431d5856cdc8
+stripped sha256: 8b9d75f2aed1544b03c1ece78cdcf96451e35340eae65a06830e5370ba494cee
+main module: 590 sentences, 146 not in base's, in kore.txt
+output:
+  [Warning] Compiler: Could not find main syntax module with name
+  E5-MINT-LITERAL-SYNTAX in definition.  Use --syntax-module to specify one.
+  Using E5-MINT-LITERAL as default.

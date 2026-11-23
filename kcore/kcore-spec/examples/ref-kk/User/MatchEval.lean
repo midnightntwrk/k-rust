@@ -27,15 +27,15 @@ set_option maxRecDepth 1000000
 
 namespace KCore.KK
 
-/-- Symbols 486 to 489 are kore.k's `match`, `matchCol`, `matchK` and `matchTs`. -/
+/-- Symbols 501 to 504 are kore.k's `match`, `matchCol`, `matchK` and `matchTs`. -/
 theorem matchEval_names_kme :
-    RefKk.defn.sem.symName 486 =
+    RefKk.defn.sem.symName 501 =
       "Lblmatch'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Term'Unds'Term'Unds'Bind'Unds'Subs" ∧
-    RefKk.defn.sem.symName 487 =
+    RefKk.defn.sem.symName 502 =
       "LblmatchCol'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Kind'Unds'Int'Unds'Ts'Unds'Ts'Unds'Bind'Unds'Subs" ∧
-    RefKk.defn.sem.symName 488 =
+    RefKk.defn.sem.symName 503 =
       "LblmatchK'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Ms'Unds'Ts'Unds'Ts'Unds'Subs" ∧
-    RefKk.defn.sem.symName 489 =
+    RefKk.defn.sem.symName 504 =
       "LblmatchTs'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ms'Unds'Ts'Unds'Ts'Unds'Bind'Unds'Subs" := by
   decide +kernel
 
@@ -47,31 +47,31 @@ namespace MatchClauses
 open _root_.KK Terms
 
 /-- `ms-nil`. -/
-def msNil : Clause := plainCl [46, 32] [.app 406 [], .app 406 [], .var 0, .var 1] (.app 428 [.var 0, .app 403 []])
+def msNil : Clause := plainCl [48, 32] [.app 408 [], .app 408 [], .var 0, .var 1] (.app 434 [.var 0, .app 405 []])
 
 /-- `ms-cons`. -/
 def msCons : Clause :=
-  plainCl [33, 43, 33, 43, 46, 32] [.app 407 [.var 0, .var 1], .app 407 [.var 2, .var 3], .var 4, .var 5]
-    (.app 488 [.app 486 [.var 0, .var 2, .var 4, .var 5], .var 1, .var 3, .var 5])
+  plainCl [33, 45, 33, 45, 48, 32] [.app 409 [.var 0, .var 1], .app 409 [.var 2, .var 3], .var 4, .var 5]
+    (.app 503 [.app 501 [.var 0, .var 2, .var 4, .var 5], .var 1, .var 3, .var 5])
 
-/-- `matchTs` (489). -/
+/-- `matchTs` (504). -/
 def matchTsDef : Fn :=
-  { label := 489, args := [43, 43, 46, 32], result := 37, total := false, clauses := [msNil, msCons] }
+  { label := 504, args := [45, 45, 48, 32], result := 38, total := false, clauses := [msNil, msCons] }
 
 /-- `mk-fail`. -/
-def mkFail : Clause := plainCl [37, 43, 43, 32] [.as (.app 403 []) 0, .var 1, .var 2, .var 3] (.var 0)
+def mkFail : Clause := plainCl [38, 45, 45, 32] [.as (.app 405 []) 0, .var 1, .var 2, .var 3] (.var 0)
 
 /-- `mk-ok`. -/
 def mkOk : Clause :=
-  plainCl [46, 37, 43, 43, 32] [.app 428 [.var 0, .var 1], .var 2, .var 3, .var 4]
-    (.app 453 [.app 489 [.var 2, .var 3, .var 0, .var 4], .app 488 [.var 1, .var 2, .var 3, .var 4]])
+  plainCl [48, 38, 45, 45, 32] [.app 434 [.var 0, .var 1], .var 2, .var 3, .var 4]
+    (.app 463 [.app 504 [.var 2, .var 3, .var 0, .var 4], .app 503 [.var 1, .var 2, .var 3, .var 4]])
 
-/-- `matchK` (488). -/
+/-- `matchK` (503). -/
 def matchKDef : Fn :=
-  { label := 488, args := [37, 43, 43, 32], result := 37, total := false, clauses := [mkFail, mkOk] }
+  { label := 503, args := [38, 45, 45, 32], result := 38, total := false, clauses := [mkFail, mkOk] }
 
-theorem matchTsDef_lookup : c₀.lookupFn 489 = some matchTsDef := by kernel_rfl
-theorem matchKDef_lookup : c₀.lookupFn 488 = some matchKDef := by kernel_rfl
+theorem matchTsDef_lookup : c₀.lookupFn 504 = some matchTsDef := by kernel_rfl
+theorem matchKDef_lookup : c₀.lookupFn 503 = some matchKDef := by kernel_rfl
 
 end MatchClauses
 
@@ -177,23 +177,23 @@ theorem req_boolEq_kme {σ : Subst} {i j : Nat} {x y : Bool} (hi : σ.lookup i =
   ev_hook2_kme (ev_var hi) (ev_var hj) (hook_boolEq_kme x y)
 
 /-- `m-tok`'s `requires`: `S ==Int T andBool X ==String Y`. -/
-theorem req_tok_kme {σ : Subst} {s t : Int} {x y : String} (h2 : σ.lookup 2 = some (.dv 3 (.int s)))
-    (h3 : σ.lookup 3 = some (.dv 10 (.tok x))) (h4 : σ.lookup 4 = some (.dv 3 (.int t)))
-    (h5 : σ.lookup 5 = some (.dv 10 (.tok y))) :
-    EvalTerm c₀ σ (.app 4 [.app 23 [.var 2, .var 4], .app 285 [.var 3, .var 5]])
+theorem req_tok_kme {σ : Subst} {s t : Int} {x y : String} (h2 : σ.lookup 4 = some (.dv 3 (.int s)))
+    (h3 : σ.lookup 5 = some (.dv 10 (.tok x))) (h4 : σ.lookup 0 = some (.dv 3 (.int t)))
+    (h5 : σ.lookup 1 = some (.dv 10 (.tok y))) :
+    EvalTerm c₀ σ (.app 4 [.app 23 [.var 4, .var 0], .app 285 [.var 5, .var 1]])
       (some (bool (decide (s = t) && decide (x = y)))) :=
   ev_hook2_kme (req_intEq_kme h2 h4) (ev_hook2_kme (ev_var h3) (ev_var h5) (hook_stringEq_kme x y))
     (hook_boolAnd_kme _ _)
 
 /-- `m-inj-sub`'s `requires`: `A =/=Int C andBool leq(C, A, S)`. -/
 theorem req_injSub_kme {σ : Subst} {a c : Int} {S : List (Int × Int)}
-    (h0 : σ.lookup 0 = some (.dv 3 (.int a))) (h7 : σ.lookup 7 = some (.dv 3 (.int c)))
-    (h4 : σ.lookup 4 = some (embS S)) :
-    EvalTerm c₀ σ (.app 4 [.app 24 [.var 0, .var 7], .app 482 [.var 7, .var 0, .var 4]])
+    (h0 : σ.lookup 3 = some (.dv 3 (.int a))) (h7 : σ.lookup 0 = some (.dv 3 (.int c)))
+    (h4 : σ.lookup 7 = some (embS S)) :
+    EvalTerm c₀ σ (.app 4 [.app 24 [.var 3, .var 0], .app 497 [.var 0, .var 3, .var 7]])
       (some (bool (decide (a ≠ c) && leqF c a S))) :=
   ev_hook2_kme (ev_int2 (P := (· ≠ ·)) hook_intNe (ev_var h0) (ev_var h7) notCtor_24 isHook_24)
     (ev_call (.cons (ev_var h7) (.cons (ev_var h0) (.cons (ev_var h4) .nil))) (leq_eval_leqF c a S)
-      notCtor_482 notHook_482 notParam_482)
+      notCtor_497 notHook_497 notParam_497)
     (hook_boolAnd_kme _ _)
 
 theorem req_intEq_true_kme {σ : Subst} {i j : Nat} {x : Int} (hi : σ.lookup i = some (.dv 3 (.int x)))
@@ -206,17 +206,17 @@ theorem req_boolEq_true_kme {σ : Subst} {i j : Nat} {x : Bool} (hi : σ.lookup 
   have h := req_boolEq_kme hi hj
   rwa [beq_self_eq_true] at h
 
-theorem req_tok_true_kme {σ : Subst} {s : Int} {x : String} (h2 : σ.lookup 2 = some (.dv 3 (.int s)))
-    (h3 : σ.lookup 3 = some (.dv 10 (.tok x))) (h4 : σ.lookup 4 = some (.dv 3 (.int s)))
-    (h5 : σ.lookup 5 = some (.dv 10 (.tok x))) :
-    EvalTerm c₀ σ (.app 4 [.app 23 [.var 2, .var 4], .app 285 [.var 3, .var 5]]) (some (bool true)) := by
+theorem req_tok_true_kme {σ : Subst} {s : Int} {x : String} (h2 : σ.lookup 4 = some (.dv 3 (.int s)))
+    (h3 : σ.lookup 5 = some (.dv 10 (.tok x))) (h4 : σ.lookup 0 = some (.dv 3 (.int s)))
+    (h5 : σ.lookup 1 = some (.dv 10 (.tok x))) :
+    EvalTerm c₀ σ (.app 4 [.app 23 [.var 4, .var 0], .app 285 [.var 5, .var 1]]) (some (bool true)) := by
   have h := req_tok_kme h2 h3 h4 h5
   rwa [decide_eq_true rfl, decide_eq_true rfl] at h
 
 theorem req_injSub_true_kme {σ : Subst} {a c : Int} {S : List (Int × Int)} (hac : a ≠ c)
-    (hle : leqF c a S = true) (h0 : σ.lookup 0 = some (.dv 3 (.int a))) (h7 : σ.lookup 7 = some (.dv 3 (.int c)))
-    (h4 : σ.lookup 4 = some (embS S)) :
-    EvalTerm c₀ σ (.app 4 [.app 24 [.var 0, .var 7], .app 482 [.var 7, .var 0, .var 4]]) (some (bool true)) := by
+    (hle : leqF c a S = true) (h0 : σ.lookup 3 = some (.dv 3 (.int a))) (h7 : σ.lookup 0 = some (.dv 3 (.int c)))
+    (h4 : σ.lookup 7 = some (embS S)) :
+    EvalTerm c₀ σ (.app 4 [.app 24 [.var 3, .var 0], .app 497 [.var 0, .var 3, .var 7]]) (some (bool true)) := by
   have h := req_injSub_kme (S := S) h0 h7 h4
   rwa [decide_eq_true hac, hle] at h
 
@@ -229,12 +229,12 @@ theorem bool_ne_true_kme {b : Bool} (h : b = false) : some (bool b) ≠ some (bo
 /-- Where every equation of `match` of priority 50 fails, `m-fail` gives no substitution. -/
 theorem match_fail_kme {p t : T} {B : Bind} {S : List (Int × Int)}
     (h : ∀ cl ∈ fnMatch.clauses, cl.prio < 200 → Fails c₀ [emb p, emb t, embB B, embS S] cl) :
-    Eval c₀ 486 [emb p, emb t, embB B, embS S] (some (embMs [])) :=
+    Eval c₀ 501 [emb p, emb t, embB B, embS S] (some (embMs [])) :=
   .clause (cl := mFail) (σ := enumFrom 0 [emb p, emb t, embB B, embS S]) lookup_match (fnMatch_mem_kme 11 rfl)
     (ws_enum (.cons (emb_sorted_c₀ p) (.cons (emb_sorted_c₀ t) (.cons (embB_sorted_c₀ B)
       (.cons (embS_sorted_c₀ S) .nil)))))
     (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-    (fun _ h => by cases h) .top (fun cl hm _ hlt => h cl hm hlt) rfl (ev_ctor .nil ctor_403)
+    (fun _ h => by cases h) .top (fun cl hm _ hlt => h cl hm hlt) rfl (ev_ctor .nil ctor_405)
     (fun _ h => by cases h) .top
 
 end Kit
@@ -357,12 +357,12 @@ end Own
 /-- `match` at the pattern `p`, against every term and substitution, evaluates to `matchF`'s
 substitutions. -/
 def MatchAtKme (S : List (Int × Int)) (p : T) : Prop :=
-  ∀ t B, Eval _root_.KK.c₀ 486 [emb p, emb t, embB B, embS S] ((matchF S p t B).map embMs)
+  ∀ t B, Eval _root_.KK.c₀ 501 [emb p, emb t, embB B, embS S] ((matchF S p t B).map embMs)
 
 /-- `matchTs` at the patterns `ps`, against every list of terms and substitution, evaluates to
 `matchTsF`'s substitutions. -/
 def MatchTsAtKme (S : List (Int × Int)) (ps : List T) : Prop :=
-  ∀ ts B, Eval _root_.KK.c₀ 489 [embTs ps, embTs ts, embB B, embS S] ((matchTsF S ps ts B).map embMs)
+  ∀ ts B, Eval _root_.KK.c₀ 504 [embTs ps, embTs ts, embB B, embS S] ((matchTsF S ps ts B).map embMs)
 
 section Steps
 open KCore.Det _root_.KK _root_.KK.Kit _root_.KK.Facts _root_.KK.Spike Terms MatchClauses
@@ -373,39 +373,38 @@ variable (S : List (Int × Int))
 theorem matchAt_vr_kme (x : Int) : MatchAtKme S (.vr x) := by
   intro t B
   rw [matchF_vr]
-  exact clause_kht (cl := mVar) (σ := enumFrom 0 [.dv 3 (.int x), emb t, embB B, embS S]) lookup_match
+  exact clause_kht (cl := mVar) (σ := enumFrom 0 [embS S, .dv 3 (.int x), emb t, embB B]) lookup_match
     (fnMatch_mem_kme 10 rfl)
-    (ws_enum (.cons (sort_int x) (.cons (emb_sorted_c₀ t) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))))
-    (.cons (.ctor ctor_445 (.cons (.var rfl) .nil)) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+    (ws_enum (.cons (embS_sorted_c₀ S) (.cons (sort_int x) (.cons (emb_sorted_c₀ t) (.cons (embB_sorted_c₀ B) .nil)))))
+    (.cons (.ctor ctor_454 (.cons (.var rfl) .nil)) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
     (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
         (.cons (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)) (look_eval_kht x B)
-          notCtor_484 notHook_484 notParam_484) .nil))))
-      (bindVarF_eval_c₀ x t B (lookF x B)) notCtor_452 notHook_452 notParam_452)
+          notCtor_499 notHook_499 notParam_499) .nil))))
+      (bindVarF_eval_c₀ x t B (lookF x B)) notCtor_462 notHook_462 notParam_462)
 
 /-- `m-as`: `bindAfter` of the inner match, undefined where that is. -/
 theorem matchAt_as_kme {p : T} (x : Int) (ih : MatchAtKme S p) : MatchAtKme S (.as p x) := by
   intro t B
   rw [matchF_as]
-  have hin := ev_call (σ := enumFrom 0 [emb t, embB B, embS S, emb p, .dv 3 (.int x)]) (f := 486)
-    (ts := [.var 3, .var 0, .var 1, .var 2])
+  have hin := ev_call (σ := enumFrom 0 [embB B, emb p, .dv 3 (.int x), emb t, embS S]) (f := 501)
+    (ts := [.var 1, .var 3, .var 0, .var 4])
     (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih t B)
-    notCtor_486 notHook_486 notParam_486
-  refine clause_kht (cl := mAs) (σ := enumFrom 0 [emb t, embB B, embS S, emb p, .dv 3 (.int x)]) lookup_match
+    notCtor_501 notHook_501 notParam_501
+  refine clause_kht (cl := mAs) (σ := enumFrom 0 [embB B, emb p, .dv 3 (.int x), emb t, embS S]) lookup_match
     (fnMatch_mem_kme 1 rfl)
-    (ws_enum (.cons (emb_sorted_c₀ t) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S)
-      (.cons (emb_sorted_c₀ p) (.cons (sort_int x) .nil))))))
-    (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+    (ws_enum (.cons (embB_sorted_c₀ B) (.cons (emb_sorted_c₀ p) (.cons (sort_int x) (.cons (emb_sorted_c₀ t) (.cons (embS_sorted_c₀ S) .nil))))))
+    (.cons (.ctor ctor_411 (.cons (.var rfl) (.cons (.var rfl) .nil)))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ ?_
   generalize matchF S p t B = o at hin ⊢
   cases o with
   | none =>
-    exact .callUndef notCtor_451 notHook_451 (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons hin .nil))) rfl
-      notParam_451
+    exact .callUndef notCtor_461 notHook_461 (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons hin .nil))) rfl
+      notParam_461
   | some ms =>
     exact ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons hin .nil))) (bindAfterF_eval_c₀ x t ms)
-      notCtor_451 notHook_451 notParam_451
+      notCtor_461 notHook_461 notParam_461
 
 /-- `m-int`, else `m-fail`. -/
 theorem matchAt_iv_kme (i : Int) : MatchAtKme S (.iv i) := by
@@ -414,13 +413,13 @@ theorem matchAt_iv_kme (i : Int) : MatchAtKme S (.iv i) := by
   by_cases ht : t = .iv i
   · subst ht
     rw [ite_pos rfl]
-    exact clause_kht (cl := mInt) (σ := enumFrom 0 [.dv 3 (.int i), .dv 3 (.int i), embB B, embS S]) lookup_match
+    exact clause_kht (cl := mInt) (σ := enumFrom 0 [.dv 3 (.int i), embB B, embS S, .dv 3 (.int i)]) lookup_match
       (fnMatch_mem_kme 7 rfl)
-      (ws_enum (.cons (sort_int i) (.cons (sort_int i) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))))
-      (.cons (.ctor ctor_425 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_425 (.cons (.var rfl) .nil))
+      (ws_enum (.cons (sort_int i) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (sort_int i) .nil)))))
+      (.cons (.ctor ctor_431 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_431 (.cons (.var rfl) .nil))
         (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun q hq => by cases hq; exact req_intEq_true_kme rfl rfl) (by decide)
-      ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_403) .nil)) ctor_428)
+      ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_405) .nil)) ctor_434)
   · rw [ite_neg ht]
     apply match_fail_kme
     kme_heads
@@ -433,13 +432,13 @@ theorem matchAt_bv_kme (x : Bool) : MatchAtKme S (.bv x) := by
   by_cases ht : t = .bv x
   · subst ht
     rw [ite_pos rfl]
-    exact clause_kht (cl := mBool) (σ := enumFrom 0 [embB B, .dv 2 (.bool x), .dv 2 (.bool x), embS S])
+    exact clause_kht (cl := mBool) (σ := enumFrom 0 [.dv 2 (.bool x), .dv 2 (.bool x), embS S, embB B])
       lookup_match (fnMatch_mem_kme 2 rfl)
-      (ws_enum (.cons (embB_sorted_c₀ B) (.cons (sort_bool x) (.cons (sort_bool x) (.cons (embS_sorted_c₀ S) .nil)))))
-      (.cons (.ctor ctor_413 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_413 (.cons (.var rfl) .nil))
+      (ws_enum (.cons (sort_bool x) (.cons (sort_bool x) (.cons (embS_sorted_c₀ S) (.cons (embB_sorted_c₀ B) .nil)))))
+      (.cons (.ctor ctor_415 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_415 (.cons (.var rfl) .nil))
         (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun q hq => by cases hq; exact req_boolEq_true_kme rfl rfl) (by decide)
-      ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_403) .nil)) ctor_428)
+      ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_405) .nil)) ctor_434)
   · rw [ite_neg ht]
     apply match_fail_kme
     kme_heads
@@ -453,14 +452,13 @@ theorem matchAt_tk_kme (s : Int) (x : String) : MatchAtKme S (.tk s x) := by
   · subst ht
     rw [ite_pos rfl]
     exact clause_kht (cl := mTok)
-      (σ := enumFrom 0 [embB B, embS S, .dv 3 (.int s), .dv 10 (.tok x), .dv 3 (.int s), .dv 10 (.tok x)])
+      (σ := enumFrom 0 [.dv 3 (.int s), .dv 10 (.tok x), embB B, embS S, .dv 3 (.int s), .dv 10 (.tok x)])
       lookup_match (fnMatch_mem_kme 9 rfl)
-      (ws_enum (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (sort_int s) (.cons (sort_string_kemb x)
-        (.cons (sort_int s) (.cons (sort_string_kemb x) .nil)))))))
-      (.cons (.ctor ctor_443 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-        (.cons (.ctor ctor_443 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (ws_enum (.cons (sort_int s) (.cons (sort_string_kemb x) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (sort_int s) (.cons (sort_string_kemb x) .nil)))))))
+      (.cons (.ctor ctor_452 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+        (.cons (.ctor ctor_452 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun q hq => by cases hq; exact req_tok_true_kme rfl rfl rfl rfl)
-      (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_403) .nil)) ctor_428)
+      (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_405) .nil)) ctor_434)
   · rw [ite_neg ht]
     apply match_fail_kme
     kme_heads
@@ -473,16 +471,15 @@ theorem matchAt_ap_kme (f : Int) {ps : List T} (ih : MatchTsAtKme S ps) : MatchA
   · obtain ⟨ts, rfl⟩ := hu
     rw [matchF_ap_ap, ite_pos rfl]
     exact clause_kht (cl := mApp)
-      (σ := enumFrom 0 [.dv 3 (.int f), embS S, embTs ps, .dv 3 (.int f), embTs ts, embB B])
+      (σ := enumFrom 0 [.dv 3 (.int f), embB B, embS S, .dv 3 (.int f), embTs ts, embTs ps])
       lookup_match (fnMatch_mem_kme 0 rfl)
-      (ws_enum (.cons (sort_int f) (.cons (embS_sorted_c₀ S) (.cons (embTs_sorted_c₀ ps) (.cons (sort_int f)
-        (.cons (embTs_sorted_c₀ ts) (.cons (embB_sorted_c₀ B) .nil)))))))
-      (.cons (.ctor ctor_408 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-        (.cons (.ctor ctor_408 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (ws_enum (.cons (sort_int f) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (sort_int f) (.cons (embTs_sorted_c₀ ts) (.cons (embTs_sorted_c₀ ps) .nil)))))))
+      (.cons (.ctor ctor_410 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+        (.cons (.ctor ctor_410 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun q hq => by cases hq; exact req_intEq_true_kme rfl rfl) (by decide)
       ⟨rfl, rfl, rfl, rfl⟩
       (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih ts B)
-        notCtor_489 notHook_489 notParam_489)
+        notCtor_504 notHook_504 notParam_504)
   · have e : matchF S (.ap f ps) u B = some [] := by
       cases u with
       | ap g ts => rw [matchF_ap_ap, ite_neg fun h => hu ⟨ts, by rw [h]⟩]
@@ -502,35 +499,31 @@ theorem matchAt_ij_kme {p : T} (a b : Int) (ih : MatchAtKme S p) : MatchAtKme S 
     · subst hac
       rw [ite_pos rfl]
       exact clause_kht (cl := mInjSame)
-        (σ := enumFrom 0 [.dv 3 (.int a), embB B, embS S, emb p, .dv 3 (.int a), .dv 3 (.int e), emb t,
-          .dv 3 (.int b)])
+        (σ := enumFrom 0 [.dv 3 (.int a), .dv 3 (.int b), emb t, embB B, embS S, .dv 3 (.int e), emb p, .dv 3 (.int a)])
         lookup_match (fnMatch_mem_kme 5 rfl)
-        (ws_enum (.cons (sort_int a) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (emb_sorted_c₀ p)
-          (.cons (sort_int a) (.cons (sort_int e) (.cons (emb_sorted_c₀ t) (.cons (sort_int b) .nil)))))))))
-        (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-          (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+        (ws_enum (.cons (sort_int a) (.cons (sort_int b) (.cons (emb_sorted_c₀ t) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (sort_int e) (.cons (emb_sorted_c₀ p) (.cons (sort_int a) .nil)))))))))
+        (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+          (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
             (.cons (.var rfl) (.cons (.var rfl) .nil))))
         (fun q hq => by cases hq; exact req_intEq_true_kme rfl rfl) (by decide)
         ⟨rfl, rfl, rfl, rfl⟩
         (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih t B)
-          notCtor_486 notHook_486 notParam_486)
+          notCtor_501 notHook_501 notParam_501)
     · rw [ite_neg hac]
       by_cases hle : leqF c a S = true
       · rw [ite_pos hle]
         exact clause_kht (cl := mInjSub)
-          (σ := enumFrom 0 [.dv 3 (.int a), .dv 3 (.int b), emb p, embB B, embS S, .dv 3 (.int e), emb t,
-            .dv 3 (.int c)])
+          (σ := enumFrom 0 [.dv 3 (.int c), .dv 3 (.int e), emb t, .dv 3 (.int a), .dv 3 (.int b), emb p, embB B, embS S])
           lookup_match (fnMatch_mem_kme 6 rfl)
-          (ws_enum (.cons (sort_int a) (.cons (sort_int b) (.cons (emb_sorted_c₀ p) (.cons (embB_sorted_c₀ B)
-            (.cons (embS_sorted_c₀ S) (.cons (sort_int e) (.cons (emb_sorted_c₀ t) (.cons (sort_int c) .nil)))))))))
-          (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-            (.cons (.ctor ctor_424 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+          (ws_enum (.cons (sort_int c) (.cons (sort_int e) (.cons (emb_sorted_c₀ t) (.cons (sort_int a) (.cons (sort_int b) (.cons (emb_sorted_c₀ p) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))))))))
+          (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+            (.cons (.ctor ctor_429 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
               (.cons (.var rfl) (.cons (.var rfl) .nil))))
           (fun q hq => by cases hq; exact req_injSub_true_kme hac hle rfl rfl rfl)
           (by decide) ⟨rfl, rfl, rfl, rfl⟩
           (ev_call (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))
-              ctor_424) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih (.ij c a t) B)
-            notCtor_486 notHook_486 notParam_486)
+              ctor_429) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih (.ij c a t) B)
+            notCtor_501 notHook_501 notParam_501)
       · rw [ite_neg hle]
         apply match_fail_kme
         kme_heads
@@ -552,18 +545,17 @@ theorem matchAt_kv_kme {p q : T} (ih : MatchTsAtKme S [p, q]) : MatchAtKme S (.k
   by_cases hu : ∃ k v, u = .kv k v
   · obtain ⟨k, v, rfl⟩ := hu
     rw [matchF_kv_kv]
-    exact clause_kht (cl := mKv) (σ := enumFrom 0 [embS S, emb q, emb k, emb v, embB B, emb p])
+    exact clause_kht (cl := mKv) (σ := enumFrom 0 [emb k, emb v, embB B, embS S, emb p, emb q])
       lookup_match (fnMatch_mem_kme 8 rfl)
-      (ws_enum (.cons (embS_sorted_c₀ S) (.cons (emb_sorted_c₀ q) (.cons (emb_sorted_c₀ k) (.cons (emb_sorted_c₀ v)
-        (.cons (embB_sorted_c₀ B) (.cons (emb_sorted_c₀ p) .nil)))))))
-      (.cons (.ctor ctor_426 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-        (.cons (.ctor ctor_426 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (ws_enum (.cons (emb_sorted_c₀ k) (.cons (emb_sorted_c₀ v) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (emb_sorted_c₀ p) (.cons (emb_sorted_c₀ q) .nil)))))))
+      (.cons (.ctor ctor_432 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+        (.cons (.ctor ctor_432 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
-      (ev_call (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_406)
-          .nil)) ctor_407) .nil)) ctor_407)
-        (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_406)
-          .nil)) ctor_407) .nil)) ctor_407)
-        (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih [k, v] B) notCtor_489 notHook_489 notParam_489)
+      (ev_call (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_408)
+          .nil)) ctor_409) .nil)) ctor_409)
+        (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_408)
+          .nil)) ctor_409) .nil)) ctor_409)
+        (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih [k, v] B) notCtor_504 notHook_504 notParam_504)
   · have e : matchF S (.kv p q) u B = some [] := by
       cases u with
       | kv k v => exact absurd ⟨k, v, rfl⟩ hu
@@ -579,15 +571,14 @@ theorem matchAt_el_kme {p : T} (ih : MatchAtKme S p) : MatchAtKme S (.el p) := b
   by_cases hu : ∃ x, u = .el x
   · obtain ⟨x, rfl⟩ := hu
     rw [matchF_el_el]
-    exact clause_kht (cl := mEl) (σ := enumFrom 0 [embS S, emb p, emb x, embB B])
+    exact clause_kht (cl := mEl) (σ := enumFrom 0 [emb x, embB B, embS S, emb p])
       lookup_match (fnMatch_mem_kme 4 rfl)
-      (ws_enum (.cons (embS_sorted_c₀ S) (.cons (emb_sorted_c₀ p) (.cons (emb_sorted_c₀ x) (.cons (embB_sorted_c₀ B)
-        .nil)))))
-      (.cons (.ctor ctor_419 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_419 (.cons (.var rfl) .nil))
+      (ws_enum (.cons (emb_sorted_c₀ x) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (emb_sorted_c₀ p) .nil)))))
+      (.cons (.ctor ctor_422 (.cons (.var rfl) .nil)) (.cons (.ctor ctor_422 (.cons (.var rfl) .nil))
         (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
       (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih x B)
-        notCtor_486 notHook_486 notParam_486)
+        notCtor_501 notHook_501 notParam_501)
   · have e : matchF S (.el p) u B = some [] := by
       cases u with
       | el x => exact absurd ⟨x, rfl⟩ hu
@@ -599,23 +590,22 @@ theorem matchAt_el_kme {p : T} (ih : MatchAtKme S p) : MatchAtKme S (.el p) := b
 
 /-- `m-col` at `matchCol`'s value, else `m-fail`. -/
 theorem matchAt_cb_kme (k : Kind) (c : Int) (ps : List T)
-    (hcol : ∀ es B, Eval c₀ 487 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S]
+    (hcol : ∀ es B, Eval c₀ 502 [embK k, .dv 3 (.int c), embTs ps, embTs es, embB B, embS S]
       ((matchColF S k c ps es B).map embMs)) : MatchAtKme S (.cb k c ps) := by
   intro u B
   by_cases hu : ∃ l e es, u = .co l e es
   · obtain ⟨l, e, es, rfl⟩ := hu
     rw [matchF_cb_co]
     exact clause_kht (cl := mCol)
-      (σ := enumFrom 0 [embK k, .dv 3 (.int c), embTs ps, embK l, embS S, embB B, .dv 3 (.int e), embTs es])
+      (σ := enumFrom 0 [embB B, embS S, .dv 3 (.int c), embTs ps, embK l, .dv 3 (.int e), embTs es, embK k])
       lookup_match (fnMatch_mem_kme 3 rfl)
-      (ws_enum (.cons (embK_sorted_c₀ k) (.cons (sort_int c) (.cons (embTs_sorted_c₀ ps) (.cons (embK_sorted_c₀ l)
-        (.cons (embS_sorted_c₀ S) (.cons (embB_sorted_c₀ B) (.cons (sort_int e) (.cons (embTs_sorted_c₀ es) .nil)))))))))
-      (.cons (.ctor ctor_414 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
-        (.cons (.ctor ctor_416 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (ws_enum (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) (.cons (sort_int c) (.cons (embTs_sorted_c₀ ps) (.cons (embK_sorted_c₀ l) (.cons (sort_int e) (.cons (embTs_sorted_c₀ es) (.cons (embK_sorted_c₀ k) .nil)))))))))
+      (.cons (.ctor ctor_416 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+        (.cons (.ctor ctor_418 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
           (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
       (ev_call (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl)
-        (.cons (ev_var rfl) .nil)))))) (hcol es B) notCtor_487 notHook_487 notParam_487)
+        (.cons (ev_var rfl) .nil)))))) (hcol es B) notCtor_502 notHook_502 notParam_502)
   · have e : matchF S (.cb k c ps) u B = some [] := by
       cases u with
       | co l e es => exact absurd ⟨l, e, es, rfl⟩ hu
@@ -657,39 +647,39 @@ theorem matchAt_en_kme (u e : T) : MatchAtKme S (.en u e) := by
 
 /-- `matchK` under each substitution of a list, from `matchTs` at the same patterns. -/
 theorem matchK_eval_kme {ps : List T} (ih : MatchTsAtKme S ps) : ∀ (ms : Ms) (ts : List T),
-    Eval c₀ 488 [embMs ms, embTs ps, embTs ts, embS S] ((matchKF S ms ps ts).map embMs)
+    Eval c₀ 503 [embMs ms, embTs ps, embTs ts, embS S] ((matchKF S ms ps ts).map embMs)
   | [], ts => by
     rw [matchKF_nil]
     exact clause_kht (cl := mkFail) (σ := enumFrom 0 [embMs [], embTs ps, embTs ts, embS S]) matchKDef_lookup
       (List.mem_cons_self ..)
       (ws_enum (.cons (embMs_sorted_c₀ []) (.cons (embTs_sorted_c₀ ps) (.cons (embTs_sorted_c₀ ts)
         (.cons (embS_sorted_c₀ S) .nil)))))
-      (.cons (.as (.ctor ctor_403 .nil) rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (.cons (.as (.ctor ctor_405 .nil) rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_var rfl)
   | B :: ms, ts => by
-    have h1 := ev_call (σ := enumFrom 0 [embB B, embMs ms, embTs ps, embTs ts, embS S]) (f := 489)
+    have h1 := ev_call (σ := enumFrom 0 [embB B, embMs ms, embTs ps, embTs ts, embS S]) (f := 504)
       (ts := [.var 2, .var 3, .var 0, .var 4])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ih ts B)
-      notCtor_489 notHook_489 notParam_489
-    have h2 := ev_call (σ := enumFrom 0 [embB B, embMs ms, embTs ps, embTs ts, embS S]) (f := 488)
+      notCtor_504 notHook_504 notParam_504
+    have h2 := ev_call (σ := enumFrom 0 [embB B, embMs ms, embTs ps, embTs ts, embS S]) (f := 503)
       (ts := [.var 1, .var 2, .var 3, .var 4])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))
-      (matchK_eval_kme ih ms ts) notCtor_488 notHook_488 notParam_488
+      (matchK_eval_kme ih ms ts) notCtor_503 notHook_503 notParam_503
     rw [matchKF_cons]
     refine clause_kht (cl := mkOk) (σ := enumFrom 0 [embB B, embMs ms, embTs ps, embTs ts, embS S])
       matchKDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (embB_sorted_c₀ B) (.cons (embMs_sorted_c₀ ms) (.cons (embTs_sorted_c₀ ps)
         (.cons (embTs_sorted_c₀ ts) (.cons (embS_sorted_c₀ S) .nil))))))
-      (.cons (.ctor ctor_428 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+      (.cons (.ctor ctor_434 (.cons (.var rfl) (.cons (.var rfl) .nil)))
         (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ ?_
     generalize matchTsF S ps ts B = o₁ at h1 ⊢
     generalize matchKF S ms ps ts = o₂ at h2 ⊢
     cases o₁ <;> cases o₂
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact .callUndef notCtor_453 notHook_453 (.cons h1 (.cons h2 .nil)) rfl notParam_453
-    · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_453 notHook_453 notParam_453
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact .callUndef notCtor_463 notHook_463 (.cons h1 (.cons h2 .nil)) rfl notParam_463
+    · exact ev_call (.cons h1 (.cons h2 .nil)) (catF_eval_c₀ _ _) notCtor_463 notHook_463 notParam_463
 
 /-- `ms-nil`; at a non-empty subject list no equation, so no value. -/
 theorem matchTsAt_nil_kme : MatchTsAtKme S [] := by
@@ -699,9 +689,9 @@ theorem matchTsAt_nil_kme : MatchTsAtKme S [] := by
     rw [matchTsF_nil]
     exact clause_kht (cl := msNil) (σ := enumFrom 0 [embB B, embS S]) matchTsDef_lookup (List.mem_cons_self ..)
       (ws_enum (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))
-      (.cons (.ctor ctor_406 .nil) (.cons (.ctor ctor_406 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (.cons (.ctor ctor_408 .nil) (.cons (.ctor ctor_408 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩
-      (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_403) .nil)) ctor_428)
+      (ev_ctor (.cons (ev_var rfl) (.cons (ev_ctor .nil ctor_405) .nil)) ctor_434)
   | cons t ts =>
     rw [matchTsF_nil_cons]
     refine Eval.rest matchTsDef_lookup fun cl hm => ?_
@@ -723,26 +713,26 @@ theorem matchTsAt_cons_kme {p : T} {ps : List T} (ihp : MatchAtKme S p) (ihs : M
     · exact failsCtor_kme rfl (by decide)
     · exact failsCtor2_kme rfl (by decide)
   | cons t ts =>
-    have hin := ev_call (σ := enumFrom 0 [emb p, embTs ps, emb t, embTs ts, embB B, embS S]) (f := 486)
+    have hin := ev_call (σ := enumFrom 0 [emb p, embTs ps, emb t, embTs ts, embB B, embS S]) (f := 501)
       (ts := [.var 0, .var 2, .var 4, .var 5])
       (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) (ihp t B)
-      notCtor_486 notHook_486 notParam_486
+      notCtor_501 notHook_501 notParam_501
     rw [matchTsF_cons]
     refine clause_kht (cl := msCons) (σ := enumFrom 0 [emb p, embTs ps, emb t, embTs ts, embB B, embS S])
       matchTsDef_lookup (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (ws_enum (.cons (emb_sorted_c₀ p) (.cons (embTs_sorted_c₀ ps) (.cons (emb_sorted_c₀ t)
         (.cons (embTs_sorted_c₀ ts) (.cons (embB_sorted_c₀ B) (.cons (embS_sorted_c₀ S) .nil)))))))
-      (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil)))
-        (.cons (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+      (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil)))
+        (.cons (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ ?_
     generalize matchF S p t B = o at hin ⊢
     cases o with
     | none =>
-      exact .callUndef notCtor_488 notHook_488
-        (.cons hin (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) rfl notParam_488
+      exact .callUndef notCtor_503 notHook_503
+        (.cons hin (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil)))) rfl notParam_503
     | some ms =>
       exact ev_call (.cons hin (.cons (ev_var rfl) (.cons (ev_var rfl) (.cons (ev_var rfl) .nil))))
-        (matchK_eval_kme S ihs ms ts) notCtor_488 notHook_488 notParam_488
+        (matchK_eval_kme S ihs ms ts) notCtor_503 notHook_503 notParam_503
 
 /-- `matchTs` at a list each of whose patterns `match` evaluates. -/
 theorem matchTsAt_of_kme : ∀ ps : List T, (∀ p ∈ ps, MatchAtKme S p) → MatchTsAtKme S ps
@@ -796,32 +786,32 @@ theorem matchAt_noCb_kme (S : List (Int × Int)) (p : T) : noCb p = true → Mat
 /-- **`match` on embedded mirrors is `matchF`**: at a pattern without a collection pattern, every
 subject, substitution and subsort table. -/
 theorem match_eval (S : List (Int × Int)) {p : T} (hp : noCb p = true) (a : T) (B : Bind) :
-    Eval (K₀ sig) 486 [emb p, emb a, embB B, embS S] ((matchF S p a B).map embMs) :=
+    Eval (K₀ sig) 501 [emb p, emb a, embB B, embS S] ((matchF S p a B).map embMs) :=
   matchAt_noCb_kme S p hp a B
 
 theorem match_eval_iff (S : List (Int × Int)) {p : T} (hp : noCb p = true) (a : T) (B : Bind)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 486 [emb p, emb a, embB B, embS S] r ↔ r = (matchF S p a B).map embMs :=
+    Eval (K₀ sig) 501 [emb p, emb a, embB B, embS S] r ↔ r = (matchF S p a B).map embMs :=
   evalF_iff (match_eval S hp a B)
 
 /-- `matchTs` on embedded mirrors is `matchTsF`, at patterns without a collection pattern. -/
 theorem matchTs_eval (S : List (Int × Int)) {ps : List T} (hps : noCbL ps = true) (ts : List T) (B : Bind) :
-    Eval (K₀ sig) 489 [embTs ps, embTs ts, embB B, embS S] ((matchTsF S ps ts B).map embMs) :=
+    Eval (K₀ sig) 504 [embTs ps, embTs ts, embB B, embS S] ((matchTsF S ps ts B).map embMs) :=
   matchTsAt_of_kme S ps (fun p hp => matchAt_noCb_kme S p (noCbL_mem_kme hps p hp)) ts B
 
 theorem matchTs_eval_iff (S : List (Int × Int)) {ps : List T} (hps : noCbL ps = true) (ts : List T) (B : Bind)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 489 [embTs ps, embTs ts, embB B, embS S] r ↔ r = (matchTsF S ps ts B).map embMs :=
+    Eval (K₀ sig) 504 [embTs ps, embTs ts, embB B, embS S] r ↔ r = (matchTsF S ps ts B).map embMs :=
   evalF_iff (matchTs_eval S hps ts B)
 
 /-- `matchK` on embedded mirrors is `matchKF`, at patterns without a collection pattern. -/
 theorem matchK_eval (S : List (Int × Int)) {ps : List T} (hps : noCbL ps = true) (ms : Ms) (ts : List T) :
-    Eval (K₀ sig) 488 [embMs ms, embTs ps, embTs ts, embS S] ((matchKF S ms ps ts).map embMs) :=
+    Eval (K₀ sig) 503 [embMs ms, embTs ps, embTs ts, embS S] ((matchKF S ms ps ts).map embMs) :=
   matchK_eval_kme S (matchTsAt_of_kme S ps fun p hp => matchAt_noCb_kme S p (noCbL_mem_kme hps p hp)) ms ts
 
 theorem matchK_eval_iff (S : List (Int × Int)) {ps : List T} (hps : noCbL ps = true) (ms : Ms) (ts : List T)
     {r : Option GroundTerm} :
-    Eval (K₀ sig) 488 [embMs ms, embTs ps, embTs ts, embS S] r ↔ r = (matchKF S ms ps ts).map embMs :=
+    Eval (K₀ sig) 503 [embMs ms, embTs ps, embTs ts, embS S] r ↔ r = (matchKF S ms ps ts).map embMs :=
   evalF_iff (matchK_eval S hps ms ts)
 
 /-! ## Checks -/

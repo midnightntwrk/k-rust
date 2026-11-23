@@ -2,6 +2,7 @@ id = "t142-float-inexact-rounding"
 kind = "text"
 subject = "Int2Float and roundFloat at a value that is no datum of the target format, here Int2Float(5, 2, 3), halfway between the two data 4 and 6 of the format p2x3."
 retro = ["FL3"]
+rests_on = ["kk:t140-float-ieee-references"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1661 (K 7.1.337)", quote = "syntax Float ::= Int2Float(Int, precision: Int, exponentBits: Int) [function, hook(FLOAT.int2float)]" }
@@ -10,8 +11,9 @@ kompile = "not-run"
 [ruling]
 status = "unsettled"
 reason = '''
-What is stated, under both readings. Int2Float converts an integer to a floating-point number with the specified precision and exponent range (domains.md:1653-1654); roundFloat rounds a float to a specified precision and exponent range (1579-1582). Neither sentence names a direction of rounding, and neither declaration carries an smt-hook (1609, 1661). Where the integer is a datum of the format, both readings give it. 5 is no datum of p2x3: with two bits of precision the data near it are 4 and 6, and it lies halfway.
-Where the readings part: the value at an inexact point, and at a tie. The literal sentence's 'nearest possible value' (1481-1483) is about literals and names no tie rule either. The two readings are the two answers to the owner question on how far the naming of IEEE 754 reaches; it is not answered.'''
+What is stated, under every reading. Int2Float converts an integer to a floating-point number with the specified precision and exponent range (domains.md:1653-1654); roundFloat rounds a float to a specified precision and exponent range (1579-1582). Neither sentence names a direction of rounding, and neither declaration says more (1609, 1661). Where the integer is a datum of the format, both readings give it. 5 is no datum of p2x3: with two bits of precision the data near it are 4 and 6, and it lies halfway.
+The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references, settled; the owner's question on how far that naming reaches is answered, 'At least S', progress/tickets-POST.toml:4976), so the standard's rounding is not brought in. The literal sentence's 'nearest possible value' (1481-1483) is about literals and names no tie rule either.
+Where the readings part: the value at an inexact point, and at a tie. The text states neither which value Int2Float(5, 2, 3) has nor whether it has one (Int2Float is not total); the readings are candidate values, and the reading rest keeps the choice open per interpretation.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -39,13 +41,19 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1478-1483 (K 7.1
 quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix."
 
 [[reading]]
-name = "scoped"
-statement = "The section's generic naming of IEEE 754 (domains.md:1461, 1464-1467) states no value: an operation's value is stated only by its own sentence, by the representation the literal sentence names (1478-1490), by the equality sentence (1631-1638), and by what an smt-hook attribute's own words spell."
-answer = "Int2Float(5, 2, 3) has no stated value: 4, 6, another float, or none, as an interpretation gives (Int2Float is not total)."
-consequence = "A consumer may compute Int2Float only where the integer is a datum of the format."
+name = "down"
+statement = "An inexact conversion gives the neighbouring datum of smaller magnitude."
+answer = "Int2Float(5, 2, 3) is 4 in p2x3."
+consequence = "Every inexact conversion is truncated towards zero; a tie gives the lower datum."
 
 [[reading]]
-name = "incorporated"
-statement = "The section's naming of IEEE 754 incorporates the standard's definition of each operation, generalized to every format pNxM."
-answer = "Int2Float(5, 2, 3) is 4 in p2x3: the standard's default rounding, to nearest with ties to the even significand."
-consequence = "Every inexact conversion has the standard default rounding's value."
+name = "up"
+statement = "An inexact conversion gives the neighbouring datum of larger magnitude."
+answer = "Int2Float(5, 2, 3) is 6 in p2x3."
+consequence = "Every inexact conversion is rounded away from zero; a tie gives the upper datum."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation Int2Float(5, 2, 3) is some Float, or has no value, and the text holds of it only what holds under every choice."
+answer = "Int2Float(5, 2, 3) is what each interpretation gives: 4, 6, another float, or none (Int2Float is not total); the text names no value."
+consequence = "A consumer may compute Int2Float only where the integer is a datum of the format; elsewhere a value it computes is one interpretation's, not the text's."

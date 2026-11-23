@@ -3,11 +3,12 @@
   (Tie.lean checks what it returns). It numbers the definition: the registry's names
   (FixedSignature.lean) and the definition's own sorts and symbols, in Core.lean's order, and it
   reads every name of a sentence as its number (`Names`). It reads the builtin modules the
-  definition imports off its builtin sentences: krust's (`Source(krust-builtin://F)`) by their
-  sources and lines (Builtins.lean); a K installation's (`…/include/kframework/builtin/F`) by the
-  library sentence each equals up to its `Source` and `Location` (`kBuiltinModule?`), a sentence
-  equal to none being refused. It takes the core's library and its builtin parameter symbols from
-  them. Literals are read by their sort: an Int literal's text must be canonical, a Bool's `true`
+  definition imports off the text's library sentences: a sentence that equals, up to its `Source`
+  and `Location`, a sentence the library's text writes with a place is that module's sentence
+  (`kBuiltinModule?`), whoever wrote it. A place says where a sentence was written and nothing of
+  what it states, so no class, scan list or import reads it: two texts that differ only in their
+  places are read alike, and places are kept only to write the text back and for messages. It
+  takes the core's library and its builtin parameter symbols from the imported modules. Literals are read by their sort: an Int literal's text must be canonical, a Bool's `true`
   or `false`, a Float's one of K's Float literals, read as the datum it rounds to (`floatLit?`).
 
   Every sentence of the user module has a class (`classify`): read, inert with the reason the
@@ -69,12 +70,6 @@ inductive RefusalReason where
   /-- No cell initializer's equation projects `$PGM` to a sort, or two project it to different
   sorts (`pgmSortOf`). -/
   | pgmSort
-  /-- A sentence with a builtin source whose source and line are in no library module. -/
-  | builtinModule
-  /-- A sentence of a K installation's builtin file (`…/include/kframework/builtin/F`) that,
-  without its `Source` and `Location`, is no sentence of the library's text: it states something
-  the library does not. -/
-  | builtinText
   /-- A library module the text holds sentences of, one of whose sentences in the library's text
   the text does not hold (`Account.missingBuiltin`): the library would read a declaration or axiom
   the text does not state. -/
@@ -223,8 +218,8 @@ inductive RefusalReason where
   (`hookedSortAttrOK`). The detail names it. -/
   | sortAttribute
   /-- A hooked sort of the user's text whose hook is no collection's (`MAP.Map`, `SET.Set`,
-  `LIST.List`) and that is no library sort's declaration (`placelessModule?`), no sort hooked to a
-  library carrier (`scanCarrier`) and no token sort a builtin file declares as the definition's own
+  `LIST.List`) and that is no library sort's declaration (`kBuiltinModule?`), no sort hooked to a
+  library carrier (`scanCarrier`) and no token sort with a hook no library sort has
   (`ownTokenHookedSort?`): a sort the hook says is interpreted, by a domain the reader does not
   give it. The detail names the sort and the hook. -/
   | userHookedSort
@@ -394,8 +389,9 @@ inductive RefusalReason where
   where K1 and K2 are one; a text that declares the symbol without them can give it `true` at two
   distinct elements that are no values. The detail names the symbol and the missing sentence. -/
   | hookEqualityUnstated
-  /-- An equation without a user source (kompile's) of a symbol of the registry, of a sort
-  predicate or of a projection that `d` does not read as a function's clause and that is none of
+  /-- An equation of a symbol of the registry the reader reads by the equation's shape (a sort
+  predicate's or a projection's, `genEqnFn`), or of a sort predicate or of a projection, that `d`
+  does not read as a function's clause and that is none of
   the three classes `Account.genEqClassOK` accounts for (a sort predicate's equation that is its
   `Semantics.sortPreds` clause, an `[owise]` one with its exclusion; a sort's projection equation
   or selector-domain axiom where `d` does not number the projection; a constructor argument's
@@ -404,7 +400,10 @@ inductive RefusalReason where
   than `Γ` states; the detail names the symbol and the shape. A sort predicate's or a sort's
   projection's is refused by the reader (`coreOf`, `predEqnFaults`; an own sort's predicate whose
   equations are not its `sortPreds` clauses is read as the function they define instead,
-  `predCoreOfPR`), the others by the account (`Account.unconsumed`). -/
+  `predCoreOfPR`), the others by the account (`Account.unconsumed`). Also the equation of a cell's
+  initializer that is not the one `d` writes for the cell, the initializer no function of `d`
+  (`initValueFaults`): the sentence states an initial value of which a part would be in no part
+  of `d`. -/
   | generatedEquation
   /-- An attribute of a symbol declaration, of an axiom carrying `simplification` (`simpAttrFault?`),
   of a claim or of the module that no kompiled text carries there: a key the frontend erases, a key
@@ -556,7 +555,9 @@ inductive UnreadReason where
   | cellCollectionInjection
   /-- A macro or alias symbol: its applications stand for the macro's expansion, which kompile has
   done. It is part of the reading only through an application, which is refused (`macroSymbol`,
-  at the applying sentence). -/
+  at the applying sentence). Its declaration and its `functional` axiom `∃v. v = f(x̄)` (of a symbol
+  the module declares a macro, `Names.macros`) are the sentences of this class; the definition
+  carries both as written (`CarriedForm`). -/
   | macroUnused
   /-- A sort-parametric symbol declared in a user's file (`syntax {S} S ::= pair(S, S)`, KORE's
   `symbol pair{S}(S, S) : S`), or K-REFLECTION's hooked `#unparseKORE{S}` (`isReflectionSentence`):
@@ -1007,12 +1008,14 @@ inductive ReadingNote where
   Z:s is free nowhere in B and an argument pattern holds a variable of the sort s: the sentence is
   stated under every valuation of its free variables, each an element of its sort, so s has an
   element wherever the sentence states anything, and `∃Z:s. B = B` there: read without the binder.
-  Z:s is free nowhere in B and no argument pattern holds a variable of s: `⌈Z⌉` is `\top` for an
-  element variable, so `∃Z:s. B = ∃Z:s. (B ∧ ⌈Z⌉)`, whether s has an element or not: the binder is
-  kept, Z among the clause's existential variables (`Clause.exs`) and `⌈Z⌉` a conjunct of its
-  right-side predicate (`Clause.post`). The clause is then one with an existential variable as any
-  other, which the definition reads where Z is of a confined sort (`Semantics.clausePlainEx`) and
-  `clauseRefusal` refuses otherwise (`existentialEquation`).
+  Z:s is free nowhere in B and no argument pattern holds a variable of s: read without the binder
+  where the reader exhibits a value of s (`exhibit?`, `ceUnheldFault?`), refused otherwise
+  (`existentialEquation`). `∃Z:s. B` is B where s has an element and empty where it has none. The
+  text's theory gives every sort it declares an element (its signature's nonemptiness items,
+  `Theory.ofDefinition`), so in its models the sentence is `f(X̄) = B`; `Γ` entails an element of a
+  sort with an exhibited value (`Faithful.inhabited_of_exhibit_withHooks`), so in its models
+  `f(X̄) = B` is the sentence. Where the reader exhibits no value of s, `Γ` entails neither an
+  element of s nor its emptiness, and the two sentences differ where s is empty.
   This is not a rule's case (`existsDropped`), where the text entails the sentence without the
   binder at every sort: `f(X̄) = ⊥`, the equation where s is empty, does not entail `f(X̄) = B`, so
   an equation's binder is dropped only where the two sentences are equal. -/
@@ -1083,7 +1086,7 @@ structure Names where
   /-- the macro symbols, whose applications are refused by name (`macroSymbol`) -/
   macros : List String := []
   /-- the names the registry has that are the definition's own symbols: the library sorts'
-  projections read as functions -/
+  projections and `#unboxKConfigValue`, where read as functions -/
   own : List String := []
   /-- the definition's own functions, not its parameter symbols, with their result sorts' names
   (`keyCut`) -/
@@ -1174,9 +1177,40 @@ def unaliasRule (a : Kore.Axiom) : Kore.Axiom :=
     | none => a
   | _ => a
 
+/-! ## Names looked up by a number of their bytes first
+
+The kernel compares two strings byte by byte, each byte at the cost of several reductions, and a
+lookup of a name in a list of names compares it with every name before its own; a tie's kernel
+decision makes such lookups for each name of the text in the registry's names and in the library's
+keys. A number of a string's bytes (`strHash`) is compared at the cost of one reduction, so each
+lookup below compares the numbers first, and the strings only where the numbers agree. The numbers
+of the registry's names and of the library's keys are computed when this module is elaborated
+(`regSymHashes`, `libraryPlacedHashes`); `ParseHash.lean` checks in the kernel that they are those
+names' numbers, and that each lookup gives what the lookup of the string gives. -/
+
+/-- A number of the string's UTF-8 bytes, below 2⁶¹ - 1. -/
+def strHash (s : String) : Nat :=
+  s.toByteArray.data.toList.foldl (fun h b => (h * 263 + b.toNat) % 2305843009213693951) 0
+
+open Lean Elab in
+/-- The list of the registry symbols' numbers (`strHash` of `regSymNames`), as a literal. -/
+elab "reg_sym_hashes%" : term => return toExpr (regSymNames.map strHash)
+
+/-- The registry symbols' numbers (`strHash`), in `regSymNames`'s order (`ParseHash.regSymHashes_eq`). -/
+def regSymHashes : List Nat := reg_sym_hashes%
+
+/-- The position of `n` among the registry's symbol names (`regSymNames.idxOf?`,
+`ParseHash.regIdx?_eq`): compared by number first (`regSymHashes`). -/
+def regIdx? (n : String) : Option Nat :=
+  if regSymHashes.contains (strHash n) then regSymNames.idxOf? n else none
+
+/-- `n` is a registry symbol's name (`regSymNames.contains`, `ParseHash.regHas_eq`): compared by
+number first (`regSymHashes`). -/
+def regHas (n : String) : Bool := regSymHashes.contains (strHash n) && regSymNames.contains n
+
 namespace Names
 def sym? (N : Names) (n : String) : Option Sym :=
-  let reg := fun (_ : Unit) => match regSymNames.idxOf? n with
+  let reg := fun (_ : Unit) => match regIdx? n with
     | some i => some i
     | none => (N.syms.idxOf? n).map (nRegSyms + ·)
   match N.own with
@@ -1307,16 +1341,21 @@ def instNameOf (f n : String) : Bool :=
   | some (h, _) => h == f
   | none => false
 
+/-- `#unboxKConfigValue`'s name. -/
+def unboxName : String := "Lbl'Hash'unboxKConfigValue"
+
 /-- The functions kompile generates and a user axiom may apply: K's `append`, the projections
-`project:X`, a collection cell's initializer `initXCell`. `envOf` numbers those its axioms apply. A
+`project:X`, a collection cell's initializer `initXCell`, krust's `#unboxKConfigValue`. `envOf`
+numbers those its axioms apply. A
 projection the text gives an equation, a library sort's or a user sort's, is a function with the
 text's equations as its clauses (`Presentation.libProjs`); an initializer outside the top cell
 tree with an equation is a function with it (`Env.genSyms`); so are `append`, with the prelude's
-equations (`appendEqns`), and an initializer of the top cell tree, with the text's equation
+equations (`appendEqns`), an initializer of the top cell tree, with the text's equation, and
+`#unboxKConfigValue`, with the text's equation `#unboxKConfigValue(#KConfigValue(K)) = K`
 (`Env.genFns`). A projection the text gives no equation is a parameter symbol without
 interpretation, of which the text states nothing. -/
 def isGenFn (n : String) : Bool :=
-  n == "append" || (dropPrefix? "Lblproject'Coln'" n).isSome ||
+  n == "append" || n == unboxName || (dropPrefix? "Lblproject'Coln'" n).isSome ||
     ((dropPrefix? "Lblinit" n).isSome && (n.toList.reverse.take 4 == "lleC".toList))
 
 def varIndex (vs : List Var) (x : Kore.EVar) : Rd (Nat × List Var) := do
@@ -2874,9 +2913,17 @@ def pairExcl : List RawEqn → List Kore.Pattern → List (RawEqn × Option Kore
       | some (i, d) => (e, some d) :: pairExcl es (ds.eraseIdx i)
       | none => (e, some unexcluded) :: pairExcl es ds
 
+/-- The attributes that say where a sentence was written, and nothing about what it states. -/
+def isPlaceAttr (ap : Kore.AppPattern) : Bool := placeAttr ap
+
+/-- An attribute list without its places (`isPlaceAttr`): what the reader matches when it tells a
+sentence by its whole attribute list (a generated axiom's key alone, `onlyAttr`, `scanEvent`), so
+that a place beside the key changes nothing. -/
+def placeFree (as : List Kore.AppPattern) : List Kore.AppPattern := as.filter (!isPlaceAttr ·)
+
 /-- The two symbols of a symbol-overload axiom. -/
 def overloadSyms? (as : List Kore.AppPattern) : Option (String × String) :=
-  match as with
+  match placeFree as with
   | [⟨⟨⟨"symbol-overload"⟩⟩, [], [.app f [] [], .app g [] []]⟩] => some (f.ident.name, g.ident.name)
   | _ => none
 
@@ -2938,7 +2985,7 @@ and of priority 0 (`eqnPrio`): the sentence states `f(p̄) = r` wherever `p̄` m
 premise, so its clause is the one below which no clause is (`Eval.clause` reads no clause
 before it) and which no other clause's premise negates. -/
 def overloadEqn? (a : Kore.Axiom) : Option RawEqn :=
-  match a.attributes, a.pattern with
+  match placeFree a.attributes, a.pattern with
   | [⟨⟨⟨"symbol-overload"⟩⟩, [], [.app f [] [], .app _ [] []]⟩], .equals _ _ (.app h [] args) rhs =>
     if h.ident.name == f.ident.name then some ⟨f.ident.name, varNamedList args, none, none, varNamed rhs, a.attributes, none, false⟩
     else none
@@ -3052,12 +3099,13 @@ def placeLoc? (as : List Kore.AppPattern) : Option KoreAML.Loc :=
   | none, none => none
 
 /-- An equation's or a rule's unique id and location (`noLoc` without one), where its places are
-readable (`placesReadable`); a symbol-overload axiom without a source has neither id nor place. -/
+readable (`placesReadable`); a symbol-overload axiom, which kompile writes without either, has the
+id `""`. -/
 def eqnInfo? (as : List Kore.AppPattern) : Option KoreAML.Meta :=
   if !placesReadable as then none else
   match attrStr? as "UNIQUE'Unds'ID" with
   | some u => some ⟨u, (loc? as).getD noLoc⟩
-  | none => if (source? as).isNone && (overloadSyms? as).isSome then some ⟨"", noLoc⟩ else none
+  | none => if (overloadSyms? as).isSome then some ⟨"", (loc? as).getD noLoc⟩ else none
 
 /-- A rule's unique id and location (`noLoc` without one), where its places are readable. -/
 def ruleInfo? (as : List Kore.AppPattern) : Option KoreAML.Meta :=
@@ -3930,12 +3978,11 @@ stated under every valuation of its free variables, each an element of its sort)
   (`ceApart`): those parts are outside the binder's scope, and the result is the equation's
   α-variant (`existsRenamedApart`);
 - then a binder whose variable is not free in the body, `∃Z:s. φ` being φ where s has an element
-  and empty where it has none (`existsBindsNothing`): left out where an argument pattern holds a
-  variable of the sort s, which then has an element at every valuation the sentence is stated
-  under; otherwise kept, with `\ceil{s, S}(Z)` a conjunct of the body (S the binder's sort), `⌈Z⌉`
-  being `\top` for an element variable, so `∃Z:s. φ = ∃Z:s. (φ ∧ ⌈Z⌉)` at every s. Where every
-  binder is left out and the body is a term under predicates, `ceRead`'s last step reads the term's
-  position as a fresh variable (`ceTopCut`). -/
+  and empty where it has none (`existsBindsNothing`): left out. Where an argument pattern holds a
+  variable of the sort s, s has an element at every valuation the sentence is stated under; where
+  none does, the equation is read only where the reader exhibits a value of s (`ceUnheld`,
+  `ceUnheldFault?`). Where every binder is left out and the body is a term under predicates,
+  `ceRead`'s last step reads the term's position as a fresh variable (`ceTopCut`). -/
 def ceBinders (e : RawEqn) : RawEqn × List ReadingNote :=
   let (xs, body) := peelExistsS e.rhs
   if xs.isEmpty then (e, []) else
@@ -3945,13 +3992,21 @@ def ceBinders (e : RawEqn) : RawEqn × List ReadingNote :=
   let (xs2, body, _) := ceApart names (evarNamesList (e.rhs :: outer)) xs1 body
   let free := freeEVarsS [] body
   let held := fun (x : Kore.KSort × Kore.EVar) => free.any (decide <| · = x.2)
-  let argSorts := (freeEVarsSList [] e.pats).map (·.sort)
-  let kept := xs2.filter fun x => held x || !argSorts.any (decide <| · = x.2.sort)
-  let body := (kept.filter (!held ·)).foldl
-    (fun b x => .and x.1 [b, .ceil x.2.sort x.1 (.var (.evar x.2))]) body
+  let kept := xs2.filter held
   ({ e with rhs := underExistsS kept body },
    (if xs1.any (names.contains ·.2.var.ident.name) then [ReadingNote.existsRenamedApart] else []) ++
    (if xs1.length != xs.length || xs2.any (!held ·) then [ReadingNote.existsBindsNothing] else []))
+
+/-- The binders `ceBinders` leaves out because the body does not hold their variable, of a sort
+that no argument pattern's variable has: `∃Z:s. φ` is φ only where s has an element, which the
+sentence's valuations do not give (`ceUnheldFault?`). -/
+def ceUnheld (e : RawEqn) : List Kore.EVar :=
+  let (xs, body) := peelExistsS e.rhs
+  let outer := e.pats ++ e.req.toList ++ e.ens.toList ++ e.competitors.getD []
+  let (xs2, body, _) := ceApart (evarNamesList outer) (evarNamesList (e.rhs :: outer)) (ceInnermost xs) body
+  let free := freeEVarsS [] body
+  let argSorts := (freeEVarsSList [] e.pats).map (·.sort)
+  (xs2.filter fun x => !free.any (decide <| · = x.2) && !argSorts.any (decide <| · = x.2.sort)).map (·.2)
 
 /-- The variable `y` where the pattern is `\equals{s', s}(x, y)` or `\equals{s', s}(y, x)` of two
 element variables, `y` not `x` and of `x`'s sort, `s'` that sort. -/
@@ -4527,6 +4582,23 @@ def ceHoistFault? (N : Names) (c : Semantics) (e : RawEqn) : Option (RefusalReas
       match hoistExistsK (ceKeep N) (fun _ => true) S e', hoistExistsK (ceKeep N) (valuedSort N c) S e' with
       | .ok _, .error f => some (f.reason, f.detail ++ ": Semantics.hasValue, on the definition read, finds no value of the sort at every interpretation of the parameters (no literal, no empty collection, no term of constructors and injections); the alternative's elements depend on elements of the sort that no value names")
       | _, _ => none
+
+/-- Of an equation read through CE's arm (`ceCases`), a binder its right side does not hold, of a
+sort no argument holds a variable of (`ceUnheld`), at a sort of which the reader exhibits no value
+on the built definition `c` (`exhibit?`): `existentialEquation`, naming the binder and its sort.
+The clause read without the binder states the text's sentence where the sort has an element: in
+every model of the text's theory (whose signature gives every declared sort an element) and of `Γ`
+at a sort with an exhibited value (`Faithful.inhabited_of_exhibit_withHooks`). Where no value is
+exhibited, `Γ` says nothing of whether the sort has an element, and where it has none the text's
+right side is empty. `none` where every such binder's sort has an exhibited value. -/
+def ceUnheldFault? (N : Names) (c : Semantics) (e : RawEqn) : Option (RefusalReason × String) :=
+  if !ceCases N e then none else
+  (ceUnheld (ceEqn N { e with rhs := dropEmptyAlts e.rhs })).findSome? fun x =>
+    let ok := match N.sortE x.sort with
+      | .ok s => (exhibit? c s).isSome
+      | .error _ => false
+    if ok then none else some (.existentialEquation,
+      s!"{x.var.ident.name}:{(sortName? x.sort).getD "?"}: a binder of the right side whose variable the body does not hold, of a sort no argument holds a variable of and of which the reader exhibits no value: ∃Z:s. φ is φ where s has an element and empty where it has none, and Γ entails neither an element of the sort nor its emptiness")
 
 /-- The conjunction of two premise predicates, a `\top` one left out. -/
 def preConj : Cond → Cond → Cond
@@ -5820,6 +5892,70 @@ def pgmIn : Nat → Kore.Pattern → Option String
   | n + 1, .and _ ps => ps.findSome? (pgmIn n)
   | _, _ => none
 
+/-- The right side of a leaf's initializer, `<x>(V)`, holds the projected `$PGM` and nothing beside
+it, in a form `Emit.initBody` writes for the leaf `Presentation.pgmCell`: V is
+`project:S(#unboxKConfigValue(Map:lookup(Init, $PGM)))` (`project:S(kseq(Map:lookup(Init, $PGM),
+dotk))` in a text without `#KConfigValue`), alone, in `kseq(·, dotk)` or in `kseq(inj{S,KItem}(·),
+dotk)`. Such an initializer is the presentation's: `Presentation.pgmCell` and `Semantics.pgmSort`
+hold all it states. One whose V holds `$PGM` otherwise (`<k> $PGM ~> t </k>`,
+`kseq(inj(project:S(…)), kseq(t, dotk))`) is not: it is read as a function with the text's
+equation (`envOf`, `Env.genFns`). -/
+def pgmPlainInit (e : RawEqn) : Bool :=
+  match e.rhs, pgmIn 16 e.rhs with
+  | .app _ [] [v], some S =>
+    let pgm := KoreAML.ap "LblMap'Coln'lookup" [KoreAML.ev "VarInit" (KoreAML.srt "Map"),
+      KoreAML.injP "KConfigVar" "KItem" (.dv (KoreAML.srt "KConfigVar") "$PGM")]
+    let args := [KoreAML.ap unboxName [pgm], KoreAML.kseq1 pgm]
+    args.any fun a =>
+      let w := KoreAML.ap (KoreAML.projLabel S) [a]
+      decide (v = w) || decide (v = KoreAML.kseq1 w) || decide (v = KoreAML.asK S w)
+  | _, _ => false
+
+namespace RCell
+/-- kompile's name of the cell's initializer. -/
+def initLabel (x : RCell) : String := "Lblinit" ++ x.sort
+mutual
+  /-- A cell and its descendants (not the cell collections among them). -/
+  def cells : RCell → List RCell
+    | .leaf n c => [.leaf n c]
+    | .node n cs => .node n cs :: cellsList cs
+    | .coll _ => []
+  def cellsList : List RCell → List RCell
+    | [] => []
+    | x :: xs => cells x ++ cellsList xs
+end
+end RCell
+
+/-- **The equation `e` of the initializer of the cell `x` is of the form the presentation writes**
+(`Emit.initBody`, `Emit.initAx`): its arguments are none or the one variable `Init`, and its right
+side is `<x>(…)` holding
+- for the counter, 0;
+- for a leaf holding `$PGM`, the projected `$PGM` and nothing beside it (`pgmPlainInit`);
+- for another leaf, its value (a term, which `Presentation.cellValues` holds);
+- for a node, one argument a child: a cell's initializer applied to nothing or to `Init`, a cell
+  collection's constant (its unit).
+An initializer of another form states something the presentation has no field for: a `$PGM`
+cell's tail (`<k> $PGM ~> t </k>`), an optional cell that starts absent (`<t>(…, .OptCell, …)`,
+the cell's `.OptCell` in place of its initializer), a fresh variable's second argument
+(`initXCell(Init, #Configuration)`), a counter starting at 1. It is read as a function with the
+text's equation (`envOf`, `Env.genFns`). Whether an equation of this form is the one the
+presentation writes (the collection's unit, `Init` where the cell reads it, the leaf's term) is
+checked once the presentation is built (`initValueFaults`). -/
+def plainInitOf (x : RCell) (e : RawEqn) : Bool :=
+  let init := KoreAML.ev "VarInit" (KoreAML.srt "Map")
+  (e.pats.isEmpty || decide (e.pats = [init])) &&
+  match x, e.rhs with
+  | .leaf n _, .app _ [] [v] =>
+    if n == "generatedCounter" then decide (v = .dv (KoreAML.srt "Int") "0")
+    else if holdsPgm 16 e.rhs then pgmPlainInit e else true
+  | .node _ cs, .app _ [] args =>
+    args.length == cs.length && (cs.zip args).all fun (c, a) => match c, a with
+      | .coll _, .app _ [] [] => true
+      | .coll _, _ => false
+      | c, .app h [] as => h.ident.name == c.initLabel && (as.isEmpty || decide (as = [init]))
+      | _, _ => false
+  | _, _ => false
+
 /-- The sort of `$PGM`: the text's initializer equations (`Lblinit…`) state which cell holds which
 configuration variable, and the one whose right-hand side projects `$PGM` states its sort
 (`pgmIn`), whichever cell it initializes (`<k>`, or another: K does not require `$PGM` in `<k>`).
@@ -5924,10 +6060,6 @@ def isBuiltinSource (attrs : List Kore.AppPattern) : Bool :=
   | some s => (dropPrefix? "krust-builtin://" s).isSome
   | none => false
 
-/-- The attributes that say where a sentence was written, and nothing about what it states. -/
-def isPlaceAttr (ap : Kore.AppPattern) : Bool :=
-  ap.head.ident.name == "org'Stop'kframework'Stop'attributes'Stop'Source" ||
-    ap.head.ident.name == "org'Stop'kframework'Stop'attributes'Stop'Location"
 
 /-- A sentence without its `Source` and `Location` attributes. -/
 def bare : Kore.Sentence → Kore.Sentence
@@ -5938,7 +6070,7 @@ def bare : Kore.Sentence → Kore.Sentence
   | .alias a => .alias { a with attributes := a.attributes.filter (!isPlaceAttr ·) }
   | .axiom a => .axiom { a with attributes := a.attributes.filter (!isPlaceAttr ·) }
   | .claim c => .claim { c with attributes := c.attributes.filter (!isPlaceAttr ·) }
-  | s => s
+  | .import i => .import { i with attributes := i.attributes.filter (!isPlaceAttr ·) }
 
 /-- The library's sentences without their places, each with its module's number in `library`, in
 both of the text's forms (`builtinText`). -/
@@ -5946,12 +6078,82 @@ def libraryBare : List (Nat × Kore.Sentence) :=
   [false, true].flatMap fun arg => (List.range library.length).flatMap fun i =>
     (moduleText arg i).map fun s => (i, bare s)
 
-/-- The library module of a sentence of a K installation's builtin file: the module whose text
-holds the sentence up to its `Source` and `Location`, which say where it was written and nothing
-of what it states. -/
+/-- A sentence's attributes. -/
+def sentenceAttrs : Kore.Sentence → List Kore.AppPattern
+  | .sort s => s.attributes
+  | .hookedSort s => s.attributes
+  | .symbol s => s.attributes
+  | .hookedSymbol s => s.attributes
+  | .axiom a => a.attributes
+  | _ => []
+
+/-- The library's sentences that its text writes with a place, without it, each with its module's
+number in `library`, in both of the text's forms (`builtinText`). The library's text writes a
+place on the sentences of its modules' files; the ones it writes without a place (the laws of
+LIST, SET, MAP and RANGEMAP, MAP's definedness lemma, the functional axioms of `ite` and of
+MInt's symbols, K-IO's selectors and their projections) are the ones a compiler generates from the
+modules' declarations, and a text holding one is read as the generated sentence it is. -/
+def libraryPlaced : List (Nat × Kore.Sentence) :=
+  [false, true].flatMap fun arg => (List.range library.length).flatMap fun i =>
+    (moduleText arg i).filterMap fun s => if (sentenceAttrs s).any isPlaceAttr then some (i, bare s) else none
+
+/-- What tells a sentence of `libraryPlaced` from the others before the sentences are compared: a
+declaration's name, an axiom's unique id (every axiom of `libraryPlaced` carries one, and it is
+part of the sentence). None for any other sentence, which is then no sentence of the library's. -/
+def libKey? : Kore.Sentence → Option String
+  | .sort s => some s.sort.ident.name
+  | .hookedSort s => some s.sort.ident.name
+  | .symbol s => some s.symbol.ident.ident.name
+  | .hookedSymbol s => some s.symbol.ident.ident.name
+  | .axiom a => attrStr? a.attributes "UNIQUE'Unds'ID"
+  | _ => none
+
+/-- The keys (`libKey?`) of `libraryPlaced`'s sentences. -/
+def libraryPlacedKeys : List String := libraryPlaced.filterMap fun (_, t) => libKey? t
+
+/-- The library module of a sentence of the text that is, up to its `Source` and `Location`, a
+sentence the library's text writes with a place (`libraryPlaced`), whoever wrote it: a place says
+where a sentence was written and nothing of what it states, so the sentence is that module's
+(the library's sentences of different modules differ: `test/LibraryContent.lean`). The keys are
+compared first (`libKey?`), which a sentence of the library's always shares with it. -/
+def kBuiltinModuleSearch? (s : Kore.Sentence) : Option Nat :=
+  match libKey? s with
+  | none => none
+  | some k =>
+    if libraryPlacedKeys.contains k then
+      let b := bare s
+      (libraryPlaced.find? fun (_, t) => libKey? t == some k && decide (t = b)).map (·.1)
+    else none
+
+/-- The number (`strHash`) of a sentence's key (`libKey?`), 0 for a sentence without one. -/
+def libKeyHash (t : Kore.Sentence) : Nat :=
+  match libKey? t with
+  | some k => strHash k
+  | none => 0
+
+open Lean Elab in
+/-- The list of the numbers of `libraryPlaced`'s keys (`libKeyHash`), as a literal. -/
+elab "library_placed_hashes%" : term => return toExpr (libraryPlaced.map fun p => libKeyHash p.2)
+
+/-- The numbers of `libraryPlaced`'s keys (`libKeyHash`), in its order
+(`ParseHash.libraryPlacedHashes_eq`). -/
+def libraryPlacedHashes : List Nat := library_placed_hashes%
+
+/-- The library module of a sentence of the text that is, up to its place, a sentence of
+`libraryPlaced` (`kBuiltinModuleSearch?`, `ParseHash.kBuiltinModule?_eq_search`), whoever wrote it:
+the library's sentences are compared with it where their key's number (`libraryPlacedHashes`) is
+its key's, and then where their key is its key. -/
 def kBuiltinModule? (s : Kore.Sentence) : Option Nat :=
-  let b := bare s
-  (libraryBare.find? fun (_, t) => decide (t = b)).map (·.1)
+  match libKey? s with
+  | none => none
+  | some k =>
+    let h := strHash k
+    let b := bare s
+    ((libraryPlacedHashes.zip libraryPlaced).find? fun (h', (_, t)) =>
+      h' == h && libKey? t == some k && decide (t = b)).map (·.2.1)
+
+/-- A sentence of the library's, by its content (`kBuiltinModule?`). -/
+def isLibrarySentence (s : Kore.Sentence) : Bool := (kBuiltinModule? s).isSome
 
 set_option maxRecDepth 100000 in
 kore_definition reflectionModuleDef from "prelude/kreflection.kore"
@@ -5967,27 +6169,20 @@ def reflectionTextHash : String := "0ee64118993fd568e5f0fb4a5506fc5aec0c11918dff
 without their `Source` and `Location` (prelude/kreflection.kore). -/
 def reflectionModuleText : List Kore.Sentence := (reflectionModuleDef.modules.getD 0 default).sentences
 
-/-- A sentence of a K installation's `domains.md` that is, up to its place, a sentence of the
-K-REFLECTION module (`reflectionModuleText`): read as the definition's own
+/-- A symbol declaration that is, up to its place, a sentence of K's K-REFLECTION module
+(`reflectionModuleText`), whoever wrote it: read as the definition's own
 (`ReadingNote.reflectionAsOwn`). -/
 def isReflectionSentence (s : Kore.Sentence) : Bool :=
-  let as := match s with
-    | .symbol x => x.attributes
-    | .hookedSymbol x => x.attributes
-    | _ => []
-  (match source? as with
-    | some src => kBuiltinFile? src == some "domains.md"
-    | none => false) &&
-  let b := bare s
-  reflectionModuleText.any fun t => decide (t = b)
+  match s with
+  | .symbol _ | .hookedSymbol _ =>
+    let b := bare s
+    reflectionModuleText.any fun t => decide (t = b)
+  | _ => false
 
-/-- A rewrite axiom of K's stream modules as kompile writes it into the user module: a rule of a K
-installation's `domains.md` labelled `STDIN-STREAM.…` or `STDOUT-STREAM.…`, without an `ensures`
-(`ReadingNote.streamRule`). -/
+/-- A rewrite axiom of K's stream modules as kompile writes it into the user module: a rule
+labelled `STDIN-STREAM.…` or `STDOUT-STREAM.…` (the modules of `domains.md` that hold them),
+without an `ensures` (`ReadingNote.streamRule`), whatever its place. -/
 def isStreamRule (a : Kore.Axiom) : Bool :=
-  (match source? a.attributes with
-    | some src => kBuiltinFile? src == some "domains.md"
-    | none => false) &&
   (match attrStr? a.attributes "label" with
     | some l => (dropPrefix? "STDIN-STREAM." l).isSome || (dropPrefix? "STDOUT-STREAM." l).isSome
     | none => false) &&
@@ -6077,31 +6272,27 @@ def ownBuiltinNamed (s : Kore.Sentence) : Bool :=
     | none => (ownBuiltinAxiomHead? a).any fun h => h != "inj" && !ownBuiltinLibNames.contains h
   | _ => (ownBuiltinDeclName? s).any (!ownBuiltinLibNames.contains ·)
 
-/-- A sentence of a K installation's builtin file read as the definition's own, as a sentence of a
-user's file is (`classifyKBuiltin`): no sentence of the library's text up to its place
-(`kBuiltinModule?`), and about names of its own (`ownBuiltinNamed`). It states only what it says
-of names to which no text the reader holds gives a meaning. A sentence about a library name is the
-library's sentence, read as the library's, or states something else of the library's name, which
-the reader does not read (`RefusalReason.builtinText`). -/
+/-- A sentence of a K installation's builtin file that is no sentence of the library's text up to
+its place (`kBuiltinModule?`) and is about names of its own (`ownBuiltinNamed`). Its class is a
+user's sentence's, as every sentence's that is not the library's: the account labels it
+`[own builtin]`, which says where it was written and nothing else. -/
 def isOwnBuiltin (s : Kore.Sentence) : Bool :=
   ownBuiltinNamed s && (kBuiltinModule? s).isNone
 
-/-- A sentence of a K installation's builtin file that is read as the definition's own: one of
-K-REFLECTION's (`isReflectionSentence`), a stream module's rule (`isStreamRule`), or one about
-names of its own (`isOwnBuiltin`). -/
+/-- A sentence read as the definition's own that the account labels by the K installation's file
+that holds it: one of K-REFLECTION's (`isReflectionSentence`), a stream module's rule
+(`isStreamRule`), or one about names of its own (`isOwnBuiltin`). -/
 def isOwnLibrarySentence (s : Kore.Sentence) : Bool :=
   match s with
   | .axiom a => isStreamRule a || isOwnBuiltin s
   | _ => isReflectionSentence s || isOwnBuiltin s
 
 /-- A symbol declared as a macro or an alias. -/
-def isMacroDecl (attrs : List Kore.AppPattern) : Bool :=
-  hasAttr attrs "macro" || hasAttr attrs "macro-rec" || hasAttr attrs "alias" || hasAttr attrs "alias-rec"
+def isMacroDecl (attrs : List Kore.AppPattern) : Bool := macroAttrs attrs
 
-/-- A constructor `strict` generates: a freezer, declared without source. -/
+/-- A constructor `strict` generates: a freezer, by its name. -/
 def isFreezer (s : Kore.SentenceSymbol) : Bool :=
-  (dropPrefix? "Lbl'Hash'freezer" s.symbol.ident.ident.name).isSome && hasAttr s.attributes "constructor" &&
-    (source? s.attributes).isNone
+  (dropPrefix? "Lbl'Hash'freezer" s.symbol.ident.ident.name).isSome && hasAttr s.attributes "constructor"
 
 /-- The library's KItem constructors and `#KConfigValue`, by name. -/
 def fixedKNames (lib : Lib) : List String :=
@@ -6127,10 +6318,8 @@ structure Scan where
   userSyms : List Kore.SentenceSymbol
   /-- The hooked symbols of a user file. -/
   userHooked : List Kore.HookedSymbol
-  /-- The builtin sentences' sources and lines. -/
-  builtin : List (String × Nat)
-  /-- The library modules of the sentences of a K installation's builtin files (`kBuiltinModule?`),
-  and of the library's hooked sorts declared without a place (`placelessModule?`). -/
+  /-- The library modules of the text's sentences of the library's (`kBuiltinModule?`), recognised
+  by their content. -/
   kbuiltin : List Nat
   /-- The axioms whose `simplification` attribute is written `simplification{}("")`. -/
   simpArg : List Unit
@@ -6173,14 +6362,16 @@ structure Scan where
   /-- Of the hooked equalities the reader writes, `_==K_` and `_==Int_` (`readerEqs`): `(σ, false)`
   for a declaration of σ, `(σ, true)` for its sentence `hookEqSentence`, of every sentence. -/
   hookEqFacts : List (String × Bool) := []
+  /-- The sentences of a form the definition may carry as written (`scanCarried`), in the text's
+  order: `presParts` takes `Presentation.carried` from these (`carriedIn`). -/
+  carriedCands : List Kore.Sentence := []
 
 def scanSym : Kore.Sentence → Option Kore.SentenceSymbol
   | .symbol s => some s
   | _ => none
 
 def scanEqn : Kore.Sentence → Option RawEqn
-  | .axiom a => ((rawEqn? a).orElse fun _ => overloadEqn? a).orElse fun _ =>
-      if (source? a.attributes).isNone then projDomainEqn? a else none
+  | .axiom a => ((rawEqn? a).orElse fun _ => overloadEqn? a).orElse fun _ => projDomainEqn? a
   | _ => none
 
 mutual
@@ -6219,11 +6410,6 @@ mutual
     termination_by structural ps => ps
 end
 
-def scanHeads : Kore.Sentence → Option (List String)
-  | .axiom a => if isUserSource a.attributes || isStreamRule a || isOwnBuiltin (.axiom a) then
-      (match extraHeads a.pattern with | [] => none | hs => some hs) else none
-  | _ => none
-
 /-- The attributes of a token sort's declaration besides its place: `hasDomainValues{}()`, and
 `token{}()` when the user's file declares the sort `syntax X [token]`. -/
 def isTokenSortAttr (a : Kore.AppPattern) : Bool :=
@@ -6243,13 +6429,13 @@ def libSortHookOwnTok (h : String) : Bool :=
     | .hookedSort x => attrStr? x.attributes "hook" == some h
     | _ => false
 
-/-- A token sort that a builtin file declares, with a hook, as the definition's own
-(`isOwnBuiltin`): a hooked sort without sort parameters, declared with domain values and as a token
-sort (`hasDomainValues{}()`, `token{}()`), with no other attribute besides its place, its `label`s
-and a hook (`hook{}("…")`) that no library sort has (`libSortHookOwnTok`). No text the reader holds
-gives that hook a meaning, so it states nothing of the sort's values; the rest of the declaration
-says that they are the sort's literals, as a user's `syntax X [token]` does. Its name, `Sort`
-dropped (`KVAR-SYNTAX`'s `syntax KVar [token, hook(KVAR.KVar)]`). -/
+/-- A token sort declared with a hook no library sort has, as the definition's own: a hooked sort
+without sort parameters and no sentence of the library's (`kBuiltinModule?`), declared with domain
+values and as a token sort (`hasDomainValues{}()`, `token{}()`), with no other attribute besides
+its place, its `label`s and a hook (`hook{}("…")`) that no library sort has (`libSortHookOwnTok`).
+No text the reader holds gives that hook a meaning, so it states nothing of the sort's values; the
+rest of the declaration says that they are the sort's literals, as a user's `syntax X [token]`
+does. Its name, `Sort` dropped (`KVAR-SYNTAX`'s `syntax KVar [token, hook(KVAR.KVar)]`). -/
 def ownTokenHookedSort? : Kore.Sentence → Option String
   | .hookedSort s =>
     if hasAttr s.attributes "token" && hasAttr s.attributes "hasDomainValues" && s.sortVars.isEmpty &&
@@ -6258,27 +6444,27 @@ def ownTokenHookedSort? : Kore.Sentence → Option String
       (match attrStr? s.attributes "hook" with
         | some h => !libSortHookOwnTok h
         | none => false) &&
-      isOwnBuiltin (.hookedSort s) then dropPrefix? "Sort" s.sort.ident.name else none
+      !isLibrarySentence (.hookedSort s) then dropPrefix? "Sort" s.sort.ident.name else none
   | _ => none
 
-/-- A sort the definition declares that is no plain sort (`scanPlainSort`): a sort declared with a
-place (a `Source`, a `Location` or both) by a user's file, by a builtin file read as the
-definition's own (`isOwnBuiltin`) or by no file (no `Source`), or declared without any place as a
-token sort (`token{}()`), with no attribute besides a token sort's (`isTokenSortAttr`), its
-`label`s and its readable places (`placesReadable`); or an own token sort with a hook
-(`ownTokenHookedSort?`) declared with both places: its name, its location (`noLoc` without one) and
-its source (`""` without one). The declaration makes the sort the definition's; its place only
-says where it was written, and is kept to write it back (`Presentation.sortLocs`). -/
+/-- A sort the definition declares that is no plain sort (`scanPlainSort`): a sort declaration that
+is no sentence of the library's (`kBuiltinModule?`), with no attribute besides a token sort's
+(`isTokenSortAttr`), its `label`s and its readable places (`placesReadable`), that carries a place
+or is declared a token sort (`token{}()`); or an own token sort with a hook (`ownTokenHookedSort?`)
+whose places are readable: its name, its location (`noLoc` without one) and its source (`""`
+without one). The declaration makes the sort the definition's; its place only says where it was
+written, and is kept to write it back (`Presentation.sortLocs`). A sort declaration with no
+attribute at all is a plain sort; one with no place, `hasDomainValues` and no `token` is a token
+sort K infers from a token production (`scanTokenSort`), written back without `token`
+(`userSortAttrs`). -/
 def scanLocSort : Kore.Sentence → Option (String × KoreAML.Loc × String)
-  | .sort s => if (isUserSource s.attributes || isOwnBuiltin (.sort s) || (source? s.attributes).isNone) &&
-      ((sortAttrs s).filter (!isPlaceAttr ·)).all isTokenSortAttr &&
+  | .sort s => if ((sortAttrs s).filter (!isPlaceAttr ·)).all isTokenSortAttr &&
       (s.attributes.any isPlaceAttr || hasAttr s.attributes "token") &&
-      placesReadable s.attributes then do
+      placesReadable s.attributes && !isLibrarySentence (.sort s) then do
       pure (← dropPrefix? "Sort" s.sort.ident.name, (loc? s.attributes).getD noLoc, (source? s.attributes).getD "")
     else none
-  | .hookedSort s => if (ownTokenHookedSort? (.hookedSort s)).isSome &&
-      (s.attributes.filter isPlaceAttr).length == 2 then do
-      pure (← dropPrefix? "Sort" s.sort.ident.name, ← loc? s.attributes, ← source? s.attributes)
+  | .hookedSort s => if (ownTokenHookedSort? (.hookedSort s)).isSome && placesReadable s.attributes then do
+      pure (← dropPrefix? "Sort" s.sort.ident.name, (loc? s.attributes).getD noLoc, (source? s.attributes).getD "")
     else none
   | _ => none
 
@@ -6289,11 +6475,10 @@ def carrierOf? : String → Option String
   | "STRING.String" => some "String" | "BYTES.Bytes" => some "Bytes"
   | _ => none
 
-/-- A sort of the user's file (or of a builtin file, read as the definition's own: `isOwnBuiltin`)
-hooked under its own name to a library carrier (`syntax MyInt [hook(INT.Int)]`): its name and its
-carrier's. -/
+/-- A sort hooked under its own name to a library carrier (`syntax MyInt [hook(INT.Int)]`), no
+sentence of the library's (`kBuiltinModule?`): its name and its carrier's. -/
 def scanCarrier : Kore.Sentence → Option (String × String)
-  | .hookedSort s => if isUserSource s.attributes || isOwnBuiltin (.hookedSort s) then
+  | .hookedSort s => if !isLibrarySentence (.hookedSort s) then
       (do pure (← dropPrefix? "Sort" s.sort.ident.name, ← (attrStr? s.attributes "hook").bind carrierOf?))
     else none
   | _ => none
@@ -6309,80 +6494,81 @@ def scanPlainSort : Kore.Sentence → Option String
       if plain then dropPrefix? "Sort" s.sort.ident.name else none
   | _ => none
 
-/-- A token sort of the definition: a sort declared with domain values (`hasDomainValues`), from
-the user's file (`syntax X [token]`, with its place and `token{}()`; or a builtin file's, read as
-the definition's own: `isOwnBuiltin`) or by no file (no `Source`: a sort K infers from a token
-production, `syntax X ::= r"…" [token]`, written without a place; or a sort declared `token` whose
-place is missing or a `Location` alone), or a builtin file's hooked sort read as such
-(`ownTokenHookedSort?`): its values are its literals. Its place decides none of this beyond the
-file (`Source`) it names. -/
+/-- A token sort of the definition: a sort declared with domain values (`hasDomainValues`) and no
+other attribute besides a token sort's, its `label`s and its places, no sentence of the library's
+(`kBuiltinModule?`): `syntax X [token]` (`token{}()`), or a sort K infers from a token production
+(`syntax X ::= r"…" [token]`); or a hooked token sort with a hook no library sort has
+(`ownTokenHookedSort?`): its values are its literals. Its place decides none of this. -/
 def scanTokenSort : Kore.Sentence → Option String
   | .sort s => if hasAttr s.attributes "hasDomainValues" &&
-      (isUserSource s.attributes || (source? s.attributes).isNone || isOwnBuiltin (.sort s)) &&
-      ((sortAttrs s).filter (!isPlaceAttr ·)).all isTokenSortAttr then dropPrefix? "Sort" s.sort.ident.name else none
+      ((sortAttrs s).filter (!isPlaceAttr ·)).all isTokenSortAttr && !isLibrarySentence (.sort s) then
+      dropPrefix? "Sort" s.sort.ident.name else none
   | .hookedSort s => ownTokenHookedSort? (.hookedSort s)
   | _ => none
 
-/-- A constructor or function of the user's files (no cell), a freezer, a constructor of
-K-REFLECTION (`isReflectionSentence`), or a constructor or function of a builtin file read as the
-definition's own (`isOwnBuiltin`, no cell), read as the user's. -/
+/-- `n` ends with `suf`. -/
+def nameEndsWith (n suf : String) : Bool :=
+  let r := suf.toList.reverse
+  n.toList.reverse.take r.length == r
+
+/-- A symbol declaration of the form of those kompile derives from the text's own sorts, cells and
+lambda terms, by its name and signature: a sort's predicate `isX : K → Bool`, a projection
+`project:…` of one argument, a cell's initializer `init…Cell`, a cell's absent value `no…Cell` and
+unit `.…Cell` (no argument), a cell fragment `<x>-fragment`, a cell collection's key
+`…CellMapKey` (`…CellSetKey`, `…CellListKey`), the counter's getter `getGeneratedCounterCell`,
+`getExitCode`, a lambda `#lambda…`. Name and signature are the declaration's content: `envOf`
+reads such a declaration as the generated symbol (`Env.genSyms`, its `known` names) whoever wrote
+it. A user's production of another signature under such a name (`isPrecompiledAccount(Int,
+Schedule)`) is none. -/
+def genDeclShape (s : Kore.SentenceSymbol) : Bool :=
+  let n := s.symbol.ident.ident.name
+  ((dropPrefix? "Lblis" n).isSome && sortName? s.sort == some "Bool" &&
+    (match s.sorts with | [a] => sortName? a == some "K" | _ => false)) ||
+  ((dropPrefix? "Lblproject'Coln" n).isSome && s.sorts.length == 1) ||
+  ((dropPrefix? "Lblinit" n).isSome && nameEndsWith n "Cell") ||
+  (s.sorts.isEmpty && ((dropPrefix? "Lblno" n).isSome || (dropPrefix? "Lbl'Stop'" n).isSome) && nameEndsWith n "Cell") ||
+  ((dropPrefix? "Lbl'-LT-'" n).isSome && nameEndsWith n "'-GT-'-fragment") ||
+  nameEndsWith n "CellMapKey" || nameEndsWith n "CellSetKey" || nameEndsWith n "CellListKey" ||
+  n == "LblgetGeneratedCounterCell" || n == "LblgetExitCode" || (dropPrefix? "Lbl'Hash'lambda" n).isSome
+
+/-- A sentence of the library's `KERNEL` text up to its place (`kernelModule`), which every text
+krust writes holds without a place: the predicates and projections of K and KItem,
+`#KConfigValue` and `#unboxKConfigValue`, read as the generated sentences they are. -/
+def isKernelSentence (s : Kore.Sentence) : Bool :=
+  let b := bare s
+  (kernelModule false).any (fun t => decide (t = b)) || (kernelModule true).any (fun t => decide (t = b))
+
+/-- A constructor or function declaration read as the definition's own, as every declaration that
+is no sentence of the library's (`kBuiltinModule?`, `isKernelSentence`): a declaration of a
+K-REFLECTION symbol (`isReflectionSentence`), a freezer (`isFreezer`), or any declaration that is
+no cell's and not of a generated symbol's form (`genDeclShape`, `scanGenSym`). Its place decides
+none of this. -/
 def scanUserSym : Kore.Sentence → Option Kore.SentenceSymbol
-  | .symbol s => if (isUserSource s.attributes && !hasAttr s.attributes "cell") || isFreezer s ||
-      (isKBuiltin s.attributes && (isReflectionSentence (.symbol s) ||
-        (isOwnBuiltin (.symbol s) && !hasAttr s.attributes "cell"))) then some s else none
+  | .symbol s => if (isReflectionSentence (.symbol s) || isFreezer s ||
+      (!hasAttr s.attributes "cell" && !genDeclShape s)) && !isKernelSentence (.symbol s) &&
+      !isLibrarySentence (.symbol s) then some s else none
   | _ => none
 
-/-- A hooked symbol of the user's file, one K generates for a collection sort (no source), one
-of K-REFLECTION (`isReflectionSentence`), or one of a builtin file read as the definition's own
-(`isOwnBuiltin`), read as the user's. -/
+/-- A hooked symbol read as the definition's own: one that is no sentence of the library's
+(`kBuiltinModule?`), among them the ones K generates for a collection sort and K-REFLECTION's
+(`isReflectionSentence`). -/
 def scanUserHooked : Kore.Sentence → Option Kore.HookedSymbol
-  | .hookedSymbol h => if isUserSource h.attributes || (source? h.attributes).isNone ||
-      (isKBuiltin h.attributes && (isReflectionSentence (.hookedSymbol h) || isOwnBuiltin (.hookedSymbol h)))
-    then some h else none
+  | .hookedSymbol h => if !isLibrarySentence (.hookedSymbol h) then some h else none
   | _ => none
 
-/-- A sort-parametric function declared in a user's file, or in a builtin file read as the
-definition's own (`isOwnBuiltin`) (`UnreadReason.parametricUnused`): not a macro, not a constructor. -/
+/-- A sort-parametric function declaration that is no sentence of the library's
+(`kBuiltinModule?`) (`UnreadReason.parametricUnused`): not a macro, not a constructor. -/
 def scanParamDecl : Kore.Sentence → Option Kore.SentenceSymbol
-  | .symbol s => if !s.symbol.sortVars.isEmpty && (isUserSource s.attributes || isOwnBuiltin (.symbol s)) &&
+  | .symbol s => if !s.symbol.sortVars.isEmpty && !isLibrarySentence (.symbol s) &&
       !isMacroDecl s.attributes && hasAttr s.attributes "function" && !hasAttr s.attributes "constructor"
     then some s else none
   | _ => none
 
-def sentenceAttrs : Kore.Sentence → List Kore.AppPattern
-  | .sort s => s.attributes
-  | .hookedSort s => s.attributes
-  | .symbol s => s.attributes
-  | .hookedSymbol s => s.attributes
-  | .axiom a => a.attributes
-  | _ => []
-
-def scanBuiltin (s : Kore.Sentence) : Option (String × Nat) := do
-  let as := sentenceAttrs s
-  let src ← source? as
-  let _ ← dropPrefix? "krust-builtin://" src
-  let l ← loc? as
-  pure (src, l.l1)
-
-/-- The library's sentences that its text writes with a place, without it, each with its module's
-number (`placelessModule?`). -/
-def libraryPlaced : List (Nat × Kore.Sentence) :=
-  [false, true].flatMap fun arg => (List.range library.length).flatMap fun i =>
-    (moduleText arg i).filterMap fun s => if (sentenceAttrs s).any isPlaceAttr then some (i, bare s) else none
-
-/-- The library module of a hooked sort's declaration written without any place that is, up to its
-place, a declaration the library's text writes with one: a library sort the user declares again
-(wasm's `syntax Int` in `wasm-data/int-type.k`), which kompile then writes without `Source` and
-`Location`. Recognised by content, as `kBuiltinModule?` recognises a sentence of a K installation's
-file. -/
-def placelessModule? (s : Kore.Sentence) : Option Nat :=
-  match s with
-  | .hookedSort h => if (sentenceAttrs s).any isPlaceAttr then none
-      else (libraryPlaced.find? fun (_, t) => decide (t = s)).map (·.1)
-  | _ => none
-
-def scanKBuiltin (s : Kore.Sentence) : Option Nat :=
-  if isKBuiltin (sentenceAttrs s) then kBuiltinModule? s else placelessModule? s
+/-- The library module of a sentence of the library's (`kBuiltinModule?`): a K installation's
+builtin file's, krust's library's, or a library sort the user declares again (wasm's `syntax Int`
+in `wasm-data/int-type.k`, which kompile writes without `Source` and `Location`), all recognised by
+their content. -/
+def scanKBuiltin (s : Kore.Sentence) : Option Nat := kBuiltinModule? s
 
 def scanSimpArg : Kore.Sentence → Option Unit
   | .axiom a => if a.attributes.any (fun ap => ap.head.ident.name == "simplification" && !ap.args.isEmpty) then some () else none
@@ -6390,6 +6576,20 @@ def scanSimpArg : Kore.Sentence → Option Unit
 
 def scanRewrite : Kore.Sentence → Option Kore.Axiom
   | .axiom a => match a.pattern with | .rewrites .. => some a | _ => none
+  | _ => none
+
+/-- The names of `Scan.heads` a rewrite axiom or a function equation applies (`extraHeads`), but
+the library's sentences and the equations of the functions kompile generates (`isGenFn`): a
+projection's own left side is no application of it by another sentence, and the initializers'
+equations are read only where an initializer is applied (`envOf`'s `treeFns`, `initFns`). Read by
+the axiom's shape, whoever wrote it. -/
+def scanHeads (s : Kore.Sentence) : Option (List String) :=
+  match s with
+  | .axiom a =>
+    let applies := (scanRewrite s).isSome ||
+      (((rawEqn? a).orElse fun _ => overloadEqn? a).any fun e => !isGenFn e.fn)
+    if applies && !isLibrarySentence s then
+      (match extraHeads a.pattern with | [] => none | hs => some hs) else none
   | _ => none
 
 /-- The rules of a rewrite axiom: one per disjunct of its left side (`splitRule`, `orSplit`), its right
@@ -6400,7 +6600,7 @@ def scanRewrites (s : Kore.Sentence) : List Kore.Axiom :=
   | none => []
 
 def scanEvent : Kore.Sentence → Option (Sum String (String × String))
-  | .axiom a => match a.attributes, a.pattern with
+  | .axiom a => match placeFree a.attributes, a.pattern with
     | [⟨⟨⟨"subsort"⟩⟩, [A, B], []⟩], _ => match sortName? A, sortName? B with
       | some x, some y => some (Sum.inr (x, y))
       | _, _ => none
@@ -6413,7 +6613,7 @@ other than v: f's application to any arguments has exactly one element. With it,
 states it at every instance (f's sort arguments are distinct sort variables of the axiom) or f has
 no sort arguments. -/
 def functionalSym? : Kore.Sentence → Option (String × Bool)
-  | .axiom a => match a.attributes, a.pattern with
+  | .axiom a => match placeFree a.attributes, a.pattern with
     | [⟨⟨⟨"functional"⟩⟩, [], []⟩], .exist _ v (.equals _ _ (.var (.evar w)) (.app f ss ps)) =>
       let xs := ps.filterMap fun p => match p with
         | .var (.evar x) => some x.var.ident.name
@@ -6518,7 +6718,7 @@ def ctorAxiomClass (a : Kore.Axiom) : Option InertReason :=
 
 /-- `\exists(v, \equals(v, f{S…}(…)))` [functional] with sort arguments. -/
 def isParametricFunctional (a : Kore.Axiom) : Bool :=
-  match a.attributes, a.pattern with
+  match placeFree a.attributes, a.pattern with
   | [⟨⟨⟨"functional"⟩⟩, [], []⟩], .exist _ _ (.equals _ _ _ (.app _ (_ :: _) _)) => true
   | _, _ => false
 
@@ -6544,14 +6744,15 @@ def lawHead? (a : Kore.Axiom) : Option String :=
 def lawKeys (a : Kore.Axiom) : List String :=
   ["assoc", "comm", "unit", "idem"].filter (hasAttr a.attributes ·)
 
-/-- A symbol of a user's file (or of a builtin file, read as the definition's own: `isOwnBuiltin`)
-declared neither `function` nor `constructor`, nor `anywhere` (an overloading symbol's mark), nor a
-cell (`RefusalReason.openGenerator`; macros are classified before): an open generator, read as a
-`raw` parameter where the text declares it `functional`. -/
+/-- A symbol declared neither `function` nor `constructor`, nor `anywhere` (an overloading symbol's
+mark), nor a cell, that is no sentence of the library's (`kBuiltinModule?`) and no K-REFLECTION
+symbol's (`isReflectionSentence`) (`RefusalReason.openGenerator`; macros are classified before):
+an open generator, read as a `raw` parameter where the text declares it `functional`, whatever its
+place. -/
 def isOpenGenerator (s : Kore.SentenceSymbol) : Bool :=
   !hasKey s.attributes .function && !hasKey s.attributes .constructor &&
     !hasKey s.attributes .anywhere && !hasKey s.attributes .cell &&
-    (isUserSource s.attributes || isOwnBuiltin (.symbol s))
+    !isReflectionSentence (.symbol s) && !isLibrarySentence (.symbol s)
 
 /-- The associativity sentence of the symbol `f` of sort `s`, as `[assoc]` writes it:
 `axiom{R} \equals{S, R}(f(f(K1, K2), K3), f(K1, f(K2, K3)))`, attributes aside. -/
@@ -6581,38 +6782,19 @@ def holdsLaw (ss : List Kore.Sentence) (key : String) (ax : Kore.Axiom) : Bool :
     | .axiom a => lawSentenceIs key ax a
     | _ => false
 
-/-- A sentence of a K installation's builtin file: read when it is a sentence of the library's
-text up to its place; read as the definition's own when it is one of K-REFLECTION's
-(`reflectionAsOwn`; the sort-parametric `#unparseKORE`'s declaration not read) or a stream module's
-rule (`streamRule`); none when it is about names of its own (`ownBuiltinNamed`), which `classify`
-then reads as a sentence of a user's file (a sort-parametric hooked symbol's declaration not read,
-as `#unparseKORE`'s); refused otherwise. -/
-def classifyKBuiltin (s : Kore.Sentence) : Option SentenceClass :=
-  let own := fun (_ : Unit) => if ownBuiltinNamed s then none else some (.refused .builtinText)
-  if (kBuiltinModule? s).isSome then some .read
-  else match s with
-    | .axiom a => if isStreamRule a then some (.readAs .streamRule) else own ()
-    | .hookedSymbol h => if !isReflectionSentence s then
-          (if !h.symbol.sortVars.isEmpty && ownBuiltinNamed s then some (.unread .parametricUnused) else own ())
-        else if !h.symbol.sortVars.isEmpty then some (.unread .parametricUnused)
-        else some (.readAs .reflectionAsOwn)
-    | _ => if isReflectionSentence s then some (.readAs .reflectionAsOwn) else own ()
-
 /-- The cell `<k>` of `kast.md`'s module `DEFAULT-CONFIGURATION` (`configuration <k> $PGM:K </k>`),
 which K imports into a definition that declares no configuration, as kompile declares it, without
 its place. -/
 def defaultConfigCell : String :=
   "symbol Lbl'-LT-'k'-GT-'{}(SortK{}) : SortKCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]"
 
-/-- The declaration of the default configuration's cell `<k>`: a sentence of a K installation's
-`kast.md` that is, up to its place, `defaultConfigCell`. The default configuration is an ordinary
-configuration that a library file declares; its cell is read as the definition's configuration
-cell (`configOf`), as a user's `<k>` cell is, and not as a library module's sentence. -/
+/-- The declaration of the default configuration's cell `<k>`: a sentence that is, up to its
+place, `defaultConfigCell` (`kast.md`'s). The default configuration is an ordinary configuration
+that a library file declares; its cell is no sentence of the library's text, and is read as the
+definition's configuration cell (`configOf`), as a user's `<k>` cell is. -/
 def isDefaultConfig (s : Kore.Sentence) : Bool :=
   match s with
-  | .symbol x => (match source? x.attributes with
-      | some src => kBuiltinFile? src == some "kast.md"
-      | none => false) && Kore.Printer.sentence (bare s) == defaultConfigCell
+  | .symbol _ => Kore.Printer.sentence (bare s) == defaultConfigCell
   | _ => false
 
 /-- The sort names of `inj{A, B}`. -/
@@ -6624,7 +6806,7 @@ def injSorts? : Kore.Pattern → Option (String × String)
 collection's sort (`[subsort{XCell, XCellMap}()]`), or the collection sort's no-junk axiom, a
 disjunction one of whose disjuncts is an injected cell. -/
 def isCellCollAxiom (P : List (String × String)) (a : Kore.Axiom) : Bool :=
-  match a.attributes, a.pattern with
+  match placeFree a.attributes, a.pattern with
   | [⟨⟨⟨"subsort"⟩⟩, [A, B], []⟩], _ => match sortName? A, sortName? B with
     | some x, some y => P.contains (x, y)
     | _, _ => false
@@ -6758,12 +6940,12 @@ def isNoPredName (n : String) : Bool :=
     | none => false
   | none => false
 
-/-- A generated sentence (no user source) of such a predicate: its declaration, its `functional`
-axiom, or one of its equations. -/
+/-- A sentence of such a predicate: its declaration, its `functional` axiom, or one of its
+equations, whoever wrote it. -/
 def isNoPredSentence (s : Kore.Sentence) : Bool :=
   match s with
-  | .symbol x => !isUserSource x.attributes && isNoPredName x.symbol.ident.ident.name
-  | .axiom a => !isUserSource a.attributes && (match scanEvent s with
+  | .symbol x => isNoPredName x.symbol.ident.ident.name
+  | .axiom a => (match scanEvent s with
       | some (.inl f) => isNoPredName f
       | _ => match a.pattern with
         | .implies _ _ (.equals _ _ (.app f [] _) _) => isNoPredName f.ident.name
@@ -6774,7 +6956,7 @@ def isNoPredSentence (s : Kore.Sentence) : Bool :=
 sort (`subsort{SortMInt{Sort8{}}, SortKItem{}}`), which has no sort name (`sortName?`): refused
 `parametricSort`, as the declarations of such sorts are. -/
 def isParametricSubsort (a : Kore.Axiom) : Bool :=
-  match a.attributes with
+  match placeFree a.attributes with
   | [⟨⟨⟨"subsort"⟩⟩, [A, B], []⟩] => (sortName? A).isNone || (sortName? B).isNone
   | _ => false
 
@@ -6782,7 +6964,7 @@ def isParametricSubsort (a : Kore.Axiom) : Bool :=
 `subsort{SortK{}, B}()`, as `scanEvent` takes a subsort axiom. `classifyAxiom` refuses it
 `sortAboveK` before any other arm. -/
 def sortAboveKOf? (a : Kore.Axiom) : Option String :=
-  match a.attributes with
+  match placeFree a.attributes with
   | [⟨⟨⟨"subsort"⟩⟩, [A, B], []⟩] => if sortName? A == some "K" then sortName? B else none
   | _ => none
 
@@ -6856,7 +7038,7 @@ constructor axiom, `[assoc{}()]` on a law). `classifyAxiom` matches a generated 
 attribute list, as `scanEvent` matches a `subsort` or `functional` axiom: an attribute beside the
 key is one that no verdict rules on at the sentence. -/
 def onlyAttr (n : String) (as : List Kore.AppPattern) : Bool :=
-  match as with
+  match placeFree as with
   | [⟨⟨⟨m⟩⟩, [], []⟩] => m == n
   | _ => false
 
@@ -6875,7 +7057,7 @@ them (`attrOutsideE2`): kompile writes the key alone, and the reader recognises 
 by their whole attribute list, so the other attribute is one that no verdict rules on there. -/
 def genAttrBeside? (as : List Kore.AppPattern) : Option (String × String) := do
   let g ← as.find? fun ap => genAxiomKeys.contains ap.head.ident.name
-  let o ← as.find? fun ap => ap.head.ident.name != g.head.ident.name
+  let o ← as.find? fun ap => ap.head.ident.name != g.head.ident.name && !isPlaceAttr ap
   pure (g.head.ident.name, o.head.ident.name)
 
 /-- Why an attribute `o` beside the key `g` of a generated axiom is refused (`genAttrBeside?`). -/
@@ -6903,14 +7085,14 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     | some (r', _) => SentenceClass.refused r'
     | none => k
   if (sortAboveKOf? a).isSome then .refused .sortAboveK
-  else if isBuiltinSource a.attributes then .read
+  -- a sentence of the library's, by its content (`kBuiltinModule?`)
+  else if isLibrarySentence s then .read
   -- the predicate's `functional` axiom is `scanEvent`'s whole attribute list; its equation is
   -- checked as an equation is
   else if isNoPredSentence s then
     if (scanEvent s).isSome then .unread .noSortPredicate
     else attrsOr .equation .equationAttribute (.unread .noSortPredicate)
-  -- a sentence of a K installation's file about names of its own is read as a user's file's
-  else if let some c := (if isKBuiltin a.attributes then classifyKBuiltin s else none) then c
+  else if isStreamRule a then .readAs .streamRule
   else if isCellCollAxiom N.cellPairs a then .unread .cellCollectionInjection
   -- a `\rewrites` axiom carrying `simplification` states a step: it is read, and `ruleBody`
   -- refuses it (`ruleAttrFault?`) instead of the step being dropped as an inert lemma
@@ -6918,12 +7100,15 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     match simpAttrFault? a with
     | some (r, _) => .refused r
     | none => .inert .simplification
+  -- the `functional` axiom of a macro symbol (`CarriedForm.macroFunctional`'s shape): of a symbol
+  -- that is part of the reading only through an application, as its declaration is
+  else if (functionalAx? a).any (N.macros.contains ·.1) then .unread .macroUnused
   -- an equation applying its function to a set variable on the left side (`lhsSetVar?`)
   else if (lhsSetVar? a).isSome then .refused .setVariable
   else if hasAttr a.attributes "symbol-overload" then
     if (overloadEqn? a).isSome then .read else .refused .overloadAxiom
   -- read as a clause of the projection, so checked as an equation is
-  else if (source? a.attributes).isNone && (projectionDomain? a).isSome then
+  else if (projectionDomain? a).isSome then
     attrsOr .equation .equationAttribute (.readAs .projectionDomainAsClause)
   -- a rewrite axiom that holds whatever its attributes say; they are checked as a rule's are, so that
   -- no sentence is inert with an attribute no verdict rules on
@@ -6944,12 +7129,13 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     let k := match connNote? N a with
       | some n => .readAs n
       | none => if (keyCutFns N a).isEmpty then .read else .readAs .keyFunctionAsMember
-    -- an equation kompile generates (no `Source`: a sort predicate's, a projection's, a cell's
-    -- getter or initializer) is accounted for by the reader's own tests of its shape
-    -- (`predCoreOfPR`, `getterEqnOK`, `initEqnOK`, `Presentation.libProjs`), which do not check its
-    -- attributes as `clauseBody` checks a user's equation's (`eqnAttrFault?`; test/AttrClosure.lean
-    -- found them accepted); so it is checked here as an equation is
-    if (source? a.attributes).isNone && (scanEqn s).isSome then attrsOr .equation .equationAttribute k
+    -- an equation's attributes are checked here as an equation's, whoever wrote it: an equation
+    -- of a sort predicate, a projection, a cell's getter or initializer is accounted for by the
+    -- reader's own tests of its shape (`predCoreOfPR`, `getterEqnOK`, `initEqnOK`,
+    -- `Presentation.libProjs`) and a user's lemma of a registry symbol is owed (`regLemmaEqn`),
+    -- neither through `clauseBody`, which checks a clause's (`eqnAttrFault?`; test/AttrClosure.lean
+    -- found them accepted otherwise)
+    if (scanEqn s).isSome then attrsOr .equation .equationAttribute k
     else k
   -- the generated axioms by their whole attribute list (`onlyAttr`, `isLawAttrs`; `scanEvent` and
   -- `isParametricFunctional` match theirs): KItem's no-junk axiom, a constructor axiom, a law
@@ -6960,7 +7146,7 @@ def classifyAxiom (N : Names) (a : Kore.Axiom) : SentenceClass :=
     | none => .refused .axiomShape
   else if isLawAttrs a.attributes && isIdemLaw a then .unread .setIdempotence
   else if isLawAttrs a.attributes && isCollectionLaw a then .inert .collectionLaw
-  else if (source? a.attributes).isNone && isParametricFunctional a then .inert .parametricFunctional
+  else if isParametricFunctional a then .inert .parametricFunctional
   else if (existentialAxiom? a).isSome then .refused .existentialAxiom
   else if isParametricSubsort a then .refused .parametricSort
   else if isUnkompiledForm a.pattern then .refused .unkompiledForm
@@ -7016,6 +7202,20 @@ def symAttrFault? (as : List Kore.AppPattern) : Option (RefusalReason × String)
         | _ => none
   else attrFault? .symbol .symbolAttribute as
 
+/-- A hooked symbol that is the registry's `ite` declared again: named `Lblite`, with exactly one
+sort variable S, arguments `Bool, S, S`, result S, and the hook the registry gives `kIte`
+(`regHookOf`). Name, shape and hook are `kIte`'s, so the declaration states the meaning the
+registry gives the name, one meaning, and `envOf` reads its applications at each sort as K's
+`ite` there (`iteNames`), as where K-EQUAL declares it. -/
+def regIteDeclIoh (h : Kore.HookedSymbol) : Bool :=
+  match h.symbol.sortVars with
+  | [v] =>
+    let S : Kore.KSort := .var v
+    h.symbol.ident.ident.name == "Lblite" &&
+    decide (h.sorts = [.ctor ⟨⟨"SortBool"⟩⟩ [], S, S]) && decide (h.sort = S) &&
+    (attrStr? h.attributes "hook").bind regHookOf == some kIte
+  | _ => false
+
 /-- The class of a sentence of the user module, from the sentence and the definition's names: the
 names decide only whether a conjunction of terms on a rule's right side is read through the cut
 (`andTermsCut`, `andCutTaken`) or with the `ensures` of the conjuncts' equality (`andTermsWeaker`),
@@ -7023,7 +7223,7 @@ whether a map key of a rule's left side applying a function of the definition is
 fresh variable (`keyFunctionAsMember`, `keyCutFns`), and whether a subsort or no-junk axiom is a
 cell collection's injection (`Names.cellPairs`, `isCellCollAxiom`). -/
 def classify (N : Names) : Kore.Sentence → SentenceClass
-  | .import i => if i.attributes.isEmpty then .inert .import else .refused .attrOutsideE2
+  | .import i => if (placeFree i.attributes).isEmpty then .inert .import else .refused .attrOutsideE2
   | .claim c => match attrFault? .claim .outsideE2 c.attributes with
       | some (r, _) => .refused r
       | none => .inert .claim
@@ -7035,13 +7235,10 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
         | some (r, _) => SentenceClass.refused r
         | none => c
       if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
-      else if let some c := (if isKBuiltin s.attributes && !isDefaultConfig (.symbol s) then
-          classifyKBuiltin (.symbol s) else none) then
-        match c with
-        | .readAs .reflectionAsOwn | .unread .parametricUnused => unreadOr c
-        | _ => c
-      else if !s.symbol.sortVars.isEmpty && (isUserSource s.attributes || ownBuiltinNamed (.symbol s)) then
-        unreadOr (.unread .parametricUnused)
+      -- a sentence of the library's, by its content (`kBuiltinModule?`)
+      else if isLibrarySentence (.symbol s) then .read
+      else if isReflectionSentence (.symbol s) then unreadOr (.readAs .reflectionAsOwn)
+      else if !s.symbol.sortVars.isEmpty then unreadOr (.unread .parametricUnused)
       -- an open generator is read where the text declares it `functional`: a parameter symbol
       -- that is a generator of its sort (`ParamSig.raw`)
       else if isOpenGenerator s && !hasAttr s.attributes "functional" then .refused .openGenerator
@@ -7052,20 +7249,24 @@ def classify (N : Names) : Kore.Sentence → SentenceClass
         | some (r, _) => SentenceClass.refused r
         | none => c
       if isMacroDecl s.attributes then unreadOr (.unread .macroUnused)
-      else if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSymbol s) else none) then
-        match c with
-        | .readAs .reflectionAsOwn | .unread .parametricUnused => unreadOr c
-        | _ => c
+      else if isLibrarySentence (.hookedSymbol s) then .read
+      -- a sort-parametric hooked symbol (K-REFLECTION's `#unparseKORE`, MINT's, SUBSTITUTION's) is
+      -- not read, but the registry's `ite` declared again (`regIteDeclIoh`), whose meaning the
+      -- registry gives at each sort, and one under a registry symbol's name (`regHas`): the reader
+      -- reads that name's applications as the registry's symbol (an instance of `Lblite` at a sort
+      -- is K's `ite` there, `iteNames`), so the declaration is no unused one; it is read, and
+      -- `parse` refuses it (`registrySymbolName`) rather than give the name the registry's meaning
+      -- where the text declares it with another shape or hook
+      else if !s.symbol.sortVars.isEmpty && !regIteDeclIoh s && !regHas s.symbol.ident.ident.name then
+        unreadOr (.unread .parametricUnused)
+      else if isReflectionSentence (.hookedSymbol s) then unreadOr (.readAs .reflectionAsOwn)
       else unreadOr .read
-  | .sort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.sort s) else none) then c
+  | .sort s => if isLibrarySentence (.sort s) then .read
       -- a place that cannot be written back (`placesReadable`) is refused at the declaration, which
       -- is then no sort of the definition
       else if !placesReadable s.attributes then .refused .location
       else if (s.attributes.all sortAttrOK) then .read else .refused .sortAttribute
-  | .hookedSort s => if let some c := (if isKBuiltin s.attributes then classifyKBuiltin (.hookedSort s) else none) then c
-      -- a krust library sentence, or a library sort declared again (compared as a whole with the
-      -- library's text)
-      else if isBuiltinSource s.attributes || (placelessModule? (.hookedSort s)).isSome then .read
+  | .hookedSort s => if isLibrarySentence (.hookedSort s) then .read
       else if ((attrStr? s.attributes "hook").bind collKind?).isSome || (scanCarrier (.hookedSort s)).isSome ||
         (ownTokenHookedSort? (.hookedSort s)).isSome then
         if (ownTokenHookedSort? (.hookedSort s)).isSome || s.attributes.all hookedSortAttrOK then .read
@@ -7078,8 +7279,9 @@ of a conjunction of terms on a rule's right side, which reads the definition's c
 (`andCutTaken`): there it gives `andTermsWeaker`; for the note of a map key applying a function,
 which reads the definition's functions (`keyCutFns`): there it gives `read`; and for a subsort or
 no-junk axiom at a cell-collection pair, which reads the text's collection sorts (`cellPairs`):
-there it gives the class of a subsort or constructor axiom of no collection. Refused, inert and the
-other unread classes do not read the names. -/
+there it gives the class of a subsort or constructor axiom of no collection; and for the `functional`
+axiom of a macro symbol, which reads the definition's macros (`Names.macros`): there it gives `read`.
+Refused, inert and the other unread classes do not read the names. -/
 def Names.empty : Names := { sorts := [], syms := [] }
 
 /-- A sentence's class without the names (`Names.empty`), for a sentence read alone. Of a sentence
@@ -7091,14 +7293,21 @@ def isRead (s : Kore.Sentence) : Bool :=
   | .read | .readAs _ => true
   | _ => false
 
-/-- A sentence's class with no names but the cell-collection pairs `P` (`cellCollPairs`): what the
-scan reads to tell the read sentences from the others. It differs from `classify` at the
-definition's names only in the four notes of a rule that read the definition's symbols
-(`andCutTaken`, `connCutTaken`, `lhsAndTaken`, `keyCutFns`). -/
-def classifyShapeIn (P : List (String × String)) (s : Kore.Sentence) : SentenceClass :=
-  classify { Names.empty with cellPairs := P } s
+/-- What the class of a sentence of a module reads of the module beyond the sentence: its
+cell-collection pairs (`cellCollPairs`) and its macro symbols (`Scan.macros`), both read off its
+declarations (`scanCtx`). -/
+structure ScanCtx where
+  pairs : List (String × String)
+  macros : List String
 
-def isReadIn (P : List (String × String)) (s : Kore.Sentence) : Bool :=
+/-- A sentence's class with no names but the module's cell-collection pairs and macro symbols `P`
+(`scanCtx`): what the scan reads to tell the read sentences from the others. It differs from
+`classify` at the definition's names only in the four notes of a rule that read the definition's
+symbols (`andCutTaken`, `connCutTaken`, `lhsAndTaken`, `keyCutFns`). -/
+def classifyShapeIn (P : ScanCtx) (s : Kore.Sentence) : SentenceClass :=
+  classify { Names.empty with cellPairs := P.pairs, macros := P.macros } s
+
+def isReadIn (P : ScanCtx) (s : Kore.Sentence) : Bool :=
   match classifyShapeIn P s with
   | .read | .readAs _ => true
   | _ => false
@@ -7165,49 +7374,71 @@ def scanMacro : Kore.Sentence → Option String
   | .hookedSymbol x => if isMacroDecl x.attributes then some x.symbol.ident.ident.name else none
   | _ => none
 
-/-- A constructor or function declared without a source, neither a cell nor a freezer. -/
+/-- A constructor or function declaration of a generated symbol's form (`genDeclShape`) or of the
+library's `KERNEL` text (`isKernelSentence`), neither a cell nor a freezer: read as the generated
+symbol it is (`Env.genSyms`), whatever its place. -/
 def scanGenSym : Kore.Sentence → Option Kore.SentenceSymbol
-  | .symbol x => if (source? x.attributes).isNone && !hasAttr x.attributes "cell" && !isFreezer x &&
-      (hasAttr x.attributes "constructor" || hasAttr x.attributes "function") then some x else none
+  | .symbol x => if !hasAttr x.attributes "cell" && !isFreezer x &&
+      (hasAttr x.attributes "constructor" || hasAttr x.attributes "function") &&
+      (genDeclShape x || isKernelSentence (.symbol x)) && !isLibrarySentence (.symbol x) then some x else none
   | _ => none
 
-def scanRefused (P : List (String × String)) (s : Kore.Sentence) : Option (RefusalReason × String) :=
+def scanRefused (P : ScanCtx) (s : Kore.Sentence) : Option (RefusalReason × String) :=
   match classifyShapeIn P s with
   | .refused r => some (r, headOf s)
   | _ => none
 
-/-- The scan of the sentences `l` at the cell-collection pairs `P`: each part from the sentences
+/-- A sentence of a form the definition may carry as written (`carriedIn`), by its class at `P`: a
+claim; a macro symbol's declaration or `functional` axiom (`P.macros`); a lemma (`lemmaAx`) that
+`classify` leaves inert (`InertReason.simplification`). A lemma of another class is no carried
+sentence: one the reader takes for a sentence of the library's (`isLibrarySentence`, the class's
+first arm) is read, and one of every other class refuses the text (`parse` stops at
+`Scan.refused`). Read off here, where the scan classifies each sentence already, so that
+`presParts` classifies none again. -/
+def scanCarried (P : ScanCtx) (s : Kore.Sentence) : Option Kore.Sentence :=
+  match s with
+  | .claim _ => some s
+  | .axiom a =>
+    if (lemmaAx a && classifyShapeIn P s == .inert .simplification) ||
+        (functionalAx? a).any (P.macros.contains ·.1) then some s else none
+  | _ => if (macroDecl? s).isSome then some s else none
+
+/-- The scan of the sentences `l` at the context `P` (`scanCtx`): each part from the sentences
 classified read, and the refused ones. -/
-def scanWith (P : List (String × String)) (l : List Kore.Sentence) : Scan :=
+def scanWith (P : ScanCtx) (l : List Kore.Sentence) : Scan :=
   let r := l.filter (isReadIn P)
   ⟨r.filterMap scanSym, r.filterMap scanEqn, r.filterMap scanPlainSort, r.filterMap scanUserSym,
-   r.filterMap scanUserHooked, r.filterMap scanBuiltin, r.filterMap scanKBuiltin, r.filterMap scanSimpArg,
+   r.filterMap scanUserHooked, r.filterMap scanKBuiltin, r.filterMap scanSimpArg,
    r.flatMap scanRewrites,
    r.filterMap scanEvent, r.filterMap scanOr, r.filterMap scanColl, r.filterMap scanHeads,
    r.filterMap scanLocSort, l.filterMap (scanRefused P), l.filterMap scanMacro, r.filterMap scanGenSym,
    r.filterMap scanTokenSort, l.filterMap scanParamDecl, r.filterMap scanCarrier, l.filterMap functionalSym?,
-   l.filterMap hookEqFact?⟩
+   l.filterMap hookEqFact?, l.filterMap (scanCarried P)⟩
 
 def Scan.append (a b : Scan) : Scan :=
   ⟨a.syms ++ b.syms, a.eqs ++ b.eqs, a.plainSorts ++ b.plainSorts, a.userSyms ++ b.userSyms,
-   a.userHooked ++ b.userHooked, a.builtin ++ b.builtin, a.kbuiltin ++ b.kbuiltin, a.simpArg ++ b.simpArg,
+   a.userHooked ++ b.userHooked, a.kbuiltin ++ b.kbuiltin, a.simpArg ++ b.simpArg,
    a.rewrites ++ b.rewrites,
    a.events ++ b.events, a.ors ++ b.ors, a.colls ++ b.colls, a.heads ++ b.heads,
    a.locSorts ++ b.locSorts, a.refused ++ b.refused, a.macros ++ b.macros, a.genSyms ++ b.genSyms,
    a.tokenSorts ++ b.tokenSorts, a.paramDecls ++ b.paramDecls, a.carriers ++ b.carriers, a.fnls ++ b.fnls,
-   a.hookEqFacts ++ b.hookEqFacts⟩
+   a.hookEqFacts ++ b.hookEqFacts, a.carriedCands ++ b.carriedCands⟩
 
-/-- The scan of a module's sentences: at the module's cell-collection pairs. -/
-def scan (l : List Kore.Sentence) : Scan := scanWith (cellCollPairs l) l
+/-- The context of a module's sentences' classes (`ScanCtx`): its cell-collection pairs and its macro
+symbols. -/
+def scanCtx (l : List Kore.Sentence) : ScanCtx := ⟨cellCollPairs l, l.filterMap scanMacro⟩
 
-theorem scanWith_append (P : List (String × String)) (l l' : List Kore.Sentence) :
+/-- The scan of a module's sentences: at the module's context (`scanCtx`). -/
+def scan (l : List Kore.Sentence) : Scan := scanWith (scanCtx l) l
+
+theorem scanWith_append (P : ScanCtx) (l l' : List Kore.Sentence) :
     scanWith P (l ++ l') = (scanWith P l).append (scanWith P l') := by
   simp only [scanWith, Scan.append, List.filter_append, List.filterMap_append, List.flatMap_append]
 
 /-- The scan of the segments `a` to `a + n` of a module's sentences is `S`, at the cell-collection
-pairs of the whole module. -/
+pairs and macro symbols of the whole module (`scanCtx`). -/
 def ScanIs (segs : List (List Kore.Sentence)) (a n : Nat) (S : Scan) : Prop :=
-  scanWith (cellCollPairs segs.flatten) ((segs.drop a).take n).flatten = S
+  scanWith (scanCtx segs.flatten) ((segs.drop a).take n).flatten = S
 
 theorem ScanIs.join {segs : List (List Kore.Sentence)} {a n m k : Nat} {S₁ S₂ : Scan}
     (h₁ : ScanIs segs a n S₁) (h₂ : ScanIs segs (a + n) m S₂) (hk : n + m = k) :
@@ -7282,11 +7513,20 @@ def eqnHookedHead? (S : Scan) (e : RawEqn) : Option Kore.HookedSymbol :=
     h.symbol.ident.ident.name == e.fn ||
       (!h.symbol.sortVars.isEmpty && instNameOf h.symbol.ident.ident.name e.fn)
 
-/-- **An equation that is a user's sentence about a symbol whose value the registry gives**: written
-in a user's file, no symbol-overload or selector-domain axiom, its left side headed by a symbol of
-the registry (`regSymNames`), or by a hooked symbol of the text that `hookFnSym` does not read as a
-function and that carries a hook (`eqnHookedHead?`: one whose hook a registry hook interprets, a
-collection sort's unit, element or concatenation symbol among them). Such a symbol is read as it
+/-- The text declares the symbol `f` in a generated symbol's form (`genDeclShape`: a sort's predicate
+or projection, read by the reader's own tests of its equations' shape) or by a sentence of the
+library's `KERNEL` text (`isKernelSentence`: `#unboxKConfigValue`, whose equation is the library's,
+`Account.kconfigOwnSentence`). -/
+def genEqnFn (S : Scan) (f : String) : Bool :=
+  S.syms.any fun s => s.symbol.ident.ident.name == f && (genDeclShape s || isKernelSentence (.symbol s))
+
+/-- **An equation that is a user's sentence about a symbol whose value the registry gives**: no
+symbol-overload or selector-domain axiom, its left side headed by a symbol of the registry
+(`regSymNames`) that the text declares in no generated symbol's form (`genEqnFn`: a sort predicate
+or projection is read by `predProjOK?` and `predInstAcc`), or by a hooked symbol of the text that
+`hookFnSym` does not read as a function and that carries a hook (`eqnHookedHead?`: one whose hook a
+registry hook interprets, a collection sort's unit, element or concatenation symbol among them),
+whatever its place. Such a symbol is read as it
 is without the equation: a registry symbol, or a parameter symbol whose value is its `impl`'s graph
 (`hookImplAt`) or, without one, the interpretation's. The equation states the symbol's value at
 every element of its argument sorts, a claim about values the registry (or `H`) gives, true or false
@@ -7300,13 +7540,12 @@ said only where the refutation is proved: a for-every-`H` proof that fails or is
 neither that `Γ` with it has no model nor that it is no hypothesis on `H`); where it applies one it
 is a parameter lemma, owed as a hypothesis on `H` (the account's class, `isParamLemma`'s condition). -/
 def regLemmaEqn (S : Scan) (e : RawEqn) : Bool :=
-  !e.dom && !hasAttr e.attrs "symbol-overload" && isUserSource e.attrs &&
-    (regSymNames.contains e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
+  !e.dom && !hasAttr e.attrs "symbol-overload" && !genEqnFn S e.fn &&
+    (regHas e.fn || (eqnHookedHead? S e).any (fun h => (attrStr? h.attributes "hook").isSome))
 
 /-- The refusal of an equation by the symbol heading its left side, with its detail: a hooked
 symbol of the text not read as a function (`eqnHookedHead?`) where the equation is no user's
-sentence about it (`regLemmaEqn`: the symbol declared without a hook attribute, or the equation
-without a user source) (`hookEquation`), a constructor (`constructorEquation`) or an open
+sentence about it (`regLemmaEqn`: the symbol declared without a hook attribute) (`hookEquation`), a constructor (`constructorEquation`) or an open
 generator (`openGeneratorEquation`); none for an equation of any other symbol, a user's equation
 of a symbol whose value the registry gives (`regLemmaEqn`), a symbol-overload axiom or a
 selector-domain axiom. -/
@@ -7320,7 +7559,7 @@ def eqnHeadFault? (S : Scan) (e : RawEqn) : Option (RefusalReason × String) :=
       let inst := if h.symbol.ident.ident.name == e.fn then "" else s!"an instance of {h.symbol.ident.ident.name}, "
       (RefusalReason.hookEquation, s!"{e.fn}: {inst}a hooked symbol of the text, " ++
         if (attrStr? h.attributes "hook").isNone then "without a hook attribute"
-        else s!"hook {hk}, an equation without a user source")
+        else s!"hook {hk}, an equation of a symbol declared in a generated symbol's form")
     if hooked.isSome then hooked
     else if isCtor e.fn then
       let right := match e.rhs with
@@ -7375,9 +7614,10 @@ structure Env where
   /-- the overloading symbols (`Semantics.ovls`), in that order -/
   ovls : List OvlSig
   /-- the generated functions a read sentence applies whose equations the text states outside the
-  user module's productions, with their presentations: K's `append` (`appendEqns`, the prelude's)
-  and the top cell tree's initializers (whose declarations and equations `emit` writes with the
-  cells, `Presentation.generatedFns`), after the functions of the productions -/
+  user module's productions, with their presentations: K's `append` (`appendEqns`, the prelude's),
+  `#unboxKConfigValue` (the kernel text's) and the top cell tree's initializers (whose declarations
+  and equations `emit` writes with the cells, `Presentation.generatedFns`, `Emit.initAxs`), after
+  the functions of the productions -/
   genFns : List (Fn × FnPres)
   /-- the definition's sorts hooked to a library carrier, with the carrier (`scanCarrier`) -/
   carriers : List (Srt × Srt) := []
@@ -7453,31 +7693,15 @@ def iteNamed (n : String) : Bool :=
   | some ("Lblite", [_]) => true
   | _ => false
 
-/-- A hooked symbol that is the registry's `ite` declared again: named `Lblite`, with exactly one
-sort variable S, arguments `Bool, S, S`, result S, and the hook the registry gives `kIte`
-(`regHookOf`). Name, shape and hook are `kIte`'s, so the declaration states the meaning the
-registry gives the name, one meaning, and `envOf` reads its applications at each sort as K's
-`ite` there (`iteNames`), as where K-EQUAL declares it. -/
-def regIteDeclIoh (h : Kore.HookedSymbol) : Bool :=
-  match h.symbol.sortVars with
-  | [v] =>
-    let S : Kore.KSort := .var v
-    h.symbol.ident.ident.name == "Lblite" &&
-    decide (h.sorts = [.ctor ⟨⟨"SortBool"⟩⟩ [], S, S]) && decide (h.sort = S) &&
-    (attrStr? h.attributes "hook").bind regHookOf == some kIte
-  | _ => false
-
 def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
   -- the module's source, `""` without one (`srcOver`, `KCore.placeAttrs`)
   let src ← sourceOrNo m.attributes .moduleSource
   -- the module's attributes, as `attrVerdict` rules them at class `module`
   if let some (r, d) := attrFault? .module .outsideE2 m.attributes then fail r d
   let rconfig ← configOf S.syms (S.colls.map (·.1))
-  -- the builtin modules with a sentence in the text, in the library's order
-  let mods ← S.builtin.mapM fun (s, l) =>
-    Rd.within (.builtin s l) (need (moduleAt s l) .builtinModule s)
-  -- `#KConfigValue`'s module when the text declares it
-  let mods := mods ++ S.kbuiltin ++
+  -- the library modules with a sentence in the text (`kBuiltinModule?`), and `#KConfigValue`'s
+  -- module when the text declares it, in the library's order
+  let mods := S.kbuiltin ++
     (if S.syms.any (·.symbol.ident.ident.name == "Lbl'Hash'KConfigValue") then [kconfigIdx] else [])
   let imports := (List.range library.length).filter mods.contains
   -- a sort the text declares under the name of a library module's sort when no imported module
@@ -7493,13 +7717,15 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
       | some s => .sentence s
       | none => .unset) (fail .registrySortName X)
   | none => pure ()
-  -- a symbol a user file declares under the name of a registry symbol (`registrySymbolName`), but
-  -- the registry's `ite` declared again with its own shape and hook (`regIteDeclIoh`)
+  -- a symbol the text declares under the name of a registry symbol (`registrySymbolName`),
+  -- whatever its place: a declaration read as the definition's own (`Scan.userSyms`,
+  -- `Scan.userHooked`), not the library's sentence, not a generated symbol's (`genDeclShape`), and
+  -- not the registry's `ite` declared again with its own shape and hook (`regIteDeclIoh`)
   let userDecls : List (String × Kore.Sentence) :=
-    (S.userSyms.filter (isUserSource ·.attributes)).map (fun s => (s.symbol.ident.ident.name, .symbol s)) ++
-    (S.userHooked.filter (fun h => isUserSource h.attributes && !regIteDeclIoh h)).map
+    S.userSyms.map (fun s => (s.symbol.ident.ident.name, .symbol s)) ++
+    (S.userHooked.filter (!regIteDeclIoh ·)).map
       (fun h => (h.symbol.ident.ident.name, .hookedSymbol h))
-  match userDecls.find? (fun d => regSymNames.contains d.1) with
+  match userDecls.find? (fun d => regHas d.1) with
   | some (n, s) => Rd.within (.sentence s) (fail .registrySymbolName n)
   | none => pure ()
   -- an equation of a symbol that is no function (`eqnHeadFault?`)
@@ -7507,18 +7733,24 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
   | f :: _ => .error f
   | [] => pure ()
   let cellSortNames := RCell.sortsList rconfig
-  let userSortNames := S.plainSorts.filter (fun X => !cellSortNames.contains X && !regSortNames.contains X)
-    ++ S.locSorts.map (·.1) ++ S.colls.map (·.1)
+  -- a sort declared with a place is one as any other (a cell's sort, a registry sort, a sort
+  -- declared twice is no sort of the definition's own), numbered after the sorts declared without
+  -- one (`Scan.locSorts`)
+  let plainNames := S.plainSorts.filter (fun X => !cellSortNames.contains X && !regSortNames.contains X)
+  let userSortNames := plainNames ++
+    ((S.locSorts.map (·.1)).filter fun X => !cellSortNames.contains X && !regSortNames.contains X && !plainNames.contains X).eraseDups
+    ++ S.colls.map (·.1)
   let isCtorDecl := fun (s : Kore.SentenceSymbol) => isFreezer s || hasAttr s.attributes "constructor"
   let ownSortNames := cellSortNames ++ userSortNames
   -- the configuration's cells, the generated top and counter cells included
   let configSyms := match cellOf S.syms (S.colls.map (·.1)) (cellFuelOfR S.syms) "GeneratedTopCell" with
     | .ok t => RCell.symsList [t]
     | .error _ => RCell.symsList rconfig
-  let collCells := S.syms.filter fun s => hasAttr s.attributes "cell" && isUserSource s.attributes &&
-    !configSyms.contains s.symbol.ident.ident.name
-  -- the symbols declared without a source that nothing else numbers: constructors (the fragments
-  -- and optional cells of a cell collection's cells), and functions with equations (a collection's
+  let collCells := S.syms.filter fun s => hasAttr s.attributes "cell" &&
+    !configSyms.contains s.symbol.ident.ident.name && !isLibrarySentence (.symbol s)
+  -- the symbols of a generated symbol's form (`Scan.genSyms`, `genDeclShape`) that nothing else
+  -- numbers: constructors (the fragments and optional cells of a cell collection's cells), and
+  -- functions with equations (a collection's
   -- `XCellMapKey`, its cells' initializers); projections, sort predicates, the counter's getter
   -- and the configuration's initializers are read as such
   let treeInits := (RCell.sortsList rconfig ++ ["GeneratedTopCell", "GeneratedCounterCell"]).map ("Lblinit" ++ ·)
@@ -7527,7 +7759,7 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
     -- a sort predicate `isX`; a sort's projection `project:X` and a named argument's `project:#c:x`
     (dropPrefix? "Lblis" n).isSome || (dropPrefix? "Lblproject'Coln" n).isSome ||
     n == "LblgetGeneratedCounterCell" || ((dropPrefix? "Lblinit" n).isSome && treeInits.contains n) ||
-    configSyms.contains n || (regSymNames.idxOf? n).isSome
+    configSyms.contains n || (regIdx? n).isSome
   -- the names of `Scan.heads` (ite at a sort, the generated functions) that the equations of the
   -- initializers read as functions apply (a cell's outside the top tree, `initXCell(Init) =
   -- <x>(project:S(…))`), besides those of the user's axioms
@@ -7537,19 +7769,30 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
   -- (a node's initializer applies its children's): functions with the text's equations
   let isTreeInit := fun (n : String) => treeInits.contains n && S.eqs.any (·.fn == n)
   let treeHeads := fun (n : String) => (S.eqs.filter (·.fn == n)).flatMap fun e => extraHeads e.rhs
+  -- an initializer of the tree whose equation is not of the form the presentation writes
+  -- (`plainInitOf`: a `$PGM` cell's tail, an optional cell that starts absent, a fresh variable's
+  -- `#Configuration` argument, a counter not starting at 0): the cell's initial value is the
+  -- text's equation, a function's clause
+  let topCells := RCell.cells (.node "generatedTop" (rconfig ++ [.leaf "generatedCounter" "Int"]))
+  let pgmFns := (topCells.filter fun x => S.eqs.any fun e => e.fn == x.initLabel && !plainInitOf x e).map (·.initLabel)
   let treeFns := Nat.repeat (fun (acc : List String) => (acc ++ (acc.flatMap treeHeads).filter isTreeInit).eraseDups)
-    treeInits.length ((S.heads.flatten).eraseDups.filter isTreeInit)
+    treeInits.length (((S.heads.flatten).eraseDups.filter isTreeInit) ++ pgmFns).eraseDups
   let heads := S.heads ++ (S.eqs.filter (fun e => initFns.contains e.fn || treeFns.contains e.fn)).filterMap fun e =>
     match extraHeads e.rhs with
     | [] => none
     | hs => some hs
+  -- `#unboxKConfigValue`, where a sentence or such an initializer applies it and the text states an
+  -- equation of it: a function with the text's equation, numbered as the definition's own
+  -- (`Names.own`); the kernel text holds its declaration and equation (`Builtins.kernelText`)
+  let unboxFn := (heads.flatten).contains unboxName && S.eqs.any fun e => e.fn == unboxName && !e.dom
   -- `append`, where a sentence applies it: a function with the prelude's equations
-  let genFnNames := (if (heads.flatten).contains "append" then ["append"] else []) ++ treeFns
+  let genFnNames := (if (heads.flatten).contains "append" then ["append"] else []) ++
+    (if unboxFn then [unboxName] else []) ++ treeFns
   -- a sort's projection `project:X` that a user sentence or such an initializer applies: a function
   -- with the text's equation `project:X(kseq(inj{X,KItem}(V), dotk)) = V` (without an equation, a
   -- parameter: `genDecls`); a library sort's is numbered as the definition's own (`Names.own`)
   let projNames := (heads.flatten).eraseDups.filter fun n => (dropPrefix? "Lblproject'Coln'" n).isSome
-  let libProjNames := projNames.filter fun n => (regSymNames.idxOf? n).isSome
+  let libProjNames := projNames.filter fun n => (regIdx? n).isSome
   -- the instances of the user's sort-parametric functions that a user sentence applies: each a
   -- function of the definition's own at its sorts (a parameter when the text gives it no equation)
   let instSyms := match S.paramDecls with
@@ -7637,7 +7880,8 @@ def envOf (m : Kore.Module) (S : Scan) : Rd Env := do
       else if fnDecls.contains f then pure ()
       else Rd.within (.attrs e.attrs) (fail .overloadAxiom f)
     | none => pure ()
-  let N₀ : Names := { sorts := ownSortNames, macros := S.macros, own := libProjNames, carriers := S.carriers
+  let N₀ : Names := { sorts := ownSortNames, macros := S.macros, carriers := S.carriers
+                      own := libProjNames ++ (if unboxFn then [unboxName] else [])
                       cellPairs := cellCollPairs m.sentences
                       boolLits := boolLitsOf S ovlDeclNames
                       syms := ownSortNames.map KoreAML.isLabel ++ RCell.symsList rconfig ++ ctorNames ++ fnNames ++
@@ -7766,7 +8010,7 @@ def namesOf (k : Kore.Definition) : Names :=
   | none => Names.empty
   | some m => match envOf m (scan m.sentences) with
     | .ok E => E.N
-    | .error _ => { Names.empty with cellPairs := cellCollPairs m.sentences }
+    | .error _ => { Names.empty with cellPairs := cellCollPairs m.sentences, macros := m.sentences.filterMap scanMacro }
 /-- `symProdT`, its failures not yet placed. -/
 def symProdBody (E : Env) (eqs : List RawEqn) (ov : List (String × List (List (Clause × ClausePres))))
     (s : Kore.SentenceSymbol) : Rd Prod := do
@@ -7776,30 +8020,25 @@ def symProdBody (E : Env) (eqs : List RawEqn) (ov : List (String × List (List (
   let kywd := keyStr? s.attributes .symbol
   let label := s.symbol.ident.ident.name
   let sig : CtorSig := ⟨← N.symE label, ← argNames.mapM N.srtE, ← N.srtE resName⟩
-  -- a constructor declared without a source (a freezer, a cell collection's fragment or optional
-  -- cell) has no location; one declared with a `Location` alone keeps it (`placeLoc?`), written
-  -- back without a `Source` (`srcOver`: `some ""`)
-  if (source? s.attributes).isNone && hasKey s.attributes .constructor then do
-    unless placesReadable s.attributes do fail .location
+  -- the places are kept to write the declaration back, and one whose places cannot be written back
+  -- is refused: a constructor's location is optional (`placeLoc?`: none without any place, `noLoc`
+  -- with a `Source` alone), a function's is `noLoc` without a `Location`
+  unless placesReadable s.attributes do fail .location
+  if hasKey s.attributes .constructor then
     pure (Prod.ctor sig ⟨kywd, placeLoc? s.attributes, srcOver E.src s.attributes⟩)
   else do
-    -- a declaration without a `Location` (a function declared without a source, a declaration
-    -- with a `Source` alone) has `noLoc`; one whose places cannot be written back is refused
-    unless placesReadable s.attributes do fail .location
     let l ← locOrNo s.attributes .location
-    if hasKey s.attributes .constructor then pure (Prod.ctor sig ⟨kywd, some l, srcOver E.src s.attributes⟩)
-    else do
-      let cl := match ov.lookup label with
-        | some C => Except.ok C
-        | none => fnClauses N E.src eqs label
-      -- `functional` is K's earlier name of `total`: a function with exactly one value at every argument.
-      -- The text's `functional` axiom of the symbol (`Names.fnlSyms`, `functionalSym?`) is the sentence
-      -- stating that, with or without the attribute: a function the text holds it for is read total,
-      -- and its totality is owed as every total function's is
-      let (f, fp) ← fnFrom N E.src (srcOver E.src s.attributes) eqs cl label kywd argNames resName l
-        (hasKey s.attributes .total || hasKey s.attributes .functional || N.fnlSyms.contains (label, false))
-      -- a hooked symbol read as a function keeps its hook, which its declaration is written with
-      pure (Prod.fn f (if E.hookFns.contains label then { fp with hook := keyStr? s.attributes .hook } else fp))
+    let cl := match ov.lookup label with
+      | some C => Except.ok C
+      | none => fnClauses N E.src eqs label
+    -- `functional` is K's earlier name of `total`: a function with exactly one value at every argument.
+    -- The text's `functional` axiom of the symbol (`Names.fnlSyms`, `functionalSym?`) is the sentence
+    -- stating that, with or without the attribute: a function the text holds it for is read total,
+    -- and its totality is owed as every total function's is
+    let (f, fp) ← fnFrom N E.src (srcOver E.src s.attributes) eqs cl label kywd argNames resName l
+      (hasKey s.attributes .total || hasKey s.attributes .functional || N.fnlSyms.contains (label, false))
+    -- a hooked symbol read as a function keeps its hook, which its declaration is written with
+    pure (Prod.fn f (if E.hookFns.contains label then { fp with hook := keyStr? s.attributes .hook } else fp))
 
 /-- The production of a user symbol, with the clauses of the functions `ov` names given: `ov` is
 a table of labels and clause lists, each proved equal to its `fnClauses` (`symProdT_eq`), so that
@@ -8274,15 +8513,13 @@ def predInstAcc (N : Names) (msrc : String) (eqs : List RawEqn) (c : Semantics) 
 
 /-- The equations of the text of a sort's predicate or projection that the core `c` does not
 state: no function of `c` holds the equation as a clause and it is none of the sentences
-`predProjOK?` or `predInstAcc` accepts. Each is a failure at the equation: `generatedEquation` with
-the symbol and the shape (`eqnShape`), or `unaccounted` for an equation written in a user's file. -/
+`predProjOK?` or `predInstAcc` accepts. Each is a failure at the equation, `generatedEquation` with
+the symbol and the shape (`eqnShape`), whoever wrote it. -/
 def predEqnFaults (N : Names) (msrc : String) (eqs : List RawEqn) (c : Semantics) : List Fault :=
   eqs.filterMap fun e =>
     if predProjOK? N msrc eqs c e == some false && !predInstAcc N msrc eqs c e &&
         !c.fns.any (c.symName ·.label == e.fn) then
-      some (if isUserSource e.attrs then
-          ⟨.unaccounted, s!"equation of {e.fn}, which the definition reads from its sorts: {eqnShape e}", .attrs e.attrs⟩
-        else ⟨.generatedEquation, s!"{e.fn}: {eqnShape e}", .attrs e.attrs⟩)
+      some ⟨.generatedEquation, s!"{e.fn}: {eqnShape e}", .attrs e.attrs⟩
     else none
 
 /-- The text's equations `eqs` of the sort predicate `fn` (a function of `Semantics.sortPreds` of
@@ -8428,6 +8665,10 @@ def coreOf (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RuleP
   -- an equation read through CE's arm with a binder moved out of an alternative of `\or`, which
   -- is the text only where the binder's sort has an element: refused where it has no value
   if let some (e, (r, d)) := S.eqs.findSome? (fun e => (ceHoistFault? E.N core e).map (e, ·)) then
+    Rd.within (.attrs e.attrs) (fail r d)
+  -- an equation read through CE's arm without a binder its right side does not hold, which is the
+  -- text only where the binder's sort has an element: refused where the reader exhibits no value
+  if let some (e, (r, d)) := S.eqs.findSome? (fun e => (ceUnheldFault? E.N core e).map (e, ·)) then
     Rd.within (.attrs e.attrs) (fail r d)
   -- a constructor of the text into a sort that is no constructor sort (`ctorResultSort`)
   match core.ctors.find? (fun k => !(Faithful.consSorts core).contains k.result) with
@@ -8708,6 +8949,30 @@ def initFaults (N : Names) (msrc : String) (sents : List Kore.Sentence) (eqs : L
     else none
   getter ++ inits ++ fns
 
+/-- **The initial values the definition does not hold**, as failures: a cell of the tree `top`
+whose initializer is no function of `c` with the text's equation (`Emit.initFn?`) and whose
+equation is not the one `p` writes for it (`Emit.initAx`): its right side is not `Emit.initBody`'s
+(the projected `$PGM` and nothing beside it for `Presentation.pgmCell`, 0 for the counter, the
+leaf's `Presentation.cellValues` term otherwise, `\top` where `valueOf` read no term; a node's
+children's initializers, a cell collection's unit), or its arguments are not `Init` where the cell
+reads it and none otherwise. `emit` writes the presentation's equation, so a part of what the text
+states of the initial configuration would be in no part of the definition: `generatedEquation`,
+at the equation, naming the cell. Every cell is checked, the counter and the top cell among them:
+an initializer `plainInitOf` does not take is a function of `c`, and one it takes is the
+presentation's exactly where this check passes. -/
+def initValueFaults (eqs : List RawEqn) (c : Semantics) (p : Presentation) (top : Cell) : List Fault :=
+  let isLeaf := fun (x : Cell) => match x with | .leaf .. => true | _ => false
+  -- the leaves first: a leaf whose value is not held changes what its ancestors' initializers
+  -- apply it to (`readsInit`), and the leaf is the cell to name
+  (top.all.filter isLeaf ++ top.all.filter (!isLeaf ·)).filterMap fun x =>
+    if (initFn? c p x).isSome then none else
+    match eqs.find? (·.fn == x.initLabel c) with
+    | none => none
+    | some e =>
+      let pats := if x.readsInit p then [KoreAML.ev "VarInit" (KoreAML.srt "Map")] else []
+      if decide (e.rhs = initBody c p x) && decide (e.pats = pats) then none
+      else some ⟨.generatedEquation, s!"{e.fn}: the initial value of the cell {x.name} is not one the definition holds: {eqnShape e}", .attrs e.attrs⟩
+
 /-! ## The laws of functions
 
 An `[assoc]`, `[comm]`, `[unit]` or `[idem]` axiom whose symbol is a function of the definition or a
@@ -8737,10 +9002,15 @@ def hookAssocLawOf (f : Sym) : LawEq :=
 concatenation (`fnLawHead`), each with its position: the axioms classified as a collection's laws
 (`InertReason.collectionLaw`, `UnreadReason.setIdempotence`) by their shape alone. -/
 def fnLawAxioms (c : Semantics) (ss : List Kore.Sentence) : List (Nat × Kore.Axiom) :=
-  ss.zipIdx.filterMap fun (s, i) => match s, classifyShape s with
-    | .axiom a, .inert .collectionLaw | .axiom a, .unread .setIdempotence =>
-      if (lawHead? a).any (fnLawHead c) then some (i, a) else none
-    | _, _ => none
+  -- the head first: only an axiom whose head is such a function is classified
+  ss.zipIdx.filterMap fun (s, i) => match s with
+    | .axiom a =>
+      if (lawHead? a).any (fnLawHead c) then
+        match classifyShape s with
+        | .inert .collectionLaw | .unread .setIdempotence => some (i, a)
+        | _ => none
+      else none
+    | _ => none
 
 /-! ### The laws of open generators
 
@@ -8842,8 +9112,52 @@ def cellPartsOf (S : Scan) (E : Env) (core : Semantics) : Rd CellParts := do
            | _ => none
          pgmCell }
 
+/-- A sentence that is, up to its `Source` and `Location`, a sentence of the library's text in
+either of its forms (`libraryBare`), placed or not: `emit` writes it with its module
+(`Emit.libBlocks`). Wider than `isLibrarySentence`, which routes by `libraryPlaced`: the library's
+text also holds sentences without a place (MAP's definedness lemma among them), which `emit` writes
+all the same. The keys (`libKey?`) are compared first, as `kBuiltinModule?` compares them. -/
+def isLibraryText (s : Kore.Sentence) : Bool :=
+  let b := bare s
+  let k := libKey? b
+  libraryBare.any fun (_, t) => libKey? t == k && decide (t = b)
+
+/-- The selector-inverse lemma `emit` writes beside a projection's selector-domain axiom
+(`Emit.projDomainAxs`, `Emit.fnEquations`), up to places: without its places `a` is the lemma
+`projDomainAxs arg X h` writes for the projection `project:X` its `\ceil` applies and the id
+`h.selector-inverse` it carries, and `doms` (the text's sentences, without their places) hold that
+projection's selector-domain axiom of id `h.selector-domain`, which the reader reads as the
+projection's clause (`projectionDomainAsClause`) and `emit` writes back with the lemma. -/
+def selectorInverseOf (arg : Bool) (doms : List Kore.Sentence) (a : Kore.Axiom) : Bool :=
+  let sfx := ".selector-inverse"
+  match a.pattern, attrStr? a.attributes "UNIQUE'Unds'ID" with
+  | .implies _ (.ceil _ _ (.app f [] [_])) _, some u =>
+    match dropPrefix? "Lblproject'Coln'" f.ident.name with
+    | some X =>
+      if nameEndsWith u sfx then
+        match projDomainAxs arg X (String.ofList (u.toList.take (u.length - sfx.length))) with
+        | [dom, inv] => decide (bare (.axiom a) = inv) && doms.any fun d => decide (d = dom)
+        | _ => false
+      else false
+    | none => false
+  | _, _ => false
+
+/-- The sentences of the user module that the definition carries as written
+(`Presentation.carried`, `CarriedForm`), by their content and whatever their place: its claims,
+its lemmas that `emit` does not write from its own data (not the library's text, `isLibraryText`;
+not the `KERNEL` text every definition holds, `isKernelSentence`; not a projection's
+selector-inverse lemma beside its selector-domain axiom, `selectorInverseOf` at the text's form of
+the `simplification` attribute `arg` and the text's sentences without places `doms`), its macro
+symbols' declarations, and the `functional` axioms of the macro symbols `macros` (`Scan.macros`). -/
+def carriedIn (macros : List String) (arg : Bool) (doms : List Kore.Sentence) : Kore.Sentence → Bool
+  | .claim _ => true
+  | .axiom a =>
+    (lemmaAx a && !isLibraryText (.axiom a) && !isKernelSentence (.axiom a) && !selectorInverseOf arg doms a) ||
+      (functionalAx? a).any fun (f, _) => macros.contains f
+  | s => (macroDecl? s).isSome
+
 /-- The presentation from the productions, the rules, the core and its cell parts. -/
-def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
+def presParts (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
     (core : Semantics) (cp : CellParts) : Rd Presentation := do
   let eqs := S.eqs
   -- the configuration's place: its `<k>` cell's, or, without one, the first cell's of the configuration
@@ -8876,7 +9190,23 @@ def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : L
          sortLocs := ← S.locSorts.mapM fun (X, l, src) => do pure (← E.N.srtE X, l, src)
          libProjs := E.libProjs
          generatedFns := E.genFns.map (·.1.label)
-         laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a }
+         laws := ← (fnLawAxioms core m.sentences).mapM fun (_, a) => fnLawSortedOf core E.N a
+         carried :=
+           -- the text's selector-domain axioms without their places (`selectorInverseOf`)
+           let doms := (m.sentences.filter fun t => match t with
+             | .axiom a => (projectionDomain? a).isSome
+             | _ => false).map bare
+           -- of the sentences the scan found of a carried form (`Scan.carriedCands`, in the text's order)
+           S.carriedCands.filter (carriedIn S.macros E.simpArg doms) }
+
+/-- The presentation (`presParts`), where each cell's initializer's equation is the one the
+presentation writes for the cell, or the initializer a function of `core` (`initValueFaults`). -/
+def presOf (m : Kore.Module) (S : Scan) (E : Env) (prods : List Prod) (rules : List (Rule × RulePres))
+    (core : Semantics) (cp : CellParts) : Rd Presentation := do
+  let p ← presParts m S E prods rules core cp
+  match initValueFaults S.eqs core p (Cell.top E.config) with
+  | f :: _ => .error f
+  | [] => pure p
 
 /-- The certificates: for each function, its first decreasing argument. -/
 def certOf (core : Semantics) : Certificates :=
@@ -8955,7 +9285,8 @@ def Fault.toRefusal (off : Nat) (m : Kore.Module) (f : Fault) : Refusal :=
     | .attrs as => locate fun
       | .axiom a => decide (a.attributes = as)
       | _ => false
-    | .builtin src line => locate fun s => scanBuiltin s == some (src, line)
+    | .builtin src line => locate fun s =>
+      source? (sentenceAttrs s) == some src && ((loc? (sentenceAttrs s)).map (·.l1)) == some line
   ⟨i, h, f.reason, f.detail⟩
 
 /-- The detail of a refusal `classify` gives the sentence `s` of the user module `m`: for an open
@@ -9002,7 +9333,7 @@ def classDetail (m : Kore.Module) (s : Kore.Sentence) (r : RefusalReason) : Stri
     | none => ((genAttrBeside? a.attributes).map fun (g, o) => genAttrWhy g o).getD ""
   | .ruleAttribute, .axiom a => ((attrFault? .rule .ruleAttribute a.attributes).map (·.2)).getD ""
   | .equationAttribute, .axiom a => ((attrFault? .equation .equationAttribute a.attributes).map (·.2)).getD ""
-  | .attrOutsideE2, .import i => match i.attributes with
+  | .attrOutsideE2, .import i => match placeFree i.attributes with
     | ap :: _ => s!"{ap.head.ident.name}: {importAttrWhy}"
     | [] => ""
   | .sortAttribute, .hookedSort x =>
@@ -9011,7 +9342,7 @@ def classDetail (m : Kore.Module) (s : Kore.Sentence) (r : RefusalReason) : Stri
 
 /-- The first sentence of the user module that `classify` refuses, as a refusal. -/
 def classRefusal (off : Nat) (m : Kore.Module) : Refusal :=
-  let P := cellCollPairs m.sentences
+  let P := scanCtx m.sentences
   let refusedAt := fun (si : Kore.Sentence × Nat) => match classifyShapeIn P si.1 with
     | .refused r => some (⟨some (off + si.2), headOf si.1, r, classDetail m si.1 r⟩ : Refusal)
     | _ => none

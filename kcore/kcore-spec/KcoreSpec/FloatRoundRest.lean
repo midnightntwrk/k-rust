@@ -1,6 +1,6 @@
 /-
   KCore. At a format with `p ≥ 2` and `e ≥ 2`, the three operations whose rounding FloatNearest.lean
-  leaves aside: `quot?` (`/Float`, over `UnpackedFloat.div`), `ofDecimal?` (a decimal literal's
+  leaves aside: `quot?` (`/Float`, over `UnpackedFloat.div`, `quotNearest?`), `ofDecimal?` (a decimal literal's
   datum, over `ofScientific`) and `sqrt?` (`sqrtFloat`, over `UnpackedFloat.sqrt`).
 
   - `frr_rwa_tn`: `roundWithAccuracy` at the integer part `A / B` with the accuracy of the dropped
@@ -10,8 +10,10 @@
     The round and sticky bits of the shifts are those of the rational (`frrEm`, `frr_shr`).
   - `frr_div`: `div` at two finite data is that rounding of the exact quotient, `divCore` giving an
     exponent at most the quotient's last digit.
-  - `quot?_eq_tn`: so `quot? s = tnQuot? p e`, and `quot?_nearest`: a result of `quot?` is a finite
-    datum of the format, none nearer the quotient, of even significand at a tie (`tnRound_nearest`).
+  - `quotNearest?_eq_tn`: so `quotNearest? s = tnQuotNearest? p e`, and `quotNearest?_nearest`: a
+    result of `quotNearest?` is a finite datum of the format, none nearer the quotient, of even
+    significand at a tie (`tnRound_nearest`); `quot?_eq_tn` and `quot?_nearest`: the same of `quot?`
+    and `tnQuot?`, which keep that result where it is the quotient itself.
   - `ofDecimal?_nearest`: a result of `ofDecimal?` at a nonzero `m·10^x` is the rounding of that
     rational, so the same holds of it: `ofScientific` rounds an exact product (`x ≥ 0`) or divides
     (`x < 0`, `frr_div`).
@@ -392,7 +394,7 @@ theorem frr_tnRound {p e : Nat} {s : Format} (hs : spec? p e = some s) (sg : Sig
     rw [ht, hpb, hmin]; omega
   rw [hq, decide_eq_true hp, hn, Option.bind_some]
 
-/-- The match of `quot?` and of `nearest?` on the closed form gives what `tnMk?` gives, where that
+/-- The match of `quotNearest?` and of `nearest?` on the closed form gives what `tnMk?` gives, where that
 is a value or the significand is 0. -/
 theorem frr_keep_tn {p e : Nat} (hp : 1 ≤ p) (sg : Sign) {n : Nat} {t : Int}
     (h : (if n = 2 ^ p then tnMk? p e sg (2 ^ (p - 1)) (t + 1) else tnMk? p e sg n t).isSome = true ∨
@@ -422,15 +424,15 @@ theorem frr_below_half {p e N D n : Nat} {t : Int} (hD : 0 < D) (hS : 1 ≤ shif
     _ = N * 2 ^ shift p e * 2 ^ t.toNat := by rw [Nat.pow_add, Nat.mul_assoc]
     _ ≤ D * 2 ^ t.toNat := Nat.mul_le_mul_right _ hlo
 
-/-- **At a format with `p ≥ 2` and `e ≥ 2`, `quot?` is `tnQuot?`**: the two give the same datum, or
+/-- **At a format with `p ≥ 2` and `e ≥ 2`, `quotNearest?` is `tnQuotNearest?`**: the two give the same datum, or
 both none, at every pair of operands. -/
-theorem quot?_eq_tn {p e : Nat} {s : Format} (hs : spec? p e = some s) (u v : UnpackedFloat) :
-    quot? s u v = tnQuot? p e u v := by
+theorem quotNearest?_eq_tn {p e : Nat} {s : Format} (hs : spec? p e = some s) (u v : UnpackedFloat) :
+    quotNearest? s u v = tnQuotNearest? p e u v := by
   obtain ⟨hp, he, hw, hpb, hsh, hE, hmin⟩ := fnr_format hs
   obtain ⟨M, Q, hMQ, hMQ'⟩ := fnr_max hs
   cases u <;> cases v
   all_goals first
-    | (unfold quot? tnQuot?; rw [hMQ, hMQ']; simp [exact]; done)
+    | (unfold quotNearest? tnQuotNearest?; rw [hMQ, hMQ']; simp [exact]; done)
     | skip
   rename_i s₁ m₁ e₁ h₁ s₂ m₂ e₂ h₂
   have hu : exact (.finite s₁ m₁ e₁ h₁) = some (s₁.apply (m₁ : Int), e₁) := rfl
@@ -439,20 +441,20 @@ theorem quot?_eq_tn {p e : Nat} {s : Format} (hs : spec? p e = some s) (u v : Un
   have hb0 := frr_apply_ne s₂ h₂
   by_cases hg : cmpScaled (s₁.apply (m₁ : Int)).natAbs e₁ (M * (s₂.apply (m₂ : Int)).natAbs) (Q + e₂) ≠ .gt
   case neg =>
-    unfold quot? tnQuot?
+    unfold quotNearest? tnQuotNearest?
     rw [hu, hv, hMQ, hMQ']
     simp only [hg, and_false, ↓reduceIte]
-  have hT : tnQuot? p e (.finite s₁ m₁ e₁ h₁) (.finite s₂ m₂ e₂ h₂) =
+  have hT : tnQuotNearest? p e (.finite s₁ m₁ e₁ h₁) (.finite s₂ m₂ e₂ h₂) =
       tnRound p e (s₁ / s₂) (m₁ * 2 ^ (e₁ - min e₁ e₂).toNat) (m₂ * 2 ^ (e₂ - min e₁ e₂).toNat) := by
-    unfold tnQuot?
+    unfold tnQuotNearest?
     rw [hu, hv, hMQ']
     simp only [ne_eq, ha0, hb0, not_false_eq_true, hg, and_self, ↓reduceIte]
     rw [frr_sign_div s₁ s₂ h₁ h₂, frr_natAbs_apply, frr_natAbs_apply]
-  have hQ : quot? s (.finite s₁ m₁ e₁ h₁) (.finite s₂ m₂ e₂ h₂) =
+  have hQ : quotNearest? s (.finite s₁ m₁ e₁ h₁) (.finite s₂ m₂ e₂ h₂) =
       (match UnpackedFloat.div s (.finite s₁ m₁ e₁ h₁) (.finite s₂ m₂ e₂ h₂) with
         | .finite sg' m' e' h' => some (UnpackedFloat.finite sg' m' e' h')
         | _ => none) := by
-    unfold quot?
+    unfold quotNearest?
     rw [hu, hv, hMQ]
     simp only [ne_eq, ha0, hb0, not_false_eq_true, hg, and_self, ↓reduceIte]
     rfl
@@ -463,7 +465,7 @@ theorem quot?_eq_tn {p e : Nat} {s : Format} (hs : spec? p e = some s) (u v : Un
   by_cases hlo : (s₂.apply (m₂ : Int)).natAbs * 2 ^ (e₂ - min e₁ e₂).toNat <
       (s₁.apply (m₁ : Int)).natAbs * 2 ^ (e₁ - min e₁ e₂).toNat * 2 ^ shift p e
   · left
-    have hsome := tnQuot?_isSome (by omega) (by omega) hu hv hb0 hMQ' hg hlo (fun h1 => by omega)
+    have hsome := tnQuotNearest?_isSome (by omega) (by omega) hu hv hb0 hMQ' hg hlo (fun h1 => by omega)
     rw [hT, hR, hpb] at hsome
     exact hsome
   · right
@@ -471,16 +473,16 @@ theorem quot?_eq_tn {p e : Nat} {s : Format} (hs : spec? p e = some s) (u v : Un
     exact frr_below_half (p := p) (e := e) (Nat.mul_pos h₂ (Nat.two_pow_pos _)) (by omega)
       (by rw [← hmin]; exact Int.le_max_right ..) (Nat.le_of_not_lt hlo) hn
 
-/-- **`quot?` rounds to the nearest datum of the format, a tie to the even significand**
-(`p ≥ 2`, `e ≥ 2`). For finite operands `a·2^qa` and `b·2^qb`, a result of `quot?` is a finite
+/-- **`quotNearest?` rounds to the nearest datum of the format, a tie to the even significand**
+(`p ≥ 2`, `e ≥ 2`). For finite operands `a·2^qa` and `b·2^qb`, a result of `quotNearest?` is a finite
 datum `m·2^q` of the format `s`, negative where the two signs differ; no zero or finite datum `d` of
 the format is nearer the quotient; and where a datum of another value is as near, `m` is even.
 The quotient is `N / D` for `N = |a|·2^(qa − min qa qb)` and `D = |b|·2^(qb − min qa qb)`;
 magnitudes are counted in units of `2^(−shift)` (`tnMag`), and the distance of `N / D` from a
 magnitude of `w` units is `tnGap (N·2^shift) (w·D)`, in units of `2^(−shift) / D`. -/
-theorem quot?_nearest {p e : Nat} {s : Format} (hs : spec? p e = some s) {u v r : UnpackedFloat}
+theorem quotNearest?_nearest {p e : Nat} {s : Format} (hs : spec? p e = some s) {u v r : UnpackedFloat}
     {a qa b qb : Int} (hu : exact u = some (a, qa)) (hv : exact v = some (b, qb))
-    (h : quot? s u v = some r) :
+    (h : quotNearest? s u v = some r) :
     ∃ m q hm, r = .finite (if decide (a < 0) == decide (b < 0) then .positive else .negative) m q hm ∧
       Datum s r ∧
       ∀ d w, Datum s d → tnMag p e d = some w →
@@ -495,9 +497,9 @@ theorem quot?_nearest {p e : Nat} {s : Format} (hs : spec? p e = some s) {u v r 
           w ≠ m * 2 ^ (q + (shift p e : Int)).toNat → m % 2 = 0) := by
   obtain ⟨hp, -⟩ := fnr_format hs
   obtain ⟨M, Q, -, hMQ'⟩ := fnr_max hs
-  rw [quot?_eq_tn hs] at h
-  have hd := (fnr_datum_iff hs r).1 (tnQuot?_datum h)
-  unfold tnQuot? at h
+  rw [quotNearest?_eq_tn hs] at h
+  have hd := (fnr_datum_iff hs r).1 (tnQuotNearest?_datum h)
+  unfold tnQuotNearest? at h
   rw [hu, hv, hMQ'] at h
   dsimp only at h
   split at h
@@ -509,6 +511,33 @@ theorem quot?_nearest {p e : Nat} {s : Format} (hs : spec? p e = some s) {u v r 
     obtain ⟨m, q', hm, rfl, hnear⟩ := tnRound_nearest (by omega) hN hD h
     exact ⟨m, q', hm, rfl, hd, fun d w hdd hw => hnear d w ((fnr_datum_iff hs d).2 hdd) hw⟩
   · cases h
+
+/-- **At a format with `p ≥ 2` and `e ≥ 2`, `quot?` is `tnQuot?`**: both keep the same rounded
+quotient (`quotNearest?_eq_tn`) where it is the quotient itself (`quotExact`). -/
+theorem quot?_eq_tn {p e : Nat} {s : Format} (hs : spec? p e = some s) (u v : UnpackedFloat) :
+    quot? s u v = tnQuot? p e u v := by
+  unfold quot? tnQuot?
+  rw [quotNearest?_eq_tn hs]
+
+/-- A result of `quot?` is one of `quotNearest?` (`quotNearest?_nearest`): a finite datum of the
+format, none nearer the quotient, of even significand at a tie; being the quotient itself, it is
+the quotient. -/
+theorem quot?_nearest {p e : Nat} {s : Format} (hs : spec? p e = some s) {u v r : UnpackedFloat}
+    {a qa b qb : Int} (hu : exact u = some (a, qa)) (hv : exact v = some (b, qb))
+    (h : quot? s u v = some r) :
+    ∃ m q hm, r = .finite (if decide (a < 0) == decide (b < 0) then .positive else .negative) m q hm ∧
+      Datum s r ∧
+      ∀ d w, Datum s d → tnMag p e d = some w →
+        tnGap (a.natAbs * 2 ^ (qa - min qa qb).toNat * 2 ^ shift p e)
+            (m * 2 ^ (q + (shift p e : Int)).toNat * (b.natAbs * 2 ^ (qb - min qa qb).toNat)) ≤
+          tnGap (a.natAbs * 2 ^ (qa - min qa qb).toNat * 2 ^ shift p e)
+            (w * (b.natAbs * 2 ^ (qb - min qa qb).toNat)) ∧
+        (tnGap (a.natAbs * 2 ^ (qa - min qa qb).toNat * 2 ^ shift p e)
+            (m * 2 ^ (q + (shift p e : Int)).toNat * (b.natAbs * 2 ^ (qb - min qa qb).toNat)) =
+            tnGap (a.natAbs * 2 ^ (qa - min qa qb).toNat * 2 ^ shift p e)
+              (w * (b.natAbs * 2 ^ (qb - min qa qb).toNat)) →
+          w ≠ m * 2 ^ (q + (shift p e : Int)).toNat → m % 2 = 0) :=
+  quotNearest?_nearest hs hu hv (Option.filter_eq_some_iff.1 h).1
 
 /-! ## A decimal literal -/
 

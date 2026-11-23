@@ -1,1 +1,1 @@
-pgm(def(.Subs, .Fns, rl(50, false, ij(10, 11, ap(1, bv(true) ; .Ts)), bv(true), ij(10, 11, ap(2, .Ts)), .Rules)), ij(10, 11, ap(1, bv(false) ; .Ts)))
+pgm(def(.Subs, .Fns, rl(noprio, false, ij(10, 11, ap(1, bv(true) ; .Ts)), bv(true), ij(10, 11, ap(2, .Ts)), .Rules), sub(2, 11, sub(10, 11, sub(1, 11, .Subs)))), ij(10, 11, ap(1, bv(false) ; .Ts)))

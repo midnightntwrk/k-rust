@@ -31,18 +31,18 @@ elab "spike_hb " "in " cmd:command : command => do
 
 /-- kore.k's `Ts`: `T ; Ts` and `.Ts`. -/
 def tsOf : List GroundTerm → GroundTerm
-  | [] => .ctor 406 []
-  | t :: ts => .ctor 407 [t, tsOf ts]
+  | [] => .ctor 408 []
+  | t :: ts => .ctor 409 [t, tsOf ts]
 
 /-- kore.k's `Fns`: `fn(G, Cs, Fs)` and `.Fns`. -/
 def fnsOf : List (Int × GroundTerm) → GroundTerm
-  | [] => .ctor 402 []
-  | (g, cs) :: fs => .ctor 421 [.dv 3 (.int g), cs, fnsOf fs]
+  | [] => .ctor 404 []
+  | (g, cs) :: fs => .ctor 425 [.dv 3 (.int g), cs, fnsOf fs]
 
 /-- kore.k's `Look`: `fnd(Cs)` and `nofn`. -/
 def lookOf : Option GroundTerm → GroundTerm
-  | some cs => .ctor 422 [cs]
-  | none => .ctor 432 []
+  | some cs => .ctor 426 [cs]
+  | none => .ctor 438 []
 
 /-! ## Sorts -/
 
@@ -189,7 +189,7 @@ theorem no_smaller {fn : Fn} {cl : Clause} {vs : List GroundTerm}
   fun cl' hm _ hp => absurd hp (Nat.not_lt.mpr (h cl' hm))
 
 /-- A list of terms is a `Ts`. -/
-theorem sort_ts {ts : List GroundTerm} (h : ∀ t ∈ ts, c₀.sortOf t = some 33) : c₀.sortOf (tsOf ts) = some 43 := by
+theorem sort_ts {ts : List GroundTerm} (h : ∀ t ∈ ts, c₀.sortOf t = some 33) : c₀.sortOf (tsOf ts) = some 45 := by
   induction ts with
   | nil => exact sort_ctor (by decide +kernel) sorts_nil
   | cons t ts ih =>
@@ -197,8 +197,8 @@ theorem sort_ts {ts : List GroundTerm} (h : ∀ t ∈ ts, c₀.sortOf t = some 3
       (sorts_cons (h t (List.mem_cons_self ..)) (sorts_cons (ih fun u hu => h u (List.mem_cons_of_mem _ hu)) sorts_nil))
 
 /-- A list of numbered clause lists is an `Fns`. -/
-theorem sort_fns {fs : List (Int × GroundTerm)} (h : ∀ p ∈ fs, c₀.sortOf p.2 = some 35) :
-    c₀.sortOf (fnsOf fs) = some 39 := by
+theorem sort_fns {fs : List (Int × GroundTerm)} (h : ∀ p ∈ fs, c₀.sortOf p.2 = some 36) :
+    c₀.sortOf (fnsOf fs) = some 40 := by
   induction fs with
   | nil => exact sort_ctor (by decide +kernel) sorts_nil
   | cons p fs ih =>

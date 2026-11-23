@@ -16,6 +16,9 @@ syn30/syn100 and the ties of every example package but peano are retired (sectio
 | No text read clean with `wf` false and no stated reading: `kcore account` over the corpus's extracted texts, the f2-examples and any paths given; a text the reader and the account refuse nothing of whose `wf` is false is listed with its failing conjuncts and `coreOK`'s, except one whose only failing conjunct is `clausesPreTop` with `coreOK` true and its clauses listed by the account (listed as stated: C14 layer 1 (i)) | `test/wfclean.py` | `python3 -I test/wfclean.py -j 4 [PATH...]` (exit 1 when one is listed) | 1 min |
 | The native round trip: `parse`, `emit`, compared with the text up to sentence order (the tie's `Reordered defn.emit kore`), modulo exactly the sentences classified `readAs` or `unread` | `kcore roundtrip KORE` (KcoreGen.lean) | `.lake/build/bin/kcore roundtrip f2-examples/prio.kore`; all texts against `test/roundtrip.expected`: `test/roundtrip.sh` | 3.5 s for 60 texts |
 | A missing place refuses no sentence (KCORE-LOCATION): KRS's native KORE of peano and of source_comments.rs (`Source`, no `Location`; test/place/), each with a `Location` beside each `Source` (nested), one `Location` repeated, no place at all (KResult's sort among them), a `Location` and no `Source`, and a sort with two `Location`s; per variant the round trip's verdict, the account's parse line and its refusals, against `test/place/expected.txt` (peano: `exact`, `wf true`, no refusal, but the twice-placed sort refused `location`) | `test/place-optional.sh`, `test/place/variants.py` | `test/place-optional.sh` | 2 s |
+| The cells' initial values (CELLS): KRS's native KORE of source_comments.rs with its `raw_k!` sentence (`<k> $PGM ~> go(seed(0)) </k>`: the initializer is read as a function with the text's equation and written back; `exact` without the text's claim), of shared-memory (`<k>` under `<core>*`; `#unboxKConfigValue` a function with the text's equation: `wf true`) and of native-claims (the clause of `project:Int`'s selector-domain axiom leaves no named fact), and sources-raw with `$PGM` renamed (a cell value the definition holds no term for: refused `generatedEquation`); per text the round trip's verdict, the account's parse line and refusals, and the facts `kcore gen --wf` leaves named, against `test/cells/expected.txt` | `test/cells.sh`, `test/cells/` | `test/cells.sh` | 3 s |
+| The sentences a definition carries as written (`Presentation.carried`, `CarriedForm`, KcoreSpec/Carried.lean): a claim, a lemma `emit` does not write from its own data (by its content, whatever its place), a macro symbol's declaration and its `functional` axiom, which no part of Γ reads and `emit` writes back unchanged; on test/place/peano.kore with them added (`carried`): the round trip `exact`, `wf true`, the account's carried line, `kcore gen --tie`'s precheck passed; the lemma without a `Source` (`unplaced`) or with a K installation's (`kinst`): the same; with a second copy of a selector-inverse lemma of the text (`extra`, written by `emit` from its own data and not carried: every emitted sentence is in the text, one of the text's is not emitted): `kcore gen --tie` refuses, naming the text's sentence (its precheck compares both directions); with a macro's `functional` axiom whose result sort has no value (`valueless`): `wf` fails at the presentation; against `test/carried/expected.txt` | `test/carried.sh`, `test/carried/variants.py` | `test/carried.sh` | 10 s |
+| A place decides nothing: every text below read as it is, with its user module's places stripped, swapped for places of another kind (none, a user's file, a K installation's builtin file, krust's library) with every line moved, and written as a K installation's `domains.md` everywhere, gives the same account (but for what names a place: origin labels, places in messages, printed sentences) and the same reading (`kcore sem-fields`); the texts: KRS's native KORE (peano, sources, and krs-4d4d6ab53's imp, native-claims, shared-memory, sources-raw, peano, sources), ref-kk, ref-kimp, and the f2-examples texts and kompiled fixtures of `test/place/flip-texts.txt`; one line a text against `test/place/flip-expected.txt` | `test/place-flip.sh`, `test/place/flip.py`, `test/place/flipnorm.py` | `test/place-flip.sh` | about 10 min |
 
 Now 517 texts: 25 `exact` (projapp since KCORE-LOCATION: its sourceless projection is written back without an invented place), 452 `differs`, 40 `cannot` (`test/roundtrip.expected`, one line a text;
 Now 517 texts: 24 `exact`, 453 `differs`, 40 `cannot` (`test/roundtrip.expected`, one line a text;
@@ -918,9 +921,10 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   (`tok_refuted`, from `Faithful.noJunk_omitted_refuted`) and `Γ` has one (`consistent`), so `Γ`
   does not entail it (`text_not_entailed`).
 - `test/MacroUnused.lean`: the reader on `f2-examples/mlmacro.kompile.kore` (the construct fixture
-  e2-macro): the four macro and alias symbols the text declares and does not apply are not read
-  (`unread macroUnused`), no other sentence is classified so, and the text is read with nothing
-  unaccounted, `f`'s clause applying none of them.
+  e2-macro): the four macro and alias symbols the text declares and does not apply are not read,
+  their declarations and their four `functional` axioms (`unread macroUnused`, eight sentences), no
+  other sentence is classified so, and the text is read with nothing unaccounted, `f`'s clause
+  applying none of them.
 - `test/H12Witnesses.lean`: a constructor whose result sort has other values is outside `coreOK`,
   by `Faithful.genWf`: hand-built semantics over one frame, in the kernel. A library constructor
   into Int or Map fails `genWf`'s third conjunct (the sort enters `consSorts` and is a literal or
@@ -992,7 +996,8 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   with the region where `hook` gives no value at every argument list of literals (`*_none`) and a
   point of each part of it where Γ over all interpretations entails neither ⊥ nor a value;
   `replaceFirst` against its equation; the header's findings (`substrString`'s two readings, code
-  points, a search index above the length).
+  points, a search index above the length, the direction of `rfindString`, stated only where its
+  two readings agree, kk:t245-rfind-direction).
 - `test/RhsReader.lean`: the reading functions of `KcoreSpec/Parse.lean` for an equation's right
   side (`Parse.dropEmptyAlts`: the alternatives of an `\or` that are `\bottom` left out; `Parse.frRead`: `\or`; `Parse.exRead`: one `\exists` over a Bool variable, a conjunction of terms with the variable among them read as the variable with its memberships), each by itself (the reader calls them through `Parse.clausesBody`, test/ReaderWire.lean). Each is run on the fixtures'
   kompiled texts from `kfix.py`'s cache (so the cache must hold them, as for `kfix.py accounts`) and
@@ -1165,12 +1170,20 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   constants' equations and `functional` axioms, each initializer's equation with the text's right side
   at the map `$PGM ↦ a()` (the initial configuration its value) and at the empty map (both sides
   without a value, `initGeneratedTopCell(.Map) = ⊥`), and the getter at the initial configuration.
-  Two arguments (`Fresh`, `f2-examples/freshcfg.kompile.kore`, `<k> $PGM:Exp </k> <id> !N:Int </id>`):
-  `initIdCell(Init, #Configuration)` and `initGeneratedTopCell(Init, #Configuration)` at a map and a
-  configuration, the counter's initial value 1.
-- `test/GenEqsInitAcctSortLabel.lean`, `test/GenEqsInitAcctVars.lean`, `test/GenEqsInitAcctFresh.lean`:
+  The initializers of two arguments of a configuration with a fresh variable
+  (`f2-examples/freshcfg.kompile.kore`, `<k> $PGM:Exp </k> <id> !N:Int </id>`) are no longer
+  instanced here: since CELLS2 the reader holds them as functions of the semantics with the text's
+  equations (`test/GenEqsInitAcctFresh.lean`), and Γ states them.
+- `test/GenEqsInitAcctFresh.lean` (`f2-examples/freshcfg.kompile.kore`, a configuration with a fresh
+  variable): `initIdCell(Init, #Configuration)`, `initGeneratedTopCell(Init, #Configuration)` and the
+  counter starting at 1 are equations the presentation does not write, so the initializers are
+  functions of the semantics with the text's equations (`fns`, `generated`, `counter_rhs`, `id_args`),
+  and `FnHyp` holds under every H with every obligation decided (`fnHypH`). Until CELLS2 it was the
+  third instance of the arm below, `Fresh`; what that paragraph says of `Fresh` describes that
+  earlier file.
+- `test/GenEqsInitAcctSortLabel.lean`, `test/GenEqsInitAcctVars.lean`:
   instances of `KcoreSpec/GenEqsInitArm.lean`, the account's arm for the cell tree's initializers
-  (`Parse.initEqnOK`, `Parse.initFunctionalOK`) against the model of `GenEqsInit.lean`, on three
+  (`Parse.initEqnOK`, `Parse.initFunctionalOK`) against the model of `GenEqsInit.lean`, on
   kompiled texts read as the account reads each: the user module's scan `S = scan m.sentences` and
   names `E` (`envOf m S = .ok E`), computed by `parse_stages` and checked by the kernel (`scan_eq` in
   `ScanIs` blocks, `env_eq`). Nothing is written by hand but `Fresh`'s `functional` axiom of
@@ -1195,7 +1208,7 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   constants).
 - `test/GenEqsInitArm.lean`: the axioms of `KcoreSpec/GenEqsInitArm.lean`'s `GenEqs.init_arm_eqn`,
   `GenEqs.init_arm_functional` and `GenEqs.model_with_inits_arm` (the standard ones only); the arm
-  is instanced in `test/GenEqsInitAcct{SortLabel,Vars,Fresh}.lean` (above) and
+  is instanced in `test/GenEqsInitAcct{SortLabel,Vars}.lean` (above) and
   `test/GenEqsInitNested.lean`.
 - `test/GenEqsInitNested.lean`: the nested cell tree of `f2-examples/cellsplain.kompile.kore`
   (`<t> <k> $PGM:Exp </k> <one> 0 </one> <ec> 0 </ec> </t>`) through `GenEqs.init_arm_at` and
@@ -1327,10 +1340,10 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   number cut short, `Bytes2Int` at `.Bytes`, padding.
 - `test/HooksFloat.lean`: the 23 supported hook rows of FLOAT (the sort and twenty-two operations)
   against domains.md's prose, cited by line. Each expected value is derived by hand and marked by
-  its source: the prose's sentence, an `smt-hook` attribute (the only rounding direction the text
-  gives an operation), or the representation the prose names (IEEE 754's encoding of a format's
-  data, recalled without the standard's text, to confirm); the prose's general reference to IEEE
-  754 is taken to state no value. The reader takes the prose's literals to the encodings written by
+  its source: the prose's sentence, or the representation the prose names (IEEE 754's encoding of
+  a format's data, recalled without the standard's text, to confirm); the prose's general reference
+  to IEEE 754, and an `smt-hook` attribute, are taken to state no value
+  (kk:t140-float-ieee-references), so the text names no operation a rounding. The reader takes the prose's literals to the encodings written by
   hand and refuses those whose datum the prose does not state (a tie, above the largest finite
   datum, nonzero rounding to zero). `hook` gives each value, the result and Γ's statement under
   every interpretation (`strbytes`); `roundFloat`, `Int2Float`, `maxValueFloat`, `minValueFloat`
@@ -1339,13 +1352,13 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   others are keys true everywhere, with the region where `hook` gives no value at every argument
   list of literals (`*_none` and the region lemmas): two formats (the five arithmetic operations), a
   precision or exponent bits of 0, and at every format what the prose does not describe (a NaN or
-  infinite operand, a zero divisor, a zero result of unstated sign, a result above the largest
-  finite datum, a `%Float` quotient tie, an inexact `roundFloat` or `Int2Float`; at precision 1 a
-  tie, and `maxValueFloat(1, 1)`, `minValueFloat(1, 1)`); the comparisons and `isNaN` have a value
-  at every Float literal. At a point of each, Γ over all interpretations entails neither ⊥ nor a
-  value. The header's findings: at the formats with a field of 1 `hook` computes by the formulas
-  of a format with a model over the rounding to that format's nearest datum; comparisons of two
-  formats are stated where the arithmetic is not.
+  infinite operand, a zero divisor, a zero result of unstated sign, an exact result the format does
+  not hold, a `%Float` quotient tie, an inexact `roundFloat` or `Int2Float`, `absFloat`,
+  `roundFloat`, floor, ceil and trunc at a zero and `Int2Float` at 0, and `maxValueFloat(1, 1)`,
+  `minValueFloat(1, 1)`); the comparisons and `isNaN` have a value at every Float literal. At a
+  point of each, Γ over all interpretations entails neither ⊥ nor a value. The header's findings:
+  at the formats with a field of 1 `hook` computes by the formulas of a format with a model over
+  that format's data; comparisons of two formats are stated where the arithmetic is not.
 
 - `test/EnsBridge.lean` (`test/EnsGuard.lean` folded into it): B-guard, the guard encoding gives the
   field's steps (`guard_step`, an equivalence, where `Map:lookup`, `|->` and `_andBool_` are no
@@ -1637,12 +1650,12 @@ table above, on the tree before String and Bytes). Not investigated here.
   record (`test/imp-tie.sh test/kk-tie.toml`).
 - `test/kk-tie-atvalues.sh`: as imp-tie-atvalues.sh, over a copy of examples/ref-kk in
   .lake/pins/kk-tie, with `coreOK` from `RefKk.coreOK_defn`: `test/TieKkAtValues.lean` (function
-  functional 32 at values in every model of `Γc`; hooked functional 58 for every H and 3 under
+  functional 34 at values in every model of `Γc`; hooked functional 58 for every H and 3 under
   `silentTotal`; collection law 9; library 98 for every H, the 8 over set variables at set values,
-  and 2 under `libAdmitted`; 4.1 GiB, 103 s), `test/TieKkRefuted.lean` (set idempotence 104 and the
-  set-variable lemmas 379 to 383, 837, refuted; 2.2 GiB, 11 s), `test/TieKkCountEmpty.lean` (the
-  library's 521, domains.md 1898, refuted jointly with the functional sentence 202 of
-  `countAllOccurrences` for every H, and alone under `silentTotal`; 2.7 GiB, 14 s).
+  and 2 under `libAdmitted`; 4.0 GiB, 101 s), `test/TieKkRefuted.lean` (set idempotence 107 and the
+  set-variable lemmas 409 to 413, 918, refuted; 2.2 GiB, 8 s), `test/TieKkCountEmpty.lean` (the
+  library's 554, domains.md 1898, refuted jointly with the functional sentence 210 of
+  `countAllOccurrences` for every H, and alone under `silentTotal`; 2.6 GiB, 10 s).
 - `test/TieKimpRules.lean`: kimp's 79 rewrite rules (sentences 700 to 778, `rules_account`), each
   read with its rule of `defn` (`ruleTieB`, by four ranges joined by `tieAll_range`): Γ's axiom is
   the sentence with the premise `⌈r⌉` more on its left side (`rules_text`); the sentence entails it
@@ -1650,51 +1663,55 @@ table above, on the tree before String and Bytes). Not investigated here.
   (`rules_from_text`); in a model of Γ, for every H, the sentence holds where its right side holds
   an element (W2, `rules_w2_all`, `rules_w2`). 4.9 GiB, 100 s.
 - `test/TieKk.lean`: layer 1 of the tie on kore.k's text as kompile wrote it
-  (`examples/ref-kk/RefKk/definition.kore`, user module `KORE`, 834 sentences): `account`
-  partitions them into the tie's classes (`account_sizes`: function equation 302, rewrite rule 10,
-  constructor functional 52, subsort 32, injectivity 35, distinctness 115, no junk 28, function
-  functional 32, hooked functional 61, collection law 9, library 101, set idempotence 1,
-  set-variable lemma 6, no direction 50), `account_classes`, `account_absent`, `absent_closed`. 10.6 GiB, 202 s.
+  (`examples/ref-kk/RefKk/definition.kore`, user module `KORE`, 915 sentences): `account`
+  partitions them into the tie's classes (`account_sizes`: function equation 350, rewrite rule 11,
+  constructor functional 59, subsort 35, injectivity 36, distinctness 130, no junk 30, function
+  functional 34, hooked functional 61, collection law 9, library 101, set idempotence 1,
+  set-variable lemma 6, no direction 52), `account_classes`, `account_absent` (by five ranges of 200
+  sentences, `absent_all`: one decision over the 915 exceeds 12 GiB), `absent_closed`. 7.8 GiB, 278 s.
+  The figures of the TieKk files are each file's maximum RSS and wall time under the 12 GiB scope,
+  one thread, from a copy with `#axioms_here` appended (2026-11-23, the tree at 8b2367317);
+  test/TieKkRegistry.lean 9.3 GiB, 1771 s; test/TotalsAgreeKk.lean 7.0 GiB, 130 s.
 - `test/TieKkAttrs.lean`: `attrs_agree` on kore.k's text, from its five conjuncts. The semantics
   has no instance of a sort-parametric declaration (`instDecls_nil`, by ranges of its names), so
-  `ctors`, `fns` and `hooks` are decided over the text's 311 symbol declarations by ranges
+  `ctors`, `fns` and `hooks` are decided over the text's 340 symbol declarations by ranges
   (`ctorsR_a`, `fnsR_a`, `hooksR_a`); `colls` and `prios` are one decision each. Each of the first
-  three as one decision exceeds the 12 GiB scope. 8.7 GiB, 274 s.
-- `test/TieKkSig.lean`: `sig_origin` on kore.k's text (355 items: 285 declared, 70 surplus), by 18
-  ranges joined by `tieAll_range`. 11.3 GiB, 408 s.
-- `test/TieKkFns.lean`: kore.k's function equations in the order of Γ's items (`fnText`): at 295
-  of the 302 positions item and sentence are one pattern up to renaming (`fns_same` by ranges,
-  `fn49_renamed`), so Γ entails the sentence for every H (`fns_entailed`) and the item is its
-  consequence (`fns_from_text`); the 7 others are `[owise]` equations whose exclusion lists the
+  three as one decision exceeds the 12 GiB scope. 11.5 GiB, 298 s.
+- `test/TieKkSig.lean`: `sig_origin` on kore.k's text (384 items: 314 declared, 70 surplus), by 19
+  ranges joined by `tieAll_range`. 11.2 GiB, 541 s.
+- `test/TieKkFns.lean`: kore.k's function equations in the order of Γ's items (`fnText`): at 339
+  of the 350 positions item and sentence are one pattern up to renaming (`fns_same` by ranges),
+  so Γ entails the sentence for every H (`fns_entailed`) and the item is its
+  consequence (`fns_from_text`); the 11 others are `[owise]` equations whose exclusion lists the
   other equations in another order, or binds with other keys, tied in `test/TieKkOwise.lean`.
-  8.3 GiB, 282 s.
-- `test/TieKkRules.lean`: kore.k's 10 rules: the j-th item of `ruleItems` is a consequence of the
-  j-th rewrite sentence, for every H (`rules_from_text`, W1). 3.5 GiB, 17 s.
-- `test/TieKkCons.lean`: kore.k's 234 constructor sentences (functional, subsort, injectivity,
-  distinctness), each entailed by Γ for every H (`cons_entailed`, `tieConsB` by 16 ranges).
-  8.4 GiB, 434 s.
-- `test/TieKkNoJunk.lean`: kore.k's 28 no-junk sentences, each entailed by Γ for every H: 22 are
+  7.8 GiB, 340 s.
+- `test/TieKkRules.lean`: kore.k's 11 rules: the j-th item of `ruleItems` is a consequence of the
+  j-th rewrite sentence, for every H (`rules_from_text`, W1). 3.9 GiB, 11 s.
+- `test/TieKkCons.lean`: kore.k's 260 constructor sentences (functional, subsort, injectivity,
+  distinctness), each entailed by Γ for every H (`cons_entailed`, `tieConsB` by 18 ranges).
+  9.3 GiB, 568 s.
+- `test/TieKkNoJunk.lean`: kore.k's 30 no-junk sentences, each entailed by Γ for every H: 24 are
   Γ's items, 5 are `\or(\top, \bottom)` of sorts without constructors, KItem's is Γ's item with
-  its disjuncts permuted. 6.7 GiB, 46 s.
+  its disjuncts permuted. 7.6 GiB, 38 s.
 - `test/KkRawFree.lean`: no parameter of kore.k's semantics is an open generator
   (`koreSem_rawFree`, by the kernel on the parse of `examples/ref-kk/RefKk/definition.kore`), so
   its sorts and configurations are the same at every interpretation, `HookParams.none` among them
   (`koreSem_sortOf_withHooks`, `koreSem_config_withHooks`), and `OpenTotal` holds at every H.
-- `test/TieKkOwise.lean`: the 7 `[owise]` equations of kore.k that `TieKkFns` leaves (`owAt`,
+- `test/TieKkOwise.lean`: the 11 `[owise]` equations of kore.k that `TieKkFns` leaves (`owAt`,
   `ow_keys`): item and sentence agree up to the order of the operands of their sorted disjunctions
   and the names of their variables (`ow_same`, `TieAlpha.acEqB` from `KcoreSpec/TieAlphaOr.lean`,
   one decision per position), so Γ entails each sentence for every H (`ow_entailed`) and each item
-  is its sentence's consequence (`ow_from_text`). 8.6 GiB, 99 s.
-- `test/TieKkW2.lean`: kore.k's 10 rules in the direction W2: Γ's axiom is the sentence with the
+  is its sentence's consequence (`ow_from_text`). 8.6 GiB, 126 s.
+- `test/TieKkW2.lean`: kore.k's 11 rules in the direction W2: Γ's axiom is the sentence with the
   definedness of its right side as a third conjunct of its left side, whose second conjunct is
   `\top` or the `requires` equation at the configuration sort (`w2_checked`, one decision); in a
   model of Γ, for every H, each sentence holds where its right side holds an element
-  (`rules_w2_all`, `rules_w2`). 3.8 GiB, 12 s.
+  (`rules_w2_all`, `rules_w2`). 4.0 GiB, 16 s.
 - `test/TieKkDecls.lean`: kore.k's declarations in the direction E (row 19): the item of each of
-  the 32 sort declarations without sort parameters is in `sigItems c` (`sorts_in_sig`); each of the
-  306 symbol declarations without sort parameters names no symbol of Γ (57, `noSym_count`) or its
+  the 34 sort declarations without sort parameters is in `sigItems c` (`sorts_in_sig`); each of the
+  335 symbol declarations without sort parameters names no symbol of Γ (59, `noSym_count`) or its
   item is the arity item of the first of Γ's symbols under its name (`syms_in_sig`, by ranges);
-  so Γ entails each such item for every H (`decls_entailed`). 8.6 GiB, 226 s.
+  so Γ entails each such item for every H (`decls_entailed`). 8.8 GiB, 188 s.
 - `test/LibEvFnEns.lean`, `test/LibEvFnBoolIntEns.lean`, `test/LibEvFnCollEns.lean`: the library
   equations in the function form (`\in` premises, `#as`, `requires`; not `owise`) of
   `f2-examples/ens.kompile.kore` entailed at values (`EntailsAtValues`) for every H, each from the
@@ -2293,6 +2310,13 @@ table above, on the tree before String and Bytes). Not investigated here.
   check of Γ's function items against the text), so in a model `f` at an inhabitant x of Int holds,
   among the inhabitants of Int, exactly x (`eqn_at`); the sentence's guard puts `@S` inside Int's
   inhabitants, and application is pointwise, so both sides hold exactly `@S` there.
+- `test/InertE1RequireKBuiltinPath.lean`: the C2 evidence of the inert simplification
+  `rule (X +Int 2) -Int 2 => X [simplification]` in a user's file at a path ending
+  `include/kframework/builtin/lemmas.k` (fixture e1-require-k-builtin-path, axiom 161): its Source is
+  a K installation's builtin file and it is no sentence of the library's text by content
+  (`lem_place`), so it is the user's lemma, inert (`lem_class`); it holds at values for every H
+  (`lem_ev`, `LibEv.Eqn.entailed_reg`), the direction of a lemma over the registry's `_+Int_` and
+  `_-Int_`, whose graphs Γ states at values on an unconfined Int.
 - `test/InertSemPairs.lean`, `test/InertPassAttrs.lean`: inert constructs that leave a mark in the text
   and no sentence the reading states: the fixture's text and its companion's have one semantics, so at
   every H one Γ and one `Step` (`sem_eq`, `withHooks_eq`, `gamma_eq`): `--disable-ceil-simplification-rules`

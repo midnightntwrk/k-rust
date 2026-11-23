@@ -46,75 +46,68 @@ namespace KCore.KK
 namespace WalkR
 open _root_.KK Terms
 
-/-- `succs` (510): `succs`. -/
+/-- `succs` (531): `succs`. -/
 def succsDef_krw : Fn :=
-  { label := 510, args := [45, 33], result := 38, total := false, clauses := [
-    plainCl [32, 39, 42, 45, 33] [.as (.app 417 [.var 0, .var 1, .var 2]) 3, .var 4]
-      (.app 506 [.var 3, .var 2, .var 4, .app 496 [.var 2, .app 431 []]])] }
+  { label := 531, args := [47, 33], result := 39, total := false, clauses := [
+    plainCl [32, 40, 43, 32, 47, 33] [.as (.app 420 [.var 0, .var 1, .var 2, .var 3]) 4, .var 5] (.app 527 [.var 4, .var 2, .var 5, .app 511 [.var 2, .app 437 []]])] }
 
-/-- `stepAt` (506): `step-at`, `step-none`. -/
+/-- `stepAt` (527): `step-at`, `step-none`. -/
 def stepAtDef_krw : Fn :=
-  { label := 506, args := [45, 42, 33, 36], result := 38, total := false, clauses := [
-    plainCl [45, 42, 33, 3] [.var 0, .var 1, .var 2, .app 410 [.var 3]]
-      (.app 507 [.var 0, .var 1, .var 2, .var 3, .app 469 [.var 0, .var 1, .var 2, .var 3]]),
-    plainCl [45, 42, 33] [.var 0, .var 1, .var 2, .app 431 []] (.app 441 [])] }
+  { label := 527, args := [47, 43, 33, 37], result := 39, total := false, clauses := [
+    plainCl [47, 43, 33, 3] [.var 0, .var 1, .var 2, .app 412 [.var 3]]
+      (.app 528 [.var 0, .var 1, .var 2, .var 3, .app 480 [.var 0, .var 1, .var 2, .var 3]]),
+    plainCl [47, 43, 33] [.var 0, .var 1, .var 2, .app 437 []] (.app 450 [])] }
 
-/-- `stepIf` (507): `step-next`, `step-some`. -/
+/-- `stepIf` (528): `step-next`, `step-some`. -/
 def stepIfDef_krw : Fn :=
-  { label := 507, args := [45, 42, 33, 3, 43], result := 38, total := false, clauses := [
-    plainCl [45, 42, 33, 3] [.var 0, .var 1, .var 2, .var 3, .app 406 []]
-      (.app 506 [.var 0, .var 1, .var 2, .app 496 [.var 1, .app 410 [.var 3]]]),
-    plainCl [45, 42, 33, 3, 33, 43, 43]
-      [.var 0, .var 1, .var 2, .var 3, .as (.app 407 [.var 4, .var 5]) 6]
-      (.app 430 [.app 462 [.app 412 [], .var 6]])] }
+  { label := 528, args := [47, 43, 33, 3, 45], result := 39, total := false, clauses := [
+    plainCl [47, 43, 33, 3] [.var 0, .var 1, .var 2, .var 3, .app 408 []]
+      (.app 527 [.var 0, .var 1, .var 2, .app 511 [.var 1, .app 412 [.var 3]]]),
+    plainCl [47, 43, 33, 3, 33, 45, 45]
+      [.var 0, .var 1, .var 2, .var 3, .as (.app 409 [.var 4, .var 5]) 6]
+      (.app 436 [.app 472 [.app 414 [], .var 6]])] }
 
-/-- `fireAt` (469): `fa-take`, `fa-skip`, `fa-nil`. -/
+/-- `fireAt` (480): `fa-take`, `fa-skip`, `fa-nil`. -/
 def fireAtDef_krw : Fn :=
-  { label := 469, args := [45, 42, 33, 3], result := 43, total := false, clauses := [
-    plainCl [45, 3, 2, 33, 33, 33, 42, 33, 3]
-      [.var 0, .app 436 [.var 1, .var 2, .var 3, .var 4, .var 5, .var 6], .var 7, .var 8]
-      (.app 447 [.app 468 [.var 0, .var 3, .var 4, .var 5, .var 7], .app 469 [.var 0, .var 6, .var 7, .var 8]])
-      (req := some (.app 23 [.app 503 [.var 1, .var 2], .var 8])),
-    plainCl [45, 3, 2, 33, 33, 33, 42, 33, 3]
-      [.var 0, .app 436 [.var 1, .var 2, .var 3, .var 4, .var 5, .var 6], .var 7, .var 8]
-      (.app 469 [.var 0, .var 6, .var 7, .var 8])
-      (req := some (.app 24 [.app 503 [.var 1, .var 2], .var 8])),
-    plainCl [45, 33, 3] [.var 0, .app 404 [], .var 1, .var 2] (.app 406 [])] }
+  { label := 480, args := [47, 43, 33, 3], result := 45, total := false, clauses := [
+    plainCl [47, 44, 2, 33, 33, 33, 43, 33, 3] [.var 0, .app 445 [.var 1, .var 2, .var 3, .var 4, .var 5, .var 6], .var 7, .var 8] (.app 456 [.app 479 [.var 0, .var 3, .var 4, .var 5, .var 7], .app 480 [.var 0, .var 6, .var 7, .var 8]]) (req := some (.app 23 [.app 524 [.var 1, .var 2], .var 8])),
+    plainCl [47, 44, 2, 33, 33, 33, 43, 33, 3] [.var 0, .app 445 [.var 1, .var 2, .var 3, .var 4, .var 5, .var 6], .var 7, .var 8] (.app 480 [.var 0, .var 6, .var 7, .var 8]) (req := some (.app 24 [.app 524 [.var 1, .var 2], .var 8])),
+    plainCl [47, 33, 3] [.var 0, .app 406 [], .var 1, .var 2] (.app 408 [])] }
 
-/-- `fire` (468): `fire`. -/
+/-- `fire` (479): `fire`. -/
 def fireDef_krw : Fn :=
-  { label := 468, args := [45, 33, 33, 33, 33], result := 43, total := false, clauses := [
-    plainCl [45, 33, 33, 33, 33] [.var 0, .var 1, .var 2, .var 3, .var 4]
-      (.app 470 [.var 0, .var 2, .var 3, .app 486 [.var 1, .var 4, .app 400 [], .app 509 [.var 0]]])] }
+  { label := 479, args := [47, 33, 33, 33, 33], result := 45, total := false, clauses := [
+    plainCl [47, 33, 33, 33, 33] [.var 0, .var 1, .var 2, .var 3, .var 4]
+      (.app 481 [.var 0, .var 2, .var 3, .app 501 [.var 1, .var 4, .app 402 [], .app 530 [.var 0]]])] }
 
-/-- `fireM` (470): `fire-holds`, `fire-refuted`, `fire-nomatch`. Its `requires` are `tryM`'s. -/
+/-- `fireM` (481): `fire-holds`, `fire-refuted`, `fire-nomatch`. Its `requires` are `tryM`'s. -/
 def fireMDef_krw : Fn :=
-  { label := 470, args := [45, 33, 33, 37], result := 43, total := false, clauses := [
-    plainCl [45, 33, 33, 46, 37] [.var 0, .var 1, .var 2, .app 428 [.var 3, .var 4]]
-      (.app 407 [.app 464 [.var 0, .app 476 [.var 2, .var 3]], .app 470 [.var 0, .var 1, .var 2, .var 4]])
+  { label := 481, args := [47, 33, 33, 38], result := 45, total := false, clauses := [
+    plainCl [47, 33, 33, 48, 38] [.var 0, .var 1, .var 2, .app 434 [.var 3, .var 4]]
+      (.app 409 [.app 474 [.var 0, .app 491 [.var 2, .var 3]], .app 481 [.var 0, .var 1, .var 2, .var 4]])
       (req := some (WalkV.reqT_ksc 29 0 1 3)),
-    plainCl [45, 33, 33, 46, 37] [.var 0, .var 1, .var 2, .app 428 [.var 3, .var 4]]
-      (.app 470 [.var 0, .var 1, .var 2, .var 4]) (req := some (WalkV.reqT_ksc 30 0 1 3)),
-    plainCl [45, 33, 33] [.var 0, .var 1, .var 2, .app 403 []] (.app 406 [])] }
+    plainCl [47, 33, 33, 48, 38] [.var 0, .var 1, .var 2, .app 434 [.var 3, .var 4]]
+      (.app 481 [.var 0, .var 1, .var 2, .var 4]) (req := some (WalkV.reqT_ksc 30 0 1 3)),
+    plainCl [47, 33, 33] [.var 0, .var 1, .var 2, .app 405 []] (.app 408 [])] }
 
-theorem succsDef_lookup_krw : c₀.lookupFn 510 = some succsDef_krw := by kernel_rfl
-theorem stepAtDef_lookup_krw : c₀.lookupFn 506 = some stepAtDef_krw := by kernel_rfl
-theorem stepIfDef_lookup_krw : c₀.lookupFn 507 = some stepIfDef_krw := by kernel_rfl
-theorem fireAtDef_lookup_krw : c₀.lookupFn 469 = some fireAtDef_krw := by kernel_rfl
-theorem fireDef_lookup_krw : c₀.lookupFn 468 = some fireDef_krw := by kernel_rfl
-theorem fireMDef_lookup_krw : c₀.lookupFn 470 = some fireMDef_krw := by kernel_rfl
+theorem succsDef_lookup_krw : c₀.lookupFn 531 = some succsDef_krw := by kernel_rfl
+theorem stepAtDef_lookup_krw : c₀.lookupFn 527 = some stepAtDef_krw := by kernel_rfl
+theorem stepIfDef_lookup_krw : c₀.lookupFn 528 = some stepIfDef_krw := by kernel_rfl
+theorem fireAtDef_lookup_krw : c₀.lookupFn 480 = some fireAtDef_krw := by kernel_rfl
+theorem fireDef_lookup_krw : c₀.lookupFn 479 = some fireDef_krw := by kernel_rfl
+theorem fireMDef_lookup_krw : c₀.lookupFn 481 = some fireMDef_krw := by kernel_rfl
 
 /-- Each symbol number of the walk has the KORE name of the function. -/
 theorem walk_names_krw :
-    RefKk.defn.sem.symName 506 = "LblstepAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Step'Unds'Def'Unds'Rules'Unds'Term'Unds'Prio" ∧
-    RefKk.defn.sem.symName 507 = "LblstepIf'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Step'Unds'Def'Unds'Rules'Unds'Term'Unds'Int'Unds'Ts" ∧
-    RefKk.defn.sem.symName 469 = "LblfireAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Rules'Unds'Term'Unds'Int" ∧
-    RefKk.defn.sem.symName 468 = "Lblfire'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Term'Unds'Term'Unds'Term'Unds'Term" ∧
-    RefKk.defn.sem.symName 470 = "LblfireM'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Term'Unds'Term'Unds'Ms" ∧
-    RefKk.defn.sem.symName 447 = "Lblapp'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Ts'Unds'Ts" ∧
-    RefKk.defn.sem.symName 462 = "Lbldrop'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Term'Unds'Ts" ∧
-    RefKk.defn.sem.symName 496 = "LblnextRl'LParUndsCommUndsRParUnds'KORE'Unds'Prio'Unds'Rules'Unds'Prio" ∧
-    RefKk.defn.sem.symName 503 = "Lblrprio'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Int'Unds'Bool" := by
+    RefKk.defn.sem.symName 527 = "LblstepAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Step'Unds'Def'Unds'Rules'Unds'Term'Unds'Prio" ∧
+    RefKk.defn.sem.symName 528 = "LblstepIf'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Step'Unds'Def'Unds'Rules'Unds'Term'Unds'Int'Unds'Ts" ∧
+    RefKk.defn.sem.symName 480 = "LblfireAt'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Rules'Unds'Term'Unds'Int" ∧
+    RefKk.defn.sem.symName 479 = "Lblfire'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Term'Unds'Term'Unds'Term'Unds'Term" ∧
+    RefKk.defn.sem.symName 481 = "LblfireM'LParUndsCommUndsCommUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Def'Unds'Term'Unds'Term'Unds'Ms" ∧
+    RefKk.defn.sem.symName 456 = "Lblapp'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Ts'Unds'Ts" ∧
+    RefKk.defn.sem.symName 472 = "Lbldrop'LParUndsCommUndsRParUnds'KORE'Unds'Ts'Unds'Term'Unds'Ts" ∧
+    RefKk.defn.sem.symName 511 = "LblnextRl'LParUndsCommUndsRParUnds'KORE'Unds'Prio'Unds'Rules'Unds'Prio" ∧
+    RefKk.defn.sem.symName 524 = "Lblrprio'LParUndsCommUndsRParUnds'KORE'Unds'Int'Unds'Pr'Unds'Bool" := by
   decide +kernel
 
 end WalkR
@@ -150,14 +143,15 @@ theorem fireMPlain_krw : ∀ cl ∈ WalkR.fireMDef_krw.clauses, cl.ens = none �
 
 /-- **`succs` inverted**: `stepAt` at the rules and the first priority. -/
 theorem succs_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {t : T}
-    {r : Option GroundTerm} (hb : ByClause c₀ R 510 [embD E, emb t] r) :
-    R 506 [embD E, embRls E.rules, emb t, embPrio (nextRlF E.rules none)] r := by
+    {r : Option GroundTerm} (hb : ByClause c₀ R 531 [embD E, emb t] r) :
+    R 527 [embD E, embRls E.rules, emb t, embPrio (nextRlF E.rules none)] r := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb WalkR.succsDef_lookup_krw succsPlain_krw
     (List.mem_cons_self ..)
-    (σ₀ := enumFrom 0 [embS E.subs, embFns E.fns, embRls E.rules, embD E, emb t])
+    (σ₀ := enumFrom 0 [embS E.subs, embFns E.fns, embRls E.rules, embS [], embD E, emb t])
     (ws_enum (.cons (embS_sorted_c₀ E.subs) (.cons (embFns_sorted_c₀ E.fns)
-      (.cons (embRls_sorted_c₀ E.rules) (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ t) .nil))))))
-    (.cons (.as (.ctor ctor_417 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil)))) rfl)
+      (.cons (embRls_sorted_c₀ E.rules) (.cons (embS_sorted_c₀ []) (.cons (embD_sorted_c₀ E)
+        (.cons (emb_sorted_c₀ t) .nil)))))))
+    (.cons (.as (.ctor ctor_420 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))) rfl)
       (.cons (.var rfl) .nil))
   simp only [WalkR.succsDef_krw, List.mem_cons, List.not_mem_nil, or_false] at hmem
   subst hmem
@@ -165,13 +159,13 @@ theorem succs_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {
   obtain ⟨h0, h3⟩ := PatVal.as_inv h0
   obtain ⟨xs, he, hxs⟩ := pv_ctor h0
   cases he
-  rcases hxs with _ | ⟨-, _ | ⟨-, _ | ⟨h2, _ | _⟩⟩⟩
+  rcases hxs with _ | ⟨-, _ | ⟨-, _ | ⟨h2, _ | ⟨-, _ | _⟩⟩⟩⟩
   have h2 := PatVal.var_inv h2
   have h4 := PatVal.var_inv h4
-  obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc (ts := [.var 3, .var 2, .var 4]) notCtor_506
-    notHook_506 notParam_506 (by decide +kernel) (.cons h3 (.cons h2 (.cons h4 .nil))) hrhs
+  obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc (ts := [.var 4, .var 2, .var 5]) notCtor_527
+    notHook_527 notParam_527 (by decide +kernel) (.cons h3 (.cons h2 (.cons h4 .nil))) hrhs
   have hv := EvalTermR.helper_val_ksc hR hq
-    (ev_call (.cons (ev_var h2) (.cons (ev_ctor .nil (f := 431)) .nil)) (nextRlF.eval E.rules none))
+    (ev_call (.cons (ev_var h2) (.cons (ev_ctor .nil (f := 437)) .nil)) (nextRlF.eval E.rules none))
   subst hv
   rcases hcase with ⟨y, hy, hR'⟩ | ⟨hn, -⟩
   · cases hy; exact hR'
@@ -179,10 +173,10 @@ theorem succs_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {
 
 /-- **`stepAt` inverted**: at `noP`, `stuck`; at `at(P)`, `fireAt` at `P`, then `stepIf`. -/
 theorem stepAt_inv_krw {E : D} {rs : List Rl} {t : T} {p : Option Int} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 506 [embD E, embRls rs, emb t, embPrio p] r) :
+    (hb : ByClause c₀ R 527 [embD E, embRls rs, emb t, embPrio p] r) :
     (p = none ∧ r = some (embSt .stuck)) ∨
-      ∃ P, p = some P ∧ ∃ q, R 469 [embD E, embRls rs, emb t, .dv 3 (.int P)] q ∧
-        ((∃ y, q = some y ∧ R 507 [embD E, embRls rs, emb t, .dv 3 (.int P), y] r) ∨
+      ∃ P, p = some P ∧ ∃ q, R 480 [embD E, embRls rs, emb t, .dv 3 (.int P)] q ∧
+        ((∃ y, q = some y ∧ R 528 [embD E, embRls rs, emb t, .dv 3 (.int P), y] r) ∨
           (q = none ∧ r = none)) := by
   cases p with
   | none =>
@@ -190,7 +184,7 @@ theorem stepAt_inv_krw {E : D} {rs : List Rl} {t : T} {p : Option Int} {r : Opti
       stepAtPlain_krw (List.mem_cons_of_mem _ (List.mem_cons_self ..))
       (σ₀ := enumFrom 0 [embD E, embRls rs, emb t])
       (ws_enum (.cons (embD_sorted_c₀ E) (.cons (embRls_sorted_c₀ rs) (.cons (emb_sorted_c₀ t) .nil))))
-      (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_431 .nil) .nil))))
+      (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_437 .nil) .nil))))
     simp only [WalkR.stepAtDef_krw, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with rfl | rfl <;> rcases hmatch with _ | ⟨-, _ | ⟨-, _ | ⟨-, _ | ⟨h3, _ | _⟩⟩⟩⟩
     · exact (patCtor_ne_kht h3 (fun ws h => by cases h)).elim
@@ -204,7 +198,7 @@ theorem stepAt_inv_krw {E : D} {rs : List Rl} {t : T} {p : Option Int} {r : Opti
       (ws_enum (.cons (embD_sorted_c₀ E) (.cons (embRls_sorted_c₀ rs) (.cons (emb_sorted_c₀ t)
         (.cons (sort_int P) .nil)))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-        (.cons (.ctor ctor_410 (.cons (.var rfl) .nil)) .nil))))
+        (.cons (.ctor ctor_412 (.cons (.var rfl) .nil)) .nil))))
     simp only [WalkR.stepAtDef_krw, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with rfl | rfl <;> rcases hmatch with _ | ⟨h0, _ | ⟨h1, _ | ⟨h2, _ | ⟨h3, _ | _⟩⟩⟩⟩
     · obtain ⟨xs, he, hxs⟩ := pv_ctor h3
@@ -214,9 +208,9 @@ theorem stepAt_inv_krw {E : D} {rs : List Rl} {t : T} {p : Option Int} {r : Opti
           [embD E, embRls rs, emb t, .dv 3 (.int P)] :=
         .cons (PatVal.var_inv h0) (.cons (PatVal.var_inv h1) (.cons (PatVal.var_inv h2)
           (.cons (PatVal.var_inv h3) .nil)))
-      obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc notCtor_507 notHook_507 notParam_507
+      obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc notCtor_528 notHook_528 notParam_528
         (by decide +kernel) hv hrhs
-      exact .inr ⟨P, rfl, q, EvalTermR.callVars_ksc notCtor_469 notHook_469 notParam_469
+      exact .inr ⟨P, rfl, q, EvalTermR.callVars_ksc notCtor_480 notHook_480 notParam_480
         (by decide +kernel) hv hq, hcase⟩
     · exact (patCtor_ne_kht h3 (fun ws h => by cases h)).elim
 
@@ -224,8 +218,8 @@ theorem stepAt_inv_krw {E : D} {rs : List Rl} {t : T} {p : Option Int} {r : Opti
 empty, `next` of the list without `bot`. -/
 theorem stepIf_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {rs : List Rl} {t : T}
     {P : Int} {us : List T} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 507 [embD E, embRls rs, emb t, .dv 3 (.int P), embTs us] r) :
-    (us = [] ∧ R 506 [embD E, embRls rs, emb t, embPrio (nextRlF rs (some P))] r) ∨
+    (hb : ByClause c₀ R 528 [embD E, embRls rs, emb t, .dv 3 (.int P), embTs us] r) :
+    (us = [] ∧ R 527 [embD E, embRls rs, emb t, embPrio (nextRlF rs (some P))] r) ∨
       (us ≠ [] ∧ r = some (embSt (.next (dropF .bot us)))) := by
   cases us with
   | nil =>
@@ -235,7 +229,7 @@ theorem stepIf_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} 
       (ws_enum (.cons (embD_sorted_c₀ E) (.cons (embRls_sorted_c₀ rs) (.cons (emb_sorted_c₀ t)
         (.cons (sort_int P) .nil)))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-        (.cons (.ctor ctor_406 .nil) .nil)))))
+        (.cons (.ctor ctor_408 .nil) .nil)))))
     simp only [WalkR.stepIfDef_krw, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with rfl | rfl <;>
       rcases hmatch with _ | ⟨h0, _ | ⟨h1, _ | ⟨h2, _ | ⟨h3, _ | ⟨h4, _ | _⟩⟩⟩⟩⟩
@@ -243,8 +237,8 @@ theorem stepIf_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} 
       have h1 := PatVal.var_inv h1
       have h2 := PatVal.var_inv h2
       have h3 := PatVal.var_inv h3
-      obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc (ts := [.var 0, .var 1, .var 2]) notCtor_506
-        notHook_506 notParam_506 (by decide +kernel) (.cons h0 (.cons h1 (.cons h2 .nil))) hrhs
+      obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc (ts := [.var 0, .var 1, .var 2]) notCtor_527
+        notHook_527 notParam_527 (by decide +kernel) (.cons h0 (.cons h1 (.cons h2 .nil))) hrhs
       have hv := EvalTermR.helper_val_ksc hR hq
         (ev_call (.cons (ev_var h1) (.cons (ev_ctor (.cons (ev_var h3) .nil)) .nil))
           (nextRlF.eval rs (some P)))
@@ -261,22 +255,22 @@ theorem stepIf_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} 
         (.cons (sort_int P) (.cons (emb_sorted_c₀ u) (.cons (embTs_sorted_c₀ us')
           (.cons (embTs_sorted_c₀ _) .nil))))))))
       (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-        (.cons (.as (.ctor ctor_407 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)))))
+        (.cons (.as (.ctor ctor_409 (.cons (.var rfl) (.cons (.var rfl) .nil))) rfl) .nil)))))
     simp only [WalkR.stepIfDef_krw, List.mem_cons, List.not_mem_nil, or_false] at hmem
     rcases hmem with rfl | rfl <;>
       rcases hmatch with _ | ⟨h0, _ | ⟨h1, _ | ⟨h2, _ | ⟨h3, _ | ⟨h4, _ | _⟩⟩⟩⟩⟩
     · exact (patCtor_ne_kht h4 (fun ws h => by cases h)).elim
     · have h6 := (PatVal.as_inv h4).2
       refine .inr ⟨List.cons_ne_nil _ _, EvalTermR.helper_val_ksc hR hrhs ?_⟩
-      exact ev_ctor (.cons (ev_call (.cons (ev_ctor .nil (f := 412)) (.cons (ev_var h6) .nil))
+      exact ev_ctor (.cons (ev_call (.cons (ev_ctor .nil (f := 414)) (.cons (ev_var h6) .nil))
         (dropF.eval .bot (u :: us'))) .nil)
 
 /-- `rprio(Q, O) ==Int P` and `=/=Int`, forward. -/
 theorem rprioCmp_eval_krw {σ : Subst} {p : Int} {o : Bool} {P : Int}
-    (h1 : σ.lookup 1 = some (.dv 3 (.int p))) (h2 : σ.lookup 2 = some (.dv 2 (.bool o)))
+    (h1 : σ.lookup 1 = some (embPr p)) (h2 : σ.lookup 2 = some (.dv 2 (.bool o)))
     (h8 : σ.lookup 8 = some (.dv 3 (.int P))) :
-    EvalTerm c₀ σ (.app 23 [.app 503 [.var 1, .var 2], .var 8]) (some (bool (decide (rprioF p o = P)))) ∧
-    EvalTerm c₀ σ (.app 24 [.app 503 [.var 1, .var 2], .var 8]) (some (bool (decide (rprioF p o ≠ P)))) :=
+    EvalTerm c₀ σ (.app 23 [.app 524 [.var 1, .var 2], .var 8]) (some (bool (decide (rprioF p o = P)))) ∧
+    EvalTerm c₀ σ (.app 24 [.app 524 [.var 1, .var 2], .var 8]) (some (bool (decide (rprioF p o ≠ P)))) :=
   have hc := ev_call (σ := σ) (.cons (ev_var h1) (.cons (ev_var h2) .nil)) (rprioF.eval p o)
   ⟨ev_int2 (P := (· = ·)) hook_intEq hc (ev_var h8), ev_int2 (P := (· ≠ ·)) hook_intNe hc (ev_var h8)⟩
 
@@ -284,14 +278,14 @@ theorem rprioCmp_eval_krw {σ : Subst} {p : Int} {o : Bool} {P : Int}
 `fireAt` at the rest, appended; at a rule of another priority, `fireAt` at the rest. -/
 theorem fireAt_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {rs : List Rl} {t : T}
     {P : Int} {r : Option GroundTerm}
-    (hb : ByClause c₀ R 469 [embD E, embRls rs, emb t, .dv 3 (.int P)] r) :
+    (hb : ByClause c₀ R 480 [embD E, embRls rs, emb t, .dv 3 (.int P)] r) :
     (rs = [] ∧ r = some (embTs [])) ∨
       ∃ c rs', rs = c :: rs' ∧
         ((rprioF c.prio c.owise = P ∧ ∃ q₁ q₂,
-            R 468 [embD E, emb c.lhs, emb c.req, emb c.rhs, emb t] q₁ ∧
-            R 469 [embD E, embRls rs', emb t, .dv 3 (.int P)] q₂ ∧
+            R 479 [embD E, emb c.lhs, emb c.req, emb c.rhs, emb t] q₁ ∧
+            R 480 [embD E, embRls rs', emb t, .dv 3 (.int P)] q₂ ∧
             ∀ us₁ us₂, q₁ = some (embTs us₁) → q₂ = some (embTs us₂) → r = some (embTs (us₁ ++ us₂))) ∨
-         (rprioF c.prio c.owise ≠ P ∧ R 469 [embD E, embRls rs', emb t, .dv 3 (.int P)] r)) := by
+         (rprioF c.prio c.owise ≠ P ∧ R 480 [embD E, embRls rs', emb t, .dv 3 (.int P)] r)) := by
   have hcases := byClause_cases_ksc hb WalkR.fireAtDef_lookup_krw fireAtPlain_krw
   cases rs with
   | nil =>
@@ -308,7 +302,7 @@ theorem fireAt_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} 
         (List.mem_cons_of_mem _ (List.mem_cons_self ..)))) rfl
         (σ := enumFrom 0 [embD E, emb t, .dv 3 (.int P)])
         (ws_enum (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ t) (.cons (sort_int P) .nil))))
-        (.cons (.var rfl) (.cons (.ctor ctor_404 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
+        (.cons (.var rfl) (.cons (.ctor ctor_406 .nil) (.cons (.var rfl) (.cons (.var rfl) .nil))))
       cases hq
   | cons c rs' =>
     refine .inr ⟨c, rs', rfl, ?_⟩
@@ -325,15 +319,15 @@ theorem fireAt_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} 
         have hq := EvalTermR.helper_val_ksc hR (hreq _ rfl)
           (rprioCmp_eval_krw (PatVal.var_inv g1) (PatVal.var_inv g2) h8).1
         have hP : rprioF c.prio c.owise = P := by simpa [bool] using hq
-        obtain ⟨qs, hts, hcase⟩ := EvalTermR.call_inv_kst notCtor_447 notHook_447 notParam_447
+        obtain ⟨qs, hts, hcase⟩ := EvalTermR.call_inv_kst notCtor_456 notHook_456 notParam_456
           (by decide +kernel) hrhs
         rcases hts with _ | ⟨a1, _ | ⟨a2, _ | _⟩⟩
         rename_i q₁ q₂
         refine .inl ⟨hP, q₁, q₂,
-          EvalTermR.callVars_ksc notCtor_468 notHook_468 notParam_468 (by decide +kernel)
+          EvalTermR.callVars_ksc notCtor_479 notHook_479 notParam_479 (by decide +kernel)
             (.cons h0 (.cons (PatVal.var_inv g3) (.cons (PatVal.var_inv g4) (.cons (PatVal.var_inv g5)
               (.cons h7 .nil))))) a1,
-          EvalTermR.callVars_ksc notCtor_469 notHook_469 notParam_469 (by decide +kernel)
+          EvalTermR.callVars_ksc notCtor_480 notHook_480 notParam_480 (by decide +kernel)
             (.cons h0 (.cons (PatVal.var_inv g6) (.cons h7 (.cons h8 .nil)))) a2,
           fun us₁ us₂ e1 e2 => ?_⟩
         subst e1 e2
@@ -351,25 +345,25 @@ theorem fireAt_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} 
         have hq := EvalTermR.helper_val_ksc hR (hreq _ rfl)
           (rprioCmp_eval_krw (PatVal.var_inv g1) (PatVal.var_inv g2) h8).2
         have hP : rprioF c.prio c.owise ≠ P := by simpa [bool] using hq
-        exact .inr ⟨hP, EvalTermR.callVars_ksc notCtor_469 notHook_469 notParam_469 (by decide +kernel)
+        exact .inr ⟨hP, EvalTermR.callVars_ksc notCtor_480 notHook_480 notParam_480 (by decide +kernel)
           (.cons h0 (.cons (PatVal.var_inv g6) (.cons h7 (.cons h8 .nil)))) hrhs⟩
       · exact (patCtor_ne_kht h1 (fun ws h => by cases h)).elim
-    · have hσ₀ := ws_enum (vars := [45, 3, 2, 33, 33, 33, 42, 33, 3]) (.cons (embD_sorted_c₀ E)
-        (.cons (sort_int c.prio) (.cons (sort_bool c.owise) (.cons (emb_sorted_c₀ c.lhs)
+    · have hσ₀ := ws_enum (vars := [47, 44, 2, 33, 33, 33, 43, 33, 3]) (.cons (embD_sorted_c₀ E)
+        (.cons (embPr_sorted_c₀ c.prio) (.cons (sort_bool c.owise) (.cons (emb_sorted_c₀ c.lhs)
           (.cons (emb_sorted_c₀ c.req) (.cons (emb_sorted_c₀ c.rhs) (.cons (embRls_sorted_c₀ rs')
             (.cons (emb_sorted_c₀ t) (.cons (sort_int P) .nil)))))))))
-      have hp₀ : PatVals c₀ (enumFrom 0 [embD E, .dv 3 (.int c.prio), .dv 2 (.bool c.owise),
+      have hp₀ : PatVals c₀ (enumFrom 0 [embD E, embPr c.prio, .dv 2 (.bool c.owise),
             emb c.lhs, emb c.req, emb c.rhs, embRls rs', emb t, .dv 3 (.int P)])
-          [.var 0, .app 436 [.var 1, .var 2, .var 3, .var 4, .var 5, .var 6], .var 7, .var 8]
+          [.var 0, .app 445 [.var 1, .var 2, .var 3, .var 4, .var 5, .var 6], .var 7, .var 8]
           [embD E, embRls (c :: rs'), emb t, .dv 3 (.int P)] :=
-        .cons (.var rfl) (.cons (.ctor ctor_436 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
+        .cons (.var rfl) (.cons (.ctor ctor_445 (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
           (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) .nil))))))) (.cons (.var rfl) (.cons (.var rfl) .nil)))
       obtain ⟨t1, r1, he1, hr1, hne1⟩ := FailsR.req_ksc (hfail _ (List.mem_cons_self ..)) rfl hσ₀ hp₀
       obtain ⟨t2, r2, he2, hr2, hne2⟩ := FailsR.req_ksc
         (hfail _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) rfl hσ₀ hp₀
       cases he1
       cases he2
-      have hc := rprioCmp_eval_krw (σ := enumFrom 0 [embD E, .dv 3 (.int c.prio),
+      have hc := rprioCmp_eval_krw (σ := enumFrom 0 [embD E, embPr c.prio,
         .dv 2 (.bool c.owise), emb c.lhs, emb c.req, emb c.rhs, embRls rs', emb t, .dv 3 (.int P)])
         rfl rfl rfl
       rw [EvalTermR.helper_val_ksc hR hr1 hc.1] at hne1
@@ -381,8 +375,8 @@ theorem fireAt_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} 
 /-- **`fire` inverted**: `fireM` at what `match` gives the rule's left side, none where it gives
 none. -/
 theorem fire_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {lhs req rhs t : T}
-    {r : Option GroundTerm} (hb : ByClause c₀ R 468 [embD E, emb lhs, emb req, emb rhs, emb t] r) :
-    (∃ M, matchF E.subs lhs t [] = some M ∧ R 470 [embD E, emb req, emb rhs, embMs M] r) ∨
+    {r : Option GroundTerm} (hb : ByClause c₀ R 479 [embD E, emb lhs, emb req, emb rhs, emb t] r) :
+    (∃ M, matchF E.subs lhs t [] = some M ∧ R 481 [embD E, emb req, emb rhs, embMs M] r) ∨
       (matchF E.subs lhs t [] = none ∧ r = none) := by
   obtain ⟨cl, hmem, σ, hmatch, hrhs⟩ := byClause_plain_kst hb WalkR.fireDef_lookup_krw firePlain_krw
     (List.mem_cons_self ..)
@@ -398,12 +392,12 @@ theorem fire_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {l
   have h2 := PatVal.var_inv h2
   have h3 := PatVal.var_inv h3
   have h4 := PatVal.var_inv h4
-  obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc (ts := [.var 0, .var 2, .var 3]) notCtor_470
-    notHook_470 notParam_470 (by decide +kernel) (.cons h0 (.cons h2 (.cons h3 .nil))) hrhs
-  have hsubs : EvalTerm c₀ σ (.app 509 [.var 0]) (some (embS E.subs)) :=
+  obtain ⟨q, hq, hcase⟩ := EvalTermR.callVarsT_ksc (ts := [.var 0, .var 2, .var 3]) notCtor_481
+    notHook_481 notParam_481 (by decide +kernel) (.cons h0 (.cons h2 (.cons h3 .nil))) hrhs
+  have hsubs : EvalTerm c₀ σ (.app 530 [.var 0]) (some (embS E.subs)) :=
     ev_call (.cons (ev_var h0) .nil) (Gen.subsOfF.eval E)
   have hv := EvalTermR.helper_val_ksc hR hq
-    (ev_call (.cons (ev_var h1) (.cons (ev_var h4) (.cons (ev_ctor .nil (f := 400)) (.cons hsubs .nil))))
+    (ev_call (.cons (ev_var h1) (.cons (ev_var h4) (.cons (ev_ctor .nil (f := 402)) (.cons hsubs .nil))))
       (match_eval_col E.subs lhs t []))
   subst hv
   cases hM : matchF E.subs lhs t [] with
@@ -424,17 +418,17 @@ list of `eval` at the right side's instance and `fireM` at `Ms`), `fire-refuted`
 `bv(true)`, and the result is `fireM` at `Ms`), or neither applies (two calls of `eval` at `t`,
 one giving `bv(true)` and one not). -/
 theorem fireM_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {req rhs : T} {ms : Ms}
-    {r : Option GroundTerm} (hb : ByClause c₀ R 470 [embD E, emb req, emb rhs, embMs ms] r) :
+    {r : Option GroundTerm} (hb : ByClause c₀ R 481 [embD E, emb req, emb rhs, embMs ms] r) :
     (ms = [] ∧ r = some (embTs [])) ∨
     ∃ B ms', ms = B :: ms' ∧ ∀ t, instF req B = some t →
-      (∃ q, R 464 [embD E, emb t] q ∧ (∀ u, q = some (emb u) → u = .bv true) ∧
-        ∃ q' q'', R 470 [embD E, emb req, emb rhs, embMs ms'] q'' ∧
-          r = (allSome [q', q'']).map (.ctor 407) ∧
+      (∃ q, R 474 [embD E, emb t] q ∧ (∀ u, q = some (emb u) → u = .bv true) ∧
+        ∃ q' q'', R 481 [embD E, emb req, emb rhs, embMs ms'] q'' ∧
+          r = (allSome [q', q'']).map (.ctor 409) ∧
           ((instF rhs B = none ∧ q' = none) ∨
-            ∃ t', instF rhs B = some t' ∧ R 464 [embD E, emb t'] q')) ∨
-      (∃ q, R 464 [embD E, emb t] q ∧ (∀ u, q = some (emb u) → u ≠ .bv true) ∧
-        R 470 [embD E, emb req, emb rhs, embMs ms'] r) ∨
-      (∃ q q', R 464 [embD E, emb t] q ∧ R 464 [embD E, emb t] q' ∧
+            ∃ t', instF rhs B = some t' ∧ R 474 [embD E, emb t'] q')) ∨
+      (∃ q, R 474 [embD E, emb t] q ∧ (∀ u, q = some (emb u) → u ≠ .bv true) ∧
+        R 481 [embD E, emb req, emb rhs, embMs ms'] r) ∨
+      (∃ q q', R 474 [embD E, emb t] q ∧ R 474 [embD E, emb t] q' ∧
         (∀ u, q = some (emb u) → u = .bv true) ∧ (∀ u, q' = some (emb u) → u ≠ .bv true)) := by
   have hcases := byClause_cases_ksc hb WalkR.fireMDef_lookup_krw fireMPlain_krw
   cases ms with
@@ -452,7 +446,7 @@ theorem fireM_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {
         (List.mem_cons_of_mem _ (List.mem_cons_self ..)))) rfl
         (σ := enumFrom 0 [embD E, emb req, emb rhs])
         (ws_enum (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ req) (.cons (emb_sorted_c₀ rhs) .nil))))
-        (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_403 .nil) .nil))))
+        (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_405 .nil) .nil))))
       cases hq
   | cons B ms' =>
     refine .inr ⟨B, ms', rfl, fun t ht => ?_⟩
@@ -477,7 +471,7 @@ theorem fireM_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {
         · obtain ⟨rs, hrs, rfl⟩ := EvalTermR.ctor_inv_kst (by decide +kernel) hrhs
           rcases hrs with _ | ⟨e0, _ | ⟨e1, _ | _⟩⟩
           rename_i q' q''
-          refine ⟨q', q'', EvalTermR.callVars_ksc notCtor_470 notHook_470 notParam_470
+          refine ⟨q', q'', EvalTermR.callVars_ksc notCtor_481 notHook_481 notParam_481
             (by decide +kernel) (.cons h0 (.cons h1 (.cons h2 (.cons hms .nil)))) e1, rfl, ?_⟩
           rcases instCall_inv_ksc hR h0 h2 hB e0 with ⟨hn, rfl⟩ | ⟨t', ht', hR'⟩
           · exact .inl ⟨hn, rfl⟩
@@ -491,19 +485,19 @@ theorem fireM_inv_krw (hR : ∀ g ws q, R g ws q → Eval c₀ g ws q) {E : D} {
         have hB := PatVal.var_inv hB
         have hms := PatVal.var_inv hms
         obtain ⟨q, hq, hv⟩ := reqNe_inv_ksc hR h0 h1 hB (hreq _ rfl) ht
-        refine .inr (.inl ⟨q, hq, fun u hu he => ?_, EvalTermR.callVars_ksc notCtor_470 notHook_470
-          notParam_470 (by decide +kernel) (.cons h0 (.cons h1 (.cons h2 (.cons hms .nil)))) hrhs⟩)
+        refine .inr (.inl ⟨q, hq, fun u hu he => ?_, EvalTermR.callVars_ksc notCtor_481 notHook_481
+          notParam_481 (by decide +kernel) (.cons h0 (.cons h1 (.cons h2 (.cons hms .nil)))) hrhs⟩)
         have := hv u hu
         subst he
         simp [bool] at this
       · exact (patCtor_ne_kht h3 (fun ws h => by cases h)).elim
-    · have hσ₀ := ws_enum (vars := [45, 33, 33, 46, 37]) (.cons (embD_sorted_c₀ E)
+    · have hσ₀ := ws_enum (vars := [47, 33, 33, 48, 38]) (.cons (embD_sorted_c₀ E)
         (.cons (emb_sorted_c₀ req) (.cons (emb_sorted_c₀ rhs) (.cons (embB_sorted_c₀ B)
           (.cons (embMs_sorted_c₀ ms') .nil)))))
       have hp₀ : PatVals c₀ (enumFrom 0 [embD E, emb req, emb rhs, embB B, embMs ms'])
-          [.var 0, .var 1, .var 2, .app 428 [.var 3, .var 4]] [embD E, emb req, emb rhs, embMs (B :: ms')] :=
+          [.var 0, .var 1, .var 2, .app 434 [.var 3, .var 4]] [embD E, emb req, emb rhs, embMs (B :: ms')] :=
         .cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl)
-          (.cons (.ctor ctor_428 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)))
+          (.cons (.ctor ctor_434 (.cons (.var rfl) (.cons (.var rfl) .nil))) .nil)))
       obtain ⟨t1, r1, he1, hr1, hne1⟩ := FailsR.req_ksc (hfail _ (List.mem_cons_self ..)) rfl hσ₀ hp₀
       obtain ⟨t2, r2, he2, hr2, hne2⟩ := FailsR.req_ksc
         (hfail _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))) rfl hσ₀ hp₀
@@ -644,7 +638,7 @@ variable {E : D}
 theorem ruleReqEval_krw (hr : CExec.execReady d = true) (hc : encodable d = true) {r : Rule}
     (hm : r ∈ d.rules) {B : Bind} {t : T} (ht : instF (encRl d r).req B = some t) {σ₀ : Subst}
     (hB₀ : BindAgree B σ₀) (hσ₀ : (d₀ d).WellSorted r.vars σ₀) {q : Option GroundTerm}
-    (hq : Called d E 464 [embD E, emb t] q) :
+    (hq : Called d E 474 [embD E, emb t] q) :
     ∃ u, q = some (emb u) ∧ (r.req = none → u = .bv true) ∧
       ∀ tq, r.req = some tq → ∀ σ, BindAgree B σ → (d₀ d).WellSorted r.vars σ →
         ∃ o, u = encR o ∧ EvalTerm (d₀ d) σ tq o := by
@@ -656,7 +650,7 @@ theorem ruleReqEval_krw (hr : CExec.execReady d = true) (hc : encodable d = true
 theorem ruleRhsEval_krw (hr : CExec.execReady d = true) (hc : encodable d = true) {r : Rule}
     (hm : r ∈ d.rules) {B : Bind} {t : T} (ht : instF (encRl d r).rhs B = some t) {σ₀ : Subst}
     (hB₀ : BindAgree B σ₀) (hσ₀ : (d₀ d).WellSorted r.vars σ₀) {q : Option GroundTerm}
-    (hq : Called d E 464 [embD E, emb t] q) :
+    (hq : Called d E 474 [embD E, emb t] q) :
     ∃ u, q = some (emb u) ∧ ∀ σ, BindAgree B σ → (d₀ d).WellSorted r.vars σ →
       ∃ o, EvalTerm (d₀ d) σ r.rhs o ∧
         ((r.ens = none ∧ u = encR o) ∨
@@ -851,7 +845,7 @@ list of the results of the matches whose `requires` is true, and every substitut
 agrees with fails the `requires` or has its result listed. -/
 theorem fireM_spec_krw (hr : CExec.execReady d = true) (hE : encDef d = some E) {ru : Rule}
     (hm : ru ∈ d.rules) {x : GroundTerm} (ms : Ms) : ∀ {res : Option GroundTerm},
-    Eval c₀ 470 [embD E, emb (encRl d ru).req, emb (encRl d ru).rhs, embMs ms] res →
+    Eval c₀ 481 [embD E, emb (encRl d ru).req, emb (encRl d ru).rhs, embMs ms] res →
     (∀ B ∈ ms, Covers_ksm B (List.range ru.vars.length) ∧
       ∃ σ, BindAgree B σ ∧ (d₀ d).WellSorted ru.vars σ ∧ PatVal (d₀ d) σ ru.lhs x) →
     ∃ us, res = some (embTs us) ∧ (∀ u ∈ us, ∃ σ, FiredBy_krw d ru σ x u) ∧
@@ -923,7 +917,7 @@ theorem fireM_spec_krw (hr : CExec.execReady d = true) (hE : encDef d = some E) 
 theorem fire_spec_krw (hr : CExec.execReady d = true) (hE : encDef d = some E) {ru : Rule}
     (hm : ru ∈ d.rules) {x : GroundTerm} (hx : (d₀ d).sortOf x = some topCellSort)
     {res : Option GroundTerm}
-    (h : Eval c₀ 468 [embD E, emb (encRl d ru).lhs, emb (encRl d ru).req, emb (encRl d ru).rhs,
+    (h : Eval c₀ 479 [embD E, emb (encRl d ru).lhs, emb (encRl d ru).req, emb (encRl d ru).rhs,
       emb (enc x)] res) :
     ∃ us, res = some (embTs us) ∧ FiredAt_krw d x [ru] (ru.prio : Int) us := by
   have hc := encodable_of_encDef_ksc hE
@@ -965,7 +959,7 @@ of the rules of `suf` at that priority, as `FiredAt_krw`. -/
 theorem fireAt_spec_krw (hr : CExec.execReady d = true) (hE : encDef d = some E) {x : GroundTerm}
     (hx : (d₀ d).sortOf x = some topCellSort) (P : Int) : ∀ (suf : List Rule)
     {res : Option GroundTerm}, (∀ ru ∈ suf, ru ∈ d.rules) →
-    Eval c₀ 469 [embD E, embRls (suf.map (encRl d)), emb (enc x), .dv 3 (.int P)] res →
+    Eval c₀ 480 [embD E, embRls (suf.map (encRl d)), emb (enc x), .dv 3 (.int P)] res →
     ∃ us, res = some (embTs us) ∧ FiredAt_krw d x suf P us
   | [], res, _, h => by
     rcases fireAt_inv_krw (R := Eval c₀) (fun _ _ _ h => h) (Eval.byClause_iff.mp h) with
@@ -1013,16 +1007,16 @@ def SpecStepIf_krw (d : Semantics) (E : D) (vs : List GroundTerm) (r : Option Gr
 every other function. -/
 def RSpec_krw (d : Semantics) (E : D) (f : Sym) (vs : List GroundTerm) (r : Option GroundTerm) :
     Prop :=
-  if f = 506 then SpecStepAt_krw d E vs r
-  else if f = 507 then SpecStepIf_krw d E vs r
+  if f = 527 then SpecStepAt_krw d E vs r
+  else if f = 528 then SpecStepIf_krw d E vs r
   else True
 
 section
 variable {d : Semantics} {E : D} {vs : List GroundTerm} {r : Option GroundTerm}
 
-theorem RSpec_stepAt_krw : RSpec_krw d E 506 vs r ↔ SpecStepAt_krw d E vs r := by
+theorem RSpec_stepAt_krw : RSpec_krw d E 527 vs r ↔ SpecStepAt_krw d E vs r := by
   unfold RSpec_krw; rw [if_pos rfl]
-theorem RSpec_stepIf_krw : RSpec_krw d E 507 vs r ↔ SpecStepIf_krw d E vs r := by
+theorem RSpec_stepIf_krw : RSpec_krw d E 528 vs r ↔ SpecStepIf_krw d E vs r := by
   unfold RSpec_krw; rw [if_neg (by decide), if_pos rfl]
 
 /-- The calls of a step: evaluations of kore.k of which `RSpec_krw` holds. -/
@@ -1031,7 +1025,7 @@ abbrev RCalled_krw (d : Semantics) (E : D) : CallRel :=
 
 /-- **The step case at `stepAt`.** -/
 theorem rstep_stepAt_krw (hr : CExec.execReady d = true) (hE : encDef d = some E)
-    (hb : ByClause c₀ (RCalled_krw d E) 506 vs r) : SpecStepAt_krw d E vs r := by
+    (hb : ByClause c₀ (RCalled_krw d E) 527 vs r) : SpecStepAt_krw d E vs r := by
   intro x p hvs hx hbelow
   subst hvs
   rcases stepAt_inv_krw hb with ⟨rfl, hr'⟩ | ⟨P, rfl, q, hq, hcase⟩
@@ -1043,7 +1037,7 @@ theorem rstep_stepAt_krw (hr : CExec.execReady d = true) (hE : encDef d = some E
     · cases hn
 
 /-- **The step case at `stepIf`.** -/
-theorem rstep_stepIf_krw (hE : encDef d = some E) (hb : ByClause c₀ (RCalled_krw d E) 507 vs r) :
+theorem rstep_stepIf_krw (hE : encDef d = some E) (hb : ByClause c₀ (RCalled_krw d E) 528 vs r) :
     SpecStepIf_krw d E vs r := by
   intro x P us hvs hx hbelow hf
   subst hvs
@@ -1056,12 +1050,12 @@ theorem rstep_stepIf_krw (hE : encDef d = some E) (hb : ByClause c₀ (RCalled_k
 theorem rspec_of_steps_krw (hr : CExec.execReady d = true) (hE : encDef d = some E) {f : Sym}
     {vs : List GroundTerm} {r : Option GroundTerm} (h : Eval c₀ f vs r) : RSpec_krw d E f vs r :=
   Eval.calls_induct (c := c₀) (P := RSpec_krw d E) (fun f vs r hb => by
-    by_cases h506 : f = 506
-    · subst h506; exact RSpec_stepAt_krw.mpr (rstep_stepAt_krw hr hE hb)
-    by_cases h507 : f = 507
-    · subst h507; exact RSpec_stepIf_krw.mpr (rstep_stepIf_krw hE hb)
+    by_cases h527 : f = 527
+    · subst h527; exact RSpec_stepAt_krw.mpr (rstep_stepAt_krw hr hE hb)
+    by_cases h528 : f = 528
+    · subst h528; exact RSpec_stepIf_krw.mpr (rstep_stepIf_krw hE hb)
     unfold RSpec_krw
-    rw [if_neg h506, if_neg h507]
+    rw [if_neg h527, if_neg h528]
     trivial) h
 
 end
@@ -1097,11 +1091,11 @@ open KCore.Det _root_.KK _root_.KK.Kit _root_.KK.Facts Terms
 
 /-- **`stepAt` at `noP` is `stuck`**, at any definition, rules and term (`step-none`). -/
 theorem stepAt_noP_eval_krw (E : D) (rs : List Rl) (t : T) :
-    Eval c₀ 506 [embD E, embRls rs, emb t, embPrio none] (some (embSt .stuck)) :=
+    Eval c₀ 527 [embD E, embRls rs, emb t, embPrio none] (some (embSt .stuck)) :=
   clause_kht WalkR.stepAtDef_lookup_krw (List.mem_cons_of_mem _ (List.mem_cons_self ..))
-    (ws_enum (vars := [45, 42, 33]) (.cons (embD_sorted_c₀ E) (.cons (embRls_sorted_c₀ rs)
+    (ws_enum (vars := [47, 43, 33]) (.cons (embD_sorted_c₀ E) (.cons (embRls_sorted_c₀ rs)
       (.cons (emb_sorted_c₀ t) .nil))))
-    (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_431 .nil) .nil))))
+    (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_437 .nil) .nil))))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor .nil)
 
 /-- `stepAt_inv_krw` at `stepAt_noP_eval_krw`'s evaluation: the `noP` disjunct. -/
@@ -1113,12 +1107,12 @@ example (E : D) (rs : List Rl) (t : T) : True := by
 
 /-- **`fireM` at `.Ms` is `.Ts`** (`fire-nomatch`). -/
 theorem fireM_nil_eval_krw (E : D) (req rhs : T) :
-    Eval c₀ 470 [embD E, emb req, emb rhs, embMs []] (some (embTs [])) :=
+    Eval c₀ 481 [embD E, emb req, emb rhs, embMs []] (some (embTs [])) :=
   clause_kht WalkR.fireMDef_lookup_krw (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
       (List.mem_cons_self ..)))
-    (ws_enum (vars := [45, 33, 33]) (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ req)
+    (ws_enum (vars := [47, 33, 33]) (.cons (embD_sorted_c₀ E) (.cons (emb_sorted_c₀ req)
       (.cons (emb_sorted_c₀ rhs) .nil))))
-    (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_403 .nil) .nil))))
+    (.cons (.var rfl) (.cons (.var rfl) (.cons (.var rfl) (.cons (.ctor ctor_405 .nil) .nil))))
     (fun _ h => by cases h) (by decide) ⟨rfl, rfl, rfl, rfl⟩ (ev_ctor .nil)
 
 /-- `fireM_inv_krw` at `fireM_nil_eval_krw`'s evaluation: the `.Ms` disjunct. -/

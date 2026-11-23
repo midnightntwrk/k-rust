@@ -25,7 +25,8 @@
   - `ow [dStd]` in a text without `std` is none: no equation of the text reads to the clause its
     disjunct excludes;
   - the faults of `[ow [dPair, dStd], pair, std]` and of `[ow [dPair, dStd], std, pair]` are the
-    `[owise]` equation's and `pair`'s, `generatedEquation`; with a user source, `unaccounted`.
+    `[owise]` equation's and `pair`'s, `generatedEquation`; with a user source, `pair`'s fault is
+    the same (`generatedEquation`): a place says where an equation was written, not what it states.
   - `Γ` entails `pairT`'s equation (`inst_entailed`) and the `[owise]` equation that also names it
     (`owise_inst_entailed`).
   `predEqnFaults` is (a) of the reader's choice. Where (a) and (b) hold `isFoo` stays `sortPreds`'
@@ -156,11 +157,13 @@ theorem faults :
       [(.generatedEquation, (ow []).attrs), (.generatedEquation, pair.attrs)] := by
   decide +kernel
 
-/-- Written in a user's file, the pair equation is refused `unaccounted`. -/
+/-- Written in a user's file, the pair equation is refused as it is without a place
+(`generatedEquation`, as in `faults`): what it states of `isFoo`, which the predicate's clauses do
+not state, is the same, and its `Source` says only who wrote it. -/
 theorem fault_user :
     let src := srcAttr "/made-up/user.k"
     (predEqnFaults N "/made-up/user.k" [ow [dStd], { pair with attrs := pair.attrs ++ [src] }, std] c).map (·.reason) =
-      [.unaccounted] := by decide +kernel
+      [.generatedEquation] := by decide +kernel
 
 /-- An equation of another symbol is not these functions'. -/
 theorem other : ok [std] { std with fn := "Lblpair" } = none := by decide +kernel

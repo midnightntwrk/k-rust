@@ -8,19 +8,20 @@ namespace RefKk
 open KCore KCore.Det
 
 theorem term_named : defn.sem.rankObligations callOrder ++ defn.sem.decObligationsL =
-    [454 /- choose(_,_,_,_,_,_,_,_)_KORE_Ms_Kind_Int_Term_Ts_Ts_Ts_Bind_Subs -/,
-    464 /- eval(_,_)_KORE_Term_Def_Term -/,
-    466 /- evalIf(_,_,_,_,_)_KORE_Res_Def_Ts_Clauses_Int_Res -/,
-    467 /- evalTs(_,_)_KORE_Ts_Def_Ts -/,
-    486 /- match(_,_,_,_)_KORE_Ms_Term_Term_Bind_Subs -/,
-    487 /- matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs -/,
-    488 /- matchK(_,_,_,_)_KORE_Ms_Ms_Ts_Ts_Subs -/,
-    497 /- orElse(_,_,_,_,_)_KORE_Res_Res_Def_Ts_Clauses_Int -/,
-    501 /- rest(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Ms_Subs -/,
-    504 /- split(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs -/,
-    505 /- splitOn(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs -/,
-    507 /- stepIf(_,_,_,_,_)_KORE_Step_Def_Rules_Term_Int_Ts -/,
-    446 /- above(_,_,_,_,_)_KORE_Bool_Int_Int_Subs_Subs_Subs -/,
-    479 /- join(_,_)_KORE_Term_Term_Ts -/] := by decide +kernel
+    [464 /- choose(_,_,_,_,_,_,_,_)_KORE_Ms_Kind_Int_Term_Ts_Ts_Ts_Bind_Subs -/,
+    474 /- eval(_,_)_KORE_Term_Def_Term -/,
+    476 /- evalIf(_,_,_,_,_)_KORE_Res_Def_Ts_Clauses_Int_Res -/,
+    477 /- evalTs(_,_)_KORE_Ts_Def_Ts -/,
+    501 /- match(_,_,_,_)_KORE_Ms_Term_Term_Bind_Subs -/,
+    502 /- matchCol(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Bind_Subs -/,
+    503 /- matchK(_,_,_,_)_KORE_Ms_Ms_Ts_Ts_Subs -/,
+    512 /- orElse(_,_,_,_,_)_KORE_Res_Res_Def_Ts_Clauses_Int -/,
+    522 /- rest(_,_,_,_,_,_)_KORE_Ms_Kind_Int_Ts_Ts_Ms_Subs -/,
+    525 /- split(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs -/,
+    526 /- splitOn(_,_,_,_,_,_,_)_KORE_Ms_Int_Term_Ts_Ts_Ts_Bind_Subs -/,
+    528 /- stepIf(_,_,_,_,_)_KORE_Step_Def_Rules_Term_Int_Ts -/,
+    534 /- tfs(_,_,_)_KORE_Why_Subs_Bool_Ts -/,
+    455 /- above(_,_,_,_,_)_KORE_Bool_Int_Int_Subs_Subs_Subs -/,
+    494 /- join(_,_)_KORE_Term_Term_Ts -/] := by decide +kernel
 
 end RefKk

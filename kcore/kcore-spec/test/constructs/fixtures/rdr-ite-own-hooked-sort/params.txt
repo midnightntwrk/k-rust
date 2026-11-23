@@ -1,2 +1,2 @@
-out/definition.kore: refused: sentence 30 (SortName): userHookedSort (SortName: hook KVAR.KVar)
-(exit 1)
+param	Lblite{Name}	args=[Bool, Name, Name]	result=Name	impl=none	raw=false	assoc=false	idem=false
+(exit 0)

@@ -333,6 +333,40 @@ class PassRule(unittest.TestCase):
         self.assertEqual(self.passes(d, 'kore.k:coincides:passes', live=finals(B1, C0)), ['kore.k'])
         self.fails(d, 'differs', 'does not equal the finals of passes', live=finals(B1))
 
+    # an unsettled case kore.k refuses: interpreter = "refused"
+
+    OPEN = 'kk:t212-eq-owise-prio40'
+
+    def refused_case(self, rests=OPEN, **implementations):
+        self.p.entry(self.OPEN[3:], UNSETTLED.format(interpreter='blocks'), {}, kind='text')
+        return self.p.entry('c01-x', UNSETTLED.format(interpreter='refused'), implementations,
+                            rests=f'rests_on = ["{rests}"]')
+
+    def test_unsettled_refused_by_the_open_point(self):
+        d = self.refused_case(haskell=finals(B1))
+        self.assertEqual(self.passes(d, 'kore.k:refused:owisePriority', live={'refused': 'owisePriority'}), [])
+
+    def test_unsettled_refused_but_a_result(self):
+        d = self.refused_case(haskell=finals(B1))
+        self.fails(d, 'differs', 'is not a refusal for the open point', live=finals(B1))
+
+    def test_unsettled_refused_for_another_reason(self):
+        d = self.refused_case(haskell=finals(B1))
+        self.fails(d, 'differs', 'kore.k=refused(hookCode) is not a refusal', live={'refused': 'hookCode'})
+
+    def test_schema_refused_without_an_open_point_it_names(self):
+        self.p.entry('c02-y', UNSETTLED.format(interpreter='blocks'), {})
+        d = self.refused_case(rests='kk:c02-y')
+        self.fails(d, 'schema', 'interpreter = "refused" needs an unsettled entry in rests_on')
+
+    def test_refusal_is_no_reading(self):
+        d = self.unsettled(haskell=finals(B1))
+        self.fails(d, 'differs', 'is no reading, and interpreter is not "refused"', live={'refused': 'owisePriority'})
+
+    def test_refusal_is_not_a_settled_ruling(self):
+        d = self.p.entry('c01-x', SETTLED, {'haskell': finals(B1)})
+        self.fails(d, 'differs', 'kore.k=refused(owisePriority) is not the ruling', live={'refused': 'owisePriority'})
+
     def test_unsettled_reading_form_is_not_compared(self):
         d = self.unsettled(disposition('haskell', 'reading:blocks'), haskell=finals('b(1) if defined(x)'))
         self.assertEqual(self.passes(d, 'haskell:reading:blocks'), [])

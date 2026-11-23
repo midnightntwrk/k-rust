@@ -4,7 +4,7 @@
   literals `kore` and `defn`. Nothing here reads `Parse.parse` or `emit`. Run from the package
   root: `lake env lean test/TieKkRules.lean`.
 
-  - `ruleText`: the account's 10 rewrite sentences (408 to 417, test/TieKk.lean `classes`), in
+  - `ruleText`: the account's 11 rewrite sentences (438 to 448, test/TieKk.lean `classes`), in
     text order, which is the order of `c.rules`.
   - `rules_checked`: for each rule, Γ's axiom (`prioRuleK`) is a rewrite whose left side is the
     text's two conjuncts with a third more (the definedness of the right side, all the rules being
@@ -78,8 +78,10 @@ theorem rewrite_weaken {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym 
   exact ⟨fun hf => hf.1, fun ht' => ⟨(h3.mpr ht').1, fun hl => (h3.mpr ht').2 ⟨hl.1, hl.2.1⟩⟩⟩
 
 /-- The account's rewrite sentences, in text order. -/
+-- kk/tie-data.py: BEGIN ruleText
 noncomputable def ruleText : List AxiomDecl :=
-  [U.ax408, U.ax409, U.ax410, U.ax411, U.ax412, U.ax413, U.ax414, U.ax415, U.ax416, U.ax417]
+  [U.ax438, U.ax439, U.ax440, U.ax441, U.ax442, U.ax443, U.ax444, U.ax445, U.ax446, U.ax447, U.ax448]
+-- kk/tie-data.py: END ruleText
 
 /-- Γ's axiom of the rule is the text's sentence with a third conjunct on its left side, read as
 `rewrite_weaken` asks. -/
@@ -93,7 +95,7 @@ theorem rules_length : c.rules.length = ruleText.length := by decide +kernel
 
 theorem rules_checked : (c.rules.zip ruleText).all (fun p => ruleOKB p.1 p.2) = true := by decide +kernel
 
-/-- **W1 for the 10 rules, and the converse for `ruleItems`**: the j-th item of Γ's rules is a
+/-- **W1 for the 11 rules, and the converse for `ruleItems`**: the j-th item of Γ's rules is a
 consequence of the j-th rewrite sentence of the text, for every H. -/
 theorem rules_from_text (H : HookParams) :
     ∀ (j : Nat) (it : Item), (ruleItems (cH H))[j]? = some it →

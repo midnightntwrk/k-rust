@@ -8,9 +8,11 @@ start_sort = "Pgm"
 PGM = { "$file" = "kore.pgm" }
 
 # The ruling is unsettled: kore.k's end is done(Fs), Fs the finals of one of its readings,
-# whichever (pattern 1: priority-40; pattern 2: owise-200).
+# whichever (pattern 1: priority-40; pattern 2: owise-200),
+# or its refusal, by a reason that names the open point of an entry the case rests on (pattern 3: owisePriority).
 [expect]
 ends = [
   "<k> done(ij(10, 11, ap(3, iv(0) ; iv(0) ; .Ts)) ; .Ts) </k>",
   "<k> done(ij(10, 11, ap(3, iv(5) ; iv(0) ; .Ts)) ; .Ts) </k>",
+  "<k> refused(owisePriority) </k>",
 ]

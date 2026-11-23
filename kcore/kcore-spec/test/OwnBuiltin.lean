@@ -1,33 +1,35 @@
 /-
   The sentences of a K installation's builtin files that no text the reader holds for those files
-  states, read as the definition's own when they are about names of their own (`Parse.isOwnBuiltin`).
+  states. Every sentence that is no sentence of the library's (`Parse.kBuiltinModule?`, by content)
+  is read as the definition's own, whatever its place; `Parse.isOwnBuiltin` (about names of their
+  own) now only labels the account's lines `[own builtin]`.
   Run from the package root: `lake env lean test/OwnBuiltin.lean`.
   - No sentence of the library's text (both forms) or of K-REFLECTION's declares a name, or is an
     axiom headed by a name, outside `Parse.ownBuiltinLibNames`: a library sentence, and one that
     states something else of a library name, are never read as the definition's own.
   - A declaration of a K installation's `domains.md` of a sort no library text declares (`Array`)
     is read as a user's file's sort declaration is, and so is a constructor of that sort; the same
-    sort named `Int` (a library sort, its declaration not the library's) is refused
-    (`builtinText`); a sort-parametric hooked symbol of a name of its own (MINT's `MInt2Unsigned`)
+    sort named `Int` (a library sort, its declaration not the library's) is read as a user's
+    declaration of it is (`read`; the definition then refuses it, `registrySortName`, where no
+    imported module declares Int); a sort-parametric hooked symbol of a name of its own (MINT's `MInt2Unsigned`)
     is not read (`unread parametricUnused`), as K-REFLECTION's `#unparseKORE`; a user's file's
     sort declaration is not affected.
   - Each kind of axiom, from a K installation's `domains.md` and from a user's file: an own sort's
     subsort axiom, no-junk, no-confusion, injectivity and functional axiom, an own function's
-    equation (hand-written forms, each refused in a user's file: the axioms carrying a generated
-    axiom's key beside their place `attrOutsideE2`, `Parse.genAttrBeside?`, the equation
-    `axiomShape`), each classified as
-    the same sentence of a user's file; a subsort axiom into a library
-    sort, a no-junk axiom of a library sort, an equation of a library symbol refused (`builtinText`).
+    equation (hand-written forms: the axioms carry a generated axiom's key beside their place, which
+    the reader matches without the place, `Parse.placeFree`; the equation `axiomShape`), each
+    classified as the same sentence of a user's file, and so a subsort axiom into a library sort, a
+    no-junk axiom of a library sort and an equation of a library symbol.
   - KVAR-SYNTAX's hooked sort `KVar` (`hasDomainValues`, `token`, `hook(KVAR.KVar)`, a hook no
     library sort has) is read as a token sort of the definition's own (`Parse.ownTokenHookedSort?`:
-    `scanTokenSort` and `scanLocSort` give it); the same declaration in a user's file, with a
-    library sort's hook (`MINT.MInt`), or without `token` is refused (`userHookedSort`).
+    `scanTokenSort` and `scanLocSort` give it), and so is the same declaration in a user's file;
+    with a library sort's hook (`MINT.MInt`), or without `token`, it is refused (`userHookedSort`).
   - Fixtures (test/constructs/fixtures): e6-mod-array, e6-mod-kvar, e3-mint, e2-binder and their
     accounts (`read [own builtin]`), and the parameter symbols of e6-param-ffi,
     e6-param-unification, e6-param-timer and e6-param-rat (params.txt).
   test/FloatLib.lean, test/DefaultConfig.lean and test/StreamIO.lean show that a library sentence,
-  the default configuration's cell and a K-REFLECTION sentence or stream rule each altered stay
-  refused (`builtinText`).
+  the default configuration's cell and a K-REFLECTION sentence or stream rule each altered is no
+  longer the library's or K-REFLECTION's, and is read as the definition's own.
 -/
 import KcoreSpec
 
@@ -75,7 +77,7 @@ info: library sentences with a name or head outside ownBuiltinLibNames: 0
   IO.println s!"library sentences with a name or head outside ownBuiltinLibNames: {bad.length}"
 
 /--
-info: [(read, true), (read, true), (refused builtinText, false), (unread parametricUnused, true), (read, false)]
+info: [(read, true), (read, true), (read, false), (unread parametricUnused, true), (read, false)]
 -/
 #guard_msgs in
 #eval show IO Unit from do
@@ -109,15 +111,15 @@ def axiomsOf (src : String) : List Kore.Sentence :=
 
 /--
 info: 9 sentences
-(refused attrOutsideE2, (refused attrOutsideE2, true))
-(refused builtinText, (refused attrOutsideE2, false))
-(refused attrOutsideE2, (refused attrOutsideE2, true))
-(refused builtinText, (refused attrOutsideE2, false))
-(refused attrOutsideE2, (refused attrOutsideE2, true))
-(refused attrOutsideE2, (refused attrOutsideE2, true))
-(refused attrOutsideE2, (refused attrOutsideE2, true))
+(read, (read, true))
+(read, (read, false))
+(inert noJunk, (inert noJunk, true))
+(inert noJunk, (inert noJunk, false))
+(inert distinctCtors, (inert distinctCtors, true))
+(inert injectivity, (inert injectivity, true))
+(read, (read, true))
 (refused axiomShape, (refused axiomShape, true))
-(refused builtinText, (refused axiomShape, false))
+(refused axiomShape, (refused axiomShape, false))
 -/
 #guard_msgs in
 #eval show IO Unit from do
@@ -136,7 +138,7 @@ def kvarDecl (as : List Kore.AppPattern) (h : String := "KVAR.KVar") (tok : Bool
 
 /--
 info: (read, (true, ((some KVar), (some KVar))))
-(refused userHookedSort, (false, (none, none)))
+(read, (false, ((some KVar), (some KVar))))
 (refused userHookedSort, (true, (none, none)))
 (refused userHookedSort, (true, (none, none)))
 -/

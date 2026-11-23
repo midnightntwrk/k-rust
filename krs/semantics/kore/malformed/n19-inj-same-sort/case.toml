@@ -1,0 +1,15 @@
+# A malformed program of the kink corpus (FLOW.toml, `[[program]] cases = "malformed/*/case.toml"`),
+# written by hand, with its kore.pgm: an encoding tools/korek.py never writes, so it has no def.k,
+# pgm, entry.toml or ruling and is no case of the catalogue (tools/case.py, tools/check.py and
+# tools/expect.py read cases/ alone; README.md, "Malformed programs"). It is the second form of the
+# kink scout's N19: the initial term inj{1,1}(3), an injection of Int into itself. Its one admitted
+# end is kore.k's refusal injSubsort: a subsort is between two sorts, so no stated subsort is A < A,
+# and kompile writes no injection of a sort into itself. No tool writes this file.
+
+start_sort = "Pgm"
+
+[inputs]
+PGM = { "$file" = "kore.pgm" }
+
+[expect]
+ends = ["<k> refused(injSubsort) </k>"]

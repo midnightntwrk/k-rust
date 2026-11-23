@@ -14,7 +14,7 @@ What every reading shares:
 (1) The rule is the text's only rule; its left side a(X) matches a(1) and it has no requires, so at either priority it applies (kk:t01-rule-applies): a(1) has the one successor b(1) (kk:t02-step-successors), and no rule's left side matches b(1), so it is the only final configuration (kk:t06-final-configuration).
 What the text does not determine:
 (2) owise sets the rule's priority to 200 (user_manual.md:1739-1741) and priority(40) sets it to 40 (user_manual.md:1732-1733); no sentence says which holds (kk:t213-rule-owise-prio40). With no other rule the two readings give the same final configuration here."""
-interpreter = "owise-200"
+interpreter = "refused"
 
 [[ruling.basis]]
 source = "manual"

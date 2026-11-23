@@ -1,0 +1,18 @@
+# A malformed program of the kink corpus (FLOW.toml, `[[program]] cases = "malformed/*/case.toml"`),
+# written by hand, with its kore.pgm: an encoding tools/korek.py never writes, so it has no def.k,
+# pgm, entry.toml or ruling and is no case of the catalogue (tools/case.py, tools/check.py and
+# tools/expect.py read cases/ alone; README.md, "Malformed programs"). It is the kink scout's N16: a
+# rule whose left side is the Map pattern cb(map, 20, vr(0) ; vr(1) ; .Ts), of two frames, at the
+# map 1 |-> 2. Its one admitted end is kore.k's refusal colFrames: two frames would match each split
+# of the map in two, a union of two maps, which kore.k does not represent (tools/korek.py refuses
+# such a pattern of a kompiled text). The same program in the earlier encoding (rl(50, ...), def of
+# three parts) ran to done(co(map, 20, kv(iv(1), iv(2)) ; .Ts)): the pattern matched nothing and the
+# map was final. No tool writes this file.
+
+start_sort = "Pgm"
+
+[inputs]
+PGM = { "$file" = "kore.pgm" }
+
+[expect]
+ends = ["<k> refused(colFrames) </k>"]

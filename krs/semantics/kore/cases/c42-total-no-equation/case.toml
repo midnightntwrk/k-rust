@@ -7,5 +7,7 @@ start_sort = "Pgm"
 [inputs]
 PGM = { "$file" = "kore.pgm" }
 
-# The ruling is unsettled, and the answer of the reading rest is prose:
-# no pattern states the ends it admits, so the case states no expectation.
+# The ruling is unsettled, and the answer of the reading rest is prose: no list of ends states every
+# end the ruling admits, so the case states no expectation. A pattern of PATTERNS.toml states each
+# of the readings value-true and value-false, which `kink-flow query` asks. No pattern states rest,
+# whose answer is no one end.

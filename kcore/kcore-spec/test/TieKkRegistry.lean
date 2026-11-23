@@ -11,7 +11,7 @@
   the kernel less (`graphsB` on kimp: 6.8 GiB at the written lists, 10.2 GiB at the computed ones).
 
   - `registry_detached`: `detachedB c ss ks = true`. Each conjunct is its own kernel decision, and
-    `detachedB` is reassembled from them. The signature's 355 items are decided by ranges
+    `detachedB` is reassembled from them. The signature's 384 items are decided by ranges
     (`regAllE_range`), once for `listsB`'s conjunct (`sigCE`) and once for the surplus items
     (`sigSE`). The items of the other lists (the constructors', the functions', the
     rules', the closure item of the step) are decided list by list on `cleanF`, which is `clean`
@@ -58,13 +58,14 @@ noncomputable def ks : List Sym := (hookSigs.map (·.name)).filter fun k =>
   !(kore.symbolDecls.any fun sd => sd.name == regSymNames.getD k "" && sd.params.isEmpty)
 
 /-- `ss`, written out. -/
+-- kk/tie-data.py: BEGIN ssks
 def ssL : List Srt := [8, 9, 12, 13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29]
 
 /-- `ks`, written out. -/
-def ksL : List Sym := [233, 234, 230, 231, 232, 228, 236, 238, 239, 240, 252, 255, 256, 257, 258, 259, 260, 226, 227,
-  222, 223, 237, 261, 253, 254,
-  304, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 299, 305, 379, 357, 358, 359,
-  360, 361, 362, 363, 364, 365, 366, 367, 369, 370, 371, 368]
+def ksL : List Sym := [233, 234, 230, 231, 232, 228, 236, 238, 239, 240, 252, 255, 256, 257, 258, 259,
+  260, 226, 227, 222, 223, 237, 261, 253, 254, 304, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319,
+  299, 305, 379, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 369, 370, 371, 368]
+-- kk/tie-data.py: END ssks
 
 theorem ss_eq : ss = ssL := by decide +kernel
 theorem ks_eq : ks = ksL := by decide +kernel
@@ -139,6 +140,7 @@ noncomputable def sigC (it : Item) : Bool := clean c ssL ksL it.pat || regSig c 
 names are looked for first: where one is found, `surplusItem`'s search of the text is not made. -/
 noncomputable def sigS (it : Item) : Bool := (psyms it.pat).any (isName c ssL ksL) || !surplusItem kore it
 
+-- kk/tie-data.py: BEGIN sigCE
 theorem sigCE_0 : (((sigItems c).drop 0).take 18).all sigC = true := by decide +kernel
 theorem sigCE_18 : (((sigItems c).drop 18).take 16).all sigC = true := by decide +kernel
 theorem sigCE_34 : (((sigItems c).drop 34).take 25).all sigC = true := by decide +kernel
@@ -150,13 +152,14 @@ theorem sigCE_159 : (((sigItems c).drop 159).take 25).all sigC = true := by deci
 theorem sigCE_184 : (((sigItems c).drop 184).take 25).all sigC = true := by decide +kernel
 theorem sigCE_209 : (((sigItems c).drop 209).take 25).all sigC = true := by decide +kernel
 theorem sigCE_234 : (((sigItems c).drop 234).take 25).all sigC = true := by decide +kernel
-theorem sigCE_259 : (((sigItems c).drop 259).take 8).all sigC = true := by decide +kernel
-theorem sigCE_267 : (((sigItems c).drop 267).take 16).all sigC = true := by decide +kernel
-theorem sigCE_283 : (((sigItems c).drop 283).take 12).all sigC = true := by decide +kernel
-theorem sigCE_295 : (((sigItems c).drop 295).take 21).all sigC = true := by decide +kernel
-theorem sigCE_316 : (((sigItems c).drop 316).take 16).all sigC = true := by decide +kernel
-theorem sigCE_332 : (((sigItems c).drop 332).take 12).all sigC = true := by decide +kernel
-theorem sigCE_344 : ((sigItems c).drop 344).all sigC = true := by decide +kernel
+theorem sigCE_259 : (((sigItems c).drop 259).take 25).all sigC = true := by decide +kernel
+theorem sigCE_284 : (((sigItems c).drop 284).take 22).all sigC = true := by decide +kernel
+theorem sigCE_306 : (((sigItems c).drop 306).take 12).all sigC = true := by decide +kernel
+theorem sigCE_318 : (((sigItems c).drop 318).take 15).all sigC = true := by decide +kernel
+theorem sigCE_333 : (((sigItems c).drop 333).take 22).all sigC = true := by decide +kernel
+theorem sigCE_355 : (((sigItems c).drop 355).take 12).all sigC = true := by decide +kernel
+theorem sigCE_367 : (((sigItems c).drop 367).take 12).all sigC = true := by decide +kernel
+theorem sigCE_379 : ((sigItems c).drop 379).all sigC = true := by decide +kernel
 
 theorem sigCE : (sigItems c).all sigC = true :=
     regAllE_range (a := 0) (n := 18) sigCE_0 <|
@@ -170,15 +173,19 @@ theorem sigCE : (sigItems c).all sigC = true :=
     regAllE_range (a := 184) (n := 25) sigCE_184 <|
     regAllE_range (a := 209) (n := 25) sigCE_209 <|
     regAllE_range (a := 234) (n := 25) sigCE_234 <|
-    regAllE_range (a := 259) (n := 8) sigCE_259 <|
-    regAllE_range (a := 267) (n := 16) sigCE_267 <|
-    regAllE_range (a := 283) (n := 12) sigCE_283 <|
-    regAllE_range (a := 295) (n := 21) sigCE_295 <|
-    regAllE_range (a := 316) (n := 16) sigCE_316 <|
-    regAllE_range (a := 332) (n := 12) sigCE_332 <|
-    sigCE_344
+    regAllE_range (a := 259) (n := 25) sigCE_259 <|
+    regAllE_range (a := 284) (n := 22) sigCE_284 <|
+    regAllE_range (a := 306) (n := 12) sigCE_306 <|
+    regAllE_range (a := 318) (n := 15) sigCE_318 <|
+    regAllE_range (a := 333) (n := 22) sigCE_333 <|
+    regAllE_range (a := 355) (n := 12) sigCE_355 <|
+    regAllE_range (a := 367) (n := 12) sigCE_367 <|
+    sigCE_379
+-- kk/tie-data.py: END sigCE
 
-theorem sigSE_0 : (((sigItems c).drop 0).take 18).all sigS = true := by decide +kernel
+-- kk/tie-data.py: BEGIN sigSE
+theorem sigSE_0 : (((sigItems c).drop 0).take 9).all sigS = true := by decide +kernel
+theorem sigSE_9 : (((sigItems c).drop 9).take 9).all sigS = true := by decide +kernel
 theorem sigSE_18 : (((sigItems c).drop 18).take 16).all sigS = true := by decide +kernel
 theorem sigSE_34 : (((sigItems c).drop 34).take 13).all sigS = true := by decide +kernel
 theorem sigSE_47 : (((sigItems c).drop 47).take 12).all sigS = true := by decide +kernel
@@ -198,17 +205,21 @@ theorem sigSE_209 : (((sigItems c).drop 209).take 13).all sigS = true := by deci
 theorem sigSE_222 : (((sigItems c).drop 222).take 12).all sigS = true := by decide +kernel
 theorem sigSE_234 : (((sigItems c).drop 234).take 13).all sigS = true := by decide +kernel
 theorem sigSE_247 : (((sigItems c).drop 247).take 12).all sigS = true := by decide +kernel
-theorem sigSE_259 : (((sigItems c).drop 259).take 8).all sigS = true := by decide +kernel
-theorem sigSE_267 : (((sigItems c).drop 267).take 16).all sigS = true := by decide +kernel
-theorem sigSE_283 : (((sigItems c).drop 283).take 12).all sigS = true := by decide +kernel
+theorem sigSE_259 : (((sigItems c).drop 259).take 13).all sigS = true := by decide +kernel
+theorem sigSE_272 : (((sigItems c).drop 272).take 12).all sigS = true := by decide +kernel
+theorem sigSE_284 : (((sigItems c).drop 284).take 11).all sigS = true := by decide +kernel
 theorem sigSE_295 : (((sigItems c).drop 295).take 11).all sigS = true := by decide +kernel
-theorem sigSE_306 : (((sigItems c).drop 306).take 10).all sigS = true := by decide +kernel
-theorem sigSE_316 : (((sigItems c).drop 316).take 16).all sigS = true := by decide +kernel
-theorem sigSE_332 : (((sigItems c).drop 332).take 12).all sigS = true := by decide +kernel
-theorem sigSE_344 : ((sigItems c).drop 344).all sigS = true := by decide +kernel
+theorem sigSE_306 : (((sigItems c).drop 306).take 12).all sigS = true := by decide +kernel
+theorem sigSE_318 : (((sigItems c).drop 318).take 15).all sigS = true := by decide +kernel
+theorem sigSE_333 : (((sigItems c).drop 333).take 11).all sigS = true := by decide +kernel
+theorem sigSE_344 : (((sigItems c).drop 344).take 11).all sigS = true := by decide +kernel
+theorem sigSE_355 : (((sigItems c).drop 355).take 12).all sigS = true := by decide +kernel
+theorem sigSE_367 : (((sigItems c).drop 367).take 12).all sigS = true := by decide +kernel
+theorem sigSE_379 : ((sigItems c).drop 379).all sigS = true := by decide +kernel
 
 theorem sigSE : (sigItems c).all sigS = true :=
-    regAllE_range (a := 0) (n := 18) sigSE_0 <|
+    regAllE_range (a := 0) (n := 9) sigSE_0 <|
+    regAllE_range (a := 9) (n := 9) sigSE_9 <|
     regAllE_range (a := 18) (n := 16) sigSE_18 <|
     regAllE_range (a := 34) (n := 13) sigSE_34 <|
     regAllE_range (a := 47) (n := 12) sigSE_47 <|
@@ -228,14 +239,18 @@ theorem sigSE : (sigItems c).all sigS = true :=
     regAllE_range (a := 222) (n := 12) sigSE_222 <|
     regAllE_range (a := 234) (n := 13) sigSE_234 <|
     regAllE_range (a := 247) (n := 12) sigSE_247 <|
-    regAllE_range (a := 259) (n := 8) sigSE_259 <|
-    regAllE_range (a := 267) (n := 16) sigSE_267 <|
-    regAllE_range (a := 283) (n := 12) sigSE_283 <|
+    regAllE_range (a := 259) (n := 13) sigSE_259 <|
+    regAllE_range (a := 272) (n := 12) sigSE_272 <|
+    regAllE_range (a := 284) (n := 11) sigSE_284 <|
     regAllE_range (a := 295) (n := 11) sigSE_295 <|
-    regAllE_range (a := 306) (n := 10) sigSE_306 <|
-    regAllE_range (a := 316) (n := 16) sigSE_316 <|
-    regAllE_range (a := 332) (n := 12) sigSE_332 <|
-    sigSE_344
+    regAllE_range (a := 306) (n := 12) sigSE_306 <|
+    regAllE_range (a := 318) (n := 15) sigSE_318 <|
+    regAllE_range (a := 333) (n := 11) sigSE_333 <|
+    regAllE_range (a := 344) (n := 11) sigSE_344 <|
+    regAllE_range (a := 355) (n := 12) sigSE_355 <|
+    regAllE_range (a := 367) (n := 12) sigSE_367 <|
+    sigSE_379
+-- kk/tie-data.py: END sigSE
 
 /-! ## The registry family -/
 
