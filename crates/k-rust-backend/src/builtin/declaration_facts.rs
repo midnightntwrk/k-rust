@@ -12,9 +12,9 @@
 //! emits the definition, evaluates such an application exactly as the loaded definition would
 //! ([`super::evaluate_declared`]).
 //!
-//! The `KEQUAL`, collection, `KRYPTO`, `IO` and `SUBSTITUTION` evaluators read more of a loaded
-//! definition (its sort graph's overlaps, its symbols, its collection metadata) and keep reading
-//! it from the definition.
+//! The `KEQUAL`, collection, `IO` and `SUBSTITUTION` evaluators, and the hooks a definition's
+//! table serves, read more of a loaded definition (its sort graph's overlaps, its symbols, its
+//! collection metadata, its hook table) and keep reading it from the definition.
 
 use crate::{
     definition::BackendDefinition,

@@ -315,9 +315,9 @@ pub(crate) fn evaluate_in_definition(
 /// the outcome an evaluation of the same application in the loaded definition gets. That holds
 /// for the hooks whose evaluators read no more of a definition than these facts: the `BOOL`,
 /// `INT`, `STRING`, `FLOAT`, `BYTES` and `MINT` hooks. The others read a loaded definition
-/// (`KEQUAL` and the collection hooks its sort graph and collection metadata, `KRYPTO` and
-/// `SUBSTITUTION` its symbols, `IO` an execution's console), so here their applications are not
-/// evaluated (`NotApplicable`).
+/// (`KEQUAL` and the collection hooks its sort graph and collection metadata, `SUBSTITUTION` its
+/// symbols, a hook its table serves that table and the constructors its entry requires, `IO` an
+/// execution's console), so here their applications are not evaluated (`NotApplicable`).
 ///
 /// `result_bound`, when given, is a bound in bits on the results the caller uses (an `Int`'s bit
 /// length, eight times a `String`'s or `Bytes`' length): a hook whose result can outgrow its
