@@ -233,17 +233,21 @@ pub(super) struct StageReuse<'a> {
     pub restore: bool,
     /// The modules that compute the definition's project hooks, which its stage carries
     /// ([`CompiledStage::with_hook_modules`]); `cache`, when given, is keyed by their identities
-    /// ([`StageCache::with_hook_modules`]). Empty for a definition without one, and for an
-    /// observer, which refuses a project hook (`prepare_observer_with`).
+    /// ([`StageCache::with_hook_modules`]). Empty for a definition without one.
     pub hook_modules: &'a [krs_exec::HookModule],
 }
 
 /// The observer definition a case's views are resolved and evaluated in, when the case names
-/// one other than the definition it runs on: its Definition IR and its entry in the stage cache.
+/// one other than the definition it runs on: its Definition IR, the modules that compute its
+/// project hooks, and its entry in the stage cache.
 pub(super) struct ObserverDefinition {
     /// Its Definition IR, composed with the definition the case runs on.
     pub definition: DefinitionIr,
-    /// Its entry in the stage cache, when there is a usable store.
+    /// The modules that compute its project hooks, which its stage carries: those of the
+    /// definition the case runs on and of any hooks crate the observer's composition adds
+    /// (`prepare_observer_with`). Empty for an observer without one.
+    pub hook_modules: Vec<krs_exec::HookModule>,
+    /// Its entry in the stage cache, keyed by `hook_modules` too, when there is a usable store.
     pub cache: Option<StageCache>,
 }
 
@@ -285,7 +289,7 @@ pub(super) fn load_observer(
     let reuse = StageReuse {
         cache: observer.cache.as_ref(),
         restore,
-        hook_modules: &[],
+        hook_modules: &observer.hook_modules,
     };
     let (stage, _) = compiled_stage(&observer.definition, reuse, timings)?;
     Semantics::from_stage_with_solver(&observer.definition, stage, None, solver, timings)

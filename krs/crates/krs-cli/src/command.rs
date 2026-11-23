@@ -572,17 +572,12 @@ fn execute_composed(
             Some(&plan),
             measurement,
         )?;
-        // The commands that load the definition's backend build the modules that compute its
-        // project hooks, since the backend serves them (`krs parse` loads it to read the
-        // program); a plan without a hooks crate builds none.
-        let hook_modules = if matches!(
-            request.command,
-            Command::Parse(_) | Command::Run(_) | Command::Search(_) | Command::Prove(_)
-        ) {
-            hooks_build::build_hook_modules(&plan, definition.definition(), metadata, measurement)?
-        } else {
-            Vec::new()
-        };
+        // Every executing command loads the definition's backend, which serves its project hooks
+        // by the modules that compute them: `krs parse` loads it to read the program, `krs
+        // cases` and `krs compare` to run their sides. So each builds them; a plan without a
+        // hooks crate builds none.
+        let hook_modules =
+            hooks_build::build_hook_modules(&plan, definition.definition(), metadata, measurement)?;
         return execute_on(
             definition,
             unstored,
@@ -1427,9 +1422,28 @@ fn prepare_observer(
     name: &str,
     workspace_root: Option<&Path>,
 ) -> Result<Option<PreparedObserver>, Box<ObserverFailure>> {
+    prepare_observer_for(request, name, workspace_root, true)
+}
+
+/// [`prepare_observer`], building the modules that compute the observer's project hooks when
+/// `loaded` (the command loads the observer), and none for a command that reads its Definition
+/// IR alone.
+fn prepare_observer_for(
+    request: &CommandRequest,
+    name: &str,
+    workspace_root: Option<&Path>,
+    loaded: bool,
+) -> Result<Option<PreparedObserver>, Box<ObserverFailure>> {
     let mut sources = crate::DiagnosticSources::default();
     let mut composed = Vec::new();
-    match prepare_observer_with(request, name, workspace_root, &mut sources, &mut composed) {
+    match prepare_observer_with(
+        request,
+        name,
+        workspace_root,
+        loaded,
+        &mut sources,
+        &mut composed,
+    ) {
         Ok(definition) => Ok(definition.map(|definition| PreparedObserver {
             definition,
             composed,
@@ -1446,19 +1460,31 @@ fn prepare_observer(
 /// [`prepare_observer`] prepares it for `krs run --case` (`None` when `name` is that definition),
 /// or its refusal as text, each diagnostic rendered with `sources` (the command's) and the
 /// observer's source roots: for `krs kink`, which reports a case's refusal in its document.
+///
+/// `krs kink` compiles and loads the observer without hook modules
+/// (`kink::render::Observer::compile`), so an observer that composes a project hook is refused:
+/// its views would be evaluated on a hook table that does not serve that hook. No module is built
+/// for it.
 #[cfg(feature = "kink")]
 pub(crate) fn observer_definition(
     request: &CommandRequest,
     name: &str,
     sources: &crate::DiagnosticSources,
 ) -> Result<Option<krs_ir_levels::DefinitionIr>, String> {
-    prepare_observer(request, name, None)
+    let definition = prepare_observer_for(request, name, None, false)
         .map(|observer| observer.map(|observer| observer.definition.definition))
-        .map_err(|failure| failure.render(sources))
+        .map_err(|failure| failure.render(sources))?;
+    if let Some(hook) = definition.as_ref().and_then(project_hook_of) {
+        return Err(format!(
+            "the observer `{name}` composes the project hook `{hook}`, and krs kink loads an observer without hook modules"
+        ));
+    }
+    Ok(definition)
 }
 
 /// The first project hook (`NS.name`) a production of `definition` names, if any: one whose
 /// function a package's hook module computes.
+#[cfg(feature = "kink")]
 fn project_hook_of(definition: &krs_ir_levels::DefinitionIr) -> Option<String> {
     definition
         .modules()
@@ -1485,12 +1511,27 @@ struct PreparedObserver {
     composed: Vec<FacetSelector>,
 }
 
-/// [`prepare_observer`], recording in `sources` the observer's source roots and in `composed`
-/// the dependency facets it composes, as soon as each is known.
+/// [`prepare_observer_for`], recording in `sources` the observer's source roots and in
+/// `composed` the dependency facets it composes, as soon as each is known.
+///
+/// When `loaded`, the observer comes with the modules that compute its project hooks, which its
+/// stage carries and its stage-cache entry is keyed by ([`StageCache::with_hook_modules`]), so
+/// its backend serves every project hook its Definition IR names. They are built from the
+/// observer's own composition ([`hooks_build::build_hook_modules`]), whose plan resolves the
+/// hooks crate of each of its facets: the definition the case runs on, which the observer
+/// composes, and any package of the observer's composition that names a hooks crate, the
+/// observer's own included. A production may name only its own package's hooks crate's
+/// functions, so each entry of the definition's namespace is a function of that one crate,
+/// built by the same recipe as the definition's module: a view applies the hook functions the
+/// run applied. Where the observer's composition holds the same productions of the definition's
+/// package as the definition (the same facet, cfg values and crate features), that namespace's
+/// entries are the same and so is its module, byte for byte; nothing here requires it, since the
+/// observer's stage is keyed by its own modules.
 fn prepare_observer_with(
     request: &CommandRequest,
     name: &str,
     workspace_root: Option<&Path>,
+    loaded: bool,
     sources: &mut crate::DiagnosticSources,
     composed: &mut Vec<FacetSelector>,
 ) -> Result<Option<exec::ObserverDefinition>, CommandError> {
@@ -1515,25 +1556,33 @@ fn prepare_observer_with(
     let metadata = cargo_metadata(&request.manifest_path).map_err(refuse)?;
     let request = &composed_request(request, &metadata).map_err(refuse)?;
     let outside = outside_the_graph(package, &request.manifest_path, &metadata);
-    let (prepared, _) = composed_facet(request, selector, &metadata, sources, composed)
+    let (prepared, plan) = composed_facet(request, selector, &metadata, sources, composed)
         .map_err(|error| observer_refusal(name, Some(&outside), &error))?;
     require_route(prepared.definition(), Route::NativeRust).map_err(refuse)?;
-    // An observer is compiled and loaded without hook modules, so a project hook it composes
-    // would go unevaluated there; it is refused rather than observed on another H than the run's.
-    // The composition holds the definition the case runs on, so an observer of a package with
-    // project hooks is refused too.
-    if let Some(hook) = project_hook_of(prepared.definition()) {
-        return Err(refuse(CommandError::InvalidRequest(format!(
-            "the observer composes the project hook `{hook}`, and an observer is not loaded with hook modules yet"
-        ))));
-    }
+    let hook_modules = if loaded {
+        let built = hooks_build::build_hook_modules(
+            &plan,
+            prepared.definition(),
+            &metadata,
+            &mut Measurement::disabled(),
+        )
+        .map_err(refuse)?;
+        exec_hook_modules(&built)
+    } else {
+        Vec::new()
+    };
     // A store inside the workspace is not used, as for the definition the case runs on, whose
     // command warns about it.
     let cache = StageCache::new(prepared.definition_sha256(), workspace_root)
         .ok()
-        .flatten();
+        .flatten()
+        .and_then(|cache| cache.with_hook_modules(&hook_modules));
     let definition = prepared.into_definition();
-    Ok(Some(exec::ObserverDefinition { definition, cache }))
+    Ok(Some(exec::ObserverDefinition {
+        definition,
+        hook_modules,
+        cache,
+    }))
 }
 
 /// The facet `selector` prepared as every command prepares its root facet, composed with the

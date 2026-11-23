@@ -2,10 +2,11 @@
 //! `addOne` and `partial` function `half` are computed by its hooks crate's module runs, searches
 //! and proves under krs, and `krs check` and `krs parse` accept it; the same semantics over a
 //! hooks crate whose module imports a function fails with the hook loader's diagnostic, under
-//! `krs run` and `krs check` alike.
+//! `krs run` and `krs check` alike. `krs cases` and `krs compare` run its cases, and an observer
+//! of it evaluates a view that applies the package's hooked function on the package's module.
 //!
 //! Each test builds a release wasm32 hook module with the pinned toolchain (rustup's `1.99.0` with
-//! the `wasm32-unknown-unknown` target), as `hook_modules.rs` does, so both are ignored by default:
+//! the `wasm32-unknown-unknown` target), as `hook_modules.rs` does, so all are ignored by default:
 //!
 //! ```sh
 //! with-z3-static-5.3.3 cargo +stable test -p krs-cli --no-default-features \
@@ -18,7 +19,7 @@ use std::process::Output;
 
 use k_rust_hook_validate::{Identity, Limits, Refusal};
 use krs_test_support::{fixture_build_env, krs_command, shared_fixture_target, temp_dir};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const PACKAGE: &str = "krs-hook-fn";
 const SEMANTICS: &str = include_str!("../../../tests/hook-fn/language/src/lib.rs");
@@ -27,16 +28,69 @@ const HOOKS: &str = include_str!("../../../tests/hook-fn/hooks/src/lib.rs");
 /// The hooks crate whose module imports `host_offset` from the module `host`.
 const IMPORTING_HOOKS: &str = include_str!("../../../tests/hook-fn/import-hooks/src/lib.rs");
 
+/// The package of the observer [`OBSERVER`].
+const OBSERVER_PACKAGE: &str = "krs-hook-fn-observe";
+
+/// An observer of the semantics: its view of the `k` cell applies the semantics' `addOne`, which
+/// the semantics' hooks crate computes, so the view has a value only where the observer's backend
+/// serves that hook.
+const OBSERVER: &str = r"//! A view of the `hook-fn` semantics' `k` cell.
+
+use k::Term;
+use k::builtin::{Int, KSequence};
+
+/// `addOne(41)`, whatever the cell holds.
+#[k::function(total, internal)]
+pub fn Bumped(_cell: Term<KSequence>) -> Term<Int> {
+    language::AddOne(41)
+}
+";
+
+/// The literal of `path`, canonical, as a manifest writes a path.
+fn literal(path: &Path) -> String {
+    serde_json::to_string(path.canonicalize().unwrap().to_str().unwrap()).unwrap()
+}
+
+/// The krs crate's directory, as a manifest names it.
+fn krs_literal() -> String {
+    literal(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../krs"))
+}
+
 /// Writes the semantics package and, beside it, a hooks crate of source `hooks` serving
 /// `namespace`; returns the semantics manifest. The manifests name the krs crates by absolute
 /// path, so the package builds wherever it is written.
 fn materialize(temporary: &Path, hooks: &str, namespace: &str) -> PathBuf {
+    write_semantics(temporary, hooks, namespace, "\n[workspace]\n")
+}
+
+/// The workspace of the semantics, its hooks crate [`HOOKS`] serving `namespace`, and the
+/// observer [`OBSERVER`], which depends on the semantics: returns the semantics manifest.
+fn materialize_observed(temporary: &Path, namespace: &str) -> PathBuf {
+    let manifest = write_semantics(temporary, HOOKS, namespace, "");
+    let observe = temporary.join("observe");
+    fs::create_dir_all(observe.join("src")).unwrap();
+    fs::write(observe.join("src/lib.rs"), OBSERVER).unwrap();
+    fs::write(
+        observe.join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"{OBSERVER_PACKAGE}\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\nk = {{ package = \"krs\", path = {} }}\nlanguage = {{ package = \"{PACKAGE}\", path = \"../language\" }}\n\n[package.metadata.krs]\nk-namespace = \"KRS-HOOK-FN-OBSERVE\"\n\n[package.metadata.krs.definitions.main]\n",
+            krs_literal()
+        ),
+    )
+    .unwrap();
+    fs::write(
+        temporary.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"hooks\", \"language\", \"observe\"]\nresolver = \"3\"\n",
+    )
+    .unwrap();
+    manifest
+}
+
+/// [`materialize`], the semantics manifest ending with `trailer`.
+fn write_semantics(temporary: &Path, hooks: &str, namespace: &str, trailer: &str) -> PathBuf {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let literal = |path: PathBuf| {
-        serde_json::to_string(path.canonicalize().unwrap().to_str().unwrap()).unwrap()
-    };
-    let krs = literal(crates.join("krs"));
-    let krs_hooks = literal(crates.join("krs-hooks"));
+    let krs = krs_literal();
+    let krs_hooks = literal(&crates.join("krs-hooks"));
 
     let hooks_directory = temporary.join("hooks");
     fs::create_dir_all(hooks_directory.join("src")).unwrap();
@@ -52,11 +106,11 @@ fn materialize(temporary: &Path, hooks: &str, namespace: &str) -> PathBuf {
     let project = temporary.join("language");
     fs::create_dir_all(project.join("src")).unwrap();
     fs::write(project.join("src/lib.rs"), SEMANTICS).unwrap();
-    let hooks_literal = literal(hooks_directory);
+    let hooks_literal = literal(&hooks_directory);
     fs::write(
         project.join("Cargo.toml"),
         format!(
-            "[package]\nname = \"{PACKAGE}\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\nkrs = {{ path = {krs} }}\nlanguage_hooks = {{ package = \"language-hooks\", path = {hooks_literal} }}\n\n[package.metadata.krs]\nk-namespace = \"KRS-HOOK-FN\"\nhooks = {{ crate = \"language_hooks\", namespace = \"{namespace}\" }}\n\n[package.metadata.krs.definitions.main]\n\n[workspace]\n"
+            "[package]\nname = \"{PACKAGE}\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\nkrs = {{ path = {krs} }}\nlanguage_hooks = {{ package = \"language-hooks\", path = {hooks_literal} }}\n\n[package.metadata.krs]\nk-namespace = \"KRS-HOOK-FN\"\nhooks = {{ crate = \"language_hooks\", namespace = \"{namespace}\" }}\n\n[package.metadata.krs.definitions.main]\n{trailer}"
         ),
     )
     .unwrap();
@@ -348,5 +402,180 @@ fn a_hook_module_that_imports_a_function_is_refused_with_the_loaders_diagnostic(
         printed.lines().find(|line| line.starts_with("error[")),
         Some(diagnostic),
         "{printed}"
+    );
+}
+
+/// A case of the program `program` named `name`, expecting the run to end stuck with `k` holding
+/// `done expected`; `observed` adds the expectation's `views` and `observer`.
+fn case(name: &str, program: &str, expected: i64, observed: Option<(&str, &str)>) -> Value {
+    let mut expect = json!({
+        "halt": "stuck",
+        "compare": ["k"],
+        "cells": {"k": {"$seq": [{"Done": {"n": expected}}]}},
+    });
+    if let Some((view, observer)) = observed {
+        expect["views"] = json!({"k": view});
+        expect["observer"] = json!(observer);
+    }
+    json!({"name": name, "inputs": {"pgm": {"$text": program}}, "expect": expect})
+}
+
+/// The JSON records of `krs cases --output json`, one per line.
+fn records(output: &Output) -> Vec<Value> {
+    stdout(output)
+        .lines()
+        .map(|line| {
+            serde_json::from_str(line).unwrap_or_else(|error| {
+                panic!(
+                    "a line is not JSON ({error}): {line}\nstderr:\n{}",
+                    stderr(output)
+                )
+            })
+        })
+        .collect()
+}
+
+/// `krs cases` and `krs compare` run the package's cases on the backend `krs run` loads, which
+/// serves the project hooks by the package's module: `inc 41` meets `done 42` through the total
+/// hook and `halve 84` through the partial one, an expectation of `done 43` is unmet, and the two
+/// runs that reach `done 42` by different hooks compare equal.
+///
+/// The package serves its own namespace, so its module's wrapper directory is apart from the
+/// other tests' in the shared fixture target.
+#[test]
+#[ignore = "builds a release wasm32 hook module with the pinned toolchain; run by name"]
+fn a_package_with_project_hooks_runs_cases_and_compares() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let package = Package {
+        target: target.path(),
+        manifest: materialize(temporary.path(), HOOKS, "HOOKFN_CASES"),
+    };
+    let cases = json!({"case": [
+        case("inc", "inc 41", 42, None),
+        case("halve", "halve 84", 42, None),
+        case("inc-unmet", "inc 41", 43, None),
+    ]});
+    fs::write(
+        package.manifest.with_file_name("cases.json"),
+        cases.to_string(),
+    )
+    .unwrap();
+
+    // One case unmet: exit 1.
+    let output = package.krs("cases", &["cases.json", "--output", "json", "--jobs", "1"]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let lines = records(&output);
+    let verdicts = lines
+        .iter()
+        .filter(|line| line.get("case").is_some())
+        .map(|line| {
+            (
+                line["case"].as_str().unwrap_or_default().to_owned(),
+                line["verdict"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        verdicts,
+        [
+            ("cases.json#inc", "met"),
+            ("cases.json#halve", "met"),
+            ("cases.json#inc-unmet", "unmet"),
+        ]
+        .map(|(case, verdict)| (case.to_owned(), verdict.to_owned())),
+        "{}",
+        stderr(&output)
+    );
+    let summary = &lines.last().unwrap()["summary"];
+    assert_eq!(summary["met"], 2, "{summary}");
+    assert_eq!(summary["unmet"], 1, "{summary}");
+
+    // Two runs, one through each hook, end alike.
+    let equal = package.krs(
+        "compare",
+        &["cases.json#inc", "cases.json#halve", "--compare", "k"],
+    );
+    assert_eq!(equal.status.code(), Some(0), "{}", stderr(&equal));
+    assert_eq!(stdout(&equal), "krs compare: equal\n", "{}", stderr(&equal));
+    // A run against the expectation it does not meet differs.
+    let unmet = package.krs(
+        "compare",
+        &["--expect", "cases.json#inc-unmet", "cases.json#inc"],
+    );
+    assert_eq!(unmet.status.code(), Some(1), "{}", stderr(&unmet));
+}
+
+/// An observer of the package composes its definition, project hooks included, and is loaded
+/// with the package's hook module: its view `Bumped` applies `addOne`, so `krs cases` meets an
+/// expectation of `done 7` for `inc 41` under the view (both sides view to `addOne(41)`), and
+/// `krs compare` finds the ends of `inc 41` and `halve 14` equal under it, unequal without it.
+///
+/// The package serves its own namespace, so its module's wrapper directory is apart from the
+/// other tests' in the shared fixture target.
+#[test]
+#[ignore = "builds a release wasm32 hook module with the pinned toolchain; run by name"]
+fn an_observer_of_a_package_with_project_hooks_serves_them() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    // Canonical, so that the workspace's members and the semantics' absolute path to its hooks
+    // crate name one directory.
+    let root = temporary.path().canonicalize().unwrap();
+    let package = Package {
+        target: target.path(),
+        manifest: materialize_observed(&root, "HOOKFN_OBSERVE"),
+    };
+    let observer = format!("{OBSERVER_PACKAGE}:main");
+
+    let cases = json!({"case": [
+        case("viewed", "inc 41", 7, Some(("Bumped", &observer))),
+    ]});
+    fs::write(
+        package.manifest.with_file_name("cases.json"),
+        cases.to_string(),
+    )
+    .unwrap();
+    let output = package.krs("cases", &["cases.json", "--output", "json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let record = &records(&output)[0];
+    assert_eq!(record["verdict"], "met", "{record}");
+    assert_eq!(record["views"], json!({"k": "Bumped"}), "{record}");
+    assert_eq!(record["observer"], json!(observer), "{record}");
+
+    // The ends of `inc 41` (`done 42`) and `halve 14` (`done 7`).
+    for (file, program) in [("forty-two.json", "inc 41"), ("seven.json", "halve 14")] {
+        let end = package.krs(
+            "run",
+            &[
+                &package.program(&format!("{file}.prog"), program),
+                "--output",
+                "end",
+            ],
+        );
+        assert_eq!(end.status.code(), Some(0), "{}", stderr(&end));
+        fs::write(package.manifest.with_file_name(file), stdout(&end)).unwrap();
+    }
+    let raw = package.krs(
+        "compare",
+        &["forty-two.json", "seven.json", "--compare", "k"],
+    );
+    assert_eq!(raw.status.code(), Some(1), "{}", stderr(&raw));
+    let viewed = package.krs(
+        "compare",
+        &[
+            "forty-two.json",
+            "seven.json",
+            "--compare",
+            "k",
+            "--view",
+            "k=Bumped",
+            "--observer",
+            &observer,
+        ],
+    );
+    assert_eq!(viewed.status.code(), Some(0), "{}", stderr(&viewed));
+    assert_eq!(
+        stdout(&viewed),
+        format!("krs compare: equal\n  views: `k` = `Bumped`, in `{observer}`\n")
     );
 }
