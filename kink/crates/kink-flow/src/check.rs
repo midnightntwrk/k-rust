@@ -289,9 +289,12 @@ pub struct CorpusCoverage {
     /// Why the result cache is off (`results::result_store`), when it is: no program then has a
     /// record.
     pub cache_off: Option<&'static str>,
-    /// The programs with no current result record: never run under this specification and
-    /// build, refused before a record could be made, or with a result that is never cached (a
-    /// timeout, an error, an `unknown` the host caused), which every command computes again.
+    /// The programs that run with no current result record: never run under this specification
+    /// and build, refused before a record could be made, or with a result that is never cached
+    /// (a timeout, an error, an `unknown` the host caused), which every command computes again.
+    /// A program whose entry states that it is rejected before it runs is never among them: it
+    /// runs nothing, whether admission meets the statement or not, so it has no record to wait
+    /// for and witnesses no rule.
     pub without_record: Vec<String>,
     /// The comparable programs whose recorded coverage is incomplete (their run stopped before
     /// it explored everything, so it may use rules it does not list).
@@ -308,8 +311,8 @@ pub struct CorpusCoverage {
 }
 
 impl CorpusCoverage {
-    /// Whether the coverage decides that a rule is unmatched: every program has a current
-    /// record and every comparable program's coverage is complete.
+    /// Whether the coverage decides that a rule is unmatched: every program that runs has a
+    /// current record and every comparable program's coverage is complete.
     pub fn decides(&self) -> bool {
         self.without_record.is_empty() && self.incomplete.is_empty()
     }
@@ -322,12 +325,14 @@ impl CorpusCoverage {
         } else if let Some(reason) = self.cache_off {
             json!(format!(
                 "no unmatched-rule or unapplied-rule warning is given: it needs a current result \
-                 record of every program, and {reason}"
+                 record of every program that runs, and {reason}"
             ))
         } else {
             json!(format!(
                 "no unmatched-rule or unapplied-rule warning is given: it needs a current result \
-                 record of every program and complete coverage of every comparable program. A \
+                 record of every program that runs (every program but those whose entry states \
+                 that they are rejected before they run) and complete coverage of every \
+                 comparable program. A \
                  program without a record has not run under this specification (run `{}`), or its result is never \
                  cached (a timeout, an error, or an unknown the host caused; its row in `coverage` \
                  says `not_cached`): bound baselines by work with [budget] baseline_max_work, so \
@@ -993,6 +998,11 @@ pub fn corpus_coverage(
         ..CorpusCoverage::default()
     };
     for program in &manifest.programs {
+        // A program stated rejected before it runs runs nothing (met or unmet): no record, and
+        // no rule it could witness.
+        if program.rejected.is_some() {
+            continue;
+        }
         let record = inputs
             .read(program)
             .ok()
@@ -1028,12 +1038,21 @@ pub fn corpus_coverage(
 }
 
 /// The coverage of the programs of a command that holds each program's current record
-/// (`results::ProgramRow::record`), as [`corpus_coverage`] reads it from the cache: a program
-/// without a record is `without_record`, and a comparable one's record gives its coverage. A run
-/// document reads `stop-hides-edit` under a condition from it ([`StopHides::of`]).
-pub(crate) fn rows_coverage(rows: &[crate::results::ProgramRow]) -> CorpusCoverage {
+/// (`results::ProgramRow::record`), as [`corpus_coverage`] reads it from the cache: `rows` are
+/// one per program of `programs`, in order; a program whose entry states that it is rejected
+/// before it runs is skipped, another without a record is `without_record`, and a comparable
+/// one's record gives its coverage. A run document reads `stop-hides-edit` under a condition from
+/// it ([`StopHides::of`]).
+pub(crate) fn rows_coverage(
+    programs: &[crate::manifest::Program],
+    rows: &[crate::results::ProgramRow],
+) -> CorpusCoverage {
+    debug_assert_eq!(programs.len(), rows.len());
     let mut coverage = CorpusCoverage::default();
-    for row in rows {
+    for (program, row) in programs.iter().zip(rows) {
+        if program.rejected.is_some() {
+            continue;
+        }
         let Some(record) = &row.record else {
             coverage
                 .without_record

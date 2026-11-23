@@ -267,7 +267,7 @@ A flow that declares no `[[projection]]` has one projection, `default`, which ho
   Minimizing is the finder's job (cargo-fuzz `tmin`, LibAFL's minimizers), against an objective of the implementation that kink cannot evaluate; `admit` judges the candidate as written.
 - It takes no `[[program]]` of `FLOW.toml`, which carries no `provenance`: a candidate is a case of a case document under the corpus root.
   On a K flow, `kink-flow admit FLOW.toml FILE...` reads a case's `[inputs]` as K texts by configuration variable (`PGM = { "$file" = "found.imp" }`, `IN = "3"`), parsed by the grammar as a `[[program]]`'s `file` and `variables` are, and refuses a typed value (`inputs`/`typed-inputs`), since kink-flow's own front end has no decoder.
-  It reads no declared end, so without `[stop]` every comparable candidate is `unknown`; a case that states `expect = { rejected = "parse" }` is decided before it runs.
+  It reads the declared ends the flow's `[[end]]` names ("Declared ends" in kink-flow's README); without a declared `finished` end and without `[stop]`, a comparable candidate whose end is of no declared `refused` class is `unknown` (`no-finished-end`); a case that states `expect = { rejected = "parse" }` is decided before it runs.
 - It discharges no flip, which needs tier-2 `coverage`'s mutant runs once the case is saved, and it judges kills only with `--mutations`, where it runs the mutants but records nothing: `run` records the kills once the case is saved.
 - It writes no case file, lock or cache entry (`krs kink admit` keeps `definition.k` fresh, as every verb but `report` does), and it does not search: an input reaches it from a tool or a person.
 

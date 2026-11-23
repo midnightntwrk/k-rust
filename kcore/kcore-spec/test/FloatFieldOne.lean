@@ -5,8 +5,8 @@
   K's `domains.md` (FLOAT-SYNTAX) names a format `pNxM` for all positive integers N and M: "exactly N
   bits of precision and M bits of exponent". KCore computes on the formats of Lean core's
   `Float.Model.Format`, whose precision and exponent width are at least 2 (`KFloat.spec?`), and at
-  every format with a field of 1 (`thinAt`) by the same formulas over the rounding to the nearest
-  datum of that format (`thinHooks`, FloatThin.lean); a format with a field of 1 has values
+  every format with a field of 1 (`thinAt`) by the same formulas over the data of that format
+  (`thinHooks`, FloatThin.lean); a format with a field of 1 has values
   (`KFloat.thinOK`), whose data are the encoding rule read at precision 1 (±0, ±2^x, ±∞, NaN) and at
   one exponent bit (±0, the subnormal data ±f·2^(2-p), ±∞, NaN). There:
   - the four operations that take a format as two Ints (`roundFloat`, `Int2Float`, `maxValueFloat`,
@@ -18,10 +18,9 @@
     `precisionFloat(roundFloat(1.0, 1, 8)) = 1`, which the text states ("The resulting `Float` will
     yield the specified values when calling `precisionFloat`"), is `hook`'s;
   - the operations on such a value compute (`--Float 1.0p1x8` is `-1.0p1x8`, `1.0p1x8 +Float
-    1.0p1x8` is `2.0p1x8`, `1.0p2x1 *Float 1.0p2x1` is `1.0p2x1`), and an exact result halfway between
-    two data of precision 1, or above the largest finite datum, has no value and is silent
-    (`1.0p1x8 +Float 2.0p1x8`, 3 between 2 and 4: `precision_one`; `1.0p2x1 +Float 1.0p2x1`, 2:
-    `exponent_one`).
+    1.0p1x8` is `2.0p1x8`, `1.0p2x1 *Float 1.0p2x1` is `1.0p2x1`), and an exact result the format
+    does not hold has no value and is silent (`1.0p1x8 +Float 2.0p1x8`, 3, between 2 and 4:
+    `precision_one`; `1.0p2x1 +Float 1.0p2x1`, 2, above the largest finite datum: `exponent_one`).
   At `p1x1`, whose finite data are the two zeros, `maxValueFloat(1, 1)` and `minValueFloat(1, 1)` (no
   largest finite value of a sign, no positive one) give no value, nor `roundFloat` and `Int2Float` at
   a value it does not hold; those points are silent (`silentTable`), so Γ states each such
@@ -102,7 +101,7 @@ example : Parse.floatLit? "1.0p1x8" = none ∧ Parse.floatLit? "NaNp53x1" = none
 /-- **A value of format `p1x8` has precision 1 and exponent width 8**, is compared by its datum
 (`1.0p1x8 <Float 0.0` is false), and the operations compute on it: `--Float 1.0p1x8` is `-1.0p1x8`
 (the sign bit 8), `1.0p1x8 +Float 1.0p1x8` is `2.0p1x8`; `1.0p1x8 +Float 2.0p1x8`, exactly 3,
-halfway between the data 2 and 4, has no value and is silent. -/
+which `p1x8` does not hold, has no value and is silent. -/
 theorem precision_one : hook floatPrecision [t18] = some (some (int 1)) ∧
     hook floatExponentBits [t18] = some (some (int 8)) ∧
     hook floatNeg [t18] = some (some (.dv Srt.float (.float 1 8 (256 + 127)))) ∧

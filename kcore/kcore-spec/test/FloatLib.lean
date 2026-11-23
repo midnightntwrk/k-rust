@@ -15,14 +15,15 @@
     largest finite datum, and nonzero rounding to zero); the suffixes `f` (binary32), none or `d` (binary64), `pNxM`;
     `Infinity`, `NaN` (the canonical NaN). The literal's text (`Lit.text`, `KFloat.text`) is its
     exact decimal value with its format, which reads back to the same literal.
-  - FLOAT's interpreted operations on concrete values, in the kernel (`hook`): `0.1 + 0.2`, `1 / 3`,
-    subnormals and ties, no value where K's text states none (above the largest finite datum, a
-    zero result of unstated sign, an infinite or NaN operand, an inexact `Int2Float` or `sqrtFloat`), signed zeros
+  - FLOAT's interpreted operations on concrete values, in the kernel (`hook`): exact results, a
+    subnormal one among them, no value where K's text states none (an inexact result such as
+    `0.1 + 0.2` or `1 / 3`, above the largest finite datum, a zero result of unstated sign, an
+    infinite or NaN operand, an inexact `Int2Float` or `sqrtFloat`), signed zeros
     and NaN compared, binary32, two formats, rounding to integral, `Int2Float`, `%Float`,
     `sqrtFloat`, the format's properties.
   - in the kernel, for `f2-examples/fltadd.kompile.kore` (`fltadd.k`: `Number ::= Int | Float`, a
     Float literal `0.5`): `Float < Number` is read, `coreOK`, `inj{Float,Number}(0.5)` is a value
-    of `Number`, and `add(0.1, 0.2)` steps to `done` of the computed sum.
+    of `Number`, and `add(0.5, 0.25)` steps to `done` of the computed sum.
   As evidence only (not the definition): the encodings agree with Lean's `Float` on binary64.
 -/
 import KcoreSpec
@@ -276,24 +277,26 @@ example : (Parse.floatLit? "0.1") = some (.float 53 11 (0.1 : Float).toBits.toNa
     (Parse.floatLit? "4.9e-324") = some (.float 53 11 (4.9e-324 : Float).toBits.toNat) := by decide +kernel
 
 
-/-! ## Operations, decided in the kernel (IEEE 754: the exact result rounded to nearest, ties even) -/
+/-! ## Operations, decided in the kernel (the exact result, where the format holds it) -/
 
 def f64 (b : Nat) : GroundTerm := .dv Srt.float (.float 53 11 b)
 def f32 (b : Nat) : GroundTerm := .dv Srt.float (.float 24 8 b)
 
-/-- `0.1 + 0.2` is the double next above `0.3`'s, `0x3FD3333333333334`; `1 / 3`. -/
-example : hook floatAdd [f64 0x3FB999999999999A, f64 0x3FC999999999999A] = some (some (f64 0x3FD3333333333334)) ∧
-    hook floatDiv [f64 0x3FF0000000000000, f64 0x4008000000000000] = some (some (f64 0x3FD5555555555555)) := by
+/-- `0.1 + 0.2` and `1 / 3` are no data of binary64, and the sentences name no rounding
+(kk:t140-float-ieee-references): no value. `0.5 + 0.25` is `0.75`, `3 / 2` is `1.5`. -/
+example : hook floatAdd [f64 0x3FB999999999999A, f64 0x3FC999999999999A] = some none ∧
+    hook floatDiv [f64 0x3FF0000000000000, f64 0x4008000000000000] = some none ∧
+    hook floatAdd [f64 0x3FE0000000000000, f64 0x3FD0000000000000] = some (some (f64 0x3FE8000000000000)) ∧
+    hook floatDiv [f64 0x4008000000000000, f64 0x4000000000000000] = some (some (f64 0x3FF8000000000000)) := by
   decide +kernel
 /-- Above the largest finite datum, no value: `1e308 * 10`. -/
 example : hook floatMul [f64 0x7FE1CCF385EBC8A0, f64 0x4024000000000000] = some none := by
   decide +kernel
-/-- Subnormals: the smallest normal over 4; three times the smallest subnormal over 2 is a tie,
-rounded to the even 2; the smallest subnormal over 2 rounds to zero, of a sign the text does not
-give: no value. -/
+/-- Subnormals: the smallest normal over 4, a datum; three times the smallest subnormal over 2 and
+the smallest subnormal over 2 are no data: no value. -/
 example : hook floatDiv [f64 0x0010000000000000, f64 0x4010000000000000] = some (some (f64 0x0004000000000000)) ∧
     hook floatDiv [f64 1, f64 0x4000000000000000] = some none ∧
-    hook floatDiv [f64 3, f64 0x4000000000000000] = some (some (f64 2)) := by decide +kernel
+    hook floatDiv [f64 3, f64 0x4000000000000000] = some none := by decide +kernel
 /-- No value at a zero divisor or an infinite operand: `0 / 0`, `∞ − ∞`. -/
 example : hook floatDiv [f64 0, f64 0] = some none ∧
     hook floatSub [f64 0x7FF0000000000000, f64 0x7FF0000000000000] = some none := by
@@ -304,10 +307,10 @@ example : hook floatEq [f64 0x8000000000000000, f64 0] = some (some (bool true))
     hook floatEq [f64 0x7FF8000000000000, f64 0x7FF8000000000000] = some (some (bool false)) ∧
     hook floatNe [f64 0x7FF8000000000000, f64 0x7FF8000000000000] = some (some (bool true)) ∧
     hook floatLe [f64 0x7FF8000000000000, f64 0] = some (some (bool false)) := by decide +kernel
-/-- binary32: `0.1f + 0.2f` is `0x3E99999A`; `roundFloat` of binary64's `1.5` to binary32 is `1.5f`,
+/-- binary32: `0.1f + 0.2f` is no datum, no value; `roundFloat` of binary64's `1.5` to binary32 is `1.5f`,
 which binary32 holds; of binary64's `1 / 3`, which it does not hold, no value (the text names no
 direction to round in). -/
-example : hook floatAdd [f32 0x3DCCCCCD, f32 0x3E4CCCCD] = some (some (f32 0x3E99999A)) ∧
+example : hook floatAdd [f32 0x3DCCCCCD, f32 0x3E4CCCCD] = some none ∧
     hook floatRound [f64 0x3FF8000000000000, int 24, int 8] = some (some (f32 0x3FC00000)) ∧
     hook floatRound [f64 0x3FD5555555555555, int 24, int 8] = some none := by decide +kernel
 /-- Two formats: compared by their exact values (`1.0 == 1.0f`, `0.1 < 0.1f`); added, undefined. -/
@@ -356,10 +359,10 @@ example : hook floatIsNaN [f64 0x7FF8000000000000] = some (some (bool true)) ∧
 
 /-! ## Evidence: agreement with Lean's `Float` on binary64 -/
 
-example : hook floatAdd [f64 (0.1 : Float).toBits.toNat, f64 (0.2 : Float).toBits.toNat] =
-      some (some (f64 ((0.1 : Float) + 0.2).toBits.toNat)) ∧
-    hook floatDiv [f64 (1.0 : Float).toBits.toNat, f64 (3.0 : Float).toBits.toNat] =
-      some (some (f64 ((1.0 : Float) / 3.0).toBits.toNat)) ∧
+example : hook floatAdd [f64 (0.5 : Float).toBits.toNat, f64 (0.25 : Float).toBits.toNat] =
+      some (some (f64 ((0.5 : Float) + 0.25).toBits.toNat)) ∧
+    hook floatDiv [f64 (3.0 : Float).toBits.toNat, f64 (2.0 : Float).toBits.toNat] =
+      some (some (f64 ((3.0 : Float) / 2.0).toBits.toNat)) ∧
     hook floatSqrt [f64 (2.25 : Float).toBits.toNat] = some (some (f64 (Float.sqrt 2.25).toBits.toNat)) := by
   decide +kernel
 
@@ -403,10 +406,10 @@ def cfg (st : GroundTerm) : GroundTerm :=
 
 def num (b : Nat) : GroundTerm := .inj Srt.float 32 (f64 b)
 
-def Add : Config c := ⟨cfg (.ctor addL [num 0x3FB999999999999A, num 0x3FC999999999999A]), by decide +kernel⟩
-def Done : Config c := ⟨cfg (.ctor doneL [num 0x3FD3333333333334]), by decide +kernel⟩
+def Add : Config c := ⟨cfg (.ctor addL [num 0x3FE0000000000000, num 0x3FD0000000000000]), by decide +kernel⟩
+def Done : Config c := ⟨cfg (.ctor doneL [num 0x3FE8000000000000]), by decide +kernel⟩
 
-/-- `add(0.1, 0.2)` steps to `done(0x3FD3333333333334)`, the sum computed by `+Float`. -/
+/-- `add(0.5, 0.25)` steps to `done(0.75)`, the sum computed by `+Float`. -/
 theorem step_add : Step c Add Done :=
   (Exec.step_iff_of_ok c ok srReady matchReady coherent _ _).mpr ⟨100, by decide +kernel⟩
 

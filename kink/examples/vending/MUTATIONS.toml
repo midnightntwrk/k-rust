@@ -1,0 +1,76 @@
+# Mutations of vending.k: each a plausible mistake in writing the machine down. README.md, "run",
+# gives each one's verdict under each projection of FLOW.toml.
+
+# Survives under `session` (every session ends as before) and dies under `till` (`vended`
+# differs). `expect` states that per projection, and `run` fails where the corpus disagrees.
+[[mutation]]
+id = "buy-forgets-count"
+misunderstanding = "a sale does not count the item sold"
+expect = { session = "survive", till = "kill" }
+
+  [[mutation.edit]]
+  rule = "buy"
+  find = "V => V +Int 1"
+  replace = "V => V"
+
+# The reverse: a refund of no credit now has no rule, so `cases/exact.toml` ends at `refund`,
+# an end of no declared class, which `session` reads as a rejection; the till is the same.
+[[mutation]]
+id = "refund-needs-credit"
+misunderstanding = "refund is refused when there is no credit to return"
+expect = { session = "kill", till = "survive" }
+
+  [[mutation.edit]]
+  rule = "refund"
+  find = "<returned> R => R +Int C </returned>"
+  replace = "<returned> R => R +Int C </returned> requires C >Int 0"
+
+# Killed under both: exact change is now refused, and the till differs too.
+[[mutation]]
+id = "buy-needs-surplus"
+misunderstanding = "a sale needs more credit than the price, so exact change is refused"
+expect = "kill"
+
+  [[mutation.edit]]
+  rule = "buy"
+  find = "P <=Int C"
+  replace = "P <Int C"
+
+# Killed under both by `cases/short.toml`, the refused case.
+[[mutation]]
+id = "buy-guard-dropped"
+misunderstanding = "the machine sells on credit: a sale the credit does not cover goes through"
+
+  [[mutation.edit]]
+  rule = "buy"
+  find = "requires P <=Int C"
+  replace = ""
+
+# Survives the corpus: its only refund is of no credit, which this edit does not change. The
+# candidate `refund-change` (candidates/found.toml) kills it.
+[[mutation]]
+id = "refund-keeps-credit"
+misunderstanding = "refund returns the credit but does not clear it"
+
+  [[mutation.edit]]
+  rule = "refund"
+  find = "C => 0"
+  replace = "C => C"
+
+# Only `cases/slug.toml` runs a slug, and `session`'s domain leaves it out: killed under `till`
+# and by the row's own comparison, survived under `session`.
+[[mutation]]
+id = "slug-always-returned"
+misunderstanding = "the machine never keeps a worn coin"
+
+  [[mutation.edit]]
+  rule = "slug-kept"
+  delete = true
+
+# A generated grammar set: kink derives grammar mutations from the syntax module instead of
+# this file writing edits. The default forms give one row here, `seq` without its `;` (the
+# other forms' sites are K's own INT-SYNTAX tokens, which are no site), and the parse negative
+# `malformed/missing-semicolon.vend` kills it: the mutant parses `coin 2 buy 2` and serves it.
+[[mutation]]
+id = "grammar"
+grammar = "default"

@@ -414,265 +414,269 @@ fn code(status: u8) -> Option<i32> {
     Some(i32::from(status))
 }
 
-/// Every expectation of the list is wrong: a killed mutation expected to survive, a survivor and
-/// an equivalent mutation expected to be killed, each unmet; `run` exits 1 and names each, the
-/// same cold and warm (decided from the outcome cache), first-kill and `--full`, and `report`
-/// exits as the last run did. A lock written by such a run is current, and `--locked` still exits
-/// 1 on the expectations, which it checks from the rows, not the lock. Changing the expectations
-/// to the verdicts re-checks them on the cached verdicts, which nothing invalidates: the run
-/// exits 0 under `--locked` with the lock unchanged (a run of the three mutations that compile,
-/// since a run under `--only` writes no lock). The mutation `--only` leaves out is unchecked. A mutation that does not compile has no verdict: its expectation is inconclusive,
-/// and its own status (2) is the run's.
-#[test]
-#[ignore = "kink"]
-fn an_unmet_expectation_fails_run_under_either_schedule() {
-    let dir = calc("unmet");
-    fs::write(
-        dir.join("EXPECT.toml"),
-        list([
-            ("add-becomes-sub", Some("survive")),
-            ("add-commutes", Some("kill")),
-            ("add-in-a-group", Some("kill")),
-            ("add-unbound", Some("kill")),
-        ]),
-    )
-    .unwrap();
-    let judged = [
-        "EXPECT.toml",
-        "--only",
-        "add-becomes-sub",
-        "--only",
-        "add-commutes",
-        "--only",
-        "add-in-a-group",
-    ];
-    let mut documents = Vec::new();
-    for (round, full) in [("cold", false), ("warm", false), ("full", true)] {
-        let args = [&judged[..], if full { &["--full"][..] } else { &[] }].concat();
-        let (status, document, stderr, stdout) = binary(&dir, "run", &args);
-        assert_eq!(status, code(EXIT_NO), "{round}: {stderr}");
-        let lines = stderr
-            .lines()
-            .filter(|line| line.starts_with("kink-flow: mutation "))
-            .collect::<Vec<_>>();
-        assert_eq!(lines.len(), 3, "{round}: {stderr}");
-        assert!(
-            lines[0].starts_with(
-                "kink-flow: mutation add-becomes-sub: expected to survive, killed by "
-            ),
-            "{round}: {lines:?}"
+mod kink_tier {
+    use super::*;
+
+    /// Every expectation of the list is wrong: a killed mutation expected to survive, a survivor and
+    /// an equivalent mutation expected to be killed, each unmet; `run` exits 1 and names each, the
+    /// same cold and warm (decided from the outcome cache), first-kill and `--full`, and `report`
+    /// exits as the last run did. A lock written by such a run is current, and `--locked` still exits
+    /// 1 on the expectations, which it checks from the rows, not the lock. Changing the expectations
+    /// to the verdicts re-checks them on the cached verdicts, which nothing invalidates: the run
+    /// exits 0 under `--locked` with the lock unchanged (a run of the three mutations that compile,
+    /// since a run under `--only` writes no lock). The mutation `--only` leaves out is unchecked. A mutation that does not compile has no verdict: its expectation is inconclusive,
+    /// and its own status (2) is the run's.
+    #[test]
+    #[ignore = "kink"]
+    fn an_unmet_expectation_fails_run_under_either_schedule() {
+        let dir = calc("unmet");
+        fs::write(
+            dir.join("EXPECT.toml"),
+            list([
+                ("add-becomes-sub", Some("survive")),
+                ("add-commutes", Some("kill")),
+                ("add-in-a-group", Some("kill")),
+                ("add-unbound", Some("kill")),
+            ]),
+        )
+        .unwrap();
+        let judged = [
+            "EXPECT.toml",
+            "--only",
+            "add-becomes-sub",
+            "--only",
+            "add-commutes",
+            "--only",
+            "add-in-a-group",
+        ];
+        let mut documents = Vec::new();
+        for (round, full) in [("cold", false), ("warm", false), ("full", true)] {
+            let args = [&judged[..], if full { &["--full"][..] } else { &[] }].concat();
+            let (status, document, stderr, stdout) = binary(&dir, "run", &args);
+            assert_eq!(status, code(EXIT_NO), "{round}: {stderr}");
+            let lines = stderr
+                .lines()
+                .filter(|line| line.starts_with("kink-flow: mutation "))
+                .collect::<Vec<_>>();
+            assert_eq!(lines.len(), 3, "{round}: {stderr}");
+            assert!(
+                lines[0].starts_with(
+                    "kink-flow: mutation add-becomes-sub: expected to survive, killed by "
+                ),
+                "{round}: {lines:?}"
+            );
+            assert_eq!(
+                lines[1..],
+                [
+                    "kink-flow: mutation add-commutes: expected to be killed, survived",
+                    "kink-flow: mutation add-in-a-group: expected to be killed, equivalent: no \
+                 program of any corpus can kill it",
+                ],
+                "{round}"
+            );
+            assert_eq!(
+                document["expectations"],
+                json!({
+                    "met": [],
+                    "unmet": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
+                    "inconclusive": [],
+                    "unchecked": ["add-unbound"],
+                }),
+                "{round}"
+            );
+            if round == "warm" {
+                // The killed and the surviving mutation are decided from the outcome cache.
+                assert_eq!(
+                    document["outcome_cache"]["mutations_from_cache"], 2,
+                    "{:#}",
+                    document["outcome_cache"]
+                );
+            }
+            documents.push((document, stdout));
+        }
+        // The verdicts are the row statuses', which no schedule moves.
+        let verdicts = |document: &Value| {
+            document["mutations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    (
+                        row["id"].clone(),
+                        row["status"].clone(),
+                        row["expectation"]["verdict"].clone(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        for (document, _) in &documents[1..] {
+            assert_eq!(verdicts(document), verdicts(&documents[0].0));
+        }
+        let (status, _, stderr, stdout) = binary(&dir, "report", &[]);
+        assert_eq!(status, code(EXIT_NO), "{stderr}");
+        assert_eq!(stdout, documents[2].1);
+        assert_eq!(
+            stderr
+                .lines()
+                .filter(|line| line.starts_with("kink-flow: mutation "))
+                .count(),
+            3,
+            "{stderr}"
+        );
+        // A lock written by a run that fails on its expectations is the lock of its verdicts, and
+        // `--locked` on it fails on the same expectations, the lock unchanged. A run under `--only`
+        // writes no lock, so these runs judge a list of the three mutations that compile.
+        let three = |expects: [(&str, Option<&str>); 3]| {
+            let text = list([expects[0], expects[1], expects[2], ("add-unbound", None)]);
+            text[..text.find("[[mutation]]\nid = \"add-unbound\"").unwrap()].to_owned()
+        };
+        fs::write(
+            dir.join("THREE.toml"),
+            three([
+                ("add-becomes-sub", Some("survive")),
+                ("add-commutes", Some("kill")),
+                ("add-in-a-group", Some("kill")),
+            ]),
+        )
+        .unwrap();
+        let locked = ["THREE.toml", "--lock", "expect.lock"];
+        let (status, document, stderr, _) = binary(&dir, "run", &locked);
+        assert_eq!(status, code(EXIT_NO), "{stderr}");
+        assert_eq!(
+            document["lock"]["status"], "created",
+            "{:#}",
+            document["lock"]
+        );
+        let locked = [&locked[..], &["--locked"][..]].concat();
+        let (status, document, stderr, _) = binary(&dir, "run", &locked);
+        assert_eq!(status, code(EXIT_NO), "{stderr}");
+        assert_eq!(
+            document["lock"]["status"], "unchanged",
+            "{:#}",
+            document["lock"]
         );
         assert_eq!(
-            lines[1..],
-            [
-                "kink-flow: mutation add-commutes: expected to be killed, survived",
-                "kink-flow: mutation add-in-a-group: expected to be killed, equivalent: no \
-                 program of any corpus can kill it",
-            ],
-            "{round}"
+            document["expectations"]["unmet"],
+            json!(["add-becomes-sub", "add-commutes", "add-in-a-group"])
         );
+        assert_eq!(
+            stderr
+                .lines()
+                .filter(|line| line.starts_with("kink-flow: mutation "))
+                .count(),
+            3,
+            "{stderr}"
+        );
+        let lock = fs::read(dir.join("expect.lock")).unwrap();
+        // The expectations changed to the verdicts: checked again on the cached verdicts, all met.
+        fs::write(
+            dir.join("THREE.toml"),
+            three([
+                ("add-becomes-sub", Some("kill")),
+                ("add-commutes", Some("survive")),
+                ("add-in-a-group", Some("survive")),
+            ]),
+        )
+        .unwrap();
+        let (status, document, stderr, _) = binary(&dir, "run", &locked);
+        assert_eq!(status, code(EXIT_YES), "{stderr}");
+        assert!(!stderr.contains("kink-flow: mutation "), "{stderr}");
         assert_eq!(
             document["expectations"],
             json!({
-                "met": [],
-                "unmet": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
+                "met": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
+                "unmet": [],
                 "inconclusive": [],
-                "unchecked": ["add-unbound"],
-            }),
-            "{round}"
-        );
-        if round == "warm" {
-            // The killed and the surviving mutation are decided from the outcome cache.
-            assert_eq!(
-                document["outcome_cache"]["mutations_from_cache"], 2,
-                "{:#}",
-                document["outcome_cache"]
-            );
-        }
-        documents.push((document, stdout));
-    }
-    // The verdicts are the row statuses', which no schedule moves.
-    let verdicts = |document: &Value| {
-        document["mutations"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|row| {
-                (
-                    row["id"].clone(),
-                    row["status"].clone(),
-                    row["expectation"]["verdict"].clone(),
-                )
+                "unchecked": [],
             })
-            .collect::<Vec<_>>()
-    };
-    for (document, _) in &documents[1..] {
-        assert_eq!(verdicts(document), verdicts(&documents[0].0));
+        );
+        let statuses = |document: &Value| {
+            verdicts(document)
+                .into_iter()
+                .map(|(id, status, _)| (id, status))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(statuses(&document), statuses(&documents[0].0));
+        assert_eq!(document["outcome_cache"]["mutations_from_cache"], 2);
+        assert_eq!(document["outcome_cache"]["records_written"], 0);
+        assert_eq!(document["lock"]["status"], "unchanged");
+        assert_eq!(fs::read(dir.join("expect.lock")).unwrap(), lock);
+        // No verdict to check: inconclusive, and the row's own status is the run's.
+        let (status, document, stderr, _) =
+            binary(&dir, "run", &["EXPECT.toml", "--only", "add-unbound"]);
+        assert_eq!(status, code(EXIT_UNASKED), "{stderr}");
+        assert_eq!(
+            document["expectations"]["inconclusive"],
+            json!(["add-unbound"])
+        );
+        assert_eq!(
+            document["expectations"]["unchecked"],
+            json!(["add-becomes-sub", "add-commutes", "add-in-a-group"])
+        );
+        assert!(
+            stderr.contains(
+                "kink-flow: mutation add-unbound: expected to be killed, but it has no verdict: \
+             not-admitted (rejected)"
+            ),
+            "{stderr}"
+        );
     }
-    let (status, _, stderr, stdout) = binary(&dir, "report", &[]);
-    assert_eq!(status, code(EXIT_NO), "{stderr}");
-    assert_eq!(stdout, documents[2].1);
-    assert_eq!(
-        stderr
-            .lines()
-            .filter(|line| line.starts_with("kink-flow: mutation "))
-            .count(),
-        3,
-        "{stderr}"
-    );
-    // A lock written by a run that fails on its expectations is the lock of its verdicts, and
-    // `--locked` on it fails on the same expectations, the lock unchanged. A run under `--only`
-    // writes no lock, so these runs judge a list of the three mutations that compile.
-    let three = |expects: [(&str, Option<&str>); 3]| {
-        let text = list([expects[0], expects[1], expects[2], ("add-unbound", None)]);
-        text[..text.find("[[mutation]]\nid = \"add-unbound\"").unwrap()].to_owned()
-    };
-    fs::write(
-        dir.join("THREE.toml"),
-        three([
-            ("add-becomes-sub", Some("survive")),
-            ("add-commutes", Some("kill")),
-            ("add-in-a-group", Some("kill")),
-        ]),
-    )
-    .unwrap();
-    let locked = ["THREE.toml", "--lock", "expect.lock"];
-    let (status, document, stderr, _) = binary(&dir, "run", &locked);
-    assert_eq!(status, code(EXIT_NO), "{stderr}");
-    assert_eq!(
-        document["lock"]["status"], "created",
-        "{:#}",
-        document["lock"]
-    );
-    let locked = [&locked[..], &["--locked"][..]].concat();
-    let (status, document, stderr, _) = binary(&dir, "run", &locked);
-    assert_eq!(status, code(EXIT_NO), "{stderr}");
-    assert_eq!(
-        document["lock"]["status"], "unchanged",
-        "{:#}",
-        document["lock"]
-    );
-    assert_eq!(
-        document["expectations"]["unmet"],
-        json!(["add-becomes-sub", "add-commutes", "add-in-a-group"])
-    );
-    assert_eq!(
-        stderr
-            .lines()
-            .filter(|line| line.starts_with("kink-flow: mutation "))
-            .count(),
-        3,
-        "{stderr}"
-    );
-    let lock = fs::read(dir.join("expect.lock")).unwrap();
-    // The expectations changed to the verdicts: checked again on the cached verdicts, all met.
-    fs::write(
-        dir.join("THREE.toml"),
-        three([
+
+    /// Every expectation of the list is right: `run` exits 0 and prints no expectation line, the
+    /// control's `survived` row asks nothing, the equivalent control is met and vacuous, and the lock
+    /// is byte for byte the lock of the same list without any `expect`.
+    #[test]
+    #[ignore = "kink"]
+    fn met_expectations_leave_the_run_and_its_lock_unchanged() {
+        let dir = calc("met");
+        let expects = [
             ("add-becomes-sub", Some("kill")),
             ("add-commutes", Some("survive")),
             ("add-in-a-group", Some("survive")),
-        ]),
-    )
-    .unwrap();
-    let (status, document, stderr, _) = binary(&dir, "run", &locked);
-    assert_eq!(status, code(EXIT_YES), "{stderr}");
-    assert!(!stderr.contains("kink-flow: mutation "), "{stderr}");
-    assert_eq!(
-        document["expectations"],
-        json!({
-            "met": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
-            "unmet": [],
-            "inconclusive": [],
-            "unchecked": [],
-        })
-    );
-    let statuses = |document: &Value| {
-        verdicts(document)
-            .into_iter()
-            .map(|(id, status, _)| (id, status))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(statuses(&document), statuses(&documents[0].0));
-    assert_eq!(document["outcome_cache"]["mutations_from_cache"], 2);
-    assert_eq!(document["outcome_cache"]["records_written"], 0);
-    assert_eq!(document["lock"]["status"], "unchanged");
-    assert_eq!(fs::read(dir.join("expect.lock")).unwrap(), lock);
-    // No verdict to check: inconclusive, and the row's own status is the run's.
-    let (status, document, stderr, _) =
-        binary(&dir, "run", &["EXPECT.toml", "--only", "add-unbound"]);
-    assert_eq!(status, code(EXIT_UNASKED), "{stderr}");
-    assert_eq!(
-        document["expectations"]["inconclusive"],
-        json!(["add-unbound"])
-    );
-    assert_eq!(
-        document["expectations"]["unchecked"],
-        json!(["add-becomes-sub", "add-commutes", "add-in-a-group"])
-    );
-    assert!(
-        stderr.contains(
-            "kink-flow: mutation add-unbound: expected to be killed, but it has no verdict: \
-             not-admitted (rejected)"
-        ),
-        "{stderr}"
-    );
-}
-
-/// Every expectation of the list is right: `run` exits 0 and prints no expectation line, the
-/// control's `survived` row asks nothing, the equivalent control is met and vacuous, and the lock
-/// is byte for byte the lock of the same list without any `expect`.
-#[test]
-#[ignore = "kink"]
-fn met_expectations_leave_the_run_and_its_lock_unchanged() {
-    let dir = calc("met");
-    let expects = [
-        ("add-becomes-sub", Some("kill")),
-        ("add-commutes", Some("survive")),
-        ("add-in-a-group", Some("survive")),
-    ];
-    let three = |expects: [(&str, Option<&str>); 3]| {
-        let text = list([expects[0], expects[1], expects[2], ("add-unbound", None)]);
-        // The fourth mutation does not compile; the lock is of the three judged ones.
-        text[..text.find("[[mutation]]\nid = \"add-unbound\"").unwrap()].to_owned()
-    };
-    fs::write(dir.join("EXPECT.toml"), three(expects)).unwrap();
-    fs::write(
-        dir.join("PLAIN.toml"),
-        three(expects.map(|(id, _)| (id, None))),
-    )
-    .unwrap();
-    let (status, document, stderr, _) =
-        binary(&dir, "run", &["EXPECT.toml", "--lock", "expect.lock"]);
-    assert_eq!(status, code(EXIT_YES), "{stderr}");
-    assert!(!stderr.contains("kink-flow: mutation "), "{stderr}");
-    assert_eq!(
-        document["expectations"],
-        json!({
-            "met": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
-            "unmet": [],
-            "inconclusive": [],
-            "unchecked": [],
-        })
-    );
-    let rows = document["mutations"].as_array().unwrap();
-    assert_eq!(rows[1]["status"], "survived");
-    assert_eq!(rows[1]["action"], EXPECTED_SURVIVOR_ACTION);
-    assert_eq!(rows[2]["status"], "equivalent");
-    assert!(
-        rows[2]["expectation"]["detail"]
-            .as_str()
-            .unwrap()
-            .starts_with("vacuous: "),
-        "{}",
-        rows[2]
-    );
-    let (status, document, stderr, _) =
-        binary(&dir, "run", &["PLAIN.toml", "--lock", "plain.lock"]);
-    assert_eq!(status, code(EXIT_YES), "{stderr}");
-    assert_eq!(document["mutations"][1]["expectation"], Value::Null);
-    assert_eq!(
-        fs::read(dir.join("expect.lock")).unwrap(),
-        fs::read(dir.join("plain.lock")).unwrap()
-    );
+        ];
+        let three = |expects: [(&str, Option<&str>); 3]| {
+            let text = list([expects[0], expects[1], expects[2], ("add-unbound", None)]);
+            // The fourth mutation does not compile; the lock is of the three judged ones.
+            text[..text.find("[[mutation]]\nid = \"add-unbound\"").unwrap()].to_owned()
+        };
+        fs::write(dir.join("EXPECT.toml"), three(expects)).unwrap();
+        fs::write(
+            dir.join("PLAIN.toml"),
+            three(expects.map(|(id, _)| (id, None))),
+        )
+        .unwrap();
+        let (status, document, stderr, _) =
+            binary(&dir, "run", &["EXPECT.toml", "--lock", "expect.lock"]);
+        assert_eq!(status, code(EXIT_YES), "{stderr}");
+        assert!(!stderr.contains("kink-flow: mutation "), "{stderr}");
+        assert_eq!(
+            document["expectations"],
+            json!({
+                "met": ["add-becomes-sub", "add-commutes", "add-in-a-group"],
+                "unmet": [],
+                "inconclusive": [],
+                "unchecked": [],
+            })
+        );
+        let rows = document["mutations"].as_array().unwrap();
+        assert_eq!(rows[1]["status"], "survived");
+        assert_eq!(rows[1]["action"], EXPECTED_SURVIVOR_ACTION);
+        assert_eq!(rows[2]["status"], "equivalent");
+        assert!(
+            rows[2]["expectation"]["detail"]
+                .as_str()
+                .unwrap()
+                .starts_with("vacuous: "),
+            "{}",
+            rows[2]
+        );
+        let (status, document, stderr, _) =
+            binary(&dir, "run", &["PLAIN.toml", "--lock", "plain.lock"]);
+        assert_eq!(status, code(EXIT_YES), "{stderr}");
+        assert_eq!(document["mutations"][1]["expectation"], Value::Null);
+        assert_eq!(
+            fs::read(dir.join("expect.lock")).unwrap(),
+            fs::read(dir.join("plain.lock")).unwrap()
+        );
+    }
 }

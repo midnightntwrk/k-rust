@@ -995,7 +995,8 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   with the region where `hook` gives no value at every argument list of literals (`*_none`) and a
   point of each part of it where Γ over all interpretations entails neither ⊥ nor a value;
   `replaceFirst` against its equation; the header's findings (`substrString`'s two readings, code
-  points, a search index above the length).
+  points, a search index above the length, the direction of `rfindString`, stated only where its
+  two readings agree, kk:t245-rfind-direction).
 - `test/RhsReader.lean`: the reading functions of `KcoreSpec/Parse.lean` for an equation's right
   side (`Parse.dropEmptyAlts`: the alternatives of an `\or` that are `\bottom` left out; `Parse.frRead`: `\or`; `Parse.exRead`: one `\exists` over a Bool variable, a conjunction of terms with the variable among them read as the variable with its memberships), each by itself (the reader calls them through `Parse.clausesBody`, test/ReaderWire.lean). Each is run on the fixtures'
   kompiled texts from `kfix.py`'s cache (so the cache must hold them, as for `kfix.py accounts`) and
@@ -1338,10 +1339,10 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   number cut short, `Bytes2Int` at `.Bytes`, padding.
 - `test/HooksFloat.lean`: the 23 supported hook rows of FLOAT (the sort and twenty-two operations)
   against domains.md's prose, cited by line. Each expected value is derived by hand and marked by
-  its source: the prose's sentence, an `smt-hook` attribute (the only rounding direction the text
-  gives an operation), or the representation the prose names (IEEE 754's encoding of a format's
-  data, recalled without the standard's text, to confirm); the prose's general reference to IEEE
-  754 is taken to state no value. The reader takes the prose's literals to the encodings written by
+  its source: the prose's sentence, or the representation the prose names (IEEE 754's encoding of
+  a format's data, recalled without the standard's text, to confirm); the prose's general reference
+  to IEEE 754, and an `smt-hook` attribute, are taken to state no value
+  (kk:t140-float-ieee-references), so the text names no operation a rounding. The reader takes the prose's literals to the encodings written by
   hand and refuses those whose datum the prose does not state (a tie, above the largest finite
   datum, nonzero rounding to zero). `hook` gives each value, the result and Γ's statement under
   every interpretation (`strbytes`); `roundFloat`, `Int2Float`, `maxValueFloat`, `minValueFloat`
@@ -1350,13 +1351,13 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   others are keys true everywhere, with the region where `hook` gives no value at every argument
   list of literals (`*_none` and the region lemmas): two formats (the five arithmetic operations), a
   precision or exponent bits of 0, and at every format what the prose does not describe (a NaN or
-  infinite operand, a zero divisor, a zero result of unstated sign, a result above the largest
-  finite datum, a `%Float` quotient tie, an inexact `roundFloat` or `Int2Float`; at precision 1 a
-  tie, and `maxValueFloat(1, 1)`, `minValueFloat(1, 1)`); the comparisons and `isNaN` have a value
-  at every Float literal. At a point of each, Γ over all interpretations entails neither ⊥ nor a
-  value. The header's findings: at the formats with a field of 1 `hook` computes by the formulas
-  of a format with a model over the rounding to that format's nearest datum; comparisons of two
-  formats are stated where the arithmetic is not.
+  infinite operand, a zero divisor, a zero result of unstated sign, an exact result the format does
+  not hold, a `%Float` quotient tie, an inexact `roundFloat` or `Int2Float`, `absFloat`,
+  `roundFloat`, floor, ceil and trunc at a zero and `Int2Float` at 0, and `maxValueFloat(1, 1)`,
+  `minValueFloat(1, 1)`); the comparisons and `isNaN` have a value at every Float literal. At a
+  point of each, Γ over all interpretations entails neither ⊥ nor a value. The header's findings:
+  at the formats with a field of 1 `hook` computes by the formulas of a format with a model over
+  that format's data; comparisons of two formats are stated where the arithmetic is not.
 
 - `test/EnsBridge.lean` (`test/EnsGuard.lean` folded into it): B-guard, the guard encoding gives the
   field's steps (`guard_step`, an equivalence, where `Map:lookup`, `|->` and `_andBool_` are no

@@ -10,16 +10,17 @@
   k-distribution/include/kframework/builtin/domains.md, cited by line. No expected value is taken
   from a run or from an implementation: each is derived by hand, and marked by its source:
   - **[P]** the prose's own sentence or example.
-  - **[A]** an attribute of the production: `smt-hook((fp.add roundNearestTiesToEven #1 #2))` and
-    its like on `*Float`, `/Float`, `%Float`, `+Float`, `-Float` (DOM 1565-1570), the only place the
-    text gives a rounding direction for an operation.
   - **[R]** the representation the prose names: "represented like an IEEE754 floating-point type"
     (1481-1483), binary32 and binary64 for `f` and `d` (1484-1490): which data a format holds and
     their encoding. What is marked [R] is matched against the machine's binary32 and binary64
     by test/float-ieee-machine.py; no text of the standard was read, and it is not confirmed
     against the standard.
   The prose's general reference ("based on a generalization of the IEEE 754 standard", 1464-1466)
-  names no operation and is taken to state no value; a value it alone would give is unstated.
+  names no operation and is taken to state no value; a value it alone would give is unstated. An
+  `smt-hook` attribute (`smt-hook((fp.add roundNearestTiesToEven #1 #2))` and its like on `*Float`,
+  `/Float`, `%Float`, `+Float`, `-Float`, DOM 1565-1570) is how a solver query encodes the
+  production and states no value either (kk:t140-float-ieee-references, settled), so the text gives
+  no operation a rounding direction.
   FLOAT's prose writes no `#False` and no `#Bottom`: no row has a point where it states that there
   is no value. "Unstated" is DOM 14-16.
 
@@ -32,19 +33,19 @@
   of literals; under `floatShapeOK`, which `coreOK` gives, every value of sort Float is a literal of
   a format `(p, e)`, `float_only`). A format has a model here when `p ≥ 2` and `e ≥ 2`; a *thin*
   format has `p = 1` or `e = 1`, both positive. At a thin format (`thinAt`) `hook` computes by the
-  same formulas over the rounding to the nearest datum of that format (`thinHooks`). "No format"
+  same formulas over the data of that format (`thinHooks`). "No format"
   below is a precision or exponent bits of 0 or below.
 
   | rows | prose | where `hook` gives no value |
   |---|---|---|
   | `FLOAT.precision`, `FLOAT.exponentBits` | DOM 1508, 1516; `total` 1511, 1519 | nowhere at a Float value (`covered_fmt`) |
-  | `FLOAT.neg`, `abs` | DOM 1552-1554, 1578; `total` 1562, 1608 | the NaN (`negAbs_none`) |
-  | `FLOAT.floor`, `ceil`, `trunc` | DOM 1583-1588; `total` 1610-1612 | an infinity or NaN; a zero result of a nonzero operand; an integer the format does not hold (`roundings_none`, `convert_special`) |
+  | `FLOAT.neg`, `abs` | DOM 1552-1554, 1578; `total` 1562, 1608 | the NaN; for `absFloat` also both zeros (`negAbs_none`) |
+  | `FLOAT.floor`, `ceil`, `trunc` | DOM 1583-1588; `total` 1610-1612 | an infinity or NaN; a zero; a zero result of a nonzero operand; an integer the format does not hold (`roundings_none`, `convert_special`) |
   | `FLOAT.isNaN` | DOM 1541; `total` 1544 | nowhere at a Float value (`isNaN_none`, `covered_isNaN`) |
   | `FLOAT.le`, `lt`, `ge`, `gt`, `eq` | DOM 1631-1638; 1641-1645, no `total` | nowhere at two Float values (`cmp_none`, `covered_cmp`) |
-  | `FLOAT.add`, `sub`, `mul`, `div`, `rem` | DOM 1556-1559; 1565-1570, no `total` | two formats; an infinite or NaN operand; a zero divisor; a zero result, but `0.0 -Float 0.0`; an exact result above the largest finite datum, or one rounding to zero; for `%Float` a quotient halfway between two integers; at precision 1 an exact result halfway between two data (`arith_none`, `arith_special`, `div_rem_zero`, `exact_zero_none`, `above_max_none`) |
-  | `FLOAT.round` | DOM 1579-1582; 1609, no `total` | no format; a value the target does not hold, an infinity, NaN (`round_none`, `convert_special`, `held_exact`) |
-  | `FLOAT.int2float` | DOM 1653-1654; 1661, no `total` | no format; an Int the target does not hold (`int2Float_none`) |
+  | `FLOAT.add`, `sub`, `mul`, `div`, `rem` | DOM 1556-1559; 1565-1570, no `total` | two formats; an infinite or NaN operand; a zero divisor; a zero result, but `0.0 -Float 0.0`; an exact result the format does not hold (among them one above the largest finite datum); for `%Float` a quotient halfway between two integers (`arith_none`, `arith_special`, `div_rem_zero`, `exact_zero_none`, `above_max_none`, `held_exact`) |
+  | `FLOAT.round` | DOM 1579-1582; 1609, no `total` | no format; a value the target does not hold, a zero, an infinity, NaN (`round_none`, `convert_special`, `held_exact`) |
+  | `FLOAT.int2float` | DOM 1653-1654; 1661, no `total` | no format; an Int the target does not hold, and 0 (`int2Float_none`) |
   | `FLOAT.maxValue`, `FLOAT.minValue` | DOM 1601-1604; 1625, 1626, no `total` | no format; the format `(1, 1)`, whose finite data are the two zeros (`at_none`) |
 
   `precisionFloat` and `exponentBitsFloat` (`fmts`), `isNaN` and the five comparisons (`valued`)
@@ -60,8 +61,8 @@
     exponentBits ≤ 0): `pNxM` names a format for positive N and M only (1475): unstated. Points:
     `pts`.
   - **what the prose does not describe at a format with a model**: findings 2, 3 and 5. Points: `pts`.
-  - **a thin format**: the regions above at a thin format, at precision 1 an exact result halfway
-    between two data, and `maxValueFloat(1, 1)`, `minValueFloat(1, 1)`: finding 1. Points: `thin`.
+  - **a thin format**: the regions above at a thin format, and `maxValueFloat(1, 1)`,
+    `minValueFloat(1, 1)`: finding 1. Points: `thin`.
 
   Statements:
   - **(1)** `vals`: points with the value derived as marked; `hook` gives it (`vals_ok`), it is the
@@ -105,38 +106,41 @@
      regions of a format with a model: a tie at p = 1, `maxValueFloat(1, 1)`, `minValueFloat(1, 1)`).
      KCore's carrier holds values of thin formats (`KFloat.thinOK`), and at every one `hook`
      computes every operation on their data by the formulas of a format with a model over the
-     rounding to the nearest datum of the format (`thinHooks`; `thinVals`, `thinVals_gamma`; the data
+     data of the format (`thinHooks`; `thinVals`, `thinVals_gamma`; the data
      are R read at p = 1, ±0, ±2^x, ±∞, the NaN, and at one exponent bit, ±0, ±f·2^(2-p) for
      0 < f < 2^(p-1), ±∞, the NaN: the encoding rule read at one exponent bit, rulings section 7 R1,
-     not confirmed against the standard), a tie at p = 1 giving no value; Γ determines none of the
+     not confirmed against the standard); Γ determines none of the
      points of `thin`, each in an unstated region. The comparisons and `isNaN` have a value at every
      Float literal (`cmp_none`, `isNaN_none`) and are no keys. The reader takes no literal of a thin format
      (test/FloatLib.lean). `precisionFloat` and `exponentBitsFloat` have their values there
      (`covered_fmt`).
   2. Rounding. The prose gives a direction only for literals ("rounded to the nearest possible
      value", 1481-1482, naming no rule for a tie and not saying whether an infinity or which zero is
-     a possible value for a finite number) and, as attributes, for the five arithmetic operations
-     ([A]: the rounding to nearest, a tie to the even significand). `roundFloat` ("Round a
-     floating-point number to a specified precision", 1579) and `Int2Float` ("convert an integer to
-     a floating-point number", 1653) at a value the format does not hold have no direction in the
-     text: unstated, and `hook` gives none (`held_exact`). The reader refuses a literal halfway
+     a possible value for a finite number). The sum, difference, product and quotient (1556-1559) are
+     the exact results, with no rounding named (the `smt-hook`s state no value), `roundFloat`
+     ("Round a floating-point number to a specified precision", 1579) and `Int2Float` ("convert an
+     integer to a floating-point number", 1653) name no direction: at an exact value the format does
+     not hold each is unstated, and `hook` gives none (`held_exact`; `1.0f +Float 2^-24`,
+     `1.0f /Float 3.0f` in `pts`). The reader refuses a literal halfway
      between two data, above the largest finite datum, or nonzero and nearer to zero than to every
      nonzero datum (`litsRefused`, `lits_refused`).
   3. Special data. The sentences for `floorFloat`, `ceilFloat`, `truncFloat` ("the next lowest
      floating-point value which is an integer", 1583-1588) describe no value at an infinity or a
-     NaN and no sign for a zero result; `/Float` and `%Float` at a zero divisor, the five
-     arithmetic operations at a NaN or an infinity, `--Float` and `absFloat` at a NaN, and the sign
-     of a zero result other than `0.0 -Float 0.0` (1553) are not mentioned, and FLOAT writes no
-     `#False`: unstated, and `hook` gives none (`pts`). Above the largest finite datum the prose does
+     NaN and no sign for a zero result, and pick a value at a zero which both zeros have;
+     `/Float` and `%Float` at a zero divisor, the five arithmetic operations at a NaN or an
+     infinity, `--Float` and `absFloat` at a NaN, and the sign of a zero result other than `0.0
+     -Float 0.0` and `--Float ±0.0` (1553-1554; `--Float -0.0` is `0.0`, unary negation undoing
+     itself) are not mentioned, and FLOAT writes no `#False`: unstated, and `hook` gives none
+     (`pts`). Among them `absFloat` at a zero ("absolute value", 1578: `-0.0` is not below 0, 1638,
+     and has a sign to drop), `Int2Float` at 0 and `roundFloat` at a zero. Above the largest finite datum the prose does
      not say whether an infinity is a value to round to: unstated.
   4. Comparisons of two formats. The prose compares "a float … to another float" (1631-1632): the two
      data have values whatever their formats and the result is a Bool, so the comparison is stated;
      `hook` compares the exact values (`vals`: `1.0 ==Float 1.0f` is true). The arithmetic of two
      formats is unstated: its result needs a format and none is named.
   5. `%Float`: "computed based on rounding the quotient of the two floats to the nearest integer"
-     (1557-1558) gives no rule for a quotient halfway between two integers, and the attribute's
-     mode (1567) is that of the operation's result, which is exact: `5.0f %Float 2.0f` is unstated
-     (`pts`).
+     (1557-1558) gives no rule for a quotient halfway between two integers: `5.0f %Float 2.0f` is
+     unstated (`pts`).
   Readings, marked: "the next lowest / next highest floating-point value which is an integer" is
   the integer itself at an integer (so `floorFloat(2.0f)` is `2.0f`; no point of `vals` is at an
   integer); "the smallest positive finite value" (1603-1604) counts subnormal data [R].
@@ -251,13 +255,13 @@ theorem asFloat_fv (p e b : Nat) :
 /-! ## `hook` by the helper of each row -/
 
 theorem hk_add (vs : List GroundTerm) : hook floatAdd vs =
-    some (flOr (fl2 KFloat.sum?) (tfl2 fun p e => KFloat.sumBy (KFloat.tnNearest? p e)) vs) :=
+    some (flOr (fl2 KFloat.sum?) (tfl2 fun p e => KFloat.sumBy (KFloat.tnHeld? p e)) vs) :=
   hook_at rfl vs
 theorem hk_sub (vs : List GroundTerm) : hook floatSub vs =
-    some (flOr (fl2 KFloat.diff?) (tfl2 fun p e => KFloat.diffBy (KFloat.tnNearest? p e)) vs) :=
+    some (flOr (fl2 KFloat.diff?) (tfl2 fun p e => KFloat.diffBy (KFloat.tnHeld? p e)) vs) :=
   hook_at rfl vs
 theorem hk_mul (vs : List GroundTerm) : hook floatMul vs =
-    some (flOr (fl2 KFloat.prod?) (tfl2 fun p e => KFloat.prodBy (KFloat.tnNearest? p e)) vs) :=
+    some (flOr (fl2 KFloat.prod?) (tfl2 fun p e => KFloat.prodBy (KFloat.tnHeld? p e)) vs) :=
   hook_at rfl vs
 theorem hk_div (vs : List GroundTerm) : hook floatDiv vs =
     some (flOr (fl2 KFloat.quot?) (tfl2 KFloat.tnQuot?) vs) :=
@@ -553,8 +557,12 @@ theorem neg?_none (u : UnpackedFloat) : KFloat.neg? u = none ↔ u = .notANumber
   cases u <;> simp [KFloat.neg?]
 
 open Float.Model in
-theorem abs?_none (u : UnpackedFloat) : KFloat.abs? u = none ↔ u = .notANumber := by
+theorem abs?_none (u : UnpackedFloat) : KFloat.abs? u = none ↔ (u = .notANumber ∨ ∃ sg, u = .zero sg) := by
   cases u <;> simp [KFloat.abs?]
+
+/-- The datum operation of `--Float` and of `absFloat`. -/
+def negAbsOp (f : Sym) : Float.Model.UnpackedFloat → Option Float.Model.UnpackedFloat :=
+  if f == floatNeg then KFloat.neg? else KFloat.abs?
 
 /-- A condition at every model of the format `(p, e)` against the same with "the format has no
 model" as an alternative. -/
@@ -570,19 +578,21 @@ theorem spec_all_iff {p e : Nat} {P Q : Float.Model.Format → Prop} (h : ∀ sp
     · exact Or.inr
     · rintro (h' | h') <;> first | omega | exact h'
 
-/-- `--Float`, `absFloat`: no value exactly at the NaN, of which the text says nothing (1552-1554,
-1578), and at an operand of a format without a model that `thinAt` does not name (the first
-conjunct: of a format with a model; the second: of a format `thinAt` names). -/
+/-- `--Float`, `absFloat`: no value exactly at an operand of a format without a model that `thinAt`
+does not name and where the datum operation gives none (the first conjunct: of a format with a
+model; the second: of a format `thinAt` names): of `--Float` the NaN, of which the text says nothing
+(1552-1554; `neg?_none`), of `absFloat` the NaN and both zeros, whose absolute value parts between
+`-0.0` and `0.0` (1578; `abs?_none`). -/
 theorem negAbs_none : ∀ f ∈ [floatNeg, floatAbs], ∀ p e b : Nat, hook f [fv p e b] = some none ↔
-    ((p < 2 ∨ e < 2) ∨ ∀ sp, KFloat.spec? p e = some sp → KFloat.unpackBits sp b = .notANumber) ∧
-    (thinAt p e = true → KFloat.tnUnpack p e b = .notANumber) := by
+    ((p < 2 ∨ e < 2) ∨ ∀ sp, KFloat.spec? p e = some sp → negAbsOp f (KFloat.unpackBits sp b) = none) ∧
+    (thinAt p e = true → negAbsOp f (KFloat.tnUnpack p e b) = none) := by
   intro f hf p e b
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl
   · rw [hk_neg, Option.some.injEq, flOr_none, fl1_none, tfl1_none]
-    exact and_congr (spec_all_iff fun _ => neg?_none _) (imp_congr_right fun _ => neg?_none _)
+    exact and_congr (spec_all_iff fun _ => Iff.rfl) Iff.rfl
   · rw [hk_abs, Option.some.injEq, flOr_none, fl1_none, tfl1_none]
-    exact and_congr (spec_all_iff fun _ => abs?_none _) (imp_congr_right fun _ => abs?_none _)
+    exact and_congr (spec_all_iff fun _ => Iff.rfl) Iff.rfl
 
 /-- The direction of each of the three roundings to an integer. -/
 def dirOf (f : Sym) : KFloat.Dir := if f == floatFloor then .down else if f == floatCeil then .up else .zero
@@ -590,8 +600,8 @@ def dirOf (f : Sym) : KFloat.Dir := if f == floatFloor then .down else if f == f
 /-- `floorFloat`, `ceilFloat`, `truncFloat`: no value exactly at an operand of a format without a model
 that `thinAt` does not name and where the rounding to an integer gives none (`KFloat.roundToIntegral`
 at a format with a model, `KFloat.roundToIntegralBy` at one `thinAt` names): an infinity or NaN
-(`roundToIntegral_special`), a zero result of a nonzero operand, an integer the format does not hold
-(points in `pts`). -/
+(`roundToIntegral_special`), a zero, a zero result of a nonzero operand, an integer the format does
+not hold (points in `pts`). -/
 theorem roundings_none : ∀ f ∈ [floatFloor, floatCeil, floatTrunc], ∀ p e b : Nat,
     hook f [fv p e b] = some none ↔ ((p < 2 ∨ e < 2) ∨
       ∀ sp, KFloat.spec? p e = some sp → KFloat.roundToIntegral sp (dirOf f) (KFloat.unpackBits sp b) = none) ∧
@@ -635,15 +645,15 @@ def arithOp (f : Sym) : Float.Model.Format → Float.Model.UnpackedFloat → Flo
 /-- The datum operation of each arithmetic row at a format `thinAt` names (`thinHooks`). -/
 def thinArithOp (f : Sym) : Nat → Nat → Float.Model.UnpackedFloat → Float.Model.UnpackedFloat →
     Option Float.Model.UnpackedFloat :=
-  if f == floatAdd then fun p e => KFloat.sumBy (KFloat.tnNearest? p e)
-  else if f == floatSub then fun p e => KFloat.diffBy (KFloat.tnNearest? p e)
-  else if f == floatMul then fun p e => KFloat.prodBy (KFloat.tnNearest? p e)
+  if f == floatAdd then fun p e => KFloat.sumBy (KFloat.tnHeld? p e)
+  else if f == floatSub then fun p e => KFloat.diffBy (KFloat.tnHeld? p e)
+  else if f == floatMul then fun p e => KFloat.prodBy (KFloat.tnHeld? p e)
   else if f == floatDiv then KFloat.tnQuot? else fun p e => KFloat.remainderBy (KFloat.tnHeld? p e)
 
 /-- The five arithmetic operations: no value exactly where an operand is of a format without a
 model that `thinAt` does not name, the two operands are of two formats, or the datum operation gives
-none (the regions of `arith_special`, `div_rem_zero`, `exact_zero_none`, `above_max_none`, and the
-points of `pts`; at a format `thinAt` names also an exact result halfway between two data, `thin`). -/
+none (the regions of `arith_special`, `div_rem_zero`, `exact_zero_none`, `above_max_none`,
+`held_exact`, and the points of `pts` and `thin`). -/
 theorem arith_none : ∀ f ∈ arith, ∀ p e b p' e' b' : Nat,
     hook f [fv p e b, fv p' e' b'] = some none ↔
       ((p < 2 ∨ e < 2) ∨ (p' < 2 ∨ e' < 2) ∨ ¬(p = p' ∧ e = e') ∨
@@ -767,7 +777,7 @@ theorem arith_special : ∀ f ∈ arith, ∀ (s : Format) (u v : UnpackedFloat),
   · show KFloat.prod? s u v = none
     unfold KFloat.prod?; rcases h with h | h <;> rw [h] <;> simp
   · show KFloat.quot? s u v = none
-    unfold KFloat.quot?; rcases h with h | h <;> rw [h] <;> simp
+    unfold KFloat.quot? KFloat.quotNearest?; rcases h with h | h <;> rw [h] <;> simp
   · show KFloat.remainder s u v = none
     unfold KFloat.remainder; split
     · simp [KFloat.exact] at h
@@ -778,35 +788,46 @@ open Float.Model in
 theorem div_rem_zero (s : Format) (u : UnpackedFloat) (sg : UnpackedFloat.Sign) :
     KFloat.quot? s u (.zero sg) = none ∧ KFloat.remainder s u (.zero sg) = none := by
   refine ⟨?_, by cases u <;> rfl⟩
-  unfold KFloat.quot?
+  unfold KFloat.quot? KFloat.quotNearest?
   have h0 : KFloat.exact (.zero sg) = some (0, 0) := rfl
   rw [h0]
   generalize KFloat.exact u = x; generalize KFloat.exact (KFloat.maxValue s) = y
   rcases x with _ | ⟨a, qa⟩ <;> rcases y with _ | ⟨M, Q⟩ <;> simp
 
 open Float.Model in
-/-- **A zero exact result** (`+Float`, `-Float`, `*Float`: `KFloat.nearest?` at the value `0·2^q`):
-no value; the text gives a zero result no sign but at `0.0 -Float 0.0` (1553). -/
+/-- **A zero exact result** (`+Float`, `-Float`, `*Float`: `KFloat.held?` over `KFloat.nearest?` at
+the value `0·2^q`): no value; the text gives a zero result no sign but at `0.0 -Float 0.0` (1553). -/
 theorem exact_zero_none (s : Format) (q : Int) : KFloat.nearest? s 0 q = none := by
   unfold KFloat.nearest?; split <;> simp
 
 open Float.Model in
-/-- **An exact result above the format's largest finite value**: no value (the text does not say
-whether an infinity is a value to round to). -/
+/-- **An exact result above the format's largest finite value**: no value (the format holds no such
+value, and the text names no rounding). -/
 theorem above_max_none (s : Format) (a q M Q : Int) (hM : KFloat.exact (KFloat.maxValue s) = some (M, Q))
     (h : KFloat.cmpScaled a.natAbs q M Q = .gt) : KFloat.nearest? s a q = none := by
   unfold KFloat.nearest?; rw [hM]; simp [h]
 
 open Float.Model in
-/-- `roundFloat`, `floorFloat`, `ceilFloat`, `truncFloat` at an infinity or NaN: no value. -/
+/-- `roundFloat`, `floorFloat`, `ceilFloat`, `truncFloat` at an infinity or NaN: no value (and at a
+zero, `zero_none`). -/
 theorem convert_special (s : Format) (d : KFloat.Dir) (u : UnpackedFloat) (h : KFloat.exact u = none) :
     KFloat.convertFormat s u = none ∧ KFloat.roundToIntegral s d u = none := by
   rw [exact_none] at h; rcases h with rfl | ⟨_, rfl⟩ <;> exact ⟨rfl, rfl⟩
 
 open Float.Model in
-/-- **`roundFloat`, `Int2Float`, the roundings to an integer and `%Float` give only the value the
-text describes**: where `KFloat.held?` gives a datum, its value is `a·2^q` itself, never a rounding
-of it. -/
+/-- **A zero operand** of `absFloat`, `roundFloat`, `floorFloat`, `ceilFloat`, `truncFloat`, and
+`Int2Float` at 0: no value. Both zeros have the value 0, and the sentences (1578, 1579-1588,
+1653-1654) give the result no sign. -/
+theorem zero_none (s : Format) (d : KFloat.Dir) (sg : UnpackedFloat.Sign) :
+    KFloat.abs? (.zero sg) = none ∧ KFloat.convertFormat s (.zero sg) = none ∧
+      KFloat.roundToIntegral s d (.zero sg) = none ∧ KFloat.ofInt? s 0 = none := by
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  simp only [KFloat.ofInt?, KFloat.held?, exact_zero_none, Option.filter_none]
+
+open Float.Model in
+/-- **`+Float`, `-Float`, `*Float`, `roundFloat`, `Int2Float`, the roundings to an integer and
+`%Float` give only the value the text describes**: where `KFloat.held?` gives a datum, its value is
+`a·2^q` itself, never a rounding of it (`/Float` likewise, through `KFloat.quotExact`). -/
 theorem held_exact (s : Format) (a q : Int) (r : UnpackedFloat) (h : KFloat.held? s a q = some r) :
     ∃ b e, KFloat.exact r = some (b, e) ∧ KFloat.cmpScaled a q b e = .eq := by
   unfold KFloat.held? at h
@@ -1211,16 +1232,15 @@ structure Pt where
   `p53x11`, 53 and 11.
 - `isNaN` [P] (1541): true of `NaN`; false of `1.0f`; false of `Infinity`, which the sentence sets
   apart ("infinite or Not-a-Number").
-- `--Float` [P]: "`--Float 0.0` is negative zero" (1554); the negation of `1.0f` is `-1.0f` (1552).
+- `--Float` [P]: "`--Float 0.0` is negative zero" (1554); `--Float -0.0` is positive zero, unary
+  negation (1552) undoing itself: the negation of `--Float 0.0` is `0.0`; the negation of `1.0f` is
+  `-1.0f` (1552).
 - `-Float` [P]: "`0.0 -Float 0.0` is positive zero" (1553); 3 - 1 = 2.
-- `+Float`: [P] 1 + 2 = 3 (1559). [A] 1569, a tie: 1 + 2^-24 is halfway between 1 and 1 + 2^-23, the
-  next datum of binary32, and the one with the even significand is 1; (1 + 2^-23) + 2^-24 is halfway
-  between 1 + 2^-23 (significand field 1, odd) and 1 + 2^-22 (2, even): the latter.
+- `+Float`: [P] 1 + 2 = 3 (1559), a datum of binary32. (An exact sum binary32 does not hold, as
+  1 + 2^-24, is unstated: `pts`.)
 - `*Float` [P]: 2 × 3 = 6 (1556). `/Float` [P]: 3 / 2 = 1.5.
 - `%Float` [P] (1557-1558): 5 / 3 = 1.66…, the nearest integer is 2, and 5 - 3 × 2 = -1.
-- `absFloat`: [P] (1578) of `-1.0f` it is `1.0f`; [P] of `-0.0f` it is `0.0f` (reading: the prose
-  calls the two zeros positive and negative, 1553-1554, and the absolute value of a negative datum
-  is the positive one of its magnitude).
+- `absFloat`: [P] (1578) of `-1.0f` it is `1.0f`. (Of `-0.0f` it is unstated: `pts`.)
 - `floorFloat` [P] (1583-1584): the next lowest integer from 2.5 is 2, from -2.5 it is -3.
   `ceilFloat` [P] (1585-1586): 3 and -2. `truncFloat` [P] (1587-1588, "in the direction of zero"): 2
   and -2.
@@ -1240,13 +1260,13 @@ def vals : List Pt :=
   [⟨floatPrecision, [one], int 24⟩, ⟨floatPrecision, [one64], int 53⟩,
    ⟨floatExponentBits, [one], int 8⟩, ⟨floatExponentBits, [one64], int 11⟩,
    ⟨floatIsNaN, [nan], bool true⟩, ⟨floatIsNaN, [one], bool false⟩, ⟨floatIsNaN, [inf], bool false⟩,
-   ⟨floatNeg, [z64], nz64⟩, ⟨floatNeg, [one], mone⟩,
+   ⟨floatNeg, [z64], nz64⟩, ⟨floatNeg, [nz64], z64⟩, ⟨floatNeg, [one], mone⟩,
    ⟨floatSub, [z64, z64], z64⟩, ⟨floatSub, [three, one], two⟩,
-   ⟨floatAdd, [one, two], three⟩, ⟨floatAdd, [one, tiny], one⟩, ⟨floatAdd, [onePlus, tiny], onePlus2⟩,
+   ⟨floatAdd, [one, two], three⟩,
    ⟨floatMul, [two, three], six⟩,
    ⟨floatDiv, [three, two], oneHalf⟩,
    ⟨floatRem, [five, three], mone⟩,
-   ⟨floatAbs, [mone], one⟩, ⟨floatAbs, [nz], z⟩,
+   ⟨floatAbs, [mone], one⟩,
    ⟨floatFloor, [twoHalf], two⟩, ⟨floatFloor, [mtwoHalf], mthree⟩,
    ⟨floatCeil, [twoHalf], three⟩, ⟨floatCeil, [mtwoHalf], mtwo⟩,
    ⟨floatTrunc, [twoHalf], two⟩, ⟨floatTrunc, [mtwoHalf], mtwo⟩,
@@ -1295,11 +1315,16 @@ theorem vals_gamma : ∀ p ∈ vals, ∀ H : HookParams,
 `Infinityf +Float 1.0f`, `NaNf *Float 1.0f`, `Infinityf -Float 1.0f`, `Infinityf %Float 1.0f` (an
 infinite or NaN operand); `1.0f +Float -1.0f`, `0.0f *Float 3.0f`, `-0.0f -Float -0.0f` (a zero
 result whose sign the text does not give); `max32 +Float max32`, `max32 *Float 2.0f` (above the
-largest finite datum); `5.0f %Float 2.0f` (2.5 is halfway between two integers);
-`floorFloat(0.5f)`, `ceilFloat(-0.5f)`, `truncFloat(0.5f)` (a zero result of a nonzero operand);
-`floorFloat`, `ceilFloat`, `truncFloat` at `Infinityf` and `NaNf`; `roundFloat(onePlus, 2, 8)` (an
-inexact value) and `roundFloat(Infinityf, 53, 11)`; `Int2Float(2^24 + 1, 24, 8)` (an Int the format
-does not hold). The value `v` has the result sort. -/
+largest finite datum); `1.0f +Float 2^-24`, exactly halfway between 1 and 1 + 2^-23, and
+`(1 + 2^-23) +Float 2^-24`, halfway between 1 + 2^-23 and 1 + 2^-22, and `1.0f /Float 3.0f`
+(exact results binary32 does not hold: the sentences name no rounding, 1556-1559);
+`5.0f %Float 2.0f` (2.5 is halfway between two integers); `floorFloat(0.5f)`, `ceilFloat(-0.5f)`,
+`truncFloat(0.5f)` (a zero result of a nonzero operand); `floorFloat`, `ceilFloat`, `truncFloat`
+at `Infinityf` and `NaNf`; `absFloat(-0.0f)`, `absFloat(0.0f)`, `floorFloat(-0.0f)`,
+`roundFloat(0.0, 24, 8)`, `Int2Float(0, 24, 8)` (a zero whose sign the text does not give);
+`roundFloat(onePlus, 2, 8)` (an inexact value) and `roundFloat(Infinityf, 53, 11)`;
+`Int2Float(2^24 + 1, 24, 8)` (an Int the format does not hold). The value `v` has the result
+sort. -/
 def pts : List Pt :=
   [⟨floatAdd, [one64, one], z64⟩, ⟨floatSub, [one64, one], z64⟩, ⟨floatMul, [one64, one], z64⟩,
    ⟨floatDiv, [one64, one], z64⟩, ⟨floatRem, [one64, one], z64⟩,
@@ -1312,9 +1337,12 @@ def pts : List Pt :=
    ⟨floatRem, [inf, one], z64⟩,
    ⟨floatAdd, [one, mone], z64⟩, ⟨floatMul, [z, three], z64⟩, ⟨floatSub, [nz, nz], z64⟩,
    ⟨floatAdd, [max32, max32], z64⟩, ⟨floatMul, [max32, two], z64⟩,
+   ⟨floatAdd, [one, tiny], z64⟩, ⟨floatAdd, [onePlus, tiny], z64⟩, ⟨floatDiv, [one, three], z64⟩,
    ⟨floatRem, [five, two], z64⟩,
    ⟨floatFloor, [half], z64⟩, ⟨floatCeil, [mhalf], z64⟩, ⟨floatTrunc, [half], z64⟩,
    ⟨floatFloor, [inf], z64⟩, ⟨floatCeil, [nan], z64⟩, ⟨floatTrunc, [minf], z64⟩,
+   ⟨floatAbs, [nz], z64⟩, ⟨floatAbs, [z], z64⟩, ⟨floatFloor, [nz], z64⟩,
+   ⟨floatRound, [z64, int 24, int 8], z64⟩, ⟨int2Float, [int 0, int 24, int 8], z64⟩,
    ⟨floatRound, [onePlus, int 2, int 8], z64⟩, ⟨floatRound, [inf, int 53, int 11], z64⟩,
    ⟨int2Float, [int 16777217, int 24, int 8], z64⟩]
 
@@ -1386,7 +1414,7 @@ def one31 : GroundTerm := fv 3 1 2
 def oneHalf31 : GroundTerm := fv 3 1 3
 
 /-- **At a thin format the operations have the values the prose states**
-(finding 1; [P] and [A] as in `vals`, the data [R]): `isNaN(1.0p1x8)` false, `isNaN(NaNp1x8)` true,
+(finding 1; [P] as in `vals`, the data [R]): `isNaN(1.0p1x8)` false, `isNaN(NaNp1x8)` true,
 `isNaN(Infinityp1x8)` false; `1.0p1x8 ==Float 1.0` true, `2.0p1x8 ==Float 2.0f` true,
 `-1.0p1x8 <Float 1.0p1x8` true, `1.0p1x8 <=Float 1.0f` true, `2.0p1x8 >Float 1.5` true,
 `Infinityp1x8 >=Float max32` true, `NaNp1x8 ==Float NaNp1x8` false, `NaNp1x8 <Float 1.0p1x8` false;
@@ -1400,12 +1428,10 @@ one exponent bit, rulings section 7 R1): `isNaN(1.0p2x1)` false, `1.0p2x1 ==Floa
 `Infinityp2x1 >Float 1.0p2x1` true, `NaNp1x1 ==Float NaNp1x1` false, `0.0p1x1 ==Float -0.0`
 true; `--Float 1.0p2x1` is `-1.0p2x1`, `absFloat(-1.0p2x1)` is `1.0p2x1`; 1 × 1 = 1, 1 / 1 = 1;
 `floorFloat(1.0p2x1)` is itself; `roundFloat(1.0, 2, 1)` is `1.0p2x1`, `roundFloat(1.0p2x1, 24, 8)`
-is `1.0f`; `Int2Float(1, 2, 1)` is `1.0p2x1` and `Int2Float(0, 1, 1)` is `0.0p1x1`;
-`maxValueFloat(2, 1)` and `minValueFloat(2, 1)` are both `1.0p2x1`, the one positive finite datum.
-At one exponent bit and a precision of 2 or more a significand field exists: `isNaN(NaNp2x1)` is
-true, the NaN being the code past the bits there too (`KFloat.thinOK`); and a tie goes to the even
-significand [A]: `0.5p3x1 *Float 1.5p3x1` is exactly 0.75, halfway between the data 0.5 and 1.0 of
-`p3x1` (significands 1 and 2 at the exponent of the last digit), so `1.0p3x1`. -/
+is `1.0f`; `Int2Float(1, 2, 1)` is `1.0p2x1`; `maxValueFloat(2, 1)` and `minValueFloat(2, 1)` are
+both `1.0p2x1`, the one positive finite datum. At one exponent bit and a precision of 2 or more a
+significand field exists: `isNaN(NaNp2x1)` is true, the NaN being the code past the bits there too
+(`KFloat.thinOK`). -/
 def thinVals : List Pt :=
   [⟨floatIsNaN, [t18], bool false⟩, ⟨floatIsNaN, [nan18], bool true⟩, ⟨floatIsNaN, [inf18], bool false⟩,
    ⟨floatEq, [t18, one64], bool true⟩, ⟨floatEq, [two18, two], bool true⟩, ⟨floatLt, [mt18, t18], bool true⟩,
@@ -1424,9 +1450,9 @@ def thinVals : List Pt :=
    ⟨floatNeg, [t21], mt21⟩, ⟨floatAbs, [mt21], t21⟩,
    ⟨floatMul, [t21, t21], t21⟩, ⟨floatDiv, [t21, t21], t21⟩, ⟨floatFloor, [t21], t21⟩,
    ⟨floatRound, [one64, int 2, int 1], t21⟩, ⟨floatRound, [t21, int 24, int 8], one⟩,
-   ⟨int2Float, [int 1, int 2, int 1], t21⟩, ⟨int2Float, [int 0, int 1, int 1], z11⟩,
+   ⟨int2Float, [int 1, int 2, int 1], t21⟩,
    ⟨floatMaxValue, [int 2, int 1], t21⟩, ⟨floatMinValue, [int 2, int 1], t21⟩,
-   ⟨floatIsNaN, [nan21], bool true⟩, ⟨floatMul, [half31, oneHalf31], one31⟩]
+   ⟨floatIsNaN, [nan21], bool true⟩]
 
 theorem thinVals_ok : thinVals.all (fun p => decide (sig p.f ∈ hookSigs) && (sig p.f).name == p.f &&
     c.sortsOf p.vs == some (sig p.f).args && hook p.f p.vs == some (some p.v)) = true := by
@@ -1448,10 +1474,12 @@ def thinKeys : List Sym := unary ++ arith ++ [floatRound, int2Float] ++ ats
 /-- A point of each of `thinKeys` at a thin format where `hook` gives no value, the region of a format
 with a model or one particular to a field of 1: `--Float`, `absFloat`, `ceilFloat` at `NaNp1x1`,
 `floorFloat` at `Infinityp1x1`, `truncFloat` at `Infinityp1x8`; `1.0p1x8 +Float 2.0p1x8`, exactly 3,
-halfway between the data 2 and 4 (finding 1: a tie at precision 1); `1.0p2x1 -Float -1.0p2x1`, 2,
+which `p1x8` does not hold; `0.5p3x1 *Float 1.5p3x1`, exactly 0.75, which `p3x1` does not hold;
+`1.0p2x1 -Float -1.0p2x1`, 2,
 above the largest finite datum 1; `max18 *Float 2.0p1x8`, above it; `1.0p2x1 /Float 0.0p2x1` and
 `1.0p1x8 %Float 0.0p1x8`, a zero divisor; `roundFloat(1.0, 1, 1)` and `roundFloat(1.5, 2, 1)`,
-`Int2Float(3, 1, 8)` and `Int2Float(1, 1, 1)`, values the format does not hold;
+`Int2Float(3, 1, 8)` and `Int2Float(1, 1, 1)`, values the format does not hold; `Int2Float(0, 1, 1)`,
+a zero whose sign the text does not give;
 `maxValueFloat(1, 1)` and `minValueFloat(1, 1)`, at a format whose finite data are the two zeros. -/
 def thin : List Pt :=
   [⟨floatNeg, [nan11], z64⟩, ⟨floatAbs, [nan11], z64⟩, ⟨floatFloor, [inf11], z64⟩, ⟨floatCeil, [nan11], z64⟩,
@@ -1460,6 +1488,7 @@ def thin : List Pt :=
    ⟨floatDiv, [t21, z21], z64⟩, ⟨floatRem, [t18, z18], z64⟩,
    ⟨floatRound, [one64, int 1, int 1], z64⟩, ⟨floatRound, [oneHalf64, int 2, int 1], z64⟩,
    ⟨int2Float, [int 3, int 1, int 8], z64⟩, ⟨int2Float, [int 1, int 1, int 1], z64⟩,
+   ⟨int2Float, [int 0, int 1, int 1], z64⟩, ⟨floatMul, [half31, oneHalf31], z64⟩,
    ⟨floatMaxValue, [int 1, int 1], z64⟩, ⟨floatMinValue, [int 1, int 1], z64⟩]
 
 theorem thin_keys : (thinKeys.all (fun f => thin.any (·.f == f)) && thin.all (fun p => thinKeys.contains p.f)) = true := by

@@ -1,0 +1,6 @@
+# Too little credit: the session stops at the `buy`, refused (`unpaid`), short by 1.
+[inputs]
+PGM = "coin 1 ; buy 2"
+
+[expect]
+ends = ["<k> buy 2 ~> _ </k> <credit> 1 </credit> <vended> 0 </vended>"]

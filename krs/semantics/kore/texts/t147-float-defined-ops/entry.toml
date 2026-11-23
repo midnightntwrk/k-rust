@@ -2,6 +2,7 @@ id = "t147-float-defined-ops"
 kind = "text"
 subject = "sqrtFloat, isInfinite and =/=Float, which have no hook: each is what one equation of FLOAT states over hooked symbols."
 retro = ["FL8"]
+rests_on = ["kk:t140-float-ieee-references"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1671 (K 7.1.337)", quote = "rule sqrtFloat(F:Float) => rootFloat(F, 2)" }
@@ -14,7 +15,7 @@ statement = "sqrtFloat(F) is rootFloat(F, 2) at every Float F: it has a value ex
 reason = '''
 (1) The three are declared with function and no hook (domains.md:1545, 1624, 1646), so no hook gives them a value.
 (2) The module implements some of its operators in K (1667-1668): sqrtFloat(F) => rootFloat(F, 2) (1671), isInfinite(F) => F >Float maxValueFloat(...) orBool F <Float --Float maxValueFloat(...) (1673), F1 =/=Float F2 => notBool (F1 ==Float F2) (1648). Each is an equation over every Float, with no premise.
-(3) rootFloat computes the Nth integer root (1577); at 4.0 and 2 the root is 2, a datum of binary64. At an inexact root the value follows the readings of kk:t140-float-ieee-references; this entry rules the equation, not those values.
+(3) rootFloat computes the Nth integer root (1577); at 4.0 and 2 the root is 2, a datum of binary64. At an inexact root no sentence states the value (kk:t140-float-ieee-references); this entry rules the equation, not those values.
 (4) The comparisons in isInfinite's equation are those of kk:t144-float-comparisons: false at a NaN, and +Infinity above, -Infinity below the largest finite value. So the right side is true exactly at the two infinities, which is what 'infinite' names (1541).'''
 
 [[ruling.basis]]

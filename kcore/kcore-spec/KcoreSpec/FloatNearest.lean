@@ -1,5 +1,5 @@
 /-
-  KCore. At a format with `p ≥ 2` and `e ≥ 2` the rounding the operations use (`nearest?`,
+  KCore. At a format with `p ≥ 2` and `e ≥ 2` the rounding `held?` searches with (`nearest?`,
   FloatDomain.lean: `normalize` kept where the result is a nonzero datum) is the rounding of
   FloatThin.lean (`tnNearest?`, over `tnRound`), which FloatThinRound.lean proves to be the rounding
   to the nearest datum, a tie to the even significand. From the two definitions alone:
@@ -18,7 +18,7 @@
     datum of the format is nearer, and at a tie its significand is even (`tnRound_nearest`).
   - `held?_eq_tn`: `held?` is `tnHeld?`.
 
-  `quot?` rounds by `UnpackedFloat.div`, not by `nearest?`; nothing here is about it.
+  `quotNearest?` rounds by `UnpackedFloat.div`, not by `nearest?`; nothing here is about it.
 -/
 import KcoreSpec.FloatThinRound
 import KcoreSpec.FloatUnpack

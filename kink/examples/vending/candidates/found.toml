@@ -1,0 +1,15 @@
+# Candidate cases found outside the corpus, for `kink-flow admit` (README.md, "admit"): a
+# document of named cases, each one candidate, with where it came from. They are not in the
+# corpus: FLOW.toml reads `cases/*.toml`, and nothing reads this directory.
+
+# A refund with credit left, which no corpus case makes: it kills `refund-keeps-credit`.
+[[case]]
+name = "refund-change"
+provenance = { found_by = "a field report", reason = "a customer pressed refund with credit left" }
+inputs = { PGM = "coin 3 ; refund" }
+
+# Exact change in two coins: it kills only what `cases/exact.toml` already kills.
+[[case]]
+name = "two-coins"
+provenance = { found_by = "a field report", reason = "a customer paid in two coins" }
+inputs = { PGM = "coin 1 ; coin 1 ; buy 2" }

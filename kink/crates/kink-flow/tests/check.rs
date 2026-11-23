@@ -4589,6 +4589,74 @@ inputs = { n = 1, rom = { "$file" = "rom.bin" } }
         assert_eq!(document["coverage"]["decides"], false);
     }
 
+    /// A program whose entry states that it is rejected before it runs runs nothing, met or
+    /// unmet, so it never has a record and witnesses no rule: it keeps `check --mutations` from
+    /// deciding coverage no longer (KC-D). `1 +` is rejected at parse (met), and `1 + 1`, stated
+    /// rejected, parses (unmet); with `add`'s record cached the coverage decides, names neither
+    /// program, and warns that no program matches `mul`.
+    #[test]
+    #[ignore = "kink"]
+    fn a_program_stated_rejected_does_not_keep_check_from_deciding_coverage() {
+        use kink_flow::{cli::coverage, coverage::CoverageOptions};
+        let dir = calc_copy("check-stated-rejected");
+        let manifest = dir.join("FLOW.toml");
+        let text = fs::read_to_string(&manifest).unwrap();
+        write(
+            &manifest,
+            &format!(
+                "{text}\n[[program]]\nid = \"malformed\"\ntext = \"1 +\"\n\
+                 expect = {{ rejected = \"parse\" }}\n\n\
+                 [[program]]\nid = \"well-formed\"\ntext = \"1 + 1\"\n\
+                 expect = {{ rejected = \"parse\" }}\n"
+            ),
+        );
+        let list = dir.join("MUTATIONS.toml");
+        write(
+            &list,
+            &one_edit(
+                "mul-becomes-add",
+                "  rule = \"mul\"\n  find = \"I1 *Int I2\"\n  replace = \"I1 +Int I2\"",
+            ),
+        );
+        let (document, _) = check_list(&manifest, &list, None);
+        assert_eq!(document["coverage"]["decides"], false, "{document:#}");
+        assert_eq!(
+            document["coverage"]["without_record"],
+            serde_json::json!(["add"]),
+            "{document:#}"
+        );
+
+        let (document, status) = coverage(&manifest, &CoverageOptions::default());
+        assert_eq!(status, EXIT_NO, "the unmet statement: {document:#}");
+        let (document, _) = check_list(&manifest, &list, None);
+        let outcomes = document["programs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| (p["id"].as_str().unwrap(), p["outcome"].as_str().unwrap()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            outcomes,
+            [
+                ("add", "ok"),
+                ("malformed", "rejected"),
+                ("well-formed", "accepted")
+            ],
+            "{document:#}"
+        );
+        assert_eq!(document["coverage"]["decides"], true, "{document:#}");
+        assert_eq!(
+            document["coverage"]["without_record"],
+            serde_json::json!([]),
+            "{document:#}"
+        );
+        assert_eq!(
+            reasons(&row(&document, "mul-becomes-add")["warnings"]),
+            ["unmatched-rule"],
+            "{document:#}"
+        );
+    }
+
     /// A timeout is never cached, so a corpus with a program that times out has no record of it
     /// and `check` gives no unmatched-rule warning, however often `results` runs; its detail says
     /// why and names the remedy. Bounded by `[budget] baseline_max_work` instead, the program is a

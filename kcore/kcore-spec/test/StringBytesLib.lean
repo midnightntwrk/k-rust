@@ -71,11 +71,14 @@ example : hook stringFind [s "abcabc", s "bc", int 0] = some (some (int 1)) ∧
     hook stringFind [s "abc", s "a", int 4] = some none ∧
     hook stringFind [s "abc", s "a", int (-1)] = some none := by decide +kernel
 
-/-- `rfindString`: the last occurrence at or before the index. -/
-example : hook stringRfind [s "abcabc", s "bc", int 6] = some (some (int 4)) ∧
-    hook stringRfind [s "abcabc", s "bc", int 3] = some (some (int 1)) ∧
+/-- `rfindString`, where the two readings of its direction agree (kk:t245-rfind-direction): the
+index where the needle's last occurrence is there, −1 where it occurs nowhere; none where it occurs
+and its last occurrence is elsewhere (1 at or before 3, 4 at or after it), and off the positions. -/
+example : hook stringRfind [s "abcabc", s "bc", int 4] = some (some (int 4)) ∧
+    hook stringRfind [s "abcabc", s "bc", int 3] = some none ∧
     hook stringRfind [s "abc", s "x", int 3] = some (some (int (-1))) ∧
-    hook stringRfind [s "abc", s "", int 2] = some (some (int 2)) ∧
+    hook stringRfind [s "abc", s "", int 3] = some (some (int 3)) ∧
+    hook stringRfind [s "abc", s "", int 2] = some none ∧
     hook stringRfind [s "abc", s "a", int 4] = some none := by decide +kernel
 
 /-- `findChar` and `rfindChar`: a position of any needle character; −1 for no needle at any index. -/
@@ -83,7 +86,8 @@ example : hook stringFindChar [s "hello", s "lo", int 0] = some (some (int 2)) �
     hook stringFindChar [s "hello", s "xyz", int 0] = some (some (int (-1))) ∧
     hook stringFindChar [s "hello", s "", int 9] = some (some (int (-1))) ∧
     hook stringFindChar [s "hello", s "l", int 9] = some none ∧
-    hook stringRfindChar [s "hello", s "lo", int 5] = some (some (int 4)) ∧
+    hook stringRfindChar [s "hello", s "ox", int 4] = some (some (int 4)) ∧
+    hook stringRfindChar [s "hello", s "lo", int 5] = some none ∧
     hook stringRfindChar [s "hello", s "h", int 0] = some (some (int 0)) := by decide +kernel
 
 /-- `String2Bool`, `String2Int` (INT's syntax: an optional sign, digits, leading zeros admitted) and

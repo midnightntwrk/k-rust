@@ -1,0 +1,12 @@
+# A worn coin: the machine may keep it (the item is sold) or return it (the sale is refused),
+# so the run has two ends.
+[inputs]
+PGM = "slug 2 ; buy 2"
+
+# A list of patterns is a set of acceptable ends: the expectation is met when every end of the
+# run matches one of them. Both ends of this run are acceptable, each matching its own pattern.
+[expect]
+ends = [
+  "<k> .K </k> <vended> 1 </vended>",
+  "<k> buy 2 ~> _ </k> <vended> 0 </vended>",
+]

@@ -1,0 +1,8 @@
+# Exact change, then a refund of nothing: served, with the item sold and no credit left.
+[inputs]
+PGM = "coin 2 ; buy 2 ; refund"
+
+# The expected end, as K patterns over the final configuration (README.md, "coverage"): the
+# content of a rule, cells left out where the case says nothing of them.
+[expect]
+ends = ["<k> .K </k> <credit> 0 </credit> <vended> 1 </vended> <returned> 0 </returned>"]

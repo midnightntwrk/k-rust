@@ -3802,6 +3802,11 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// (`unsupported-front-end`); and a K flow may declare its ends (`[[end]]`,
 /// `crate::declared_ends`), whose declaration admission may refuse at stage `ends`. A flow a
 /// front end binds, and a K flow with neither, give version 25's document but for its version.
+/// Still 26 (KC-D) since `--mutations`' `coverage` leaves out the programs whose entry states
+/// that they are rejected before they run (`crate::check::corpus_coverage`): they run nothing,
+/// so they have no record and witness no rule, and `decides` can be true in a flow that holds
+/// one, where it was always false. Every member keeps its meaning, which the document now gives
+/// such a flow too; a flow without such a program gives the document it gave.
 pub const CHECK_VERSION: u64 = 26;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
