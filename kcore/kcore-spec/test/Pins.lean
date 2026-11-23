@@ -1219,9 +1219,10 @@ example : ∀ {c : Semantics} (hr : CExec.execReady c = true) (hfd : FnDet c) {n
     (hf : CExec.outOfFuel c n x.val = false), Step c x y ↔ y.val ∈ CExec.successorsN c n x.val :=
   @CExec.step_iff_at
 
-/-- The registry family is conservative at the names the decided check passes, in the model form. -/
-example : ∀ (c : Semantics) (hpreTop : c.clausesPreTop = true) (ss : List Srt) (ks : List Sym)
-    (h : c.coreOK = true) (hf : FnHyp c) (hd : detachedB c ss ks = true),
+/-- The registry family is conservative at the names the decided check passes, in the model form,
+for functions with at most one result at each argument list, whatever the clauses' predicates are. -/
+example : ∀ (c : Semantics) (ss : List Srt) (ks : List Sym)
+    (h : c.coreOK = true) (hf : FnDet c) (hd : detachedB c ss ks = true),
     RegistryConservative c (DetachedB.names c ss ks) := @registry_conservative
 
 /-- The same, in the step form: no step at values rests on the family at those names. -/

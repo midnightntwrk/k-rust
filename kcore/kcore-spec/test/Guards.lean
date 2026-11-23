@@ -3985,7 +3985,7 @@ theorem registry_everyH (c : Semantics) (H : HookParams) (ss : List Srt) (ks : L
     ExactOwn (c.withHooks H) (DetachedB.names (c.withHooks H) ss ks) :=
   have h := (Semantics.coreOK_withHooks c H).trans hok
   have hp := (Semantics.clausesPreTop_withHooks c H).trans hpre
-  ⟨detached_of_decided _ ss ks h hd, registry_conservative _ hp ss ks h hf hd, exact_own _ hp ss ks h hf hd⟩
+  ⟨detached_of_decided _ ss ks h hd, registry_conservative _ ss ks h (fnModel_of_fnHyp h hf).1 hd, exact_own _ hp ss ks h hf hd⟩
 
 /-- **A definition without rules has no step, for every H**: next's arity at the configuration
 sort, which `ΓSig` states whether or not the text has a rule, speaks of no step there. -/

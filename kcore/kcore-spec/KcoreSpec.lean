@@ -295,6 +295,7 @@ import KcoreSpec.ConsTransferCons
 import KcoreSpec.ConsTransferDomains
 import KcoreSpec.ConsTransferFrag
 import KcoreSpec.ConsTransferFns
+import KcoreSpec.ConsLemmaA
 import KcoreSpec.ConsConservative
 import KcoreSpec.LibEv
 import KcoreSpec.LibEvInt
