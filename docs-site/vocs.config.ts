@@ -85,7 +85,7 @@ export default defineConfig({
         { text: 'Overview', link: '/lean' },
         { text: '1. What is claimed', link: '/lean/claims' },
         { text: '2. From KRS to KORE', link: '/lean/definition' },
-        { text: '3. From KORE to c', link: '/lean/kore-to-c' },
+        { text: '3. From KORE to Lean', link: '/lean/kore-to-lean' },
         { text: '4. What a step is', link: '/lean/step' },
         { text: '5. The theory Γ', link: '/lean/theory' },
         { text: '6. The headline statements in depth', link: '/lean/statements' },

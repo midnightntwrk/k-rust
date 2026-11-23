@@ -21,7 +21,7 @@ type Page =
   | { path: '/lean/claims'; render: 'static' }
   | { path: '/lean/definition'; render: 'static' }
   | { path: '/lean'; render: 'static' }
-  | { path: '/lean/kore-to-c'; render: 'static' }
+  | { path: '/lean/kore-to-lean'; render: 'static' }
   | { path: '/lean/rows'; render: 'static' }
   | { path: '/lean/state-of-the-core'; render: 'static' }
   | { path: '/lean/statements'; render: 'static' }

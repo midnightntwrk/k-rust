@@ -20,9 +20,9 @@ const fn0 = nativeLean('fn0')
 const fn1 = nativeLean('fn1')
 const rule0 = nativeLean('rule0')
 
-export const koreToC3: Lesson = {
-  id: 'kore-to-c',
-  title: 'From KORE to c',
+export const koreToLean3: Lesson = {
+  id: 'kore-to-lean',
+  title: 'From KORE to Lean',
   number: 3,
   // the commit its generated panes were read at
   against: native.provenance.kcoreCommit.slice(0, 9),

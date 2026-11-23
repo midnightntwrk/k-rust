@@ -156,7 +156,7 @@ export const definition2: Lesson = {
       frames: [
         { say: 'Lesson 1 followed a definition from KRS to KORE to a Lean value `c`. This lesson does the first part, from KRS to KORE, for the running example, peano, one sentence at a time.' },
         { say: '`krs build` compiles the KRS text to a KORE file, `definition.kore`.' },
-        { say: 'Lean reads that file and builds `c` from it: that is [lesson 3](/lean/kore-to-c).' },
+        { say: 'Lean reads that file and builds `c` from it: that is [lesson 3](/lean/kore-to-lean).' },
       ],
     },
     {
