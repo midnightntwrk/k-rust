@@ -87,7 +87,7 @@ const MANIFEST = "manifest.json";
  * @typedef {object} LoadOptions
  * @property {new (bindings: { validateHookModule: Engine["validateHookModule"], registerHookModule: Engine["registerHookModule"] }) => H} HookHost
  * @property {(host: H, target?: object) => void} installHookHost
- * @property {object} [target] Where `installHookHost` installs the host (default: `globalThis`).
+ * @property {object} [target] Where `installHookHost` installs the host (default: `globalThis`, where the glue looks up `kRustHooks`; another target is for tests).
  * @property {string} [manifestSha256] The manifest's SHA-256, when the page pins it.
  * @property {(input: URL) => Promise<Response>} [fetch] Default: `globalThis.fetch`.
  * @property {(source: Uint8Array<ArrayBuffer>) => Promise<unknown>} [importModule] Imports an ES module from its text's checked bytes (default: through a blob URL).
@@ -106,7 +106,7 @@ const MANIFEST = "manifest.json";
  */
 
 /**
- * Loads the bundle in the directory `base` (a URL; a final `/` is added when absent).
+ * Loads the bundle in the directory `base`, an absolute URL (a final `/` is added when absent).
  * Throws, naming the file, when a file is missing or differs from the manifest, and passes on
  * k-rust-wasm's and the host's refusals.
  *

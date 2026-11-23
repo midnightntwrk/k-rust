@@ -381,8 +381,8 @@ fn compile(
 
 /// `krs bundle` of `request`, whose collector `executable` Cargo has just brought up to date in
 /// `collector_directory`: the engine in `k_rust_wasm` read first, then the definition prepared
-/// (or restored) as the executing commands prepare it, its hook modules built, the definition
-/// compiled, and the bundle written to `output`. The definition's warnings are reported with
+/// (or restored) as the executing commands prepare it, the definition compiled, its hook
+/// modules built, and the bundle written to `output`. The definition's warnings are reported with
 /// the outcome or the failure.
 #[expect(
     clippy::too_many_arguments,
@@ -438,9 +438,10 @@ fn bundle_definition(
 ) -> Result<String, CommandError> {
     // The browser's backend is k-rust's, as the desktop run's is.
     require_route(definition.definition(), krs_k_rust::Route::NativeRust)?;
+    // The compile first: it refuses what no module build would change.
+    let compiled = compile(definition, &mut measurement.timings)?;
     let hook_modules =
         hooks_build::build_hook_modules(plan, definition.definition(), metadata, measurement)?;
-    let compiled = compile(definition, &mut measurement.timings)?;
     let bundle = Bundle::new(engine, compiled, hook_modules)?;
     measurement
         .timings

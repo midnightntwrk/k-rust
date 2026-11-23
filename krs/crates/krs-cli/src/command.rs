@@ -243,7 +243,7 @@ pub enum Command {
     Cases(CasesRequest),
     /// Compare two sides (`krs compare`).
     Compare(CompareRequest),
-    /// Write the browser bundle of the definition (`krs bundle`, [`bundle`]).
+    /// Write the browser bundle of the definition (`krs bundle`).
     Bundle {
         /// The directory wasm-pack wrote k-rust-wasm to (`bindings_bg.wasm`, `bindings.js`).
         k_rust_wasm: PathBuf,
