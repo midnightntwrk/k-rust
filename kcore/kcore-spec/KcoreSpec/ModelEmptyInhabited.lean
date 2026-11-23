@@ -514,6 +514,132 @@ theorem premises_sub (hovl : c.ovls = []) (hfresh : ∀ k ∈ c.ctorSigs, k.name
     show φ = (stepClosureItem (plus c E)).pat
     rw [stepClosureItem_plus]; exact hφ
 
+/-- **Every premise of `Γc c ∪ Γstep c` is one of `Γc (plus c E) ∪ Γstep (plus c E)` or a guarded
+fallback item of c at values where every clause of its function fails in c but not in `plus c E`**,
+under `premises_sub`'s hypotheses with its fallback hypothesis weakened to the rests agreeing at
+c's points where every clause fails (`hrest`). Such an item is c's and `plus c E`'s alike
+(`fallbackItems_plus`), but it is a premise of `plus c E`'s theory only where every clause fails
+there too: a clause whose condition ranges over E may apply at the added element. There its guard
+is false wherever the clause applies in the model, and the item holds vacuously
+(`fallbackItems_vacuous`, `model_of_plus_guarded`). -/
+theorem premises_split (hovl : c.ovls = []) (hfresh : ∀ k ∈ c.ctorSigs, k.name ≠ eSym c)
+    (hE : c.gens E = [])
+    (hpv : ∀ k ∈ c.params, ∀ vs, c.sortsOf vs = some k.sig.args →
+      (plus c E).paramVal k.sig.name vs = c.paramVal k.sig.name vs)
+    (hfb : ∀ k ∈ hookSigs, ∀ vs, c.sortsOf vs = some k.args → hook k.name vs = some none →
+      silent k.name vs = true → (plus c E).fallback k.name vs = c.fallback k.name vs)
+    (hrest : ∀ fn ∈ c.allFns, ∀ vs, c.sortsOf vs = some fn.args → (∀ cl ∈ fn.clauses, Fails c vs cl) →
+      (plus c E).fnRest fn vs = c.fnRest fn vs)
+    (hrc : c.readsConfined = true → (plus c E).readsConfined = true)
+    (hlit : c.litSort Srt.bool = true → (plus c E).litSort Srt.bool = true) :
+    ∀ φ, φ ∈ Γc c ∪ Γstep c → φ ∈ Γc (plus c E) ∪ Γstep (plus c E) ∨
+      ∃ (fn : Fn) (vs : List GroundTerm), fn ∈ c.allFns ∧ c.sortsOf vs = some fn.args ∧
+        (∀ cl ∈ fn.clauses, Fails c vs cl) ∧ ¬ (∀ cl ∈ fn.clauses, Fails (plus c E) vs cl) ∧
+        ∃ it ∈ fallbackItems c fn vs, it.pat = φ := by
+  intro φ hφ
+  rcases hφ with (hφ | hφ) | hφ
+  · rcases hφ with (((((hφ | hφ) | hφ) | hφ) | hφ) | hφ) | hφ
+    · refine .inl (.inl (.inl (.inl (.inl (.inl (.inl (.inl (.inl ?_))))))))
+      rcases hφ with hφ | hφ
+      · exact .inl (itemsPremises_mono sigItems_sub hφ)
+      · exact .inr hφ
+    · exact .inl (.inl (.inl (.inl (.inl (.inl (.inl (.inl (.inr (itemsPremises_mono (consItemsK_sub hovl hfresh hE) hφ)))))))))
+    · refine .inl (.inl (.inl (.inl (.inl (.inl (.inl (.inr ?_)))))))
+      rcases hφ with ⟨k, vs, r, hk, hvs, hh, hs, rfl⟩ | ⟨k, vs, hk, hvs, rfl⟩ | ⟨v, s, hv, rfl⟩ |
+          ⟨v, w, s, hd, hv, hw, hne, rfl⟩ | ⟨k, hk, rfl⟩
+      · refine .inl ⟨k, vs, r, hk, sortsOf_plus hvs, hh, hs, ?_⟩
+        simp only [symApp_plus, koreList_plus_fun, den_plus]
+      · refine .inr (.inl ⟨k, vs, List.mem_append_left _ hk, sortsOf_plus hvs, ?_⟩)
+        simp only [symApp_plus, koreList_plus_fun, den_plus, hpv k hk vs hvs]
+      · refine .inr (.inr (.inl ⟨v, s, sortOf_plus hv, ?_⟩))
+        simp only [den_plus]; rfl
+      · refine .inr (.inr (.inr (.inl ⟨v, w, s, hd, sortOf_plus hv, sortOf_plus hw, hne, ?_⟩)))
+        simp only [den_plus]
+      · exact .inr (.inr (.inr (.inr ⟨k, hk, (collNoJunk_plus k).symm⟩)))
+    · obtain ⟨k, hk, hφ⟩ := hφ
+      exact .inl (.inl (.inl (.inl (.inl (.inl (.inr ⟨k, hk, by rw [collAxioms_plus]; exact hφ⟩))))))
+    · exact .inl (.inl (.inl (.inl (.inl (.inr (by unfold ΓFns; rw [fnItems_plus]; exact hφ))))))
+    · exact .inl (.inl (.inl (.inl (.inr (by unfold ΓRules; rw [ruleItems_plus]; exact hφ)))))
+    · rcases hφ with ⟨k, vs, hk, hvs, hh, hs, rfl⟩ | ⟨fn, vs, hfn, hvs, hf, it, hit, rfl⟩
+      · refine .inl (.inl (.inl (.inr (.inl ⟨k, vs, hk, sortsOf_plus hvs, hh, hs, ?_⟩))))
+        simp only [symApp_plus, koreList_plus_fun, den_plus, hfb k hk vs hvs hh hs]
+      · by_cases hall : ∀ cl ∈ fn.clauses, Fails (plus c E) vs cl
+        · exact .inl (.inl (.inl (.inr (.inr ⟨fn, vs, hfn, sortsOf_plus hvs, hall, it,
+            by rw [fallbackItems_plus (hrest fn hfn vs hvs hf)]; exact hit, rfl⟩))))
+        · exact .inr ⟨fn, vs, hfn, hvs, hf, hall, it, hit, rfl⟩
+  · obtain ⟨hr, hl, rfl⟩ := hφ
+    exact .inl (.inl (.inr ⟨hrc hr, hlit hl, boolClosed_plus.symm⟩))
+  · refine .inl (.inr ?_)
+    show φ = (stepClosureItem (plus c E)).pat
+    rw [stepClosureItem_plus]; exact hφ
+
+/-- The premise of a function's guarded fallback equation (`fallbackEquation`): no clause applies,
+and the formal arguments are the values' elements. -/
+def fallbackPrem (d : Semantics) (fn : Fn) (vs : List GroundTerm) : Kore.Pattern :=
+  .and KoreAML.R [.not KoreAML.R (KoreAML.anyOf (fn.clauses.map fun cl => exclusion d fn cl (canonClausePres cl))),
+    premise (fn.args.map d.sortName) none (GroundTerm.koreList d vs)]
+
+/-- **A guarded fallback item whose guard is false holds vacuously**: in an interpretation that
+interprets `\equals` (`DefOK`), where the premise of `fallbackEquation d fn vs` holds at no
+valuation and element, its item holds. -/
+theorem fallbackItems_vacuous {d : Semantics} {fn : Fn} {vs : List GroundTerm}
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hD : KoreAML.DefOK I)
+    (hfalse : ∀ (tbl : KoreAML.VarTable) (e : Valuation M) (a : M),
+      ¬ (KoreAML.tr ⟨tbl, []⟩ (fallbackPrem d fn vs)).interpret I e a) :
+    ∀ it ∈ fallbackItems d fn vs, I ⊧ᴵ it.pat := by
+  intro it hit
+  rw [fallbackItems_eq, List.mem_singleton] at hit
+  subst hit
+  generalize hpr : Kore.Pattern.and KoreAML.R [.not KoreAML.R
+      (KoreAML.anyOf (fn.clauses.map fun cl => exclusion d fn cl (canonClausePres cl))),
+    premise (fn.args.map d.sortName) none (GroundTerm.koreList d vs)] = prem
+  have hprem : prem = fallbackPrem d fn vs := by rw [← hpr]; rfl
+  generalize hq : Kore.Pattern.equals (KoreAML.srt (d.sortName fn.result)) KoreAML.R
+      (symApp d fn.label (KoreAML.vars (KoreAML.numbered "X" 0 (fn.args.map d.sortName))))
+      (.and (KoreAML.srt (d.sortName fn.result)) [restRhs d fn vs, reqPat (srtOf d fn.result) none]) = concl
+  intro e m
+  unfold KoreAML.trAxiom
+  dsimp only
+  have hsortP : KoreAML.sortOf [] (.implies KoreAML.R prem concl) = some KoreAML.R := rfl
+  simp only [hsortP]
+  rw [interpret_impl]
+  intro _
+  generalize hP : Kore.Pattern.implies KoreAML.R prem concl = P
+  generalize htb : KoreAML.tableOf [KoreAML.Rv] P = tbl
+  have hPtr : KoreAML.tr ⟨tbl, []⟩ P = KoreAML.sImp (KoreAML.trSort tbl KoreAML.R) (KoreAML.tr ⟨tbl, []⟩ prem)
+      (KoreAML.tr ⟨tbl, []⟩ concl) := by
+    rw [← hP, KoreAML.tr]
+  rw [KoreAML.interp_equal hD]
+  intro a
+  rw [hPtr, KoreAML.interp_sImp]
+  exact ⟨fun h' => h'.1, fun ha => ⟨ha, fun hp => (hfalse tbl e a (hprem ▸ hp)).elim⟩⟩
+
+/-- **A model of `plus c E`'s theory is one of c's where c's guarded fallback items hold in it**
+at the values where every clause of their function fails in c but not in `plus c E`
+(`premises_split`; such an item holds vacuously where its guard is false, `fallbackItems_vacuous`).
+`model_of_plus` is the case where no such point exists. -/
+theorem model_of_plus_guarded
+    (hsplit : ∀ φ, φ ∈ Γc c ∪ Γstep c → φ ∈ Γc (plus c E) ∪ Γstep (plus c E) ∨
+      ∃ (fn : Fn) (vs : List GroundTerm), fn ∈ c.allFns ∧ c.sortsOf vs = some fn.args ∧
+        (∀ cl ∈ fn.clauses, Fails c vs cl) ∧ ¬ (∀ cl ∈ fn.clauses, Fails (plus c E) vs cl) ∧
+        ∃ it ∈ fallbackItems c fn vs, it.pat = φ)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP (Γc (plus c E) ∪ Γstep (plus c E)))
+    (hvac : ∀ fn ∈ c.allFns, ∀ vs, c.sortsOf vs = some fn.args → (∀ cl ∈ fn.clauses, Fails c vs cl) →
+      ¬ (∀ cl ∈ fn.clauses, Fails (plus c E) vs cl) → ∀ it ∈ fallbackItems c fn vs, I ⊧ᴵ it.pat) :
+    I ⊧ᴵP (Γc c ∪ Γstep c) := fun φ hφ => by
+  rcases hsplit φ hφ with h | ⟨fn, vs, hfn, hvs, hf, hn, it, hit, rfl⟩
+  · exact hI φ h
+  · exact hvac fn hfn vs hvs hf hn it hit
+
+/-- Where the interpretation gives no value anywhere, the rests agree: both are none (the
+hypothesis `hrest` of `premises_split`). -/
+theorem fnRest_plus_of_none (h : ∀ f vs, c.hooks.app f vs = none) (fn : Fn) (vs : List GroundTerm) :
+    (plus c E).fnRest fn vs = c.fnRest fn vs := by
+  unfold Semantics.fnRest
+  show Option.filter _ (c.hooks.app fn.label vs) = Option.filter _ (c.hooks.app fn.label vs)
+  rw [h]; rfl
+
 /-- **A model of `plus c E`'s theory is one of c's.** -/
 theorem model_of_plus
     (hsub : ∀ φ, φ ∈ Γc c ∪ Γstep c → φ ∈ Γc (plus c E) ∪ Γstep (plus c E))
