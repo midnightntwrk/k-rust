@@ -1,14 +1,14 @@
 // A definition whose functions are computed by a project hook module: the namespace TOY, served by
 // User/toy_module.wasm (the `toy_module` example of crates/k-rust-hooks-guest, built and stripped by
-// that crate's tests/module/check.sh; identity sha256 c6b55475260b7590d6463bab810d7d74797de1380868fafea1ade14015397412).
-// Its manifest declares TOY.add and TOY.mul defined on every argument and TOY.div partial.
+// that crate's tests/module/check.sh before 407668626, so a build at a later tree need not give these
+// bytes; identity sha256 c6b55475260b7590d6463bab810d7d74797de1380868fafea1ade14015397412). Its
+// manifest declares every entry Partial (Entry::new's default).
 //
 // - add is declared total, so KCore's statements are about the interpretations that give it a value
 //   at every pair of Ints (ParamsTotal), and twice, a [total] function through it, is total under
-//   them; add is declared assoc, a law KCore reads as owed at values (FnLaws).
-// - mul is not declared total, though its entry is defined on every argument: k-rust's proofs read
-//   that declaration (definedness by entry), KCore's statements do not.
-// - div is partial in both.
+//   them; the module's entry TOY.add is Partial, so ParamsTotal at add is owed by the module beyond
+//   what it declares. add is declared assoc, a law KCore reads as owed at values (FnLaws).
+// - mul and div are not declared total, and their entries are Partial: nothing is owed of them.
 //
 // KORE (the KORE names the namespace, never the module: KCore refuses an unknown symbol attribute):
 //   krust kcompile User/proj-hook.k --main-module PROJ-HOOK --hook-module User/toy_module.wasm -o OUT

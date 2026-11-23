@@ -13,31 +13,35 @@ import ProjHook.FnHyp
   given run is a fact about that run, not about the text.
 
   The digest therefore enters here, beside the KORE: `identity` is the SHA-256 of the module's
-  bytes, `User/toy_module.wasm` (`sha256sum User/toy_module.wasm`), whose manifest this file
-  restates (`entries`). The module is the `toy_module` example of `crates/k-rust-hooks-guest`,
-  built and stripped by that crate's `tests/module/check.sh`; `krust kcompile --hook-module
-  User/toy_module.wasm` admits its namespace and writes the KORE above, and `krust krun` of
-  `go(5)` with it gives 10 and names it by this digest.
+  bytes, `User/toy_module.wasm` (`sha256sum User/toy_module.wasm`), whose manifest `entries`
+  restates as its bytes encode it (the definedness byte of each entry is 0x01, `Partial`: the
+  entries are built with `Entry::new`, whose default is `Partial`). The module is the
+  `toy_module` example of `crates/k-rust-hooks-guest`, built and stripped by that crate's
+  `tests/module/check.sh` from the guest and ABI crates as they were before 407668626 (going by
+  the file's time); a build at a later tree need not give these bytes, which is why they are
+  committed: the identity names bytes, and a digest without them names nothing a reader can
+  check. `krust kcompile --hook-module User/toy_module.wasm` admits its namespace and writes the
+  KORE above, and `krust krun` of `go(5)` with it gives 10 and names it by this digest.
 
   What the statements owe, and to whom:
   - `ParamsTotal` (the generated `HooksTotal`): H gives each parameter the text declares total a
     value of its sort at every argument list of its sorts. Here that is `add` only
     (`totalParams_eq`), served by TOY.add. Without it the definition owes `twice`'s totality as a
     named obligation (`ProjHook.Wf.Wf`'s `obligations`: `totalObligations = [385]`); with it no
-    fact is named (`total_named`, `obl_nil`).
+    fact is named (`total_named`, `obl_nil`). The module's manifest declares TOY.add `Partial`
+    (`totalParams_partial`), so the module's own declaration does not state what the text's
+    `total` asks: `ParamsTotal` at `add` is owed by the module beyond its declaration, and a
+    sampler that samples only the entries declared defined on every argument never samples it.
   - `FnLaws`: H satisfies at values the law the text writes, `add`'s associativity (`laws_eq`),
     a condition on TOY.add.
-  - The entries' definedness declarations (`EntriesDefined`): TOY.add and TOY.mul are declared
-    defined on every argument, TOY.div partial. k-rust reads the declaration of an entry it
+  - The entries' definedness declarations (`EntriesDefined`): an entry declared defined on every
+    argument owes a value at every argument list of its sorts, which k-rust reads of an entry it
     serves to treat an application as defined where its arguments are (definedness by entry),
-    which at `mul` assumes more than `ParamsTotal`, since `mul` is not declared total. KCore's
-    statements do not read it, so it is no hypothesis of `sound_withHooks` below; it is owed by
-    the module to the proofs k-rust makes with it. At the declared-total parameters it implies
-    `ParamsTotal` (`hooksTotal_of_entriesDefined`), since each is bound to an entry declared
-    defined on every argument (`totalParams_onEvery`).
+    even at a symbol not declared total. KCore's statements do not read it, so it is no
+    hypothesis of `sound_withHooks`. This module declares every entry `Partial`, so it owes
+    nothing here (`onEvery_nil`, `entriesDefined`).
   Each is a property of the module's function that no Lean proof reaches: it is a trusted
-  assumption of every result relative to `identity`, backed by sampling (the totality fuzzer for
-  definedness, the equation checker for laws).
+  assumption of every result relative to `identity`, to be backed by sampling the module.
 
   `User/kcore-account.txt` is `kcore account examples/proj-hook/ProjHook/definition.kore`, run from
   kcore-spec: the reader reads the text with nothing refused and lists the law as FnLaws owed.
@@ -53,9 +57,9 @@ open KCore
 /-- An entry's definedness declaration, as a module's manifest states it
 (`docs/hook-module-abi.md`, "Manifest", field `definedness`). -/
 inductive Definedness where
-  /-- `OnEveryArgument`: a value at every argument list of the entry's sorts. -/
+  /-- `OnEveryArgument` (0x00): a value at every argument list of the entry's sorts. -/
   | onEveryArgument
-  /-- `Partial`: a value or `\bottom`, as the module says. -/
+  /-- `Partial` (0x01): a value or `\bottom`, as the module says. -/
   | «partial»
   deriving DecidableEq, Repr
 
@@ -72,11 +76,10 @@ def identity : String := "c6b55475260b7590d6463bab810d7d74797de1380868fafea1ade1
 /-- The one namespace the module's manifest declares. -/
 def ns : String := "TOY"
 
-/-- The module's manifest entries, with their definedness declarations
-(`crates/k-rust-hooks-guest/examples/toy_module.rs`, `entries`). -/
+/-- The module's manifest entries in its order, with the definedness its bytes declare. -/
 def entries : List Entry :=
-  [⟨"TOY.add", .onEveryArgument⟩, ⟨"TOY.mul", .onEveryArgument⟩, ⟨"TOY.div", .«partial»⟩,
-   ⟨"TOY.reverse", .onEveryArgument⟩, ⟨"TOY.swap", .«partial»⟩]
+  [⟨"TOY.add", .«partial»⟩, ⟨"TOY.mul", .«partial»⟩, ⟨"TOY.div", .«partial»⟩,
+   ⟨"TOY.reverse", .«partial»⟩, ⟨"TOY.swap", .«partial»⟩]
 
 /-- The definition's own parameters with their presentations, paired as
 `KCore.Definition.totalParams` pairs them. -/
@@ -95,19 +98,19 @@ theorem served :
       (fun kp => (defn.sem.symName kp.1.sig.name, kp.2.hook)) =
     [("Lbladd", "TOY.add"), ("Lblmul", "TOY.mul"), ("Lbldiv", "TOY.div")] := by decide +kernel
 
-/-- The parameters bound to an entry declared defined on every argument: `add` and `mul`. -/
-theorem onEvery_names :
-    (bound .onEveryArgument).map defn.sem.symName = ["Lbladd", "Lblmul"] := by decide +kernel
+/-- The parameters bound to a partial entry: all three. -/
+theorem partial_names :
+    (bound .«partial»).map defn.sem.symName = ["Lbladd", "Lblmul", "Lbldiv"] := by decide +kernel
 
-/-- The parameters bound to a partial entry: `div`. -/
-theorem partial_names : (bound .«partial»).map defn.sem.symName = ["Lbldiv"] := by decide +kernel
+/-- No parameter is bound to an entry declared defined on every argument. -/
+theorem onEvery_nil : bound .onEveryArgument = [] := by decide +kernel
 
 /-- The parameters the text declares total are `add`'s (`totalParams_eq`), served by the module. -/
 theorem totalParams_names : defn.totalParams.map defn.sem.symName = ["Lbladd"] := by decide +kernel
 
-/-- Each parameter the text declares total is bound to an entry the module declares defined on
-every argument: the module's declaration covers what `ParamsTotal` asks. -/
-theorem totalParams_onEvery : ∀ f ∈ defn.totalParams, f ∈ bound .onEveryArgument := by
+/-- Each parameter the text declares total is bound to an entry the module declares `Partial`:
+`ParamsTotal` asks of the module more than its manifest declares. -/
+theorem totalParams_partial : ∀ f ∈ defn.totalParams, f ∈ bound .«partial» := by
   decide +kernel
 
 /-- `add`'s associativity over Ints, `add(add(V0, V1), V2) = add(V0, add(V1, V2))`. -/
@@ -123,12 +126,13 @@ theorem laws_eq :
 
 /-- **The entries' definedness declarations** at H: H gives each parameter bound to an entry
 declared defined on every argument a value of its result sort at every argument list of its
-sorts. It is `ParamsTotal` at those parameters, `add` and `mul`. -/
+sorts (`ParamsTotal` at those parameters). -/
 abbrev EntriesDefined (H : HookParams) : Prop := ParamsTotal defn.sem (bound .onEveryArgument) H
 
-/-- The entries' declarations give `ParamsTotal` at the parameters the text declares total. -/
-theorem hooksTotal_of_entriesDefined {H : HookParams} (h : EntriesDefined H) : HooksTotal H :=
-  fun k hk hi hm vs hs => h k hk hi (totalParams_onEvery _ hm) vs hs
+/-- This module declares no entry defined on every argument, so its declarations owe nothing at
+any H. -/
+theorem entriesDefined (H : HookParams) : EntriesDefined H := by
+  unfold EntriesDefined; rw [onEvery_nil]; exact ParamsTotal.nil
 
 /-- **Soundness for every interpretation the module may compute** (`KCore.Sound`): for every H
 total where the text declares the parameters total (`ParamsTotal`, owed by TOY.add) and
@@ -150,9 +154,9 @@ named by `identity`. Data for the reader; the statements are `sound_withHooks`,
 `complete_withHooks`, `EntriesDefined`, and the decided facts above. -/
 def account : List String := [
   s!"hook module sha256:{identity} serves {ns}: TOY.add at Lbladd, TOY.mul at Lblmul, TOY.div at Lbldiv (served); TOY.reverse and TOY.swap name no symbol here",
-  "ParamsTotal owed by the module: Lbladd (TOY.add), the one parameter the text declares total (totalParams_names); a hypothesis of sound_withHooks and complete_withHooks",
+  "ParamsTotal owed by the module: Lbladd (TOY.add), the one parameter the text declares total (totalParams_names); a hypothesis of sound_withHooks and complete_withHooks; the manifest declares TOY.add Partial (totalParams_partial), so this is owed beyond the module's declaration",
   "FnLaws owed by the module: assoc of Lbladd (TOY.add), a condition on the interpretation (laws_eq); a hypothesis of sound_withHooks and complete_withHooks",
-  "definedness declared by the module, owed by it: TOY.add OnEveryArgument at Lbladd, which covers ParamsTotal (hooksTotal_of_entriesDefined); TOY.mul OnEveryArgument at Lblmul, not declared total, read by k-rust's definedness by entry and by no KCore statement; TOY.div Partial at Lbldiv, nothing owed (EntriesDefined, onEvery_names, partial_names)",
+  "definedness declared by the module: TOY.add, TOY.mul and TOY.div Partial at Lbladd, Lblmul and Lbldiv (partial_names); no entry here is declared defined on every argument, so the declarations owe nothing (onEvery_nil, entriesDefined)",
   "no other fact is named: twice's totality, owed without ParamsTotal (ProjHook.Wf.Wf obligations), follows under it (ProjHook.total_named)"]
 
 end ProjHook.HookModule
