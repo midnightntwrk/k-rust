@@ -455,10 +455,9 @@ fn check(target: &Path, manifest: &Path) -> Vec<String> {
 /// sentence of a smaller number (kk:t12-eq-priority-owise, kk:t246-owise-prio200-agree), beside
 /// one of 200 with no order between them (kk:t248-owise-beside-prio200), and before one of a
 /// number above 200 (kk:t211-eq-owise-prio250). So at 200 the two have no single order, and
-/// above 200 the `owise` sentence comes first, where kompile's `owise` premise, which negates
-/// every sibling, puts it last. The refusal of 200 to 254 is conservative and correct; the
-/// pinned messages below still give the older reason. A transition that cannot apply there needs
-/// no order and is accepted.
+/// above 200 the `owise` sentence is tried first, not after every other. The refusal of 200 to
+/// 254 is conservative and correct; the pinned messages below still give the older reason. A
+/// transition that cannot apply there needs no order and is accepted.
 #[test]
 fn a_priority_unordered_against_owise_is_refused() {
     let target = shared_fixture_target();

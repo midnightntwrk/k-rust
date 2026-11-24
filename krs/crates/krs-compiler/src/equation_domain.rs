@@ -1115,9 +1115,9 @@ pub(crate) struct EquationAfterOwise {
 /// (kk:t211-eq-owise-prio250), not after every other equation. So the
 /// emitted `owise` attribute orders it after every priority below
 /// [`OWISE_UNORDERED_FROM`], leaves it unordered at 200, and orders it first
-/// above 200, while the premise kompile writes for it negates every sibling
-/// and puts it last: from 200 to 254 the two have no single order across the
-/// routes that evaluate the function, and refusing them is conservative.
+/// above 200: from 200 to 254 an `owise` equation is not tried only where
+/// every other equation fails, so refusing those priorities beside it is
+/// conservative.
 /// Every equation of the function can meet the `owise` one, whose pattern is
 /// the function's, so no overlap test narrows this.
 pub(crate) fn first_equation_after_owise(modules: &[SemanticModule]) -> Option<EquationAfterOwise> {
