@@ -483,3 +483,4 @@ import KcoreSpec.FallbackGuard
 import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecSoundStep
 import KcoreSpec.ConsEntail
+import KcoreSpec.Clean
