@@ -14,7 +14,6 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 # setVarIn, oneWayAll and valuesWhy, whose twelve critical-pair findings were assumed joined here
 # before; README.md, "The kink flow"), and kink's critical-pair check finds none.
 
-
 # Gaps (kink-flow README, "Gaps of the specification"): programs whose stated end kore.k does not
 # reach yet. Each case states its entry's end; each gap states what kore.k reaches today and the
 # work that closes it. A waived program counts towards no kill and no obligation.

@@ -32,9 +32,9 @@
 // yet, so every executor answers `unsupported` where one is due: the native kore.k's answer there
 // is no end the entry states, and the document waits for that ruling. Such a program is named on
 // stdout as waiting, and `--check` names a `kore-k.toml` beside it as unwritten.
-// An entry whose end kore.k does not reach yet, because it answers `unsupported` there, is written
-// as any other: its document states the entry's end, and native/FLOW.toml states what kore.k
-// reaches today as the program's `[[spec.gap]]`, with the work that closes it.
+// Outside that rule, an entry whose end kore.k does not reach yet, because it answers `unsupported`
+// there, is written as any other: its document states the entry's end, and native/FLOW.toml states
+// what kore.k reaches today as the program's `[[spec.gap]]`, with the work that closes it.
 //
 // The answer term (done, open, refused, unsupported) is built from its parts by the binding
 // (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
