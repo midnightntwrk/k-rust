@@ -240,6 +240,11 @@ class PassRule(unittest.TestCase):
         self.passes(self.p.entry('t01-x', TEXT_RULING + seen, kind='text'), 'ok settled')
         self.fails(self.p.entry('t02-x', TEXT_RULING + gone, kind='text'), 'schema', 'observe: kore.txt contains')
 
+    def test_schema_invalid_form_needs_a_hand_written_kore_text(self):
+        invalid = TEXT_RULING.replace('form = "means"', 'form = "invalid"')
+        self.fails(self.p.entry('t01-x', invalid, kind='text'), 'schema',
+                   'form = "invalid" is of a hand-written KORE text only')
+
     # cause 2: stale
 
     def test_stale_text_changed(self):

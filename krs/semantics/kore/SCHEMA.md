@@ -131,6 +131,9 @@ A settled text entry has `statement`, in prose, and `form`:
 | `rejected` | there is no text: the frontend refuses the K text | none |
 | `no-model` | the sentences as written have no model at the stated point | none |
 | `hook-value` | the value of a hook at stated arguments | `hook`, `points` (argument and value pairs, or `unstated`) |
+| `invalid` | the text is no valid KORE definition: it names no theory and has no meaning | none |
+
+- `invalid` is not `no-model`. A text of form `no-model` is a theory, a set of patterns that no model satisfies, and that is its meaning. A text of form `invalid` is no set of patterns at all. An implementation refuses such a text, and its refusal cites the entry. Only a hand-written KORE text carries the form: one `.kore` file in `[text].files`, `kompile = "not-run"` (`tools/check.py` checks both).
 
 - A `hook-value` entry quotes the `domains.md` sentence in `ruling.basis` and needs no K text. A point the prose leaves open makes the entry `unsettled`, with the candidate values as readings.
 - `rejected`, `same-text` and `differs-in` are statements about what the frontend delivers.
