@@ -1,0 +1,82 @@
+id = "t421-next-control"
+kind = "text"
+subject = "A hand-written KORE text with two constants a and b, each stated to denote one element and stated to share none, a written axiom \\implies(a, \\next(b)) and the rewrite axiom a => b: the end of the run from a. The control of the text with the \\implies axiom and no rewrite axiom, where the closure denies a the successor the \\implies axiom states: here the rewrite axiom gives the step, and the \\implies axiom, which is no rule, agrees with it."
+rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration"]
+
+[text]
+files = ["t421-next-control.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) From the start Lbla{}() (start.kore), at the text's one module T421-NEXT-CONTROL, the run ends in Lblb{}() alone. The text's theory has a model, and in every model the one state a denotes steps to the one state b denotes and to no other, and that state has no successor. The end is finals {Lblb{}()}.
+(2) The axiom \implies{SortS{}}(Lbla{}(), \next{SortS{}}(Lblb{}())) states of a what the rewrite axiom states, that a has a successor in b; but it is no rewrite axiom, so it is no rule of the step and no competitor (kk:t02-step-successors [ruling.kore] (2), last bullet). The step is the rewrite axiom's alone, and the \implies axiom agrees with it: the text has a model. Without the rewrite axiom the closure would deny a every successor, and the text would have no model at that point.
+(3) The text states that a and b share no element (t421-next-control.kore:11). Without that sentence the end would not be {Lblb{}()}: in a model where a and b denote one element, that element steps to itself, and the run reaches no final state. The attributes of the symbols do not settle it either way ((2) of the reason).'''
+reason = '''
+(0) The text is a valid KORE definition (kore-syntax.md:301), and its axioms are valid patterns (kore-syntax.md:323): one module importing nothing; the sort SortS{} and the constants a and b each declared once, of no argument and of sort SortS{}; every application with no sort parameter and no argument, as declared; every connective's operands of its argument sort SortS{}, \next{SortS{}} among them (kore-syntax.md:206-208); the sort variable R of :6-7 in each one's sort variable list, and no other sort variable.
+(1) The elements. The axioms at t421-next-control.kore:6-7 are \exists{R}(Val, \equals(Val, x)) for x a and b: each states that x is total-function-like (introduction-to-matching-logic.tex:980-983), denoting precisely one element in every model (:961-963). The axiom at :11, \not(\and(a, b)), holds in a model exactly where it denotes the whole carrier at every valuation (:767-768), that is, where a and b have no element in common (:1011-1016). So in every model a and b denote two different elements, e_a and e_b.
+(2) The attributes. The symbols carry constructor{}(), functional{}() and injective{}(), and the axioms at :6-7 carry functional{}(). Whether those attributes state anything is open (kk:t396-ctor-attribute-alone, kk:t397-functional-attribute-alone); what their readings would add of a and b is at most that each denotes one element, that a symbol is one-to-one, that a and b share no element, and that every element of SortS{} is a or b. Every such sentence holds in the model of (7), and a sentence added to a theory only removes models; so (6), which holds in every model of the written sentences, holds in every model of the written sentences with any of those added, and (7) is one of them. The end does not turn on what the attributes state, and this entry rests on no reading of theirs.
+(3) The rule (kk:t02-step-successors [ruling.kore] (1) and (3)). The one rewrite axiom of the text, a => b at :10, carries no attribute indicating its priority and has 50 (user_manual.md:1748-1749). No other rewrite axiom stands at SortS{}, so A_50 is \bottom{SortS{}}() and its guard is no restriction; b denotes one element, so \ceil(b) holds and the result restriction changes nothing.
+(4) The \implies axiom at :8. It holds in a model exactly where every element of a has a successor in b (introduction-to-matching-logic.tex:1965-1970): what a => b states. It is nonetheless no rewrite axiom: the closure takes the rewrite axioms by their kind as written, \rewrites being a pattern of its own in KORE's grammar (kore-syntax.md:206-208), so it is none of the closure's rules r_i and no competitor in the guard (t02 (2), last bullet).
+(5) The closure (t02 (2)) at SortS{}, the text's one sort, is \implies(\next(Y), \and(Lbla{}(), \ceil(Lblb{}()), \in(Y, Lblb{}()))), the one disjunct being a => b's, which has no variable for \exists to bind. So a state steps only if it is e_a, and only to e_b; and a => b, a positive axiom, gives e_a a successor among the elements of b, which is e_b alone. So e_a steps to e_b and to nothing else. The \implies axiom of (4) asks the same of e_a and is met.
+(6) The end. e_b steps only if it is e_a, which it is not ((1)): e_b has no successor, so it is final (kk:t06-final-configuration). The start Lbla{}() denotes e_a, which is not final. So in every model the final states reachable from the start are e_b alone, the state Lblb{}() denotes.
+(7) A model. Let the carrier of SortS{} be two elements e_a and e_b, a and b the one element of each name, and let e_a transition to e_b and no other pair transition: \next(e_b) = {e_a} and \next(e_a) empty (introduction-to-matching-logic.tex:1957). The axioms of (1) hold; a => b and the \implies axiom hold, e_a having the successor e_b; the closure holds, the one state that steps being e_a, to e_b. So the theory has a model, and (6) is not vacuous.
+(8) Why :11 is written. In a model where a and b denote one element e, a => b gives e a successor in {e}, the closure lets e step only to e, and the run from the start never reaches a final state; the written sentences other than :11 have such models. So the end of the text without :11 would turn on whether the attribute constructor{}() states that a and b differ, which is kk:t396-ctor-attribute-alone's open point; with :11 written, it does not.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:206-208 (K 7.1.337)"
+quote = '''// Rewriting | "\next" "{" <sort> "}" "(" <pattern> ")" | "\rewrites" "{" <sort> "}" "(" <pattern> "," <pattern> ")"'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = '''Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:961-963 (K 7.1.337)"
+quote = '''``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$;'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:980-983 (K 7.1.337)"
+quote = '''The functionality property can be extended from a symbol to a pattern: equation ``$\exists y\,.\,\varphi = y$'' states that pattern $\varphi$ is \emph{total-function-like}; it is easy to see that terms are total-function-like patterns.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1011-1016 (K 7.1.337)"
+quote = '''\item[No confusion, different constructors:] For any $1 \leq i \neq j \leq n$, $A$ contains or entails $$ \neg(c_i(x_i^1,\dots,x_i^{m_i}) \wedge c_j(x_j^1,\dots,x_j^{m_j})) $$ This states that no element is in the image of two different constructors.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1957 (K 7.1.337)"
+quote = '''indeed, for any $a,b\in M_s$, take $a\mathrel{R_s} b$ iff $a \in \snext_M(b)$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1970 (K 7.1.337)"
+quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule $\varphi \Rightarrow \varphi'$ in $M$.'''
+
+[ruling.kore.end]
+finals = ["Lblb{}()"]
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser and validity check (through the prebuilt napi binding's KoreDefinition.parse and validity(), 2026-11-24) read the text, one module of 8 sentences, and find it valid (validity() is null); start.kore and the end's one pattern parse as patterns (parseKore). Evidence only: the validity is argued in the reason, (0)."
