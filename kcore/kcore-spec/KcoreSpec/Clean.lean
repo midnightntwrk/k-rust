@@ -93,6 +93,8 @@ mutual
     | intro {vs : List GroundTerm} {cl : Clause}
         (h : ∀ σ, c.WellSortedAt cl.vars cl.leftVars σ → PatVals c σ cl.pats vs → ReqFails c σ cl) :
         Fails c vs cl
+  /-- `Clean.ReqFails c σ cl`: `ReqFails c σ cl`, its `requires` or its predicate by a clean
+  derivation. -/
   inductive ReqFails (c : Semantics) : Subst → Clause → Prop where
     | intro {σ : Subst} {cl : Clause} {t : Term} {r : Option GroundTerm}
         (ht : cl.req = some t) (he : EvalTerm c σ t r) (hr : r ≠ some (bool true)) :
@@ -132,6 +134,7 @@ mutual
         (hvs : allSome rs = some vs) (hlo : c.lookupOvl f = some o) (hcov : c.fnCover f vs = some kg)
         (hf : Eval c kg.name (stripAll kg.args o.sig.args vs) r) :
         EvalTerm c σ (.app f ts) (r.map (lift kg.result o.sig.result))
+  /-- `Clean.EvalTerms c σ ts rs`: `EvalTerms c σ ts rs`, each term by a clean derivation. -/
   inductive EvalTerms (c : Semantics) : Subst → List Term → List (Option GroundTerm) → Prop where
     | nil {σ : Subst} : EvalTerms c σ [] []
     | cons {σ : Subst} {t : Term} {ts : List Term} {r : Option GroundTerm}
@@ -163,11 +166,13 @@ mutual
     | all {n σ s body b} (g : Subst → Bool)
         (hb : ∀ σ', Extends c n [s] σ σ' → Holds c (n + 1) σ' body (g σ'))
         (hr : b = true ↔ ∀ σ', Extends c n [s] σ σ' → g σ' = true) : Holds c n σ (.all s body) b
+  /-- `Clean.InstFails c σ cl`: `InstFails c σ cl`, its failing part by a clean derivation. -/
   inductive InstFails (c : Semantics) : Subst → Clause → Prop where
     | ens {σ : Subst} {cl : Clause} {t : Term} {w : Option GroundTerm}
         (ht : cl.ens = some t) (he : EvalTerm c σ t w) (hw : w ≠ some (bool true)) : InstFails c σ cl
     | post {σ : Subst} {cl : Clause} (h : Holds c cl.vars.length σ cl.post false) : InstFails c σ cl
     | rhs {σ : Subst} {cl : Clause} (h : EvalTerm c σ cl.rhs none) : InstFails c σ cl
+  /-- `Clean.InstIs c σ cl r`: `InstIs c σ cl r`, the instance by clean derivations. -/
   inductive InstIs (c : Semantics) : Subst → Clause → Option GroundTerm → Prop where
     | fails {σ : Subst} {cl : Clause} {r : Option GroundTerm} {b : Bool}
         (hp : Holds c cl.vars.length σ cl.post b) (h : InstFails c σ cl) : InstIs c σ cl r
