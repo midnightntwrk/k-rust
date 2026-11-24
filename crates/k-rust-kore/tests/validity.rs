@@ -98,6 +98,43 @@ fn a_name_declared_twice_is_refused_at_its_second_declaration() {
     assert!(Condition::IdenticalDuplicate.definite());
 }
 
+/// One name for a symbol and an alias (definition condition 3) has no meaning: both are applied
+/// by the one application production, so an application of the name applies neither in
+/// particular. One name for a sort and a symbol or alias keeps a definite theory, sorts and
+/// symbols being separate sets of the signature (kk:t414-duplicate-declaration, (3)). A sort
+/// declared first does not hide the symbol and alias pair after it.
+#[test]
+fn a_symbol_and_an_alias_of_one_name_have_no_meaning() {
+    let text = |declarations: &str| {
+        format!(
+            "[]\nmodule M\n  sort SortS{{}} []\n  symbol Lblb{{}}() : SortS{{}} []\n{declarations}endmodule []\n"
+        )
+    };
+    let symbol = "  symbol Lbla{}() : SortS{} []\n";
+    let alias = "  alias Lbla{}() : SortS{} where Lbla{}() := Lblb{}() []\n";
+    let sort = "  sort Lbla{} []\n";
+    for declarations in [format!("{symbol}{alias}"), format!("{alias}{symbol}")] {
+        let (condition, ..) = first(&text(&declarations)).expect("invalid");
+        assert_eq!(condition, Condition::NameSharedBySymbolAndAlias);
+        assert_eq!(condition.entry(), "kk:t414-duplicate-declaration");
+        assert!(!condition.definite());
+    }
+    for declarations in [format!("{sort}{symbol}"), format!("{alias}{sort}")] {
+        let (condition, ..) = first(&text(&declarations)).expect("invalid");
+        assert_eq!(condition, Condition::NameSharedAcrossCategories);
+        assert!(condition.definite());
+    }
+    let found: Vec<Condition> =
+        violations(&parse_definition(&text(&format!("{sort}{symbol}{alias}"))).unwrap())
+            .into_iter()
+            .map(|violation| violation.condition)
+            .collect();
+    assert!(
+        found.contains(&Condition::NameSharedBySymbolAndAlias),
+        "{found:?}"
+    );
+}
+
 /// The walk keeps its own stack: a pattern far deeper than the thread's stack would allow a
 /// recursive walk is checked, and its one violation, at the bottom, is found.
 #[test]

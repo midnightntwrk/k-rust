@@ -40,8 +40,14 @@ pub enum Condition {
     /// A sort, symbol or alias name declared twice in one category by identical declarations
     /// (definition 3).
     IdenticalDuplicate,
-    /// A name declared in two categories, a sort and a symbol, say (definition 3).
+    /// A name declared as a sort and as a symbol or alias (definition 3). Sorts and symbols are
+    /// separate sets of a signature, and a sort is written only where a sort stands, so the name
+    /// names one sort and one symbol: the text would have a definite theory.
     NameSharedAcrossCategories,
+    /// A name declared as a symbol and as an alias (definition 3). Both are written in the one
+    /// `<symbol-or-alias>` form and applied by the one application production, so an
+    /// application of the name applies neither declaration in particular: no meaning.
+    NameSharedBySymbolAndAlias,
     /// A sentence's sort variable list naming one variable twice (definition 1b).
     RepeatedSortVariable,
     /// A symbol or alias whose sort parameters are not distinct sort variables (definition 2a).
@@ -111,7 +117,8 @@ impl Condition {
             Self::DuplicateModule => "kore-syntax.md Validity, definition 5",
             Self::DifferingDuplicate
             | Self::IdenticalDuplicate
-            | Self::NameSharedAcrossCategories => "kore-syntax.md Validity, definition 3",
+            | Self::NameSharedAcrossCategories
+            | Self::NameSharedBySymbolAndAlias => "kore-syntax.md Validity, definition 3",
             Self::RepeatedSortVariable => "kore-syntax.md Validity, definition 1b",
             Self::DeclarationParameters => "kore-syntax.md Validity, definition 2a",
             Self::UnlistedSortVariable => "kore-syntax.md Validity, definition 1a",
@@ -141,6 +148,7 @@ impl Condition {
             | Self::DifferingDuplicate
             | Self::IdenticalDuplicate
             | Self::NameSharedAcrossCategories
+            | Self::NameSharedBySymbolAndAlias
             | Self::RepeatedSortVariable
             | Self::DeclarationParameters => "kk:t414-duplicate-declaration",
             Self::UnlistedSortVariable | Self::BinderSort => "kk:t418-variable-binding",
@@ -355,7 +363,8 @@ fn violation(
 /// first or differing from it, or in another category.
 fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
     let mut modules = BTreeSet::new();
-    let mut names: BTreeMap<&str, (&str, &str, &Sentence)> = BTreeMap::new();
+    // Per name, the first declaration in each category, in the order they were met.
+    let mut names: BTreeMap<&str, Vec<(&str, &str, &Sentence)>> = BTreeMap::new();
     for (position, module) in definition.modules.iter().enumerate() {
         if !modules.insert(module.name.as_str()) {
             found.push(violation(
@@ -376,24 +385,46 @@ fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
                     continue;
                 }
             };
-            let Some(&(first_module, first_category, first)) = names.get(name) else {
-                names.insert(name, (module.name.as_str(), category, sentence));
+            let earlier = names.entry(name).or_default();
+            let head = |category: &str| category != "sort";
+            let same = earlier
+                .iter()
+                .find(|(_, other, _)| *other == category)
+                .copied();
+            let applied_alike = earlier
+                .iter()
+                .find(|(_, other, _)| head(other) && head(category))
+                .copied();
+            let Some((first_module, first_category, first)) =
+                same.or(applied_alike).or_else(|| earlier.first().copied())
+            else {
+                earlier.push((module.name.as_str(), category, sentence));
                 continue;
             };
-            let (condition, what) = if first_category != category {
+            if same.is_none() {
+                earlier.push((module.name.as_str(), category, sentence));
+            }
+            let (condition, what) = if first_category == category {
+                if first == sentence {
+                    (
+                        Condition::IdenticalDuplicate,
+                        format!("{category} {name} is declared twice, identically"),
+                    )
+                } else {
+                    (
+                        Condition::DifferingDuplicate,
+                        format!("{category} {name} is declared twice, differently"),
+                    )
+                }
+            } else if head(first_category) && head(category) {
                 (
-                    Condition::NameSharedAcrossCategories,
+                    Condition::NameSharedBySymbolAndAlias,
                     format!("{name} is declared as a {category}, and as a {first_category}"),
-                )
-            } else if first == sentence {
-                (
-                    Condition::IdenticalDuplicate,
-                    format!("{category} {name} is declared twice, identically"),
                 )
             } else {
                 (
-                    Condition::DifferingDuplicate,
-                    format!("{category} {name} is declared twice, differently"),
+                    Condition::NameSharedAcrossCategories,
+                    format!("{name} is declared as a {category}, and as a {first_category}"),
                 )
             };
             found.push(violation(
