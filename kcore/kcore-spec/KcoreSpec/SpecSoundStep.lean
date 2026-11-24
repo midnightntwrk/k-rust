@@ -119,3 +119,89 @@ theorem closed_own_at (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c s
 end
 
 end KCore.Cons
+
+/-! ## Over the text's theory -/
+
+namespace KCore.M1
+
+open ML Faithful
+
+variable (T : Kore.Definition → Premises KoreAML.Sym)
+
+/-- **Soundness per step over the text's theory**, from the forward tie at that theory
+(`TieForwardOwn T`), without `FnHyp`: for a semantics `coreOK` accepts, whose functions have at most
+one result (`FnDet`, carried by `ext_model_cv` and not read, see the header), every step by a rule
+under a substitution whose competitors and clauses with conditions to witness are decided
+(`sound_at`'s `CondDecided`) is a theorem of `T k`: in every model, x has a successor among the
+instances of the application, and y is one of them. -/
+theorem specSound_step {tieCheck : Kore.Definition → Semantics → Bool} (hT : TieForwardOwn T tieCheck)
+    {k : Kore.Definition} {c : Semantics} (ht : tieCheck k c = true) (h : c.coreOK = true)
+    (hdet : FnDet c) {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
+    (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
+      (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
+    (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
+    (T k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧ (T k ⊧ (den c y.val ⇒ famEx c r σ)) := by
+  obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
+  have hsnd := Cons.sound_own_at h hdet hd hs hw hc
+  exact ⟨fun {M} _ {I} hI => hsnd.1 (hown M inferInstance I hI),
+    fun {M} _ {I} hI => hsnd.2 (hown M inferInstance I hI)⟩
+
+/-- **The closed form over the text's theory** (D7): for a rule without existential variables, under
+`specSound_step`'s hypotheses, x has y as a successor in every model of `T k`. -/
+theorem specSound_closed {tieCheck : Kore.Definition → Semantics → Bool} (hT : TieForwardOwn T tieCheck)
+    {k : Kore.Definition} {c : Semantics} (ht : tieCheck k c = true) (h : c.coreOK = true)
+    (hdet : FnDet c) {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y) (hex : r.exs = [])
+    (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
+      (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
+    (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
+    T k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) := by
+  obtain ⟨ss, ks, hd, hown⟩ := hT k c ht
+  exact fun {M} _ {I} hI => Cons.closed_own_at h hdet hd hs hex hw hc (hown M inferInstance I hI)
+
+/-- Where no rule and no clause has conditions to witness (`needsWitness`, decided), `sound_at`'s
+side conditions hold. -/
+theorem condDecided_of_none {c : Semantics} (hr : ∀ r ∈ c.rules, r.needsWitness c = false)
+    (hf : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = false) {x : Config c} {r : Rule} :
+    (∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
+      (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c) ∧
+    (∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :=
+  ⟨fun r' hr' _ hn _ => absurd hn (by rw [hr r' hr']; decide),
+   fun fn hfn cl hcl hn => absurd hn (by rw [hf fn hfn cl hcl]; decide)⟩
+
+/-! ## The text's theory with the readings, and the two t03 readings -/
+
+/-- The text's theory under the chosen readings: `specFull k` with `Spec.lean`'s readings `Rs`, the
+hook readings `Hs` and the conventions' readings `Cs`. -/
+def fullTheory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Spec.HookReadingId)
+    (k : Kore.Definition) : Premises KoreAML.Sym :=
+  Spec.specFull k ∪ Spec.readingsFull k Rs Cs Hs
+
+/-- **Soundness per step and the closed form, at each t03 reading** (Q1): for the theory with
+`kk:t03#applied-blocks` and the theory with `kk:t03#undefined-rhs-does-not-block` (each beside the
+other readings `Cs`), from the forward tie at each. A `StepBy` step is a step under both readings
+(`NotApplies` under applied-blocks implies it under the other), so the statement over `StepBy` is
+the one for each theory. At a text where a competitor's right side can be undefined at a match, the
+tie at the second theory, which asks `Γown`'s closure, fails (header). -/
+theorem specSound_t03 (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
+    (Hs : List Spec.HookReadingId) {tieA tieU : Kore.Definition → Semantics → Bool}
+    (hA : TieForwardOwn (fullTheory Rs (.t03AppliedBlocks :: Cs) Hs) tieA)
+    (hU : TieForwardOwn (fullTheory Rs (.t03UndefinedRhs :: Cs) Hs) tieU)
+    {k : Kore.Definition} {c : Semantics} (h : c.coreOK = true) (hdet : FnDet c)
+    {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
+    (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
+      (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
+    (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
+    (tieA k c = true →
+      (fullTheory Rs (.t03AppliedBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+      (fullTheory Rs (.t03AppliedBlocks :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
+      (r.exs = [] → fullTheory Rs (.t03AppliedBlocks :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) ∧
+    (tieU k c = true →
+      (fullTheory Rs (.t03UndefinedRhs :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+      (fullTheory Rs (.t03UndefinedRhs :: Cs) Hs k ⊧ (den c y.val ⇒ famEx c r σ)) ∧
+      (r.exs = [] → fullTheory Rs (.t03UndefinedRhs :: Cs) Hs k ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)))) :=
+  ⟨fun ht => ⟨(specSound_step _ hA ht h hdet hs hw hc).1, (specSound_step _ hA ht h hdet hs hw hc).2,
+      fun hex => specSound_closed _ hA ht h hdet hs hex hw hc⟩,
+   fun ht => ⟨(specSound_step _ hU ht h hdet hs hw hc).1, (specSound_step _ hU ht h hdet hs hw hc).2,
+      fun hex => specSound_closed _ hU ht h hdet hs hex hw hc⟩⟩
+
+end KCore.M1
