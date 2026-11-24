@@ -461,4 +461,18 @@ fn failures_are_never_recorded_and_exhausted_is() {
         assert_eq!(row["answer_source"], "record", "{replayed:#}");
         assert_eq!(row["failure"]["kind"], "exhausted", "{replayed:#}");
     }
+
+    // A record that cannot be written (`answers` is a file) is `unwritten`, exit 2.
+    install_run(&dir);
+    remove_cache(&dir);
+    fs::remove_dir_all(dir.join("answers")).unwrap();
+    write(&dir.join("answers"), "not a directory");
+    write(&dir.join("mode"), "ok");
+    let (unwritten, status) = compare(&dir, &[]);
+    assert_eq!(status, EXIT_UNASKED, "{unwritten:#}");
+    assert_eq!(listed(&unwritten, "unwritten").len(), 2, "{unwritten:#}");
+    assert!(listed(&unwritten, "written").is_empty(), "{unwritten:#}");
+    let lines = kink_flow::answer_records::record_lines(&unwritten);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].contains("cannot be written"), "{lines:?}");
 }

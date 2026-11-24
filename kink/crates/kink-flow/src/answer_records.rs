@@ -254,6 +254,9 @@ pub(crate) fn status(document: &Value) -> u8 {
 /// One stderr line per record `--locked` found missing or that could not be written.
 #[must_use]
 pub fn record_lines(document: &Value) -> Vec<String> {
+    if document["schema"] != crate::compare::COMPARE_SCHEMA {
+        return Vec::new();
+    }
     let records = &document["records"];
     let entries = |member: &str| {
         records[member]
