@@ -77,7 +77,10 @@ use crate::evidence::{EndRenderer, Renderer};
 use case_pattern::CasePattern;
 pub(crate) use ends::symbol as end_symbol;
 pub use ends::{EndClass, EndDeclaration};
-pub use implementation::{Given, IdentitySection, ImplementationSection, Protocol, ViewSection};
+pub use implementation::{
+    DifferenceSection, Given, IdentitySection, ImplementationSection, Protocol, ViewSection,
+    agreement_pairs, paired_views, pairable,
+};
 use kink_corpus::ProgramSource;
 pub use pattern_sources::PatternsEntry;
 pub use projection::{
@@ -1272,6 +1275,11 @@ impl ManifestFile {
             }
         }
         projection::domains_hold(&projections, &programs)?;
+        implementation::claims_hold(
+            &implementations,
+            &programs,
+            &effective_projections(&projections, observe.as_ref()),
+        )?;
         Ok(Self {
             directory: directory.to_path_buf(),
             corpus,
