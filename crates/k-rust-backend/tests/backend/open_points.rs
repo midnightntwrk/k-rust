@@ -26,55 +26,117 @@ fn string<'a>(table: &'a toml::Table, key: &str) -> Option<&'a str> {
     })
 }
 
-/// KCore's registry file, field by field, against [`PARAMETERS`], in order.
+/// One registry row as the fields the mirror carries: entry, status, default, policy, picks.
+fn row(
+    entry: Option<&str>,
+    status: Option<&str>,
+    default: Option<&str>,
+    policy: Option<&str>,
+    picks: &[&str],
+) -> String {
+    format!(
+        "entry {entry:?}, status {status:?}, default {default:?}, policy {policy:?}, picks {picks:?}"
+    )
+}
+
+/// KCore's registry file, row by row, against [`PARAMETERS`], in order. A failure names every
+/// row the mirror lacks, every row only the mirror has, and every row whose fields differ.
 #[test]
 fn the_parameters_mirror_kcores_registry() {
     let path = repository().join("kcore/open-points.toml");
     let registry = read_toml(&path);
-    let tables = registry["parameter"]
+    let file: Vec<(String, String)> = registry["parameter"]
         .as_array()
         .expect("[[parameter]] tables")
         .iter()
-        .map(|table| table.as_table().expect("a [[parameter]] table"))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        tables.len(),
-        PARAMETERS.len(),
-        "one Rust parameter per registry entry"
-    );
-    for (table, parameter) in tables.iter().zip(PARAMETERS) {
-        let name = string(table, "name");
-        assert_eq!(name, Some(parameter.name));
-        assert_eq!(string(table, "entry"), Some(parameter.entry), "{name:?}");
-        let status = string(table, "status");
-        match &parameter.choice {
-            Choice::Default(default) => {
-                assert_eq!(status, Some("decided"), "{name:?}");
-                assert_eq!(string(table, "default"), Some(*default), "{name:?}");
-                assert_eq!(string(table, "policy"), None, "{name:?}");
+        .map(|table| {
+            let table = table.as_table().expect("a [[parameter]] table");
+            let picks = table
+                .get("picks")
+                .map(|picks| {
+                    picks
+                        .as_array()
+                        .expect("picks is an array")
+                        .iter()
+                        .map(|pick| pick.as_str().expect("a pick is a string"))
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            (
+                string(table, "name").expect("a row has a name").to_owned(),
+                row(
+                    string(table, "entry"),
+                    string(table, "status"),
+                    string(table, "default"),
+                    string(table, "policy"),
+                    &picks,
+                ),
+            )
+        })
+        .collect();
+    let mirror: Vec<(String, String)> = PARAMETERS
+        .iter()
+        .map(|parameter| {
+            let fields = match &parameter.choice {
+                Choice::Default(default) => row(
+                    Some(parameter.entry),
+                    Some("decided"),
+                    Some(default),
+                    None,
+                    &[],
+                ),
+                Choice::Policy { name, picks } => row(
+                    Some(parameter.entry),
+                    Some("decided"),
+                    None,
+                    Some(name),
+                    picks,
+                ),
+                Choice::Undecided => row(Some(parameter.entry), Some("undecided"), None, None, &[]),
+            };
+            (parameter.name.to_owned(), fields)
+        })
+        .collect();
+    let find = |rows: &[(String, String)], name: &str| {
+        rows.iter()
+            .find(|(other, _)| other == name)
+            .map(|(_, fields)| fields.clone())
+    };
+    let mut problems = Vec::new();
+    for (name, fields) in &file {
+        match find(&mirror, name) {
+            None => problems.push(format!("missing from PARAMETERS: {name} ({fields})")),
+            Some(ours) if ours != *fields => {
+                problems.push(format!(
+                    "{name} differs: registry {fields}; PARAMETERS {ours}"
+                ));
             }
-            Choice::Policy {
-                name: policy,
-                picks,
-            } => {
-                assert_eq!(status, Some("decided"), "{name:?}");
-                assert_eq!(string(table, "default"), None, "{name:?}");
-                assert_eq!(string(table, "policy"), Some(*policy), "{name:?}");
-                let listed = table["picks"]
-                    .as_array()
-                    .expect("picks is an array")
-                    .iter()
-                    .map(|pick| pick.as_str().expect("a pick is a string"))
-                    .collect::<Vec<_>>();
-                assert_eq!(listed, *picks, "{name:?}");
-            }
-            Choice::Undecided => {
-                assert_eq!(status, Some("undecided"), "{name:?}");
-                assert_eq!(string(table, "default"), None, "{name:?}");
-                assert_eq!(string(table, "policy"), None, "{name:?}");
-            }
+            Some(_) => {}
         }
     }
+    for (name, fields) in &mirror {
+        if find(&file, name).is_none() {
+            problems.push(format!("only in PARAMETERS: {name} ({fields})"));
+        }
+    }
+    let order = |rows: &[(String, String)]| {
+        rows.iter()
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>()
+    };
+    if problems.is_empty() && order(&file) != order(&mirror) {
+        problems.push(format!(
+            "order differs: registry {:?}; PARAMETERS {:?}",
+            order(&file),
+            order(&mirror)
+        ));
+    }
+    assert!(
+        problems.is_empty(),
+        "PARAMETERS does not mirror {}:\n{}",
+        path.display(),
+        problems.join("\n")
+    );
 }
 
 /// Every decided default and every policy pick is one of the `[[reading]]` names of the
