@@ -140,9 +140,8 @@ lean = "the subsort is dropped (droppedSubsorts: unsupported, L15)"
 [[parameter]]
 name = "equation-nonexecutable-beside-owise"
 entry = "kk:t214-eq-nonexec-owise"
-default = "in-order"
-reason = "non-executable is an attribute about a backend's use, and no ruling gives it meaning. kk:t12-eq-priority-owise's restriction then applies by number to every equation, so outside-order would let an attribute reorder the theory. outside-order is also a reading under which the text can have no model."
-status = "decided"
+reason = "Undecided until KCore's Lean agrees (L18b); KCore's choice is to be in-order. non-executable is an attribute about a backend's use, and no ruling gives it meaning. kk:t12-eq-priority-owise's restriction then applies by number to every equation, so outside-order would let an attribute reorder the theory. outside-order is also a reading under which the text can have no model."
+status = "undecided"
 lean = "Parse.nonExec, Clause.aside: today a non-executable equation is a clause no [owise] premise negates, so it blocks no clause, which is outside-order, not this default"
 
 [[parameter]]
