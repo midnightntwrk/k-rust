@@ -1,7 +1,8 @@
 //! `kink-flow admit FLOW.toml FILE... [--found-by TEXT] [--reason TEXT] [--cache DIR]
-//! [--mutations MUTATIONS [--lock FILE]]`: what the flow says of each candidate case found
-//! elsewhere (an implementation-side fuzzer, a person), and what it would add to the corpus. It
-//! writes nothing (PJ-22).
+//! [--mutations MUTATIONS [--lock FILE] [--only ID]...] [--compare]`: what the flow says of each
+//! candidate case found elsewhere (an implementation-side fuzzer, a person), and what it would
+//! add to the corpus. It writes nothing but, with `--compare`, the implementations' answers in
+//! the cache (PJ-22).
 //!
 //! # Candidates
 //!
@@ -65,14 +66,42 @@
 //! mutant, so it kills nothing and its lists are empty. A flow that declares no projection names
 //! its one projection `default`.
 //!
+//! # Comparing implementations
+//!
+//! With `--compare`, every `[[implementation]]` of the flow is run on each admitted candidate as
+//! `compare` runs it on a corpus program, by one run of compare's own over an overlay that holds
+//! the candidates alone ([`crate::compare::candidates`]): the same request, the same views and
+//! domains, the same reading of the answer, `exhausted` and the failure kinds included. A
+//! candidate is no corpus case, so the committed answer records (`[[implementation]] answers`)
+//! are neither read nor written, and no `[[implementation.difference]]` applies, since each names
+//! a corpus program: a candidate's verdicts are plain. `agrees_with` pairs apply. The answers are
+//! cached in the flow's cache (`--cache`) and read from it, as `compare` caches them: an answer
+//! is a function of the request and the build, so a later run of the same request reads it.
+//!
+//! Each admitted candidate's row has `compare: {rows, pairs, summary, not_run}`, compare's rows
+//! and pair verdicts of that candidate and compare's summary counted over them
+//! ([`crate::compare::program_part`]), `not_run` null. A candidate that states that the
+//! definition rejects it before it runs, and that admission admits (its statement unmet), runs
+//! nothing, so no implementation is asked of it: its part has no row and no pair, and `not_run`
+//! says why (`{reason: "unmet-statement", detail}`). A refused candidate has no `compare`, as it
+//! has no `kills`. A `different` or `could-not-apply` verdict and a `disagree` pair are answers
+//! about the candidate and decide no status; a verdict that could not be asked (status 2: a
+//! failure such as `spawn` or `unavailable`) or was not decided (status 3: `exhausted`, an
+//! undecided reason) joins the command's status ([`crate::compare::answered_status`]). A flow
+//! with no `[[implementation]]` refuses the command before any candidate runs (stage `admit`,
+//! reason `no-implementation`); what refuses `compare` refuses the command (stage `compare`, with
+//! compare's reason and detail).
+//!
 //! # Writing nothing
 //!
 //! Every manifest the command runs is an overlay held in memory, and every run uses a scratch
 //! cache directory, removed on every path. The scratch is seeded with a symbolic link to each file
 //! of the flow's cache ([`Scratch::mirror`]), so stored records are read and not recomputed. A
 //! record a run writes is published by rename in the scratch, which replaces the link and never
-//! its target. Nothing under the flow's directory, the corpus root or `--cache` changes, so no
-//! later command's document does either.
+//! its target. Nothing under the flow's directory or the corpus root changes, and nothing under
+//! `--cache` but, with `--compare`, the cached answers of the implementations
+//! (`implementation-answers/`), which change no verdict of a later command: the baselines'
+//! records and the definition traces stay in the scratch.
 
 use crate::{
     RejectedStage,
@@ -143,7 +172,16 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// end printed as kill evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its
 /// index `end` in its `kink-k-ends/1` difference. A corpus with no such refused end and no unmet K
 /// flow expectation writes version 7's document but for its version.
-pub const ADMIT_VERSION: u64 = 8;
+/// v9 (kc3, KC3-D): `--compare` runs every `[[implementation]]` of the flow on each admitted
+/// candidate as `compare` runs it on a corpus program, and the candidate's row has `compare`,
+/// `{rows, pairs, summary, not_run}`, compare's rows and pair verdicts of the candidate with no
+/// expected difference applied, its summary counted over them, and `not_run` where an unmet
+/// statement asks no implementation (module docs, "Comparing implementations"); a disagreement is
+/// an answer about the candidate (status 0), a verdict not asked or not decided joins the status
+/// (2, 3). A refusal of `--compare` states its `reason` (`no-implementation`, at stage `admit`;
+/// compare's own, at stage `compare`). A command without `--compare` writes version 8's document
+/// but for its version.
+pub const ADMIT_VERSION: u64 = 9;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).
@@ -170,8 +208,9 @@ pub struct AdmitOptions {
     /// `--found-by` and `--reason`: the members each printed fragment's `provenance` takes in
     /// place of the candidate's own.
     pub provenance: Provenance,
-    /// The cache directory whose records are read (never written); default
-    /// `<directory of FLOW.toml>/.kink-flow`.
+    /// The cache directory whose records are read; default `<directory of FLOW.toml>/.kink-flow`.
+    /// Only `--compare` writes to it: the answers of the implementations, as `compare` caches
+    /// them.
     pub cache: Option<PathBuf>,
     /// `--mutations MUTATIONS`: the mutation list each admitted candidate's kills are judged
     /// on ([`mutation_kills`]); none, no kill is computed.
@@ -183,6 +222,10 @@ pub struct AdmitOptions {
     /// mutation's id, a generated grammar set's (every row of the set) or a row's, as `run`'s
     /// `--only` selects; empty: every mutation.
     pub only: Vec<String>,
+    /// `--compare`: run every `[[implementation]]` of the flow on each admitted candidate, as
+    /// `compare` runs it on a corpus program ([`crate::compare::candidates`]); the row's
+    /// `compare` (module docs, "Comparing implementations").
+    pub compare: bool,
     /// `--progress`: a line on stderr as each phase starts and as each row of its runs is decided
     /// ([`FrontEnd::progress`]), which the command line also prints when stderr is a terminal.
     pub progress: bool,
@@ -275,6 +318,22 @@ fn refused(stage: &str, detail: &str, spec: Option<&Value>, candidates: Vec<Valu
         "refusal": {"stage": stage, "detail": detail},
         "candidates": candidates,
     })
+}
+
+/// [`refused`] with the refusal's `reason` where it states one, as the refusals of `--compare` do
+/// but for a behavioral domain's (stage `projection`, as `--mutations` refuses one).
+fn refused_for(
+    stage: &str,
+    reason: Option<&str>,
+    detail: &str,
+    spec: Option<&Value>,
+    candidates: Vec<Value>,
+) -> Value {
+    let mut document = refused(stage, detail, spec, candidates);
+    if let Some(reason) = reason {
+        document["refusal"] = json!({"stage": stage, "reason": reason, "detail": detail});
+    }
+    document
 }
 
 /// `kink-flow admit`: the admit document and the exit status (module docs).
@@ -381,6 +440,20 @@ pub fn command(
             );
         }
     };
+    // `--compare` needs an implementation to run, which no candidate changes.
+    if options.compare && manifest.implementations.is_empty() {
+        return (
+            refused_for(
+                "admit",
+                Some("no-implementation"),
+                "--compare runs the flow's implementations on each admitted candidate, and the \
+                 manifest declares no [[implementation]]",
+                None,
+                ordered(Vec::new(), &unread),
+            ),
+            EXIT_UNASKED,
+        );
+    }
     let scratch = match Scratch::new().and_then(|scratch| {
         scratch
             .mirror(&cache_directory(manifest, options.cache.as_deref()))
@@ -561,6 +634,26 @@ pub fn command(
         }
         families.insert("mutations".into(), family);
     }
+    // Compare's run of the flow's implementations on the candidates it asks about.
+    let mut compared = match options.compare {
+        false => None,
+        true => match candidates_compared(manifest, front, &candidates, &rows, options, &scratch.0)
+        {
+            Ok(compared) => Some(compared),
+            Err((stage, reason, detail)) => {
+                return (
+                    refused_for(
+                        stage,
+                        reason.as_deref(),
+                        &detail,
+                        Some(&coverage["spec"]),
+                        ordered(Vec::new(), &unread),
+                    ),
+                    EXIT_UNASKED,
+                );
+            }
+        },
+    };
     let mut out = Vec::new();
     for (index, candidate) in &candidates {
         let row = rows
@@ -579,6 +672,13 @@ pub fn command(
                 value["kills"] = Value::Array(judged.kills);
                 value["newly_killed"] = Value::Array(judged.newly_killed);
                 value["kills_undecided"] = Value::Array(judged.undecided);
+            }
+            if let Some(compared) = &mut compared {
+                let (part, part_status) = compared
+                    .remove(&candidate.program.id)
+                    .unwrap_or((Value::Null, EXIT_UNASKED));
+                value["compare"] = part;
+                status = exit_join(status, part_status);
             }
         }
         status = exit_join(status, row_status);
@@ -1066,6 +1166,113 @@ fn pattern_newly(
         }
     }
     Ok((newly, json!({"computed": true, "reason": null})))
+}
+
+/// Why compare asks nothing of a candidate that states that the definition rejects it before it
+/// runs where admission admits it (class `accepted`: its statement is unmet).
+const UNMET_NOT_RUN: &str = "the candidate states that the definition rejects it before it runs, \
+     and admission admits it: by its statement it runs nothing, so the definition states neither \
+     an end nor whether it accepts the candidate, and no implementation is asked";
+
+/// What a refusal of `--compare` states: its stage, its reason where it has one, its detail.
+type CompareRefusal = (&'static str, Option<String>, String);
+
+/// What compare says of each candidate it asks about, by id, with its status (module docs,
+/// "Comparing implementations"): `{rows, pairs, summary, not_run}`, its part of one compare run
+/// of the flow's implementations on every candidate whose baseline row (`rows`, by id) is neither
+/// refused nor an unmet statement ([`crate::compare::candidates`], [`crate::compare::program_part`]),
+/// over the scratch cache `scratch` and caching the answers in the flow's cache. An unmet
+/// statement's part has no row and no pair, and `not_run` says why; every other's `not_run` is
+/// null.
+fn candidates_compared(
+    manifest: &FlowManifest,
+    front: &FrontEnd<'_>,
+    candidates: &[(usize, Candidate)],
+    rows: &BTreeMap<String, Value>,
+    options: &AdmitOptions,
+    scratch: &Path,
+) -> Result<BTreeMap<String, (Value, u8)>, CompareRefusal> {
+    let class = |candidate: &Candidate| {
+        rows.get(&candidate.program.id)
+            .and_then(|row| row["class"].as_str())
+            .map(str::to_owned)
+    };
+    let asked = candidates
+        .iter()
+        .map(|(_, candidate)| candidate)
+        .filter(|candidate| {
+            class(candidate).is_some_and(|class| {
+                class != ResultClass::Refused.as_str() && class != ResultClass::Accepted.as_str()
+            })
+        })
+        .collect::<Vec<_>>();
+    if let Some(progress) = front.progress {
+        progress(&format!(
+            "admit: compare's run of the flow's implementations on {}",
+            crate::search::plural(asked.len(), "candidate")
+        ));
+    }
+    // The overlay holds the candidates alone, its behavioral domains resolved over them as a
+    // `compare` of a corpus resolves them over its programs.
+    let mut overlay = unresolved(manifest);
+    overlay.programs = asked.iter().map(|c| c.program.clone()).collect();
+    let overlay = match crate::domain::resolve(&overlay, front.pattern_sources(), Some(scratch)) {
+        Ok(resolved) => resolved.unwrap_or(overlay),
+        Err(error) => return Err(("projection", None, error.to_string())),
+    };
+    let answers = cache_directory(manifest, options.cache.as_deref());
+    let document = crate::compare::candidates(
+        &overlay,
+        scratch,
+        &answers,
+        front
+            .implementations
+            .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
+    );
+    // What refuses `compare` refuses the command: it could not ask.
+    let refusal = &document["refusal"];
+    if refusal.is_object() {
+        return Err((
+            "compare",
+            refusal["reason"].as_str().map(str::to_owned),
+            refusal["detail"].as_str().unwrap_or_default().to_owned(),
+        ));
+    }
+    if document["spec"]["outcome"] == "refused" {
+        return Err((
+            "specification",
+            None,
+            document["spec"]["detail"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned(),
+        ));
+    }
+    if document["cache_error"] == true {
+        return Err((
+            "compare",
+            Some("cache".to_owned()),
+            "a record of a candidate's baseline could not be written in the command's scratch \
+             cache"
+                .to_owned(),
+        ));
+    }
+    let mut out = BTreeMap::new();
+    for (_, candidate) in candidates {
+        let id = candidate.program.id.as_str();
+        let mut part = crate::compare::program_part(&overlay, &document, id);
+        let status = if asked.iter().any(|asked| asked.program.id == id) {
+            part["not_run"] = Value::Null;
+            crate::compare::answered_status(&part)
+        } else if class(candidate).as_deref() == Some(ResultClass::Accepted.as_str()) {
+            part["not_run"] = json!({"reason": "unmet-statement", "detail": UNMET_NOT_RUN});
+            EXIT_YES
+        } else {
+            continue;
+        };
+        out.insert(id.to_owned(), (part, status));
+    }
+    Ok(out)
 }
 
 /// The mutation list `--mutations` names, read and checked against the flow, with the corpus
