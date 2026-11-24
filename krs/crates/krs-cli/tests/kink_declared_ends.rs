@@ -115,12 +115,14 @@ pub fn Same(x: Term<Int>) -> Term<Int> {
 /// program on its own with the input `n` in `n`; `rejects` does so for `n <= 0`, rejects `n = 1`
 /// naming the definition's refusal (`crate::trapped`, reason 1) with a message, and rejects
 /// `n >= 2` with a message alone; `wrong-reason` names the reason 2 for `n = 1`; `misnamed` names
-/// the finished end `crate::halted` as its refusal for `n = 1`; `crash` exits 3.
+/// the finished end `crate::halted` as its refusal for `n = 1`; `crash` exits 3; `off` ends every
+/// program on its own with `n + 1` in `n`.
 const FAKE: &str = r#"#!/bin/sh
 mode=${1:-final}
 request=$(cat)
 n=$(printf '%s' "$request" | sed -n 's/.*"inputs":{"n":\(-\{0,1\}[0-9]*\)}.*/\1/p')
 if [ "$mode" = crash ]; then echo "fake: crashed" >&2; exit 3; fi
+if [ "$mode" = off ]; then printf '{"end":"final","cells":{"n":%s}}\n' "$((n + 1))"; exit 0; fi
 if [ "$mode" = final ] || [ "$n" -le 0 ]; then
   printf '{"end":"final","cells":{"n":%s}}\n' "$n"; exit 0
 fi
@@ -626,6 +628,140 @@ fn compare_names_a_missing_answer_record() {
         !String::from_utf8_lossy(&output.stderr).contains("no record of"),
         "{}",
         String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// One implementation of the pairs' corpus ([`FAKE`] in `mode`), of the third protocol, given the
+/// inputs, omitting `omits`, with `identity` (so its answers are cached) and the views `views`;
+/// `agrees_with` names the other side of its pair.
+fn paired(name: &str, mode: &str, omits: &str, views: &str, agrees_with: Option<&str>) -> String {
+    let agrees_with =
+        agrees_with.map_or_else(String::new, |other| format!("agrees_with = \"{other}\"\n"));
+    format!(
+        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/3\"\n\
+         command = [\"sh\", \"fake.sh\", \"{mode}\"]\ngiven = \"inputs\"\nomits = {omits}\n\
+         identity = {{ file = \"fake.sh\" }}\n{agrees_with}views = [{views}]\n\n"
+    )
+}
+
+/// An acceptance view, an end view of the stated cells, and an end view of `n`.
+const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\" }";
+const WHOLE: &str = "{ name = \"whole\" }";
+const N: &str = "{ name = \"n\", compare = [\"n\"] }";
+
+/// The pairs' corpus: `first` rejects as the definition does, on every view; `same` answers and
+/// declares alike; `off` ends every program with `n + 1` in `n`; `silent` answers as `first` and
+/// omits `n`; each of them `agrees_with` `first`.
+fn pairs() -> String {
+    let all = format!("{ACCEPTS}, {WHOLE}, {N}");
+    [
+        paired("first", "rejects", "[\"k\"]", &all, None),
+        paired("same", "rejects", "[\"k\"]", &all, Some("first")),
+        paired(
+            "off",
+            "off",
+            "[\"k\"]",
+            &format!("{ACCEPTS}, {WHOLE}"),
+            Some("first"),
+        ),
+        paired("silent", "rejects", "[\"k\", \"n\"]", N, Some("first")),
+    ]
+    .concat()
+}
+
+/// The verdict of the pair `first ~ second` on `case` under `view`.
+fn pair<'d>(document: &'d Value, second: &str, case: &str, view: &str) -> &'d Value {
+    document["pairs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|pair| {
+            pair["implementation"] == "first"
+                && pair["agrees_with"] == second
+                && pair["program"] == format!("cases/{case}.toml").as_str()
+                && pair["view"] == view
+        })
+        .unwrap_or_else(|| panic!("no pair first ~ {second} {case} {view}: {document:#}"))
+}
+
+/// `krs kink compare` compares the two answers of a pair (`agrees_with`) with each other under
+/// every view both declare, as it compares an answer with the definition: whether each accepts
+/// the program, the refusals of two rejections, and under an end view the cells, read as end
+/// documents and compared through the view. Two implementations that answer alike agree on every
+/// view; one that ends where the other rejects disagrees on acceptance, and one that ends with
+/// another `n` disagrees at the cell `n` of the end views. An end view that compares a cell one
+/// side omits compares nothing both answers state there: `not-compared` (`omitted`), with a
+/// definition row's status for it. The record keeps each pair verdict.
+#[test]
+fn compare_compares_the_two_answers_of_a_pair() {
+    let package = Package::with_implementations(&CASES[..2], &pairs(), None);
+    let output = package.kink("compare", &[]);
+    let document = json_of(&output);
+
+    for case in ["halt", "trap"] {
+        for view in ["accepts", "whole", "n"] {
+            let agreed = pair(&document, "same", case, view);
+            assert_eq!(agreed["verdict"], "agree", "{agreed:#}");
+        }
+    }
+
+    let accepts = pair(&document, "off", "trap", "accepts");
+    assert_eq!(accepts["verdict"], "disagree", "{accepts:#}");
+    assert_eq!(
+        accepts["difference"],
+        json!({"format": "kink-pair/1", "at": "accepts", "implementation": "rejects",
+               "agrees_with": "accepts"}),
+        "{accepts:#}"
+    );
+    assert_eq!(accepts["status"], 1, "{accepts:#}");
+    assert_eq!(
+        pair(&document, "off", "halt", "accepts")["verdict"],
+        "agree"
+    );
+    let cell = pair(&document, "off", "halt", "whole");
+    assert_eq!(cell["verdict"], "disagree", "{cell:#}");
+    assert_eq!(cell["status"], 1, "{cell:#}");
+    let difference = &cell["difference"];
+    assert_eq!(
+        (
+            &difference["format"],
+            &difference["at"],
+            &difference["cell"],
+            &difference["path"]
+        ),
+        (
+            &json!("kink-pair/1"),
+            &json!("cell"),
+            &json!("n"),
+            &json!("n")
+        ),
+        "{cell:#}"
+    );
+    assert_eq!(difference["implementation"]["document"], 0, "{cell:#}");
+    assert_eq!(difference["agrees_with"]["document"], 1, "{cell:#}");
+    // The definition's verdicts there: only `off` differs from it.
+    assert_eq!(
+        cell["definition"],
+        json!(["equal", "different"]),
+        "{cell:#}"
+    );
+
+    let omitted = pair(&document, "silent", "halt", "n");
+    assert_eq!(omitted["verdict"], "not-compared", "{omitted:#}");
+    assert_eq!(omitted["reason"], "omitted", "{omitted:#}");
+    assert_eq!(omitted["status"], 2, "{omitted:#}");
+    // Two rejections are compared by their refusals, which compare no cell.
+    assert_eq!(pair(&document, "silent", "trap", "n")["verdict"], "agree");
+
+    // The omitted view's status joins the disagreements'.
+    assert_status(&output, 2);
+    let record = package.read("kink/kink.lock");
+    assert!(
+        record.contains(
+            "[[compare.pair]]\nimplementation = \"first\"\nagrees_with = \"off\"\nprogram = \
+             \"cases/halt.toml\"\nview = \"whole\"\nverdict = \"disagree\"\n"
+        ),
+        "{record}"
     );
 }
 

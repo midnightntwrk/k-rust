@@ -32,6 +32,10 @@
 //!   cells, since kink-flow compares the words `stopped` and `final` itself. Where the definition
 //!   has several ends and they differ under the view from each other, one answer cannot be
 //!   compared with them by equality: `several-ends`.
+//! - The two answers of a pair (`agrees_with`) are compared under an end view both declare as
+//!   one answer is compared with the definition's end, each read as an end document, the view's
+//!   cells decided with the cells either side omits and the corpus's ends leave out
+//!   ([`Vocabulary::compare_answers`]).
 //! - A trace view (`channels`) compares no cell: it compares the implementation's record of the
 //!   corpus's `[observe]` channels with the definition's ([`super::traces`]). The request's
 //!   `observe` asks each channel in the declaration's own vocabulary
@@ -45,6 +49,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use k_rust::kore::ast::Pattern;
+use kink_flow::compare::{AnswersQuestion, PAIR_DIFFERENCE_FORMAT};
 use kink_flow::{
     Distance, EndsJudged, EndsQuestion, ImplementationSection, Judged, NotCompared, Program,
     Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion, ViewSection, Vocabulary,
@@ -78,13 +83,18 @@ pub(crate) struct KrsImplementations {
 
 /// One end view of one implementation, resolved once per command: its observation (a named
 /// projection's, or its own keys' for an inline view), its observer prepared (`None`: the
-/// definition), and what it compares given the cells the corpus's ends leave out, decided once
-/// per such set ([`KrsImplementations::decided`]).
+/// definition), and what it compares given the cells the corpus's ends leave out and the cells
+/// left unstated (`omits`: the implementation's, or both sides' of a pair), decided once per such
+/// pair of sets ([`KrsImplementations::decided`]).
 struct ResolvedView {
     observation: Arc<Observation>,
     observer: Option<Arc<Observer>>,
-    decided: Mutex<Vec<(Vec<String>, Decision)>>,
+    decided: Mutex<Vec<(Unstated, Decision)>>,
 }
+
+/// The cells a decision of what an end view compares is taken without: those the corpus's ends
+/// leave out and those an answer compared may omit, each by declared path.
+type Unstated = (Vec<String>, Vec<String>);
 
 /// What one end view compares: its compared cells by path and the cells it leaves out because
 /// the implementation omits them (the row's `omits`), or why it is not compared.
@@ -175,26 +185,28 @@ impl KrsImplementations {
         Ok(resolved)
     }
 
-    /// What `resolved`, the end view `view` of `implementation`, compares given the cells the
-    /// corpus's ends leave out (`left_out`, by declared path), decided on first use for that set
-    /// ([`comparison`]); `semantics` and `observer` the instances loaded on this thread.
+    /// What `resolved`, the end view `view`, compares given the cells the corpus's ends leave
+    /// out (`left_out`, by declared path) and those an answer compared may omit (`omits`),
+    /// decided on first use for that pair of sets ([`comparison`]); `semantics` and `observer`
+    /// the instances loaded on this thread.
     fn decided(
         &self,
         resolved: &ResolvedView,
         semantics: &Semantics,
         observer: Option<&Semantics>,
-        (implementation, view): (&ImplementationSection, &ViewSection),
+        (omits, view): (&[String], &ViewSection),
         left_out: &[&str],
     ) -> Result<Decision, String> {
         let mut decided = resolved
             .decided
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        if let Some((_, decision)) = decided.iter().find(|(cells, _)| {
-            cells
-                .iter()
-                .map(String::as_str)
-                .eq(left_out.iter().copied())
+        if let Some((_, decision)) = decided.iter().find(|((cells, omitted), _)| {
+            omitted.as_slice() == omits
+                && cells
+                    .iter()
+                    .map(String::as_str)
+                    .eq(left_out.iter().copied())
         }) {
             return Ok(decision.clone());
         }
@@ -202,14 +214,16 @@ impl KrsImplementations {
             &self.observers,
             semantics,
             observer,
-            implementation,
-            view,
+            (omits, view),
             &resolved.observation,
             left_out,
         )?;
         self.counts[1].fetch_add(1, Ordering::Relaxed);
         decided.push((
-            left_out.iter().map(|&cell| cell.to_owned()).collect(),
+            (
+                left_out.iter().map(|&cell| cell.to_owned()).collect(),
+                omits.to_vec(),
+            ),
             decision.clone(),
         ));
         Ok(decision)
@@ -245,17 +259,16 @@ fn overlap(left: &str, right: &str) -> bool {
     within(left, right) || within(right, left)
 }
 
-/// What the end view `view` of `implementation`, observing `observation`, compares, its views
-/// bound in `observer` (else `semantics`) through `observers`, given the cells the corpus's ends
-/// leave out (`left_out`, by declared path): `Ok(Err(..))` when it is not compared (a compared
-/// cell omitted or left out, or no cell compared), `Err` when it is no comparison of the
-/// definition.
+/// What the end view `view`, observing `observation`, compares of answers that may omit the cells
+/// `omits` (an implementation's `omits`, or both sides' of a pair), its views bound in `observer`
+/// (else `semantics`) through `observers`, given the cells the corpus's ends leave out
+/// (`left_out`, by declared path): `Ok(Err(..))` when it is not compared (a compared cell omitted
+/// or left out, or no cell compared), `Err` when it is no comparison of the definition.
 fn comparison(
     observers: &Observers,
     semantics: &Semantics,
     observer: Option<&Semantics>,
-    implementation: &ImplementationSection,
-    view: &ViewSection,
+    (omits, view): (&[String], &ViewSection),
     observation: &Observation,
     left_out: &[&str],
 ) -> Result<Decision, String> {
@@ -267,7 +280,7 @@ fn comparison(
     let compared = observation.named(&cells, left_out);
     let omitted = compared
         .iter()
-        .filter(|path| implementation.omits.iter().any(|cell| overlap(path, cell)))
+        .filter(|path| omits.iter().any(|cell| overlap(path, cell)))
         .cloned()
         .collect::<Vec<_>>();
     if !omitted.is_empty() {
@@ -286,7 +299,7 @@ fn comparison(
         let left_out_or_omitted = left_out
             .iter()
             .copied()
-            .chain(implementation.omits.iter().map(String::as_str))
+            .chain(omits.iter().map(String::as_str))
             .collect::<Vec<_>>();
         leaves(&cells, &left_out_or_omitted)
             .into_iter()
@@ -296,8 +309,7 @@ fn comparison(
         compared
     };
     // What the comparison leaves out because the implementation omits it, for the row.
-    let omits = implementation
-        .omits
+    let omits = omits
         .iter()
         .filter(|cell| compare.iter().all(|path| !overlap(path, cell)))
         .cloned()
@@ -396,7 +408,7 @@ impl Vocabulary for KrsImplementations {
                         &resolved,
                         semantics,
                         observer.as_deref(),
-                        (implementation, view),
+                        (&implementation.omits, view),
                         &[],
                     )
                     .map(|_| ())
@@ -546,7 +558,7 @@ impl Vocabulary for KrsImplementations {
                     &resolved,
                     semantics,
                     observer.as_deref(),
-                    (implementation, view),
+                    (&implementation.omits, view),
                     &left_out,
                 )? {
                     Ok(decided) => decided,
@@ -567,12 +579,100 @@ impl Vocabulary for KrsImplementations {
                     Err(detail) => return Ok(Judged::NotCompared(NotCompared::Unreadable(detail))),
                 };
                 let answered = Ends::one(answer_end(semantics, cells)?);
-                if let Some(reason) =
-                    evaluate_views(semantics, observer, &mut comparison, &definition, &answered)
-                {
+                let sides = sides(&definition, &answered);
+                if let Some(reason) = evaluate_views(semantics, observer, &mut comparison, &sides) {
                     return Ok(Judged::NotCompared(reason));
                 }
-                judge(semantics, &comparison, &definition, &answered, omitted)
+                judge(semantics, &comparison, sides, omitted)
+            },
+        )
+    }
+
+    fn compares_answer_cells(&self) -> bool {
+        true
+    }
+
+    /// Two answers' cells under one end view both implementations declare alike, compared as
+    /// [`Self::compare`] compares an answer's cells with the definition's end: an end view is one
+    /// comparison of an end's cells (its compared cells, through its views, in its observer), and
+    /// the pair's second side is a second answer read by the reader of the first
+    /// ([`answer_end`]), so the comparison asks whether the two readings are one end under the
+    /// view, whichever is called the first. What the view compares is decided as for one
+    /// implementation's row ([`comparison`]), with the cells either answer may leave unstated
+    /// (both `omits`) and the cells the corpus's ends leave out (`not_compared`): a compared cell
+    /// either side omits, or the corpus leaves out, is no cell both answers state as the view
+    /// reads it, so the view is `not-compared` there for the reason it is for a row. The first
+    /// difference is `kink-pair/1` at a cell ([`pair_difference`]).
+    fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
+        let AnswersQuestion {
+            implementations,
+            view,
+            cells,
+            not_compared,
+        } = *question;
+        let resolved = self.view(implementations[0], view)?;
+        let omits = implementations
+            .iter()
+            .flat_map(|implementation| implementation.omits.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        self.with_observer(
+            "comparing two implementations' ends",
+            &resolved,
+            |semantics, observer| {
+                let all = semantics.cells();
+                let unstated = unstated(&all, not_compared);
+                let left_out = unstated
+                    .iter()
+                    .map(|cell| cell.path.as_str())
+                    .collect::<Vec<_>>();
+                let (compare, omitted) = match self.decided(
+                    &resolved,
+                    semantics,
+                    observer.as_deref(),
+                    (&omits, view),
+                    &left_out,
+                )? {
+                    Ok(decided) => decided,
+                    Err(reason) => return Ok(Judged::NotCompared(reason)),
+                };
+                let mut comparison = Comparison {
+                    compare: Some(compare),
+                    views: self
+                        .observers
+                        .bound_views(semantics, observer.as_deref(), &resolved.observation.views)
+                        .map_err(|error| format!("view `{}`: {error}", view.name))?,
+                };
+                let answered = [
+                    Ends::one(answer_end(semantics, cells[0])?),
+                    Ends::one(answer_end(semantics, cells[1])?),
+                ];
+                let sides = [
+                    Side {
+                        name: &implementations[0].name,
+                        ends: &answered[0],
+                    },
+                    Side {
+                        name: &implementations[1].name,
+                        ends: &answered[1],
+                    },
+                ];
+                if let Some(reason) = evaluate_views(semantics, observer, &mut comparison, &sides) {
+                    return Ok(Judged::NotCompared(reason));
+                }
+                Ok(match judge(semantics, &comparison, sides, omitted)? {
+                    Judged::Different {
+                        difference,
+                        omitted,
+                        distance,
+                    } => Judged::Different {
+                        difference: pair_difference(&difference)?,
+                        omitted,
+                        distance,
+                    },
+                    judged => judged,
+                })
             },
         )
     }
@@ -632,8 +732,7 @@ impl Vocabulary for KrsImplementations {
                 semantics,
                 observer.as_deref_mut(),
                 &mut comparison,
-                &definition,
-                &mutated,
+                &sides(&definition, &mutated),
             ) {
                 return Ok(EndsJudged::Inconclusive(reason.detail()));
             }
@@ -802,6 +901,29 @@ fn sides<'e>(definition: &'e Ends, answered: &'e Ends) -> [Side<'e>; 2] {
     ]
 }
 
+/// The first difference of a pair's two answers ([`PAIR_DIFFERENCE_FORMAT`]) from krs's first
+/// difference of their ends (`difference`, its sides the pair's first and second): `at = "cell"`,
+/// `cell` the differing cell (instances indexed or keyed), `path` the position inside it where
+/// the values first differ (the cell's path followed by the segments), and each side's value
+/// there as a difference shows a value (its canonical document, or K text where it has none),
+/// `null` for a side that lacks the position. Both ends are read with one class, so they differ
+/// at a cell.
+fn pair_difference(difference: &Value) -> Result<Value, String> {
+    let Some(cell) = difference["cell"].as_str() else {
+        return Err(format!(
+            "two answers read with one class differ at no cell: {difference}"
+        ));
+    };
+    Ok(json!({
+        "format": PAIR_DIFFERENCE_FORMAT,
+        "at": "cell",
+        "cell": cell,
+        "path": difference["path"],
+        "implementation": difference["left"]["value"],
+        "agrees_with": difference["right"]["value"],
+    }))
+}
+
 /// Evaluate `comparison`'s views at both sides' ends, in `observer` (else `semantics`): why the
 /// view is not compared when an evaluation stops before it ends (`undecided`) or has no value
 /// (`unreadable`), else `None`.
@@ -809,8 +931,7 @@ fn evaluate_views(
     semantics: &mut Semantics,
     observer: Option<&mut Semantics>,
     comparison: &mut Comparison,
-    definition: &Ends,
-    answered: &Ends,
+    sides: &[Side<'_>; 2],
 ) -> Option<NotCompared> {
     if comparison.views.is_empty() {
         return None;
@@ -819,12 +940,10 @@ fn evaluate_views(
         Some(observer) => (observer, Some(&*semantics)),
         None => (&mut *semantics, None),
     };
-    match comparison.views.evaluate_within(
-        observer,
-        subject,
-        &sides(definition, answered),
-        Some(DEFAULT_VIEW_BUDGET),
-    ) {
+    match comparison
+        .views
+        .evaluate_within(observer, subject, sides, Some(DEFAULT_VIEW_BUDGET))
+    {
         Ok(()) => None,
         Err(error @ EndError::ViewStopped { .. }) => {
             Some(NotCompared::Undecided(error.to_string()))
@@ -833,16 +952,14 @@ fn evaluate_views(
     }
 }
 
-/// The verdict of `comparison` of the definition's ends with the answered one; `omitted` the
-/// cells it left out because the implementation omits them.
+/// The verdict of `comparison` of the left side's ends (the definition's) with the right side's
+/// one answered end; `omitted` the cells it left out because the implementation omits them.
 fn judge(
     semantics: &Semantics,
     comparison: &Comparison,
-    definition: &Ends,
-    answered: &Ends,
+    [left, right]: [Side<'_>; 2],
     omitted: Vec<String>,
 ) -> Result<Judged, String> {
-    let [left, right] = sides(definition, answered);
     let compared = match semantics.compare_ends(comparison, left, right) {
         Ok(compared) => compared,
         Err(error @ EndError::MissingCell { .. }) => {
@@ -865,10 +982,10 @@ fn judge(
         Compared::Differs(difference) => {
             // Several ends that differ from each other under the view: one answer is compared
             // with them by inclusion, not equality.
-            if definition.ends.len() > 1 {
-                let first = Ends::one(definition.ends[0].clone());
+            if left.ends.ends.len() > 1 {
+                let first = Ends::one(left.ends.ends[0].clone());
                 let one = Side {
-                    name: "definition",
+                    name: left.name,
                     ends: &first,
                 };
                 if semantics
@@ -880,7 +997,7 @@ fn judge(
                         "the definition's run has {} ends that differ under the view: one answer \
                          against several ends is a question of inclusion, which compare does not \
                          decide",
-                        definition.ends.len()
+                        left.ends.ends.len()
                     ))));
                 }
             }
