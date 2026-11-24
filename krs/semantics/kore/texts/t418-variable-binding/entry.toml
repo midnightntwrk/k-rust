@@ -14,10 +14,10 @@ statement = """(1) The text is not a valid KORE definition. Its axiom axiom{} \\
 (2) Its meaning: none. R is bound by nothing, so the axiom states neither a pattern at a sort nor a schema over sorts; which sorts R ranges over is what the list would say, and it says none.
 (3) The class: a variable used where what binds it does not bind it at the use's sort. Each case is invalid; the meaning it would otherwise have differs.
 - A sentence uses a sort variable its sort variable list does not hold (definition condition 1a): in a symbol or alias sentence's argument or result sorts, in an alias's two sides, in an axiom's or a claim's pattern; a sort variable being a sort written as a bare name, and attributes, which are not patterns of the theory, not counted. No meaning, as (2).
-- A binder, \\exists or \\forall of an element variable, \\mu or \\nu of a set variable, whose variable's name occurs free in its body at another sort than the bound variable's (pattern condition 5), as \\exists{R}(X:SortA{}, \\equals{SortB{}, R}(X:SortB{}, X:SortB{})); an occurrence under an inner binder of the same name is that binder's, not free. A definite theory: a variable is a name with its sort, so X:SortB{} is another variable than the bound X:SortA{}, free in the body, and the pattern is the one with the free variable renamed. Condition 5 is on a binder: two occurrences X:SortA{} and X:SortB{} that no binder of X encloses are two variables and fail no condition.
+- A binder, \\exists or \\forall of an element variable, \\mu or \\nu of a set variable, whose variable's name occurs free in its body at another sort than the bound variable's (pattern condition 5), as \\exists{R}(X:SortA{}, \\equals{SortB{}, R}(X:SortB{}, X:SortB{})); an occurrence under an inner binder of the same name is that binder's, not free. The text is invalid KORE because the axiom's pattern is no valid KORE pattern (kore-syntax.md:323, :331), as for every pattern condition; no condition of a valid definition names it. A definite theory: a variable is a name with its sort, so X:SortB{} is another variable than the bound X:SortA{}, free in the body, and the pattern is the one with the free variable renamed. Condition 5 is on a binder: two occurrences X:SortA{} and X:SortB{} that no binder of X encloses are two variables and fail no condition.
 (4) What an implementation does. It refuses the text, naming this entry (kk:t418-variable-binding). It may say that the text has no meaning only for 1a; for 5 it refuses the text as invalid KORE. It does not add the sort variable to the list, nor read X:SortB{} as the bound variable."""
 reason = '''
-(1) The conditions. In any sentence every sort variable used in the sentence appears in its sort variable list (kore-syntax.md:303-304, definition condition 1a). In any binder, the sort of the variable argument agrees with its free occurrences in the pattern argument (kore-syntax.md:331, pattern condition 5). The axiom at t418-variable-binding.kore:6 names R as the second sort parameter of \equals; R is a sort variable, a sort written as a bare identifier (kore-syntax.md:142, 146, 152-153), and the axiom's list is empty, so the text fails 1a and is no valid definition.
+(1) The conditions. In any sentence every sort variable used in the sentence appears in its sort variable list (kore-syntax.md:303-304, definition condition 1a). In any binder, the sort of the variable argument agrees with its free occurrences in the pattern argument (kore-syntax.md:331, pattern condition 5), a condition of a valid Kore pattern (kore-syntax.md:323). The six conditions of a valid definition name no condition on an axiom's pattern (kk:t412-ill-sorted-application reason (1)); a text that fails pattern condition 5 is invalid KORE because it holds, as an axiom, a pattern that is no valid Kore pattern: kore-syntax.md's Validity states what a valid pattern is, and the text's sentence is not one. For t412's class that step goes further, to no meaning, through matching logic; for condition 5 it stops at invalid, (2). The axiom at t418-variable-binding.kore:6 names R as the second sort parameter of \equals; R is a sort variable, a sort written as a bare identifier (kore-syntax.md:142, 146, 152-153), and the axiom's list is empty, so the text fails 1a and is no valid definition.
 (2) Whether the text would have a meaning, per case; KORE's text is silent on whether an invalid text is read. An axiom with sort variables is a schema, one pattern for each choice of sorts for the variables of its list (the prelude's axiom{S1, S2, S3, R}, prelude.kore:51); a sort variable outside the list is chosen by nothing, so the sentence denotes no pattern and no schema: no meaning. A binder's variable is a name with its sort (kore-syntax.md:176, 179), and matching logic's variables are sorted, a variable of sort s1 and one of sort s2 being different variables (introduction-to-matching-logic.tex:615-623, the variables of each sort a set of their own); so in \exists{R}(X:SortA{}, P) an occurrence X:SortB{} in P is a variable the binder does not bind, and the pattern has the meaning of the same pattern with that variable renamed: a definite theory. Condition 5 says which uses are invalid; it does not make them meaningless.
 (3) The class. 1a and 5 are both conditions that a use agree with what binds it, a sentence's sort variable list or a binder's variable. Condition 5 reads "in any binder" and "its free occurrences in the pattern argument": it is a condition on a binder and the occurrences free in its body, and it says nothing of two occurrences of one name with different sorts that no binder of that name encloses, which are two variables. Condition 1b, that the list names each variable once, is kk:t414-duplicate-declaration's (a name given twice); a text failing both is ruled by t414 first, since which list element binds a use is one only when the names are distinct. Neither 1a nor 5 reads a declaration or a scope, so both are decided before the import, scope and pattern conditions (kk:t415-import-order, kk:t416-undeclared-in-scope, kk:t417-undeclared-use, kk:t412-ill-sorted-application); within this entry 1a, of no meaning, is decided before 5.
 (4) What follows for an implementation. Validity is what kore-syntax.md states a definition must meet (kore-syntax.md:301), so an implementation refuses the text, whatever it would otherwise mean, and names this entry; it may say that the text has no meaning only for 1a.'''
@@ -42,14 +42,6 @@ source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
 quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
 
-[[note]]
-implementation = "krust"
-text = "k-rust's validity check (kore::validity, main b6d783810, through the napi binding's validity(), 2026-11-24) refuses this text under definition condition 1 (SortVariable), and finds malformed/n29-binder-sort valid: it does not check pattern condition 5."
-
-[[note]]
-implementation = "kompile"
-text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: no sentence of the 79731 uses a sort variable its list does not hold (0 of 193 texts), and no binder of the 25946 has a free occurrence of its variable at another sort (0). The control text native/evidence/validity-census/controls/sentences is counted once for each."
-
 [[ruling.basis]]
 source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:176-179 (K 7.1.337)"
@@ -59,3 +51,17 @@ quote = '''::= <element-variable-identifier> ":" <sort> ... ::= <set-variable-id
 source = "prelude"
 locator = "k-distribution/include/kframework/kore/prelude.kore:51 (K 7.1.337)"
 quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[note]]
+implementation = "krust"
+text = "k-rust's validity check (kore::validity, main b6d783810, through the napi binding's validity(), 2026-11-24) refuses this text under definition condition 1 (SortVariable), and finds malformed/n29-binder-sort valid: it does not check pattern condition 5."
+
+[[note]]
+implementation = "kompile"
+text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: no sentence of the 79731 uses a sort variable its list does not hold (0 of 193 texts), and no binder of the 25946 has a free occurrence of its variable at another sort (0). The control text native/evidence/validity-census/controls/sentences is counted once for each."
+
