@@ -1,0 +1,68 @@
+id = "t290-float-literal-neg-zero"
+kind = "text"
+subject = "The sign of the literal -0.0: which of the two zeros of its format a Float literal of value 0 names (-0.0, and with it 0.0, +0.0 and -0.0f)."
+rests_on = ["kk:t140-float-ieee-references", "kk:t32-keq-ite"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1495 (K 7.1.337)", quote = 'syntax Float ::= r"([\\+\\-]?[0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][\\+\\-]?[0-9]+)?([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(1)]' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading.
+(1) -0.0 is a string of the first token production (domains.md:1495) and of the form the prose describes (1469-1476) alike: a sign, an integer part 0, a decimal point and a fractional part 0, with no exponent and no suffix. So are 0.0 and +0.0; -0.0f has the suffix f.
+(2) Its value (1478-1483): the mantissa -0.0 read as a rational number is 0, the rational numbers having one zero; times 10 to the exponent 0 it is 0; rounded to the nearest value of binary64, the format of no suffix (1484-1490), it is 0. The same sentence gives 0.0 and +0.0 the value 0 in binary64 and -0.0f the value 0 in binary32.
+(3) A value is stated by an operation's own sentence, by the representation the literal sentence names and by the equality sentence (kk:t140-float-ieee-references). The equality sentence states 0.0 ==Float -0.0 is true (1638), and it is true whichever zero each literal names, both having the value 0.
+(4) The format has two data of the value 0, and the text names both and tells them apart: 0.0 -Float 0.0 is positive zero and --Float 0.0 is negative zero, given as an instance of --Float X being distinct from 0.0 -Float X (1552-1554), and a float has a sign bit, which signFloat retrieves (1532-1536). ==K is the equality of the elements its arguments denote (kk:t32-keq-ite), so whether a literal is the one zero or the other is a question its K terms can ask: -0.0 ==K --Float 0.0, -0.0 ==K 0.0 -Float 0.0.
+The open point: which zero a literal of value 0 names.
+(5) The literal sentence carries the sign into the mantissa it reads as a rational number (1478-1479), and of the rational 0 the sign leaves nothing; it then rounds to the nearest value, and both zeros are at distance 0 from 0. So the sentence states the value 0 and names neither zero. This is not a sentence read two ways that a name chooses between: it has one reading, and that reading stops at the value. No other sentence speaks of a zero literal's datum. 1553-1554 state the results of -Float and --Float at the operand 0.0, positive zero and negative zero, not which zero the operand is: an interpretation can give those results whichever zero 0.0 names. 1638 states only its own instance (3); the paragraph's frame, that X ==Float Y and X ==K Y might yield different values (1633), suggests that 0.0 ==K -0.0 is false, but it says might, and the instances it gives are of ==Float alone (kk:t140-float-ieee-references, (5): an example states its own instance, not a rule). The written sign says the zero is negative, and nothing else does. The same holds of 0.0 and +0.0, whose written sign, or its absence, is likewise the only mark of positive zero.
+(6) Consistency does not choose: the sentences at a zero literal (1553-1554, 1638) hold at either zero, so a model exists whichever zero each such literal names. Nor does the library: no lemma of K's builtin modules is written at a zero literal; the only mentions are the prose instances 1553-1554 and 1638.
+Where the readings part: each point whose value depends on which zero a literal of value 0 names: -0.0 ==K --Float 0.0, -0.0 ==K 0.0 -Float 0.0, -0.0 ==K 0.0, signFloat(-0.0), and the same of 0.0 (0.0 ==K 0.0 -Float 0.0, signFloat(0.0)); and an operation whose stated value at a zero operand depends on the operand's sign, as --Float -0.0. Comparisons with ==Float, <Float and the other orders at a zero literal, and the value 0 of each, are stated under every reading.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1495 (K 7.1.337)"
+quote = 'syntax Float ::= r"([\\+\\-]?[0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][\\+\\-]?[0-9]+)?([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(1)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1469-1476 (K 7.1.337)"
+quote = "The syntax of ordinary floating-point values in K consists of an optional sign (+ or -) followed by an optional integer part, followed by a decimal point, followed by an optional fractional part. Either the integer part or the fractional part must be specified. The mantissa is followed by an optional exponent part, which consists of an `e` or `E`, an optional sign (+ or -), and an integer. The expoennt is followed by an optional suffix, which can be either `f`, `F`, `d`, `D`, or `pNxM` where `N` and `M` are positive integers. `p` and `x` can be either upper or lowercase."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1483 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1484-1490 (K 7.1.337)"
+quote = "A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1532-1536 (K 7.1.337)"
+quote = "You can retrieve the value of the sign bit of a `Float` as a boolean. True means the sign bit is set. ... syntax Bool ::= signFloat(Float) [function, total, hook(FLOAT.sign)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552-1554 (K 7.1.337)"
+quote = "Compute the unary negation `--Float` of a float. `--Float X` is distinct from `0.0 -Float X`. For example, `0.0 -Float 0.0` is positive zero. `--Float 0.0` is negative zero."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[[reading]]
+name = "written-sign"
+statement = "A literal of value 0 names the zero of its written sign: -0.0 and -0.0f the negative zero of their formats, 0.0 and +0.0 the positive zero."
+answer = "-0.0 ==K --Float 0.0 is true, -0.0 ==K 0.0 -Float 0.0 is false, -0.0 ==K 0.0 is false, 0.0 ==K 0.0 -Float 0.0 is true; signFloat(-0.0) is the sign bit of the negative zero, signFloat(0.0) that of the positive zero."
+consequence = "Each literal of value 0 is one of the two zeros 1553-1554 name, chosen by its sign; an operation's stated value at a zero operand of known sign is its value at the literal of that sign."
+
+[[reading]]
+name = "rest"
+statement = "The text does not say which zero a literal of value 0 names: in each interpretation each such literal names one of the two zeros of its format, and the text holds of it only what holds under every choice."
+answer = "-0.0 ==K --Float 0.0, -0.0 ==K 0.0 -Float 0.0, -0.0 ==K 0.0 and signFloat(-0.0): each is a Bool, its value at the zero the interpretation gives the literal, and the text does not say which Bool; the same of 0.0."
+consequence = "No point is stated that depends on a zero literal's sign; 0.0 ==Float -0.0 is true, and each zero literal has the value 0, under every choice."

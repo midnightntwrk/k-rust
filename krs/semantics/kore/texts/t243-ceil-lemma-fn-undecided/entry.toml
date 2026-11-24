@@ -2,7 +2,7 @@ id = "t243-ceil-lemma-fn-undecided"
 kind = "text"
 subject = "A function d with the one equation d(A, B) => A requires B =/=Int 0, and the [simplification] sentence #Ceil(d(A, B)) => {(B =/=Int 0) #Equals true} over element variables. What the sentence states of d(A, 0), of which no equation of d states anything, and how it stands to the equation."
 origin = "kcore-spec fixture kk-ceil-lemma-fn-undecided"
-rests_on = ["kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t10-fn-innermost"]
+rests_on = ["kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t10-fn-innermost", "kk:t217-simp-ens"]
 
 [text]
 files = ["t243-ceil-lemma-fn-undecided.k"]
@@ -11,14 +11,14 @@ kompile = "accepts"
 [ruling]
 status = "settled"
 form = "means"
-statement = "The sentence states, for all integers a and b, that d(a, b) has a value exactly where b is not 0. Where b is not 0 the equation of d already states that (d(a, b) is a). At b = 0 no equation of d states anything, and the sentence states that d(a, 0) has no value. The sentence is not a consequence of the equation: the equation holds both where d(a, 0) denotes nothing and where it denotes an integer, and the sentence holds in the first and is false in the second. The text, which is the equation and the sentence together, has a model, and in each of its models d(a, 0) has no value for every integer a."
+statement = "The sentence asserts, for all integers a and b, that d(a, b) has a value exactly where b is not 0. It is a claim (kk:t217-simp-ens), so the text's models are the equation's. Where b is not 0 the claim is true: the equation states that d(a, b) is a. At b = 0 the text states of d(a, 0) only what the equation states, which is nothing, since no equation of d applies there. The claim is not a consequence of the equation: it is true where d(a, 0) has no value and false where d(a, 0) has one, and both are possible in models of the equation. Which of them the text's meaning holds is kk:t13-fn-no-equation's open point, which this entry does not decide."
 reason = '''
-(1) The range. A and B are written without `@`: they are not set variables (kast.md:182-184), and each stands for one integer. The sentence carries the simplification attribute, which changes nothing of what it states (kk:t91-set-variable-lemmas). So it states its two sides equal at every pair of integers a, b.
+(1) The range. A and B are written without `@`: they are not set variables (kast.md:182-184), and each stands for one integer. The sentence carries the simplification attribute, which changes nothing of what it asserts (kk:t91-set-variable-lemmas). So it states its two sides equal at every pair of integers a, b.
 (2) The two sides. #Ceil of a pattern holds where the pattern denotes at least one element and holds nowhere otherwise (introduction-to-matching-logic.tex:840-845), so the left side holds exactly where d(a, b) has a value. =/=Int is total and b =/=Int 0 is true where b is not 0 and false at b = 0 (domains.md:1324-1325, 1333); #Equals of two patterns holds where they denote the same elements (introduction-to-matching-logic.tex:880-885), and false is not true (domains.md:1084), so the right side holds exactly where b is not 0. The sentence states: d(a, b) has a value exactly where b is not 0.
 (3) Where b is not 0. The equation's requires is true there and it states d(a, b) = a (kk:t11-eq-applies; an application at arguments that have values is the application at those values, kk:t10-fn-innermost). So d(a, b) has a value and the sentence adds nothing to the equation.
-(4) At b = 0. The equation's requires is false and the equation states nothing at (a, 0) (kk:t11-eq-applies); d has no other equation and is not declared total. The sentence's right side does not hold, so the sentence states that #Ceil(d(a, 0)) does not hold: d(a, 0) has no value. This is said by the sentence alone.
+(4) At b = 0. The equation's requires is false and the equation states nothing at (a, 0) (kk:t11-eq-applies); d has no other equation and is not declared total. The sentence's right side does not hold, so the sentence asserts that #Ceil(d(a, 0)) does not hold: d(a, 0) has no value. This is asserted by the sentence alone.
 (5) Not a consequence of the equation. A symbol is interpreted as a function from its arguments to the subsets of its result sort's carrier (introduction-to-matching-logic.tex:704-713). Take the integers with d(a, b) = {a} where b is not 0 and d(a, 0) = {7}: the equation holds, each application denotes at most one element, and the sentence is false at (a, 0), where its left side holds and its right side does not. Take instead d(a, 0) the empty set: the equation holds and the sentence holds at every pair. So the equation alone decides the sentence neither way.
-(6) The text has a model, the second of (5), and every model of the text satisfies the sentence at each (a, 0): there d(a, 0) has no value. What an application denotes where no sentence of a text speaks of it (kk:t13-fn-no-equation) does not arise here: the sentence speaks of d(a, 0).'''
+(6) The text has the models of the equation (kk:t217-simp-ens); the sentence is true in some and false in others.'''
 
 [[ruling.basis]]
 source = "manual"

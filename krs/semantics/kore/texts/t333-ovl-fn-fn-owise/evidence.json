@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t333-ovl-fn-fn-owise.k": "dc64bf4b4bcb59ca6cfa283b482cdb3f26f4a0175624389191d2e3f5c1cbfafd"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t333-ovl-fn-fn-owise.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "8ed62331cc2a4ab2c83951c1e65fda8915f70b8ef966fc8499112c08b1f5bf8a",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

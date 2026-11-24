@@ -1,0 +1,48 @@
+id = "t323-req-unbound-nokey"
+kind = "text"
+subject = "The rule a() => b() requires isMk(X:S) of kk:t324-req-genless-rule written without unboundVariables(X): a regular variable that occurs in the requires only and that no attribute names. Whether the text is delivered, and what is delivered."
+origin = "kcore-spec fixture c3-unbound-req-nokey"
+rests_on = ["kk:t324-req-genless-rule", "kk:t106-kore-comments"]
+
+[text]
+files = ["t323-req-unbound-nokey.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual does not allow a regular variable in the requires that the left side does not bind unless unboundVariables names it (user_manual.md:1508-1516), as it does not allow one in the right side; kompile refuses the right-side variable (kk:t93-rhs-unbound-variable) but delivers this text, with a warning that X is defined but not used, and writes the sentences it writes for the text with unboundVariables(X)."
+
+[ruling]
+status = "settled"
+form = "same-text"
+other = "kk:t324-req-genless-rule"
+statement = "The text without unboundVariables(X) gives the text of kk:t324-req-genless-rule, which names X in it: the sentences the two texts add to an empty module are the same, the rule's UNIQUE_ID included, and differ only in the // rule comment over the rule's axiom, which states nothing. So what is delivered states what t324 states: a() steps to b() alone. By the manual the rule is not allowed without the attribute; the frontend's delivering it is the difference recorded in [text]."
+reason = '''
+(1) K rules are not allowed to contain regular variables, neither fresh nor existential, in the right side, the requires or the ensures, that the left side does not bind (user_manual.md:1508-1510); unboundVariables names the variables that may be unbound so that the rule passes that check (user_manual.md:1513-1516). X is regular, occurs in the requires isMk(X:S) only, and the rule carries no unboundVariables: by the manual the rule is not allowed, as a right-side variable with no attribute is not (kk:t93-rhs-unbound-variable).
+(2) The attribute only lets a rule pass the check; the manual gives it no meaning of its own beyond naming the variables (user_manual.md:1513-1516, 1522-1523). So the text with the attribute, if it is delivered, is the text without the check.
+(3) Observed: kompile delivers this text with a warning that X is defined but not used, and the sentences it adds to an empty module are t324's, line for line, but for the // rule comment over the rule's axiom, which lists unboundVariables(X) in t324's text; the rule's UNIQUE_ID attribute is the same in both. A comment states nothing (kk:t106-kore-comments). So the delivered text is t324's, and states what t324 states.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1508-1510 (K 7.1.337)"
+quote = "Normally, K rules are not allowed to contain regular (i.e., not fresh, not existential) variables in the RHS / `requires` / `ensures` clauses which are not bound in the LHS."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1513-1516 (K 7.1.337)"
+quote = "the `unboundVariables` attributes allows the user to specify a comma-separated list of names of variables which can be unbound in the rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1522-1523 (K 7.1.337)"
+quote = "the declaration `unboundVariables(_)` allows the rule to pass the unbound variable checks"
+
+[[observe]]
+file = "kompile.txt"
+contains = "Variable 'X' defined but not used"
+
+[[note]]
+implementation = "kcore"
+text = "kcore-spec fixture c3-unbound-req-nokey holds this K text under its own module name; its account.txt (the same file at n2 7e5137d88 and at ca4b4d7b9) is that of e2-open-genless (t324's text) but for the names: coreOK true, nothing refused, rule 0's CondDecided owed and open over VarX:S. Its fixture.toml records that kompile was predicted to reject the text and accepted it, and e2-open-genless's records the two kompiled texts as equal once the // rule comment is stripped. KCore's step from a() to c() on t324's text, which differs from the ruling, is the same here (kk:t324-req-genless-rule's kcore note)."
+
+[[observe]]
+file = "kore.txt"
+absent = "unboundVariables"

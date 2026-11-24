@@ -1,0 +1,35 @@
+id = "t369-rule-owise-prio200-sibling-rejected"
+kind = "text"
+subject = "A rewrite rule carrying both owise and priority(200), beside a second rewrite rule over the same left side: whether the K text has a KORE text."
+origin = "kcore-spec fixture c3-rule-prio-owise-one-comp, at n = 200"
+rests_on = ["kk:t246-owise-prio200-agree"]
+
+[text]
+files = ["t369-rule-owise-prio200-sibling-rejected.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = "The manual gives each of the two marks the priority 200 (user_manual.md:1732-1741), so the rule has the one priority 200 (kk:t246-owise-prio200-agree); kompile 7.1.337 writes a definition and then refuses it, kore-exec stopping on it with an error that asks to be reported (exit 113), and delivers no text. kk:t246-owise-prio200-agree's text, whose one rewrite rule carries both marks with no second rewrite rule beside it, is delivered."
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 writes a definition for the K text and then refuses it (exit 113): kore-exec, run on the definition, stops with 'An axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification) Please report this error.', so kompile delivers no text. No passage of K's text puts the form outside the language: owise sets the rule's priority to 200, and priority(200) states the same number, so the rule has the one priority 200, as kk:t246-owise-prio200-agree rules; no sentence makes the pair of marks, or a second rewrite rule beside them, an error. The form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual: the priority of a rule is given by the priority attribute, and the owise rule of its example may equivalently be written with priority(200) (user_manual.md:1732-1736); owise implicitly sets the priority of the rule to 200 (user_manual.md:1739-1741).
+(2) The text's first rule carries both marks, and both state 200. By kk:t246-owise-prio200-agree, such a rule has the one priority 200, whether it is alone or beside rules of smaller priority. The second rewrite rule, with no attribute of priority, is one such rule; nothing in the sentences of (1) makes the text's two rules together an error.
+(3) So no passage excludes the form: the manual gives the rule the meaning of (2), and that meaning is the manual's; no sentence of a KORE text states it here, since kompile refuses the text (kompile.txt), and the frontend difference is recorded in [text].
+(4) kk:t112-prio-owise-written-rejected is the same refusal at priority(40), where the two marks state different numbers. It leaves open both which of the two marks holds and whether a text kompile writes and then refuses is a definition at all; this entry rules neither point, only that no passage excludes the text at 200 and that the frontend delivers none."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1736 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute. For example, I could equivalently write the second rule above as: ```k rule foo(_) => 1 [priority(200)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
+quote = "The number `200` is not chosen at random. In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
+
+[[observe]]
+file = "kompile.txt"
+contains = "combination of attributes"

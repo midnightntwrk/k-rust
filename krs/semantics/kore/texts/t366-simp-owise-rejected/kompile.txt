@@ -1,0 +1,14 @@
+command: kompile --backend haskell t366-simp-owise-rejected.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: owise attribute is not supported on simplification rules.
+  	Source(t366-simp-owise-rejected.k)
+  	Location(6,8,6,23)
+  	6 |	  rule f(f(X)) => f(X) [simplification, owise]
+  	  .	       ^~~~~~~~~~~~~~~
+  [Error] Compiler: Had 1 structural errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T366-SIMP-OWISE-REJECTED-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using T366-SIMP-OWISE-REJECTED as default.

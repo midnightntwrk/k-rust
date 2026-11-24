@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t305-floor-forall-in-rules.k": "6fc6380d3a40620caa578be14bcb8be4d35742f80586fb99074d025eaf10e38e"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t305-floor-forall-in-rules.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "ac739d9a54bbcd6c20af7d03a32793dd2410fa00c0daf0167fcc88ae0bda98d4",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

@@ -1,0 +1,42 @@
+id = "t363-simp-lhs-floor-rejected"
+kind = "text"
+subject = "A simplification whose left side is #Floor of a function application, #Floor(f(X)) => #Top [simplification]: whether the K text has a KORE text."
+origin = "kcore-spec fixture e3-ml-floor-lhs"
+
+[text]
+files = ["t363-simp-lhs-floor-rejected.k"]
+kompile = "rejects"
+frontend = "manual-silent"
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 writes a definition for the K text and then refuses it in validating it (exit 113, kore-exec's ErrorVerify, 'Unsupported LHS of equation', \\floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))), so it delivers no text. No passage of K's text puts the form outside the language: the form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual says that a simplification identifies a rule outside the main semantics used to simplify function patterns (user_manual.md:1388-1389), and that simplification rules may work over any kind of pattern (user_manual.md:2346-2348). Neither sentence names the left sides a simplification may have.
+(2) The manual's own example of such a rule has a predicate of matching logic at the head of its left side, #Ceil(@I1:Int /Int @I2:Int) (user_manual.md:2356-2361), and INT's own text writes that rule as a simplification (domains.md:1392). No sentence of the manual, the tutorial or the builtin modules admits or excludes #Floor there in particular; no builtin simplification is headed by #Floor.
+(3) The KORE syntax admits the pattern, and no condition of its validity (kore-syntax.md:299-331) is about an equation's left side. The refusal (kompile.txt) is kompile's validation of the definition it wrote; it is recorded as what the frontend delivers, and the text itself does not exclude the form."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1388-1389 (K 7.1.337)"
+quote = "The simplification attribute identifies rules outside the main semantics that are used to simplify function patterns."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2346-2348 (K 7.1.337)"
+quote = "However, it is sometimes useful to have simplification rules which work over any kind of pattern, be it undefined or non-deterministic."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2356-2361 (K 7.1.337)"
+quote = "Below is a simplification rule which motivated this extension: ``` rule #Ceil(@I1:Int /Int @I2:Int) => {(@I2 =/=Int 0) #Equals true} #And #Ceil(@I1) #And #Ceil(@I2) [anywhere]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1392 (K 7.1.337)"
+quote = "rule #Ceil(@I1:Int /Int @I2:Int) => {(@I2 =/=Int 0) #Equals true} #And #Ceil(@I1) #And #Ceil(@I2) [simplification]"
+
+[[observe]]
+file = "kompile.txt"
+contains = "Unsupported LHS of equation"

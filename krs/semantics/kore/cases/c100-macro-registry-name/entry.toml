@@ -1,0 +1,29 @@
+id = "c100-macro-registry-name"
+kind = "case"
+subject = "A macro of Int declared under the symbol name of INT's _/Int_, with no module that declares INT's _/Int_ imported, used in a rule's right side at a zero divisor: the macro's rule gives the result, and the name no division."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t285-macro-registry-name"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["ok(1)"]
+reason = """
+(1) _/Int_ is a macro of the text's own, and no imported module declares INT's _/Int_, so the name states no division; its macro rule I /Int _ => I is applied during compilation, and the rule go(N) => ok(N /Int 0) is go(N) => ok(N) (kk:t285-macro-registry-name).
+(2) That rule has priority 50 and no requires (user_manual.md:1748-1749). At go(1) its left side matches with N = 1 and it applies (kk:t01-rule-applies); its right side is ok(1), the one successor of go(1) (kk:t02-step-successors).
+(3) No rule's left side matches ok(1), so it is final (kk:t06-final-configuration), and it is the only final configuration. A reading that took _/Int_ for INT's division would give 1 /Int 0 no value, and go(1) no successor and no final configuration; (1) excludes it."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k's program holds no trace of the macro: the encoder numbers only the symbols a selected axiom or the initial term applies, and kompile has expanded the one use, so kore.pgm and symbols.json are those of the text without the macro production (go and ok alone). kore.k and its mutants meet the rule go(N) => ok(N) only; the point of kk:t285-macro-registry-name, what the declaration and its functional axiom state, reaches only an implementation that reads the kompiled text (the compare row)."
+
+[[note]]
+implementation = "kcore"
+text = "Compare row (kink-flow compare, the view kore-text), with kcore of kcore-spec 915a09c07 (q-kk2b's build): equal, both accept. kcore account reads the macro declaration and its functional axiom as carried as written ('1 macro declarations and 1 macro functional axioms', of symbols its theory is said not to have), while its domain theory states the values of INT's _/Int_ under that name whatever the imports; with the carried functional axiom that theory has no model (N2 reader review F2). The fix is on the unlanded branch q-reader2 (eeb6c4693, written, not yet built), whose reader refuses a macro declared under a registry symbol's name (registrySymbolName), so that the row is expected to become different, KCore refusing a text the ruling reads; the row is to be taken again when it lands (CASES.compare-reader)."

@@ -1,0 +1,60 @@
+id = "t338-ite-own-two-sort"
+kind = "text"
+subject = "A function of the text's own at two sort parameters, cast(S1) : S2, declared under the identifier ite with no hook, in a definition that does not import K-EQUAL, with the equation cast(a) => b and f(X) => cast(X): whether the symbol is K's conditional, and what the text states of cast at Foo, Foo. The same text without the equation cast(a) => b (fixture rdr-ite-two) is the same point."
+origin = "kcore-spec fixtures rdr-ite-two-eq (this text) and rdr-ite-two (this text without b and the equation cast(a) => b)"
+rests_on = ["kk:t11-eq-applies", "kk:t194-registry-symbol-name", "kk:t335-ite-own-symbol"]
+
+[text]
+files = ["t338-ite-own-two-sort.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "cast is a function of the text's own at two sort parameters whose identifier is ite: at Foo, Foo it is the symbol ite{Foo, Foo} of one argument, an instance of the text's declaration, and not K's conditional, which takes three. The one sentence the text states of it is its equation: cast(a) = b at Foo, Foo. So f(a) = cast(a) = b. The text states nothing of cast(b), and so does not state what f(b) is (kk:t13-fn-no-equation's point, not ruled here)."
+reason = """
+(1) As in kk:t335-ite-own-symbol: symbol(ite) controls the identifier the production has in the compiled definition (user_manual.md:331-332), a symbol's meaning comes from its sentences, not its identifier (kk:t194-registry-symbol-name), and no module the text imports declares K's conditional (the text imports BOOL alone). The production has no hook attribute.
+(2) The declaration has two sort parameters, S1 for the argument and S2 for the result; each pair of sorts gives one symbol, with one argument sort and one result sort (introduction-to-matching-logic.tex:704-713). Both rules apply cast to an argument of Foo with a result of Foo: they are sentences of the instance at Foo, Foo. K's conditional takes a Bool and two arguments of one sort (domains.md:2330), so the identifier is all the two share.
+(3) The equation cast(a) => b states cast(a) = b (kk:t11-eq-applies), and f(X) => cast(X) states f(x) = cast(x) at every x of Foo: f(a) = b. No sentence states cast(b)."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:331-332 (K 7.1.337)"
+quote = "The `symbol(_)` attribute can be applied to a production to control the precise identifier for a production that appears in a compiled definition."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2330 (K 7.1.337)"
+quote = 'syntax {Sort} Sort ::= "#if" Bool "#then" Sort "#else" Sort "#fi" [function, total, symbol(ite), smt-hook(ite), hook(KEQUAL.ite)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[ruling.kore]
+statement = "kompile declares Lblite{SortS1, SortS2}(SortS1) : SortS2, a function with no hook attribute (kore.txt:12), and applies it as Lblite{SortFoo{}, SortFoo{}} in f's equation (kore.txt:62) and in the left side of the instance's equation (kore.txt:132). No sentence of kore.txt carries hook{}(\"KEQUAL.ite\"). The written sentences state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:12"
+quote = '''symbol Lblite{SortS1, SortS2}(SortS1) : SortS2 [function{}(), symbol'Kywd'{}("ite")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:62"
+quote = '''Lblite{SortFoo{}, SortFoo{}}(VarX:SortFoo{}),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:132"
+quote = '''Lblite{SortFoo{}, SortFoo{}}(X0:SortFoo{}),'''
+
+[[note]]
+implementation = "kcore"
+text = "Account of kcore-spec fixture rdr-ite-two-eq (test/constructs/fixtures/rdr-ite-two-eq/account.txt, at n3-corpus ca4b4d7b9): 5 read [user], 1 unread parametricUnused [user], stage refusals 0; rdr-ite-two: 3 read [user], stage refusals 0. findings/work/decision-attrsagree-own-ite.md section 1 records Lblite{Foo,Foo} read as the text's function with one clause (rdr-ite-two-eq) and as a parameter with no implementation (rdr-ite-two), and AttrsAgree.hooks failing on the declaration's bare row by a name clash with the registry's kIte."
+
+[[observe]]
+file = "kore.txt"
+absent = "hook{}(\"KEQUAL.ite\")"

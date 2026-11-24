@@ -1,0 +1,83 @@
+id = "t295-simplification-one-direction"
+kind = "text"
+subject = "Whether the => of a [simplification] rule states its two sides equal or only one direction, that the right side implies the left (where the right side holds, so does the left), here at domains.md 1392, #Ceil(@I1 /Int @I2) => {(@I2 =/=Int 0) #Equals true} #And #Ceil(@I1) #And #Ceil(@I2). The manual glosses the rule as 'defined if', and asks of a simplification only that its right side be #Bottom where its left side is."
+rests_on = ["kk:t91-set-variable-lemmas", "kk:t237-hook-eq-owed", "kk:t243-ceil-lemma-fn-undecided", "kk:t217-simp-ens"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1392 (K 7.1.337)", quote = "rule #Ceil(@I1:Int /Int   @I2:Int) => {(@I2 =/=Int 0) #Equals true} #And #Ceil(@I1) #And #Ceil(@I2) [simplification]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The => of a [simplification] rule states its two sides equal at every assignment of its variables, sets of values to its set variables included (kk:t91-set-variable-lemmas): each side holds exactly where the other does. It does not state one direction only. The reading that it states only that the right side implies the left is a consequence of the sentence and is not the sentence. The two part where the left side holds and the right side does not. At domains.md 1392 that is @I1 = {0}, @I2 = {1, 0}: the equation is false there and the one direction holds. At element variables it is a function application that no equation decides (kk:t243-ceil-lemma-fn-undecided): the equation asserts that d(a, 0) has no value, and the one direction asserts nothing of d(a, 0). A lemma of the library that is false as an equation and true in the one direction is a false claim of the library, not a sentence of the weaker meaning."
+reason = """
+(1) What a simplification rule is. The manual sorts rules in two: those that represent rewrite steps of the semantics or claims, and those that represent equations (user_manual.md:2443-2446). A simplification rule is outside the main semantics (user_manual.md:1388-1389) and is no claim, so it is of the second kind: it represents an equation. The attribute gives the sentence a use and no other meaning than the one written (kk:t91-set-variable-lemmas, point (2); kk:t237-hook-eq-owed, point (2)). An equation of two patterns holds where they denote the same elements (introduction-to-matching-logic.tex:880-885); it holds in both directions, and nothing in its form picks one.
+(2) How the manual uses the rule. Its worked example simplifies #Ceil((A /Int B) /Int C) to the conjunction of the right sides (user_manual.md:2369-2373), that is, it replaces the left side by the right side inside a larger pattern. That replacement keeps the meaning of the larger pattern only where the two sides denote the same: under the one direction alone, the conjunction may fail where #Ceil(A /Int B /Int C) holds, and the larger pattern changes.
+(3) The text that supports the one direction, read as written.
+  - The gloss: the rule 'basically says' that the quotient is defined if both operands are defined and the divisor is not 0 (user_manual.md:2364-2365). It names one direction of the equation and calls itself a gloss. It names no sentence of the text that would restrict the rule to that direction.
+  - The definedness note: 'In particular', a simplification must preserve definedness, its right side #Bottom where its left side is #Bottom (user_manual.md:1442-1446). That is a necessary condition of the equation, and the note introduces it as one. It does not say that the rule states no more.
+  Both are consequences of the equation. A consequence of a sentence is not the sentence (as kk:t91-set-variable-lemmas, point (6), says of the reading at sets of at most one value).
+(4) Where the two readings part, at domains.md 1392.
+  - The right side implies the left at every assignment. Where the right side holds, @I1 and @I2 each denote at least one value, and every value of @I2 is a nonzero integer. Take one value of each: t-division by a nonzero integer has a value (domains.md:1233-1234), so @I1 /Int @I2 denotes at least one value and the left side holds.
+  - The left side does not imply the right. At @I1 = {0}, @I2 = {1, 0}: 0 /Int 1 is 0, so the left side holds. @I2 =/=Int 0 denotes true and false, which is not what true denotes (domains.md:1324-1325), so the right side fails. This is kk:t91-set-variable-lemmas, point (3), at /Int in place of %Int.
+  - At sets of one value the two sides agree, since the divisor's being nonzero is exactly the quotient's having a value. The readings part only where a set variable holds several values.
+(5) Where they part at element variables. In kk:t243-ceil-lemma-fn-undecided, the sentence #Ceil(d(A, B)) => {(B =/=Int 0) #Equals true} states that d(a, 0) has no value. That takes the left-to-right direction: the right side fails at b = 0, so the left side must fail. The right-to-left direction says only that d(a, b) has a value where b is not 0, which the equation of d already states. The one direction asserts nothing of d(a, 0). Under either, the assertion is a claim (kk:t217-simp-ens): the text's models are its equation's, and it states of d(a, 0) what they state.
+(6) The library's own lemmas. Under the one direction, some lemmas of the library that are false as equations would be true; 1392 is one, by (4). K's library is text, so this is evidence for that reading. It does not outweigh (1) and (2): the text states the equation and uses it as one. The lemmas are claims, which their symbols' meaning makes true or false and which nothing checks (user_manual.md:1441-1442; domains.md:1358-1362). A lemma false as stated is a false claim of the library, not a second meaning of =>."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2443-2446 (K 7.1.337)"
+quote = "If the rules represent rewrite (semantic) steps or verification claims, then the `?` variables are existentially quantified at the top of the RHS; otherwise, if they represent equations, the `?` variables are quantified at the top of the entire rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1388-1389 (K 7.1.337)"
+quote = "The simplification attribute identifies rules outside the main semantics that are used to simplify function patterns."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2369-2373 (K 7.1.337)"
+quote = "This allows simplifying the expression `#Ceil((A:Int /Int B:Int) / C:Int)` to: ``` {(C =/=Int 0) #Equals true} #And #Ceil(C) #And ({(B =/=Int 0) #Equals true} #And #Ceil(B) #And #Ceil(A)`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2364-2365 (K 7.1.337)"
+quote = "This rule basically says that `@I1:Int /Int @I2:Int` is defined if `@I1` and `@I2` are defined and `@I2` is not 0."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1441-1446 (K 7.1.337)"
+quote = "In particular, rules with the simplification attribute must preserve definedness; that is, if the left-hand side refers to any partial function then: -   the right-hand side must be `#Bottom` when the left-hand side is `#Bottom`, or"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1358-1362 (K 7.1.337)"
+quote = "The remainder of this section consists of an implementation in K of some of the operators above, as well as lemmas used  by the Java and Haskell backend to simplify expressions of sort `Int`. They do not affect the semantics of integers, merely describing additional rules that the backend can use to simplify terms."
+
+[ruling.kore]
+statement = '''Each simplification rule stands in the kompiled text as one axiom \implies(\top, \equals(L, \and(P, \top))), L and P its two sides (kk:t91-set-variable-lemmas, its [ruling.kore], for 1393 beside 1392). The axiom is an equality, which holds at an assignment exactly where its two sides denote the same elements, and so in both directions. The one direction would be an inclusion, \implies(P, L) at predicates, and that is another sentence than the one written.'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[note]]
+implementation = "kcore"
+text = "KCore reads the kompiled \\equals of each simplification sentence and ties the refuted library rows (INT-SYMBOLIC-KORE 1392-1396, MAP-KORE-SYMBOLIC 411, SET-KORE-SYMBOLIC 830, RAT-SYMBOLIC rat.md:109) as false equations, recorded K library defects. The library-refutation report (creview-2026-11-23/libref.md, section 1.3) argues, not kernel-checked, that these rows hold in the right-to-left direction, while MAP-KORE-SYMBOLIC 451 and 452 fail in both directions. Under the rejected reading the former would be tied as the implication, not the equation."

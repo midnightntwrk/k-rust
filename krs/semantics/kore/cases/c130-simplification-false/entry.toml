@@ -1,0 +1,30 @@
+id = "c130-simplification-false"
+kind = "case"
+subject = "t217's text, a simplification with an ensures, f(f(X)) => f(X) ensures X >=Int 0, beside f's one equation, f(X) => X of priority 40, at go(-1), whose right side out(f(f(X))) needs f(f(-1)), where the ensures is false: the simplification is a false claim, and the equation alone gives the values."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t217-simp-ens"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["out(-1)"]
+reason = """
+(1) f(X) => X [priority(40)] is f's one equation: f(x) = x at every integer (kk:t11-eq-applies).
+(2) The simplification is a claim about the f of (1), outside the main semantics and no sentence of the text's theory: it gives f no value, and the text has the model of (1) (kk:t217-simp-ens). It is false at x < 0, where f(f(x)) is x and its right side has no value, its ensures being false; a false claim changes none of the text's models (kk:t217-simp-ens). It is not used below.
+(3) The one rule has priority 50 and no requires (user_manual.md:1748-1749). At go(-1) it matches with X = -1 and applies (kk:t01-rule-applies); its right side out(f(f(X))) is evaluated innermost (kk:t10-fn-innermost): f(-1) is -1 by (1), and f(f(-1)) is f(-1), which is -1. It denotes out(-1), the one successor of go(-1) (kk:t02-step-successors).
+(4) No rule's left side matches out(-1), so it is final (kk:t06-final-configuration), and it is the only final configuration."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k's program holds no trace of the simplification: the encoder leaves an axiom marked simplification whose left side applies a function the text declares out of the program, its ensures unexamined (tools/korek.py, LEFT_OUT_ATTRS; COVERAGE.toml, simplification), so kore.pgm gives f its one clause of priority 40, and kore.k and its mutants meet the text without the simplification. That is exact here: the text's values are the equation's (kk:t217-simp-ens). This is the first case whose finals a false simplification could touch: a reader that took the simplification for a sentence of the theory would find no model, and one that applied it at go(-1) would find f(f(-1)) without a value, neither giving out(-1)."
+
+[[note]]
+implementation = "kcore"
+text = "Compare row (kink-flow compare, the view kore-text), taken by tools/kcore.py alone with kcore of kcore-spec 915a09c07 (q-kk2b's build): equal, both accept. kcore account reads the simplification as an inert user lemma (`1 inert simplification [user]: owed, entailed by Γ (the tie on the text proves it or fails), not decided by the reader`), carried as written and no equation of f. The view is acceptance, so KCore's finals are not compared here; the lemma it owes is false of f at x < 0, a false claim of the text (kk:t217-simp-ens), which leaves the text the model of f's equation."

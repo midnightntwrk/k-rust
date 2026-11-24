@@ -1,0 +1,71 @@
+id = "t336-ite-own-hook"
+kind = "text"
+subject = "A sort-parametric function of the text's own, pick(Bool, S, S), declared under the identifier ite and hooked to KEQUAL.ite, in a definition that does not import K-EQUAL, with an equation of its instance at Foo, pick(true, X:Foo, _:Foo) => X, and f(X) => pick(false, X, b): what pick denotes at Foo, what the equation states beside the hook, and what f is."
+origin = "kcore-spec fixtures rdr-ite-own-hook-eq (this text) and rdr-ite-own-hook (this text without the equation pick(true, X:Foo, _:Foo) => X)"
+rests_on = ["kk:t11-eq-applies", "kk:t32-keq-ite", "kk:t195-ite-other-sort", "kk:t193-hook-eq-user"]
+
+[text]
+files = ["t336-ite-own-hook.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "pick is the text's own sort-parametric function, and hook(KEQUAL.ite) gives each of its instances the value of K's conditional at that sort: at Foo, pick(c, x, y) is x where c is true and y where c is false. So f(x) = pick(false, x, b) = b for every x of Foo: f(a) = b and f(b) = b. The equation pick(true, X:Foo, _:Foo) => X states pick(true, x, y) = x at every x and y of Foo, which is true of that value, so the text has a model in which pick at Foo is the conditional; the equation adds no value. The identifier ite gives pick nothing: the hook does (without the equation, rdr-ite-own-hook, the text states the same of pick and f)."
+reason = """
+(1) The production declares a function of the text's own with the identifier ite (user_manual.md:331-332). No module of the text declares K's conditional (the text imports BOOL alone, domains.md:1187-1190), so the identifier is the text's production's alone.
+(2) The production carries hook(KEQUAL.ite), the hook K's conditional carries (domains.md:2330): a function the text declares with a builtin hook is implemented by that hook (user_manual.md:620-621, of functions the text defines with STRING's hooks). The hook names the polymorphic conditional of domains.md:2314-2316, whose value at every sort is the second argument where the first is true and the third otherwise (kk:t32-keq-ite; at a sort other than K it is that sentence's value, kk:t195-ite-other-sort). pick's declaration has the conditional's form, one sort parameter S with arguments Bool, S, S and result S, so at Foo pick has that value.
+(3) The rule f(X) => pick(false, X, b) states f(x) = pick(false, x, b) (kk:t11-eq-applies), which by (2) is b, at every x of Foo.
+(4) The equation pick(true, X:Foo, _:Foo) => X is a sentence of the text beside the hook (kk:t193-hook-eq-user): pick(true, x, y) = x at every x and y of Foo. By (2) pick(true, x, y) is x. So the equation is true of the hook's value, and the text has a model in which pick at Foo is the conditional. Had the equation been false of the conditional at some arguments, the text would have stated two values there."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:331-332 (K 7.1.337)"
+quote = "The `symbol(_)` attribute can be applied to a production to control the precise identifier for a production that appears in a compiled definition."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:620-621 (K 7.1.337)"
+quote = "You can convert between tokens of one sort via `String`s by defining functions implemented by builtin hooks."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2330 (K 7.1.337)"
+quote = 'syntax {Sort} Sort ::= "#if" Bool "#then" Sort "#else" Sort "#fi" [function, total, symbol(ite), smt-hook(ite), hook(KEQUAL.ite)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2314-2316 (K 7.1.337)"
+quote = "`#if #then #else #fi` - polymorphic conditional function. If the first argument evaluates to `true`, the second argument is returned. Otherwise, the third argument is returned."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1187-1190 (K 7.1.337)"
+quote = "module BOOL imports BOOL-COMMON imports BOOL-KORE endmodule"
+
+[ruling.kore]
+statement = "kompile declares the text's symbol as a hooked symbol, Lblite{SortS}(SortBool{}, SortS, SortS) : SortS with hook{}(\"KEQUAL.ite\") (kore.txt:12), the one declaration of Lblite, and applies it at Foo as Lblite{SortFoo{}} in f's equation (kore.txt:62) and in the left side of the instance's equation (kore.txt:140), an axiom of the text's own beside the hook. The written sentences state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:12"
+quote = '''hooked-symbol Lblite{SortS}(SortBool{}, SortS, SortS) : SortS [function{}(), hook{}("KEQUAL.ite"), symbol'Kywd'{}("ite")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:62"
+quote = '''Lblite{SortFoo{}}(\dv{SortBool{}}("false"),VarX:SortFoo{},Lblb{}()),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:140"
+quote = '''Lblite{SortFoo{}}(X0:SortBool{},X1:SortFoo{},X2:SortFoo{}),'''
+
+[[note]]
+implementation = "kcore"
+text = "Two records disagree on the equation, and both are kept here. findings/work/decision-ite-own.md:10, :56, :64 reads the hooked own symbol as K's ite (not registrySymbolName) and expects, with an equation of the text's own, the refusal hookEquation. The account of kcore-spec fixture rdr-ite-own-hook-eq (test/constructs/fixtures/rdr-ite-own-hook-eq/account.txt, at n3-corpus ca4b4d7b9) prints no refusal: 5 read [user], stage refusals 0, and the equation classified '1 user lemma at values [user]: owed at values, not in Γ (EntailsAtValues ...), not decided by the reader'. By this entry the equation is true of the hook's value at every x and y of Foo, so an owed lemma at values is discharged by the hook, and a refusal hookEquation would refuse a text that has a model. rdr-ite-own-hook (no equation): 5 read [user], stage refusals 0; decision-attrsagree-own-ite.md section 2 records it read as a parameter with implementation kIte."
+
+[[observe]]
+file = "kore.txt"
+contains = "hook{}(\"KEQUAL.ite\")"

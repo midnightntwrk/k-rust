@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t324-req-genless-rule.k": "e4faedacf84e9b56d574b7f575116ae80f354f6399b919740f997d9c3c4783fa"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t324-req-genless-rule.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "23ef02b124c12544ed0cbd15bcf0ead30709a96ee91ef34de6cb8209fa7e8802",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

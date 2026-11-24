@@ -1,0 +1,38 @@
+id = "t364-eq-rhs-question-var-rejected"
+kind = "text"
+subject = "A ? variable alone on a function equation's right side, named by the equation's ensures, h(X) => ?Z ensures ?Z *Int 2 ==Int X: whether the K text has a KORE text, and what the manual says the form means."
+origin = "kcore-spec fixture e3-eq-exists-int"
+
+[text]
+files = ["t364-eq-rhs-question-var-rejected.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = "The manual gives a ? variable on an equation's right side a meaning, an existential variable quantified at the top of the entire rule (user_manual.md:2438-2446), with an example of its own on a function (user_manual.md:2678-2685); kompile 7.1.337 refuses the text (exit 113, 'Cannot encode equations with existential variables to KORE') and writes no sentence for it."
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 refuses the K text (exit 113, 'Cannot encode equations with existential variables to KORE. If this is desired, please use #Exists with regular variables.'). No passage of K's text puts the form outside the language: the manual gives it a meaning, ?Z being an existential variable that the ensures constrains, quantified at the top of the entire rule since the rule is an equation, and it writes a function equation of the same shape as its own example. The form is rejected by kompile only, not by the text; the manual's meaning is stated by no sentence of a KORE text here."
+reason = """
+(1) The manual: ? variables are existential variables, constrained by ensures (user_manual.md:2438-2440), allowed only in a rule's right side (:2441); where the rules represent equations, the ? variables are quantified at the top of the entire rule (:2443-2446).
+(2) The manual writes the form itself: a function arbInList whose one rule has the ? variable ?I alone on its right side and an ensures naming it, given as the way to define a function whose value is fixed but non-determinate (user_manual.md:2678-2685). The text's h is of that shape, at the sort Int: declared function, not total, ?Z alone on the right side, an ensures naming it.
+(3) So the text places the form inside the language and says what it means. kompile refuses it (kompile.txt): there is no KORE text to read, and the frontend difference is recorded in [text]. The #Exists spelling of such a right side, which kompile writes, is kk:t121-eq-rhs-exists-ml."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2438-2440 (K 7.1.337)"
+quote = "K uses question mark variables of the form `?X` to refer to existential variables, and uses `ensures` to specify logical constraints on those variables."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2443-2446 (K 7.1.337)"
+quote = "If the rules represent rewrite (semantic) steps or verification claims, then the `?` variables are existentially quantified at the top of the RHS; otherwise, if they represent equations, the `?` variables are quantified at the top of the entire rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2678-2685 (K 7.1.337)"
+quote = "W.r.t. the `arb` variants, we can use `?` variables and the `function` annotation to signal that we're defining a function and the value of the function is fixed, but non-determinate. ```k syntax Int ::= arbInList(List{Int}) [function] rule arbInList(Is:List{Int}) => ?I:Int ensures ?I inList{Int} Is"
+
+[[observe]]
+file = "kompile.txt"
+contains = "Cannot encode equations with existential variables to KORE"

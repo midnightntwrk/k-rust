@@ -1,0 +1,96 @@
+id = "t350-eq-rhs-or-total"
+kind = "text"
+subject = "Equations whose right side is a disjunction of alternatives that differ, of functions declared total: h(X) => f(X) #Or g(X) with f(X) => X and g(X) => 0 -Int X, and k(_) => 1 #Or 2 #Or ... #Or 9 (nine alternatives). Whether the text has a model, and how the sentences kompile writes stand to that."
+origin = "kcore-spec fixtures e3-ml-eq-rhs-or-total and e3-ml-eq-rhs-or-many, in one module"
+rests_on = ["kk:t244-eq-many-valued-no-functional", "kk:t11-eq-applies", "kk:t10-fn-innermost"]
+
+[text]
+files = ["t350-eq-rhs-or-total.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "no-model"
+statement = "The K text has no model, and would have none with either of the two equations alone. h(X) => f(X) #Or g(X) states that h(x) is the two elements x and 0 -Int x wherever they differ, at x = 1 the integers 1 and -1; k(_) => 1 #Or ... #Or 9 states that k(x) is the nine integers 1 to 9 at every x. h and k are declared function and total, so each application has exactly one value. Each equation gives an application several values at a point where the declaration allows one, so no model satisfies the text. The sentences kompile writes hold the bound as each symbol's functional axiom ([ruling.kore]); with them the contradiction needs, beyond the written sentences, only that Int is the integers: that 0 -Int 1 is -1, that 1 and -1 are two integers, and that 1 to 9 are nine."
+reason = '''
+(1) What each equation states. A disjunction denotes the union of what its alternatives denote, and an equation with such a right side states, at each argument where it applies, that the application is all those elements, not one of them (kk:t244-eq-many-valued-no-functional, points (1) to (3)). Each equation here has a variable or _ as its argument pattern and no requires, so it applies at every integer (kk:t11-eq-applies). f(x) is x and g(x) is 0 -Int x, an application at a value being the application at that value (kk:t10-fn-innermost); -Int is the difference of two integers (domains.md:1238), declared total (domains.md:1267). So h(x) is the elements x and 0 -Int x, and k(x) the integers 1, 2, ..., 9.
+(2) How many values that is. Int is an implementation of arbitrary-precision integer arithmetic (domains.md:1196-1197): its values are the integers. 0 -Int 1 is -1, which is not 1, so h(1) is two integers. 1 to 9 are nine integers, so k(0) is nine. (At x = 0, h(0) is the one integer 0, as in kk:t244-eq-many-valued-no-functional (4).)
+(3) The bound. h and k are declared function: evaluation gives at most one value (user_manual.md:540-544). They are also declared total: at least one value, so exactly one at every argument (user_manual.md:546-551). Every model interprets h at 1 and k at 0, where (2) gives two and nine values and the declarations one: no model satisfies the text. This is the contradiction kk:t244-eq-many-valued-no-functional (5) finds for functions without total; total adds the lower bound, which the equations already meet.
+(4) Each equation alone. h's equation with f's and g's, or k's equation, contradicts its own declaration at its own point and mentions no symbol of the other, so a text with only one of them has no model by the same steps.
+(5) What the written sentences need. The sentences kompile writes state the bound ([ruling.kore]): with them, h(1) is one element and is the union of 1 and 0 -Int 1. They hold no sentence stating the value of 0 -Int 1 at the literals 0 and 1, nor that two integer literals denote two elements: those are what INT's hooks and Int's domain values mean, (2). So the refutation is from the written sentences and the meaning of Int, not from the written sentences alone; whether those alone have a model is not ruled here.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:148-149 (K 7.1.337)"
+quote = '''syntax {Sort} Sort ::= Sort "#And" Sort [symbol(#And), assoc, left, comm, unit(#Top), mlOp, group(mlAnd, mlOp), format(%i%1%d%n%2%n%i%3%d)] > Sort "#Or" Sort [symbol(#Or), assoc, left, comm, unit(#Bottom), mlOp, group(mlOp), format(%i%1%d%n%2%n%i%3%d)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1197 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "* Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1267 (K 7.1.337)"
+quote = '''| Int "-Int" Int [function, total, symbol(_-Int_), left, smt-hook(-), hook(INT.sub)]'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[ruling.kore]
+statement = "(1) The bound is written. h and k are declared with function{}() and total{}() (kore.txt:6, 8), and kompile writes for each the functional axiom, one element Val equal to the application at every K0 (kore.txt:62 for h, 66 for k), the pattern equation that makes a symbol a total function (introduction-to-matching-logic.tex:960-964). This is the sentence the text of kk:t244-eq-many-valued-no-functional lacks (its [ruling.kore] (4)). (2) The equations. h's equation is \\implies(X0 in X, h(X0) = f(X) \\or g(X)) (kore.txt:113-128), k's \\implies(X0 in _Gen0, k(X0) = the \\or of the nine literals) (kore.txt:131-146), f's f(X0) = X and g's g(X0) = 0 -Int X (kore.txt:77-92, 95-110). Each premise holds exactly where X0 is the variable's element, so each axiom is the equality of [ruling] (1) at every element. (3) Together. At X0 = 1 the axioms state that h(1) is one element and equals the union of what 1 and 0 -Int 1 denote, so both denote that one element; at X0 = 0, that k(0) is one element and equals the union of the nine literals, so the nine literals denote one element. No written sentence states the value of 0 -Int 1 or that two Int literals denote different elements. With Int the integers, as [ruling] (2) reads the hooked sort, both consequences are false, and the written sentences have no model, as the K text has none."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:62"
+quote = '''axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblh{}(K0:SortInt{}))) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:66"
+quote = '''axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblk{}(K0:SortInt{}))) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:123-126"
+quote = '''\equals{SortInt{},R} ( Lblh{}(X0:SortInt{}), \and{SortInt{}} ( \or{SortInt{}}(Lblf{}(VarX:SortInt{}),Lblg{}(VarX:SortInt{})),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:141-144"
+quote = '''\equals{SortInt{},R} ( Lblk{}(X0:SortInt{}), \and{SortInt{}} ( \or{SortInt{}}(\or{SortInt{}}(\or{SortInt{}}(\or{SortInt{}}(\or{SortInt{}}(\or{SortInt{}}(\or{SortInt{}}(\or{SortInt{}}(\dv{SortInt{}}("1"),\dv{SortInt{}}("2")),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lblh{}(K0:SortInt{}))) [functional{}()] // functional'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''\dv{SortInt{}}("8")),\dv{SortInt{}}("9"))'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): h's equation (sentence 359) read orAsCases, a clause per alternative, with the account's line 'where two alternatives of one equation have different elements at one point the text has no model'; k's (sentence 392) read existentialClause, 'MatchIndependent open, existential Var'Hash'Or0:Int', the reader taking a disjunction by cases only up to 8 alternatives; h in total_named and agree_named; wf false (clausesPreTop), coreOK true, 0 stage refusals. On the two fixtures, as recorded in findings/work/decision-ce-or-total.md (sections 4, 5): e3-ml-eq-rhs-or-total is case (iii), 'no model with the reading's families' (TieE3MlEqRhsOrTotalNoModel: no_model, inconsistent for every H, not_fnHypH), the reading stating the contradiction with the domain items of Γ; e3-ml-eq-rhs-or-many is case (ii), 'a sentence against the reading' (Γ consistent, the functional sentence refuted against it), the existential clause saying less than the equation. Both records agree with the ruling that the K text has no model; the 8-alternative bound decides which record KCore writes, not what the text means."

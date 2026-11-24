@@ -12,12 +12,12 @@ kompile = "accepts"
 [ruling]
 status = "settled"
 form = "means"
-statement = "The rule states that go(x) has the successor done exactly at the x where both x > 0 and x < 5 hold, that is at 1, 2, 3 and 4; elsewhere its left side is empty and it states nothing. #And of two Bool terms is their intersection, not the Bool conjunction; it agrees with andBool here because each of the two comparisons denotes one value at every integer."
+statement = "The rule states that go(x) has the successor done exactly at the x where both x > 0 and x < 5 hold, that is at 1, 2, 3 and 4; elsewhere the rule does not apply and states nothing. #And of two Bool terms is their intersection, not the Bool conjunction; it agrees with andBool here because each of the two comparisons denotes one value at every integer."
 reason = '''
-(1) The requires is written \equals(\and{SortBool}(X >Int 0, X <Int 5), true), conjoined to the left side (kore.txt:96-100).
-(2) \and denotes the intersection of what its two sides denote (introduction-to-matching-logic.tex:734-736); the equality is the whole carrier where its two sides denote the same set and empty otherwise (:880-885).
-(3) >Int and <Int compare two integers (domains.md:1324-1325): at each integer x each comparison denotes one value, true or false. The intersection is {true} where both are true and empty where they differ or are both false; the equality with true holds exactly where both are true.
-(4) A rewrite axiom states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)). The left side is empty at the other x, so there the axiom states nothing.
+(1) The requires is a predicate, a term of sort Bool, and the rule does not apply where it does not evaluate to true (user_manual.md:1154-1157). It is X >Int 0 #And X <Int 5, whose connective is #And of ML-SYNTAX (kast.md:148-149).
+(2) #And is the matching-logic conjunction: it denotes the intersection of what its two sides denote (introduction-to-matching-logic.tex:734-736).
+(3) >Int and <Int compare two integers (domains.md:1324-1325): at each integer x each comparison denotes one value, true or false. The intersection is {true} where both are true and empty where they differ; no integer makes both false. So the requires evaluates to true exactly where both comparisons are true, at 1, 2, 3 and 4: there it denotes true and nothing else, and elsewhere it denotes nothing, which does not evaluate to true. Whether "evaluates to true" is read as denoting true alone or as having true among its values, the two agree here.
+(4) A rule that applies states that its left side has a successor in its right side (kk:t02-step-successors, point (4)). So go(x) steps to done at 1, 2, 3 and 4, and at the other x the rule does not apply and states nothing.
 (5) Where a conjunct denotes two values or none, the intersection is not the Bool conjunction of the two: {true, false} meets {true} in {true}. No conjunct of this text is of that kind.'''
 
 [ruling.kore]
@@ -28,6 +28,16 @@ source = "kompiled"
 locator = "kore.txt:98-100"
 quote = '''\equals{SortBool{},SortGeneratedTopCell{}}( \and{SortBool{}}(Lbl'Unds-GT-'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("0")),Lbl'Unds-LT-'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("5"))), \dv{SortBool{}}("true"))),'''
 
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1154-1157 (K 7.1.337)"
+quote = "The requires clause is an additional predicate (function-like term of sort `Bool`), which is to be evaluated before applying the rule. If the requires clause does not evaluate to `true`, then the rule does not apply."
+
 [[ruling.basis]]
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/kast.md:148-149 (K 7.1.337)"
@@ -37,11 +47,6 @@ quote = 'syntax {Sort} Sort ::= Sort "#And" Sort [symbol(#And), assoc, left, com
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
 quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
-
-[[ruling.basis]]
-source = "matching-logic"
-locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
-quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
 
 [[ruling.basis]]
 source = "domains"

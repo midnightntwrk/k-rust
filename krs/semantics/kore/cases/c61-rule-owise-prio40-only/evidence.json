@@ -14,7 +14,7 @@
   }
  },
  "inputs": {
-  "answer": "03fec5bab22e2a826024a6361ede9f6e749079487ea58d70b2de994bd8f3ff8c",
+  "answer": "b54a810e3c816d3d671dedc5922a0a5f2ff820fb060024362db6fd5e39aa92df",
   "def.k": "a2177d18f98bd23fd8e124e459115db44ed0e60f5216b6c4b114acd5972d4a68",
   "pgm": "4a21833b91b04e601c8c88d9d04ebbf4875a37b8d6dfe49ae7f85b62a70d7759"
  },
@@ -26,13 +26,8 @@
   "release": "K v7.1.337"
  },
  "ruling_canonical": {
-  "readings": {
-   "owise-200": [
-    "inj{SortS,SortKItem}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))"
-   ],
-   "priority-40": [
-    "inj{SortS,SortKItem}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))"
-   ]
-  }
+  "settled": [
+   "inj{SortS,SortKItem}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))"
+  ]
  }
 }

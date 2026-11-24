@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t361-rule-lhs-ceil-fn-rejected.k": "d48f5c176e0a4fdc20f6592fcd6bb7d83e84cc2b9dd1441bb1afcf332ec3ce85"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t361-rule-lhs-ceil-fn-rejected.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Illegal function symbol _/Int_ on LHS of rule. Consider\nadding `simplification` attribute to the rule if this is intended.\n\tSource(t361-rule-lhs-ceil-fn-rejected.k)\n\tLocation(5,29,5,37)\n\t5 |\t  rule <k> go(X) #And #Ceil(1 /Int X) => done ... </k>\n\t  .\t                            ^~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT361-RULE-LHS-CEIL-FN-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T361-RULE-LHS-CEIL-FN-REJECTED as default.",
+  "release": "K v7.1.337"
+ }
+}

@@ -1,0 +1,71 @@
+id = "t310-rhs-open-under-fn"
+kind = "text"
+subject = "A variable that no left side binds, or a set variable, held on a rewrite rule's right side only under a function: c() => d(f(?Z:Int)) with f(X) => X *Int X; c2() => c2() ensures ?Z ==Int 0, ?Z held only by the ensures; cs(@S, @S) => ds(g(@S)) with g(_) => a(). What each rule states."
+origin = "kcore-spec fixtures e3-vars-ens-free (its rule, its c named c2, with ... in the k cell) and e3-setvar-rewrite-fn (its rule, c and d named cs and ds); the rule of c is k1b-designs.md D6's shape, with an equation for f"
+rests_on = ["kk:t02-step-successors", "kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t120-rule-rhs-exists", "kk:t129-setvar-owise"]
+
+[text]
+files = ["t310-rhs-open-under-fn.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "(1) c() ~> K has a successor among the configurations d(m) ~> K, m the square of an integer; the rule names none of them and does not state that c() steps to each. (2) c2() ~> K has the successor c2() ~> K: the ensures holds at ?Z = 0, so the binder adds no condition. (3) Every cs(x, y) ~> K, for any elements x and y of Exp, equal or not, has the successor ds(a()) ~> K: the set variable ranges over sets of elements, and at a set holding x and y the left side holds cs(x, y) while the right side is ds(a()). The left side's two occurrences of @S do not require the two arguments to be one element."
+reason = '''
+(1) A ? variable is existential, quantified at the top of a rewrite rule's right side (user_manual.md:2438-2446; kk:t120-rule-rhs-exists, point (1)), and an existential denotes the union, over every value of its variable, of what its body denotes (introduction-to-matching-logic.tex:737-741). A rewrite rule states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)); a right side that denotes several configurations gives a successor among them and names none (kk:t120-rule-rhs-exists, point (4)).
+(2) c. f is total and its equation states f(z) = z *Int z at every integer z (kk:t11-eq-applies), the product (domains.md:1232), one value; an application at an argument with a value is the application at that value (kk:t10-fn-innermost). So the right side denotes d(z *Int z) ~> K over every integer z: the configurations of d at the squares. By (1), c() ~> K has a successor among them.
+(3) c2. The ensures is the equality of ?Z ==Int 0 with true, a predicate, the whole carrier where it holds and nothing otherwise (introduction-to-matching-logic.tex:880-885; kk:t120-rule-rhs-exists, point (3)); ==Int compares two integers (domains.md:1324-1325), so it holds at z = 0 alone. The union over z is then c2() ~> K, from z = 0. By (1), c2() ~> K has that successor.
+(4) cs. A variable that begins with @ is a set variable and refers to a set of values (kast.md:182-185), and an application at sets denotes the union of the applications at one value of each (user_manual.md:2338-2341; kk:t91-set-variable-lemmas, point (1)). An axiom holds at every valuation of its free variables (kk:t129-setvar-owise, point (2)), so the rule states (1) at every set S of elements of Exp. At S holding x and y, the left side holds cs(x, y) ~> K and cs(y, x) ~> K among others (kk:t129-setvar-owise, point (4): a set variable named twice holds at pairs of distinct elements); g's equation states g(e) = a() at every e, so g(S) is a() and the right side is ds(a()) ~> K. At the empty set both sides denote nothing and the rule asks nothing. So every cs(x, y) ~> K has the successor ds(a()) ~> K.'''
+
+[ruling.kore]
+statement = '''The rules are written with ?Z bound by \exists at the top of the right side: \exists(?Z, \and(<k>(kseq(inj(d(f(?Z))), _DotVar1)), \top)) for c (kore.txt:152-159) and \exists(?Z, \and(<k>(kseq(inj(c2()), _DotVar1)), \equals(?Z ==Int 0, true))) for c2 (kore.txt:140-149), and with @S free in both sides for cs (kore.txt:162-168). They state what the ruling states.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:148"
+quote = '''Lbl'UndsEqlsEqls'Int'Unds'{}(Var'Ques'Z:SortInt{},\dv{SortInt{}}("0")),'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2438-2446 (K 7.1.337)"
+quote = "If the rules represent rewrite (semantic) steps or verification claims, then the `?` variables are existentially quantified at the top of the RHS; otherwise, if they represent equations, the `?` variables are quantified at the top of the entire rule."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:182-185 (K 7.1.337)"
+quote = "Set variables. These are denoted by variables that begin with a `@`. These variables refer to a set of values and are generally used when writing simplification rules in the Haskell Backend."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2338-2341 (K 7.1.337)"
+quote = "In Matching Mu Logic, terms evaluate to sets of values. This is useful for both capturing partiality (as in `3/0`) and capturing non-determinism (as in `3 #Or 5`). Consequently, symbol interpretation is extended to have a collective interpretation over sets of input values."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1232 (K 7.1.337)"
+quote = "* Compute the product `*Int` of two integers."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[observe]]
+file = "kore.txt"
+contains = "Lblds{}(Lblg{}(@VarS:SortExp{}))"
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text has one stage refusal, at c2's rule (sentence 333): openRight (?Z bound by \\exists on the right side, held there or in the ensures under no constructor, of a sort the text leaves unconfined). Its summary refuses neither c's nor cs's rule on this text (13 user sentences read). kcore-spec fixture e3-setvar-rewrite-fn, whose text holds cs's rule alone, is refused openRight (the set variable's right occurrence read as an existential under the function g); no fixture of this tree holds c's rule, so c's has no KCore result observed beyond this summary (k1b-designs.md D6 names its stage openRight). The refusal is of a rule this entry gives a meaning, (2)."

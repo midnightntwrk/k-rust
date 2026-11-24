@@ -11,7 +11,7 @@ kompile = "not-run"
 status = "unsettled"
 reason = '''
 What is stated. substrString is declared total (domains.md:1758): it has at least one value for every list of arguments (user_manual.md:546-548). The prose says the range is [startIndex..endIndex) and that the function is only defined on valid indices, startIndex < endIndex and endIndex at most the length (domains.md:1751-1755). (2, 1) and (0, 5) on "abc" are not valid. A value the prose does not describe is not stated: the prose says that a function invoked on an input it is not defined on has undefined behaviour (domains.md:14-16), which names no value and no absence of one.
-So at those points a value exists and no sentence says which: every string is a candidate. The two readings below are two candidates, not a choice between sentences.'''
+So at those points a value exists and no sentence says which: every string is a candidate. The readings below are two candidates, not a choice between sentences, and the reading rest keeps the choice open per interpretation.'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -44,3 +44,9 @@ name = "another-string"
 statement = "The value off the valid indices is some other string."
 answer = 'substrString("abc", 2, 1) is a string other than "", not named'
 consequence = 'No sentence excludes it; a consumer may not assume "".'
+
+[[reading]]
+name = "rest"
+statement = 'The text does not choose: substrString is total, so in each interpretation substrString("abc", 2, 1) is some string, and the text holds of it only what holds under every choice.'
+answer = 'substrString("abc", 2, 1) is the string each interpretation gives: "" or another.'
+consequence = "A consumer may compute substrString only at valid indices; elsewhere a value it computes is one interpretation's, not the text's."

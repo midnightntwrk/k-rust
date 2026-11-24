@@ -1,0 +1,51 @@
+id = "t343-pred-user-equation"
+kind = "text"
+subject = "A rule of the text for the predicate K generates for its sort Foo, isFoo(pair(_, _)) => true, with Foo ::= \"a\" | pair(Foo, Foo): what the rule states beside the generated equations, and whether the text has a model."
+origin = "kcore-spec fixture rdr-pred-rule"
+rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t280-user-is-predicate"]
+
+[text]
+files = ["t343-pred-user-equation.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The rule is an equation of the generated predicate isFoo, stating isFoo(pair(x, y)) = true at every two elements x and y of Foo. The generated equation isFoo(F:Foo) => true states the same value there, pair(x, y) being of sort Foo, so the rule states nothing the generated equations do not: the text has a model, in which isFoo is true exactly at the terms of sort Foo, and isFoo(pair(a, a)) is true. The twin with => false is kk:t344-pred-user-equation-false."
+reason = '''
+(1) K generates for every sort Foo of the definition the predicate isFoo(K) : Bool with the rules isFoo(F:Foo) => true and isFoo(_) => false [owise] (user_manual.md:1359-1373), which tell whether a term of sort K is a Foo (user_manual.md:1373-1374). The text declares the sort Foo, so this isFoo is the generated predicate (kk:t280-user-is-predicate (2), where no sort of the name exists and the symbol is the text's own).
+(2) The text's rule has isFoo at the top of its left side, a function: it is an equation of isFoo, of the default priority, and states isFoo(pair(x, y)) = true at every x and y of sort Foo (kk:t11-eq-applies).
+(3) pair(Foo, Foo) is a production of Foo, so pair(x, y) is of sort Foo and the generated equation states isFoo(pair(x, y)) = true too: one value, no second one beside it (user_manual.md:540-544). The [owise] equation applies only where both have failed (kk:t12-eq-priority-owise), so it states nothing at pair(x, y).
+(4) So every sentence about isFoo holds of the predicate that is true exactly at the terms of sort Foo, and the text has that model.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1359-1373 (K 7.1.337)"
+quote = '''syntax Bool ::= isFoo(K) [function] ... rule isFoo(F:Foo) => true rule isFoo(_) => false [owise] ... The first two types of functions are generated automatically for every sort in your K definition'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1373-1374 (K 7.1.337)"
+quote = "Essentially, `isFoo` for some sort `Foo` will tell you whether a particular term of sort `K` is a `Foo`,"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[ruling.kore]
+statement = "Among the sentences the text adds, kompile writes isFoo's three equations: isFoo(X0) = false with the attribute owise, whose premise negates the other two (sentence 248); isFoo(X0) = true at X0 = kseq(inj{Foo,KItem}(F), dotk), F of sort Foo (sentence 249); and the text's rule, isFoo(X0) = true at X0 = kseq(inj{Foo,KItem}(pair(_Gen0, _Gen1)), dotk) (sentence 250), with no attribute of priority. The premise of the last is a membership of X0 in a set of terms of the form the second's premise names, so where it holds both state true."
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:897-902 (K 7.1.337)"
+quote = '''Membership is also a predicate. Specifically, for any $\rho:\Var\ra M$, $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = \emptyset$ iff $\rho(x) \not\in \overline{\rho}(\varphi)$, and $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = M_{s_2}$ iff $\rho(x) \in \overline{\rho}(\varphi)$.'''
+
+[[observe]]
+file = "kore.txt"
+contains = "kseq{}(inj{SortFoo{}, SortKItem{}}(Lblpair{}(Var'Unds'Gen0:SortFoo{},Var'Unds'Gen1:SortFoo{})),dotk{}())"
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of the kompiled text of kcore-spec fixture rdr-pred-rule (this text under another module name; fixtures/rdr-pred-rule/account.txt at kcore-spec 915a09c07): 3 read [user], 0 stage refusals, coreOK true. The reader takes the text's equation as an instance of the generated predicate's clause at a constructor pattern, one Γ entails (findings/work/decision-hybrid-pred-read.md, section 3)."

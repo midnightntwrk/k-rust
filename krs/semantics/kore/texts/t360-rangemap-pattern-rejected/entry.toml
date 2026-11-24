@@ -1,0 +1,44 @@
+id = "t360-rangemap-pattern-rejected"
+kind = "text"
+subject = "A RangeMap pattern that binds variables in a rewrite rule's left side, m(([A, B) r|-> V) Rest) => V: whether the K text has a KORE text."
+origin = "kcore-spec fixture e6-rangemap-pattern"
+
+[text]
+files = ["t360-rangemap-pattern-rejected.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = "The manual names, in an aside, a rule that terms which are functions should not appear on the left hand side of rules (user_manual.md:2212-2216); the tutorial, the one text that states it, calls it a restriction of concrete execution and says it will be lifted with the Haskell Backend, which performs symbolic execution (13_rewrite_rules/README.md:103-115), and no later lesson states it again. kompile 7.1.337 --backend haskell, the target the catalogue kompiles for, refuses the text (exit 113, 'Illegal function symbol _RangeMap_ on LHS of rule') and writes no sentence for it."
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 refuses the K text (exit 113, 'Illegal function symbol _RangeMap_ on LHS of rule', and the same of _r|->_). No passage of K's text puts the form outside the language for the target the catalogue kompiles for: the rule that function terms do not appear on a left side, which the text breaks (RANGEMAP declares _RangeMap_ and _r|->_ as functions, and the manual's exception names Map, List and Set only), is named by the manual in an aside with no scope, and stated by the tutorial as a restriction of concrete execution, to be lifted with the Haskell Backend's symbolic execution. The form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual allows collection patterns of sort Map, List and Set on a left side, despite their ostensibly breaking the rule that terms which are functions should not appear on the left hand side of rules (user_manual.md:2212-2216). The sentence names the rule in passing, to state an exception of three sorts, and gives it no scope.
+(2) RANGEMAP declares the concatenation of two RangeMaps (domains.md:508) and the element constructor r|-> (domains.md:525) with the attribute function. The left side m(([A, B) r|-> V) Rest) applies both under the constructor m, and its sort RangeMap is none of the three, so the text breaks the rule (1) names.
+(3) The tutorial states the rule: concrete execution introduces the restriction that one cannot match on a function symbol on the left-hand side of a rule, except as the top symbol of a function rule, and the restriction will be lifted for symbolic execution (13_rewrite_rules/README.md:103-115), the execution of the target the catalogue kompiles for. No later lesson states the restriction or its lifting again.
+(4) So no sentence states the rule with a scope that covers this target, and the one that states it announces that it does not hold there. The text does not put the form outside the language; kompile refuses it (kompile.txt), and the frontend difference is recorded in [text]."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2212-2216 (K 7.1.337)"
+quote = "It is allowed to write patterns on the left hand side of rules which refer to complex terms of sort Map, List, and Set, despite these patterns ostensibly breaking the rule that terms which are functions should not appear on the left hand side of rules."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:508 (K 7.1.337)"
+quote = "syntax RangeMap ::= RangeMap RangeMap [left, function, hook(RANGEMAP.concat), symbol(_RangeMap_), assoc, comm, unit(.RangeMap), element(_r|->_), index(0), format(%1%n%2)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:525 (K 7.1.337)"
+quote = 'syntax RangeMap ::= Range "r|->" KItem [function, hook(RANGEMAP.elementRng), symbol(_r|->_), injective]'
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:110-115 (K 7.1.337)"
+quote = "Due to this, concrete execution (i.e., all K definitions introduced thus far; see Lesson 1.21) introduces the restriction that you cannot match on a function symbol on the left-hand side of a rule, except as the top symbol on the left-hand side of a function rule. This restriction will be later lifted when we introduce the Haskell Backend which performs **symbolic execution**."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Illegal function symbol _RangeMap_ on LHS of rule"

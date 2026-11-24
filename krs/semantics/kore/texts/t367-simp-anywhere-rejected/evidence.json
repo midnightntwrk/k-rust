@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t367-simp-anywhere-rejected.k": "4efd91c2898d12361bd6a51ad71438da178ff34c84d58941a08f082dac981170"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t367-simp-anywhere-rejected.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: anywhere attribute is not supported on simplification rules.\n\tSource(t367-simp-anywhere-rejected.k)\n\tLocation(6,8,6,23)\n\t6 |\t  rule f(f(X)) => f(X) [simplification, anywhere]\n\t  .\t       ^~~~~~~~~~~~~~~\n[Error] Compiler: anywhere is not supported by the haskell backend.\n\tSource(t367-simp-anywhere-rejected.k)\n\tLocation(6,8,6,23)\n\t6 |\t  rule f(f(X)) => f(X) [simplification, anywhere]\n\t  .\t       ^~~~~~~~~~~~~~~\n[Error] Compiler: Had 2 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT367-SIMP-ANYWHERE-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T367-SIMP-ANYWHERE-REJECTED as default.",
+  "release": "K v7.1.337"
+ }
+}

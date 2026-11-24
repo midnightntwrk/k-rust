@@ -2,22 +2,25 @@ id = "t144-float-comparisons"
 kind = "text"
 subject = "The Float comparisons at two formats, at NaN, at the zeros and at the infinities."
 retro = ["FL5", "FL6"]
+rests_on = ["kk:t140-float-ieee-references"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1641-1648 (K 7.1.337)", quote = 'syntax Bool ::= Float "<=Float" Float [function, smt-hook(fp.leq), hook(FLOAT.le)] | Float "<Float" Float [function, smt-hook(fp.lt), hook(FLOAT.lt)] | Float ">=Float" Float [function, smt-hook(fp.geq), hook(FLOAT.ge)] | Float ">Float" Float [function, smt-hook(fg.gt), hook(FLOAT.gt)] | Float "==Float" Float [function, comm, smt-hook(fp.eq), hook(FLOAT.eq), symbol(_==Float_)] | Float "=/=Float" Float [function, comm, smt-hook((not (fp.eq #1 #2)))] rule F1:Float =/=Float F2:Float => notBool (F1 ==Float F2)' }
 kompile = "not-run"
 
 [ruling]
-status = "settled"
-form = "hook-value"
-hook = "FLOAT.lt, FLOAT.le, FLOAT.gt, FLOAT.ge, FLOAT.eq"
-points = ["1.0f <Float 1.5 = true", "NaN ==Float NaN = false", "NaN <Float 1.0 = false", "1.0 <Float NaN = false", "0.0 ==Float -0.0 = true", "-0.0 <Float 0.0 = false", "-0.0 <=Float 0.0 = true", "Infinity >Float 1.0 = true", "NaN =/=Float NaN = true"]
-statement = "Each comparison is stated at every pair of Float data, of one format or of two: it is the relation the sentence names between the two values, a Bool. NaN stands in no relation, equality included; the two zeros are equal; +Infinity is above, -Infinity below, every other value. The points list gives instances."
+status = "unsettled"
 reason = '''
-(1) The sentence computes whether a float is less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another float (domains.md:1631-1632). Its result is a Bool, and no sentence restricts the two floats to one format; so 1.0f <Float 1.5 is the comparison of 1 with 3/2.
-(2) NaN compares unequal to all values, itself included, and 0.0 ==Float -0.0 is true (1636-1638). A NaN is Not-a-Number (1541): it is no number, and the orders are relations between numbers, so each of <, <=, >, >= is false at a NaN. -0.0 and 0.0 are equal, so <= holds of them and < does not.
-(3) =/=Float is notBool of ==Float (1648).
-(4) A value is infinite (1541) when it is above every finite value or below every one: the module's own equation for isInfinite says so through >Float and <Float against the largest finite value (1673).'''
+What is stated, under every reading.
+(1) The sentence computes whether a float is less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another float (domains.md:1631-1632). Its result is a Bool, the relation it names between the two values, and no sentence restricts the two floats to one format; so 1.0f <Float 1.5 is the comparison of 1 with 3/2, true.
+(2) NaN compares unequal to all values, itself included, and 0.0 ==Float -0.0 is true (1636-1638). A NaN is Not-a-Number (1541): it is no number, and the orders are relations between numbers, so each of <, <=, >, >= is false at a NaN, whatever the other operand: NaN <Float 1.0 and 1.0 <Float NaN are false, NaN ==Float NaN is false. -0.0 and 0.0 are equal, so -0.0 <=Float 0.0 holds and -0.0 <Float 0.0 does not.
+(3) =/=Float is notBool of ==Float (1648): NaN =/=Float NaN is true.
+(4) No value is less than itself, and a NaN stands in no order (2): so whatever value a float names, F <Float F and F >Float F are false, Infinity <Float Infinity among them.
+(5) A value is infinite where isInfinite, which checks whether a value is infinite (1541), is true, and isInfinite's equation (1673) is true exactly at a value above the largest finite value of its format (1601-1602) or below its negation, the unary negation (1552) of that finite value. So the text states that an infinite value lies beyond every finite value of its own format, above them or below them. That is a property of the infinite values, whichever values they are; it names no token.
+The open point: which value the token Infinity names.
+(6) The literal sentence computes a value from a mantissa and an exponent (1478-1483); the token Infinity, with or without a sign and a suffix (1496), has neither, so the sentence gives it no value, and the representation that sentence names (kk:t140-float-ieee-references) is that of the values a literal is rounded to. No other sentence speaks of the token: the prose names infinity only in 1541 (a value can be infinite) and in 1673 (what being infinite is, by the order). So no sentence states that Infinity names an infinite value, that the sign puts -Infinity below and Infinity above, or where either stands against a value of another format, against which 1673 does not compare it. The token's name says so, and nothing else does. Pairing the two token productions (1496-1497) with the two kinds of value 1541 names is that same step: the NaN token has a sentence of its own, NaN compares unequal to all values (1636-1638), which is how a value is stated (kk:t140-float-ieee-references, (7)), and the Infinity token has none. Nor is this the step of kk:t247-float-round-integral, where a sentence states a value and the symbol's name chooses between two readings of that sentence: no sentence states a value of the token for its name to choose among. The suffix names the token's format as it names a literal's (1484-1490); the value within that format is what is open.
+(7) Consistency does not choose: no sentence constrains the token, so a model exists under either reading. Nor does the library: no lemma of K's builtin modules is written at the token.
+Where the readings part: each comparison with Infinity or -Infinity, of any format, and no NaN operand, but < and > of a token with itself: Infinity >Float 1.0, -Infinity <Float 1.0, -Infinity <Float Infinity, Infinity ==Float Infinity, Infinity <=Float Infinity, Infinity ==Float 1.0, Infinity =/=Float 1.0. A comparison with a NaN operand is stated whatever the token names, by (2) and (3), and so are those of (4). Under the reading ends the points are those of the extended order; under rest each is the comparison (1) at the value an interpretation gives the token.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -30,6 +33,31 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)
 quote = "You can check whether a `Float` value is infinite or Not-a-Number."
 
 [[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1483 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1484-1490 (K 7.1.337)"
+quote = "A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = 'syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1601-1602 (K 7.1.337)"
+quote = "* Compute the largest finite value expressible in a specified precision and exponent range (`maxValueFloat`)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1552 (K 7.1.337)"
+quote = "* Compute the unary negation `--Float` of a float."
+
+[[ruling.basis]]
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:1641-1648 (K 7.1.337)"
 quote = 'syntax Bool ::= Float "<=Float" Float [function, smt-hook(fp.leq), hook(FLOAT.le)] | Float "<Float" Float [function, smt-hook(fp.lt), hook(FLOAT.lt)] | Float ">=Float" Float [function, smt-hook(fp.geq), hook(FLOAT.ge)] | Float ">Float" Float [function, smt-hook(fg.gt), hook(FLOAT.gt)] | Float "==Float" Float [function, comm, smt-hook(fp.eq), hook(FLOAT.eq), symbol(_==Float_)] | Float "=/=Float" Float [function, comm, smt-hook((not (fp.eq #1 #2)))] rule F1:Float =/=Float F2:Float => notBool (F1 ==Float F2)'
@@ -38,3 +66,15 @@ quote = 'syntax Bool ::= Float "<=Float" Float [function, smt-hook(fp.leq), hook
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:1673 (K 7.1.337)"
 quote = "rule isInfinite(F:Float) => F >Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F)) orBool F <Float --Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F))"
+
+[[reading]]
+name = "ends"
+statement = "The token Infinity names the value above every other Float value, of every format, and -Infinity the value below every other; each is an infinite value of the suffix's format."
+answer = "Infinity >Float 1.0 is true, -Infinity <Float 1.0 is true, -Infinity <Float Infinity is true, Infinity ==Float Infinity is true, Infinity ==Float 1.0 is false, Infinity =/=Float 1.0 is true."
+consequence = "Each comparison with an infinity and no NaN operand has the Bool value of the extended order; isInfinite is true at Infinity and -Infinity (kk:t147-float-defined-ops) and isNaN false."
+
+[[reading]]
+name = "rest"
+statement = "The text does not say which value the token Infinity, or -Infinity, names: in each interpretation it names some value of its suffix's format, and the text holds of a comparison with it only what holds under every choice."
+answer = "Infinity >Float 1.0, -Infinity <Float 1.0, -Infinity <Float Infinity, Infinity ==Float Infinity, Infinity ==Float 1.0 and Infinity =/=Float 1.0: each is a Bool, the comparison (1) at the value the interpretation gives the token, and the text does not say which Bool."
+consequence = "No comparison with a token and no NaN operand is stated but < and > of a token with itself, which are false; nor are isInfinite and isNaN at the tokens (kk:t147-float-defined-ops). The comparisons with a NaN, at the zeros and across formats at finite values keep their values."

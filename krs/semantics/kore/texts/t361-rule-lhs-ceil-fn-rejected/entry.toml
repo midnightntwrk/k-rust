@@ -1,0 +1,34 @@
+id = "t361-rule-lhs-ceil-fn-rejected"
+kind = "text"
+subject = "A function application under #Ceil in a rewrite rule's left side, go(X) #And #Ceil(1 /Int X) => done: whether the K text has a KORE text."
+origin = "kcore-spec fixture e3-ml-rule-lhs-ceil"
+
+[text]
+files = ["t361-rule-lhs-ceil-fn-rejected.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = "The manual names, in an aside, a rule that terms which are functions should not appear on the left hand side of rules (user_manual.md:2212-2216); the tutorial, the one text that states it, calls it a restriction of concrete execution and says it will be lifted with the Haskell Backend, which performs symbolic execution (13_rewrite_rules/README.md:103-115), and no later lesson states it again. kompile 7.1.337 --backend haskell, the target the catalogue kompiles for, refuses the text (exit 113, 'Illegal function symbol _/Int_ on LHS of rule') and writes no sentence for it."
+
+[ruling]
+status = "settled"
+form = "rejected"
+statement = "There is no KORE text: kompile 7.1.337 refuses the K text (exit 113, 'Illegal function symbol _/Int_ on LHS of rule'). No passage of K's text puts the form outside the language for the target the catalogue kompiles for: the rule that function terms do not appear on a left side is named by the manual in an aside with no scope, and stated by the tutorial as a restriction of concrete execution, to be lifted with the Haskell Backend's symbolic execution. The form is rejected by kompile only, not by the text."
+reason = """
+(1) The manual names, to state an exception for collection patterns of sort Map, List and Set, the rule that terms which are functions should not appear on the left hand side of rules (user_manual.md:2212-2216). The sentence names the rule in passing and gives it no scope.
+(2) The tutorial states the rule: concrete execution introduces the restriction that one cannot match on a function symbol on the left-hand side of a rule, except as the top symbol of a function rule, and the restriction will be lifted for symbolic execution (13_rewrite_rules/README.md:103-115), the execution of the target the catalogue kompiles for. No later lesson states the restriction or its lifting again.
+(3) The text's left side go(X) #And #Ceil(1 /Int X) holds the application of the function _/Int_. Whether a term under #Ceil is matched on, in the tutorial's words, need not be decided: no sentence states the rule with a scope that covers this target, and the one that states it announces that it does not hold there.
+(4) So the text does not put the form outside the language; kompile refuses it (kompile.txt), and the frontend difference is recorded in [text]."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2212-2216 (K 7.1.337)"
+quote = "It is allowed to write patterns on the left hand side of rules which refer to complex terms of sort Map, List, and Set, despite these patterns ostensibly breaking the rule that terms which are functions should not appear on the left hand side of rules."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:110-115 (K 7.1.337)"
+quote = "Due to this, concrete execution (i.e., all K definitions introduced thus far; see Lesson 1.21) introduces the restriction that you cannot match on a function symbol on the left-hand side of a rule, except as the top symbol on the left-hand side of a function rule. This restriction will be later lifted when we introduce the Haskell Backend which performs **symbolic execution**."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Illegal function symbol _/Int_ on LHS of rule"

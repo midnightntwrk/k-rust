@@ -50,7 +50,7 @@ answer = 'The text has no model: countAllOccurrences("ab", "") would be an integ
 consequence = "Every text that imports STRING has no model, since the equation is stated for every string; a consumer of the letter can derive anything."
 
 [[reading]]
-name = "prose"
-statement = "The prose counts occurrences and does not count those of the empty string; the equation is not read at the empty needle."
-answer = 'countAllOccurrences("ab", "") is some integer, not named'
+name = "rest"
+statement = "The prose counts occurrences and does not count those of the empty string; the equation is not read at the empty needle, and in each interpretation countAllOccurrences there is some integer (the symbol is total)."
+answer = 'countAllOccurrences("ab", "") is the integer each interpretation gives, not named'
 consequence = "The point is unstated, as at kk:t170-substr-invalid-indices."

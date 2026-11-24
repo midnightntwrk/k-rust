@@ -1,0 +1,77 @@
+id = "t351-unbound-empty-sort"
+kind = "text"
+subject = "An equation whose right side holds a variable of a sort with no constructor, allowed by unboundVariables, beside a second equation of the same application: syntax Empty, T ::= a | g(Empty), f() => g(Y:Empty) [unboundVariables(Y)] and f() => a. Whether the text has a model."
+origin = "kcore-spec fixture e2-clause-rhs-empty-peer (its module without imports INT, which no sentence of it uses)"
+rests_on = ["kk:t191-eq-rhs-unbound-var", "kk:t192-sort-no-constructor", "kk:t228-ctor-distinct", "kk:t11-eq-applies"]
+
+[text]
+files = ["t351-unbound-empty-sort.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "no-model"
+statement = "The text has no model. The first equation states f() = g(y) at every element y of Empty, and Empty has an element in every model, though no term denotes one; the second states f() = a. So in every model g(y) = a for an element y, and a and g(y) are built by two different constructors of T, which never denote one element. That Empty has no constructor does not leave the first equation without an instance: a sort's carrier is never empty, whatever builds its elements."
+reason = '''
+(1) The first equation. unboundVariables lets Y past the check that the right side's variables are bound, and adds and removes no sentence; the equation stands for an instance at every value of Y (kk:t191-eq-rhs-unbound-var (1)). The equation has no argument and no requires, so it applies at the one argument list of f, the empty one (kk:t11-eq-applies): f() = g(y) for every element y of Empty.
+(2) Empty has an element. Every carrier of a model is non-empty, whatever the theory's axioms; Empty, with no constructor, has an element in every model, which no closed term denotes, and how many is not stated (kk:t192-sort-no-constructor (1)). So (1) has an instance in every model: there is an element e of Empty with f() = g(e).
+(3) The second equation states f() = a, by kk:t11-eq-applies as in (1).
+(4) a and g are constructors of T (the productions carry no function attribute), and two terms built by different constructors never denote one element (kk:t228-ctor-distinct). So g(e) and a are two elements, and (2) and (3) give f() both. A function application has at most one value (user_manual.md:540-544), and in any case an equality states that both sides denote the same elements (introduction-to-matching-logic.tex:880-885): f() = g(e) and f() = a give g(e) = a. No model satisfies both equations: the text has none.
+(5) Neither equation alone has this fault: with only the first, every model interprets Empty with exactly one element (f() denotes g(y) at every y, and g at two elements gives two elements by kk:t228-ctor-distinct), and f() is g of it; with only the second, f() = a.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1513-1516 (K 7.1.337)"
+quote = "the `unboundVariables` attributes allows the user to specify a comma-separated list of names of variables which can be unbound in the rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2531-2538 (K 7.1.337)"
+quote = "Since we need an instance of the rule for __every__ integer, one could summarize the above infinitely many rules with the rule"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[ruling.kore]
+statement = "kompile declares SortEmpty with no constructor and no no-junk axiom of it (kore.txt:4), and writes the two equations as f() = a and f() = g(Y) with Y free, so at every element of Empty (kore.txt:41-51, 54-64). It writes the no-confusion axiom of a against g at every Y0 (kore.txt:26). Since Empty's carrier has an element e, the second equation at Y = e and the first give a = g(e), against kore.txt:26: the written sentences have no model, from the sentences alone, the matching-logic carriers being non-empty."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:4"
+quote = '''sort SortEmpty{} []'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:26"
+quote = '''axiom{}\not{SortT{}} (\and{SortT{}} (Lbla{}(), Lblg{}(Y0:SortEmpty{}))) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:59-62"
+quote = '''\equals{SortT{},R} ( Lblf{}(), \and{SortT{}} ( Lblg{}(VarY:SortEmpty{}),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lblg{}(VarY:SortEmpty{}),'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): 'sorts without a value ... 1: Empty'; f in held_named ('function f, clause 1: VarY:Empty; the sort has no value') and agree_named; wf true, coreOK true, 0 stage refusals. On the fixture e2-clause-rhs-empty-peer (the same equations), test/TieClauseRhsPeer.lean at 915a09c07 proves for every H that Γ with the step's closure has a model (consistent) and that f() is a (f_is_a): its Γ states no element of Empty, so the clause over Empty applies nowhere, and the file's header records that the text's own sorted theory, every sort inhabited, has no model (tickets-POST.toml:4275, :4289). KCore thus reads a text without a model as one with a model and a value: f() = a holds in Γ, and is no consequence of a model of the text, which has none."

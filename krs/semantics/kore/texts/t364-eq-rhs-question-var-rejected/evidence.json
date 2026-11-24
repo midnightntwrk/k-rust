@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t364-eq-rhs-question-var-rejected.k": "30bd2ea10bfa34c4a5b8b2855f78ef72d427dbfb07e2a4688bd7c197458413ec"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t364-eq-rhs-question-var-rejected.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Cannot encode equations with existential variables to KORE.\n If this is desired, please use #Exists with regular variables.\n Offending variables: [?Z]\n context: rule h(X)=>?Z requires #token(\"true\",\"Bool\") ensures\n`_==Int_`(`_*Int_`(?Z,#token(\"2\",\"Int\")),X)\n[UNIQUE_ID(70ad1b32f340f444fb0d6f7ea25579fb9cc81d0e26023af0eeb5eacd4e4e4d7b),\norg.kframework.attributes.Location(Location(5,8,5,44)),\norg.kframework.attributes.Source(Source(t364-eq-rhs-question-var-rejected.k)),\norg.kframework.definition.Production(syntax #RuleContent ::= #RuleBody\n\"ensures\" Bool [symbol(#ruleEnsures)])]\n[Warning] Compiler: Could not find main syntax module with name\nT364-EQ-RHS-QUESTION-VAR-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T364-EQ-RHS-QUESTION-VAR-REJECTED as default.",
+  "release": "K v7.1.337"
+ }
+}

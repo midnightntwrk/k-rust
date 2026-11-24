@@ -3,6 +3,7 @@ kind = "text"
 subject = "The attribute result(Val) on a strict production neg: which sort check its heating and cooling rules use."
 retro = ["S2"]
 origin = "kcore-spec fixture c3-strict-result"
+rests_on = ["kk:t161-strict-base"]
 
 [text]
 files = ["t163-strict-result.k"]
@@ -15,7 +16,7 @@ form = "means"
 statement = "result(Val) replaces isKResult by isVal in the conditions of the production's heating and cooling rules: neg(HOLE) heats where notBool isVal(HOLE) and cools where isVal holds of the item. The other productions keep isKResult."
 reason = '''
 (1) With the result attribute, the sort check used by seqstrict and by the heat and cool attributes is isBool, for result(Bool), instead of isKResult (user_manual.md:1953-1963).
-(2) The text's heating rule of neg requires notBool isVal(HOLE) (kore.txt:271-279), and its cooling rule isVal of the item (kore.txt:204-214); pair, + and twice keep isKResult.'''
+(2) So the heating rule of neg requires notBool isVal(HOLE) and its cooling rule isVal of the item, in place of the isKResult conditions of strict's rules (kk:t161-strict-base); pair, + and twice carry no result attribute and keep isKResult.'''
 
 [ruling.kore]
 statement = 'The heating rule of neg is a \rewrites axiom whose condition is notBool isVal(HOLE ~> .K) = true (kore.txt:271-279).'

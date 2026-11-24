@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t360-rangemap-pattern-rejected.k": "4d2844153e21ce52b295ad1c4b10effe3bdaa82e8b43bbecbc00f372b276ef47"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t360-rangemap-pattern-rejected.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Illegal function symbol _RangeMap_ on LHS of rule. Consider\nadding `simplification` attribute to the rule if this is intended.\n\tSource(t360-rangemap-pattern-rejected.k)\n\tLocation(7,14,7,34)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t             ^~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Illegal function symbol _r|->_ on LHS of rule. Consider\nadding `simplification` attribute to the rule if this is intended.\n\tSource(t360-rangemap-pattern-rejected.k)\n\tLocation(7,15,7,28)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t              ^~~~~~~~~~~~~\n[Warning] Compiler: Variable 'A' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(t360-rangemap-pattern-rejected.k)\n\tLocation(7,16,7,17)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t               ^\n[Warning] Compiler: Variable 'B' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(t360-rangemap-pattern-rejected.k)\n\tLocation(7,19,7,20)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t                  ^\n[Warning] Compiler: Variable 'Rest' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(t360-rangemap-pattern-rejected.k)\n\tLocation(7,30,7,34)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t                             ^~~~\n[Error] Compiler: Had 2 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT360-RANGEMAP-PATTERN-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T360-RANGEMAP-PATTERN-REJECTED as default.",
+  "release": "K v7.1.337"
+ }
+}

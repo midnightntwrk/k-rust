@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t323-req-unbound-nokey.k": "b27a818e9a9024858f53ee7e8cdb75a223227f3689c9e53df845afc8800973d6"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t323-req-unbound-nokey.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "7852284d77d3b99e99074dc9384895a6a5ec4d418f31f5a1e60cd20379daf23d",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

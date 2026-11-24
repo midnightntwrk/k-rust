@@ -1,0 +1,71 @@
+id = "t248-owise-beside-prio200"
+kind = "text"
+subject = "An [owise] axiom beside one of priority 200, a function equation and a rewrite rule alike: f(_) => 0 [owise] beside f(X) => X [priority(200)], and a(X) => b(X) [owise] beside a(X) => c(X) [priority(200)]. Whether either is tried first."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise", "kk:t11-eq-applies", "kk:t210-eq-several-owise", "kk:t211-eq-owise-prio250"]
+
+[text]
+files = ["t248-owise-beside-prio200.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual gives the two equations one priority, so that neither is tried first and at x other than 0 the text has no model; the [owise] axiom kompile writes has a premise that negates the equation of priority 200 (kore.txt:136-170), here the pattern X, which every integer matches, so it states nothing, and the axiom of priority 200 states f(x) = x at every x (kore.txt:117-134). The two rewrite axioms are written with no premise, owise and priority 200 as attributes (kore.txt:99-116), as the manual has them."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "An [owise] axiom and one of priority 200 have the one priority 200 and are not ordered: neither is tried first. In the text both equations apply at every integer: they agree at 0, f(0) = 0, and at every x other than 0 they state f(x) = 0 and f(x) = x, so the text has no model there. Both rewrite rules apply at every a(n): a(n) steps to b(n) and to c(n)."
+reason = """
+(1) owise implicitly sets the rule's priority to 200, and the manual writes its owise equation equivalently with priority(200) (user_manual.md:1732-1741): an [owise] axiom and an axiom of priority 200 have one priority. Rules are tried in increasing order of priority (user_manual.md:1727-1730), so rules of one priority are not ordered among themselves; the manual says so of several owise rules, which have one priority and thus can apply in any order (user_manual.md:1743-1744). The rough sentence that owise rules apply only if all the other rules have been tried and failed (user_manual.md:1711-1713) is read with its ground, the order of the numbers (user_manual.md:1722-1727; kk:t211-eq-owise-prio250), and so does not order an [owise] rule after a rule of the same number. The sentences give an equation and a rewrite rule their order alike (kk:t04-rule-priority-owise, kk:t211-eq-owise-prio250).
+(2) The equations: f(_) => 0 and f(X) => X match every integer and have no requires, so at every integer both apply (kk:t11-eq-applies). Equations of one priority that apply at one argument state each their right side there (kk:t210-eq-several-owise): at 0 both state 0, and at x other than 0 they state 0 and x, two values of one application, which no model gives.
+(3) The rewrite rules: a(X) => b(X) and a(X) => c(X) match every a(n) and have no requires, so both apply (kk:t01-rule-applies), and a(n) has the two successors b(n) and c(n) (kk:t02-step-successors)."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1737 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute. For example, I could equivalently write the second rule above as: ... rule foo(_) => 1 [priority(200)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1739-1746 (K 7.1.337)"
+quote = "In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`. This has a couple of implications: 1. Multiple rules with the owise attribute all have the same priority and thus can apply in any order. 2. Rules with priority higher than `200` apply **after** all rules with the `owise` attribute have been tried."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "In practice, each rule in your semantics is implicitly or explicitly assigned a numerical priority. Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1711-1713 (K 7.1.337)"
+quote = "Very roughly, rules without an attribute indicating their priority apply first, followed by rules with the `owise` attribute only if all the other rules have been tried and failed."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1722-1727 (K 7.1.337)"
+quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply. This is because the first rule has a lower number assigned for its priority than the second rule."
+
+[ruling.kore]
+statement = "The equation of priority 200 is the axiom f(X0) = X at X0 = X with no premise (kore.txt:117-134); the [owise] equation is f(X0) = 0 under the premise that X0 is no instance of the pattern X (kore.txt:136-170), which no integer satisfies. The written sentences state f(x) = x at every x, which is not the ruling: the premise orders the [owise] equation after the one of priority 200. The rewrite axioms state that a(x) steps to b(x) and to c(x), with no premise (kore.txt:99-116), which is the ruling."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:139-157"
+quote = '''\not{R} ( \or{R} ( \exists{R} (Var'Unds'Gen0:SortInt{}, \and{R} ( \top{R}(), \and{R} ( \in{SortInt{}, R} ( X0:SortInt{}, Var'Unds'Gen0:SortInt{} ), \top{R} () ) )), \bottom{R}() ) )'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:134"
+quote = '''[UNIQUE'Unds'ID{}("57c0c7740309d1dd190936293b987c11a2ed69157c6e44e88a67f7eef0b1e972"), priority{}("200")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:170"
+quote = '''[UNIQUE'Unds'ID{}("ffa19f6c87b632e253e9ebfea5001e866029d9e0e23f0fe4e591c3989b20d206"), owise{}()]'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
+quote = "The meaning of particular attributes is implementation-defined."
+
+[[observe]]
+file = "kore.txt"
+contains = '''\exists{R} (Var'Unds'Gen0:SortInt{},'''

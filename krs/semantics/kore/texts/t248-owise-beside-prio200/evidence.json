@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t248-owise-beside-prio200.k": "cae6e1105356dc9f87bd54de6dc0d8a4efe078bd7e1ba2a254d67d0b0c24928e"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t248-owise-beside-prio200.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "7b968b6e0c3dea8699f3ea264a5ee4b02e96b7eeb4d1a6a0cbd917cb4765facb",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

@@ -13,7 +13,7 @@ status = "settled"
 form = "means"
 statement = "The equation states f(X) = notBool X for every Bool X: the existential right side denotes exactly the value notBool X."
 reason = '''
-(1) #Exists, #And and #Equals are the connectives of ML-SYNTAX (kast.md:144, 148, 154), and the equation is written with \exists, \and and \equals (kore.txt:35-38).
+(1) #Exists, #And and #Equals are the connectives of ML-SYNTAX (kast.md:144, 148, 154): the existential binder, the conjunction and the equality of matching logic.
 (2) At a valuation, \exists B. phi denotes the union over every value b of B of what phi denotes there (introduction-to-matching-logic.tex:737-741). \and denotes the intersection (:734-736), and the equality is the whole carrier where its two sides denote the same set and empty otherwise (:880-885).
 (3) notBool exchanges true and false (domains.md:1139-1140), so notBool x denotes one value. At b = notBool x the body denotes {b}; at the other value of Bool the equality is empty and so is the body. The union is {notBool x}.
 (4) So f(x) = notBool x at every x of Bool. The binder's variable is a variable of the right side only; the argument X is quantified outside it.'''

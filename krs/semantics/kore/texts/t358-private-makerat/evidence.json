@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t358-private-makerat.k": "cad38e4e5b4940580d6573410f1aced28e0fd83672e984e98b7f917b4cdee97d"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t358-private-makerat.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Inner Parser: Could not find any suitable productions for label makeRat\n\tSource(t358-private-makerat.k)\n\tLocation(8,19,8,26)\n\t8 |\t  rule half(I) => makeRat(I, 2)\n\t  .\t                  ^~~~~~~\n[Error] Inner Parser: Could not find any suitable productions for label makeRat\n\tSource(t358-private-makerat.k)\n\tLocation(9,8,9,15)\n\t9 |\t  rule makeRat(I, J, D) => 0 requires D <Int 0\n\t  .\t       ^~~~~~~\n[Error] Compiler: Had 2 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT358-PRIVATE-MAKERAT-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T358-PRIVATE-MAKERAT as default.",
+  "release": "K v7.1.337"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "d896341998914ae27acd9830ce0d54fbe69676713425d87d8fc3a738bd9ba868",
+  "t260-cell-collection-subsort.k": "c79186725b4d1528e9edc218aff191e7cf9248edb3e176d60c642aef23f03aa1"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t260-cell-collection-subsort.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "9d7bcc43f96db90478dfd430aa3ab5707285531a299859c9720ac14ea1c877e1",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

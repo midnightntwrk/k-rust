@@ -14,7 +14,7 @@ status = "settled"
 form = "means"
 statement = "The rule states that every configuration c(d(y, b())), for every y of sort Exp, has the successor a(). The binder ranges over every element of Exp; the same rule with a free variable Y of the left side in place of the binder states the same in every model."
 reason = '''
-(1) The left side is written c(\exists Y. d(Y, b())) under the cells (kore.txt:51).
+(1) #Exists is the existential binder of ML-SYNTAX (kast.md:154): the left side is c(#Exists Y. d(Y, b())) under the cells.
 (2) \exists Y. d(Y, b()) denotes the union over every element y of Exp of d(y, b()) (introduction-to-matching-logic.tex:737-741). An application to a union of arguments is the union of the applications, and an application to an argument that denotes nothing denotes nothing (kk:t10-fn-innermost, point (2)). So c of it, and the cells around it, denote the configurations holding c(d(y, b())) for every y.
 (3) A rewrite axiom states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)). So each of those configurations has a successor holding a().
 (4) With a free variable Y of the left side in place of the binder, the axiom holds at a valuation where each c(d(y, b())) at the value y of Y has the successor a(); an axiom holds at every valuation (introduction-to-matching-logic.tex:767-768). That is (3) again, so the two state the same in every model.'''

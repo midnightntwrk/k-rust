@@ -1,0 +1,14 @@
+command: kompile --backend haskell t368-simp-on-rule-rejected.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: Simplification rules expect function/functional/mlOp symbols
+  at the top of the left hand side term.
+  	Source(t368-simp-on-rule-rejected.k)
+  	Location(4,8,4,30)
+  	4 |	  rule <k> a(X) => X ... </k> [simplification]
+  	  .	       ^~~~~~~~~~~~~~~~~~~~~~
+  [Warning] Compiler: Could not find main syntax module with name
+  T368-SIMP-ON-RULE-REJECTED-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T368-SIMP-ON-RULE-REJECTED as default.

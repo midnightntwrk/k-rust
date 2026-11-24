@@ -1,0 +1,19 @@
+command: kompile --backend haskell t367-simp-anywhere-rejected.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: anywhere attribute is not supported on simplification rules.
+  	Source(t367-simp-anywhere-rejected.k)
+  	Location(6,8,6,23)
+  	6 |	  rule f(f(X)) => f(X) [simplification, anywhere]
+  	  .	       ^~~~~~~~~~~~~~~
+  [Error] Compiler: anywhere is not supported by the haskell backend.
+  	Source(t367-simp-anywhere-rejected.k)
+  	Location(6,8,6,23)
+  	6 |	  rule f(f(X)) => f(X) [simplification, anywhere]
+  	  .	       ^~~~~~~~~~~~~~~
+  [Error] Compiler: Had 2 structural errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T367-SIMP-ANYWHERE-REJECTED-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T367-SIMP-ANYWHERE-REJECTED as default.

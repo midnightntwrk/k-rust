@@ -1,0 +1,394 @@
+//@ 14
+  sort SortExp{} []
+//@ 81
+  symbol Lbldone{}() : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("done")]
+//@ 82
+  symbol Lblf{}(SortInt{}) : SortInt{} [function{}(), symbol'Kywd'{}("f")]
+//@ 85
+  symbol Lblga{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("ga")]
+//@ 86
+  symbol Lblgc{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("gc")]
+//@ 87
+  symbol Lblge{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("ge")]
+//@ 89
+  symbol Lblgf{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("gf")]
+//@ 90
+  symbol Lblgi{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("gi")]
+//@ 91
+  symbol Lblgt{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("gt")]
+//@ 97
+  symbol LblisExp{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
+//@ 121
+  symbol Lblother{}() : SortExp{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("other")]
+//@ 123
+  symbol Lblproject'Coln'Exp{}(SortK{}) : SortExp{} [function{}()]
+//@ 159
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortExp{}, SortKItem{}} (From:SortExp{}))) [subsort{SortExp{}, SortKItem{}}()] // subsort
+//@ 181
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'UndsAnd-'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 182
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'UndsStar'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 183
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'UndsPlus'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 184
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'Unds'-Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 186
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds-LT-Eqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 189
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds-LT-'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 190
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsSlshEqls'Bool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 191
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsSlshEqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 192
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsSlshEqls'K'Unds'{}(K0:SortK{}, K1:SortK{}))) [functional{}()] // functional
+//@ 193
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsEqls'Bool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 194
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsEqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 195
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'UndsEqlsEqls'K'Unds'{}(K0:SortK{}, K1:SortK{}))) [functional{}()] // functional
+//@ 196
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds-GT-Eqls'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 197
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds-GT-'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 210
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'andBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 211
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'andThenBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 212
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'impliesBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 215
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'orBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 216
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'orElseBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 217
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, Lbl'Unds'xorBool'Unds'{}(K0:SortBool{}, K1:SortBool{}))) [functional{}()] // functional
+//@ 218
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'Unds'xorInt'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 220
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'UndsPipe'Int'Unds'{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 222
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LblabsInt'LParUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 223
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lbldone{}())) [functional{}()] // functional
+//@ 224
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbldone{}(), Lblga{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 225
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbldone{}(), Lblgc{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 226
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbldone{}(), Lblge{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 227
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbldone{}(), Lblgf{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 228
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbldone{}(), Lblgi{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 229
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbldone{}(), Lblgt{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 230
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lbldone{}(), Lblother{}())) [constructor{}()] // no confusion different constructors
+//@ 231
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LblfreshInt'LParUndsRParUnds'INT'Unds'Int'Unds'Int{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 232
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblga{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 233
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblga{}(X0:SortInt{}), Lblga{}(Y0:SortInt{})), Lblga{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ 234
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblga{}(X0:SortInt{}), Lblgc{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 235
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblga{}(X0:SortInt{}), Lblge{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 236
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblga{}(X0:SortInt{}), Lblgf{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 237
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblga{}(X0:SortInt{}), Lblgi{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 238
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblga{}(X0:SortInt{}), Lblgt{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 239
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblga{}(X0:SortInt{}), Lblother{}())) [constructor{}()] // no confusion different constructors
+//@ 240
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblgc{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 241
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblgc{}(X0:SortInt{}), Lblgc{}(Y0:SortInt{})), Lblgc{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ 242
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgc{}(X0:SortInt{}), Lblge{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 243
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgc{}(X0:SortInt{}), Lblgf{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 244
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgc{}(X0:SortInt{}), Lblgi{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 245
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgc{}(X0:SortInt{}), Lblgt{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 246
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgc{}(X0:SortInt{}), Lblother{}())) [constructor{}()] // no confusion different constructors
+//@ 247
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblge{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 248
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblge{}(X0:SortInt{}), Lblge{}(Y0:SortInt{})), Lblge{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ 249
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblge{}(X0:SortInt{}), Lblgf{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 250
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblge{}(X0:SortInt{}), Lblgi{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 251
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblge{}(X0:SortInt{}), Lblgt{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 252
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblge{}(X0:SortInt{}), Lblother{}())) [constructor{}()] // no confusion different constructors
+//@ 253
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblgf{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 254
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblgf{}(X0:SortInt{}), Lblgf{}(Y0:SortInt{})), Lblgf{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ 255
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgf{}(X0:SortInt{}), Lblgi{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 256
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgf{}(X0:SortInt{}), Lblgt{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 257
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgf{}(X0:SortInt{}), Lblother{}())) [constructor{}()] // no confusion different constructors
+//@ 258
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblgi{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 259
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblgi{}(X0:SortInt{}), Lblgi{}(Y0:SortInt{})), Lblgi{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ 260
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgi{}(X0:SortInt{}), Lblgt{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ 261
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgi{}(X0:SortInt{}), Lblother{}())) [constructor{}()] // no confusion different constructors
+//@ 262
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblgt{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 263
+  axiom{}\implies{SortExp{}} (\and{SortExp{}} (Lblgt{}(X0:SortInt{}), Lblgt{}(Y0:SortInt{})), Lblgt{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ 264
+  axiom{}\not{SortExp{}} (\and{SortExp{}} (Lblgt{}(X0:SortInt{}), Lblother{}())) [constructor{}()] // no confusion different constructors
+//@ 268
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisExp{}(K0:SortK{}))) [functional{}()] // functional
+//@ 282
+  axiom{R, SortSort} \exists{R} (Val:SortSort, \equals{SortSort, R} (Val:SortSort, Lblite{SortSort}(K0:SortBool{}, K1:SortSort, K2:SortSort))) [functional{}()] // functional
+//@ 284
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LblmaxInt'LParUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 285
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, LblminInt'LParUndsCommUndsRParUnds'INT-COMMON'Unds'Int'Unds'Int'Unds'Int{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ 288
+  axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblnotBool'Unds'{}(K0:SortBool{}))) [functional{}()] // functional
+//@ 289
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblother{}())) [functional{}()] // functional
+//@ 296
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'Tild'Int'Unds'{}(K0:SortInt{}))) [functional{}()] // functional
+//@ 298
+  axiom{} \or{SortExp{}} (Lbldone{}(), \exists{SortExp{}} (X0:SortInt{}, Lblga{}(X0:SortInt{})), \exists{SortExp{}} (X0:SortInt{}, Lblgc{}(X0:SortInt{})), \exists{SortExp{}} (X0:SortInt{}, Lblge{}(X0:SortInt{})), \exists{SortExp{}} (X0:SortInt{}, Lblgf{}(X0:SortInt{})), \exists{SortExp{}} (X0:SortInt{}, Lblgi{}(X0:SortInt{})), \exists{SortExp{}} (X0:SortInt{}, Lblgt{}(X0:SortInt{})), Lblother{}(), \bottom{SortExp{}}()) [constructor{}()] // no junk
+//@ 307
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (Val:SortBool{}, inj{SortBool{}, SortKItem{}} (Val:SortBool{})), \exists{SortKItem{}} (Val:SortExp{}, inj{SortExp{}, SortKItem{}} (Val:SortExp{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCell{}, inj{SortGeneratedCounterCell{}, SortKItem{}} (Val:SortGeneratedCounterCell{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCellOpt{}, inj{SortGeneratedCounterCellOpt{}, SortKItem{}} (Val:SortGeneratedCounterCellOpt{})), \exists{SortKItem{}} (Val:SortGeneratedTopCell{}, inj{SortGeneratedTopCell{}, SortKItem{}} (Val:SortGeneratedTopCell{})), \exists{SortKItem{}} (Val:SortGeneratedTopCellFragment{}, inj{SortGeneratedTopCellFragment{}, SortKItem{}} (Val:SortGeneratedTopCellFragment{})), \exists{SortKItem{}} (Val:SortInt{}, inj{SortInt{}, SortKItem{}} (Val:SortInt{})), \exists{SortKItem{}} (Val:SortKCell{}, inj{SortKCell{}, SortKItem{}} (Val:SortKCell{})), \exists{SortKItem{}} (Val:SortKCellOpt{}, inj{SortKCellOpt{}, SortKItem{}} (Val:SortKCellOpt{})), \exists{SortKItem{}} (Val:SortKConfigVar{}, inj{SortKConfigVar{}, SortKItem{}} (Val:SortKConfigVar{})), \exists{SortKItem{}} (Val:SortList{}, inj{SortList{}, SortKItem{}} (Val:SortList{})), \exists{SortKItem{}} (Val:SortMap{}, inj{SortMap{}, SortKItem{}} (Val:SortMap{})), \exists{SortKItem{}} (Val:SortSet{}, inj{SortSet{}, SortKItem{}} (Val:SortSet{})), \bottom{SortKItem{}}()) [constructor{}()] // no junk
+//@ 337
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(ga(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(done(.KList))~>_DotVar1),_DotVar0) requires #Forall{Int,Bool}(Y,#Equals{Int,Bool}(f(Y),Y)) ensures #token("true","Bool") [UNIQUE_ID(234cd2dc2a2e68f2d3d2f1cc7fa22ab8a1da4a4a57986f27c929d19762491678), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblga{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \equals{SortBool{},SortGeneratedTopCell{}}(
+        \forall{SortBool{}}(VarY:SortInt{},\equals{SortInt{}, SortBool{}}(Lblf{}(VarY:SortInt{}),VarY:SortInt{})),
+        \dv{SortBool{}}("true"))),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbldone{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("234cd2dc2a2e68f2d3d2f1cc7fa22ab8a1da4a4a57986f27c929d19762491678")]
+//@ 338
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(ga(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(other(.KList))~>_DotVar1),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(7146f8e42171a53f3f0dc9929e2432b1029a0edbe3d3db34ca82fb5c364e720c), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), priority(60)]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblga{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblother{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("7146f8e42171a53f3f0dc9929e2432b1029a0edbe3d3db34ca82fb5c364e720c"), priority{}("60")]
+//@ 339
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gc(X))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(done(.KList))~>_DotVar1),_DotVar0) requires #Ceil{Int,Bool}(`_/Int_`(#token("1","Int"),X)) ensures #token("true","Bool") [UNIQUE_ID(7743d221230216606ad962b8972e237531866ec0eb0fb4161a1d3c09446d91b4), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgc{}(VarX:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \equals{SortBool{},SortGeneratedTopCell{}}(
+        \ceil{SortInt{}, SortBool{}}(Lbl'UndsSlsh'Int'Unds'{}(\dv{SortInt{}}("1"),VarX:SortInt{})),
+        \dv{SortBool{}}("true"))),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbldone{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("7743d221230216606ad962b8972e237531866ec0eb0fb4161a1d3c09446d91b4")]
+//@ 340
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gc(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(other(.KList))~>_DotVar1),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(f9eeba75f3ff842d7f19531f4889c31e98915946383a8fd17ee462c560fa1318), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), priority(60)]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgc{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblother{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("f9eeba75f3ff842d7f19531f4889c31e98915946383a8fd17ee462c560fa1318"), priority{}("60")]
+//@ 341
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(ge(X))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(done(.KList))~>_DotVar1),_DotVar0) requires #Exists{Int,Bool}(Y,#Equals{Int,Bool}(X,`_+Int_`(Y,#token("1","Int")))) ensures #token("true","Bool") [UNIQUE_ID(8fe274e425057c2fbdb392c5e01d5cda236ea7a4a16f7b2ed715e78633c8a97d), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblge{}(VarX:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \equals{SortBool{},SortGeneratedTopCell{}}(
+        \exists{SortBool{}}(VarY:SortInt{},\equals{SortInt{}, SortBool{}}(VarX:SortInt{},Lbl'UndsPlus'Int'Unds'{}(VarY:SortInt{},\dv{SortInt{}}("1")))),
+        \dv{SortBool{}}("true"))),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbldone{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("8fe274e425057c2fbdb392c5e01d5cda236ea7a4a16f7b2ed715e78633c8a97d")]
+//@ 342
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(ge(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(other(.KList))~>_DotVar1),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(384807a721a9c22a81592ded8a732df983fb6ead634a7c8cbdd3fa52b77ff4d7), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), priority(60)]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblge{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblother{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("384807a721a9c22a81592ded8a732df983fb6ead634a7c8cbdd3fa52b77ff4d7"), priority{}("60")]
+//@ 343
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gf(X))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(done(.KList))~>_DotVar1),_DotVar0) requires #Floor{Bool,Bool}(#Ceil{Int,Bool}(`_/Int_`(#token("1","Int"),X))) ensures #token("true","Bool") [UNIQUE_ID(044c1e6398431e6c4e045495bb65832af72cb7512cce9b9874cf1f39634bb1e5), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgf{}(VarX:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \equals{SortBool{},SortGeneratedTopCell{}}(
+        \floor{SortBool{}, SortBool{}}(\ceil{SortInt{}, SortBool{}}(Lbl'UndsSlsh'Int'Unds'{}(\dv{SortInt{}}("1"),VarX:SortInt{}))),
+        \dv{SortBool{}}("true"))),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbldone{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("044c1e6398431e6c4e045495bb65832af72cb7512cce9b9874cf1f39634bb1e5")]
+//@ 344
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gf(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(other(.KList))~>_DotVar1),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(fc1b6f5d7b246a1b31c9fd06d3d48e26737123c6f89b088273873ff896ce8209), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), priority(60)]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgf{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblother{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("fc1b6f5d7b246a1b31c9fd06d3d48e26737123c6f89b088273873ff896ce8209"), priority{}("60")]
+//@ 345
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gi(X))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(done(.KList))~>_DotVar1),_DotVar0) requires #Implies{Bool}(#Equals{Int,Bool}(X,#token("1","Int")),#Ceil{Int,Bool}(`_/Int_`(#token("1","Int"),X))) ensures #token("true","Bool") [UNIQUE_ID(5c31c98e55f412fc7e4aef09683e959f74f0519825ff6e0efcd3343b91c5d871), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgi{}(VarX:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \equals{SortBool{},SortGeneratedTopCell{}}(
+        \implies{SortBool{}}(\equals{SortInt{}, SortBool{}}(VarX:SortInt{},\dv{SortInt{}}("1")),\ceil{SortInt{}, SortBool{}}(Lbl'UndsSlsh'Int'Unds'{}(\dv{SortInt{}}("1"),VarX:SortInt{}))),
+        \dv{SortBool{}}("true"))),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbldone{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("5c31c98e55f412fc7e4aef09683e959f74f0519825ff6e0efcd3343b91c5d871")]
+//@ 346
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gi(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(other(.KList))~>_DotVar1),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(b4a8f41958300b91134396a5af9e935898a0f881a6937cff172893768af7ddfb), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), priority(60)]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgi{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblother{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("b4a8f41958300b91134396a5af9e935898a0f881a6937cff172893768af7ddfb"), priority{}("60")]
+//@ 347
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gt(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(done(.KList))~>_DotVar1),_DotVar0) requires #Top{Bool}(.KList) ensures #token("true","Bool") [UNIQUE_ID(99be19345b4df7f64157d93c24818615f29972c7934f12912bfcd79cd77928a5), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgt{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \equals{SortBool{},SortGeneratedTopCell{}}(
+        \top{SortBool{}}(),
+        \dv{SortBool{}}("true"))),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbldone{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("99be19345b4df7f64157d93c24818615f29972c7934f12912bfcd79cd77928a5")]
+//@ 348
+// rule `<generatedTop>`(`<k>`(inj{Exp,KItem}(gt(_Gen0))~>_DotVar1),_DotVar0)=>`<generatedTop>`(`<k>`(inj{Exp,KItem}(other(.KList))~>_DotVar1),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(a7da9f5926b881d752a133c387e946e228769e6f9e6de3c8fa9b4c63553e0149), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), priority(60)]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgt{}(Var'Unds'Gen0:SortInt{})),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblother{}()),Var'Unds'DotVar1:SortK{})),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("a7da9f5926b881d752a133c387e946e228769e6f9e6de3c8fa9b4c63553e0149"), priority{}("60")]
+//@ 402
+// rule f(X)=>X requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(e33ca6b01637fa627d96a3f59e7574ea321168cd31ac851ad6d2211bdde9c61e), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)])]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortInt{}, R} (
+            X0:SortInt{},
+            VarX:SortInt{}
+          ),
+          \top{R} ()
+        )),
+    \equals{SortInt{},R} (
+      Lblf{}(X0:SortInt{}),
+     \and{SortInt{}} (
+       VarX:SortInt{},
+        \top{SortInt{}}())))
+  [UNIQUE'Unds'ID{}("e33ca6b01637fa627d96a3f59e7574ea321168cd31ac851ad6d2211bdde9c61e")]
+//@ 410
+// rule isExp(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(9e2a259ff2d6434bfe264d9e99ba0f82d9109ec7c26ae247655c5599fc9ef8b1), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortExp{},
+            \and{R} (
+              \top{R}(),
+              \and{R} (
+                \in{SortK{}, R} (
+                  X0:SortK{},
+                  kseq{}(inj{SortExp{}, SortKItem{}}(Var'Unds'Gen0:SortExp{}),dotk{}())
+                ),
+                \top{R} ()
+              )
+          )),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            VarK:SortK{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblisExp{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("9e2a259ff2d6434bfe264d9e99ba0f82d9109ec7c26ae247655c5599fc9ef8b1"), owise{}()]
+//@ 411
+// rule isExp(inj{Exp,KItem}(Exp))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(5113a02f7660a72f8eec77fb75db8556ae809f64d13e8478319e14b277319d5c)]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortExp{}, SortKItem{}}(VarExp:SortExp{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisExp{}(X0:SortK{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("5113a02f7660a72f8eec77fb75db8556ae809f64d13e8478319e14b277319d5c")]
+//@ 444
+// rule `project:Exp`(inj{Exp,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(9cd2bc2f2919e88b7c91858d910ebc06ec69505e24015e7346a27913f6b3d0c7), projection]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \top{R}(),
+      \and{R} (
+          \in{SortK{}, R} (
+            X0:SortK{},
+            kseq{}(inj{SortExp{}, SortKItem{}}(VarK:SortExp{}),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortExp{},R} (
+      Lblproject'Coln'Exp{}(X0:SortK{}),
+     \and{SortExp{}} (
+       VarK:SortExp{},
+        \top{SortExp{}}())))
+  [UNIQUE'Unds'ID{}("9cd2bc2f2919e88b7c91858d910ebc06ec69505e24015e7346a27913f6b3d0c7")]
+//@ 459
+// rule #Ceil{Map,#SortParam}(`_Map_`(`_|->_`(@K0,@K1),@Rest))=>#And{#SortParam}(#Equals{Bool,#SortParam}(`_in_keys(_)_MAP_Bool_KItem_Map`(@K0,@Rest),#token("false","Bool")),#And{#SortParam}(#Top{#SortParam}(.KList),#Ceil{KItem,#SortParam}(@K1))) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(c3ef047673d1123119fa107febfbe8f250dbfbcfa1df4d2f44d28ce4e740e233), simplification, sortParams({Q0})]
+  axiom{R,Q0} \implies{R} (
+    \top{R}(),
+    \equals{Q0,R} (
+      \ceil{SortMap{}, Q0}(Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(@VarK0:SortKItem{},@VarK1:SortKItem{}),@VarRest:SortMap{})),
+     \and{Q0} (
+       \and{Q0}(\equals{SortBool{}, Q0}(Lbl'Unds'in'Unds'keys'LParUndsRParUnds'MAP'Unds'Bool'Unds'KItem'Unds'Map{}(@VarK0:SortKItem{},@VarRest:SortMap{}),\dv{SortBool{}}("false")),\and{Q0}(\top{Q0}(),\ceil{SortKItem{}, Q0}(@VarK1:SortKItem{}))),
+        \top{Q0}())))
+  [UNIQUE'Unds'ID{}("c3ef047673d1123119fa107febfbe8f250dbfbcfa1df4d2f44d28ce4e740e233"), simplification{}("")]

@@ -1,0 +1,132 @@
+id = "t298-inj-triangle-chains"
+kind = "text"
+subject = "The KORE prelude's injection triangle, axiom {S1, S2, S3, R} inj{S2,S3}(inj{S1,S2}(T)) = inj{S1,S3}(T) with the attribute simplification{}() (module INJ), which every text holds. At which sort instances does a text's theory hold it: at every instance, only at the subsort chains S1 < S2 < S3, or at none (a claim)?"
+rests_on = ["kk:t217-simp-ens"]
+
+[text]
+declaration = { source = "prelude", locator = "k-distribution/include/kframework/kore/prelude.kore:49-52 (K 7.1.337)", quote = '''module INJ symbol inj{From, To}(From) : To [sortInjection{}()] axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()] endmodule''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """The text's theory holds the triangle exactly at its subsort chains.
+- The relation. The subsortings the text includes by an injection are its subsort productions syntax S ::= S2, with the productions syntax KItem ::= S that K inserts. The one exception is syntax K ::= KItem: a KItem is in K as a K sequence of one item, built by a constructor, not by an injection. The relation is these pairs closed under transitivity. A sort is below itself in it only on a cycle of productions.
+- At a chain. Take an instance S1 < S2 < S3 of that relation. There the axiom states inj{S2,S3}(inj{S1,S2}(x)) = inj{S1,S3}(x) for every x of S1: an element of S1 is one element of S3, whether it is included directly or through S2. The subsort productions state this themselves, so the axiom adds nothing to them there.
+- At every other instance, the text does not hold the axiom. Such an instance has S1 not below S2 or S2 not below S3 in the relation; a sort paired with itself off a cycle is one such case. The axiom speaks there of an injection at a pair where no subsorting occurs. Read as a sentence at every instance, it contradicts the subsort productions of every text that imports INT: at Int, Bool, KItem it makes every integer, as a KItem, one of the at most two booleans.
+- The two readings that survive have one theory. One keeps the axiom as a sentence at chains only. The other makes it a claim whose chain instances the productions make true. No model tells them apart.
+- As written, the prelude's sentence states every instance. That is a defect of K's prelude: off the chains it states what the K text refutes."""
+reason = """
+(1) What the K text states of subsorts. A production syntax S ::= S2 is a subsort production: any S2 is also an S, and the injection keeps track of where such subsortings occur (11_casts/README.md:164-170). Every sort other than K and KItem is a subsort of KItem (13_rewrite_rules/README.md:58-66). The projection cast strips the injection and returns the value inside (user_manual.md:1681-1684), so an injection gives each element of the subsort one element of the supersort, and gives different elements different ones. It is the inclusion of the subsort, written as a symbol. Inclusion is transitive: if S1 < S2 and S2 < S3, every S1 is an S2 and so an S3, and S1 is a subsort of S3.
+- One subsort production is not included by an injection: syntax K ::= KItem (kast.md:35-39). K has two constructors, KItem "~>" K and "." (13_rewrite_rules/README.md:42-49), and a term of any sort is an element of a K sequence (13_rewrite_rules/README.md:67-69). The prelude builds that sequence with kseq (prelude.kore:8). So a KItem is in K as the sequence of that one item, and inj{KItem,K} is no subsorting. The relation whose chains this entry rules on is the subsort productions other than this one, with the implicit S < KItem, closed under transitivity.
+(2) At a chain the triangle is the text's own statement. Take S1 < S2 < S3 and x of S1. inj{S1,S2}(x) is x as an S2, and inj{S2,S3} of that is x as an S3. inj{S1,S3}(x) is also x as an S3: the same element. So (1) states the chain instances, whatever status the prelude's sentence has.
+(3) What the prelude's sentence says as written. inj is declared at every pair of sorts (prelude.kore:50), and the axiom binds S1, S2 and S3 with no condition (prelude.kore:51). A sort-parametric axiom is an axiom schema for all sorts (introduction-to-matching-logic.tex:1536-1541). A symbol is interpreted at every element of its argument sorts, as a set of elements, and extended to sets of arguments (introduction-to-matching-logic.tex:704-715). So, as written, the sentence speaks of every instance, the instances of (2) among them.
+- Its attribute simplification{}() is a hint whose meaning is left to the implementation (kore-syntax.md:223-228). It restricts no sort variable.
+- K's manual gives the attribute's meaning for rules used to simplify function patterns (user_manual.md:1388-1389). kk:t217-simp-ens reads a K rule with that attribute as a claim about the semantics, and reads the attribute on the axiom written from that K rule by the manual's sentence. The prelude's axiom is written from no K rule, and inj is no function, so the manual's sentence does not reach it. So no text makes this axiom a claim, and none restricts it to chains: the prelude states every instance, and the K text states the chain instances.
+(4) Consistency rejects the reading at every instance. This is judged without that reading.
+- Take S1 = Int, S2 = Bool, S3 = KItem, in a text that imports INT. INT-COMMON imports BOOL (domains.md:1218-1220). Int and Bool are subsorts of KItem by (1), and Int is not a subsort of Bool.
+- For an integer n, the right side inj{Int,KItem}(n) is one element, n as a KItem. The left side is the set of inj{Bool,KItem}(b) for b in inj{Int,Bool}(n). For the two sides to be equal, n as a KItem must be inj{Bool,KItem}(b) for some boolean b, whatever inj{Int,Bool} denotes.
+- The boolean values are true and false (domains.md:1084), and Int's values are the integers (domains.md:1196-1197). So every integer, as a KItem, is one of at most two elements, and two different integers are one KItem. That contradicts (1): the injection of Int into KItem gives different integers different elements.
+- So under this reading every text that imports INT has no model. The contradiction comes from the reading alone: the inclusion of (1), the two booleans and the integers do not contradict one another. The reading is rejected.
+(5) What is left is the chain instances. (2) states them, and the prelude's sentence states them too. Off the chains the text holds no instance. Two readings remain: the sentence kept only at chains, and the sentence a claim whose chain instances (2) makes true. Both have the theory of (1) with nothing added, so the ruling needs no choice between them. The ruling is settled: what it states is what (1) states. The order of readings only rejected a reading that says more than (1), and nothing in the ruling rests on a choice the text leaves open.
+(6) K's own text. The prelude is K's text, and its unrestricted sort variables say more than the K text. At instances such as (4)'s they state what the K text refutes. This is recorded as a defect of K's prelude: the sentence is false off the chains, and the ruling keeps its chain instances."""
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:50-51 (K 7.1.337)"
+quote = '''symbol inj{From, To}(From) : To [sortInjection{}()] axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:164-170 (K 7.1.337)"
+quote = '''Remember from above that such a production looks like `syntax S ::= S2`. This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`. K implicitly maintains a symbol at runtime which keeps track of where such subsortings occur; this symbol is called an **injection**.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:58-69 (K 7.1.337)"
+quote = '''For every sort `S` declared in a definition (with the exception of `K` and `KItem`), K will implicitly insert the following production: ``` syntax KItem ::= S ``` In other words, every sort is a subsort of the sort `KItem`, and thus a term of any sort can be injected as an element of a term of sort `K`, also called a **K sequence**.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:42-49 (K 7.1.337)"
+quote = '''`K` is a predefined sort in K with two constructors, that can be roughly represented by the following grammar: ``` syntax K ::= KItem "~>" K | "." ```'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:35-39 (K 7.1.337)"
+quote = '''module BASIC-K imports ML-SYNTAX imports SORT-BOOL syntax KItem [hook(K.KItem)] syntax K ::= KItem'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:8 (K 7.1.337)"
+quote = '''symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1681-1684 (K 7.1.337)"
+quote = '''The meaning of this cast at runtime is that if the term inside is of sort `Sort`, it should have it injection stripped away and the value inside is returned as a term of static sort `Sort`.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1536-1541 (K 7.1.337)"
+quote = '''& \textrm{symbol schema, for all sorts $s, s'$} ... & \textrm{axiom schema for identity contexts, for all sorts $s$}'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-715 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$. ... We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = '''Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1388-1389 (K 7.1.337)"
+quote = '''The simplification attribute identifies rules outside the main semantics that are used to simplify function patterns.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1218-1220 (K 7.1.337)"
+quote = '''module INT-COMMON imports INT-SYNTAX imports private BOOL'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1084 (K 7.1.337)"
+quote = '''The boolean values are `true` and `false`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1197 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K.'''
+
+[ruling.kore]
+statement = """The written sentence binds S1, S2 and S3 with no condition (prelude.kore:51). With its attribute a hint (kore-syntax.md:223-228), it is an axiom schema over all sorts (introduction-to-matching-logic.tex:1536-1541). It states the triangle at every instance. So every KORE text, since each holds the prelude, states more than the ruling: the triangle at every instance off the chains of its subsort pairs, closed under transitivity. Those instances are the defect of the ruling's point (6). The chain instances are the ruling's. A KORE text's chains are those of the subsort pairs it writes. Where the K text has a subsort pair the KORE text does not write, its chains are fewer than the K text's. That is a difference between the two texts, not this entry's point."""
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:51 (K 7.1.337)"
+quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1541 (K 7.1.337)"
+quote = '''& \textrm{axiom schema for identity contexts, for all sorts $s$}'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = '''Attributes are hints to the backend, often collected by the frontend. ... The meaning of particular attributes is implementation-defined.'''
+
+[[note]]
+implementation = "kcore"
+text = "KCore's Γ holds Cons-Coh, inj{B,C}(inj{A,B}(x)) = inj{A,C}(x) for x of A, at every chain A < B < C of `subsorts`, the closure of the text's declared subsort pairs (Faithful.lean consItemsK, Kore/Gamma.lean cohItem). It holds no other instance of the prelude's triangle. That is the ruling's theory over the written text's subsort pairs ([ruling.kore]). KCORE-AUDIT.md section 4 gives this entry as the reason for leaving the other instances out."
+
+[[note]]
+implementation = "kompile"
+text = "kompile writes the prelude, with the triangle's sort variables unrestricted, into every text it accepts. Where kompile writes no subsort sentence for a pair the K text states, the chains of the written text are fewer than the K text's. kk:t232-sort-above-k records such a pair (#RuleBody < KItem). That is a difference of that entry's text, not of this entry's point."
+
+[[note]]
+implementation = "haskell"
+text = "Two documents beside kore-syntax.md are evidence only, since neither is a source of the schema. docs/attributes.md:120-123 says simplification evaluations are not part of the semantics. docs/injections/injections.tex proposes the composition axiom with unrestricted sort variables (its item 4) and calls the proposal aggressive. Its margin notes say that the transitivity of injections makes sense on the legal sort instances only, and that injections describe the subsort partial order."

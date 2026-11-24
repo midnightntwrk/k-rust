@@ -1,0 +1,47 @@
+id = "t331-ovl-fun-lhs"
+kind = "text"
+subject = "A constructor cap at Gas overloading a total function cap at N whose equation cap(z) => z gives a value of N, with the constructor in a rule's left side, run(cap(G:Gas)) => done(G): whether the text has a model, what capGas(inj(z)) is, and what run(z) steps to."
+origin = "kcore-spec fixture e5-ovl-fun-lhs"
+rests_on = ["kk:t11-eq-applies", "kk:t16-match-inj", "kk:t02-step-successors"]
+
+[text]
+files = ["t331-ovl-fun-lhs.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "capN : N -> N is the more specific overload of the constructor capGas, and nothing in the text opposes the restriction: capGas(inj(z)) = inj(capN(z)) = inj(z). The text has a model (N = {z}; Gas holds inj(z), inf and capGas^n(inf) for n >= 1, all different; capGas(inj(z)) = inj(z), capGas(capGas^n(inf)) = capGas^(n+1)(inf)), in which capGas's constructor sentences hold. The rule's left side run(capGas(G)) denotes run(z) at G = inj(z) alone: run(z) steps to done(z), and run(inf) does not step."
+reason = """
+(1) capN : N -> N is the more specific overload of capGas : Gas -> Gas, (N; N) below (Gas; Gas) elementwise, N being a subsort of Gas: a term from capN is a restriction of one from capGas (user_manual.md:381-390). So capGas(inj(z)) is inj(capN(z)), and the equation cap(z) => z (kk:t11-eq-applies) makes it inj(z).
+(2) capGas is a constructor production of Gas. Its sentences are that it is logically distinct from the other constructors of Gas, here inf, and does not produce one value at different arguments (README.md:105-110 of lesson 1.13). The subsort production Gas ::= N makes each element of N an element of Gas through the injection (kk:t16-match-inj); inj(z) is that element, not a term of a constructor production of Gas. So (1) opposes no constructor sentence, unlike kk:t330-ovl-fun-ctor's texts, where the restriction makes two plusExp terms one element or a capGas term inf: here nothing gives way, and both hold.
+(3) The model of the statement shows it: capGas is injective there and none of its values is inf.
+(4) The rule's left side run(capGas(G)) denotes run(x) for each x that is capGas(G) at some G (kk:t02-step-successors). capGas(inj(z)) = inj(z), and capGas being injective no other G gives inj(z): run(z) steps to done(z) alone. No capGas(G) is inf, so run(inf) does not step."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:381-390 (K 7.1.337)"
+quote = "That is, a term from production `P` is a restriction of one from production `Q`; when its arguments are more precise, we can give the result a more precise sort."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:105-110 (K 7.1.337)"
+quote = "While a constructor is logically distinct from any other constructor of the same sort, and can be matched against unconditionally, a function does not necessaraily have the same restriction unless it happens to be an injective function. Thus, two function symbols with different arguments may still ultimately produce the same value and thus compare equal to one another."
+
+[ruling.kore]
+statement = "kompile writes the overload axiom capGas(inj{N,Gas}(K0)) = inj{N,Gas}(capN(K0)) (kore.txt:134), capGas's no-confusion axioms with itself (kore.txt:88) and with inf (kore.txt:90), none of capGas with the injection inj{N,Gas}, and the rule's left side run(capGas(G)) (kore.txt:136). The model of the statement satisfies the written sentences of N, Gas and cap: they state what the ruling states."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:134"
+quote = '''axiom{R} \equals{SortGas{}, R} (LblcapGas{}(inj{SortN{}, SortGas{}} (K0:SortN{})), inj{SortN{}, SortGas{}} (LblcapN{}(K0:SortN{}))) [symbol-overload{}(LblcapGas{}(),LblcapN{}())] // overloaded production'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:90"
+quote = '''axiom{}\not{SortGas{}} (\and{SortGas{}} (LblcapGas{}(X0:SortGas{}), Lblinf{}())) [constructor{}()] // no confusion different constructors'''
+
+[[note]]
+implementation = "kcore"
+text = "Account of kcore-spec fixture e5-ovl-fun-lhs (test/constructs/fixtures/e5-ovl-fun-lhs/account.txt, at n3-corpus ca4b4d7b9): stage refusals 0, the note overloadFunction (LblcapGas over LblcapN, readsConfined true), 1 rule read with the premise ⌈rhs ∧ ens⌉. That is this entry's reading. findings/work/decision-ovl-fun-classes.md:255 records the form (a) expectation on this text, capGas(inj z) = inj z, and that the text has a model; decision-dec5.md:38, :49 records that a function-overloaded symbol in a rule's left side is read through the cut (pre a membership in capGas(G))."

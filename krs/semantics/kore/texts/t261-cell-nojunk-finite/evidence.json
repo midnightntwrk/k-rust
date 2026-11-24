@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t261-cell-nojunk-finite.k": "5e5858a39814835b215d870a41c187c579412ddbac96d666b285e081d96b0474"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t261-cell-nojunk-finite.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "0df3cfc803055c99c3939948cdb9fa2d5d8e5f006e66c7237b4e4241b280d6b6",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "643487672d4c115e9eb4e089e1f4d43424bbd9747de9b5108ae468d3ed4d7e83",
+  "t357-endianness-extended.k": "90d77a1840bfa04eaca23eb28a5eacbf4c3ae8854757e853be213c84c239250e"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t357-endianness-extended.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "99bd4db5e9cdb8d635a42bcd1e6866f901df0d3bde5b952b57bd91055ac418b0",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

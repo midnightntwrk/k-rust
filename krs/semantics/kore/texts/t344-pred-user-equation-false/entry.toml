@@ -1,0 +1,55 @@
+id = "t344-pred-user-equation-false"
+kind = "text"
+subject = "A rule of the text for the predicate K generates for its sort Foo, isFoo(pair(_, _)) => false, with Foo ::= \"a\" | pair(Foo, Foo): the twin of kk:t343-pred-user-equation with the other value. What it states beside the generated equations, and whether the text has a model."
+rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t343-pred-user-equation"]
+
+[text]
+files = ["t344-pred-user-equation-false.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "no-model"
+statement = "The text has no model at isFoo(pair(x, y)), for every two elements x and y of Foo: the generated equation isFoo(F:Foo) => true states true there, pair(x, y) being of sort Foo, and the text's equation states false. isFoo is a function, at most one value per argument, and true and false are two values. No sentence makes the text's equation replace the generated one: both are equations of isFoo of the default priority."
+reason = '''
+(1) As in kk:t343-pred-user-equation (1) and (2): isFoo is the predicate K generates for the sort Foo, with isFoo(F:Foo) => true and isFoo(_) => false [owise] (user_manual.md:1359-1373), and the text's rule is an equation of isFoo of the default priority stating isFoo(pair(x, y)) = false at every x and y of sort Foo (kk:t11-eq-applies).
+(2) pair(x, y) is of sort Foo, so the generated equation states isFoo(pair(x, y)) = true. The two equations have the same priority, so neither is tried only after the other fails (kk:t12-eq-priority-owise): both state a value at pair(x, y).
+(3) A function application has at most one value (user_manual.md:540-544), and true and false are distinct values of Bool. So no interpretation satisfies both equations at pair(a, a): the text has no model. The manual's gloss that isFoo tells whether a term is a Foo (user_manual.md:1373-1374) gives true as well, so no reading of it saves the text.
+(4) No sentence of the manual says that a rule of the text for a generated predicate replaces the generated rules; the hybrid attribute, the one place the manual speaks of further equations of such a predicate, adds them (user_manual.md:1982).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1359-1373 (K 7.1.337)"
+quote = '''syntax Bool ::= isFoo(K) [function] ... rule isFoo(F:Foo) => true rule isFoo(_) => false [owise] ... The first two types of functions are generated automatically for every sort in your K definition'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1373-1374 (K 7.1.337)"
+quote = "Essentially, `isFoo` for some sort `Foo` will tell you whether a particular term of sort `K` is a `Foo`,"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1981-1982 (K 7.1.337)"
+quote = "This attribute is equivalent in this case to the following additional axiom being added to the definition of `isKResult`:"
+
+[ruling.kore]
+statement = "Among the sentences the text adds, kompile writes isFoo's three equations: isFoo(X0) = false with the attribute owise, whose premise negates the other two (sentence 248); isFoo(X0) = true at X0 = kseq(inj{Foo,KItem}(F), dotk), F of sort Foo (sentence 249); and the text's rule, isFoo(X0) = false at X0 = kseq(inj{Foo,KItem}(pair(_Gen0, _Gen1)), dotk) (sentence 250), with no attribute of priority. Where the last premise holds the second's holds too, and the two axioms state the one application equal to true and to false, so no model satisfies both at such an X0."
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:897-902 (K 7.1.337)"
+quote = '''Membership is also a predicate. Specifically, for any $\rho:\Var\ra M$, $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = \emptyset$ iff $\rho(x) \not\in \overline{\rho}(\varphi)$, and $\overline{\rho}(x \in_{s_1}^{s_2} \varphi) = M_{s_2}$ iff $\rho(x) \in \overline{\rho}(\varphi)$.'''
+
+[[observe]]
+file = "kore.txt"
+contains = "kseq{}(inj{SortFoo{}, SortKItem{}}(Lblpair{}(Var'Unds'Gen0:SortFoo{},Var'Unds'Gen1:SortFoo{})),dotk{}())"
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): 3 read [user], 0 stage refusals, coreOK true; [owise] equations read as clauses of priority 200 (owiseAsPriority): 1; and isFoo among the functions whose equations' agreement no decider confirms (agree_named), the agreement owed as ClausesAgree. The text is read, isFoo being the function of its equations, with their agreement owed; no tie on this text was run. findings/work/decision-hybrid-pred-read.md (0) item 5 left open whether such a text is refused or read with the disagreement owed: KCore at 915a09c07 reads it."

@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t280-user-is-predicate.k": "67942cb846702c4676bdffe6eb9b39d5b546f43595d753bc00a94b9d4a4cb646"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t280-user-is-predicate.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "853d72f7dca8ba9d621165601ba4009a6defd44890ec60271745825509be4f4c",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

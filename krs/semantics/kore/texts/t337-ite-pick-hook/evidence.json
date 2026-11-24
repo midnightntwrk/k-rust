@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t337-ite-pick-hook.k": "e195f441b40755dd006fdf5c217f0413cc4406d08358b113602b02dbf084d62f"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t337-ite-pick-hook.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "091b1b2a1d3a31a7ea24cd20ad08114923842cf126d50f7a18adf0ffcce93ee7",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

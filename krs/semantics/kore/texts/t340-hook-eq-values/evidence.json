@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t340-hook-eq-values.k": "7cc75c1e7f2790fed9304b737c7cb1752336d2e7aa8857c8b77909015d7dffe6"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t340-hook-eq-values.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "5e623437a09be670a13963374336e9928c1a5fa2da785d005d467a90bf5436af",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

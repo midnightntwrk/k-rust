@@ -1,0 +1,36 @@
+{
+ "implementations": {
+  "haskell": {
+   "finals": [
+    "inj{SortS,SortKItem}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))",
+    "inj{SortS,SortKItem}(Lblc'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))"
+   ],
+   "version": "K v7.1.337: kompile --backend haskell; krun --search (kore-exec 0.1.155)"
+  },
+  "llvm": {
+   "finals": [
+    "inj{SortS,SortKItem}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))",
+    "inj{SortS,SortKItem}(Lblc'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))"
+   ],
+   "version": "K v7.1.337: kompile --backend llvm --enable-search; krun --search (llvm backend 0.1.140)"
+  }
+ },
+ "inputs": {
+  "answer": "1ce4c3b282e21044082752ac51603dc1b4858fe16b371674cb596c69b87813a7",
+  "def.k": "6fa7b5e284c9c3566e6831bc77450cc600864e69d552eb1f0596f7c5e049a729",
+  "pgm": "4a21833b91b04e601c8c88d9d04ebbf4875a37b8d6dfe49ae7f85b62a70d7759"
+ },
+ "kompile": {
+  "command": "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs",
+  "exit": 0,
+  "kore.txt": "aade44b22cf3da6aad47d46f0503ef5857b6c2b7abbe81329ef488dd80102d6a",
+  "message": null,
+  "release": "K v7.1.337"
+ },
+ "ruling_canonical": {
+  "settled": [
+   "inj{SortS,SortKItem}(Lblb'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))",
+   "inj{SortS,SortKItem}(Lblc'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int(1))"
+  ]
+ }
+}

@@ -1,0 +1,54 @@
+id = "t355-rangemap-off-domain"
+kind = "text"
+subject = "_RangeMap_, the concatenation of two range maps, at two maps with overlapping ranges: here ([0, 2) r|-> 1) ([1, 3) r|-> 2). The symbol is not total, and the prose says that an exception is thrown there and that the concatenation is only defined on maps whose ranges do not overlap."
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:508 (K 7.1.337)", quote = '''syntax RangeMap ::= RangeMap RangeMap [left, function, hook(RANGEMAP.concat), symbol(_RangeMap_), assoc, comm, unit(.RangeMap), element(_r|->_), index(0), format(%1%n%2)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated. A range map is a map whose keys are stored as ranges, bounded inclusively below and exclusively above (domains.md:498-499): [0, 2) holds the keys 0 and 1, and [1, 3) the keys 1 and 2. The concatenation constructs the range map of the range/value pairs of two range maps, and if they have overlapping ranges an exception will be thrown during concrete execution (domains.md:502-504). The prose of the total updateRangeMap calls the concatenation a partial function only defined on range maps with non overlapping ranges (domains.md:600-602), and the declaration has function and no total (domains.md:508). The two maps here overlap at the key 1, where they hold 1 and 2.
+Where the readings part. The exception is a run's behaviour, of concrete execution, and the text writes no #False here, as it does where it states no value (MAP's lookup, domains.md:265-268): the sentence names no value and no absence of one. "Only defined on" non-overlapping maps says that the function is partial and where its value is described; that a non-total function invoked on an input it is not defined on has undefined behaviour (domains.md:14-16) names no value and no absence of one either. So at overlapping maps the text states neither, and the readings below are the absence of a value and the choice left to each interpretation. The same holds where the overlapping ranges carry one value: the exception sentence does not distinguish by value, and the merging of contiguous or overlapping ranges of one value (domains.md:499-500) describes how one range map stores its keys, not the concatenation of two. K's library holds no rule of RANGEMAP's symbols (the module RANGEMAP, domains.md:478-683, declares them and states no equation or lemma), so no library sentence bears on either reading.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:508 (K 7.1.337)"
+quote = '''syntax RangeMap ::= RangeMap RangeMap [left, function, hook(RANGEMAP.concat), symbol(_RangeMap_), assoc, comm, unit(.RangeMap), element(_r|->_), index(0), format(%1%n%2)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:498-504 (K 7.1.337)"
+quote = "The `RangeMap` sort represents a map whose keys are stored as ranges, bounded inclusively below and exclusively above. Contiguous or overlapping ranges that map to the same value are merged into a single range. You can construct a new `RangeMap` consisting of range/value pairs of two RangeMaps. If the RangeMaps have overlapping ranges an exception will be thrown during concrete execution."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:600-602 (K 7.1.337)"
+quote = "This function is total, which is distinct from range map concatenation, a partial function only defined on range maps with non overlapping ranges."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:265-268 (K 7.1.337)"
+quote = "You can look up the value associated with the key of a map in O(log(N)) time. ... The value is `#False` if the key is not in the map (in particular, this will yield an exception during concrete execution)."
+
+[[reading]]
+name = "no-value"
+statement = "A partial function is not defined, has no value, off the inputs on which it is defined: the concatenation of two range maps with overlapping ranges denotes nothing."
+answer = "([0, 2) r|-> 1) ([1, 3) r|-> 2) denotes nothing."
+consequence = "A rule whose right side concatenates two overlapping range maps gives no successor there, and an equation's application at such maps has no value."
+
+[[reading]]
+name = "rest"
+statement = "The exception describes a run only, and 'only defined on' says only where the value is described: in each interpretation the concatenation at overlapping maps takes some range map or none, as the interpretation gives, and the text holds of it only what holds under every choice."
+answer = "([0, 2) r|-> 1) ([1, 3) r|-> 2) is what each interpretation gives: a range map, or none."
+consequence = "A consumer may compute the concatenation only at maps whose ranges do not overlap; at overlapping maps a value, or the absence of one, is one interpretation's, not the text's."
+
+[[note]]
+implementation = "kcore"
+text = "KCore (kcore-spec 915a09c07, KcoreSpec/Hooks.lean, silentTable) keeps RANGEMAP.concat silent at two maps with a key in common: the value is the interpretation's (the reading rest), the docstring reading 'a partial function only defined on range maps with non overlapping ranges' as saying the function is not total, 'not what it is off them'. Recorded 2026-11-17 by FIX-core.hooks-rangemap as F1, unstated (TICKETS-2026-11-11.toml:430), the library's earlier no-value form being withdrawn by FIX-core.rangemap-silent."

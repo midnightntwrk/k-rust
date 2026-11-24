@@ -1,0 +1,70 @@
+id = "t280-user-is-predicate"
+kind = "text"
+subject = "A function isFoo(K) : Bool that the text declares under the symbol name isFoo, with two rules, and no sort Foo: whether the symbol is the text's function or a sort predicate K generates."
+rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+
+[text]
+files = ["t280-user-is-predicate.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "isFoo here is a function of the text's own, declared by its production with the argument sort K and the result sort Bool, and given by its two rules: isFoo(a) is true, and isFoo of every other element of K is false. It is no sort predicate: K generates a predicate isX for each sort X the definition declares, and the text declares no sort Foo, so no predicate of that name is generated and nothing makes isFoo(a) hold because a is of some sort. The predicates K does generate are those of the sorts the text has (isT, isCmd, isBool, ...)."
+reason = """
+(1) The production Bool ::= isFoo(K) [function, symbol(isFoo)] declares a function of the text with argument sort K and result sort Bool, whose identifier in the compiled definition is isFoo (user_manual.md:331-332).
+(2) K generates a predicate isX(K) : Bool, true exactly of the terms of sort X, for every sort X of the definition (user_manual.md:1350-1351, 1359-1373). The sorts the text declares are T and Cmd, beside Bool and K of the imported modules; none is Foo. So no generated predicate is named isFoo, and the only sentences about isFoo are the text's production and its two rules.
+(3) The two rules are isFoo(a) => true, of priority 50, and isFoo(_) => false [owise], of priority 200, which applies only where the first does not (kk:t12-eq-priority-owise). The first applies exactly at a (kk:t11-eq-applies), so isFoo(a) is true and isFoo(b), like isFoo of every other element of K, is false.
+(4) So the meaning of isFoo is given by the text's rules and not by its name: the prefix is of a name only, and the text's sentences decide the symbol."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:331-332 (K 7.1.337)"
+quote = "The `symbol(_)` attribute can be applied to a production to control the precise identifier for a production that appears in a compiled definition."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1350-1351 (K 7.1.337)"
+quote = "K automatically generates certain predicate and projection functions from the syntax you declare."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1359-1373 (K 7.1.337)"
+quote = '''syntax Bool ::= isFoo(K) [function] ... rule isFoo(F:Foo) => true rule isFoo(_) => false [owise] ... The first two types of functions are generated automatically for every sort in your K definition'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1372-1374 (K 7.1.337)"
+quote = "Essentially, `isFoo` for some sort `Foo` will tell you whether a particular term of sort `K` is a `Foo`,"
+
+[ruling.kore]
+statement = "Among the sentences the text adds, kompile writes isFoo as LblisFoo{}(SortK{}) : SortBool{} with function{}() and no functional or total attribute (kore.txt:16), and the text's two rules as its equations, the first an [owise] equation over a variable and the second over kseq(inj{T,KItem}(a), dotk) (kore.txt:135-168, 170-186). The predicates of the text's sorts, LblisT and LblisCmd among them, are declared with function{}(), functional{}() and total{}() (kore.txt:18), each with two equations of its own; no sort SortFoo is declared."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:16"
+quote = '''symbol LblisFoo{}(SortK{}) : SortBool{} [function{}()'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:18"
+quote = '''symbol LblisT{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:177-182"
+quote = '''kseq{}(inj{SortT{}, SortKItem{}}(Lbla{}()),dotk{}())
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblisFoo{}(X0:SortK{}),'''
+
+[[observe]]
+file = "kore.txt"
+contains = "symbol LblisFoo{}(SortK{}) : SortBool{} [function{}()"
+
+[[observe]]
+file = "kore.txt"
+absent = "SortFoo"

@@ -1,0 +1,137 @@
+id = "t261-cell-nojunk-finite"
+kind = "text"
+subject = "A cell <x> of multiplicity * and type Set whose content sort Cmd has the two constructors go and done. Whether the kompiled subsort sentence of XCell into XCellSet and the collection sort's no-junk sentence, with the text's other sentences and SET.Set's prose, have a model at any interpretation of inj{XCell, XCellSet}."
+
+[text]
+files = ["t261-cell-nojunk-finite.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "no-model"
+statement = "The sentences as written, with SET.Set's prose, have no model: XCell has at most two elements, <x>(go) and <x>(done); .XCellSet, XCellSetItem(<x>(go)) and XCellSetItem(<x>(done)) are three distinct elements of XCellSet; the subsort sentence makes inj{XCell, XCellSet} a function from XCell to XCellSet and the no-junk sentence of XCellSet makes it onto, and no function from at most two elements is onto three. This holds at every interpretation of inj{XCell, XCellSet}, so the no-junk sentence is false at this text under every reading that keeps the subsort sentence."
+reason = '''
+(1) What the K text states. The cell <x> holds a Cmd (the configuration), and Cmd is declared by the two productions go and done. A cell of multiplicity="*" may appear any number of times (user_manual.md:1036-1038), and .Bag is the empty cell collection (1091-1092). The rule writes one instance where the collection stands, (.Bag => <x> C </x>), as the manual's introduction rules do (1066-1071).
+(2) XCell has at most two elements. Cmd's no-junk sentence states that every element of Cmd is in the image of done or of go (kore.txt:188; a no-junk pattern states that any element of its sort is in the image of at least one of the constructors, introduction-to-matching-logic.tex:1008-1009), and go and done each denote one element (their functional sentences, kore.txt:152, 156; a functional equation states that the symbol gives precisely one element, :960-964). So Cmd has at most two elements. XCell's no-junk sentence states that every element of XCell is <x>(c) for some element c of Cmd (kore.txt:202), and <x> gives one element at each argument (kore.txt:132). So XCell has at most two elements, <x>(go) and <x>(done).
+(3) They are two. go and done are distinct (kore.txt:154: no element is in the image of two different constructors, :1016), and <x>(go) and <x>(done) are distinct (kore.txt:134: each element is constructed in a unique way, :1024).
+(4) XCellSet has at least three elements. Its sort carries the hook SET.Set with unit .XCellSet (hook SET.unit) and element XCellSetItem (hook SET.element) (kore.txt:4, 20, 36). The set with zero elements is .Set (domains.md:726), and an element of a Set is constructed by SetItem (734); the module declares .Set and SetItem total, with the hooks SET.unit and SET.element, and SetItem injective (729, 737). The step taken here, which is not a quoted sentence: a symbol bearing the hook SET.unit or SET.element is that hook's operation on the sets of its sort, so .XCellSet and XCellSetItem carry the meaning of .Set and SetItem, though the kompiled declarations write only function and the hook. Then .XCellSet is one set with no element, and XCellSetItem(<x>(go)) and XCellSetItem(<x>(done)) are each one set with one element, so the unit is apart from each; SetItem is injective, so the two one-element sets are distinct by (3). That is three distinct elements of XCellSet.
+(5) The two sentences. The subsort sentence states that for every element c of XCell, inj{XCell, XCellSet}(c) is one element of XCellSet (kore.txt:108; the equation of :960-964): inj{XCell, XCellSet} is a function from XCell to XCellSet. The no-junk sentence of XCellSet states that every element of XCellSet is inj{XCell, XCellSet}(c) for some element c of XCell (kore.txt:204; :1008-1009): the function is onto. No function from a set of at most two elements is onto a set of at least three. An axiom holds at every valuation (:767-768), so no model satisfies both, whatever inj{XCell, XCellSet} is.
+(6) Which of the two fails. The subsort sentence alone asks only that each cell have one collection as its image, and XCellSetItem gives one; the no-junk sentence asks that every collection be one cell's image, which the counts of (2) and (4) deny for every function. So a reading that keeps the subsort sentence has the no-junk sentence false at this text, at .XCellSet or at a one-element collection; the K text's meaning (1), where the collection holds no instance, one or several, denies it as well. Here the cell's content sort is finite, and kompile accepts the text.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1036-1038 (K 7.1.337)"
+quote = '''`multiplicity` can take on values `*` and `?`. Declaring `multiplicity="*"` indicates that the cell may appear any number of times in a runtime configuration.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1066-1071 (K 7.1.337)"
+quote = '''The following are examples of introduction and elimination rules for these collections: ```k rule <k> introduce-set(I:Int) => . ... </k> <sets> .Bag => <set> I </set> </sets>'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1091-1092 (K 7.1.337)"
+quote = '''Also note that we use `.Bag` to indicate the empty cell collection in all cases.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:726 (K 7.1.337)"
+quote = '''The set with zero elements is represented by `.Set`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:729 (K 7.1.337)"
+quote = '''syntax Set ::= ".Set"                   [function, total, hook(SET.unit), symbol(.Set)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:734 (K 7.1.337)"
+quote = '''An element of a `Set` is constructed via the `SetItem` operator.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:737 (K 7.1.337)"
+quote = '''syntax Set ::= SetItem(KItem)               [function, total, hook(SET.element), symbol(SetItem), injective]'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1008-1009 (K 7.1.337)"
+quote = '''This states that any element of sort $s$ is in the image of at least one of the constructors.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1016 (K 7.1.337)"
+quote = '''This states that no element is in the image of two different constructors.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1024 (K 7.1.337)"
+quote = '''This states that each element is constructed in a unique way.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[ruling.kore]
+statement = """The kompiled text declares XCellSet a hooked sort with hook SET.Set, unit .XCellSet and element XCellSetItem (kore.txt:4). The unit and element symbols are declared with function and the hook only (20, 36). It states Cmd's no-junk sentence over done and go (kore.txt:188), their functional sentences (152, 156) and their no-confusion sentence (154); XCell's no-junk sentence over <x> (202), and <x>'s functional (132) and same-constructor no-confusion (134) sentences; the subsort of XCell into XCellSet (108) and the no-junk sentence of XCellSet over inj{XCell, XCellSet} (204). These two are the only sentences that apply inj{XCell, XCellSet}. The rule writes the introduced instance as XCellSetItem(<x>(VarC)) (218)."""
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:188"
+quote = '''axiom{} \or{SortCmd{}} (Lbldone{}(), Lblgo{}(), \bottom{SortCmd{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:154"
+quote = '''axiom{}\not{SortCmd{}} (\and{SortCmd{}} (Lbldone{}(), Lblgo{}())) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:202"
+quote = '''axiom{} \or{SortXCell{}} (\exists{SortXCell{}} (X0:SortCmd{}, Lbl'-LT-'x'-GT-'{}(X0:SortCmd{})), \bottom{SortXCell{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:134"
+quote = '''axiom{}\implies{SortXCell{}} (\and{SortXCell{}} (Lbl'-LT-'x'-GT-'{}(X0:SortCmd{}), Lbl'-LT-'x'-GT-'{}(Y0:SortCmd{})), Lbl'-LT-'x'-GT-'{}(\and{SortCmd{}} (X0:SortCmd{}, Y0:SortCmd{}))) [constructor{}()] // no confusion same constructor'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:108"
+quote = '''axiom{R} \exists{R} (Val:SortXCellSet{}, \equals{SortXCellSet{}, R} (Val:SortXCellSet{}, inj{SortXCell{}, SortXCellSet{}} (From:SortXCell{}))) [subsort{SortXCell{}, SortXCellSet{}}()] // subsort'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:204"
+quote = '''axiom{} \or{SortXCellSet{}} (\exists{SortXCellSet{}} (Val:SortXCell{}, inj{SortXCell{}, SortXCellSet{}} (Val:SortXCell{})), \bottom{SortXCellSet{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[note]]
+implementation = "kcore"
+text = "KCore at a20a7d188 reads apart (designs/CC-0-cell-collections.md D1): the subsort and no-junk sentences of a cell collection are unread (UnreadReason.cellCollectionInjection). Ticket Q2.d1-decision adopts one-cell-collection, under which the no-junk sentence of a cell collection's sort is the one sentence of the pair recorded as false; this entry is the text where it is false under every reading that keeps the subsort sentence."
+
+[[observe]]
+file = "kore.txt"
+contains = "[subsort{SortXCell{}, SortXCellSet{}}()]"
+
+[[observe]]
+file = "kore.txt"
+contains = "inj{SortXCell{}, SortXCellSet{}} (Val:SortXCell{})), \\bottom{SortXCellSet{}}()) [constructor{}()] // no junk"
+
+[[observe]]
+file = "kore.txt"
+contains = "\\or{SortCmd{}} (Lbldone{}(), Lblgo{}(), \\bottom{SortCmd{}}())"
+
+[[observe]]
+file = "kore.txt"
+contains = "LblXCellSetItem{}(Lbl'-LT-'x'-GT-'{}(VarC:SortCmd{}))"

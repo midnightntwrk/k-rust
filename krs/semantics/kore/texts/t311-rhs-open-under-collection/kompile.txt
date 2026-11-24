@@ -1,0 +1,26 @@
+command: kompile --backend haskell t311-rhs-open-under-collection.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 0
+kore.txt: 173 of the main module's 527 sentences: those that come from no builtin file of K and that the main module of an empty module does not hold
+messages:
+  [Warning] Compiler: Variable '?V' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t311-rhs-open-under-collection.k)
+  	Location(11,50,11,52)
+  	11 |	  rule <k> gm() => .K ... </k> <m> M => M [ 0 <- ?V:Int ] [ 0 <- 1 ] </m>
+  	   .	                                                 ^~
+  [Warning] Compiler: Variable '?V' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t311-rhs-open-under-collection.k)
+  	Location(12,53,12,55)
+  	12 |	  rule <k> gr() => .K ... </k> <r> _ => [0, 1) r|-> ?V:Int </r>
+  	   .	                                                    ^~
+  [Warning] Compiler: Variable '?V' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t311-rhs-open-under-collection.k)
+  	Location(13,50,13,52)
+  	13 |	  rule <k> gl() => .K ... </k> <l> L => ListItem(?V:Int) L </l>
+  	   .	                                                 ^~
+  [Warning] Compiler: Could not find main syntax module with name
+  T311-RHS-OPEN-UNDER-COLLECTION-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T311-RHS-OPEN-UNDER-COLLECTION as default.

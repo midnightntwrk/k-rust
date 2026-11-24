@@ -1,0 +1,78 @@
+id = "t353-unbound-empty-owise"
+kind = "text"
+subject = "An equation at 0 whose right side holds a variable of a sort with no constructor, allowed by unboundVariables, beside an [owise] equation: syntax Empty, T ::= a | g(Empty), f(Int) [function], f(0) => g(Y:Empty) [unboundVariables(Y)] and f(_) => a [owise]. What the text states of f(0), of f at other integers, and of Empty."
+origin = "kcore-spec fixture e2-clause-rhs-empty-owise"
+rests_on = ["kk:t191-eq-rhs-unbound-var", "kk:t192-sort-no-constructor", "kk:t228-ctor-distinct", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+
+[text]
+files = ["t353-unbound-empty-owise.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "In every model Empty has exactly one element, e, which no term denotes; f(0) is g(e), and f(n) is a at every integer n other than 0. The first equation has an instance at 0, Empty having an element, so it applies there and the [owise] equation does not. It states f(0) = g(y) at every element y of Empty, and g at two elements would be two elements, so Empty cannot have two. f(0) has a value, an element of T that is not a and that no term built from the text's constructors denotes (f(0) itself is the text's one closed term denoting it)."
+reason = '''
+(1) The first equation. unboundVariables adds and removes no sentence; the equation stands for an instance at every value of Y (kk:t191-eq-rhs-unbound-var (1)). Its argument pattern is 0 and it has no requires, so it applies at 0 under every valuation of Y (kk:t11-eq-applies): f(0) = g(y) for every element y of Empty.
+(2) Empty has an element in every model, which no closed term denotes (kk:t192-sort-no-constructor (1)). So (1) has an instance: the equation applies at 0.
+(3) Exactly one. g is a constructor of T, and g at two different elements builds two different elements (kk:t228-ctor-distinct). An equality states that both sides denote the same elements (introduction-to-matching-logic.tex:880-885), so if Empty had elements e1 and e2 apart, (1) would give g(e1) = f(0) = g(e2), two elements equal. Hence Empty has exactly one element, e, and f(0) = g(e). (f is declared function, at most one value at 0 (user_manual.md:540-544), which g(e) is: the bound agrees.)
+(4) The [owise] equation is tried only where the others do not apply (kk:t12-eq-priority-owise). By (2) the first applies at 0, so the [owise] one states nothing there; at every other integer n the first does not apply (its pattern is 0), and the [owise] one states f(n) = a.
+(5) g(e) is not a, the two being built by different constructors (kk:t228-ctor-distinct); and no term built from constructors denotes g(e), no closed term denoting e. f(0) denotes it, by (3).
+(6) A model. Take Empty = {e}, T's carrier {a, g(e)}, Int the integers, f(0) = g(e) and f(n) = a elsewhere: (1), (3) and (4) hold, as do the constructor sentences of a and g. That the text's remaining sentences (those of the sorts' predicates and of K's own sorts) hold there is argued, not checked sentence by sentence; none of them mentions f, and Empty's one element is a value of the sort as any other.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1513-1516 (K 7.1.337)"
+quote = "the `unboundVariables` attributes allows the user to specify a comma-separated list of names of variables which can be unbound in the rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2531-2538 (K 7.1.337)"
+quote = "Since we need an instance of the rule for __every__ integer, one could summarize the above infinitely many rules with the rule"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1711-1713 (K 7.1.337)"
+quote = "Very roughly, rules without an attribute indicating their priority apply first, followed by rules with the `owise` attribute only if all the other rules have been tried and failed."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-707 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[ruling.kore]
+statement = "kompile writes the [owise] equation as \\implies(\\not(X0 in 0) and X0 in _Gen0, f(X0) = a) (kore.txt:99-131): its negated premise is the first equation's argument pattern alone and does not mention Y. It writes the first as \\implies(X0 in 0, f(X0) = g(Y)) with Y free, so at every element of Empty (kore.txt:134-149); the no-confusion axiom of g with itself, g(X0) and g(Y0) meeting only at g of their meet (kore.txt:78); that of a against g (kore.txt:70); and no axiom bounding Empty's elements (Empty has no no-junk axiom; T's is a or some g(X0), kore.txt:96). From these alone: at X0 = 0, g(y1) = f(0) = g(y2) for any two elements, so by kore.txt:78 any two elements of Empty meet, and Empty has one element, the carriers being non-empty; f(n) = a at n other than 0. The written sentences state what the ruling states, with no functional axiom of f needed."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:101-108"
+quote = '''\not{R} ( \or{R} ( \and{R} ( \top{R}(), \and{R} ( \in{SortInt{}, R} ( X0:SortInt{}, \dv{SortInt{}}("0")'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:144-147"
+quote = '''\equals{SortT{},R} ( Lblf{}(X0:SortInt{}), \and{SortT{}} ( Lblg{}(VarY:SortEmpty{}),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:78"
+quote = '''axiom{}\implies{SortT{}} (\and{SortT{}} (Lblg{}(X0:SortEmpty{}), Lblg{}(Y0:SortEmpty{})), Lblg{}(\and{SortEmpty{}} (X0:SortEmpty{}, Y0:SortEmpty{}))) [constructor{}()] // no confusion same constructor'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lblg{}(VarY:SortEmpty{}),'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of this text's kompiled definition (kcore of kcore-spec 915a09c07, q-kk2b's build, run on the text as tools/case.py kompiles it): '[owise] equations read as clauses of priority 200 (owiseAsPriority): 1'; 'sorts without a value ... 1: Empty'; f in held_named ('function f, clause 0: VarY:Empty; the sort has no value'); wf true, coreOK true, 0 stage refusals. On the fixture e2-clause-rhs-empty-owise (the same text with imports INT), test/TieClauseRhsEmptyOwise.lean at 915a09c07 proves for every H that f(1) is a (f1_is_a) and that Γc has a model (consistent), and that f(0) is not determined by the reading (f0_undetermined): in a model of the reading where Empty holds an element, f(0) is g(e) (f0_is_ge); in its value model, where Empty is empty, the clause neither applies nor fails at 0 and f(0) has no result (test/ClauseRhsEmpty.lean, Owise.f0_none). The ruling settles f(0) = g(e) from the non-empty carrier; KCore's reading leaves it open, admitting a model of Empty with no element, which is no matching-logic model (tickets-POST.toml:4275, where the record is 'not refused, a property of the text')."

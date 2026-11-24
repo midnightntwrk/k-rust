@@ -1,0 +1,46 @@
+id = "t247-float-round-integral"
+kind = "text"
+subject = "floorFloat, ceilFloat and truncFloat at a float whose value is an integer: whether the next lowest (highest, closest) floating-point value which is an integer is the operand itself, here floorFloat(2.0f)."
+rests_on = ["kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1610 (K 7.1.337)", quote = "| floorFloat(Float) [function, total, hook(FLOAT.floor)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.floor", "FLOAT.ceil", "FLOAT.trunc"]
+statement = "At a float whose value is an integer, floorFloat, ceilFloat and truncFloat each give that value: at a nonzero one the operand itself, so floorFloat(2.0f) is 2.0f, ceilFloat(-3.0) is -3.0 and truncFloat(5.0) is 5.0. At a zero the value is 0, of which this entry states no sign. At a float that is not an integer the value is the integer the sentence names, below it, above it, or towards zero: floorFloat(2.5) is 2.0 and ceilFloat(-2.5) is -2.0."
+points = [
+  { at = "floorFloat(2.0f)", value = "2.0f" },
+  { at = "ceilFloat(-3.0)", value = "-3.0" },
+  { at = "truncFloat(5.0)", value = "5.0" },
+  { at = "floorFloat(2.5)", value = "2.0" },
+  { at = "ceilFloat(-2.5)", value = "-2.0" },
+]
+reason = """
+(1) The module says three things of each symbol: its sentence, which holds its name (Round a float to the next lowest floating-point value which is an integer (floorFloat); the next highest (ceilFloat); the next closest, in the direction of zero (truncFloat), domains.md:1583-1588), the name, and the declaration function and total, so at least one value at every float (1610-1612; user_manual.md:546-548). The sentence is the operation's own, which states its value (kk:t140-float-ieee-references).
+(2) At a float x that is not an integer, the next lowest integer is the greatest integer below x whether next lowest is read as at most x or as strictly below x, since x is no integer: the two readings agree and fix the value, so floorFloat(2.5) is 2.0. The same holds of the next highest and of the next closest towards zero: ceilFloat(-2.5) is -2.0.
+(3) At a float x whose value is an integer the two readings part: the greatest integer at most x is x, the greatest strictly below x is x - 1. The name decides. floorFloat names the floor of x, which of an integer is the integer itself; ceilFloat names the ceiling, which of an integer is itself; truncFloat names the truncation towards zero, which drops a fraction and leaves an integer as it is, and its sentence's next closest integer to an integer is that integer, at distance 0. The value x - 1 (x + 1 for ceilFloat) would make the name false of the symbol; x makes the name true, and the sentence true read as at most x. So the text states x there.
+(4) A nonzero integral value x is the value of one datum of the format, the operand: floorFloat(2.0f) is 2.0f. Both zeros have the value 0 (0.0 ==Float -0.0, 1638), so at a zero the value is 0 and the sentence names neither zero."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1583-1588 (K 7.1.337)"
+quote = "* Round a float to the next lowest floating-point value which is an integer (`floorFloat`). * Round a float to the next highest floating-point value which is an integer (`ceilFloat`). * Round a float to the next closest floating-point value which is an integer, in the direction of zero (`truncFloat`)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1610-1612 (K 7.1.337)"
+quote = "| floorFloat(Float) [function, total, hook(FLOAT.floor)] | ceilFloat(Float) [function, total, hook(FLOAT.ceil)] | truncFloat(Float) [function, total, hook(FLOAT.trunc)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."

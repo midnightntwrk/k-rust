@@ -1,7 +1,7 @@
 id = "t15-eq-ensures"
 kind = "text"
 subject = "An equation with an ensures, f(X) => X ensures X >Int 0, beside f(_) => 0 [owise]: what the ensures does to the equation's value, and whether the [owise] equation applies where the ensures is false."
-rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t05-rule-ensures-result"]
 
 [text]
 files = ["t15-eq-ensures.k"]
@@ -15,7 +15,8 @@ statement = "f(x) = x for every integer x > 0, and f(x) has no value for every x
 reason = '''
 (1) A rule applies where its left side matches and its requires evaluates to true (user_manual.md:1154-1157; kk:t11-eq-applies). The first equation's pattern is a variable and it has no requires, so it applies at every integer.
 (2) The ensures is a post-condition added if the rule applies; it may make the whole term undefined, and the rule is applied all the same (user_manual.md:1159-1163). The result of the rule is RHS #And ENS (:1166-1167). Where x > 0 is true, ENS holds and the result is x. Where it is false, the conjunction of x with a false condition denotes nothing (introduction-to-matching-logic.tex:732-736 for the intersection, :880-885 for the equality that the condition is): f(x) has no value.
-(3) An owise equation applies only where all the other equations have been tried and failed (user_manual.md:1711-1713; kk:t12-eq-priority-owise). The first equation has not failed at any integer: by (2) it applied. So the owise equation gives no value at any integer.'''
+(3) An owise equation applies only where all the other equations have been tried and failed (user_manual.md:1711-1713; kk:t12-eq-priority-owise). The first equation has not failed at any integer: by (2) it applied. So the owise equation gives no value at any integer.
+(4) The manual adds that concrete tools are free to ignore the ensures clause (user_manual.md:1163-1164). As kk:t05-rule-ensures-result (3) argues for a rule, that sentence permits a tool to compute the result without the conjunct, here f(-1) = -1, a superset of what (2) states; it does not change what the equation states, which (2) gives, and it does not make the first equation fail at x <= 0, so (3) stands.'''
 
 [[ruling.basis]]
 source = "manual"
@@ -26,6 +27,11 @@ quote = "The requires clause is an additional predicate (function-like term of s
 source = "manual"
 locator = "docs/user_manual.md:1159-1163 (K 7.1.337)"
 quote = "The ensures clause is to be interpreted as a post-condition, and will be automatically added to the path condition if the rule applies. It *may* cause the entire term to become undefined, but the backend will not stop itself from applying the rule in this case."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1163-1164 (K 7.1.337)"
+quote = "Note that concrete backends (eg. the LLVM backend) are free to ignore the ensures clause."
 
 [[ruling.basis]]
 source = "manual"

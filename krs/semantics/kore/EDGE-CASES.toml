@@ -1,0 +1,426 @@
+# The edge cases of the corpus (SCHEMA.md, section 7): one row per edge case, with the text entry
+# that rules on it and the case or malformed program that holds it, or why none can and the
+# trigger that would add one. Written by hand.
+
+[[edge]]
+id = "n2-reader-f1"
+subject = "A function isFoo(K) : Bool that the text declares, with no sort Foo: the text's function, not a sort predicate K generates."
+found = "N2 reader review F1 (k-semantics-core findings/work/creview-2026-11-23/n2-reader.md)"
+ruling = "kk:t280-user-is-predicate"
+case = "kk:c95-user-is-function"
+
+[[edge]]
+id = "n2-reader-f2"
+subject = "A macro declared under the symbol name of INT's _/Int_, with no module that declares INT's _/Int_ imported: the text's symbol, whose functional axiom contradicts INT's division at a zero divisor, so the name is not INT's symbol."
+found = "N2 reader review F2 (k-semantics-core findings/work/creview-2026-11-23/n2-reader.md)"
+ruling = "kk:t285-macro-registry-name"
+case = "kk:c100-macro-registry-name"
+note = "kore.k's fragment cannot write the macro: the encoder writes no symbol declaration, and kompile expands the one use, so kore.k and its mutants see the program of the text without the macro production, and no mutant can read the symbol by its name. The case holds the text and its finals for an implementation that reads the kompiled text, and kink-flow compare's acceptance view meets the point only where such a reader refuses the text: a reader that accepts it under a theory without a model is equal there (KCore at 915a09c07), so no row fails on the wrong reading itself. Trigger for a case that puts the point to kore.k: an encoding that writes symbol declarations and their axioms, so that a reading of a symbol by its name could be a mutant of kore.k."
+
+[[edge]]
+id = "kink-scout-p5"
+subject = "<String at a proper prefix and at a string and itself: \"a\" <String \"ab\" is true, the prefix coming first, and \"a\" <String \"a\" is false, the order being strict."
+found = "KINK-1 scout, positive edge cases, P5 (k-semantics-core findings/work/creview-2026-11-23/kink-scout.md, section 2.2)"
+ruling = "kk:t33-string-bool-compare"
+case = "kk:c57-string-lt-prefix"
+note = "c57's one rule writes both points (X <String Y and X <String X at a(\"a\", \"ab\")) into its final b(true, false, false, false), so a reading of either point otherwise gives other finals: kore.k meets them through the hook STRING.lt (with c49 it kills string-lt-reversed). Its compare row (kink-flow compare, the view kore-text), taken by tools/kcore.py alone with kcore of kcore-spec 915a09c07 (q-kk2b's build), is equal, both accepting; that view is acceptance, so KCore's values at the two points are not compared there. The scout's list predates c57, which already held the point, so CASES.case-string-lt added no case."
+
+[[edge]]
+id = "kink-scout-p6"
+subject = "A simplification beside a function's equations is inert: a rule outside the main semantics, none of the function's equations, taking no part in their priority order and giving the function no value."
+found = "KINK-1 scout, positive edge cases, P6 (k-semantics-core findings/work/creview-2026-11-23/kink-scout.md, section 2.2)"
+ruling = "kk:t215-simp-req-prio"
+case = "kk:c85-simplification-inert"
+note = "The encoder leaves the simplification out of kore.k's program (tools/korek.py, LEFT_OUT_ATTRS; COVERAGE.toml, simplification, status left-out), where it refused the text before; so kore.k and its mutants meet the text without it, and no mutant of kore.k can read it as an equation. c85's simplification is sound (it states f(f(x)) = f(x) of the f its equation defines), and a reading that took a sound simplification for one of the equations gives the same values wherever it ends, so c85's finals do not tell that reading apart: what the case puts to an implementation is acceptance, a reader that refuses the text being different. Its compare row (kink-flow compare, the view kore-text), taken by tools/kcore.py alone with kcore of kcore-spec 915a09c07 (q-kk2b's build), is equal, both accepting, KCore reading the simplification as an inert user lemma, owed. A simplification false of the function's equations is a false claim (kk:t217-simp-ens): the text has the model of its equations and kore.k, leaving the simplification out, gives their values there too. A case on t217's text, go(-1) needing f(f(-1)), separates the claim reading (finals from f(f(-1)) = -1) from the rejected sentence reading (no model)."
+
+[[edge]]
+id = "t217-simp-false-claim"
+subject = "A simplification false of the function its equations define, at a configuration whose value needs the function where the simplification is false: a false claim of the text, which keeps the model of the equations and their values."
+found = "RULINGS.t217-settle verdict (k-semantics-core findings/work/creview-2026-11-23/n3-t217.md)"
+ruling = "kk:t217-simp-ens"
+case = "kk:c130-simplification-false"
+note = "c130 is t217's text, f(f(X)) => f(X) ensures X >=Int 0 [simplification] beside f(X) => X [priority(40)], at go(-1), whose right side out(f(f(X))) needs f(f(-1)), where the ensures is false. The encoder leaves the simplification out of kore.k's program, its ensures unexamined (tools/korek.py, LEFT_OUT_ATTRS; COVERAGE.toml, simplification, status left-out), so kore.k and its mutants meet the text without it, and no mutant of kore.k can read it as a sentence of the theory or apply it; kore.k's out(-1) is exact (kk:t217-simp-ens). The finals tell the claim reading from the two others: a reader that took the simplification for a sentence of the theory has no model, and one that applied it at go(-1) finds f(f(-1)) without a value, neither giving out(-1). Its compare row (kink-flow compare, the view kore-text), taken by tools/kcore.py alone with kcore of kcore-spec 915a09c07 (q-kk2b's build), is equal, both accepting, KCore reading the simplification as an inert user lemma, owed; that view is acceptance, so KCore's finals are not compared there, and a reader that accepted the text with other finals would be equal there too."
+
+[[edge]]
+id = "k1b-floor-forall-in-rules"
+subject = "#Floor and #Forall at a term position of a rewrite rule's side: of a variable of Int or Bool and #Forall over Int or Exp, which denote nothing, so the rule's right side is empty (its left side stated to have no element) or its left side is empty (the rule states nothing); and #Floor(true #Or false) on a left side, which denotes the whole of Bool, so the rule applies at both Booleans."
+found = "K1b triage, items D1, F1, F2, A9 and X42 (k-semantics-core findings/work/k1b-triage.md, section 6)"
+ruling = "kk:t305-floor-forall-in-rules"
+reason = "kompile delivers the text, and the encoder refuses it at its first matching-logic connective in a term (tools/korek.py: connective \\forall in a term), so there is no kore.pgm; kore.k's fragment has no #Floor or #Forall."
+trigger = "an encoding of #Floor and #Forall at a term position, with kore.k reading them over the sorts of the program, so that a case can put lo(true) stepping to done, and gi(n) having no successor, to an implementation."
+
+[[edge]]
+id = "k1b-eq-rhs-top-not"
+subject = "A function equation whose right side is #Top or #Not of a term, f(X) => #Top and h(X) => #Not(g(X)), the functions not total: the application is every integer (every integer but x), many values, which the function attribute's bound contradicts, while the written sentences, with no such bound, have a model."
+found = "K1b triage, item D10 (k-semantics-core findings/work/k1b-triage.md, section 6)"
+ruling = "kk:t306-eq-rhs-top-not"
+reason = "kompile delivers the text, and the encoder refuses it at the connective of the right side (tools/korek.py: connective \\top in a term), so there is no kore.pgm; kore.k's clauses give an application one value or none."
+trigger = "an encoding of a many-valued equation right side, with kore.k reading an application as a set of values, so that a case can tell the K text (no model) from the written sentences (a model) by an implementation's acceptance."
+
+[[edge]]
+id = "k1b-req-predicate-at-bool"
+subject = "A matching-logic predicate at Bool as a rule's whole requires (#Ceil(1 /Int X), #Top, #Floor, #Exists, #Forall, #Implies), beside a rule of priority 60: the requires denotes nothing or both Booleans, never true alone, so whether the rule ever applies is the open point of kk:t125-req-or, and the written sentence (no free Bool conjunct) states that it never does."
+found = "K1b triage, item X51 (k-semantics-core findings/work/k1b-triage.md, section 6; decision-rule-over-domains.md:73)"
+ruling = "kk:t307-req-predicate-at-bool"
+reason = "kompile delivers the text, and the encoder refuses it at the requires's connective (tools/korek.py: connective \\forall in a term, the first it meets), so there is no kore.pgm; kore.k's condition is a term equal to true."
+trigger = "an encoding of a requires that is a matching-logic predicate, so that an unsettled case resting on kk:t125-req-or can put gt(0) (done or other by reading) and gc(0) (other under both) to an implementation."
+
+[[edge]]
+id = "k1b-rule-rhs-bottom-inside"
+subject = "#Bottom inside a rule's right side (go(X) => pair(f(X), #Bottom), c() => d(?Z:Int) #And #Bottom) and an ensures no value of ?Z satisfies (e() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1): each right side is empty, so the rule gives no successor and its sentence holds only where its left side has no element; recorded as no step, not as a text without a model."
+found = "K1b triage, items X22 and X112 (k-semantics-core findings/work/k1b-triage.md, section 6)"
+ruling = "kk:t308-rule-rhs-bottom-inside"
+reason = "kompile delivers the text, and the encoder refuses it at its first existential right side (tools/korek.py: right side of a rule under \\exists), and would refuse the rule of go at \\bottom (connective in a term), so there is no kore.pgm."
+trigger = "an encoding of an empty right side (\\bottom under applications, and an existential right side with its ensures), so that a case can put go(n) and e() having no successor to an implementation; kk:t127-rule-rhs-bottom's go(_) => #Bottom is the same point at the top of the right side."
+
+[[edge]]
+id = "k1b-rhs-open-under-fn"
+subject = "A variable no left side binds, or a set variable, held on a rule's right side only under a function: c() => d(f(?Z:Int)) (a successor among d at the squares, unnamed), c2() => c2() ensures ?Z ==Int 0 (the binder adds no condition), and cs(@S, @S) => ds(g(@S)), which steps every cs(x, y), x and y equal or not, to ds(a())."
+found = "K1b triage, item D6 (k-semantics-core findings/work/k1b-triage.md, section 6)"
+ruling = "kk:t310-rhs-open-under-fn"
+reason = "kompile delivers the text, and the encoder refuses it at its first existential right side (tools/korek.py: right side of a rule under \\exists), and would refuse cs's set variable, so there is no kore.pgm."
+trigger = "an encoding of an existential right side and of set variables in a rule, so that a case can put cs(a(), c2()) stepping to ds(a()) (no diagonal constraint) and c2() stepping to itself to an implementation."
+
+[[edge]]
+id = "k1b-rhs-open-under-collection"
+subject = "An existential variable held on a rule's right side only under a collection's symbols: M [ 0 <- ?V ] [ 0 <- 1 ] (one successor, the value overwritten), [0, 1) r|-> ?V and ListItem(?V) L (a successor among one per integer, unnamed)."
+found = "K1b triage, items D7, X69 and X29 (exvarslist) (k-semantics-core findings/work/k1b-triage.md, section 6)"
+ruling = "kk:t311-rhs-open-under-collection"
+reason = "kompile delivers the text, and the encoder refuses it at its first existential right side (tools/korek.py: right side of a rule under \\exists), so there is no kore.pgm; kore.k has no RANGEMAP hook either."
+trigger = "an encoding of an existential right side, so that a case can put gm() stepping to the one map M [ 0 <- 1 ] to an implementation; the other two rules' successors are unnamed, so only acceptance can be compared there."
+
+[[edge]]
+id = "k1b-eq-exists-unconfined"
+subject = "#Exists on a function equation's right side over a sort the argument does not confine or with no closed value: h(x) is x / 2 at even x and none at odd x; fl() => true #Or (an existential at S) is true by the function attribute's bound; p(X) => #Exists Z:S. X is X, S having elements in every model."
+found = "K1b triage, items D8 and X131 (k-semantics-core findings/work/k1b-triage.md, section 6)"
+ruling = "kk:t312-eq-exists-unconfined"
+reason = "kompile delivers the text, and the encoder refuses an equation's right side under \\exists and the connectives #Or and #And in a term (tools/korek.py), so there is no kore.pgm."
+trigger = "an encoding of an existential equation right side, so that a case can put h(4) = 2, h(3) without a value and fl() = true to an implementation."
+
+[[edge]]
+id = "k1b-eq-exists-determined"
+subject = "Existential equations whose value the text determines: a binder the body does not hold (p(b) = b, q(x) = x); a total fb() => #Exists B:Bool. (B #And #Not({B #Equals false})) = true; and two of two values, a binder named like the argument (pa(X) => #Exists X:Bool. X) and a nested binder under notBool (fn), which the function attribute's bound contradicts."
+found = "K1b triage, items X39, X41 (the nested binder), X48 and X111 (k-semantics-core findings/work/k1b-triage.md, section 6)"
+ruling = "kk:t313-eq-exists-determined"
+reason = "kompile delivers the text, and the encoder refuses an equation's right side under \\exists as a connective in a term (tools/korek.py: connective \\exists in a term), so there is no kore.pgm."
+trigger = "an encoding of an existential equation right side, so that a case can put fb() = true and p(true) = true to an implementation, and the acceptance of a text with pa or fn (no model of the K text) to one that reads the function attribute."
+
+[[edge]]
+id = "k1b-eq-rhs-not-ceil-and"
+subject = "A function equation whose right side is a term conjoined with the negated definedness of a conjunction of two partial applications: the application is the term where the two have no value in common and has no value where they have one."
+found = "K1b decisions X15, X41, X77 (k-semantics-core findings/work/k1b-decisions.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t315-eq-rhs-not-ceil-and"
+reason = "No case or malformed program can hold it: the encoder refuses a matching-logic connective in a term (tools/korek.py:366; the right side \\and(X, \\not(\\ceil(...))) is no as-pattern), so the text has no kore.pgm, and kore.k's fragment has no definedness or negation of a term."
+trigger = "An encoding of an equation's right side holding \\and, \\not and \\ceil (as a condition on whether the application has a value) in kore.k's program."
+
+[[edge]]
+id = "k1b-eq-rhs-and-terms"
+subject = "A function equation whose right side is the conjunction of two terms: the application is their common value, and has no value where they differ."
+found = "K1b decisions X100, X129 (k-semantics-core findings/work/k1b-decisions.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t316-eq-rhs-and-terms"
+reason = "No case or malformed program can hold it: the encoder refuses a conjunction of two terms in a term (tools/korek.py:366; only \\and(t, X) with a variable X is read, as an as-pattern), so the text has no kore.pgm."
+trigger = "An encoding of an equation's right side t #And u of two terms (the application is t where t and u denote the same value, none otherwise) in kore.k's program."
+
+[[edge]]
+id = "k1b-eq-rhs-term-and-pred"
+subject = "A function equation whose right side is one term conjoined with a predicate that is not an equality of a Bool term with true (#Ceil(g(X)); {t #Equals u} at sort Int): the predicate is a condition on whether the application has a value."
+found = "K1b decision X78 (k-semantics-core findings/work/k1b-decisions.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t317-eq-rhs-term-and-pred"
+reason = "No case or malformed program can hold it: the encoder refuses \\ceil and \\equals in a term (tools/korek.py:366), so the text has no kore.pgm; a right side's predicate is read only as an ensures equal to true."
+trigger = "An encoding of a right side's predicate other than {B #Equals true} (a definedness, an equality at a sort other than Bool) in kore.k's program."
+
+[[edge]]
+id = "k1b-req-open-linked"
+subject = "A rule whose requires links a variable no side binds to a variable of the right side that the left side does not bind (unboundVariables naming both): the configuration steps to the right side at every value the requires admits, each a successor."
+found = "K1b design D3 and decision X13 (k-semantics-core findings/work/k1b-designs.md, k1b-decisions.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t320-req-open-linked"
+reason = "No case or malformed program can hold it: the encoder refuses a variable the left side does not bind (tools/korek.py:337, it ranges over every value of its sort, which kore.k does not enumerate), so the text has no kore.pgm."
+trigger = "An encoding of a rule whose requires constrains a variable the left side does not bind, with an interpreter that enumerates (or solves for) the values the requires admits, in kore.k's program."
+
+[[edge]]
+id = "k1b-req-genless"
+subject = "An equation whose requires holds a variable no argument binds, of a sort whose only non-nullary constructor takes a sort with no constructor: the element of that sort, which every model has, satisfies the requires, so the equation applies and its owise sibling gives no value."
+found = "K1b decisions X19, X20 (k-semantics-core findings/work/k1b-decisions.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t321-req-genless"
+reason = "No case or malformed program can hold it: the encoder refuses a variable the left side does not bind (tools/korek.py:337, it ranges over every value of its sort, which kore.k does not enumerate), so the text has no kore.pgm."
+trigger = "An encoding of an equation whose requires holds a variable no argument binds, with an interpreter that decides the requires over the elements of the variable's sort, the element of a sort with no constructor included."
+
+[[edge]]
+id = "k1b-req-closed-unbound"
+subject = "An equation whose requires holds an Int variable no argument binds and no integer satisfies (1 ==Int 2 *Int H): the equation states nothing."
+found = "K1b decision X21 and design 'Not negative cases' (CondDecided) (k-semantics-core findings/work/k1b-decisions.md, k1b-designs.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t322-req-closed-unbound"
+reason = "No case or malformed program can hold it: the encoder refuses a variable the left side does not bind (tools/korek.py:337, it ranges over every value of its sort, which kore.k does not enumerate), so the text has no kore.pgm."
+trigger = "An encoding of an equation whose requires holds a variable no argument binds, with an interpreter that decides such a requires over the integers."
+
+[[edge]]
+id = "k1b-req-unbound-nokey"
+subject = "A rule whose requires holds a regular variable the left side does not bind, with no unboundVariables: not allowed by the manual, delivered by the frontend with a warning as the text with the attribute."
+found = "K1b decision X92 (k-semantics-core findings/work/k1b-decisions.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t323-req-unbound-nokey"
+reason = "No case or malformed program can hold it: the encoder refuses a variable the left side does not bind (tools/korek.py:337, it ranges over every value of its sort, which kore.k does not enumerate), so the text has no kore.pgm."
+trigger = "The trigger of k1b-req-genless-rule: the delivered text is that entry's."
+
+[[edge]]
+id = "k1b-req-genless-rule"
+subject = "A rule whose requires holds a variable no side binds, of a sort whose only non-nullary constructor takes a sort with no constructor, beside an owise rule: the element of that sort satisfies the requires, so the configuration steps by the first rule alone."
+found = "K1b decision X19, the rule form (k-semantics-core findings/work/k1b-decisions.md; triage findings/work/k1b-triage.md section 6)"
+ruling = "kk:t324-req-genless-rule"
+reason = "No case or malformed program can hold it: the encoder refuses a variable the left side does not bind (tools/korek.py:337, it ranges over every value of its sort, which kore.k does not enumerate), so the text has no kore.pgm."
+trigger = "An encoding of a rule whose requires holds a variable no side binds, with an interpreter that decides the requires over the elements of the variable's sort, the element of a sort with no constructor included."
+
+[[edge]]
+id = "k1b-x23-ite-own-symbol"
+subject = "A sort-parametric function of the text's own declared under the identifier ite with no hook, without K-EQUAL: the text's own symbol ite{Foo}, not K's conditional, with no value stated where its first argument is false."
+found = "K1b decisions X23 (k-semantics-core findings/work/k1b-decisions.md; decision-attrsagree-own-ite.md), triaged to K1b.texts-ite (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t335-ite-own-symbol"
+reason = "The text has no configuration and no rewrite rule, so it has no program for kore.k; whether the encoder takes the sort-parametric instance Lblite{SortFoo{}} was not run. A case would turn on the point only through f(a), which the text leaves at kk:t13-fn-no-equation's open point."
+trigger = "A case whose def.k adds a configuration and a rule applying pick at Foo where the text states its value (pick(true, x, y)), with the encoder taking the instance; a reading of the symbol as K's conditional then differs from the ruling only where the first argument is false, which needs t13 settled."
+
+[[edge]]
+id = "k1b-x23-ite-own-two-sort"
+subject = "A function of the text's own at two sort parameters, cast(S1) : S2, declared under the identifier ite with no hook, without K-EQUAL: the text's own symbol ite{Foo, Foo} with its one equation, cast(a) = b."
+found = "K1b decisions X23 (k-semantics-core findings/work/k1b-decisions.md; decision-attrsagree-own-ite.md), triaged to K1b.texts-ite (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t338-ite-own-two-sort"
+reason = "The text has no configuration and no rewrite rule, so it has no program for kore.k; whether the encoder takes the instance Lblite{SortFoo{}, SortFoo{}} at two sort parameters was not run."
+trigger = "A case whose def.k adds a configuration and a rule applying f to a, with the encoder taking an instance at two sort parameters: its finals give f(a) = b, which a reading of the identifier as K's conditional (of three arguments) cannot give."
+
+[[edge]]
+id = "k1b-x25-ite-own-hook"
+subject = "A sort-parametric function of the text's own declared under the identifier ite and hooked to KEQUAL.ite, without K-EQUAL, with an equation of its own at Foo: the hook gives it the conditional's value, f(x) = b, and the equation is true of that value."
+found = "K1b decisions X25 and X108 (k-semantics-core findings/work/k1b-decisions.md; decision-ite-own.md), triaged to K1b.texts-ite (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t336-ite-own-hook"
+reason = "The text has no configuration and no rewrite rule, so it has no program for kore.k; whether the encoder takes an equation of the text's own beside a hooked symbol was not run."
+trigger = "A case whose def.k adds a configuration and a rule applying f, as CASES.k1b-cases's case on kk:t337-ite-pick-hook does; its finals give f(a) = b, and a reader that refuses the equation beside the hook (hookEquation) refuses a text with a model."
+
+[[edge]]
+id = "k1b-g3-ite-pick-hook"
+subject = "A sort-parametric function of the text's own declared under the identifier pick and hooked to KEQUAL.ite, without K-EQUAL: the hook gives each instance the conditional's value, f(X) => pick(false, X, b) gives f(a) = b."
+found = "K1b rows G3 (k-semantics-core findings/work/k1b-rows-ra-e6-e8.md), triaged to K1b.texts-ite and CASES.k1b-cases (findings/work/k1b-triage.md sections 5 and 6)"
+ruling = "kk:t337-ite-pick-hook"
+reason = "The text has no configuration and no rewrite rule, so it has no program for kore.k. The case on this text is CASES.k1b-cases's (with a configuration and go/out rules added), not yet landed at this entry's base."
+trigger = "CASES.k1b-cases lands its case on this text; this row then names it as the holder. kore.k is predicted to give f(a) = b by the hook's name, and a reader refusing parametricSymbol (Lblpick) refuses a text the ruling reads."
+
+[[edge]]
+id = "k1b-x33-ovl-fun-ctor"
+subject = "A constructor overloading a function (plus at Exp over plusInt, cap at Gas over capN with cap(z) => inf): the overload restriction and the constructor's sentences cannot both hold, and the text does not say which gives way."
+found = "K1b decisions X30, X33 (k-semantics-core findings/work/k1b-decisions.md; decision-ovl-fun-classes.md section 3, decision-rule-rhs-empty-class.md section 6), triaged to K1b.texts-overloads (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t330-ovl-fun-ctor"
+reason = "The encoder refuses the symbol-overload attribute (tools/korek.py, REFUSED_ATTRS: overloads are outside the fragment), so no case on the text has a kore.pgm; the text also has no configuration."
+trigger = "An encoding of symbol-overload axioms, with a case whose def.k adds a configuration and a rule matching plusExp(X, Y) or capGas(G) at a covered argument: the readings overload-equal and distinct then give different finals."
+
+[[edge]]
+id = "k1b-x34-ovl-fun-lhs"
+subject = "A constructor cap at Gas overloading a function cap at N with cap(z) => z, in a rule's left side run(cap(G:Gas)) => done(G): nothing opposes the restriction, the text has a model, capGas(inj(z)) = inj(z) and run(z) steps to done(z)."
+found = "K1b decisions X34, X66 (k-semantics-core findings/work/k1b-decisions.md; decision-ovl-fun-classes.md:255, decision-dec5.md:38), triaged to K1b.texts-overloads (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t331-ovl-fun-lhs"
+reason = "The encoder refuses the symbol-overload attribute (tools/korek.py, REFUSED_ATTRS), so the text, which has a configuration and a rule, has no kore.pgm."
+trigger = "An encoding of symbol-overload axioms: a case with pgm run(z) then ends in done(z), and stuck for a reader that does not apply the restriction in a left side."
+
+[[edge]]
+id = "k1b-d17-ovl-fun-lhs-int"
+subject = "A constructor dbl at Exp overloading the function dbl at Int, applied to a variable of Exp in a rule's left side beside an [owise] rule: at an odd n whether the [owise] rule applies turns on elements of Exp the text leaves open."
+found = "K1b designs D17 (k-semantics-core findings/work/k1b-designs.md), triaged to K1b.texts-overloads (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t332-ovl-fun-lhs-int"
+reason = "The encoder refuses the symbol-overload attribute (tools/korek.py, REFUSED_ATTRS), so the text has no kore.pgm."
+trigger = "An encoding of symbol-overload axioms: a case with pgm run(4) ends in done(0) under both readings, against a reader that does not apply the restriction in a left side; run(3) separates terms-only (done(1)) from rest, whose answer is per interpretation and holds no single final."
+
+[[edge]]
+id = "k1b-x99-ovl-fn-fn-owise"
+subject = "Two overloaded functions neg at Exp and neg at Int with neg(_:Exp) => e [owise]: the [owise] rule yields to neg(I:Int) => 0 -Int I at injected integers, so neg at Exp of 3 is -3, while the kompiled [owise] premise excludes only e."
+found = "K1b decisions X99 (k-semantics-core findings/work/k1b-decisions.md; TICKETS-2026-11-11.toml:359), triaged to K1b.texts-overloads (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t333-ovl-fn-fn-owise"
+reason = "The encoder refuses the symbol-overload attribute (tools/korek.py, REFUSED_ATTRS), so no case on the text has a kore.pgm; the text also has no configuration."
+trigger = "An encoding of symbol-overload axioms, with a case whose def.k adds a configuration and a rule applying neg to a variable of Exp bound to 3: its finals hold -3 by the ruling, and e for a reader that takes the kompiled [owise] premise without the overload."
+
+[[edge]]
+id = "k1b-x72-hook-eq-values"
+subject = "Equations of the text's own for symbols whose values hooks give, false of those values: X +Int 1 => X, MyListItem(0) => .MyList on a sort hooked to LIST.List, and a macro rule of LIST's concatenation, (5 => 6) : _."
+found = "K1b decisions X72 and X29 (regeq) (k-semantics-core findings/work/k1b-decisions.md)"
+ruling = "kk:t340-hook-eq-values"
+reason = "The text has no model, so there are no finals for a case to rule. kompile delivers it and the encoder takes it (tools/korek.py encode on texts/t340's definition.kore with a placeholder initial term, exit 0): the program it writes holds each of the three equations as the one clause of a function (MyListItem, _+Int_, _List_), so kore.k would evaluate those symbols by the text's false equations, which is no reading of a text without a model."
+trigger = "A case form for a text without a model (an end, or an expectation, that says the definition has none), so that an implementation that accepts such a text and computes a value is told apart from one that does not."
+
+[[edge]]
+id = "k1b-x73-hook-eq-owise"
+subject = "A function of the text hooked to INT.add with an equation of its own and an [owise] equation beside it, each true of the sum."
+found = "K1b decisions X73 (k-semantics-core findings/work/k1b-decisions.md; decision-rc-unticketed.md 4.4)"
+ruling = "kk:t341-hook-eq-owise"
+reason = "No case holds it yet: the encoder takes the kompiled text (tools/korek.py encode on texts/t341's definition.kore with a placeholder initial term, exit 0), writing plus as a function of the text's two equations as its two clauses, the [owise] one (whose right side X +Int Y applies the hook INT.add) and plus(X, 0) = X, and not the hook of plus itself, so the point is inside kore.k's fragment, but the ticket that wrote the entry (K1b.texts-hooks-preds) reserves no case id."
+trigger = "A case id for this text with an initial term applying plus at (3, 0) and at (3, 4): its finals are the sums under every reading of the [owise] premise, so it puts acceptance of the text and the hook's value to an implementation."
+
+[[edge]]
+id = "k1b-x57-hybrid-registry-sort"
+subject = "hybrid(Int) on a strict production: the added equation makes isInt(pair(1, 2)) true, Int being INT's sort."
+found = "K1b decisions X57 and rows-ra-e1-e3 A1 (k-semantics-core findings/work/k1b-decisions.md, k1b-rows-ra-e1-e3.md)"
+ruling = "kk:t342-hybrid-registry-sort"
+reason = "The encoder refuses the text at the strict production's heating and cooling rules: `axiom: attribute cool` (tools/korek.py encode on texts/t342's definition.kore with a placeholder initial term), an attribute it neither reads nor ignores (COVERAGE.toml has no row for it)."
+trigger = "The encoder reading or ignoring `cool` (and `heat`) with a stated reason, or a text whose production carries hybrid(Int) without strict, if kompile delivers one (not probed)."
+
+[[edge]]
+id = "k1b-x59-pred-user-equation"
+subject = "A rule of the text for a generated sort predicate at a pattern of the sort, isFoo(pair(_, _)) => true: an instance of the generated equation."
+found = "K1b decisions X59 and X76 (k-semantics-core findings/work/k1b-decisions.md)"
+ruling = "kk:t343-pred-user-equation"
+reason = "No case holds it yet: the encoder takes the kompiled text (tools/korek.py encode on texts/t343's definition.kore with a placeholder initial term, exit 0; the sort predicates and their generated equations are inside kore.k's fragment), but the ticket that wrote the entry (K1b.texts-hooks-preds) reserves no case id."
+trigger = "A case id for this text with a rule or initial term that applies isFoo at pair(a, a) and at a: true at both, so a reader that refuses the text, or reads the text's equation as replacing the generated one, is told apart."
+
+[[edge]]
+id = "k1b-x59-pred-user-equation-false"
+subject = "A rule of the text for a generated sort predicate giving false at a pattern of the sort, isFoo(pair(_, _)) => false: the text has no model."
+found = "K1b decisions X59 and X76 (k-semantics-core findings/work/k1b-decisions.md)"
+ruling = "kk:t344-pred-user-equation-false"
+reason = "The text has no model, so there are no finals for a case to rule. kompile delivers it and the encoder takes it (tools/korek.py encode on texts/t344's definition.kore with a placeholder initial term, exit 0)."
+trigger = "A case form for a text without a model, as for k1b-x72-hook-eq-values."
+
+[[edge]]
+id = "k1b-x31-eq-rhs-or-total"
+subject = "Equations of total functions whose right side is a disjunction of alternatives that differ: h(X) => f(X) #Or g(X) with two alternatives, and k(_) => 1 #Or ... #Or 9 with nine."
+found = "K1b decisions X31, X32 and X56 (k-semantics-core findings/work/k1b-decisions.md)"
+ruling = "kk:t350-eq-rhs-or-total"
+reason = "The text has no model, so there are no finals for a case to rule; and the encoder refuses it at h's right side, `connective \\or in a term` (tools/korek.py:366; tools/korek.py encode on texts/t350's definition.kore with a placeholder initial term, exit 1)."
+trigger = "A case form for a text without a model (an end, or an expectation, that says the definition has none), together with the encoder reading a disjunction on an equation's right side."
+
+[[edge]]
+id = "k1b-x125-unbound-empty-peer"
+subject = "f() => g(Y:Empty) [unboundVariables(Y)] beside f() => a, Empty a sort with no constructor: Empty has an element in every model, so the two equations make g(y) = a, against the constructors' distinctness."
+found = "K1b decisions X125 (k-semantics-core findings/work/k1b-decisions.md; tickets-POST.toml:4275, :4289)"
+ruling = "kk:t351-unbound-empty-sort"
+reason = "The text has no model, so there are no finals for a case to rule; and the encoder refuses it, `variable VarY of an equation of Lblf: the left side does not bind it (it ranges over every value of its sort)` (tools/korek.py:337; tools/korek.py encode on texts/t351's definition.kore with a placeholder initial term, exit 1)."
+trigger = "A case form for a text without a model, together with the encoder reading a right-side variable no left side binds."
+
+[[edge]]
+id = "k1b-x126-unbound-empty-owise"
+subject = "f(0) => g(Y:Empty) [unboundVariables(Y)] beside f(_) => a [owise], Empty a sort with no constructor: Empty has exactly one element e in every model, f(0) is g(e) and f(n) is a elsewhere."
+found = "K1b decisions X126 (k-semantics-core findings/work/k1b-decisions.md; tickets-POST.toml:4275)"
+ruling = "kk:t353-unbound-empty-owise"
+reason = "The encoder refuses the text, `variable VarY of an equation of Lblf: the left side does not bind it (it ranges over every value of its sort)` (tools/korek.py:337; tools/korek.py encode on texts/t353's definition.kore with a placeholder initial term, exit 1). Beyond that stop, f(0)'s value g(e) is denoted by no term built from the text's constructors (only by f(0) itself), so a final holding it cannot be written as a constructor term of the text's syntax."
+trigger = "The encoder reading a right-side variable no left side binds as ranging over its sort; then a case at f(1), whose final is a, puts acceptance of the text to an implementation, and one at f(0) needs a final form for an element no term denotes (or an expectation that f(0) has a value, not that it has none)."
+
+[[edge]]
+id = "k1b-x2-keq-syntax-only-and"
+subject = "A text importing K-EQUAL-SYNTAX and not K-EQUAL whose requires is B #And true, on an equation (f(true) = true, nothing at false) and on a rule (go(true) steps to done, go(false) does not step)."
+found = "K1b decisions X2, X3 and rows-ra-e6-e8 G5 (k-semantics-core findings/work/k1b-decisions.md, k1b-rows-ra-e6-e8.md)"
+ruling = "kk:t352-keq-syntax-only-and"
+reason = "The encoder refuses the text at the condition: Encoder.req returns the conjunction \\and(B, true), which Encoder.term refuses, `connective \\and in a term` (tools/korek.py:485-492, 366; tools/korek.py encode on texts/t352's definition.kore with a placeholder initial term, exit 1). The stop has nothing to do with K-EQUAL: the same code refuses every #And condition whose second conjunct is no variable."
+trigger = "The encoder reading a requires #And of two Bool terms (as kore.k evaluates a Bool term to true); then a case with go(true) and go(false), whose finals are done and go(false), puts the condition and the text's acceptance to an implementation, a reader that refuses the equation being told apart in the acceptance view."
+
+[[edge]]
+id = "k1b-x86-rangemap-concat-overlap"
+subject = "_RangeMap_ at two range maps with overlapping ranges, where the prose says an exception is thrown and that the concatenation is only defined on maps whose ranges do not overlap."
+found = "K1b decisions X86 (k-semantics-core findings/work/k1b-decisions.md; TICKETS-2026-11-11.toml:430, F1)"
+ruling = "kk:t355-rangemap-off-domain"
+reason = "A hook entry with no K text of its own; a text applying the concatenation is refused by the encoder at the hook, RANGEMAP.concat being outside its list (tools/korek.py:182-187, 379-380), and kore.k has no RANGEMAP hook."
+trigger = "kore.k gaining RANGEMAP's concatenation with an end for overlapping maps (no successor under no-value, or a refusal naming the open point), and the encoder listing the hook; then an unsettled case over this entry's readings."
+
+[[edge]]
+id = "k1b-x86-rangemap-remove-absent"
+subject = "M [ R <- undef ] and removeAll(M, S) at a range no part of which is in the map: the map unchanged, no value, or the interpretation's choice."
+found = "K1b decisions X86 (k-semantics-core findings/work/k1b-decisions.md; TICKETS-2026-11-11.toml:430, F2)"
+ruling = "kk:t359-rangemap-remove-absent"
+reason = "A hook entry with no K text of its own; a text applying either removal is refused by the encoder at the hook, RANGEMAP.removeRng and RANGEMAP.removeAll being outside its list (tools/korek.py:182-187, 379-380), and kore.k has no RANGEMAP hook."
+trigger = "kore.k gaining RANGEMAP's removals with an end at an absent range, and the encoder listing the hooks; then an unsettled case whose readings unchanged and no-value give different finals."
+
+[[edge]]
+id = "k1b-x132-list-off-range"
+subject = "LIST's range, L[i], L[i <- v] (a negative index included), makeList, updateList and fillList off the indices their prose describes."
+found = "K1b decisions X86 and X132 (k-semantics-core findings/work/k1b-decisions.md; TICKETS-2026-11-11.toml:418; tickets-POST.toml:5649, OWNER Q1a)"
+ruling = "kk:t356-list-off-range"
+reason = "A hook entry with no K text of its own; a text applying one of the six is refused by the encoder at the hook, LIST.size being the one LIST hook in its list (tools/korek.py:182-187, 379-380), and kore.k has no hook for them."
+trigger = "kore.k gaining LIST's indexing and update hooks with an end off range, and the encoder listing them; then an unsettled case at L[-1 <- 9], where the readings no-value and from-back-update give different finals."
+
+[[edge]]
+id = "k1b-x5-endianness-extended"
+subject = "Constructors added to Endianness and Signedness, and Bytes2Int, declared total, applied at them: an integer the text does not name."
+found = "K1b decisions X5 (k-semantics-core findings/work/k1b-decisions.md; decision-silent-float-cmp.md:48)"
+ruling = "kk:t357-endianness-extended"
+reason = "kompile accepts the text (probe), and the encoder refuses it at its first Bytes literal, `domain value of SortBytes` (tools/korek.py:358; tools/korek.py encode on texts/t357's definition.kore with a placeholder initial term, exit 1); BYTES.bytes2int is outside its hook list too (tools/korek.py:182-187). A first version of the text with the literals b\"\\x01\\x02\" and b\"\\xff\" stopped earlier, in the encoder's KORE reader: tools/korek.py:95 reads a KORE string literal with json.loads, which refuses the escape \\x (JSONDecodeError), so a definition holding a Bytes or String literal with a \\x escape is not read at all."
+trigger = "The encoder reading Bytes domain values and kore.k gaining BYTES.bytes2int; then an unsettled case at atME() and atBiased(), whose readings have prose answers (kore.k's run compared as reading:rest), the point being acceptance of a text that extends Endianness."
+
+[[edge]]
+id = "k1b-x7-private-makerat"
+subject = "A module importing RAT whose rules name makeRat, private to the [private] module RAT."
+found = "K1b decisions X7 (k-semantics-core findings/work/k1b-decisions.md; decision-rat-overlap.md:39)"
+ruling = "kk:t358-private-makerat"
+reason = "kompile rejects the text (probe: `Could not find any suitable productions for label makeRat`, at both rules), so there is no definition and no kore.pgm."
+trigger = "None while kompile rejects the text; a K release whose kompile accepts it would change the entry itself."
+
+[[edge]]
+id = "k1b-d21-rangemap-pattern"
+subject = "A RangeMap pattern binding variables in a rewrite rule's left side: the manual names, in an unscoped aside, a rule against function terms on a left side that the text breaks, and the tutorial states that rule as concrete execution's, to be lifted for symbolic execution, the target the catalogue kompiles for; kompile refuses the text."
+found = "K1b designs D21 and decisions X87 (k-semantics-core findings/work/k1b-designs.md, k1b-decisions.md), triaged to K1b.texts-rejected-ml (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t360-rangemap-pattern-rejected"
+reason = "kompile refuses the K text (exit 113), so there is no KORE text and no kore.pgm; a case needs a program kore.k runs."
+trigger = "A malformed program in the shape of the hand-written KORE fixture hw-rangemap-pattern (kcore-spec), whose refusal kore.k and a reader of hand-written KORE could be compared on; or a K release whose kompile delivers a text for the form."
+
+[[edge]]
+id = "k1b-d27-rule-lhs-ceil-fn"
+subject = "A function application under #Ceil in a rewrite rule's left side: the rule against function terms on a left side is named by the manual in an unscoped aside and stated by the tutorial as concrete execution's, to be lifted for symbolic execution, the target the catalogue kompiles for; kompile refuses the text."
+found = "K1b designs D27 (k-semantics-core findings/work/k1b-designs.md), triaged to K1b.texts-rejected-ml (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t361-rule-lhs-ceil-fn-rejected"
+reason = "kompile refuses the K text (exit 113), so there is no KORE text and no kore.pgm."
+trigger = "A malformed program in the shape of the hand-written KORE fixture hw-h11 (kcore-spec); or a K release whose kompile delivers a text for the form."
+
+[[edge]]
+id = "k1b-d28-eq-arg-not"
+subject = "#Not in a function equation's argument: no passage of K's text excludes the form, and kompile's validation of the definition it wrote refuses it."
+found = "K1b designs D28 (k-semantics-core findings/work/k1b-designs.md), triaged to K1b.texts-rejected-ml (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t362-eq-arg-not-rejected"
+reason = "kompile delivers no text (exit 113 in validating the definition it wrote), so there is no KORE text and no kore.pgm. The text does not exclude the form, so what the written equation states is not ruled here."
+trigger = "A K release whose kompile delivers the text, or an entry ruling on the hand-written KORE of the shape (kcore-spec fixture hw-h7) with a malformed program or case beside it."
+
+[[edge]]
+id = "k1b-a8-simp-lhs-floor"
+subject = "A simplification whose left side is #Floor of a function application: no passage of K's text excludes the form, and kompile's validation of the definition it wrote refuses it."
+found = "K1b rows A8 (k-semantics-core findings/work/k1b-rows-ra-e1-e3.md), triaged to K1b.texts-rejected-ml (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t363-simp-lhs-floor-rejected"
+reason = "kompile delivers no text (exit 113 in validating the definition it wrote), so there is no KORE text and no kore.pgm; the encoder also leaves a simplification out of kore.k's program."
+trigger = "A K release whose kompile delivers the text, with a hand-written KORE fixture of the shape (none exists in kcore-spec at this base) and an entry ruling on what the equation states."
+
+[[edge]]
+id = "k1b-x90-eq-rhs-question-var"
+subject = "A ? variable alone on a function equation's right side: the manual gives the form a meaning and an example of its own; kompile refuses it."
+found = "K1b decisions X90 (k-semantics-core findings/work/k1b-decisions.md), triaged to K1b.texts-rejected-ml (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t364-eq-rhs-question-var-rejected"
+reason = "kompile refuses the K text (exit 113), so there is no KORE text and no kore.pgm. The #Exists spelling kompile does write is ruled by kk:t121-eq-rhs-exists-ml."
+trigger = "A K release whose kompile writes the form as #Exists at the top of the equation; a case on it then puts the manual's meaning to kore.k as the #Exists spelling's cases do."
+
+[[edge]]
+id = "k1b-b5-simp-priority"
+subject = "The priority attribute on a simplification rule: the manual makes it an error in so many words."
+found = "K1b rows B5 and decisions X88 (k-semantics-core findings/work/k1b-rows-rb.md, k1b-decisions.md), triaged to K1b.texts-rejected-attrs (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t365-simp-priority-rejected"
+reason = "kompile refuses the K text (exit 113), so there is no KORE text and no kore.pgm; the encoder also leaves a simplification out of kore.k's program."
+trigger = "A malformed program in the shape of the hand-written KORE fixture hw-simp-priority (kcore-spec), an equation axiom carrying simplification and priority, with an encoding that writes simplifications."
+
+[[edge]]
+id = "k1b-x44-simp-owise"
+subject = "The owise attribute on a simplification rule: no sentence names the pair, and kompile refuses it."
+found = "K1b decisions X44 and X88 (k-semantics-core findings/work/k1b-decisions.md), triaged to K1b.texts-rejected-attrs (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t366-simp-owise-rejected"
+reason = "kompile refuses the K text (exit 113), so there is no KORE text and no kore.pgm; the encoder also leaves a simplification out of kore.k's program."
+trigger = "A K release whose kompile delivers the text, or an entry ruling on the hand-written KORE fixture hw-simp-owise (kcore-spec) with an encoding that writes simplifications."
+
+[[edge]]
+id = "k1b-x89-simp-anywhere"
+subject = "The anywhere attribute on a simplification rule: no sentence names the pair, and kompile refuses it, beside its refusal of anywhere itself."
+found = "K1b decisions X89 (k-semantics-core findings/work/k1b-decisions.md), triaged to K1b.texts-rejected-attrs (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t367-simp-anywhere-rejected"
+reason = "kompile refuses the K text (exit 113), also under --allow-anywhere-haskell (kcore-spec fixture e8-allow-anywhere-simp, the pair's message alone), so there is no KORE text and no kore.pgm."
+trigger = "A K release whose kompile delivers the text for the target the catalogue kompiles for."
+
+[[edge]]
+id = "k1b-x80-simp-on-rule"
+subject = "The simplification attribute on a rewrite rule over the k cell: the manual describes the attribute and excludes nothing, and kompile refuses it."
+found = "K1b decisions X80 (k-semantics-core findings/work/k1b-decisions.md), triaged to K1b.texts-rejected-attrs (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t368-simp-on-rule-rejected"
+reason = "kompile refuses the K text (exit 113), so there is no KORE text and no kore.pgm."
+trigger = "A malformed program or case on the hand-written KORE fixture hw-simp-rewrites (kcore-spec), a rewrites axiom carrying simplification, once an entry rules on what that sentence states; or a K release whose kompile delivers the text."
+
+[[edge]]
+id = "k1b-x123-rule-owise-prio200-sibling"
+subject = "A rewrite rule carrying owise and priority(200) beside a second rewrite rule: the two marks agree on 200 and no sentence excludes the text, and kompile's run of kore-exec on the definition it wrote stops with an internal error."
+found = "K1b decisions X123 (k-semantics-core findings/work/k1b-decisions.md), triaged to K1b.texts-rejected-attrs (findings/work/k1b-triage.md section 6)"
+ruling = "kk:t369-rule-owise-prio200-sibling-rejected"
+reason = "kompile delivers no text (exit 113), so there is no kore.pgm. kk:t246-owise-prio200-agree's text, whose one rewrite rule carries both marks with no second rewrite rule beside it, is delivered."
+trigger = "A K release whose kompile delivers the text; a case on it then puts the one priority 200 to kore.k beside a rule of priority 50."

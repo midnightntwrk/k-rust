@@ -1,0 +1,31 @@
+command: kompile --backend haskell t363-simp-lhs-floor-rejected.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  kore-exec: [PID] Error (ErrorVerify):
+      Error:
+        module 'T363-SIMP-LHS-FLOOR-REJECTED':
+        axiom declaration:
+        (definition.kore 618:24):
+          Unsupported LHS of equation:
+          \floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))
+  Error:
+    module 'T363-SIMP-LHS-FLOOR-REJECTED':
+    axiom declaration:
+    (definition.kore 618:24):
+      Unsupported LHS of equation:
+      \floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))
+  Created bug report: kore-exec.tar.gz
+  [Warning] Compiler: Variable 'X' defined but not used. Prefix variable name
+  with underscore if this is intentional.
+  	Source(t363-simp-lhs-floor-rejected.k)
+  	Location(6,17,6,18)
+  	6 |	  rule #Floor(f(X)) => #Top [simplification]
+  	  .	                ^
+  [Error] Critical: Haskell backend reported errors validating compiled
+  definition.
+  Examine output to see errors.
+  [Warning] Compiler: Could not find main syntax module with name
+  T363-SIMP-LHS-FLOOR-REJECTED-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T363-SIMP-LHS-FLOOR-REJECTED as default.

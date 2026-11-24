@@ -1,0 +1,90 @@
+id = "t308-rule-rhs-bottom-inside"
+kind = "text"
+subject = "#Bottom inside a rewrite rule's right side, go(X) => pair(f(X), #Bottom) (f with the one equation f(0) => 1) and c() => d(?Z:Int) #And #Bottom, and a rule whose ensures no value of its existential variable satisfies, e() => d(?Z:Int) ensures ?Z *Int 2 ==Int 1: what each rule states."
+origin = "kcore-spec fixtures e3-ml-rule-rhs-bottom-fn (its rule), e3-vars-bottom (its rule, with ... in the k cell) and e3-vars-ens-unsat (its c named e)"
+rests_on = ["kk:t02-step-successors", "kk:t05-rule-ensures-result", "kk:t10-fn-innermost", "kk:t120-rule-rhs-exists", "kk:t127-rule-rhs-bottom"]
+
+[text]
+files = ["t308-rule-rhs-bottom-inside.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "Where the ensures of e's rule is false the manual gives a configuration with no successor by the rule; the axiom kompile writes has the ensures as a conjunct of its right side (kore.txt:140-141), and read as a rewrite axiom it is false in every model where e() ~> K in the k cell has an element, as kk:t05-rule-ensures-result's frontend_difference states of its rule."
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) The right side of each of the three rules denotes nothing, at every valuation of its variables: pair(f(x), #Bottom) whatever f(x) denotes, d(?Z) #And #Bottom, and the configurations d(z) at the integers z with z *Int 2 ==Int 1 true, of which there is none.
+(2) So none of the three rules gives a configuration a successor. The rules of go and c state what kk:t127-rule-rhs-bottom states of an empty right side: that the left side has no element, the configuration holding go(n) ~> K (c() ~> K) denoting nothing, for every n and K. The rule of e is the ensures of kk:t05-rule-ensures-result false at every value of ?Z: the rule applies at e() ~> K and gives no successor there, and the sentence it represents, with its empty right side, likewise holds only where that configuration has no element.
+(3) None of this is a statement that the text has no model. Where such a configuration denotes an element, the rule is false, so the text has a model only where none of them does; no sentence the entry rests on states that one does."""
+reason = '''
+(1) #Bottom is the bottom pattern of ML-SYNTAX (kast.md:138-140), which denotes nothing (introduction-to-matching-logic.tex:679-681, 732-733). An application to an argument that denotes nothing denotes nothing (kk:t10-fn-innermost, point (2)), so pair(f(X), #Bottom) denotes nothing at every x, whatever f(x) denotes (f has an equation at 0 only, and the right side is empty at every x either way). #And is the intersection (:734-736), so d(?Z) #And #Bottom denotes nothing at every value of ?Z.
+(2) A ? variable is existential and quantified at the top of the right side (user_manual.md:2438-2446; kk:t120-rule-rhs-exists, point (1)), and an existential denotes the union, over every value of its variable, of what its body denotes (introduction-to-matching-logic.tex:737-741). The union of empty sets is empty: the right side of c's rule denotes nothing.
+(3) e's rule. *Int is the product and ==Int the equality comparison of two integers (domains.md:1232, 1324-1325): z *Int 2 is even at every integer z and 1 is not, so the ensures is false at every value of ?Z. The ensures is part of the rule's result, the transition ending in RHS #And ENS (user_manual.md:1159-1173); where it is false that result has no value, and the rule has applied with no successor (kk:t05-rule-ensures-result). The union over the values of ?Z of results with no value is empty (kk:t120-rule-rhs-exists, point (3), for an existential right side with its ensures).
+(4) A rewrite rule states that at every valuation every element of its left side has a successor in its right side (kk:t02-step-successors, point (4)). With an empty right side no element of the left side has one, so the rule holds at a valuation exactly where its left side is empty (kk:t127-rule-rhs-bottom, points (2) and (3)). Each rule's head is its own, so what one states of its left side reaches no other rule.
+(5) Whether the configurations of go(n), of c() and of e() denote an element is stated by no sentence these entries rest on: kk:t127-rule-rhs-bottom states the rule's content under that condition and not the condition. So the three rules are recorded as giving no step, and not as a text without a model.'''
+
+[ruling.kore]
+statement = '''The rules are written \rewrites(L, R) with R: <k>(kseq(inj(pair(f(X), \bottom{SortInt{}}())), _DotVar1)) for go (kore.txt:144-150); \exists(?Z, <k>(append(\and{SortK{}}(kseq(inj(d(?Z)), dotk()), \bottom{SortK{}}()), _DotVar1))) for c, the #And standing at sort K (kore.txt:122-129); and \exists(?Z, \and(<k>(kseq(inj(d(?Z)), _DotVar1)), \equals(?Z *Int 2 ==Int 1, true))) for e (kore.txt:132-141). Each R denotes nothing at every valuation, by the same steps as (1)-(3): \bottom under applications and under \and, and an equality that holds at no value of ?Z. Each axiom therefore holds exactly where its left side denotes nothing, as kk:t127-rule-rhs-bottom's [ruling.kore] and kk:t05-rule-ensures-result's state of theirs.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:150"
+quote = '''(Lblpair{}(Lblf{}(VarX:SortInt{}),\bottom{SortInt{}}()))'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:129"
+quote = '''append{}(\and{SortK{}}(kseq{}(inj{SortExp{}, SortKItem{}}(Lbld{}(Var'Ques'Z:SortInt{})),dotk{}()),\bottom{SortK{}}())'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:140"
+quote = '''Lbl'UndsEqlsEqls'Int'Unds'{}(Lbl'UndsStar'Int'Unds'{}(Var'Ques'Z:SortInt{},\dv{SortInt{}}("2")),\dv{SortInt{}}("1")),'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:138-140 (K 7.1.337)"
+quote = 'syntax {Sort} Sort ::= "#Top" [symbol(#Top), group(mlUnary)] | "#Bottom" [symbol(#Bottom), group(mlUnary)] | "#Not" "(" Sort ")" [symbol(#Not), mlOp, group(mlUnary, mlOp)]'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:679-684 (K 7.1.337)"
+quote = '\top_{\!\!s} & \equiv & \exists x\!:\!s \,.\, x & \varphi_1 \ra \varphi_2 & \equiv & \neg\varphi_1 \vee \varphi_2 \\ \bot_{s} & \equiv & \neg \top_{\!\!s} & \varphi_1 \lra \varphi_2 & \equiv & (\varphi_1 \ra \varphi_2) \wedge (\varphi_2 \ra \varphi_1) \\ \varphi_1 \vee \varphi_2 & \equiv & \neg(\neg\varphi_1\wedge\neg\varphi_2) &'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:732-736 (K 7.1.337)"
+quote = '\item $\overline{\rho}(\neg\varphi) = M_s \ \backslash\ \overline{\rho}(\varphi)$ for all $\varphi\in\Pattern_s$ \item $\overline{\rho}(\varphi_1 \wedge \varphi_2) = \overline{\rho}(\varphi_1) \cap \overline{\rho}(\varphi_2)$ for all $\varphi_1, \varphi_2$ patterns of the same sort'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:737-741 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\exists x . \varphi) = \bigcup\{\overline{\rho'}(\varphi) \mid \rho':\Var\rightarrow M,\ \rho'\!\!\upharpoonright_{\Var\backslash\{x\}} = \rho\!\!\upharpoonright_{\Var\backslash\{x\}}\} = \bigcup_{a\in M} \overline{\rho[a/x]}(\varphi)'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2438-2446 (K 7.1.337)"
+quote = "K uses question mark variables of the form `?X` to refer to existential variables, and uses `ensures` to specify logical constraints on those variables."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1166-1173 (K 7.1.337)"
+quote = "Overall, the transition represented by such a rule is from a state `LHS #And REQ` ending in a state `RHS #And ENS`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1232 (K 7.1.337)"
+quote = "* Compute the product `*Int` of two integers."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[observe]]
+file = "kore.txt"
+contains = '\bottom{SortInt{}}()'
+
+[[note]]
+implementation = "kcore"
+text = "kcore account (kcore-spec 915a09c07, q-kk2b's build) of this entry's kompiled text reads the three rules and refuses nothing (stage refusals 0, coreOK true): go's as bottomAsEnsures, c's as existsDropped, e's with its ensures, each with the premise that the right side with its ensures is defined (ruleRightDefined), so that none gives a step. That is (2) of the ruling. The kcore-spec decision on the fixtures of the origin (decision-rule-rhs-empty-class.md) classes such a sentence as against the reading and not as a text without a model, since the refutation of the sentence needs that kseq builds an element, which no sentence of the text states: (3) of the ruling, for the same reason."

@@ -1,0 +1,70 @@
+id = "t342-hybrid-registry-sort"
+kind = "text"
+subject = "The attribute hybrid(Int) on a production strict in both arguments, pair(Exp, Exp) [strict, hybrid(Int)], Int being INT's sort: what the sentences the attribute adds make isInt(pair(1, 2))."
+origin = "kcore-spec fixture e2-hybrid-registry"
+rests_on = ["kk:t160-strict-hybrid", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
+
+[text]
+files = ["t342-hybrid-registry-sort.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "isInt(pair(1, 2)) is true. hybrid(Int) adds to the definition of isInt the sentence isInt(pair(E1, E2)) = true where isInt(E1) and isInt(E2) are both true, and isInt(1) and isInt(2) are true by the sentence K generates for the sort Int, so the added sentence applies at pair(1, 2) and the [owise] sentence giving false does not. isInt is the function its equations define, these among them; its value true at pair(1, 2) does not make pair(1, 2) an Int. The attribute names Int alone, so it adds nothing to isKResult."
+reason = '''
+(1) K generates for every sort Foo of the definition a predicate isFoo(K) with the rules isFoo(F:Foo) => true and isFoo(_) => false [owise] (user_manual.md:1359-1373). Int is a sort of the definition, so isInt(1) and isInt(2) are true (kk:t11-eq-applies).
+(2) hybrid takes a list of sort names and generates hybrid predicates for exactly the sorts named (user_manual.md:2002-2004); hybrid(Foo) generates isFoo(BE1 || BE2) => true requires isFoo(BE1) for a production strict in its first argument (user_manual.md:1988-1999), and all strict positions are considered collectively when determining the hybrid predicates (user_manual.md:2057-2059). pair is strict in both arguments and names Int, so the attribute adds isInt(pair(E1, E2)) => true requires isInt(E1) andBool isInt(E2), and adds no equation of isKResult. It is an addition to the predicate's definition, as kk:t160-strict-hybrid rules for isKResult.
+(3) At pair(1, 2) the requires is isInt(1) andBool isInt(2), true by (1), so the added equation states isInt(pair(1, 2)) = true (kk:t11-eq-applies). The [owise] rule of (1) applies only where the other rules of isInt have been tried and failed (kk:t12-eq-priority-owise), so it states nothing there.
+(4) The manual's gloss that isFoo tells whether a term of sort K is a Foo (user_manual.md:1373-1374) describes the generated rules of (1); pair(1, 2) is an Exp and not an Int (no declaration puts pair below Int). Read as a sentence beside (2), it would state false where (2) states true, so a text using hybrid with a sort, as the manual shows, would have no model; the manual instead states the added rule as what the attribute means. So the gloss is no sentence against (2), and isInt(pair(1, 2)) is true without pair(1, 2) being an element of Int (kk:t160-strict-hybrid: the predicate is not determined by the sort declarations alone).
+(5) That Int is INT's sort does not change this: the prose of the INT module states no value of isInt, so its equations are the ones of (1) and (2).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1359-1373 (K 7.1.337)"
+quote = '''syntax Bool ::= isFoo(K) [function] ... rule isFoo(F:Foo) => true rule isFoo(_) => false [owise] ... The first two types of functions are generated automatically for every sort in your K definition'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1988-1999 (K 7.1.337)"
+quote = '''Sometimes you wish to declare a production hybrid with respect to a predicate other than `isKResult`. You can do this by specifying a sort as the body of the `hybrid` attribute, e.g.: ```k syntax BExp ::= BExp "||" BExp [strict(1), hybrid(Foo)] ``` generates the rule: ```k rule isFoo(BE1:BExp || BE2:BExp) => true requires isFoo(BE1)'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2002-2004 (K 7.1.337)"
+quote = "Properly speaking, `hybrid` takes an optional comma-separated list of sort names. If the list is empty, the attribute is equivalent to `hybrid(KResult)`. Otherwise, it generates hybrid predicates for exactly the sorts named."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2058-2059 (K 7.1.337)"
+quote = "Note, all strict positions are considered collectively when determining the evaluation order of `seqstrict` or the `hybrid` predicates."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1373-1374 (K 7.1.337)"
+quote = "Essentially, `isFoo` for some sort `Foo` will tell you whether a particular term of sort `K` is a `Foo`,"
+
+[ruling.kore]
+statement = "kompile writes the added sentence as isInt(X0) = true where X0 is kseq(inj{Exp,KItem}(pair(K0, K1)), dotk) and isInt(kseq(inj{Exp,KItem}(K0), dotk)) andBool isInt(kseq(inj{Exp,KItem}(K1), dotk)) = true (sentence 379 of the main module, the first [[observe]]), with no attribute of priority, beside isInt(X0) = false with the attribute owise, whose premise negates the patterns of isInt's other equations, the pair pattern with its condition among them (sentence 378). At pair(1, 2) the condition is an equality of Bool terms that holds where both applications of isInt are true, so the axiom states the ruling's value."
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''kseq{}(inj{SortExp{}, SortKItem{}}(Lblpair{}(VarK0:SortExp{},VarK1:SortExp{})),dotk{}())'''
+
+[[observe]]
+file = "kore.txt"
+contains = '''Lbl'Unds'andBool'Unds'{}(LblisInt{}(kseq{}(inj{SortExp{}, SortKItem{}}(VarK0:SortExp{}),dotk{}())),LblisInt{}(kseq{}(inj{SortExp{}, SortKItem{}}(VarK1:SortExp{}),dotk{}())))'''
+
+[[observe]]
+file = "kore.txt"
+absent = '''LblisKResult{}(kseq{}(inj{SortExp{}, SortKItem{}}(VarK0:SortExp{})'''
+
+[[note]]
+implementation = "kcore"
+text = "kcore account of the kompiled text of kcore-spec fixture e2-hybrid-registry (this text under another module name; fixtures/e2-hybrid-registry/account.txt at kcore-spec 915a09c07) refuses it: 2 stage refusals generatedEquation, at isInt's [owise] equation and at the hybrid equation (`LblisInt(kseq(inj(Lblpair(_, _)), dotk)) = \"true\" requires ...`). KCore takes the predicate of a sort of its registry from the registry, which is no sentence of the text; the text's own equations give isInt(pair(1, 2)) = true (this ruling). findings/work/decision-hybrid-pred-read.md (0) item 4 records the scope."

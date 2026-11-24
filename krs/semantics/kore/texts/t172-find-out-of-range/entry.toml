@@ -35,7 +35,7 @@ answer = 'findString("abc", "c", 5) = -1'
 consequence = "Every index past the end gives -1."
 
 [[reading]]
-name = "not-described"
-statement = "The sentence describes a search from an index of the string only; past the end nothing is stated."
-answer = 'findString("abc", "c", 5) has no stated value (a value or none)'
+name = "rest"
+statement = "The sentence describes a search from an index of the string only: past the end nothing is stated, and in each interpretation findString takes some value there or none."
+answer = 'findString("abc", "c", 5) is what each interpretation gives: -1, another integer, or none'
 consequence = "A consumer may compute findString only at an index within the string."

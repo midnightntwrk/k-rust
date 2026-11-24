@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t352-keq-syntax-only-and.k": "9c88fe64cc56e70003f23c9921457b6d12870b4c04980ca4688a59ddd7230e56"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t352-keq-syntax-only-and.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "3f0a533a5152c77109d3283e4422393ea264da79c375682333f8c1fe9a6adee7",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

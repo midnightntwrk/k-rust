@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t336-ite-own-hook.k": "73bd242a6a4543b73c1545f9887a181a072fbb7ac969398591f98b2484ca41ec"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t336-ite-own-hook.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "a84a5eb788f42fe93554d2f70874b566ba0ee1bb54eb62148746a601c8d42ad4",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

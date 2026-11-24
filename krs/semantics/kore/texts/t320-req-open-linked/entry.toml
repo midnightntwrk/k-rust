@@ -1,0 +1,74 @@
+id = "t320-req-open-linked"
+kind = "text"
+subject = "A rewrite rule a() => b(X) requires X ==Int 2 *Int H [unboundVariables(X, H)]: a variable of the requires that no side binds (H), linked by the requires to a variable of the right side that the left side does not bind (X). What the rule states of a()."
+origin = "kcore-spec fixture e2-open-linked"
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors"]
+
+[text]
+files = ["t320-req-open-linked.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The rule stands for one instance for each pair of integers x and h, and the instance applies at a() where x = 2h. So a() steps to b(x) for every even integer x, each a successor of its own, and to no b(x) with x odd. H only selects which x are reached: it occurs in no side and gives no successor of its own."
+reason = '''
+(1) unboundVariables names variables that may be unbound in the rule (user_manual.md:1513-1516). The manual reads a rule with such a variable as the set of its instances, one for every value of the variable (user_manual.md:2531-2538, rand() => I:Int stands for rand() => 0, rand() => 1, ...), and a requires on the variable as a constraint on which instances there are (user_manual.md:2544-2545: variants of rand() constrain the output variable as a precondition; 2549, randBounded(M, N) can rewrite to any integer between M and N). Here both X and H are such variables: the rule stands for the instances a() => b(x) requires x ==Int 2 *Int h, one for each pair of integers x and h.
+(2) A rule applies where its left side matches and its requires evaluates to true (kk:t01-rule-applies). The left side a() matches a() in every instance. ==Int and *Int compare and multiply two integers (domains.md:1324-1325, 1232), so the requires of the instance at (x, h) is true exactly where x = 2h.
+(3) Each applying instance gives a successor, and the successors are exactly those (kk:t02-step-successors, point (1)). The instances that apply are those at (2h, h) for every integer h, so the successors of a() are b(2h) for every integer h: every b(x) with x even. No instance with x odd applies, since no integer h has 2h = x.'''
+
+[ruling.kore]
+statement = "kompile writes the rule as one rewrite axiom whose left side is the configuration of a() conjoined with \\equals(X ==Int 2 *Int H, true), and whose right side holds b(X) (kore.txt:87-94), with X and H free. The axiom holds at every valuation (introduction-to-matching-logic.tex:767-768), and a rewrite axiom states at each valuation that every element of its left side has a successor in its right side (:1965-1970): at a valuation (x, h) with x = 2h, a() has a successor in b(x), and at the others the left side is empty. So the written sentence states that each b(2h) is a successor of a(); that a() has no other successor is the manual's account of the step relation (kk:t02-step-successors, point (4)), not a consequence of the axiom."
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:90-92"
+quote = '''\equals{SortBool{},SortGeneratedTopCell{}}( Lbl'UndsEqlsEqls'Int'Unds'{}(VarX:SortInt{},Lbl'UndsStar'Int'Unds'{}(\dv{SortInt{}}("2"),VarH:SortInt{})), \dv{SortBool{}}("true"))),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1970 (K 7.1.337)"
+quote = '''We have $M \models \varphi \ra \snext \varphi'$ iff $\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$, which is precisely the interpretation of a rewrite rule $\varphi \Rightarrow \varphi'$ in $M$.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1513-1516 (K 7.1.337)"
+quote = "the `unboundVariables` attributes allows the user to specify a comma-separated list of names of variables which can be unbound in the rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2531-2538 (K 7.1.337)"
+quote = "Since we need an instance of the rule for __every__ integer, one could summarize the above infinitely many rules with the rule"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2544-2545 (K 7.1.337)"
+quote = "One can define variants of `rand()` by further constraining the output variable as a precondition to the rule."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2549 (K 7.1.337)"
+quote = "`randBounded(M,N)` can rewrite to any integer between `M` and `N`"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1232 (K 7.1.337)"
+quote = "* Compute the product `*Int` of two integers."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1.337)"
+quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Variable 'H' defined but not used"
+
+[[note]]
+implementation = "kcore"
+text = "kcore-spec fixture e2-open-linked holds this K text under its own module name; its account.txt (the same file at n2 7e5137d88 and at ca4b4d7b9) refuses the rule: stage refusal openRequires (VarH:Int: in a closed condition that holds VarX:Int, which the right side holds; of a sort the text leaves unconfined), the definition's finish. So KCore states nothing of this text where the ruling reads it; the refusal is the decided one of the kept-refused table (findings/work/k1b-designs.md D3, R-a)."
