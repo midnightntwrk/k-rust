@@ -1,0 +1,30 @@
+{
+  "k_pin": "k-7.1.337-4a46d1231473",
+  "k_store": "18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406",
+  "command": [
+    "k/result/bin/kompile",
+    "--no-exc-wrap",
+    "--backend",
+    "haskell",
+    "-w",
+    "all",
+    "-I",
+    "krs/semantics/kore/native",
+    "--main-module",
+    "KORE-NATIVE-KRUN-STUB",
+    "--syntax-module",
+    "KORE-NATIVE-SYNTAX",
+    "-o",
+    "krun-kompiled",
+    "krs/semantics/kore/native/evidence/glr-probe/stubs/krun-stub.k"
+  ],
+  "k_opts": "-Xmx8192m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2",
+  "ghcrts": "-M8G",
+  "scope_memory_max": "16G",
+  "timeout_seconds": 240,
+  "inputs": {
+    "krs/semantics/kore/native/kore-syntax.k": "540b6b8736e7ca4af085facc4303052d61cdc06647756f48988cc6d4f7d0bd60",
+    "krs/semantics/kore/native/evidence/glr-probe/stubs/krun-stub.k": "473298bbd2d47cd8ea9c44de7f1dc513286df1000440ca553ac873d4b0bfd1ff"
+  },
+  "derived": {}
+}

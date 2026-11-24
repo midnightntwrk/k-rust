@@ -1,0 +1,12 @@
+// Identifiers that are builtin terminals (true, false), the probes' own private names (counts,
+// Counts, report), and the pieces a KRS syntax template would split KORE's keywords into (left,
+// assoc, top, hooked, and, dv): each must lex as an identifier.
+[]
+module M
+  sort true{} []
+  sort false{} [left{}(), assoc{}(), top{}(), hooked{}(), and{}(), dv{}()]
+  symbol counts{}() : true{} []
+  symbol Counts{true}(true) : false{} []
+  symbol report{}() : true{} [hook{}("BOOL.and")]
+  axiom{} \top{true{}}() []
+endmodule []

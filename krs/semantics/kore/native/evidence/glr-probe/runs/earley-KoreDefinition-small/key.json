@@ -1,0 +1,27 @@
+{
+  "k_pin": "k-7.1.337-4a46d1231473",
+  "k_store": "18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406",
+  "command": [
+    "k/result/bin/kast",
+    "--no-exc-wrap",
+    "-d",
+    "stub-kompiled",
+    "-m",
+    "KORE-NATIVE-SYNTAX",
+    "-s",
+    "KoreDefinition",
+    "--output",
+    "kore",
+    "krs/semantics/kore/native/evidence/glr-probe/inputs/small.kore"
+  ],
+  "k_opts": "-Xmx8192m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2",
+  "ghcrts": "-M8G",
+  "scope_memory_max": "16G",
+  "timeout_seconds": 240,
+  "inputs": {
+    "krs/semantics/kore/native/kore-syntax.k": "540b6b8736e7ca4af085facc4303052d61cdc06647756f48988cc6d4f7d0bd60",
+    "krs/semantics/kore/native/evidence/glr-probe/stubs/stub.k": "e1d632eda2deeb5fdf6d8648650e67e6b8e6f950fbe1fadf7269dee5c630bb97",
+    "krs/semantics/kore/native/evidence/glr-probe/inputs/small.kore": "b5922f1ac3d74e9122b1c400ee828d7debb9a91eb6fc24624885015ac12727f4"
+  },
+  "derived": {}
+}

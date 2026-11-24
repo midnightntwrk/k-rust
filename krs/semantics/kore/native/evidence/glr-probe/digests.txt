@@ -1,0 +1,8 @@
+# sha256 of the probe's derived files, which stay in scratch (paths relative to the scratch directory)
+511a59f9adbebe3befcbcdc470b423ae8065f8a2226928032345de4c4b232091  parsers/KoreDefinition
+8a1c4ea115c73414581ff3f5788885a9d79e295b306a522ef3a9776233e7d59d  parsers/KorePattern
+f7de64a6147b86cda7745aa95c43e1217df46ced9265a0669c3055a53a94596f  parsers/KoreId
+63a8ee8f557da53f2b1f362589a050b865d5260c771d70871cb18c3b27c1b419  stub-kompiled/definition.kore
+d306bca0e2c1fe8d1d535e7cbf56b61d60e13d9ec6a3704b9703272a5c84c876  krun-kompiled/definition.kore
+# the binding compare.ts loaded: crates/k-rust-napi/k-rust.linux-x64-gnu.node of the main checkout
+cbd6a4913b976c477a6045f354937ac4d99a4d491a6e0b7dc793486e445002a0  crates/k-rust-napi/k-rust.linux-x64-gnu.node
