@@ -316,6 +316,20 @@ pub enum DescriptorLoweringError {
         /// Sole exact authored range of the sentence.
         range: Option<Box<SourceRange>>,
     },
+    /// A sentence's binder is spelled as a name the definition declares
+    /// ([`super::binder_names`]).
+    BinderSpellsDeclaration {
+        /// The sentence that binds it.
+        rule: Box<StableItemId>,
+        /// The binder's name.
+        binder: String,
+        /// What the definition declares under that name.
+        declared: Vec<String>,
+        /// The definition's other such binders, `binder` in `sentence`.
+        others: Vec<String>,
+        /// The binder's first authored occurrence.
+        range: Option<Box<SourceRange>>,
+    },
     /// A rule changes no cell, on any route (KF-015): if it applies, it
     /// applies again forever and changes nothing.
     RuleChangesNoCell {
@@ -1200,6 +1214,11 @@ macro_rules! by_subject_slots {
                 rule: $named_item,
                 ..
             }
+            | DescriptorLoweringError::BinderSpellsDeclaration {
+                range: $named_range,
+                rule: $named_item,
+                ..
+            }
             | DescriptorLoweringError::GroupAndDescendant {
                 range: $named_range,
                 rule: $named_item,
@@ -1848,6 +1867,28 @@ impl fmt::Display for DescriptorLoweringError {
             Self::RuleChangesNoCell { rule, .. } => {
                 formatter.write_str(&krs_syntax::rule_changes_no_cell_reason(rule.item_name()))
             }
+            Self::BinderSpellsDeclaration {
+                rule,
+                binder,
+                declared,
+                others,
+                ..
+            } => {
+                write!(
+                    formatter,
+                    "`{binder}` in `{}` is spelled as {}, but a bare name in a pattern binds unless it is spelled as a constant, so here it is a variable that matches every term where it stands: to match that item, write it as a term (`{binder}()` for a constructor with no fields, or a path to it); to bind a variable, rename the binder, or declare its sort (`{binder}: Term<S>` as a rule fn's parameter, `where {binder}: S` in a readable rule)",
+                    rule.item_name(),
+                    declared.join(" and "),
+                )?;
+                if !others.is_empty() {
+                    write!(
+                        formatter,
+                        "; the definition's other binders spelled as declared names: {}",
+                        others.join(", ")
+                    )?;
+                }
+                Ok(())
+            }
             Self::GroupAndDescendant {
                 rule,
                 group,
@@ -2040,6 +2081,7 @@ impl ToDiagnostic for DescriptorLoweringError {
             Self::PrivateProductionInSpec { .. } => codes::analysis::PRIVATE_PRODUCTION_IN_SPEC,
             Self::InvalidSpecModule { .. } => codes::analysis::INVALID_SPEC_MODULE,
             Self::RuleChangesNoCell { .. } => codes::analysis::RULE_CHANGES_NO_CELL,
+            Self::BinderSpellsDeclaration { .. } => codes::analysis::BINDER_SPELLS_DECLARATION,
             Self::AlwaysEnabledRule { .. } => codes::analysis::ALWAYS_ENABLED_RULE,
             Self::GroupAndDescendant { .. } => codes::analysis::GROUP_AND_DESCENDANT,
             Self::AmbiguousCellSort { .. } => codes::analysis::AMBIGUOUS_CELL_SORT,
