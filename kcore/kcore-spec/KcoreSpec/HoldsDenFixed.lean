@@ -44,11 +44,11 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 true only at sorts with a value. The binder's sort is confined, and its elements are values'; or
 `val` admits it and the body fixes the bound variable, and an element that satisfies the body is
 a value's. -/
-theorem holds_binder_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem holds_binder_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (F : AtomFacts c I) {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s)
     (s : Srt) {body : Cond} (ih : HoldsDenB (Cond.boundV c val) c I body) :
     HoldsDenB (Cond.boundV c val) c I (.ex s body) := by
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   have G : BinderFacts c I := binderFacts_of_core h hrc hIc
   intro vars P σ b tbl e S hok hbd hP hr hk hS hh a ha
   rw [Semantics.condOK] at hok
@@ -214,7 +214,7 @@ theorem holds_binder_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) 
 /-- **The Holds lemma over `Cond.boundV`, in every model of `Γc`** of a definition with `coreOK`,
 with the atoms' facts and `val` true only at sorts with a value, by structural recursion;
 `readsConfined` is asked only of a condition with a binder. -/
-theorem holds_den_fixed (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) (F : AtomFacts c I) {val : Srt → Bool}
+theorem holds_den_fixed (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T) (F : AtomFacts c I) {val : Srt → Bool}
     (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s) :
     ∀ p : Cond, (hasBinder p = true → c.readsConfined = true) → HoldsDenB (Cond.boundV c val) c I p
   | .top, _ => fun hok _ hP hr hk hS hh a ha => holds_top' F hok rfl hP hr hk hS hh a ha
@@ -259,7 +259,7 @@ theorem holdsAt_den_fixed (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) (F : Ato
 
 /-- **The Holds lemma over `Cond.bound`, in every model of `Γc`**: `holds_den_fixed` at
 `Semantics.hasValue`, whose Bool bounds every condition `Cond.bound` bounds. -/
-theorem holds_den_bound (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) (F : AtomFacts c I) (p : Cond)
+theorem holds_den_bound (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T) (F : AtomFacts c I) (p : Cond)
     (hrc : hasBinder p = true → c.readsConfined = true) : HoldsDenB (Cond.bound c) c I p :=
   HoldsDenB.mono (Cond.boundV_hasValue_of_bound c p) (holds_den_fixed h hIc F (fun _ => hasValue_value h) p hrc)
 
@@ -278,14 +278,14 @@ of the soundness of `EvalTerm`. An element of the sort that satisfies the body i
 (`fixes_value_readT` over `TermAt`): the body has a truth value at each substitution that gives
 the variables read the values the valuation reads and the bound variable a value, the one it has
 at the extension of σ by that value, by `HoldsReadT.congr_NIR`. -/
-theorem holdsAt_ex_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem holdsAt_ex_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (N : NodeFacts c I) {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s)
     {n : Nat} {σ : Subst} {s : Srt} {body : Cond} {b : Bool} (g : Subst → Bool)
     (hb : ∀ σ', Extends c n [s] σ σ' → HoldsRead c I (n + 1) σ' body (g σ'))
     (ih : ∀ σ', Extends c n [s] σ σ' → HoldsAtB (Cond.boundV c val) c I (n + 1) σ' body (g σ'))
     (hr' : b = true ↔ ∃ σ', Extends c n [s] σ σ' ∧ g σ' = true) :
     HoldsAtB (Cond.boundV c val) c I n σ (.ex s body) b := by
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   have G : BinderFacts c I := binderFacts_of_core h hrc hIc
   intro vars P tbl e S hlenN hok hbd hP hr hk hS a ha
   subst hlenN
@@ -450,7 +450,7 @@ theorem holdsAt_ex_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) (h
 `val` true only at sorts with a value: each constructor by its lemma over the Bool
 (`holdsAt_notB`, …, `holdsAt_exMatchB`, `holdsAt_allB`; an atom does not read the Bool), the `ex`
 binder by `holdsAt_ex_fixed`. -/
-theorem holdsReadT_holdsAt_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem holdsReadT_holdsAt_fixed (h : c.coreOK = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (N : NodeFacts c I) {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s)
     {n : Nat} {σ : Subst} {p : Cond} {b : Bool} (hh : HoldsRead c I n σ p b) :
     HoldsAtB (Cond.boundV c val) c I n σ p b := by
@@ -480,7 +480,7 @@ theorem holdsReadT_holdsAt_fixed (h : c.coreOK = true) (hrc : c.readsConfined = 
 /-- **A truth value with its terms' readings is read in I over `Cond.bound`, in every model of
 `Γc`**: `holdsReadT_holdsAt_fixed` at `Semantics.hasValue`, whose Bool bounds every condition
 `Cond.bound` bounds. -/
-theorem holdsReadT_holdsAt_bound (h : c.coreOK = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem holdsReadT_holdsAt_bound (h : c.coreOK = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (N : NodeFacts c I) {n : Nat} {σ : Subst} {p : Cond} {b : Bool} (hh : HoldsRead c I n σ p b) :
     HoldsAtB (Cond.bound c) c I n σ p b :=
   HoldsAtB.mono (fun m hb => Cond.boundV_hasValue_of_bound c p m hb)
