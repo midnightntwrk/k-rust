@@ -3,6 +3,6 @@ source: crates/k-rust/tests/structured_definition_conformance.rs
 description: "definition.kore of a structured MAIN importing INT, BOOL, MAP, LIST, SET with the embedded prelude, rust backend (concrete excluded)"
 ---
 ArtifactDigest {
-    bytes: 185428,
-    sha256: "5acdd7ecb8e0f2c99d0dbfde4e82cbf72af9d30b6f79c94451784c5cae3d0451",
+    bytes: 185315,
+    sha256: "b5c7b80056ef61e76e333a51cd045d80fc694a95872c4da809706334761fc87e",
 }

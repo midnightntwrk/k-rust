@@ -35,6 +35,25 @@ pub use crate::collection_role::{
 };
 pub(crate) use collection_item::{Operand as CollectionOperand, read as read_collection_item};
 pub use declaration_facts::DeclarationFacts;
+
+/// The hooks K's text specifies as nilpotent: their concatenation of two operands that share an
+/// item has no value, so `K K` has no value for every nonempty `K`.
+///
+/// - `MAP.concat`: "The result is `#False` if the maps have keys in common"
+///   (`domains.md`, "Map concatenation", 227-229).
+/// - `SET.concat`: "the concatenation of two sets containing elements in common is `#False`"
+///   (`domains.md`, "Set concatenation", 705-709; ruling t35).
+///
+/// Each entry is a statement of K's text, not of an evaluator: the frontend reads it to emit no
+/// idempotence axiom for such a hook (ruling t35, point 5), and the `SET` and `MAP` evaluators
+/// give an overlapping concatenation no value.
+pub const NILPOTENT_HOOKS: [&str; 2] = ["MAP.concat", "SET.concat"];
+
+/// Whether K's text specifies `hook` as nilpotent ([`NILPOTENT_HOOKS`]).
+#[must_use]
+pub fn is_nilpotent_hook(hook: &str) -> bool {
+    NILPOTENT_HOOKS.contains(&hook)
+}
 pub(crate) use float::{evident_format, evident_mixed_formats};
 pub use hook_signature::{CollectionShape, SortFacts, misfit as collection_hook_misfit};
 pub(crate) use hook_signature::{LoadedSorts, render as render_sort};
