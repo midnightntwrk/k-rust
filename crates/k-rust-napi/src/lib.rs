@@ -654,6 +654,77 @@ pub fn kore_definition_from_json_native(json: String) -> Result<NativeKoreDefini
     })
 }
 
+fn line_span_members(
+    lines: k_rust::kore::parser::LineSpan,
+) -> Vec<(String, k_rust::json_tree::Node)> {
+    use k_rust::json_tree::Node;
+    vec![
+        (
+            "startLine".to_owned(),
+            Node::Number(lines.start_line.to_string()),
+        ),
+        (
+            "endLine".to_owned(),
+            Node::Number(lines.end_line.to_string()),
+        ),
+    ]
+}
+
+/// Read a bare sequence of KORE sentences, as a `kore.txt` excerpt writes them (KB-5), as JSON:
+/// `sentences`, each its KORE definition JSON v1 `sentence` and its `span`, and `comments`, each
+/// its exact `text` (delimiters included) and `startLine` and `endLine`, in text order.
+#[napi]
+pub fn parse_kore_sentences_native(source: String) -> Result<String> {
+    use k_rust::json_tree::Node;
+    let read = k_rust::kore::parser::parse_sentences_with_spans(&source).map_err(napi_error)?;
+    let sentences = read
+        .sentences
+        .iter()
+        .zip(read.sentence_lines(&source))
+        .map(|(sentence, lines)| {
+            Node::Object(vec![
+                (
+                    "sentence".to_owned(),
+                    k_rust::kore::definition_json::sentence_node(sentence),
+                ),
+                ("span".to_owned(), Node::Object(line_span_members(lines))),
+            ])
+        })
+        .collect();
+    let comments = read
+        .comments
+        .iter()
+        .zip(read.comment_lines(&source))
+        .map(|(range, lines)| {
+            let mut members = vec![(
+                "text".to_owned(),
+                Node::String(source[range.clone()].into()),
+            )];
+            members.extend(line_span_members(lines));
+            Node::Object(members)
+        })
+        .collect();
+    Ok(k_rust::json_tree::to_string(
+        &Node::Object(vec![
+            ("sentences".to_owned(), Node::Array(sentences)),
+            ("comments".to_owned(), Node::Array(comments)),
+        ]),
+        false,
+    ))
+}
+
+/// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,
+/// holds, where it is written with one UTF-8 string argument (`kore::query::attribute_string`):
+/// a `Source` attribute's path, a `label`'s name.
+#[napi]
+pub fn kore_sentence_attribute_string_native(
+    sentence: String,
+    key: String,
+) -> Result<Option<String>> {
+    let sentence = read_sentence_json(&sentence)?;
+    Ok(query::attribute_string(query::sentence_attributes(&sentence), &key).map(str::to_owned))
+}
+
 /// How `print_kore_sentence_native` prints a sentence.
 #[napi(object)]
 pub struct NativeSentencePrintOptions {

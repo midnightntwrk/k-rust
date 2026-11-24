@@ -8,7 +8,7 @@ use std::fmt;
 use std::ops::Range;
 
 use crate::kore::ast::{Definition, Module, Pattern, Sentence};
-use crate::kore::lexer::{LexError, Token, TokenKind, lex};
+use crate::kore::lexer::{LexError, Token, TokenKind, lex, lex_with_comments};
 
 pub fn parse_pattern(input: &str) -> Result<Pattern, ParseError> {
     Parser::new(input)?.finish(Parser::pattern)
@@ -41,6 +41,62 @@ pub fn parse_definition_with_spans(input: &str) -> Result<(Definition, SentenceS
     Ok((definition, SentenceSpans { modules }))
 }
 
+/// Parse a bare sequence of sentences, with no module around them, as an excerpt of a definition
+/// writes them, and say where each sentence and each comment is written.
+///
+/// # Errors
+///
+/// Returns an error for a text that is not a sequence of sentences.
+pub fn parse_sentences_with_spans(input: &str) -> Result<SentenceSequence, ParseError> {
+    let (tokens, comments) = lex_with_comments(input)?;
+    let mut parser = Parser {
+        tokens,
+        cursor: 0,
+        input_len: input.len(),
+        spans: None,
+    };
+    let mut sentences = Vec::new();
+    let mut spans = Vec::new();
+    while let Some(first) = parser.peek() {
+        sentences.push(parser.sentence()?);
+        spans.push(first.offset..parser.consumed_end());
+    }
+    Ok(SentenceSequence {
+        sentences,
+        spans,
+        comments,
+    })
+}
+
+/// A sequence of sentences read by [`parse_sentences_with_spans`], with the byte ranges in the
+/// text of each sentence (its first token's first byte to its last token's last byte) and of each
+/// comment (a `//` comment up to its line's end, a `/* */` comment through its `*/`), in order.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SentenceSequence {
+    pub sentences: Vec<Sentence>,
+    pub spans: Vec<Range<usize>>,
+    pub comments: Vec<Range<usize>>,
+}
+
+impl SentenceSequence {
+    /// The lines, numbered from 1, of each sentence of `input`, the text it was read from.
+    #[must_use]
+    pub fn sentence_lines(&self, input: &str) -> Vec<LineSpan> {
+        let lines = LineIndex::new(input);
+        self.spans.iter().map(|range| lines.span(range)).collect()
+    }
+
+    /// The lines, numbered from 1, of each comment of `input`, the text it was read from.
+    #[must_use]
+    pub fn comment_lines(&self, input: &str) -> Vec<LineSpan> {
+        let lines = LineIndex::new(input);
+        self.comments
+            .iter()
+            .map(|range| lines.span(range))
+            .collect()
+    }
+}
+
 /// Where each sentence of a parsed definition is written in the text it was parsed from: the
 /// bytes from its first token's first byte to its last token's last byte, so comments and
 /// whitespace around it are not part of it.
@@ -65,15 +121,7 @@ impl SentenceSpans {
             modules: self
                 .modules
                 .iter()
-                .map(|module| {
-                    module
-                        .iter()
-                        .map(|range| LineSpan {
-                            start_line: lines.line_of(range.start),
-                            end_line: lines.line_of(range.end.saturating_sub(1).max(range.start)),
-                        })
-                        .collect()
-                })
+                .map(|module| module.iter().map(|range| lines.span(range)).collect())
                 .collect(),
         }
     }
@@ -124,6 +172,14 @@ impl LineIndex {
     /// The one-based line holding the byte at `offset`.
     fn line_of(&self, offset: usize) -> usize {
         self.starts.partition_point(|&start| start <= offset)
+    }
+
+    /// The lines of the first and last byte of `range`.
+    fn span(&self, range: &Range<usize>) -> LineSpan {
+        LineSpan {
+            start_line: self.line_of(range.start),
+            end_line: self.line_of(range.end.saturating_sub(1).max(range.start)),
+        }
     }
 }
 

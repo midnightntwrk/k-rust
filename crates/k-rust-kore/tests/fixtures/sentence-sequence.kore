@@ -1,0 +1,9 @@
+//@ 7
+  sort SortS{} []
+  axiom{R} \top{R}()
+    [subsort{}()] // subsort
+/* two
+   lines */
+//@ 9
+  symbol c{}() :
+    SortS{} []
