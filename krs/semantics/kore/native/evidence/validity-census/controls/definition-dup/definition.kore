@@ -1,0 +1,7 @@
+[]
+module A
+ sort S{} []
+endmodule []
+module B
+ sort S{} []
+endmodule []

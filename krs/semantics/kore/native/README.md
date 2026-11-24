@@ -63,21 +63,51 @@ The krust used was a release build of main `fda11df14`, from `cargo +stable buil
 `$MODULE` names the module whose theory is read.
 Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing` and `answer`.
 
-- **Scope.** The named module and its imports, transitively. Each module is read once, so a diamond or a cycle of imports terminates. A name in scope that no module of the text has goes in `<missing>`.
-- **Signature by name.** Sort and symbol declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. A name declared twice is marked as duplicated (`dupSort`, `dupSymbol`).
-- **Validity.** It checks the conditions `kk:t412-ill-sorted-application` rules, and no other:
-  - 1a, the number of sort parameters;
-  - 1b, the number of arguments, and each argument's sort at the declaration's instance;
-  - 4, a connective's operand at its argument sort parameter, the first of `\ceil`, `\floor`, `\equals` and `\in`'s two.
+### Validity, over the whole text (L2b)
 
-  The declaration's sort parameters are replaced once, in its own sorts, so an axiom's sort variables stay free. Attributes are not checked.
-- **The answer.** It does not depend on sentence order.
-  - An ill pattern anywhere in scope refuses the whole text: `refused("kk:t412-ill-sorted-application")`.
-  - Otherwise a construct not read answers `unsupported`, with its ticket:
-    - `KK-WAVE0-S2`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence;
-    - `KK-WAVE0-L2`: a module name in scope that no module has, or that two modules have; an application of a symbol declared twice or not at all; an application of a declaration that repeats a sort parameter. These are validity conditions no entry rules yet. A symbol declared twice and never applied, and a sort declared twice, change no answer. `KK-WAVE0-L2` is a ticket name, not a catalogue id.
-      - Candidate validity entry: a duplicate declaration of a sort, symbol or alias is invalid KORE (kore-syntax.md:309, a definition's condition 3), but no catalogue entry rules it yet.
-  - Otherwise the text is valid. Its rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`. It answers `unsupported("KK-WAVE0-L3")`, since the step is lane L3's.
+The reader checks every validity condition of `haskell-backend/docs/kore-syntax.md:299-331` over the whole definition, each module in its own scope: its own declarations and those in scope through its imports (`:320`), whether or not `$MODULE` imports it.
+A text that fails one is not a valid KORE definition, and `kore.k` refuses it with the entry that rules the condition, `refused("kk:<id>")`, and no other field.
+Each entry's statement says, case by case, whether the text would otherwise have a meaning: no meaning, argued, or the definite theory the invalid text would have. The refusal is the same either way (`../SCHEMA.md`, form `invalid`).
+
+| condition (kore-syntax.md) | entry | meaning the invalid text would have |
+| --- | --- | --- |
+| definition 1a, a sort variable used and not in the sentence's list (`:304`) | `kk:t418-variable-binding` | none |
+| definition 1b, a sort variable twice in a sentence's list (`:305`) | `kk:t414-duplicate-declaration` | definite |
+| definition 2a, a symbol's or alias's sort parameters not distinct (`:307`) | `kk:t414-duplicate-declaration` | none |
+| definition 2b, a symbol's or alias's argument or result sort with no declaration in scope (`:308`) | `kk:t416-undeclared-in-scope` | none |
+| definition 3, a sort, symbol or alias declared twice (`:309`) | `kk:t414-duplicate-declaration` | definite where the declarations are the same, none where they differ |
+| definition 3, a name shared between categories (`:309`) | `kk:t414-duplicate-declaration` | definite |
+| definition 4a to 4d, an alias sentence (`:310-314`) | `kk:t419-alias-sentence` (4c: the right side's sort; that it is a valid pattern is the pattern conditions') | none |
+| definition 5, two modules of one name (`:315`) | `kk:t414-duplicate-declaration` | none |
+| definition 6a, an import of a module not earlier: undefined (`:317`) | `kk:t415-import-order` | none |
+| definition 6a, an import of a later module or of the module itself (`:317`) | `kk:t415-import-order` | definite |
+| definition 6b, an import after another sentence (`:318`) | `kk:t415-import-order` | definite |
+| pattern 1a, 1b, 2, 4 (`:325-328`, `:330`), in an axiom, a claim, an alias's right side | `kk:t412-ill-sorted-application` | none |
+| pattern 3, a symbol, alias or sort used with no declaration in scope (`:329`) | `kk:t417-undeclared-use` | none |
+| pattern 5, a binder's variable at another sort than a free occurrence in its body (`:331`) | `kk:t418-variable-binding` | definite |
+
+Every condition of the list is a validity condition by its text; none is only informative.
+Pattern 3's "declared before being used" is read as declared in scope, not earlier in the text (`kk:t417-undeclared-use` (2), from `:320` and `:321`).
+Pattern 5 is read of a binder and the occurrences free in its body (`:331`, "In any binder"); two occurrences `X:SortA{}` and `X:SortB{}` that no binder of `X` encloses are two variables and fail nothing, so such an axiom is valid (scratch `toplevel-two-sorts`, `unsupported("KK-WAVE0-L3")`).
+
+**The order.** Where a text fails several conditions, the answer names the first of
+`kk:t414-duplicate-declaration` > `kk:t418-variable-binding` > `kk:t415-import-order` > `kk:t416-undeclared-in-scope` > `kk:t417-undeclared-use` > `kk:t412-ill-sorted-application` > `kk:t419-alias-sentence`.
+Each condition is decided only on a text that meets the conditions it presupposes:
+- every later condition reads a name's declaration, or the binding of a variable, which is one only when names are unique (t414);
+- t418 reads neither a declaration nor a scope; it is a property of one sentence and comes after the definition-wide t414;
+- a module's scope is computed through its imports and is determined only when each import names an earlier module of the text (t415), and which module that is, only when module names are unique (t414);
+- t416 and t417 read the declarations in scope; t417 reads the declarations of the symbols a pattern applies, whose sorts t416 checks;
+- pattern conditions 1, 2 and 4 read "its declaration", which t417 asks for (t412 after t417);
+- an alias's right side has a sort to compare with the declared one only when it is a valid pattern (t419 after t417 and t412).
+Within one entry the cases its statement argues to have no meaning come before those that would have a definite theory, so that a fault of form only never stands in place of one of meaning within an entry; the answer is the entry's id either way.
+The order does not depend on the order of sentences or of modules.
+
+### The theory of `$MODULE`
+
+Reached only for a valid text.
+- **Scope.** `$MODULE` and its imports, transitively. Each module is read once. A `$MODULE` that no module of the text has goes in `<missing>` and answers `unsupported("KK-WAVE0-L2")`: every validity condition has its entry, and which theory a valid text has under a name it gives no module is what no entry rules. `KK-WAVE0-L2` is a ticket name, not a catalogue id, and this is now its only use.
+- **Signature by name.** Sort, symbol and alias declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. Every name has one declaration, the text having met t414.
+- **The answer.** A construct not read answers `unsupported("KK-WAVE0-S2")`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence, anywhere in the text. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`. It answers `unsupported("KK-WAVE0-L3")`, since the step is lane L3's.
 - **Unused answers.** `done(Set)` and `open(String)` are declared `unused` until L3 produces them.
   - L2 never answers `done(SetItem(start))`, even for t413's text, which has no rewrite axiom.
   - Closure (2) of `kk:t02-step-successors` makes every element final there. But whether the start `Lbla{}()` denotes exactly one element is the open point of `kk:t396-ctor-attribute-alone` and `kk:t397-functional-attribute-alone`.
@@ -90,11 +120,18 @@ krust kcompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNT
 krust krun --definition OUT --sort KorePattern -c "DEF=$(cat TEXT.kore)" -c MODULE=MODULE-NAME start.kore
 ```
 
-The negatives `../malformed/n20-arity`, `n20-arity-count`, `n20-arity-sorts` and `n21-connective-operand` are native texts of this reader (`../README.md`, "Malformed programs").
+The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`../README.md`, "Malformed programs").
+
+### Evidence: the census of kompiled texts
+
+`evidence/validity-census/` holds three TypeScript scripts over the napi binding (`bun SCRIPT BINDING DIR`, `DIR/*/definition.kore`). They read only the binding's KORE definition JSON, never KORE text:
+- `census-definition.ts`: definition conditions 3, 5, 6a and 6b;
+- `census-scope.ts`: 2b and pattern 3, each use against its module's transitive scope;
+- `census-sentences.ts`: 1a, 1b, 2a, 4a to 4d, and pattern conditions 2 and 5.
+
+`corpus-*.json` is their output on the 193 cached kompiled texts of K 7.1.337 (`/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/`). Every count is 0: no kompile output breaks a condition (772 imports, 61790 declared sort names, 110246 symbol applications, 405049 sort occurrences, 25946 binders, 579 alias sentences, 79731 sentences).
+`controls/` holds hand texts with one fault of each kind, and `controls-*.json` shows each counter at 1 (the alias left side's number, which the controls do not exercise, aside).
 
 ## Next
 
 - **L3** adds the step: t02 (1) to (3), with t409, t410 and t411 recognised and ending in `open`.
-- **L2b: validity over every module, each in its own import scope.**
-  - t412 rules the *text* invalid. A module's patterns are well-sorted relative to that module's own imports, so "the text is valid" means every module of the definition is valid in its own scope.
-  - Today the reader checks only `$MODULE` and its transitive imports. An ill pattern in a module `$MODULE` does not import is not read, and a text that is otherwise valid answers `unsupported("KK-WAVE0-L3")`.

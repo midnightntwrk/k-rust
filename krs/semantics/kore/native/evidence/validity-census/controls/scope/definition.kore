@@ -1,0 +1,17 @@
+[]
+module B
+ sort SortB{} []
+ symbol g{}() : SortB{} []
+endmodule []
+module A
+ sort SortA{} []
+ sort SortL{E} []
+ symbol f{}(SortB{}) : SortA{} []
+ symbol h{}(SortZ{}) : SortA{} []
+ symbol k{}() : SortA{} []
+ symbol q{}() : SortL{} []
+ axiom{R} \equals{SortA{}, R}(k{}(), k{}()) []
+ axiom{R} \equals{SortB{}, R}(g{}(), g{}()) []
+ axiom{R} \equals{SortA{}, R}(nope{}(), k{}()) []
+ axiom{R} \equals{SortY{}, R}(X:SortY{}, X:SortY{}) []
+endmodule []

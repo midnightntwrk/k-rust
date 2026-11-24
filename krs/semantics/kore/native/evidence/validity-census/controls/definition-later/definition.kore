@@ -1,0 +1,6 @@
+[]
+module B
+ import A []
+endmodule []
+module A
+endmodule []

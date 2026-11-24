@@ -1,0 +1,36 @@
+{
+ "nfiles": 193,
+ "checked": {
+  "sentences": 79731,
+  "aliases": 579,
+  "binders": 25946,
+  "patternSortOccurrences": 405049
+ },
+ "filesWith": {
+  "d1aUnlisted": 0,
+  "d1bRepeated": 0,
+  "d2aRepeated": 0,
+  "d4aRepeated": 0,
+  "d4bArity": 0,
+  "d4bSort": 0,
+  "d4cSort": 0,
+  "d4cUnread": 0,
+  "d4dFree": 0,
+  "p2Arity": 0,
+  "p5Sort": 0
+ },
+ "uses": {
+  "d1aUnlisted": 0,
+  "d1bRepeated": 0,
+  "d2aRepeated": 0,
+  "d4aRepeated": 0,
+  "d4bArity": 0,
+  "d4bSort": 0,
+  "d4cSort": 0,
+  "d4cUnread": 0,
+  "d4dFree": 0,
+  "p2Arity": 0,
+  "p5Sort": 0
+ },
+ "examples": []
+}

@@ -1,0 +1,29 @@
+{
+ "totals": {
+  "files": 9,
+  "parseFail": 0,
+  "v3dup": 1,
+  "v3shared": 1,
+  "v5": 1,
+  "v6aUndefined": 1,
+  "v6aLater": 1,
+  "v6b": 1
+ },
+ "tags": {
+  "Sort": 9,
+  "Import": 4,
+  "Symbol": 8,
+  "Axiom": 7,
+  "Alias": 3
+ },
+ "examples": [
+  "definition-after: v6b x1",
+  "definition-dup: sort S declared twice",
+  "definition-dup: v3dup x1",
+  "definition-dupmod: v5 x1",
+  "definition-later: v6aLater x1",
+  "definition-shared: S is sort and symbol",
+  "definition-shared: v3shared x1",
+  "definition-undef: v6aUndefined x1"
+ ]
+}

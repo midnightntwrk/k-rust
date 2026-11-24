@@ -1,0 +1,28 @@
+{
+ "nfiles": 193,
+ "nmods": 965,
+ "checked": {
+  "declSortNames": 61790,
+  "patternSymbolUses": 110246,
+  "patternSortUses": 405049
+ },
+ "filesWith": {
+  "declOutOfScope": 0,
+  "declNowhere": 0,
+  "declArity": 0,
+  "patSymOutOfScope": 0,
+  "patSymNowhere": 0,
+  "patSortOutOfScope": 0,
+  "patSortNowhere": 0
+ },
+ "uses": {
+  "declOutOfScope": 0,
+  "declNowhere": 0,
+  "declArity": 0,
+  "patSymOutOfScope": 0,
+  "patSymNowhere": 0,
+  "patSortOutOfScope": 0,
+  "patSortNowhere": 0
+ },
+ "examples": []
+}

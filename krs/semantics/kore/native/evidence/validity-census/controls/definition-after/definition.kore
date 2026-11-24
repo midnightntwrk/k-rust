@@ -1,0 +1,7 @@
+[]
+module A
+endmodule []
+module B
+ sort S{} []
+ import A []
+endmodule []

@@ -1,0 +1,20 @@
+{
+ "totals": {
+  "files": 193,
+  "parseFail": 0,
+  "v3dup": 0,
+  "v3shared": 0,
+  "v5": 0,
+  "v6aUndefined": 0,
+  "v6aLater": 0,
+  "v6b": 0
+ },
+ "tags": {
+  "Sort": 3218,
+  "Import": 772,
+  "Symbol": 24761,
+  "Axiom": 50401,
+  "Alias": 579
+ },
+ "examples": []
+}

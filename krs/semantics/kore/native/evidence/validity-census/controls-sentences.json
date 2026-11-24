@@ -1,0 +1,49 @@
+{
+ "nfiles": 9,
+ "checked": {
+  "sentences": 31,
+  "aliases": 3,
+  "binders": 1,
+  "patternSortOccurrences": 26
+ },
+ "filesWith": {
+  "d1aUnlisted": 1,
+  "d1bRepeated": 1,
+  "d2aRepeated": 1,
+  "d4aRepeated": 1,
+  "d4bArity": 0,
+  "d4bSort": 1,
+  "d4cSort": 1,
+  "d4cUnread": 0,
+  "d4dFree": 1,
+  "p2Arity": 1,
+  "p5Sort": 1
+ },
+ "uses": {
+  "d1aUnlisted": 1,
+  "d1bRepeated": 2,
+  "d2aRepeated": 1,
+  "d4aRepeated": 1,
+  "d4bArity": 0,
+  "d4bSort": 1,
+  "d4cSort": 2,
+  "d4cUnread": 0,
+  "d4dFree": 1,
+  "p2Arity": 1,
+  "p5Sort": 2
+ },
+ "examples": [
+  "sentences: d1aUnlisted Symbol f: R",
+  "sentences: d2aRepeated Symbol g {R,R}",
+  "sentences: d1bRepeated Symbol g",
+  "sentences: d1bRepeated Axiom  {R,R}",
+  "sentences: p5Sort Exists X",
+  "sentences: p5Sort Exists X",
+  "sentences: p2Arity L/0",
+  "sentences: d4aRepeated h",
+  "sentences: d4bSort k #0",
+  "sentences: d4cSort k",
+  "sentences: d4cSort p",
+  "sentences: d4dFree p: Y"
+ ]
+}
