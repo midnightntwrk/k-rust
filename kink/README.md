@@ -9,6 +9,8 @@ What a verdict rests on (the premises of a kill, of the caches and of every stor
 kink's decision register, [`decisions.md`](decisions.md), collects settled design decisions with their reasons and evidence as they are recorded; a proposal to change one must answer the reasons stated there.
 Among them: mutations of a KRS specification are K patches of its emitted K, not Rust edits (M1).
 
+kink's vocabulary is [`terminology.toml`](terminology.toml): each term defined once, with what kink calls it today and whether that name is current, a rename, or proposed.
+
 ## Crates
 
 | Crate | Purpose |
