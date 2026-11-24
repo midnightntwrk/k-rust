@@ -13,8 +13,9 @@
 //! channels of the flow's `[observe]` with the definition's, or an *acceptance view*
 //! (`kind = "accepts"`), which compares whether each side accepts the program. Only an
 //! implementation of [`Protocol::V2`] or a later protocol is asked for a trace, only one of
-//! [`Protocol::V3`] or [`Protocol::V4`] can answer that it rejects a program, and only one of
-//! [`Protocol::V4`] that it is not set up on the host.
+//! [`Protocol::V3`] or a later protocol can answer that it rejects a program, only one of
+//! [`Protocol::V4`] or [`Protocol::V5`] that it is not set up on the host, and only one of
+//! [`Protocol::V5`] that it spent its own budget (`exhausted`).
 //!
 //! A view written inline is an anonymous projection. A view may instead name one of the flow's
 //! projections, `{ projection = NAME, required = BOOL }` ([`super::ProjectionSection`]): its
@@ -57,8 +58,9 @@ pub struct ImplementationSection {
     /// `omits`: the cells the implementation does not state, by the front end's cell names;
     /// every other cell a view compares must be in its answer.
     pub omits: Vec<String>,
-    /// `identity = { file = .. }`: the file whose digest names the implementation's build, under
-    /// which its answers are cached (`crate::compare`); `None`: it runs on every command.
+    /// `identity = { file = .. }` or `identity = { files = [..] }`: the files whose digest names
+    /// the implementation's build, under which its answers are cached (`crate::compare`); `None`:
+    /// it runs on every command.
     pub identity: Option<IdentitySection>,
     /// `time_ms`: the wall clock that cancels one run of the implementation; `None`: the
     /// manifest's `budget.time_ms`. It decides no verdict.
@@ -84,11 +86,18 @@ pub enum Protocol {
     /// not set up on the host it ran on (`end: "unavailable"`, with its `reason`): a toolchain
     /// or an input it needs is missing there. Such an answer is no answer about the program.
     V4,
+    /// `kink-implementation/5`: `/4`, where a request names no program (no `program`: an
+    /// answer is a function of what the request states, and a program's id is a corpus's name
+    /// for it, not an input), an answer may also say that the run spent a deterministic budget
+    /// of the implementation's own before it ended (`end: "exhausted"`, with its `reason`), and,
+    /// on a K flow, an answer states cells and a refusal's reason as K text
+    /// (`crate::own_vocabulary`).
+    V5,
 }
 
 impl Protocol {
     /// Every protocol, in order.
-    pub const ALL: [Self; 4] = [Self::V1, Self::V2, Self::V3, Self::V4];
+    pub const ALL: [Self; 5] = [Self::V1, Self::V2, Self::V3, Self::V4, Self::V5];
 
     /// The protocol's name, as `protocol` and a request spell it.
     #[must_use]
@@ -98,6 +107,7 @@ impl Protocol {
             Self::V2 => "kink-implementation/2",
             Self::V3 => "kink-implementation/3",
             Self::V4 => "kink-implementation/4",
+            Self::V5 => "kink-implementation/5",
         }
     }
 
@@ -113,27 +123,48 @@ impl Protocol {
     /// declare a trace view.
     #[must_use]
     pub const fn has_traces(self) -> bool {
-        matches!(self, Self::V2 | Self::V3 | Self::V4)
+        matches!(self, Self::V2 | Self::V3 | Self::V4 | Self::V5)
     }
 
     /// Whether an answer of the protocol can say that the implementation rejects the program.
     #[must_use]
     pub const fn has_rejections(self) -> bool {
-        matches!(self, Self::V3 | Self::V4)
+        matches!(self, Self::V3 | Self::V4 | Self::V5)
     }
 
     /// Whether an answer of the protocol can state metrics (`metrics`), which a view naming a
     /// `metric` projection measures.
     #[must_use]
     pub const fn has_metrics(self) -> bool {
-        matches!(self, Self::V3 | Self::V4)
+        matches!(self, Self::V3 | Self::V4 | Self::V5)
     }
 
     /// Whether an answer of the protocol can say that the implementation is not set up on the
     /// host (`end: "unavailable"`), which is a failure of the run, not a verdict.
     #[must_use]
     pub const fn has_unavailability(self) -> bool {
-        matches!(self, Self::V4)
+        matches!(self, Self::V4 | Self::V5)
+    }
+
+    /// Whether an answer of the protocol can say that the run spent a deterministic budget of
+    /// the implementation's own (`end: "exhausted"`), which gives no verdict.
+    #[must_use]
+    pub const fn has_exhaustion(self) -> bool {
+        matches!(self, Self::V5)
+    }
+
+    /// Whether a request of the protocol names the program by its id (`program`): every
+    /// protocol before [`Self::V5`], whose request states only what the answer depends on.
+    #[must_use]
+    pub const fn names_program(self) -> bool {
+        !matches!(self, Self::V5)
+    }
+
+    /// Whether, on a K flow, an answer of the protocol states cells and a refusal's reason as K
+    /// text (`crate::own_vocabulary`).
+    #[must_use]
+    pub const fn has_k_text(self) -> bool {
+        matches!(self, Self::V5)
     }
 }
 
@@ -158,11 +189,35 @@ impl Given {
     }
 }
 
-/// `identity = { file = .. }`.
+/// `identity`: what names the implementation's build, each file relative to the manifest's
+/// directory. Its digest (`crate::compare`) is the `sha256` of the document's `identity`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct IdentitySection {
-    /// `file`: relative to the manifest's directory.
-    pub file: String,
+pub enum IdentitySection {
+    /// `{ file = .. }`: the digest of the file's bytes.
+    File(String),
+    /// `{ files = [..] }`: the digest of the files' digests, in the order written (an adapter
+    /// and a pin file naming the build it runs, for instance); a nonempty list, each file once.
+    Files(Vec<String>),
+}
+
+impl IdentitySection {
+    /// The files whose bytes name the build, in the order written.
+    #[must_use]
+    pub fn files(&self) -> &[String] {
+        match self {
+            Self::File(file) => std::slice::from_ref(file),
+            Self::Files(files) => files,
+        }
+    }
+
+    /// The key as documents name it: `{file}` or `{files}`, as written.
+    #[must_use]
+    pub fn value(&self) -> serde_json::Value {
+        match self {
+            Self::File(file) => serde_json::json!({ "file": file }),
+            Self::Files(files) => serde_json::json!({ "files": files }),
+        }
+    }
 }
 
 /// One entry of an implementation's `views`.
@@ -214,7 +269,7 @@ impl ImplementationSection {
             "command": self.command,
             "given": self.given.as_str(),
             "omits": self.omits,
-            "identity": self.identity.as_ref().map(|identity| serde_json::json!({"file": identity.file})),
+            "identity": self.identity.as_ref().map(IdentitySection::value),
             "time_ms": self.time_ms,
             "views": self.views.iter().map(ViewSection::value).collect::<Vec<_>>(),
         })
@@ -443,10 +498,27 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         Some(value) => {
             let key = join(prefix, "identity");
             let identity = table(value, &key)?;
-            known_keys(identity, &key, &["file"])?;
-            Some(IdentitySection {
-                file: required_string(identity, &key, "file")?,
-            })
+            known_keys(identity, &key, &["file", "files"])?;
+            if identity.contains_key("files") {
+                if identity.contains_key("file") {
+                    return Err(ManifestError::new(
+                        key,
+                        "names the build by `file` or by `files`, not both",
+                    ));
+                }
+                let files = names(identity, &key, "files", "files")?;
+                if files.is_empty() {
+                    return Err(ManifestError::new(
+                        join(&key, "files"),
+                        "names no file: the build is named by the files listed",
+                    ));
+                }
+                Some(IdentitySection::Files(files))
+            } else {
+                Some(IdentitySection::File(required_string(
+                    identity, &key, "file",
+                )?))
+            }
         }
     };
     let time_ms = match entry.get("time_ms") {
@@ -751,7 +823,7 @@ fn nonblank(entry: &Table, prefix: &str, name: &str) -> Result<String, ManifestE
 
 #[cfg(test)]
 mod tests {
-    use super::{ImplementationSection, Protocol};
+    use super::{IdentitySection, ImplementationSection, Protocol};
     use crate::admit::InputFiles;
     use crate::compare::{
         CompareOptions, Judged, Question, TraceAnswer, TraceQuestion, Vocabulary, command,
@@ -846,6 +918,55 @@ mod tests {
             )
         ));
         assert_ne!(other.views[0].value(), traced.views[1].value());
+    }
+
+    /// An identity of several files is its own form, in the declared value as written; one file
+    /// is still `{ file }`, whose value is as it was.
+    #[test]
+    fn an_identity_names_one_file_or_several() {
+        let end = "{ name = \"end\" }";
+        let files = one(&x(
+            "identity = { files = [\"adapter.sh\", \"pin.txt\"] }\n",
+            end,
+        ));
+        assert_eq!(
+            files.identity,
+            Some(IdentitySection::Files(vec![
+                "adapter.sh".to_owned(),
+                "pin.txt".to_owned()
+            ]))
+        );
+        assert_eq!(
+            files.value()["identity"],
+            json!({"files": ["adapter.sh", "pin.txt"]})
+        );
+        let file = one(&x("identity = { file = \"adapter.sh\" }\n", end));
+        assert_eq!(file.value()["identity"], json!({"file": "adapter.sh"}));
+        for (identity, expected) in [
+            (
+                "identity = { file = \"a\", files = [\"b\"] }\n",
+                "implementation[0].identity: names the build by `file` or by `files`, not both",
+            ),
+            (
+                "identity = { files = [] }\n",
+                "implementation[0].identity.files: names no file",
+            ),
+            (
+                "identity = { files = [\"a\", \"a\"] }\n",
+                "implementation[0].identity.files: names `a` twice",
+            ),
+            (
+                "identity = { files = \"a\" }\n",
+                "implementation[0].identity.files: expected an array of files",
+            ),
+            (
+                "identity = { digest = \"a\" }\n",
+                "implementation[0].identity",
+            ),
+        ] {
+            let error = decoded(&x(identity, end)).unwrap_err().to_string();
+            assert!(error.starts_with(expected), "{identity}\n{error}");
+        }
     }
 
     #[test]
@@ -950,12 +1071,12 @@ mod tests {
             ),
             (
                 x(
-                    "protocol = \"kink-implementation/5\"\n",
+                    "protocol = \"kink-implementation/6\"\n",
                     "{ name = \"end\" }",
                 ),
-                "implementation `x`: protocol: `kink-implementation/5` is no protocol: \
+                "implementation `x`: protocol: `kink-implementation/6` is no protocol: \
                  `kink-implementation/1` or `kink-implementation/2` or `kink-implementation/3` \
-                 or `kink-implementation/4`",
+                 or `kink-implementation/4` or `kink-implementation/5`",
             ),
         ] {
             let manifest = decoded(&text).unwrap();

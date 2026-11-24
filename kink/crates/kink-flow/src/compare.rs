@@ -133,7 +133,7 @@ use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
 use crate::clock::Kept;
 use crate::lock::{Lock, LockKind, Settle, compare_row_id};
 use crate::manifest::{
-    FlowManifest, Given, ImplementationSection, Membership, MetricSection, ObserveSection, Program,
+    FlowManifest, Given, IdentitySection, ImplementationSection, Membership, MetricSection, ObserveSection, Program,
     ProjectionDomain, ProjectionSection, Protocol, RejectedStage, ViewSection,
 };
 use crate::own_vocabulary::OwnVocabulary;
@@ -1109,7 +1109,9 @@ pub struct Failure {
     /// `spawn` (the command cannot be started), `exit` (it exited other than with status 0, or
     /// was killed by a signal), `malformed` (its stdout is no answer the protocol reads),
     /// `unavailable` (its answer says that it is not set up on this host, [`Protocol::V4`]; the
-    /// detail is its `reason`), or `timeout` (the clock cancelled it).
+    /// detail is its `reason`), `exhausted` (its answer says that the run spent a deterministic
+    /// budget of its own before it ended, [`Protocol::V5`]; the detail is its `reason`), or
+    /// `timeout` (the clock cancelled it).
     pub kind: &'static str,
     pub detail: String,
     /// The exit status, when it exited with one.
@@ -1144,11 +1146,12 @@ impl Failure {
     }
 
     /// The status of an implementation with a required view whose run failed so: the clock's
-    /// cancellation is no answer ([`EXIT_UNANSWERED`]), any other failure leaves the question
-    /// unasked ([`EXIT_UNASKED`]: fix the implementation or its declaration).
+    /// cancellation and a spent budget of the implementation's own ([`EXHAUSTED`]) are no answer
+    /// ([`EXIT_UNANSWERED`]: another clock or budget may answer), any other failure leaves the
+    /// question unasked ([`EXIT_UNASKED`]: fix the implementation or its declaration).
     #[must_use]
     pub fn status(&self) -> u8 {
-        if self.kind == "timeout" {
+        if self.kind == "timeout" || self.kind == EXHAUSTED {
             EXIT_UNANSWERED
         } else {
             EXIT_UNASKED
@@ -1361,15 +1364,46 @@ pub fn read_answer_4(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
     match read_answer_of(Protocol::V4, bytes, asked) {
         Ok(AnswerRead::Answer(stated)) => Ok(stated),
         Ok(AnswerRead::Unavailable(reason)) => Err(Failure::new(UNAVAILABLE, reason)),
+        Ok(AnswerRead::Exhausted(_)) => {
+            unreachable!("only a protocol with exhaustion reads `exhausted`")
+        }
         Err(detail) => Err(Failure::new("malformed", detail)),
     }
 }
 
-/// An answer document as [`read_answer_of`] reads it: an answer about the program, or the
-/// implementation's word that it is not set up on the host ([`Protocol::V4`]), which is none.
+/// The failure kind of an answer of [`Protocol::V5`] that says the run spent a deterministic
+/// budget of the implementation's own before it ended ([`read_answer_5`]).
+pub const EXHAUSTED: &str = "exhausted";
+
+/// Read an answer document of [`Protocol::V5`]: one of [`Protocol::V4`] ([`read_answer_4`]), or
+/// `end: "exhausted"` with a `reason` (a nonempty string) and no other key: the run spent a
+/// budget of the implementation's own (fuel, steps) before it ended, so it has no answer within
+/// that budget. That is neither a disagreement with the definition nor a fact of the host: the
+/// budget is the implementation's, fixed by its command and its build, so the answer is a
+/// function of the request and the build, as every answer is.
+///
+/// # Errors
+///
+/// The failure of the run where the answer is none to compare: `unavailable` as
+/// [`read_answer_4`]; `exhausted`, its detail the answer's `reason`, which gives no verdict on
+/// any view (status [`EXIT_UNANSWERED`] for a required one) and, unlike every other failure, is
+/// cached under its key as the answer it is; `malformed`, with why the bytes are no answer.
+pub fn read_answer_5(bytes: &[u8], asked: Asked) -> Result<Stated, Failure> {
+    match read_answer_of(Protocol::V5, bytes, asked) {
+        Ok(AnswerRead::Answer(stated)) => Ok(stated),
+        Ok(AnswerRead::Unavailable(reason)) => Err(Failure::new(UNAVAILABLE, reason)),
+        Ok(AnswerRead::Exhausted(reason)) => Err(Failure::new(EXHAUSTED, reason)),
+        Err(detail) => Err(Failure::new("malformed", detail)),
+    }
+}
+
+/// An answer document as [`read_answer_of`] reads it: an answer about the program, the
+/// implementation's word that it is not set up on the host ([`Protocol::V4`]), which is none, or
+/// its word that the run spent its own budget ([`Protocol::V5`]), which is no answer within it.
 enum AnswerRead {
     Answer(Stated),
     Unavailable(String),
+    Exhausted(String),
 }
 
 impl AnswerRead {
@@ -1377,7 +1411,7 @@ impl AnswerRead {
     fn stated(self) -> Stated {
         match self {
             Self::Answer(stated) => stated,
-            Self::Unavailable(_) => {
+            Self::Unavailable(_) | Self::Exhausted(_) => {
                 unreachable!("only a protocol with unavailability reads `unavailable`")
             }
         }
@@ -1385,11 +1419,12 @@ impl AnswerRead {
 }
 
 /// Read an answer of `protocol`, [`Protocol::V2`] or a later one ([`read_answer_2`],
-/// [`read_answer_3`], [`read_answer_4`]).
+/// [`read_answer_3`], [`read_answer_4`], [`read_answer_5`]).
 fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
     let rejections = protocol.has_rejections();
     let metrics = protocol.has_metrics();
     let unavailability = protocol.has_unavailability();
+    let exhaustion = protocol.has_exhaustion();
     let protocol = protocol.as_str();
     let document: Value = serde_json::from_slice(bytes)
         .map_err(|error| format!("stdout is not one JSON document: {error}"))?;
@@ -1413,7 +1448,10 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Answ
             )
         });
     }
-    let words = if unavailability {
+    let words = if exhaustion {
+        "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply`, `unavailable` or \
+         `exhausted`"
+    } else if unavailability {
         "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply` or `unavailable`"
     } else if rejections {
         "`stopped`, `final`, `horizon`, `rejected` or `could-not-apply`"
@@ -1425,7 +1463,11 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Answ
         .and_then(Value::as_str)
         .ok_or_else(|| format!("the answer has no `end` string ({words})"))?;
     if end != "rejected" {
-        let article = if end == "unavailable" { "an" } else { "a" };
+        let article = if matches!(end, "unavailable" | "exhausted") {
+            "an"
+        } else {
+            "a"
+        };
         for key in ["message", "refused"] {
             if object.contains_key(key) {
                 return Err(format!(
@@ -1502,6 +1544,20 @@ fn read_answer_of(protocol: Protocol, bytes: &[u8], asked: Asked) -> Result<Answ
                 .filter(|reason| !reason.trim().is_empty())
                 .ok_or("an `unavailable` answer gives its `reason`, a nonempty string")?;
             return Ok(AnswerRead::Unavailable(reason.to_owned()));
+        }
+        // No answer within the implementation's own budget: nothing of a run but its reason.
+        "exhausted" if exhaustion => {
+            for key in ["cells", "observations", "metrics"] {
+                if object.contains_key(key) {
+                    return Err(format!("an `exhausted` answer states no `{key}`"));
+                }
+            }
+            let reason = object
+                .get("reason")
+                .and_then(Value::as_str)
+                .filter(|reason| !reason.trim().is_empty())
+                .ok_or("an `exhausted` answer gives its `reason`, a nonempty string")?;
+            return Ok(AnswerRead::Exhausted(reason.to_owned()));
         }
         other => {
             return Err(format!("`end` is `{other}`, not {words}"));
@@ -1750,6 +1806,33 @@ fn executable(word: &str, directory: &Path) -> PathBuf {
 /// The digest of a request or a file, as documents name it.
 fn digest(bytes: &[u8]) -> String {
     sha256(bytes).to_string()
+}
+
+/// The digest of an implementation's `identity`, its files relative to `root`: for `{ file }` the
+/// digest of the file's bytes; for `{ files }` the digest of the canonical JSON array of the
+/// files' digests, in the order written, so the build is renamed by a change of any file or of
+/// their order, and never by a file's name.
+///
+/// # Errors
+///
+/// Why a file cannot be read, naming it as the key does.
+fn identity_digest(root: &Path, identity: &IdentitySection) -> Result<String, String> {
+    let read = |key: &str, file: &str| {
+        std::fs::read(root.join(file))
+            .map(|bytes| digest(&bytes))
+            .map_err(|error| format!("{key} `{file}` cannot be read: {error}"))
+    };
+    match identity {
+        IdentitySection::File(file) => read("identity.file", file),
+        IdentitySection::Files(files) => {
+            let digests = files
+                .iter()
+                .enumerate()
+                .map(|(index, file)| read(&format!("identity.files[{index}]"), file))
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(digest(canonical_json(&json!(digests)).as_bytes()))
+        }
+    }
 }
 
 /// The definition's side of one program: its ends and their words, or why it has none.
@@ -2849,7 +2932,7 @@ pub fn row_status(row: &Value) -> u8 {
     if row["failure"].is_object() && row["required"] == true && row["failure"]["decided"] != true {
         status = exit_join(
             status,
-            if row["failure"]["kind"] == "timeout" {
+            if row["failure"]["kind"] == "timeout" || row["failure"]["kind"] == EXHAUSTED {
                 EXIT_UNANSWERED
             } else {
                 EXIT_UNASKED
@@ -3419,16 +3502,13 @@ fn compared_selected(
         });
         let mut value = implementation.value();
         if let Some(identity) = &implementation.identity {
-            match std::fs::read(root.join(&identity.file)) {
-                Ok(bytes) => value["identity"]["sha256"] = json!(digest(&bytes)),
-                Err(error) => {
+            match identity_digest(&root, identity) {
+                Ok(sha256) => value["identity"]["sha256"] = json!(sha256),
+                Err(detail) => {
                     return refused(
                         manifest,
                         "identity",
-                        format!(
-                            "implementation `{}`: identity.file `{}` cannot be read: {error}",
-                            implementation.name, identity.file
-                        ),
+                        format!("implementation `{}`: {detail}", implementation.name),
                     );
                 }
             }
@@ -3688,16 +3768,25 @@ fn compared_selected(
                 // An `unavailable` answer is a failure here, before the cache is written: it is a
                 // fact of this host, which a host where the implementation is set up must not read.
                 let malformed = |detail| Failure::new("malformed", detail);
-                let stated = match implementation.protocol() {
+                let read = match implementation.protocol() {
+                    Some(Protocol::V5) => read_answer_5(&stdout, asks),
                     Some(Protocol::V4) => read_answer_4(&stdout, asks),
                     Some(Protocol::V3) => read_answer_3(&stdout, asks).map_err(malformed),
                     Some(Protocol::V2) => read_answer_2(&stdout, asks).map_err(malformed),
                     _ => read_answer(&stdout).map(Stated::from).map_err(malformed),
-                }?;
-                if fresh && let Some(key) = &key {
+                };
+                // An `exhausted` answer is the build's answer to the request, its budget being
+                // the implementation's own: it is cached as every answer is, and gives no verdict.
+                if fresh
+                    && let Some(key) = &key
+                    && read
+                        .as_ref()
+                        .map_or_else(|failure| failure.kind == EXHAUSTED, |_| true)
+                {
                     // A cache that cannot be written costs the next run a start, nothing else.
                     key.write(&answers, &stdout);
                 }
+                let stated = read?;
                 if let Some(cells) = &stated.cells {
                     vocabulary.read_answer(front, cells).map_err(|detail| {
                         Failure::new("malformed", format!("`cells`: {detail}"))
@@ -4037,7 +4126,8 @@ fn no_start(stage: RejectedStage) -> NotCompared {
 }
 
 /// The request to `implementation` for `program`: `{protocol, program, inputs, stop, start,
-/// observe}`, `protocol` the implementation's, `stop` the corpus's count for the program where
+/// observe}`, `protocol` the implementation's, `program` the program's id but in a request of
+/// [`Protocol::V5`], which names no program, `stop` the corpus's count for the program where
 /// it has a `[stop]`, `start` where the implementation is given it, and `observe`
 /// ([`observe_value`]) where a trace is asked of it, which only a request of [`Protocol::V2`]
 /// is. A request of [`PROTOCOL`] is what it was before a second protocol existed.
@@ -4051,7 +4141,14 @@ fn request(
 ) -> Result<Value, NotCompared> {
     let mut request = Map::new();
     request.insert("protocol".into(), json!(implementation.protocol));
-    request.insert("program".into(), json!(program.id));
+    // A request of `/5` names no program: an answer is a function of what the request states,
+    // and the id is the corpus's name for the program, which no answer may depend on.
+    if implementation
+        .protocol()
+        .is_none_or(Protocol::names_program)
+    {
+        request.insert("program".into(), json!(program.id));
+    }
     request.insert("inputs".into(), typed.clone());
     if let Some(stop) = &manifest.stop {
         request.insert(
@@ -5163,13 +5260,19 @@ pub fn text(document: &Value) -> Result<String, String> {
         if let Some(failure) = row["failure"].as_object() {
             let kind = failure["kind"].as_str().unwrap_or("?");
             let detail = failure["detail"].as_str().unwrap_or("");
-            // An `unavailable` answer's reason is the implementation's text.
-            let detail = if kind == UNAVAILABLE {
-                quoted_line(detail)
+            // An `unavailable` or `exhausted` answer's reason is the implementation's text. An
+            // `exhausted` run is no failure of the implementation, only no answer within its own
+            // budget.
+            if kind == EXHAUSTED {
+                text.push_str(&format!("{name}: exhausted: {}\n", quoted_line(detail)));
             } else {
-                detail.to_owned()
-            };
-            text.push_str(&format!("{name}: failed ({kind}): {detail}\n"));
+                let detail = if kind == UNAVAILABLE {
+                    quoted_line(detail)
+                } else {
+                    detail.to_owned()
+                };
+                text.push_str(&format!("{name}: failed ({kind}): {detail}\n"));
+            }
         }
         // A rejection's diagnostic, which no verdict compares (D4).
         if row["answer"]["end"] == "rejected"
@@ -5519,7 +5622,10 @@ mod tests {
         assert_eq!(implementation.command, ["bin/cpu", "--kink"]);
         assert_eq!(implementation.given, Given::Start);
         assert_eq!(implementation.omits, ["k"]);
-        assert_eq!(implementation.identity.as_ref().unwrap().file, "bin/cpu");
+        assert_eq!(
+            implementation.identity,
+            Some(IdentitySection::File("bin/cpu".to_owned()))
+        );
         assert_eq!(implementation.time_ms, Some(5));
         assert!(implementation.has_required_view());
         assert_eq!(
@@ -6286,6 +6392,85 @@ mod tests {
         let other = AnswerKey::new(&second, "aa", "bb");
         assert_eq!(other.record["protocol"], "kink-implementation/2");
         assert_ne!(other.name, key.name);
+
+        // A fifth protocol request names no program; every other key is as the fourth's.
+        let fourth = ImplementationSection {
+            protocol: Protocol::V4.as_str().to_owned(),
+            ..first.clone()
+        };
+        assert_eq!(
+            request(&fourth, None).unwrap(),
+            r#"{"inputs":{"n":3},"program":"p","protocol":"kink-implementation/4","start":{"pc":0}}"#
+        );
+        let fifth = ImplementationSection {
+            protocol: Protocol::V5.as_str().to_owned(),
+            ..first.clone()
+        };
+        assert_eq!(
+            request(&fifth, Some(json!({"channels": []}))).unwrap(),
+            r#"{"inputs":{"n":3},"observe":{"channels":[]},"protocol":"kink-implementation/5","start":{"pc":0}}"#
+        );
+    }
+
+    /// A fifth protocol answer may say that the run spent the implementation's own budget
+    /// (`exhausted`, with its reason and nothing else): a failure of kind `exhausted`, status 3,
+    /// never an answer compared; every fourth protocol answer reads as before; under the fourth
+    /// protocol the word is no answer (`malformed`).
+    #[test]
+    fn a_fifth_protocol_answer_may_say_the_budget_is_exhausted() {
+        let ended = Asked {
+            observe: false,
+            end_view: false,
+        };
+        let failure = read_answer_5(
+            br#"{"end": "exhausted", "reason": "out of fuel after 1000 steps"}"#,
+            ended,
+        )
+        .unwrap_err();
+        assert_eq!(
+            (failure.kind, failure.detail.as_str()),
+            (EXHAUSTED, "out of fuel after 1000 steps")
+        );
+        assert_eq!(failure.status(), EXIT_UNANSWERED);
+        let unavailable = br#"{"end": "unavailable", "reason": "no cc on PATH"}"#;
+        assert_eq!(
+            read_answer_5(unavailable, ended).unwrap_err(),
+            read_answer_4(unavailable, ended).unwrap_err()
+        );
+        let rejected = br#"{"end": "rejected", "message": "bad", "metrics": {"steps": 2}}"#;
+        assert_eq!(
+            read_answer_5(rejected, ended).unwrap(),
+            read_answer_4(rejected, ended).unwrap()
+        );
+        for (bytes, expected) in [
+            (
+                &br#"{"end": "exhausted"}"#[..],
+                "an `exhausted` answer gives its `reason`",
+            ),
+            (
+                br#"{"end": "exhausted", "reason": "x", "metrics": {}}"#,
+                "an `exhausted` answer states no `metrics`",
+            ),
+            (
+                br#"{"end": "exhausted", "reason": "x", "refused": {"end": "e"}}"#,
+                "an `exhausted` answer states no `refused`",
+            ),
+        ] {
+            let failure = read_answer_5(bytes, ended).unwrap_err();
+            assert_eq!(failure.kind, "malformed", "{}", failure.detail);
+            assert!(failure.detail.starts_with(expected), "{}", failure.detail);
+        }
+        let failure = read_answer_4(br#"{"end": "exhausted", "reason": "x"}"#, ended).unwrap_err();
+        assert_eq!(failure.kind, "malformed");
+        assert!(
+            failure.detail.starts_with("`end` is `exhausted`, not"),
+            "{}",
+            failure.detail
+        );
+        // A required view of a pair whose run is exhausted is undecided, never a finding.
+        let row = json!({"required": true, "views": [],
+                         "failure": {"kind": "exhausted", "detail": "x"}});
+        assert_eq!(row_status(&row), EXIT_UNANSWERED);
     }
 
     /// A third protocol answer may be `rejected`, with its own `message` and the definition's
