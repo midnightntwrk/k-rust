@@ -1379,8 +1379,9 @@ pub struct Semantics {
     /// The modules that compute the definition's project hooks ([`CompiledStage::hook_modules`]),
     /// which every spec module's proof definition is loaded with too.
     hook_modules: Vec<HookModule>,
-    /// The hook table built from `hook_modules` ([`hooks::hook_table`]), shared by every backend
-    /// of these semantics; `None` without a module, where each is loaded with the default table.
+    /// The hook table built from `hook_modules` with the build's providers ([`hooks::hook_table`])
+    /// or the host's ([`hooks::supplied_hook_table`]), shared by every backend of these
+    /// semantics; `None` without a module, where each is loaded with the default table.
     hook_table: Option<k_rust_hooks::HookTable>,
     /// The execute requests runs sent the backend ([`Self::execute_requests`]).
     execute_requests: u64,

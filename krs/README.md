@@ -120,7 +120,7 @@ The semantics is then the one `from_stage` builds, with the same configure, run 
 A wasm32 host links `k-rust-wasm` as a library into its own module (`k-rust-wasm` is an `rlib` as well as a `cdylib`), beside `krs-exec` with `default-features = false`.
 The modules' registry is per instance of that wasm module, so the page performs these steps in the instance whose export then loads the stage, before it loads it:
 
-1. installs `globalThis.kRustHooks.callHook`, through which a provider calls its module (`krs/browser/worker/src/hooks.ts` installs it);
+1. installs `globalThis.kRustHooks.callHook`, through which a provider calls its module; its contract (the call, the reply tags, the fuel meter) is the module documentation of `crates/k-rust-wasm/src/hooks.rs`, which `krs/browser/worker/src/hooks.ts` implements;
 2. for each module's bytes, calls `validateHookModule`, which checks them and returns their identity and the fuel-metered bytes to instantiate;
 3. compiles and instantiates those bytes, calls `manifest` once, and passes the reply to `registerHookModule` with the identity.
 

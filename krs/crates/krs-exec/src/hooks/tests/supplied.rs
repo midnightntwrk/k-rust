@@ -3,15 +3,20 @@
 //! provider, in every build (the native analogue of the browser's), and each provider that is
 //! not the module's is refused at load.
 //!
-//! The supplied provider is a [`FnProvider`] computing `n + 1`, the function the package's hook
-//! names; the stage's module is a hand-written hook module serving the same entry, which answers
-//! 42 whatever its argument, so the two agree at 41, where the wasmtime build compares them.
+//! The stage's module is a hand-written hook module serving `LANGHOOKS.add_one`, which answers 42
+//! whatever its argument. In every build the host's provider is a [`FnProvider`] computing
+//! `n + 1`, the function the package's hook names, which the test host states evaluates that
+//! module: krs-exec cannot check the statement (the provider holds no bytes), so the two need
+//! agree only where the tests compare them, at 41, and `go(99)` shows the argument reaching the
+//! provider. The wasmtime build also supplies the provider that loads the module's own bytes,
+//! whose identity is theirs.
 
 use std::sync::{Arc, OnceLock};
 
 use k_rust_hooks::num_bigint::BigInt;
 use k_rust_hooks::{
-    Entry, FnEntry, FnProvider, HookProvider, Outcome, Reading, StopPoll, Stopped, Value,
+    Entry, EntryIndex, FnEntry, FnProvider, HookProvider, Manifest, Outcome, Reading, StopPoll,
+    Stopped, Value,
 };
 use krs_ir::measure::Timings;
 use krs_ir::{
@@ -373,6 +378,70 @@ fn the_builds_provider_gives_the_same_successor() {
         .unwrap_or_else(|error| panic!("{error}"));
         assert_eq!(successor(&mut semantics, 41), holding(42));
     });
+}
+
+/// A supplied provider that loaded the module's own bytes, whose identity is the digest of what
+/// it runs, gives the successor through the typed loader as the build's provider does.
+#[cfg(all(feature = "hook-modules", not(target_family = "wasm")))]
+#[test]
+fn a_supplied_provider_of_the_modules_own_bytes_gives_the_successor() {
+    use k_rust_hook_wasmtime::{Limits, WasmProvider};
+
+    let module = module();
+    let provider = WasmProvider::load(
+        module.bytes(),
+        Limits::default(),
+        std::iter::empty::<&str>(),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(provider.identity(), module.identity());
+    let supplied = HookModuleProvider::new(provider.identity(), Arc::new(provider));
+    on_a_large_stack(|| {
+        let mut semantics = load(&module, &[supplied]).unwrap_or_else(|error| panic!("{error}"));
+        assert_eq!(successor(&mut semantics, 41), holding(42));
+    });
+}
+
+/// A provider whose manifest the table refuses: it serves the namespace, and names an entry of
+/// another one.
+struct Malformed(Manifest);
+
+impl HookProvider for Malformed {
+    fn manifest(&self) -> &Manifest {
+        &self.0
+    }
+
+    fn evaluate(
+        &self,
+        _entry: EntryIndex,
+        _readings: &[Reading],
+        _poll: &mut dyn StopPoll,
+    ) -> Result<Outcome, Stopped> {
+        Ok(Outcome::NotApplicable)
+    }
+}
+
+/// The table's refusal of a supplied provider (here a malformed manifest, which only the table
+/// validates for a supplied provider) refuses the load, naming the module and the table's cause.
+#[test]
+fn a_supplied_provider_the_table_refuses_is_refused_at_load() {
+    let module = module();
+    let malformed = HookModuleProvider::new(
+        module.identity(),
+        Arc::new(Malformed(Manifest {
+            provider: "malformed".into(),
+            namespaces: vec![NAMESPACE.into()],
+            entries: vec![Entry::new("OTHER.f", vec![INT], INT)],
+        })),
+    );
+    let message = refusal(&module, &[malformed]);
+    assert!(
+        message.starts_with(&format!(
+            "the hook module of the namespace `LANGHOOKS` ({}) is refused: malformed: ",
+            module.identity()
+        )),
+        "{message}"
+    );
 }
 
 /// Without the provider of its identity, the stage is refused at load, naming the module.
