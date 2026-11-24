@@ -109,4 +109,4 @@ parameter = "rule-owise-beside-priority"
 policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 decided_by = "KCore"
-reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (t424 (6))."
+reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246-owise-prio200-agree). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (kk:t424-rewrite-owise-beside-another-priority (6))."

@@ -159,13 +159,13 @@ pub fn lookup(hook: &str) -> Option<HookImpl> {
 /// hook: `SET.concat` whose result sort is a cell collection's sort. At the library `Set` the
 /// value of a concatenation of overlapping sets is settled (kk:t405-hook-attribute
 /// [ruling.kore] (4): there is none, which `SetHook.concat`, partial, implements); at a cell
-/// collection's sort it is open (kk:t207 (5)), and `SetHook.concat` would pick one reading.
+/// collection's sort it is open (kk:t207-hook-result-sort (5)), and `SetHook.concat` would pick one reading.
 pub fn open_reading(def: &crate::ir::Def, d: &crate::ir::SymbolDecl) -> Option<String> {
     let h = d.hook()?;
     let sort = d.result.name()?;
     (h == "SET.concat" && def.cell_collection_sorts.contains(sort)).then(|| {
         format!(
-            "hook {h} at the cell collection sort {sort}: its value at an overlap is open (kk:t207)"
+            "hook {h} at the cell collection sort {sort}: its value at an overlap is open (kk:t207-hook-result-sort)"
         )
     })
 }
@@ -323,7 +323,7 @@ mod tests {
         assert!(for_symbol(&def, concat).is_none());
         let why = open_reading(&def, concat).unwrap();
         assert!(
-            why.contains("kk:t207") && why.contains("SortXCellSet"),
+            why.contains("kk:t207-hook-result-sort") && why.contains("SortXCellSet"),
             "{why}"
         );
         // the collection's other hooks keep their implementation
@@ -342,7 +342,7 @@ mod tests {
         assert!(
             g.notes
                 .iter()
-                .any(|n| n.contains("parameter of the library") && n.contains("kk:t207")),
+                .any(|n| n.contains("parameter of the library") && n.contains("kk:t207-hook-result-sort")),
             "{:?}",
             g.notes
         );
