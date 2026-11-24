@@ -32,6 +32,7 @@ use k_rust::{
         LoadOptions, ResolvedSource, SourceResolver, load_with_options, normalize_virtual_path,
     },
 };
+use k_rust::kore::query;
 use napi::{Error, Result};
 use napi_derive::napi;
 
@@ -442,6 +443,117 @@ pub fn print_kore_native(json: String, width: Option<u32>) -> Result<String> {
 pub fn format_kore_definition_native(source: String, width: Option<u32>) -> Result<String> {
     let definition = parse_definition(&source).map_err(napi_error)?;
     Ok(kore_printer(width).print_definition(&definition))
+}
+
+/// A KORE definition held natively, read once: its JSON form and every query are calls on it,
+/// so a large definition crosses the binding once, not per question.
+#[napi]
+pub struct NativeKoreDefinition {
+    definition: k_rust::kore::ast::Definition,
+}
+
+/// The sentences `sentences` selects; each given condition must hold (`kore::query::Filter`).
+#[derive(serde::Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct NativeSentenceFilter {
+    kind: Option<String>,
+    module: Option<String>,
+    attribute: Option<String>,
+    hook: Option<String>,
+    label: Option<String>,
+}
+
+#[napi]
+impl NativeKoreDefinition {
+    /// The definition as KORE definition JSON v1 (`kore::definition_json`), which is lossless.
+    #[napi(js_name = "toJson")]
+    pub fn to_json(&self, pretty: Option<bool>) -> String {
+        k_rust::kore::definition_json::definition_to_string(
+            &self.definition,
+            pretty.unwrap_or(false),
+        )
+    }
+
+    /// The definition as KORE text.
+    #[napi]
+    pub fn print(&self, width: Option<u32>) -> String {
+        kore_printer(width).print_definition(&self.definition)
+    }
+
+    /// The names of the definition's modules, in order.
+    #[napi(js_name = "moduleNames")]
+    pub fn module_names(&self) -> Vec<String> {
+        self.definition
+            .modules
+            .iter()
+            .map(|module| module.name.clone())
+            .collect()
+    }
+
+    /// The sentences a filter selects (`kore::query::sentences`), as JSON.
+    #[napi]
+    pub fn sentences(&self, filter: Option<String>) -> Result<String> {
+        let filter: NativeSentenceFilter = match filter {
+            Some(json) => serde_json::from_str(&json).map_err(napi_error)?,
+            None => NativeSentenceFilter::default(),
+        };
+        let kind = filter
+            .kind
+            .as_deref()
+            .map(|tag| {
+                query::SentenceKind::from_tag(tag)
+                    .ok_or_else(|| Error::from_reason(format!("unknown sentence kind {tag:?}")))
+            })
+            .transpose()?;
+        let answer = query::sentences(
+            &self.definition,
+            query::Filter {
+                kind,
+                module: filter.module.as_deref(),
+                attribute: filter.attribute.as_deref(),
+                hook: filter.hook.as_deref(),
+                label: filter.label.as_deref(),
+            },
+        );
+        Ok(k_rust::json_tree::to_string(&query::sentences_node(&answer), false))
+    }
+
+    /// The cell symbols the text declares (`kore::query::cells`), as JSON.
+    #[napi]
+    pub fn cells(&self) -> String {
+        let answer = query::cells(&self.definition);
+        k_rust::json_tree::to_string(&query::cells_node(&answer), false)
+    }
+
+    /// The collection sorts the text declares (`kore::query::collections`), as JSON.
+    #[napi]
+    pub fn collections(&self) -> String {
+        let answer = query::collections(&self.definition);
+        k_rust::json_tree::to_string(&query::collections_node(&answer), false)
+    }
+}
+
+/// Read a textual KORE definition into a native handle.
+#[napi]
+pub fn parse_kore_definition_native(source: String) -> Result<NativeKoreDefinition> {
+    Ok(NativeKoreDefinition {
+        definition: parse_definition(&source).map_err(napi_error)?,
+    })
+}
+
+/// Read KORE definition JSON v1 into a native handle.
+#[napi]
+pub fn kore_definition_from_json_native(json: String) -> Result<NativeKoreDefinition> {
+    Ok(NativeKoreDefinition {
+        definition: k_rust::kore::definition_json::definition_from_str(&json)
+            .map_err(napi_error)?,
+    })
+}
+
+/// The K label a KORE symbol name encodes (`kast::identifier::decode_label`).
+#[napi]
+pub fn decode_kore_label_native(symbol: String) -> Result<String> {
+    k_rust::kast::identifier::decode_label(&symbol).map_err(napi_error)
 }
 
 fn kore_printer(width: Option<u32>) -> KorePrinter {

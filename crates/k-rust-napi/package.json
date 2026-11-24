@@ -29,6 +29,7 @@
     "build": "npm run build:native && npm run build:typescript",
     "build:debug": "napi build --platform --js native.js --dts native.d.ts && npm run build:typescript",
     "build:native": "napi build --platform --release --js native.js --dts native.d.ts",
+    "build:native:local": "napi build --platform --release --js native.js --dts native.d.ts --no-default-features --features z3-inference",
     "build:typescript": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
