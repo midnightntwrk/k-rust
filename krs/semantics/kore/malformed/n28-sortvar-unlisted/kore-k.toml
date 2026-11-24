@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "N28-SORTVAR-UNLISTED"
 
 [expect]
-ends = ["`<answer>`(refused(#token(\"\\\"kk:t418-variable-binding\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t418-variable-binding\\\"\",\"String\"))" } }]

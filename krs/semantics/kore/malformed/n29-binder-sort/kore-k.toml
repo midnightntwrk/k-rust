@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "N29-BINDER-SORT"
 
 [expect]
-ends = ["`<answer>`(refused(#token(\"\\\"kk:t418-variable-binding\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t418-variable-binding\\\"\",\"String\"))" } }]

@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "T410-TWO-PRIORITY-ATTRIBUTES"
 
 [expect]
-ends = ["`<answer>`(open(#token(\"\\\"kk:t410-two-priority-attributes\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "open(#token(\"\\\"kk:t410-two-priority-attributes\\\"\",\"String\"))" } }]

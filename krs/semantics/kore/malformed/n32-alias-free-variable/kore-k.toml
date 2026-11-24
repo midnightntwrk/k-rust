@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "N32-ALIAS-FREE-VARIABLE"
 
 [expect]
-ends = ["`<answer>`(refused(#token(\"\\\"kk:t419-alias-sentence\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t419-alias-sentence\\\"\",\"String\"))" } }]

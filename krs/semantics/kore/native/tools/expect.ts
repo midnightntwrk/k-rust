@@ -10,15 +10,18 @@
 //
 // For each program of slice 1 it writes the kink case document `kore-k.toml` beside the program,
 // which native/FLOW.toml reads: its inputs (DEF the text, PGM the start, MODULE the module whose
-// theory is read) and the end it expects, `[expect] ends`, as the answer cell of kore.k.
+// theory is read) and the end it expects, `[expect] ends`, as the content of kore.k's answer cell:
+// `{ cells = { answer = "<content>" } }`, the answer cell holding that content and every other
+// cell left out.
 //   - texts/<id>/: every catalogue entry with `[ruling.kore].end` (../SCHEMA.md 2.3). Its text is
 //     the one `.kore` file of `[text].files`, its start `start.kore`, its module the text's one
 //     module.
 //   - malformed/<id>/: every malformed program with `end.toml`, which holds by hand its module and
 //     its end, in `[end]`, in the form of `[ruling.kore].end`. Its text is `<id>.kore`.
-// The answer cell term is built from its parts by the binding (kastApply, kastToken) and printed
-// by it (printKast); a final pattern is read by kore.k's grammar through the binding. No K or KORE
-// is composed or read here as text.
+// The answer term (done, open, refused, unsupported) is built from its parts by the binding
+// (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
+// back as that term (parseKast, kastFirstDifference); a final pattern is read by kore.k's grammar
+// through the binding. No K or KORE is composed or read here as text.
 //
 // With --check it writes nothing: it builds every document again and compares it byte for byte
 // with the file, and also names a `kore-k.toml` it would not write. Exit 0 when all agree, 1 when
@@ -47,6 +50,7 @@ interface Binding {
   kastToken(text: string, sort: string): Kast;
   kastFirstDifference(left: Kast, right: Kast): unknown;
   printKast(kast: Kast): string;
+  parseKast(source: string): { kast: Kast };
 }
 
 interface End {
@@ -154,8 +158,8 @@ function read(relative: string): string {
   return fs.readFileSync(file, "utf8");
 }
 
-// The answer cell of kore.k for an end, as a term.
-function answerCell(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, end: End, where: string): Kast {
+// The content of kore.k's answer cell for an end, as a term.
+function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, end: End, where: string): Kast {
   const str = (id: string): Kast => binding.kastToken(`"${id}"`, "String");
   let answer: Kast;
   if (end.finals !== undefined) {
@@ -176,7 +180,7 @@ function answerCell(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
   } else {
     answer = binding.kastApply("unsupported", [str(end.unsupported as string)]);
   }
-  return binding.kastApply("<answer>", [answer]);
+  return answer;
 }
 
 function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, p: Program): string {
@@ -188,7 +192,11 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     throw new Refusal(`${p.id}: the module name ${p.module} does not read at KoreId: ${e}`);
   }
   if (binding.kastFirstDifference(read, token) !== null) throw new Refusal(`${p.id}: the module name ${p.module} does not read as its KoreId token`);
-  const cell = binding.printKast(answerCell(binding, kore, p.end, p.source));
+  const term = answerTerm(binding, kore, p.end, p.source);
+  const content = binding.printKast(term);
+  if (binding.kastFirstDifference(binding.parseKast(content).kast, term) !== null) {
+    throw new Refusal(`${p.id}: the printed answer does not read back as the term built`);
+  }
   const toml = (s: string): string => JSON.stringify(s);   // a TOML basic string
   return [
     `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
@@ -201,7 +209,7 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     `MODULE = ${toml(p.module)}`,
     ``,
     `[expect]`,
-    `ends = [${toml(cell)}]`,
+    `ends = [{ cells = { answer = ${toml(content)} } }]`,
     ``,
   ].join("\n");
 }

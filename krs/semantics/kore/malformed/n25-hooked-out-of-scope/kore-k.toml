@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "N25-HOOKED-OUT-OF-SCOPE"
 
 [expect]
-ends = ["`<answer>`(refused(#token(\"\\\"kk:t416-undeclared-in-scope\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t416-undeclared-in-scope\\\"\",\"String\"))" } }]

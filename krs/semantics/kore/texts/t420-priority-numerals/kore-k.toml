@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "T420-PRIORITY-NUMERALS"
 
 [expect]
-ends = ["`<answer>`(done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))"]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

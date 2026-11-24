@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "N20-ARITY-SORTS"
 
 [expect]
-ends = ["`<answer>`(refused(#token(\"\\\"kk:t412-ill-sorted-application\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t412-ill-sorted-application\\\"\",\"String\"))" } }]

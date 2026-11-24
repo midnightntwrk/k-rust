@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "N24-IMPORT-UNDEFINED"
 
 [expect]
-ends = ["`<answer>`(refused(#token(\"\\\"kk:t415-import-order\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t415-import-order\\\"\",\"String\"))" } }]

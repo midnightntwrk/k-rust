@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "N27-PARAM-REPEATED"
 
 [expect]
-ends = ["`<answer>`(refused(#token(\"\\\"kk:t414-duplicate-declaration\\\"\",\"String\")))"]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t414-duplicate-declaration\\\"\",\"String\"))" } }]
