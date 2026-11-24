@@ -6,6 +6,8 @@ rests_on = ["kk:t01-rule-applies", "kk:t04-rule-priority-owise"]
 [text]
 files = ["t08-priority-order.k"]
 kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual gives a(1) the successor b(1) alone, whatever loop(1) denotes. The axiom kompile writes for the rule of priority 60 has no guard, its priority being only the attribute priority{}(\"60\") (kore.txt:120); loop's one equation leaves it free to denote true at every integer (kore.txt:195-210), and in such an interpretation the written axiom makes c(1) a successor of a(1). The priority restriction and the closure of kk:t02-step-successors's [ruling.kore] give the ruling; a finding about how the written KORE encodes priority, not an erratum."
 
 [ruling]
 status = "settled"
@@ -14,7 +16,8 @@ statement = "A rule of a larger priority number is tried only where every rule o
 reason = """
 (1) Rules are tried in increasing order of priority (user_manual.md:1727-1730); a rule of a larger number is tried only after one of a smaller number has been shown not to apply (user_manual.md:1722-1724). The requires is evaluated before the rule is applied (user_manual.md:1154-1157): of a rule that is not tried, neither is.
 (2) The text's first rule for a has priority 50, the second 60 (kk:t04-rule-priority-owise). At a(1) the first applies (1 >Int 0 is true, kk:t01-rule-applies): a(1) steps to b(1), and the second is not tried, so loop(1) is not read.
-(3) At a(0) the first does not apply (0 >Int 0 is false) and the second is tried. Its requires is loop(0), and what the one equation of loop, loop(X) => loop(X +Int 1), leaves loop(0) to denote is outside this entry."""
+(3) At a(0) the first does not apply (0 >Int 0 is false) and the second is tried. Its requires is loop(0), and what the one equation of loop, loop(X) => loop(X +Int 1), leaves loop(0) to denote is outside this entry.
+(4) What the written KORE sentences state, and the conventions that complete them, are in [ruling.kore]."""
 
 [[ruling.basis]]
 source = "manual"
@@ -30,3 +33,42 @@ quote = "In particular, the second rule above will only be tried after the first
 source = "manual"
 locator = "docs/user_manual.md:1154-1157 (K 7.1.337)"
 quote = "The requires clause is an additional predicate (function-like term of sort `Bool`), which is to be evaluated before applying the rule."
+
+[ruling.kore]
+statement = '''The written axioms:
+- The rule of priority 50 is one rewrite axiom. Its left side is P(X), the configuration pattern of a(X), with \equals(X >Int 0, true) (kore.txt:101-109, 104-106), and it has no priority attribute.
+- The rule of priority 60 is one rewrite axiom whose left side is P(X) with \equals(loop(X), true) (kore.txt:112-120, 115-117). Its priority is the attribute priority{}("60") (kore.txt:120), to which KORE's own text gives no meaning (kore-syntax.md:222-228).
+- loop is declared a function only (kore.txt:12). Its one equation states loop(x) = loop(x +Int 1) at every x (kore.txt:195-210), which holds in every interpretation where loop is one constant over the integers, true among them.
+So as written, in an interpretation where loop denotes true, the second axiom makes c(1) a successor of a(1) beside b(1).
+By the priority restriction of kk:t02-step-successors's [ruling.kore], the second axiom enters guarded by \not(\exists X. (P(X) ∧ \equals(X >Int 0, true))). At a(1) the guard denotes the empty set, and so does the second axiom's left side, whatever \equals(loop(1), true) denotes, so the axiom asks nothing there. With the closure of the same entry, a(1) steps to b(1) alone in every interpretation of loop: the ruling.
+At a(0) the guard holds and the second axiom's instance is P(0) ∧ \equals(loop(0), true), so what loop(0) denotes decides it. That stays outside this entry, as the statement says. The first rule's right side b(X) denotes a value at every X, so the guard does not depend on kk:t03-applied-rule-blocks's open point.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:12"
+quote = ''': SortBool{} [function{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:115-117"
+quote = '''\equals{SortBool{},SortGeneratedTopCell{}}( Lblloop'LParUndsRParUnds'T08-PRIORITY-ORDER'Unds'Bool'Unds'Int{}(VarX:SortInt{}), \dv{SortBool{}}("true"))),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:120"
+quote = '''priority{}("60")'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:206-208"
+quote = '''Lblloop'LParUndsRParUnds'T08-PRIORITY-ORDER'Unds'Bool'Unds'Int{}(X0:SortInt{}), ... Lblloop'LParUndsRParUnds'T08-PRIORITY-ORDER'Unds'Bool'Unds'Int{}(Lbl'UndsPlus'Int'Unds'{}(VarX:SortInt{},\dv{SortInt{}}("1"))),'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
+quote = "All semantic information contained in attributes should correspond to axioms declared explicitly. ... The meaning of particular attributes is implementation-defined."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1702-1707 (K 7.1.337)"
+quote = "Sometimes, it is simply not convenient to explicitly describe every single negative case under which a rule should **not** apply. Instead, we simply wish to say that a rule should only apply after some other set of rules have been tried. K introduces two different attributes that can be added to rules which will automatically generate the necessary matching conditions"
