@@ -4,7 +4,7 @@ This directory is the base of the native `kore.k`, the rebuild of `../kore.k` in
 It holds the grammar and the reader:
 
 - `kore-syntax.k`: module `KORE-NATIVE-SYNTAX`, every production of `haskell-backend/docs/kore-syntax.md` written as K syntax. A program of this module is a KORE text.
-- `kore.k`: module `KORE-NATIVE`, the reader (WAVE0-PLAN lane L2, "The reader" below).
+- `kore.k`: module `KORE-NATIVE`, the reader (WAVE0-PLAN lanes L2 and L2b, "The reader" below) and the step (lane L3, "The step" below).
 - `parse-cases.sh`: `KRUST=…/krust ./parse-cases.sh`. It runs two `krust kast` sessions over `kore-syntax.k`. The first holds 45 one-construct texts, each of which must parse. The second holds 29 texts KORE does not admit, each of which must be refused. It exits 0 only if both hold. The cases are written inline, so there are no separate input files.
 
 ## Where it came from
@@ -61,7 +61,7 @@ The krust used was a release build of main `fda11df14`, from `cargo +stable buil
 
 `kore.k` reads three inputs: `configuration <k> start($DEF:KoreDefinition, $PGM:KorePattern, $MODULE:KoreId) </k>`.
 `$MODULE` names the module whose theory is read.
-Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing` and `answer`.
+Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing`, `attrs` (each symbol's attributes, which the step reads) and `answer`.
 
 ### Validity, over the whole text (L2b)
 
@@ -105,12 +105,46 @@ The order does not depend on the order of sentences or of modules.
 ### The theory of `$MODULE`
 
 Reached only for a valid text.
-- **Scope.** `$MODULE` and its imports, transitively. Each module is read once. A `$MODULE` that no module of the text has goes in `<missing>` and answers `unsupported("KK-WAVE0-L2")`: every validity condition has its entry, and which theory a valid text has under a name it gives no module is what no entry rules. `KK-WAVE0-L2` is a ticket name, not a catalogue id, and this is now its only use.
+- **Scope.** `$MODULE` and its imports, transitively. Each module is read once. A `$MODULE` that no module of the text has goes in `<missing>` and answers `unsupported("KK-WAVE0-L2")`: every validity condition has its entry, and which theory a valid text has under a name it gives no module is what no entry rules. `KK-WAVE0-L2` is a ticket name, not a catalogue id. Its other use is a start that is no valid pattern ("The step").
 - **Signature by name.** Sort, symbol and alias declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. Every name has one declaration, the text having met t414.
-- **The answer.** A construct not read answers `unsupported("KK-WAVE0-S2")`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence, anywhere in the text. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`. It answers `unsupported("KK-WAVE0-L3")`, since the step is lane L3's.
-- **Unused answers.** `done(Set)` and `open(String)` are declared `unused` until L3 produces them.
-  - L2 never answers `done(SetItem(start))`, even for t413's text, which has no rewrite axiom.
-  - Closure (2) of `kk:t02-step-successors` makes every element final there. But whether the start `Lbla{}()` denotes exactly one element is the open point of `kk:t396-ctor-attribute-alone` and `kk:t397-functional-attribute-alone`.
+- **The answer.** A construct not read answers `unsupported("KK-WAVE0-S2")`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence, anywhere in the text. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`, and the step runs ("The step", below).
+
+### The step (L3)
+
+From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`, `open("kk:<id>")` or `unsupported(T)`.
+`done(Fs)` says: in every model of the theory, the final configurations reachable from the elements of the start are exactly the elements of the patterns of `Fs`, each one a configuration no rule applies to (`kk:t06-final-configuration`). A start whose every run is endless (`a => a`) gives `done(.Set)`.
+
+- **Rules.** The rewrite axioms of `$MODULE`'s scope at the start's sort. A rule of another sort is no competitor and steps no element of the start's sort (`kk:t02-step-successors` (2)). Every term the step reaches is of the start's sort. A written axiom that is not a rewrite axiom is no rule and no competitor, `\implies(.., \next(..))` included (t02 (2), last bullets).
+- **Numbers, t02 (1).**
+  - `priority{}("N")` with N digits only is N in decimal, so "060" is 60. `owise{}()` is 200, and a rule with neither attribute is 50.
+  - Marks that state one number give that number: "40" with "040", or `owise{}()` with `priority{}("200")`.
+  - A rule applies only where no rule of a smaller number at its sort applies. At a term, the successors are the results of the matching rules of the least number.
+- **Open points at the start's sort**, in this order. Each leaves the closure at that sort open, and with it the successors of every term of the sort:
+  1. `kk:t409-priority-not-numeral`: a priority attribute of another form. This covers not digits only (`"x1"`, `"-1"`, `""`), no argument or several, an argument that is no string literal, and sort parameters. t409 comes first because t410's form presupposes digits-only arguments.
+  2. `kk:t410-two-priority-attributes`: two stated numbers, but only where they change how the rule compares (smaller, same, larger) with some other rule of its sort. That is t410's "the sentences whose form differs between the stated numbers". A lone axiom with "40" and "60", or "40" and "45" beside a rule of 50, keeps its form.
+  3. `kk:t411-rewrite-free-set-variable`: a rule with a free set variable. Its open guard is that of each rule of a larger number, which reads the numbers, so it comes after them.
+
+  Such a rule at another sort changes nothing (scratch `t409-other-sort`, `setvar-other-sort`).
+- **Matching.** Ground terms are matched against left sides with element variables. Non-linear left sides are included, and a side may be written `\and{S}(P, \top{S}())`.
+  Each verdict other than a syntactic match rests on facts about the symbols:
+  - **One value:** the start that steps, each result and a twice-matched subterm each denote one element.
+  - **Apart:** two head symbols build no common element.
+  - **One way:** a symbol is injective.
+
+  A fact holds where the text writes its sentence, in the kompiled forms the entries quote (t397 basis kore.txt:47; t396 basis kore.txt:16-17, 23). These sentences are facts, never rules. A sentence states what it states whatever the attributes carry (t396 reason (3)).
+  Where a needed fact is not written:
+  - symbols carrying `constructor{}()` give `open("kk:t396-ctor-attribute-alone")` (apart, one way);
+  - a symbol carrying `functional{}()` gives `open("kk:t397-functional-attribute-alone")` (one value);
+  - otherwise the answer is `unsupported("KK-WAVE0-L3-UNSTATED")`. No reading of either entry states the fact (t396 (6), t397 (4)), and no entry names the point. This is a ticket name, not a catalogue id.
+
+  A term of a sort that no rule has is final whatever its symbols state. So t413's text, which has no rewrite axiom, gives `done(SetItem(Lbla{}()))` with no fact. Neither t396's nor t397's point is met there.
+- **Result restriction, t02 (3).** It holds without effect wherever the step answers `done`, because every result it builds is required to denote one element. Where that is not known, the answer is the missing fact's. For the same reason, App' is the same under both of `kk:t03-applied-rule-blocks`'s readings at every step taken.
+- **Search.** Deterministic: one term at a time, each term once, and the finals collected in a K `Set` of `KorePattern`.
+- **Unsupported, `KK-WAVE0-S2`.**
+  - In the rules or the start: a rewrite axiom whose sort holds a sort variable, anywhere in scope; an application with sort parameters; a hooked symbol or one carrying `function` or `hook`; `\dv`; a requires or another side form; a right-side variable the left side lacks; and a non-ground start.
+  - In a rule's attributes: `simplification` or `anywhere`, `owise` of another form or beside a priority of another number, and a priority string with an escape.
+- **Unsupported, `KK-WAVE0-L2`:** a start that is no valid pattern of the theory, which no entry rules.
+- **Not decided:** whether the theory has a model (WAVE0-PLAN Q13). Every verdict is a consequence of the theory, so it holds in each model.
 
 Every labelled production of `kore-syntax.k` is named by a sentence of `kore.k`, so `krust kcompile -w all --warnings-to-errors` passes with `kore-syntax.k` unchanged.
 VariableShadowsToken is on: every variable at a sort above `KoreId` carries a written cast.
@@ -134,4 +168,5 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
 
 ## Next
 
-- **L3** adds the step: t02 (1) to (3), with t409, t410 and t411 recognised and ending in `open`.
+- The corpus texts of K3 to K6 (lane L4) reach `done` only with the written one-value and apart sentences of their constants. Without them they answer t396, t397 or `KK-WAVE0-L3-UNSTATED`. ATTR-LAWS's D-NEXT-r as designed, with attributes and functional axioms but no apart sentence, gives `open("kk:t396-ctor-attribute-alone")`.
+- `owise{}()` beside a priority of another number is `KK-WAVE0-S2` here. t02 (1) names t112, t212 and t213 for that point, and the id for a rewrite axiom is to be fixed.
