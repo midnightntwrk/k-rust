@@ -386,7 +386,7 @@ pub fn cell_collection_parts<'a>(
         .copied()
         .filter(|cell| {
             signature(cell.located).is_some_and(|(arguments, _)| {
-                arguments.iter().any(|argument| sort_is(argument, name))
+                matches!(arguments.as_slice(), [argument] if sort_is(argument, name))
             })
         })
         .collect();
@@ -441,8 +441,10 @@ pub fn cell_collection_parts<'a>(
 pub struct CellCollectionParts<'a> {
     /// Whether the sort is hooked `MAP.Map` (else `SET.Set`).
     pub map: bool,
-    /// (a) The symbols declared with `cell{}()` that take the sort as an argument: the
-    /// collection cells.
+    /// (a) The symbols declared with `cell{}()` whose argument sorts are exactly `(S)`, the sort
+    /// itself: the collection cells. A cell of multiplicity `*` "must be the only child of its
+    /// parent cell" (k-tutorial 17_cell_multiplicity/README.md:82-83), so the collection is its
+    /// parent cell's one argument; a cell symbol with the sort among several arguments is none.
     pub collection_cells: Vec<Cell<'a>>,
     /// The symbol the sort's `element{}()` attribute names, where it is declared.
     pub element: Option<Located<'a>>,
@@ -478,7 +480,8 @@ pub struct Instance<'a> {
 ///
 /// - the sort is declared with `hook{}("SET.Set")` or `hook{}("MAP.Map")` (in a valid text,
 ///   once: see [`cell_collection_parts`]);
-/// - (a) it is an argument sort of a symbol declared with `cell{}()`, the collection cell; and
+/// - (a) it is the argument sort, the one argument sort, of a symbol declared with `cell{}()`,
+///   the collection cell; and
 /// - (b) the symbol its `element{}()` attribute names is declared at `(C)` for `SET.Set`, and at
 ///   `(K, C)` for `MAP.Map`, where `C` is the result sort of a symbol declared with `cell{}()`, the
 ///   instance, and for `MAP.Map` `K` is that symbol's first argument sort, the key cell.

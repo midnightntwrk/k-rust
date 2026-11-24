@@ -286,7 +286,7 @@ export interface KoreCollection {
 
 /**
  * The parts of kk:t405-hook-attribute [ruling.kore] (5)'s reader test, as the written text holds
- * them: (a) the `cell` symbols that take the sort as an argument, the symbol the sort's `element`
+ * them: (a) the `cell` symbols whose one argument sort is the sort, the symbol the sort's `element`
  * attribute names, and (b) the `cell` symbols at whose result sort `C` the element is declared,
  * at `(C)` for a Set and at `(K, C)` for a Map. `passes` is the test's answer.
  */

@@ -220,6 +220,21 @@ mod cell_collection {
         assert!(!cell_collection_sort(&definition, "SortAcctCellMap"));
     }
 
+    /// (a) asks for the collection to be the cell's one argument: a cell symbol that takes the
+    /// sort among several arguments is no collection cell.
+    #[test]
+    fn a_cell_taking_the_sort_among_several_arguments_is_no_collection_cell() {
+        let mut definition = set();
+        if let Sentence::SymbolDeclaration { argument_sorts, .. } =
+            symbol(&mut definition, "Lbl'-LT-'xs'-GT-'")
+        {
+            argument_sorts.push(sort("SortCmd"));
+        }
+        let parts = cell_collection_parts(&definition, "SortXCellSet").unwrap();
+        assert!(parts.collection_cells.is_empty() && !parts.passes());
+        assert!(!cell_collection_sort(&definition, "SortXCellSet"));
+    }
+
     /// (b) fails where the element is not declared at an instance cell's sort, and for a Map
     /// where its key sort is not the instance cell's first argument sort.
     #[test]
