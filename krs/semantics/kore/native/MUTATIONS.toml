@@ -257,7 +257,7 @@ misunderstanding = "owise{}() beside priority attributes that state two or more 
 
 [[mutation]]
 id = "opens-wherever-the-form-stands"
-misunderstanding = "an axiom of kk:t409's, kk:t410's or kk:t424's form leaves the closure at its sort open wherever it stands at the start's sort, alone or beside numbers outside its interval only: the narrowed open predicates (badBears for t409, formMeets for t410's and t424's orderVaries and numbersFixed) replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading each entry once had [premise: t409, t410, t424]. Each control of native/controls/ has one such axiom where it does not bear, so each kills it under the form it holds"
+misunderstanding = "an axiom of kk:t409's, kk:t410's or kk:t424's form leaves the closure at its sort open wherever it stands at the start's sort, alone or beside numbers outside its interval only: the narrowed open predicates (badBears for t409, formMeets for t410's and t424's orderVaries and numbersFixed) replaced by \"the form stands at the sort\", the consequence of the not-a-rule reading each entry once had [premise: t409, t410, t424]. Each of the controls c1 to c5 of native/controls/ has one such axiom where it does not bear, so each kills it under the form it holds; c6's axiom bears (t424 reason (6)), so c6 is open under it too and does not kill it"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule badBears(Rs) => anyNum(Rs, badNum) andBool size(Rs) >=Int 2"

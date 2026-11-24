@@ -313,7 +313,7 @@ Both required views, `answer` and `kore-text`, are `equal` on all 39 programs, t
 - No run is `exhausted`, and no answer differs. Every run had its own scope (`systemd-scope`), and every scope's `oom_kill` was 0.
 - `compare --lock kink.lock` wrote 38 records, all of one identity, and the `[compare]` section. `compare --locked`, with a fresh cache and neither environment variable set, read all 38 from the records and exits 0. A second `compare` writes no byte.
 - Each krun ran alone: wall 0.47 to 1.01 s, scope peak 751 to 1076 MiB (largest t410). The whole compare took 51 s.
-- C6-OWISE-200-CONTROL (identity unchanged): `compare --lock kink.lock` ran c6 alone, read the 38 others from their records, and wrote exactly one record, c6's, of the same identity. krun wall 0.91 s, scope peak 1131 MiB. `compare --locked` (fresh cache, neither variable set) read all 39 from the records, and a second `compare` wrote no byte.
+- C6-OWISE-200-CONTROL (identity unchanged): `compare --lock kink.lock` ran c6 alone, read the 38 others from their records, and wrote exactly one record, c6's, of the same identity. krun wall 0.91 s, scope peak 1131 MiB, now the largest of the 39 (the range above is KK-POSTL6's 38 runs). `compare --locked` (fresh cache, neither variable set) read all 39 from the records, and a second `compare` wrote no byte.
 
 | program | answer | answer, kore-text | krun wall (ms) | scope peak (MiB) |
 | --- | --- | --- | --- | --- |
