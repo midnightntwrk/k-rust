@@ -24,14 +24,21 @@
     `\implies{S}(\next{S}(Y:S), \or{S}(…, ∃x̄_r. \and{S}(G_r, \in{S,S}(Y:S, R_r)), …))`, `G_r` the
     restricted left side of rule `r`, `x̄_r` its free variables, `Y` fresh. In spec where the
     readings give it alike, else through them.
+  - (2) with no rules: the disjunction is empty, so the closure is `\implies{S}(\next{S}(Y:S),
+    \bottom{S}())`. It is written at the configuration sort only (`configSort`: the result sort of
+    the symbol the text's `topCellInitializer{}(c(…))` attribute names): KRS is still to rule which
+    sorts get the closure when there are no rules.
   - Open (`stepOpen`, in neither spec nor the readings): a rule whose number is open or unread; a
     rule whose competitors depend on such a number (one that is smaller than its number at one
     candidate and not at another); a rule of a form a sentence cannot carry to another axiom (sort
-    parameters, a free set variable); and the closure at a sort with an open rule.
+    parameters, a free set variable); the closure at a sort with an open rule; and, where the text
+    names no configuration sort, the closure at it.
 
-  **Injections (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct, settled).** The
-  subsort relation is the text's written subsort pairs (`subsort{A,B}()` on its axioms) closed under
-  transitivity; the injection symbol is the text's symbol with `sortInjection{}()`.
+  **Injections (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct).** The entries are
+  settled; the KORE forms below marked "form chosen by KCore" are pending their `[ruling.kore]`
+  (`chosenForms`). The subsort relation is the text's written subsort pairs (`subsort{A,B}()` on its
+  axioms) closed under transitivity; the injection symbol is the text's symbol with
+  `sortInjection{}()`.
   - the triangle at every chain `A < B < C`:
     `axiom{R} \equals{C,R}(inj{B,C}(inj{A,B}(T:A)), inj{A,C}(T:A))` (prelude.kore:51's form);
   - injectivity along the relation, in the no-confusion shape:
@@ -81,7 +88,8 @@ def rules (k : Kore.Definition) : List RuleAx :=
   k.axiomDecls.filterMap fun ad =>
     if hasAttr ad.ax.attributes "simplification" then none else ruleOf? ad
 
-/-- A decimal numeral, digits only. -/
+/-- A decimal numeral, digits only (no sign, no space): the priority `N` of `priority{}("N")`.
+Digits only is a form chosen by KCore, pending kk:t04 `[ruling.kore]`. -/
 def numeral? (s : String) : Option Nat :=
   match s.toList with
   | [] => none
@@ -89,7 +97,8 @@ def numeral? (s : String) : Option Nat :=
       if c.isDigit then some (10 * n + (c.toNat - '0'.toNat)) else none) (some 0)
 
 /-- The numbers a rule's marks state, without repetition: `N` for each `priority{}("N")`, 200 for
-`owise{}()`. `none` where a `priority` attribute is not of that form. -/
+`owise{}()`. `none` where a `priority` attribute is not of that form. The numeral is digits only
+(`numeral?`): form chosen by KCore, pending kk:t04 `[ruling.kore]`. -/
 def statedNums (as : List Kore.AppPattern) : Option (List Nat) := do
   let ps ← (as.filter (·.head.ident.name = "priority")).mapM fun a =>
     match a.sorts, a.args with
@@ -190,8 +199,9 @@ def freeEVars (φ : Kore.Pattern) : List Kore.EVar :=
 def existsAll (S : Kore.KSort) (xs : List Kore.EVar) (φ : Kore.Pattern) : Kore.Pattern :=
   xs.foldr (fun x acc => .exist S x acc) φ
 
-/-- `φ` for one disjunct, `\or{S}(φ̄)` otherwise. -/
+/-- `\bottom{S}()` for no disjunct, `φ` for one, `\or{S}(φ̄)` otherwise. -/
 def disjK (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
+  | [] => .bottom S
   | [φ] => φ
   | φs => .or S φs
 
@@ -245,10 +255,61 @@ def closureAxiom? (rs : List RuleAx) (t : T03) (S : Kore.KSort) : Option Kore.Ax
   ((rs.filter (·.sort = S)).mapM (closureDisjunct? rs t S)).map fun ds =>
     ⟨[], .implies S (.next S (closureY rs S)) (disjK S ds), []⟩
 
-/-- A step sentence left open, by the rule's axiom index or the closure's sort. -/
+/-! ### The configuration sort -/
+
+/-- Why the text names no configuration sort. -/
+inductive ConfigWhy where
+  /-- the text has no `topCellInitializer` attribute -/
+  | noInitializer
+  /-- a `topCellInitializer` attribute not of the form `topCellInitializer{}(c{…}(…))`, attributes
+  naming two symbols, or a symbol named that is not declared with one result sort free of sort
+  variables -/
+  | unread
+  deriving Repr, DecidableEq
+
+/-- The text's `topCellInitializer` attributes, on the definition or on a module. -/
+def initAttrs (k : Kore.Definition) : List Kore.AppPattern :=
+  (k.attributes ++ k.modules.flatMap (·.attributes)).filter (·.head.ident.name = "topCellInitializer")
+
+/-- The symbol `c` of `topCellInitializer{}(c{…}(…))`. -/
+def initName? (a : Kore.AppPattern) : Option String :=
+  match a.sorts, a.args with
+  | [], [.app h _ _] => some h.ident.name
+  | _, _ => none
+
+/-- The one element of a list of one. -/
+def one? {α : Type} : List α → Option α
+  | [a] => some a
+  | _ => none
+
+/-- The configuration sort: the result sort of the symbol the text's `topCellInitializer`
+attributes name. -/
+def configSort (k : Kore.Definition) : Except ConfigWhy Kore.KSort :=
+  match initAttrs k with
+  | [] => .error .noInitializer
+  | ats =>
+    match (ats.mapM initName?).bind (one? ∘ dedup) with
+    | none => .error .unread
+    | some n =>
+      match one? (dedup (((symDecls k).filter (·.name = n)).map (·.result))) with
+      | some s => if (sortVarsOfList [s]).isEmpty then .ok s else .error .unread
+      | none => .error .unread
+
+/-- The sorts the closure is written at: the sorts of the rules, and the configuration sort. A sort
+with no rule other than the configuration sort gets no closure: KRS is still to rule which sorts get
+the closure when there are no rules; the configuration sort only until then. -/
+def closureSorts (k : Kore.Definition) (rs : List RuleAx) : List Kore.KSort :=
+  let ss := ruleSorts rs
+  match configSort k with
+  | .ok c => if ss.any (fun s => decide (s = c)) then ss else ss ++ [c]
+  | .error _ => ss
+
+/-- A step sentence left open, by the rule's axiom index or the closure's sort; or the closure at
+the configuration sort, where the text names none. -/
 inductive StepOpen where
   | rule (idx : Nat) (why : OpenWhy)
   | closure (S : Kore.KSort)
+  | config (why : ConfigWhy)
   deriving Repr, DecidableEq
 
 /-- The step sentences in neither spec nor a reading, each with why. -/
@@ -257,8 +318,11 @@ def stepOpen (k : Kore.Definition) : List StepOpen :=
   rs.filterMap (fun r => match ruleState rs r with
     | .error w => some (.rule r.ad.index w)
     | .ok _ => none) ++
-  (ruleSorts rs).filterMap fun S =>
-    if rs.any (fun r => decide (r.sort = S) && isOpen rs r) then some (.closure S) else none
+  (ruleSorts rs).filterMap (fun S =>
+    if rs.any (fun r => decide (r.sort = S) && isOpen rs r) then some (.closure S) else none) ++
+  match configSort k with
+  | .error w => [.config w]
+  | .ok _ => []
 
 /-- Rules whose sentence (or closure, index 0) `undefined-rhs-does-not-block` does not form: a
 competitor's right side is not of the written shape `\and{S}(Q, E)`. -/
@@ -279,12 +343,13 @@ def noCompetitor (rs : List RuleAx) (r : RuleAx) : Bool :=
 def closureFree (rs : List RuleAx) (S : Kore.KSort) : Bool :=
   (rs.filter (·.sort = S)).all (noCompetitor rs)
 
-/-- The step sentences t03 does not reach: in spec. -/
+/-- The step sentences t03 does not reach: in spec. They include the closure at the configuration
+sort where it has no rules (`stepSpec_config`). -/
 def stepSpec (k : Kore.Definition) : List (Nat × Kore.Axiom) :=
   let rs := rules k
   (rs.filterMap fun r =>
     if noCompetitor rs r then (ruleAxiom? rs .appliedBlocks r).map (r.ad.index, ·) else none) ++
-  (ruleSorts rs).filterMap fun S =>
+  (closureSorts k rs).filterMap fun S =>
     if closureFree rs S then (closureAxiom? rs .appliedBlocks S).map (0, ·) else none
 
 /-- The step sentences of a t03 reading, those that read App'. -/
@@ -292,12 +357,13 @@ def stepReading (k : Kore.Definition) (t : T03) : List (Nat × Kore.Axiom) :=
   let rs := rules k
   (rs.filterMap fun r =>
     if noCompetitor rs r then none else (ruleAxiom? rs t r).map (r.ad.index, ·)) ++
-  (ruleSorts rs).filterMap fun S =>
+  (closureSorts k rs).filterMap fun S =>
     if closureFree rs S then none else (closureAxiom? rs t S).map (0, ·)
 
 /-! ## Injections -/
 
-/-- The written subsort pairs: `(A, B)` for each attribute `subsort{A,B}()` of an axiom. -/
+/-- The written subsort pairs: `(A, B)` for each attribute `subsort{A,B}()` of an axiom. This reading
+of the subsort relation is a form chosen by KCore, pending kk:t399 `[ruling.kore]`. -/
 def subsortPairs (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
   dedup (k.axiomDecls.flatMap fun ad => ad.ax.attributes.filterMap fun a =>
     if a.head.ident.name = "subsort" then
@@ -318,7 +384,8 @@ def subsortRel (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
 def leS (rel : List (Kore.KSort × Kore.KSort)) (a b : Kore.KSort) : Bool :=
   decide (a = b) || rel.any fun p => decide (p = (a, b))
 
-/-- The text's injection symbol: the one declared with `sortInjection{}()`. -/
+/-- The text's injection symbol: the one declared with `sortInjection{}()`. This reading is a
+form chosen by KCore, pending kk:t399 `[ruling.kore]`. -/
 def injName? (k : Kore.Definition) : Option String :=
   ((symDecls k).find? fun d =>
     hasAttr d.attrs "sortInjection" && d.params.length == 2 && d.args.length == 1).map (·.name)
@@ -340,12 +407,14 @@ def triangleAx (n : String) (a b c : Kore.KSort) : Kore.Axiom :=
   let R := freshR ps
   ⟨ps ++ [R], .equals c (.var R) (injApp n b c (injApp n a b (ev "T" a))) (injApp n a c (ev "T" a)), []⟩
 
-/-- `inj{a,b}` one-to-one (t399 (3)), in the no-confusion shape. -/
+/-- `inj{a,b}` one-to-one (t399 (3)), in the no-confusion shape. The shape is a
+form chosen by KCore, pending kk:t399 `[ruling.kore]`. -/
 def injectiveAx (n : String) (a b : Kore.KSort) : Kore.Axiom :=
   ⟨sortParams [a, b], .implies b (.and b [injApp n a b (ev "X0" a), injApp n a b (ev "Y0" a)])
     (injApp n a b (.and a [ev "X0" a, ev "Y0" a])), []⟩
 
-/-- `inj{a,s}` and `inj{b,s}` apart (t401 (2)). -/
+/-- `inj{a,s}` and `inj{b,s}` apart (t401 (2)). The shape is a
+form chosen by KCore, pending kk:t401 (2) `[ruling.kore]`. -/
 def injApartAx (n : String) (a b s : Kore.KSort) : Kore.Axiom :=
   ⟨sortParams [a, b, s], .not s (.and s [injApp n a s (ev "X0" a), injApp n b s (ev "Y0" b)]), []⟩
 
@@ -360,7 +429,8 @@ def apartPairs (rel : List (Kore.KSort × Kore.KSort)) : List (Kore.KSort × Kor
   (pairs rel).filterMap fun ((a, s), (b, s')) =>
     if s = s' ∧ a ≠ b ∧ !(field.any fun d => leS rel d a && leS rel d b) then some (a, b, s) else none
 
-/-- The settled injection sentences (t399, t401 (2)). -/
+/-- The injection sentences of the settled entries (t399, t401 (2)), in the forms `chosenForms`
+lists. -/
 def injAxioms (k : Kore.Definition) : List Kore.Axiom :=
   match injName? k with
   | none => []
@@ -369,6 +439,15 @@ def injAxioms (k : Kore.Definition) : List Kore.Axiom :=
     (chains rel).map (fun (a, b, c) => triangleAx n a b c) ++
     rel.map (fun (a, b) => injectiveAx n a b) ++
     (apartPairs rel).map fun (a, b, s) => injApartAx n a b s
+
+/-- The forms chosen by KCore, each pending its entry's `[ruling.kore]`: (the declaration that states
+the form, the entry). A certified item that rests on one of these rests on a chosen form. -/
+def chosenForms : List (String × String) :=
+  [("KCore.Spec.injectiveAx", "kk:t399"),
+   ("KCore.Spec.injApartAx", "kk:t401 (2)"),
+   ("KCore.Spec.numeral?", "kk:t04"),
+   ("KCore.Spec.subsortPairs", "kk:t399"),
+   ("KCore.Spec.injName?", "kk:t399")]
 
 /-! ### `kk:t401#scope-written-kore` (placeholder) -/
 
@@ -506,6 +585,51 @@ theorem closureAxiom_alike_of_free (rs : List RuleAx) (S : Kore.KSort) (h : clos
   simp only [closureDisjunct?, hs]
   rfl
 
+theorem mem_of_mem_specDedup_aux {α : Type} [DecidableEq α] {a : α} :
+    ∀ (xs acc : List α),
+      a ∈ xs.foldl (fun acc a => if acc.any (fun b => decide (a = b)) then acc else acc ++ [a]) acc →
+      a ∈ acc ∨ a ∈ xs
+  | [], _, h => .inl h
+  | x :: xs, acc, h => by
+    rw [List.foldl_cons] at h
+    rcases mem_of_mem_specDedup_aux xs _ h with h | h
+    · split at h
+      · exact .inl h
+      · rcases List.mem_append.mp h with h | h
+        · exact .inl h
+        · exact .inr (List.mem_singleton.mp h ▸ List.mem_cons_self ..)
+    · exact .inr (List.mem_cons_of_mem _ h)
+
+theorem mem_of_mem_specDedup {α : Type} [DecidableEq α] {a : α} {xs : List α} (h : a ∈ dedup xs) :
+    a ∈ xs :=
+  (mem_of_mem_specDedup_aux xs [] h).resolve_left List.not_mem_nil
+
+/-- The closure at a sort with no rules: no successors, under either t03 reading. -/
+theorem closureAxiom_of_noRules (rs : List RuleAx) (t : T03) (S : Kore.KSort)
+    (h : rs.filter (·.sort = S) = []) :
+    closureAxiom? rs t S = some ⟨[], .implies S (.next S (ev "Y" S)) (.bottom S), []⟩ := by
+  simp [closureAxiom?, closureY, h, disjK, freshName, freshName.go, ev]
+
+/-- Where the text names a configuration sort with no rules, spec holds its closure: no
+successors. -/
+theorem stepSpec_config (k : Kore.Definition) (c : Kore.KSort) (hc : configSort k = .ok c)
+    (h : (rules k).filter (·.sort = c) = []) :
+    (0, ⟨[], .implies c (.next c (ev "Y" c)) (.bottom c), []⟩) ∈ stepSpec k := by
+  have hfree : closureFree (rules k) c = true := by simp [closureFree, h]
+  have hmem : c ∈ closureSorts k (rules k) := by
+    simp only [closureSorts, hc]
+    split
+    · rename_i hany
+      obtain ⟨s, hs, hsc⟩ := List.any_eq_true.mp hany
+      have hsc : s = c := of_decide_eq_true hsc
+      subst hsc
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp (mem_of_mem_specDedup hs)
+      exact absurd (List.mem_filter.mpr ⟨hr, decide_eq_true rfl⟩) (h ▸ List.not_mem_nil)
+    · exact List.mem_append_right _ (List.mem_singleton_self c)
+  unfold stepSpec
+  refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨c, hmem, ?_⟩)
+  simp [hfree, closureAxiom_of_noRules _ _ _ h]
+
 /-! ## Tests -/
 
 section Tests
@@ -579,14 +703,17 @@ example : ((stepReading (stepText []) .appliedBlocks).find? (·.1 = 0)).map (·.
         .in S S (ev "Y" S) (R "d")])]), []⟩ := by
   decide
 
-/-- Nothing is open, and every competitor's right side has the written shape. -/
-example : stepOpen (stepText []) = [] ∧ t03Unformed (stepText []) = [] := by decide
+/-- No rule is open, and every competitor's right side has the written shape; the text has no
+`topCellInitializer`, so the closure at the configuration sort is open. -/
+example : stepOpen (stepText []) = [.config .noInitializer] ∧ t03Unformed (stepText []) = [] := by
+  decide
 
 /-- An owise/priority clash (rule 4: owise and 40): open, and so is every rule whose competitors it
 decides (rules 2 and 3, of 50 and 200, between its two numbers), and the closure. Rule 1 (40) is
 unaffected: neither 40 nor 200 is below 40. -/
 example : stepOpen (stepText [rw "b" [ap "owise", ap "priority" [.string "40"]]]) =
-    [.rule 2 (.dependsOn 4), .rule 3 (.dependsOn 4), .rule 4 (.clash [40, 200]), .closure S] := by
+    [.rule 2 (.dependsOn 4), .rule 3 (.dependsOn 4), .rule 4 (.clash [40, 200]), .closure S,
+      .config .noInitializer] := by
   decide
 
 example : (stepSpec (stepText [rw "b" [ap "owise", ap "priority" [.string "40"]]])).map (·.1) = [1] ∧
@@ -598,6 +725,50 @@ example : ((closureAxiom? (rules (stepText [.axiom ⟨[], .rewrites S (ev "Y" S)
     .appliedBlocks S).map fun ax => match ax.pattern with
       | .implies _ (.next _ y) _ => some y
       | _ => none) = some (some (ev "Y'" S)) := by
+  decide
+
+/-! ### The configuration sort -/
+
+private def Cfg : Kore.KSort := srt "SortCfg"
+private def initAttr (n : String) : Kore.AppPattern := ⟨⟨⟨"topCellInitializer"⟩⟩, [], [f n []]⟩
+private def withInit (a : Kore.AppPattern) (k : Kore.Definition) : Kore.Definition :=
+  { k with attributes := a :: k.attributes }
+private def noSucc (s : Kore.KSort) : Kore.Axiom := ⟨[], .implies s (.next s (ev "Y" s)) (.bottom s), []⟩
+
+/-- A text with a `topCellInitializer` and no rules: one closure sentence, in spec, whose right side
+is `\bottom`; nothing in the readings, nothing open. -/
+example : let k : Kore.Definition := ⟨[initAttr "init"], [⟨⟨⟨"M"⟩⟩,
+      [.sort ⟨⟨⟨"SortCfg"⟩⟩, [], []⟩, sym1 "init" [] Cfg []], []⟩]⟩
+    (configSort k).toOption = some Cfg ∧ stepSpec k = [(0, noSucc Cfg)] ∧ stepReading k .appliedBlocks = [] ∧
+      stepReading k .undefinedRhs = [] ∧ stepOpen k = [] := by
+  decide
+
+/-- The initializer on a module: read alike. -/
+example : (configSort ⟨[], [⟨⟨⟨"M"⟩⟩, [sym1 "init" [] Cfg []], [initAttr "init"]⟩]⟩).toOption = some Cfg := by
+  decide
+
+/-- The configuration sort is a sort of the rules: its closure is the one over its rules, and
+nothing is added. -/
+example : stepSpec (withInit (initAttr "initS") (stepText [sym1 "initS" [] S []])) = stepSpec (stepText []) ∧
+    stepOpen (withInit (initAttr "initS") (stepText [sym1 "initS" [] S []])) = [] := by
+  decide
+
+/-- The configuration sort has no rule while `S` has: its closure is added after `S`'s. -/
+example : (stepSpec (withInit (initAttr "init") (stepText [sym1 "init" [] Cfg []]))).map (·.1) = [1, 0] ∧
+    (stepSpec (withInit (initAttr "init") (stepText [sym1 "init" [] Cfg []]))).getLast? =
+      some (0, noSucc Cfg) := by
+  decide
+
+/-- An initializer naming no declared symbol, or two initializers naming two symbols: unread, and
+no closure is added. -/
+example : stepOpen (withInit (initAttr "init") (stepText [])) = [.config .unread] ∧
+    stepSpec (withInit (initAttr "init") (stepText [])) = stepSpec (stepText []) ∧
+    stepOpen (withInit (initAttr "init") (withInit (initAttr "initS")
+      (stepText [sym1 "init" [] Cfg [], sym1 "initS" [] S []]))) = [.config .unread] := by
+  decide
+
+/-- The chosen forms and their entries. -/
+example : chosenForms.map (·.2) = ["kk:t399", "kk:t401 (2)", "kk:t04", "kk:t399", "kk:t399"] := by
   decide
 
 /-! ### The subsort chain A < B < C, and D < C -/

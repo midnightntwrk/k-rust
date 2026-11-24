@@ -2510,6 +2510,18 @@ wall_s = 3.7
 peak_kib = 509688
 
 [[entry]]
+id = "t406-ctor-algebraic-attribute"
+dir = "texts/t406-ctor-algebraic-attribute"
+key = "d3dc4e1393d293100971c0275b3179de4dd0248c8d801549eb0cf6928ac52094"
+command = "kompile --backend haskell t406-ctor-algebraic-attribute.k -o out"
+files = ["t406-ctor-algebraic-attribute.k"]
+file_sha256 = ["548adce3cef2f2355c8eb990920ffa6b38d622a20f959549c4eb6611f5b7a5de"]
+exit = 0
+definition_kore_sha256 = "7715b1665763305f8602e287ad826806a30bfa92386b1ec15c0bcda748cd5efa"
+wall_s = 2.5
+peak_kib = 473504
+
+[[entry]]
 id = "t90-float-literal-forms"
 dir = "texts/t90-float-literal-forms"
 key = "69504b9442e8c68edf2b9578e803e4e0a55cab7b21a61bdb760ac4b5b76fa615"
