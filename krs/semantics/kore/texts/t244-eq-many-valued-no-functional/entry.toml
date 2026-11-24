@@ -6,8 +6,7 @@ rests_on = ["kk:t11-eq-applies", "kk:t10-fn-innermost", "kk:t02-step-successors"
 [text]
 files = ["t244-eq-many-valued-no-functional.k"]
 kompile = "accepts"
-frontend = "differs"
-frontend_difference = "The manual gives a function at most one value (user_manual.md:540-544), and with that sentence the K text has no model, h(1), p(true) and s(0) being given two values each. kompile writes the attribute function{}() on the declarations of h, p, px and s (kore.txt:6, 8, 10, 12) and no axiom that bounds any of them to one element, so no written sentence states the manual's bound; the written sentences alone have a model wherever they have one without the four equations ([ruling.kore] (3)). This is how the written KORE carries the bound, a finding and not an erratum: the convention keyed on function{}() ([ruling.kore] (1), (5)) adds it, and the text's theory then has no model, as the K text has none."
+frontend = "as-ruled"
 
 [ruling]
 status = "settled"

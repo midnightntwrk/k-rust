@@ -26,7 +26,7 @@ impl Erratum {
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
-            Self::T35 => "kk:t35",
+            Self::T35 => "kk:t35-set-concat-overlap",
         }
     }
 }

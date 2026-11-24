@@ -2,8 +2,8 @@
 
 The implementation lives in `crates/krs-gate/src/kore_compare.rs` and `crates/krs-gate/src/proof.rs`.
 It parses both definitions with the pinned public `k-rust` KORE AST, selects exactly one explicitly named module, removes only the enumerated renderer and context metadata attributes, canonicalizes only constructor-tagged no-confusion pairs and no-junk alternatives, names generated lambda symbols by their content, alpha-normalizes variables within each sentence while retaining variable kind and sort, and compares sentence multisets including multiplicity.
-Right after parsing, before it selects the module, it leaves out of each definition each sentence that `k_rust::kore::errata::matching` reads as a compiler erratum in that same definition (kk:t35: the unconditional idempotence axiom of the library Set's `SET.concat`, the form `kcompile` leaves out), and nothing else.
-Each side's count is printed as `reference: accepted as kk:t35: N` or `native: accepted as kk:t35: N`, after the PASS summary line, or before a failure's report, which goes to standard error; a side with none prints nothing.
+Right after parsing, before it selects the module, it leaves out of each definition each sentence that `k_rust::kore::errata::matching` reads as a compiler erratum in that same definition (kk:t35-set-concat-overlap: the unconditional idempotence axiom of the library Set's `SET.concat`, the form `kcompile` leaves out), and nothing else.
+Each side's count is printed as `reference: accepted as kk:t35-set-concat-overlap: N` or `native: accepted as kk:t35-set-concat-overlap: N`, after the PASS summary line, or before a failure's report, which goes to standard error; a side with none prints nothing.
 
 K's frontend orders the two constructor applications in a no-confusion axiom by `Production.ord`; k-rust's `docs/compatibility.md` Comparison contract specifies dependency-first declaration order.
 The comparator normalizes this exact top-level `not(and(P(X...), Q(Y...)))` family because the conjunction is commutative and its generated free variables are alpha-equivalent.
