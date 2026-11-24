@@ -1,7 +1,7 @@
 id = "t405-hook-attribute"
 kind = "text"
 subject = "What the attribute hook{}(\"H\") states in a KORE text, where the written sentences carry what K's text says of a hooked operation only by that attribute: on a symbol declaration, such as _+Int_ with hook INT.add (A); at an argument where K's text gives the operation no value, such as a zero divisor (B); and on a sort declaration, such as Int with hook INT.Int (D)."
-rests_on = ["kk:t31-int-division", "kk:t34-collection-values", "kk:t140-float-ieee-references"]
+rests_on = ["kk:t31-int-division", "kk:t34-collection-values"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)", quote = '''                 Int "+Int" Int                 [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]''' }
