@@ -8,7 +8,7 @@ kompile = "not-run"
 
 [ruling]
 status = "settled"
-form = "means"
+form = "invalid"
 statement = """(1) The text has no meaning: it is no theory. Lblf{}(Lblc{}()) is no valid KORE pattern, its argument being of sort SortC{} where f's declaration asks for SortA{} (validity of a pattern, condition 1b), and no matching-logic pattern of any sort; so the axiom \\rewrites{SortB{}}(Lblb{}(), Lblf{}(Lblc{}())), which holds it, is no pattern, and the text states as an axiom something that is not one. A theory is a signature and a set of patterns: no theory is this text's. That is not a theory with no model, a set of patterns that no model satisfies (form no-model), which is a meaning; here there is no set of patterns to have models.
 (2) The whole text has no meaning, not the one sentence. Its theory is made of all its sentences, and no sentence of KORE's text or of matching logic says that a sentence which is no pattern is left out and the others read. The text without the axiom is another text, with other models.
 (3) The class. The same holds wherever a pattern of an axiom fails a condition of a valid KORE pattern, each for the same reason, the sorted grammar of patterns. In particular:
