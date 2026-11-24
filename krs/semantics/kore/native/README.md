@@ -10,14 +10,14 @@ It holds the grammar and the reader:
 ## Where it came from
 
 The KK-native spike, branch `q-kknative` at `6b59e5f0d`.
-- `kore-syntax.k` is that commit's `krs/semantics/kore-native/kore-syntax.k`, byte for byte (blob `8f15558255858ddfa1a75e48bf4350dccc8d4cb8`).
+- `kore-syntax.k` is that commit's `krs/semantics/kore-native/kore-syntax.k` (blob `8f15558255858ddfa1a75e48bf4350dccc8d4cb8`) with one comment corrected (KK-FOLLOWUP, the `#Layout` comment at `:24-29`, workaround 1 below); every production is that commit's, byte for byte. The file is now blob `d9708a3a8221da330eec0594a8dab6ca23dc110a`, no longer byte-identical to `6b59e5f0d`.
 - `parse-cases.sh` is the two `--batch-case` and `--batch-reject-case` blocks of that commit's `run.sh`, with the same cases. Two things are dropped: the accept count, and the spike's own probes (`kore-native.k`, `kore-names.k`, the sentence-count comparison).
 
 ## Workarounds kept from the spike
 
 These are k-rust frontend gaps the spike met. They are k-rust's, and the grammar writes around them as they are.
 A k-rust fix of one of them changes the text that writes around it.
-1. **`#Layout` alternatives.** Three `|`-separated `#Layout` productions in a user module give `Error[DuplicateKLabel]`. `#Layout` is one alternation regex instead (`kore-syntax.k:29`).
+1. **`#Layout` alternatives.** When the spike was written, three `|`-separated `#Layout` productions in a user module gave `Error[DuplicateKLabel]`, so `#Layout` is one alternation regex (`kore-syntax.k:30`). Since k-rust `49b42e2ee` a layout production has no generated symbol, so three productions no longer share one label (that commit's message; not tried here); the one regex is kept.
 2. **Regex escapes.** A k-rust regex reads only `\n`, `\r` and `\t` as escapes: `\f` is the letter f, and `\x0b` is three characters. So the whitespace class is the range `\n-\r` (line 29), and the token regexes use bracket classes rather than escapes.
 3. **The default layout is looser than KORE's.** It also takes U+0085, U+2028 and U+2029 as whitespace. The module declares KORE's own `#Layout`, and the reject case `u2028-layout` holds it to that.
 4. **`endmodule` and `claim` end a K sentence inside open brackets.** This leaves no trace in `kore-syntax.k`, but it constrains the rules over it: a rule writes a module or a claim by its symbol (`` `kore'Module`(..) ``), not in KORE's concrete syntax.
@@ -118,12 +118,16 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
 - **Numbers, t02 (1).**
   - `priority{}("N")` with N digits only is N in decimal, so "060" is 60. `owise{}()` is 200, and a rule with neither attribute is 50.
   - Marks that state one number give that number: "40" with "040", or `owise{}()` with `priority{}("200")`.
+  - Marks that state two or more numbers leave the number open among them; each stated number is a candidate. `owise{}()` beside priority attributes stating two or more numbers adds its 200 to theirs (t410's form); beside one number n other than 200 it gives the two candidates n and 200 (t424's form).
   - A rule applies only where no rule of a smaller number at its sort applies. At a term, the successors are the results of the matching rules of the least number.
-- **Open points at the start's sort**, in this order. Each leaves the closure at that sort open, and with it the successors of every term of the sort:
-  1. `kk:t409-priority-not-numeral`: a priority attribute of another form. This covers not digits only (`"x1"`, `"-1"`, `""`), no argument or several, an argument that is no string literal, and sort parameters. t409 comes first because t410's form presupposes digits-only arguments.
-  2. `kk:t410-two-priority-attributes`: a rewrite axiom stating two numbers. Its reading `not-a-rule` leaves the axiom no rewrite sentence, so it differs from both number readings even for an axiom alone at its sort. For example, "40" and "60" alone at a sort gives `open`. "40" with "040" states one number and is not t410's point.
-  3. `kk:t411-rewrite-free-set-variable`: a rule with a free set variable. Its open guard is that of each rule of a larger number, which reads the numbers, so it comes after them.
+- **Open points at the start's sort**, in this order. Each is open only where it bears at that sort, a sentence of the sort whose form varies with the point; there it leaves the closure at that sort open, and with it the successors of every term of the sort. The readings of each are the axiom's candidate numbers only: none of t409, t410 and t424 has `not-a-rule`.
+  1. `kk:t409-priority-not-numeral`: a priority attribute of another form. This covers not digits only (`"x1"`, `"-1"`, `""`), no argument or several, an argument that is no string literal, and sort parameters. It bears where another rewrite axiom stands at the sort: its candidates (50, the integer the attribute states, and every number under `unstated`) lie on both sides of every other number. Alone at its sort its guard is `\bottom` under every candidate, and the step runs with 50, one candidate, which gives the one run any candidate gives. t409 comes first because t410's form presupposes digits-only arguments.
+  2. `kk:t410-two-priority-attributes`: priority attributes stating two or more numbers, N1 the least and N2 the largest. It bears where another rewrite axiom of the sort has a number q with N1 <= q <= N2, the order of the two then differing between the candidates. The form alone at its sort, or beside numbers outside [N1, N2] only, steps. "40" with "040" states one number and is not t410's point.
+  3. `kk:t424-rewrite-owise-beside-another-priority`: `owise{}()` beside priority attributes stating one number n other than 200. It bears as t410 does, over [min(n, 200), max(n, 200)], by the same predicate (`orderVaries`). It comes after t410 because its form presupposes one stated number.
+  4. Two rules of those forms whose candidates order each other, with no single number in an interval: `unsupported("KK-WAVE0-S2")`. Both entries rule one axiom of a form at a sort, and neither rules whether two such axioms' numbers vary together.
+  5. `kk:t411-rewrite-free-set-variable`: a rule with a free set variable. Its open guard is that of each rule of a larger number, which reads the numbers, so it comes after them.
 
+  Where none of 1 to 4 bears, the step gives each rule the least of its candidates. No other axiom's candidate lies in the interval of a rule of t410's or t424's form, so every number of that interval orders the same way against every other number of the sort, and the step reads numbers only through that order.
   Such a rule at another sort changes nothing (scratch `t409-other-sort`, `setvar-other-sort`).
 - **Matching.** Ground terms are matched against left sides with element variables. Non-linear left sides are included, and a side may be written `\and{S}(P, \top{S}())`.
   Each verdict other than a syntactic match rests on facts about the symbols:
@@ -135,14 +139,18 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
   Where a needed fact is not written:
   - symbols carrying `constructor{}()` give `open("kk:t396-ctor-attribute-alone")` (apart, one way);
   - a symbol carrying `functional{}()` gives `open("kk:t397-functional-attribute-alone")` (one value);
-  - otherwise the answer is `unsupported("KK-WAVE0-L3-UNSTATED")`. No reading of either entry states the fact (t396 (6), t397 (4)), and no entry names the point. The name is a provisional ticket, not a catalogue id. Such a text is not unsupported in kind: its finals vary across its models, so it has no single end. A catalogue entry ruling what such an underdetermined text answers is queued, and its id replaces this ticket.
+  - otherwise the answer is `unsupported("KK-WAVE0-L3-UNSTATED")`. No reading of either entry states the fact (t396 (6), t397 (4)). The name is a ticket, not a catalogue id, and what it covers differs by fact:
+    - **apart:** `kk:t423-unstated-fact-conditional-end` rules the end. It is one finals list whose patterns carry the missing fact as a condition (the start inside the rule's left side, or outside it), the same in every model, though what the list denotes varies. kore.k does not compute such a list. Until the normal form of a conditioned pattern is ruled, every executor answers `unsupported` where a conditioned end is due (`../SCHEMA.md` 2.3, "The patterns"), so the ticket is the interim answer here.
+    - **one way:** the same split, on whether the symbol is injective, is a proposal no entry rules.
+    - **one value:** t423 (7) rules that a text leaving a result's one value unstated has no end of that kind, and no entry rules what it has.
 
   A term of a sort that no rule has is final whatever its symbols state. So t413's text, which has no rewrite axiom, gives `done(SetItem(Lbla{}()))` with no fact. Neither t396's nor t397's point is met there.
 - **Result restriction, t02 (3).** It holds without effect wherever the step answers `done`, because every result it builds is required to denote one element. Where that is not known, the answer is the missing fact's. For the same reason, App' is the same under both of `kk:t03-applied-rule-blocks`'s readings at every step taken.
 - **Search.** Deterministic: one term at a time, each term once, and the finals collected in a K `Set` of `KorePattern`.
 - **Unsupported, `KK-WAVE0-S2`.**
   - In the rules or the start: a rewrite axiom whose sort holds a sort variable, anywhere in scope; an application with sort parameters; a hooked symbol or one carrying `function` or `hook`; `\dv`; a requires or another side form; a right-side variable the left side lacks; and a non-ground start.
-  - In a rule's attributes: `simplification` or `anywhere`, `owise` of another form or beside a priority of another number, and a priority string with an escape.
+  - In a rule's attributes: `simplification` or `anywhere`, `owise` of another form than `owise{}()`, and a priority string with an escape.
+  - At the start's sort: two rules of t410's or t424's form whose candidates order each other (open point 4 above).
 - **Unsupported, `KK-WAVE0-L2`:** a start that is no valid pattern of the theory, which no entry rules.
 - **Not decided:** whether the theory has a model (WAVE0-PLAN Q13). Every verdict is a consequence of the theory, so it holds in each model.
 
@@ -169,11 +177,35 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
 ## The kink flow (L5)
 
 - `FLOW.toml`: kore.k as the specification (KORE-NATIVE over KORE-NATIVE-SYNTAX), corpus root `..`. Its programs are the case documents `../texts/*/kore-k.toml` and `../malformed/*/kore-k.toml`. Declared ends: `answerFinished` (done, open), `answerRefused` (refused, unsupported) with reason `answerReason`, kore.k's functions of the answer cell. Projections `answer` (the answer cell) and `kore-text` (acceptance).
-- `MUTATIONS.toml`: L3's priority and step readings, one mutation per validity entry, and t413's `inj-subsort-required` and `equals-axiom-refused`, each with the ruling it breaks.
+- `MUTATIONS.toml`: L3's priority and step readings, one mutation per validity entry, t413's `inj-subsort-required` and `equals-axiom-refused`, and t424's two readings each taken as the ruling (`owise-pair-has-attribute-number`, `owise-pair-has-200`), each with the ruling it breaks: 22 mutations.
 - `tools/expect.ts`: KC-3. `bun tools/expect.ts --binding <k-rust-napi dist/index.js> --definition <krust kcompile of kore.k> [--check]` (or `/usr/bin/node`). It writes each case document from the end its program states: an entry's `[ruling.kore].end`, or a malformed program's hand-written `end.toml` (its module and end, from `../README.md`'s row). An end is written `{ cells = { answer = "<content>" } }`: the answer cell's content, every other cell left out. The content term is built by the binding (`kastApply`, `kastToken`), a final pattern is read at `KorePattern` by kore.k's own grammar, the term is printed by `printKast`, and the text is checked to read back as the term (`parseKast`). `--check` writes nothing and compares byte for byte.
-- `[spec] assume_joined`: the 12 critical-pair findings of kore.k's Set folds (`leastOf`/`leastFrom`, `setVarIn`, `oneWayAll`, `valuesWhy`), each with the argument that its result does not depend on the element matched first.
+  - One named rule leaves a program unwritten, `CONDITIONED_END_WAITS`: a `finals` end whose patterns include one that is no term (an application of symbols to terms, a variable or a domain value), judged on the typed KORE JSON of the binding's `parseKore`. Such a pattern carries a condition (`../SCHEMA.md` 2.3, "The patterns"), whose normal form is not ruled yet, and every executor answers `unsupported` where one is due. The program is named on stdout as `waiting`, and `--check` names a `kore-k.toml` beside it as `unwritten`. Today this is `kk:t423-unstated-fact-conditional-end` alone.
+- `[spec] assume_joined`: the 12 critical-pair findings of kore.k's Set folds (`leastOf`/`leastFrom`, `setVarIn`, `oneWayAll`, `valuesWhy`), each with the argument that its result does not depend on the element matched first (FLOW.toml). They are **unproved assumptions**: kink checks none of them, and every verdict of the flow rests on them. Each is one of two kinds, and each kind has two discharge routes:
+  - **self** (an equation overlapping itself): its pattern `SetItem(X) S` matches one set at several elements, and kink cannot show that the result is the same for each.
+    - Checker route: k-rust's critical-pair checker (`k_rust_backend::confluence`) joins a Set fold's self-overlap when the per-element step commutes, so that `f(x, f(y, S))` and `f(y, f(x, S))` are one value. Here the steps are minimum under `<Int`, a disjunction, and `worse`, the larger rank.
+    - Restatement route: kore.k folds no Set pattern. It carries the least and largest numbers as Ints while the marks accumulate, finds a set variable by walking the pattern tree instead of the Set `freeVars` builds, and folds `worse` over a pattern's applications by walking the tree instead of the Set `symsOf` builds.
+  - **root** (an equation on `.Set` against the same function's equation on `SetItem(X) S`): kink's unifier does not decide the two sets.
+    - Checker route: the unifier decides `.Set` against `SetItem(X) S` by size, 0 against at least 1, as it already decides two maps with a size clash.
+    - Restatement route: the same restatement as for self.
 
-`kink.lock` records the verdicts (kink-flow on main `883599560`): every program's baseline meets its expectation (5 finished, 27 refused); `coverage` at depth 1 covers 549 of 1047 obligations (syntax 77 of 94, rules 320 of 526, requirements 152 of 327), and no flip is derived for a K flow; `run` kills all 20 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart. The cache `.kink-flow/` is not committed.
+  | name (as FLOW.toml, hashes shortened) | equation (kore.k at kink.lock's spec) | kind |
+  | --- | --- | --- |
+  | `self:id:fff3ef05…#95635c79…` | `leastOf(SetItem(I:Int) N)` :1235 | self |
+  | `self:id:c903cd0d…#b03bf78c…` | `leastFrom(I, SetItem(J:Int) N)`, guarded by `numLess` :1238 | self |
+  | `self:id:1d3c0333…#fc3cdf7f…` | `leastFrom(I, SetItem(_) N)` `[owise]` :1239 | self |
+  | `root:id:c903cd0d…,id:f38e44e7…#9594a9c6…` | `leastFrom(I, .Set)` :1237 against :1238 | root |
+  | `self:id:e11d35a0…#6e21bd3a…` | `setVarIn(SetItem(_) S)` `[owise]` :1184 | self |
+  | `root:id:15694c70…,id:9971f0ee…#6333dd1e…` | `setVarIn(.Set)` :1182 against `setVarIn(SetItem(SetVar) _)` :1183 | root |
+  | `self:id:0bd75d39…#e3feab57…` | `oneWayAll(Fa, SetItem(F:KoreSymbolId) Fs)` :1412 | self |
+  | `self:id:0e97b882…#762b2937…` | `oneWayAll(Fa, SetItem(_) Fs)` `[owise]` :1413 | self |
+  | `root:id:0bd75d39…,id:3f947875…#3618e396…` | `oneWayAll(_, .Set)` :1411 against :1412 | root |
+  | `self:id:0f2bd882…#cd4a049e…` | `valuesWhy(Fa, SetItem(F:KoreSymbolId) Fs)` :1415 | self |
+  | `self:id:804ac59e…#6adb4aa9…` | `valuesWhy(Fa, SetItem(_) Fs)` `[owise]` :1416 | self |
+  | `root:id:0f2bd882…,id:decf5b1f…#26f2a60e…` | `valuesWhy(_, .Set)` :1414 against :1415 | root |
+
+  kink's reason, as `coverage` gives it in `data.findings`: for self, "the overlap has a map or set pattern that matches one collection in several ways, with a result that depends on the choice"; for root, "the overlap has two collections the unifier does not decide (two maps with no key written alike and no size clash, two sets, or lists with elements at both ends)". The names did not change under KK-FOLLOWUP's edits: the five folds are unedited, and no new function matches a Set pattern (`mostOf` and `overlaps` go through `leastOf`, `size` and `-Set`).
+
+`kink.lock` records the verdicts (kink-flow on main `ff94d0472`, KK-FOLLOWUP). Every program's baseline meets its expectation (33 programs: 6 finished, 27 refused; t423 waits, see expect.ts). `coverage` at depth 1 covers 607 of 1007 obligations (syntax 80 of 97, rules 339 of 546, requirements 188 of 364), and no flip is derived for a K flow. `run` kills all 22 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart (11 killed, 8 survived, 3 unknown). The cache `.kink-flow/` is not committed.
 
 ```sh
 kink-flow check FLOW.toml --mutations MUTATIONS.toml
@@ -184,4 +216,5 @@ kink-flow run FLOW.toml MUTATIONS.toml --full --lock kink.lock    # or --lock ki
 ## Next
 
 - The corpus texts of K3 to K6 (lane L4) reach `done` only with the written one-value and apart sentences of their constants. Without them they answer t396, t397 or `KK-WAVE0-L3-UNSTATED`. ATTR-LAWS's D-NEXT-r as designed, with attributes and functional axioms but no apart sentence, gives `open("kk:t396-ctor-attribute-alone")`.
-- `owise{}()` beside a priority of another number is `KK-WAVE0-S2` here. t02 (1) names t112, t212 and t213 for that point, and the id for a rewrite axiom is to be fixed.
+- t423's text answers `KK-WAVE0-L3-UNSTATED` until the normal form of a conditioned end is ruled; kore.k then computes its conditioned finals list, and expect.ts writes its document.
+- No program of the flow reaches the branches t409's, t410's and t424's narrowing opened: a form alone at its sort, or beside numbers outside its interval only, and two forms whose candidates order each other. Each is argued above and untested.
