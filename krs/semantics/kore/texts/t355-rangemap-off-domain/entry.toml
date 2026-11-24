@@ -1,6 +1,7 @@
 id = "t355-rangemap-off-domain"
 kind = "text"
-subject = "_RangeMap_, the concatenation of two range maps, at two maps with overlapping ranges: here ([0, 2) r|-> 1) ([1, 3) r|-> 2). The symbol is not total, and the prose says that an exception is thrown there and that the concatenation is only defined on maps whose ranges do not overlap."
+subject = "RANGEMAP off the inputs its prose describes: _RangeMap_, the concatenation of two range maps, at two maps with overlapping ranges, here ([0, 2) r|-> 1) ([1, 3) r|-> 2); and the lookup M [ K ] and find_range(M, K) at a key not in the map, here ([0, 2) r|-> 1) [ 5 ] and find_range([0, 2) r|-> 1, 5). None of the three symbols is total. The prose says that an exception is thrown at each during concrete execution, and that the concatenation is only defined on maps whose ranges do not overlap."
+rests_on = ["kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:508 (K 7.1.337)", quote = '''syntax RangeMap ::= RangeMap RangeMap [left, function, hook(RANGEMAP.concat), symbol(_RangeMap_), assoc, comm, unit(.RangeMap), element(_r|->_), index(0), format(%1%n%2)]''' }
@@ -9,8 +10,21 @@ kompile = "not-run"
 [ruling]
 status = "unsettled"
 reason = '''
-What is stated. A range map is a map whose keys are stored as ranges, bounded inclusively below and exclusively above (domains.md:498-499): [0, 2) holds the keys 0 and 1, and [1, 3) the keys 1 and 2. The concatenation constructs the range map of the range/value pairs of two range maps, and if they have overlapping ranges an exception will be thrown during concrete execution (domains.md:502-504). The prose of the total updateRangeMap calls the concatenation a partial function only defined on range maps with non overlapping ranges (domains.md:600-602), and the declaration has function and no total (domains.md:508). The two maps here overlap at the key 1, where they hold 1 and 2.
-Where the readings part. The exception is a run's behaviour, of concrete execution, and the text writes no #False here, as it does where it states no value (MAP's lookup, domains.md:265-268): the sentence names no value and no absence of one. "Only defined on" non-overlapping maps says that the function is partial and where its value is described; that a non-total function invoked on an input it is not defined on has undefined behaviour (domains.md:14-16) names no value and no absence of one either. So at overlapping maps the text states neither, and the readings below are the absence of a value and the choice left to each interpretation. The same holds where the overlapping ranges carry one value: the exception sentence does not distinguish by value, and the merging of contiguous or overlapping ranges of one value (domains.md:499-500) describes how one range map stores its keys, not the concatenation of two. K's library holds no rule of RANGEMAP's symbols (the module RANGEMAP, domains.md:478-683, declares them and states no equation or lemma), so no library sentence bears on either reading.'''
+(1) What is stated. RANGEMAP gives range maps from Int to KItem, hooked to one implementation's range maps (domains.md:471-475). A range map is a map whose keys are stored as ranges, bounded inclusively below and exclusively above (498-499): [0, 2) holds the keys 0 and 1, and [1, 3) the keys 1 and 2.
+  - Concatenation constructs the range map of the range/value pairs of two range maps, and "If the RangeMaps have overlapping ranges an exception will be thrown during concrete execution" (502-504). The prose of the total updateRangeMap calls it "a partial function only defined on range maps with non overlapping ranges" (600-602). It is declared function and not total (508). The two maps here overlap at the key 1, where they hold 1 and 2.
+  - Lookup gives the value associated with a key, and find_range the range a key is stored in; of each, "This will yield an exception during concrete execution if the key is not in the range map" (533-535, 554-556). Neither is total (538, 559). The lookup with a default is "also" offered as "a total function that assigns a specific default value if the key is not present" (543-549), which says that the plain lookup is not total and says no more. 5 is in no range of [0, 2) r|-> 1.
+(2) RANGEMAP's prose follows MAP's sentence for sentence, and drops #False each time:
+  - Map's lookup: "The value is `#False` if the key is not in the map (in particular, this will yield an exception during concrete execution)" (267-268). RangeMap's lookup and find_range keep only the exception during concrete execution.
+  - Map's concatenation: "The result is `#False` if the maps have keys in common (in particular, this will yield an exception during concrete execution)" (227-229). RangeMap's keeps only the exception.
+  - updateMap: "a partial function only defined on maps with disjoint keys" (319-321). updateRangeMap's sentence repeats it of range maps (600-602).
+  At Map the absence of a value is stated by #False, and the exception is what a run does "in particular", as its consequence. At RangeMap that statement is not written.
+(3) Lookup and find_range: an exception states no value and no absence of one. In K's text an exception goes with no value (Map, 227-229, 265-268), with a point left to the implementations (replace, 1908-1910, which t405 (5) rules its third kind), and with a value K's library states (updateArray, whose prose's exception at index + N > K, 109-112, stands beside an equation that gives it a value there, 181); it states none of the three (kk:t179-memset-bounds (2)). Here it is moreover said "during concrete execution", of runs. So at a key not in the map K's text says nothing of either value, t405 B's third kind: the point is open.
+(4) Concatenation: the exception, as in (3), states nothing. The question is "a partial function only defined on". K's text gives "defined" two uses:
+  - for having a value. The total attribute says that a symbol "cannot be equal to matching logic bottom" (user_manual.md:546-548), and domains.md calls the functions that are not total those "not defined on all possible input values" (14-15): a function is defined at an input where it has a value there. A cast "will be undefined (i.e., theoretically defined as `#Bottom`, the bottom symbol in matching logic)" (user_manual.md:1375-1377), and a partial function is one with at most one value (540-544). Read so, "a partial function only defined on range maps with non overlapping ranges" states that the concatenation has no value at overlapping maps: t405 B's second kind. The same words of Map's concatenation (319-321) agree with that function's #False (227-229).
+  - for a value K's text does not describe. substrString is declared total (1758) and its prose says it is "only defined on valid indices" (1753-1755), and K's library's equations give it a value at an index pair that condition excludes: replaceFirst is total and replaces the first occurrence (1843-1845, 1854), and its equation (1901-1903) makes replaceFirst("ab", "a", "c"), which is "cb", equal to substrString("ab", 0, 0) +String "c" +String substrString("ab", 1, 2), the last being "b", so substrString("ab", 0, 0) is "", though 0 is not less than 0. There "only defined on" names where the value is described, not where one exists (kk:t170-substr-invalid-indices). The replace function "is undefined when Count < 0", which "allows" each implementation its own behaviour "without contradicting these semantics" (1908-1910), and of a function invoked on "an undefined input, the behavior is undefined" (14-16): t405 (5) rules both its third kind.
+  At substrString the declaration and the library's equations fix the second use. Here nothing does: the concatenation is not total, K's library holds no rule of RANGEMAP's symbols (the module RANGEMAP, 480-683, declares them and states no equation or lemma), and the sentence's "partial function" is the manual's term for at most one value, which says nothing of where there is none. The Map sentence the prose follows states the absence by #False, not by "only defined on"; RangeMap's drops the #False and keeps the words. So K's text does not decide, at overlapping maps, between no value (t405 B's second kind) and nothing stated (its third).
+(5) The same holds where the overlapping ranges carry one value: neither sentence distinguishes by value, and the merging of contiguous or overlapping ranges of one value (499-500) describes how one range map stores its keys, not the concatenation of two.
+(6) So: at lookup and find_range off the map, the point is open, and no-value is one candidate among the interpretations' choices; at the concatenation of overlapping maps, the text is read either way, and no-value is the reading that takes "only defined on" as definedness, rest the reading that takes it as description. The readings are named for both.'''
 
 [[ruling.basis]]
 source = "builtin-module"
@@ -37,17 +51,138 @@ source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:265-268 (K 7.1.337)"
 quote = "You can look up the value associated with the key of a map in O(log(N)) time. ... The value is `#False` if the key is not in the map (in particular, this will yield an exception during concrete execution)."
 
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:471-474 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of immutable, associative,
+commutative range maps from `Int` to `KItem`. This type is hooked to an
+implementation of range maps provided by the LLVM backend.
+Currently, this type is not supported by other backends.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:533-535 (K 7.1.337)"
+quote = '''You can look up the value associated with a key of a `RangeMap` in O(log(N))
+time (where N is the size of the `RangeMap`). This will yield an exception
+during concrete execution if the key is not in the range map.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:538 (K 7.1.337)"
+quote = '''  syntax KItem ::= RangeMap "[" KItem "]"                    [function, hook(RANGEMAP.lookup), symbol(RangeMap:lookup)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:543-545 (K 7.1.337)"
+quote = '''You can also look up the value associated with a key of a `RangeMap` using a
+total function that assigns a specific default value if the key is not present
+in the `RangeMap`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:554-556 (K 7.1.337)"
+quote = '''You can look up for the range that a key of a `RangeMap` is stored in in
+O(log(N)) time (where N is the size of the `RangeMap`). This will yield an
+exception during concrete execution if the key is not in the range map.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:559 (K 7.1.337)"
+quote = '''  syntax Range ::= "find_range" "(" RangeMap "," KItem ")"                    [function, hook(RANGEMAP.find_range), symbol(RangeMap:find_range)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:227-229 (K 7.1.337)"
+quote = '''You can construct a new Map consisting of key/value pairs of two Maps. The
+result is `#False` if the maps have keys in common (in particular, this will
+yield an exception during concrete execution).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:319-321 (K 7.1.337)"
+quote = '''This function is
+total, which is distinct from map concatenation, a partial function only
+defined on maps with disjoint keys.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1375-1377 (K 7.1.337)"
+quote = '''`{F}:>Foo` will cast `F` to sort `Foo` if `F` is of sort `Foo` and will be
+undefined (i.e., theoretically defined as `#Bottom`, the bottom symbol in
+matching logic) otherwise.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1753-1755 (K 7.1.337)"
+quote = '''2.  this function is only defined on valid indices (i.e., it is defined when
+    `startIndex < endIndex` and `endIndex` is less than or equal to the string
+    length).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1758 (K 7.1.337)"
+quote = "  syntax String ::= substrString ( String , startIndex: Int , endIndex: Int ) [function, total, hook(STRING.substr)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1843-1845 (K 7.1.337)"
+quote = '''The `replaceAll`, `replace`, and `replaceFirst` methods
+are identical, except `replaceFirst` replaces exactly one ocurrence of the
+string, the first occurrence.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1854 (K 7.1.337)"
+quote = '''  syntax String ::= "replaceFirst" "(" haystack: String "," needle: String "," replacement: String ")"    [function, total, hook(STRING.replaceFirst)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1901-1903 (K 7.1.337)"
+quote = '''  rule replaceFirst(Source:String, ToReplace:String, Replacement:String) => substrString(Source, 0, findString(Source, ToReplace, 0))
+                +String Replacement +String substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source))
+                requires findString(Source, ToReplace, 0) >=Int 0'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1908-1910 (K 7.1.337)"
+quote = '''  // Note that the replace function is undefined when Count < 0. This allows different backends to
+  // implement their own behavior without contradicting these semantics. For instance, a symbolic
+  // backend can return #Bottom for that case, while a concrete backend can throw an exception.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:109-112 (K 7.1.337)"
+quote = '''You can create a new `Array` from a `List` `L` of size `N` where the `N`
+elements starting at `index` are replaced with the contents of `L`, in
+O(N*log(K)) time (where K is the size of the array), or effectively linear.
+Having `index + N > K` yields an exception.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:181 (K 7.1.337)"
+quote = '''  rule updateArray(arr(L::List, I::Int, D::KItem), IDX::Int, L2::List) => arr(updateList(ensureOffsetList(L, IDX +Int size(L2) -Int 1, D), IDX, L2), I, D)'''
+
 [[reading]]
 name = "no-value"
-statement = "A partial function is not defined, has no value, off the inputs on which it is defined: the concatenation of two range maps with overlapping ranges denotes nothing."
-answer = "([0, 2) r|-> 1) ([1, 3) r|-> 2) denotes nothing."
-consequence = "A rule whose right side concatenates two overlapping range maps gives no successor there, and an equation's application at such maps has no value."
+statement = "At the concatenation, 'a partial function only defined on' non-overlapping maps is read as definedness, the manual's sense: the concatenation of two range maps with overlapping ranges has no value. At the lookup and find_range off the map, where the text states nothing, the candidate in which each has no value there."
+answer = "([0, 2) r|-> 1) ([1, 3) r|-> 2), ([0, 2) r|-> 1) [ 5 ] and find_range([0, 2) r|-> 1, 5) denote nothing."
+consequence = "A rule whose right side concatenates two overlapping range maps, or looks up or finds the range of a key not in the map, gives no successor there, and an equation's application at such arguments has no value."
 
 [[reading]]
 name = "rest"
-statement = "The exception describes a run only, and 'only defined on' says only where the value is described: in each interpretation the concatenation at overlapping maps takes some range map or none, as the interpretation gives, and the text holds of it only what holds under every choice."
-answer = "([0, 2) r|-> 1) ([1, 3) r|-> 2) is what each interpretation gives: a range map, or none."
-consequence = "A consumer may compute the concatenation only at maps whose ranges do not overlap; at overlapping maps a value, or the absence of one, is one interpretation's, not the text's."
+statement = "The exceptions describe runs only, and 'only defined on' says only where the value is described: in each interpretation the concatenation at overlapping maps, and the lookup and find_range at a key not in the map, take some value of their result sort or none, as the interpretation gives, and the text holds of them only what holds under every choice."
+answer = "([0, 2) r|-> 1) ([1, 3) r|-> 2) is what each interpretation gives, a range map or none; ([0, 2) r|-> 1) [ 5 ] a KItem or none; find_range([0, 2) r|-> 1, 5) a Range or none."
+consequence = "A consumer may compute the concatenation only at maps whose ranges do not overlap, and the lookup and find_range only at a key in the map; elsewhere a value, or the absence of one, is one interpretation's, not the text's."
 
 [[note]]
 implementation = "kcore"
