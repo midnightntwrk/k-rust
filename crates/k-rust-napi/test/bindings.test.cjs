@@ -7,6 +7,8 @@ const {
   compileBackend,
   compileDefinition,
   createBackend,
+  kastApply,
+  kastToken,
   parseKast,
   parseKore,
   parseProgram,
@@ -273,6 +275,16 @@ test('rejects a value-building parametric application at a token sort', () => {
       }),
     /the instance of `same`.*is at sort Int/,
   )
+})
+
+test('builds a K term from its parts, and its printed text reads back as that term', () => {
+  const built = kastApply('done', [kastApply('SetItem', [kastToken('Lbla', 'KoreId')])])
+  assert.equal(built.format, 'KAST')
+  const text = printKast(built)
+  assert.deepEqual(parseKast(text).kast, built)
+  assert.equal(built.term.node, 'KApply')
+  assert.equal(built.term.label.name, 'done')
+  assert.throws(() => kastToken('x', 'Not A Sort'))
 })
 
 test('round-trips KAST and KORE through typed JSON', () => {
