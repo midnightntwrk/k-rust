@@ -100,6 +100,15 @@ status = "decided"
 lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
 
 [[parameter]]
+name = "equation-owise-beside-priority-general"
+entry = "kk:t425-eq-owise-beside-another-priority"
+policy = "least-candidate"
+picks = ["priority-attribute", "priority-owise"]
+reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. equation-owise-beside-priority is the N = 40 instance."
+status = "decided"
+lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
+
+[[parameter]]
 name = "overload-uncovered-arguments"
 entry = "kk:t407-overload-uncovered"
 reason = "Undecided. Leaning overload-equal, which keeps matching determined at uncovered arguments, until KCore reads [ruling.kore] (1) of kk:t197 and kk:t407 and checks as-written for a model."
@@ -132,5 +141,3 @@ lean = "the subsort is dropped (droppedSubsorts: unsupported, L15)"
 # - kk:t35#silent-hook: a retired placeholder (kk:t35 is settled).
 # - kk:t405's int/float-no-other-hypothesis names: kk:t405 is settled. L18a's checker decides whether
 #   these names are live.
-# - kk:t425 (owise and priority on one equation): it takes rule-with-two-priorities' policy for
-#   equations when its entry lands.
