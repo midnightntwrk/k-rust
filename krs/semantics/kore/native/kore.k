@@ -61,10 +61,11 @@ module KORE-NATIVE
   //   KK-WAVE0-S2: a construct a later slice reads: \mu, \nu, \left-assoc, \right-assoc, a string
   //     literal as a pattern, an alias sentence, a claim sentence.
   //   KK-WAVE0-L2: no catalogue entry rules what the text means here: a module name in scope that
-  //     no module has, two modules or two declarations of one name, an application of a symbol
-  //     the scope does not declare, a declaration whose sort parameters repeat a name. These are
-  //     validity conditions of kore-syntax.md that no entry rules, so the text is neither refused
-  //     nor read.
+  //     no module has, or that two modules have; an application of a symbol the scope declares
+  //     twice or does not declare; an application of a declaration whose sort parameters repeat
+  //     a name. These are validity conditions of kore-syntax.md that no entry rules, so the text
+  //     is neither refused nor read. A name declared twice and never applied, and a sort declared
+  //     twice, change no answer: no check of slice 1 reads them.
   syntax String ::= ticketStep()    [function, total, symbol(ticketStep)]
                   | ticketSlice2()  [function, total, symbol(ticketSlice2)]
                   | ticketUnruled() [function, total, symbol(ticketUnruled)]
@@ -119,7 +120,7 @@ module KORE-NATIVE
   // visited names, missing names, the verdict so far, the sentences in scope
   syntax Scope ::= scope(Set, Set, Check, List) [symbol(scope)]
 
-  syntax Scope ::= visit(Map, List, Scope)                [function, total, symbol(visit)]
+  syntax Scope ::= visit(Map, List, Scope)                [function, symbol(visit)]  // a List of KoreId
                  | visitEntry(Map, List, ModEntry, Scope) [function, total, symbol(visitEntry)]
   rule visit(_, .List, Sc) => Sc
   rule visit(Ms, ListItem(N:KoreId) Q, scope(V, X, C, L)) => visit(Ms, Q, scope(V, X, C, L))
@@ -147,7 +148,7 @@ module KORE-NATIVE
   //
   // Sorts and symbols in scope, in Maps keyed by the name's token. A hooked-sort and a
   // hooked-symbol are declarations like the others, marked hooked. Two declarations of one name
-  // (kore-syntax.md:309) are recorded as such: an application of that name is not read
+  // (kore-syntax.md:309) are recorded as such: an application of a symbol so declared is not read
   // (KK-WAVE0-L2), since which declaration it names is what no entry rules.
 
   syntax SortDecl ::= srt(KoreSortVars, Bool)                      [symbol(srt)]  // parameters, hooked
@@ -165,7 +166,7 @@ module KORE-NATIVE
   // sorts, symbols, axioms, the verdict on the sentence kinds
   syntax Sig ::= sig(Map, Map, List, Check) [symbol(sig)]
 
-  syntax Sig ::= readSentences(List, Sig)        [function, total, symbol(readSentences)]
+  syntax Sig ::= readSentences(List, Sig)        [function, symbol(readSentences)]  // a List of KoreSentence
                | readSentence(KoreSentence, Sig) [function, total, symbol(readSentence)]
   rule readSentences(.List, G) => G
   rule readSentences(ListItem(S:KoreSentence) L, G) => readSentences(L, readSentence(S, G))
@@ -348,7 +349,7 @@ module KORE-NATIVE
 
   // Every axiom in scope, each at no sort. Attributes are not patterns of the theory and are not
   // checked: an attribute's symbol has no declaration (sortInjection{}() in kk:t413).
-  syntax Check ::= checkAxioms(Map, List) [function, total, symbol(checkAxioms)]
+  syntax Check ::= checkAxioms(Map, List) [function, symbol(checkAxioms)]  // a List of axiom sentences
   rule checkAxioms(_, .List) => pass
   rule checkAxioms(Sy, ListItem(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs) L)
     => checkAny(Sy, P) &&C checkAxioms(Sy, L)
@@ -371,8 +372,8 @@ module KORE-NATIVE
     [owise]
 
   syntax List ::= attrList(KoreAppList) [function, total, symbol(attrList)]
-                | rulesOf(List)         [function, total, symbol(rulesOf)]
-                | statedOf(List)        [function, total, symbol(statedOf)]
+                | rulesOf(List)         [function, symbol(rulesOf)]   // a List of axiom sentences
+                | statedOf(List)        [function, symbol(statedOf)]
                 | heldOf(Held)          [function, total, symbol(heldOf)]
                 | notHeldOf(Held)       [function, total, symbol(notHeldOf)]
   rule attrList(.KoreAppList) => .List

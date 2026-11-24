@@ -64,7 +64,7 @@ The krust used was a release build of main `fda11df14`, from `cargo +stable buil
 Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing` and `answer`.
 
 - **Scope.** The named module and its imports, transitively. Each module is read once, so a diamond or a cycle of imports terminates. A name in scope that no module of the text has goes in `<missing>`.
-- **Signature by name.** Sort and symbol declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. A name declared twice is marked as duplicated.
+- **Signature by name.** Sort and symbol declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. A name declared twice is marked as duplicated (`dupSort`, `dupSymbol`).
 - **Validity.** It checks the conditions `kk:t412-ill-sorted-application` rules, and no other:
   - 1a, the number of sort parameters;
   - 1b, the number of arguments, and each argument's sort at the declaration's instance;
@@ -75,7 +75,7 @@ Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing` and `ans
   - An ill pattern anywhere in scope refuses the whole text: `refused("kk:t412-ill-sorted-application")`.
   - Otherwise a construct not read answers `unsupported`, with its ticket:
     - `KK-WAVE0-S2`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence;
-    - `KK-WAVE0-L2`: a missing module, a duplicated name, an application of an undeclared symbol, or a declaration that repeats a sort parameter. These are validity conditions no entry rules yet.
+    - `KK-WAVE0-L2`: a module name in scope that no module has, or that two modules have; an application of a symbol declared twice or not at all; an application of a declaration that repeats a sort parameter. These are validity conditions no entry rules yet. A symbol declared twice and never applied, and a sort declared twice, change no answer.
   - Otherwise the text is valid. Its rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`. It answers `unsupported("KK-WAVE0-L3")`, since the step is lane L3's.
 - **Unused answers.** `done(Set)` and `open(String)` are declared `unused` until L3 produces them.
   - L2 never answers `done(SetItem(start))`, even for t413's text, which has no rewrite axiom.
