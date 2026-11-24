@@ -1,0 +1,104 @@
+id = "t399-inj-coherence-convention"
+kind = "text"
+subject = "What grounds injection coherence along subsort chains, inj{B,C}(inj{A,B}(x)) = inj{A,C}(x) for A < B < C, in a KORE text: the prelude's triangle axiom (module INJ), which carries simplification{}(), the attribute kk:t217-simp-ens reads as making a sentence a claim; or the K text's account of subsorts. Whether the prelude's axiom is a sentence because it is the prelude's and not an author's, a claim, or neither (an open point); and the class of what grounds coherence."
+rests_on = ["kk:t298-inj-triangle-chains", "kk:t217-simp-ens"]
+
+[text]
+declaration = { source = "prelude", locator = "k-distribution/include/kframework/kore/prelude.kore:49-52 (K 7.1.337)", quote = '''module INJ symbol inj{From, To}(From) : To [sortInjection{}()] axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()] endmodule''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) The K text states injection coherence at its subsort chains: at every chain S1 < S2 < S3 of its subsort relation, inj{S2,S3}(inj{S1,S2}(x)) = inj{S1,S3}(x) for every x of S1 (kk:t298-inj-triangle-chains). The same account states that each injection gives different elements of its subsort different elements of the supersort (kk:t298-inj-triangle-chains, reason (1)).
+(2) The prelude's axiom is a claim, not a sentence of the theory, in every KORE text that holds it, as kk:t217-simp-ens rules of an author's simplification. Its attribute is simplification, which K's manual says identifies rules outside the main semantics; no K or KORE text gives the attribute another meaning on the prelude's axiom, and the prelude itself writes it on this axiom and on neither of append's two equations beside it. So the exception (i), that the axiom is a sentence because it is the prelude's and not an author's, holds by no text; and the point is not open (iii): K's text states the chain instances by (1).
+(3) The class. Coherence at the chains, and the injectivity of each injection, are conventions: K's text states them, and the written KORE text carries the first only as that claim, under an attribute, and the second not at all. A text's theory holds each as a sentence: the triangle at every chain of the subsort relation the KORE text writes (its subsort pairs closed under transitivity), and each injection along that relation one-to-one. Off those chains the prelude's axiom is a claim and nothing more; at instances such as Int, Bool, KItem it is false in the K text's meaning (kk:t298-inj-triangle-chains, reason (4)), a false claim of K's prelude, which takes no model from the text."""
+reason = '''
+(1) What the K text states. A subsort production makes any element of the subsort also an element of the supersort, and the injection keeps track of where the subsorting occurs (11_casts/README.md:164-170); the projection cast strips the injection and returns the value inside (user_manual.md:1681-1684). kk:t298-inj-triangle-chains (1)-(2) derives from these that an injection is the inclusion of the subsort, so that it gives different elements different ones and, at a chain S1 < S2 < S3, x as an S2 as an S3 is x as an S3: the chain instances of the triangle are the K text's own statement, whatever the prelude's axiom is. Coherence therefore does not rest on the prelude's axiom.
+(2) The prelude's axiom and kk:t217-simp-ens. The axiom carries simplification{}() (prelude.kore:51). KORE's text leaves the meaning of an attribute to the implementation (kore-syntax.md:223-228); K's manual gives this one its meaning, that it identifies rules outside the main semantics (user_manual.md:1388-1389). kk:t217-simp-ens reads the attribute so, in the K text and on the written axiom, and K's library says of its lemmas that they do not affect the semantics (domains.md:1358-1362).
+(3) Is the prelude's axiom an exception, a sentence because it is the prelude's and not an author's? No text says so.
+  - The manual's sentence and kore-syntax.md:223-228 speak of the attribute, not of who wrote the sentence that carries it. A KORE text holds the prelude's modules as its own sentences, and a sentence of a text is read from the text with its attributes.
+  - The prelude marks this one axiom with the attribute. Its other two axioms, append's equations, close with the empty attribute list (prelude.kore:28, 46). So the prelude sets the triangle apart from its sentences in the way the attribute marks a sentence: as a rule used to simplify, outside the main semantics.
+  - That inj is no function does not take the axiom out of the manual's sentence. The sentence describes the rules the attribute identifies by their use, to simplify function patterns; K's library writes the attribute on a sentence whose left side has the connective #Ceil at the top (domains.md:1393), and kk:t217-simp-ens reads that sentence as a lemma like the rest. The use does not restrict what the attribute says of the sentence's status. The triangle is used to simplify: it rewrites two nested injections to one.
+  - Nor is the point open. An open point needs K's text to be silent; by (1) it states the chain instances.
+(4) The consequences agree. Read as a sentence, the axiom states the triangle at every instance, its sort variables unrestricted (prelude.kore:51; kk:t298-inj-triangle-chains (3)), and at Int, Bool, KItem that contradicts the injectivity of (1) (kk:t298-inj-triangle-chains (4)). Read as a claim, it contradicts nothing, and its chain instances are true in the K text's meaning by (1).
+(5) The class of the chain instances. K's text states them (1), and the written text states them by no sentence: its subsort axioms state that each injection gives every element one element (as kk:t16-match-inj's text writes them), and the one written sentence that equates two injections is the claim of (2). So they are a convention of the text's theory, a sentence the K text states that the written text carries only under an attribute. Its scope is the subsort relation the written text states: the subsort pairs it writes, closed under transitivity (kk:t298-inj-triangle-chains, [ruling.kore]). The injectivity of (1) is a convention of the same class, carried by no written sentence; inj carries only sortInjection (prelude.kore:50).'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:51 (K 7.1.337)"
+quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:46 (K 7.1.337)"
+quote = ''') []'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:50 (K 7.1.337)"
+quote = "symbol inj{From, To}(From) : To [sortInjection{}()]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1388-1389 (K 7.1.337)"
+quote = "The simplification attribute identifies rules outside the main semantics that are used to simplify function patterns."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1358-1362 (K 7.1.337)"
+quote = "The remainder of this section consists of an implementation in K of some of the operators above, as well as lemmas used  by the Java and Haskell backend to simplify expressions of sort `Int`. They do not affect the semantics of integers, merely describing additional rules that the backend can use to simplify terms."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1393 (K 7.1.337)"
+quote = "rule #Ceil(@I1:Int %Int   @I2:Int) => {(@I2 =/=Int 0) #Equals true} #And #Ceil(@I1) #And #Ceil(@I2) [simplification]"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:164-170 (K 7.1.337)"
+quote = '''Remember from above that such a production looks like `syntax S ::= S2`. This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`. K implicitly maintains a symbol at runtime which keeps track of where such subsortings occur; this symbol is called an **injection**.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1681-1684 (K 7.1.337)"
+quote = '''The meaning of this cast at runtime is that if the term inside is of sort `Sort`, it should have it injection stripped away and the value inside is returned as a term of static sort `Sort`.'''
+
+[ruling.kore]
+statement = '''(1) In a kompiled text the prelude's axiom is written as prelude.kore:51, with simplification{}(); an author's simplification is written with the same key, simplification{}("") (texts/t217-simp-ens/kore.txt:90). Both are claims by [ruling] (2).
+(2) The subsort axioms state one element per element and nothing more: for A < B, \exists Val. Val = inj{A,B}(From) (texts/t16-match-inj/kore.txt:34; B < C at :36). t16's text writes subsort axioms for A < KItem, C < KItem, B < KItem, A < B and B < C (texts/t16-match-inj/kore.txt:28, 30, 32, 34, 36) and none for A < C, though it applies inj{A,C} (texts/t16-match-inj/kore.txt:123-126). So no written sentence gives inj{A,C}(x) a value or relates it to inj{B,C}(inj{A,B}(x)): the written sentences without the convention leave the chain instance unstated, and with it hold inj{A,C}(x) = inj{B,C}(inj{A,B}(x)), one element.
+(3) The convention adds, at every chain of the written subsort pairs closed under transitivity, the triangle instance, and along that relation the injectivity of each injection. It adds nothing off the chains, where the written axiom stays a claim.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t217-simp-ens/kore.txt:90 (K 7.1.337)"
+quote = '''[UNIQUE'Unds'ID{}("fdb8429005e181d688fb7d3d5c7731b8308545fe6bcc38752e101e84267b02e2"), simplification{}("")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t16-match-inj/kore.txt:34 (K 7.1.337)"
+quote = '''axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()] // subsort'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t16-match-inj/kore.txt:36 (K 7.1.337)"
+quote = '''axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, inj{SortB{}, SortC{}} (From:SortB{}))) [subsort{SortB{}, SortC{}}()] // subsort'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t16-match-inj/kore.txt:123-126 (K 7.1.337)"
+quote = '''\in{SortC{}, R} ( X0:SortC{}, inj{SortA{}, SortC{}}(Var'Unds'Gen0:SortA{}) ),'''
+
+[[ruling.kore.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:51 (K 7.1.337)"
+quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
+
+[[note]]
+implementation = "kcore"
+text = "KCore's Cons-Coh items (Kore/Gamma.lean cohItem, at the chains of the closure of the text's declared subsort pairs) are this entry's convention exactly; they rest on kk:t399-inj-coherence-convention, not on the prelude's axiom, which spec k excludes as a claim. Its Cons-Inj items over injections (Gen.inj) are the injectivity convention of [ruling] (3), within the same subsort relation. The off-chain instances of the prelude's axiom are claims; a refutation of them in KCore would be a finding about K's prelude (kk:t298-inj-triangle-chains (6)), not an erratum, since no written sentence states them."
