@@ -1,7 +1,7 @@
 id = "t419-alias-sentence"
 kind = "text"
 subject = "A hand-written KORE text whose alias sentence declares Lblg{}(SortA{}) : SortB{} and defines it by the right side X:SortA{}, a pattern of sort SortA{}: whether the text is a theory at all. The validity condition on alias sentences (the left side's variables distinct and of the declared number and sorts, the right side of the declared result sort and with no free variable the left side does not have) and what an implementation does with a text that fails it."
-rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration", "kk:t417-undeclared-use"]
+rests_on = ["kk:t412-ill-sorted-application", "kk:t417-undeclared-use", "kk:t418-variable-binding"]
 
 [text]
 files = ["t419-alias-sentence.kore"]
