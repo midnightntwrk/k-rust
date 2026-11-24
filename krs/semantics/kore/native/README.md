@@ -176,42 +176,41 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
 
 ## The kink flow (L5)
 
-- `FLOW.toml`: kore.k as the specification (KORE-NATIVE over KORE-NATIVE-SYNTAX), corpus root `..`. Its programs are the case documents `../texts/*/kore-k.toml` and `../malformed/*/kore-k.toml`. Declared ends: `answerFinished` (done, open), `answerRefused` (refused, unsupported) with reason `answerReason`, kore.k's functions of the answer cell. Projections `answer` (the answer cell) and `kore-text` (acceptance).
-- `MUTATIONS.toml`: L3's priority and step readings, one mutation per validity entry, t413's `inj-subsort-required` and `equals-axiom-refused`, and t424's two readings each taken as the ruling (`owise-pair-has-attribute-number`, `owise-pair-has-200`), each with the ruling it breaks: 22 mutations.
-- `tools/expect.ts`: KC-3. `bun tools/expect.ts --binding <k-rust-napi dist/index.js> --definition <krust kcompile of kore.k> [--check]` (or `/usr/bin/node`). It writes each case document from the end its program states: an entry's `[ruling.kore].end`, or a malformed program's hand-written `end.toml` (its module and end, from `../README.md`'s row). An end is written `{ cells = { answer = "<content>" } }`: the answer cell's content, every other cell left out. The content term is built by the binding (`kastApply`, `kastToken`), a final pattern is read at `KorePattern` by kore.k's own grammar, the term is printed by `printKast`, and the text is checked to read back as the term (`parseKast`). `--check` writes nothing and compares byte for byte.
+- `FLOW.toml`: kore.k as the specification (KORE-NATIVE over KORE-NATIVE-SYNTAX), corpus root `..`. Its programs are the case documents `../texts/*/kore-k.toml`, `../malformed/*/kore-k.toml` and `controls/*/kore-k.toml` (written `native/controls/*/kore-k.toml`, relative to the corpus root; "Controls", below). Declared ends: `answerFinished` (done, open), `answerRefused` (refused, unsupported) with reason `answerReason`, kore.k's functions of the answer cell. Projections `answer` (the answer cell) and `kore-text` (acceptance).
+- `MUTATIONS.toml`: L3's priority and step readings, one mutation per validity entry, t413's `inj-subsort-required` and `equals-axiom-refused`, t424's two readings each taken as the ruling (`owise-pair-has-attribute-number`, `owise-pair-has-200`), and `opens-wherever-the-form-stands` (t409's, t410's and t424's narrowed open predicates replaced by "the form stands at the sort"), each with the ruling it breaks: 23 mutations.
+- `tools/expect.ts`: KC-3. `bun tools/expect.ts --binding <k-rust-napi dist/index.js> --definition <krust kcompile of kore.k> [--check]` (or `/usr/bin/node`). It writes each case document from the end its program states: an entry's `[ruling.kore].end`, a malformed program's hand-written `end.toml` (its module and end, from `../README.md`'s row), or a control's `end.toml` (its module, end and argument; the named rule `CONTROLS_ARGUE_THEIR_END`, which carries the argument into the document's comment). An end is written `{ cells = { answer = "<content>" } }`: the answer cell's content, every other cell left out. The content term is built by the binding (`kastApply`, `kastToken`), a final pattern is read at `KorePattern` by kore.k's own grammar, the term is printed by `printKast`, and the text is checked to read back as the term (`parseKast`). `--check` writes nothing and compares byte for byte.
   - One named rule leaves a program unwritten, `CONDITIONED_END_WAITS`: a `finals` end whose patterns include one that is no term (an application of symbols to terms, a variable or a domain value), judged on the typed KORE JSON of the binding's `parseKore`. Such a pattern carries a condition (`../SCHEMA.md` 2.3, "The patterns"), whose normal form is not ruled yet, and every executor answers `unsupported` where one is due. The program is named on stdout as `waiting`, and `--check` names a `kore-k.toml` beside it as `unwritten`. Today this is `kk:t423-unstated-fact-conditional-end` alone.
-- `[spec] assume_joined`: the 12 critical-pair findings of kore.k's Set folds (`leastOf`/`leastFrom`, `setVarIn`, `oneWayAll`, `valuesWhy`), each with the argument that its result does not depend on the element matched first (FLOW.toml). They are **unproved assumptions**: kink checks none of them, and every verdict of the flow rests on them. Each is one of two kinds, and each kind has two discharge routes:
-  - **self** (an equation overlapping itself): its pattern `SetItem(X) S` matches one set at several elements, and kink cannot show that the result is the same for each.
-    - Checker route: k-rust's critical-pair checker (`k_rust_backend::confluence`) joins a Set fold's self-overlap when the per-element step commutes, so that `f(x, f(y, S))` and `f(y, f(x, S))` are one value. Here the steps are minimum under `<Int`, a disjunction, and `worse`, the larger rank.
-    - Restatement route: kore.k folds no Set pattern. It carries the least and largest numbers as Ints while the marks accumulate, finds a set variable by walking the pattern tree instead of the Set `freeVars` builds, and folds `worse` over a pattern's applications by walking the tree instead of the Set `symsOf` builds.
-  - **root** (an equation on `.Set` against the same function's equation on `SetItem(X) S`): kink's unifier does not decide the two sets.
-    - Checker route: the unifier decides `.Set` against `SetItem(X) S` by size, 0 against at least 1, as it already decides two maps with a size clash.
-    - Restatement route: the same restatement as for self.
+- `[spec] assume_joined`: none. Until KK-POSTL6 it held the 12 critical-pair findings of kore.k's Set folds (`leastOf`/`leastFrom`, `setVarIn`, `oneWayAll`, `valuesWhy`), unproved assumptions every verdict rested on. They are **retired by `a53b4b74a`**, the restatement route: no rule of kore.k matches a Set pattern, and `coverage` reports no finding.
+  - A number's least and largest candidate are Ints, a span (`span(Lo, Hi)`, `noSpan`) carried beside the Set of numbers as the attribute List is read (`priorityText`, `addNum`'s `joinSpan`, `numOfMarks`); `leastOf`, `mostOf` and `overlaps` read the span, and the Set serves `size`, `|Set` and `==K` only.
+  - `freeSetVar` finds a free set variable by walking a rule's two sides as `freeVars` does, carrying the names bound above.
+  - `oneWayIn` and `valuesIn` take `worse` over a walk of a pattern's applications, the symbols `symsOf` collected. `worse` keeps its first argument on a tie of rank, so it does not commute over every Why; the Whys it folds there are only `oneWayWhy`'s or only `oneValueWhy`'s, and in each range every rank holds one Why, so it is the maximum, as it was over the Set.
+  - Each restated function gives the old answer on every input; the argument is in kore.k beside each, naming the rules it replaces. The old folds were confluent everywhere (a minimum, a disjunction, a maximum over one range), so no program's answer changed.
 
-  | name (as FLOW.toml, hashes shortened) | equation (kore.k at kink.lock's spec) | kind |
-  | --- | --- | --- |
-  | `self:id:fff3ef05…#95635c79…` | `leastOf(SetItem(I:Int) N)` :1235 | self |
-  | `self:id:c903cd0d…#b03bf78c…` | `leastFrom(I, SetItem(J:Int) N)`, guarded by `numLess` :1238 | self |
-  | `self:id:1d3c0333…#fc3cdf7f…` | `leastFrom(I, SetItem(_) N)` `[owise]` :1239 | self |
-  | `root:id:c903cd0d…,id:f38e44e7…#9594a9c6…` | `leastFrom(I, .Set)` :1237 against :1238 | root |
-  | `self:id:e11d35a0…#6e21bd3a…` | `setVarIn(SetItem(_) S)` `[owise]` :1184 | self |
-  | `root:id:15694c70…,id:9971f0ee…#6333dd1e…` | `setVarIn(.Set)` :1182 against `setVarIn(SetItem(SetVar) _)` :1183 | root |
-  | `self:id:0bd75d39…#e3feab57…` | `oneWayAll(Fa, SetItem(F:KoreSymbolId) Fs)` :1412 | self |
-  | `self:id:0e97b882…#762b2937…` | `oneWayAll(Fa, SetItem(_) Fs)` `[owise]` :1413 | self |
-  | `root:id:0bd75d39…,id:3f947875…#3618e396…` | `oneWayAll(_, .Set)` :1411 against :1412 | root |
-  | `self:id:0f2bd882…#cd4a049e…` | `valuesWhy(Fa, SetItem(F:KoreSymbolId) Fs)` :1415 | self |
-  | `self:id:804ac59e…#6adb4aa9…` | `valuesWhy(Fa, SetItem(_) Fs)` `[owise]` :1416 | self |
-  | `root:id:0f2bd882…,id:decf5b1f…#26f2a60e…` | `valuesWhy(_, .Set)` :1414 against :1415 | root |
-
-  kink's reason, as `coverage` gives it in `data.findings`: for self, "the overlap has a map or set pattern that matches one collection in several ways, with a result that depends on the choice"; for root, "the overlap has two collections the unifier does not decide (two maps with no key written alike and no size clash, two sets, or lists with elements at both ends)". The names did not change under KK-FOLLOWUP's edits: the five folds are unedited, and no new function matches a Set pattern (`mostOf` and `overlaps` go through `leastOf`, `size` and `-Set`).
-
-`kink.lock` records the verdicts (kink-flow on main `ff94d0472`, KK-FOLLOWUP). Every program's baseline meets its expectation (33 programs: 6 finished, 27 refused; t423 waits, see expect.ts). `coverage` at depth 1 covers 607 of 1007 obligations (syntax 80 of 97, rules 339 of 546, requirements 188 of 364), and no flip is derived for a K flow. `run` kills all 22 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart (11 killed, 8 survived, 3 unknown). Its `[compare]` section is the reference leg's ("The reference leg", below). The cache `.kink-flow/` is not committed.
+`kink.lock` records the verdicts (kink-flow on main `3c565e847`, KK-POSTL6). Every program's baseline meets its expectation (38 programs: 11 finished, 27 refused; t423 waits, see expect.ts). `coverage` at depth 1 covers 619 of 1016 obligations (syntax 82 of 99, rules 347 of 557, requirements 190 of 360), finds no critical pair, and no flip is derived for a K flow. `run` kills all 23 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart (11 killed, 10 survived, 2 unknown). Its `[compare]` section is the reference leg's ("The reference leg", below). The cache `.kink-flow/` is not committed.
 
 ```sh
 kink-flow check FLOW.toml --mutations MUTATIONS.toml
 kink-flow coverage FLOW.toml --lock kink.lock [--locked]
 kink-flow run FLOW.toml MUTATIONS.toml --full --lock kink.lock    # or --lock kink.lock --locked
 ```
+
+### Controls
+
+`controls/` holds hand-written KORE programs that are no catalogue entries (KK-POSTL6, F3). Each holds one rewrite axiom of t409's, t410's or t424's form where the form does not bear: alone at its sort, or beside numbers outside its interval only. Without them no program reached the branches where the narrowed open points step, and `opens-wherever-the-form-stands` survived.
+
+Each directory holds `<name>.kore` (one module, valid by the binding's `validity()`), `start.kore` (`Lbla{}()`) and `end.toml`. `end.toml` gives the module and the end, and its `argument` derives the end by hand from the entries' "Where it bears" and `kk:t02-step-successors`'s conventions, citing each entry by full id, never from what kore.k answers. expect.ts carries the argument into `kore-k.toml`'s comment.
+
+| control | the axiom r, beside | end |
+| --- | --- | --- |
+| `c1-t409-alone` | `priority{}("-1")`, alone | {b} (`kk:t409-priority-not-numeral`: alone, its guard is \bottom under every candidate) |
+| `c2-t410-alone` | `priority{}("40")`, `priority{}("60")`, alone | {b} (`kk:t410-two-priority-attributes`: alone, every sentence keeps its form) |
+| `c3-t410-outside` | the same, beside a => c of 61 | {b} (t410: 61 lies outside [40, 60]; r is tried first under both readings) |
+| `c4-t424-alone` | `owise{}()`, `priority{}("40")`, alone | {b} (`kk:t424-rewrite-owise-beside-another-priority`: alone, every sentence keeps its form) |
+| `c5-t424-6-outside` | `owise{}()`, `priority{}("40")`, `priority{}("60")`, beside a => c of 30 | {c} (t424 reason (6): t410's point over [40, 200]; 30 lies outside it, and a => c is tried first) |
+
+kore.k's answer meets each end, and each control kills `opens-wherever-the-form-stands` under `answer`.
+
+c5 cannot tell whether owise's 200 is a candidate beside two numbers: a number outside [40, 200] is also outside [40, 60]. A number in (60, 200] would tell, giving t410's open point; no program has one.
 
 ## The reference leg (L6)
 
@@ -231,9 +230,9 @@ The reference leg is a second implementation of the flow: the same `kore.k`, kom
 
   - Each ran in its keyed directory: the kompile over byte copies of the two files, a parser with `kompiled` a symlink to the kompile's.
   - Each had its own systemd user scope (MemoryMax 16G, 8G for a parser, no swap), an 8 GiB JVM heap and `GHCRTS=-M8G`, under nice 19.
-  - The kompile took 6.8 s, scope peak 1.57 GB, with one warning: `_KORE-NATIVE-SYNTAX_#Layout` defined but not used. Each parser took 0.9 s, peak at most 0.18 GB.
+  - The kompile of KK-POSTL6's kore.k took 7.5 s, scope peak 1.61 GB, with one warning: `_KORE-NATIVE-SYNTAX_#Layout` defined but not used. Each parser took 1.1 to 1.2 s, peak at most 0.18 GB. The builds of the earlier kore.k stay in the cache, and no row names them (kompiled.toml's header).
 - **`adapters/reference-k-kore-k.mts`** (bun): `kink-implementation/5`, `given = "inputs"`. Its header is its specification (below).
-- **`answers/`**: the 33 answers, committed records (R15).
+- **`answers/`**: the 38 answers, committed records (R15).
   - A host without the reference reads them, so `compare --locked` needs no reference K.
   - The identity is the adapter, the pin, `kore.k` and `kore-syntax.k` (R16, R17), so an edit of any of them orphans every record (R2). kink lists no orphaned record as stale; delete the old ones by hand.
 
@@ -286,65 +285,69 @@ Each run checks this from the two `definition.kore` files, through the binding. 
 
 The binding does not refuse an unknown symbol. `koreToKast` of t412's output over the kcompile of a rule-free stub throws nothing, and finds no answer cell. The same run through the adapter exits 3, naming each symbol.
 
-**Census (2026-11-25).**
-- Both definitions have modules BASIC-K, KSEQ, INJ, K and KORE-NATIVE, and 616 symbol declarations each.
-- 612 names are declared on both sides, each with the same signature. Every symbol any of the 33 outputs applies is among them.
-- **The two sets are not identical.** Two names are the reference's only and two krust's only, the four of `ONE_SIDED`. None of the four is applied in any output.
+**Census (KK-POSTL6, 2026-11-25), over the two `definition.kore` files of the re-record, through the binding.**
+- 626 symbol declarations each; 624 names are declared on both sides, each with the same signature. Every symbol any of the 38 outputs applies is among them.
+- **The two sets are not identical.** Two names are the reference's only and two krust's only, exactly the four of `ONE_SIDED`. None of the four is applied in any output.
 - k-rust-a8 ruled (2026-11-25) that a one-sided name fails the leg unless it is pinned with its reason; `ONE_SIDED` pins these four (KK-POSTL6).
 
-### Verdicts (kink-flow compare, 2026-11-25)
+### Verdicts (kink-flow compare, KK-POSTL6, 2026-11-25)
 
-Both required views, `answer` and `kore-text`, are `equal` on all 33 programs.
-- 6 programs end finished (`final`) and 27 refused (`rejected`).
-- No run is `exhausted`, and no answer differs.
-- `compare --lock kink.lock` wrote the `[compare]` section, the only change to `kink.lock`. `compare --locked` exits 0, and a second `compare` writes no byte.
-- Each krun ran alone, one JVM at a time: wall 0.46 to 0.98 s, scope peak 0.74 to 0.97 GiB (largest t410 and t420, 992 MiB). The whole compare took 41 s.
+Both required views, `answer` and `kore-text`, are `equal` on all 38 programs, the five controls among them.
+- 11 programs end finished (`final`) and 27 refused (`rejected`).
+- No run is `exhausted`, and no answer differs. Every run had its own scope (`systemd-scope`), and every scope's `oom_kill` was 0.
+- `compare --lock kink.lock` wrote 38 records, all of one identity, and the `[compare]` section. `compare --locked`, with a fresh cache and neither environment variable set, read all 38 from the records and exits 0. A second `compare` writes no byte.
+- Each krun ran alone: wall 0.47 to 1.01 s, scope peak 751 to 1076 MiB (largest t410). The whole compare took 51 s.
 
 | program | answer | answer, kore-text | krun wall (ms) | scope peak (MiB) |
 | --- | --- | --- | --- | --- |
-| `texts/t410-two-priority-attributes` | final | equal, equal | 871 | 992 |
-| `texts/t412-ill-sorted-application` | rejected | equal, equal | 551 | 898 |
-| `texts/t413-inj-no-subsort-pair` | final | equal, equal | 614 | 980 |
-| `texts/t420-priority-numerals` | final | equal, equal | 978 | 992 |
-| `texts/t421-next-control` | final | equal, equal | 686 | 980 |
-| `texts/t422-two-priority-attributes-one-number` | final | equal, equal | 820 | 980 |
-| `texts/t424-rewrite-owise-beside-another-priority` | final | equal, equal | 785 | 982 |
-| `malformed/n20-arity-count` | rejected | equal, equal | 564 | 921 |
-| `malformed/n20-arity-sorts` | rejected | equal, equal | 567 | 914 |
-| `malformed/n20-arity` | rejected | equal, equal | 545 | 909 |
-| `malformed/n21-connective-operand` | rejected | equal, equal | 557 | 884 |
-| `malformed/n22-ill-unimported` | rejected | equal, equal | 593 | 954 |
-| `malformed/n23-dup-module` | rejected | equal, equal | 464 | 759 |
-| `malformed/n23-dup-sort` | rejected | equal, equal | 455 | 757 |
-| `malformed/n23-dup-symbol` | rejected | equal, equal | 472 | 763 |
-| `malformed/n23-dup-unimported` | rejected | equal, equal | 476 | 758 |
-| `malformed/n23-name-shared` | rejected | equal, equal | 494 | 759 |
-| `malformed/n24-import-after-sentence` | rejected | equal, equal | 490 | 785 |
-| `malformed/n24-import-undefined` | rejected | equal, equal | 481 | 778 |
-| `malformed/n25-hooked-out-of-scope` | rejected | equal, equal | 507 | 835 |
-| `malformed/n25-sort-arity` | rejected | equal, equal | 498 | 817 |
-| `malformed/n25-sort-undeclared` | rejected | equal, equal | 495 | 809 |
-| `malformed/n26-sortvar-repeated` | rejected | equal, equal | 482 | 762 |
-| `malformed/n27-param-repeated` | rejected | equal, equal | 469 | 761 |
-| `malformed/n28-sortvar-unlisted` | rejected | equal, equal | 473 | 773 |
-| `malformed/n29-binder-sort` | rejected | equal, equal | 513 | 805 |
-| `malformed/n30-sort-arity` | rejected | equal, equal | 521 | 849 |
-| `malformed/n31-sort-undeclared` | rejected | equal, equal | 507 | 833 |
-| `malformed/n31-symbol-out-of-scope` | rejected | equal, equal | 542 | 894 |
-| `malformed/n32-alias-free-variable` | rejected | equal, equal | 525 | 836 |
-| `malformed/n32-alias-lhs-repeated` | rejected | equal, equal | 522 | 845 |
-| `malformed/n32-alias-lhs-sorts` | rejected | equal, equal | 567 | 852 |
-| `malformed/n32-alias-result-sort` | rejected | equal, equal | 547 | 845 |
+| `texts/t410-two-priority-attributes` | final | equal, equal | 845 | 1076 |
+| `texts/t412-ill-sorted-application` | rejected | equal, equal | 564 | 892 |
+| `texts/t413-inj-no-subsort-pair` | final | equal, equal | 632 | 981 |
+| `texts/t420-priority-numerals` | final | equal, equal | 1009 | 993 |
+| `texts/t421-next-control` | final | equal, equal | 705 | 980 |
+| `texts/t422-two-priority-attributes-one-number` | final | equal, equal | 821 | 980 |
+| `texts/t424-rewrite-owise-beside-another-priority` | final | equal, equal | 797 | 980 |
+| `malformed/n20-arity-count` | rejected | equal, equal | 614 | 913 |
+| `malformed/n20-arity-sorts` | rejected | equal, equal | 556 | 907 |
+| `malformed/n20-arity` | rejected | equal, equal | 582 | 904 |
+| `malformed/n21-connective-operand` | rejected | equal, equal | 556 | 877 |
+| `malformed/n22-ill-unimported` | rejected | equal, equal | 718 | 947 |
+| `malformed/n23-dup-module` | rejected | equal, equal | 531 | 752 |
+| `malformed/n23-dup-sort` | rejected | equal, equal | 476 | 751 |
+| `malformed/n23-dup-symbol` | rejected | equal, equal | 498 | 756 |
+| `malformed/n23-dup-unimported` | rejected | equal, equal | 487 | 751 |
+| `malformed/n23-name-shared` | rejected | equal, equal | 477 | 753 |
+| `malformed/n24-import-after-sentence` | rejected | equal, equal | 506 | 780 |
+| `malformed/n24-import-undefined` | rejected | equal, equal | 522 | 771 |
+| `malformed/n25-hooked-out-of-scope` | rejected | equal, equal | 512 | 828 |
+| `malformed/n25-sort-arity` | rejected | equal, equal | 566 | 809 |
+| `malformed/n25-sort-undeclared` | rejected | equal, equal | 489 | 802 |
+| `malformed/n26-sortvar-repeated` | rejected | equal, equal | 473 | 755 |
+| `malformed/n27-param-repeated` | rejected | equal, equal | 482 | 755 |
+| `malformed/n28-sortvar-unlisted` | rejected | equal, equal | 510 | 765 |
+| `malformed/n29-binder-sort` | rejected | equal, equal | 484 | 798 |
+| `malformed/n30-sort-arity` | rejected | equal, equal | 527 | 842 |
+| `malformed/n31-sort-undeclared` | rejected | equal, equal | 519 | 827 |
+| `malformed/n31-symbol-out-of-scope` | rejected | equal, equal | 558 | 887 |
+| `malformed/n32-alias-free-variable` | rejected | equal, equal | 561 | 830 |
+| `malformed/n32-alias-lhs-repeated` | rejected | equal, equal | 527 | 838 |
+| `malformed/n32-alias-lhs-sorts` | rejected | equal, equal | 545 | 844 |
+| `malformed/n32-alias-result-sort` | rejected | equal, equal | 570 | 838 |
+| `native/controls/c1-t409-alone` | final | equal, equal | 692 | 981 |
+| `native/controls/c2-t410-alone` | final | equal, equal | 736 | 980 |
+| `native/controls/c3-t410-outside` | final | equal, equal | 867 | 980 |
+| `native/controls/c4-t424-alone` | final | equal, equal | 692 | 980 |
+| `native/controls/c5-t424-6-outside` | final | equal, equal | 821 | 980 |
 
 **What `equal` shows.**
 - For the 27 refused programs, kink compares acceptance and the refusal's reason. The reason is the full catalogue id, a String compared in its normal form.
   - A `rejected` answer that states no reason agrees with any refusal, so the adapter always states one.
-  - As a control, a scratch stub answering t412 with a wrong reason was `different`.
-- For the 6 finished programs, kink compares the whole answer cell (`done(..)`) with the definition's end.
+  - As a control, a scratch stub answering t412 with a wrong reason was `different` (WAVE0-L6).
+- For the 11 finished programs, kink compares the whole answer cell (`done(..)`) with the definition's end.
 - t423 waits (expect.ts), so it is no program of the flow and was not compared.
 
 ## Next
 
 - The corpus texts of K3 to K6 (lane L4) reach `done` only with the written one-value and apart sentences of their constants. Without them they answer t396, t397 or `KK-WAVE0-L3-UNSTATED`. ATTR-LAWS's D-NEXT-r as designed, with attributes and functional axioms but no apart sentence, gives `open("kk:t396-ctor-attribute-alone")`.
 - t423's text answers `KK-WAVE0-L3-UNSTATED` until the normal form of a conditioned end is ruled; kore.k then computes its conditioned finals list, and expect.ts writes its document.
-- No program of the flow reaches the branches t409's, t410's and t424's narrowing opened: a form alone at its sort, or beside numbers outside its interval only, and two forms whose candidates order each other. Each is argued above and untested.
+- The controls reach the branches where t409's, t410's and t424's narrowed open points step. Two branches are still untested: two forms whose candidates order each other (`unsupported("KK-WAVE0-S2")`), and owise beside two or more numbers with a number in (largest stated, 200] beside it, which tells whether 200 is a candidate ("Controls", above).

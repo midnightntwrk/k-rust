@@ -200,7 +200,7 @@ status = "killed"
 killer = "texts/t410-two-priority-attributes/kore-k.toml"
 projections = [
   { name = "answer", status = "killed", killer = "texts/t410-two-priority-attributes/kore-k.toml" },
-  { name = "kore-text", status = "unknown" },
+  { name = "kore-text", status = "survived" },
 ]
 
 [[run.mutation]]
@@ -221,17 +221,26 @@ projections = [
   { name = "kore-text", status = "survived" },
 ]
 
+[[run.mutation]]
+id = "opens-wherever-the-form-stands"
+status = "killed"
+killer = "native/controls/c1-t409-alone/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "native/controls/c1-t409-alone/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
 # Each [[run.projection]] counts the mutations above under one projection: `killed`, those
 # killed under it, and `survivors`, those that survived, timed out or are unknown under it.
 [[run.projection]]
 name = "answer"
-killed = 22
+killed = 23
 survivors = 0
 
 [[run.projection]]
 name = "kore-text"
 killed = 11
-survivors = 11
+survivors = 12
 
 [coverage]
 # The verdicts of kink's `coverage` command (`krs kink coverage`, `kink-flow coverage`): the
@@ -348,120 +357,123 @@ open = [
   "rule:kore.k:976",
   "rule:kore.k:977",
   "rule:kore.k:979",
-  "rule:kore.k:1010",
-  "rule:kore.k:1024",
-  "rule:kore.k:1025",
-  "rule:kore.k:1028",
+  "rule:kore.k:1020",
+  "rule:kore.k:1034",
   "rule:kore.k:1035",
-  "rule:kore.k:1036",
-  "rule:kore.k:1037",
-  "rule:kore.k:1038",
-  "rule:kore.k:1039",
+  "rule:kore.k:1045",
+  "rule:kore.k:1046",
+  "rule:kore.k:1047",
   "rule:kore.k:1048",
-  "rule:kore.k:1053",
-  "rule:kore.k:1059",
-  "rule:kore.k:1061",
-  "rule:kore.k:1067",
-  "rule:kore.k:1069",
-  "rule:kore.k:1070",
-  "rule:kore.k:1125",
-  "rule:kore.k:1126",
-  "rule:kore.k:1139",
-  "rule:kore.k:1144",
-  "rule:kore.k:1161",
-  "rule:kore.k:1168",
-  "rule:kore.k:1176",
-  "rule:kore.k:1181",
-  "rule:kore.k:1183",
-  "rule:kore.k:1184",
+  "rule:kore.k:1058",
+  "rule:kore.k:1063",
+  "rule:kore.k:1071",
+  "rule:kore.k:1073",
+  "rule:kore.k:1082",
+  "rule:kore.k:1095",
+  "rule:kore.k:1098",
+  "rule:kore.k:1156",
+  "rule:kore.k:1157",
+  "rule:kore.k:1162",
+  "rule:kore.k:1173",
+  "rule:kore.k:1175",
+  "rule:kore.k:1185",
   "rule:kore.k:1190",
-  "rule:kore.k:1201",
-  "rule:kore.k:1204",
-  "rule:kore.k:1205",
-  "rule:kore.k:1208",
-  "rule:kore.k:1210",
-  "rule:kore.k:1218",
-  "rule:kore.k:1234",
-  "rule:kore.k:1236",
+  "rule:kore.k:1207",
+  "rule:kore.k:1214",
+  "rule:kore.k:1221",
+  "rule:kore.k:1226",
+  "rule:kore.k:1241",
+  "rule:kore.k:1242",
+  "rule:kore.k:1245",
+  "rule:kore.k:1246",
+  "rule:kore.k:1247",
+  "rule:kore.k:1253",
+  "rule:kore.k:1264",
+  "rule:kore.k:1267",
   "rule:kore.k:1268",
-  "rule:kore.k:1270",
-  "rule:kore.k:1272",
+  "rule:kore.k:1271",
+  "rule:kore.k:1273",
   "rule:kore.k:1281",
-  "rule:kore.k:1285",
-  "rule:kore.k:1288",
-  "rule:kore.k:1319",
-  "rule:kore.k:1321",
-  "rule:kore.k:1330",
-  "rule:kore.k:1340",
-  "rule:kore.k:1352",
-  "rule:kore.k:1354",
-  "rule:kore.k:1359",
-  "rule:kore.k:1360",
-  "rule:kore.k:1361",
-  "rule:kore.k:1362",
-  "rule:kore.k:1365",
-  "rule:kore.k:1372",
-  "rule:kore.k:1373",
-  "rule:kore.k:1374",
+  "rule:kore.k:1295",
+  "rule:kore.k:1324",
+  "rule:kore.k:1326",
+  "rule:kore.k:1328",
+  "rule:kore.k:1337",
+  "rule:kore.k:1341",
+  "rule:kore.k:1344",
   "rule:kore.k:1375",
-  "rule:kore.k:1380",
-  "rule:kore.k:1389",
-  "rule:kore.k:1392",
-  "rule:kore.k:1395",
-  "rule:kore.k:1400",
-  "rule:kore.k:1403",
-  "rule:kore.k:1405",
-  "rule:kore.k:1409",
-  "rule:kore.k:1411",
-  "rule:kore.k:1412",
-  "rule:kore.k:1413",
+  "rule:kore.k:1377",
+  "rule:kore.k:1386",
+  "rule:kore.k:1396",
+  "rule:kore.k:1408",
+  "rule:kore.k:1410",
+  "rule:kore.k:1415",
   "rule:kore.k:1416",
-  "rule:kore.k:1419",
-  "rule:kore.k:1422",
-  "rule:kore.k:1423",
-  "rule:kore.k:1425",
-  "rule:kore.k:1426",
-  "rule:kore.k:1432",
-  "rule:kore.k:1434",
+  "rule:kore.k:1417",
+  "rule:kore.k:1418",
+  "rule:kore.k:1421",
+  "rule:kore.k:1428",
+  "rule:kore.k:1429",
+  "rule:kore.k:1430",
+  "rule:kore.k:1431",
+  "rule:kore.k:1436",
+  "rule:kore.k:1447",
+  "rule:kore.k:1450",
+  "rule:kore.k:1453",
+  "rule:kore.k:1458",
   "rule:kore.k:1461",
+  "rule:kore.k:1463",
   "rule:kore.k:1467",
-  "rule:kore.k:1469",
-  "rule:kore.k:1471",
-  "rule:kore.k:1475",
-  "rule:kore.k:1476",
-  "rule:kore.k:1477",
-  "rule:kore.k:1479",
-  "rule:kore.k:1480",
-  "rule:kore.k:1482",
+  "rule:kore.k:1483",
+  "rule:kore.k:1484",
   "rule:kore.k:1485",
+  "rule:kore.k:1486",
   "rule:kore.k:1488",
-  "rule:kore.k:1489",
   "rule:kore.k:1490",
-  "rule:kore.k:1492",
-  "rule:kore.k:1495",
+  "rule:kore.k:1493",
+  "rule:kore.k:1496",
   "rule:kore.k:1497",
   "rule:kore.k:1499",
   "rule:kore.k:1500",
-  "rule:kore.k:1502",
-  "rule:kore.k:1503",
-  "rule:kore.k:1505",
-  "rule:kore.k:1506",
-  "rule:kore.k:1510",
-  "rule:kore.k:1513",
-  "rule:kore.k:1515",
+  "rule:kore.k:1527",
+  "rule:kore.k:1533",
+  "rule:kore.k:1535",
+  "rule:kore.k:1537",
+  "rule:kore.k:1541",
   "rule:kore.k:1542",
-  "rule:kore.k:1552",
-  "rule:kore.k:1553",
+  "rule:kore.k:1543",
+  "rule:kore.k:1545",
+  "rule:kore.k:1546",
+  "rule:kore.k:1548",
+  "rule:kore.k:1551",
+  "rule:kore.k:1554",
   "rule:kore.k:1555",
-  "rule:kore.k:1569",
-  "rule:kore.k:1575",
+  "rule:kore.k:1556",
+  "rule:kore.k:1558",
+  "rule:kore.k:1561",
+  "rule:kore.k:1563",
+  "rule:kore.k:1570",
+  "rule:kore.k:1571",
+  "rule:kore.k:1573",
+  "rule:kore.k:1574",
   "rule:kore.k:1576",
-  "rule:kore.k:1596",
-  "rule:kore.k:1598",
-  "rule:kore.k:1600",
-  "rule:kore.k:1604",
+  "rule:kore.k:1577",
+  "rule:kore.k:1581",
+  "rule:kore.k:1584",
+  "rule:kore.k:1586",
+  "rule:kore.k:1613",
+  "rule:kore.k:1623",
   "rule:kore.k:1624",
-  "rule:kore.k:1632",
+  "rule:kore.k:1626",
+  "rule:kore.k:1640",
+  "rule:kore.k:1646",
+  "rule:kore.k:1647",
+  "rule:kore.k:1667",
+  "rule:kore.k:1669",
+  "rule:kore.k:1671",
+  "rule:kore.k:1675",
+  "rule:kore.k:1695",
+  "rule:kore.k:1703",
 ]
 argued = [
 ]
@@ -503,147 +515,141 @@ open = [
   "requirement:kore.k:977:refuted",
   "requirement:kore.k:978:refuted",
   "requirement:kore.k:979:held",
-  "requirement:kore.k:1009:refuted",
-  "requirement:kore.k:1010:held",
-  "requirement:kore.k:1025:held",
-  "requirement:kore.k:1026:refuted",
-  'requirement:kore.k:1026:findString (... haystack: S:String , needle: "\\" , index: 0 ) <Int 0:false',
-  "requirement:kore.k:1026:digitsOnly ( S:String ):false",
-  "requirement:kore.k:1028:held",
-  'requirement:kore.k:1028:findString (... haystack: S:String , needle: "\\" , index: 0 ) <Int 0:false',
-  "requirement:kore.k:1048:held",
-  "requirement:kore.k:1048:A:KoreApp ~> .K =/=K ( owise {  } (  ) ~> .K ):true",
-  "requirement:kore.k:1048:attrNamed ( A:KoreApp , simplification ):true",
-  "requirement:kore.k:1048:attrNamed ( A:KoreApp , anywhere ):true",
-  "requirement:kore.k:1061:held",
-  "requirement:kore.k:1063:refuted",
-  "requirement:kore.k:1063:N:Set ~> .K =/=K ( .Set ~> .K ):false",
-  "requirement:kore.k:1063:N:Set ~> .K =/=K ( SetItem ( 200 ) ~> .K ):false",
-  "requirement:kore.k:1063:size ( N:Set ) <Int 2:false",
-  "requirement:kore.k:1067:held",
-  "requirement:kore.k:1067:N:Set ~> .K =/=K ( .Set ~> .K ):false",
-  "requirement:kore.k:1067:N:Set ~> .K =/=K ( SetItem ( 200 ) ~> .K ):false",
-  "requirement:kore.k:1165:refuted",
-  "requirement:kore.k:1196:refuted",
-  "requirement:kore.k:1201:held",
-  "requirement:kore.k:1268:held",
-  "requirement:kore.k:1269:refuted",
-  "requirement:kore.k:1270:held",
-  "requirement:kore.k:1272:held",
-  "requirement:kore.k:1272:anyNum ( Rs:List , unreadNum ):true",
-  "requirement:kore.k:1274:anyNum ( Rs:List , unreadNum ):true",
-  "requirement:kore.k:1274:badBears ( Rs:List ):true",
-  "requirement:kore.k:1277:anyNum ( Rs:List , unreadNum ):true",
-  "requirement:kore.k:1277:badBears ( Rs:List ):true",
-  "requirement:kore.k:1277:orderVaries ( Rs:List , owisePair ):false",
-  "requirement:kore.k:1281:held",
-  "requirement:kore.k:1281:anyNum ( Rs:List , unreadNum ):true",
-  "requirement:kore.k:1281:badBears ( Rs:List ):true",
-  "requirement:kore.k:1285:held",
-  "requirement:kore.k:1285:anyNum ( Rs:List , unreadNum ):true",
-  "requirement:kore.k:1285:badBears ( Rs:List ):true",
-  "requirement:kore.k:1288:held",
-  "requirement:kore.k:1288:anyNum ( Rs:List , unreadNum ):true",
-  "requirement:kore.k:1288:badBears ( Rs:List ):true",
-  "requirement:kore.k:1288:anySetVar ( Rs:List ):true",
-  "requirement:kore.k:1292:anyNum ( Rs:List , unreadNum ):true",
-  "requirement:kore.k:1292:badBears ( Rs:List ):true",
-  "requirement:kore.k:1292:anySetVar ( Rs:List ):true",
-  "requirement:kore.k:1292:allFormed ( Sy:Map , At:Map , Rs:List ):false",
-  "requirement:kore.k:1317:refuted",
-  "requirement:kore.k:1319:held",
+  "requirement:kore.k:1019:refuted",
+  "requirement:kore.k:1020:held",
+  "requirement:kore.k:1035:held",
+  'requirement:kore.k:1036:findString (... haystack: S:String , needle: "\\" , index: 0 ) <Int 0:false',
+  'requirement:kore.k:1038:findString (... haystack: S:String , needle: "\\" , index: 0 ) <Int 0:false',
+  "requirement:kore.k:1058:held",
+  "requirement:kore.k:1058:A:KoreApp ~> .K =/=K ( owise {  } (  ) ~> .K ):true",
+  "requirement:kore.k:1058:attrNamed ( A:KoreApp , simplification ):true",
+  "requirement:kore.k:1058:attrNamed ( A:KoreApp , anywhere ):true",
+  "requirement:kore.k:1073:held",
+  "requirement:kore.k:1075:N:Set ~> .K =/=K ( SetItem ( 200 ) ~> .K ):false",
+  "requirement:kore.k:1079:N:Set ~> .K =/=K ( SetItem ( 200 ) ~> .K ):false",
+  "requirement:kore.k:1097:refuted",
+  "requirement:kore.k:1098:held",
+  "requirement:kore.k:1211:refuted",
+  "requirement:kore.k:1259:refuted",
+  "requirement:kore.k:1264:held",
+  "requirement:kore.k:1324:held",
   "requirement:kore.k:1325:refuted",
-  "requirement:kore.k:1325:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):false",
-  "requirement:kore.k:1325:F:KoreSymbolId in Fu:Set:true",
-  "requirement:kore.k:1330:held",
-  "requirement:kore.k:1330:refuted",
-  "requirement:kore.k:1330:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):true",
-  "requirement:kore.k:1330:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):false",
-  "requirement:kore.k:1330:F:KoreSymbolId in Fu:Set:true",
-  "requirement:kore.k:1335:refuted",
-  "requirement:kore.k:1335:F:KoreSymbolId ~> .K =/=K ( G:KoreSymbolId ~> .K ):false",
-  "requirement:kore.k:1335:distinctVars ( Xs:KorePatterns , .Set ):false",
-  "requirement:kore.k:1335:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):false",
-  "requirement:kore.k:1340:held",
-  "requirement:kore.k:1340:refuted",
-  "requirement:kore.k:1340:distinctVars ( Xs:KorePatterns , .Set ):true",
-  "requirement:kore.k:1340:distinctVars ( Xs:KorePatterns , .Set ):false",
-  "requirement:kore.k:1340:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):true",
-  "requirement:kore.k:1340:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):false",
-  "requirement:kore.k:1340:pairedAnds ( Xs:KorePatterns , Ys:KorePatterns , Zs:KorePatterns ):false",
-  "requirement:kore.k:1373:held",
+  "requirement:kore.k:1326:held",
+  "requirement:kore.k:1328:held",
+  "requirement:kore.k:1328:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1330:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1330:badBears ( Rs:List ):true",
+  "requirement:kore.k:1333:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1333:badBears ( Rs:List ):true",
+  "requirement:kore.k:1333:orderVaries ( Rs:List , owisePair ):false",
+  "requirement:kore.k:1337:held",
+  "requirement:kore.k:1337:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1337:badBears ( Rs:List ):true",
+  "requirement:kore.k:1341:held",
+  "requirement:kore.k:1341:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1341:badBears ( Rs:List ):true",
+  "requirement:kore.k:1344:held",
+  "requirement:kore.k:1344:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1344:badBears ( Rs:List ):true",
+  "requirement:kore.k:1344:anySetVar ( Rs:List ):true",
+  "requirement:kore.k:1348:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1348:badBears ( Rs:List ):true",
+  "requirement:kore.k:1348:anySetVar ( Rs:List ):true",
+  "requirement:kore.k:1348:allFormed ( Sy:Map , At:Map , Rs:List ):false",
   "requirement:kore.k:1373:refuted",
-  "requirement:kore.k:1374:held",
-  "requirement:kore.k:1374:refuted",
-  "requirement:kore.k:1379:refuted",
-  "requirement:kore.k:1380:held",
-  "requirement:kore.k:1388:refuted",
-  "requirement:kore.k:1389:held",
-  "requirement:kore.k:1389:F:KoreSymbolId in Fu:Set:false",
-  "requirement:kore.k:1389:symHas ( At:Map , F:KoreSymbolId , functional ):false",
-  "requirement:kore.k:1392:held",
-  "requirement:kore.k:1392:F:KoreSymbolId in Fu:Set:false",
-  "requirement:kore.k:1392:symHas ( At:Map , F:KoreSymbolId , functional ):true",
-  "requirement:kore.k:1394:refuted",
-  "requirement:kore.k:1395:held",
-  "requirement:kore.k:1395:dpair ( F:KoreSymbolId , G:KoreSymbolId ) in Di:Set:false",
-  "requirement:kore.k:1395:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
-  "requirement:kore.k:1395:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
-  "requirement:kore.k:1395:symHas ( At:Map , G:KoreSymbolId , constructor ):false",
-  "requirement:kore.k:1400:held",
-  "requirement:kore.k:1400:dpair ( F:KoreSymbolId , G:KoreSymbolId ) in Di:Set:false",
-  "requirement:kore.k:1400:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
-  "requirement:kore.k:1400:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
-  "requirement:kore.k:1400:symHas ( At:Map , G:KoreSymbolId , constructor ):true",
-  "requirement:kore.k:1400:symHas ( At:Map , G:KoreSymbolId , constructor ):false",
-  "requirement:kore.k:1403:held",
-  "requirement:kore.k:1403:refuted",
-  "requirement:kore.k:1403:F:KoreSymbolId in In:Set:true",
-  "requirement:kore.k:1403:F:KoreSymbolId in In:Set:false",
-  "requirement:kore.k:1403:symArity ( Sy:Map , F:KoreSymbolId ) ==Int 0:true",
-  "requirement:kore.k:1405:held",
-  "requirement:kore.k:1405:refuted",
-  "requirement:kore.k:1405:F:KoreSymbolId in In:Set:true",
-  "requirement:kore.k:1405:F:KoreSymbolId in In:Set:false",
-  "requirement:kore.k:1405:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:true",
-  "requirement:kore.k:1405:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:false",
-  "requirement:kore.k:1405:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
-  "requirement:kore.k:1409:held",
-  "requirement:kore.k:1409:refuted",
-  "requirement:kore.k:1409:F:KoreSymbolId in In:Set:true",
-  "requirement:kore.k:1409:F:KoreSymbolId in In:Set:false",
-  "requirement:kore.k:1409:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:true",
-  "requirement:kore.k:1409:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:false",
-  "requirement:kore.k:1409:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
-  "requirement:kore.k:1422:held",
-  "requirement:kore.k:1422:refuted",
-  "requirement:kore.k:1480:held",
-  "requirement:kore.k:1480:refuted",
-  "requirement:kore.k:1482:held",
-  "requirement:kore.k:1482:refuted",
-  "requirement:kore.k:1482:V:KItem in_keys ( Th:Map ):true",
-  "requirement:kore.k:1482:V:KItem in_keys ( Th:Map ):false",
-  "requirement:kore.k:1482:Th:Map [ V:KItem ] ~> .K ==K ( Th2:Map [ V:KItem ] ~> .K ):false",
-  "requirement:kore.k:1485:held",
-  "requirement:kore.k:1485:refuted",
-  "requirement:kore.k:1485:V:KItem in_keys ( Th:Map ):true",
-  "requirement:kore.k:1485:V:KItem in_keys ( Th:Map ):false",
-  "requirement:kore.k:1485:Th:Map [ V:KItem ] ~> .K =/=K ( Th2:Map [ V:KItem ] ~> .K ):false",
-  "requirement:kore.k:1492:held",
-  "requirement:kore.k:1492:B:Bool:true",
-  "requirement:kore.k:1492:C:Bool:true",
-  "requirement:kore.k:1510:held",
-  "requirement:kore.k:1510:refuted",
-  "requirement:kore.k:1555:held",
-  "requirement:kore.k:1555:refuted",
-  "requirement:kore.k:1561:numLess ( I:Int , J:Int ):true",
-  "requirement:kore.k:1568:refuted",
-  "requirement:kore.k:1569:held",
-  "requirement:kore.k:1624:held",
-  "requirement:kore.k:1627:refuted",
-  "requirement:kore.k:1629:refuted",
-  "requirement:kore.k:1632:held",
-  "requirement:kore.k:1635:refuted",
+  "requirement:kore.k:1375:held",
+  "requirement:kore.k:1381:refuted",
+  "requirement:kore.k:1381:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):false",
+  "requirement:kore.k:1381:F:KoreSymbolId in Fu:Set:true",
+  "requirement:kore.k:1386:held",
+  "requirement:kore.k:1386:refuted",
+  "requirement:kore.k:1386:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):true",
+  "requirement:kore.k:1386:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):false",
+  "requirement:kore.k:1386:F:KoreSymbolId in Fu:Set:true",
+  "requirement:kore.k:1391:refuted",
+  "requirement:kore.k:1391:F:KoreSymbolId ~> .K =/=K ( G:KoreSymbolId ~> .K ):false",
+  "requirement:kore.k:1391:distinctVars ( Xs:KorePatterns , .Set ):false",
+  "requirement:kore.k:1391:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):false",
+  "requirement:kore.k:1396:held",
+  "requirement:kore.k:1396:refuted",
+  "requirement:kore.k:1396:distinctVars ( Xs:KorePatterns , .Set ):true",
+  "requirement:kore.k:1396:distinctVars ( Xs:KorePatterns , .Set ):false",
+  "requirement:kore.k:1396:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):true",
+  "requirement:kore.k:1396:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):false",
+  "requirement:kore.k:1396:pairedAnds ( Xs:KorePatterns , Ys:KorePatterns , Zs:KorePatterns ):false",
+  "requirement:kore.k:1429:held",
+  "requirement:kore.k:1429:refuted",
+  "requirement:kore.k:1430:held",
+  "requirement:kore.k:1430:refuted",
+  "requirement:kore.k:1435:refuted",
+  "requirement:kore.k:1436:held",
+  "requirement:kore.k:1446:refuted",
+  "requirement:kore.k:1447:held",
+  "requirement:kore.k:1447:F:KoreSymbolId in Fu:Set:false",
+  "requirement:kore.k:1447:symHas ( At:Map , F:KoreSymbolId , functional ):false",
+  "requirement:kore.k:1450:held",
+  "requirement:kore.k:1450:F:KoreSymbolId in Fu:Set:false",
+  "requirement:kore.k:1450:symHas ( At:Map , F:KoreSymbolId , functional ):true",
+  "requirement:kore.k:1452:refuted",
+  "requirement:kore.k:1453:held",
+  "requirement:kore.k:1453:dpair ( F:KoreSymbolId , G:KoreSymbolId ) in Di:Set:false",
+  "requirement:kore.k:1453:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1453:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1453:symHas ( At:Map , G:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1458:held",
+  "requirement:kore.k:1458:dpair ( F:KoreSymbolId , G:KoreSymbolId ) in Di:Set:false",
+  "requirement:kore.k:1458:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1458:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1458:symHas ( At:Map , G:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1458:symHas ( At:Map , G:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1461:held",
+  "requirement:kore.k:1461:refuted",
+  "requirement:kore.k:1461:F:KoreSymbolId in In:Set:true",
+  "requirement:kore.k:1461:F:KoreSymbolId in In:Set:false",
+  "requirement:kore.k:1461:symArity ( Sy:Map , F:KoreSymbolId ) ==Int 0:true",
+  "requirement:kore.k:1463:held",
+  "requirement:kore.k:1463:refuted",
+  "requirement:kore.k:1463:F:KoreSymbolId in In:Set:true",
+  "requirement:kore.k:1463:F:KoreSymbolId in In:Set:false",
+  "requirement:kore.k:1463:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:true",
+  "requirement:kore.k:1463:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:false",
+  "requirement:kore.k:1463:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1467:held",
+  "requirement:kore.k:1467:refuted",
+  "requirement:kore.k:1467:F:KoreSymbolId in In:Set:true",
+  "requirement:kore.k:1467:F:KoreSymbolId in In:Set:false",
+  "requirement:kore.k:1467:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:true",
+  "requirement:kore.k:1467:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:false",
+  "requirement:kore.k:1467:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1496:held",
+  "requirement:kore.k:1496:refuted",
+  "requirement:kore.k:1546:held",
+  "requirement:kore.k:1546:refuted",
+  "requirement:kore.k:1548:held",
+  "requirement:kore.k:1548:refuted",
+  "requirement:kore.k:1548:V:KItem in_keys ( Th:Map ):true",
+  "requirement:kore.k:1548:V:KItem in_keys ( Th:Map ):false",
+  "requirement:kore.k:1548:Th:Map [ V:KItem ] ~> .K ==K ( Th2:Map [ V:KItem ] ~> .K ):false",
+  "requirement:kore.k:1551:held",
+  "requirement:kore.k:1551:refuted",
+  "requirement:kore.k:1551:V:KItem in_keys ( Th:Map ):true",
+  "requirement:kore.k:1551:V:KItem in_keys ( Th:Map ):false",
+  "requirement:kore.k:1551:Th:Map [ V:KItem ] ~> .K =/=K ( Th2:Map [ V:KItem ] ~> .K ):false",
+  "requirement:kore.k:1558:held",
+  "requirement:kore.k:1558:B:Bool:true",
+  "requirement:kore.k:1558:C:Bool:true",
+  "requirement:kore.k:1581:held",
+  "requirement:kore.k:1581:refuted",
+  "requirement:kore.k:1626:held",
+  "requirement:kore.k:1626:refuted",
+  "requirement:kore.k:1632:numLess ( I:Int , J:Int ):true",
+  "requirement:kore.k:1639:refuted",
+  "requirement:kore.k:1640:held",
+  "requirement:kore.k:1695:held",
+  "requirement:kore.k:1698:refuted",
+  "requirement:kore.k:1700:refuted",
+  "requirement:kore.k:1703:held",
+  "requirement:kore.k:1706:refuted",
 ]
 argued = [
 ]
@@ -706,7 +712,7 @@ view = "answer"
 required = true
 verdict = "equal"
 request_sha256 = "eb4910fb8d58f037d12e46a800edf52cdfd52bf39b048169f1c3db7ad652b7cd"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -715,7 +721,7 @@ view = "kore-text"
 required = true
 verdict = "equal"
 request_sha256 = "eb4910fb8d58f037d12e46a800edf52cdfd52bf39b048169f1c3db7ad652b7cd"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -725,7 +731,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "02abcc83e3f3b8fa3c6ffbad715a4de10caee409860f5114a184f51ce8431bbf"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -735,7 +741,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "02abcc83e3f3b8fa3c6ffbad715a4de10caee409860f5114a184f51ce8431bbf"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -744,7 +750,7 @@ view = "answer"
 required = true
 verdict = "equal"
 request_sha256 = "aee38f6dbfb35669d84b08257f87c823fd7fbc6f75333bee1ecae43b9d901321"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -753,7 +759,7 @@ view = "kore-text"
 required = true
 verdict = "equal"
 request_sha256 = "aee38f6dbfb35669d84b08257f87c823fd7fbc6f75333bee1ecae43b9d901321"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -762,7 +768,7 @@ view = "answer"
 required = true
 verdict = "equal"
 request_sha256 = "8230914bfe33a9b733876fba3c2c0519100c556da94f9168d58511ca04042246"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -771,7 +777,7 @@ view = "kore-text"
 required = true
 verdict = "equal"
 request_sha256 = "8230914bfe33a9b733876fba3c2c0519100c556da94f9168d58511ca04042246"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -780,7 +786,7 @@ view = "answer"
 required = true
 verdict = "equal"
 request_sha256 = "1e11f4a2b15f35aa4bd0dd53012bf02dc045e4ce031558a84a32a3fdfadab236"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -789,7 +795,7 @@ view = "kore-text"
 required = true
 verdict = "equal"
 request_sha256 = "1e11f4a2b15f35aa4bd0dd53012bf02dc045e4ce031558a84a32a3fdfadab236"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -798,7 +804,7 @@ view = "answer"
 required = true
 verdict = "equal"
 request_sha256 = "9877ca36a1b9cdf41876bac0a2cc472ce476a5cf5e7d9f6a3e4fab14b2df4efd"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -807,7 +813,7 @@ view = "kore-text"
 required = true
 verdict = "equal"
 request_sha256 = "9877ca36a1b9cdf41876bac0a2cc472ce476a5cf5e7d9f6a3e4fab14b2df4efd"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -816,7 +822,7 @@ view = "answer"
 required = true
 verdict = "equal"
 request_sha256 = "163755acc95c8c7d296a379ce8016095d84346d5f17cc374960d479f14f5c02d"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -825,7 +831,7 @@ view = "kore-text"
 required = true
 verdict = "equal"
 request_sha256 = "163755acc95c8c7d296a379ce8016095d84346d5f17cc374960d479f14f5c02d"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -835,7 +841,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "8f7f7c25c80998689d25bc5e34cc612bf5acf70812bc14858ed18ceafb4d091b"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -845,7 +851,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "8f7f7c25c80998689d25bc5e34cc612bf5acf70812bc14858ed18ceafb4d091b"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -855,7 +861,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "686bf175021fdbda0712956bfd51d3495bb5791bf84c0c8b33845cfa3cfc725b"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -865,7 +871,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "686bf175021fdbda0712956bfd51d3495bb5791bf84c0c8b33845cfa3cfc725b"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -875,7 +881,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "a879e6997d9d334b87ba83d39e0d14fafbdec3ac4acd9da66e77a7e6da61942f"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -885,7 +891,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "a879e6997d9d334b87ba83d39e0d14fafbdec3ac4acd9da66e77a7e6da61942f"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -895,7 +901,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "efeee178eed6627812165f9e223b9afad838712d29781972d4db9c8345fb4ac8"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -905,7 +911,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "efeee178eed6627812165f9e223b9afad838712d29781972d4db9c8345fb4ac8"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -915,7 +921,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "6edcd15de01d33d1594275f57613d6597ce4117cebe49b77dfa8446c797dfd08"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -925,7 +931,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "6edcd15de01d33d1594275f57613d6597ce4117cebe49b77dfa8446c797dfd08"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -935,7 +941,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "4a1400bda3ca163c84bb711ac67aa1245edced239a62cfa35ea73845edd3aec7"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -945,7 +951,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "4a1400bda3ca163c84bb711ac67aa1245edced239a62cfa35ea73845edd3aec7"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -955,7 +961,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "7a77ea2a43aee20cbe974d3027724d5870dfde2aaf6ae3a50e5fba80e5f3b7f6"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -965,7 +971,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "7a77ea2a43aee20cbe974d3027724d5870dfde2aaf6ae3a50e5fba80e5f3b7f6"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -975,7 +981,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "4058c10e644ca7fdd407e9178fdd81e0b49b6969698036ab02165f0cd7187e40"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -985,7 +991,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "4058c10e644ca7fdd407e9178fdd81e0b49b6969698036ab02165f0cd7187e40"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -995,7 +1001,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "db4f86de7caabaf6b46705009fba4c6becb547c991116e08fa79df088a43352b"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1005,7 +1011,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "db4f86de7caabaf6b46705009fba4c6becb547c991116e08fa79df088a43352b"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1015,7 +1021,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "11bfa14ded4b322505e80147601e0e903038e84705ae24f911afc625781135e8"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1025,7 +1031,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "11bfa14ded4b322505e80147601e0e903038e84705ae24f911afc625781135e8"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1035,7 +1041,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
 request_sha256 = "a76f81a90f35025acf07a009774a0ac59cf02b7798471b2cae71ad970d06b443"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1045,7 +1051,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
 request_sha256 = "a76f81a90f35025acf07a009774a0ac59cf02b7798471b2cae71ad970d06b443"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1055,7 +1061,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
 request_sha256 = "ed0180358b763eb5c861b5ad90e0317b698c57a912d6d5be8f72d90fe8bfdf52"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1065,7 +1071,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
 request_sha256 = "ed0180358b763eb5c861b5ad90e0317b698c57a912d6d5be8f72d90fe8bfdf52"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1075,7 +1081,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
 request_sha256 = "c097019f456cf297ef55515d1c7b0691959bccd9e5afb86c0681e1c4eb07daaa"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1085,7 +1091,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
 request_sha256 = "c097019f456cf297ef55515d1c7b0691959bccd9e5afb86c0681e1c4eb07daaa"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1095,7 +1101,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
 request_sha256 = "8ddda7c9029a4f6f0e7397f9ba4fa1a88516eae2bedf5442189e1e9c2d712492"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1105,7 +1111,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
 request_sha256 = "8ddda7c9029a4f6f0e7397f9ba4fa1a88516eae2bedf5442189e1e9c2d712492"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1115,7 +1121,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
 request_sha256 = "90e164ceadc7467f1155b4c94db32c430b49baebb25b285b014bcb07e8126142"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1125,7 +1131,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
 request_sha256 = "90e164ceadc7467f1155b4c94db32c430b49baebb25b285b014bcb07e8126142"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1135,7 +1141,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "d65b231b1bbc317542b504271e4f214bf696271e753a22a265be089d7bfce68f"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1145,7 +1151,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "d65b231b1bbc317542b504271e4f214bf696271e753a22a265be089d7bfce68f"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1155,7 +1161,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "ac00f0f4de7b4a64ca60149e31d9fc60d4596be447fe4949cff5ff198e1fb315"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1165,7 +1171,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
 request_sha256 = "ac00f0f4de7b4a64ca60149e31d9fc60d4596be447fe4949cff5ff198e1fb315"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1175,7 +1181,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
 request_sha256 = "ed4320b0bc505fc5db00a386cc4553a614e0c681878b7c699a03fcc4526b6f64"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1185,7 +1191,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
 request_sha256 = "ed4320b0bc505fc5db00a386cc4553a614e0c681878b7c699a03fcc4526b6f64"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1195,7 +1201,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
 request_sha256 = "47172b6beac3186ba5ad4f98864dc45b09a46896506fb7e46f686dfc459b5458"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1205,7 +1211,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
 request_sha256 = "47172b6beac3186ba5ad4f98864dc45b09a46896506fb7e46f686dfc459b5458"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1215,7 +1221,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "f8aab363ca4f545a2aa6a37345fb6b83f9e30efdb41dbb209cafee950bc5820c"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1225,7 +1231,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
 request_sha256 = "f8aab363ca4f545a2aa6a37345fb6b83f9e30efdb41dbb209cafee950bc5820c"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1235,7 +1241,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
 request_sha256 = "1d089457d74d3cc216363f7af1268674d8ad261c65ba8025edf37772d59b7c94"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1245,7 +1251,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
 request_sha256 = "1d089457d74d3cc216363f7af1268674d8ad261c65ba8025edf37772d59b7c94"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1255,7 +1261,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
 request_sha256 = "4bef72069069ff95a9f10a9fa7011798502c2bcf6397aca1c410cae2f091c5dd"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1265,7 +1271,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
 request_sha256 = "4bef72069069ff95a9f10a9fa7011798502c2bcf6397aca1c410cae2f091c5dd"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1275,7 +1281,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "8a27f8eada0c7a8c7abe0eff971ffbbc31c7a04e1b8d68744655430782725c7c"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1285,7 +1291,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "8a27f8eada0c7a8c7abe0eff971ffbbc31c7a04e1b8d68744655430782725c7c"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1295,7 +1301,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "f674f1c9afd99088af3ba9183450f85bb17b6756f1afe0e99495ff2801cb31f6"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1305,7 +1311,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "f674f1c9afd99088af3ba9183450f85bb17b6756f1afe0e99495ff2801cb31f6"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1315,7 +1321,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "3437be9a2cf4081e38bae099e81c568b624a46a95456d78c13cee1d8ef5a2190"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1325,7 +1331,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "3437be9a2cf4081e38bae099e81c568b624a46a95456d78c13cee1d8ef5a2190"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1335,7 +1341,7 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "9fa5c6e3acff09098090ecabff93bcf4b7c0173982706c1f52df1ba767e94a91"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 [[compare.verdict]]
 implementation = "reference-k-kore-k"
@@ -1345,7 +1351,97 @@ required = true
 verdict = "equal"
 refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
 request_sha256 = "9fa5c6e3acff09098090ecabff93bcf4b7c0173982706c1f52df1ba767e94a91"
-identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc319e5"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c1-t409-alone/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "abf1d67eda2c1c54cac2c7aaee457e38491c4cc917dae13994e0bcf9d69e4577"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c1-t409-alone/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "abf1d67eda2c1c54cac2c7aaee457e38491c4cc917dae13994e0bcf9d69e4577"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c2-t410-alone/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "1aad7cd402e96b2d163914c46257b80223da1ed45f45038ea3f7c99330ca680c"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c2-t410-alone/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "1aad7cd402e96b2d163914c46257b80223da1ed45f45038ea3f7c99330ca680c"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c3-t410-outside/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "1db7b0d1c51282da2dd96f3c6c4c89ffe7fe3e12e37a8c1dc44d3e075b4c4d2f"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c3-t410-outside/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "1db7b0d1c51282da2dd96f3c6c4c89ffe7fe3e12e37a8c1dc44d3e075b4c4d2f"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c4-t424-alone/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "acf839ede2edeab418497485f8df22c4e00a233ba68a73e4f54b7a0dc7b0d6af"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c4-t424-alone/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "acf839ede2edeab418497485f8df22c4e00a233ba68a73e4f54b7a0dc7b0d6af"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c5-t424-6-outside/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "9e83c06795ae809869fa1fbf864b7d89ff53860f9fdd5055143c5dae83ba7d0a"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c5-t424-6-outside/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "9e83c06795ae809869fa1fbf864b7d89ff53860f9fdd5055143c5dae83ba7d0a"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
 # Each [[compare.view]] counts one view of one implementation over the programs above:
 # `compared`, those whose verdict is not not-compared, and `agreeing`, those of them that are
@@ -1354,12 +1450,12 @@ identity_sha256 = "576e95ec001e71ff21c97b2c10798be58f2ea36cc0b0f91223137af88dc31
 implementation = "reference-k-kore-k"
 view = "answer"
 required = true
-compared = 33
-agreeing = 33
+compared = 38
+agreeing = 38
 
 [[compare.view]]
 implementation = "reference-k-kore-k"
 view = "kore-text"
 required = true
-compared = 33
-agreeing = 33
+compared = 38
+agreeing = 38
