@@ -534,6 +534,15 @@ Both scanners krust builds match a class against whole characters: the Flex scan
 This diverges from the pinned K, which rejects a non-ASCII range endpoint with "Unsupported non-ASCII characters found in character class range" and a non-ASCII member of a negated class with "Unsupported non-ASCII characters found in negated character class".
 (`a_class_may_hold_any_character_as_a_member_or_a_range_endpoint` in [k-rust-regex's tests](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-regex/tests/regex.rs), `kast_gen_parser_scanner_matches_a_class_range_of_non_ascii_characters` in [cli.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/cli.rs), `flex_printer_classes_match_whole_characters_as_the_in_process_pattern_does`, `a_class_range_across_the_surrogate_gap_holds_exactly_its_characters` and `flex_printer_classes_denote_the_characters_of_the_class` in [definition_regex.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/definition_regex.rs).)
 
+## Token-regex escapes
+
+In a token or layout regex, a backslash before a reserved or other punctuation character writes that character (`\*`, `\ `, `\-`), and `\n`, `\r` and `\t` write a line feed, a carriage return and a tab, the three control characters the K text's own regexes write that way.
+K's text gives no other escape a meaning, and a backslash before any other ASCII letter or digit is refused (`Unknown escape '\d'`), so `\d`, `\s`, `\f`, `\v`, `\x0b`, `\u0085` and `\1` are errors rather than the letter or digit itself.
+Regex dialects read such escapes as classes, code points or back-references, so reading `r"\d+"` as the tokens `d`, `dd`, ... would give the regex other tokens than the ones it was written for, without a word.
+A control character other than those three is written as itself or in a class range: `[\n-\r]` holds line feed, vertical tab, form feed and carriage return.
+The pinned K reads an unknown escape as the character after the backslash; this is a recorded divergence.
+(`an_escape_of_a_letter_or_digit_other_than_n_r_t_is_refused` in [k-rust-regex's tests](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-regex/tests/regex.rs), `reference_regex_backslash_d_is_refused_as_an_unknown_escape` in [inner_programs.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/inner_programs.rs), `rust_printer_keeps_k_letters_literal` in [definition_regex.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/definition_regex.rs).)
+
 ## Generated parser token literals
 
 A generated parser prints each token as a domain value whose KORE string literal denotes the code points krust's frontend reads from the token's text, the same term the in-process route converts the token to (see [Strings and their literals](#strings-and-their-literals)): a token of a sort hooked `STRING.String` denotes the characters its K escapes write, one of a sort hooked `BYTES.Bytes` the bytes after its leading `b`, each as the code point of its value, and any other token its characters.
@@ -1026,6 +1035,17 @@ A module that wants such names written as program text in its rules says so: `sy
 The note is given for the failing token, and for the token before it when the lexeme that lost it could go on with the failing token, so a keyword that is read correctly is not reported.
 (`a_no_parse_names_an_expected_lexeme_that_lost_the_text_of_a_token_by_precedence` in [inner_parser.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/inner_parser.rs), `reference_scan_b_lowercase_identifier_is_not_a_user_token_in_rules`, `a_lowercase_name_in_a_phrase_is_read_by_the_rule_grammar_lexeme_that_outranks_it`, `a_shadowed_label_is_advised_in_its_backquoted_spelling`, `a_shadowed_lexeme_that_is_a_label_and_a_phrase_is_advised_for_both` and `a_shadowed_backquoted_label_is_not_advised_in_its_own_spelling` in [inner_rules.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/inner_rules.rs).)
 
+A capitalised name has no such error: `#KVariable` stands at every sort, so where the module's token regex also spells the name, the rule reads a variable and parses.
+With `syntax KoreId ::= r"[A-Za-z][A-Za-z0-9'\-]*" [token]` and `KoreSort ::= KoreId`, `rule isB(SortBool) => true` reads `SortBool` as a variable of sort `KoreSort`, which matches every sort, not the one sort the text names.
+A rule writes that token as a literal, `#token("SortBool", "KoreId")`, or uses a variable name the regex does not spell (`Sort_1`, since `KoreId` has no `_`).
+The checks say so for a named variable whose name is a whole token of a sort at or below a sort it stands at, counting a user list's element sort as below the list sort, since the rule grammar reads a list's one element at the list sort.
+A variable at `K` or `KItem` is not reported: a term of every sort stands there, so the place says nothing about the token.
+A variable that occurs once has the token and its literal added to its unused-variable warning.
+A variable that occurs more than once is used, and nothing else reports it, so it is reported as `Warning[VariableShadowsToken]`: `same(Foo{SortBool, SortKItem}, Foo{SortBool, SortKItem})` matches every pair of equal sort applications.
+That warning is shown only under `--warnings all`, since K's own `Id` (`prec(1)`) spells every capitalised name, and a module that imports it would have one for each ordinary variable that stands at an `Id`.
+A sort annotation does not silence it: by the time the checks run, a written `F:KoreId` and the cast sort inference puts around an unannotated `F` are the same term.
+(`an_unused_variable_spelled_as_a_token_of_its_sort_names_the_token_literal`, `a_repeated_variable_spelled_as_a_token_of_its_sort_is_reported` and `a_variable_no_token_spells_at_its_place_is_not_reported_as_shadowing_one` in [definition_checks.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/definition_checks.rs).)
+
 ## Token regex line anchors
 
 A token regex `^R`, `R$` or `^R$` denotes the tokens of `R` under a condition on where the token is in the scanned text, not on what it contains. `^` holds when the token starts the text or follows a line end, and `$` holds when a line end follows the token. The line end is not part of the token and does not count when candidate tokens are compared by length, and the end of the text is not a line end.
@@ -1053,6 +1073,14 @@ So `a // c` U+2028 `b` is the tokens `a` and `b`, as `a // c` `\n` `b` is, and `
 The comment's class excludes `\n` through `\r` (line feed, vertical tab, form feed and carriage return) and U+0085, U+2028 and U+2029, and the whitespace class holds the same characters with space and tab; `crates/k-rust/src/inner/parser/scanner.rs` holds the layout both scanners use, which a test keeps equal to the module.
 This diverges from the pinned K's default layout, `//[^\n\r]*` and `[\ \n\r\t]`: there the comment in `a // c` U+2028 `b` runs on to the next `\n` or `\r` and takes `b` with it, and a vertical tab, form feed, U+0085, U+2028 or U+2029 outside a comment is a scanner error.
 (`the_default_line_comment_ends_at_every_line_end_a_location_counts` in [cli.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/cli.rs), which runs both scanners; `the_default_layout_is_the_default_layout_module_of_the_prelude`, `the_default_line_comment_ends_at_every_line_terminator` and `every_line_terminator_is_default_layout` in [scanner.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/src/inner/parser/scanner.rs).)
+
+## Layout productions
+
+A `#Layout` production declares text the scanner skips, and a `#LineMarker` production text it would read as a line marker; neither builds a term, so neither is a constructor, and lowering gives it no symbol unless the production declares one.
+A module may therefore declare its layout as several productions, `syntax #Layout ::= r"(;;[^\n\r]*)" | r"([\ \n\r\t])"`, as `DEFAULT-LAYOUT` does: each is one more layout regex.
+A generated label would have named every such production of a module alike (`_MAIN_#Layout`), and the duplicate-label check refused a module that declared two.
+A module that declares a `#Layout` production uses its own layout for its programs in place of the default one, so a character only the default holds, such as a form feed, is no layout there.
+(`a_module_may_declare_layout_as_several_productions` in [inner_programs.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/inner_programs.rs).)
 
 ## Definition text layout
 
@@ -2300,6 +2328,16 @@ A collection sort (one with `unit`, `element` and `concat` attributes) has no so
 Such a declaration with parameters is rejected at load.
 
 The [definition fixture index](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/fixtures/reference/definition/index.toml) records pinned verification outcomes and diagnostic fragments.
+
+## KORE of a program and of a pattern
+
+`krust kast --definition DIR --output kore` prints the KORE pattern its input denotes in a runnable artifact's compiled definition, read as `krun --definition DIR` reads it, so the term another implementation's answer is compared with is the one krust executes or matches, not a second reading of the text.
+A program (`--input program`, the default) is parsed with the artifact's syntax module at `--sort`, macro-expanded and typed as `krun` reads `$PGM`, and printed at the sort `--sort` denotes, injected from the sort its typing gives it: `done` of a `Val` is `Lbldone{}()` at `Val` and `inj{SortVal{}, SortExp{}}(Lbldone{}())` at `Exp`.
+`krun` places the same term at `K` for `$PGM`'s entry of the configuration map; the library's `ConfigurationAssembler::program_pattern` of the printed KORE, read at `$PGM`'s sort, binds the value `ConfigurationAssembler::program` of the text binds.
+A pattern (`--input pattern`) is a configuration in rule syntax, compiled as `krun --pattern` compiles one, cells completed, and its KORE is the target `krun` matches final states against; a ground configuration that writes every cell is a ground term.
+A cell the pattern omits is completed with a generated variable: `krun --pattern` with the K text leaves its binding out of a match, while the printed KORE holds it as an ordinary variable, so `krun --search-pattern` of that KORE reports its binding too, beside the same match.
+KORE is the compiled definition's, so `--output kore` and `--input pattern` require `--definition DIR`; `kast` refuses them with a source definition, a pattern printed as KAST, and a pattern given a `--sort`.
+(`kast_prints_the_kore_krun_reads_a_program_and_a_pattern_as` in [cli.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/cli.rs), `a_program_read_as_kore_binds_the_value_its_text_binds` in [initial_configuration.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/initial_configuration.rs).)
 
 ## Search results
 

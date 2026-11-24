@@ -27054,3 +27054,181 @@ fn kprove_core_reasoning_matches_the_public_facade_under_normal_defaults() {
         }
     }
 }
+
+/// `kast --definition DIR --output kore` prints the KORE `krun --definition DIR` reads its input
+/// as. A program's is its term at the sort it is read at, injected from its own sort. A
+/// pattern's is the target `krun --pattern` matches: the same search with that KORE as a
+/// `--search-pattern` file reports what the search with the K text reports. KORE output reads
+/// the compiled definition, so a source definition is refused, and so are a pattern printed as
+/// KAST and a pattern given a sort.
+#[test]
+fn kast_prints_the_kore_krun_reads_a_program_and_a_pattern_as() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        r#"
+module MAIN
+  syntax Exp ::= "zero" [symbol(zero)] | succ(Exp) [symbol(succ)] | Val
+  syntax Val ::= "done" [symbol(done)]
+  configuration <k> $PGM:Exp </k> <n> .K </n>
+  rule <k> succ(zero) => done </k>
+endmodule
+"#,
+    )
+    .unwrap();
+    let compiled = root.join("compiled");
+    let krust = |arguments: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(arguments)
+            .output()
+            .unwrap()
+    };
+    let compile = krust(&[
+        "kcompile",
+        definition.to_str().unwrap(),
+        "-m",
+        "MAIN",
+        "-o",
+        compiled.to_str().unwrap(),
+    ]);
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+    let directory = compiled.to_str().unwrap();
+    let stdout = |output: &std::process::Output| {
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout.clone()).unwrap()
+    };
+
+    let program = |sort: &str| {
+        stdout(&krust(&[
+            "kast",
+            "--definition",
+            directory,
+            "--sort",
+            sort,
+            "--output",
+            "kore",
+            "-e",
+            "done",
+        ]))
+    };
+    assert_eq!(program("Val"), "Lbldone{}()\n");
+    assert_eq!(program("Exp"), "inj{SortVal{}, SortExp{}}(Lbldone{}())\n");
+    let program_file = root.join("program.txt");
+    fs::write(&program_file, "succ(zero)").unwrap();
+    assert_eq!(
+        stdout(&krust(&[
+            "kast",
+            "--definition",
+            directory,
+            "--sort",
+            "Exp",
+            "--output",
+            "kore",
+            program_file.to_str().unwrap(),
+        ])),
+        "Lblsucc{}(Lblzero{}())\n"
+    );
+
+    let pattern_text = "<k> V:Val </k> <n> .K </n>";
+    let pattern = stdout(&krust(&[
+        "kast",
+        "--definition",
+        directory,
+        "--input",
+        "pattern",
+        "--output",
+        "kore",
+        "-e",
+        pattern_text,
+    ]));
+    let pattern_file = root.join("pattern.kore");
+    fs::write(&pattern_file, &pattern).unwrap();
+    let search = |target: &[&str]| {
+        let mut arguments = vec![
+            "krun",
+            "--definition",
+            directory,
+            "-s",
+            "Exp",
+            "-e",
+            "succ(zero)",
+            "--search-final",
+        ];
+        arguments.extend_from_slice(target);
+        stdout(&krust(&arguments))
+    };
+    // The two searches find the same match. From the K text, krun knows which variables cell
+    // completion generated and leaves their bindings out; in the KORE the generated frame
+    // `_DotVar0` is a variable like any other, so its binding is reported beside `V`'s.
+    let from_text = search(&["--pattern", pattern_text]);
+    let binding = r#"\equals{SortVal{}, SortGeneratedTopCell{}}(VarV:SortVal{}, Lbldone{}())"#;
+    assert_eq!(from_text, format!("{binding}\n"));
+    let from_kore = search(&["--search-pattern", pattern_file.to_str().unwrap()]);
+    assert!(
+        from_kore.contains(binding)
+            && from_kore.contains("Var'Unds'DotVar0:SortGeneratedCounterCell{}"),
+        "{from_kore}"
+    );
+
+    for (arguments, message) in [
+        (
+            vec![
+                definition.to_str().unwrap(),
+                "-m",
+                "MAIN",
+                "--sort",
+                "Exp",
+                "--output",
+                "kore",
+                "-e",
+                "done",
+            ],
+            "--output kore and --input pattern read the compiled definition",
+        ),
+        (
+            vec![
+                "--definition",
+                directory,
+                "--input",
+                "pattern",
+                "-e",
+                pattern_text,
+            ],
+            "--input pattern is printed only as --output kore",
+        ),
+        (
+            vec![
+                "--definition",
+                directory,
+                "--input",
+                "pattern",
+                "--sort",
+                "Exp",
+                "--output",
+                "kore",
+                "-e",
+                pattern_text,
+            ],
+            "--sort does not apply to --input pattern",
+        ),
+    ] {
+        let mut command = vec!["kast"];
+        command.extend(arguments);
+        let output = krust(&command);
+        assert!(!output.status.success(), "{command:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(message),
+            "{command:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}

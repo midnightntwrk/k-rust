@@ -2327,6 +2327,16 @@ Such a declaration with parameters is rejected at load.
 
 The [definition fixture index](../crates/k-rust/tests/fixtures/reference/definition/index.toml) records pinned verification outcomes and diagnostic fragments.
 
+## KORE of a program and of a pattern
+
+`krust kast --definition DIR --output kore` prints the KORE pattern its input denotes in a runnable artifact's compiled definition, read as `krun --definition DIR` reads it, so the term another implementation's answer is compared with is the one krust executes or matches, not a second reading of the text.
+A program (`--input program`, the default) is parsed with the artifact's syntax module at `--sort`, macro-expanded and typed as `krun` reads `$PGM`, and printed at the sort `--sort` denotes, injected from the sort its typing gives it: `done` of a `Val` is `Lbldone{}()` at `Val` and `inj{SortVal{}, SortExp{}}(Lbldone{}())` at `Exp`.
+`krun` places the same term at `K` for `$PGM`'s entry of the configuration map; the library's `ConfigurationAssembler::program_pattern` of the printed KORE, read at `$PGM`'s sort, binds the value `ConfigurationAssembler::program` of the text binds.
+A pattern (`--input pattern`) is a configuration in rule syntax, compiled as `krun --pattern` compiles one, cells completed, and its KORE is the target `krun` matches final states against; a ground configuration that writes every cell is a ground term.
+A cell the pattern omits is completed with a generated variable: `krun --pattern` with the K text leaves its binding out of a match, while the printed KORE holds it as an ordinary variable, so `krun --search-pattern` of that KORE reports its binding too, beside the same match.
+KORE is the compiled definition's, so `--output kore` and `--input pattern` require `--definition DIR`; `kast` refuses them with a source definition, a pattern printed as KAST, and a pattern given a `--sort`.
+(`kast_prints_the_kore_krun_reads_a_program_and_a_pattern_as` in [cli.rs](../crates/k-rust/tests/cli.rs), `a_program_read_as_kore_binds_the_value_its_text_binds` in [initial_configuration.rs](../crates/k-rust/tests/initial_configuration.rs).)
+
 ## Search results
 
 Search output uses deterministic structural KORE order; reproducing Kore's internal `MultiOr` ordering is not a compatibility requirement.
