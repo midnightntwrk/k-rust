@@ -573,9 +573,10 @@ def convSentences (k : Kore.Definition) : List Item :=
   (injAxioms k).map (readingItem k "kk:t399/kk:t401") ++
   (ctorApartAxioms k).map (readingItem k "kk:t401")
 
-/-- The text's theory: its kept written sentences and the conventions. -/
-def specFull (k : Kore.Definition) : Premises KoreAML.Sym :=
-  itemsPremises (specSentences k ++ convSentences k)
+/-- The text's theory: its kept written sentences, the conventions, and t405's hook additions
+(`hookSpec`, an infinite schema). -/
+def specFull (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
+  itemsPremises (specSentences k ++ convSentences k) φ ∨ hookSpec k φ
 
 /-- The conventions' readings. Alternatives: the two t03 readings; t400's two; t407's four. -/
 inductive ConvReading where
