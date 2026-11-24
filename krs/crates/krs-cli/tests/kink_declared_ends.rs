@@ -14,8 +14,9 @@
 
 #![cfg(feature = "kink")]
 
+use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use krs_test_support::{
@@ -778,6 +779,93 @@ fn compare_compares_the_two_answers_of_a_pair() {
              \"cases/halt.toml\"\nview = \"whole\"\nverdict = \"disagree\"\n"
         ),
         "{record}"
+    );
+}
+
+/// Every file under `dir` with its bytes, by its path relative to `dir`.
+fn files_under(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(at) = pending.pop() {
+        for entry in fs::read_dir(&at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let bytes = fs::read(&path).unwrap();
+                found.insert(path.strip_prefix(dir).unwrap().to_path_buf(), bytes);
+            }
+        }
+    }
+    found
+}
+
+/// `krs kink admit FILE --compare` on a flow with implementations: each is run on the admitted
+/// candidate as `compare` runs it on a program, and the candidate's `compare` has their rows and
+/// the pairs' verdicts. A `different` verdict and a `disagree` pair are the answer asked of the
+/// candidate, so the command exits 0. Nothing is written but the implementations' answers in
+/// the cache (`.kink-flow/implementation-answers/`): no case file, no record.
+#[test]
+fn admit_compares_a_candidate_and_writes_only_the_answers() {
+    let views = format!("{ACCEPTS}, {WHOLE}");
+    let implementations = [
+        paired("first", "rejects", "[\"k\"]", &views, None),
+        paired("off", "off", "[\"k\"]", &views, Some("first")),
+    ]
+    .concat();
+    let package = Package::with_implementations(&CASES[..2], &implementations, None);
+    // Every file a command keeps fresh (`definition.k`, the record) is written before.
+    assert_status(&package.kink("compare", &[]), 1);
+    package.write("kink/cand/found.toml", "[inputs]\nn = -5\n");
+    let before = files_under(package.directory.path());
+
+    let output = package.kink("admit", &["kink/cand/found.toml", "--compare"]);
+    assert_status(&output, 0);
+    let document = json_of(&output);
+    let candidate = &document["candidates"][0];
+    assert_eq!(candidate["outcome"], "accepted", "{candidate:#}");
+    let compare = &candidate["compare"];
+    let row = compare["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{candidate:#}"))
+        .iter()
+        .find(|row| row["implementation"] == "off")
+        .unwrap_or_else(|| panic!("{candidate:#}"));
+    let whole = row["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["view"] == "whole")
+        .unwrap_or_else(|| panic!("{row:#}"));
+    assert_eq!(whole["verdict"], "different", "{row:#}");
+    let disagreed = compare["pairs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{candidate:#}"))
+        .iter()
+        .find(|pair| pair["agrees_with"] == "off" && pair["view"] == "whole")
+        .unwrap_or_else(|| panic!("{candidate:#}"));
+    assert_eq!(disagreed["verdict"], "disagree", "{disagreed:#}");
+
+    let after = files_under(package.directory.path());
+    assert!(
+        before.keys().all(|path| after.contains_key(path)),
+        "removed: {:?}",
+        before
+            .keys()
+            .filter(|path| !after.contains_key(*path))
+            .collect::<Vec<_>>()
+    );
+    let written = after
+        .iter()
+        .filter(|(path, bytes)| before.get(*path) != Some(*bytes))
+        .map(|(path, _)| path)
+        .collect::<Vec<_>>();
+    assert!(!written.is_empty());
+    assert!(
+        written
+            .iter()
+            .all(|path| path.starts_with("kink/.kink-flow/implementation-answers")),
+        "{written:?}"
     );
 }
 
