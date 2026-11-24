@@ -135,6 +135,7 @@ import KcoreSpec.Collections
 import KcoreSpec.Statements
 import KcoreSpec.SoundDefs
 import KcoreSpec.Sound
+import KcoreSpec.Rename
 import KcoreSpec.Step
 import KcoreSpec.StepIff
 import KcoreSpec.StepOld
