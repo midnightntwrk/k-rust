@@ -19,7 +19,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::definition::{Attributes, LabelHead, ResolvedDefinition, Sentence};
+use crate::definition::{AttributeKey, Attributes, LabelHead, ResolvedDefinition, Sentence};
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::inner::{RuleError, parse_rule_content};
 use crate::kast::binding::{Reservation, bound_names, rename_apart_in_sentence_beside};
@@ -179,6 +179,33 @@ impl From<TermConversionError> for CompileSearchPatternError {
     fn from(error: TermConversionError) -> Self {
         Self::TermConversion(error)
     }
+}
+
+/// The attributes of a search pattern given as text rather than read from a file: `source` names
+/// where the text came from (source id 0), and the location covers the whole text, whose content
+/// starts at line 1, column 1.
+pub fn inline_pattern_attributes(source: &str, contents: &str) -> Attributes {
+    let mut end_line = 1_u32;
+    let mut end_column = 1_u32;
+    for character in contents.chars() {
+        if character == '\n' {
+            end_line += 1;
+            end_column = 1;
+        } else {
+            end_column += 1;
+        }
+    }
+    let mut attributes = Attributes::default();
+    attributes.set(AttributeKey::Source, serde_json::json!(source));
+    attributes.set(AttributeKey::SourceId, serde_json::json!(0));
+    attributes.set(
+        AttributeKey::Location,
+        serde_json::json!([1, 1, end_line, end_column]),
+    );
+    attributes.set(AttributeKey::ContentStartOffset, serde_json::json!(0));
+    attributes.set(AttributeKey::ContentStartLine, serde_json::json!(1));
+    attributes.set(AttributeKey::ContentStartColumn, serde_json::json!(1));
+    attributes
 }
 
 /// Compile a complete `#RuleContent` surface pattern in the parsing and execution contexts

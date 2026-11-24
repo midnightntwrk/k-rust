@@ -82,6 +82,7 @@ class BehaviorTests(unittest.TestCase):
             timeout=15,
             prefix=("timeout", "--signal=KILL", "8s", "prlimit", "--as=unlimited", "--"),
             streams={"stderr": behavior.reduce_kore_exec_log},
+            reads=(Path("/work/failure-kompiled"),),
         )
 
     def test_native_run_pins_each_execution_cases_own_open_values(self) -> None:

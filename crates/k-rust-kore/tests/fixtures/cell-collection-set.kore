@@ -1,0 +1,12 @@
+[]
+module T261
+  sort SortCmd{} []
+  sort SortXCell{} []
+  sort SortXsCell{} []
+  hooked-sort SortXCellSet{} [concat{}(Lbl'Unds'XCellSet'Unds'{}()), element{}(LblXCellSetItem{}()), hook{}("SET.Set"), unit{}(Lbl'Stop'XCellSet{}())]
+  hooked-symbol Lbl'Stop'XCellSet{}() : SortXCellSet{} [function{}(), hook{}("SET.unit")]
+  symbol Lbl'-LT-'x'-GT-'{}(SortCmd{}) : SortXCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lbl'-LT-'xs'-GT-'{}(SortXCellSet{}) : SortXsCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  hooked-symbol LblXCellSetItem{}(SortXCell{}) : SortXCellSet{} [function{}(), hook{}("SET.element")]
+  hooked-symbol Lbl'Unds'XCellSet'Unds'{}(SortXCellSet{}, SortXCellSet{}) : SortXCellSet{} [element{}(LblXCellSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(), unit{}(Lbl'Stop'XCellSet{}())]
+endmodule []

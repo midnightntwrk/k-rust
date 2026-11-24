@@ -42,12 +42,16 @@
     ..., vn)))" as `axiom{R} \not{R}(\ceil{S,R}(f(\dv(v̄))))` where the model has no value and the
     point is not `silent`; at a silent point "it holds nothing".
   - SET.concat's nilpotence, (4)'s pattern (`nilpotentAxiom?`), `e` the sort's `element{}` symbol.
-  - D at each `hooked-sort` with `hook{}("INT.Int")`, (3), at every literal of Int's token syntax
-    (`intTok?`): each `\dv` one element (`dvOneAx`), literals of different integers apart
-    (`dvApartAx`), literals of one integer equal (`dvSameAx`). (3)'s "and S has no other element"
-    has no KORE form in the ruling and is not written; nor are the collections' "exactly
-    kk:t34-collection-values's values" (t34 has no `[ruling.kore]`), nor hook values at collection,
-    K or KItem points other than (4)'s ("stated over values", no form).
+  - D at each sort declared with `hook{}("INT.Int")` by either keyword (`hookedSorts`, (3),
+    entry.toml:376), at every literal of Int's token syntax (`intTok?`): each `\dv` one element
+    (`dvOneAx`), literals of different integers apart (`dvApartAx`), literals of one integer equal
+    (`dvSameAx`); the same first two at every String literal (`dvStringSentences`, :383).
+  - RULINGS-T405D's finite sentences (`domainSentences`, joined to `SpecConv.convSentences`): Bool's
+    four (:382), Int's `\mu` at each INT.add or INT.sub symbol (:381), and at each library
+    collection (`collAts`) kk:t34 `[ruling.kore]` (2)(a)-(b), kk:t36 `[ruling.kore]` (2)-(3) and
+    t405 (4)'s union at disjoint sets. What (3) leaves as a hypothesis or open is
+    `DomainCondition`, with no sentence. Not written yet: t34 (2)(c) (distinct collections, a schema)
+    and Float's literal sentences (no reader of Float's token syntax in the Lean surface).
 
   **`hookPremises k .cellCollHookCarries`** (`kk:t207#hook-carries`): (4)'s nilpotence at a cell
   Set's concatenation (t207 (5)) and outside the reach (t207 (6), (7)); no literal sentence and no
@@ -325,6 +329,34 @@ def elementOf? (k : Kore.Definition) (C : String) : Option String := elementSym?
 /-- The sort `Sort{N}{}`. -/
 def namedSort (N : String) : Kore.KSort := .ctor ⟨⟨N⟩⟩ []
 
+/-- The attribute lists of every declaration of the sort named `C`, by either keyword, `sort` or
+`hooked-sort` (t405 `[ruling.kore]` (3), entry.toml:376: D is "keyed on the sort's hook attribute
+whichever keyword declares the sort"; (2), :375, says the same of symbols). `sortHook?` and
+`elementSym?` read `hooked-sort` only and are kept as they are: they key `cellCollSort` and
+`nilpotentAxiom?`, under the Set-overlap freeze. -/
+def sortDeclAttrs (k : Kore.Definition) (C : String) : List (List Kore.AppPattern) :=
+  k.modules.flatMap fun m => m.sentences.filterMap fun
+    | .hookedSort s => if s.sort.ident.name = C then some s.attributes else none
+    | .sort s => if s.sort.ident.name = C then some s.attributes else none
+    | _ => none
+
+/-- The symbol of an attribute `element{}(e{}())`. -/
+def elementAttr? (as : List Kore.AppPattern) : Option String :=
+  as.findSome? fun a =>
+    if a.head.ident.name = "element" then
+      match a.sorts, a.args with
+      | [], [.app e [] []] => some e.ident.name
+      | _, _ => none
+    else none
+
+/-- The sort hook of `C`, by either keyword. -/
+def sortHookAny? (k : Kore.Definition) (C : String) : Option String :=
+  (sortDeclAttrs k C).findSome? hookAttr?
+
+/-- The `element{}()` symbol of `C`, by either keyword. -/
+def elementAny? (k : Kore.Definition) (C : String) : Option String :=
+  (sortDeclAttrs k C).findSome? elementAttr?
+
 /-- The sort hook of each registry domain a reader can test (t405 `[ruling.kore]` (2): "a sort
 declared with the sort hook of H's domain"). -/
 def domainHooks : List (Srt × String) :=
@@ -347,10 +379,10 @@ def sortReach (k : Kore.Definition) (s : Srt) (S : Kore.KSort) : Option Bool :=
   else if s = Srt.kitem then some (decide (S = namedSort "SortKItem"))
   else (List.lookup s domainHooks).map fun dom => match S with
     | .ctor C [] =>
-      decide (sortHook? k C.ident.name = some dom) &&
+      decide (sortHookAny? k C.ident.name = some dom) &&
         match List.lookup dom collElems with
         | none => true
-        | some es => match elementOf? k C.ident.name with
+        | some es => match elementAny? k C.ident.name with
           | some e => (symDecls k).any fun d => decide (d.name = e) && decide (d.args = es)
           | none => false
     | _ => false
@@ -469,12 +501,19 @@ def intTok? (s : String) : Option Int :=
   | '-' :: cs => (digits cs).map fun n => -(n : Int)
   | cs => (digits cs).map Int.ofNat
 
-/-- The sorts the text declares `hooked-sort S{} [hook{}("INT.Int")]` (t405 `[ruling.kore]` (3)). -/
-def intSorts (k : Kore.Definition) : List Kore.KSort :=
+/-- The sorts the text declares with `hook{}("H")` and no sort parameter, by either keyword
+(t405 `[ruling.kore]` (3), entry.toml:376: "whichever keyword declares the sort (hooked-sort or
+sort) ..., at a sort with no sort parameter"). -/
+def hookedSorts (k : Kore.Definition) (H : String) : List Kore.KSort :=
   k.modules.flatMap fun m => m.sentences.filterMap fun
     | .hookedSort s =>
-      if s.sortVars.isEmpty && hookAttr? s.attributes = some "INT.Int" then some (.ctor s.sort []) else none
+      if s.sortVars.isEmpty && hookAttr? s.attributes = some H then some (.ctor s.sort []) else none
+    | .sort s =>
+      if s.sortVars.isEmpty && hookAttr? s.attributes = some H then some (.ctor s.sort []) else none
     | _ => none
+
+/-- The sorts the text declares with `hook{}("INT.Int")`, by either keyword (t405 `[ruling.kore]` (3)). -/
+def intSorts (k : Kore.Definition) : List Kore.KSort := hookedSorts k "INT.Int"
 
 /-- "every \dv of the sort is one element of it", in the functional shape (`functionalAxiom`):
 `axiom{R} \exists{R}(X:S, \equals{S,R}(X:S, \dv{S}("n")))`. -/
@@ -492,18 +531,201 @@ def dvApartAx (S : Kore.KSort) (n m : String) : Kore.Axiom :=
 def dvSameAx (S : Kore.KSort) (n m : String) : Kore.Axiom :=
   ⟨[sortR], .equals S (.var sortR) (.dv S n) (.dv S m), []⟩
 
-/-- t405 D at each Int sort, without its no-junk ("and S has no other element"), which
-`[ruling.kore]` (3) states as a restriction of the models and gives no KORE form of. -/
+/-- t405 D's literal sentences at each Int sort, `[ruling.kore]` (3), entry.toml:376-380: at the
+strings `intTok?` reads (an optional sign, then digits; :379 "007" and "7", "+7" and "7", "-0" and
+"0" write one integer). Its "no other element" is `intMuAx` or the hypothesis `intNoOther`. -/
 def dvIntSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   ∃ S ∈ intSorts k, ∃ n m : String, ∃ i j : Int, intTok? n = some i ∧ intTok? m = some j ∧
     (φ = (readingItem k "kk:t405" (dvOneAx S n)).pat ∨
      (i ≠ j ∧ φ = (readingItem k "kk:t405" (dvApartAx S n m)).pat) ∨
      (i = j ∧ n ≠ m ∧ φ = (readingItem k "kk:t405" (dvSameAx S n m)).pat))
 
-/-- t405's additions to `spec`: A and B at the hooks in reach, SET.concat's nilpotence, and D at
-Int. -/
+/-! ### t405 D at Int's no junk, Bool and String; t34 and t36 at the collections -/
+
+/-- `f{}(φ̄)`, no sort arguments, as the rulings' forms write the hooked symbols. -/
+def app0 (f : String) (ps : List Kore.Pattern) : Kore.Pattern := .app ⟨⟨f⟩⟩ [] ps
+
+def evP (n : String) (s : Kore.KSort) : Kore.Pattern := .var (.evar (evarK n s))
+
+def kItemSort : Kore.KSort := namedSort "SortKItem"
+
+/-- The declarations with `hook{}("H")`, no sort parameter, at `args → res`, by either keyword. -/
+def hookedAt (k : Kore.Definition) (H : String) (args : List Kore.KSort) (res : Kore.KSort) :
+    List SymDecl :=
+  (symDecls k).filter fun d =>
+    d.params.isEmpty && decide (hookAttr? d.attrs = some H) && decide (d.args = args) && decide (d.result = res)
+
+/-- t405 `[ruling.kore]` (3), entry.toml:381, Int's "no other element" at a symbol `f` hooked
+INT.add (or INT.sub) at `(S, S) : S`:
+`axiom{} \mu{}(@X:S, \or{S}(\dv{S}("0"), \or{S}(f{}(@X:S, \dv{S}("1")), f{}(@X:S, \dv{S}("-1")))))`. -/
+def intMuAx (S : Kore.KSort) (f : String) : Kore.Axiom :=
+  let X : Kore.SVar := ⟨⟨⟨"X"⟩⟩, S⟩
+  ⟨[], .mu X (.or S [.dv S "0", .or S [app0 f [.var (.svar X), .dv S "1"], app0 f [.var (.svar X), .dv S "-1"]]]), []⟩
+
+/-- The symbols t405 (3) closes an Int sort `S` under (:381): those hooked INT.add or INT.sub at
+`(S, S) : S`. -/
+def intStepSyms (k : Kore.Definition) (S : Kore.KSort) : List SymDecl :=
+  hookedAt k "INT.add" [S, S] S ++ hookedAt k "INT.sub" [S, S] S
+
+/-- t405 `[ruling.kore]` (3), entry.toml:382, at a sort hooked BOOL.Bool: `true` and `false` each
+one element, apart, and "no other element" as `axiom{} \or{S}(\dv{S}("true"), \dv{S}("false"))`. -/
+def boolAxioms (S : Kore.KSort) : List Kore.Axiom :=
+  [dvOneAx S "true", dvOneAx S "false", dvApartAx S "true" "false",
+   ⟨[], .or S [.dv S "true", .dv S "false"], []⟩]
+
+/-- A collection sort with its unit, element and concatenation, kk:t34 `[ruling.kore]` (2),
+t34 entry.toml:50: `S` hooked `dom` passing t405 (2)'s test (`sortReach`, its element at
+`SortKItem{}`, or `SortKItem{}, SortKItem{}` for MAP.Map), and symbols hooked with the unit, element
+and concat hooks of `S`'s domain at `() : S`, `(SortKItem{}…) : S`, `(S, S) : S`; "every choice of
+such symbols gives the sentences". A cell collection's sort (`cellCollSort`, t405 (5)) is left out:
+its sentences are (5)'s, under the Set freeze. -/
+structure CollAt where
+  dom : String
+  S : Kore.KSort
+  unit : String
+  elem : String
+  concat : String
+  deriving Repr, DecidableEq
+
+/-- The collection domains: the registry sort, the sort hook, and the unit, element and concat hooks. -/
+def collDomains : List (Srt × String × String × String × String) :=
+  [(Srt.list, "LIST.List", "LIST.unit", "LIST.element", "LIST.concat"),
+   (Srt.set, "SET.Set", "SET.unit", "SET.element", "SET.concat"),
+   (Srt.map, "MAP.Map", "MAP.unit", "MAP.element", "MAP.concat")]
+
+def collAts (k : Kore.Definition) : List CollAt :=
+  collDomains.flatMap fun (s, dom, hu, he, hc) =>
+    ((hookedSorts k dom).filter fun S => decide (sortReach k s S = some true) && !cellCollSort k S).flatMap
+      fun S =>
+        let es := (List.lookup dom collElems).getD []
+        (hookedAt k hu [] S).flatMap fun u => (hookedAt k he es S).flatMap fun e =>
+          (hookedAt k hc [S, S] S).map fun c => ⟨dom, S, u.name, e.name, c.name⟩
+
+/-- kk:t34 `[ruling.kore]` (2)(a), entry.toml:51, no junk: LIST and SET
+`axiom{} \mu{}(@X:S, \or{S}(UNIT{}(), \exists{S}(E:SortKItem{}, CONCAT{}(ELEM{}(E:SortKItem{}), @X:S))))`;
+MAP the same with `\exists{S}(K:SortKItem{}, \exists{S}(V:SortKItem{}, CONCAT{}(ELEM{}(K, V), @X:S)))`. -/
+def collMuAx (c : CollAt) : Kore.Axiom :=
+  let X : Kore.SVar := ⟨⟨⟨"X"⟩⟩, c.S⟩
+  let body : Kore.Pattern :=
+    if c.dom = "MAP.Map" then
+      .exist c.S (evarK "K" kItemSort) (.exist c.S (evarK "V" kItemSort)
+        (app0 c.concat [app0 c.elem [evP "K" kItemSort, evP "V" kItemSort], .var (.svar X)]))
+    else .exist c.S (evarK "E" kItemSort) (app0 c.concat [app0 c.elem [evP "E" kItemSort], .var (.svar X)])
+  ⟨[], .mu X (.or c.S [app0 c.unit [], body]), []⟩
+
+/-- `axiom{R} \equals{S,R}(l, r)`. -/
+def eqAx (S : Kore.KSort) (l r : Kore.Pattern) : Kore.Axiom := ⟨[sortR], .equals S (.var sortR) l r, []⟩
+
+/-- `axiom{R} \exists{R}(Z:S, \equals{S,R}(Z:S, φ))`: `φ` one element. -/
+def oneAx (S : Kore.KSort) (φ : Kore.Pattern) : Kore.Pattern :=
+  .exist (.var sortR) (evarK "Z" S) (.equals S (.var sortR) (evP "Z" S) φ)
+
+/-- kk:t34 `[ruling.kore]` (2)(b), entry.toml:52, order: unit on the left and on the right,
+associativity; commutativity for SET.Set and MAP.Map; for LIST.List a value at every two elements,
+`axiom{R} \exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(A:S, B:S)))`. -/
+def collOrderAxs (c : CollAt) : List Kore.Axiom :=
+  let S := c.S
+  let A := evP "A" S; let B := evP "B" S; let C := evP "C" S
+  let f (x y : Kore.Pattern) : Kore.Pattern := app0 c.concat [x, y]
+  let u := app0 c.unit []
+  let last : Kore.Axiom :=
+    if c.dom = "LIST.List" then ⟨[sortR], oneAx S (f A B), []⟩ else eqAx S (f A B) (f B A)
+  eqAx S (f u A) A :: eqAx S (f A u) A :: eqAx S (f (f A B) C) (f A (f B C)) :: [last]
+
+/-- kk:t36 `[ruling.kore]` (2), t36 entry.toml:50, no value at a key in common:
+`axiom{R} \not{R}(\ceil{S,R}(CONCAT{}(CONCAT{}(ELEM{}(K, V1), A:S), CONCAT{}(ELEM{}(K, V2), B:S))))`,
+`K`, `V1`, `V2` of `SortKItem{}`. -/
+def mapSharedKeyAx (c : CollAt) : Kore.Axiom :=
+  let S := c.S; let R : Kore.KSort := .var sortR
+  let f (x y : Kore.Pattern) : Kore.Pattern := app0 c.concat [x, y]
+  let e (v : String) : Kore.Pattern := app0 c.elem [evP "K" kItemSort, evP v kItemSort]
+  ⟨[sortR], .not R (.ceil S R (f (f (e "V1") (evP "A" S)) (f (e "V2") (evP "B" S)))), []⟩
+
+/-- kk:t36 `[ruling.kore]` (3), t36 entry.toml:52, a value at two maps with no key in common:
+`axiom{R} \implies{R}(\not{R}(\exists{R}(W:SortKItem{}, \exists{R}(B:S, \equals{S,R}(A:S,
+CONCAT{}(ELEM{}(K, W), B:S))))), \exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(ELEM{}(K, V), A:S))))`. -/
+def mapDisjointAx (c : CollAt) : Kore.Axiom :=
+  let S := c.S; let R : Kore.KSort := .var sortR
+  let f (x y : Kore.Pattern) : Kore.Pattern := app0 c.concat [x, y]
+  let e (v : String) : Kore.Pattern := app0 c.elem [evP "K" kItemSort, evP v kItemSort]
+  ⟨[sortR], .implies R
+    (.not R (.exist R (evarK "W" kItemSort) (.exist R (evarK "B" S)
+      (.equals S R (evP "A" S) (f (e "W") (evP "B" S))))))
+    (oneAx S (f (e "V") (evP "A" S))), []⟩
+
+/-- t405 `[ruling.kore]` (4), entry.toml:387, SET.concat at two sets with no element in common
+(not the common-element sentence, which stays `nilpotentAxiom?`):
+`axiom{R} \implies{R}(\not{R}(\exists{R}(B:S, \equals{S,R}(A:S, CONCAT{}(ELEM{}(E:SortKItem{}), B:S)))),
+\exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(ELEM{}(E:SortKItem{}), A:S))))`. At the library's sorts
+only: (5)'s at a cell Set is under the Set freeze. -/
+def setDisjointAx (c : CollAt) : Kore.Axiom :=
+  let S := c.S; let R : Kore.KSort := .var sortR
+  let f (x y : Kore.Pattern) : Kore.Pattern := app0 c.concat [x, y]
+  let e : Kore.Pattern := app0 c.elem [evP "E" kItemSort]
+  ⟨[sortR], .implies R
+    (.not R (.exist R (evarK "B" S) (.equals S R (evP "A" S) (f e (evP "B" S)))))
+    (oneAx S (f e (evP "A" S))), []⟩
+
+/-- The finite sentences of t405 D, t34 and t36, each with its ruling's key: Bool's four at each
+Bool sort; Int's `\mu` at each INT.add or INT.sub symbol of an Int sort; at each collection, t34
+(a) and (b), t36 (2) and (3) at a MAP, t405 (4)'s disjoint union at a SET. -/
+def domainAxioms (k : Kore.Definition) : List (String × Kore.Axiom) :=
+  ((hookedSorts k "BOOL.Bool").flatMap fun S => (boolAxioms S).map ("kk:t405", ·)) ++
+  ((intSorts k).flatMap fun S => (intStepSyms k S).map fun d => ("kk:t405", intMuAx S d.name)) ++
+  ((collAts k).flatMap fun c =>
+    (collMuAx c :: collOrderAxs c).map ("kk:t34", ·) ++
+    (if c.dom = "MAP.Map" then [("kk:t36", mapSharedKeyAx c), ("kk:t36", mapDisjointAx c)]
+     else if c.dom = "SET.Set" then [("kk:t405", setDisjointAx c)] else []))
+
+def domainSentences (k : Kore.Definition) : List Item :=
+  (domainAxioms k).map fun (key, ax) => readingItem k key ax
+
+/-- t405 D's literal sentences at each String sort, `[ruling.kore]` (3), entry.toml:383: a `\dv`
+holds its decoded string (the parser decodes it), so the first sentence at every string and the
+second at every two different ones; the third has no instance. -/
+def dvStringSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
+  ∃ S ∈ hookedSorts k "STRING.String", ∃ L M : String,
+    φ = (readingItem k "kk:t405" (dvOneAx S L)).pat ∨
+    (L ≠ M ∧ φ = (readingItem k "kk:t405" (dvApartAx S L M)).pat)
+
+/-- What t405 `[ruling.kore]` (3) leaves as a condition on the models, or open. No sentence is
+written for any of them; each names the sorts it is about (`domainConditionSorts`).
+- `intNoOther` (:381): an Int sort with no symbol hooked INT.add or INT.sub at it: "S has no other
+  element" is a hypothesis on the models, keyed on the attribute.
+- `floatNoOther` (:384): Float's "no other element", a hypothesis.
+- `stringCodePoints`, `stringNoOther` (:383): which code points are characters is open, and with it
+  String's `\mu` sentence (placeholders).
+- `bytesDomain` (:385): Bytes has no literal sentence (placeholder). -/
+inductive DomainCondition where
+  | intNoOther
+  | floatNoOther
+  | stringCodePoints
+  | stringNoOther
+  | bytesDomain
+  deriving Repr, DecidableEq
+
+def DomainCondition.key : DomainCondition → String
+  | .intNoOther => "kk:t405#int-no-other-hypothesis"
+  | .floatNoOther => "kk:t405#float-no-other-hypothesis"
+  | .stringCodePoints => "kk:tPEND-t405d#string-code-points"
+  | .stringNoOther => "kk:tPEND-t405d#string-no-other"
+  | .bytesDomain => "kk:tPEND-t405d#bytes"
+
+def DomainCondition.placeholder : DomainCondition → Bool
+  | .intNoOther | .floatNoOther => false
+  | _ => true
+
+def domainConditionSorts (k : Kore.Definition) : DomainCondition → List Kore.KSort
+  | .intNoOther => (intSorts k).filter fun S => (intStepSyms k S).isEmpty
+  | .floatNoOther => hookedSorts k "FLOAT.Float"
+  | .stringCodePoints | .stringNoOther => hookedSorts k "STRING.String"
+  | .bytesDomain => hookedSorts k "BYTES.Bytes"
+
+/-- t405's additions to `spec` that are schemas: A and B at the hooks in reach, SET.concat's
+nilpotence, and D's literal sentences at Int and String. The finite ones are `domainSentences`,
+in `SpecConv.lean`'s `convSentences`. -/
 def hookSpec (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  hookSentences k .spec "kk:t405" φ ∨ dvIntSentences k φ
+  hookSentences k .spec "kk:t405" φ ∨ dvIntSentences k φ ∨ dvStringSentences k φ
 
 /-- The text's kept written sentences, as before L2c. t405's additions (`hookSpec`) are an infinite
 schema and join neither this list's premises nor `SpecConv.lean`'s `specFull` here: TieCheck.lean reads
@@ -710,6 +932,107 @@ example : intTok? "-007" = some (-7) ∧ intTok? "+5" = some 5 ∧ intTok? "5a" 
   decide
 
 example : intSorts hdef = [srt "SortInt"] := by decide
+
+/-! ### L2h: D under either keyword, Bool, Int's no junk, t34, t36 -/
+
+private def psort (n : String) (as : List Kore.AppPattern) : Kore.Sentence := .sort ⟨⟨⟨n⟩⟩, [], as⟩
+
+/-- Int and Bool declared with plain `sort`, a second Int with `hooked-sort` and INT.sub, the
+library List, Set and Map with their unit, element and concatenation, and a plain-`sort` Set. -/
+private def ddef : Kore.Definition :=
+  let KI := srt "SortKItem"
+  ⟨[], [⟨⟨⟨"M"⟩⟩, [
+    psort "SortInt" (hk "INT.Int"), psort "SortBool" (hk "BOOL.Bool"),
+    .hookedSort ⟨⟨⟨"SortJ"⟩⟩, [], hk "INT.Int"⟩, psort "SortStr" (hk "STRING.String"),
+    hsym "minus" [srt "SortJ", srt "SortJ"] (srt "SortJ") (hk "INT.sub"),
+    .sort ⟨⟨⟨"SortKItem"⟩⟩, [], []⟩,
+    coll "SortList" "LIST.List" "LblListItem",
+    hsym "Lbl'Stop'List" [] (srt "SortList") (hk "LIST.unit"),
+    hsym "LblListItem" [KI] (srt "SortList") (hk "LIST.element"),
+    hsym "Lbl'Unds'List'Unds'" [srt "SortList", srt "SortList"] (srt "SortList") (hk "LIST.concat"),
+    coll "SortSet" "SET.Set" "LblSetItem",
+    hsym "Lbl'Stop'Set" [] (srt "SortSet") (hk "SET.unit"),
+    hsym "LblSetItem" [KI] (srt "SortSet") (hk "SET.element"),
+    hsym "Lbl'Unds'Set'Unds'" [srt "SortSet", srt "SortSet"] (srt "SortSet") (hk "SET.concat"),
+    coll "SortMap" "MAP.Map" "Lbl'UndsPipe'-'-GT-Unds'",
+    hsym "Lbl'Stop'Map" [] (srt "SortMap") (hk "MAP.unit"),
+    hsym "Lbl'UndsPipe'-'-GT-Unds'" [KI, KI] (srt "SortMap") (hk "MAP.element"),
+    hsym "Lbl'Unds'Map'Unds'" [srt "SortMap", srt "SortMap"] (srt "SortMap") (hk "MAP.concat"),
+    psort "SortPSet" [ap "element" [.app ⟨⟨"LblPSetItem"⟩⟩ [] []], ap "hook" [.string "SET.Set"]],
+    hsym "LblPSetItem" [KI] (srt "SortPSet") (hk "SET.element"),
+    hsym "Lbl'Unds'PSet'Unds'" [srt "SortPSet", srt "SortPSet"] (srt "SortPSet") (hk "SET.concat")],
+    []⟩]⟩
+
+private def ddecl (n : String) : SymDecl :=
+  ((symDecls ddef).find? (·.name = n)).getD ⟨"", [], [], srt "", false, []⟩
+
+/-- Either keyword keys D: the plain-`sort` Int and the `hooked-sort` one; Bool and String by `sort`. -/
+example : intSorts ddef = [srt "SortInt", srt "SortJ"] ∧ hookedSorts ddef "BOOL.Bool" = [srt "SortBool"] ∧
+    hookedSorts ddef "STRING.String" = [srt "SortStr"] := by
+  decide
+
+/-- (2)'s test reads either keyword too; the plain-`sort` Set's SET.concat is in reach, and the
+common-element sentence still does not reach it (`nilpotentAxiom?` reads `hooked-sort`, frozen). -/
+example : sortReach ddef Srt.set (srt "SortPSet") = some true ∧
+    nilpotentAxiom? ddef (ddecl "Lbl'Unds'PSet'Unds'") = none := by
+  decide
+
+/-- INT.sub closes the `hooked-sort` Int (t405 :381's form); the plain Int, with neither hook, has the
+hypothesis instead. -/
+example : intStepSyms ddef (srt "SortJ") = [ddecl "minus"] ∧
+    intMuAx (srt "SortJ") "minus" =
+      ⟨[], .mu ⟨⟨⟨"X"⟩⟩, srt "SortJ"⟩ (.or (srt "SortJ") [.dv (srt "SortJ") "0", .or (srt "SortJ")
+        [.app ⟨⟨"minus"⟩⟩ [] [.var (.svar ⟨⟨⟨"X"⟩⟩, srt "SortJ"⟩), .dv (srt "SortJ") "1"],
+         .app ⟨⟨"minus"⟩⟩ [] [.var (.svar ⟨⟨⟨"X"⟩⟩, srt "SortJ"⟩), .dv (srt "SortJ") "-1"]]]), []⟩ ∧
+    domainConditionSorts ddef .intNoOther = [srt "SortInt"] := by
+  decide
+
+/-- INT.add at `hdef`'s Int gives the `\mu` sentence there. -/
+example : (domainAxioms hdef).map (·.2) = [intMuAx (srt "SortInt") "plus"] := by decide
+
+/-- Int's spellings: 7, 07, +7 one integer; 0 and -0 one integer; 7 and -7 apart. -/
+example : intTok? "07" = intTok? "+7" ∧ intTok? "7" = intTok? "07" ∧ intTok? "-0" = intTok? "0" ∧
+    intTok? "7" ≠ intTok? "-7" := by
+  decide
+
+/-- Bool: the four sentences, the last `\or{S}(\dv{S}("true"), \dv{S}("false"))`. -/
+example : (domainAxioms ddef).take 4 = (boolAxioms (srt "SortBool")).map ("kk:t405", ·) ∧
+    (boolAxioms (srt "SortBool")).drop 3 =
+      [⟨[], .or (srt "SortBool") [.dv (srt "SortBool") "true", .dv (srt "SortBool") "false"], []⟩] := by
+  decide
+
+/-- The library List, Set and Map are collections at their symbols; the plain-`sort` Set has no
+unit, so no t34 sentence. -/
+example : (collAts ddef).map (·.S) = [srt "SortList", srt "SortSet", srt "SortMap"] := by decide
+
+/-- t34 (a) at the Set, (b)'s commutativity at the Set and List's value sentence. -/
+example : let S := srt "SortSet"; let KI := srt "SortKItem"
+    let c : CollAt := ⟨"SET.Set", S, "Lbl'Stop'Set", "LblSetItem", "Lbl'Unds'Set'Unds'"⟩
+    collMuAx c = ⟨[], .mu ⟨⟨⟨"X"⟩⟩, S⟩ (.or S [.app ⟨⟨"Lbl'Stop'Set"⟩⟩ [] [],
+      .exist S (evarK "E" KI) (.app ⟨⟨"Lbl'Unds'Set'Unds'"⟩⟩ []
+        [.app ⟨⟨"LblSetItem"⟩⟩ [] [kv "E" KI], .var (.svar ⟨⟨⟨"X"⟩⟩, S⟩)])]), []⟩ ∧
+    (collOrderAxs c).drop 3 = [⟨[sv "R"], .equals S (.var (sv "R"))
+      (.app ⟨⟨"Lbl'Unds'Set'Unds'"⟩⟩ [] [kv "A" S, kv "B" S])
+      (.app ⟨⟨"Lbl'Unds'Set'Unds'"⟩⟩ [] [kv "B" S, kv "A" S]), []⟩] ∧
+    (collOrderAxs ⟨"LIST.List", srt "SortList", "u", "e", "f"⟩).drop 3 =
+      [⟨[sv "R"], .exist (.var (sv "R")) (evarK "Z" (srt "SortList")) (.equals (srt "SortList")
+        (.var (sv "R")) (kv "Z" (srt "SortList")) (.app ⟨⟨"f"⟩⟩ [] [kv "A" (srt "SortList"), kv "B" (srt "SortList")])), []⟩] := by
+  decide
+
+/-- t36 at the Map: no value at a shared key, a value at disjoint keys; the SET's disjoint union. -/
+example : let S := srt "SortMap"; let KI := srt "SortKItem"; let R : Kore.KSort := .var (sv "R")
+    let f (x y : Kore.Pattern) : Kore.Pattern := .app ⟨⟨"Lbl'Unds'Map'Unds'"⟩⟩ [] [x, y]
+    let e (v : String) : Kore.Pattern := .app ⟨⟨"Lbl'UndsPipe'-'-GT-Unds'"⟩⟩ [] [kv "K" KI, kv v KI]
+    (domainAxioms ddef).filter (·.1 = "kk:t36") =
+      [("kk:t36", ⟨[sv "R"], .not R (.ceil S R (f (f (e "V1") (kv "A" S)) (f (e "V2") (kv "B" S)))), []⟩),
+       ("kk:t36", ⟨[sv "R"], .implies R
+          (.not R (.exist R (evarK "W" KI) (.exist R (evarK "B" S) (.equals S R (kv "A" S) (f (e "W") (kv "B" S))))))
+          (.exist R (evarK "Z" S) (.equals S R (kv "Z" S) (f (e "V") (kv "A" S)))), []⟩)] ∧
+    ((domainAxioms ddef).filter (·.1 = "kk:t405")).length = 4 + 1 + 1 := by
+  decide
+
+/-- Cell collections get no t34, t36 or disjoint-union sentence here (frozen, (5)). -/
+example : collAts hdef = [] := by decide
 
 end Tests
 

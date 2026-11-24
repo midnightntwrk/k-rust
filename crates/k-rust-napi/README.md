@@ -13,6 +13,8 @@ The public TypeScript facade provides:
 - Width-aware formatting for complete textual KORE definitions.
 - A KORE definition handle with a lossless JSON form and one-call queries (sentences, cells,
   collections).
+- K terms read against a compiled definition, and KAST queries (first difference, computation
+  items, tokens, cells).
 
 ## Development
 
@@ -34,6 +36,11 @@ Which native build serves which runtime:
   the host's libraries). With `bun` on PATH, the script checks that it is that revision's.
 
 A module from the Nix build also loads in a host runtime whose glibc is at least as new.
+
+A built module and `dist/` do not follow the sources: they are what the last build made. A
+checkout whose scripts load this package rebuilds both (the native build its runtime needs, then
+`npm run build:typescript`) after every change to the binding's sources lands there, so a script
+never meets an older binding than the code it was written against.
 
 The tests run on the built `dist/` and native module. The `.test.mts` tests are TypeScript run by
 Node's type stripping, which needs Node 22.18 or later; they use erasable syntax only.
@@ -167,6 +174,33 @@ The queries answer from the written text alone:
   elements hold.
 
 `decodeKoreLabel` gives the K label a KORE symbol name encodes.
+
+## K terms against a compiled definition
+
+```typescript
+import { RunnableDefinition, kastFirstDifference, kastSequenceItems, kastTokens } from '@midnightntwrk/k-rust'
+
+const definition = RunnableDefinition.open('path/to/kcompiled')   // a `krust kcompile` directory
+const program = definition.parseProgram(programText, { sort: 'Pgm' })
+const kore = definition.programKore(programText, { sort: 'Pgm' })
+const target = definition.patternKore(patternText)
+const result = definition.koreToKast(target.kore)                 // text is null where KAST text cannot spell it
+const cells = definition.cells(result.kast, 'k')
+```
+
+`RunnableDefinition` reads programs and patterns as `krust kast --definition DIR` and
+`krun --definition DIR` read them: `parseProgram` with the syntax module, `programKore` typed as
+krun types `$PGM`, `patternKore` compiled as `krun --pattern` compiles one, and `koreToKast` as
+krun reads its result back. `cells` finds the applications of the labels the definition declares
+as cells, named by their declared syntax, with their paths.
+
+The KAST functions need no definition. A path is one child step per level, as the term's
+children are stepped (annotations are not nodes):
+
+- `kastFirstDifference(a, b)`: the path of the first node, in pre-order, where two terms differ,
+  or `null` when they are equal (annotations aside).
+- `kastSequenceItems(kast)`: the items of a computation, with `~>` flattened and `.K` empty.
+- `kastTokens(kast, sort?)`: the tokens, with their sort and path.
 
 ## Fuzzing example
 

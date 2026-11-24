@@ -153,7 +153,13 @@ An entry unused for `KRS_REFERENCE_CACHE_MAX_UNUSED_DAYS` (default 30) days is d
   Its `reference_sha256` then moves on `--refresh-reference --record`, which is expected.
   The comparison does not move: `krs-gate kore-compare` flattens each such negated disjunction and orders its disjuncts by shape before comparing (`canonicalize_owise_competitors` in `crates/krs-gate/src/kore_compare.rs`, pinned by its `owise_competitor_order_is_normalized` test), so a pass rests on no disjunct order.
 
-`--refresh-reference` runs Java K live whatever the cache holds; `--record` rewrites output pins, including `reference_sha256`.
+`--refresh-reference` runs Java K live whatever the pinned entry holds; `--record` rewrites output pins, including `reference_sha256`.
+
+The IMP gate also keeps each live Java K invocation's answer as soon as the tool exits with status 0, under `invocations/` beside the snapshot entries, whatever its later steps find.
+A later miss or `--refresh-reference` replays a kept answer instead of running the tool, so a run that went red on our side does not repeat the Java K work it finished.
+An answer is keyed by the snapshot key, each K tool's resolved file and digest, the argument vector and the files it names, and the whole contents of each compiled definition the invocation reads;
+it holds the streams and outputs as the tool wrote them, reduced again on replay, and each kompiled directory whole, which a replay restores before any later invocation runs.
+A nonzero exit, a timeout, a signal, or a missing output is never kept (`tests/support/reference.py`).
 CI runs none of these gates, so it needs neither K nor the cache.
 `tests/imp/README.md` lists the IMP snapshots and the cost of a cold cache.
 

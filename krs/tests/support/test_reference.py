@@ -485,6 +485,408 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(self.cache.prune(force=True), 0)
 
 
+
+ANSWERING_TOOL = textwrap.dedent(
+    f"""\
+    #!{sys.executable}
+    import os, signal, sys, time
+    from pathlib import Path
+
+    mode, *arguments = sys.argv[1:]
+    with open(os.environ["FAKE_K_LOG"], "a", encoding="utf-8") as log:
+        log.write(mode + "\\n")
+    if mode == "produce":
+        source, product = Path(arguments[0]), Path(arguments[1])
+        product.mkdir(parents=True)
+        (product / "definition.txt").write_text("compiled " + str(source) + "\\n" + source.read_text())
+        (product / "compiled.bin").write_bytes(b"\\0" + os.fsencode(product) + b"\\0")
+        script = product / "bin" / "interpreter"
+        script.parent.mkdir()
+        script.write_text("#!/bin/sh\\n")
+        script.chmod(0o755)
+        (product / "empty").mkdir()
+        print("produced", product)
+    elif mode == "consume":
+        product, output = Path(arguments[0]), Path(arguments[1])
+        if not product.is_dir():
+            print("no definition", product, file=sys.stderr)
+            raise SystemExit(2)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text((product / "definition.txt").read_text())
+        print("consumed", (product / "compiled.bin").read_bytes().strip(b"\\0").decode())
+    elif mode == "print":
+        print("Answer", *arguments)
+    elif mode == "fail":
+        print("rejected", file=sys.stderr)
+        raise SystemExit(3)
+    elif mode == "kill":
+        os.kill(os.getpid(), signal.SIGKILL)
+    elif mode == "sleep":
+        time.sleep(60)
+    elif mode == "scribble":
+        # A sibling's write into the definition this run reads.
+        (Path(arguments[0]) / "cache.bin").write_bytes(os.urandom(16))
+        print("scribbled")
+    elif mode == "link":
+        product = Path(arguments[0])
+        product.mkdir(parents=True)
+        (product / "link").symlink_to("/")
+    """
+)
+
+
+class KeptAnswerTests(unittest.TestCase):
+    """Per-invocation answers: kept when a live tool exits, replayed on a later miss or refresh."""
+
+    def setUp(self) -> None:
+        self._temporary = tempfile.TemporaryDirectory()
+        self.base = Path(self._temporary.name)
+        self.addCleanup(self._temporary.cleanup)
+        self.tool = self.base / "fake-kompile"
+        self.tool.write_text(ANSWERING_TOOL, encoding="utf-8")
+        self.tool.chmod(0o755)
+        self.executables = {"kompile": str(self.tool)}
+        self.fixture = self.base / "fixture.k"
+        self.fixture.write_text("module FIXTURE endmodule\n", encoding="utf-8")
+        self.cache = Cache(self.base / "cache")
+        self.pins = self.base / "pins.json"
+        self.pins.write_text('{"schema": 1}\n', encoding="utf-8")
+        self.log = self.base / "tool.log"
+        self.log.write_text("", encoding="utf-8")
+        environment = patch.dict(os.environ, {"FAKE_K_LOG": os.fspath(self.log)})
+        environment.start()
+        self.addCleanup(environment.stop)
+        reference._RELOCATED.clear()
+        self.addCleanup(reference._RELOCATED.clear)
+
+    def ran(self) -> list[str]:
+        """The modes the tool ran, in order, since the last call."""
+
+        modes = self.log.read_text(encoding="utf-8").split()
+        self.log.write_text("", encoding="utf-8")
+        return modes
+
+    def workspace(self, name: str) -> Path:
+        workspace = self.base / name
+        workspace.mkdir()
+        (workspace / "input.k").write_text("input bytes\n", encoding="utf-8")
+        return workspace
+
+    def pin(self, *, record: bool = False) -> Pin:
+        return Pin(Ledger(self.pins, record=record), "oracle")
+
+    def open(self, workspace: Path, *, refresh: bool = False, pin: Pin | None = None, tools=None) -> Snapshot:
+        return Snapshot(
+            "gate/oracle", Key(tools=("kompile",), upstream={"imp": "abc"}, inputs={"fixture.k": self.fixture}),
+            workspace=workspace, refresh=refresh, pin=pin or self.pin(),
+            tools=tools or (lambda: self.executables), cache=self.cache, per_invocation=True,
+        )
+
+    def produce(self, snapshot: Snapshot, workspace: Path) -> subprocess.CompletedProcess[str]:
+        product = workspace / "product"
+        return snapshot.run(
+            "kompile/produce", "kompile", ["produce", workspace / "input.k", product], timeout=30, products=(product,),
+        )
+
+    def consume(self, snapshot: Snapshot, workspace: Path) -> subprocess.CompletedProcess[str]:
+        product, output = workspace / "product", workspace / "out" / "consumed.txt"
+        return snapshot.run(
+            "kompile/consume", "kompile", ["consume", product, output], timeout=30, outputs=(output,), reads=(product,),
+        )
+
+    def answers(self) -> list[Path]:
+        return sorted((self.cache.root / reference.INVOCATIONS).glob("*/*"))
+
+    def answer_of(self, mode: str) -> Path:
+        (found,) = [
+            answer for answer in self.answers()
+            if json.loads((answer / "answer.json").read_text(encoding="utf-8"))["preimage"]["argv"][1] == mode
+        ]
+        return found
+
+    def test_an_answer_is_kept_when_its_tool_exits_whatever_the_gate_does_next(self) -> None:
+        workspace = self.workspace("first")
+        live = self.open(workspace, pin=self.pin(record=True))
+        self.produce(live, workspace)
+        # A later gate step fails, so finish is never called.
+        del live
+        (answer,) = self.answers()
+        self.assertFalse((self.cache.root / "entries").exists(), "the snapshot entry still waits for finish")
+        record = json.loads((answer / "answer.json").read_text(encoding="utf-8"))
+        self.assertEqual(record["preimage"]["argv"], ["kompile", "produce", "{{work}}/input.k", "{{work}}/product"])
+        self.assertEqual(record["preimage"]["products"], ["{{work}}/product"])
+        self.assertEqual(record["returncode"], 0)
+        self.assertEqual(record["roots"]["{{work}}"], os.fspath(workspace.resolve()))
+        self.assertEqual((answer / "stdout").read_text(encoding="utf-8"), f"produced {workspace / 'product'}\n")
+        self.assertEqual(self.ran(), ["produce"])
+
+    def test_a_later_live_run_replays_kept_answers_and_runs_only_what_is_missing(self) -> None:
+        first = self.workspace("first")
+        self.produce(self.open(first, pin=self.pin(record=True)), first)
+        self.assertEqual(self.ran(), ["produce"])
+
+        second = self.workspace("second")
+        pin = self.pin(record=True)
+        live = self.open(second, pin=pin)
+        self.assertEqual(live.mode, "miss")
+        produced = self.produce(live, second)
+        self.assertEqual(self.ran(), [], "the kept answer is replayed, not run")
+        self.assertEqual(produced.returncode, 0)
+        self.assertEqual(produced.stdout, f"produced {second / 'product'}\n")
+        self.assertTrue(live.produced("kompile/produce"))
+        product = second / "product"
+        self.assertEqual(
+            (product / "definition.txt").read_text(encoding="utf-8"), f"compiled {second / 'input.k'}\ninput bytes\n",
+        )
+        self.assertEqual(
+            (product / "compiled.bin").read_bytes(), b"\0" + os.fsencode(first / "product") + b"\0",
+            "a binary product file is restored byte for byte",
+        )
+        self.assertEqual((product / "bin" / "interpreter").stat().st_mode & 0o777, 0o755)
+        self.assertTrue((product / "empty").is_dir())
+
+        consumed = self.consume(live, second)
+        self.assertEqual(self.ran(), ["consume"], "the live consumer reads the restored product")
+        self.assertEqual(consumed.returncode, 0)
+        self.assertEqual(
+            (second / "out" / "consumed.txt").read_text(encoding="utf-8"),
+            f"compiled {second / 'input.k'}\ninput bytes\n",
+        )
+        self.assertIn("ran 1 invocations live and replayed 1 from their kept answers", live.finish())
+        self.assertEqual(len(self.answers()), 2)
+
+    def test_replayed_products_leave_the_pinned_evidence_unchanged(self) -> None:
+        first = self.workspace("first")
+        pin = self.pin(record=True)
+        live = self.open(first, pin=pin)
+        self.produce(live, first)
+        self.consume(live, first)
+        self.assertIn("kept 2 new answers", live.finish())
+        pin.ledger.write()
+        self.ran()
+        # Only the producer's answer remains, so the consumer runs live on a
+        # restored product whose compiled bytes name the first workspace.
+        shutil.rmtree(self.answer_of("consume"))
+        second = self.workspace("second")
+        refresh = self.open(second, refresh=True)
+        self.produce(refresh, second)
+        consumed = self.consume(refresh, second)
+        self.assertEqual(self.ran(), ["consume"])
+        # The tool printed the first workspace's path, which names this run's product.
+        self.assertEqual(consumed.stdout, f"consumed {second / 'product'}\n")
+        self.assertIn("stored the reference cache entry", refresh.finish())
+
+        third = self.workspace("third")
+        replay = self.open(third, refresh=True)
+        self.produce(replay, third)
+        self.consume(replay, third)
+        self.assertEqual(self.ran(), [], "a refresh replays every kept answer")
+        self.assertIn("ran 0 invocations live and replayed 2", replay.finish())
+
+    def test_a_pinned_hit_needs_no_tool_and_restores_no_product(self) -> None:
+        first = self.workspace("first")
+        pin = self.pin(record=True)
+        live = self.open(first, pin=pin)
+        self.produce(live, first)
+        self.consume(live, first)
+        live.finish()
+        pin.ledger.write()
+        self.ran()
+        kept = self.answers()
+        hit_workspace = self.workspace("hit")
+        hit = self.open(hit_workspace, tools=unavailable)
+        self.assertEqual(hit.mode, "hit")
+        self.produce(hit, hit_workspace)
+        self.assertFalse(hit.produced("kompile/produce"))
+        self.assertFalse((hit_workspace / "product").exists())
+        self.consume(hit, hit_workspace)
+        self.assertIn("replayed 2 invocations from the reference cache entry", hit.finish())
+        self.assertEqual(self.ran(), [])
+        self.assertEqual(self.answers(), kept)
+
+    def test_a_pin_mismatch_still_fails_and_keeps_the_new_answer(self) -> None:
+        first = self.workspace("first")
+        pin = self.pin(record=True)
+        live = self.open(first, pin=pin)
+        self.produce(live, first)
+        live.finish()
+        pin.ledger.write()
+        second = self.workspace("second")
+        (second / "input.k").write_text("changed bytes\n", encoding="utf-8")
+        changed = self.open(second)
+        self.assertEqual(changed.mode, "hit")
+        with self.assertRaisesRegex(GateError, "input digests differ"):
+            self.produce(changed, second)
+        refresh = self.open(second, refresh=True)
+        self.produce(refresh, second)
+        with self.assertRaisesRegex(GateError, r"differs from its pin .*invocations \['kompile/produce'\]"):
+            refresh.finish()
+        self.assertEqual(len(self.answers()), 2, "the answer to the changed input is kept all the same")
+
+    def test_an_argument_file_edited_in_place_misses(self) -> None:
+        workspace = self.workspace("first")
+        self.produce(self.open(workspace), workspace)
+        shutil.rmtree(workspace / "product")
+        (workspace / "input.k").write_text("edited bytes\n", encoding="utf-8")
+        self.ran()
+        again = self.open(workspace)
+        self.produce(again, workspace)
+        self.assertEqual(self.ran(), ["produce"])
+        self.assertEqual(len(self.answers()), 2)
+
+    def test_an_input_directory_edited_in_place_misses(self) -> None:
+        first = self.workspace("first")
+        live = self.open(first)
+        self.produce(live, first)
+        self.consume(live, first)
+        second = self.workspace("second")
+        again = self.open(second)
+        self.produce(again, second)
+        with (second / "product" / "definition.txt").open("a", encoding="utf-8") as stream:
+            stream.write("edited\n")
+        self.ran()
+        self.consume(again, second)
+        self.assertEqual(self.ran(), ["consume"])
+        self.assertEqual(len(self.answers()), 3)
+
+    def test_a_changed_snapshot_key_input_misses(self) -> None:
+        workspace = self.workspace("first")
+        self.produce(self.open(workspace), workspace)
+        shutil.rmtree(workspace / "product")
+        self.fixture.write_text("module CHANGED endmodule\n", encoding="utf-8")
+        self.ran()
+        self.produce(self.open(workspace), workspace)
+        self.assertEqual(self.ran(), ["produce"])
+        self.assertEqual(len(self.answers()), 2)
+
+    def test_a_read_directory_that_changes_while_the_tool_runs_keeps_nothing(self) -> None:
+        workspace = self.workspace("first")
+        live = self.open(workspace)
+        self.produce(live, workspace)
+        product = workspace / "product"
+        process = live.run("kompile/scribble", "kompile", ["scribble", product], timeout=30, reads=(product,))
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(self.answers(), [self.answer_of("produce")])
+
+    def test_a_read_directory_that_vanishes_while_it_is_digested_runs_live_and_keeps_nothing(self) -> None:
+        workspace = self.workspace("first")
+        live = self.open(workspace)
+        self.produce(live, workspace)
+        self.ran()
+        original = Path.read_bytes
+
+        def vanish(path: Path) -> bytes:
+            if path.name == "definition.txt":
+                raise FileNotFoundError(path)
+            return original(path)
+
+        with patch.object(Path, "read_bytes", vanish):
+            process = self.consume(live, workspace)
+        self.assertEqual(process.returncode, 0)
+        self.assertEqual(self.ran(), ["consume"])
+        self.assertEqual(len(self.answers()), 1, "only the producer's answer is kept")
+
+    def test_a_changed_tool_identity_misses(self) -> None:
+        first = self.workspace("first")
+        self.produce(self.open(first), first)
+        # Another installation reporting the same K version: the same wrapper
+        # name, other contents.
+        other = self.base / "other" / "fake-kompile"
+        other.parent.mkdir()
+        other.write_text(ANSWERING_TOOL + "# another backend build\n", encoding="utf-8")
+        other.chmod(0o755)
+        self.ran()
+        second = self.workspace("second")
+        self.produce(self.open(second, tools=lambda: {"kompile": str(other)}), second)
+        self.assertEqual(self.ran(), ["produce"])
+        identities = {
+            json.loads((answer / "answer.json").read_text(encoding="utf-8"))["preimage"]["tools"]["kompile"]["path"]
+            for answer in self.answers()
+        }
+        self.assertEqual(identities, {os.fspath(self.tool.resolve()), os.fspath(other.resolve())})
+
+    def test_only_a_tools_own_successful_exit_with_every_declared_file_is_kept(self) -> None:
+        workspace = self.workspace("first")
+        live = self.open(workspace)
+        process = live.run("kompile/fail", "kompile", ["fail"], timeout=30)
+        self.assertEqual(process.returncode, 3, "a refusal still reaches the gate")
+        self.assertEqual(live.run("kompile/kill", "kompile", ["kill"], timeout=30).returncode, -9)
+        missing = workspace / "missing.txt"
+        live.run("kompile/missing-output", "kompile", ["print", "x"], timeout=30, outputs=(missing,))
+        live.run("kompile/no-product", "kompile", ["print", "y"], timeout=30, products=(workspace / "never",))
+        live.run("kompile/link", "kompile", ["link", workspace / "linked"], timeout=30, products=(workspace / "linked",))
+        with self.assertRaisesRegex(GateError, "timed out"):
+            live.run("kompile/sleep", "kompile", ["sleep"], timeout=0.5)
+        self.assertEqual(self.answers(), [])
+        temporary = self.cache.root / "tmp"
+        self.assertEqual(list(temporary.iterdir()) if temporary.exists() else [], [], "a refused store leaves nothing")
+
+    def test_a_reducer_change_reaches_a_replayed_answer(self) -> None:
+        first = self.workspace("first")
+        process = self.open(first).run(
+            "kompile/print", "kompile", ["print", first / "input.k"], timeout=30, streams={"stdout": str.upper},
+        )
+        self.assertEqual(process.stdout, f"ANSWER {str(first / 'input.k').upper()}\n")
+        self.ran()
+        second = self.workspace("second")
+        replay = self.open(second)
+        process = replay.run(
+            "kompile/print", "kompile", ["print", second / "input.k"], timeout=30, streams={"stdout": str.lower},
+        )
+        self.assertEqual(self.ran(), [])
+        self.assertEqual(process.stdout, f"answer {str(second / 'input.k').lower()}\n")
+
+    def test_a_damaged_answer_is_a_miss_and_is_replaced(self) -> None:
+        first = self.workspace("first")
+        self.produce(self.open(first), first)
+        (answer,) = self.answers()
+        (answer / "product" / "0" / "definition.txt").write_text("edited\n", encoding="utf-8")
+        self.ran()
+        second = self.workspace("second")
+        self.produce(self.open(second), second)
+        self.assertEqual(self.ran(), ["produce"])
+        self.assertEqual(sorted(path.name for path in second.iterdir()), ["input.k", "product"], "no staged product is left")
+        third = self.workspace("third")
+        self.produce(self.open(third), third)
+        self.assertEqual(self.ran(), [], "the live run replaced the damaged answer")
+
+    def test_two_stores_of_one_key_keep_one_valid_answer(self) -> None:
+        preimage = {"schema": reference.INVOCATION_SCHEMA, "outputs": [], "products": []}
+        key = sha256_bytes(b"key")
+
+        def writer(text: str):
+            def write(directory: Path) -> dict:
+                for stream in ("stdout", "stderr"):
+                    (directory / stream).write_text(text, encoding="utf-8")
+                return {
+                    "schema": reference.INVOCATION_SCHEMA, "preimage": preimage, "returncode": 0,
+                    "roots": {"{{work}}": "/w", "{{root}}": "/r", "{{external}}": "/e"}, "aliases": {},
+                    "files": {stream: sha256_bytes(text.encode()) for stream in ("stdout", "stderr")},
+                    "outputs": {}, "products": {},
+                }
+            return write
+
+        def racing(directory: Path) -> dict:
+            # Another gate stores its answer while this one is still writing.
+            self.assertTrue(self.cache.store_invocation(key, preimage, writer("first")))
+            return writer("second")(directory)
+
+        self.assertFalse(self.cache.store_invocation(key, preimage, racing))
+        answer = self.cache.load_invocation(key, preimage)
+        self.assertIsNotNone(answer)
+        self.assertEqual(answer.text("stdout"), "first")
+        self.assertIsNone(self.cache.load_invocation(key, {**preimage, "argv": ["other"]}))
+        self.assertEqual(list((self.cache.root / "tmp").iterdir()), [])
+
+    def test_prune_removes_answers_unused_for_the_maximum_age(self) -> None:
+        workspace = self.workspace("first")
+        self.produce(self.open(workspace), workspace)
+        (answer,) = self.answers()
+        old = time.time() - 31 * 86400
+        os.utime(answer, (old, old))
+        self.assertEqual(self.cache.prune(force=True), 1)
+        self.assertEqual(self.answers(), [])
+
 class FormatTests(unittest.TestCase):
     def test_json_sorted_lists_order_only_the_named_lists(self) -> None:
         reduce = json_sorted_lists(["localSentences"])
