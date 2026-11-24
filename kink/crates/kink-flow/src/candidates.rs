@@ -87,10 +87,16 @@
 //! has no `kills`. A `different` or `could-not-apply` verdict and a `disagree` pair are answers
 //! about the candidate and decide no status; a verdict that could not be asked (status 2: a
 //! failure such as `spawn` or `unavailable`) or was not decided (status 3: `exhausted`, an
-//! undecided reason) joins the command's status ([`crate::compare::answered_status`]). A flow
-//! with no `[[implementation]]` refuses the command before any candidate runs (stage `admit`,
-//! reason `no-implementation`); what refuses `compare` refuses the command (stage `compare`, with
-//! compare's reason and detail).
+//! undecided reason) joins the command's status ([`crate::compare::answered_status`]), but for a
+//! required view's `pending`: a snapshot view, or a metric view judged against its baseline, is
+//! `pending` where no value or baseline is accepted for the program, and a candidate has no
+//! accepted past, so the view asks nothing of it (the row keeps `pending`, and the summary counts
+//! it); a snapshot that cannot be read or a metric not measured keeps its status. A flow with no
+//! `[[implementation]]` refuses the command before any candidate runs (stage `admit`, reason
+//! `no-implementation`), as does a flow whose front end cannot compare an implementation or one
+//! of whose identities cannot be read ([`crate::compare::declared_refusal`]); whatever else
+//! refuses `compare` refuses the command once the candidates have run. Each is at stage `compare`
+//! with compare's reason and detail, but for `no-implementation`.
 //!
 //! # Writing nothing
 //!
@@ -178,7 +184,9 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// expected difference applied, its summary counted over them, and `not_run` where an unmet
 /// statement asks no implementation (module docs, "Comparing implementations"); a disagreement is
 /// an answer about the candidate (status 0), a verdict not asked or not decided joins the status
-/// (2, 3). A refusal of `--compare` states its `reason` (`no-implementation`, at stage `admit`;
+/// (2, 3), but for a required view's `pending` (no value or baseline accepted for the candidate,
+/// which has no accepted past: status 0, the row and the summary as compare writes them). A
+/// refusal of `--compare` states its `reason` (`no-implementation`, at stage `admit`;
 /// compare's own, at stage `compare`). A command without `--compare` writes version 8's document
 /// but for its version.
 pub const ADMIT_VERSION: u64 = 9;
@@ -448,6 +456,27 @@ pub fn command(
                 Some("no-implementation"),
                 "--compare runs the flow's implementations on each admitted candidate, and the \
                  manifest declares no [[implementation]]",
+                None,
+                ordered(Vec::new(), &unread),
+            ),
+            EXIT_UNASKED,
+        );
+    }
+    // What refuses compare's run before it asks anything, and reads only the declarations, is
+    // asked before any candidate runs (`crate::compare::declared_refusal`).
+    if options.compare
+        && let Some((reason, detail)) = crate::compare::declared_refusal(
+            manifest,
+            front
+                .implementations
+                .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
+        )
+    {
+        return (
+            refused_for(
+                "compare",
+                Some(reason),
+                &detail,
                 None,
                 ordered(Vec::new(), &unread),
             ),

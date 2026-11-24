@@ -469,3 +469,77 @@ fn admit_compare_needs_an_implementation() {
     assert_eq!(row(&plain, "cand/seven.toml")["outcome"], "accepted");
     assert!(plain.get("refusal").is_none(), "{plain:#}");
 }
+
+/// A required snapshot view judges a candidate against a value accepted for it, and a candidate
+/// has no accepted past: its `pending` asks nothing of it, so it decides no status (exit 0), the
+/// row and the summary keeping `pending` as compare writes them. A snapshot that cannot be read
+/// is `not-compared` and keeps its status (exit 2).
+#[test]
+fn admit_compare_reads_no_pending_snapshot_as_a_question() {
+    let run = implementation("run", "")
+        .replace(
+            "views = [{ name = \"accepts\", kind = \"accepts\", required = true }]",
+            "views = [{ name = \"accepts\", kind = \"accepts\", required = true }, { projection \
+             = \"msg\", required = true }]",
+        )
+        .replace("answers = \"answers\"\n", "");
+    let dir = flow(
+        "snapshot",
+        &format!(
+            "{run}[[projection]]\nname = \"default\"\n\n[[projection]]\nname = \"msg\"\nkind = \
+             \"accepts\"\nrelation = \"snapshot\"\n"
+        ),
+    );
+    let seven = candidate(&dir, "seven", "print 7 ;", "");
+    let (document, status) = command(&dir, "admit", &[seven.as_str(), "--compare"]);
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    let part = &row(&document, "cand/seven.toml")["compare"];
+    let views = &part["rows"][0]["views"];
+    assert_eq!(
+        (
+            &views[0]["verdict"],
+            &views[1]["verdict"],
+            &views[1]["required"]
+        ),
+        (&json!("equal"), &json!("pending"), &json!(true)),
+        "{document:#}"
+    );
+    assert_eq!(views[1]["status"], EXIT_UNANSWERED, "{document:#}");
+    assert_eq!(part["summary"]["verdicts"]["pending"], 1, "{document:#}");
+
+    let file = kink_flow::snapshot::path(&dir, "msg", "cand/seven.toml");
+    write(&file, "no JSON");
+    let (unreadable, status) = command(&dir, "admit", &[seven.as_str(), "--compare"]);
+    assert_eq!(status, EXIT_UNASKED, "{unreadable:#}");
+    let view = &row(&unreadable, "cand/seven.toml")["compare"]["rows"][0]["views"][1];
+    assert_eq!(
+        (&view["verdict"], &view["reason"]),
+        (&json!("not-compared"), &json!("snapshot-unreadable")),
+        "{unreadable:#}"
+    );
+}
+
+/// A flow whose `identity` file cannot be read is refused before any candidate runs, with
+/// compare's reason and detail (stage `compare`, reason `identity`, exit 2).
+#[test]
+fn admit_compare_refuses_an_unreadable_identity_before_any_run() {
+    let dir = flow("identity", &implementation("run", ""));
+    fs::remove_file(dir.join("pin")).unwrap();
+    let seven = candidate(&dir, "seven", "print 7 ;", "");
+    let (document, status) = command(&dir, "admit", &[seven.as_str(), "--compare"]);
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    assert_eq!(
+        (
+            &document["refusal"]["stage"],
+            &document["refusal"]["reason"]
+        ),
+        (&json!("compare"), &json!("identity")),
+        "{document:#}"
+    );
+    // Refused before the specification is admitted: nothing ran.
+    assert_eq!(document["spec"], Value::Null, "{document:#}");
+    assert!(
+        !dir.join(kink_flow::results::CACHE_DIRECTORY).exists(),
+        "{document:#}"
+    );
+}

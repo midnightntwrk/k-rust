@@ -1982,6 +1982,54 @@ fn digest(bytes: &[u8]) -> String {
     sha256(bytes).to_string()
 }
 
+/// The digest of `implementation`'s `identity` under `root` ([`identity_digest`]), `None` where it
+/// declares none; the error is the detail of compare's refusal (stage `implementation`, reason
+/// `identity`).
+fn identity_of(
+    root: &Path,
+    implementation: &ImplementationSection,
+) -> Result<Option<String>, String> {
+    implementation
+        .identity
+        .as_ref()
+        .map(|identity| {
+            identity_digest(root, identity)
+                .map_err(|detail| format!("implementation `{}`: {detail}", implementation.name))
+        })
+        .transpose()
+}
+
+/// What refuses `compare` of every implementation of `manifest` with the front end's
+/// `vocabulary` and reads no more than the declarations' own files, so that a caller asks it
+/// before any program runs (`admit --compare`, [`crate::candidates`]): a front end that cannot
+/// compare an implementation ([`front_end_compares`], the first in the order written, as
+/// `compare` names it), then an `identity` that cannot be read ([`identity_of`]), or a manifest
+/// directory that is unavailable. The refusal's `(reason, detail)` is compare's; every other
+/// check of a declaration is compare's run's own. `None`: none of these refuses it.
+pub(crate) fn declared_refusal(
+    manifest: &FlowManifest,
+    vocabulary: Option<&dyn Vocabulary>,
+) -> Option<(&'static str, String)> {
+    if let Some(refusal) = manifest
+        .implementations
+        .iter()
+        .find_map(|implementation| front_end_compares(manifest, implementation, vocabulary).err())
+    {
+        return Some((refusal.reason, refusal.detail));
+    }
+    let Ok(root) = std::fs::canonicalize(&manifest.directory) else {
+        return Some((
+            "manifest-directory",
+            "the manifest's directory is unavailable".to_owned(),
+        ));
+    };
+    manifest
+        .implementations
+        .iter()
+        .find_map(|implementation| identity_of(&root, implementation).err())
+        .map(|detail| ("identity", detail))
+}
+
 /// The digest of an implementation's `identity`, its files relative to `root`: for `{ file }` the
 /// digest of the file's bytes; for `{ files }` the digest of the canonical JSON array of the
 /// files' digests, in the order written, so the build is renamed by a change of any file or of
@@ -3101,11 +3149,14 @@ fn definition_rows(
 /// acceptance views judged decides only them). A view that is not required decides nothing.
 #[must_use]
 pub fn row_status(row: &Value) -> u8 {
-    row_statuses(row).into_iter().fold(EXIT_YES, exit_join)
+    row_statuses(row, EXIT_UNANSWERED)
+        .into_iter()
+        .fold(EXIT_YES, exit_join)
 }
 
-/// The statuses [`row_status`] joins: one per part of `row` that decides one.
-fn row_statuses(row: &Value) -> Vec<u8> {
+/// The statuses [`row_status`] joins: one per part of `row` that decides one, a required view's
+/// `pending` (no value or baseline is accepted for the program) being `pending`.
+fn row_statuses(row: &Value, pending: u8) -> Vec<u8> {
     let required = row["views"]
         .as_array()
         .into_iter()
@@ -3125,7 +3176,7 @@ fn row_statuses(row: &Value) -> Vec<u8> {
             Some("different") if claims::difference_status(view) == Some(EXIT_YES) => EXIT_YES,
             Some("equal") => EXIT_YES,
             Some("different" | "could-not-apply") => EXIT_NO,
-            Some("pending") => EXIT_UNANSWERED,
+            Some("pending") => pending,
             // A metric's verdict states its own status: 1 for a regression beyond its
             // projection's `max_regression`, else 0.
             Some(
@@ -3154,7 +3205,10 @@ fn row_statuses(row: &Value) -> Vec<u8> {
 /// ([`row_status`]) and each pair verdict's, a finding ([`EXIT_NO`]: a `different` or
 /// `could-not-apply` verdict, a `disagree` pair) read as [`EXIT_YES`], joined. A disagreement on
 /// such a program is the answer asked of it; a verdict that could not be asked or was not decided
-/// keeps its status.
+/// keeps its status. A required view's `pending` is [`EXIT_YES`]: it says that no value or
+/// baseline is accepted for the program (its snapshot file does not exist), and a program that is
+/// no corpus case has no accepted past, so the view asks nothing of it. A snapshot that cannot be
+/// read, or a metric not measured, is `not-compared` and keeps its status.
 #[must_use]
 pub(crate) fn answered_status(part: &Value) -> u8 {
     let answered = |status: u8| if status == EXIT_NO { EXIT_YES } else { status };
@@ -3162,7 +3216,7 @@ pub(crate) fn answered_status(part: &Value) -> u8 {
         .as_array()
         .into_iter()
         .flatten()
-        .flat_map(row_statuses);
+        .flat_map(|row| row_statuses(row, EXIT_YES));
     let pairs = part[claims::PAIRS]
         .as_array()
         .into_iter()
@@ -3805,17 +3859,10 @@ fn compared_selected(
             }
         });
         let mut value = implementation.value();
-        if let Some(identity) = &implementation.identity {
-            match identity_digest(&root, identity) {
-                Ok(sha256) => value["identity"]["sha256"] = json!(sha256),
-                Err(detail) => {
-                    return refused(
-                        manifest,
-                        "identity",
-                        format!("implementation `{}`: {detail}", implementation.name),
-                    );
-                }
-            }
+        match identity_of(&root, implementation) {
+            Ok(Some(sha256)) => value["identity"]["sha256"] = json!(sha256),
+            Ok(None) => {}
+            Err(detail) => return refused(manifest, "identity", detail),
         }
         declared.push(value);
     }
