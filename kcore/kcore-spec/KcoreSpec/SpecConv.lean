@@ -1577,6 +1577,35 @@ KORE's grammar has `\next{S}(φ)` at every sort, its argument of the same sort (
 def nextArityItems (k : Kore.Definition) : List Item :=
   (declSorts k).map (KoreAML.nextArityItem [])
 
+/-- **The sorted step** (kk:t02-step-successors `[ruling.kore]` (2), ruling
+daf07bd4394283d01ae71d210c4beb4872b33cebbb7aa73ec76c5cdd61655016: "An encoding without sorts states
+it again in both directions: the predecessors of an element of S are in S, and no element of S steps
+by •{S} to an element outside S. Where its universe also holds elements in no carrier, it states as
+well that no step has such an element at either end: every step lies in M_S × M_S for some sort S,
+each ground instance of a sort with parameters among them"). Three sentences, the first two at
+every element `s` of `⟦Sort⟧`, which the text's `G-sorts` sentence makes the sorts built from the
+declared constructors, the instances of those with parameters among them:
+- codomain: `s ∈ ⟦Sort⟧ → •⟦s⟧ ⊆ ⟦s⟧`, the predecessors of an element of `s` are in `s`;
+- domain: `s ∈ ⟦Sort⟧ → •¬⟦s⟧ ⊆ ¬⟦s⟧`, no element of `s` steps to an element outside `s`;
+- carried: `⌈•y⌉ → y ∈ ∃s:Sort. ⟦s⟧`, an element with a predecessor is in some carrier.
+The carriers of two sorts are not stated disjoint, so "both ends in one carrier" alone would give
+neither direction at a given sort; the two directions are stated, and with the third every step
+lies in `⟦s⟧ × ⟦s⟧` for some sort `s` (`SortedStep.sorted_iff`). -/
+def sortedStepItems : List Item :=
+  let s : EVar := ⟨1⟩
+  let y : EVar := ⟨1⟩
+  let a : EVar := ⟨2⟩
+  let codomain : Item :=
+    { label := "step codomain", rule := "kk:t02-step-successors", names := ["s"]
+      pat := guarded [sortGuard s] (sNext (inhOf (.evar s)) ⊆⊆ inhOf (.evar s)) }
+  let domain : Item :=
+    { label := "step domain", rule := "kk:t02-step-successors", names := ["s"]
+      pat := guarded [sortGuard s] (sNext (∼ inhOf (.evar s)) ⊆⊆ ∼ inhOf (.evar s)) }
+  let carried : Item :=
+    { label := "step carried", rule := "kk:t02-step-successors", names := ["y", "s"]
+      pat := ⌈sNext (.evar y)⌉ ⇒ (y ∈∈ sExists a (sym .sortSort) (inhOf (.evar a))) }
+  codomain :: domain :: carried :: List.nil
+
 mutual
   /-- A sort of the text: no sort variable, and each constructor declared, at its number of
   parameters. `MInt{s}` is one for each such `s`, `MInt{MInt{s}}` among them. -/
@@ -1605,15 +1634,17 @@ def closureSchema (k : Kore.Definition) (t : AppReading) (free : Bool) : Premise
 /-- The conventions in spec: the step sentences the t03 readings give alike, the equation
 sentences under kk:t12-eq-priority-owise's restriction that kk:t214-eq-nonexec-owise's readings
 give alike (`eqSpec`), the settled
-injection sentences (t399, t401 (1) and (2)), the image of `\next`'s signature, and the finite
-sentences of t405 D, t34 and t36 (`domainSentences`: Bool's four, Int's `\mu`, the collections'). -/
+injection sentences (t399, t401 (1) and (2)), the image of `\next`'s signature, the finite
+sentences of t405 D, t34 and t36 (`domainSentences`: Bool's four, Int's `\mu`, the collections'),
+and the sorted step (`sortedStepItems`). -/
 def convSentences (k : Kore.Definition) : List Item :=
   (stepSpec k).map (fun (i, ax) => axiomItem k ⟨i, "kk:t02-step-successors", ax⟩) ++
   (eqSpec k).map (fun (i, ax) => axiomItem k ⟨i, "kk:t12-eq-priority-owise", ax⟩) ++
   (injAxioms k).map (readingItem k "kk:t399-inj-coherence-convention/kk:t401-inj-ctor-distinct") ++
   (ctorApartAxioms k).map (readingItem k "kk:t401-inj-ctor-distinct") ++
   nextArityItems k ++
-  domainSentences k
+  domainSentences k ++
+  sortedStepItems
 
 /-- The text's theory: its kept written sentences, the conventions, t405's hook additions
 (`hookSpec`, an infinite schema), and the closure at every sort of the text that reads no App'
@@ -1813,7 +1844,8 @@ theorem ctorApartAxioms_shape (k : Kore.Definition) (ax : Kore.Axiom) (h : ax �
 /-- t401 (1)'s sentences are in spec. -/
 theorem ctorApart_mem_convSentences {k : Kore.Definition} {ax : Kore.Axiom} (h : ax ∈ ctorApartAxioms k) :
     readingItem k "kk:t401-inj-ctor-distinct" ax ∈ convSentences k :=
-  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem h)))
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map_of_mem h))))
 
 /-! ## Tests -/
 
