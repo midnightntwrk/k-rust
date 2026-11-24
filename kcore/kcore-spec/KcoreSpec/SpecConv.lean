@@ -616,12 +616,15 @@ def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.
 def convReadingItems (k : Kore.Definition) (C : ConvReading) : List Item :=
   (convReadingAxioms k C).map fun (i, ax) => axiomItem k ⟨i, C.key, ax⟩
 
-/-- The chosen readings, `Spec.lean`'s and the conventions'. `kk:t35#silent-hook` is retired: refuted
-by kk:t405 (4)'s settled nilpotence (`hookSpec`), its idem sentence would make the theory
-inconsistent, so it is dropped from `Rs` here. -/
+/-- `Spec.lean`'s readings that may be chosen. `kk:t35#silent-hook` is retired: refuted by kk:t405
+(4)'s settled nilpotence (`hookSpec`, in `specFull`), its idem sentence would make the theory
+inconsistent. -/
+def liveReadings (Rs : List ReadingId) : List ReadingId := Rs.filter (· ≠ .t35SilentHook)
+
+/-- The chosen readings, `Spec.lean`'s live ones (`liveReadings`) and the conventions'. -/
 def readingsFull (k : Kore.Definition) (Rs : List ReadingId) (Cs : List ConvReading)
     (Hs : List HookReadingId) : Premises KoreAML.Sym := fun φ =>
-  readingsP k (Rs.filter (· ≠ .t35SilentHook)) Hs φ ∨ ∃ C ∈ Cs, itemsPremises (convReadingItems k C) φ
+  readingsP k (liveReadings Rs) Hs φ ∨ ∃ C ∈ Cs, itemsPremises (convReadingItems k C) φ
 
 /-! ## Generic facts -/
 
@@ -979,6 +982,10 @@ example : injAxioms (stepText []) = [] := by decide
 example : (seqAxioms ⟨[], [⟨⟨⟨"M"⟩⟩, [
     sym1 "kseq" [srt "SortKItem", sortK] sortK [ap "constructor"], sym1 "dotk" [] sortK [ap "constructor"]], []⟩]⟩).length = 2 := by
   decide
+
+/-- `kk:t35#silent-hook` is retired; the other readings stay. -/
+example : liveReadings [.t396NoConfusion, .t35SilentHook, .t397FunctionalAxiom] =
+    [.t396NoConfusion, .t397FunctionalAxiom] := by decide
 
 end Tests
 
