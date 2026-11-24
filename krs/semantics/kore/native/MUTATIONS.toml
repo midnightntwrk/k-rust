@@ -1,8 +1,9 @@
 # Mutations of the native kore.k: each is a wrong reading of KORE or of the catalogue's rulings
 # (`misunderstanding`), anchored by a text found once in kore.k.
 #
-# Every mutation is killed by a program of FLOW.toml (kink.lock), or is marked equivalent
-# (`expect = "survive"`) with the argument in its `misunderstanding`. Each `misunderstanding` ends
+# The invariant this list is written for, once kink runs FLOW.toml (there is no kink.lock yet,
+# native/README.md "The kink flow"): every mutation is killed by a program of FLOW.toml, or is
+# marked equivalent (`expect = "survive"`) with the argument in its `misunderstanding`. Each `misunderstanding` ends
 # with `[premise: NAME, ...]`: the rulings kore.k reads (README.md) that the mutation breaks.
 #
 #   validity: a text that fails a validity condition of kore-syntax.md:299-331 is no valid KORE
@@ -29,8 +30,12 @@ id = "validity-unchecked"
 misunderstanding = "an application's arguments are read at no sort: an argument of another sort than the declared one is accepted (pattern condition 1b, the sorts, off) [premise: validity]"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> checkAt(Ns, P, substSort(Th, A)) &&C argSorts(Ns, Th, As, Ps)"
-  replace = "=> checkAny(Ns, P) &&C argSorts(Ns, Th, As, Ps)"
+  find = '''
+rule argSorts(Ns, Th, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
+    => checkAt(Ns, P, substSort(Th, A)) &&C argSorts(Ns, Th, As, Ps)'''
+  replace = '''
+rule argSorts(Ns, Th, `kore'Sorts`(_:KoreSort, As:KoreSorts), `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
+    => checkAny(Ns, P) &&C argSorts(Ns, Th, As, Ps)'''
 
 [[mutation]]
 id = "validity-1b-count-unchecked"
@@ -197,16 +202,16 @@ id = "priority-smaller-wins"
 misunderstanding = "of two numbers one axiom states, the smaller is its number (t410's reading priority-smaller taken as the ruling), where t410 leaves the point open [premise: t410]"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> size(N) <=Int 1 andBool numbersFixed(L)"
-  replace = "=> numbersFixed(L)"
+  find = "rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)"
+  replace = "rule numbersFixed(ListItem(nrule(nums(_, _), _, _)) L) => numbersFixed(L)"
 
 [[mutation]]
 id = "priority-larger-wins"
 misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open [premise: t410]"
   [[mutation.edit]]
   file = "kore.k"
-  find = "=> size(N) <=Int 1 andBool numbersFixed(L)"
-  replace = "=> numbersFixed(L)"
+  find = "rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)"
+  replace = "rule numbersFixed(ListItem(nrule(nums(_, _), _, _)) L) => numbersFixed(L)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule leastFrom(I, SetItem(J:Int) N) => leastFrom(J, N) requires numLess(J, I)"
