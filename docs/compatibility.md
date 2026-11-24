@@ -157,6 +157,25 @@ A symbol declared with neither `constructor` nor `function` (nor `total`, `funct
 An alias's left side is read as the grammar writes it, an application of any patterns (kore-syntax.md :271); one whose arguments are not variables is refused by the validity check (4a), not by the parser, where the pinned reference `kore-parser` refuses it while parsing: the text is refused either way.
 `text_validity.rs` in the [backend tests](../crates/k-rust-backend/tests/backend) and [validity.rs](../crates/k-rust-kore/tests/validity.rs), which reads KRS's malformed texts and the entries' own texts, cover this.
 
+## KORE canonical form
+
+`k_rust_kore::kore::canonical` rewrites a KORE sentence into a form that two texts with the same
+theory share, for comparing texts and for digesting them. Its output is never read back as a
+definition.
+
+krs-gate's reference digest (`kore_digest`, pinned as `definition_kore_sha256` in
+`krs/tests/{kevm,kmir,kwasm}/pins.toml`) renames each sentence's generated variables
+(`Var'Unds'Gen<n>`) to `VarAlpha<n>`, in order of first occurrence
+(`alpha_normalize_generated_variables`). Since `abb5438a9`, no new name is the name of a variable
+that keeps its own, such as a K variable `Alpha1`, which K writes as `VarAlpha1`. The number that
+name takes is passed over and the count goes on past it. Before that, such a variable and a
+generated one could merge, and the digest read another sentence.
+
+The digest changes only for a sentence holding such a variable. Whether the three pinned
+definitions hold one is not established: they are kompiled live by their gates and no copy is
+cached for k-rust's tools to read. If one of these pins moves at its next live run, this change is
+its cause.
+
 ## Cryptographic hooks
 
 k-rust evaluates the 20 hooks of the `[crypto]` `implemented` list of the [hook capability inventory](../crates/k-rust/tests/fixtures/hook-capabilities.toml) through one provider of its hook table, `KRYPTO`'s (below); this section states the value of each.

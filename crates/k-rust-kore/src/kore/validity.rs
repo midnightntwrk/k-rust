@@ -1178,7 +1178,7 @@ fn binder(pattern: &Pattern) -> Option<(&Variable, &Pattern)> {
 type Bound<'p> = std::rc::Rc<Vec<(VariableKind, &'p str)>>;
 
 /// The free variables of `root`, each once, in the order of first occurrence.
-fn free_variables(root: &Pattern) -> Vec<&Variable> {
+pub(crate) fn free_variables(root: &Pattern) -> Vec<&Variable> {
     let mut found = Vec::new();
     let mut seen = BTreeSet::new();
     // Each entry is a pattern and the variables bound around it.

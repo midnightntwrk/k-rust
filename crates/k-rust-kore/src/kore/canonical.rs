@@ -178,7 +178,7 @@ pub fn alpha_normalize_sentence(sentence: &mut Sentence) {
     canonicalize_no_junk_axiom(sentence);
     canonicalize_owise_competitors(sentence);
     canonicalize_no_confusion_pair(sentence);
-    let mut names = BTreeMap::<(VariableKind, String, Sort), String>::new();
+    let mut names = Names::default();
     for pattern in sentence_patterns_mut(sentence) {
         normalize_commuting_exists(pattern);
         alpha_normalize_pattern(pattern, &mut names);
@@ -206,7 +206,11 @@ fn canonicalize_no_junk_axiom(sentence: &mut Sentence) {
     };
     for argument in arguments.iter_mut() {
         normalize_commuting_exists(argument);
-        alpha_normalize_pattern(argument, &mut BTreeMap::new());
+        // Renaming inside an alternative is alpha-equivalence only where it has no free variable:
+        // a free one is the whole axiom's, shared with the other alternatives.
+        if super::validity::free_variables(argument).is_empty() {
+            alpha_normalize_pattern(argument, &mut Names::default());
+        }
     }
     arguments.sort();
 }
@@ -250,7 +254,7 @@ fn canonicalize_owise_competitors(sentence: &mut Sentence) {
         disjuncts.sort_by_cached_key(|disjunct| {
             let mut key = disjunct.clone();
             normalize_commuting_exists(&mut key);
-            alpha_normalize_pattern(&mut key, &mut BTreeMap::new());
+            alpha_normalize_pattern(&mut key, &mut Names::default());
             key
         });
         *arguments = disjuncts;
@@ -309,6 +313,23 @@ fn canonicalize_no_confusion_pair(sentence: &mut Sentence) {
         return;
     }
     arguments.sort_by_cached_key(no_confusion_conjunct_key);
+    // Renaming by position is a renaming of the axiom's free variables only where no variable is
+    // written twice, on one side or across the two: a shared one is part of what it says.
+    let mut seen = BTreeSet::new();
+    let distinct = arguments.iter().all(|conjunct| {
+        let Pattern::Application { arguments, .. } = conjunct else {
+            unreachable!("no-confusion conjunct shape was checked")
+        };
+        arguments.iter().all(|argument| {
+            let Pattern::Variable(variable) = argument else {
+                unreachable!("no-confusion argument shape was checked")
+            };
+            seen.insert((variable.kind, variable.name.as_str()))
+        })
+    });
+    if !distinct {
+        return;
+    }
     for (side, conjunct) in arguments.iter_mut().enumerate() {
         let Pattern::Application { arguments, .. } = conjunct else {
             unreachable!("no-confusion conjunct shape was checked")
@@ -359,7 +380,7 @@ fn no_confusion_conjunct_key(pattern: &Pattern) -> (Symbol, Vec<Sort>) {
 /// structure is exact.
 pub fn normalize_standalone_pattern(pattern: &mut Pattern) {
     normalize_commuting_exists(pattern);
-    alpha_normalize_pattern(pattern, &mut BTreeMap::new());
+    alpha_normalize_pattern(pattern, &mut Names::default());
 }
 
 // upstream k-rust/existential-binder-order (declined): k-rust orders claim existentials
@@ -473,18 +494,72 @@ fn first_bound_occurrence(pattern: &Pattern, target: &Variable) -> Option<usize>
     walk(pattern, target, &mut 0, false)
 }
 
-fn alpha_normalize_pattern(
-    pattern: &mut Pattern,
-    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-) {
+fn alpha_normalize_pattern(pattern: &mut Pattern, names: &mut Names) {
     alpha_normalize_pattern_with(pattern, names, Renaming::Every);
 }
 
-/// Normalize only compiler-generated variable names in a sentence for location-independent digests.
+/// The new names a per-sentence renaming has given, by kind, old name and sort, and the names it
+/// may not give.
+#[derive(Default)]
+struct Names {
+    given: BTreeMap<(VariableKind, String, Sort), String>,
+    /// The number the next new name is tried with.
+    next: usize,
+    /// The names of the variables the renaming leaves as they are.
+    kept: BTreeSet<String>,
+}
+
+impl Names {
+    /// For a renaming of `sentence`'s generated variables: no new name is the name of a variable
+    /// that keeps its name.
+    fn keeping(sentence: &Sentence) -> Self {
+        let mut kept = BTreeSet::new();
+        for pattern in super::query::sentence_patterns(sentence) {
+            kept_names(pattern, &mut kept);
+        }
+        Self {
+            kept,
+            ..Self::default()
+        }
+    }
+}
+
+/// The names of the variables of `pattern` that are not generated.
+fn kept_names(pattern: &Pattern, kept: &mut BTreeSet<String>) {
+    let mut keep = |variable: &Variable| {
+        if !is_generated(&variable.name) {
+            kept.insert(variable.name.clone());
+        }
+    };
+    match pattern {
+        Pattern::Variable(variable) => keep(variable),
+        Pattern::Exists { variable, .. }
+        | Pattern::Forall { variable, .. }
+        | Pattern::Mu { variable, .. }
+        | Pattern::Nu { variable, .. } => keep(variable),
+        _ => {}
+    }
+    for child in super::walk::children(pattern) {
+        kept_names(child, kept);
+    }
+}
+
+/// Whether `name` is a generated variable's: [`GENERATED_VARIABLE`] and a nonempty run of digits.
+fn is_generated(name: &str) -> bool {
+    name.strip_prefix(GENERATED_VARIABLE).is_some_and(|suffix| {
+        !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
+    })
+}
+
+/// Normalize only compiler-generated variable names in a sentence for location-independent digests,
+/// as `VarAlpha<n>` in order of first occurrence.
 ///
 /// Generated free variables are implicitly quantified by their sentence, so their names are alpha names too.
+/// The renaming is injective on the sentence: each generated variable gets one new name per kind,
+/// name and sort, and no new name is that of a variable that keeps its name (K writes a K variable
+/// `Alpha0` as `VarAlpha0`), so a number such a variable's name takes is passed over.
 pub fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
-    let mut names = BTreeMap::new();
+    let mut names = Names::keeping(sentence);
     for pattern in sentence_patterns_mut(sentence) {
         alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedAsAlpha);
     }
@@ -510,7 +585,7 @@ pub fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
 /// each name is bound at most once; a name a sentence binds twice, or binds and also leaves free,
 /// is renamed as one name.
 pub fn renumber_generated_variables(sentence: &mut Sentence) {
-    let mut names = BTreeMap::new();
+    let mut names = Names::keeping(sentence);
     for pattern in sentence_patterns_mut(sentence) {
         alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedInPlace);
     }
@@ -557,11 +632,7 @@ enum Renaming {
 /// The name prefix of a compiler-generated variable, which a nonempty run of digits follows.
 pub const GENERATED_VARIABLE: &str = "Var'Unds'Gen";
 
-fn alpha_normalize_pattern_with(
-    pattern: &mut Pattern,
-    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-    renaming: Renaming,
-) {
+fn alpha_normalize_pattern_with(pattern: &mut Pattern, names: &mut Names, renaming: Renaming) {
     match pattern {
         Pattern::Variable(variable) => {
             alpha_normalize_variable_with(variable, names, renaming);
@@ -602,29 +673,28 @@ fn alpha_normalize_pattern_with(
     }
 }
 
-fn alpha_normalize_variable_with(
-    variable: &mut Variable,
-    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-    renaming: Renaming,
-) {
-    if !matches!(renaming, Renaming::Every)
-        && !variable
-            .name
-            .strip_prefix(GENERATED_VARIABLE)
-            .is_some_and(|suffix| {
-                !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
-            })
-    {
+fn alpha_normalize_variable_with(variable: &mut Variable, names: &mut Names, renaming: Renaming) {
+    if !matches!(renaming, Renaming::Every) && !is_generated(&variable.name) {
         return;
     }
     let key = (variable.kind, variable.name.clone(), variable.sort.clone());
-    let next = names.len();
-    variable
-        .name
-        .clone_from(names.entry(key).or_insert_with(|| match renaming {
+    if let Some(name) = names.given.get(&key) {
+        variable.name.clone_from(name);
+        return;
+    }
+    let name = loop {
+        let next = names.next;
+        names.next += 1;
+        let candidate = match renaming {
             Renaming::Every | Renaming::GeneratedAsAlpha => format!("VarAlpha{next}"),
             Renaming::GeneratedInPlace => format!("{GENERATED_VARIABLE}{next}"),
-        }));
+        };
+        if !names.kept.contains(&candidate) {
+            break candidate;
+        }
+    };
+    variable.name.clone_from(&name);
+    names.given.insert(key, name);
 }
 
 pub fn sentence_multiset(sentences: &[Sentence]) -> BTreeMap<String, usize> {
@@ -696,8 +766,8 @@ mod tests {
 
         normalize_commuting_exists(&mut reference);
         normalize_commuting_exists(&mut native);
-        let mut reference_names = BTreeMap::new();
-        let mut native_names = BTreeMap::new();
+        let mut reference_names = Names::default();
+        let mut native_names = Names::default();
         alpha_normalize_pattern(&mut reference, &mut reference_names);
         alpha_normalize_pattern(&mut native, &mut native_names);
 
@@ -844,5 +914,102 @@ mod tests {
         alpha_normalize_sentence(&mut native);
 
         assert_eq!(reference, native);
+    }
+
+    fn variable(name: &str) -> Pattern {
+        Pattern::Variable(Variable {
+            kind: VariableKind::Element,
+            name: name.to_owned(),
+            sort: sort(),
+        })
+    }
+
+    fn constructor_axiom(pattern: Pattern) -> Sentence {
+        Sentence::Axiom {
+            parameters: Vec::new(),
+            pattern: Box::new(pattern),
+            attributes: Attributes(vec![application("constructor", Vec::new())]),
+        }
+    }
+
+    fn normalized(mut sentence: Sentence) -> Sentence {
+        alpha_normalize_sentence(&mut sentence);
+        sentence
+    }
+
+    /// A constructor axiom's free variables are the whole sentence's, quantified once around it:
+    /// `c(X) or d(Y)` is not `c(X) or d(X)`, and an alternative with a free variable is not
+    /// renamed on its own. A closed alternative still is.
+    #[test]
+    fn no_junk_alternatives_keep_the_free_variables_they_share() {
+        let or = |arguments: Vec<Pattern>| {
+            constructor_axiom(Pattern::Or {
+                sort: sort(),
+                arguments,
+            })
+        };
+        let two = or(vec![
+            application("c", vec![variable("X")]),
+            application("d", vec![variable("Y")]),
+        ]);
+        let one = or(vec![
+            application("c", vec![variable("X")]),
+            application("d", vec![variable("X")]),
+        ]);
+        assert_ne!(normalized(two), normalized(one));
+        let bound_with_free = |free: &str| {
+            or(vec![
+                Pattern::Exists {
+                    sort: sort(),
+                    variable: Box::new(Variable {
+                        kind: VariableKind::Element,
+                        name: "X".to_owned(),
+                        sort: sort(),
+                    }),
+                    body: Box::new(application("c", vec![variable("X"), variable("Z")])),
+                },
+                application("d", vec![variable(free)]),
+            ])
+        };
+        assert_ne!(
+            normalized(bound_with_free("Z")),
+            normalized(bound_with_free("W"))
+        );
+    }
+
+    /// A no-confusion axiom's arguments are renamed by position only where no variable is
+    /// written twice, on one side or across both: `c(X) and d(X)` is not `c(X) and d(Y)`, and
+    /// `c(X, Y) and d(Y, X)` is not `c(X, Y) and d(X, Y)`.
+    #[test]
+    fn no_confusion_pairs_keep_the_variables_they_share() {
+        let pair = |left: Pattern, right: Pattern| {
+            constructor_axiom(Pattern::Not {
+                sort: sort(),
+                argument: Box::new(Pattern::And {
+                    sort: sort(),
+                    arguments: vec![left, right],
+                }),
+            })
+        };
+        assert_ne!(
+            normalized(pair(
+                application("c", vec![variable("X")]),
+                application("d", vec![variable("X")]),
+            )),
+            normalized(pair(
+                application("c", vec![variable("X")]),
+                application("d", vec![variable("Y")]),
+            ))
+        );
+        assert_ne!(
+            normalized(pair(
+                application("c", vec![variable("X"), variable("Y")]),
+                application("d", vec![variable("Y"), variable("X")]),
+            )),
+            normalized(pair(
+                application("c", vec![variable("X"), variable("Y")]),
+                application("d", vec![variable("X"), variable("Y")]),
+            ))
+        );
     }
 }
