@@ -670,12 +670,14 @@ def nextArityItems (k : Kore.Definition) : List Item :=
   (declSorts k).map (KoreAML.nextArityItem [])
 
 /-- The conventions in spec: the step sentences the t03 readings give alike, the settled
-injection sentences (t399, t401 (1) and (2)), and the image of `\next`'s signature. -/
+injection sentences (t399, t401 (1) and (2)), the image of `\next`'s signature, and the finite
+sentences of t405 D, t34 and t36 (`domainSentences`: Bool's four, Int's `\mu`, the collections'). -/
 def convSentences (k : Kore.Definition) : List Item :=
   (stepSpec k).map (fun (i, ax) => axiomItem k ⟨i, "kk:t02", ax⟩) ++
   (injAxioms k).map (readingItem k "kk:t399/kk:t401") ++
   (ctorApartAxioms k).map (readingItem k "kk:t401") ++
-  nextArityItems k
+  nextArityItems k ++
+  domainSentences k
 
 /-- The text's theory: its kept written sentences, the conventions, and t405's hook additions
 (`hookSpec`, an infinite schema). -/
@@ -838,7 +840,7 @@ theorem ctorApartAxioms_shape (k : Kore.Definition) (ax : Kore.Axiom) (h : ax �
 /-- t401 (1)'s sentences are in spec. -/
 theorem ctorApart_mem_convSentences {k : Kore.Definition} {ax : Kore.Axiom} (h : ax ∈ ctorApartAxioms k) :
     readingItem k "kk:t401" ax ∈ convSentences k :=
-  List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem h))
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem h)))
 
 /-! ## Tests -/
 
