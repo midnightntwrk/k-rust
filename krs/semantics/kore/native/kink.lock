@@ -222,6 +222,15 @@ projections = [
 ]
 
 [[run.mutation]]
+id = "owise-200-not-a-candidate-beside-two"
+status = "killed"
+killer = "native/controls/c6-t424-6-inside/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "native/controls/c6-t424-6-inside/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
+[[run.mutation]]
 id = "opens-wherever-the-form-stands"
 status = "killed"
 killer = "native/controls/c1-t409-alone/kore-k.toml"
@@ -234,13 +243,13 @@ projections = [
 # killed under it, and `survivors`, those that survived, timed out or are unknown under it.
 [[run.projection]]
 name = "answer"
-killed = 23
+killed = 24
 survivors = 0
 
 [[run.projection]]
 name = "kore-text"
 killed = 11
-survivors = 12
+survivors = 13
 
 [coverage]
 # The verdicts of kink's `coverage` command (`krs kink coverage`, `kink-flow coverage`): the
@@ -1443,6 +1452,24 @@ verdict = "equal"
 request_sha256 = "9e83c06795ae809869fa1fbf864b7d89ff53860f9fdd5055143c5dae83ba7d0a"
 identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
 
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c6-t424-6-inside/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "66fc58ebd3366c78ec42be7578c9399c17a185f00776fd19e625a0d8e2b780f2"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "native/controls/c6-t424-6-inside/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "66fc58ebd3366c78ec42be7578c9399c17a185f00776fd19e625a0d8e2b780f2"
+identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9cac9"
+
 # Each [[compare.view]] counts one view of one implementation over the programs above:
 # `compared`, those whose verdict is not not-compared, and `agreeing`, those of them that are
 # equal (or agree-up-to with every horizon the definition's).
@@ -1450,12 +1477,12 @@ identity_sha256 = "2df50127adf0f03f19c086cebb01a33f749f787286b06b589a706d81e9a9c
 implementation = "reference-k-kore-k"
 view = "answer"
 required = true
-compared = 38
-agreeing = 38
+compared = 39
+agreeing = 39
 
 [[compare.view]]
 implementation = "reference-k-kore-k"
 view = "kore-text"
 required = true
-compared = 38
-agreeing = 38
+compared = 39
+agreeing = 39

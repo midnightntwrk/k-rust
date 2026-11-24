@@ -28,7 +28,10 @@
 #     (kk:t410-two-priority-attributes, readings priority-smaller, priority-larger)
 #   t424: owise{}() beside priority attributes stating one number n other than 200 leaves it open
 #     where the order differs between n and 200: neither number is the axiom's there
-#     (kk:t424-rewrite-owise-beside-another-priority, readings priority-attribute, priority-owise)
+#     (kk:t424-rewrite-owise-beside-another-priority, readings priority-attribute, priority-owise);
+#     beside attributes stating two or more numbers, owise's 200 is a candidate beside them, and the
+#     axiom is kk:t410-two-priority-attributes's point over [least, largest] of those numbers and
+#     200 (t424 reason (6) and [ruling.kore], "where they state two or more")
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -241,6 +244,14 @@ misunderstanding = "owise{}() beside a priority attribute of another number give
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))"
   replace = "rule numOfMarks(marks(nums(N, K, span(_, _)), true)) => nums(SetItem(200), K, span(200, 200))"
+
+[[mutation]]
+id = "owise-200-not-a-candidate-beside-two"
+misunderstanding = "owise{}() beside priority attributes that state two or more numbers adds no candidate: the axiom's candidates are the stated numbers only, without owise's 200, so it is kk:t410-two-priority-attributes's point over [least, largest] of the stated numbers and steps beside a number between the largest and 200. That holds a priority attribute's number over owise's, t424's reading priority-attribute, which t424 reason (6) rules out (\"Leaving 200 out would hold that a priority attribute's number holds over owise's ... which no sentence settles\") [premise: t424]. The edit drops 200 from both the Set and the span of numOfMarks's owise-beside-two-or-more rule; native/controls/c6-t424-6-inside (a number in (60, 200] beside owise, 40 and 60) kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))"
+  replace = "=> nums(N, K, span(Lo, Hi))"
 
 # --- where the forms bear (t409, t410, t424; KK-POSTL6, the controls) ---------------------------
 
