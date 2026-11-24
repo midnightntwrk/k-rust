@@ -1111,15 +1111,17 @@ pub(crate) struct OwiseRouteSplit {
 /// (kk:t211-eq-owise-prio250): where both apply, the function's value is the
 /// `owise` equation's. The axiom kompile writes for an `owise` equation has a
 /// premise that excludes every other equation of the function, whatever its
-/// number, so on the route through the K text the other equation gives the
-/// value there (kk:t211-eq-owise-prio250 `[text].frontend_difference`,
-/// kk:t426-eq-owise-beside-numbered-sibling reason (6)), and KRS's routes would
-/// state two values. Two equations whose left-hand sides match no one
-/// argument, or whose guards keep them apart there, meet nowhere, so the pair
-/// is read as the overlap check reads two transitions
-/// ([`crate::overlap::Siblings::equation_unifications`]). At 200 the two are
-/// one priority's pair, which the overlap check of equations judges; below
-/// 200 the `owise` equation comes after on both routes.
+/// number, so in the definition kompile builds from the emitted K the other
+/// equation gives the value there (kk:t211-eq-owise-prio250 `[ruling.kore]`
+/// and `[text].frontend_difference`, kk:t426-eq-owise-beside-numbered-sibling
+/// reason (6)), while the native definition orders the `owise` equation as 200,
+/// before it: the two definitions KRS emits would state two values. Two
+/// equations whose left-hand sides match no one argument, or whose guards keep
+/// them apart there, meet nowhere, so the pair is read as the overlap check
+/// reads two transitions ([`crate::overlap::Siblings::equation_unifications`]).
+/// At 200 the two are one priority's pair, which the overlap check of
+/// equations judges; below 200 the `owise` equation comes after in both
+/// definitions.
 pub(crate) fn first_owise_route_split(modules: &[SemanticModule]) -> Option<OwiseRouteSplit> {
     let mut siblings = None;
     for (production, _, rules) in function_equations(modules) {

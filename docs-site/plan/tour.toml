@@ -1396,7 +1396,7 @@ page = "/semantics/applicability-and-failure"
 concept = "rule-priority-and-owise"
 prerequisites = ["declarative-relational-rules", "requires"]
 evidence = ["crates/krs-macros/tests/fixtures/positive/src/main.rs"]
-note = "owise applies where no other rule, or no other equation of the function, applies, and is emitted as K's owise; transitions and equations also take priority = N (0..=254), below 200 beside owise. Never imply that source order is a priority."
+note = "owise is the number 200 and is emitted as K's owise; transitions and equations also take priority = N (any u32): at 200 beside owise the overlap check judges the pair, above 200 owise is tried first, and an equation above 200 that can apply where an owise equation does is refused (owise-route-split: the kompiled and the native definitions would disagree there). Never imply that source order is a priority."
 
 [[topic]]
 id = "outcomes"

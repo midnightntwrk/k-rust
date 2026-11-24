@@ -220,8 +220,8 @@ pub enum DescriptorLoweringError {
     },
     /// An `owise` equation and an equation of its function of a number above 200 can apply to
     /// one argument: K tries the `owise` one first, and the premise kompile writes for an `owise`
-    /// equation excludes the other, so the native route and the route through the K text would
-    /// give that argument different values
+    /// equation excludes the other, so the definition kompile builds from the emitted K and the
+    /// native definition would give that argument different values
     /// ([`crate::equation_domain::first_owise_route_split`]).
     OwiseRouteSplit {
         /// The equation of the number above 200.
@@ -1825,7 +1825,7 @@ impl fmt::Display for DescriptorLoweringError {
                 ..
             } => write!(
                 formatter,
-                "equation `{}` of `{function}` has priority {priority} and can apply where the `owise` equation `{}` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `{function}`, so the K route would give `{}`'s value there and the native route `{}`'s: the routes disagree",
+                "equation `{}` of `{function}` has priority {priority} and can apply where the `owise` equation `{}` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `{function}`, so in the definition kompile builds from the emitted K `{}` gives the value there, and in the native definition `{}` does (kk:t211-eq-owise-prio250): the two definitions disagree",
                 rule.item_name(),
                 owise.item_name(),
                 rule.item_name(),

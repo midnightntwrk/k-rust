@@ -3218,8 +3218,8 @@ pub(crate) fn group_cell_sorts(modules: &[SemanticModule]) -> Vec<SemanticSortRe
 /// is tried first (kk:t211-eq-owise-prio250 reads the same sentences of an
 /// equation): both orders are single, so neither pair is refused. Unlike an
 /// `owise` equation's, the axiom kompile writes for an `owise` rewrite rule has
-/// no premise of its own (kk:t04-rule-priority-owise [ruling.kore]), so no
-/// route orders it otherwise
+/// no premise of its own (kk:t04-rule-priority-owise [ruling.kore]), so the
+/// definition kompile builds orders it by its number as the native one does
 /// ([`crate::equation_domain::first_owise_route_split`]). Beside a
 /// written 200 neither is tried first (kk:t248-owise-beside-prio200), so the
 /// two are a pair of one priority, which is refused where they overlap.

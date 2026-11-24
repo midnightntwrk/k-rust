@@ -504,9 +504,9 @@ fn pick_one(target: &Path, manifest: &Path) -> String {
 /// - Above 200 the `owise` transition is tried first: the package is accepted and `pick(1)` steps
 ///   by the `owise` rule to 0. An `owise` equation is tried first too, but the premise kompile
 ///   writes for it excludes every other equation of its function (kk:t211-eq-owise-prio250's
-///   frontend difference), so an equation above 200 that can apply where it does is refused: the
-///   K route would give that equation's value there. One whose pattern it cannot match is
-///   accepted.
+///   frontend difference), so an equation above 200 that can apply where it does is refused: in
+///   the definition kompile builds from the emitted K that equation gives the value there. One
+///   whose pattern it cannot match is accepted.
 /// - At 200 the two are of one priority and go through the overlap check, which refuses an
 ///   overlap of two rules, and of two equations with different results.
 /// - Below 200 the `owise` sentence comes after: accepted, and `pick(1)` steps to 1.
@@ -548,7 +548,7 @@ fn owise_is_ordered_as_the_number_200() {
     .join("\n");
     expect_test::expect![[r"
         above-equation:
-        error[krs::analysis::owise-route-split]: equation `is_one` of `IsOne` has priority 250 and can apply where the `owise` equation `is_not_one` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `IsOne`, so the K route would give `is_one`'s value there and the native route `is_not_one`'s: the routes disagree
+        error[krs::analysis::owise-route-split]: equation `is_one` of `IsOne` has priority 250 and can apply where the `owise` equation `is_not_one` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `IsOne`, so in the definition kompile builds from the emitted K `is_one` gives the value there, and in the native definition `is_not_one` does (kk:t211-eq-owise-prio250): the two definitions disagree
         --> src/lib.rs:53:26
         = help: give the equation a priority below 200, or make the two patterns disjoint
         at-equation:
@@ -622,7 +622,7 @@ fn a_restricted_equation_is_ordered_against_owise_as_200() {
     .join("\n");
     expect_test::expect![[r"
         restricted-above:
-        error[krs::analysis::owise-route-split]: equation `is_one` of `IsOne` has priority 250 and can apply where the `owise` equation `is_not_one` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `IsOne`, so the K route would give `is_one`'s value there and the native route `is_not_one`'s: the routes disagree
+        error[krs::analysis::owise-route-split]: equation `is_one` of `IsOne` has priority 250 and can apply where the `owise` equation `is_not_one` does; K tries the `owise` equation, of number 200, first, but the premise kompile writes for an `owise` equation excludes every other equation of `IsOne`, so in the definition kompile builds from the emitted K `is_one` gives the value there, and in the native definition `is_not_one` does (kk:t211-eq-owise-prio250): the two definitions disagree
         --> src/lib.rs:53:26
         = help: give the equation a priority below 200, or make the two patterns disjoint
         restricted-owise:
