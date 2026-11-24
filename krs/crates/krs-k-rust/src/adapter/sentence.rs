@@ -22,7 +22,7 @@ use serde_json::json;
 
 use super::{
     Adapter, AdapterError, NativeNodePlace, RawMessageName, SentenceNodeRole, SentenceProducer,
-    place_attributes, term::TermContext,
+    backend_priority, place_attributes, term::TermContext,
 };
 
 impl Adapter<'_> {
@@ -972,18 +972,18 @@ impl Adapter<'_> {
             if priority.is_owise() {
                 attributes.insert("owise", json!(""));
             } else {
-                attributes.insert("priority", json!(priority.value().to_string()));
+                attributes.insert(
+                    "priority",
+                    json!(backend_priority(priority.value(), priority.origin())?),
+                );
             }
         }
         if let Some(simplification) = sentence.simplification() {
-            attributes.insert(
-                "simplification",
-                json!(
-                    simplification
-                        .priority()
-                        .map_or_else(String::new, |value| value.value().to_string())
-                ),
-            );
+            let priority = match simplification.priority() {
+                Some(priority) => backend_priority(priority.value(), priority.origin())?,
+                None => String::new(),
+            };
+            attributes.insert("simplification", json!(priority));
         }
         if let Some(restriction) = sentence.restriction() {
             self.insert_match_restriction(restriction, &mut attributes)?;

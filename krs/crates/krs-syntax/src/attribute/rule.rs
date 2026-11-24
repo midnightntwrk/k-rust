@@ -57,18 +57,13 @@ pub(crate) struct PriorityValue {
     pub(crate) value: u32,
 }
 
-/// The value an `owise` rule or equation carries in the IR, after the default
-/// priority. An `owise` sentence applies where no other rule, or no other
-/// equation of its function, applies; it is emitted as `owise`, never as this
-/// priority, and its IR origin, not this value, tells it from a written
-/// `priority = 200`.
+/// The value an `owise` rule or equation carries in the IR: K gives `owise`
+/// the number 200 (kk:t04-rule-priority-owise, kk:t211-eq-owise-prio250). It
+/// is emitted as `owise`, never as this priority, and its IR origin, not this
+/// value, tells it from a written `priority = 200`.
 pub const OWISE_PRIORITY: u32 = 200;
 
-/// The largest rule priority k-rust ranks.
-pub const MAX_RULE_PRIORITY: u32 = 254;
-
 pub(crate) const OWISE_WITH_PRIORITY: &str = "owise applies where no other rule or equation applies, which no priority orders; write one of them";
-pub(crate) const PRIORITY_RANGE: &str = "k-rust ranks rule priorities 0..=254";
 pub(crate) const CLAIM_MODALITIES: &str =
     "a claim has one modality: `all_paths` and `one_path` cannot stand together";
 pub(crate) const CLAIM_WITHOUT_MODALITY: &str =
@@ -117,19 +112,20 @@ pub(crate) fn parse_priority_value(value: Expr) -> Result<PriorityValue, ParseEr
         )
         .into());
     }
-    let value = literal
-        .base10_parse::<u32>()
-        .ok()
-        .filter(|value| *value <= MAX_RULE_PRIORITY)
-        .ok_or_else(|| {
-            SyntaxError::new(
-                SyntaxErrorKind::InvalidRuleKey {
-                    reason: PRIORITY_RANGE,
-                },
-                literal.span(),
-            )
-        })?;
+    let value = priority_in_ir(&literal)?;
     Ok(PriorityValue { literal, value })
+}
+
+/// The value of an unsuffixed priority literal, which KRS's IR carries as a `u32`.
+///
+/// A priority is a natural number, and rules are tried in increasing order of it
+/// (kk:t04-rule-priority-owise); K's text sets it no largest value. A value above 2^32-1 is
+/// refused as KRS's own limit, the range its IR carries, never as invalid K. A literal's digits
+/// that fail to parse as a `u32` are such a value: the literal is an integer literal.
+pub(crate) fn priority_in_ir(literal: &LitInt) -> Result<u32, SyntaxError> {
+    literal
+        .base10_parse::<u32>()
+        .map_err(|_| SyntaxError::new(SyntaxErrorKind::PriorityBeyondIr, literal.span()))
 }
 
 pub(crate) fn rule_key_error(reason: &'static str, span: proc_macro2::Span) -> ParseError {

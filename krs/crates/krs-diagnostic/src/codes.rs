@@ -181,6 +181,7 @@ register_codes! {
         COMPILE: "krs::native::compile" => "A native frontend stage rejected the definition.",
         KORE_REPARSE: "krs::native::kore-reparse" [Internal] => "A produced KORE artifact failed to reparse under the pin.",
         RAW_K_PARSE: "krs::native::raw-k-parse" => "The pinned K parser rejected the text of a `raw_k!` sentence.",
+        PRIORITY_LIMIT: "krs::native::priority-limit" => "A rule, equation or simplification priority exceeds the largest rank the native backend carries (k-rust's `MAX_RULE_PRIORITY`): a limit of the backend, not of K's text.",
     }
     /// Diagnostics from host descriptor collection.
     collect {
@@ -414,6 +415,7 @@ register_codes! {
         TOO_MANY_PROVENANCE_OCCURRENCES: "krs::syntax::too-many-provenance-occurrences" => "A single invocation contained more same-role nodes than `u32` can key.",
         REPEATED_PROVENANCE_KEY: "krs::syntax::repeated-provenance-key" [Internal] => "A descriptor's pieces, or two nodes of one piece, held the same provenance key; the macro refuses the authored input that does this first.",
         INVALID_RULE_KEY: "krs::syntax::invalid-rule-key" => "A rule, equation, simplification, alias, or desugar attribute combines keys K does not accept together, or an alias or desugar clause carries `recursive` or `#[k::requires]`.",
+        PRIORITY_CAPACITY: "krs::syntax::priority-capacity" => "A `priority = N` of a rule, equation or simplification exceeds 2^32-1, the largest priority KRS's IR carries: a limit of KRS, not of K's text.",
         RETIRED_ATTRIBUTE: "krs::syntax::retired-attribute" => "A retired KRS attribute was used; its replacement is named in the message.",
         INVALID_TOKEN_ATTRIBUTE: "krs::syntax::invalid-token-attribute" => "A token attribute or `k::lexeme!` term was malformed: a token attribute takes exactly one nonempty `regex` or single-terminal `terminal`, `prec` only with `regex`, and no stacked duplicate.",
         INVALID_LEXICAL_MACRO: "krs::syntax::invalid-lexical-macro" => "A `k::lexical!` or `k::layout!` block was malformed: it is empty, repeats a lexical name, names a lexical outside `[A-Z][A-Za-z0-9]*`, or has a malformed entry.",
