@@ -91,7 +91,15 @@ At a(2) both guards exclude a(2), and the closure gives b(5) alone, as every rea
 At a(0), the result restriction, (3) of the same entry, decides under both readings. The first axiom enters with \ceil of its right side, the pattern of b(10 /Int X), which is empty at X = 0, so that instance asks nothing. a(0) stays a configuration, and the first rule gives it no successor. The readings differ only in the guard of (1), as above:
 - under applied-blocks, the second axiom asks nothing at a(0), and the closure gives a(0) no successor;
 - under undefined-rhs-does-not-block, the second axiom asks for c(0), and the closure gives it no other: c(0) alone.
-These are the readings' answers. Without (3), the first axiom's written instance at a(0) would ask for a successor in the empty set, and under either reading no model would hold a(0): that is the frontend difference.'''
+These are the readings' answers. Without (3), the first axiom's written instance at a(0) would ask for a successor in the empty set, and under either reading no model would hold a(0): that is the frontend difference.
+App' at any written rule. For the guard of (1) to have a sentence wherever a rule competes, each reading needs App'_c at every rewrite axiom c, with left side L_c and right side R_c as written, whatever the shape of R_c. The result restriction, (3), needs none: it reads R_c whole.
+- Under applied-blocks, App'_c is L_c. It reads no right side, so it has that form at every rule.
+- Under undefined-rhs-does-not-block, App'_c is \and{S}(L_c, \ceil{S,S}(R°_c)), where R°_c is R_c without its ensures. K's text gives the end of every rule's transition as the pattern RHS #And ENS (user_manual.md:1166-1167), whose #And KORE writes \and (kast.md:117-125), and quantifies the ? variables at the top of the right side, with the ensures constraining them (user_manual.md:2438-2446). The ensures is a Bool clause (kast.md:343-349), and its KORE is \equals{SortBool{}, S}(e, \dv{SortBool{}}("true")), as kk:t05-rule-ensures-result's [ruling.kore] reads it; a rule without one has \top{S}() there. So R°_c is read from R_c's written form. Take the \exists binders at the top of R_c (none, or the ? variables), ȳ, and the pattern B under them.
+  - B is \and{S}(Q, E), two arguments, and E has the ensures form, \top{S}() or \equals{SortBool{}, S}(e, \dv{SortBool{}}("true")): B is written as RHS #And ENS, Q the RHS and E the ENS, and R°_c is \exists ȳ. Q. The binder stays over the right side; only the ensures goes. Whatever Q holds, a condition of its own included (K's RHS may hold an #Equals, kast.md:142-144), is the RHS's. This is the form every rule kompile writes has, under a binder or not.
+  - B is no \and: no part of it can be the ensures, the rule has none, and R°_c is R_c.
+  - B is an \and of another arity, or of two arguments whose second has not the ensures form: the written text does not show which part is the ENS, and K's text gives the reading no form there. The candidates are each split of B into a RHS and a conjunct of the ensures form, and none (R°_c = R_c). Under undefined-rhs-does-not-block every sentence that reads App'_c stays open: the restricted axiom of each rule c competes with, and the closure at their sort. Under applied-blocks they keep their form.
+- kk:t120-rule-rhs-exists's rule is written with the right side \exists ?Y. \and(Q, \equals(?Y >Int X, true)) (its kore.txt:93-97). R° is \exists ?Y. Q, the configuration pattern of d(?Y) under the binder, which has a value at every X. So as a competitor that rule has, under both readings, the App' of its left side alone.
+- A rule a(X) => b(10 /Int ?Y) ensures ?Y ==Int 0 has R° = \exists ?Y. Q, which has a value (at any ?Y but 0), while R itself is empty (only ?Y = 0 meets the ensures, and there 10 /Int ?Y has none). The reading places that case by its own two clauses: the right side has a value, so the rule has not failed by it, and a result emptied by the ensures still applies the rule (user_manual.md:1161-1163). It blocks under both readings; the readings part only where R° itself has no value.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -112,6 +120,31 @@ quote = "The meaning of particular attributes is implementation-defined."
 source = "kompiled"
 locator = "kore.txt:111"
 quote = '''\top{SortGeneratedTopCell{}}()),'''
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1166-1167 (K 7.1.337)"
+quote = "Overall, the transition represented by such a rule is from a state `LHS #And REQ` ending in a state `RHS #And ENS`."
+
+[[ruling.kore.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:117-125 (K 7.1.337)"
+quote = '''The correspondance between K symbols and KORE symbols is as follows: ... * `#And` - `\and`'''
+
+[[ruling.kore.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:347 (K 7.1.337)"
+quote = '''| #RuleBody "ensures"  Bool                 [symbol("#ruleEnsures")]'''
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2438-2446 (K 7.1.337)"
+quote = "K uses question mark variables of the form `?X` to refer to existential variables, and uses `ensures` to specify logical constraints on those variables. These variables are only allowed to appear in the RHS of a K rule. If the rules represent rewrite (semantic) steps or verification claims, then the `?` variables are existentially quantified at the top of the RHS; otherwise, if they represent equations, the `?` variables are quantified at the top of the entire rule."
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1161-1163 (K 7.1.337)"
+quote = "It *may* cause the entire term to become undefined, but the backend will not stop itself from applying the rule in this case."
 
 [[note]]
 implementation = "kompile"

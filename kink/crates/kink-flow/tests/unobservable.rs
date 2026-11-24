@@ -1024,7 +1024,7 @@ fn views_within(name: &str, domain: &str, named: &str) {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
-    assert_eq!(document["version"], 18, "{document:#}");
+    assert_eq!(document["version"], 19, "{document:#}");
     let views = |implementation: &str, program: &str| -> Vec<(String, String, Value)> {
         let row = document["rows"]
             .as_array()
@@ -1267,7 +1267,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Accepting), "compare");
-    assert_eq!(document["version"], 18, "{document:#}");
+    assert_eq!(document["version"], 19, "{document:#}");
     assert!(document["refusal"].is_null(), "{document:#}");
     let class = |program: &str| {
         document["programs"]
@@ -2915,7 +2915,7 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
     };
 
     let first = compare(false);
-    assert_eq!(first["version"], 18);
+    assert_eq!(first["version"], 19);
     assert_eq!(
         verdicts(&first, "meter", "alloc"),
         [
@@ -4675,7 +4675,7 @@ fn compare_names_a_view_whose_domain_membership_is_undecided() {
     );
     let read = FlowManifest::read(&manifest).unwrap();
     let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal), "compare");
-    assert_eq!(document["version"], 18, "{document:#}");
+    assert_eq!(document["version"], 19, "{document:#}");
     let views = |program: &str| {
         document["rows"]
             .as_array()

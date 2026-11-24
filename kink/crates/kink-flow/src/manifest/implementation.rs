@@ -2,7 +2,8 @@
 //! every program and compares with the definition under each of its views ([`crate::compare`]).
 //!
 //! kink-flow reads the declaration's shape and its own keys (`name`, `protocol`, `command`,
-//! `given`, `omits`, `identity`, `time_ms`, each view's `name`, `required` and `channels`); a
+//! `given`, `omits`, `identity`, `answers`, `time_ms`, each view's `name`, `required` and
+//! `channels`); a
 //! view's `compare`, `views` and `observer` are the front end's, which only a front end that
 //! reads the definition's values resolves (`crate::compare::Vocabulary::check`). An
 //! implementation is no input of the definition's runs, so the declaration is in no digest or
@@ -62,6 +63,11 @@ pub struct ImplementationSection {
     /// the implementation's build, under which its answers are cached (`crate::compare`); `None`:
     /// it runs on every command.
     pub identity: Option<IdentitySection>,
+    /// `answers = "<dir>"`: the directory, relative to the manifest's, of the implementation's
+    /// committed answer records (`crate::answer_records`), read before the cache and written by
+    /// `compare` for every answer that has none; `None`: no record is read or written. Decoding
+    /// requires `identity`, since a record is keyed by the build's digest.
+    pub answers: Option<String>,
     /// `time_ms`: the wall clock that cancels one run of the implementation; `None`: the
     /// manifest's `budget.time_ms`. It decides no verdict.
     pub time_ms: Option<u64>,
@@ -248,7 +254,7 @@ pub struct ViewSection {
 impl ImplementationSection {
     /// The declaration as documents name it: `{name, command, given, omits, identity, time_ms,
     /// views: [{name, required, ..front end keys}]}`, with `protocol` where it is not
-    /// [`Protocol::V1`] and a trace view's `channels`.
+    /// [`Protocol::V1`], `answers` where it is declared and a trace view's `channels`.
     ///
     /// The value is a function of what is declared, so the absent `protocol` and the written
     /// `kink-implementation/1` have one value, the one a declaration had before the key existed:
@@ -259,6 +265,10 @@ impl ImplementationSection {
         let mut value = self.value_without_protocol();
         if self.protocol != Protocol::V1.as_str() {
             value["protocol"] = serde_json::json!(self.protocol);
+        }
+        // Absent where undeclared, so a declaration without records has the value it had.
+        if let Some(answers) = &self.answers {
+            value["answers"] = serde_json::json!(answers);
         }
         value
     }
@@ -450,7 +460,8 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         entry,
         prefix,
         &[
-            "name", "protocol", "command", "given", "omits", "identity", "time_ms", "views",
+            "name", "protocol", "command", "given", "omits", "identity", "answers", "time_ms",
+            "views",
         ],
     )?;
     let name = nonblank(entry, prefix, "name")?;
@@ -521,6 +532,24 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             }
         }
     };
+    let answers = optional_string(entry, prefix, "answers")?;
+    if let Some(answers) = &answers {
+        let key = join(prefix, "answers");
+        if std::path::Path::new(answers).is_absolute() {
+            return Err(ManifestError::new(
+                key,
+                "expected a directory relative to the manifest's: the committed answer records \
+                 live beside the flow",
+            ));
+        }
+        if identity.is_none() {
+            return Err(ManifestError::new(
+                key,
+                "a record is keyed by the build that answered, which `identity` names: declare \
+                 `identity` beside `answers`",
+            ));
+        }
+    }
     let time_ms = match entry.get("time_ms") {
         None => None,
         Some(Value::Integer(value)) if *value > 0 => Some(u64::try_from(*value).expect("positive")),
@@ -577,6 +606,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         given,
         omits,
         identity,
+        answers,
         time_ms,
         views,
     })
@@ -759,6 +789,18 @@ pub(super) fn resolve_views(
             if projection.is_snapshot() {
                 snapshot_producers.insert(name.clone(), index);
             }
+            // A host-dependent value is each run's alone, so no answer of such an implementation
+            // is ever recorded: its records would be missing on every `--locked`.
+            if projection.is_host_dependent() && implementation.answers.is_some() {
+                return Err(ManifestError::new(
+                    format!("implementation[{index}].answers"),
+                    format!(
+                        "the view `{name}` measures a host-dependent metric, whose value is this \
+                         run's alone, so no answer of the implementation is recorded: leave \
+                         `answers` out, or measure the metric under another implementation"
+                    ),
+                ));
+            }
             // Only a gate makes a metric's regression a finding, so a required view without one
             // would decide nothing.
             if let Some(metric) = &projection.metric
@@ -918,6 +960,67 @@ mod tests {
             )
         ));
         assert_ne!(other.views[0].value(), traced.views[1].value());
+    }
+
+    /// `answers` (kc3 R15) is a directory relative to the manifest's, in the declared value as
+    /// written and absent from it where undeclared; it needs `identity`, which keys its records,
+    /// and no view of a host-dependent metric, whose answers are never recorded.
+    #[test]
+    fn answers_name_a_directory_beside_the_flow_under_an_identity() {
+        let end = "{ name = \"end\" }";
+        let identity = "identity = { file = \"pin\" }\n";
+        let recorded = one(&x(&format!("{identity}answers = \"answers\"\n"), end));
+        assert_eq!(recorded.answers.as_deref(), Some("answers"));
+        assert_eq!(recorded.value()["answers"], json!("answers"));
+        let unrecorded = one(&x(identity, end));
+        assert_eq!(unrecorded.answers, None);
+        assert!(unrecorded.value().get("answers").is_none());
+        for (keys, expected) in [
+            (
+                "answers = \"answers\"\n".to_owned(),
+                "implementation[0].answers: a record is keyed by the build that answered",
+            ),
+            (
+                format!("{identity}answers = \"/abs\"\n"),
+                "implementation[0].answers: expected a directory relative",
+            ),
+            (
+                format!("{identity}answers = \"\"\n"),
+                "implementation[0].answers: must not be empty",
+            ),
+            (
+                format!("{identity}answers = 3\n"),
+                "implementation[0].answers",
+            ),
+        ] {
+            let error = decoded(&x(&keys, end)).unwrap_err().to_string();
+            assert!(error.starts_with(expected), "{keys}\n{error}");
+        }
+        let host = "[[projection]]\nname = \"wall\"\nkind = \"metric\"\nmetric = \"wall_ms\"\n\
+                    direction = \"lower\"\nhost_dependent = true\n\n";
+        let error = decoded(&format!(
+            "{host}{}",
+            x(
+                &format!("{identity}answers = \"answers\"\n"),
+                "{ projection = \"wall\" }"
+            )
+        ))
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.starts_with(
+                "implementation[0].answers: the view `wall` measures a host-dependent"
+            ),
+            "{error}"
+        );
+        // Without `answers` the same view decodes.
+        assert!(
+            decoded(&format!(
+                "{host}{}",
+                x(identity, "{ projection = \"wall\" }")
+            ))
+            .is_ok()
+        );
     }
 
     /// An identity of several files is its own form, in the declared value as written; one file

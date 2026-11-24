@@ -499,6 +499,9 @@ fn configuration_grammar(
             add_bottom_subsort(&mut grammar, &member, KernelSort::KConfigVar.name())?;
             add_bottom_subsort(&mut grammar, &member, FrontendSort::KVariable.as_str())?;
         }
+        if productions.bottom_subsort {
+            add_bottom_subsort(&mut grammar, &member, FrontendSort::KBott.as_str())?;
+        }
         if productions.casts {
             add_casts(&mut grammar, &CastTarget::member(&member))?;
         }

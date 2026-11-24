@@ -2,7 +2,10 @@ import {
   compileBackendNative,
   compileDefinitionNative,
   createBackendNative,
+  decodeKoreLabelNative,
   formatKoreDefinitionNative,
+  koreDefinitionFromJsonNative,
+  parseKoreDefinitionNative,
   parseKastNative,
   parseKoreNative,
   parseProgramNative,
@@ -13,6 +16,7 @@ import {
   type NativeDiagnostic,
   type NativeCompileDefinitionOptions,
   type NativeFuzzDefinition,
+  type NativeKoreDefinition,
   type NativeParseProgramOptions,
 } from '../native.js'
 
@@ -149,6 +153,115 @@ export interface SerializedKast {
 export interface SerializedKore {
   text: string
   kore: Kore
+}
+
+/**
+ * A KORE definition as KORE definition JSON v1, which is lossless: written from a definition and
+ * read back, it is that definition. Every pattern and sort in it is KORE JSON v1, and an attribute
+ * is the pattern KORE writes for it (`hook{}("INT.add")` is an `App` named `hook`).
+ */
+export interface KoreDefinitionDocument {
+  format: 'KORE-DEFINITION'
+  version: 1
+  definition: KoreDefinitionJson
+}
+
+export interface KoreDefinitionJson {
+  attributes: KorePattern[]
+  modules: KoreModuleJson[]
+}
+
+export interface KoreModuleJson {
+  name: string
+  attributes: KorePattern[]
+  sentences: KoreSentence[]
+}
+
+export type KoreSentence =
+  | { tag: 'Import'; module: string; attributes: KorePattern[] }
+  | { tag: 'Sort'; hooked: boolean; name: string; parameters: string[]; attributes: KorePattern[] }
+  | {
+      tag: 'Symbol'
+      hooked: boolean
+      name: string
+      sortParameters: KoreSort[]
+      argumentSorts: KoreSort[]
+      resultSort: KoreSort
+      attributes: KorePattern[]
+    }
+  | {
+      tag: 'Alias'
+      name: string
+      sortParameters: KoreSort[]
+      argumentSorts: KoreSort[]
+      resultSort: KoreSort
+      left: KorePattern
+      right: KorePattern
+      attributes: KorePattern[]
+    }
+  | { tag: 'Axiom' | 'Claim'; parameters: string[]; pattern: KorePattern; attributes: KorePattern[] }
+
+export type KoreSentenceKind = KoreSentence['tag']
+
+/** The sentences `KoreDefinition.sentences` selects: each given condition must hold. */
+export interface KoreSentenceFilter {
+  kind?: KoreSentenceKind
+  module?: string
+  /** The sentence has an attribute of this KORE name (`hook`, `label`, `cell`, ...). */
+  attribute?: string
+  /** The sentence's `hook` attribute is this string. */
+  hook?: string
+  /** The sentence's `label` attribute is this string. */
+  label?: string
+}
+
+/** A sentence a query answers, with the module that holds it and its index there. */
+export interface LocatedKoreSentence {
+  module: string
+  index: number
+  sentence: KoreSentence
+  /** The `hook` attribute's string, where written. */
+  hook?: string
+  /** The `label` attribute's string, where written. */
+  label?: string
+}
+
+/** A symbol declared with the `cell` attribute; `cellName` and `topcell` only where written. */
+export interface KoreCell {
+  module: string
+  index: number
+  sentence: KoreSentence
+  topcell: boolean
+  cellName?: string
+}
+
+/** A symbol a query names, with its signature. */
+export interface KoreSymbolSignature {
+  module: string
+  index: number
+  name: string
+  argumentSorts: KoreSort[]
+  resultSort: KoreSort
+  /** For a cell symbol, its `cellName` attribute's string, where written. */
+  cellName?: string
+}
+
+/**
+ * A sort declared with a collection hook (`LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap`,
+ * `SET.Set`). Each role's symbols are those the sort's `concat`, `unit` and `element` attributes
+ * name and those of the sort whose `hook` is the role's; `cellSymbols` are the `cell` symbols
+ * whose sort an element symbol takes. Lists are empty where the text writes no such fact.
+ */
+export interface KoreCollection {
+  module: string
+  index: number
+  sentence: KoreSentence
+  sort: string
+  hook: string
+  concat: KoreSymbolSignature[]
+  unit: KoreSymbolSignature[]
+  element: KoreSymbolSignature[]
+  cellSymbols: KoreSymbolSignature[]
 }
 
 /** One axiom sentence: where its author wrote it, when it says so, and its place in the KORE definition, which no other sentence shares. */
@@ -2643,6 +2756,61 @@ export function printKore(kore: Kore, width?: number): string {
 /** Parse and consistently pretty-print a complete textual KORE definition. */
 export function formatKoreDefinition(source: string, width?: number): string {
   return formatKoreDefinitionNative(source, width)
+}
+
+/**
+ * A KORE definition held by the native library, read once. Its questions are answered there,
+ * from the definition's written text, so a script selects and routes the answers and never
+ * interprets KORE itself.
+ */
+export class KoreDefinition {
+  private constructor(private readonly native: NativeKoreDefinition) {}
+
+  /** Read a textual KORE definition. */
+  static parse(source: string): KoreDefinition {
+    return new KoreDefinition(parseKoreDefinitionNative(source))
+  }
+
+  /** Read KORE definition JSON v1. */
+  static fromJson(document: KoreDefinitionDocument): KoreDefinition {
+    return new KoreDefinition(koreDefinitionFromJsonNative(JSON.stringify(document)))
+  }
+
+  /** The definition as KORE definition JSON v1. */
+  toJson(): KoreDefinitionDocument {
+    return JSON.parse(this.native.toJson()) as KoreDefinitionDocument
+  }
+
+  /** The definition as KORE text, printed at `width` (100 by default). */
+  print(width?: number): string {
+    return this.native.print(width)
+  }
+
+  /** The names of its modules, in order. */
+  moduleNames(): string[] {
+    return this.native.moduleNames()
+  }
+
+  /** The sentences `filter` selects, in module and sentence order. */
+  sentences(filter: KoreSentenceFilter = {}): LocatedKoreSentence[] {
+    refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label'], 'filter')
+    return JSON.parse(this.native.sentences(JSON.stringify(filter))) as LocatedKoreSentence[]
+  }
+
+  /** The cell symbols the text declares; none where no symbol has the `cell` attribute. */
+  cells(): KoreCell[] {
+    return JSON.parse(this.native.cells()) as KoreCell[]
+  }
+
+  /** The collection sorts the text declares. */
+  collections(): KoreCollection[] {
+    return JSON.parse(this.native.collections()) as KoreCollection[]
+  }
+}
+
+/** The K label a KORE symbol name encodes (`Lbl'-LT-'k'-GT-'` is `<k>`). */
+export function decodeKoreLabel(symbol: string): string {
+  return decodeKoreLabelNative(symbol)
 }
 
 /**
