@@ -107,11 +107,12 @@ The order does not depend on the order of sentences or of modules.
 Reached only for a valid text.
 - **Scope.** `$MODULE` and its imports, transitively. Each module is read once. A `$MODULE` that no module of the text has goes in `<missing>` and answers `unsupported("KK-WAVE0-L2")`: every validity condition has its entry, and which theory a valid text has under a name it gives no module is what no entry rules. `KK-WAVE0-L2` is a ticket name, not a catalogue id. Its other use is a start that is no valid pattern ("The step").
 - **Signature by name.** Sort, symbol and alias declarations, `hooked-` forms included and marked, in Maps keyed by the name's token. Every name has one declaration, the text having met t414.
-- **The answer.** A construct not read answers `unsupported("KK-WAVE0-S2")`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence, anywhere in the text. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`, and the step runs ("The step", below).
+- **The answer.** A construct not read answers `unsupported("KK-WAVE0-S2")`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence, anywhere in the text. Otherwise the text's rewrite axioms are held in `<rules>` with their attributes, and its other axioms in `<stated>`, and the step runs ("The step", below). Of the stated axioms the step reads the facts, the equation axioms and the equalities that are no equation axioms ("Equations", below); the others are stated and unread.
 
 ### The step (L3)
 
-From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`, `open("kk:<id>")` or `unsupported(T)`.
+From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`, `open(S)`, `nomodel("kk:<id>")` or `unsupported(T)`.
+`open(S)` holds the Set `S` of the ids of the open points whose readings give different ends (`../SCHEMA.md` 2.3, `open`), one id or several, as K Strings: `open(SetItem("kk:<id>"))` for one. `nomodel(Id)` says the theory has no model at a point the run reaches, by the settled entry `Id`.
 `done(Fs)` says: in every model of the theory, the final configurations reachable from the elements of the start are exactly the elements of the patterns of `Fs`, each one a configuration no rule applies to (`kk:t06-final-configuration`). A start whose every run is endless (`a => a`) gives `done(.Set)`.
 
 - **Rules.** The rewrite axioms of `$MODULE`'s scope at the start's sort. A rule of another sort is no competitor and steps no element of the start's sort (`kk:t02-step-successors` (2)). Every term the step reaches is of the start's sort. A written axiom that is not a rewrite axiom is no rule and no competitor, `\implies(.., \next(..))` included (t02 (2), last bullets).
@@ -137,22 +138,81 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
 
   A fact holds where the text writes its sentence, in the kompiled forms the entries quote (t397 basis kore.txt:47; t396 basis kore.txt:16-17, 23). These sentences are facts, never rules. A sentence states what it states whatever the attributes carry (t396 reason (3)).
   Where a needed fact is not written:
-  - symbols carrying `constructor{}()` give `open("kk:t396-ctor-attribute-alone")` (apart, one way);
-  - a symbol carrying `functional{}()` gives `open("kk:t397-functional-attribute-alone")` (one value);
+  - symbols carrying `constructor{}()` give `open(SetItem("kk:t396-ctor-attribute-alone"))` (apart, one way);
+  - a symbol carrying `functional{}()` gives `open(SetItem("kk:t397-functional-attribute-alone"))` (one value);
   - otherwise the answer is `unsupported("KK-WAVE0-L3-UNSTATED")`. No reading of either entry states the fact (t396 (6), t397 (4)). The name is a ticket, not a catalogue id, and what it covers differs by fact:
     - **apart:** `kk:t423-unstated-fact-conditional-end` rules the end. It is one finals list whose patterns carry the missing fact as a condition (the start inside the rule's left side, or outside it), the same in every model, though what the list denotes varies. kore.k does not compute such a list. Until the normal form of a conditioned pattern is ruled, every executor answers `unsupported` where a conditioned end is due (`../SCHEMA.md` 2.3, "The patterns"), so the ticket is the interim answer here.
     - **one way:** the same split, on whether the symbol is injective, is a proposal no entry rules.
     - **one value:** t423 (7) rules that a text leaving a result's one value unstated has no end of that kind, and no entry rules what it has.
 
   A term of a sort that no rule has is final whatever its symbols state. So t413's text, which has no rewrite axiom, gives `done(SetItem(Lbla{}()))` with no fact. Neither t396's nor t397's point is met there.
-- **Result restriction, t02 (3).** It holds without effect wherever the step answers `done`, because every result it builds is required to denote one element. Where that is not known, the answer is the missing fact's. For the same reason, App' is the same under both of `kk:t03-applied-rule-blocks`'s readings at every step taken.
+- **Result restriction, t02 (3).** A rule's right side is evaluated ("Equations", below), and every result that has a value is required to denote one element; where that is not known, the answer is the missing fact's. A right side whose value is empty gives no successor there. Where some rule of the least matching number gives a value, App' is the same under both of `kk:t03-applied-rule-blocks`'s readings: the rules that give none add nothing under applied-blocks, and have failed under undefined-rhs-does-not-block while that number still has an applying rule. Where no rule of that number gives a value, t03's point is met: under applied-blocks the term has no successor and is no final configuration (a rule applies to it, `kk:t06-final-configuration`; `../SCHEMA.md` 2.3), and under undefined-rhs-does-not-block the rules of the next number that match it are tried, the term final where none does. The run forks there ("Readings and ends", below).
 - **Search.** Deterministic: one term at a time, each term once, and the finals collected in a K `Set` of `KorePattern`.
 - **Unsupported, `KK-WAVE0-S2`.**
-  - In the rules or the start: a rewrite axiom whose sort holds a sort variable, anywhere in scope; an application with sort parameters; a hooked symbol or one carrying `function` or `hook`; `\dv`; a requires or another side form; a right-side variable the left side lacks; and a non-ground start.
+  - In the rules or the start: a rewrite axiom whose sort holds a sort variable, anywhere in scope; an application with sort parameters; a hooked symbol or one carrying `hook`; a symbol carrying `function` in a rule's left side (a right side and the start may apply one, "Equations"); `\dv`; a requires or another side form; a right-side variable the left side lacks; and a non-ground start.
   - In a rule's attributes: `simplification` or `anywhere`, `owise` of another form than `owise{}()`, and a priority string with an escape.
   - At the start's sort: two rules of t410's or t424's form whose candidates order each other (open point 4 above).
 - **Unsupported, `KK-WAVE0-L2`:** a start that is no valid pattern of the theory, which no entry rules.
-- **Not decided:** whether the theory has a model (WAVE0-PLAN Q13). Every verdict is a consequence of the theory, so it holds in each model.
+- **Not decided:** whether the theory has a model (WAVE0-PLAN Q13), except at an application the run evaluates ("Equations", no model). Every verdict is a consequence of the theory, so it holds in each model.
+
+### Equations (KORE-K-EQUATIONS slice 1)
+
+kore.k sections 6 to 8. A rule's right side and the start may apply function symbols; the value of an application is what the equation axioms state under `kk:t12-eq-priority-owise` [ruling.kore]'s priority restriction of equations.
+
+- **Equation axioms (section 6).** Exactly t12's form as written: `\implies{R}(P, \equals{S,R}(f{}(T1..Tn), Q))`, f's application the first operand, P any pattern (`\top` among them), f a symbol with no sort parameters carrying `function{}()`, and no `simplification` attribute. A simplification axiom is a claim (`kk:t217-simp-ens`): left out before its marks are read, since `marksOf` reads `simplification` as unread. Equation axioms stay in `<stated>`; `factsOf` reads none as a fact.
+- **Equalities that are no equation axioms** (t12, 3rd bullet): a bare `\equals(f(..), Q)` or `\equals(Q, f(..))`, and a mirrored `\equals(Q, f(..))` under `\implies(P, ..)`, are sentences as written: neither restricted nor ranked, each states that f's application and Q have one value set where it applies. Beside a different value of the restricted equations the end is `nomodel("kk:t12-eq-priority-owise")`; where no equation applies, the equality's value is the value.
+- **Numbers.** Read from the marks as a rule's are: `numOf`, `marksOf` and `numOfMarks` are shared, so the t424 and t410 mutations on them reach equations too.
+- **The value (section 7, `apply`).** At ground values each of which must denote one element, M is the set of f's equation axioms whose written premise holds under some matching. The walk judges the equations in increasing number and stops at the first number with a member: past it an equation states nothing, whatever its premise denotes (its conjunct `\not(A_p)` is empty there), as `kk:c46-prio-nonterm-requires` settles for rules. Every member of that number states its value; their values, once each, are one element at most (`function{}()`'s bound): two apart values are no model, and a missing apart fact gives its answer. A one-value fact with no value is no model (`kk:t190-eq-ens-total`). An application re-entered while it is evaluated, under a context or through a premise, is `unsupported("KK-EQ-CYCLE")`; a right side that is exactly an application being evaluated fixes no value and adds nothing (`kk:t13-fn-no-equation` (6)).
+- **Premises** are judged by evaluation, to holds, fails or no verdict: `\top`, `\bottom`, `\and`, `\or`, `\not`, `\implies`; `\equals` (the two value sets equal, so an undefined side fails against a value, `kk:c14-fn-undef-requires`); `\in`, which binds where it stands as a conjunct; `\ceil`; `\floor` of a predicate; `\exists` where an `\in` conjunct binds its variable. A failing conjunct decides an `\and` and a holding disjunct an `\or`.
+- **Right sides:** a term over bound variables; `\bottom` (empty, `kk:t128-eq-rhs-bottom`); `\and` of a term and a predicate, the ensures (`kk:t15-eq-ensures`: an equation whose ensures fails still applies and blocks); `\or`, the union. An argument that denotes nothing makes its application denote nothing (`kk:t10-fn-innermost`).
+- **The start** is evaluated first; one that denotes nothing gives `done(.Set)` (`kk:t07-undefined-initial-term`). A left side applying a function symbol stays `unsupported("KK-WAVE0-S2")`.
+- **An uncovered application** (no member, no equality), in order: a sentence kore.k does not read applies f, `unsupported("KK-EQ-OFF-FORM")`; f's one-value fact is written, `unsupported("KK-EQ-SILENT")` (`kk:t14-total-no-equation`'s settled silent point, whose end is the unnamed application; slice 1 carries no such end); f carries `functional{}()`, `open` of `kk:t397-functional-attribute-alone`; f carries `total{}()`, `unsupported("KK-EQ-TOTAL-ATTR")`; otherwise `open` of `kk:t13-fn-no-equation`.
+
+#### Readings and ends (section 8)
+
+An open point is open only where its readings give different ends (`../SCHEMA.md` 2.3, `open`; KCore and k-rust-a8's shared rule). At the first point where a parameter may bear, the run forks: the state runs to its end under each reading (`fork`, `branch`), and `endsOf` compares the ends. A fork is made wherever the parameter may bear, an over-approximation that the comparison removes.
+
+| parameter | entry | readings | where kore.k forks |
+| --- | --- | --- | --- |
+| `pNum(I, Id)` | `kk:t425-eq-owise-beside-another-priority` | the stated numbers, 200 among them beside `owise{}()` | at f, where an equation axiom of f has marks stating two or more numbers |
+| `pNum(I, Id)` | `kk:t409-priority-not-numeral` (widened to equations, its reason (6)) | one number per class of the order against f's other numbers (unstated), with 50 or 200 (unread-is-50) and a signed integer (as-integer) | at f, where an equation axiom of f has a priority attribute of t409's form |
+| `pNonExec` | `kk:t214-eq-nonexec-owise` | in-order, outside-order (no model where the values differ) | at f, where f has a non-executable equation axiom |
+| `pBlocks` | `kk:t03-applied-rule-blocks` | applied-blocks, undefined-rhs-does-not-block | at a term where no rule of the least matching number gives a value |
+
+`endsOf` is the one place that decides (Q3, by ends):
+- an end that is no end under some reading (an open point met there, or unsupported): that reading's ticket where unsupported, else `unsupported("KK-EQ-ENDS-UNDECIDED")`;
+- all readings end (finals, or no model): compared by what they denote, each final an element of the other's by matching or apart facts; all the same gives that end, two different give `open` of the parameter's entry, neither told gives `unsupported("KK-EQ-ENDS-UNDECIDED")`. No model is an end, the same as another and different from every finals;
+- one reading whose end is itself an open set S beside readings that end gives S and the parameter's entry; two such give `unsupported("KK-EQ-ENDS-UNDECIDED")`.
+
+Two equation axioms whose numbers are open, both met in one run, are `unsupported("KK-EQ-S1")`: each entry's readings are stated of one axiom. The set is a K `Set` of Strings built with `SetItem` and `|Set`; no rule matches it.
+
+#### Interim tickets
+
+Each is produced in one place and retires with its ruling.
+
+| ticket | where | waits for |
+| --- | --- | --- |
+| `KK-EQ-NO-MODEL` | no model by no settled entry: a tie of apart values, a right side of two apart values, no value beside a one-value fact, t214's outside-order (`noModelAnswer`) | an entry that states `nomodel` there (Q1) |
+| `KK-EQ-SILENT` | an uncovered application whose one-value fact is written (`silentAnswer`) | unnamed-application and conditioned ends |
+| `KK-EQ-OFF-FORM` | an uncovered application of f beside a sentence applying f that kore.k does not read | that sentence's reading (Q4) |
+| `KK-EQ-CYCLE` | a re-entry under a context or through a premise | Q5 |
+| `KK-EQ-TOTAL-ATTR` | an uncovered application of f with `total{}()` and no one-value fact | Q7 |
+| `KK-EQ-ENDS-UNDECIDED` | readings whose ends `endsOf` cannot compare | conditioned ends, or a ruling on combined sets |
+| `KK-EQ-S1` | constructs slice 1 does not read: `\mu`, `\nu`, `\forall`, `\next`, `\rewrites`, `\dv` or a hooked or sort-parametric symbol in a premise or value, an undetermined `\exists`, set variables, unbound variables, a function symbol in an argument pattern, several values in an argument, an equation's unread marks, two open numbers in one run | later slices |
+
+#### Open points of the slice
+
+| entry | where kore.k answers it |
+| --- | --- |
+| `kk:t425-eq-owise-beside-another-priority` | its fork, where the candidates' ends differ |
+| `kk:t409-priority-not-numeral` | its fork on an equation, and as before on rules |
+| `kk:t214-eq-nonexec-owise` | its fork, where in-order and outside-order give different ends |
+| `kk:t03-applied-rule-blocks` | its fork, where no rule of the least matching number gives a value |
+| `kk:t13-fn-no-equation` | at an uncovered application with no fact and no attribute, met without a fork |
+| `kk:t397-functional-attribute-alone` | as before, and at an uncovered application of a `functional{}()` symbol with no fact |
+| `kk:t14-total-no-equation` | never: its shape is `KK-EQ-SILENT` |
+
+`kk:t13-fn-no-equation` is named at the point it is met and is not forked on: under its reading closure-none the empty value would also meet t03's point, which the answer does not add (control `c13`).
 
 Every labelled production of `kore-syntax.k` is named by a sentence of `kore.k`, so `krust kcompile -w all --warnings-to-errors` passes with `kore-syntax.k` unchanged.
 VariableShadowsToken is on: every variable at a sort above `KoreId` carries a written cast.
@@ -176,15 +236,16 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
 
 ## The kink flow (L5)
 
-- `FLOW.toml`: kore.k as the specification (KORE-NATIVE over KORE-NATIVE-SYNTAX), corpus root `..`. Its programs are the case documents `../texts/*/kore-k.toml`, `../malformed/*/kore-k.toml` and `controls/*/kore-k.toml` (written `native/controls/*/kore-k.toml`, relative to the corpus root; "Controls", below). Declared ends: `answerFinished` (done, open), `answerRefused` (refused, unsupported) with reason `answerReason`, kore.k's functions of the answer cell. Projections `answer` (the answer cell) and `kore-text` (acceptance).
-- `MUTATIONS.toml`: L3's priority and step readings, one mutation per validity entry, t413's `inj-subsort-required` and `equals-axiom-refused`, t424's two readings each taken as the ruling (`owise-pair-has-attribute-number`, `owise-pair-has-200`), `owise-200-not-a-candidate-beside-two` (owise beside two or more numbers adds no 200, against t424 reason (6)), and `opens-wherever-the-form-stands` (t409's, t410's and t424's narrowed open predicates replaced by "the form stands at the sort"), each with the ruling it breaks: 24 mutations.
+- `FLOW.toml`: kore.k as the specification (KORE-NATIVE over KORE-NATIVE-SYNTAX), corpus root `..`. Its programs are the case documents `../texts/*/kore-k.toml`, `../malformed/*/kore-k.toml` and `controls/*/kore-k.toml` (written `native/controls/*/kore-k.toml`, relative to the corpus root; "Controls", below). Declared ends: `answerFinished` (done, open, nomodel), `answerRefused` (refused, unsupported) with reason `answerReason`, kore.k's functions of the answer cell. Projections `answer` (the answer cell) and `kore-text` (acceptance).
+- `MUTATIONS.toml`: L3's priority and step readings, one mutation per validity entry, t413's `inj-subsort-required` and `equals-axiom-refused`, t424's two readings each taken as the ruling (`owise-pair-has-attribute-number`, `owise-pair-has-200`), `owise-200-not-a-candidate-beside-two` (owise beside two or more numbers adds no 200, against t424 reason (6)), and `opens-wherever-the-form-stands` (t409's, t410's and t424's narrowed open predicates replaced by "the form stands at the sort"), each with the ruling it breaks: 24 mutations before KORE-K-EQUATIONS. Slice 1 of the equations adds 16 (premises `equations` and `ends`): the restriction ignored (`eq-restriction-ignored`), owise last whatever the number (`eq-owise-last`), the larger number first (`eq-larger-number-first`), the owise premise dropped (`eq-owise-premise-dropped`), t425's two readings each taken as the ruling (`eq-priority-attribute-taken`, `eq-priority-owise-taken`), open wherever a parameter forks whatever the ends (`open-wherever-a-parameter-forks`), a false ensures unblocking the larger siblings (`eq-false-ensures-unblocks`), closure-none taken (`eq-closure-none-taken`), simplification read as an equation (`eq-simplification-read`), non-executable in order (`eq-nonexec-in-order`), an undefined premise taken as holding (`eq-undefined-premise-holds`), the start not evaluated (`start-not-evaluated`), applied-blocks taken (`t03-applied-blocks-taken`), a self-application read as a cycle (`eq-self-application-is-cycle`) and an equality that is no equation axiom not read (`eq-equality-not-read`): 40 mutations. `equals-axiom-refused`'s text is restated, and the t424 and t410 mutations on `numOfMarks` now reach equations too.
 - `tools/expect.ts`: KC-3. `bun tools/expect.ts --binding <k-rust-napi dist/index.js> --definition <krust kcompile of kore.k> [--check]` (or `/usr/bin/node`). It writes each case document from the end its program states: an entry's `[ruling.kore].end`, a malformed program's hand-written `end.toml` (its module and end, from `../README.md`'s row), or a control's `end.toml` (its module, end and argument; the named rule `CONTROLS_ARGUE_THEIR_END`, which carries the argument into the document's comment). An end is written `{ cells = { answer = "<content>" } }`: the answer cell's content, every other cell left out. The content term is built by the binding (`kastApply`, `kastToken`), a final pattern is read at `KorePattern` by kore.k's own grammar, the term is printed by `printKast`, and the text is checked to read back as the term (`parseKast`). `--check` writes nothing and compares byte for byte.
   - One named rule leaves a program unwritten, `CONDITIONED_END_WAITS`: a `finals` end whose patterns include one that is no term (an application of symbols to terms, a variable or a domain value), judged on the typed KORE JSON of the binding's `parseKore`. Such a pattern carries a condition (`../SCHEMA.md` 2.3, "The patterns"), whose normal form is not ruled yet, and every executor answers `unsupported` where one is due. The program is named on stdout as `waiting`, and `--check` names a `kore-k.toml` beside it as `unwritten`. Today this is `kk:t423-unstated-fact-conditional-end` alone.
-  - Outside `CONDITIONED_END_WAITS`, an entry whose end kore.k does not reach yet is written as any other, its document stating the entry's end. `FLOW.toml` states what kore.k reaches there as the program's `[[spec.gap]]` (kink-flow's README, "Gaps of the specification"), with a reason naming the work that closes it. Against the baseline such a program is `waived`, and it counts towards no kill and no obligation. Today there are two, both `unsupported("KK-WAVE0-S2")`: the run `d => f(a)` needs the value of the function symbol `f`, which only equation axioms state, and kore.k runs no equation ("Unsupported, `KK-WAVE0-S2`" above). `classify` (`kore.k:834-838`) holds only rewrite axioms as rules, and an equation is `stated`, which only `factsOf` (`:1372-1377`) reads. `prepareAt` (`:1344-1347`) answers the ticket because `allFormed` (`:1276-1281`) refuses a side applying a symbol that carries `function` (`ctorSym`, `:1259-1263`).
-    - `kk:t425-eq-owise-beside-another-priority`, end `open("kk:t425-eq-owise-beside-another-priority")`. Its gap closes when kore.k evaluates equations under `kk:t12-eq-priority-owise` [ruling.kore]'s priority restriction of equations and answers this open point where it bears, with no default reading.
-    - `kk:t426-eq-owise-beside-numbered-sibling`, end `{Lblc{}()}`. Its gap closes when kore.k evaluates equations under the same restriction, numbering each by its marks, so that the owise equation (200) holds before its sibling of 250 by number, whatever the written premises exclude.
+  - Outside `CONDITIONED_END_WAITS`, an entry whose end kore.k does not reach yet is written as any other, its document stating the entry's end. `FLOW.toml` states what kore.k reaches there as the program's `[[spec.gap]]` (kink-flow's README, "Gaps of the specification"), with a reason naming the work that closes it. Against the baseline such a program is `waived`, and it counts towards no kill and no obligation. Today there are none. The two there were, t425 and t426, closed with KORE-K-EQUATIONS slice 1 ("Equations", above):
+    - `kk:t425-eq-owise-beside-another-priority` ends `open(SetItem("kk:t425-eq-owise-beside-another-priority"))`: its two candidates give {b} and {c}, apart by the text's :15;
+    - `kk:t426-eq-owise-beside-numbered-sibling` ends `done(SetItem(Lblc{}()))`: by number, the written premise kept (`kk:t426-eq-owise-beside-numbered-sibling` (6)), the owise equation (200) holds before its sibling of 250.
 
     `kk:t12-eq-priority-owise` is no program: its text is K, and its `[ruling.kore]` states no end.
+  - An `open` end is one id or a list of ids, a set (`../SCHEMA.md` 2.3); expect.ts writes either as `open(S)`, `S` the ground K Set of the ids, each once, in code-unit order, built through the binding. A `nomodel` end is written `nomodel("kk:<id>")`.
   - Each run prints the count: `N documents, D differ, W waiting`.
 - `[spec] assume_joined`: none. Until KK-POSTL6 it held the 12 critical-pair findings of kore.k's Set folds (`leastOf`/`leastFrom`, `setVarIn`, `oneWayAll`, `valuesWhy`), unproved assumptions every verdict rested on. They are **retired by `a53b4b74a`**, the restatement route: no rule of kore.k matches a Set pattern, and `coverage` reports no finding.
   - A number's least and largest candidate are Ints, a span (`span(Lo, Hi)`, `noSpan`) carried beside the Set of numbers as the attribute List is read (`priorityText`, `addNum`'s `joinSpan`, `numOfMarks`); `leastOf`, `mostOf` and `overlaps` read the span, and the Set serves `size`, `|Set` and `==K` only.
@@ -192,7 +253,7 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
   - `oneWayIn` and `valuesIn` take `worse` over a walk of a pattern's applications, the symbols `symsOf` collected. `worse` keeps its first argument on a tie of rank, so it does not commute over every Why; the Whys it folds there are only `oneWayWhy`'s or only `oneValueWhy`'s, and in each range every rank holds one Why, so it is the maximum, as it was over the Set.
   - Each restated function gives the old answer on every input; the argument is in kore.k beside each, naming the rules it replaces. The old folds were confluent everywhere (a minimum, a disjunction, a maximum over one range), so no program's answer changed.
 
-`kink.lock` records the verdicts (kink-flow on main `24cf90fa4`, C6-OWISE-200-CONTROL; rechecked unchanged on main `8e19cfb8f`, SPEC-GAP-MIGRATION). The flow has 41 programs. 39 meet their expectation (12 finished, 27 refused). t425 and t426 are `waived` under their `[[spec.gap]]`s (above), so they count towards no kill and no obligation, and the `[run]` and `[coverage]` sections are unchanged by them. t423 waits under `CONDITIONED_END_WAITS` (expect.ts) and is no program. `coverage` at depth 1 covers 619 of 1016 obligations (syntax 82 of 99, rules 347 of 557, requirements 190 of 360), finds no critical pair, and no flip is derived for a K flow. `run` kills all 24 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart (11 killed, 11 survived, 2 unknown). Its `[compare]` section is the reference leg's ("The reference leg", below). The cache `.kink-flow/` is not committed.
+`kink.lock` records the verdicts (re-recorded by KORE-K-EQUATIONS slice 1, kink-flow of main `0b8df7989`; before it, main `24cf90fa4`, C6-OWISE-200-CONTROL, and `8e19cfb8f`, SPEC-GAP-MIGRATION). The flow has 59 programs: the 41 before and the controls c7 to c24. All 59 meet their expectation (30 finished, 29 refused); none is waived, the gaps being closed. t423 waits under `CONDITIONED_END_WAITS` (expect.ts) and is no program. `coverage` at depth 1 covers 1128 of 1751 obligations (syntax 126 of 139, rules 665 of 1015, requirements 337 of 597; before, 619 of 1016), finds no critical pair, and no flip is derived for a K flow. `run` kills all 40 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done or open or nomodel finished) survive or are unknown, as acceptance alone cannot tell them apart (20 killed, 18 survived, 2 unknown). Its `[compare]` section is the reference leg's ("The reference leg", below). The cache `.kink-flow/` is not committed.
 
 ```sh
 kink-flow check FLOW.toml --mutations MUTATIONS.toml
@@ -213,7 +274,30 @@ Each directory holds `<name>.kore` (one module, valid by the binding's `validity
 | `c3-t410-outside` | the same, beside a => c of 61 | {b} (t410: 61 lies outside [40, 60]; r is tried first under both readings) |
 | `c4-t424-alone` | `owise{}()`, `priority{}("40")`, alone | {b} (`kk:t424-rewrite-owise-beside-another-priority`: alone, every sentence keeps its form) |
 | `c5-t424-6-outside` | `owise{}()`, `priority{}("40")`, `priority{}("60")`, beside a => c of 30 | {c} (t424 reason (6): t410's point over [40, 200]; 30 lies outside it, and a => c is tried first) |
-| `c6-t424-6-inside` | `owise{}()`, `priority{}("40")`, `priority{}("60")`, beside a => c of 100 | `open("kk:t410-two-priority-attributes")` (t424 [ruling.kore] and reason (6) route two or more numbers beside owise to t410's point, with 200 a candidate: over [40, 200], 100 lies inside it; 40 and 60 give {b}, 200 gives {c}) |
+| `c6-t424-6-inside` | `owise{}()`, `priority{}("40")`, `priority{}("60")`, beside a => c of 100 | `open` of `kk:t410-two-priority-attributes` (t424 [ruling.kore] and reason (6) route two or more numbers beside owise to t410's point, with 200 a candidate: over [40, 200], 100 lies inside it; 40 and 60 give {b}, 200 gives {c}) |
+
+c7 to c24 (KORE-K-EQUATIONS) hold equation axioms of a function symbol f; most run `d => f(a)` from d. Each `end.toml` argues its end from the entries.
+
+| control | the text | end |
+| --- | --- | --- |
+| `c7-t425-disjoint` | e (owise, 40) f(a) = b; e' (50) f(b) = c | {b} (t425's form beside a number in its interval, the premises disjoint: both candidates give {b}) |
+| `c8-t425-ends-agree` | t425's text with b => e, c => e | {e} (the values at f(a) differ, the ends agree: no open) |
+| `c9-t425-two-priorities` | e (40, 60) f(a) = b; e' (50) f(a) = c | `open` of t425 (t410's form on an equation) |
+| `c10-t211-owise-premise` | e (250) f(a) = b; e' (owise) f(X0) = c under the kompiled owise premise | {b} (the written premise kept: t211's KORE shape) |
+| `c11-t210-tie-agrees` | two owise equations, both b at a | {b} (an agreeing tie, `kk:t210-eq-several-owise`) |
+| `c12-t03-false-ensures` | e (50) f(a) = b ensures a = b; e' (owise) f(X0) = c | `open` of `kk:t03-applied-rule-blocks` ({} or {d}) |
+| `c13-t13-uncovered` | e f(a) = b; d => f(c) | `open` of `kk:t13-fn-no-equation` |
+| `c14-t14-silent` | c13 with f's one-value fact | `unsupported("KK-EQ-SILENT")`, the interim |
+| `c15-simplification-claim` | e f(a) = b; s f(a) = c with `simplification{}()` | {b} (a claim, no sentence) |
+| `c16-t214-nonexec` | n (non-executable, 50) f(a) = b; e (owise) f(X0) = c | `open` of `kk:t214-eq-nonexec-owise` ({b} or no model) |
+| `c17-t07-start-empty` | e f(a) = \bottom; start f(a) | {} (`kk:t07-undefined-initial-term`) |
+| `c18-undefined-premise` | g(a) = \bottom; e (50) f(X0) = b where g(X0) = a; e' (owise) f(X0) = c | {c} (`kk:c14-fn-undef-requires`'s analogue) |
+| `c19-two-open-points` | e1 (owise, 40) f(a) = b; e2 (50) f(a) = c ensures a = b | `open` of t03 and t425 (one reading constant, the other varying) |
+| `c20-ends-undecided` | t425's text with no apart fact for b and c | `unsupported("KK-EQ-ENDS-UNDECIDED")`, the interim |
+| `c21-t409-equation` | e (`priority{}("-1")`) f(a) = b; e' (50) f(a) = c | `open` of `kk:t409-priority-not-numeral` |
+| `c22-bare-equals-conflict` | e f(a) = b; bare `\equals(f(a), c)` | `nomodel("kk:t12-eq-priority-owise")` |
+| `c23-bare-equals-value` | e f(b) = b; bare `\equals(c, f(a))` | {c} (the equality states the value) |
+| `c24-self-equation` | e (50) f(a) = f(a); e' (owise) f(X0) = b | `open` of t13 (`kk:t13-fn-no-equation` (6)) |
 
 kore.k's answer meets each end.
 
@@ -233,6 +317,35 @@ c5 cannot tell whether owise's 200 is a candidate beside two numbers: a number o
 
 - c6 does not kill `opens-wherever-the-form-stands`: its form bears, so it is open under the mutant too.
 - c6 alone kills `owise-200-not-a-candidate-beside-two`. That mutant gives c6 the candidates 40 and 60 only, and so the end {b}. c5 gives {c} under both readings.
+
+**Kill matrix of c7 to c24** (KORE-K-EQUATIONS re-record, `run --full`, under `answer`; the controls that kill each mutation, and how many other programs do):
+
+| mutation | controls of c7 to c24 that kill it | other killers |
+| --- | --- | --- |
+| `eq-restriction-ignored` | c8 c9 c12 c16 c19 c20 c21 c24 | 2 (t425, t426) |
+| `eq-owise-last` | none | 1 (t426) |
+| `eq-larger-number-first` | c12 c24 | 1 (t426) |
+| `eq-owise-premise-dropped` | c10 | none |
+| `eq-priority-attribute-taken` | c19 c20 | 1 (t425) |
+| `eq-priority-owise-taken` | c19 c20 | 1 (t425) |
+| `open-wherever-a-parameter-forks` | c7 c8 | none |
+| `eq-false-ensures-unblocks` | c12 c17 c18 c19 | none |
+| `eq-closure-none-taken` | c13 c24 | none |
+| `eq-simplification-read` | c15 | none |
+| `eq-nonexec-in-order` | c16 | none |
+| `eq-undefined-premise-holds` | c18 | none |
+| `start-not-evaluated` | c17 | none |
+| `t03-applied-blocks-taken` | c12 c19 | none |
+| `eq-self-application-is-cycle` | c24 | none |
+| `eq-equality-not-read` | c22 c23 | none |
+| `priority-larger-wins` | c9 | 1 |
+| `owise-pair-has-attribute-number`, `owise-pair-has-200` | c19 c20 | 2 |
+| `rule-priority-ignored` | c8 c9 c12 c16 c19 c20 c21 c24 | 9 |
+| `final-stutters` | c7 c8 c9 c10 c11 c12 c15 c18 c19 c20 c23 | 11 |
+| `equals-axiom-refused` | all eighteen | 14 |
+
+- c7 and c8 alone kill `open-wherever-a-parameter-forks`: there t425's form forks and every reading ends alike. c8 is the control where the values at the point differ and the ends agree.
+- Eleven of the sixteen equation mutations are killed by controls only.
 
 ## The reference leg (L6)
 
@@ -311,6 +424,7 @@ The binding does not refuse an unknown symbol. `koreToKast` of t412's output ove
 - 626 symbol declarations each; 624 names are declared on both sides, each with the same signature. Every symbol any of the 38 outputs applies is among them.
 - **The two sets are not identical.** Two names are the reference's only and two krust's only, exactly the four of `ONE_SIDED`. None of the four is applied in any output.
 - k-rust-a8 ruled (2026-11-25) that a one-sided name fails the leg unless it is pinned with its reason; `ONE_SIDED` pins these four (KK-POSTL6).
+- KORE-K-EQUATIONS added symbols to kore.k and did not recount the declarations; each of its 59 runs passed the adapter's identity check (no exit 3), so the one-sided names are still exactly the four of `ONE_SIDED`.
 
 ### Verdicts (kink-flow compare, KK-POSTL6, 2026-11-25)
 
@@ -321,6 +435,32 @@ Both required views, `answer` and `kore-text`, are `equal` on all 39 programs, t
 - Each krun ran alone: wall 0.47 to 1.01 s, scope peak 751 to 1076 MiB (largest t410). The whole compare took 51 s.
 - C6-OWISE-200-CONTROL (identity unchanged): `compare --lock kink.lock` ran c6 alone, read the 38 others from their records, and wrote exactly one record, c6's, of the same identity. krun wall 0.91 s, scope peak 1131 MiB, now the largest of the 39 (the range above is KK-POSTL6's 38 runs). `compare --locked` (fresh cache, neither variable set) read all 39 from the records, and a second `compare` wrote no byte.
 - SPEC-GAP-MIGRATION (identity unchanged): t425 and t426 became programs, each waived under a `[[spec.gap]]`. `compare --lock kink.lock` ran the two alone and wrote their two records. Both answer `rejected` with reason `KK-WAVE0-S2`, `equal` under both views, so 41 programs: 12 `final`, 29 `rejected`. The section gained exactly their four verdict rows, and each view's counts went from 39 to 41. `compare --locked` (fresh cache, neither variable set) read all 41 from the records, and a second `compare` wrote no byte.
+- KORE-K-EQUATIONS slice 1 (identity changed: `kore.k`): the 41 old records were deleted by hand, and `compare --lock kink.lock` ran all 59 programs and wrote 59 records of the new identity. Both views are `equal` on all 59 (118 verdicts): 30 `final`, 29 `rejected`. The section's changes: t425 and t426 moved from `rejected` (`KK-WAVE0-S2`) to `final`, `equal` (four rows), and the 36 rows of c7 to c24 were added. Each krun had its own scope: wall 0.71 to 2.92 s, scope peak 989 to 1157 MiB, every `oom_kill` 0; the whole compare took 1 min 42 s on a shared host. `compare --locked` (fresh cache, neither variable set) read all 59 from the records and exits 0. The new rows (the 39 others as above, re-run):
+
+| program | answer | answer, kore-text | krun wall (ms) | scope peak (MiB) |
+| --- | --- | --- | --- | --- |
+| `texts/t425-eq-owise-beside-another-priority` | final | equal, equal | 1539 | 1032 |
+| `texts/t426-eq-owise-beside-numbered-sibling` | final | equal, equal | 1316 | 1014 |
+| `native/controls/c7-t425-disjoint` | final | equal, equal | 1908 | 1017 |
+| `native/controls/c8-t425-ends-agree` | final | equal, equal | 1912 | 1026 |
+| `native/controls/c9-t425-two-priorities` | final | equal, equal | 1605 | 1017 |
+| `native/controls/c10-t211-owise-premise` | final | equal, equal | 2702 | 1015 |
+| `native/controls/c11-t210-tie-agrees` | final | equal, equal | 2242 | 1013 |
+| `native/controls/c12-t03-false-ensures` | final | equal, equal | 1555 | 1014 |
+| `native/controls/c13-t13-uncovered` | final | equal, equal | 1251 | 1014 |
+| `native/controls/c14-t14-silent` | rejected | equal, equal | 1318 | 1016 |
+| `native/controls/c15-simplification-claim` | final | equal, equal | 1307 | 1015 |
+| `native/controls/c16-t214-nonexec` | final | equal, equal | 1514 | 1015 |
+| `native/controls/c17-t07-start-empty` | final | equal, equal | 1279 | 1004 |
+| `native/controls/c18-undefined-premise` | final | equal, equal | 1466 | 1019 |
+| `native/controls/c19-two-open-points` | final | equal, equal | 1846 | 1017 |
+| `native/controls/c20-ends-undecided` | rejected | equal, equal | 1464 | 1016 |
+| `native/controls/c21-t409-equation` | final | equal, equal | 2915 | 1017 |
+| `native/controls/c22-bare-equals-conflict` | final | equal, equal | 2151 | 1013 |
+| `native/controls/c23-bare-equals-value` | final | equal, equal | 1306 | 1014 |
+| `native/controls/c24-self-equation` | final | equal, equal | 1291 | 1003 |
+
+The table below is KK-POSTL6's and C6-OWISE-200-CONTROL's (the 39 programs before the equation slice; their verdicts are unchanged).
 
 | program | answer | answer, kore-text | krun wall (ms) | scope peak (MiB) |
 | --- | --- | --- | --- | --- |
@@ -369,11 +509,13 @@ Both required views, `answer` and `kore-text`, are `equal` on all 39 programs, t
   - A `rejected` answer that states no reason agrees with any refusal, so the adapter always states one.
   - As a control, a scratch stub answering t412 with a wrong reason was `different` (WAVE0-L6).
 - For the 12 finished programs, kink compares the whole answer cell (`done(..)`) with the definition's end.
-- t423 waits (expect.ts), so it is no program of the flow and was not compared. t425 and t426 are compared on what both legs answer today, `unsupported("KK-WAVE0-S2")`, not on their entries' ends (their gaps, "The kink flow").
+- t423 waits (expect.ts), so it is no program of the flow and was not compared. Since KORE-K-EQUATIONS t425 and t426 are compared on their entries' ends, which both legs reach.
+- An `open` or `nomodel` answer is `final`: kink compares the whole answer cell, a ground Set of ids for `open`, equal in any order.
 
 ## Next
 
 - The corpus texts of K3 to K6 (lane L4) reach `done` only with the written one-value and apart sentences of their constants. Without them they answer t396, t397 or `KK-WAVE0-L3-UNSTATED`. ATTR-LAWS's D-NEXT-r as designed, with attributes and functional axioms but no apart sentence, gives `open("kk:t396-ctor-attribute-alone")`.
 - t423's text answers `KK-WAVE0-L3-UNSTATED` until the normal form of a conditioned end is ruled; kore.k then computes its conditioned finals list, and expect.ts writes its document.
-- t425 and t426 answer `unsupported("KK-WAVE0-S2")` until kore.k runs equations under `kk:t12-eq-priority-owise` [ruling.kore]'s priority restriction of equations, each waived under its `[[spec.gap]]`. When kore.k reaches an entry's end, kink reports its gap as `gap-closed` (status 1), and the gap is removed from `FLOW.toml`.
+- The equation slice's interims ("Equations", "Interim tickets") retire with their rulings: `nomodel` ends where an entry states one (Q1), the unnamed-application and conditioned ends (`KK-EQ-SILENT`, `KK-EQ-ENDS-UNDECIDED`), the hook slices (hooked and sort-parametric symbols, `\dv`). Rule requires are a second slice over the same evaluator.
+- The rewrite axioms' open points (t409, t410, t424 on rules) still answer where the order varies, not by ends; reading them by ends, as the equations' are, is a later change.
 - The controls reach the branches where t409's, t410's and t424's narrowed open points step, and c6 tells whether 200 is a candidate beside two or more numbers ("Controls", above). One branch is still untested: two forms whose candidates order each other (`unsupported("KK-WAVE0-S2")`).
