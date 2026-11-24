@@ -96,7 +96,8 @@ def PatternFault.noMeaning : PatternFault → Bool
 inductive AliasFault where
   /-- 4a: the left side's argument at `position` is no variable -/
   | lhsNotVariable (position : Nat)
-  /-- 4a: two of the left side's variables have the name `name` -/
+  /-- 4a: two of the left side's variables, of one kind (element or set variable), have the name
+  `name` -/
   | lhsRepeated (name : Identifier)
   /-- 4b: the left side has `found` variables, the declaration `expected` argument sorts -/
   | lhsCount (expected found : Nat)
@@ -369,6 +370,12 @@ def VarPattern.name : VarPattern → Identifier
   | .evar x => x.var.ident
   | .svar x => x.var.ident
 
+/-- A variable's kind (`true`: a set variable) with its name: two variables of one kind and name
+are one name given twice. -/
+def VarPattern.kindName : VarPattern → Bool × Identifier
+  | .evar x => (false, x.var.ident)
+  | .svar x => (true, x.var.ident)
+
 /-- The sort of a variable. -/
 def VarPattern.sort : VarPattern → KSort
   | .evar x => x.sort
@@ -387,7 +394,10 @@ def aliasConds (D : Decls) (x : SentenceAlias) : List Condition :=
   let notVar : List AliasFault := args.filterMap fun
     | .error i => some (.lhsNotVariable i)
     | .ok _ => none
-  let repeated : List AliasFault := (dedup (repeats [] (vs.map VarPattern.name))).map .lhsRepeated
+  -- an element variable `X:S` and a set variable `@X:S` are two variables: names are compared
+  -- within a kind
+  let repeated : List AliasFault :=
+    (dedup (repeats [] (vs.map VarPattern.kindName))).map fun (_, n) => .lhsRepeated n
   let count : List AliasFault :=
     if x.app.args.length = x.sorts.length then [] else [.lhsCount x.sorts.length x.app.args.length]
   let sorts : List AliasFault := (vs.zip x.sorts).zipIdx.filterMap fun ((v, a), i) =>

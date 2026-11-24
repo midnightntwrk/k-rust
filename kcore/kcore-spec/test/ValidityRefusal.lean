@@ -7,7 +7,7 @@
   where it is a mutation; no text is edited.
   - each entry's tracked text (t412, t414 to t419) is refused naming that entry, at its kind;
   - one mutation per condition whose case no tracked text shows, refused naming its entry, at its
-    kind; one with two violations of different entries names the earlier entry;
+    kind (and an alias whose left side has `X:S` and `@X:S`, two variables, not refused for 4a); one with two violations of different entries names the earlier entry;
   - t413's tracked text is valid, and not refused as no meaning or invalid;
   - base and bandctor read; every f2-examples text is valid but the three fixtures built ill-sorted
     (refused at L17 already): no text that read is newly refused.
@@ -31,6 +31,7 @@ def sym (n : String) : SymbolIdent := ⟨⟨n⟩⟩
 def srt (n : String) (as : List KSort := []) : KSort := .ctor (sid n) as
 def svar (n : String) : SortVar := ⟨sid n⟩
 def evar (n : String) (s : KSort) : Pattern := .var (.evar ⟨⟨⟨n⟩⟩, s⟩)
+def setVar (n : String) (s : KSort) : Pattern := .var (.svar ⟨⟨⟨n⟩⟩, s⟩)
 
 /-- The definition with its last module's sentences replaced by `f` of them. -/
 def onLast (d : Definition) (f : List Sentence → List Sentence) : Definition :=
@@ -139,6 +140,9 @@ def mutations : List (String × String × (Definition → Option Definition) × 
     -- definition 4a: the left side's two variables of one name
     ("def-4a-repeated-variable", "t419-alias-sentence", fun d =>
       withAlias d [A, A] A [evar "X" A, evar "X" A] (evar "X" A), some (noMeaning "t419-alias-sentence" "illFormedAlias")),
+    -- definition 4a holds: an element variable X and a set variable @X of one name are two variables
+    ("def-4a-element-and-set-variable", "t419-alias-sentence", fun d =>
+      withAlias d [A, A] A [evar "X" A, setVar "X" A] (evar "X" A), none),
     -- definition 4a: the left side's argument no variable
     ("def-4a-not-a-variable", "t419-alias-sentence", fun d =>
       withAlias d [A] A [.app (sym "Lbla") [] []] (.app (sym "Lbla") [] []), some (noMeaning "t419-alias-sentence" "illFormedAlias")),
