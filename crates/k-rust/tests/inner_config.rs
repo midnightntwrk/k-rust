@@ -730,6 +730,60 @@ fn integer_configuration_sequence(body: &k_rust::kast::Term) -> Vec<&str> {
         .collect()
 }
 
+/// A cell's initial value is a term of the rule language, so a `#token` literal stands wherever
+/// it stands in a rule: under a cast of the token's sort (`#token("lk", "KwLeft")::KwLeft`), as an
+/// argument of the token's sort, and at `Bool`, not only where a `KItem` stands.
+#[test]
+fn a_token_literal_stands_in_a_configuration_where_it_stands_in_a_rule() {
+    use k_rust::kast::Term;
+
+    for initializer in [
+        r#"#token("lk", "KwLeft")::KwLeft"#,
+        r#"#token("lk", "KwLeft"):KwLeft"#,
+        r#"use(#token("lk", "KwLeft"))"#,
+        r#"flag(#token("true", "Bool"))"#,
+    ] {
+        let source = format!(
+            r#"
+            module MAIN
+              syntax Bool ::= "true" [token]
+              syntax KwLeft ::= r"lk" [token]
+              syntax KItem ::= use(KwLeft) | flag(Bool)
+              configuration <tag> {initializer} </tag>
+            endmodule
+            "#
+        );
+        let parsed = k_rust::outer::parse("token-cast.k", &source).unwrap();
+        let lowered = k_rust::outer::lower(&parsed, "MAIN").unwrap();
+        let resolved = resolve_configuration_bubbles(&lowered)
+            .unwrap_or_else(|error| panic!("{initializer}: {error}"));
+        let body = resolved
+            .main_module()
+            .unwrap()
+            .local_sentences
+            .iter()
+            .find_map(|sentence| match &**sentence {
+                Sentence::Configuration { body, .. } => Some(body),
+                _ => None,
+            })
+            .unwrap();
+        let mut tokens = Vec::new();
+        body.visit_preorder(&mut |term| {
+            if let Term::Token { token, sort } = term.unannotated()
+                && sort.name != "#CellName"
+            {
+                tokens.push((token.clone(), sort.name.clone()));
+            }
+        });
+        let expected = if initializer.contains("Bool") {
+            ("true".to_owned(), "Bool".to_owned())
+        } else {
+            ("lk".to_owned(), "KwLeft".to_owned())
+        };
+        assert_eq!(tokens, [expected], "{initializer}");
+    }
+}
+
 #[test]
 fn fu24_token_sort_synonym_denotes_in_configurations() {
     use k_rust::kast::Term;
