@@ -206,7 +206,11 @@ fn canonicalize_no_junk_axiom(sentence: &mut Sentence) {
     };
     for argument in arguments.iter_mut() {
         normalize_commuting_exists(argument);
-        alpha_normalize_pattern(argument, &mut Names::default());
+        // Renaming inside an alternative is alpha-equivalence only where it has no free variable:
+        // a free one is the whole axiom's, shared with the other alternatives.
+        if super::validity::free_variables(argument).is_empty() {
+            alpha_normalize_pattern(argument, &mut Names::default());
+        }
     }
     arguments.sort();
 }
@@ -309,6 +313,23 @@ fn canonicalize_no_confusion_pair(sentence: &mut Sentence) {
         return;
     }
     arguments.sort_by_cached_key(no_confusion_conjunct_key);
+    // Renaming by position is a renaming of the axiom's free variables only where no variable is
+    // written twice, on one side or across the two: a shared one is part of what it says.
+    let mut seen = BTreeSet::new();
+    let distinct = arguments.iter().all(|conjunct| {
+        let Pattern::Application { arguments, .. } = conjunct else {
+            unreachable!("no-confusion conjunct shape was checked")
+        };
+        arguments.iter().all(|argument| {
+            let Pattern::Variable(variable) = argument else {
+                unreachable!("no-confusion argument shape was checked")
+            };
+            seen.insert((variable.kind, variable.name.as_str()))
+        })
+    });
+    if !distinct {
+        return;
+    }
     for (side, conjunct) in arguments.iter_mut().enumerate() {
         let Pattern::Application { arguments, .. } = conjunct else {
             unreachable!("no-confusion conjunct shape was checked")
@@ -893,5 +914,102 @@ mod tests {
         alpha_normalize_sentence(&mut native);
 
         assert_eq!(reference, native);
+    }
+
+    fn variable(name: &str) -> Pattern {
+        Pattern::Variable(Variable {
+            kind: VariableKind::Element,
+            name: name.to_owned(),
+            sort: sort(),
+        })
+    }
+
+    fn constructor_axiom(pattern: Pattern) -> Sentence {
+        Sentence::Axiom {
+            parameters: Vec::new(),
+            pattern: Box::new(pattern),
+            attributes: Attributes(vec![application("constructor", Vec::new())]),
+        }
+    }
+
+    fn normalized(mut sentence: Sentence) -> Sentence {
+        alpha_normalize_sentence(&mut sentence);
+        sentence
+    }
+
+    /// A constructor axiom's free variables are the whole sentence's, quantified once around it:
+    /// `c(X) or d(Y)` is not `c(X) or d(X)`, and an alternative with a free variable is not
+    /// renamed on its own. A closed alternative still is.
+    #[test]
+    fn no_junk_alternatives_keep_the_free_variables_they_share() {
+        let or = |arguments: Vec<Pattern>| {
+            constructor_axiom(Pattern::Or {
+                sort: sort(),
+                arguments,
+            })
+        };
+        let two = or(vec![
+            application("c", vec![variable("X")]),
+            application("d", vec![variable("Y")]),
+        ]);
+        let one = or(vec![
+            application("c", vec![variable("X")]),
+            application("d", vec![variable("X")]),
+        ]);
+        assert_ne!(normalized(two), normalized(one));
+        let bound_with_free = |free: &str| {
+            or(vec![
+                Pattern::Exists {
+                    sort: sort(),
+                    variable: Box::new(Variable {
+                        kind: VariableKind::Element,
+                        name: "X".to_owned(),
+                        sort: sort(),
+                    }),
+                    body: Box::new(application("c", vec![variable("X"), variable("Z")])),
+                },
+                application("d", vec![variable(free)]),
+            ])
+        };
+        assert_ne!(
+            normalized(bound_with_free("Z")),
+            normalized(bound_with_free("W"))
+        );
+    }
+
+    /// A no-confusion axiom's arguments are renamed by position only where no variable is
+    /// written twice, on one side or across both: `c(X) and d(X)` is not `c(X) and d(Y)`, and
+    /// `c(X, Y) and d(Y, X)` is not `c(X, Y) and d(X, Y)`.
+    #[test]
+    fn no_confusion_pairs_keep_the_variables_they_share() {
+        let pair = |left: Pattern, right: Pattern| {
+            constructor_axiom(Pattern::Not {
+                sort: sort(),
+                argument: Box::new(Pattern::And {
+                    sort: sort(),
+                    arguments: vec![left, right],
+                }),
+            })
+        };
+        assert_ne!(
+            normalized(pair(
+                application("c", vec![variable("X")]),
+                application("d", vec![variable("X")]),
+            )),
+            normalized(pair(
+                application("c", vec![variable("X")]),
+                application("d", vec![variable("Y")]),
+            ))
+        );
+        assert_ne!(
+            normalized(pair(
+                application("c", vec![variable("X"), variable("Y")]),
+                application("d", vec![variable("Y"), variable("X")]),
+            )),
+            normalized(pair(
+                application("c", vec![variable("X"), variable("Y")]),
+                application("d", vec![variable("X"), variable("Y")]),
+            ))
+        );
     }
 }
