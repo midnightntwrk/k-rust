@@ -1409,6 +1409,7 @@ fn a_proof_report_names_each_provided_hook_and_whether_it_was_evaluated() {
         verdict: super::Verdict::Proven,
         trusted_claims: Vec::new(),
         provided_hooks: Some(hooks),
+        readings: Vec::new(),
         leaves: Vec::new(),
         crash: None,
     };
@@ -1431,5 +1432,29 @@ fn a_proof_report_names_each_provided_hook_and_whether_it_was_evaluated() {
     assert!(independent.iter().all(|hook| !hook.evaluated));
     assert!(
         super::provided_hook_reports(&provided, &BTreeSet::from(["OTHER.f".to_owned()])).is_err()
+    );
+}
+
+/// A result that took readings of parameters K's text leaves open says so, labelling each
+/// `parameter = reading`; one that took none has no such reason.
+#[test]
+fn a_result_resting_on_readings_labels_each_reading() {
+    assert_eq!(super::open_readings(&[]), None);
+    let readings = [
+        super::ReadingOutput {
+            parameter: "mint-literal-out-of-range".to_owned(),
+            reading: "residue".to_owned(),
+        },
+        super::ReadingOutput {
+            parameter: "rule-with-two-priorities".to_owned(),
+            reading: "priority-smaller".to_owned(),
+        },
+    ];
+    let reason = super::open_readings(&readings).unwrap();
+    assert!(
+        reason.contains(
+            "(mint-literal-out-of-range = residue, rule-with-two-priorities = priority-smaller)"
+        ),
+        "{reason}"
     );
 }

@@ -1552,6 +1552,7 @@ fn a_search_classifies_its_ends_by_its_bound_and_reads_bottom_and_constraints() 
             }],
             log: Vec::new(),
             implementation_chosen_values: Vec::new(),
+            readings: Vec::new(),
         };
         // A `\bottom` solution is an undefined end.
         let bottom = solutions(semantics, Pattern::Bottom { sort: top.clone() });

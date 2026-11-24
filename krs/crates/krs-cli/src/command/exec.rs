@@ -1790,6 +1790,7 @@ fn search(
                 .map_err(|error| end_failure(&error))?;
             if actual.incomplete.is_none() {
                 actual.incomplete = open_values(&report.implementation_chosen_values)
+                    .or_else(|| krs_exec::open_readings(&report.readings))
                     .map(|reason| format!("the search {reason}"));
             }
             Some(check(
@@ -1958,8 +1959,9 @@ pub(super) fn check_run(
     };
     actual.incomplete = Some(reason);
     let mut checked = check(semantics, observers, run.case, expected, &actual, budget)?;
-    // A search reads the same open values; it decides only where the path chose.
-    if open_values(&run.report.implementation_chosen_values).is_none() {
+    // A search reads the same open values and takes the same readings; it decides only where
+    // the path chose.
+    if krs_exec::open_choices(&run.report).is_none() {
         checked.note = Some("krs search --case checks every final state against the expectation");
     }
     Ok(checked)

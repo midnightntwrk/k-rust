@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 use k_rust::{
-    backend::{ChosenValueOutput, HaltReasonOutput, HeldState},
+    backend::{ChosenValueOutput, HaltReasonOutput, HeldState, ReadingOutput},
     kast::{Term as KastTerm, convert::Converter, json as kast_json, printer::Printer},
     kore::{
         ast::Pattern,
@@ -807,6 +807,12 @@ pub struct RunReport {
     /// omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub implementation_chosen_values: Vec<ChosenValueOutput>,
+    /// Every reading of a parameter K's text leaves open that the run took (k-rust's default
+    /// reading mode; `ExecutionLeaf::readings`), over every path the backend reported, sorted and
+    /// each once: the run's end holds under them, and another reading may end otherwise
+    /// ([`crate::open_readings`]). Omitted when empty; a strict-mode run takes none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
     /// The terms with no value a rule's condition read, which the backend could not evaluate:
     /// those the state holds, which make an `undefined` run's state have none, or else those the
     /// condition built, where the rule did not apply; omitted when empty.
@@ -922,6 +928,12 @@ pub struct SearchReport {
     /// omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub implementation_chosen_values: Vec<ChosenValueOutput>,
+    /// Every reading of a parameter K's text leaves open that the search took
+    /// (`SearchResponse::readings`), the work that decided `complete` included, sorted and each
+    /// once: the solutions and the completeness hold under them ([`crate::open_readings`]).
+    /// Omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
 }
 
 /// K's reachability modality.
@@ -1092,6 +1104,11 @@ pub struct ProofReport {
     /// and a `timeout` claim, whose cancelled proof's record is lost.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provided_hooks: Option<Vec<ProvidedHookReport>>,
+    /// Every reading of a parameter K's text leaves open that the proof took
+    /// (`ProofResultOutput::readings`), over every disjunct of the claim, sorted and each once:
+    /// the verdict holds under them ([`crate::open_readings`]). Omitted when empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
     /// Residual leaves.
     pub leaves: Vec<ProofLeaf>,
     /// How the proof process ended, for a [`Verdict::Crashed`] claim; absent otherwise.
@@ -1111,6 +1128,7 @@ impl ProofReport {
             verdict: Verdict::Crashed,
             trusted_claims: Vec::new(),
             provided_hooks: None,
+            readings: Vec::new(),
             leaves: Vec::new(),
             crash: Some(crash),
         }

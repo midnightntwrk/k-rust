@@ -112,7 +112,8 @@ pub use inputs::{
     main_variable, toml_document, toml_text_document,
 };
 pub use k_rust::backend::{
-    BackendError, BackendOptions, ChosenValueOutput, DEFAULT_SMT_RESOURCE_LIMIT, SmtBudget,
+    BackendError, BackendOptions, ChosenValueOutput, DEFAULT_SMT_RESOURCE_LIMIT, ReadingOutput,
+    SmtBudget,
 };
 use k_rust::backend::{
     BackendErrorKind, InProcess, Probe, ProbeDecision, ProbeRules, ReadingModeArg, StepTimeoutMode,
@@ -3042,6 +3043,8 @@ impl Semantics {
     /// - where the run read a value the definition leaves open
     ///   ([`RunReport::implementation_chosen_values`], [`open_values`]): another implementation
     ///   of the definition may choose another value, and end elsewhere;
+    /// - where the run took a reading of a parameter K's text leaves open
+    ///   ([`RunReport::readings`], [`open_readings`]): under another reading it may end elsewhere;
     /// - where a state of the path has several successors: another path goes on from another
     ///   one. The path is followed again from `state` under the same bound and stop rules with
     ///   every rule tried at each step (strategy `all`), ending at the first state with several
@@ -3084,7 +3087,7 @@ impl Semantics {
         report: &RunReport,
         observer: Option<&mut Self>,
     ) -> Result<Option<String>, ExecError> {
-        if let Some(reason) = open_values(&report.implementation_chosen_values) {
+        if let Some(reason) = open_choices(report) {
             return Ok(Some(format!("the run {reason}")));
         }
         let stops = self.stop_ids(&options.stop)?;
@@ -3200,6 +3203,14 @@ impl Semantics {
             probe.as_deref_mut(),
             offset,
         )?;
+        // The readings every reported path took: the path this run keeps is chosen among them,
+        // so its end holds under all of them.
+        let readings = leaves
+            .iter()
+            .flat_map(|leaf| leaf.readings.iter().cloned())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
         // A hook the backend left unevaluated may leave an equation's condition open, so no
         // application is decided to have no value ([`decided`]).
         let decides = unsupported_hooks.is_empty();
@@ -3355,6 +3366,7 @@ impl Semantics {
             exit_code,
             log: log_lines(&leaf.effects),
             implementation_chosen_values,
+            readings,
             valueless,
             coverage,
             stop,
@@ -4037,6 +4049,7 @@ impl Semantics {
             states,
             effects,
             implementation_chosen_values,
+            readings,
             ..
         } = response;
         let solutions = states
@@ -4058,6 +4071,7 @@ impl Semantics {
             solutions,
             log: log_lines(&effects),
             implementation_chosen_values,
+            readings,
         })
     }
 
@@ -4410,6 +4424,42 @@ pub fn open_values(values: &[ChosenValueOutput]) -> Option<String> {
     ))
 }
 
+/// Why a result that took `readings` of parameters K's text leaves open (k-rust's default reading
+/// mode: [`RunReport::readings`], [`SearchReport::readings`], [`ProofReport::readings`]) is one
+/// reading's, in words that follow "the run" or "the search" and label each reading
+/// `parameter = reading`; `None` when it took none.
+///
+/// The text gives such a parameter no one meaning, so a result resting on its reading holds of
+/// that reading only: another reading, or another implementation reading it otherwise, may give
+/// another result, and no difference from it is a definite finding.
+#[must_use]
+pub fn open_readings(readings: &[k_rust::backend::ReadingOutput]) -> Option<String> {
+    if readings.is_empty() {
+        return None;
+    }
+    let labels = readings
+        .iter()
+        .map(|reading| format!("{} = {}", reading.parameter, reading.reading))
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(format!(
+        "took readings of parameters the definition's text leaves open ({labels}), so under another reading it may end otherwise"
+    ))
+}
+
+/// Why `report`'s end may be one implementation's or one reading's ([`open_values`],
+/// [`open_readings`]): the values it read first, then the readings it took; `None` when neither.
+#[must_use]
+pub fn open_choices(report: &RunReport) -> Option<String> {
+    match (
+        open_values(&report.implementation_chosen_values),
+        open_readings(&report.readings),
+    ) {
+        (Some(values), Some(readings)) => Some(format!("{values}, and {readings}")),
+        (values, readings) => values.or(readings),
+    }
+}
+
 /// The backend request of a run from `start` under `options`: strategy `any`, as krun follows one
 /// path, with the backend's trace kept only for a run that reports one (k-rust keeps it unless
 /// asked not to, an entry per rewrite and simplification of the path), and the stop rules by
@@ -4687,6 +4737,8 @@ fn prove_claim_within(
     let mut verdict = Verdict::Proven;
     let mut leaves = Vec::new();
     let mut trusted_claims = std::collections::BTreeSet::new();
+    // The readings of open parameters the disjuncts' proofs took.
+    let mut readings = BTreeSet::new();
     // The provided hooks the disjuncts' proofs evaluated; `None` once a cancelled proof lost its
     // record.
     let mut evaluated = Some(BTreeSet::new());
@@ -4720,6 +4772,7 @@ fn prove_claim_within(
         })?;
         verdict = verdict.weakest(disjunct);
         trusted_claims.extend(result.trusted_claims);
+        readings.extend(result.readings);
         if let Some(evaluated) = &mut evaluated {
             evaluated.extend(result.provided_hooks);
         }
@@ -4769,6 +4822,7 @@ fn prove_claim_within(
         verdict,
         trusted_claims: trusted_claims.into_iter().collect(),
         provided_hooks,
+        readings: readings.into_iter().collect(),
         leaves,
         crash: None,
     })

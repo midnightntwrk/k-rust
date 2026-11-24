@@ -38,7 +38,12 @@
 //!   path has no record, and where both sides' runs read a value the definition leaves open a
 //!   difference may be one implementation's choice (where one side's run read none, that side's
 //!   path is the definition's only one up to its record's open points, so a difference from it
-//!   holds), and an agreement holds only where neither side's run read one.
+//!   holds), and an agreement holds only where neither side's run read one;
+//! - inconclusive where either side's run took a reading of a parameter K's text leaves open
+//!   (k-rust's default reading mode, [`RunReport::readings`]): what that run recorded and where
+//!   it ended are that reading's, which the text does not fix, so a difference from it, or an
+//!   agreement with it, is no finding about the definition; the reason labels each reading
+//!   `parameter = reading` ([`open_readings`]).
 //!
 //! The observations are compared first: their first difference is reached before either path's
 //! end, so the ends are compared only where the observations do not differ, and the verdict is
@@ -94,8 +99,8 @@ use krs_exec::{
     BackendOptions, CaseDocument, CellViews, ChannelAgreement, ChannelKind, Compared, Comparison,
     CompiledStage, Difference, EndError, Ends, ExecError, ObservationDifference, ObservationSpec,
     Observations, Observed, Observers, Reach, RecordComparison, RunOptions, RunReport, Semantics,
-    Side, SourceText, State, StopCriterion, compare_records, json_document, open_values,
-    toml_text_document,
+    Side, SourceText, State, StopCriterion, compare_records, json_document, open_readings,
+    open_values, toml_text_document,
 };
 use krs_ir::measure::{Measurement, Span, Timings};
 use krs_ir_levels::DefinitionIr;
@@ -1250,6 +1255,9 @@ struct CaseRun {
     /// Why the run's path may not be the definition's only one up to its record's open points:
     /// it read values the definition leaves open ([`open_values`]); `None` where it read none.
     chosen: Option<String>,
+    /// Why the run's result is one reading's: it took readings of parameters K's text leaves
+    /// open, each labelled `parameter = reading` ([`open_readings`]); `None` where it took none.
+    readings: Option<String>,
     /// The note of the stop rules the run went on past ([`krs_exec::RunReport::passed_stops`]),
     /// naming the case; `None` when it passed none.
     passed: Option<String>,
@@ -1304,6 +1312,7 @@ impl CaseRun {
                     observations: declared
                         .then(|| Err(format!("the run has no one path: {error}"))),
                     chosen: None,
+                    readings: None,
                     passed: None,
                     run: None,
                     followed: OnceLock::new(),
@@ -1323,6 +1332,7 @@ impl CaseRun {
         });
         let observations = declared.then(|| Ok(report.observations.clone().unwrap_or_default()));
         let chosen = open_values(&report.implementation_chosen_values);
+        let readings = open_readings(&report.readings);
         // A run with no end has nothing a completeness could change; following it again reads
         // no observation.
         let run = (!ends.ends.is_empty()).then_some(RunOf {
@@ -1337,6 +1347,7 @@ impl CaseRun {
             ends,
             observations,
             chosen,
+            readings,
             passed,
             run,
             followed: OnceLock::new(),
@@ -1418,6 +1429,15 @@ impl Produced {
     fn chosen(&self) -> Option<&str> {
         match &self.source {
             Source::Run { run, .. } => run.chosen.as_deref(),
+            Source::End(_) | Source::Record(_) => None,
+        }
+    }
+
+    /// Why the side's result is one reading's of a parameter K's text leaves open
+    /// ([`CaseRun::readings`]).
+    fn readings(&self) -> Option<&str> {
+        match &self.source {
+            Source::Run { run, .. } => run.readings.as_deref(),
             Source::End(_) | Source::Record(_) => None,
         }
     }
@@ -1742,9 +1762,39 @@ fn compare_sides(
             changed |= right.settle(semantics, conditions)?;
         }
         if !changed {
-            verdict.ends = Some(compared);
+            verdict.ends = Some(match compared {
+                // An end a side reached under a reading of a parameter K's text leaves open is
+                // that reading's end, which another reading may not reach: a difference that
+                // rests on it is no finding about the definition. (Equal rests on both sides'
+                // completeness, which such a run lacks, so it is inconclusive already.)
+                Compared::Differs(difference) => match readings_label(&left, &right) {
+                    Some(readings) => Compared::Inconclusive(format!(
+                        "the ends differ {}, but {readings}, so the difference may be that reading's",
+                        difference
+                            .path
+                            .as_deref()
+                            .map_or_else(|| "in their class".to_owned(), |path| format!("at `{path}`"))
+                    )),
+                    None => Compared::Differs(difference),
+                },
+                compared => compared,
+            });
             return Ok(verdict);
         }
+    }
+}
+
+/// The readings of parameters K's text leaves open that the runs of `left` and `right` took, in
+/// words naming each side and labelling each reading `parameter = reading`; `None` where
+/// neither side's run took one.
+fn readings_label(left: &Produced, right: &Produced) -> Option<String> {
+    let read = |side: &Produced| {
+        side.readings()
+            .map(|reason| format!("the {} side's run {reason}", side.name))
+    };
+    match (read(left), read(right)) {
+        (Some(left_read), Some(right_read)) => Some(format!("{left_read}, and {right_read}")),
+        (left_read, right_read) => left_read.or(right_read),
     }
 }
 
@@ -1788,7 +1838,17 @@ fn observations_part(left: &Produced, right: &Produced) -> Option<ObservationsPa
         side.chosen()
             .map(|reason| format!("the {} side's run {reason}", side.name))
     };
+    // A side that took a reading of a parameter K's text leaves open recorded what that reading
+    // gives, which the text does not fix: neither a difference from it nor an agreement with it
+    // is a finding about the definition, whichever side it is.
+    let readings = readings_label(left, right);
     Some(match compare_records(left_record, right_record) {
+        RecordComparison::Differs(difference) if readings.is_some() => inconclusive(format!(
+            "the observations differ at `{}` element {}, but {}, so the difference may be that reading's",
+            difference.channel,
+            difference.index,
+            readings.unwrap_or_default()
+        )),
         RecordComparison::Differs(difference) => match (chosen(left), chosen(right)) {
             // A difference from a side whose path is the definition's only one holds.
             (Some(left_chosen), Some(right_chosen)) => inconclusive(format!(
@@ -1814,7 +1874,7 @@ fn observations_part(left: &Produced, right: &Produced) -> Option<ObservationsPa
                 })
             });
             let inconclusive = undecided.or_else(|| {
-                chosen(left).or_else(|| chosen(right)).map(|reason| {
+                readings.or_else(|| chosen(left)).or_else(|| chosen(right)).map(|reason| {
                     format!("the observations agree as far as both are known, but {reason}")
                 })
             });
@@ -2766,7 +2826,12 @@ mod tests {
     /// A case run's side whose record holds one element `value`, its run having read a value
     /// the definition leaves open where `chosen` says so.
     fn side(name: &'static str, value: i64, chosen: bool) -> Produced {
-        let record = Observations {
+        side_reading(name, value, chosen, &[])
+    }
+
+    /// A record of one element `value` on channel `c`.
+    fn record(value: i64) -> Observations {
+        Observations {
             channels: vec![Channel {
                 name: "c".to_owned(),
                 kind: ChannelKind::Point,
@@ -2782,14 +2847,32 @@ mod tests {
                 open: None,
             }],
             conversions: 0,
-        };
+        }
+    }
+
+    /// [`side`] whose run took `readings` (`(parameter, reading)`) of parameters K's text leaves
+    /// open.
+    fn side_reading(
+        name: &'static str,
+        value: i64,
+        chosen: bool,
+        readings: &[(&str, &str)],
+    ) -> Produced {
+        let readings = readings
+            .iter()
+            .map(|(parameter, reading)| krs_exec::ReadingOutput {
+                parameter: (*parameter).to_owned(),
+                reading: (*reading).to_owned(),
+            })
+            .collect::<Vec<_>>();
         Produced {
             name,
             source: Source::Run {
                 run: Arc::new(CaseRun {
                     ends: Ends::none("no end"),
-                    observations: Some(Ok(record)),
+                    observations: Some(Ok(record(value))),
                     chosen: chosen.then(|| "read values the definition leaves open".to_owned()),
+                    readings: krs_exec::open_readings(&readings),
                     passed: None,
                     run: None,
                     followed: OnceLock::new(),
@@ -2834,6 +2917,40 @@ mod tests {
             reason.contains("the right side's run read values"),
             "{reason}"
         );
+    }
+
+    /// A record a run made under a reading of a parameter K's text leaves open is that
+    /// reading's: a difference from it, against a record or against a run that read nothing
+    /// open, is no finding, and neither is an agreement with it; the reason labels the reading
+    /// `parameter = reading`.
+    #[test]
+    fn a_record_resting_on_a_reading_is_no_finding() {
+        let part = |left, right| observations_part(&left, &right).unwrap();
+        let residue = [("mint-literal-out-of-range", "residue")];
+        let recorded = |value| Produced {
+            name: "left",
+            source: Source::Record(record(value)),
+        };
+        for (left, right) in [
+            (recorded(0), side_reading("right", 1, false, &residue)),
+            (
+                side_reading("left", 0, false, &residue),
+                side("right", 1, false),
+            ),
+            (recorded(1), side_reading("right", 1, false, &residue)),
+        ] {
+            let ObservationsPart::Agree {
+                inconclusive: Some(reason),
+                ..
+            } = part(left, right)
+            else {
+                panic!("a record resting on a reading is no finding");
+            };
+            assert!(
+                reason.contains("mint-literal-out-of-range = residue"),
+                "{reason}"
+            );
+        }
     }
 
     #[test]
