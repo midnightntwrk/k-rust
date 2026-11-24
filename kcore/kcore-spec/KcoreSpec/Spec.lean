@@ -20,10 +20,12 @@
     itself and of two of one result sort, in the shape a kompiled text writes them;
   - `kk:t397#functional-axiom`: for the symbols carrying `functional`, `∃Val. Val = f(X̄)`;
   - `kk:t35#silent-hook` (placeholder until RULINGS-INJ names it): the axioms the t35 erratum
-    form leaves out of `spec`, as sentences, so `spec k ∪ readings k` is a union and never a drop.
+    form leaves out of `spec`, as sentences. `SpecConv.liveReadings` retires it: at the library Set
+    t405 `[ruling.kore]` (4) (entry.toml:267) refutes it. It only ever gives back library-Set axioms: at a
+    cell Set the idem sentence is no erratum (`ErratumForm.matches`, `cellCollSort`) and stays in spec.
 
   `kk:t35#nilpotent-hook` is not a reading any more: t405 `[ruling.kore]` (4) states SET.concat's
-  nilpotence in spec (below). `kk:t35#silent-hook` is kept as it is (t35 does not cite t405 yet).
+  nilpotence in spec (below), in its exact form.
 
   **`hookSpec k`** (t405-hook-attribute, settled): spec's addition, an infinite schema (premises),
   joined to `SpecConv.specFull`.
@@ -186,12 +188,16 @@ def idemHead? : Kore.Axiom → Option (String × Kore.KSort)
   | _ => none
 
 /-- The ruled form exactly, nothing looser (a looser match would drop user text): `f` is declared
-`hooked-symbol f{}(S, S) : S` with `hook{}("H")`, H in the ruling's list, and the axiom is the idem
-equation at that `S`. -/
+`f{}(S, S) : S` with `hook{}("H")`, H in the ruling's list (SET.concat only), whatever the
+sentence's keyword (kk:t35 `[ruling.kore]` (4), entry.toml:46: "f is a symbol whose declaration
+carries hook{}("H")"), the axiom is the idem equation at that `S`, and `S` is no cell collection's
+sort (`cellCollSort`): there the overlap is kk:t207 (5)'s open point (t207 `[ruling.kore]` (2),
+entry.toml:89, whose dedup reading the written idem sentence states), so the written sentence stays
+in spec as the text writes it. -/
 def ErratumForm.matches (k : Kore.Definition) : ErratumForm → Kore.Axiom → Bool
   | .idemAtHook hs, ax => match idemHead? ax with
     | some (f, S) => (symDecls k).any fun d =>
-        d.name = f && d.hooked && d.params.isEmpty && d.args = [S, S] && d.result = S &&
+        d.name = f && d.params.isEmpty && d.args = [S, S] && d.result = S && !cellCollSort k S &&
           (hookAttr? d.attrs).any (hs.contains ·)
     | none => false
 
@@ -765,7 +771,8 @@ theorem hookLitAxiom?_silent (d : SymDecl) (ls : List Lit) (h : Sym) (sig : Ctor
 /-- The sentences of the chosen readings, for the M1 statements' `spec k ∪ readings k`. There is
 no union of all of them: some are alternatives, so a statement names the readings it assumes.
 (`kk:t35#silent-hook` puts back the idem sentence, which `hookSpec`'s SET.concat nilpotence refutes
-wherever a concatenation `_Set_(e(E), A)` has a value.) -/
+at the library Set wherever a concatenation `_Set_(e(E), A)` has a value; `SpecConv.readingsFull`
+retires it.) -/
 def readingsP (k : Kore.Definition) (Rs : List ReadingId) (Hs : List HookReadingId) :
     Premises KoreAML.Sym := fun φ =>
   (∃ R ∈ Rs, itemsPremises (readings k R) φ) ∨ ∃ H ∈ Hs, hookPremises k H φ
@@ -820,6 +827,12 @@ example : (keptAxioms (tdef "SET.concat")).map (·.index) = [3, 4] := by decide
 
 /-- The same sentence at a symbol hooked elsewhere is user text and stays. -/
 example : (keptAxioms (tdef "SET.union")).map (·.index) = [1, 3, 4] := by decide
+
+/-- The form is keyed on `hook{}`, not on the keyword: declared with `symbol`, it is dropped alike. -/
+example : (keptAxioms { tdef "SET.concat" with modules := (tdef "SET.concat").modules.map fun m =>
+    { m with sentences := m.sentences.map fun
+      | .hookedSymbol s => .symbol ⟨s.symbol, s.sorts, s.sort, s.attributes⟩
+      | x => x } }).map (·.index) = [3, 4] := by decide
 
 /-- `silent-hook` gives back exactly the dropped erratum. -/
 example : (readings (tdef "SET.concat") .setIdemAsWritten).length = 1 := by decide
@@ -924,6 +937,21 @@ the cell set's nilpotence (its form exists) goes to `kk:t207#hook-carries`, not 
 example : hookReach? hdef (declOf "Lbl'Unds'AcctCellMap'Unds'") = some .cellColl ∧
     hookReach? hdef (declOf "Lbl'Unds'XCellSet'Unds'") = some .cellColl ∧
     (nilpotentAxiom? hdef (declOf "Lbl'Unds'XCellSet'Unds'")).isSome := by
+  decide
+
+/-- hdef with the written idem axiom at the library Set, the cell Set and the cell map. -/
+private def idemAt (f S : String) : Kore.Sentence :=
+  .axiom ⟨[sv "R"], .equals (srt S) (.var (sv "R")) (.app ⟨⟨f⟩⟩ [] [kv "K" (srt S), kv "K" (srt S)])
+    (kv "K" (srt S)), [ap "idem"]⟩
+private def hdefIdem : Kore.Definition :=
+  { hdef with modules := hdef.modules.map fun m => { m with sentences := m.sentences ++
+    [idemAt "Lbl'Unds'Set'Unds'" "SortSet", idemAt "Lbl'Unds'XCellSet'Unds'" "SortXCellSet",
+     idemAt "Lbl'Unds'AcctCellMap'Unds'" "SortAcctCellMap"] } }
+
+/-- The erratum matches at the library Set only: the cell Set's idem sentence stays in spec (t207 (5)
+open), and MAP.concat is no hook of the form. -/
+example : (droppedAxioms hdefIdem).map (fun p => (p.1.index, p.2)) = [(1, "kk:t35")] ∧
+    (keptAxioms hdefIdem).map (·.index) = [2, 3] := by
   decide
 
 /-- Int's token syntax, signs and leading zeros included. -/
