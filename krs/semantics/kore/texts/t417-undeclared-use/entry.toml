@@ -1,0 +1,59 @@
+id = "t417-undeclared-use"
+kind = "text"
+subject = "A hand-written KORE text whose module applies, in an axiom, a symbol b that the text declares earlier, in a module this one does not import: whether a pattern condition that asks every sort, symbol and alias to be \"declared before being used\" means declared earlier in the text or declared in the module's scope, and so whether the text is a theory at all. The class it rules (a symbol or alias applied, or a sort named, in a pattern, with no declaration in scope) and what an implementation does with such a text."
+rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration", "kk:t415-import-order"]
+
+[text]
+files = ["t417-undeclared-use.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text has no meaning: its axiom's pattern is no valid KORE pattern, and so the text is no theory. The axiom of T417-UNDECLARED-USE applies Lblb (t417-undeclared-use.kore:13), and no declaration of Lblb is in scope in that module: Lblb is declared in T417-UNDECLARED-USE-B (:7), which T417-UNDECLARED-USE does not import. A valid pattern uses only sorts, symbols and aliases that are declared before being used (pattern condition 3), and "declared before being used" is declared in scope in the pattern's module, not declared somewhere earlier in the text ((2) of the reason). That the declaration of Lblb comes earlier in the text changes nothing.
+(2) The whole text has no meaning, not the one axiom, as for kk:t412-ill-sorted-application (2).
+(3) The class: a pattern of the text (an axiom's, a claim's, an alias's right side) that applies a symbol or alias, or names a sort, with no declaration in scope in its module: declared in a module out of scope, as here, or declared nowhere. A sort variable is not declared by a sentence and is not asked for a declaration here; whether it is in its sentence's sort variable list is kk:t418-variable-binding.
+(4) What an implementation does. It refuses the text, naming this entry (kk:t417-undeclared-use). It does not look the name up outside the scope."""
+reason = '''
+(1) The condition. A valid KORE pattern conforms to the grammar and to five conditions; the third is that all sorts, symbols and aliases are declared before being used (kore-syntax.md:323, 329). The axiom at t417-undeclared-use.kore:13 uses Lblb, which the text declares at :7, in T417-UNDECLARED-USE-B, a module that comes before T417-UNDECLARED-USE and that T417-UNDECLARED-USE does not import (:9-14). Whether the pattern is valid turns on what "before" means.
+(2) The reading. Two readings of "declared before being used" are open on its words: (a) declared earlier in the text than the use; (b) declared in scope in the module where the use is (kore-syntax.md:320). Reading (a) is excluded by the text. Within a module the order of non-import sentences is not significant (kore-syntax.md:321); under (a), a module whose axiom applies a symbol it declares after the axiom would fail the condition, and the same module with the two sentences swapped would meet it, so the order would be significant. And (a) cannot be repaired by counting a whole module as before its own sentences, so that order matters only between modules: what a module's pattern may use is then what earlier modules declare whether or not it imports them, and an import would add nothing to what a module's patterns may use, every imported module being earlier by condition 6a (kk:t415-import-order). Reading (b) has neither fault. It is the one relation KORE's text sets between a declaration and a module: a declaration is in scope in a module if it appears there or is in scope in a module it imports (kore-syntax.md:320). And it is the reading matching logic gives: a module is read as a theory over its signature, the sorts and symbols declared in scope, and a pattern of sort s over a signature is generated only from the symbols of that signature (introduction-to-matching-logic.tex:615-623, sigma in Sigma); a symbol outside it gives no pattern, as an ill-sorted argument gives none in kk:t412-ill-sorted-application (3). Every use in scope is also before in the order of the text, since imported modules are earlier (6a). So "declared before being used" is declared in scope, and the point is not open.
+(3) Why it has no meaning. The axiom's pattern is no valid pattern of its module, so the module's axioms are not a set of patterns over its signature, and the text names no theory: kk:t412-ill-sorted-application (1)-(2) and (4). The class follows: a sort named in a pattern is used too (the condition names sorts beside symbols and aliases), so a variable, a connective's sort parameter, an application's sort parameter or a domain value of a sort with no declaration in scope fails the condition the same way. Whether a pattern uses a name is decided only when the scope is determined (kk:t415-import-order) and each name has one declaration (kk:t414-duplicate-declaration). The pattern conditions 1, 2 and 4 read the declaration of the name a pattern uses, so a pattern that fails condition 3 is ruled here before kk:t412-ill-sorted-application.
+(4) What follows for an implementation. A reader refuses the text and names this entry. Reading Lblb from T417-UNDECLARED-USE-B reads another text, the one in which T417-UNDECLARED-USE imports it.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:329 (K 7.1.337)"
+quote = "3.  All sorts, symbols, and aliases are declared before being used."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:320 (K 7.1.337)"
+quote = "A declaration is in scope in a particular module if it appears in the module or if it is in scope (transitively) in any module imported by the module."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:321 (K 7.1.337)"
+quote = "Within a module, the order of non-import sentences is not significant."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:317 (K 7.1.337)"
+quote = "a. the imported module appears earlier in the definition, i.e. the modules in the definition are topologically sorted;"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:615-623 (K 7.1.337)"
+quote = '''The set $\Pattern_s$ of patterns of sort $s \in S$ is generated by the following grammar: ... \sigma(\varphi_{s_1},...,\varphi_{s_n}) \quad\ \text{where $\sigma \in \Sigma_{s_1 \ldots s_n, s}$ and $\varphi_{s_1},...,\varphi_{s_n}$ of appropriate sorts}'''
+
+[[note]]
+implementation = "krust"
+text = "k-rust's validity check (kore::validity, main b6d783810, through the napi binding's validity(), 2026-11-24) reads condition 3 in scope as well and reports UndeclaredHead or UndeclaredSort on this text's class. That is a coincidence of readings, not evidence for the ruling."
+
+[[note]]
+implementation = "kompile"
+text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-scope.ts: of 110246 symbol and alias applications and 405049 sort occurrences in axioms, claims and alias sides, each checked against its module's transitive scope, none is declared out of scope and none nowhere (0 of 193 texts for each). The control text native/evidence/validity-census/controls/scope is counted once for each."
