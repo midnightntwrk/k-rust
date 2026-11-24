@@ -22,6 +22,7 @@ Files of an entry:
 | --- | --- | --- |
 | `entry.toml` | by hand | section 2. **No tool writes or changes it.** |
 | the K text | by hand | `def.k` and `pgm` for a case; `<id>.k` or `<id>.kore` for a text entry; none for a hook entry that quotes a declaration |
+| `start.kore` | by hand, a hand-written KORE text entry only | one KORE pattern, the start of the run whose end `[ruling.kore].end` states (section 2.3). It is no file of `[text].files`, so neither `evidence.json` nor the ruling hash holds its bytes: the entry's statement names the start, and that is what the hash covers |
 | `evidence.json` | `tools/case.py` only | section 4 |
 | `kompile.txt`, `kore.txt` | `tools/case.py` only | kompile's command, release, exit code and messages, with the entry's directory and K's paths replaced by names and the process numbers kore-exec prints by `PID`; the sentences the text adds to an empty module (those of the main module that come from no builtin file of K and that the main module of an empty module does not hold), each after a line `//@ N`, N its index among the main module's sentences, without their `Source` and `Location` attributes and with the variables kompile generates renumbered, so that no absolute path is committed. A rebuild of the same text need not write the same `kore.txt`: kompile writes the disjuncts of an `[owise]` premise in an order that depends on the absolute path of the text it kompiles (seen on c48), and a rebuild in another directory that reorders them changes the file, its hash in `evidence.json`, and the lines a `kompiled` locator names. No `kore.txt` where kompile refused the text |
 | `pgm.kore`, `kore.pgm`, `symbols.json` | `tools/case.py`, cases only | the initial term's KORE, the encoded program for `kore.k`, and the encoder's numbering |
@@ -95,7 +96,8 @@ reason = "Why the result is not the ruling, or no reading."
 | `finals` | `[ruling]` | settled case | the final configurations, as terms in the syntax of `def.k`; `[]` means there is none |
 | `finals_canonical` | `[ruling]`, `[[reading]]` | no | finals in the canonical text of `tools/korek.py`, where `kast` cannot parse them from `def.k`'s syntax; then in place of `finals` |
 | `statement`, `form` | `[ruling]` | settled text entry | section 3 |
-| `[ruling.kore]` | `[ruling]` | no | the ruling on the written KORE sentences: `statement`, and its own `[[ruling.kore.basis]]` |
+| `[ruling.kore]` | `[ruling]` | no | the ruling on the written KORE sentences: `statement`, and its own `[[ruling.kore.basis]]`; at a hand-written KORE text, `end` may stand alone (section 2.3) |
+| `end` | `[ruling.kore]` | no | the expected end of a run of the written KORE, machine-readable: exactly one of `finals`, `open`, `refused`, `unsupported` (section 2.3) |
 | `interpreter` | `[ruling]` | unsettled case | the name of the reading `kore.k` computes, `"outside"`, `"refused"`, or `"unsupported"` |
 | `unsupported_ticket` | `[ruling]` | with `interpreter = "unsupported"` | the ticket that covers the construct `kore.k` does not, as a non-empty string |
 | `separates` | `[ruling]` | no, unsettled case | the mutations of `MUTATIONS.toml` that tell the readings apart |
@@ -117,6 +119,31 @@ reason = "Why the result is not the ruling, or no reading."
   - `reading:<name>`: the result is that reading and cannot be compared mechanically (finals under conditions that cover several readings);
   - `coincides:<name>`: the finals equal that reading's, reached by a route that is not the reading. The equality must hold.
 - The implementations are named `haskell`, `llvm`, `kcore`, and `kore.k` for the interpreter as krust runs it.
+
+### 2.3 The expected end, `[ruling.kore].end`
+
+The end a run of the written KORE has, stated so that a tool can read it: the expectation writer turns it into a kink document, and no tool writes it. It is a table with exactly one key:
+
+```toml
+[ruling.kore.end]
+finals = ["<KORE pattern>", ...]   # or
+# open = "kk:<full id>"
+# refused = "kk:<full id>"
+# unsupported = "<ticket>"
+```
+
+| key | value | the end |
+| --- | --- | --- |
+| `finals` | a list of KORE patterns, each a string; `[]` for none | the text's theory (its written sentences with the conventions, without the ruled errata) has a model, and in each of its models the states with no successor reachable in zero or more steps from a state the start denotes are exactly the states the patterns denote |
+| `open` | the full id of an unsettled entry, the entry itself or one of `rests_on` | the end depends on that entry's open point: its readings give different ends |
+| `refused` | the full id of a settled entry | the text is invalid, and an implementation refuses it naming that entry: the first entry of the validity family, in the order of `kk:t414-duplicate-declaration` reason (5), whose condition the text fails |
+| `unsupported` | a ticket's name, not a `kk:` id | the text holds a construct the native `kore.k` does not cover yet, and the ticket covers it; the answer expected is that refusal, distinct from a no-meaning one |
+
+- **The start.** At a text entry the run starts at the pattern of `start.kore` (section 1), at the text's module; the statement names both. At a case it starts at `pgm`. At a text entry an `end` is of a hand-written KORE text only (one `.kore` file in `[text].files`, `kompile = "not-run"`), and `finals` and `open` need `start.kore`. A `refused` end does not depend on the start, which the run still needs.
+- **The patterns.** A pattern of `finals` is a string: `tools/check.py` checks that it is one and does not parse it. The expectation writer reads it through the binding.
+- **Which end.** `finals` is an answer, so only a settled entry has it; an unsettled entry's end is `open`, `refused` or `unsupported`. A text of form `invalid` has the end `refused`, where it has an end.
+- **`end` alone.** At a hand-written KORE text, `[ruling]` already rules the written sentences, so `[ruling.kore]` may hold `end` alone, with no statement and no basis; the end then follows from `[ruling]`.
+- `end` is part of `[ruling]`, so it is inside the ruling hash (section 6): setting or changing an end moves it.
 
 ## 3. The ruling of a text entry
 
@@ -177,7 +204,7 @@ Written by `tools/case.py`, never by hand.
 
 An entry fails for one of three causes.
 
-1. **Schema fault.** `entry.toml` does not parse; a field of section 2.1 is missing, has a value outside its list, or is not one of the fields; no `ruling.basis`, or one without `locator` and `quote`; an unsettled entry with fewer than two readings, or a reading without an answer and a consequence; a settled entry resting on an entry that is not settled; `rests_on` naming no entry; an unsettled case without `interpreter`; `interpreter = "refused"` where no unsettled entry of `rests_on` has its open point named by a reason of `kore.k`'s refusals; `interpreter = "unsupported"` without `unsupported_ticket`, or `unsupported_ticket` beside another `interpreter`; a word of an implementation in `reason` (`haskell`, `llvm`, `krust`, `kcore`, `backend`, `compatibility.md`); `[text].kompile` against the exit code in `evidence.json`; an `[[observe]]` pointer that does not hold.
+1. **Schema fault.** `entry.toml` does not parse; a field of section 2.1 is missing, has a value outside its list, or is not one of the fields; no `ruling.basis`, or one without `locator` and `quote`; an unsettled entry with fewer than two readings, or a reading without an answer and a consequence; a settled entry resting on an entry that is not settled; `rests_on` naming no entry; an unsettled case without `interpreter`; `interpreter = "refused"` where no unsettled entry of `rests_on` has its open point named by a reason of `kore.k`'s refusals; `interpreter = "unsupported"` without `unsupported_ticket`, or `unsupported_ticket` beside another `interpreter`; a word of an implementation in `reason` (`haskell`, `llvm`, `krust`, `kcore`, `backend`, `compatibility.md`); `[text].kompile` against the exit code in `evidence.json`; an `[[observe]]` pointer that does not hold; a field of `[ruling.kore]` other than `statement`, `basis` and `end`, or a `[ruling.kore]` with no statement that is not `end` alone at a hand-written KORE text; an `end` (section 2.3) that is not exactly one of its four keys, `finals` that is not a list of strings or stands at an unsettled entry, `open` that names no unsettled entry that is the entry or one of `rests_on`, `refused` that names no settled entry or names the entry itself at a form other than `invalid`, `unsupported` that is no ticket's name, an end at a text entry that is no hand-written KORE text, `finals` or `open` there without `start.kore`, or an end other than `refused` at a text of form `invalid`; a `start.kore` beside a text that is no hand-written KORE text.
 2. **Stale.** A hash in `evidence.json` is not the present one (the answer, a file of the K text, `kore.txt`), the canonical text of the ruling is missing, or there is no `evidence.json`.
 3. **Unrecorded or outlived difference**, for each implementation result of a case, `kore.k`'s included:
    - settled: the result equals `ruling_canonical.settled`, or a disposition names the implementation. Equal and named fails: a disposition does not outlive its difference.

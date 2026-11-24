@@ -82,6 +82,11 @@ TEXT_KEYS = {'files', 'declaration', 'kompile', 'frontend', 'frontend_difference
 RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical', 'statement', 'form',
                'other', 'sentences', 'hook', 'points', 'interpreter', 'unsupported_ticket', 'separates'}
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
+KORE_KEYS = {'statement', 'basis', 'end'}
+# [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
+END_KEYS = ('finals', 'open', 'refused', 'unsupported')
+# the start of the run an end is of, beside a hand-written KORE text
+START = 'start.kore'
 
 
 def sha(path):
@@ -255,11 +260,22 @@ def schema_faults(entry, directory, index):
             out.append(f'ruling.reason names an implementation ({m.group(0)})')
     out += basis_faults(ruling.get('basis'), 'ruling')
     kore = ruling.get('kore')
-    if kore is not None:
-        if not isinstance(kore, dict) or not is_text(kore.get('statement')):
-            out.append('ruling.kore: no statement')
-        else:
-            out += basis_faults(kore.get('basis'), 'ruling.kore')
+    if kore is not None and not isinstance(kore, dict):
+        out.append('ruling.kore: no statement')
+    elif kore is not None:
+        for k in sorted(set(kore) - KORE_KEYS):
+            out.append(f'unknown field ruling.kore.{k}')
+        if 'statement' in kore or 'end' not in kore:
+            if not is_text(kore.get('statement')):
+                out.append('ruling.kore: no statement')
+            else:
+                out += basis_faults(kore.get('basis'), 'ruling.kore')
+        elif 'basis' in kore or not hand_written_kore(entry):
+            out.append('ruling.kore holds end alone only at a hand-written KORE text, with no basis')
+        if 'end' in kore:
+            out += end_faults(entry, directory, index)
+    if kind == 'text' and os.path.exists(os.path.join(directory, START)) and not hand_written_kore(entry):
+        out.append(f'{START} stands beside a hand-written KORE text only')
 
     answers = [k for k in ('finals', 'finals_canonical', 'statement') if k in ruling]
     if status == 'settled':
@@ -343,6 +359,57 @@ def schema_faults(entry, directory, index):
             for k in ('interpreter', 'unsupported_ticket', 'separates'):
                 if k in ruling:
                     out.append(f'ruling.{k} belongs to an unsettled case')
+    return out
+
+
+def hand_written_kore(entry):
+    """Whether the entry is a text entry whose text is one hand-written KORE file, not kompiled."""
+    text = entry.get('text') if isinstance(entry.get('text'), dict) else {}
+    files = text.get('files')
+    return (entry.get('kind') == 'text' and text.get('kompile') == 'not-run' and is_texts(files)
+            and len(files) == 1 and files[0].endswith('.kore'))
+
+
+def end_faults(entry, directory, index):
+    """The faults of [ruling.kore].end (SCHEMA.md, section 2.3): its one key, the entry an open or
+    refused end names, and the start beside a text. A pattern of finals is checked to be a string
+    and is not parsed."""
+    ruling = entry['ruling']
+    end = ruling['kore']['end']
+    if not isinstance(end, dict) or len(end) != 1 or next(iter(end)) not in END_KEYS:
+        return [f'ruling.kore.end has exactly one of {", ".join(END_KEYS)}']
+    (key, value), = end.items()
+    out = []
+    status = ruling.get('status')
+    rests = entry.get('rests_on', [])
+    rests = rests if is_texts(rests) else []
+    own = f'kk:{entry.get("id")}'
+    if key == 'finals':
+        if not isinstance(value, list) or not all(is_text(p) for p in value):
+            out.append('ruling.kore.end.finals is not a list of patterns, each a string')
+        if status != 'settled':
+            out.append('ruling.kore.end.finals is an answer, which an unsettled entry has not')
+    elif key in ('open', 'refused'):
+        if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
+            out.append(f'ruling.kore.end.{key}: {value!r} names no entry by its full id')
+        elif key == 'open':
+            if index[value[3:]] != 'unsettled':
+                out.append(f'ruling.kore.end.open: {value} is settled and has no open point')
+            elif value != own and value not in rests:
+                out.append(f'ruling.kore.end.open: {value} is neither this entry nor one of rests_on')
+        elif index[value[3:]] != 'settled':
+            out.append(f'ruling.kore.end.refused: {value} is not settled')
+        elif value == own and ruling.get('form') != 'invalid':
+            out.append('ruling.kore.end.refused names this entry, whose form is not invalid')
+    elif not is_text(value) or value.startswith('kk:'):
+        out.append('ruling.kore.end.unsupported is not the name of a ticket')
+    if ruling.get('form') == 'invalid' and key != 'refused':
+        out.append('the end of a text of form invalid is refused')
+    if entry.get('kind') == 'text':
+        if not hand_written_kore(entry):
+            out.append('an end at a text entry is of a hand-written KORE text only')
+        elif key in ('finals', 'open') and not os.path.isfile(os.path.join(directory, START)):
+            out.append(f'an end of {key} needs its start, {START}, in the entry')
     return out
 
 
