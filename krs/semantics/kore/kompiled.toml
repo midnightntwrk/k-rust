@@ -807,6 +807,18 @@ definition_kore_sha256 = "7682ac9be742a02d6f310b7861a3f64b26498b847f1bff541d3abc
 wall_s = 8.1
 peak_kib = 442912
 
+# No catalogue entry: the empty module whose main module an excerpt leaves out (tools/excerpt.ts).
+# Its one file, empty-module.k, is not committed; `text` holds it, so file_sha256 and key can be checked.
+[[entry]]
+id = "empty-module"
+key = "1896074343cad4ce25ab92f95c660e9cdc87d733243efc3413457df129fd4521"
+command = "kompile --backend haskell empty-module.k -o out"
+files = ["empty-module.k"]
+file_sha256 = ["bbd1a2d542776118a99a67ffb00bc0ea3a9a3ca310c34cc61d32b090ab77b348"]
+text = "module EMPTY-MODULE\nendmodule\n"
+exit = 0
+definition_kore_sha256 = "a2324f4d34cb86137c7d47a342bf5b7d94ebf257ebbe7639504d74ce82cc7c07"
+
 [[entry]]
 id = "t01-rule-applies"
 dir = "texts/t01-rule-applies"
