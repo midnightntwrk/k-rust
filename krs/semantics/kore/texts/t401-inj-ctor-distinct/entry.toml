@@ -92,22 +92,22 @@ statement = '''(1) The written text holds no sentence of [ruling] (1) or (2). It
 (2) The written text writes the projection as an equation only: in t100's text, project:Exp(X0) = K where X0 is in kseq(inj{SortExp{}, SortKItem{}}(K), dotk) (texts/t100-ctor-unit/kore.txt:91-105), and no sentence of that text says that the projection has no value at other arguments, the sentence of user_manual.md:1374-1377 from which [ruling] (3) derives the convention.
 (3) A written no-junk axiom of KItem that leaves out a sort the K text puts below KItem (kk:t241-kitem-nojunk-sort-left-out) is not contradicted by these conventions in the written text, which states no subsort pair for the sort left out; against the K text, where that pair is stated, (1) and (2) of the ruling make it false at the injected elements of the sort left out.
 (4) The scope test, read from the written text alone. (1) of the ruling holds at a symbol c and a pair S' < S where: the written subsort axioms (the sentences with attribute subsort{S', S}()), closed under transitivity, give S' < S and do not give S below or equal to S' (kk:t399-inj-coherence-convention's relation); S is not SortK; c is declared by a symbol sentence, not a hooked-symbol sentence, with result sort S; its attributes hold none of function{}(), sortInjection{}(), anywhere{}(), macro{}(), macro-rec{}(), alias{}(), alias-rec{}(), idem{}() and unit{}(); and no axiom whose attributes hold symbol-overload{}() names c. (2) of the ruling holds at two pairs S1 < S and S2 < S of the same written relation such that no sort is below or equal to both S1 and S2 in it. Every key is an attribute or a sentence's kind that the written text carries. A test that needed the K source could be applied by no reader of the written text, kore.k included, and two texts that write the same sentences would have different theories; the conventions bullet of NORTH-STAR (draft-personal/k-semantics-core-2026-11/NORTH-STAR.md, at 72d9356866) states the same rule for every convention. A K-level fact that a scope needed and that the written text carried no trace of would be meaning the compiler dropped, a frontend difference on the entry where it is seen, not something the scope could see.
-(5) What the test sees in kompiled texts. kompile writes function{}() on a function production's symbol (texts/t398-hooked-algebraic-attribute/kore.txt:12, zero; texts/t197-overload-ctor/kore.txt:4, the predicate it generates); idem{}() and unit{}() on the symbol of a production with idem or unit, whether or not it keeps constructor{}() (texts/t406-ctor-algebraic-attribute/kore.txt:10, 14, 22; texts/t100-ctor-unit/kore.txt:8); and an overload as an axiom with symbol-overload{}() that names both symbols (texts/t197-overload-ctor/kore.txt:90). So in these texts the test excludes the productions (1) of the ruling excludes. A production with assoc or comm, in scope, is written without constructor{}() and without no-confusion axioms (texts/t406-ctor-algebraic-attribute/kore.txt:2, 6, 18): the test reads the absence of function{}(), the written trace of K's distinction between constructor and function productions (02_basics/README.md:152-155), and not the presence of constructor{}(), so it keeps them. A syntactic list's cons and terminator are written with constructor{}() and no mark of their kind (/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/ac6a478bb7997ddb482f2991f9f3bb93cd5ffbbd1d5c0d67e4b3faf2ded38c03/definition.kore:161, 175, the cached kompiled text of syntax Is ::= List{Int, ","}, K text and key in the RULINGS-CONS progress log), and are in scope by reason (5). This corrects the earlier form of this point, which took comm to be excluded and so unrecognisable from the written text: comm is the one law of the four that kompile writes no trace of (kk:t406-ctor-algebraic-attribute, [text]), and this scope no longer needs it.
+(5) What the test sees in kompiled texts. kompile writes function{}() on a function production's symbol (texts/t398-hooked-algebraic-attribute/kore.txt:12, zero; texts/t197-overload-ctor/kore.txt:4, the predicate it generates); idem{}() and unit{}() on the symbol of a production with idem or unit, whether or not it keeps constructor{}() (texts/t406-ctor-algebraic-attribute/kore.txt:10, 14, 22; texts/t100-ctor-unit/kore.txt:8); and an overload as an axiom with symbol-overload{}() that names both symbols (texts/t197-overload-ctor/kore.txt:90). So in these texts the test excludes the productions (1) of the ruling excludes. A production with assoc or comm, in scope, is written without constructor{}() and without no-confusion axioms (texts/t406-ctor-algebraic-attribute/kore.txt:2, 6, 18): the test reads the absence of function{}(), the written trace of K's distinction between constructor and function productions (02_basics/README.md:152-155), and not the presence of constructor{}(), so it keeps them. A syntactic list's cons and terminator are written with constructor{}() and no mark of their kind (texts/t408-syntactic-list/kore.txt:4, 6, the kompiled text of syntax Is ::= List{Int, ","}; kk:t408-syntactic-list), and are in scope by reason (5). This corrects the earlier form of this point, which took comm to be excluded and so unrecognisable from the written text: comm is the one law of the four that kompile writes no trace of (kk:t406-ctor-algebraic-attribute, [text]), and this scope no longer needs it.
 (6) The sentences the conventions add. For (1) of the ruling, at each symbol c : S1 ... Sn -> S and pair S' < S that the test of (4) selects: axiom{} \not{S}(\and{S}(c(X1:S1, ..., Xn:Sn), inj{S',S}(Y0:S'))), the shape kompile writes for two constructors of one sort (texts/t396-ctor-attribute-alone/kore.txt:17). Its element variables range over every element, so it states that no element is both among those c(x) denotes and inj{S',S}(y): (1) as stated, with no premise on how many elements c(x) denotes, which kk:t400-ctor-functional leaves open. For (2), at each S1 < S and S2 < S of the closed written relation with S1 and S2 different and no sort D that is S1 or below it and S2 or below it in that relation (so a pair where S1 is below S2, or S2 below S1, is not one): axiom{} \not{S}(\and{S}(inj{S1,S}(X0:S1), inj{S2,S}(Y0:S2))). Each injection gives one element at each argument (its written subsort axiom, or kk:t399-inj-coherence-convention's convention at a chain), so sharing no element is being different elements, (2) as stated. None of the exclusions of (1) bears on (2): an overload, idem and unit are properties of c. The sentence is in the theory exactly at those pairs, read from the written subsort axioms. A common lower sort that K's text states and the written text does not write is not seen by the test, and there the guard fails the other way: the convention, applied to the written text, states a distinctness that coherence through that sort denies in the K text, so the text's theory is not the K text's at that pair; the difference is the compiler's omission, recorded on that text as frontend differs (kk:t241-kitem-nojunk-sort-left-out's kind), and no case of it is known. K-BOTTOM-SORT's syntax {Sort} Sort ::= KBott (kast.md:366-369), which would put KBott below every sort, is imported by the modules kast.md gives for parsing rules and terms (kast.md:450-456, 483-488), among the modules used to parse inner syntax (kast.md:8-9); read as a subsort of every sort of a definition, it would leave (2) no pair at all, and the written texts write no such pair. K's text fixes what the sentences mean, not one formula: \not(\equals(...)) between the two terms says the same wherever both have a value, which they do by reason (2); the form above is the one that needs no such premise.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t396-ctor-attribute-alone/kore.txt:17 (K 7.1.337)"
+locator = "../t396-ctor-attribute-alone/kore.txt:17 (K 7.1.337)"
 quote = '''axiom{}\not{SortT{}} (\and{SortT{}} (Lbla{}(X0:SortInt{}), Lblb{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t396-ctor-attribute-alone/kore.txt:13 (K 7.1.337)"
+locator = "../t396-ctor-attribute-alone/kore.txt:13 (K 7.1.337)"
 quote = '''axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortInt{}, SortT{}} (From:SortInt{}))) [subsort{SortInt{}, SortT{}}()] // subsort'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t396-ctor-attribute-alone/kore.txt:27 (K 7.1.337)"
+locator = "../t396-ctor-attribute-alone/kore.txt:27 (K 7.1.337)"
 quote = '''axiom{} \or{SortT{}} (\exists{SortT{}} (X0:SortInt{}, Lbla{}(X0:SortInt{})), \exists{SortT{}} (X0:SortInt{}, Lblb{}(X0:SortInt{})), \exists{SortT{}} (Val:SortInt{}, inj{SortInt{}, SortT{}} (Val:SortInt{})), \bottom{SortT{}}()) [constructor{}()] // no junk'''
 
 [[ruling.kore.basis]]
@@ -117,17 +117,17 @@ quote = "symbol inj{From, To}(From) : To [sortInjection{}()]"
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t406-ctor-algebraic-attribute/kore.txt:2 (K 7.1.337)"
+locator = "../t406-ctor-algebraic-attribute/kore.txt:2 (K 7.1.337)"
 quote = '''symbol Lblp{}(SortP{}, SortP{}) : SortP{} [functional{}(), symbol'Kywd'{}("p")]'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t406-ctor-algebraic-attribute/kore.txt:14 (K 7.1.337)"
+locator = "../t406-ctor-algebraic-attribute/kore.txt:14 (K 7.1.337)"
 quote = '''symbol Lblu{}(SortU{}, SortU{}) : SortU{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("u"), unit{}(Lblu0{}())]'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/ac6a478bb7997ddb482f2991f9f3bb93cd5ffbbd1d5c0d67e4b3faf2ded38c03/definition.kore:161 (the syntactic-list text of the RULINGS-CONS progress log; K 7.1.337)"
+locator = "../t408-syntactic-list/kore.txt:4 (K 7.1.337)"
 quote = '''symbol LblisCons{}(SortInt{}, SortIs{}) : SortIs{} [constructor{}(), functional{}(), injective{}(),'''
 
 [[ruling.kore.basis]]
@@ -137,7 +137,7 @@ quote = '''module K-BOTTOM-SORT imports SORT-KBOTT syntax KItem ::= KBott syntax
 
 [[ruling.kore.basis]]
 source = "kompiled"
-locator = "texts/t197-overload-ctor/kore.txt:90 (K 7.1.337)"
+locator = "../t197-overload-ctor/kore.txt:90 (K 7.1.337)"
 quote = '''axiom{R} \equals{SortExp{}, R} (LblsumEE{}(K0:SortExp{},inj{SortInt{}, SortExp{}} (K1:SortInt{})), LblsumEI{}(K0:SortExp{},K1:SortInt{})) [symbol-overload{}(LblsumEE{}(),LblsumEI{}())] // overloaded production'''
 
 [[note]]
