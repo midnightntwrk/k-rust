@@ -2,7 +2,7 @@ id = "t207-hook-result-sort"
 kind = "text"
 subject = "A symbol declared with a library hook name at a sort other than the library's: the unit, element and concatenation of a cell collection, declared with the MAP or SET hooks at the collection's own sort, and a production of the text's own hooked at a sort whose element takes other sorts than the library's. Whether its value is of its declared result sort, whether K's text gives it the hooked operation there, and which element it is where K's texts disagree or say nothing."
 retro = ["H9"]
-rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t39-cell-collection-map", "kk:t297-prose-against-sentence"]
+rests_on = ["kk:t405-hook-attribute", "kk:t297-prose-against-sentence"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:240 (K 7.1.337)", quote = "syntax Map ::= Map Map [left, function, hook(MAP.concat), symbol(_Map_), assoc, comm, unit(.Map), element(_|->_), index(0), format(%1%n%2)]" }
@@ -13,17 +13,13 @@ status = "unsettled"
 reason = """
 What every reading shares:
 (1) A symbol of result sort S is interpreted as a function into the subsets of the carrier of S (introduction-to-matching-logic.tex:704-713): whatever an application denotes is a set of elements of S, and of at most one for a function (user_manual.md:540-544). So the value of a hooked symbol is an element of its declared result sort, or there is none: the concatenation of two cell maps declared (MCellMap, MCellMap) : MCellMap is a cell map or nothing, never a Map.
-(2) The manual's attribute index has no reference for the hook attribute (user_manual.md:3053), but K's text gives it a meaning: a production declared with hook(H) is H's operation as K's text states it, at the sorts at which K's text states H, and a sort declared with a hook is the domain K's text names for it (kk:t405-hook-attribute, A and D). domains.md describes MAP.concat for the sort Map only (domains.md:227-229, 240), Map being maps from KItem to KItem; the sorts at which K's text states an operation can be wider than the library's declaration where a text says so, as the manual says of STRING.token2string at any token sort (user_manual.md:620-625; domains.md:2295).
-(3) A cell collection's sort is a sort at which K's text states the collection operations. The tutorial: a Set cell collection "is represented as a set and behaves internally the same as the Set sort, although it actually declares a new sort", and a Map cell collection "is represented as a Map in which the first subcell of the cell collection is the key" (1_basic/17_cell_multiplicity/README.md:87-92). That gives the Set sort's operations, and the Map sort's keyed on the first sub-cell, to a sort of the text's own, the collection's, as the manual gives STRING.token2string to any token sort. With the manual's account of the collection, what every reading holds there:
-  - the cell may appear any number of times (user_manual.md:1036-1038), and .Bag is the empty collection (1091-1092): the unit is the collection of no instance;
-  - a cell written where the collection stands is the collection of that one instance, the instance a rule introduces beside the rest (the manual's rules for the collections of multiplicity *, 1076-1077 and 1109-1110; 1066-1071 writes the same at a cell of multiplicity ?): the element of a Set collection at an instance is the collection of that instance; of a Map collection, the binding of the key, the content of the first sub-cell, to the whole instance, which is the cell-value (1094-1103; the written element symbol takes the key cell and the instance, kk:t39-cell-collection-map);
-  - the concatenation of two collections with no instance (Set) or no key (Map) in common is the collection of the instances of both, and a collection is given by its instances, not their order: kk:t34-collection-values's finite sets and finite maps, at the collection's sort, and no other values, as kk:t405-hook-attribute D reads a hooked collection sort;
-  - two instances of one key in a Map collection: the Map sort allows no two bindings for one key and its concatenation is #False where two maps have a key in common (domains.md:223-229; kk:t36-map-concat), so the concatenation that would hold them has no value (kk:t39-cell-collection-map, which rules that point for the Map collection).
-(4) The other side of (3), weighed. "Represented as", "internally" and "under the hood" (README.md:161-166) can be read as describing how a collection is stored rather than what it is, and the lesson is loose against the manual twice: it admits only Set and Map, where the manual also describes List (user_manual.md:1045, 1064-1066), and it calls the remaining cells the value, where the manual says the entire instance is (1101-1103). Against that reading: the manual's own account of the Map type is a map's, a cell-key and a cell-value, matching by key done as a lookup "for performance" (1094-1097), with nondeterministic matching where the key is not mentioned; a lookup by key finds one instance, so the two ways of matching agree, as "for performance" says they do, only where no two instances share a key, which is what the Map sort states. Read as storage alone, the lesson would leave the collection's operations with no description, while the manual speaks of keys, values and duplicates; neither its looseness nor that reading gives the collection another meaning that K's text states. So the lesson states what the collection is. The disagreement of (5) at a Set collection does not reach a Map collection's shared key: the manual's de-duplication is said of type="Set" only, and of type="Map" the manual states nothing at a shared key; its lookup "for performance" asks that keys be unique and names no way of keeping them so (no value, overwriting, keeping one); the one sentence of K's text that states a value there is the Map sort's, which the lesson carries. The step most open to reversal is reading the lesson as storage. If it is so read: (a) at the K level, two instances of one key in a Map collection is not stated, and the last item of (3) becomes an open point with this entry's readings (hook-carries: no value; rest: not stated); the other items of (3) stay, as the manual's own (1036-1038, 1076-1077, 1091-1092, 1094-1103, 1109-1110); (b) at the written text, the lesson is the one sentence of K's text that ties the hooks at a cell collection's sort to the collection's meaning, so every item of [ruling.kore] (3) returns to this entry's open point, and with it kk:t39-cell-collection-map's [ruling.kore] and reason (4), kk:c36-cell-key-twice's (3) and [ruling.kore], kk:t261-cell-nojunk-finite's reason (4), kk:t260-cell-collection-subsort's reason (2), kk:t231-generated-symbol-definition's [ruling.kore] (4) and kk:c35-cell-map's reason (2), each then resting on hook-carries.
+(2) The manual's attribute index has no reference for the hook attribute (user_manual.md:3053), but K's text gives it a meaning: a production declared with hook(H) is H's operation as K's text states it, at the sorts at which K's text states H, and a sort declared with a hook is the domain K's text names for it (kk:t405-hook-attribute, A and D). domains.md describes MAP.concat for the sort Map only (domains.md:227-229, 240), Map being maps from KItem to KItem; the sorts at which K's text states an operation are wider than the library's declaration where a text says so: any token sort for STRING.token2string (user_manual.md:620-625), and a cell collection's sort for the MAP and SET hooks (1_basic/17_cell_multiplicity/README.md:87-92; kk:t405-hook-attribute, reasons (8) and (9)).
+(3) At a cell collection's sort, kk:t405-hook-attribute A and D state the unit (no instance), the element (one instance, or the binding of the key cell's content to the instance), the concatenation where no instance or key is shared (the union), the values (finite sets and maps of instances), and no value at two Map collections with a key in common; its [ruling.kore] (5) holds the convention and the reader's test over the written cell declarations. Every reading here holds those points, and none is this entry's.
+(4) If kk:t405-hook-attribute's reason (9) is reversed, reading the lesson as storage, the points of (3) at the written text, and at the K level the Map shared key, return to this entry with these readings: hook-carries gives them as (3) states; rest states nothing there.
 What the text does not determine:
 (5) Two instances in common at a Set collection. The lesson gives the collection the Set sort's behaviour, and the Set sort's concatenation of two sets with an element in common is #False (domains.md:705-709); the manual says that duplicate occurrences of a type="Set" cell "should be de-duplicated" (user_manual.md:1061-1062): the collection with an instance twice is the collection with it once. These are two sentences of K's text that cannot both hold at one point, and neither is a sentence K's text does not state (the case of kk:t297-prose-against-sentence (1)-(3), where a generated sentence stands against the prose); as in kk:t297-prose-against-sentence (4), the point is open between the two answers: no value (hook-carries), and the de-duplicated collection (dedup). That domains.md adds "this may be silently allowed during concrete execution" speaks of a run, not of the value.
 (6) A collection cell of type List, which the manual describes (order kept, instances added and taken at the front or back, 1064-1066) and the lesson does not admit (87-88). The manual's sentences are a sequence's; no sentence names the List sort at it. No text of the catalogue holds one; the readings below say what each gives.
-(7) A production of the text's own hooked at a sort that is no cell collection's and at which K's text does not state H, such as MAP.concat at a sort whose element takes other sorts than KItem. No sentence speaks of it. For hook-carries: K's text carries a hook to a sort of the text's own where it says so, the token conversions and the cell collections (3), so the description of the hook name is the operation of the hook at any signature. For rest: those sentences state their own reach (kk:t405-hook-attribute, reason (4)), and none states this one.
+(7) A production of the text's own hooked at a sort that is no cell collection's and at which K's text does not state H, such as MAP.concat at a sort whose element takes other sorts than KItem. No sentence speaks of it. For hook-carries: K's text carries a hook to a sort of the text's own where it says so, the token conversions and the cell collections (kk:t405-hook-attribute, reason (8)), so the description of the hook name is the operation of the hook at any signature. For rest: those sentences state their own reach (kk:t405-hook-attribute, reason (4)), and none states this one.
 The readings name a combination of answers at (5), (6) and (7); the three points are independent, and a reading's answer at one does not depend on its answer at another."""
 
 [[ruling.basis]]
@@ -52,23 +48,6 @@ subcell of the cell collection is the key and the remaining cells are the
 value.'''
 
 [[ruling.basis]]
-source = "tutorial"
-locator = "k-distribution/k-tutorial/1_basic/17_cell_multiplicity/README.md:161-166 (K 7.1.337)"
-quote = '''When you execute programs in this language, the cells in the cell collection
-get sorted and printed like any other collection, but they still display like
-cells. Rules in this language also benefit from all the structural power of
-cells, allowing you to omit cells you don't care about or complete the
-configuration automatically. This allows you to have the power of cells while
-still being a collection under the hood.'''
-
-[[ruling.basis]]
-source = "manual"
-locator = "docs/user_manual.md:1036-1038 (K 7.1.337)"
-quote = '''`multiplicity` can take on values `*` and `?`. Declaring `multiplicity="*"`
-indicates that the cell may appear any number of times in a runtime
-configuration. Setting `multiplicity="?"` indicates that the cell may only'''
-
-[[ruling.basis]]
 source = "manual"
 locator = "docs/user_manual.md:1061-1066 (K 7.1.337)"
 quote = '''Declaring `type="Set"` indicates that duplicate occurrences of the cell should
@@ -77,45 +56,6 @@ choices (constrained by any other parts of the match and side-conditions).
 Similarly, declaring `type="List"` means that new instances of the cell can be
 added at the front or back, and elements can be accessed from the front or back,
 and the order of the cells will be maintained. The following are examples of'''
-
-[[ruling.basis]]
-source = "manual"
-locator = "docs/user_manual.md:1091-1092 (K 7.1.337)"
-quote = '''back of the `<lists>` cell. Also note that we use `.Bag` to indicate the empty
-cell collection in all cases.'''
-
-[[ruling.basis]]
-source = "manual"
-locator = "docs/user_manual.md:1076-1077 (K 7.1.337)"
-quote = '''rule <k> introduce-list-start(I:Int) => . ... </k>
-     <lists> (.Bag => <list> I </list>) ... </lists>'''
-
-[[ruling.basis]]
-source = "manual"
-locator = "docs/user_manual.md:1109-1110 (K 7.1.337)"
-quote = '''rule <k> introduce-map(I:Int) => . ... </k>
-     <maps> ... (.Bag => <map> <map-key> I </map-key> ... </map>) ... </maps>'''
-
-[[ruling.basis]]
-source = "manual"
-locator = "docs/user_manual.md:1094-1103 (K 7.1.337)"
-quote = '''Declaring `type="Map"` indicates that the first sub-cell will be used as a
-cell-key. This means that matching on those cells will be done as a map-lookup
-operation if the cell-key is mentioned in the rule (for performance). If the
-cell-key is not mentioned, it will fallback to normal nondeterministic
-constrained by other parts of the match and any side-conditions. Note that there
-is no special meaning to the name of the cells (in this case `<map>`,
-`<map-key>`, `<map-value-1>`, and `<map-value-2>`). Additionally, any number of
-sub-cells are allowed, and the _entire_ instance of the cell collection is
-considered part of the cell-value, including the cell-key (`<map-key>` in this
-case) and the surrounding collection cell (`<map>` in this case).'''
-
-[[ruling.basis]]
-source = "domains"
-locator = "k-distribution/include/kframework/builtin/domains.md:223-225 (K 7.1.337)"
-quote = '''The `Map` sort represents a generalized associative array. Each key can be
-paired with an arbitrary value, and can be used to reference its associated
-value. Multiple bindings for the same key are not allowed.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -145,30 +85,8 @@ answer = "At a Set cell collection's shared instance, at a List cell collection 
 consequence = "Nothing is concluded at those points of a configuration built by the symbol beyond its sort; a Map cell collection, and a Set cell collection where no instance is shared, are as (3) states."
 
 [ruling.kore]
-statement = '''(1) What the written text holds. A cell collection's sort is written as a hooked sort with hook{}("MAP.Map") or hook{}("SET.Set") and the attributes concat{}(), element{}() and unit{}() (texts/t39-cell-collection-map/kore.txt:12; texts/t261-cell-nojunk-finite/kore.txt:4), and its unit, element and concatenation as symbols with the hooks MAP.unit or SET.unit, MAP.element or SET.element, MAP.concat or SET.concat, declared with function{}() (t39 kore.txt:24, 44, 48; t261 kore.txt:20, 36, 38, the last with idem{}() besides). No attribute marks the sort as a cell collection's, and no sentence states a value of these symbols. So what [ruling] (3) states the written text carries only by the hook attributes, at the collection's sort: a convention of the text's theory, keyed on the attribute's string and on the written cell declarations, as kk:t405-hook-attribute's are.
-(2) The reader's test, from the written text alone. A sort S declared with hook{}("MAP.Map") or hook{}("SET.Set") is a cell collection's sort when (a) S is the argument sort of a symbol declared with cell{}(), the collection cell (t39 kore.txt:30, <accts> at SortAcctCellMap{}; t261 kore.txt:32, <xs> at SortXCellSet{}), and (b) the symbol that S's element{}() attribute names is declared at (C) for SET.Set, and at (K, C) for MAP.Map, where C is the result sort of a symbol declared with cell{}(), the instance, and for MAP.Map K is that symbol's first argument sort, the key cell (t39 kore.txt:44 and 26: LblAcctCellMapItem at (SortIdCell{}, SortAcctCell{}), <acct> at (SortIdCell{}, SortBalCell{}) : SortAcctCell{}; t261 kore.txt:36 and 30: LblXCellSetItem at (SortXCell{}), <x> : SortXCell{}). A sort that passes kk:t405-hook-attribute's test, its element at SortKItem{}, is not one and is ruled there (kk:t340-hook-eq-values's MyList). A sort hooked LIST.List that passes (a) and (b) with C alone is (6)'s.
-(3) The convention at a sort that passes (2). The unit's symbol denotes the collection of no instance; the element's, at an instance c, the collection of c alone (SET), and at a key k and an instance c, the binding of k to c (MAP); the concatenation, at two collections with no instance (SET) or key (MAP) in common, the collection of the instances of both; every element of S is a finite collection so built, given by its instances and not their order (kk:t34-collection-values at S, and no other element, as kk:t405-hook-attribute [ruling.kore] (3) reads a collection sort). At a MAP collection, at every two values with a key in common, the theory holds \not(\ceil(f(v1, v2))) of the concatenation f. These are stated over values, as kk:t405-hook-attribute [ruling.kore] (2) and (4) state A.
-(4) The open points, per reading. At a SET collection and two values with an instance in common: under hook-carries the theory holds \not(\ceil(f(v1, v2))), so a written sentence that states the concatenation idempotent at such a pair is false there (kk:t297-prose-against-sentence's form, at the collection's sort); under dedup f(v1, v2) is the union, which a written idempotence sentence also states; under rest the hooks state nothing there. At (6) and (7) of [ruling], hook-carries and dedup add the library operation's graph at the declared sorts; rest adds nothing.'''
-
-[[ruling.kore.basis]]
-source = "kompiled"
-locator = "../t39-cell-collection-map/kore.txt:12 (K 7.1.337)"
-quote = '''  hooked-sort SortAcctCellMap{} [concat{}(Lbl'Unds'AcctCellMap'Unds'{}()), element{}(LblAcctCellMapItem{}()), hook{}("MAP.Map"), unit{}(Lbl'Stop'AcctCellMap{}())]'''
-
-[[ruling.kore.basis]]
-source = "kompiled"
-locator = "../t39-cell-collection-map/kore.txt:44 (K 7.1.337)"
-quote = '''  hooked-symbol LblAcctCellMapItem{}(SortIdCell{}, SortAcctCell{}) : SortAcctCellMap{} [function{}(), hook{}("MAP.element")]'''
-
-[[ruling.kore.basis]]
-source = "kompiled"
-locator = "../t39-cell-collection-map/kore.txt:26 (K 7.1.337)"
-quote = '''  symbol Lbl'-LT-'acct'-GT-'{}(SortIdCell{}, SortBalCell{}) : SortAcctCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]'''
-
-[[ruling.kore.basis]]
-source = "kompiled"
-locator = "../t39-cell-collection-map/kore.txt:30 (K 7.1.337)"
-quote = '''  symbol Lbl'-LT-'accts'-GT-'{}(SortAcctCellMap{}) : SortAcctsCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]'''
+statement = '''(1) The written text, the reader's test of a cell collection's sort, and the convention at the points every reading holds are kk:t405-hook-attribute [ruling.kore] (5). At a sort that passes that test the written text carries what K's text states of the collection only by the hook attributes; the SET concatenation is declared with idem{}() besides (t261-cell-nojunk-finite/kore.txt:38).
+(2) The open points, per reading. At a SET collection and two values with an instance in common: under hook-carries the theory holds \not(\ceil(f(v1, v2))) of the concatenation f, so a written sentence that states the concatenation idempotent at such a pair is false there (kk:t297-prose-against-sentence's form, at the collection's sort); under dedup f(v1, v2) is the union, which a written idempotence sentence also states; under rest the hooks state nothing there. At a sort hooked LIST.List that passes kk:t405-hook-attribute [ruling.kore] (5)'s cell test with its element at the instance alone ((6) of [ruling]), and at a hooked symbol whose sorts pass no test of kk:t405-hook-attribute ((7)), hook-carries and dedup add the library operation's graph at the declared sorts; rest adds nothing.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -177,4 +95,4 @@ quote = '''  hooked-symbol Lbl'Unds'XCellSet'Unds'{}(SortXCellSet{}, SortXCellSe
 
 [[note]]
 implementation = "kcore"
-text = "KCore's census of the kompiled catalogue texts (kcollcensus, branch q-collcensus at main 05d56fe1a; /artifacts/kcore-jobs/census-results/t207-collections.json) finds collection sorts of a text's own in seven of the 157 texts it reads: the cell collections of t231, t260 and t261 (SET.concat, with idem) and of t39, c35 and c36 (MAP.concat), and t340's MyList (LIST.List, at the library's element sort). KCore's reader tells the cell collections apart by the cell tree (cellPairs), a test over the written cell declarations as [ruling.kore] (2) is. 32 texts it refuses are not seen. Evidence of reach only."
+text = "KCore's census of the kompiled catalogue texts (kcollcensus, branch q-collcensus at main 05d56fe1a; /artifacts/kcore-jobs/census-results/t207-collections.json) finds collection sorts of a text's own in seven of the 157 texts it reads: the cell collections of t231, t260 and t261 (SET.concat, with idem) and of t39, c35 and c36 (MAP.concat), and t340's MyList (LIST.List, at the library's element sort). KCore's reader tells the cell collections apart by the cell tree (cellPairs), a test over the written cell declarations as kk:t405-hook-attribute [ruling.kore] (5) is. 32 texts it refuses are not seen. Evidence of reach only."
