@@ -2,7 +2,10 @@
 //! generated variables (KB-2), and equality modulo both (KB-3).
 
 use k_rust_kore::kore::ast::Sentence;
-use k_rust_kore::kore::canonical::{drop_attributes, equal_modulo, renumber_generated_variables};
+use k_rust_kore::kore::canonical::{
+    alpha_normalize_generated_variables, drop_attributes, equal_modulo,
+    renumber_generated_variables,
+};
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::validity::violations;
@@ -71,4 +74,24 @@ fn equality_modulo_does_not_commute_binders() {
     for sentence in &sentences[4..] {
         assert!(equal_modulo(sentence, sentence, &[]));
     }
+}
+
+/// The digest's renaming of generated variables to `VarAlpha<n>` gives no generated variable the
+/// name of a variable that keeps its own (K writes a K variable `Alpha0` as `VarAlpha0`): the
+/// number that name takes is passed over, so the two variables stay two.
+#[test]
+fn the_digest_renaming_captures_no_variable() {
+    let sentences = sentences();
+    let mut digested = sentences[12].clone();
+    alpha_normalize_generated_variables(&mut digested);
+    assert_eq!(
+        printed(&digested),
+        "axiom{} f{}(VarAlpha0:SortS{}, VarAlpha1:SortS{}) []"
+    );
+    let mut digested = sentences[8].clone();
+    alpha_normalize_generated_variables(&mut digested);
+    assert_eq!(
+        printed(&digested),
+        "axiom{} f{}(X:SortS{}, VarAlpha0:SortS{}) []"
+    );
 }

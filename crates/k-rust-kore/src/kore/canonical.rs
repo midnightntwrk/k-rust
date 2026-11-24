@@ -178,7 +178,7 @@ pub fn alpha_normalize_sentence(sentence: &mut Sentence) {
     canonicalize_no_junk_axiom(sentence);
     canonicalize_owise_competitors(sentence);
     canonicalize_no_confusion_pair(sentence);
-    let mut names = BTreeMap::<(VariableKind, String, Sort), String>::new();
+    let mut names = Names::default();
     for pattern in sentence_patterns_mut(sentence) {
         normalize_commuting_exists(pattern);
         alpha_normalize_pattern(pattern, &mut names);
@@ -206,7 +206,7 @@ fn canonicalize_no_junk_axiom(sentence: &mut Sentence) {
     };
     for argument in arguments.iter_mut() {
         normalize_commuting_exists(argument);
-        alpha_normalize_pattern(argument, &mut BTreeMap::new());
+        alpha_normalize_pattern(argument, &mut Names::default());
     }
     arguments.sort();
 }
@@ -250,7 +250,7 @@ fn canonicalize_owise_competitors(sentence: &mut Sentence) {
         disjuncts.sort_by_cached_key(|disjunct| {
             let mut key = disjunct.clone();
             normalize_commuting_exists(&mut key);
-            alpha_normalize_pattern(&mut key, &mut BTreeMap::new());
+            alpha_normalize_pattern(&mut key, &mut Names::default());
             key
         });
         *arguments = disjuncts;
@@ -359,7 +359,7 @@ fn no_confusion_conjunct_key(pattern: &Pattern) -> (Symbol, Vec<Sort>) {
 /// structure is exact.
 pub fn normalize_standalone_pattern(pattern: &mut Pattern) {
     normalize_commuting_exists(pattern);
-    alpha_normalize_pattern(pattern, &mut BTreeMap::new());
+    alpha_normalize_pattern(pattern, &mut Names::default());
 }
 
 // upstream k-rust/existential-binder-order (declined): k-rust orders claim existentials
@@ -473,18 +473,72 @@ fn first_bound_occurrence(pattern: &Pattern, target: &Variable) -> Option<usize>
     walk(pattern, target, &mut 0, false)
 }
 
-fn alpha_normalize_pattern(
-    pattern: &mut Pattern,
-    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-) {
+fn alpha_normalize_pattern(pattern: &mut Pattern, names: &mut Names) {
     alpha_normalize_pattern_with(pattern, names, Renaming::Every);
 }
 
-/// Normalize only compiler-generated variable names in a sentence for location-independent digests.
+/// The new names a per-sentence renaming has given, by kind, old name and sort, and the names it
+/// may not give.
+#[derive(Default)]
+struct Names {
+    given: BTreeMap<(VariableKind, String, Sort), String>,
+    /// The number the next new name is tried with.
+    next: usize,
+    /// The names of the variables the renaming leaves as they are.
+    kept: BTreeSet<String>,
+}
+
+impl Names {
+    /// For a renaming of `sentence`'s generated variables: no new name is the name of a variable
+    /// that keeps its name.
+    fn keeping(sentence: &Sentence) -> Self {
+        let mut kept = BTreeSet::new();
+        for pattern in super::query::sentence_patterns(sentence) {
+            kept_names(pattern, &mut kept);
+        }
+        Self {
+            kept,
+            ..Self::default()
+        }
+    }
+}
+
+/// The names of the variables of `pattern` that are not generated.
+fn kept_names(pattern: &Pattern, kept: &mut BTreeSet<String>) {
+    let mut keep = |variable: &Variable| {
+        if !is_generated(&variable.name) {
+            kept.insert(variable.name.clone());
+        }
+    };
+    match pattern {
+        Pattern::Variable(variable) => keep(variable),
+        Pattern::Exists { variable, .. }
+        | Pattern::Forall { variable, .. }
+        | Pattern::Mu { variable, .. }
+        | Pattern::Nu { variable, .. } => keep(variable),
+        _ => {}
+    }
+    for child in super::walk::children(pattern) {
+        kept_names(child, kept);
+    }
+}
+
+/// Whether `name` is a generated variable's: [`GENERATED_VARIABLE`] and a nonempty run of digits.
+fn is_generated(name: &str) -> bool {
+    name.strip_prefix(GENERATED_VARIABLE).is_some_and(|suffix| {
+        !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
+    })
+}
+
+/// Normalize only compiler-generated variable names in a sentence for location-independent digests,
+/// as `VarAlpha<n>` in order of first occurrence.
 ///
 /// Generated free variables are implicitly quantified by their sentence, so their names are alpha names too.
+/// The renaming is injective on the sentence: each generated variable gets one new name per kind,
+/// name and sort, and no new name is that of a variable that keeps its name (K writes a K variable
+/// `Alpha0` as `VarAlpha0`), so a number such a variable's name takes is passed over.
 pub fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
-    let mut names = BTreeMap::new();
+    let mut names = Names::keeping(sentence);
     for pattern in sentence_patterns_mut(sentence) {
         alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedAsAlpha);
     }
@@ -510,7 +564,7 @@ pub fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
 /// each name is bound at most once; a name a sentence binds twice, or binds and also leaves free,
 /// is renamed as one name.
 pub fn renumber_generated_variables(sentence: &mut Sentence) {
-    let mut names = BTreeMap::new();
+    let mut names = Names::keeping(sentence);
     for pattern in sentence_patterns_mut(sentence) {
         alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedInPlace);
     }
@@ -557,11 +611,7 @@ enum Renaming {
 /// The name prefix of a compiler-generated variable, which a nonempty run of digits follows.
 pub const GENERATED_VARIABLE: &str = "Var'Unds'Gen";
 
-fn alpha_normalize_pattern_with(
-    pattern: &mut Pattern,
-    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-    renaming: Renaming,
-) {
+fn alpha_normalize_pattern_with(pattern: &mut Pattern, names: &mut Names, renaming: Renaming) {
     match pattern {
         Pattern::Variable(variable) => {
             alpha_normalize_variable_with(variable, names, renaming);
@@ -602,29 +652,28 @@ fn alpha_normalize_pattern_with(
     }
 }
 
-fn alpha_normalize_variable_with(
-    variable: &mut Variable,
-    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-    renaming: Renaming,
-) {
-    if !matches!(renaming, Renaming::Every)
-        && !variable
-            .name
-            .strip_prefix(GENERATED_VARIABLE)
-            .is_some_and(|suffix| {
-                !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
-            })
-    {
+fn alpha_normalize_variable_with(variable: &mut Variable, names: &mut Names, renaming: Renaming) {
+    if !matches!(renaming, Renaming::Every) && !is_generated(&variable.name) {
         return;
     }
     let key = (variable.kind, variable.name.clone(), variable.sort.clone());
-    let next = names.len();
-    variable
-        .name
-        .clone_from(names.entry(key).or_insert_with(|| match renaming {
+    if let Some(name) = names.given.get(&key) {
+        variable.name.clone_from(name);
+        return;
+    }
+    let name = loop {
+        let next = names.next;
+        names.next += 1;
+        let candidate = match renaming {
             Renaming::Every | Renaming::GeneratedAsAlpha => format!("VarAlpha{next}"),
             Renaming::GeneratedInPlace => format!("{GENERATED_VARIABLE}{next}"),
-        }));
+        };
+        if !names.kept.contains(&candidate) {
+            break candidate;
+        }
+    };
+    variable.name.clone_from(&name);
+    names.given.insert(key, name);
 }
 
 pub fn sentence_multiset(sentences: &[Sentence]) -> BTreeMap<String, usize> {
@@ -696,8 +745,8 @@ mod tests {
 
         normalize_commuting_exists(&mut reference);
         normalize_commuting_exists(&mut native);
-        let mut reference_names = BTreeMap::new();
-        let mut native_names = BTreeMap::new();
+        let mut reference_names = Names::default();
+        let mut native_names = Names::default();
         alpha_normalize_pattern(&mut reference, &mut reference_names);
         alpha_normalize_pattern(&mut native, &mut native_names);
 

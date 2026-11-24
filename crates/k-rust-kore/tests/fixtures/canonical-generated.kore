@@ -17,4 +17,6 @@ module M
   // 10 and 11: the same but for the order of two adjacent existential binders
   axiom{} \exists{SortS{}}(Var'Unds'Gen1:SortS{}, \exists{SortS{}}(Var'Unds'Gen2:SortS{}, f{}(Var'Unds'Gen1:SortS{}, Var'Unds'Gen2:SortS{}))) []
   axiom{} \exists{SortS{}}(Var'Unds'Gen2:SortS{}, \exists{SortS{}}(Var'Unds'Gen1:SortS{}, f{}(Var'Unds'Gen1:SortS{}, Var'Unds'Gen2:SortS{}))) []
+  // 12: a variable that is not generated, named as the digest's renaming names its first one
+  axiom{} f{}(VarAlpha0:SortS{}, Var'Unds'Gen5:SortS{}) []
 endmodule []
