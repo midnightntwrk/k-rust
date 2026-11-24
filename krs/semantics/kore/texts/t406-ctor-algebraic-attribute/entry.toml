@@ -97,4 +97,4 @@ text = "With a nullary sibling in each sort, kompile writes no-confusion axioms 
 
 [[note]]
 implementation = "kcore"
-text = "KCore's Cons-Inj and Cons-Dist items keyed on a symbol's constructor{}() attribute do not reach p, q, r, v or w as kompile writes them, since they carry none; they reach u, where the written no-confusion axioms already state them. Whether KCore treats a symbol with neither constructor{}() nor function{}() as a generator is not recorded here."
+text = "KCore's Cons-Inj and Cons-Dist items keyed on a symbol's constructor{}() attribute do not reach p, q, r, v or w as kompile writes them, since they carry none; they reach u, where the written no-confusion axioms state them. Since kk:t100-ctor-unit, [ruling.kore] (4), those axioms are errata and out of the theory, and the unit convention ([ruling.kore] (2) there) contradicts such items at u, as at plus: they are items of kk:t396-ctor-attribute-alone's readings other than stated-laws-only, under which the text has no model, and no longer stand on a written sentence. Whether KCore treats a symbol with neither constructor{}() nor function{}() as a generator is not recorded here."
