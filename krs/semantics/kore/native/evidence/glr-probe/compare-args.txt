@@ -28,3 +28,6 @@ KoreId-t412-module
 --structure KoreDefinition-ref-kk kcore/kcore-spec/examples/ref-kk/RefKk/definition.kore
 --only glr-KoreDefinition-allbuiltins
 --structure KoreDefinition-allbuiltins kcore/kcore-spec/f2-examples/allbuiltins.kompile.kore
+--only glr-KoreDefinition-colls
+--structure KoreDefinition-colls kcore/kcore-spec/examples/colls/Colls/definition.kore
+--only krun-glr-colls-def-by-path

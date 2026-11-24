@@ -5,11 +5,13 @@
 - **`run.sh`** runs one reference-K invocation and caches it under `runs/NAME/`. Its header documents the key, the bounds and the files. The command runs in a scratch directory that holds byte copies of the repository inputs at their repository paths, so every path in a key is relative to the repository root.
 - **`runs/NAME/`** is one cache entry per invocation.
   - The entry holds `key.json` (the K pin, the command line, `K_OPTS`, `GHCRTS`, the scope bound, the timeout, and the sha256 of each input and each derived parser), `key.sha256`, `command.txt`, `exit`, `wall-ms`, `scope-memory-peak-bytes`, `max-rss-kib` and `stderr`.
-  - It also holds `stdout` when that is under 64 KiB. A larger one is kept as `stdout.sha256` and `stdout.bytes` only: the parsed RefPeano, RefKk and allbuiltins, and RefPeano's krun output.
+  - It also holds `stdout` when that is under 64 KiB. A larger one is kept as `stdout.sha256` and `stdout.bytes` only: the parsed RefPeano, Colls, RefKk and allbuiltins, and the krun outputs for RefPeano and Colls.
+  - `krun-glr-colls-def-inline` never started (E2BIG), so it holds a `note` in place of the measurements.
 - **`stubs/stub.k`** is L1's one-line stub. Steps 1 to 4 run against it.
 - **`stubs/krun-stub.k`** carries WAVE0-PLAN 1.3's three variables, for step 5.
 - **`inputs/`** holds byte copies of `kkkrs` (`26692d5fd`): `krs/semantics/kore-native-krs/evidence/inputs/{small,builtin-names}.kore` (blobs `60069228…`, `b83788b9…`), and that branch's `parse-cases/*.KorePattern` and `*.KoreDefinition`. `t412-module.KoreId` is the module name of t412's text.
   - The spike commit `6b59e5f0d` (`q-kknative`) holds no `.kore` file.
+- **`def-by-path.sh`** is the krun parser for a `$DEF` given by path: inline text over 128 KiB cannot be one argument (VERDICT.md).
 - **`digests.txt`** gives the sha256 of the three generated parsers, of both kompiled `definition.kore` files, and of the binding `compare.ts` loaded.
 - **`compare.ts`** reads outputs through the napi binding and prints one JSON line per check. `compare-args.txt` is its argument list, and `compare.{bun,node}.jsonl` its output under each runtime.
 

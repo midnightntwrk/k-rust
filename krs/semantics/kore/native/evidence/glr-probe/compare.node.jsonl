@@ -28,3 +28,6 @@
 {"runtime":"node v26.12.0","structure":"KoreDefinition-ref-kk","glr":{"modules":5,"Axiom":918,"Symbol/hooked":112,"Symbol":228,"Sort/hooked":8,"Sort":27,"Import":4,"Alias":3},"input":{"modules":5,"Sort":27,"Import":4,"Symbol":228,"Axiom":918,"Alias":3,"Sort/hooked":8,"Symbol/hooked":112},"agree":true}
 {"runtime":"node v26.12.0","run":"glr-KoreDefinition-allbuiltins","output":{"bytes":7971368,"read":true,"amb":false,"nodes":324645}}
 {"runtime":"node v26.12.0","structure":"KoreDefinition-allbuiltins","glr":{"modules":5,"Axiom":3633,"Symbol/hooked":287,"Symbol":264,"Sort/hooked":11,"Sort":33,"Import":4,"Alias":3},"input":{"modules":5,"Sort":33,"Import":4,"Symbol":264,"Axiom":3633,"Alias":3,"Sort/hooked":11,"Symbol/hooked":287},"agree":true}
+{"runtime":"node v26.12.0","run":"glr-KoreDefinition-colls","output":{"bytes":2007661,"read":true,"amb":false,"nodes":88714}}
+{"runtime":"node v26.12.0","structure":"KoreDefinition-colls","glr":{"modules":5,"Axiom":465,"Symbol":98,"Symbol/hooked":87,"Sort":23,"Sort/hooked":7,"Import":4,"Alias":3},"input":{"modules":5,"Sort":23,"Import":4,"Symbol":98,"Axiom":465,"Alias":3,"Sort/hooked":7,"Symbol/hooked":87},"agree":true}
+{"runtime":"node v26.12.0","run":"krun-glr-colls-def-by-path","output":{"bytes":153620599,"read":true,"amb":false,"nodes":88769}}

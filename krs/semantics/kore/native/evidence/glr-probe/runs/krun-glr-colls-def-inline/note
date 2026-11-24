@@ -1,0 +1,1 @@
+Not started. execve of systemd-run, which carries krun's argv, failed with E2BIG: the -cDEF argument is 267827 bytes of text plus "-cDEF=", over Linux's 131072-byte single-argument limit (MAX_ARG_STRLEN). krun itself would meet the same limit. Exit 126 is systemd-run's, as recorded by run.sh. No process ran, so there is no wall time, peak or output.
