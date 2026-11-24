@@ -35,7 +35,9 @@
   rule of a larger number a successor and `Γown`'s closure gives none. So the tie that asks the
   closure does not hold at such a text unless no model of its theory has an element at that
   configuration (not proved here: the shape is the reason). The non-vacuous form there is the tie
-  at `Γown` without the closure (D6, lane L3c), for which `ext_model_cv` is needed at that part.
+  at the sound part (`TieForwardSound`, D6): `ext_model_sound` makes the extension of a model of
+  `ΓownSound` a model of `ΓsndC`, and `specSound_of_sndC` carries what `ΓsndC c` proves of a step
+  to the text's theory, with no `SchemaFallback`.
 -/
 import KcoreSpec.SpecTransfer
 import KcoreSpec.SpecConv
@@ -281,8 +283,9 @@ theorem specSound_tieCheck (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReadin
 /-- **The step's sentences over the text's theory, from the tie's sound part**
 (`TieCheck.TieForwardSound`, at `ΓownSound`): whatever `ΓsndC c` proves of a step, the text's
 theory proves. It reads no fallback premise and not the step's closure, so neither
-`SchemaFallback` nor the closure's item is asked of the text. The sentences over `ΓsndC c` are the
-statement for a Clean step (`Clean`, CleanStep.lean); `sound_at` gives them over `Γc c` only. -/
+`SchemaFallback` nor the closure's item is asked of the text. The sentences over `ΓsndC c` are what
+a Clean step (one that reads no `Eval.rest`, silent `EvalTerm.hook` or `EvalTerm.param`) is to
+have; `sound_at` gives them over `Γc c` only, its chain reading `Γ c` (L5d hand-back). -/
 theorem specSound_of_sndC {check : Kore.Definition → Semantics → Bool}
     (hT : TieCheck.TieForwardSound T check) {k : Kore.Definition} {c : Semantics} (ht : check k c = true)
     (h : c.coreOK = true) (hdet : FnDet c) {x y : Config c} {r : Rule} {σ : Subst}
