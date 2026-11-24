@@ -18,6 +18,8 @@ What every reading shares:
 What the text does not determine:
 (5) The concatenation of two Set cell collections with an instance in common: the Set sort's concatenation there is #False (domains.md:705-709), and the manual says duplicate occurrences of a type="Set" cell are de-duplicated (user_manual.md:1061-1062). That is the open point of kk:t207-hook-result-sort (5), and the readings are that entry's at it: hook-carries, no value, so the rule for b gives no successor; dedup, the collection of the one instance <x> 1 </x>, so b(1) steps to rb beside it, final since no rule's left side matches rb; rest, an element of the collection's sort that the interpretation chooses, or none.
 (6) The final configurations are written in the canonical text, since the configuration has several cells and its collection holds no instance or one: each symbol by its name in the kompiled text with its arguments, an injection as inj{A,B}(v), an integer as its numeral, and the collection of sort XCellSet as SortXCellSet{...} with the texts of its instances in sorted order, a set being given by its elements and not their order.'''
+interpreter = "unsupported"
+unsupported_ticket = "KK-CELLSET"
 
 [[ruling.basis]]
 source = "manual"
@@ -75,8 +77,12 @@ reason = "The result holds two more final configurations, ra(SetItem(1)) and rb 
 
 [[note]]
 implementation = "kore.k"
-text = "Run on the kore.pgm that tools/case.py's encoder wrote for this text, through tools/check.py's own runner (krust 0.8.0 from k-rust main af978fdf0); kore.pgm and symbols.json are not committed, as no entry from the 2026-11-24 corpus landing on carries the encoder's artifacts. Finals: doneA and doneB, each with <xs> empty, hook-carries's. The encoder reads SortXCellSet, hooked SET.Set, as a set collection like the library's (symbols.json collections: SortXCellSet with Lbl'Unds'XCellSet'Unds', LblXCellSetItem, Lbl'Stop'XCellSet), so kore.k gives the cell concatenation the library's nilpotence: it computes a reading of the open point of kk:t207-hook-result-sort (5) rather than refusing it or leaving it open. No interpreter is recorded: the schema has no label for a point kore.k does not cover (SET-K3 hand-back)."
+text = "Run on the kore.pgm that tools/case.py's encoder wrote for this text, through tools/check.py's own runner (krust 0.8.0 from k-rust main af978fdf0); kore.pgm and symbols.json are not committed, as no entry from the 2026-11-24 corpus landing on carries the encoder's artifacts. Finals: doneA and doneB, each with <xs> empty, hook-carries's. The encoder reads SortXCellSet, hooked SET.Set, as a set collection like the library's (symbols.json collections: SortXCellSet with Lbl'Unds'XCellSet'Unds', LblXCellSetItem, Lbl'Stop'XCellSet), so kore.k gives the cell concatenation the library's nilpotence: that value comes from a misencoding, a cell collection's sort read as the library Set, and is no evidence on the open point of kk:t207-hook-result-sort (5). Hence interpreter = \"unsupported\", with the ticket KK-CELLSET, under which kore.k is to tell a cell collection's sort apart and answer open(kk:t207-hook-result-sort) at a cell-Set overlap."
 
 [[note]]
 implementation = "krust"
 text = "krust 0.8.0 built from k-rust main af978fdf0: krust kcompile def.k --main-module CASE --syntax-module CASE-SYNTAX (definition.krust.kore) and krust krun --search-final --strategy all. At go: doneA and doneB, each with <xs> empty; at the entry point a(SetItem(1)): doneA alone; at b(1): doneB alone. So part (a) has no value, and at part (b) the cell overlap gives no successor, which is hook-carries's finals, not the named open outcome open(kk:t207-hook-result-sort) the Set worklist expects there (k-rust R2, pending)."
+
+[[note]]
+implementation = "haskell"
+text = "haskell's finals at (b) are the hook-carries reading's: evidence of one reading, not a settlement of kk:t207-hook-result-sort (5). The catalogue's own executors (KCore, kore.k, krust) are to answer open(kk:t207-hook-result-sort) there (KCore C2, kore.k KK-CELLSET, k-rust R2 of the Set worklist); at k-rust main af978fdf0 krust gives no value there (its note), and kore.k is unsupported (its note)."
