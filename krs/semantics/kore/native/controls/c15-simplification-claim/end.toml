@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c15-simplification-claim (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C15-SIMPLIFICATION-CLAIM"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with no
+mark; s, f(X0) = c where X0 is a, of the same form, with simplification{}(); the rewrite axiom
+d => f(a). Each constant denotes one element, and no two share one.
+s is no sentence of the theory. A simplification axiom is a claim, not a sentence of the theory
+(kk:t217-simp-ens; kk:t216-simp-owise), and kk:t12-eq-priority-owise [ruling.kore] keys the
+equation axioms on "no simplification attribute" and rules that "A simplification axiom is
+neither restricted nor a competitor"; kk:t425-eq-owise-beside-another-priority (4): it "has no
+rank in the theory, whatever numbers its marks state". So s states nothing, and e alone is f's
+equation axiom.
+The end. e has no sibling and holds at a: f(a) = b. d steps to b (kk:t02-step-successors
+[ruling.kore]), which has no successor: the end is {Lblb{}()}. Were s read as an equation of the
+same number, f(a) would be stated as both b and c, two elements, and the theory would have no
+model there; were it read with an unread mark, the end would not be reached.
+'''
+
+[end]
+finals = ["Lblb{}()"]

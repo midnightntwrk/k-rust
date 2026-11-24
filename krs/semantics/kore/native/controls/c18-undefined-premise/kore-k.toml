@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c18-undefined-premise.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f and g function symbols; g's one equation, g(X0) = \bottom
+#   where X0 is a; e, f(X0) = b where g(X0) = a, with no mark (50); e', f(X0) = c for every X0, with
+#   owise{}() (200); the rewrite axiom d => f(a). Each constant denotes one element, and no two share
+#   one. It is kk:c14-fn-undef-requires's shape in KORE: a premise whose value is undefined at the
+#   argument.
+#   At a. g(a) denotes nothing (kk:t128-eq-rhs-bottom). e's premise g(a) = a is an equality of the
+#   empty set with a's element, which is false (introduction-to-matching-logic.tex:880-885, quoted in
+#   kk:t11-eq-applies [ruling.kore]: the equality holds only where the two sides denote the same set).
+#   So e does not apply at a: "An equation states its right side only at the arguments where its
+#   requires evaluates to true" (kk:c14-fn-undef-requires, reason (2)). e''s A_200 is e's premise
+#   under \exists, which fails at a, so e' holds there: f(a) = c.
+#   The end. d steps to c (kk:t02-step-successors [ruling.kore]), which has no successor: the end is
+#   {Lblc{}()}, the owise value, as c14 rules of its K text.
+
+[inputs]
+DEF = { "$file" = "c18-undefined-premise.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C18-UNDEFINED-PREMISE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

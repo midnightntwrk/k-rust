@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c12-t03-false-ensures.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e, f(X0) = \and(b, a = b) where X0 is a,
+#   with no priority mark; e', f(X0) = c for every X0, with owise{}(); the rewrite axiom d => f(a).
+#   Each constant denotes one element, and no two share one (so a = b is false).
+#   The value of f(a). e has 50 and e' 200 (kk:t12-eq-priority-owise [ruling.kore]). e's premise
+#   holds at a, so e applies, and its ensures, a = b, is false: its right side is the intersection
+#   of b's element with the empty set, so f(a) denotes nothing there (kk:t15-eq-ensures, reason (2)).
+#   e applied, so it restricts e' at a: e' applies where the other equations "have been tried and
+#   failed" (reason (3)), and A_200 holds e's premise, which holds at a. So f(a) denotes nothing.
+#   The step at d. The one rule d => f(a) has a left side that holds d, and its right side has no
+#   value: it is empty through the right side (an equation's value), not through a rule ensures. That
+#   is kk:t03-applied-rule-blocks's point, whose readings part on whether the rule applies at d:
+#   - applied-blocks: the rule applies and gives d no successor; a rule applies to d, so d is no
+#     final configuration (kk:t06-final-configuration; ../SCHEMA.md 2.3: a final configuration is one
+#     no rule applies to, and a state where a rule applies with a result that has no value is no
+#     end): the end is {};
+#   - undefined-rhs-does-not-block: the rule has been tried and failed; no other rule matches d, so
+#     no rule applies to d, and d is final: the end is {d}.
+#   The two readings give the ends {} and {Lbld{}()}, which differ, so the end is t03's open point,
+#   open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3, `open`).
+
+[inputs]
+DEF = { "$file" = "c12-t03-false-ensures.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C12-T03-FALSE-ENSURES"
+
+[expect]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")))" } }]
