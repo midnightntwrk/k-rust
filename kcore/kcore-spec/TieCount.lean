@@ -12,11 +12,16 @@
   - `detachedB`: the detached names' check, at `detSorts`/`detSyms` (their counts in `detached`).
   - `sources`: the number of sentences of each source of `textSentences` (`TieCheck.groups`).
   - `parts`: for each finite part of `Γc c ∪ Γstep c` (`TieCheck.parts`): its items, those naming a
-    detached name (not `Γown`'s, not checked), the own items family 1 certifies, by checker
-    (`renEq`, `renLe`) and by the source that certifies them (`by_source`: the first source, in
-    the order of `sources`, with a sentence that certifies the item, so a reading is counted only
-    where neither `spec` nor `conv` certifies it: the readings the item needs), the own items it
-    does not certify, and up to 3 labels of those.
+    detached name (not `Γown`'s, not checked), the own items certified, by checker (`renEq`,
+    `renLe`: family 1; `consEntailed`: a constructor item whose premises family 1 certifies,
+    `TieCheck.consEntailed`) and by the source that certifies them (`by_source`: the first source,
+    in the order of `sources`, with a sentence that certifies the item, so a reading is counted only
+    where neither `spec` nor `conv` certifies it: the readings the item needs; for `consEntailed`
+    the sources its premises read, joined by `+`), the own items not certified, their count by rule
+    (`uncertified_by_rule`), and up to 3 labels of those.
+  - `bool_closed_conv`: where Bool is a literal sort of the semantics, whether family 1 certifies
+    `boolClosed` from the conventions alone (`certify1 (Spec.convSentences k) (boolClosed c)`);
+    `null` elsewhere.
   - `first_uncertified`: the first own item family 1 does not certify, its part, rule and label.
   - `sound`, `complete`: the two verdicts of the tie per part (lane L3c). `sound` is
     `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
@@ -92,18 +97,20 @@ def countsJson (ns : List String) : Json :=
 
 /-- A part's row, its number of uncertified own items, and its first uncertified own item. Each
 own item's witness is computed once. -/
-def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP))
+def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP)) (X : ConsIndex)
     (p : String × List KoreAML.Item) : Json × Nat × Option (String × KoreAML.Item) :=
   let ownIts := p.2.filter fun it => own k c it.pat
-  let ws := ownIts.map fun it => (it, witness G (kp it.pat))
+  let ws := ownIts.map fun it => (it, witnessItem G X it)
   let ok := ws.filterMap (·.2)
   let bad := (ws.filter (·.2.isNone)).map (·.1)
   (Json.mkObj [("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
     ("certified", toJson ok.length),
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
+    ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
     ("by_source", countsJson (ok.map (·.1))),
     ("uncertified", toJson bad.length),
+    ("uncertified_by_rule", countsJson (bad.map (·.rule))),
     ("labels", toJson ((bad.take 3).map fun it => (it.label.take 200).toString))],
    bad.length, bad.head?.map (p.1, ·))
 
@@ -148,10 +155,11 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let t1 ← IO.monoMsNow
     let gs := groups Rs Cs k
     let G := kgroups gs
+    let X := consIndex c
     let det := detachedB c (detSorts k) (detSyms k)
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
-    let psS := (partsSound c).map fun p => (p.1, partJson k c G p)
-    let psC := [closurePart c].map fun p => (p.1, partJson k c G p)
+    let psS := (partsSound c).map fun p => (p.1, partJson k c G X p)
+    let psC := [closurePart c].map fun p => (p.1, partJson k c G X p)
     let ps := psS ++ psC
     let first := ps.findSome? (·.2.2.2)
     let firstS := psS.findSome? (·.2.2.2)
@@ -175,6 +183,8 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
       ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
       ("first_uncertified", firstJ),
+      ("bool_closed_conv", if c.litSort Srt.bool then
+          toJson (certify1 (Spec.convSentences k) (Faithful.boolClosed c)) else Json.null),
       ("sound", verdictJson accS (unc psS) (if accS then Json.null else rejectJson why firstS)),
       ("complete", verdictJson accC (unc ps) (if accC then Json.null else rejectJson why first)),
       ("accepted", toJson acc),
