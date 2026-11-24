@@ -1193,13 +1193,17 @@ module KORE-NATIVE
   //   one way    \implies{S}(\and{S}(f{}(X1, .., Xn), f{}(Y1, .., Yn)), f{}(\and(X1, Y1), ..,
   //              \and(Xn, Yn))) (kk:t396 basis, kore.txt:16): f(x) and f(y) meet only in
   //              f(x and y). A symbol with no argument has it trivially.
-  // Any other sentence states no fact the step reads.
+  // Any other sentence states no fact the step reads. A sentence carrying simplification is a claim,
+  // no sentence of the theory (kk:t217-simp-ens; kk:t396 reason (7)), so it states no fact either.
 
   syntax Facts ::= facts(Set, Set, Set, Map, Map) [symbol(facts)]  // one value, apart pairs, one way, attributes, symbols
   syntax Facts ::= factsOf(List, Facts)          [function, total, symbol(factsOf)]   // a List of Held
                  | factOf(Facts, KorePattern)    [function, total, symbol(factOf)]
   rule factsOf(.List, Fa) => Fa
-  rule factsOf(ListItem(stated(_, P:KorePattern, _)) L, Fa) => factsOf(L, factOf(Fa, P))
+  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, factOf(Fa, P))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule factsOf(ListItem(stated(_, _, As)) L, Fa) => factsOf(L, Fa)
+    requires hasNamed(As, #token("simplification", "KoreId"))
   rule factsOf(ListItem(_) L, Fa) => factsOf(L, Fa) [owise]
 
   syntax DPair ::= dpair(KoreSymbolId, KoreSymbolId) [symbol(dpair)]
