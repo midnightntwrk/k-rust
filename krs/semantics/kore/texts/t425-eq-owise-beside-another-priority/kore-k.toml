@@ -8,4 +8,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "T425-EQ-OWISE-BESIDE-ANOTHER-PRIORITY"
 
 [expect]
-ends = [{ cells = { answer = "open(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\")))" } }]

@@ -1,0 +1,27 @@
+[]
+module C10-T211-OWISE-PREMISE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) []
+  // e: f(a) = b with priority{}("250")
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [priority{}("250")]
+  // e': f(X0) = c with owise{}(), its premise the kompiled owise shape: no argument of e's, X0 any
+  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\exists{R} (Y:SortS{}, \and{R} (\in{SortS{}, R} (X0:SortS{}, Y:SortS{}), \in{SortS{}, R} (Y:SortS{}, Lbla{}()))), \bottom{R} ())), \and{R} (\top{R} (), \in{SortS{}, R} (X0:SortS{}, Z:SortS{}))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblc{}(), \top{SortS{}} ()))) [owise{}()]
+  // d steps to f(a)
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []
+endmodule []

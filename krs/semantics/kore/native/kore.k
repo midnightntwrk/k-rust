@@ -12,8 +12,10 @@
 //
 // The answer cell holds one of
 //   done(Fs)        the final configurations from the start, a Set of KorePattern;
-//   open(Id)        a named silence: the catalogue entry Id leaves the point open;
-//   refused(Id)     the text is not a valid KORE definition, by the catalogue entry Id;
+//   open(Ids)       a named silence: the Set of the catalogue entries whose readings give
+//                   different ends (../SCHEMA.md 2.3, `open`), one id or several;
+//   nomodel(Id)     the theory has no model at a point the run reaches, by the settled entry Id;
+//   refused(Id)    the text is not a valid KORE definition, by the catalogue entry Id;
 //   unsupported(T)  a construct this definition does not read yet, with its ticket T.
 // Every Id is a full catalogue id (`kk:<id>`), so answers compare by exact string.
 //
@@ -39,9 +41,15 @@ module KORE-NATIVE
   // ---------------------------------------------------------------- answers
 
   syntax Answer ::= done(Set)           [symbol(done)]
-                  | open(String)        [symbol(open)]
+                  | open(Set)           [symbol(open)]
+                  | nomodel(String)     [symbol(nomodel)]
                   | refused(String)     [symbol(refused)]
                   | unsupported(String) [symbol(unsupported)]
+  // Within a run, a named silence is openAt(S), the Set of the ids of the open points met at a
+  // point without a fork: a lower bound on the open set only, since no reading was run to its end
+  // (section 8, outAnswer). openAt never reaches the answer cell; open(S) there is a set the forks
+  // found exactly.
+  syntax Answer ::= openAt(Set)         [symbol(openAt)]
 
   syntax KItem ::= start(KoreDefinition, KorePattern, KoreId) [symbol(start)]
 
@@ -59,8 +67,9 @@ module KORE-NATIVE
     </kore>
 
   // The ends a run of this definition has, by class (kink's declared ends, FLOW.toml [[end]]).
-  // A run ends where the answer cell holds an answer: done(_) and open(_) finish (an open answer is
-  // a named silence of the catalogue, no refusal), refused(_) and unsupported(_) refuse, and the
+  // A run ends where the answer cell holds an answer: done(_), open(_) and nomodel(_) finish (an
+  // open answer is a named silence of the catalogue, a nomodel answer an inconsistency a settled
+  // entry rules; neither is a refusal), refused(_) and unsupported(_) refuse, and the
   // reason of a refusal is its id or ticket, a String, so that two refusals compare by it. A run
   // that ends with no answer is of no class.
   syntax Bool   ::= answerFinished(KoreCell) [function, total, symbol(answerFinished)]
@@ -68,6 +77,7 @@ module KORE-NATIVE
   syntax String ::= answerReason(KoreCell)   [function, symbol(answerReason)]
   rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
+  rule answerFinished(<kore> <answer> nomodel(_) </answer> ... </kore>) => true
   rule answerFinished(_) => false [owise]
   rule answerRefused(<kore> <answer> refused(_) </answer> ... </kore>) => true
   rule answerRefused(<kore> <answer> unsupported(_) </answer> ... </kore>) => true
@@ -824,8 +834,10 @@ module KORE-NATIVE
   //
   // A rewrite axiom is a rule of the step (kk:t02-step-successors, [ruling.kore] (2): only rewrite
   // axioms step), held for it with its attributes, which the step reads (priority, t02 (1)). Any
-  // other axiom is stated, not executed: closure (2) takes only rewrite axioms, so no other axiom
-  // bears on the successors the step computes from them.
+  // other axiom is stated: closure (2) takes only rewrite axioms, so no other axiom is a rule or a
+  // competitor. A stated axiom bears on the successors only through what it states: the facts
+  // (section 3), and the values of function applications that the equation axioms and the
+  // equalities state (sections 6 and 7).
 
   syntax Held ::= heldRule(KoreSortVars, KoreSort, KorePattern, KorePattern, List) [symbol(heldRule)]
                 | stated(KoreSortVars, KorePattern, List)                          [symbol(stated)]
@@ -904,8 +916,9 @@ module KORE-NATIVE
   //
   // Slice 1 reads ground terms built by symbols without sort parameters that are neither hooked nor
   // function symbols, rules whose two sides are such terms with element variables (a side may be
-  // written \and{S}(P, \top{S}())), and the attributes priority and owise. Anything else the step
-  // meets answers unsupported(KK-WAVE0-S2).
+  // written \and{S}(P, \top{S}())), a right side or a start that also applies function symbols
+  // (evaluated, sections 6 to 8), and the attributes priority and owise. Anything else the step
+  // meets answers unsupported(KK-WAVE0-S2), or one of the equation slice's tickets (section 6).
   //
   // What a verdict of the step rests on. That a left side holds every element of a term it matches
   // syntactically needs nothing, except at a repeated variable, where the two matched subterms must
@@ -921,8 +934,10 @@ module KORE-NATIVE
   // A fact holds where the text writes its sentence, in the forms below. Where the step needs a fact
   // the text does not write:
   //   - the symbols carry constructor{}() (apart, one way): kk:t396-ctor-attribute-alone's open
-  //     point, open("kk:t396-ctor-attribute-alone");
-  //   - the symbol carries functional{}() (one value): open("kk:t397-functional-attribute-alone");
+  //     point, openAt(SetItem("kk:t396-ctor-attribute-alone")), a named silence, which the
+  //     answer gives as unsupported("KK-EQ-OPEN-SET-PARTIAL") (outAnswer: a lower bound only);
+  //   - the symbol carries functional{}() (one value): openAt(SetItem("kk:t397-functional-attribute-alone")),
+  //     the same;
   //   - neither: under every reading of both entries nothing states the fact (kk:t396 reason (6),
   //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and the
   //     answer is unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
@@ -940,9 +955,10 @@ module KORE-NATIVE
   // rewrite axiom needs no fact (kk:t413-inj-no-subsort-pair's text: done of its start).
   //
   // The written axioms that are not rewrite axioms are no rules and no competitors (t02 (2), last
-  // bullets), and the step reads no other one: every verdict above is a consequence of the
-  // theory, so it holds in each model of it. Whether the theory has a model is not decided here
-  // (WAVE0-PLAN Q13).
+  // bullets); the step reads the facts, the equation axioms and the equalities of sections 6 and
+  // 7, and no other one: every verdict above is a consequence of the theory, so it holds in each
+  // model of it. Whether the theory has a model is not decided here (WAVE0-PLAN Q13), except at an
+  // application the run evaluates, whose values no model makes one (section 7, no model).
 
   syntax String ::= ticketUnstated()      [function, total, symbol(ticketUnstated)]
                   | priorityNotNumeral()  [function, total, symbol(priorityNotNumeral)]
@@ -1248,7 +1264,10 @@ module KORE-NATIVE
 
   // A side as slice 1 reads it: a term built by symbols the step reads, with element variables on
   // a rule's sides; P and \and{S}(P, \top{S}()) are the same pattern. A right side's variables are
-  // its left side's.
+  // its left side's. A right side may also apply function symbols (fnTerm, section 6), whose
+  // values the text's equation axioms state (section 7); a left side may not: no entry rules a KORE
+  // left side that applies one (kk:t222-rule-lhs-fun-rejected and kk:t361-rule-lhs-ceil-fn-rejected
+  // are K-level entries with no KORE text), so such a rule stays unsupported(KK-WAVE0-S2).
   syntax KorePattern ::= side(KorePattern) [function, total, symbol(side)]
   rule side(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => P
   rule side(P:KorePattern) => P [owise]
@@ -1275,7 +1294,7 @@ module KORE-NATIVE
 
   rule allFormed(_, _, .List) => true
   rule allFormed(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => ctorTerm(Sy, At, side(L), true) andBool ctorTerm(Sy, At, side(R), true)
+    => ctorTerm(Sy, At, side(L), true) andBool fnTerm(Sy, At, side(R), true)
        andBool freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
@@ -1325,12 +1344,12 @@ module KORE-NATIVE
   rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, rulesAt(Hs, S)) requires notBool anyParametric(Hs)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketSlice2()))
     requires anyNum(Rs, unreadNum)
-  rule prepareAt(_, _, Rs) => stopWith(open(priorityNotNumeral()))
+  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(priorityNotNumeral())))
     requires notBool anyNum(Rs, unreadNum) andBool badBears(Rs)
-  rule prepareAt(_, _, Rs) => stopWith(open(twoPriorities()))
+  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(twoPriorities())))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool notBool numbersFixed(Rs) andBool orderVaries(Rs, twoNumbers)
-  rule prepareAt(_, _, Rs) => stopWith(open(owiseBeside()))
+  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(owiseBeside())))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
              andBool orderVaries(Rs, owisePair)
@@ -1338,7 +1357,7 @@ module KORE-NATIVE
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool notBool numbersFixed(Rs) andBool notBool orderVaries(Rs, twoNumbers)
              andBool notBool orderVaries(Rs, owisePair)
-  rule prepareAt(_, _, Rs) => stopWith(open(freeSetVariable()))
+  rule prepareAt(_, _, Rs) => stopWith(open(SetItem(freeSetVariable())))
     requires notBool anyNum(Rs, unreadNum) andBool notBool badBears(Rs)
              andBool numbersFixed(Rs) andBool anySetVar(Rs)
   rule prepareAt(Sy, At, Rs) => stopWith(unsupported(ticketSlice2()))
@@ -1426,14 +1445,20 @@ module KORE-NATIVE
   syntax Int ::= whyRank(Why) [function, total, symbol(whyRank)]
   rule whyRank(noWhy) => 0
   rule whyRank(why(unsupported(_))) => 3
-  rule whyRank(why(open(S))) => 2 requires S ==String ctorAlone()
-  rule whyRank(why(open(S))) => 1 requires S =/=String ctorAlone()
+  rule whyRank(why(openAt(_))) => 1
   rule whyRank(why(_)) => 0 [owise]
-  // The worse of two: an unstated fact, which no reading states, before an open point; between the
-  // two entries, whether a left side holds a term (kk:t396) before what the term denotes (kk:t397).
+  // The worse of two: an unstated fact, which no reading states, before an open point. Two open
+  // points combine as the union of their sets, with no ranking between the entries (k-rust-a8 with
+  // KCore): each may bear, and which of them does is not shown here, so neither stands for the
+  // other (section 8 reads every such union as a lower bound, outAnswer). worseEv (section 7)
+  // combines them alike. The union commutes, so the order of the two does not change the result.
   syntax Why ::= worse(Why, Why) [function, total, symbol(worse)]
-  rule worse(W1, W2) => W1 requires whyRank(W1) >=Int whyRank(W2)
+  rule worse(why(openAt(S1)), why(openAt(S2))) => why(openAt(S1 |Set S2))
+  rule worse(W1, W2) => W1 requires whyRank(W1) >=Int whyRank(W2) andBool notBool (isOpenWhy(W1) andBool isOpenWhy(W2))
   rule worse(W1, W2) => W2 requires whyRank(W1) <Int whyRank(W2)
+  syntax Bool ::= isOpenWhy(Why) [function, total, symbol(isOpenWhy)]
+  rule isOpenWhy(why(openAt(_))) => true
+  rule isOpenWhy(_) => false [owise]
 
   syntax Why ::= oneValueWhy(Facts, KoreSymbolId)            [function, total, symbol(oneValueWhy)]
                | apartWhy(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(apartWhy)]
@@ -1444,13 +1469,13 @@ module KORE-NATIVE
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
   rule oneValueWhy(facts(Fu, _, _, _, _), F:KoreSymbolId) => noWhy requires F in Fu
-  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(open(functionalAlone()))
+  rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(openAt(SetItem(functionalAlone())))
     requires notBool F in Fu andBool symHas(At, F, #token("functional", "KoreId"))
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
   rule oneValueWhy(facts(Fu, _, _, At, _), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool F in Fu andBool notBool symHas(At, F, #token("functional", "KoreId"))
   rule apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy requires dpair(F, G) in Di
-  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(open(ctorAlone()))
+  rule apartWhy(facts(_, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
     requires notBool dpair(F, G) in Di
              andBool symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId"))
   // The interim answer to kk:t423-unstated-fact-conditional-end's ruled end (a conditioned finals
@@ -1460,7 +1485,7 @@ module KORE-NATIVE
              andBool notBool (symHas(At, F, #token("constructor", "KoreId")) andBool symHas(At, G, #token("constructor", "KoreId")))
   rule oneWayWhy(facts(_, _, In, _, Sy), F:KoreSymbolId) => noWhy
     requires F in In orBool symArity(Sy, F) ==Int 0
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(open(ctorAlone()))
+  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(openAt(SetItem(ctorAlone())))
     requires notBool F in In andBool symArity(Sy, F) =/=Int 0 andBool symHas(At, F, #token("constructor", "KoreId"))
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
   // proposal no entry rules.
@@ -1472,9 +1497,9 @@ module KORE-NATIVE
   // over symsOf's Set of those symbols (kore.k before KK-POSTL6), which chose an element of the Set
   // and took the worse of its Why and the rest's. worse keeps its first argument on a tie of rank,
   // so it does not commute over every Why; but the Whys folded here are only oneWayWhy's (noWhy,
-  // why(open(ctorAlone())), why(unsupported(ticketUnstated())), ranks 0, 2, 3) or only
-  // oneValueWhy's (noWhy, why(open(functionalAlone())), why(unsupported(ticketUnstated())), ranks
-  // 0, 1, 3). In each of those ranges every rank holds one Why, so worse is the maximum by rank,
+  // why(openAt(SetItem(ctorAlone()))), why(unsupported(ticketUnstated())), ranks 0, 1, 3) or only
+  // oneValueWhy's (noWhy, why(openAt(SetItem(functionalAlone()))), why(unsupported(ticketUnstated())),
+  // ranks 0, 1, 3). In each of those ranges every rank holds one Why, so worse is the maximum by rank,
   // commutative, associative and idempotent there, with noWhy its unit. So the old folds gave one
   // answer whatever element was chosen first, the maximum over the set of symbols; and the walk
   // gives the same maximum, over the same symbols (symsOf's: the head of an application and,
@@ -1594,12 +1619,16 @@ module KORE-NATIVE
   //     none matches) leaves the successors of T open: the answer is its reason;
   //   - no rule matches: T is final (t02 (2): no element of T is in any rule's left side, so none
   //     has a successor; and no rule applies to it, t06);
-  //   - otherwise the successors of T are the right sides, at their valuations, of the rules of
-  //     that number (each a successor, t02 (1)), each of which must denote one element, as T must:
-  //     every element of T has a successor in the one element of the result (the result
-  //     restriction (3) keeps the instance, its \ceil holding), and by the closure no other. Where
-  //     a result has one element, App' of kk:t03-applied-rule-blocks's two readings holds at T
-  //     alike, so t03's point does not bear.
+  //   - otherwise the successors of T are the right sides, at their valuations and evaluated
+  //     (section 7: an application of a function symbol has the value the equation axioms state,
+  //     innermost first, kk:t10-fn-innermost), of the rules of that number (each a successor, t02
+  //     (1)), each of which must denote one element, as T must: every element of T has a successor
+  //     in the one element of the result (the result restriction (3) keeps the instance, its \ceil
+  //     holding), and by the closure no other. A right side whose value is empty gives no
+  //     successor there (the result restriction). Where one rule of that number gives a value, App'
+  //     of kk:t03-applied-rule-blocks's two readings holds at T alike (stepEv); where none does,
+  //     t03's point is met (section 8). A result with no value through a function's equations is
+  //     empty through its right side, not through an ensures: slice 1 reads no rule ensures.
   // Each term the step reaches is of the start's sort, since a rule's two sides are of its sort.
 
   syntax Least ::= "noLeast" [symbol(noLeast)]
@@ -1627,11 +1656,39 @@ module KORE-NATIVE
     requires relevantAt(I, Lo)
   rule relevantWhy(ListItem(_) Rs, Lo) => relevantWhy(Rs, Lo) [owise]
 
-  syntax List ::= successors(List, Int) [function, total, symbol(successors)]
-  rule successors(.List, _) => .List
-  rule successors(ListItem(res(I, matched(Th), R:KorePattern)) Rs, J) => ListItem(subst(Th, R)) successors(Rs, J)
-    requires notBool numLess(I, J) andBool notBool numLess(J, I)
-  rule successors(ListItem(_) Rs, J) => successors(Rs, J) [owise]
+  // The results of the rules of the least number I that match T: each right side at its valuation,
+  // evaluated (section 7). Each gives one element, none, or no value answer:
+  //   succs(Us): every right side that has a value has one element, and Us holds them, in the
+  //     order of the rules; a right side with none adds nothing. Where one rule of number I gives a
+  //     value, the rules of I that give none change nothing under either of
+  //     kk:t03-applied-rule-blocks's readings: under applied-blocks they apply and add no
+  //     successor, under undefined-rhs-does-not-block they do not apply, and the number I still
+  //     has an applying rule, so no larger rule is tried under either;
+  //   stepEmpty: no rule of number I gives a value, t03's point (section 8);
+  //   stepStop(E): a right side with no value answer E, or several values (unsupported), the
+  //     worse of them (worseEv).
+  syntax StepEv ::= succs(List)     [symbol(succs)]
+                  | "stepEmpty"     [symbol(stepEmpty)]
+                  | stepStop(EvRes) [symbol(stepStop)]
+  syntax StepEv ::= stepEv(Ctx, Map, List, Int)  [function, total, symbol(stepEv)]
+                  | stepAdd(StepEv, EvRes)        [function, total, symbol(stepAdd)]
+  rule stepEv(_, _, .List, _) => stepEmpty
+  rule stepEv(Cx, Sg, ListItem(res(J, matched(Th), R:KorePattern)) Rs, I)
+    => stepAdd(stepEv(Cx, Sg, Rs, I), ev(Cx, Sg, .List, Th, R))
+    requires J ==Int I
+  rule stepEv(Cx, Sg, ListItem(_) Rs, I) => stepEv(Cx, Sg, Rs, I) [owise]
+  rule stepAdd(stepStop(E1), E2) => stepStop(worseEv(E2, E1)) requires notBool isValue(E2)
+  rule stepAdd(stepStop(E1), E2) => stepStop(E1) requires isValue(E2)
+  rule stepAdd(stepEmpty, E) => stepStop(E) requires notBool isValue(E)
+  rule stepAdd(succs(_), E) => stepStop(E) requires notBool isValue(E)
+  rule stepAdd(stepEmpty, vals(.List)) => stepEmpty
+  rule stepAdd(stepEmpty, vals(ListItem(V:KorePattern))) => succs(ListItem(V))
+  rule stepAdd(succs(Us), vals(.List)) => succs(Us)
+  rule stepAdd(succs(Us), vals(ListItem(V:KorePattern))) => succs(ListItem(V) Us)
+  rule stepAdd(S, vals(ListItem(_) ListItem(_) _)) => stepStop(evStop(unsupported(ticketEqS1()))) requires notBool isStepStop(S)
+  syntax Bool ::= isStepStop(StepEv) [function, total, symbol(isStepStop)]
+  rule isStepStop(stepStop(_)) => true
+  rule isStepStop(_) => false [owise]
 
   // The successors not seen yet, each once.
   syntax List ::= unseen(List, Set) [function, total, symbol(unseen)]
@@ -1646,22 +1703,57 @@ module KORE-NATIVE
   rule whyAnswer(why(A:Answer)) => A
   rule whyAnswer(noWhy) => unsupported(ticketSlice2())
 
+  // A run's end, before it is an answer (endAnswer): the finals reached, as a Set and as a List in
+  // the order they were reached (the List serves the comparison of two runs' ends, section 8, so
+  // that no rule matches the Set); no model, by no entry yet (noModelEnd) or by a settled entry
+  // (noModelEndAt); the Set of the entries whose readings give different ends (openEnd, section 8);
+  // or another answer.
+  syntax RunEnd ::= finalsEnd(Set, List)  [symbol(finalsEnd)]
+                  | "noModelEnd"          [symbol(noModelEnd)]
+                  | noModelEndAt(String)  [symbol(noModelEndAt)]
+                  | openEnd(Set)          [symbol(openEnd)]
+                  | stopEnd(Answer)       [symbol(stopEnd)]
+  syntax RunEnd ::= endOfEv(EvRes) [function, total, symbol(endOfEv)]
+  rule endOfEv(evStop(A:Answer)) => stopEnd(A)
+  rule endOfEv(evNoModel) => noModelEnd
+  rule endOfEv(evNoModelAt(Id)) => noModelEndAt(Id)
+  rule endOfEv(_) => stopEnd(unsupported(ticketEqS1())) [owise]   // several values where one is due
+  syntax Answer ::= endAnswer(RunEnd) [function, total, symbol(endAnswer)]
+                  | outAnswer(Answer) [function, total, symbol(outAnswer)]
+  rule endAnswer(finalsEnd(Fs, _)) => done(Fs)
+  rule endAnswer(noModelEnd) => noModelAnswer()
+  rule endAnswer(noModelEndAt(Id)) => nomodel(Id)
+  rule endAnswer(openEnd(S)) => open(S)
+  rule endAnswer(stopEnd(A:Answer)) => outAnswer(A)
+  // A named silence, met at a point without a fork, gives only a lower bound on the open set: its
+  // readings were not run to their ends, and under one of them another entry could bear. So it is
+  // no open answer (k-rust-a8 with KCore, open-set completeness): partialAnswer (section 6).
+  rule outAnswer(openAt(_)) => partialAnswer()
+  rule outAnswer(A) => A [owise]
+
   syntax KItem ::= "stepFrom"                                        [symbol(stepFrom)]
                  | sortChecked(SortOf, KorePattern)                  [symbol(sortChecked)]
                  | groundChecked(Bool, KoreSort, KorePattern)        [symbol(groundChecked)]
                  | prepared(Prep, KorePattern)                       [symbol(prepared)]
-                 | explore(Facts, List, List, Set, Set)              [symbol(explore)]   // facts, rules, to visit, seen, finals
-                 | judged(Facts, List, KorePattern, List, Least, List, Set, Set) [symbol(judged)]
-                 | stepped(Facts, List, KorePattern, List, List, Set, Set)       [symbol(stepped)]
+                 | begin(Ctx, List, Map, KorePattern)                [symbol(begin)]     // context, rules, readings, the start
+                 | begun(Ctx, List, Map, KorePattern, EvRes)         [symbol(begun)]
+                 | explore(Ctx, List, Map, List, Set, Set, List)     [symbol(explore)]   // context, rules, readings, to visit, seen, finals (Set, List)
+                 | judged(Ctx, List, Map, KorePattern, List, Least, List, Set, Set, List) [symbol(judged)]
+                 | stepAt(Ctx, List, Map, KorePattern, List, Int, StepEv, List, Set, Set, List) [symbol(stepAt)]
+                 | stepped(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(stepped)]
+                 | ended(RunEnd)                                     [symbol(ended)]
+                 | fork(Param, List, KItem)                          [symbol(fork)]      // the parameter, its readings, the state each runs from
+                 | branch(Param, List, KItem, List)                  [symbol(branch)]    // .., the readings left, the state, the ends of those run
 
   // The start: a pattern of the theory, its sort S read as any pattern's. A start no condition of
   // validity admits is a pattern of no theory; no entry rules what a step from it is
-  // (KK-WAVE0-L2). Its constructs are slice 1's, and it is ground.
+  // (KK-WAVE0-L2). Its constructs are slice 1's, and it is ground; it may apply function symbols
+  // (fnTerm), and is evaluated first (begin).
   rule <k> stepFrom => sortChecked(sortOf(names(So, Sy), P), P) </k>
        <start> P:KorePattern </start>
        <sorts> So </sorts>
        <symbols> Sy </symbols>
-  rule <k> sortChecked(sorted(S:KoreSort, pass), P:KorePattern) => groundChecked(ctorTerm(Sy, At, P, false), S, P) </k>
+  rule <k> sortChecked(sorted(S:KoreSort, pass), P:KorePattern) => groundChecked(fnTerm(Sy, At, P, false), S, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
   rule <k> sortChecked(sorted(_, partial(T)), _) => .K </k>
@@ -1681,29 +1773,1153 @@ module KORE-NATIVE
 
   rule <k> prepared(stopWith(A:Answer), _) => .K </k>
        <answer> _ => A </answer>
-  rule <k> prepared(ready(Rs), P:KorePattern)
-        => explore(factsOf(St, facts(.Set, .Set, .Set, At, Sy)), Rs, ListItem(P), SetItem(P), .Set) </k>
+  rule <k> prepared(ready(Rs), P:KorePattern) => begin(ctxOf(St, At, Sy), Rs, .Map, P) ... </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <stated> St </stated>
 
-  rule <k> explore(_, _, .List, _, Fs) => .K </k>
-       <answer> _ => done(Fs) </answer>
-  rule <k> explore(Fa, Rs, ListItem(T:KorePattern) Q, Seen, Fs)
-        => judged(Fa, Rs, T, results(Fa, Rs, T), leastMatched(results(Fa, Rs, T), noLeast), Q, Seen, Fs) </k>
+  // The start is evaluated (kk:t10-fn-innermost); one element is where the search starts. A start
+  // that denotes nothing has no element, so no configuration is reached from it and the finals are
+  // none (kk:t07-undefined-initial-term).
+  rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, .Map, P)) ... </k>
+  rule <k> begun(Cx, Rs, Sg, _, vals(ListItem(V:KorePattern))) => explore(Cx, Rs, Sg, ListItem(V), SetItem(V), .Set, .List) ... </k>
+  rule <k> begun(_, _, _, _, vals(.List)) => ended(finalsEnd(.Set, .List)) ... </k>
+  rule <k> begun(_, _, _, _, E) => ended(endOfEv(E)) ... </k>
+    requires (notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2
+  rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
 
-  rule <k> judged(_, _, _, Res, Lo, _, _, _) => .K </k>
-       <answer> _ => whyAnswer(relevantWhy(Res, Lo)) </answer>
+  rule <k> explore(_, _, _, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
+  rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
+        => judged(Cx, Rs, Sg, T, results(cxFa(Cx), Rs, T), leastMatched(results(cxFa(Cx), Rs, T), noLeast), Q, Seen, Fs, FL) ... </k>
+
+  rule <k> judged(_, _, _, _, Res, Lo, _, _, _, _) => ended(stopEnd(whyAnswer(relevantWhy(Res, Lo)))) ... </k>
     requires relevantWhy(Res, Lo) =/=K noWhy
-  rule <k> judged(Fa, Rs, T:KorePattern, Res, noLeast, Q, Seen, Fs) => explore(Fa, Rs, Q, Seen, Fs SetItem(T)) </k>
+  rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, noLeast, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>
     requires relevantWhy(Res, noLeast) ==K noWhy
-  rule <k> judged(Fa, Rs, T:KorePattern, Res, least(I), Q, Seen, Fs) => stepped(Fa, Rs, T, successors(Res, I), Q, Seen, Fs) </k>
+  rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, least(I), Q, Seen, Fs, FL)
+        => stepAt(Cx, Rs, Sg, T, Res, I, stepEv(Cx, Sg, Res, I), Q, Seen, Fs, FL) ... </k>
     requires relevantWhy(Res, least(I)) ==K noWhy
 
-  rule <k> stepped(Fa, _, T:KorePattern, Us, _, _, _) => .K </k>
-       <answer> _ => whyAnswer(termsValuesWhy(Fa, ListItem(T) Us)) </answer>
-    requires termsValuesWhy(Fa, ListItem(T) Us) =/=K noWhy
-  rule <k> stepped(Fa, Rs, T:KorePattern, Us, Q, Seen, Fs) => explore(Fa, Rs, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs) </k>
-    requires termsValuesWhy(Fa, ListItem(T) Us) ==K noWhy
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, succs(Us), Q, Seen, Fs, FL) => stepped(Cx, Rs, Sg, T, Us, Q, Seen, Fs, FL) ... </k>
+  rule <k> stepAt(_, _, _, _, _, _, stepStop(E), _, _, _, _) => ended(endOfEv(E)) ... </k>
+    requires notBool isNeeds(E)
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepStop(evNeeds(Pm, Rds)), Q, Seen, Fs, FL)
+        => fork(Pm, Rds, explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
+  // No rule of the least number I gives T a value: kk:t03-applied-rule-blocks's point, whose
+  // readings part on whether those rules apply (section 8). Under applied-blocks they apply and
+  // give T no successor, and T is no final configuration (kk:t06-final-configuration: a rule
+  // applies to it); under undefined-rhs-does-not-block they have been tried and failed, and the
+  // rules of the next number that match T are tried (the rules of I dropped), T final where none
+  // does.
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
+        => fork(pBlocks, ListItem(true) ListItem(false), explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
+    requires notBool pBlocks in_keys(Sg)
+  rule <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
+    requires (Sg[pBlocks] orDefault 0) ==K true
+  rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
+        => judged(Cx, Rs, Sg, T, dropAt(Res, I), leastMatched(dropAt(Res, I), noLeast), Q, Seen, Fs, FL) ... </k>
+    requires (Sg[pBlocks] orDefault 0) ==K false
+  syntax List ::= dropAt(List, Int) [function, total, symbol(dropAt)]
+  rule dropAt(.List, _) => .List
+  rule dropAt(ListItem(res(J, _, _)) Rs, I) => dropAt(Rs, I) requires J ==Int I
+  rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
+
+  rule <k> stepped(Cx, _, _, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(termsValuesWhy(cxFa(Cx), ListItem(T) Us)))) ... </k>
+    requires termsValuesWhy(cxFa(Cx), ListItem(T) Us) =/=K noWhy
+  rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
+    requires termsValuesWhy(cxFa(Cx), ListItem(T) Us) ==K noWhy
+
+  // A fork (section 8): the state runs to its end under each reading of the parameter in turn, and
+  // the ends are combined (endsOf).
+  rule <k> fork(Pm, ListItem(R) Rds, St) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, .List) ... </k>
+  rule <k> ended(E:RunEnd) ~> branch(Pm, ListItem(R) Rds, St, Es) => withReading(St, Pm, R) ~> branch(Pm, Rds, St, Es ListItem(E)) ... </k>
+  rule <k> ended(E:RunEnd) ~> branch(Pm, .List, St, Es) => ended(endsOf(cxFa(ctxOfState(St)), Pm, Es ListItem(E))) ... </k>
+
+  // The run's end is the answer.
+  rule <k> ended(E:RunEnd) => .K </k>
+       <answer> _ => endAnswer(E) </answer>
+
+  // ================================================================ equations (KORE-K-EQUATIONS)
+  //
+  // A rule's right side and the start may apply function symbols. The value of such an application
+  // is what the text's equation axioms state of it under kk:t12-eq-priority-owise [ruling.kore]'s
+  // priority restriction of equations: section 6 reads the equation axioms, section 7 evaluates.
+
+  // The tickets of the equation slice, each produced in one place.
+  //   KK-EQ-S1: a construct slice 1 of the equations does not read: \mu, \nu, \forall, \next,
+  //     \rewrites, \dv or an application of a hooked symbol in a premise or a value; an \exists
+  //     that matching does not determine, or one in a right side (kk:t121-eq-rhs-exists-ml,
+  //     kk:t312-eq-exists-unconfined, kk:t313-eq-exists-determined); a set variable, a variable
+  //     left unbound, a sort-parametric or hooked function symbol (the hook slices; its equations
+  //     are sentences beside the hook, kk:t193-hook-eq-user, ordered by kk:t12-eq-priority-owise,
+  //     kk:t341-hook-eq-owise); a function symbol inside an argument pattern; several values where
+  //     a term has one; owise{}() in another form, anywhere, or a priority string with an escape
+  //     on an equation axiom (unreadNum, section 1).
+  //     Also two equation axioms whose numbers are open (kk:t425's or kk:t409's form) where both
+  //     bear in one run: each entry's readings are stated of one axiom, and neither rules whether
+  //     two such axioms' numbers vary together (as for rules, open point 4).
+  //   KK-EQ-NO-MODEL: the text has no model at the application evaluated, and no entry states it
+  //     (noModelAnswer, below).
+  //   KK-EQ-CYCLE: an application re-entered at the same arguments while it is evaluated, under a
+  //     context (f(a) = s(f(a))) or through a premise. A right side that is exactly an
+  //     application being evaluated is no cycle of this kind (kk:t13-fn-no-equation, section 7).
+  //   KK-EQ-OFF-FORM: an uncovered application of f where the text holds a sentence applying f
+  //     that is no equation axiom, no fact and no equality this definition reads (section 6): it
+  //     may constrain f there, and open would claim that the readings alone decide the end
+  //     (../SCHEMA.md 2.3).
+  //   KK-EQ-SILENT: an uncovered application of f whose one-value fact is written: a value exists
+  //     and the text names none (kk:t14-total-no-equation); the end would be the unnamed
+  //     application itself, and this definition carries no such end in slice 1 (silentAnswer).
+  //   KK-EQ-TOTAL-ATTR: an uncovered application of f carrying the attribute total{}() with no
+  //     one-value fact written, which no entry rules (Q7 of the design note).
+  //   KK-EQ-ENDS-UNDECIDED: the readings of a parameter that bears gave ends this definition
+  //     cannot compare: an end it cannot tell equal or different (a missing apart fact), an
+  //     answer no end (an unsupported one met under one reading), or two readings each of whose
+  //     ends vary with another parameter (endsOf, section 8).
+  //   KK-EQ-OPEN-SET-PARTIAL: only a lower bound on the open set is known: an open point named
+  //     where it is met, without a fork (partialAnswer).
+  syntax String ::= ticketEqS1()            [function, total, symbol(ticketEqS1)]
+                  | ticketNoModel()         [function, total, symbol(ticketNoModel)]
+                  | ticketCycle()           [function, total, symbol(ticketCycle)]
+                  | ticketOffForm()         [function, total, symbol(ticketOffForm)]
+                  | ticketSilent()          [function, total, symbol(ticketSilent)]
+                  | ticketTotalAttr()       [function, total, symbol(ticketTotalAttr)]
+                  | ticketEndsUndecided()   [function, total, symbol(ticketEndsUndecided)]
+                  | ticketOpenPartial()     [function, total, symbol(ticketOpenPartial)]
+  rule ticketEqS1()          => "KK-EQ-S1"
+  rule ticketNoModel()       => "KK-EQ-NO-MODEL"
+  rule ticketCycle()         => "KK-EQ-CYCLE"
+  rule ticketOffForm()       => "KK-EQ-OFF-FORM"
+  rule ticketSilent()        => "KK-EQ-SILENT"
+  rule ticketTotalAttr()     => "KK-EQ-TOTAL-ATTR"
+  rule ticketEndsUndecided() => "KK-EQ-ENDS-UNDECIDED"
+  rule ticketOpenPartial()   => "KK-EQ-OPEN-SET-PARTIAL"
+
+  // The entries the equation slice names.
+  syntax String ::= fnNoEquation()       [function, total, symbol(fnNoEquation)]
+                  | eqOwiseBeside()      [function, total, symbol(eqOwiseBeside)]
+                  | eqNonExec()          [function, total, symbol(eqNonExec)]
+                  | appliedBlocks()      [function, total, symbol(appliedBlocks)]
+                  | eqPriorityOwise()    [function, total, symbol(eqPriorityOwise)]
+  rule fnNoEquation()    => "kk:t13-fn-no-equation"
+  rule eqOwiseBeside()   => "kk:t425-eq-owise-beside-another-priority"
+  rule eqNonExec()       => "kk:t214-eq-nonexec-owise"
+  rule appliedBlocks()   => "kk:t03-applied-rule-blocks"
+  rule eqPriorityOwise() => "kk:t12-eq-priority-owise"
+
+  // The answer at a settled silent point (kk:t14-total-no-equation's shape), produced here alone.
+  syntax Answer ::= silentAnswer() [function, total, symbol(silentAnswer)]
+  rule silentAnswer() => unsupported(ticketSilent())
+
+  // The answer where kore.k knows only a lower bound on the open set (k-rust-a8 with KCore,
+  // open-set completeness, ruling (a)), produced here alone: an open point named at the point it
+  // is met, without a fork that runs each reading to its end. kk:t13-fn-no-equation at an uncovered
+  // application is one: its reading any-member gives the application an unnamed element, whose end
+  // this definition cannot carry, so whether another entry bears under it is not known; so are
+  // kk:t397-functional-attribute-alone and kk:t396-ctor-attribute-alone where a fact is missing, and
+  // a fork one of whose readings ends in such a silence (endsOf). No id is put in the set because a
+  // reading could not be run or compared. The closer is the KK-EQ-SILENT work: ends that carry an
+  // unnamed application (symbolic ends), with which the any-member reading is forked with real
+  // ends, and the t13 points come back as exact open sets.
+  syntax Answer ::= partialAnswer() [function, total, symbol(partialAnswer)]
+  rule partialAnswer() => unsupported(ticketOpenPartial())
+
+  // The answer where the text has no model at a point the run reaches: a tie of two apart values
+  // (kk:t248-owise-beside-prio200, kk:t210-eq-several-owise), a right side of two apart values
+  // (kk:t244-eq-many-valued-no-functional), no value where a one-value fact is written
+  // (kk:t190-eq-ens-total), a non-executable equation outside the order beside another value
+  // (kk:t214-eq-nonexec-owise's outside-order). Every model of the theory would hold the
+  // application's value, and no set is that value, so the theory has none (Q1 of the design note).
+  // No settled entry states that end for these, so the answer is the interim ticket, produced here
+  // alone. Where a settled entry rules the inconsistency (kk:t12-eq-priority-owise, an equality
+  // that is no equation axiom against a restricted equation), the end is nomodel(Id) instead
+  // (noModelEndAt).
+  syntax Answer ::= noModelAnswer() [function, total, symbol(noModelAnswer)]
+  rule noModelAnswer() => unsupported(ticketNoModel())
+
+  // ---------------------------------------------------------------- 6. equation axioms
+  //
+  // An equation axiom has exactly the form kk:t12-eq-priority-owise [ruling.kore] states, read as
+  // written (its 2nd bullet), and nothing else counts:
+  //   \implies{R}(P, \equals{S, R}(f{}(T1, ..., Tn), Q))
+  // the application of f the first operand of \equals, P any pattern (\top{R}() among them), f a
+  // symbol that carries function{}() and no sort parameters, and no simplification attribute on
+  // the axiom. A bare \equals(f(..), Q), and an \equals whose first operand is no application of
+  // f, bare or under \implies, are no equation axioms of f: neither restricted nor ranked, they
+  // are sentences of the theory as written (t12, 3rd bullet), read below as equalities. The kompiled shapes (kk:t11-eq-applies, kk:t15-eq-ensures
+  // [ruling.kore]) have each Ti a variable Xi, P a conjunction of the requires and the \in
+  // conjuncts \in(Xi, Ti'), and Q \and(RHS, Ens) with Ens \top or \equals(e, \dv true); a
+  // hand-written text may write a constructor term as Ti' (kk:t425-eq-owise-beside-another-priority,
+  // kk:t426-eq-owise-beside-numbered-sibling). P, Ti and Q are read in the forms of section 7.
+  // A simplification axiom is a claim and no sentence of the theory (kk:t217-simp-ens,
+  // kk:t216-simp-owise; kk:t12-eq-priority-owise [ruling.kore], 6th bullet): it is never evaluated
+  // and never competes. It stays stated, which factsOf already skips, and it is left out here,
+  // before its marks are read: marksOf reads simplification as unreadNum (section 1), so a number
+  // taken of a claim would make the function's every application unsupported.
+  // The equation axioms stay in <stated>; factsOf reads none of them as a fact (factOf, [owise]).
+  // eqn(I, f, T1..Tn, P, Q, As): I the axiom's place among the stated axioms, which names it.
+
+  syntax EqAx ::= eqn(Int, KoreSymbolId, KorePatterns, KorePattern, KorePattern, List) [symbol(eqn)]
+  syntax Map  ::= eqsOf(List, Int, Map, Map) [function, total, symbol(eqsOf)]   // stated, the next place, attributes, f |-> its eqn List
+  syntax List ::= eqsAt(Map, KoreSymbolId)   [function, total, symbol(eqsAt)]
+  rule eqsAt(E, F:KoreSymbolId) => {E[F]}:>List requires F in_keys(E)
+  rule eqsAt(E, F:KoreSymbolId) => .List requires notBool F in_keys(E)
+  rule eqsOf(.List, _, _, E) => E
+  rule eqsOf(ListItem(stated(_, \implies { _:KoreSort } ( P:KorePattern ,
+                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns) , Q:KorePattern ) ), As)) L, I, At, E)
+    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
+    requires symHasNamed(At, F, #token("function", "KoreId"))
+             andBool notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule eqsOf(ListItem(_) L, I, At, E) => eqsOf(L, I +Int 1, At, E) [owise]
+
+  // The equalities that are no equation axioms (t12, 3rd bullet): a sentence of the theory as
+  // written, read for each function symbol f it equates an application of, where f(T1..Tn) is an
+  // operand of the \equals:
+  //   \equals{S, R}(f(T1..Tn), Q) or \equals{S, R}(Q, f(T1..Tn)), bare: f(T1..Tn) and Q have one
+  //     value set at every valuation (introduction-to-matching-logic.tex:880-885);
+  //   \implies{R}(P, \equals{S, R}(Q, f(T1..Tn))), the mirrored form under a premise: so where P
+  //     holds. An \implies whose \equals has f's application first is f's equation axiom, and an
+  //     equality of its other operand where that is an application of a function symbol g.
+  // Each is held as an eqn too, P \and{R}() (which holds) where bare: what it states at an
+  // application is read as an equation's premise and right side are, and it has no number. No
+  // simplification axiom is one.
+  syntax Map ::= equalitiesOf(List, Int, Map, Map)                       [function, total, symbol(equalitiesOf)]
+               | addEquality(Map, Map, Int, KorePattern, KorePattern, KorePattern, List, KoreSort) [function, total, symbol(addEquality)]
+  rule equalitiesOf(.List, _, _, E) => E
+  rule equalitiesOf(ListItem(stated(_, \equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)) L, I, At, E)
+    => equalitiesOf(L, I +Int 1, At, addEquality(addEquality(E, At, I, \and { R } ( .KorePatterns ), A, B, As, R),
+                                                 At, I, \and { R } ( .KorePatterns ), B, A, As, R))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, At, E)
+    => equalitiesOf(L, I +Int 1, At, addEquality(E, At, I, P, B, A, As, R))
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule equalitiesOf(ListItem(_) L, I, At, E) => equalitiesOf(L, I +Int 1, At, E) [owise]
+  // addEquality(E, At, I, P, X, Q, As, R): X = Q under P, held for f where X applies f.
+  rule addEquality(E, At, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), Q:KorePattern, As, _)
+    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
+    requires symHasNamed(At, F, #token("function", "KoreId"))
+  rule addEquality(E, _, _, _, _, _, _, _) => E [owise]
+
+  // The sentences this definition does not read that apply a symbol: each stated axiom that is
+  // no equation axiom, no equality above, no fact factOf reads (section 3) and no simplification
+  // axiom (a claim, kk:t217-simp-ens); the symbols each applies. An uncovered application of such
+  // a symbol is unsupported(KK-EQ-OFF-FORM): the sentence may state something of it.
+  syntax Set ::= unreadSyms(List, Map)        [function, total, symbol(unreadSyms)]   // stated, attributes
+               | symsIn(KorePattern)          [function, total, symbol(symsIn)]
+               | symsInAll(List)              [function, total, symbol(symsInAll)]
+  syntax Bool ::= readAxiom(KorePattern, Map) [function, total, symbol(readAxiom)]
+                | fnApp(KorePattern, Map)     [function, total, symbol(fnApp)]
+  rule unreadSyms(.List, _) => .Set
+  rule unreadSyms(ListItem(stated(_, P:KorePattern, As)) L, At) => unreadSyms(L, At)
+    requires hasNamed(As, #token("simplification", "KoreId")) orBool readAxiom(P, At)
+  rule unreadSyms(ListItem(stated(_, P:KorePattern, As)) L, At) => symsIn(P) |Set unreadSyms(L, At)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool readAxiom(P, At)
+  rule unreadSyms(ListItem(_) L, At) => unreadSyms(L, At) [owise]
+  rule readAxiom(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At)
+    => fnApp(A, At) orBool fnApp(B, At)
+  rule readAxiom(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), At)
+    => fnApp(A, At) orBool fnApp(B, At)
+  rule readAxiom(P:KorePattern, _) => factOf(noFacts(), P) =/=K noFacts() [owise]
+  rule fnApp(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), At) => symHasNamed(At, F, #token("function", "KoreId"))
+  rule fnApp(_, _) => false [owise]
+  syntax Facts ::= noFacts() [function, total, symbol(noFacts)]
+  rule noFacts() => facts(.Set, .Set, .Set, .Map, .Map)
+  rule symsIn(`kore'App`(F:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => SetItem(F) |Set symsInAll(patList(Ps))
+  rule symsIn(P:KorePattern) => symsInAll(subPatterns(P)) [owise]
+  rule symsInAll(.List) => .Set
+  rule symsInAll(ListItem(P:KorePattern) L) => symsIn(P) |Set symsInAll(L)
+
+  // The evaluation's context: the facts (section 3, which hold the attributes and the symbols),
+  // each function symbol's equation axioms, its equalities, and the symbols sentences not read
+  // apply.
+  syntax Ctx ::= ectx(Facts, Map, Map, Set) [symbol(ectx)]
+  syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
+  rule ctxOf(St, At, Sy)
+    => ectx(factsOf(St, facts(.Set, .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, At, .Map), unreadSyms(St, At))
+  syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
+  syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
+                 | cxSy(Ctx) [function, total, symbol(cxSy)]
+  syntax List  ::= cxEqs(Ctx, KoreSymbolId)        [function, total, symbol(cxEqs)]
+                 | cxEqualities(Ctx, KoreSymbolId) [function, total, symbol(cxEqualities)]
+  syntax Bool  ::= cxUnread(Ctx, KoreSymbolId)     [function, total, symbol(cxUnread)]
+  rule cxFa(ectx(Fa, _, _, _)) => Fa
+  rule cxAt(ectx(facts(_, _, _, At, _), _, _, _)) => At
+  rule cxSy(ectx(facts(_, _, _, _, Sy), _, _, _)) => Sy
+  rule cxEqs(ectx(_, E, _, _), F:KoreSymbolId) => eqsAt(E, F)
+  rule cxEqualities(ectx(_, _, Q, _), F:KoreSymbolId) => eqsAt(Q, F)
+  rule cxUnread(ectx(_, _, _, U), F:KoreSymbolId) => F in U
+  // The context a fork's state carries.
+  syntax Ctx ::= ctxOfState(KItem) [function, total, symbol(ctxOfState)]
+  rule ctxOfState(begin(Cx, _, _, _)) => Cx
+  rule ctxOfState(explore(Cx, _, _, _, _, _, _)) => Cx
+  rule ctxOfState(_) => ectx(noFacts(), .Map, .Map, .Set) [owise]
+
+  // A function symbol the evaluation reads: declared with no sort parameters and not hooked,
+  // carrying function and no hook attribute. A term the step and the start read applies these and
+  // the symbols ctorSym reads (section 2).
+  syntax Bool ::= fnSym(Map, Map, KoreSymbolId)          [function, total, symbol(fnSym)]
+                | fnTerm(Map, Map, KorePattern, Bool)     [function, total, symbol(fnTerm)]   // variables allowed
+                | fnTerms(Map, Map, KorePatterns, Bool)   [function, total, symbol(fnTerms)]
+  rule fnSym(Sy, At, F:KoreSymbolId)
+    => isPlainSym({Sy[F]}:>SymDecl)
+       andBool symHasNamed(At, F, #token("function", "KoreId"))
+       andBool notBool symHasNamed(At, F, #token("hook", "KoreId"))
+    requires F in_keys(Sy)
+  rule fnSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule fnTerm(_, _, `kore'ElemVar`(_:KoreId, _:KoreSort), B) => B
+  rule fnTerm(Sy, At, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
+    => (ctorSym(Sy, At, F) orBool fnSym(Sy, At, F)) andBool fnTerms(Sy, At, Ps, B)
+  rule fnTerm(_, _, _, _) => false [owise]
+  rule fnTerms(_, _, .KorePatterns, _) => true
+  rule fnTerms(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), B)
+    => fnTerm(Sy, At, P, B) andBool fnTerms(Sy, At, Ps, B)
+
+  // An equation's number is read from its marks exactly as a rule's is (kk:t12-eq-priority-owise
+  // [ruling.kore], 5th bullet: "as kk:t02-step-successors [ruling.kore] (1) reads a rule's"):
+  // owise{}() 200, priority{}("N") N, neither 50. numOf, marksOf and numOfMarks are shared with the
+  // rules (section 1), so a mutation of those reaches the equations too.
+  syntax Num  ::= eqNum(EqAx)           [function, total, symbol(eqNum)]
+  syntax Bool ::= anyEqNum(List, Num)   [function, total, symbol(anyEqNum)]
+                | anyEqOpen(List)       [function, total, symbol(anyEqOpen)]
+                | isNonExec(EqAx)       [function, total, symbol(isNonExec)]
+                | anyNonExec(List)      [function, total, symbol(anyNonExec)]
+  rule eqNum(eqn(_, _, _, _, _, As)) => numOf(As)
+  rule anyEqNum(.List, _) => false
+  rule anyEqNum(ListItem(E:EqAx) Es, M) => eqNum(E) ==K M orBool anyEqNum(Es, M)
+  // Marks that state two or more numbers: the number is open among the candidates (t12, 5th
+  // bullet; kk:t425-eq-owise-beside-another-priority).
+  rule anyEqOpen(.List) => false
+  rule anyEqOpen(ListItem(E:EqAx) Es) => size(candsOf(eqNum(E))) >=Int 2 orBool anyEqOpen(Es)
+  rule isNonExec(eqn(_, _, _, _, _, As)) => hasNamed(As, #token("non-executable", "KoreId"))
+  rule anyNonExec(.List) => false
+  rule anyNonExec(ListItem(E:EqAx) Es) => isNonExec(E) orBool anyNonExec(Es)
+
+  // The number an equation has in the run: the reading Sg gives it where its number is open
+  // (pNum, section 8), else its one candidate.
+  syntax Int ::= eqNumber(EqAx, Map) [function, total, symbol(eqNumber)]
+  rule eqNumber(eqn(I, _, _, _, _, As), Sg)
+    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int
+  // An equation whose number is open: marks stating two or more numbers
+  // (kk:t425-eq-owise-beside-another-priority's form), or a priority attribute of
+  // kk:t409-priority-not-numeral's form (widened to equation axioms, its reason (6)).
+  syntax Bool ::= numOpen(EqAx) [function, total, symbol(numOpen)]
+  rule numOpen(E:EqAx) => eqNum(E) ==K badNum orBool size(candsOf(eqNum(E))) >=Int 2
+  syntax String ::= numEntryOf(List) [function, total, symbol(numEntryOf)]   // an equation's attributes
+  rule numEntryOf(As) => #if numOf(As) ==K badNum #then priorityNotNumeral() #else eqOwiseBeside() #fi
+  syntax Param ::= numParam(EqAx) [function, total, symbol(numParam)]
+  rule numParam(eqn(I, _, _, _, _, As)) => pNum(I, numEntryOf(As))
+
+  // ---------------------------------------------------------------- 7. evaluation
+  //
+  // ev(Cx, Sg, Stk, Th, P): the value of the pattern P at the valuation Th (a Map from element
+  // variables to values), under the readings Sg (section 8), with Stk the applications being
+  // evaluated around it. A value is a ground term the step reads, built by constructor-like
+  // symbols (ctorSym). The result:
+  //   vals(Vs): the elements P denotes are those of the terms of Vs: none for .List, or those of
+  //     one term. Whether a term denotes exactly one element is read from the one-value facts
+  //     (termsValuesWhy), where a verdict needs it: a value is never assumed defined;
+  //   evStop(A): the value is not known, for the answer A (an open point, or unsupported);
+  //   evNoModel: the theory has no model at this application (noModelAnswer).
+  // An application one of whose arguments denotes nothing denotes nothing (kk:t10-fn-innermost
+  // (2), kk:t07-undefined-initial-term (2)): an argument that is empty decides the application,
+  // whatever another argument answers, as a failing conjunct decides an \and.
+  // The right sides read: a term over bound variables, constructor-like or function symbols;
+  // \bottom, which is empty (kk:t128-eq-rhs-bottom); \and of a term and a predicate (the ensures,
+  // kk:t15-eq-ensures [ruling.kore]: the term's value where the predicate holds, empty where it
+  // fails); \or, the union (kk:t244-eq-many-valued-no-functional (1)). Anything else is
+  // unsupported(KK-EQ-S1).
+
+  //   evNoModelAt(Id): the same, ruled by the settled entry Id;
+  //   evNeeds(Pm, Rds): the value rests on the parameter Pm, which no reading of Sg fixes yet; Rds
+  //     are its readings (section 8), and the run forks there;
+  //   evNoMember: within apply only, no equation states a value (section 7, the walk).
+  syntax EvRes ::= vals(List)             [symbol(vals)]
+                 | evStop(Answer)         [symbol(evStop)]
+                 | "evNoModel"            [symbol(evNoModel)]
+                 | evNoModelAt(String)    [symbol(evNoModelAt)]
+                 | evNeeds(Param, List)   [symbol(evNeeds)]
+                 | "evNoMember"           [symbol(evNoMember)]
+  syntax Bool ::= isValue(EvRes) [function, total, symbol(isValue)]
+                | isNeeds(EvRes) [function, total, symbol(isNeeds)]
+  rule isValue(vals(_)) => true
+  rule isValue(_) => false [owise]
+  rule isNeeds(evNeeds(_, _)) => true
+  rule isNeeds(_) => false [owise]
+  syntax Int ::= sizeOfVals(EvRes) [function, total, symbol(sizeOfVals)]
+  rule sizeOfVals(vals(L)) => size(L)
+  rule sizeOfVals(_) => 0 [owise]
+
+  // The combination of two answers that are no value, as commuting operands give them (k-rust-a8
+  // with KCore: opens combine as a union, with no ranking). Case by case:
+  //   - a parameter to fork on comes first: the run forks there, each reading evaluates both
+  //     operands again, and the combination is made under each; two forks keep the first, and
+  //     the other is met again in each branch;
+  //   - an unsupported answer beside anything else is unsupported: the other operand's answer,
+  //     open or no model, may not stand where a construct is not read (beside an open: ruled);
+  //     two unsupported give the lesser ticket, either being true, so the result is one whatever
+  //     the order;
+  //   - no model beside an open is no model: each operand is evaluated under the same readings
+  //     Sg, so the no-model operand's value does not rest on the open point's readings, and the
+  //     theory has no model there under each of them; a settled no-model (nomodel(Id)) before the
+  //     interim, and two settled ones the lesser id;
+  //   - two opens give the union of their sets (openAt), each a lower bound (outAnswer); the union
+  //     commutes.
+  // endsOf (section 8) reads the ends of one parameter's readings by the same cases: an unsupported
+  // reading's ticket, else a reading ending in a named silence a lower bound.
+  syntax Int ::= evRank(EvRes) [function, total, symbol(evRank)]
+  rule evRank(evNeeds(_, _)) => 7
+  rule evRank(evStop(A:Answer)) => #if isUnsupported(A) #then 5 #else 1 +Int whyRank(why(A)) #fi
+  rule evRank(evNoModel) => 4
+  rule evRank(evNoModelAt(_)) => 4
+  rule evRank(_) => 0 [owise]
+  syntax Bool ::= isUnsupported(Answer) [function, total, symbol(isUnsupported)]
+  rule isUnsupported(unsupported(_)) => true
+  rule isUnsupported(_) => false [owise]
+  syntax EvRes ::= worseEv(EvRes, EvRes) [function, total, symbol(worseEv)]
+  rule worseEv(E1, E2) => E1 requires evRank(E1) >Int evRank(E2)
+  rule worseEv(E1, E2) => E2 requires evRank(E1) <Int evRank(E2)
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T1)) requires notBool T2 <String T1
+  rule worseEv(evStop(unsupported(T1)), evStop(unsupported(T2))) => evStop(unsupported(T2)) requires T2 <String T1
+  rule worseEv(evStop(openAt(S1)), evStop(openAt(S2))) => evStop(openAt(S1 |Set S2))
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T1) requires notBool T2 <String T1
+  rule worseEv(evNoModelAt(T1), evNoModelAt(T2)) => evNoModelAt(T2) requires T2 <String T1
+  rule worseEv(evNoModelAt(T), evNoModel) => evNoModelAt(T)
+  rule worseEv(evNoModel, evNoModelAt(T)) => evNoModelAt(T)
+  rule worseEv(E1, _) => E1 [owise]
+
+  syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
+  rule ev(_, _, _, Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => vals(ListItem(Th[`kore'ElemVar`(X, S)]))
+    requires `kore'ElemVar`(X, S) in_keys(Th)
+  rule ev(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => evApp(symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule ev(_, _, _, _, \bottom { _:KoreSort } ( )) => vals(.List)
+  rule ev(Cx, Sg, Stk, Th, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
+    => evAnd(Cx, Sg, Stk, Th, A, B)
+    requires isPred(B)
+  rule ev(Cx, Sg, Stk, Th, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
+    => evAnd(Cx, Sg, Stk, Th, B, A)
+    requires isPred(A) andBool notBool isPred(B)
+  rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
+  rule ev(_, _, _, _, _) => evStop(unsupported(ticketEqS1())) [owise]
+
+  // The term T where the predicate E holds, empty where it fails (kk:t15-eq-ensures [ruling.kore]).
+  // The predicate is judged first: where it fails the value is empty whatever T answers. Where it
+  // answers no verdict, an empty T still decides.
+  syntax EvRes ::= evAnd(Ctx, Map, List, Map, KorePattern, KorePattern) [function, total, symbol(evAnd)]
+                 | andJd(Jd, EvRes)                                     [function, total, symbol(andJd)]
+  rule evAnd(Cx, Sg, Stk, Th, T:KorePattern, E:KorePattern) => andJd(jdg(Cx, Sg, Stk, Th, E), ev(Cx, Sg, Stk, Th, T))
+  rule andJd(jFails, _) => vals(.List)
+  rule andJd(jHolds, V) => V
+  rule andJd(jStop(_), vals(.List)) => vals(.List)
+  rule andJd(jStop(X), V) => worseEv(X, V) requires notBool isValue(V)
+  rule andJd(jStop(X), V) => X requires isValue(V) andBool V =/=K vals(.List)
+
+  // The union of the operands' values.
+  syntax EvRes ::= evOr(Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evOr)]
+                 | unionEv(EvRes, EvRes)                   [function, total, symbol(unionEv)]
+  rule evOr(_, _, _, _, .KorePatterns) => vals(.List)
+  rule evOr(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
+    => unionEv(ev(Cx, Sg, Stk, Th, P), evOr(Cx, Sg, Stk, Th, Ps))
+  // evNoMember (a member that fixes no value, section 7) adds nothing to a union.
+  rule unionEv(vals(L1), vals(L2)) => vals(L1 L2)
+  rule unionEv(evNoMember, E) => E
+  rule unionEv(E, evNoMember) => E requires E =/=K evNoMember
+  rule unionEv(E1, E2) => worseEv(E1, E2)
+    requires notBool isValue(E1) andBool notBool isValue(E2) andBool E1 =/=K evNoMember andBool E2 =/=K evNoMember
+  rule unionEv(E1, E2) => E1 requires notBool isValue(E1) andBool isValue(E2) andBool E1 =/=K evNoMember
+  rule unionEv(E1, E2) => E2 requires isValue(E1) andBool notBool isValue(E2) andBool E2 =/=K evNoMember
+
+  // The arguments of an application, each evaluated: argVals(Vs) where each has one term,
+  // argNone where one is empty, argStop(E) otherwise.
+  syntax EvArgs ::= argVals(KorePatterns) [symbol(argVals)]
+                  | "argNone"             [symbol(argNone)]
+                  | argStop(EvRes)        [symbol(argStop)]
+  syntax EvArgs ::= evArgs(Ctx, Map, List, Map, KorePatterns) [function, total, symbol(evArgs)]
+                  | consArg(EvRes, EvArgs)                    [function, total, symbol(consArg)]
+  rule evArgs(_, _, _, _, .KorePatterns) => argVals(.KorePatterns)
+  rule evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
+    => consArg(ev(Cx, Sg, Stk, Th, P), evArgs(Cx, Sg, Stk, Th, Ps))
+  rule consArg(vals(.List), _) => argNone
+  rule consArg(vals(ListItem(V:KorePattern)), argVals(Vs)) => argVals(`kore'Patterns`(V, Vs))
+  rule consArg(vals(ListItem(_:KorePattern)), argNone) => argNone
+  rule consArg(vals(ListItem(_:KorePattern)), argStop(E)) => argStop(E)
+  rule consArg(vals(ListItem(_) ListItem(_) _), A) => consArg(evStop(unsupported(ticketEqS1())), A)
+  rule consArg(E, argNone) => argNone requires notBool isValue(E)
+  rule consArg(E, argVals(_)) => argStop(E) requires notBool isValue(E)
+  rule consArg(E1, argStop(E2)) => argStop(worseEv(E1, E2)) requires notBool isValue(E1)
+
+  // An application: of a constructor-like symbol (ctorSym), the term of its arguments' values; of
+  // a function symbol (fnSym), its value (apply); of any other symbol, unsupported. ctorSym and
+  // fnSym exclude each other (function), and one test chooses.
+  syntax SymKind ::= "ctorKind"  [symbol(ctorKind)]
+                   | "fnKind"    [symbol(fnKind)]
+                   | "otherKind" [symbol(otherKind)]
+  syntax SymKind ::= symKind(Map, Map, KoreSymbolId) [function, total, symbol(symKind)]
+  rule symKind(Sy, At, F:KoreSymbolId)
+    => #if ctorSym(Sy, At, F) #then ctorKind #else #if fnSym(Sy, At, F) #then fnKind #else otherKind #fi #fi
+  syntax EvRes ::= evApp(SymKind, Ctx, Map, List, KoreSymbolId, EvArgs) [function, total, symbol(evApp)]
+  rule evApp(ctorKind, _, _, _, F:KoreSymbolId, A) => evCtor(F, A)
+  rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evApply(Cx, Sg, Stk, F, A)
+  rule evApp(otherKind, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
+  syntax EvRes ::= evCtor(KoreSymbolId, EvArgs)                    [function, total, symbol(evCtor)]
+                 | evApply(Ctx, Map, List, KoreSymbolId, EvArgs)   [function, total, symbol(evApply)]
+  rule evCtor(F:KoreSymbolId, argVals(Vs)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+  rule evCtor(_, argNone) => vals(.List)
+  rule evCtor(_, argStop(E)) => E
+  rule evApply(Cx, Sg, Stk, F:KoreSymbolId, argVals(Vs)) => apply(Cx, Sg, Stk, F, Vs)
+  rule evApply(_, _, _, _, argNone) => vals(.List)
+  rule evApply(_, _, _, _, argStop(E)) => E
+
+  // A predicate, as a right side's \and reads its operands: a pattern whose value is the whole
+  // carrier or empty at every valuation.
+  syntax Bool ::= isPred(KorePattern)   [function, total, symbol(isPred)]
+                | allPred(KorePatterns) [function, total, symbol(allPred)]
+  rule isPred(\top { _:KoreSort } ( )) => true
+  rule isPred(\bottom { _:KoreSort } ( )) => true
+  rule isPred(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule isPred(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule isPred(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule isPred(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule isPred(\not { _:KoreSort } ( P:KorePattern )) => isPred(P)
+  rule isPred(\and { _:KoreSort } ( Ps:KorePatterns )) => allPred(Ps)
+  rule isPred(\or { _:KoreSort } ( Ps:KorePatterns )) => allPred(Ps)
+  rule isPred(\implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => isPred(P) andBool isPred(Q)
+  rule isPred(\exists { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => isPred(P)
+  rule isPred(_) => false [owise]
+  rule allPred(.KorePatterns) => true
+  rule allPred(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => isPred(P) andBool allPred(Ps)
+
+  // ---- applying a function symbol
+  //
+  // apply(Cx, Sg, Stk, f, Vs): the value of f at the values Vs, each of which must denote one
+  // element (termsValuesWhy, as the step asks of a term it steps). M(Vs) is the set of f's
+  // equation axioms whose written premise holds at Vs under some matching (kk:t12-eq-priority-owise
+  // [ruling.kore], bullets 2 to 4: A_p reads written premises, never restricted ones). An equation
+  // states its value at Vs exactly when it is in M(Vs) and no member of M(Vs) has a smaller number;
+  // the value at Vs is the union of the right-side values of the least-numbered members.
+  // Laziness, by number: the equations are judged in increasing number, and the walk stops at the
+  // first number that has a member. Past it an equation states nothing at Vs under every reading,
+  // whatever its premise denotes, because its conjunct \not(A_p) is empty there; so its premise
+  // bears on no consequence and is not judged (as kk:c46-prio-nonterm-requires settles for rules).
+  // All the equations of one number are judged: each member of the least number states its value.
+  // A premise with no verdict at a number at or below the stopping one leaves the value unknown.
+  syntax EvRes ::= apply(Ctx, Map, List, KoreSymbolId, KorePatterns) [function, total, symbol(apply)]
+                 | applyEqs(Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(applyEqs)]
+  rule apply(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns)
+    => applyBy(`kore'App`(F, .KoreSorts, Vs) in Stk, termsValuesWhy(cxFa(Cx), patList(Vs)), Cx, Sg, Stk, F, Vs)
+  // Dispatch by rule: no test that reads the context stands where a backend may skip it.
+  syntax EvRes ::= applyBy(Bool, Why, Ctx, Map, List, KoreSymbolId, KorePatterns) [function, total, symbol(applyBy)]
+  rule applyBy(true, _, _, _, _, _, _) => evStop(unsupported(ticketCycle()))
+  rule applyBy(false, why(A:Answer), _, _, _, _, _) => evStop(A)
+  rule applyBy(false, noWhy, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns)
+    => applyEqs(Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), F, Vs, cxEqs(Cx, F))
+
+  // The equations' marks first: an unread number (an escape, owise of another form, anywhere) is
+  // unsupported. Then the parameters the value rests on, each forked on where no reading of Sg
+  // fixes it yet (section 8): an equation whose number is open (numOpen: t425's or t409's form;
+  // two such at once are unsupported, KK-EQ-S1), then non-executable equations
+  // (kk:t214-eq-nonexec-owise). Fork whenever f has such an equation: the end comparison of
+  // section 8 removes the forks that do not bear, and none that bears is missed.
+  rule applyEqs(_, _, _, _, _, Es) => evStop(unsupported(ticketEqS1()))
+    requires anyEqNum(Es, unreadNum)
+  rule applyEqs(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => numNeed(Cx, Sg, Stk, F, Vs, Es, openOf(Es, .List))
+    requires notBool anyEqNum(Es, unreadNum)
+
+  // The equations of Es whose number is open.
+  syntax List ::= openOf(List, List) [function, total, symbol(openOf)]
+  rule openOf(.List, A) => A
+  rule openOf(ListItem(E:EqAx) Es, A) => openOf(Es, #if numOpen(E) #then A ListItem(E) #else A #fi)
+
+  syntax EvRes ::= numNeed(Ctx, Map, List, KoreSymbolId, KorePatterns, List, List)  [function, total, symbol(numNeed)]
+                 | execNeed(Ctx, Map, List, KoreSymbolId, KorePatterns, List)       [function, total, symbol(execNeed)]
+  rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, .List) => execNeed(Cx, Sg, Stk, F, Vs, Es)
+  rule numNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, ListItem(E:EqAx))
+    => numNeedBy(numParam(E) in_keys(Sg), (Sg[pAnyNum] orDefault placeOf(E)) =/=K placeOf(E), Cx, Sg, Stk, F, Vs, Es, E)
+  rule numNeed(_, _, _, _, _, _, ListItem(_) ListItem(_) _) => evStop(unsupported(ticketEqS1()))
+  // Dispatch by rule (memberValBy): read already, another open number read, or fork.
+  syntax EvRes ::= numNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List, EqAx) [function, total, symbol(numNeedBy)]
+  rule numNeedBy(true, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, _) => execNeed(Cx, Sg, Stk, F, Vs, Es)
+  rule numNeedBy(false, true, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqS1()))
+  rule numNeedBy(false, false, _, Sg, _, _, _, Es, E:EqAx) => evNeeds(numParam(E), numReadings(E, Es, Sg))
+  rule execNeed(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
+    => execNeedBy(anyNonExec(Es), pNonExec in_keys(Sg), Cx, Sg, Stk, F, Vs, Es)
+  // A non-executable equation of f, and whether a reading of t214 is fixed.
+  syntax EvRes ::= execNeedBy(Bool, Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(execNeedBy)]
+  rule execNeedBy(true, false, _, _, _, _, _, _) => evNeeds(pNonExec, ListItem(true) ListItem(false))
+  rule execNeedBy(false, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)
+  rule execNeedBy(true, true, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => valued(Cx, Sg, Stk, F, Vs, Es)
+  syntax Int ::= placeOf(EqAx) [function, total, symbol(placeOf)]
+  rule placeOf(eqn(I, _, _, _, _, _)) => I
+
+  // The value of f at Vs under the readings of Sg.
+  //   - In order (no non-executable equation, or t214's in-order): the walk over every equation.
+  //     Outside the order (t214's outside-order): the walk over the executable ones, and each
+  //     non-executable equation whose premise holds adds its right side's value, neither
+  //     restricted nor restricting.
+  //   - The terms once each, one at most (oneOf).
+  //   - The equalities of f that apply at Vs, each a sentence as written: the value they state
+  //     is the value (equalities).
+  //   - No member and no equality: the uncovered point (uncovered). No value where f's one-value
+  //     fact is written: no model (kk:t190-eq-ens-total).
+  syntax EvRes ::= valued(Ctx, Map, List, KoreSymbolId, KorePatterns, List)    [function, total, symbol(valued)]
+                 | outside(Ctx, Map, List, KorePatterns, List, EvRes)          [function, total, symbol(outside)]
+                 | oneOf(Ctx, EvRes)                                           [function, total, symbol(oneOf)]
+                 | settled(Ctx, KoreSymbolId, KorePatterns, EvRes)             [function, total, symbol(settled)]
+  syntax Bool ::= inOrder(Map) [function, total, symbol(inOrder)]
+  rule inOrder(Sg) => (Sg[pNonExec] orDefault true) ==K true
+  syntax List ::= execOnly(List) [function, total, symbol(execOnly)]
+                | nonExecOnly(List) [function, total, symbol(nonExecOnly)]
+  rule execOnly(.List) => .List
+  rule execOnly(ListItem(E:EqAx) Es) => #if isNonExec(E) #then execOnly(Es) #else ListItem(E) execOnly(Es) #fi
+  rule nonExecOnly(.List) => .List
+  rule nonExecOnly(ListItem(E:EqAx) Es) => #if isNonExec(E) #then ListItem(E) nonExecOnly(Es) #else nonExecOnly(Es) #fi
+  rule valued(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
+    => settled(Cx, F, Vs, withEqualities(Cx, Sg, Stk, Vs, cxEqualities(Cx, F), oneOf(Cx, ordered(inOrder(Sg), Cx, Sg, Stk, F, Vs, Es))))
+  syntax EvRes ::= ordered(Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(ordered)]
+  rule ordered(true, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => walk(Cx, Sg, Stk, F, Vs, Es, noLeast)
+  rule ordered(false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
+    => outside(Cx, Sg, Stk, Vs, nonExecOnly(Es), walk(Cx, Sg, Stk, F, Vs, execOnly(Es), noLeast))
+  rule outside(_, _, _, _, .List, R) => R
+  rule outside(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, R)
+    => outside(Cx, Sg, Stk, Vs, Es, unionEv(R, eqValue(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs))))
+  syntax EvRes ::= eqValue(Ctx, Map, List, EqAx, EqJd) [function, total, symbol(eqValue)]
+  rule eqValue(Cx, Sg, Stk, eqn(_, _, _, _, Q:KorePattern, _), eqHolds(Th)) => memberVals(Cx, Sg, Stk, ListItem(mem(Th, Q)))
+  rule eqValue(_, _, _, _, eqFails) => evNoMember
+  rule eqValue(_, _, _, _, eqStop(X)) => X
+  rule oneOf(Cx, vals(L)) => onlyValue(Cx, distinct(L, .List))
+  rule oneOf(_, E) => E requires notBool isValue(E)
+  rule settled(Cx, F:KoreSymbolId, Vs:KorePatterns, evNoMember) => uncovered(Cx, F, Vs)
+  rule settled(Cx, F:KoreSymbolId, _, vals(.List)) => #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evNoModel #else vals(.List) #fi
+  rule settled(_, _, _, E) => E [owise]
+
+  // The equalities of f at Vs (section 6), each judged as an equation is (jdgEq), against the
+  // value R the equations give. An equality that applies states that its right side's value set
+  // is f's at Vs. Beside a value the restricted equations state, a different one is no model,
+  // ruled by kk:t12-eq-priority-owise [ruling.kore] (3rd bullet; kk:t401-inj-ctor-distinct
+  // [ruling.kore] (7)): nomodel(kk:t12-eq-priority-owise). Where no equation states a value, the
+  // first equality that applies does, and another that differs from it is no model by no entry
+  // (noModelAnswer).
+  syntax EvRes ::= withEqualities(Ctx, Map, List, KorePatterns, List, EvRes)   [function, total, symbol(withEqualities)]
+                 | equalities(Ctx, Map, List, KorePatterns, List, EvRes, Bool) [function, total, symbol(equalities)]   // .., whether R is the equations'
+                 | against(Ctx, EvRes, EvRes, Bool)                       [function, total, symbol(against)]
+                 | agreed(Jd, EvRes, Bool)                                [function, total, symbol(agreed)]
+  rule withEqualities(Cx, Sg, Stk, Vs:KorePatterns, Qs, R) => equalities(Cx, Sg, Stk, Vs, Qs, R, R =/=K evNoMember)
+  rule equalities(_, _, _, _, .List, R, _) => R
+  rule equalities(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, R, B)
+    => equalities(Cx, Sg, Stk, Vs, Es, against(Cx, R, oneOf(Cx, eqValue(Cx, Sg, Stk, E, jdgEq(Cx, Sg, Stk, E, Vs))), B), B)
+  rule against(_, R, evNoMember, _) => R
+  rule against(_, evNoMember, U, _) => U requires U =/=K evNoMember
+  rule against(Cx, vals(W), vals(U), Ruled) => agreed(sameSets(cxFa(Cx), vals(W), vals(U)), vals(W), Ruled)
+  rule against(_, R, U, _) => worseEv(R, U)
+    requires R =/=K evNoMember andBool U =/=K evNoMember andBool (notBool isValue(R) orBool notBool isValue(U))
+  rule agreed(jHolds, R, _) => R
+  rule agreed(jFails, _, true) => evNoModelAt(eqPriorityOwise())
+  rule agreed(jFails, _, false) => evNoModel
+  rule agreed(jStop(X), _, _) => X
+
+  // The walk by number. Lo is the number last judged (noLeast before the first).
+  syntax Least ::= nextAbove(List, Map, Least, Least) [function, total, symbol(nextAbove)]   // equations, readings, Lo, the least found
+  syntax Bool  ::= above(Int, Least)                  [function, total, symbol(above)]
+  syntax List  ::= eqsNumbered(List, Map, Int)        [function, total, symbol(eqsNumbered)]
+  rule above(_, noLeast) => true
+  rule above(N, least(L)) => numLess(L, N)
+  rule nextAbove(.List, _, _, B) => B
+  rule nextAbove(ListItem(E:EqAx) Es, Sg, Lo, noLeast) => nextAbove(Es, Sg, Lo, least(eqNumber(E, Sg)))
+    requires above(eqNumber(E, Sg), Lo)
+  rule nextAbove(ListItem(E:EqAx) Es, Sg, Lo, least(B)) => nextAbove(Es, Sg, Lo, least(eqNumber(E, Sg)))
+    requires above(eqNumber(E, Sg), Lo) andBool numLess(eqNumber(E, Sg), B)
+  rule nextAbove(ListItem(_) Es, Sg, Lo, B) => nextAbove(Es, Sg, Lo, B) [owise]
+  rule eqsNumbered(.List, _, _) => .List
+  rule eqsNumbered(ListItem(E:EqAx) Es, Sg, N) => ListItem(E) eqsNumbered(Es, Sg, N) requires eqNumber(E, Sg) ==Int N
+  rule eqsNumbered(ListItem(_) Es, Sg, N) => eqsNumbered(Es, Sg, N) [owise]
+
+  // The members found at a number (mem(Th, Q): the valuation under which the premise holds, the
+  // right side), and the verdict on the others: jHolds where every other failed, jStop where one
+  // has no verdict.
+  syntax Mem ::= mem(Map, KorePattern) [symbol(mem)]
+  syntax Lv  ::= lv(List, Jd)          [symbol(lv)]
+  syntax EqJd ::= eqHolds(Map) [symbol(eqHolds)]
+                | "eqFails"    [symbol(eqFails)]
+                | eqStop(EvRes) [symbol(eqStop)]
+  syntax EvRes ::= walk(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Least)      [function, total, symbol(walk)]
+                 | walkAt(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Least)    [function, total, symbol(walkAt)]
+                 | levelDone(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Int, Lv) [function, total, symbol(levelDone)]
+  syntax Lv ::= judgeLevel(Ctx, Map, List, KorePatterns, List, Lv) [function, total, symbol(judgeLevel)]
+              | addLv(Lv, EqAx, EqJd)                             [function, total, symbol(addLv)]
+  rule walk(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, Lo) => walkAt(Cx, Sg, Stk, F, Vs, Es, nextAbove(Es, Sg, Lo, noLeast))
+  rule walkAt(_, _, _, _, _, _, noLeast) => evNoMember
+  rule walkAt(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, least(N))
+    => levelDone(Cx, Sg, Stk, F, Vs, Es, N, judgeLevel(Cx, Sg, Stk, Vs, eqsNumbered(Es, Sg, N), lv(.List, jHolds)))
+  rule levelDone(_, _, _, _, _, _, _, lv(_, jStop(E))) => E
+  rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds)) => levelValue(Cx, Sg, Stk, F, Vs, Es, N, memberVals(Cx, Sg, Stk, Ms))
+    requires Ms =/=K .List
+  // The value the members of the least number state. A member applied, so the walk stops at its
+  // number whatever its value, an empty one included: an equation whose ensures is false still
+  // applies and blocks its larger siblings (kk:t15-eq-ensures (3)).
+  syntax EvRes ::= levelValue(Ctx, Map, List, KoreSymbolId, KorePatterns, List, Int, EvRes) [function, total, symbol(levelValue)]
+  rule levelValue(_, _, _, _, _, _, _, vals(.List)) => vals(.List)
+  rule levelValue(_, _, _, _, _, _, _, E) => E [owise]
+  rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(.List, jHolds)) => walk(Cx, Sg, Stk, F, Vs, Es, least(N))
+  rule levelDone(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqS1())) [owise]   // no Lv is built with jFails
+
+  rule judgeLevel(_, _, _, _, .List, A) => A
+  rule judgeLevel(Cx, Sg, Stk, Vs:KorePatterns, ListItem(E:EqAx) Es, A)
+    => judgeLevel(Cx, Sg, Stk, Vs, Es, addLv(A, E, jdgEq(Cx, Sg, Stk, E, Vs)))
+  rule addLv(lv(Ms, J), eqn(_, _, _, _, Q:KorePattern, _), eqHolds(Th)) => lv(Ms ListItem(mem(Th, Q)), J)
+  rule addLv(A, _, eqFails) => A
+  rule addLv(lv(Ms, J), _, eqStop(X)) => lv(Ms, jAnd(J, jStop(X)))
+
+  // One equation at Vs: its argument patterns matched against Vs (each Ti a term of
+  // constructor-like symbols and variables; a function symbol there is unsupported), then its
+  // premise judged with the valuation matching gives. An argument apart from its pattern, or a
+  // variable matched twice at two apart values, makes the premise fail, whatever another argument
+  // answers. The matcher is the step's (section 4), with its fact-based verdicts.
+  syntax EqJd ::= jdgEq(Ctx, Map, List, EqAx, KorePatterns)       [function, total, symbol(jdgEq)]
+                | argsJd(Ctx, Map, List, KorePattern, Acc)        [function, total, symbol(argsJd)]
+                | eqOf(PJ)                                        [function, total, symbol(eqOf)]
+  rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
+    => argsJd(Cx, Sg, Stk, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))
+    requires ctorTerms(cxSy(Cx), cxAt(Cx), Ts, true)
+  rule jdgEq(_, _, _, _, _) => eqStop(evStop(unsupported(ticketEqS1()))) [owise]
+  rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
+  rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
+  rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqOf(conj(Cx, Sg, Stk, Th, conjOf(P)))
+  rule eqOf(pj(Th, jHolds)) => eqHolds(Th)
+  rule eqOf(pj(_, jFails)) => eqFails
+  rule eqOf(pj(_, jStop(E))) => eqStop(E)
+
+  // The value at Vs: the union of the members' right-side values at their valuations.
+  // A member whose right side is exactly an application being evaluated (Stk), as f(a) = f(a) or
+  // the cycle f(a) = g(a), g(a) = f(a), applies (kk:t11-eq-applies) and restricts its siblings, as
+  // every member does, but fixes no value: it states an equality of the application with one
+  // whose value is the one sought. It adds nothing (evNoMember); where every member is such, no
+  // value is named, and the point is the uncovered one (kk:t13-fn-no-equation,
+  // kk:t14-total-no-equation: an application whose applying equations fix no value is the same
+  // open point). A re-entry under a context (f(a) = s(f(a))) or through a premise is
+  // unsupported(KK-EQ-CYCLE) (apply).
+  // The terms, once each, are one element at most, by the bound function{}() carries
+  // (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)) (oneOf): two terms must each denote
+  // one element (termsValuesWhy), and where they are apart the bound is broken and the theory has
+  // no model there (kk:t248-owise-beside-prio200, kk:t210-eq-several-owise,
+  // kk:t244-eq-many-valued-no-functional). Whether two terms are apart is read from the apart
+  // facts, never from their spelling; a missing fact gives its answer, as matching does
+  // (section 4).
+  syntax EvRes ::= memberVals(Ctx, Map, List, List)            [function, total, symbol(memberVals)]
+                 | memberVal(Ctx, Map, List, Map, KorePattern) [function, total, symbol(memberVal)]
+                 | onlyValue(Ctx, List)                        [function, total, symbol(onlyValue)]
+                 | twoValues(Why, Match)                       [function, total, symbol(twoValues)]
+  rule memberVals(_, _, _, .List) => evNoMember
+  rule memberVals(Cx, Sg, Stk, ListItem(mem(Th, Q:KorePattern)) Ms) => unionEv(memberVal(Cx, Sg, Stk, Th, Q), memberVals(Cx, Sg, Stk, Ms))
+  rule memberVal(Cx, Sg, Stk, Th, Q:KorePattern)
+    => memberValBy(selfRef(Cx, Stk, bareRhs(Q), evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q))), Cx, Sg, Stk, Th, Q)
+  // Dispatch by rule, not #if: a branch holding the context is never left for a backend to skip.
+  syntax EvRes ::= memberValBy(Bool, Ctx, Map, List, Map, KorePattern) [function, total, symbol(memberValBy)]
+  rule memberValBy(true, _, _, _, _, _) => evNoMember
+  rule memberValBy(false, Cx, Sg, Stk, Th, Q:KorePattern) => ev(Cx, Sg, Stk, Th, Q)
+  // The right side without an ensures of \top, and whether it is exactly an application of a
+  // function symbol whose arguments' values make an application on the stack.
+  syntax KorePattern ::= bareRhs(KorePattern) [function, total, symbol(bareRhs)]
+  rule bareRhs(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => P
+  rule bareRhs(P:KorePattern) => P [owise]
+  syntax EvArgs ::= evArgsOf(Ctx, Map, List, Map, KorePattern) [function, total, symbol(evArgsOf)]
+  rule evArgsOf(Cx, Sg, Stk, Th, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => evArgs(Cx, Sg, Stk, Th, Ps)
+    requires fnSym(cxSy(Cx), cxAt(Cx), G)
+  rule evArgsOf(_, _, _, _, _) => argNone [owise]
+  syntax Bool ::= selfRef(Ctx, List, KorePattern, EvArgs) [function, total, symbol(selfRef)]
+  rule selfRef(_, Stk, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), argVals(Ws)) => `kore'App`(G, .KoreSorts, Ws) in Stk
+  rule selfRef(_, _, _, _) => false [owise]
+  rule onlyValue(_, .List) => vals(.List)
+  rule onlyValue(_, ListItem(V:KorePattern)) => vals(ListItem(V))
+  rule onlyValue(Cx, ListItem(V1:KorePattern) ListItem(V2:KorePattern) _)
+    => twoValues(termsValuesWhy(cxFa(Cx), ListItem(V1) ListItem(V2)), match(cxFa(Cx), V1, V2))
+  rule twoValues(why(A:Answer), _) => evStop(A)
+  rule twoValues(noWhy, apart) => evNoModel
+  rule twoValues(noWhy, undecided(A:Answer)) => evStop(A)
+  rule twoValues(noWhy, matched(_)) => evStop(unsupported(ticketEqS1()))   // two distinct ground terms never match
+
+  syntax List ::= distinct(List, List) [function, total, symbol(distinct)]   // the terms once each, in order
+  rule distinct(.List, Acc) => Acc
+  rule distinct(ListItem(V) L, Acc) => distinct(L, Acc ListItem(V)) requires notBool V in Acc
+  rule distinct(ListItem(V) L, Acc) => distinct(L, Acc) requires V in Acc
+
+  // An application at which no equation states a value and no equality applies, in this order:
+  //   - a sentence this definition does not read applies f (unreadSyms): it may state something
+  //     here, and open would claim that the readings alone decide the end, so unsupported
+  //     (KK-EQ-OFF-FORM);
+  //   - f's one-value fact is written: a value exists and the text names none
+  //     (kk:t14-total-no-equation). The end would hold the unnamed application; slice 1 carries
+  //     no such end (silentAnswer);
+  //   - f carries functional{}() and no fact is written: whether the attribute states one,
+  //     t13's point or t14's, is kk:t397-functional-attribute-alone's point first;
+  //   - f carries total{}() and no fact is written: no entry rules it (KK-EQ-TOTAL-ATTR);
+  //   - otherwise f(Vs) denotes at most one element (function{}()), and whether none or which is
+  //     kk:t13-fn-no-equation's open point.
+  // The two open points here are named silences, not forked: the run's answer gives them as
+  // unsupported("KK-EQ-OPEN-SET-PARTIAL") (partialAnswer), a lower bound only.
+  syntax EvRes ::= uncovered(Ctx, KoreSymbolId, KorePatterns) [function, total, symbol(uncovered)]
+  rule uncovered(Cx, F:KoreSymbolId, _)
+    => uncoveredBy(cxUnread(Cx, F), oneValueWhy(cxFa(Cx), F) ==K noWhy,
+                   symHas(cxAt(Cx), F, #token("functional", "KoreId")), symHas(cxAt(Cx), F, #token("total", "KoreId")))
+  // Each test is made, and the first that holds decides (dispatch by rule, not #if).
+  syntax EvRes ::= uncoveredBy(Bool, Bool, Bool, Bool) [function, total, symbol(uncoveredBy)]
+  rule uncoveredBy(true, _, _, _) => evStop(unsupported(ticketOffForm()))
+  rule uncoveredBy(false, true, _, _) => evStop(silentAnswer())
+  rule uncoveredBy(false, false, true, _) => evStop(openAt(SetItem(functionalAlone())))
+  rule uncoveredBy(false, false, false, true) => evStop(unsupported(ticketTotalAttr()))
+  rule uncoveredBy(false, false, false, false) => evStop(openAt(SetItem(fnNoEquation())))
+
+  // ---- premises
+  //
+  // A premise is judged by evaluation, to jHolds (the full carrier), jFails (empty) or jStop(E),
+  // no verdict. A function application inside it is evaluated as above. The connectives read:
+  // \top, \bottom, \and, \or, \not, \implies; \equals, which holds iff its two sides' value sets
+  // are equal (introduction-to-matching-logic.tex:880-885, quoted in kk:t11-eq-applies
+  // [ruling.kore]), so two empty sets are equal, and \equals(e, true) with e empty fails: an
+  // undefined requires means the equation does not apply (kk:c14-fn-undef-requires); \in(X, T),
+  // X's value matched against T, which binds T's variables where it stands as a conjunct, and
+  // otherwise holds iff the two sides share the one element; \ceil, which holds iff its operand's
+  // set is not empty (tex:840-845); \floor of a predicate, which is the predicate; \exists x. B,
+  // only where x is bound by an \in conjunct of B (the kompiled owise premise). \and and \or
+  // commute (NORTH-STAR, canonical forms): a failing conjunct decides an \and and a holding
+  // disjunct an \or, whatever the other operands answer; otherwise the worse no-value answer.
+  syntax Jd ::= "jHolds"     [symbol(jHolds)]
+              | "jFails"     [symbol(jFails)]
+              | jStop(EvRes) [symbol(jStop)]
+  syntax Jd ::= jAnd(Jd, Jd) [function, total, symbol(jAnd)]
+              | jOr(Jd, Jd)  [function, total, symbol(jOr)]
+              | jNot(Jd)     [function, total, symbol(jNot)]
+  rule jAnd(jFails, _) => jFails
+  rule jAnd(J, jFails) => jFails requires J =/=K jFails
+  rule jAnd(jHolds, J) => J requires J =/=K jFails
+  rule jAnd(jStop(E), jHolds) => jStop(E)
+  rule jAnd(jStop(E1), jStop(E2)) => jStop(worseEv(E1, E2))
+  rule jOr(jHolds, _) => jHolds
+  rule jOr(J, jHolds) => jHolds requires J =/=K jHolds
+  rule jOr(jFails, J) => J requires J =/=K jHolds
+  rule jOr(jStop(E), jFails) => jStop(E)
+  rule jOr(jStop(E1), jStop(E2)) => jStop(worseEv(E1, E2))
+  rule jNot(jHolds) => jFails
+  rule jNot(jFails) => jHolds
+  rule jNot(jStop(E)) => jStop(E)
+
+  // A conjunction, with its \in conjuncts binding: pj(Th, J), the valuation the \in conjuncts
+  // extend Th to, and the verdict. Each \in(X, T) whose X is bound and whose T is a term of
+  // constructor-like symbols and variables binds T's variables by matching T against X's value
+  // (apart: it fails; a variable already bound at an apart value: it fails); every other conjunct
+  // is judged after, at the valuation the bindings give.
+  syntax PJ ::= pj(Map, Jd) [symbol(pj)]
+  syntax PJ ::= conj(Ctx, Map, List, Map, List)               [function, total, symbol(conj)]
+              | bindIns(Ctx, Map, List, Map, List, List, Jd)  [function, total, symbol(bindIns)]   // .., Th, to read, the rest, verdict
+              | bindTo(Ctx, Map, List, List, List, PJ)        [function, total, symbol(bindTo)]
+              | merged(Facts, Map, Map, List, Jd)             [function, total, symbol(merged)]
+              | judgeRest(Ctx, Map, List, List, PJ)           [function, total, symbol(judgeRest)]
+  syntax List ::= conjOf(KorePattern)  [function, total, symbol(conjOf)]
+                | conjAll(KorePatterns) [function, total, symbol(conjAll)]
+  rule conjOf(\and { _:KoreSort } ( Ps:KorePatterns )) => conjAll(Ps)
+  rule conjOf(P:KorePattern) => ListItem(P) [owise]
+  rule conjAll(.KorePatterns) => .List
+  rule conjAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => conjOf(P) conjAll(Ps)
+
+  rule conj(Cx, Sg, Stk, Th, Cs) => bindIns(Cx, Sg, Stk, Th, Cs, .List, jHolds)
+  rule bindIns(Cx, Sg, Stk, Th, .List, Rest, J) => judgeRest(Cx, Sg, Stk, Rest, pj(Th, J))
+  rule bindIns(Cx, Sg, Stk, Th, ListItem(\in { S1:KoreSort , S2:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern )) Cs, Rest, J)
+    => bindBy(`kore'ElemVar`(X, S) in_keys(Th), ctorTerm(cxSy(Cx), cxAt(Cx), T, true), Cx, Sg, Stk, Th,
+              \in { S1 , S2 } ( `kore'ElemVar`(X, S) , T ), Cs, Rest, J)
+  rule bindIns(Cx, Sg, Stk, Th, ListItem(C) Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
+  // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
+  syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
+  rule bindBy(true, true, Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern ), Cs, Rest, J)
+    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, {Th[`kore'ElemVar`(X, S)]}:>KorePattern), J))
+  rule bindBy(_, _, Cx, Sg, Stk, Th, C:KorePattern, Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
+  rule bindTo(Cx, Sg, Stk, Cs, Rest, pj(Th, J)) => bindIns(Cx, Sg, Stk, Th, Cs, Rest, J)
+
+  syntax PJ ::= boundBy(Facts, Map, Match, Jd) [function, total, symbol(boundBy)]
+  rule boundBy(Fa, Th, matched(Th2), J) => merged(Fa, Th, Th2, keys_list(Th2), J)
+  rule boundBy(_, Th, apart, J) => pj(Th, jAnd(J, jFails))
+  rule boundBy(_, Th, undecided(A:Answer), J) => pj(Th, jAnd(J, jStop(evStop(A))))
+  // The bindings added; a variable bound before at another value compared with it. The verdict
+  // is a conjunction, so the order of the keys does not change it.
+  rule merged(_, Th, _, .List, J) => pj(Th, J)
+  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th[V <- Th2[V]], Th2, Vs, J)
+    requires notBool V in_keys(Th)
+  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th, Th2, Vs, J)
+    requires V in_keys(Th) andBool Th[V] ==K Th2[V]
+  rule merged(Fa, Th, Th2, ListItem(V) Vs, J)
+    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, {Th[V]}:>KorePattern, {Th2[V]}:>KorePattern))))
+    requires V in_keys(Th) andBool Th[V] =/=K Th2[V]
+  syntax Jd ::= sameOne(Match) [function, total, symbol(sameOne)]
+  rule sameOne(apart) => jFails
+  rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
+  rule sameOne(matched(_)) => jHolds
+
+  rule judgeRest(_, _, _, .List, R) => R
+  rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J)) => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, jdg(Cx, Sg, Stk, Th, C))))
+
+  syntax Jd ::= jdg(Ctx, Map, List, Map, KorePattern)       [function, total, symbol(jdg)]
+              | jdgOr(Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(jdgOr)]
+              | jdOf(PJ)                                    [function, total, symbol(jdOf)]
+  rule jdOf(pj(_, J)) => J
+  rule jdg(_, _, _, _, \top { _:KoreSort } ( )) => jHolds
+  rule jdg(_, _, _, _, \bottom { _:KoreSort } ( )) => jFails
+  rule jdg(Cx, Sg, Stk, Th, \and { S:KoreSort } ( Ps:KorePatterns )) => jdOf(conj(Cx, Sg, Stk, Th, conjOf(\and { S } ( Ps ))))
+  rule jdg(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => jdgOr(Cx, Sg, Stk, Th, Ps)
+  rule jdg(Cx, Sg, Stk, Th, \not { _:KoreSort } ( P:KorePattern )) => jNot(jdg(Cx, Sg, Stk, Th, P))
+  rule jdg(Cx, Sg, Stk, Th, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern ))
+    => jOr(jNot(jdg(Cx, Sg, Stk, Th, P)), jdg(Cx, Sg, Stk, Th, Q))
+  rule jdg(Cx, Sg, Stk, Th, \equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ))
+    => sameSets(cxFa(Cx), ev(Cx, Sg, Stk, Th, P), ev(Cx, Sg, Stk, Th, Q))
+  rule jdg(Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ))
+    => inSets(cxFa(Cx), ev(Cx, Sg, Stk, Th, P), ev(Cx, Sg, Stk, Th, Q))
+  rule jdg(Cx, Sg, Stk, Th, \ceil { _:KoreSort , _:KoreSort } ( P:KorePattern )) => ceilOf(cxFa(Cx), ev(Cx, Sg, Stk, Th, P))
+  rule jdg(Cx, Sg, Stk, Th, \floor { _:KoreSort , _:KoreSort } ( P:KorePattern )) => jdg(Cx, Sg, Stk, Th, P)
+    requires isPred(P)
+  rule jdg(Cx, Sg, Stk, Th, \exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , B:KorePattern ))
+    => jdOf(conj(Cx, Sg, Stk, removeAll(Th, SetItem(`kore'ElemVar`(X, S))), conjOf(B)))
+  rule jdg(_, _, _, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
+  rule jdgOr(_, _, _, _, .KorePatterns) => jFails
+  rule jdgOr(Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => jOr(jdg(Cx, Sg, Stk, Th, P), jdgOr(Cx, Sg, Stk, Th, Ps))
+
+  // Two value sets compared. Each term must denote one element where the verdict rests on it
+  // (termsValuesWhy); two terms are one element where they match (the same ground term), two
+  // where they are apart (section 4).
+  syntax Jd ::= sameSets(Facts, EvRes, EvRes)  [function, total, symbol(sameSets)]
+              | inSets(Facts, EvRes, EvRes)    [function, total, symbol(inSets)]
+              | ceilOf(Facts, EvRes)           [function, total, symbol(ceilOf)]
+              | sameTerms(Facts, KorePattern, KorePattern) [function, total, symbol(sameTerms)]
+              | someOf(Why)                    [function, total, symbol(someOf)]
+              | noneOf(Why)                    [function, total, symbol(noneOf)]
+  rule sameSets(_, E1, E2) => jStop(worseEv(E1, E2)) requires notBool isValue(E1) andBool notBool isValue(E2)
+  rule sameSets(_, E1, E2) => jStop(E1) requires notBool isValue(E1) andBool isValue(E2)
+  rule sameSets(_, E1, E2) => jStop(E2) requires isValue(E1) andBool notBool isValue(E2)
+  rule sameSets(_, vals(.List), vals(.List)) => jHolds
+  rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(valuesIn(Fa, V))
+  rule sameSets(Fa, vals(ListItem(V:KorePattern)), vals(.List)) => noneOf(valuesIn(Fa, V))
+  rule sameSets(Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => sameTerms(Fa, V1, V2)
+  rule sameSets(_, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
+  rule inSets(Fa, E1, E2) => sameSets(Fa, E1, E2) requires notBool isValue(E1) orBool notBool isValue(E2)
+  rule inSets(_, vals(.List), vals(_)) => jFails
+  rule inSets(_, vals(ListItem(_)), vals(.List)) => jFails
+  rule inSets(Fa, vals(ListItem(V1:KorePattern)), vals(ListItem(V2:KorePattern))) => sameTerms(Fa, V1, V2)
+  rule inSets(_, _, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
+  rule ceilOf(_, E) => jStop(E) requires notBool isValue(E)
+  rule ceilOf(_, vals(.List)) => jFails
+  rule ceilOf(Fa, vals(ListItem(V:KorePattern))) => someOf(valuesIn(Fa, V))
+  rule ceilOf(_, _) => jStop(evStop(unsupported(ticketEqS1()))) [owise]
+  rule sameTerms(_, V1:KorePattern, V2:KorePattern) => jHolds requires V1 ==K V2
+  rule sameTerms(Fa, V1:KorePattern, V2:KorePattern) => gateJd(termsValuesWhy(Fa, ListItem(V1) ListItem(V2)), sameOne(match(Fa, V1, V2)))
+    requires V1 =/=K V2
+  // A term known to denote one element is not empty (someOf holds, noneOf fails); otherwise the
+  // verdict rests on the missing fact. gateJd(W, J): J where the terms are known to be one element
+  // each, the missing fact's answer otherwise.
+  rule someOf(noWhy) => jHolds
+  rule someOf(why(A:Answer)) => jStop(evStop(A))
+  rule noneOf(noWhy) => jFails
+  rule noneOf(why(A:Answer)) => jStop(evStop(A))
+  syntax Jd ::= gateJd(Why, Jd) [function, total, symbol(gateJd)]
+  rule gateJd(noWhy, J) => J
+  rule gateJd(why(A:Answer), _) => jStop(evStop(A))
+
+  // ---------------------------------------------------------------- 8. readings and ends
+  //
+  // An open point is open only where its readings give different ends (../SCHEMA.md 2.3,
+  // `open`). So at the first point where a parameter bears, the run forks: the state runs to its
+  // end under each reading (fork, branch), and the ends are compared (endsOf). The parameters:
+  //   pNum(I, Id): the number of the equation axiom at place I, whose marks leave it open:
+  //     Id kk:t425-eq-owise-beside-another-priority (marks stating two or more numbers; its
+  //     readings give the axiom each stated number, 200 among them where owise{}() stands), or
+  //     kk:t409-priority-not-numeral (a priority attribute of another form; its readings
+  //     unread-is-50, unstated and as-integer, kk:t409 [ruling.kore], read of the equation by its
+  //     reason (6)). Its readings are numbers (numReadings);
+  //   pNonExec: kk:t214-eq-nonexec-owise's in-order (true: a non-executable equation is numbered
+  //     as any) or outside-order (false: it neither restricts nor is restricted), one reading
+  //     for the text;
+  //   pBlocks: kk:t03-applied-rule-blocks's applied-blocks (true) or undefined-rhs-does-not-block
+  //     (false), one reading for the text.
+  // A fork is made wherever the parameter may bear (an over-approximation): the comparison of
+  // the ends then tells where it does, and none that bears is missed.
+  syntax Param ::= pNum(Int, String) [symbol(pNum)]
+                 | "pNonExec"        [symbol(pNonExec)]
+                 | "pBlocks"         [symbol(pBlocks)]
+  // pAnyNum is no parameter: the readings hold under it the place of the equation whose number a
+  // reading fixed, so that a second open number is told without reading the keys in an order
+  // (keys_list's order is the implementation's).
+                 | "pAnyNum"         [symbol(pAnyNum)]
+  syntax Map ::= withParam(Map, Param, KItem) [function, total, symbol(withParam)]
+  rule withParam(Sg, pNum(I, Id), R) => Sg[pNum(I, Id) <- R][pAnyNum <- I]
+  rule withParam(Sg, Pm, R) => Sg[Pm <- R] [owise]
+  syntax String ::= entryOf(Param) [function, total, symbol(entryOf)]
+  rule entryOf(pNum(_, Id)) => Id
+  rule entryOf(pNonExec) => eqNonExec()
+  rule entryOf(pBlocks) => appliedBlocks()
+
+  syntax KItem ::= withReading(KItem, Param, KItem) [function, symbol(withReading)]
+  rule withReading(begin(Cx, Rs, Sg, P:KorePattern), Pm, R) => begin(Cx, Rs, withParam(Sg, Pm, R), P)
+  rule withReading(explore(Cx, Rs, Sg, Q, Seen, Fs, FL), Pm, R) => explore(Cx, Rs, withParam(Sg, Pm, R), Q, Seen, Fs, FL)
+
+  // The numbers an equation's open number may have, as far as they part the run. The value of f
+  // reads an equation's number only through its order against the numbers of f's other equation
+  // axioms (the walk, section 7; kk:t12-eq-priority-owise [ruling.kore]: only f's own equations
+  // restrict), so one number of each class of that order stands for the class.
+  //   - t425's form: its stated numbers, 200 among them where owise{}() stands (candList).
+  //   - t409's form: unstated gives every natural number, so every class: below the least sibling
+  //     number q1 (q1 - 1, where q1 is above 0), each sibling number, one between two that leave
+  //     a gap, and one above the largest; with unread-is-50's number (50, or 200 where owise{}()
+  //     stands, kk:t409 [ruling.kore]) and as-integer's integer where the argument is a signed
+  //     numeral (which may lie below 0, a class no natural number holds).
+  syntax List ::= numReadings(EqAx, List, Map)  [function, total, symbol(numReadings)]
+                | candList(List, List)          [function, total, symbol(candList)]   // attributes, so far
+                | addInt(List, Int)             [function, total, symbol(addInt)]
+                | siblingNums(EqAx, List, Map)  [function, total, symbol(siblingNums)]
+                | sortInts(List, List)          [function, total, symbol(sortInts)]
+                | insertInt(Int, List)          [function, total, symbol(insertInt)]
+                | classes(List)                 [function, total, symbol(classes)]
+                | between(List)                 [function, total, symbol(between)]
+                | asIntOf(List)                 [function, total, symbol(asIntOf)]
+                | signedInt(String)             [function, total, symbol(signedInt)]
+                | allInts(List, List)           [function, total, symbol(allInts)]
+  rule numReadings(E:EqAx, Es, Sg) => numReadingsBy(eqNum(E) ==K badNum, E, Es, Sg)
+  syntax List ::= numReadingsBy(Bool, EqAx, List, Map) [function, total, symbol(numReadingsBy)]
+  rule numReadingsBy(true, eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
+    => allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List))
+               ListItem(#if hasBare(As, #token("owise", "KoreId")) #then 200 #else 50 #fi) asIntOf(As), .List)
+  rule numReadingsBy(false, eqn(_, _, _, _, _, As), _, _) => candList(As, .List)
+  rule candList(.List, Acc) => Acc
+  rule candList(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L, Acc)
+    => candList(L, addInt(Acc, String2Int(unquote(kstring(S)))))
+    requires F ==K #token("priority", "KoreId") andBool digitsOnly(unquote(kstring(S)))
+  rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, addInt(Acc, 200))
+    requires A ==K `kore'App`(#token("owise", "KoreId"), .KoreSorts, .KorePatterns)
+  rule candList(ListItem(_) L, Acc) => candList(L, Acc) [owise]
+  rule addInt(Acc, I) => #if I in Acc #then Acc #else Acc ListItem(I) #fi
+  rule allInts(.List, Acc) => Acc
+  rule allInts(ListItem(I:Int) L, Acc) => allInts(L, addInt(Acc, I))
+  rule allInts(ListItem(_) L, Acc) => allInts(L, Acc) [owise]
+  rule siblingNums(_, .List, _) => .List
+  rule siblingNums(E:EqAx, ListItem(E2:EqAx) Es, Sg) => siblingNums(E, Es, Sg) requires placeOf(E2) ==Int placeOf(E)
+  rule siblingNums(E:EqAx, ListItem(E2:EqAx) Es, Sg) => ListItem(eqNumber(E2, Sg)) siblingNums(E, Es, Sg) requires placeOf(E2) =/=Int placeOf(E)
+  rule siblingNums(E:EqAx, ListItem(_) Es, Sg) => siblingNums(E, Es, Sg) [owise]
+  rule sortInts(.List, Acc) => Acc
+  rule sortInts(ListItem(I:Int) L, Acc) => sortInts(L, insertInt(I, Acc))
+  rule sortInts(ListItem(_) L, Acc) => sortInts(L, Acc) [owise]
+  rule insertInt(I, .List) => ListItem(I)
+  rule insertInt(I, ListItem(J:Int) L) => #if I <Int J #then ListItem(I) ListItem(J) L
+                                          #else #if I ==Int J #then ListItem(J) L #else ListItem(J) insertInt(I, L) #fi #fi
+  rule insertInt(I, ListItem(J) L) => ListItem(J) insertInt(I, L) [owise]
+  rule classes(.List) => .List
+  rule classes(ListItem(Q:Int) Qs) => #if Q >Int 0 #then ListItem(Q -Int 1) #else .List #fi between(ListItem(Q) Qs)
+  rule classes(ListItem(_) Qs) => classes(Qs) [owise]
+  rule between(.List) => .List
+  rule between(ListItem(Q:Int)) => ListItem(Q) ListItem(Q +Int 1)
+  rule between(ListItem(Q:Int) ListItem(R:Int) Rs)
+    => ListItem(Q) #if Q +Int 1 <Int R #then ListItem(Q +Int 1) #else .List #fi between(ListItem(R) Rs)
+  rule between(_) => .List [owise]
+  // as-integer's number: one priority attribute whose argument is a sign and digits.
+  rule asIntOf(ListItem(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(S:KoreString, .KorePatterns))) L)
+    => signedInt(unquote(kstring(S))) asIntOf(L)
+    requires F ==K #token("priority", "KoreId")
+  rule asIntOf(ListItem(_) L) => asIntOf(L) [owise]
+  rule asIntOf(.List) => .List
+  rule signedInt(S) => #if lengthString(S) >=Int 2 andBool digitsOnly(substrString(S, 1, lengthString(S)))
+                       #then #if substrString(S, 0, 1) ==String "-" #then ListItem(0 -Int String2Int(substrString(S, 1, lengthString(S))))
+                             #else #if substrString(S, 0, 1) ==String "+" #then ListItem(String2Int(substrString(S, 1, lengthString(S))))
+                             #else .List #fi #fi
+                       #else .List #fi
+
+  // The ends of the readings of one parameter Pm, in the order they ran, combined (Q3 of the
+  // design note, as KCore and k-rust-a8 settled it: open stands only where the readings give
+  // different ends). This is the one place that decides it.
+  //   - An end that is no end (a named silence met under a reading, or unsupported): whether Pm's
+  //     readings part cannot be told, and Pm's entry is not put in the set for it. Combined as
+  //     worseEv combines two operands (section 7): an unsupported reading gives its ticket;
+  //     otherwise the silences give only a lower bound on the open set, partialAnswer.
+  //   - Every reading ends (finals, or no model): the ends are compared by what they denote
+  //     (sameEnds): all the same, that end, with no open point; two different, open of Pm's entry;
+  //     neither told, unsupported(KK-EQ-ENDS-UNDECIDED).
+  //   - Readings whose end is itself open, a Set S of entries (a later fork bore under them): one
+  //     such beside readings that end gives S and Pm's entry, since S's readings give two ends
+  //     there and one of them differs from the others' end; it alone (one reading) gives S. Two or
+  //     more such: unsupported(KK-EQ-ENDS-UNDECIDED), as no entry rules how their sets compare.
+  // No model is an end (../SCHEMA.md 2.3, nomodel), the same as another no model and different
+  // from every finals.
+  syntax RunEnd ::= endsOf(Facts, Param, List)              [function, total, symbol(endsOf)]
+                  | constEnds(Facts, Param, List, Cmp)      [function, total, symbol(constEnds)]
+  syntax Bool ::= anyStopEnd(List) [function, total, symbol(anyStopEnd)]
+  syntax Int  ::= openEnds(List)   [function, total, symbol(openEnds)]
+  syntax Set  ::= openSetOf(List)  [function, total, symbol(openSetOf)]
+  syntax EvRes ::= stopsOf(List)   [function, total, symbol(stopsOf)]
+  syntax Answer ::= stopAnswerOf(EvRes) [function, total, symbol(stopAnswerOf)]
+  rule anyStopEnd(.List) => false
+  rule anyStopEnd(ListItem(stopEnd(_)) _) => true
+  rule anyStopEnd(ListItem(_) L) => anyStopEnd(L) [owise]
+  rule openEnds(.List) => 0
+  rule openEnds(ListItem(openEnd(_)) L) => 1 +Int openEnds(L)
+  rule openEnds(ListItem(_) L) => openEnds(L) [owise]
+  rule openSetOf(.List) => .Set
+  rule openSetOf(ListItem(openEnd(S)) L) => S |Set openSetOf(L)
+  rule openSetOf(ListItem(_) L) => openSetOf(L) [owise]
+  rule stopsOf(.List) => vals(.List)
+  rule stopsOf(ListItem(stopEnd(A:Answer)) L) => worseEv(evStop(A), stopsOf(L))
+  rule stopsOf(ListItem(_) L) => stopsOf(L) [owise]
+  rule stopAnswerOf(evStop(unsupported(T))) => unsupported(T)
+  rule stopAnswerOf(evStop(openAt(_))) => partialAnswer()
+  rule stopAnswerOf(_) => unsupported(ticketEndsUndecided()) [owise]
+  rule endsOf(Fa, Pm, Es) => endsBy(Fa, Pm, Es, anyStopEnd(Es), openEnds(Es))
+  syntax RunEnd ::= endsBy(Facts, Param, List, Bool, Int) [function, total, symbol(endsBy)]
+  rule endsBy(_, _, Es, true, _) => stopEnd(stopAnswerOf(stopsOf(Es)))
+  rule endsBy(_, _, _, false, N) => stopEnd(unsupported(ticketEndsUndecided())) requires N >=Int 2
+  rule endsBy(_, _, ListItem(E:RunEnd), false, 1) => E
+  rule endsBy(_, Pm, Es, false, 1) => openEnd(openSetOf(Es) |Set SetItem(entryOf(Pm))) requires size(Es) >=Int 2
+  rule endsBy(Fa, Pm, Es, false, 0) => constEnds(Fa, Pm, Es, allSame(Fa, Es))
+  rule endsBy(_, _, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
+  rule constEnds(_, _, ListItem(E:RunEnd) _, cmpSame) => E
+  rule constEnds(_, Pm, _, cmpDiffer) => openEnd(SetItem(entryOf(Pm)))
+  rule constEnds(_, _, _, _) => stopEnd(unsupported(ticketEndsUndecided())) [owise]
+
+  // Two ends compared by what they denote: each final of one is an element of the other's, a
+  // final being one element (it was stepped from or reached as one, the step's one-value facts).
+  // Two finals are one element where they match, two where they are apart (section 4), and
+  // otherwise the comparison is not told.
+  syntax Cmp ::= "cmpSame" [symbol(cmpSame)] | "cmpDiffer" [symbol(cmpDiffer)] | "cmpUndecided" [symbol(cmpUndecided)]
+  syntax Cmp ::= allSame(Facts, List)              [function, total, symbol(allSame)]
+               | allSameAs(Facts, RunEnd, List)    [function, total, symbol(allSameAs)]
+               | sameEnds(Facts, RunEnd, RunEnd)   [function, total, symbol(sameEnds)]
+               | covers(Facts, List, List)         [function, total, symbol(covers)]
+               | elemIn(Facts, KorePattern, List, Cmp) [function, total, symbol(elemIn)]
+               | cmpAnd(Cmp, Cmp)                  [function, total, symbol(cmpAnd)]
+  syntax Bool ::= isNoModelEnd(RunEnd) [function, total, symbol(isNoModelEnd)]
+  rule isNoModelEnd(noModelEnd) => true
+  rule isNoModelEnd(noModelEndAt(_)) => true
+  rule isNoModelEnd(_) => false [owise]
+  rule cmpAnd(cmpDiffer, _) => cmpDiffer
+  rule cmpAnd(C, cmpDiffer) => cmpDiffer requires C =/=K cmpDiffer
+  rule cmpAnd(cmpSame, C) => C requires C =/=K cmpDiffer
+  rule cmpAnd(cmpUndecided, C) => cmpUndecided requires C =/=K cmpDiffer
+  rule allSame(_, .List) => cmpSame
+  rule allSame(Fa, ListItem(E:RunEnd) L) => allSameAs(Fa, E, L)
+  rule allSame(_, _) => cmpUndecided [owise]
+  rule allSameAs(_, _, .List) => cmpSame
+  rule allSameAs(Fa, E, ListItem(E2:RunEnd) L) => cmpAnd(sameEnds(Fa, E, E2), allSameAs(Fa, E, L))
+  rule allSameAs(_, _, _) => cmpUndecided [owise]
+  rule sameEnds(Fa, E1, E2)
+    => #if isNoModelEnd(E1) andBool isNoModelEnd(E2) #then cmpSame
+       #else #if isNoModelEnd(E1) orBool isNoModelEnd(E2) #then cmpDiffer
+       #else finalsCmp(Fa, E1, E2) #fi #fi
+  syntax Cmp ::= finalsCmp(Facts, RunEnd, RunEnd) [function, total, symbol(finalsCmp)]
+  rule finalsCmp(Fa, finalsEnd(_, L1), finalsEnd(_, L2)) => cmpAnd(covers(Fa, L1, L2), covers(Fa, L2, L1))
+  rule finalsCmp(_, _, _) => cmpUndecided [owise]
+  rule covers(_, .List, _) => cmpSame
+  rule covers(Fa, ListItem(X:KorePattern) L1, L2) => cmpAnd(elemIn(Fa, X, L2, cmpDiffer), covers(Fa, L1, L2))
+  rule covers(_, _, _) => cmpUndecided [owise]
+  // elemIn(Fa, X, L, C): X matches some element of L (cmpSame); C, cmpDiffer while every element
+  // so far is apart from X, cmpUndecided once one is not told. Apart from all, X differs only if
+  // it denotes an element (valuesIn).
+  rule elemIn(Fa, X:KorePattern, .List, cmpDiffer) => #if valuesIn(Fa, X) ==K noWhy #then cmpDiffer #else cmpUndecided #fi
+  rule elemIn(_, _, .List, C) => C requires C =/=K cmpDiffer
+  rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
+  rule elemIn(_, _, _, _) => cmpUndecided [owise]
+  syntax Cmp ::= elemAt(Facts, KorePattern, List, Cmp, Match) [function, total, symbol(elemAt)]
+  rule elemAt(_, _, _, _, matched(_)) => cmpSame
+  rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
+  rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
 endmodule

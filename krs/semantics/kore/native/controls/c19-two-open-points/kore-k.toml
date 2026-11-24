@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c19-two-open-points.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
+#   owise{}() and priority{}("40"); e2, f(X0) = \and(c, a = b) where X0 is a, with priority{}("50"),
+#   a false ensures; the rewrite axiom d => f(a). Each constant denotes one element, and no two
+#   share one.
+#   Two points. e1 is of kk:t425-eq-owise-beside-another-priority's form, its candidates 40 and
+#   200, and e2's 50 lies between with a premise that holds with e1's at a. Under
+#   kk:t12-eq-priority-owise [ruling.kore]'s restriction:
+#   - priority-attribute (40): e1 holds and restricts e2, f(a) = b; d steps to b, which has no
+#     successor: the end is {b}, whatever kk:t03-applied-rule-blocks's reading;
+#   - priority-owise (200): e2 holds and restricts e1; its ensures is false, so f(a) denotes nothing
+#     (kk:t15-eq-ensures (2), (3)), and d's one rule has a right side with no value through its right
+#     side: kk:t03-applied-rule-blocks's point. Under applied-blocks d has no successor and is no
+#     final configuration (a rule applies to it; kk:t06-final-configuration, ../SCHEMA.md 2.3): the
+#     end is {}; under undefined-rhs-does-not-block no rule applies to d, and the end is {d}.
+#   The set. ../SCHEMA.md 2.3's open names the entries p such that two reading assignments differing
+#   only at p give different ends. t425: with t03 at applied-blocks, its two readings give {b} and
+#   {}, which differ. t03: with t425 at priority-owise, its two readings give {} and {d}, which
+#   differ. So both are in the set, and the end is
+#   open({"kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"}).
+
+[inputs]
+DEF = { "$file" = "c19-two-open-points.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C19-TWO-OPEN-POINTS"
+
+[expect]
+ends = [{ cells = { answer = "open(`_Set_`(`SetItem`(#token(\"\\\"kk:t03-applied-rule-blocks\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t425-eq-owise-beside-another-priority\\\"\",\"String\"))))" } }]

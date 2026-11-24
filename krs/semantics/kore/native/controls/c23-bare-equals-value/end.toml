@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c23-bare-equals-value (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C23-BARE-EQUALS-VALUE"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; e, the equation axiom f(X0) = b where X0
+is b; q, the mirrored bare equality \equals(c, f(a)); the rewrite axiom d => f(a). Each constant
+denotes one element, and no two share one.
+q is no equation axiom: kk:t12-eq-priority-owise [ruling.kore] (2nd bullet) names "the mirrored
+\equals{S,R}(Q, f(T1, ..., Tn)), bare or under \implies" among the axioms that are none. It is a
+sentence of the theory as written (3rd bullet): c and f(a) denote one set
+(introduction-to-matching-logic.tex:880-885, symmetric in what it denotes).
+At a. e's premise fails at a (a and b are apart), so no equation axiom applies; q states that f(a)
+denotes c's one element. No sentence contradicts it, so f(a) is c's element in every model.
+The end. d steps to c (kk:t02-step-successors [ruling.kore]), which has no successor: the end is
+{Lblc{}()}.
+'''
+
+[end]
+finals = ["Lblc{}()"]
