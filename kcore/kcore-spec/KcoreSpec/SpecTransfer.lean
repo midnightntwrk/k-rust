@@ -1,0 +1,185 @@
+/-
+  Soundness carried through the registry expansion: the two sentences of `SoundC` about a step,
+  which hold in every model of `Γc c` (`sound_hyp`), hold in every model of the theory without the
+  detached names (`Γown c D`, RegistryOwn.lean), by way of that model's extension (`extModel`,
+  ConsExtModel.lean) and back.
+
+  - `pull_back`: a pattern of the class `OwnSorted` (ConsTransfer.lean), of any kind and with any
+    free variables, that the extension satisfies, the model satisfies. `transfer_back` is this at
+    a guarded premise; its proof reads only `transfer_rel` at the lifted valuation.
+  - The two shapes: `φ ⇒ •ψ` and `φ ⇒ ψ` for `φ`, `ψ` of kind `ex` are of kind `co`
+    (`own_impNext`, `own_imp`). The successor that `•ψ` asks for is an old element: next holds of
+    old elements only, and an old element applied to an added one gives nothing in the extension
+    (`appE`). So the existential `•` brings no witness from outside the model.
+  - The instances of an application (`famEx`) are of the class at no name (`own0_famEx`): the
+    pattern is in the fragment `KFrag` (ConsTransferFrag.lean). At the detached names it is of the
+    class where it names none of them (`ownSorted_clean_sg`).
+  - `sound_own`: for a semantics `coreOK` accepts, whose functions meet `FnHyp`, at decided
+    detached names, where every instance of a rule names none of them (`FamExClean`), the two
+    sentences hold in every model of `Γown`.
+
+  `FamExClean` is not proved here. It reduces to three facts: the sort of configurations is not
+  detached (`top_ok_cv`); a value of a sort outside the names names none (`clean_val`), and σ gives
+  each variable a value of its sort (`WellSorted`); the rule's right side and the sorts of its
+  variables that are not existential name none of the names. The last is the open point: the rule's
+  item (`ruleItems`) names none (`listsB`), its pattern holds the right side and its guards the
+  sorts of its free variables, and `ruleSorted` puts every variable in the left side, a condition,
+  the right side, the `ensures` or the right side's predicate; what is missing is the lemma that
+  such a variable is free in the item's pattern (`Model.kore_freeOf` is the term case).
+
+  The agreement clauses of `RegistryConservative` alone do not carry the sentences back: every
+  sub-interpretation induced on a subset of a model satisfies them at the inclusion
+  (`restrict_agrees`), whether or not the subset holds the successors.
+-/
+import KcoreSpec.ConsConservative
+
+set_option autoImplicit false
+
+namespace KCore.Cons
+
+open ML Faithful
+
+/-! ## Pulling a pattern of the class back -/
+
+section
+variable {c : Semantics} {D : KoreAML.Sym → Prop} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+
+/-- **Pull-back.** A pattern of the class, of any kind and with any free variables, that the
+extension satisfies, the model satisfies: at the lifted valuation the extension gives an old
+element exactly where the model gives it. -/
+theorem pull_back (hD : ∀ σ, D σ → plainSym σ) (hI : KoreAML.DefOK I) {V : List EVar} {W : List SVar}
+    {k : OwnKind} {φ : KoreAML.P} (hb : OwnSorted D V W k φ) (h : extModel c D I ⊧ᴵ φ) : I ⊧ᴵ φ :=
+  fun e m => ((transfer_rel (c := c) hD hI hb e _ (rel_lift V W e)).1 m).mp (h (liftVal e) (.inl m))
+
+end
+
+section
+variable {D : KoreAML.Sym → Prop} {V : List EVar} {W : List SVar}
+
+/-- `φ ⇒ •ψ` is of kind `co` for `φ` and `ψ` of kind `ex`, where next is not detached. -/
+theorem own_impNext {φ ψ : KoreAML.P} (hn : ¬ D .next) (hφ : OwnSorted D V W .ex φ)
+    (hψ : OwnSorted D V W .ex ψ) : OwnSorted D V W .co (φ ⇒ KoreAML.sNext ψ) :=
+  .impEO hφ (OwnSorted.toOld (.appE (.sym trivial hn) hψ.toOld))
+
+/-- `φ ⇒ ψ` is of kind `co` for `φ` and `ψ` of kind `ex`. -/
+theorem own_imp {φ ψ : KoreAML.P} (hφ : OwnSorted D V W .ex φ) (hψ : OwnSorted D V W .ex ψ) :
+    OwnSorted D V W .co (φ ⇒ ψ) :=
+  .impEO hφ hψ.toOld
+
+end
+
+/-! ## The instances of an application are of the class -/
+
+/-- The equations that fix the variables are in the fragment. -/
+theorem kfrag_fixK (c : Semantics) (r : Rule) (σ : Subst) (is : List Nat) :
+    ∀ p ∈ fixK c r σ is, KFrag p := by
+  intro p hp
+  unfold fixK at hp
+  obtain ⟨i, -, hi⟩ := List.mem_filterMap.mp hp
+  split at hi
+  · cases hi
+    exact .equals (.var (varKore_sort_fg _)) (kfrag_of_kground (kore_ground c _))
+  · cases hi
+
+/-- The KORE pattern of the instances of an application. -/
+def famExK (c : Semantics) (r : Rule) (σ : Subst) : Kore.Pattern :=
+  let C := srtOf c topCellSort
+  let vs := canonVars c r.vars
+  let fixed := (List.range r.vars.length).filter fun i => !r.exs.contains i
+  KoreAML.existsAll C ((fixed.filterMap (vs[·]?)).map KoreAML.Var.kore)
+    (.and C (fixK c r σ fixed ++ [ruleRight c r]))
+
+theorem famEx_eq (c : Semantics) (r : Rule) (σ : Subst) : famEx c r σ = KoreAML.denB (famExK c r σ) := rfl
+
+/-- The KORE pattern of the instances is in the fragment. -/
+theorem kfrag_famExK (c : Semantics) (r : Rule) (σ : Subst) : KFrag (famExK c r σ) := by
+  unfold famExK
+  refine kfrag_existsAll_fg _ (.and fun p hp => ?_) _ fun b hb => ?_
+  · rcases List.mem_append.mp hp with hp | hp
+    · exact kfrag_fixK c r σ _ p hp
+    · rw [List.mem_singleton.mp hp]; exact kfrag_ruleRight_fg c r
+  · obtain ⟨v, -, rfl⟩ := List.mem_map.mp hb
+    exact varKore_sort_fg v
+
+/-- **The instances of an application are of the class at no name**, of kind `ex`, at the indices
+of their free variables. -/
+theorem own0_famEx (c : Semantics) (r : Rule) (σ : Subst) :
+    ∃ V : List EVar, OwnSorted (fun _ => False) V [] .ex (famEx c r σ) :=
+  ⟨_, own_kfrag_fg _ (kfrag_famExK c r σ) [] _ nil_sub fun _ hk =>
+    List.mem_map_of_mem (f := (KoreAML.tableOf [] (famExK c r σ)).ev) hk⟩
+
+/-! ## The two sentences in a model of the theory without the detached names -/
+
+/-- Every instance of every rule, under a substitution that gives each variable a value of its
+sort, names none of the names of `ss` and `ks`. -/
+def FamExClean (c : Semantics) (ss : List Srt) (ks : List Sym) : Prop :=
+  ∀ r ∈ c.rules, ∀ σ : Subst, c.WellSorted r.vars σ → DetachedB.clean c ss ks (famEx c r σ) = true
+
+/-- **The two sentences pulled back** from the extension of a model of the theory without the
+detached names, for a step whose rule's instances name none of them. -/
+theorem sentences_pull_back {c : Semantics} {ss : List Srt} {ks : List Sym} (hd : detachedB c ss ks = true)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) {x y : Config c} {r : Rule} {σ : Subst}
+    (hcl : DetachedB.clean c ss ks (famEx c r σ) = true)
+    (h1 : extModel c (DetachedB.names c ss ks) I ⊧ᴵ (den c x.val ⇒ KoreAML.sNext (famEx c r σ)))
+    (h2 : extModel c (DetachedB.names c ss ks) I ⊧ᴵ (den c y.val ⇒ famEx c r σ)) :
+    (I ⊧ᴵ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧ (I ⊧ᴵ (den c y.val ⇒ famEx c r σ)) := by
+  have hD : ∀ σ, DetachedB.names c ss ks σ → plainSym σ := names_plain_rs
+  have hDI := defOK_own_sg hD hI
+  have hV : DetachedB.valuesB c ss ks = true := by
+    simp only [detachedB, Bool.and_eq_true] at hd
+    exact hd.1.2
+  obtain ⟨V, hV0⟩ := own0_famEx c r σ
+  have hfam : OwnSorted (DetachedB.names c ss ks) V [] .ex (famEx c r σ) :=
+    ownSorted_clean_sg hV0 fun σ' hσ hn => DetachedB.clean_spec hcl ⟨σ', hσ, hn⟩
+  have hden : ∀ v : Config c, OwnSorted (DetachedB.names c ss ks) V [] .ex (den c v.val) := fun v =>
+    ownEx_kground_rs (kore_ground c v.val) fun σ' hσ hn' =>
+      DetachedB.clean_spec (DetachedB.clean_val hV v.val _ v.property (top_ok_cv hd)) ⟨σ', hσ, hn'⟩
+  have hnext : ¬ DetachedB.names c ss ks .next := by
+    rintro (⟨_, _, hh⟩ | ⟨_, _, hh⟩) <;> cases hh
+  exact ⟨pull_back hD hDI (own_impNext hnext (hden x) hfam) h1, pull_back hD hDI (own_imp (hden y) hfam) h2⟩
+
+/-- **Soundness over the theory without the detached names**: for a semantics `coreOK` accepts,
+whose functions meet `FnHyp`, at decided detached names whose rules' instances name none of them,
+every step by a rule under a substitution is a theorem of `Γown`: in every model of it, x has a
+successor among the instances of the application, and y is one of them. The extension of the model
+is a model of `Γc c` (`ext_model_cv`), where `sound_hyp` gives the two sentences, and they come back
+(`sentences_pull_back`). -/
+theorem sound_own (c : Semantics) (ss : List Srt) (ks : List Sym) (h : c.coreOK = true) (hf : FnHyp c)
+    (hd : detachedB c ss ks = true) (hcl : FamExClean c ss ks)
+    {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y) :
+    (Γown c (DetachedB.names c ss ks) ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+    (Γown c (DetachedB.names c ss ks) ⊧ (den c y.val ⇒ famEx c r σ)) := by
+  have hdet : FnDet c := (fnModel_of_fnHyp h hf).1
+  have hc := clauseFacts_cv h (hypModel_of_fn h hdet)
+  have hsnd := (sound_hyp c h hf).2 x y r σ hs
+  have key : ∀ {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M},
+      I ⊧ᴵP Γown c (DetachedB.names c ss ks) →
+      (I ⊧ᴵ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧ (I ⊧ᴵ (den c y.val ⇒ famEx c r σ)) := by
+    intro M _ I hI
+    haveI : Inhabited (Ext M) := ⟨.inl default⟩
+    have hext := ext_model_cv h hdet hd hc.1 hc.2 hI
+    have hΓ : extModel c (DetachedB.names c ss ks) I ⊧ᴵP Γc c := fun φ hφ => hext φ (.inl hφ)
+    exact sentences_pull_back hd hI (hcl r hs.mem σ hs.hσ) (hsnd.1 hΓ) (hsnd.2 hΓ)
+  exact ⟨fun hI => (key hI).1, fun hI => (key hI).2⟩
+
+/-! ## The agreement clauses alone -/
+
+/-- The sub-interpretation a subset `S` of a model induces: a symbol and an application hold of an
+element of `S` what they hold of it in the model. -/
+def restrictI {M' : Type} (I' : Interpretation KoreAML.Sym M') (S : M' → Prop) :
+    Interpretation KoreAML.Sym {m // S m} where
+  evalSymb σ m := m.val ∈ I'.evalSymb σ
+  evalApp a b m := m.val ∈ I'.evalApp a.val b.val
+
+/-- **Every induced sub-interpretation meets the agreement clauses** of `RegistryConservative` at
+the inclusion, at every symbol: injectivity, agreement of symbols and of application on the subset.
+So those clauses say nothing of where a successor lies, and they do not carry `•`-sentences back
+without a further property of the expansion. -/
+theorem restrict_agrees {M' : Type} (I' : Interpretation KoreAML.Sym M') (S : M' → Prop) :
+    Function.Injective (Subtype.val : {m // S m} → M') ∧
+    (∀ σ m, m.val ∈ I'.evalSymb σ ↔ m ∈ (restrictI I' S).evalSymb σ) ∧
+    (∀ a b m, m.val ∈ I'.evalApp a.val b.val ↔ m ∈ (restrictI I' S).evalApp a b) :=
+  ⟨fun _ _ h => Subtype.ext h, fun _ _ => Iff.rfl, fun _ _ _ => Iff.rfl⟩
+
+end KCore.Cons
