@@ -1,0 +1,87 @@
+id = "t408-syntactic-list"
+kind = "text"
+subject = "A syntactic list, syntax Is ::= List{Int, \",\"} [symbol(isCons), terminator-symbol(isNil)], beside a sort Ss above it with a constructor s(Int): what productions the list stands for in the K text, and how the written KORE text declares its cons and its terminator."
+
+[text]
+files = ["lst.k"]
+kompile = "accepts"
+frontend = "as-ruled"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(1) In the K text, syntax Is ::= List{Int, ","} [symbol(isCons), terminator-symbol(isNil)] stands for two productions of Is: the cons Int "," Is, with symbol isCons, and the terminator ".Is", with symbol isNil. Neither carries the function attribute, so both are constructor productions, and Is is a cons-list with an element at the head and a list at the tail, .Is the empty list.
+(2) In the written KORE text the cons and the terminator are plain constructors: each is declared by a symbol sentence with constructor{}(), functional{}() and injective{}() and no function{}(), like s, the text's ordinary constructor production; each has the functional axiom, the cons its no-confusion axiom with itself and with the terminator, and Is's no-junk axiom lists the two. Nothing written marks them, or the sort Is, as a list's: no attribute of their kind on the sort or the symbols, and no sentence that s, a constructor of another production, does not also get."""
+reason = '''
+(1) The manual says that a production List{Int, ","} desugars into two productions, Int "," Ints with the production's symbol and ".Ints" with the terminator's (user_manual.md:454-462), and that terminator-symbol(_) names the terminator's symbol (464-473). The tutorial says the construct is roughly equivalent to the definition Ints ::= Int "," Ints | ".Ints" and represents a cons-list, the empty list being a . followed by the sort (12_syntactic_lists/README.md:42-59). A production without the function attribute is a constructor production (02_basics/README.md:152-155); the two desugared productions carry none. The tutorial names lists among other types of productions (02_basics/README.md:156-157); what the manual and the lesson say of them is their syntax and its desugaring into the two productions above, and the attribute index's userList only identifies the desugared form (user_manual.md:3116). So in K's text the list stands for two constructor productions.
+(2) The written text, [ruling.kore]: the declarations and axioms of isCons and isNil are those of a constructor production, and none of them, nor the sort Is, carries a mark of the list. That is the written form of (1): the sentences K's text gives a list are those of its two constructor productions, and the KORE writes those.
+(3) This entry rules what the list stands for and how it is written, not how many values a constructor term has (kk:t400-ctor-functional's open point), nor what constructor{}() and functional{}() state without a sentence behind them (kk:t396-ctor-attribute-alone, kk:t397-functional-attribute-alone). The entries that read a list's cons and terminator as constructors (kk:t400-ctor-functional (6), kk:t401-inj-ctor-distinct (5)) cite this text for the written form.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:454-462 (K 7.1.337)"
+quote = '''When using K's support for syntactic lists, a production like:
+```k
+syntax Ints ::= List{Int, ","} [symbol(ints)]
+```
+will desugar into two productions:
+```k
+syntax Ints ::= Int "," Ints [symbol(ints)]
+syntax Ints ::= ".Ints"      [symbol(List{"ints"})]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:466-469 (K 7.1.337)"
+quote = '''control what the terminator's label is using the `terminator-symbol(_)`
+attribute. For example:
+```k
+syntax Ints ::= List{Int, ","} [symbol(ints), terminator-symbol(.ints)]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/12_syntactic_lists/README.md:57-59 (K 7.1.337)"
+quote = '''As you can see, the `List{}` construct represents a cons-list with an element
+at the head and another list at the tail. The empty list is represented by
+a `.` followed by the sort of the list.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/02_basics/README.md:152-155 (K 7.1.337)"
+quote = "Most of productions above are **constructor** productions (e.g., `Yellow()`, `Blue()`, or `Blueberry()`), while the last one is a **function** production (`colorOf(Fruit) [function]`). It's easy to distinguish the two as the latter production has additional attribute `function`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3116 (K 7.1.337)"
+quote = "| `userList`     | prod | all     | Identifies the desugared form of `Lst ::= List{Elm,\"delim\"}`                          |"
+
+[ruling.kore]
+statement = '''The written text, kompiled from lst.k and cached as kompiled.toml records (kore.txt: whole lines of that definition.kore, each after the line it holds there). Is is declared with no attribute (kore.txt:2). isCons : Int, Is -> Is and isNil : -> Is are declared by symbol sentences with constructor{}(), functional{}(), injective{}() and their symbol'Kywd' names, and no function{}() (kore.txt:4, 6), as is s : Int -> Ss (kore.txt:8). The text writes their functional axioms (kore.txt:16, 22, 24), the no-confusion axioms of isCons with itself and with isNil (kore.txt:18, 20), as of s with itself (kore.txt:26), and the no-junk axiom of Is, whose disjuncts are isCons and isNil (kore.txt:28). Is is below Ss and KItem (kore.txt:14, 10). No sentence of the main module names isCons, isNil or s but these (listed over the module's 414 sentences through k-rust-kore). So the cons and the terminator are written exactly as constructor productions are, and a reader of the written text alone cannot tell them from one: a reader's test that keeps constructor productions keeps them.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:4"
+quote = '''symbol LblisCons{}(SortInt{}, SortIs{}) : SortIs{} [constructor{}(), functional{}(), injective{}(), ... symbol'Kywd'{}("isCons")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:6"
+quote = '''symbol LblisNil{}() : SortIs{} [constructor{}(), functional{}(), injective{}(), ... symbol'Kywd'{}("isNil")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:2"
+quote = '''sort SortIs{} []'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:20"
+quote = '''axiom{}\not{SortIs{}} (\and{SortIs{}} (LblisCons{}(X0:SortInt{}, X1:SortIs{}), LblisNil{}())) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:28"
+quote = '''axiom{} \or{SortIs{}} (\exists{SortIs{}} (X0:SortInt{}, \exists{SortIs{}} (X1:SortIs{}, LblisCons{}(X0:SortInt{}, X1:SortIs{}))), LblisNil{}(), \bottom{SortIs{}}()) [constructor{}()] // no junk'''
+
+[[note]]
+implementation = "kompile"
+text = "The text was kompiled once, by the RULINGS-CONS lane in its scratch directory, and cached at /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/ac6a478bb7997ddb482f2991f9f3bb93cd5ffbbd1d5c0d67e4b3faf2ded38c03/ (definition.kore sha256 e1aa98d2b26f7eed05da68d27421a3de2081b6b47a362d8361dcccb190d1de7a); that kompile was found deterministic over two runs. Its Source attributes name that scratch path, and kore.txt keeps them, its lines being whole lines of the file. The K file keeps its name lst.k, not the entry's id: kompile takes its default main module from the file name (module LST), so a renamed file would be another text and another key."
