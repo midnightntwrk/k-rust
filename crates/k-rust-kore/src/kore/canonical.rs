@@ -1,16 +1,28 @@
 //! A canonical form of KORE sentences and patterns: rewrites that change how a sentence is
 //! written, never what it says, so that two sentences equal in meaning by these laws are equal
-//! after them.
+//! after them. Each step names the law it rests on.
 //!
-//! - Variables a sentence binds, and its free variables, which it quantifies implicitly, are
-//!   renamed in order of first occurrence (alpha-equivalence); so are the sort variables an
-//!   axiom or claim quantifies.
-//! - Adjacent existential binders commute.
-//! - A constructor's no-junk alternatives, a constructor no-confusion pair, and an `owise`
-//!   equation's negated competitor disjunction are ordered (each is associative and
-//!   commutative).
-//! - Attribute lists are ordered; none is dropped.
-//! - A module's sentences are read as a multiset.
+//! - Alpha-equivalence: the variables a sentence binds, and its free variables, which it
+//!   quantifies implicitly, are renamed injectively in order of first occurrence; so are the
+//!   sort variables an axiom or claim quantifies.
+//! - `\exists x . \exists y . P` is `\exists y . \exists x . P`: adjacent existential binders
+//!   commute.
+//! - `\or` and `\and` are associative and commutative: a constructor's no-junk alternatives, a
+//!   constructor no-confusion pair, an `owise` equation's negated competitor disjunction, and,
+//!   for comparison, every nest of one connective at one sort, are ordered.
+//! - Attributes are no part of a sentence's pattern: attribute lists are ordered, and none is
+//!   dropped. Their order can carry meaning only where one key is written twice; ordering may
+//!   reorder such a pair while [`super::query::attribute`] reads the first. What a text that
+//!   repeats a key means is open (kk:t410-two-priority-attributes), and this form identifies
+//!   the two orders.
+//! - A module's sentences are a set: within a module, the order of non-import sentences is not
+//!   significant (kore-syntax.md:321). They are read as a multiset, which identifies fewer
+//!   texts than a set would.
+//!
+//! These laws are stated for valid KORE texts. The multiset leaves out where an import stands
+//! among its module's sentences, which validity fixes (every import comes before the module's
+//! other sentences); a text that breaks that is invalid (kk:t415-import-order), and this form
+//! does not tell it from the valid one.
 //!
 //! Which attributes or sentences a comparison leaves out, and which symbol names it pairs, are a
 //! comparison's policy, not part of this form.
@@ -23,6 +35,12 @@ use super::ast::{Attributes, Pattern, Sentence, Sort, Symbol, Variable, Variable
 use super::query::{sentence_attributes_mut, sentence_patterns_mut};
 
 /// Order `attributes`; none is dropped.
+///
+/// Attributes with distinct keys say the same whatever their order. Two with one key are both
+/// kept but ordered by their whole pattern, so after this step a reader that takes the first,
+/// as [`super::query::attribute`] does, sees the same one whichever order was written. Whether
+/// that order carries meaning is open (kk:t410-two-priority-attributes), and this step
+/// identifies the two orders (see the module documentation).
 pub fn sort_attributes(attributes: &mut Attributes) {
     attributes.0.sort();
 }
@@ -30,12 +48,13 @@ pub fn sort_attributes(attributes: &mut Attributes) {
 /// Renames the sort variables an axiom or claim quantifies, in order of first
 /// occurrence in its pattern, and sorts its parameter list.
 ///
-/// A predicate simplification (KF-039) leaves the sort of its predicates to
-/// the backend: Java's frontend names that sort variable `Q0`, k-rust names it
-/// after its own `#SortParam` convention, and the two axioms are otherwise
-/// equal. The names are bound by the sentence, so renaming them is
-/// alpha-equivalence; declared sorts and sentence-free sort variables are
-/// never touched.
+/// An axiom or claim binds its sort parameters: it states its pattern at every instance of
+/// them. Renaming them injectively, in the parameter list and at every occurrence in the
+/// pattern, is alpha-equivalence and keeps the sentence's theory; the order of the parameter
+/// list binds nothing, so it is sorted. Declared sorts and sort variables the sentence does not
+/// bind are never touched, and neither are the attributes: an attribute that writes a bound
+/// sort variable keeps its old name, so two sentences that differ only there are not
+/// identified.
 pub fn normalize_sort_variables(sentence: &mut Sentence) {
     let (Sentence::Axiom {
         parameters,
@@ -272,6 +291,13 @@ fn flatten_connective(
     }
 }
 
+/// The per-sentence canonical form: a constructor no-junk axiom, an `owise` equation's
+/// competitors and a constructor no-confusion pair are ordered first (each by the law its
+/// function states), then adjacent existential binders commute, then every variable of the
+/// sentence is renamed in order of first occurrence. That last renaming is alpha-equivalence:
+/// it is injective, its free variables are quantified implicitly by the sentence, and one
+/// renaming covers all of the sentence's patterns, so a variable shared between them stays
+/// shared.
 pub fn alpha_normalize_sentence(sentence: &mut Sentence) {
     canonicalize_no_junk_axiom(sentence);
     canonicalize_owise_competitors(sentence);
@@ -283,10 +309,14 @@ pub fn alpha_normalize_sentence(sentence: &mut Sentence) {
     }
 }
 
-/// Canonicalize the commutative alternatives in one generated constructor no-junk axiom.
+/// Canonicalize the alternatives in one constructor no-junk axiom, a disjunction of one
+/// alternative per constructor of a sort.
 ///
-/// Each constructor alternative owns its existential binders.
-/// Normalize those local names before comparing complete alternatives as a multiset under k-rust's `scripts/reference-normalisations.toml` N6 and N13 (upstream k-rust/constructor-axiom-order).
+/// `\or` is associative and commutative, so the alternatives are ordered. Each alternative
+/// binds its own existential variables; one with no free variable is renamed on its own, an
+/// alpha-renaming of what it binds, so that the order does not depend on its names. One with a
+/// free variable keeps its names: that variable is the whole axiom's, shared with the other
+/// alternatives, and renaming it in one alternative alone would change what the axiom says.
 fn canonicalize_no_junk_axiom(sentence: &mut Sentence) {
     let Sentence::Axiom {
         pattern,
@@ -317,11 +347,11 @@ fn canonicalize_no_junk_axiom(sentence: &mut Sentence) {
 ///
 /// An `owise` equation gives its value where no other equation of its function applies, which
 /// its axiom states as the negation of the disjunction of the other equations' applicability
-/// conditions. A disjunction is associative and commutative, and the two frontends list the
-/// competitors in different orders (the reference from an unordered set, k-rust's N6), so the
-/// comparator flattens each negated disjunction of the axiom's condition and orders its
-/// disjuncts by their shape under a local alpha normalization, before its ordinary
-/// per-sentence alpha normalization.
+/// conditions. `\or` is associative and commutative, so each negated disjunction of the
+/// axiom's condition is flattened and its disjuncts ordered. They are ordered by their form
+/// under a renaming of their own variables, which the key alone undergoes, so the order does
+/// not depend on variable names; the disjuncts themselves keep theirs until the sentence's
+/// ordinary alpha-renaming.
 fn canonicalize_owise_competitors(sentence: &mut Sentence) {
     let Sentence::Axiom {
         pattern,
@@ -385,10 +415,15 @@ fn has_owise_marker(attributes: &Attributes) -> bool {
     })
 }
 
-/// Canonicalize the commutative constructor pair in one generated no-confusion axiom.
+/// Canonicalize the constructor pair in one no-confusion axiom, the negated conjunction of two
+/// constructor applications over variables.
 ///
-/// K orders the pair by `Production.ord`; k-rust's `docs/compatibility.md` Comparison contract specifies dependency-first declaration order (normalization N30; upstream k-rust/constructor-axiom-order).
-/// The conjunction is commutative and its generated free variables are alpha-equivalent, so the comparator orders the applications by symbol and argument sorts before its ordinary per-sentence alpha normalization.
+/// `\and` is commutative, so the two applications are ordered, by symbol and argument sorts.
+/// Their variables are the axiom's free variables, which it quantifies implicitly; where no
+/// variable is written twice, naming each by its side and position is an injective renaming of
+/// them, alpha-equivalence, so the names do not depend on which side came first. Where one is
+/// written twice, the sharing is part of what the axiom says, and the names are left to the
+/// sentence's ordinary alpha-renaming.
 fn canonicalize_no_confusion_pair(sentence: &mut Sentence) {
     let Sentence::Axiom {
         pattern,
@@ -476,13 +511,23 @@ fn no_confusion_conjunct_key(pattern: &Pattern) -> (Symbol, Vec<Sort>) {
 /// Normalize one standalone pattern, such as a proof's result: adjacent existential binders
 /// commute, then every variable is renamed in order of first occurrence; all remaining
 /// structure is exact.
+///
+/// The renaming is injective and covers the pattern's free variables too, so it identifies two
+/// patterns exactly when one is the other under an injective renaming of all its variables.
+/// That keeps the meaning only of a pattern read on its own. Where a pattern's free variables
+/// are shared with something outside it, such as a proof residual whose free variables are its
+/// claim's, this form identifies `P(x, y)` with `P(y, x)`, which can differ in meaning there.
 pub fn normalize_standalone_pattern(pattern: &mut Pattern) {
     normalize_commuting_exists(pattern);
     alpha_normalize_pattern(pattern, &mut Names::default());
 }
 
-// upstream k-rust/existential-binder-order (declined): k-rust orders claim existentials
-// lexically, Java K by its generated counter, so adjacent binders are compared unordered.
+/// Order every run of adjacent existential binders in `pattern`.
+///
+/// `\exists x . \exists y . P` is `\exists y . \exists x . P`: a binder's sort does not depend
+/// on another variable, so adjacent existential binders commute. Binders are ordered by where
+/// the body first uses them, then by kind and sort, which does not depend on their names, so
+/// alpha-renaming after this step gives one form to every order of one run.
 pub fn normalize_commuting_exists(pattern: &mut Pattern) {
     match pattern {
         Pattern::Application { arguments, .. }
@@ -653,9 +698,10 @@ fn is_generated(name: &str) -> bool {
 /// as `VarAlpha<n>` in order of first occurrence.
 ///
 /// Generated free variables are implicitly quantified by their sentence, so their names are alpha names too.
-/// The renaming is injective on the sentence: each generated variable gets one new name per kind,
-/// name and sort, and no new name is that of a variable that keeps its name (K writes a K variable
-/// `Alpha0` as `VarAlpha0`), so a number such a variable's name takes is passed over.
+/// The renaming is injective on the sentence, so it is alpha-equivalence: each generated variable
+/// gets one new name per kind, name and sort, and no new name is that of a variable that keeps
+/// its name (a text may itself write a variable `VarAlpha0`, as the encoding of a K variable
+/// `Alpha0` does), so a number such a variable's name takes is passed over.
 pub fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
     let mut names = Names::keeping(sentence);
     for pattern in sentence_patterns_mut(sentence) {
@@ -795,6 +841,13 @@ fn alpha_normalize_variable_with(variable: &mut Variable, names: &mut Names, ren
     names.given.insert(key, name);
 }
 
+/// A module's sentences as a multiset, each counted by its `Debug` form. It canonicalizes
+/// nothing itself; callers normalize each sentence first.
+///
+/// Within a module, the order of non-import sentences is not significant (kore-syntax.md:321),
+/// and a valid module's imports all come first; so for valid modules the multiset loses nothing
+/// of what the sentence list says. A multiset keeps a repeated sentence's count, so it
+/// identifies no more texts than a set would.
 pub fn sentence_multiset(sentences: &[Sentence]) -> BTreeMap<String, usize> {
     let mut result = BTreeMap::new();
     for sentence in sentences {
