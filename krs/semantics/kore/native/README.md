@@ -173,7 +173,13 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
 - `tools/expect.ts`: KC-3. `bun tools/expect.ts --binding <k-rust-napi dist/index.js> --definition <krust kcompile of kore.k> [--check]` (or `/usr/bin/node`). It writes each case document from the end its program states: an entry's `[ruling.kore].end`, or a malformed program's hand-written `end.toml` (its module and end, from `../README.md`'s row). An end is written `{ cells = { answer = "<content>" } }`: the answer cell's content, every other cell left out. The content term is built by the binding (`kastApply`, `kastToken`), a final pattern is read at `KorePattern` by kore.k's own grammar, the term is printed by `printKast`, and the text is checked to read back as the term (`parseKast`). `--check` writes nothing and compares byte for byte.
 - `[spec] assume_joined`: the 12 critical-pair findings of kore.k's Set folds (`leastOf`/`leastFrom`, `setVarIn`, `oneWayAll`, `valuesWhy`), each with the argument that its result does not depend on the element matched first.
 
-Not yet run: kink-flow refuses kore.k at admission (stage `declaration-census`, `vi-t13`: `kstring`'s hook `STRING.token2string` on `KoreString`, where kink's reference declares it on `Id` only), and reads no expectation by cell name and content yet. kink is changing both. So there is no `kink.lock` yet (WAVE0-L5 hand-back).
+`kink.lock` records the verdicts (kink-flow on main `883599560`): every program's baseline meets its expectation (5 finished, 27 refused); `coverage` at depth 1 covers 549 of 1047 obligations (syntax 77 of 94, rules 320 of 526, requirements 152 of 327), and no flip is derived for a K flow; `run` kills all 20 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart. The cache `.kink-flow/` is not committed.
+
+```sh
+kink-flow check FLOW.toml --mutations MUTATIONS.toml
+kink-flow coverage FLOW.toml --lock kink.lock [--locked]
+kink-flow run FLOW.toml MUTATIONS.toml --full --lock kink.lock    # or --lock kink.lock --locked
+```
 
 ## Next
 

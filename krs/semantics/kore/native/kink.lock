@@ -1,0 +1,656 @@
+# kink's verdicts of a corpus, one section per command: [run] (`run` on a mutation list),
+# [coverage] (`coverage`), [compare] (`compare`) and [query] (`query` on a pattern list). As a
+# lock (`--lock FILE`; krs keeps <corpus>/kink.lock), each command reads, checks (--locked) and
+# rewrites only its own section, and keeps the others as they are.
+schema = "kink-flow-verdicts"
+
+[run]
+# The verdicts of kink's `run` command (`krs kink run`, `kink-flow run`): the next run tries
+# each `killer` first, a run without --locked rewrites this section, and `run --locked` checks
+# that it is current.
+version = 29
+profile = "no-z3"
+work_factor = 4
+
+[run.spec]
+outcome = "admitted"
+
+# Each [[run.mutation]] is a mutation of the list, by its id, and its verdict: killed (a
+# program's result differs on the mutant; `killer` names it), survived (every program agreed;
+# `horizon`, those that agreed only up to an observation horizon), equivalent or unkillable (no
+# program can tell the mutant apart), timeout, unknown or error (no verdict), invalid-mutation
+# or not-admitted (its author must fix it; `reason` says why).
+# Each row's `projections` gives the mutation's status under each projection `run` lists, with
+# its `killer` where it is killed there (kept while it still kills there), or undecided (`run`
+# does not judge that projection).
+[[run.mutation]]
+id = "validity-unchecked"
+status = "killed"
+killer = "texts/t412-ill-sorted-application/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t412-ill-sorted-application/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n22-ill-unimported/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "validity-1b-count-unchecked"
+status = "killed"
+killer = "malformed/n20-arity-count/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n20-arity-count/kore-k.toml" },
+  { name = "kore-text", status = "unknown" },
+]
+
+[[run.mutation]]
+id = "validity-1a-unchecked"
+status = "killed"
+killer = "malformed/n20-arity-sorts/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n20-arity-sorts/kore-k.toml" },
+  { name = "kore-text", status = "unknown" },
+]
+
+[[run.mutation]]
+id = "validity-2-unchecked"
+status = "killed"
+killer = "malformed/n30-sort-arity/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n30-sort-arity/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n30-sort-arity/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "validity-4-unchecked"
+status = "killed"
+killer = "malformed/n21-connective-operand/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n21-connective-operand/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n21-connective-operand/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "names-unchecked"
+status = "killed"
+killer = "malformed/n23-dup-module/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n23-dup-module/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n23-dup-module/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "bindings-unchecked"
+status = "killed"
+killer = "malformed/n28-sortvar-unlisted/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n28-sortvar-unlisted/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n28-sortvar-unlisted/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "imports-unchecked"
+status = "killed"
+killer = "malformed/n24-import-after-sentence/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n24-import-after-sentence/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n24-import-after-sentence/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "declaration-scope-unchecked"
+status = "killed"
+killer = "malformed/n25-hooked-out-of-scope/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n25-hooked-out-of-scope/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n25-hooked-out-of-scope/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "undeclared-use-unchecked"
+status = "killed"
+killer = "malformed/n31-symbol-out-of-scope/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n31-symbol-out-of-scope/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "malformed/n31-symbol-out-of-scope/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "alias-unchecked"
+status = "killed"
+killer = "malformed/n32-alias-free-variable/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "malformed/n32-alias-free-variable/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
+[[run.mutation]]
+id = "inj-subsort-required"
+status = "killed"
+killer = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t413-inj-no-subsort-pair/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "texts/t413-inj-no-subsort-pair/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "equals-axiom-refused"
+status = "killed"
+killer = "texts/t410-two-priority-attributes/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t410-two-priority-attributes/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "texts/t410-two-priority-attributes/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "priority-compared-as-text"
+status = "killed"
+killer = "texts/t420-priority-numerals/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t420-priority-numerals/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
+[[run.mutation]]
+id = "priority-leading-zero-unread"
+status = "killed"
+killer = "texts/t420-priority-numerals/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t420-priority-numerals/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
+[[run.mutation]]
+id = "rule-priority-ignored"
+status = "killed"
+killer = "texts/t410-two-priority-attributes/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t410-two-priority-attributes/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
+[[run.mutation]]
+id = "priority-duplicate-is-clash"
+status = "killed"
+killer = "texts/t422-two-priority-attributes-one-number/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t422-two-priority-attributes-one-number/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
+[[run.mutation]]
+id = "final-stutters"
+status = "killed"
+killer = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t413-inj-no-subsort-pair/kore-k.toml" },
+  { name = "kore-text", status = "killed", killer = "texts/t413-inj-no-subsort-pair/kore-k.toml" },
+]
+
+[[run.mutation]]
+id = "priority-smaller-wins"
+status = "killed"
+killer = "texts/t410-two-priority-attributes/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t410-two-priority-attributes/kore-k.toml" },
+  { name = "kore-text", status = "survived" },
+]
+
+[[run.mutation]]
+id = "priority-larger-wins"
+status = "killed"
+killer = "texts/t410-two-priority-attributes/kore-k.toml"
+projections = [
+  { name = "answer", status = "killed", killer = "texts/t410-two-priority-attributes/kore-k.toml" },
+  { name = "kore-text", status = "unknown" },
+]
+
+# Each [[run.projection]] counts the mutations above under one projection: `killed`, those
+# killed under it, and `survivors`, those that survived, timed out or are unknown under it.
+[[run.projection]]
+name = "answer"
+killed = 20
+survivors = 0
+
+[[run.projection]]
+name = "kore-text"
+killed = 11
+survivors = 9
+
+[coverage]
+# The verdicts of kink's `coverage` command (`krs kink coverage`, `kink-flow coverage`): the
+# next run tries each flip's `killer` first, a run without --locked rewrites this section, and
+# `coverage --locked` checks that it is current.
+version = 29
+profile = "no-z3"
+
+[coverage.spec]
+outcome = "admitted"
+
+[coverage.settings]
+depth = 1
+mcdc = [
+]
+work_factor = 4
+
+# Each family lists its obligations by id: `open`, those no program covers; `argued`, those an
+# argument of FLOW.toml ([[coverage.argued]]) stands in for, each with the `standing` it rests
+# on (text: its text alone; connected, checked-on-runs or proved: its invariant's checks hold;
+# unchecked: a check did not decide); `undecided`, those the records cannot decide.
+[coverage.rules]
+open = [
+  "rule:kore.k:91",
+  "rule:kore.k:203",
+  "rule:kore.k:206",
+  "rule:kore.k:207",
+  "rule:kore.k:208",
+  "rule:kore.k:210",
+  "rule:kore.k:212",
+  "rule:kore.k:245",
+  "rule:kore.k:287",
+  "rule:kore.k:288",
+  "rule:kore.k:290",
+  "rule:kore.k:291",
+  "rule:kore.k:294",
+  "rule:kore.k:296",
+  "rule:kore.k:298",
+  "rule:kore.k:299",
+  "rule:kore.k:300",
+  "rule:kore.k:302",
+  "rule:kore.k:304",
+  "rule:kore.k:307",
+  "rule:kore.k:308",
+  "rule:kore.k:309",
+  "rule:kore.k:312",
+  "rule:kore.k:313",
+  "rule:kore.k:315",
+  "rule:kore.k:316",
+  "rule:kore.k:319",
+  "rule:kore.k:321",
+  "rule:kore.k:323",
+  "rule:kore.k:324",
+  "rule:kore.k:325",
+  "rule:kore.k:327",
+  "rule:kore.k:329",
+  "rule:kore.k:332",
+  "rule:kore.k:333",
+  "rule:kore.k:334",
+  "rule:kore.k:343",
+  "rule:kore.k:345",
+  "rule:kore.k:346",
+  "rule:kore.k:347",
+  "rule:kore.k:356",
+  "rule:kore.k:357",
+  "rule:kore.k:358",
+  "rule:kore.k:369",
+  "rule:kore.k:370",
+  "rule:kore.k:373",
+  "rule:kore.k:403",
+  "rule:kore.k:471",
+  "rule:kore.k:473",
+  "rule:kore.k:486",
+  "rule:kore.k:495",
+  "rule:kore.k:528",
+  "rule:kore.k:531",
+  "rule:kore.k:544",
+  "rule:kore.k:626",
+  "rule:kore.k:627",
+  "rule:kore.k:630",
+  "rule:kore.k:632",
+  "rule:kore.k:651",
+  "rule:kore.k:656",
+  "rule:kore.k:659",
+  "rule:kore.k:735",
+  "rule:kore.k:741",
+  "rule:kore.k:743",
+  "rule:kore.k:755",
+  "rule:kore.k:765",
+  "rule:kore.k:774",
+  "rule:kore.k:777",
+  "rule:kore.k:778",
+  "rule:kore.k:781",
+  "rule:kore.k:784",
+  "rule:kore.k:790",
+  "rule:kore.k:793",
+  "rule:kore.k:795",
+  "rule:kore.k:800",
+  "rule:kore.k:804",
+  "rule:kore.k:811",
+  "rule:kore.k:814",
+  "rule:kore.k:816",
+  "rule:kore.k:879",
+  "rule:kore.k:892",
+  "rule:kore.k:943",
+  "rule:kore.k:944",
+  "rule:kore.k:946",
+  "rule:kore.k:947",
+  "rule:kore.k:948",
+  "rule:kore.k:959",
+  "rule:kore.k:961",
+  "rule:kore.k:962",
+  "rule:kore.k:963",
+  "rule:kore.k:964",
+  "rule:kore.k:965",
+  "rule:kore.k:967",
+  "rule:kore.k:990",
+  "rule:kore.k:1004",
+  "rule:kore.k:1005",
+  "rule:kore.k:1008",
+  "rule:kore.k:1015",
+  "rule:kore.k:1016",
+  "rule:kore.k:1017",
+  "rule:kore.k:1018",
+  "rule:kore.k:1019",
+  "rule:kore.k:1026",
+  "rule:kore.k:1028",
+  "rule:kore.k:1033",
+  "rule:kore.k:1039",
+  "rule:kore.k:1041",
+  "rule:kore.k:1042",
+  "rule:kore.k:1043",
+  "rule:kore.k:1044",
+  "rule:kore.k:1060",
+  "rule:kore.k:1075",
+  "rule:kore.k:1082",
+  "rule:kore.k:1090",
+  "rule:kore.k:1095",
+  "rule:kore.k:1097",
+  "rule:kore.k:1098",
+  "rule:kore.k:1104",
+  "rule:kore.k:1115",
+  "rule:kore.k:1118",
+  "rule:kore.k:1119",
+  "rule:kore.k:1122",
+  "rule:kore.k:1124",
+  "rule:kore.k:1132",
+  "rule:kore.k:1141",
+  "rule:kore.k:1143",
+  "rule:kore.k:1145",
+  "rule:kore.k:1146",
+  "rule:kore.k:1162",
+  "rule:kore.k:1164",
+  "rule:kore.k:1166",
+  "rule:kore.k:1171",
+  "rule:kore.k:1174",
+  "rule:kore.k:1205",
+  "rule:kore.k:1207",
+  "rule:kore.k:1216",
+  "rule:kore.k:1226",
+  "rule:kore.k:1238",
+  "rule:kore.k:1240",
+  "rule:kore.k:1245",
+  "rule:kore.k:1246",
+  "rule:kore.k:1247",
+  "rule:kore.k:1248",
+  "rule:kore.k:1251",
+  "rule:kore.k:1258",
+  "rule:kore.k:1259",
+  "rule:kore.k:1260",
+  "rule:kore.k:1261",
+  "rule:kore.k:1266",
+  "rule:kore.k:1275",
+  "rule:kore.k:1277",
+  "rule:kore.k:1280",
+  "rule:kore.k:1283",
+  "rule:kore.k:1286",
+  "rule:kore.k:1288",
+  "rule:kore.k:1290",
+  "rule:kore.k:1292",
+  "rule:kore.k:1293",
+  "rule:kore.k:1294",
+  "rule:kore.k:1297",
+  "rule:kore.k:1300",
+  "rule:kore.k:1303",
+  "rule:kore.k:1304",
+  "rule:kore.k:1306",
+  "rule:kore.k:1307",
+  "rule:kore.k:1313",
+  "rule:kore.k:1315",
+  "rule:kore.k:1342",
+  "rule:kore.k:1348",
+  "rule:kore.k:1350",
+  "rule:kore.k:1352",
+  "rule:kore.k:1356",
+  "rule:kore.k:1357",
+  "rule:kore.k:1358",
+  "rule:kore.k:1360",
+  "rule:kore.k:1361",
+  "rule:kore.k:1363",
+  "rule:kore.k:1366",
+  "rule:kore.k:1369",
+  "rule:kore.k:1370",
+  "rule:kore.k:1371",
+  "rule:kore.k:1373",
+  "rule:kore.k:1376",
+  "rule:kore.k:1378",
+  "rule:kore.k:1380",
+  "rule:kore.k:1381",
+  "rule:kore.k:1383",
+  "rule:kore.k:1384",
+  "rule:kore.k:1386",
+  "rule:kore.k:1387",
+  "rule:kore.k:1391",
+  "rule:kore.k:1394",
+  "rule:kore.k:1396",
+  "rule:kore.k:1423",
+  "rule:kore.k:1433",
+  "rule:kore.k:1434",
+  "rule:kore.k:1436",
+  "rule:kore.k:1450",
+  "rule:kore.k:1456",
+  "rule:kore.k:1457",
+  "rule:kore.k:1477",
+  "rule:kore.k:1479",
+  "rule:kore.k:1481",
+  "rule:kore.k:1485",
+  "rule:kore.k:1505",
+  "rule:kore.k:1513",
+]
+argued = [
+]
+
+[coverage.requirements]
+open = [
+  "requirement:kore.k:177:refuted",
+  "requirement:kore.k:177:C:Check ~> .K =/=K ( undeclared ~> .K ):false",
+  "requirement:kore.k:177:C:Check ~> .K =/=K ( ill ~> .K ):false",
+  "requirement:kore.k:210:held",
+  "requirement:kore.k:210:refuted",
+  "requirement:kore.k:210:T1:String ==String ticketSlice2 ( ):true",
+  "requirement:kore.k:210:T1:String ==String ticketSlice2 ( ):false",
+  "requirement:kore.k:210:T2:String =/=String ticketSlice2 ( ):true",
+  "requirement:kore.k:212:held",
+  "requirement:kore.k:212:refuted",
+  "requirement:kore.k:212:T1:String =/=String ticketSlice2 ( ):true",
+  "requirement:kore.k:212:T1:String =/=String ticketSlice2 ( ):false",
+  "requirement:kore.k:212:T2:String ==String ticketSlice2 ( ):false",
+  "requirement:kore.k:355:refuted",
+  "requirement:kore.k:356:held",
+  "requirement:kore.k:357:held",
+  "requirement:kore.k:357:refuted",
+  "requirement:kore.k:358:held",
+  "requirement:kore.k:358:refuted",
+  "requirement:kore.k:368:refuted",
+  "requirement:kore.k:369:held",
+  "requirement:kore.k:471:held",
+  "requirement:kore.k:473:held",
+  "requirement:kore.k:473:N:KoreId in V:Set:true",
+  "requirement:kore.k:476:refuted",
+  "requirement:kore.k:476:N:KoreId in V:Set:true",
+  "requirement:kore.k:476:N:KoreId in_keys ( Ms:Map ):false",
+  "requirement:kore.k:655:refuted",
+  "requirement:kore.k:656:held",
+  "requirement:kore.k:964:held",
+  "requirement:kore.k:964:refuted",
+  "requirement:kore.k:965:held",
+  "requirement:kore.k:965:refuted",
+  "requirement:kore.k:966:refuted",
+  "requirement:kore.k:967:held",
+  "requirement:kore.k:989:refuted",
+  "requirement:kore.k:990:held",
+  "requirement:kore.k:1005:held",
+  "requirement:kore.k:1006:refuted",
+  'requirement:kore.k:1006:findString (... haystack: S:String , needle: "\\" , index: 0 ) <Int 0:false',
+  "requirement:kore.k:1006:digitsOnly ( S:String ):false",
+  "requirement:kore.k:1008:held",
+  'requirement:kore.k:1008:findString (... haystack: S:String , needle: "\\" , index: 0 ) <Int 0:false',
+  "requirement:kore.k:1023:refuted",
+  "requirement:kore.k:1026:held",
+  "requirement:kore.k:1028:held",
+  "requirement:kore.k:1028:attrNamed ( A:KoreApp , owise ):true",
+  "requirement:kore.k:1028:A:KoreApp ~> .K =/=K ( owise {  } (  ) ~> .K ):true",
+  "requirement:kore.k:1028:A:KoreApp ~> .K =/=K ( owise {  } (  ) ~> .K ):false",
+  "requirement:kore.k:1028:attrNamed ( A:KoreApp , simplification ):true",
+  "requirement:kore.k:1028:attrNamed ( A:KoreApp , anywhere ):true",
+  "requirement:kore.k:1041:held",
+  "requirement:kore.k:1041:refuted",
+  "requirement:kore.k:1042:held",
+  "requirement:kore.k:1042:refuted",
+  "requirement:kore.k:1042:N:Set ~> .K =/=K ( .Set ~> .K ):true",
+  "requirement:kore.k:1042:N:Set ~> .K =/=K ( .Set ~> .K ):false",
+  "requirement:kore.k:1042:N:Set ~> .K =/=K ( SetItem ( 200 ) ~> .K ):false",
+  "requirement:kore.k:1079:refuted",
+  "requirement:kore.k:1110:refuted",
+  "requirement:kore.k:1115:held",
+  "requirement:kore.k:1145:held",
+  "requirement:kore.k:1145:refuted",
+  "requirement:kore.k:1162:held",
+  "requirement:kore.k:1163:refuted",
+  "requirement:kore.k:1164:held",
+  "requirement:kore.k:1166:held",
+  "requirement:kore.k:1166:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1168:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1168:anyNum ( Rs:List , badNum ):true",
+  "requirement:kore.k:1171:held",
+  "requirement:kore.k:1171:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1171:anyNum ( Rs:List , badNum ):true",
+  "requirement:kore.k:1174:held",
+  "requirement:kore.k:1174:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1174:anyNum ( Rs:List , badNum ):true",
+  "requirement:kore.k:1174:anySetVar ( Rs:List ):true",
+  "requirement:kore.k:1178:anyNum ( Rs:List , unreadNum ):true",
+  "requirement:kore.k:1178:anyNum ( Rs:List , badNum ):true",
+  "requirement:kore.k:1178:anySetVar ( Rs:List ):true",
+  "requirement:kore.k:1178:allFormed ( Sy:Map , At:Map , Rs:List ):false",
+  "requirement:kore.k:1203:refuted",
+  "requirement:kore.k:1205:held",
+  "requirement:kore.k:1211:refuted",
+  "requirement:kore.k:1211:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):false",
+  "requirement:kore.k:1211:F:KoreSymbolId in Fu:Set:true",
+  "requirement:kore.k:1216:held",
+  "requirement:kore.k:1216:refuted",
+  "requirement:kore.k:1216:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):true",
+  "requirement:kore.k:1216:distinctVars ( Xs:KorePatterns , SetItem ( V:KoreId ) ):false",
+  "requirement:kore.k:1216:F:KoreSymbolId in Fu:Set:true",
+  "requirement:kore.k:1221:refuted",
+  "requirement:kore.k:1221:F:KoreSymbolId ~> .K =/=K ( G:KoreSymbolId ~> .K ):false",
+  "requirement:kore.k:1221:distinctVars ( Xs:KorePatterns , .Set ):false",
+  "requirement:kore.k:1221:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):false",
+  "requirement:kore.k:1226:held",
+  "requirement:kore.k:1226:refuted",
+  "requirement:kore.k:1226:distinctVars ( Xs:KorePatterns , .Set ):true",
+  "requirement:kore.k:1226:distinctVars ( Xs:KorePatterns , .Set ):false",
+  "requirement:kore.k:1226:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):true",
+  "requirement:kore.k:1226:distinctVars ( Ys:KorePatterns , varNames ( Xs:KorePatterns ) ):false",
+  "requirement:kore.k:1226:pairedAnds ( Xs:KorePatterns , Ys:KorePatterns , Zs:KorePatterns ):false",
+  "requirement:kore.k:1259:held",
+  "requirement:kore.k:1259:refuted",
+  "requirement:kore.k:1260:held",
+  "requirement:kore.k:1260:refuted",
+  "requirement:kore.k:1265:refuted",
+  "requirement:kore.k:1266:held",
+  "requirement:kore.k:1274:refuted",
+  "requirement:kore.k:1275:held",
+  "requirement:kore.k:1275:F:KoreSymbolId in Fu:Set:false",
+  "requirement:kore.k:1275:symHas ( At:Map , F:KoreSymbolId , functional ):false",
+  "requirement:kore.k:1277:held",
+  "requirement:kore.k:1277:F:KoreSymbolId in Fu:Set:false",
+  "requirement:kore.k:1277:symHas ( At:Map , F:KoreSymbolId , functional ):true",
+  "requirement:kore.k:1279:refuted",
+  "requirement:kore.k:1280:held",
+  "requirement:kore.k:1280:dpair ( F:KoreSymbolId , G:KoreSymbolId ) in Di:Set:false",
+  "requirement:kore.k:1280:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1280:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1280:symHas ( At:Map , G:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1283:held",
+  "requirement:kore.k:1283:dpair ( F:KoreSymbolId , G:KoreSymbolId ) in Di:Set:false",
+  "requirement:kore.k:1283:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1283:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1283:symHas ( At:Map , G:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1283:symHas ( At:Map , G:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1286:held",
+  "requirement:kore.k:1286:refuted",
+  "requirement:kore.k:1286:F:KoreSymbolId in In:Set:true",
+  "requirement:kore.k:1286:F:KoreSymbolId in In:Set:false",
+  "requirement:kore.k:1286:symArity ( Sy:Map , F:KoreSymbolId ) ==Int 0:true",
+  "requirement:kore.k:1288:held",
+  "requirement:kore.k:1288:refuted",
+  "requirement:kore.k:1288:F:KoreSymbolId in In:Set:true",
+  "requirement:kore.k:1288:F:KoreSymbolId in In:Set:false",
+  "requirement:kore.k:1288:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:true",
+  "requirement:kore.k:1288:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:false",
+  "requirement:kore.k:1288:symHas ( At:Map , F:KoreSymbolId , constructor ):false",
+  "requirement:kore.k:1290:held",
+  "requirement:kore.k:1290:refuted",
+  "requirement:kore.k:1290:F:KoreSymbolId in In:Set:true",
+  "requirement:kore.k:1290:F:KoreSymbolId in In:Set:false",
+  "requirement:kore.k:1290:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:true",
+  "requirement:kore.k:1290:symArity ( Sy:Map , F:KoreSymbolId ) =/=Int 0:false",
+  "requirement:kore.k:1290:symHas ( At:Map , F:KoreSymbolId , constructor ):true",
+  "requirement:kore.k:1303:held",
+  "requirement:kore.k:1303:refuted",
+  "requirement:kore.k:1361:held",
+  "requirement:kore.k:1361:refuted",
+  "requirement:kore.k:1363:held",
+  "requirement:kore.k:1363:refuted",
+  "requirement:kore.k:1363:V:KItem in_keys ( Th:Map ):true",
+  "requirement:kore.k:1363:V:KItem in_keys ( Th:Map ):false",
+  "requirement:kore.k:1363:Th:Map [ V:KItem ] ~> .K ==K ( Th2:Map [ V:KItem ] ~> .K ):false",
+  "requirement:kore.k:1366:held",
+  "requirement:kore.k:1366:refuted",
+  "requirement:kore.k:1366:V:KItem in_keys ( Th:Map ):true",
+  "requirement:kore.k:1366:V:KItem in_keys ( Th:Map ):false",
+  "requirement:kore.k:1366:Th:Map [ V:KItem ] ~> .K =/=K ( Th2:Map [ V:KItem ] ~> .K ):false",
+  "requirement:kore.k:1373:held",
+  "requirement:kore.k:1373:B:Bool:true",
+  "requirement:kore.k:1373:C:Bool:true",
+  "requirement:kore.k:1391:held",
+  "requirement:kore.k:1391:refuted",
+  "requirement:kore.k:1436:held",
+  "requirement:kore.k:1436:refuted",
+  "requirement:kore.k:1442:numLess ( I:Int , J:Int ):true",
+  "requirement:kore.k:1449:refuted",
+  "requirement:kore.k:1450:held",
+  "requirement:kore.k:1505:held",
+  "requirement:kore.k:1508:refuted",
+  "requirement:kore.k:1510:refuted",
+  "requirement:kore.k:1513:held",
+  "requirement:kore.k:1516:refuted",
+]
+argued = [
+]
+
+[coverage.syntax]
+open = [
+  "syntax:kore'SetVar",
+  "syntax:kore'Top",
+  "syntax:kore'Bottom",
+  "syntax:kore'Or",
+  "syntax:kore'Iff",
+  "syntax:kore'Forall",
+  "syntax:kore'Mu",
+  "syntax:kore'Nu",
+  "syntax:kore'Floor",
+  "syntax:kore'In",
+  "syntax:kore'Dv",
+  "syntax:kore'LeftAssoc",
+  "syntax:kore'RightAssoc",
+  "syntax:kore'Claim",
+  "syntax:unsupported",
+  "syntax:why",
+  "syntax:undecided",
+]
+argued = [
+]
+
+# No condition flip ran: the front end derives none, or `--tier 1` runs none.
+[coverage.flips]
+run = false
