@@ -18,12 +18,29 @@ reason = '''
 (2) The four rules have m1, m2, a1 and a2 at the top of their left sides, so they are macro rules, and each matches the use of its symbol in f's rule. Applied statically on f's rule, they replace m1(X) by X +Int 1, m2(X) by X +Int 2, a1(X) by X +Int 3 and a2(X) by X +Int 4: f(X) is (X + 1) + (X + 2) + (X + 3) + (X + 4).'''
 
 [ruling.kore]
-statement = '''The four symbols are declared with macro{}() (and alias, alias-rec, macro-rec) (kore.txt:2, 4, 8, 10), no axiom names them, and f's equation is \equals(f(X0), ((X + 1) + (X + 2) + (X + 3)) + (X + 4)) (kore.txt:89-92): the equation states what the ruling states. Attributes are hints and state nothing (kore-syntax.md:223-228), so the written text holds no sentence about the four symbols beyond their declarations: an application of m1, m2, a1 or a2 left in a KORE text has no meaning from the text, and no sentence gives m1(5) a value.'''
+statement = '''(1) The four symbols are declared with macro{}() (and alias, alias-rec, macro-rec), functional{}() and injective{}() (kore.txt:2, 4, 8, 10), and f's equation is \equals(f(X0), ((X + 1) + (X + 2) + (X + 3)) + (X + 4)) (kore.txt:89-92): the equation states what the ruling states.
+(2) The written text holds one axiom of each of the four: its functional axiom, for every integer K0 one Int element equal to a1(K0), a2(K0), m1(K0) and m2(K0) (kore.txt:56, 58, 66, 68; the form of introduction-to-matching-logic.tex:960-964). No other axiom names them; the macro rules are not written. So an application of m1, m2, a1 or a2 left in a KORE text, m1(5) among them, is one Int element, and no sentence says which: kk:t14-total-no-equation's shape. The functional axioms state nothing the K text does not: there each application is replaced by the right side of its macro rule, one integer ([ruling] (2)).
+(3) The attribute macro states nothing beyond compilation. K's manual gives it its meaning, that the production's rules are applied statically during compilation (user_manual.md:1265-1271), and an attribute has the meaning a text gives it (kk:t396-ctor-attribute-alone, point (8)); in the written text the compilation is done, and the attribute adds no sentence: none gives m1(5) the value 6. What injective{}() states of the four with no injectivity axiom behind it is the question kk:t396-ctor-attribute-alone leaves open for constructor (its point (4)); nothing in (1)-(3) rests on it.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
 locator = "kore.txt:8"
 quote = '''symbol Lblm1{}(SortInt{}) : SortInt{} [functional{}(), injective{}(), macro{}(), symbol'Kywd'{}("m1")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:66"
+quote = '''axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblm1{}(K0:SortInt{}))) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1265-1271 (K 7.1.337)"
+quote = "Macro rules are applied statically during compilation on all terms that they match, and statically before program execution on the initial configuration."
 
 [[ruling.kore.basis]]
 source = "kompiled"
