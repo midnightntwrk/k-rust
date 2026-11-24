@@ -134,6 +134,12 @@
 //! they are then, so an edit of the definition, the corpus or a view is never answered from the
 //! cache. Without `identity` nothing says which build answered, and the implementation always
 //! runs.
+//!
+//! An implementation that also declares `answers` keeps its answers as committed records beside
+//! the flow ([`crate::answer_records`]), in the cache's format, read before the cache: each row
+//! names where its answer came from (`answer_source`), and the document lists the records the run
+//! wrote, those `--locked` found missing (a finding), and those no request of the run reads
+//! (`records`).
 
 use crate::admit::{InputFiles, admit_spec, case_root};
 use crate::answer_records::{AnswerSource, RecordMode, Records};
