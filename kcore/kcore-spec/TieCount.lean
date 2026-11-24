@@ -51,22 +51,21 @@ open Lean KCore KCore.TieCheck
 
 namespace TieCount
 
-/-- The written subsorts `a < b` (`Spec.subsortPairs`) at a collection sort `b` that KCore's reader
-does not hold in `c.subsorts`: today a cell sort below its cell collection's sort (Parse's
-`eventOf` admits a cell sort below a user sort only, FaithOK's `genWf` a constructor sort above).
-KCore's Γ then misses `inj{a,b}` and states apartness the text's triangle refutes; the tie refuses
-that item. They are reported as unsupported, with the ticket that adds them (L15), never silently. -/
-def droppedCollSubsorts (k : Kore.Definition) (c : Semantics) : List (String × String) :=
-  (Spec.subsortPairs k).filterMap fun (a, b) => match a, b with
-    | .ctor A [], .ctor B [] =>
-      let an := A.ident.name; let bn := B.ident.name
-      -- KCore names a sort without the KORE name's `Sort` prefix
-      let named := fun (s : Srt) (n : String) => "Sort" ++ c.sortName s == n
-      if c.allColls.any (fun cs => named cs.sort bn) &&
-          !c.subsorts.any (fun (x, y) => named x an && named y bn) then
-        some (an, bn)
-      else none
-    | _, _ => none
+/-- Every written subsort `a < b` (`Spec.subsortPairs`) that KCore's reader does not hold in
+`c.subsorts`, with the ticket that is to add it, so that no written sentence goes missing silently.
+- `L15`: `b` a collection sort, today a cell sort below its cell collection's sort (Parse's `eventOf`
+  admits a cell sort below a user sort only, FaithOK's `genWf` a constructor sort above). KCore's Γ
+  then misses `inj{a,b}` and states an apartness the text's triangle refutes; the tie refuses it.
+- `subsort-drop`: any other, a finding to report (none in base or the KK corpus, 2026-11-24: 7 texts
+  drop a subsort, all at a collection sort). -/
+def droppedSubsorts (k : Kore.Definition) (c : Semantics) : List (String × String × String) :=
+  -- KCore names a sort without the KORE name's `Sort` prefix
+  let named := fun (s : Srt) (n : String) => "Sort" ++ c.sortName s == n
+  (Spec.subsortPairs k).filterMap fun (a, b) =>
+    let an := match a with | .ctor A [] => A.ident.name | _ => toString (repr a)
+    let bn := match b with | .ctor B [] => B.ident.name | _ => toString (repr b)
+    if c.subsorts.any (fun (x, y) => named x an && named y bn) then none
+    else some (if c.allColls.any (fun cs => named cs.sort bn) then "L15" else "subsort-drop", an, bn)
 
 /-- A chosen finite reading of either list. -/
 inductive Key where
@@ -208,8 +207,8 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("sound", verdictJson accS (unc psS) (if accS then Json.null else rejectJson why firstS)),
       ("complete", verdictJson accC (unc ps) (if accC then Json.null else rejectJson why first)),
       ("accepted", toJson acc),
-      ("unsupported", Json.arr ((droppedCollSubsorts k c).map fun (a, b) =>
-        Json.mkObj [("ticket", toJson "L15"), ("what", toJson "written subsort the reader drops"),
+      ("unsupported", Json.arr ((droppedSubsorts k c).map fun (t, a, b) =>
+        Json.mkObj [("ticket", toJson t), ("what", toJson "written subsort the reader drops"),
           ("subsort", toJson s!"{a} < {b}")]).toArray),
       ("step_open", stepOpenJ),
       ("schemas", Json.mkObj [("SchemaDvArity", toJson "applies"), ("SchemaDomains", toJson "applies"),
