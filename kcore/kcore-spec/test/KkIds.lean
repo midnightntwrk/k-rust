@@ -44,7 +44,7 @@ theorem domainConditions_complete (r : DomainCondition) : r ∈ domainConditions
   cases r <;> decide
 
 /-- The clashes SpecConv's examples state: owise with `priority{}("40")`, and two priorities. -/
-def clashExamples : List (List Nat) := [[40, 200], [10, 20]]
+def clashExamples : List (List Nat × Bool) := [([40], true), ([10, 20], false), ([10, 20], true)]
 
 /-- Every id, with the place it comes from. -/
 def emitted : List (String × String) :=
@@ -61,7 +61,7 @@ def emitted : List (String × String) :=
   heldOpen.map (("heldOpen.entry", ·.entry)) ++
   heldOpen.flatMap (fun h => h.heldBy.map ("heldOpen.heldBy", ·)) ++
   errata.map (("errata.ruling", ·.ruling)) ++
-  clashExamples.flatMap (fun ns => (clashKeys ns).map ("clashKeys", ·)) ++
+  clashExamples.flatMap (fun (ns, ow) => (clashKeys ns ow).map ("clashKeys", ·)) ++
   unreadKeys.map ("unreadKeys", ·) ++
   setVarKeys.map ("setVarKeys", ·)
 
