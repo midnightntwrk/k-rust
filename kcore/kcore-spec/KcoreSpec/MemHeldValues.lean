@@ -164,7 +164,7 @@ theorem conjuncts_memOK {c : Semantics} {vars : List Srt} {pre : Cond} (hok : c.
   exact ⟨sortOfTerm_var.mp hqok.1.1, hqok.1.2, hqok.2⟩
 
 section At
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c)
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T)
   [OvlOK c] (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   (hnm : NamesPlain c) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
@@ -172,7 +172,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
   (hin : ∀ i < vars.length, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))))
   {L : List CtorSig} (hL : HeadsOK c L) {H : Sym → Bool}
   (hback : ∀ f k, c.isCtor f = false → H f = true → lookupSig (c.rhsCtx L).heads f = some k → HeldBack c I f k)
-include hI hg htr hnm hvs hin hL hback
+include hS hI hg htr hnm hvs hin hL hback
 
 /-- **A variable held by a cut, at a value** (over a list of sorts and a set H of symbols). At a
 valuation of the variables in their sorts that gives each variable of `bound` the element of a
