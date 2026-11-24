@@ -424,12 +424,30 @@ module TOKENS
 endmodule
 "#;
 
+/// [`TOKENS_SPEC`] with `DOMAINS` imported, whose `Id` holds every capitalised name too.
+const TOKENS_DOMAINS_SPEC: &str = r#"
+requires "domains.md"
+module TOKENS-SYNTAX
+  imports DOMAINS-SYNTAX
+  syntax Name ::= r"[A-Z][a-zA-Z]*" [token]
+  syntax Pgm ::= "say" Name
+endmodule
+
+module TOKENS
+  imports TOKENS-SYNTAX
+  imports DOMAINS
+  configuration <k> $PGM:Pgm </k> <out> #token("Nobody", "Name") </out> <log> .K </log>
+  rule <k> say N:Name => .K </k> <out> _ => N </out> <log> _ => N </log>
+endmodule
+"#;
+
 /// R23: a pattern that writes a capitalised name where the name is also a token reads it as a
 /// variable, which matches every term there, so `<out> Other </out>` would hit every state.
 /// Such a pattern, and a chain one of whose steps writes one, is `invalid-pattern`, naming the
 /// variable, its place, its token and its cast, at a cell of sort `Name` and at one of sort `K`
 /// alike, and is asked of no program. Written as the token it is a final `no` (and the run's own
-/// token a hit); written as a variable with its sort cast it is valid and hits.
+/// token a hit); written as a variable with its sort cast it is valid and hits. A name that is a
+/// token of two sorts (`Id` and `Name`) names both, each literal quoted on its own.
 #[test]
 fn a_variable_spelled_as_a_token_where_it_stands_is_an_invalid_pattern() {
     let dir = scratch("tokens");
@@ -514,6 +532,29 @@ steps = [{ pattern = "<k> say _ </k>" }, { pattern = "<out> Other </out>" }]
             "{id}: {document:#}"
         );
     }
+
+    // With `DOMAINS` imported, `Other` is also a token of K's `Id`, whose regex is the program
+    // grammar's: at `K` the refusal names both token sorts and both literals, each on its own.
+    write(&dir.join("tokens.k"), TOKENS_DOMAINS_SPEC);
+    write(
+        &patterns,
+        "[[pattern]]\nid = \"two-sorts\"\npattern = \"<log> Other </log>\"\n",
+    );
+    let (document, status) = full(&dir.join("FLOW.toml"), &patterns);
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    let cause = row(&document, "two-sorts", "say")["cause"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(
+        cause.contains(
+            "the pattern writes a variable spelled as a token: `Other` stands at `K`, and \
+             `Other` is also a token of `Id` and of `Name`: K reads it as a variable, which \
+             matches every `K`. Write `#token(\"Other\", \"Id\")` or `#token(\"Other\", \
+             \"Name\")` for a token, or `Other:K` for a variable"
+        ),
+        "{cause}"
+    );
 }
 
 /// The record of (`pattern`, `program`) in `document`'s default cache under `dir`.

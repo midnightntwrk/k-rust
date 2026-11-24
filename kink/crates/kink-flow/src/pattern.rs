@@ -1324,10 +1324,18 @@ fn token_shadowing_refusal(variables: &[TokenShadowingVariable]) -> String {
                 .map(|sort| format!("`{sort}`"))
                 .collect::<Vec<_>>()
                 .join(" and of ");
+            // k-rust joins the literals, one per token sort, with " or "; each is quoted on its
+            // own, so that no code span holds the word.
+            let spellings = spellings.replace(" or ", "` or `");
+            let token = if token_sorts.len() > 1 {
+                "a token"
+            } else {
+                "the token"
+            };
             format!(
                 "`{name}` stands at `{place}`, and `{name}` is also a token of {sorts}: K reads \
-                 it as a variable, which matches every `{place}`. Write `{spellings}` for the \
-                 token, or `{name}:{place}` for a variable"
+                 it as a variable, which matches every `{place}`. Write `{spellings}` for \
+                 {token}, or `{name}:{place}` for a variable"
             )
         })
         .collect::<Vec<_>>()
