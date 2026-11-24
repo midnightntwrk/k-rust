@@ -473,7 +473,7 @@ theorem sig_ceilDef : KoreAML.ceilDefItem ∈ sigItems c := by
   exact List.mem_append_right _ (by simp)
 
 /-- A numbered sort denotes one sort. -/
-theorem sortSing [Inhabited M] (hI : I ⊧ᴵP Γ c) {s : Srt} (hs : s < nRegSorts + c.sortNames.length) :
+theorem sortSing [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {s : Srt} (hs : s < nRegSorts + c.sortNames.length) :
     ∃ σ, (∀ a, I.evalSymb (.sort ("Sort" ++ c.sortName s)) a ↔ a = σ) ∧ IsSort I σ :=
   KoreAML.sortConst_of (defOK hI) (sat_sigItem hI (sig_sortConst hs))
 
@@ -585,7 +585,7 @@ theorem symHead_congr {e e' : Valuation M} (f : Sym) (m : M) :
 /-- **A symbol's arity at the head `symApp` applies**: the head applied to elements of the argument
 sorts gives elements of the result sort only (`symArityItem`, whichever head the symbol's name
 gives it). -/
-theorem symArity_at [Inhabited M] (hI : I ⊧ᴵP Γ c) {k : CtorSig} (hk : k ∈ kernelSyms c) (e : Valuation M)
+theorem symArity_at [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {k : CtorSig} (hk : k ∈ kernelSyms c) (e : Valuation M)
     (a : M)
     (ha : (KoreAML.appList (symHead c k.name)
       ((k.args.map c.sortName).map fun s => KoreAML.inhOf (KoreAML.trSort [] (KoreAML.srt s)))).interpret I e a) :
@@ -1111,8 +1111,8 @@ theorem clause_eq [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumb
     exact (hcall m).mpr ((hall' m hin).mpr ((ihrhs tbl e' hag m).mpr hm'))
 
 section
-variable [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
-include hI hnn
+variable [Inhabited M] {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c)
+include hS hI hnn
 
 /-- **A clause's right side `rhs ∧ ens`, read in a model**, where its `ensures` denotes `true` (or
 it has none): what the right-hand side denotes, a value of the result sort or nothing. -/
@@ -1306,7 +1306,7 @@ theorem groundKoreList_getElem? (c : Semantics) : ∀ (vs : List GroundTerm) (j 
 
 /-- The argument part of the guarded fallback equation's premise, `⋀ⱼ Xⱼ ∈ vⱼ` at values `vⱼ`,
 holds at a valuation that gives each `Xⱼ` the element of `vⱼ`. -/
-theorem argsConj_ground [Inhabited M] (hI : I ⊧ᴵP Γ c) {tbl : VarTable} {e' : Valuation M}
+theorem argsConj_ground [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {tbl : VarTable} {e' : Valuation M}
     {σres m0 : M} (hR : ∀ a, (KoreAML.trSort tbl KoreAML.R).interpret I e' a ↔ a = σres)
     (hσres : IsSort I σres) (hm0 : Inh I σres m0) :
     ∀ {ws : List GroundTerm} (ss : List Srt) (j : Nat), c.sortsOf ws = some ss →
@@ -1354,7 +1354,7 @@ scoped (`ExclScoped`) and in I no clause applies at `vs` (`RestGuard`), `fn` app
 values' elements is what its rest (`fnRest`) denotes. The equation is read at the valuation that
 gives each `Xⱼ` the element of `vⱼ`: there `X̄ ∈ v̄` holds, and every exclusion is empty by the guard,
 so its premise holds and its conclusion `f(X̄) = rest` is the application at the values. -/
-theorem fallback_den [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) {fn : Fn}
+theorem fallback_den [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) (hnn : NamesNumbered c) {fn : Fn}
     (hfnm : fn ∈ c.allFns) {vs : List GroundTerm} (hvs : c.sortsOf vs = some fn.args)
     (hax : ∀ it ∈ fallbackItems c fn vs, I ⊧ᴵ it.pat) (hxs : ExclScoped c fn) (hguard : RestGuard c I fn vs)
     (e0 : Valuation M) (m : M) :
@@ -2118,7 +2118,7 @@ def ruleAxiom (c : Semantics) (r : Rule) : Kore.Axiom :=
     attributes := [] }
 
 /-- A configuration's element is in the configuration sort, as a rule's axiom writes it. -/
-theorem elemOf_top [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (x : Config c) (tbl : VarTable) (e : Valuation M) :
+theorem elemOf_top [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (x : Config c) (tbl : VarTable) (e : Valuation M) :
     (KoreAML.inhOf (KoreAML.trSort tbl (srtOf c topCellSort))).interpret I e (elemOf c I x.val) := by
   unfold srtOf; rw [trSort_srt]; exact (elemOf_spec hI x.property e).2
 
@@ -2142,7 +2142,7 @@ theorem ceil_rhs_at [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTabl
 
 /-- A `requires` or an `ensures` that evaluates to `true` holds of every element of the
 configuration sort: `reqPat` is `⊤` without one and `⌈t = true⌉` with one. -/
-theorem reqPat_holds [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] {tbl : VarTable} {e : Valuation M}
+theorem reqPat_holds [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {tbl : VarTable} {e : Valuation M}
     {vs : List KoreAML.Var} {q : Option Term}
     (hq : ∀ t, q = some t → ∀ b, (KoreAML.tr ⟨tbl, []⟩ (Term.kore c vs t)).interpret I e b ↔
       (den c (bool true)).interpret I e b)
