@@ -3544,7 +3544,8 @@ programs = ["add"]
         let document: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(
             document["pattern_list"]["detail"],
-            "pattern \"a\".label: unknown key"
+            "pattern \"a\".label: unknown key; the table takes `id`, `pattern`, `steps`, \
+             `programs`, `expect`, `note`, `imports`"
         );
     }
 
