@@ -485,6 +485,21 @@ export interface CreateBackendOptions {
 
 export type ExecutionStrategy = 'all' | 'any'
 
+/**
+ * How a run, search or proof reads the parameters K's text leaves open (KCore's registry):
+ * 'default' (when absent) steps on a decided parameter's default or policy pick and lists it in
+ * the `readings` of every state or leaf whose path took it; 'strict' answers
+ * `open(<parameter>)` (an 'open-point' cause) at such a step. An undecided parameter answers
+ * open in both. Conformance gates and reference differentials ask for 'strict'.
+ */
+export type ReadingMode = 'default' | 'strict'
+
+/** A reading of an open parameter a step of a path took in default mode: the parameter's registry name and one of its catalogue entry's readings. */
+export interface ParameterReading {
+  parameter: string
+  reading: string
+}
+
 export interface ExecuteOptions {
   state: Kore
   moduleName?: string
@@ -601,6 +616,8 @@ export interface ExecuteOptions {
    * field (docs/compatibility.md, "Rule windows").
    */
   collectWindows?: number
+  /** How the run reads the parameters K's text leaves open (default 'default'). */
+  readingMode?: ReadingMode
   schemaVersion?: number
 }
 
@@ -712,6 +729,8 @@ export interface ChainMatches {
 export interface ChainCompletion {
   steps: ChainStepMatch[]
   diagnostics?: BackendDiagnostic[]
+  /** The readings of open parameters the path's steps took; absent when none. */
+  readings?: ParameterReading[]
   /** Present (true) when a step state's term holds a term-level `\and`. */
   termConjunction?: boolean
 }
@@ -742,6 +761,8 @@ export interface StateMatch {
   depth: number
   state: Kore
   diagnostics?: BackendDiagnostic[]
+  /** The readings of open parameters the path's steps took up to the state; absent when none. */
+  readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
 }
@@ -775,6 +796,11 @@ export interface BackendTraceEntry {
 export interface ExecutionLeaf {
   state: Kore
   diagnostics?: BackendDiagnostic[]
+  /**
+   * The readings of open parameters the steps of this leaf's path took (`readingMode`
+   * 'default'), sorted, each once: the leaf is those readings' answer. Absent when none.
+   */
+  readings?: ParameterReading[]
   /** Present on branch and cut-point halts. */
   candidates?: ExecutionCandidate[]
   /** The branch's remaining path candidate, when one remains. */
@@ -845,12 +871,14 @@ export interface ExecutionCandidate {
   uniqueId: string
   label?: string
   diagnostics?: BackendDiagnostic[]
+  readings?: ParameterReading[]
 }
 
 export interface ExecutionRemainder {
   state: Kore
   ruleIds: string[]
   diagnostics?: BackendDiagnostic[]
+  readings?: ParameterReading[]
 }
 
 export interface ExecutionResult {
@@ -1409,6 +1437,8 @@ export interface SearchOptions {
    */
   maxResults?: number
   maxSimplificationIterations?: number
+  /** How the search reads the parameters K's text leaves open (default 'default'). */
+  readingMode?: ReadingMode
   schemaVersion?: number
 }
 
@@ -1420,6 +1450,8 @@ export interface SearchState {
   state: Kore
   /** Diagnostics of the path in `trace`, each distinct one once, in first-occurrence order. */
   diagnostics?: BackendDiagnostic[]
+  /** The readings of open parameters the path's steps took; absent when none. */
+  readings?: ParameterReading[]
   depth: number
   trace: BackendTraceEntry[]
   branch?: TransitionId[]
@@ -1431,6 +1463,8 @@ export interface PathWitness {
   state: Kore
   /** Diagnostics of this witness's path, as for `SearchState.diagnostics`. */
   diagnostics?: BackendDiagnostic[]
+  /** The readings of open parameters the path's steps took; absent when none. */
+  readings?: ParameterReading[]
   depth: number
   trace: BackendTraceEntry[]
   observations?: ObservationEvent[]
@@ -1569,7 +1603,8 @@ export type SearchFailure =
    * The step reached a point K's text leaves open, `point` its catalogue id (`kk:<id>`), and gives
    * no successors: `rule` is the rule whose attempt reached it, `term` the open term, where known.
    */
-  | { kind: 'open-point'; point: string; rule?: string; term?: Kore }
+  /** A step at a point K's text leaves open, named by its parameter in KCore's registry. */
+  | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -1762,6 +1797,8 @@ export interface ProveOptions {
   depthFirst?: boolean
   stepTimeoutMs?: number
   movingAverageTimeout?: boolean
+  /** How the proof reads the parameters K's text leaves open (default 'default'). */
+  readingMode?: ReadingMode
   schemaVersion?: number
 }
 
@@ -1813,6 +1850,8 @@ export interface ProofResult {
    */
   providedHooks?: string[]
   leaves: ProofLeaf[]
+  /** The readings of open parameters the proof's steps took; the status holds under them. Absent when none. */
+  readings?: ParameterReading[]
 }
 
 /**
