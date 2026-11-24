@@ -1,0 +1,472 @@
+# The tables of kink's input files and the keys each takes, as the readers declare them
+# (`known_keys`). tests/reference.rs decodes each `probe`, a file that writes the key `zz_unknown`
+# in the table, and checks that the reader refuses it at `refused_at` and lists exactly `keys`, in
+# this order. A table not listed here, or a key added or renamed, fails that test until this file
+# says so. `meaning` says what the table is for, in one sentence; the README's sections hold the
+# rest.
+#
+# Words follow kink/terminology.toml where a key is a term; a renamed key keeps its old name in
+# [renamed] (empty until the rename landing), whose rows the readers refuse naming the new key.
+
+[renamed]
+
+[[table]]
+file = "FLOW.toml"
+path = ""
+meaning = "A flow: the specification, its corpus, how its programs run and are observed, what is checked of them."
+keys = ["spec", "corpus", "budget", "projection", "run", "stop", "observe", "coverage", "program", "implementation", "end", "patterns", "mutations"]
+refused_at = "zz_unknown"
+probe = '''
+zz_unknown = 1
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "corpus"
+meaning = "Where the flow's case documents are, relative to the manifest."
+keys = ["root"]
+refused_at = "corpus.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[corpus]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "run"
+meaning = "What run compares by: the projections it judges mutants under."
+keys = ["projections"]
+refused_at = "run.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[run]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "spec"
+meaning = "The specification subject: the K definition and how it is read, or the KRS package and facet; its waived gaps."
+keys = ["entry", "main_module", "syntax_module", "include_dirs", "md_selector", "assume_joined", "hook_modules", "krs", "gap"]
+refused_at = "spec.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "spec.krs"
+meaning = "A KRS specification: the Cargo package and the facet it judges."
+keys = ["package", "definition"]
+refused_at = "spec.krs.zz_unknown"
+probe = '''
+[spec]
+[spec.krs]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "budget"
+meaning = "The bounds of every run: time, depth, the mutant's work factor, the baseline's work and the solver's resource units."
+keys = ["time_ms", "max_depth", "work_factor", "baseline_max_work", "smt_resource_limit"]
+refused_at = "budget.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[budget]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "coverage"
+meaning = "What coverage reads: the depth of its families, MC/DC guards, the cap of obligations, invariants and argued items."
+keys = ["depth", "mcdc", "max_obligations", "invariant", "argued"]
+refused_at = "coverage.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[coverage]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "coverage.invariant[]"
+meaning = "An invariant an argued item's evidence reads: a function of the configuration and its cells."
+keys = ["name", "function", "cells"]
+refused_at = "coverage.invariant[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[coverage.invariant]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "coverage.argued[]"
+meaning = "An obligation no program covers, with the argument for it and the invariant that checks it."
+keys = ["item", "argument", "invariant"]
+refused_at = "coverage.argued[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[coverage.argued]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "stop"
+meaning = "The rules every run stops at, before or after, how many times, and under which condition."
+keys = ["before", "after", "count", "when"]
+refused_at = "stop.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[stop]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "stop.when"
+meaning = "The condition a stop event must meet: a function over cells, read by an observer."
+keys = ["function", "cells", "observer"]
+refused_at = "stop.when.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[stop]
+before = ["r"]
+[stop.when]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "observe"
+meaning = "The observation channels every run records: point classes and logs, and the observer that reads them."
+keys = ["observer", "point", "log"]
+refused_at = "observe.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[observe]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "observe.point[]"
+meaning = "A point class: the rules before or after which the run records cells, and how."
+keys = ["name", "before", "after", "stutter", "cells", "views", "components", "when"]
+refused_at = "observe.point[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[observe.point]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "observe.log[]"
+meaning = "A log: a cell whose elements the run records as a channel."
+keys = ["name", "cell", "at", "element"]
+refused_at = "observe.log[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[observe.log]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "mutations"
+meaning = "The mutation lists the flow reads (prune, check of several flows)."
+keys = ["lists"]
+refused_at = "mutations.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[mutations]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "program[] (files)"
+meaning = "Programs matched by a glob, each a file or a case document, with what they share."
+keys = ["files", "exclude", "start_sort", "variables", "inputs", "stop_count", "expect"]
+refused_at = "program[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[program]]
+files = "cases/*.toml"
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "program[] (id)"
+meaning = "One program, by id, from a file or a text."
+keys = ["id", "file", "text", "start_sort", "variables", "inputs", "stop_count", "expect"]
+refused_at = "program \"p\".zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[program]]
+id = "p"
+text = "1"
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "end[]"
+meaning = "A declared end: its class and the function that recognises it, and for a refusal its reason."
+keys = ["class", "function", "reason"]
+refused_at = "end[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[end]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "implementation[]"
+meaning = "An implementation subject: its protocol, command, inputs, identity, views and declared differences."
+keys = ["name", "protocol", "command", "given", "omits", "identity", "answers", "time_ms", "views", "difference", "agrees_with"]
+refused_at = "implementation[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[implementation]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "implementation[].identity"
+meaning = "The files whose bytes are the implementation's build identity."
+keys = ["file", "files"]
+refused_at = "implementation[0].identity.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[implementation]]
+name = "x"
+command = ["x"]
+given = "inputs"
+[implementation.identity]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "implementation[].difference[]"
+meaning = "A declared difference: the implementation's answer on a program is expected to differ under a view, for a reason."
+keys = ["program", "view", "reason"]
+refused_at = "implementation[0].difference[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[implementation]]
+name = "x"
+command = ["x"]
+given = "inputs"
+views = [{ name = "whole" }]
+[[implementation.difference]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "implementation[].views[]"
+meaning = "A view the implementation is compared under: a projection or an inline one."
+keys = ["name", "required", "kind", "channels", "compare", "views", "observer"]
+refused_at = "implementation[0].views[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[implementation]]
+name = "x"
+command = ["x"]
+given = "inputs"
+views = [{ zz_unknown = 1 }]
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "patterns[]"
+meaning = "Pattern lists the flow reads, by file glob or from a KRS package."
+keys = ["files", "krs"]
+refused_at = "patterns[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[patterns]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "projection[]"
+meaning = "A projection: which part of a result it reads (cells, channels, acceptance, a metric), its domain and its relation."
+keys = ["name", "kind", "compare", "views", "observer", "channels", "domain", "relation", "metric", "direction", "max_regression", "host_dependent", "source", "count"]
+refused_at = "projection[0].zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[projection]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "projection[].domain"
+meaning = "The programs a projection reads: included or excluded by id or glob, or by the patterns they hit."
+keys = ["include", "exclude", "hits", "excludes_hit"]
+refused_at = "projection[0].domain.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[[projection]]
+name = "d"
+[projection.domain]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "MUTATIONS.toml"
+path = ""
+meaning = "A mutation list."
+keys = ["mutation"]
+refused_at = "zz_unknown"
+probe = '''
+zz_unknown = 1
+'''
+
+[[table]]
+file = "MUTATIONS.toml"
+path = "mutation[] (grammar)"
+meaning = "A generated grammar set: the forms kink derives from the definition's grammar."
+keys = ["id", "grammar", "misunderstanding", "note"]
+refused_at = "mutation \"g\".zz_unknown"
+probe = '''
+[[mutation]]
+id = "g"
+grammar = "default"
+zz_unknown = 1
+'''
+
+[[table]]
+file = "MUTATIONS.toml"
+path = "mutation[].grammar"
+meaning = "The forms of a generated grammar set."
+keys = ["forms"]
+refused_at = "mutation \"g\".grammar.zz_unknown"
+probe = '''
+[[mutation]]
+id = "g"
+[mutation.grammar]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "MUTATIONS.toml"
+path = "mutation[]"
+meaning = "A mutation: the misreading it stands for, whether it is expected to be killed, and its edits."
+keys = ["id", "misunderstanding", "note", "expect", "edit"]
+refused_at = "mutation \"m\".zz_unknown"
+probe = '''
+[[mutation]]
+id = "m"
+zz_unknown = 1
+'''
+
+[[table]]
+file = "MUTATIONS.toml"
+path = "mutation[].edit[]"
+meaning = "An edit of the specification's text: where (file, rule, production or line) and what (find and replace, or delete)."
+keys = ["file", "rule", "production", "line", "find", "replace", "delete"]
+refused_at = "mutation \"m\".edit[0].zz_unknown"
+probe = '''
+[[mutation]]
+id = "m"
+[[mutation.edit]]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "PATTERNS.toml"
+path = ""
+meaning = "A pattern list."
+keys = ["pattern"]
+refused_at = "zz_unknown"
+probe = '''
+zz_unknown = 1
+'''
+
+[[table]]
+file = "PATTERNS.toml"
+path = "pattern[]"
+meaning = "A pattern: a K pattern or a chain of steps, the programs it claims, and whether a hit is expected."
+keys = ["id", "pattern", "steps", "programs", "expect", "note", "imports"]
+refused_at = "pattern \"p\".zz_unknown"
+probe = '''
+[[pattern]]
+id = "p"
+zz_unknown = 1
+'''
+
+[[table]]
+file = "PATTERNS.toml"
+path = "pattern[].steps[]"
+meaning = "A step of a chain: a pattern, and the pattern that must not hold before it."
+keys = ["pattern", "unless"]
+refused_at = "pattern \"p\".steps[0].zz_unknown"
+probe = '''
+[[pattern]]
+id = "p"
+[[pattern.steps]]
+zz_unknown = 1
+'''

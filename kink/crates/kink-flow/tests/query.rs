@@ -4338,7 +4338,8 @@ fn the_declared_patterns_are_refused_whole() {
     );
     assert_eq!(
         detail("[[patterns]]\nfiles = \"bad/*.toml\"\n"),
-        "bad/c.toml pattern \"a\".label: unknown key"
+        "bad/c.toml pattern \"a\".label: unknown key; the table takes `id`, `pattern`, `steps`, \
+         `programs`, `expect`, `note`, `imports`"
     );
     assert_eq!(
         detail(""),

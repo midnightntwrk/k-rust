@@ -1,0 +1,124 @@
+//! kink-flow's `reference/manifests.toml` is the table of every input-file table and the keys it
+//! takes. Each entry's `probe` writes the key `zz_unknown` in its table: the reader refuses it at
+//! `refused_at`, and its detail lists exactly the entry's `keys`, in order. Every `known_keys`
+//! call of the readers' source has an entry with its key list, so a table added, or a key added,
+//! removed or renamed, fails here until the reference says so.
+
+use kink_flow::{FlowManifest, mutation::MutationList, pattern::PatternList};
+use std::{collections::BTreeMap, path::Path};
+
+const REFERENCE: &str = include_str!("../reference/manifests.toml");
+
+#[derive(Debug)]
+struct Table {
+    file: String,
+    path: String,
+    keys: Vec<String>,
+    refused_at: String,
+    probe: String,
+}
+
+fn tables() -> Vec<Table> {
+    let reference: toml::Table = REFERENCE.parse().expect("the reference is TOML");
+    let string = |table: &toml::Value, key: &str| {
+        table[key]
+            .as_str()
+            .unwrap_or_else(|| panic!("{key} of {table}"))
+            .to_owned()
+    };
+    reference["table"]
+        .as_array()
+        .expect("[[table]]")
+        .iter()
+        .map(|table| Table {
+            file: string(table, "file"),
+            path: string(table, "path"),
+            keys: table["keys"]
+                .as_array()
+                .expect("keys")
+                .iter()
+                .map(|key| key.as_str().expect("a key").to_owned())
+                .collect(),
+            refused_at: string(table, "refused_at"),
+            probe: string(table, "probe"),
+        })
+        .collect()
+}
+
+/// The detail of a refused unknown key that lists `keys` (`manifest::unknown_key`).
+fn detail(keys: &[String]) -> String {
+    let listed = keys
+        .iter()
+        .map(|key| format!("`{key}`"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("unknown key; the table takes {listed}")
+}
+
+#[test]
+fn every_table_refuses_an_unknown_key_listing_its_keys() {
+    let tables = tables();
+    let mut seen = BTreeMap::new();
+    let mut wrong = Vec::new();
+    for table in &tables {
+        let name = format!("{} {:?}", table.file, table.path);
+        assert!(seen.insert(name.clone(), ()).is_none(), "{name} twice");
+        let error = match table.file.as_str() {
+            "FLOW.toml" => FlowManifest::decode(&table.probe, Path::new("corpus")).err(),
+            "MUTATIONS.toml" => MutationList::decode(&table.probe).err(),
+            "PATTERNS.toml" => PatternList::decode(&table.probe).err(),
+            other => panic!("{name}: no reader of {other}"),
+        }
+        .unwrap_or_else(|| panic!("{name}: the probe decodes"));
+        if (error.key.as_str(), error.message.as_str())
+            != (table.refused_at.as_str(), detail(&table.keys).as_str())
+        {
+            wrong.push(format!(
+                "{name}: refused at {:?}: {}",
+                error.key, error.message
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The key lists of every `known_keys(table, prefix, &[..])` call in the readers' source.
+fn source_key_lists() -> Vec<Vec<String>> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut lists = Vec::new();
+    let mut files = vec![src];
+    while let Some(path) = files.pop() {
+        if path.is_dir() {
+            files.extend(std::fs::read_dir(&path).unwrap().map(|e| e.unwrap().path()));
+            continue;
+        }
+        if path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        for (at, _) in text.match_indices("known_keys(") {
+            if text[..at].ends_with("fn ") {
+                continue;
+            }
+            let rest = &text[at..];
+            let open = rest.find("&[").expect("a key list") + 2;
+            let close = open + rest[open..].find(']').expect("a closed list");
+            lists.push(
+                rest[open..close]
+                    .split(',')
+                    .map(|key| key.trim().trim_matches('"').to_owned())
+                    .filter(|key| !key.is_empty())
+                    .collect(),
+            );
+        }
+    }
+    lists.sort();
+    lists
+}
+
+#[test]
+fn every_reader_table_is_in_the_reference() {
+    let mut reference = tables().into_iter().map(|t| t.keys).collect::<Vec<_>>();
+    reference.sort();
+    assert_eq!(source_key_lists(), reference);
+}

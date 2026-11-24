@@ -607,7 +607,10 @@ fn join(prefix: &str, key: &str) -> String {
 
 fn known_keys(table: &Table, prefix: &str, known: &[&str]) -> Result<(), ManifestError> {
     match table.keys().find(|key| !known.contains(&key.as_str())) {
-        Some(key) => Err(ManifestError::new(join(prefix, key), "unknown key")),
+        Some(key) => Err(ManifestError::new(
+            join(prefix, key),
+            crate::manifest::unknown_key(known),
+        )),
         None => Ok(()),
     }
 }
