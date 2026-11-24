@@ -35,7 +35,7 @@ reason = """
   - that the generated sentence S S = S holds and the prose is false: kk:t297-prose-against-sentence (3);
   - that "this may be silently allowed during concrete execution" (domains.md:705-709) gives two sets with an element in common a value, the merged set: (2);
   - that the written text, which states idempotency, has the union as its value at two sets with an element in common, so that a disjoint concatenation is no model of it: [ruling.kore] (3) and (4);
-  - that hook{}() states nothing of SET.concat's value, attributes being hints (kore-syntax.md:223-228), so that the written idempotency axiom stands beside no nilpotence (silent-hook): [ruling.kore] (6), commit be93bafb3; kk:t405-hook-attribute (2) and (3);
+  - that hook{}() states nothing of SET.concat's value, attributes being hints (kore-syntax.md:223-228), so that the written idempotency axiom stands beside no nilpotence (silent-hook): [ruling.kore] (6), commit be93bafb3; kk:t405-hook-attribute reason (2) and (3);
   - that the erratum holds only under a reading of the hook attribute: [ruling.kore] (4), commit be93bafb3."""
 
 [[ruling.basis]]
