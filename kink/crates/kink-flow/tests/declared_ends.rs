@@ -622,7 +622,7 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
     let dir = flow("compare", &format!("{ENDS}\n{programs}{implementations}"));
     let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
     assert!(document["refusal"].is_null(), "{document:#}");
-    assert_eq!(document["version"], 20, "{document:#}");
+    assert_eq!(document["version"], 21, "{document:#}");
     let verdict = |implementation: &str, program: &str| {
         let row = document["rows"]
             .as_array()
@@ -723,7 +723,7 @@ fn accept_writes_an_acceptance_snapshot_on_a_k_flow() {
         &["--projection", "msg"],
     );
     assert!(document["refusal"].is_null(), "{document:#}");
-    assert_eq!(document["version"], 5, "{document:#}");
+    assert_eq!(document["version"], 6, "{document:#}");
     assert_eq!(status, EXIT_YES, "{document:#}");
     for case in ["print", "fail"] {
         assert!(
@@ -834,7 +834,7 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
     mode("ok");
     let (written, status) = compare(&["--lock", &lock_arg]);
     assert_eq!(status, EXIT_YES, "{written:#}");
-    assert_eq!(written["version"], 20, "{written:#}");
+    assert_eq!(written["version"], 21, "{written:#}");
     let (accepted, status) = command(
         &dir,
         "accept",
@@ -842,7 +842,7 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
         &["--projection", "msg"],
     );
     assert_eq!(status, EXIT_YES, "{accepted:#}");
-    assert_eq!(accepted["version"], 5, "{accepted:#}");
+    assert_eq!(accepted["version"], 6, "{accepted:#}");
     let recorded = fs::read(&lock).unwrap();
     let snapshots = |dir: &Path| {
         let mut files = Vec::new();
@@ -1193,6 +1193,97 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
             "{name}: {document:#}"
         );
     }
+}
+
+/// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
+/// a cell of sort `Name`, and in `<log>`, a cell of sort `K`.
+const TOKENS_K: &str = r#"
+module TOKENS-SYNTAX
+  syntax Name ::= r"[A-Z][a-zA-Z]*" [token]
+  syntax Pgm ::= "say" Name
+endmodule
+
+module TOKENS
+  imports TOKENS-SYNTAX
+  configuration <k> $PGM:Pgm </k> <out> #token("Nobody", "Name") </out> <log> .K </log>
+  rule <k> say N:Name => .K </k> <out> _ => N </out> <log> _ => N </log>
+endmodule
+"#;
+
+/// R23: an answer's cell text is read as `[expect] ends` reads a pattern, so a capitalised name
+/// where the name is also a token reads as a variable there: `Other` in `<out>` (of sort `Name`)
+/// or in `<log>` (of sort `K`) is still `malformed`, and its detail now names the variable, its
+/// place, its token and its cast. Written as a variable with its sort cast it is no ground
+/// content either (`malformed`, the text holds a variable); written as the token it is read, and
+/// compared: the run's own token is `equal`, another token `different`.
+#[test]
+fn an_answer_cell_spelled_as_a_token_is_malformed_naming_both_readings() {
+    const VIEWS: &str = "{ name = \"out\", compare = [\"out\"] }, \
+                         { name = \"log\", compare = [\"log\"] }";
+    let dir = scratch("k-cell-tokens");
+    let lbla = r#"#token(\"Lbla\", \"Name\")"#;
+    let other = r#"#token(\"Other\", \"Name\")"#;
+    let cells = |out: &str, log: &str| {
+        format!(r#"{{"end": "final", "cells": {{"out": "{out}", "log": "{log}"}}}}"#)
+    };
+    let implementations = [
+        ("bare", cells("Other", lbla)),
+        ("bare-k", cells(lbla, "Other")),
+        ("cast", cells("Other:Name", lbla)),
+        ("token", cells(lbla, lbla)),
+        ("other", cells(other, lbla)),
+    ]
+    .iter()
+    .map(|(name, answer)| fifth(&dir, name, VIEWS, answer, answer))
+    .collect::<String>();
+    write(&dir.join("tokens.k"), TOKENS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"tokens.k\"\nmain_module = \"TOKENS\"\nsyntax_module = \
+             \"TOKENS-SYNTAX\"\n\n{}{implementations}",
+            program("say", "say Lbla")
+        ),
+    );
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let shadowed = |cell: &str, place: &str| {
+        format!(
+            "`cells`: `{cell}` does not read as the content of <{cell}>: the pattern writes a \
+             variable spelled as a token: `Other` stands at `{place}`, and `Other` is also a \
+             token of `Name`: K reads it as a variable, which matches every `{place}`. Write \
+             `#token(\"Other\", \"Name\")` for the token, or `Other:{place}` for a variable"
+        )
+    };
+    for (implementation, expected) in [
+        ("bare", shadowed("out", "Name")),
+        ("bare-k", shadowed("log", "K")),
+        (
+            "cast",
+            "`cells`: `out` does not read as the content of <out>: the text holds a variable"
+                .to_owned(),
+        ),
+    ] {
+        let row = compare_row(&document, implementation, "say");
+        assert_eq!(
+            row["failure"]["kind"], "malformed",
+            "{implementation}: {row:#}"
+        );
+        let detail = row["failure"]["detail"].as_str().unwrap();
+        assert!(detail.starts_with(&expected), "{implementation}: {detail}");
+    }
+    let verdicts = |implementation: &str| {
+        let row = compare_row(&document, implementation, "say");
+        assert!(row["failure"].is_null(), "{implementation}: {row:#}");
+        row["views"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|view| view["verdict"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(verdicts("token"), ["equal", "equal"]);
+    assert_eq!(verdicts("other"), ["different", "equal"]);
 }
 
 /// `kink-implementation/5`'s `exhausted` (kc3): the run spent the implementation's own budget, a

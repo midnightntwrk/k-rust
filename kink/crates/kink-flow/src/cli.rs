@@ -3833,7 +3833,13 @@ fn admission_status(admission: &FlowAdmission) -> u8 {
 /// flow is compared by acceptance and metric views alone. Every reason keeps its meaning; a flow
 /// none of whose implementations is refused on a K flow gives version 27's document but for its
 /// version.
-pub const CHECK_VERSION: u64 = 28;
+/// 29 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
+/// does not lower (`crate::pattern`, "Tokens and variables"): a K flow's case whose `[expect]
+/// ends` writes one is refused at stage `inputs` (`expectation-value`, the detail naming each
+/// such variable, its token and its cast), where version 28 admitted it and matched the variable
+/// against every end. Every reason keeps its meaning; a corpus with no such variable writes
+/// version 28's document but for its version.
+pub const CHECK_VERSION: u64 = 29;
 
 /// The check document's members, and under the Z3 profile `z3` ([`crate::with_z3_build`]); every
 /// document a verb gives for a manifest that does not decode is built from it

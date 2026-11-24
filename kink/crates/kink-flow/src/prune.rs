@@ -396,7 +396,13 @@ pub const PRUNE_SCHEMA: &str = "kink-flow-prune";
 /// contradicted past it no longer makes the cell unknown), and a cell under a definition metric
 /// is a kill where the mutant's one path passes the baseline's closed count. A flow without
 /// `[observe]` gives version 8's document but for its version.
-pub const PRUNE_VERSION: u64 = 9;
+/// Version 10 (R23) since a K pattern that writes a variable spelled as a token of a sort where it
+/// stands does not lower (`crate::pattern`, "Tokens and variables"): a pattern of the list
+/// pruned against, or a domain pattern, that writes one is `invalid-pattern`, as in the query
+/// document's version 20, where version 9 read its hits, and a K flow's case whose `[expect]
+/// ends` writes one is refused at admission, as in the run document's version 56. A corpus with
+/// no such variable gives version 9's document but for its version.
+pub const PRUNE_VERSION: u64 = 10;
 
 /// The order the removable set is built in (`removable.order`, module docs).
 pub const REVERSE_MANIFEST_ORDER: &str = "reverse-manifest";

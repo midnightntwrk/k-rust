@@ -327,7 +327,7 @@ fn no_pattern_is_asked_of_a_program_rejected_before_it_runs() {
     );
     let (document, status) = full(&manifest, &patterns);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 19);
+    assert_eq!(document["version"], 20);
     let asked = document["rows"]
         .as_array()
         .unwrap()
@@ -406,6 +406,113 @@ fn a_one_step_chain_is_its_pattern() {
             "chain-run"
         };
         assert_eq!(row["route"], route, "{row:#}");
+    }
+}
+
+/// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
+/// a cell of sort `Name`, and in `<log>`, a cell of sort `K`.
+const TOKENS_SPEC: &str = r#"
+module TOKENS-SYNTAX
+  syntax Name ::= r"[A-Z][a-zA-Z]*" [token]
+  syntax Pgm ::= "say" Name
+endmodule
+
+module TOKENS
+  imports TOKENS-SYNTAX
+  configuration <k> $PGM:Pgm </k> <out> #token("Nobody", "Name") </out> <log> .K </log>
+  rule <k> say N:Name => .K </k> <out> _ => N </out> <log> _ => N </log>
+endmodule
+"#;
+
+/// R23: a pattern that writes a capitalised name where the name is also a token reads it as a
+/// variable, which matches every term there, so `<out> Other </out>` would hit every state.
+/// Such a pattern, and a chain one of whose steps writes one, is `invalid-pattern`, naming the
+/// variable, its place, its token and its cast, at a cell of sort `Name` and at one of sort `K`
+/// alike, and is asked of no program. Written as the token it is a final `no` (and the run's own
+/// token a hit); written as a variable with its sort cast it is valid and hits.
+#[test]
+fn a_variable_spelled_as_a_token_where_it_stands_is_an_invalid_pattern() {
+    let dir = scratch("tokens");
+    write(&dir.join("tokens.k"), TOKENS_SPEC);
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"tokens.k\"\nmain_module = \"TOKENS\"\nsyntax_module = \
+         \"TOKENS-SYNTAX\"\n\n[[program]]\nid = \"say\"\ntext = \"say Lbla\"\n",
+    );
+    let patterns = dir.join("PATTERNS.toml");
+    write(
+        &patterns,
+        r#"
+[[pattern]]
+id = "name-bare"
+pattern = "<out> Other </out>"
+
+[[pattern]]
+id = "name-token"
+pattern = "<out> #token(\"Other\", \"Name\") </out>"
+
+[[pattern]]
+id = "name-own-token"
+pattern = "<out> #token(\"Lbla\", \"Name\") </out>"
+
+[[pattern]]
+id = "name-cast"
+pattern = "<out> Other:Name </out>"
+
+[[pattern]]
+id = "k-bare"
+pattern = "<log> Other </log>"
+
+[[pattern]]
+id = "k-cast"
+pattern = "<log> Other:K </log>"
+
+[[pattern]]
+id = "chain-bare"
+steps = [{ pattern = "<k> say _ </k>" }, { pattern = "<out> Other </out>" }]
+"#,
+    );
+    let (document, status) = full(&dir.join("FLOW.toml"), &patterns);
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+    assert_eq!(document["version"], 20);
+    let refusal = |place: &str| {
+        format!(
+            "the pattern writes a variable spelled as a token: `Other` stands at `{place}`, and \
+             `Other` is also a token of `Name`: K reads it as a variable, which matches every \
+             `{place}`. Write `#token(\"Other\", \"Name\")` for the token, or `Other:{place}` \
+             for a variable"
+        )
+    };
+    for (id, place) in [
+        ("name-bare", "Name"),
+        ("k-bare", "K"),
+        ("chain-bare", "Name"),
+    ] {
+        let invalid = row(&document, id, "say");
+        assert_eq!(invalid["answer"], "invalid-pattern", "{id}: {invalid:#}");
+        assert_eq!(invalid["wall_ms"], Value::Null, "{id}: never run");
+        let cause = invalid["cause"].as_str().unwrap();
+        assert!(cause.contains(&refusal(place)), "{id}: {cause}");
+        let pattern = document["patterns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap();
+        assert_eq!(pattern["outcome"], "invalid-pattern", "{pattern:#}");
+    }
+    assert_eq!(document["counts"]["invalid-pattern"], 3, "{document:#}");
+    for (id, answer) in [
+        ("name-token", NO),
+        ("name-own-token", "hit"),
+        ("name-cast", "hit"),
+        ("k-cast", "hit"),
+    ] {
+        assert_eq!(
+            row(&document, id, "say")["answer"],
+            answer,
+            "{id}: {document:#}"
+        );
     }
 }
 
@@ -491,7 +598,7 @@ fn a_chain_is_answered_along_the_paths_of_a_run() {
     let patterns = dir.join("PATTERNS.toml");
     let (document, status) = plain(&manifest, &patterns);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 19);
+    assert_eq!(document["version"], 20);
     assert_eq!(
         answers(&document),
         expect(&[
@@ -921,7 +1028,7 @@ fn a_chain_run_is_bounded_by_its_work_budget() {
     let (manifest, patterns) = (dir.join("FLOW.toml"), dir.join("PATTERNS.toml"));
     let (document, status) = plain(&manifest, &patterns);
     assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-    assert_eq!(document["version"], 19);
+    assert_eq!(document["version"], 20);
     let polls = document["programs"][0]["polls"]
         .as_u64()
         .or_else(|| read_json(&result_record(&dir, &document, "fan"))["polls"].as_u64())
@@ -1541,7 +1648,7 @@ fn a_stopped_no_needs_every_count_of_undecided_solver_answers_zero() {
         &dir.join("PATTERNS.toml"),
         cache("stop"),
     );
-    assert_eq!(document["version"], 19, "{document:#}");
+    assert_eq!(document["version"], 20, "{document:#}");
     assert_eq!(
         document["stop"],
         json!({"before": [], "after": ["UNDECIDED.step"], "count": 1}),
@@ -2056,7 +2163,7 @@ fn the_first_query_records_one_witness_per_pattern() {
     let dir = fixture("witness", "witness-first");
     let (document, status) = locked_query(&dir, false, false);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 19);
+    assert_eq!(document["version"], 20);
     let first = owed(&[
         ("above-five", "hit", Some("B")),
         ("result-hundred", "open", None),
@@ -2323,7 +2430,7 @@ fn a_refuted_claim_is_explained_by_the_parts_of_its_pattern() {
     let dir = fixture("explain", "explain-claims");
     let (document, status) = plain(&dir.join("FLOW.toml"), &dir.join("PATTERNS.toml"));
     assert_eq!(status, REFUTED_STATUS, "{document:#}");
-    assert_eq!(document["version"], 19);
+    assert_eq!(document["version"], 20);
     let conjunct = "requires conjunct 1: C:Int <=Int size ( L:List )";
 
     let one = explained(&document, "request-during-write", "boot");
@@ -3029,7 +3136,7 @@ programs = ["add"]
         );
         let (document, status) = plain(&dir.join("FLOW.toml"), &dir.join("PATTERNS.toml"));
         assert_eq!(status, EXIT_YES, "{document:#}");
-        assert_eq!(document["version"], 19);
+        assert_eq!(document["version"], 20);
         let hit = row(&document, "filled", "twelve");
         assert_eq!(hit["answer"], "hit", "{hit:#}");
         let witness = &hit["witness"];
@@ -3179,7 +3286,7 @@ programs = ["add"]
         let (document, status) = plain(&dir.join("FLOW.toml"), &patterns);
         assert_eq!(status, REFUTED_STATUS, "{document:#}");
         assert_eq!(document["schema"], "kink-flow-query");
-        assert_eq!(document["version"], 19);
+        assert_eq!(document["version"], 20);
         // GUIDE-USABILITY 5 (KINK-R4 fix round): every kink-flow document names k-rust's build
         // identity, not the version alone.
         assert_eq!(document["k_rust_revision"], k_rust::build_identity());

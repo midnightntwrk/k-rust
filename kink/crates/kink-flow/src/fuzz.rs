@@ -271,7 +271,12 @@ pub const FUZZ_SCHEMA: &str = "kink-flow-fuzz";
 /// [`crate::FlowManifest::projections_value`]), as every kink-flow document does: a kill job's
 /// confirmation compares the cells the projections keep; a flow that declares none gives version
 /// 18's document but for its version.
-pub const FUZZ_VERSION: u32 = 19;
+/// 20 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
+/// does not lower (`crate::pattern`, "Tokens and variables"): a pattern job whose pattern writes
+/// one is refused at stage `pattern` (`invalid-pattern`, the detail naming each such variable,
+/// its token and its cast), where version 19 searched for a state the variable matched whatever
+/// it held. A pattern with no such variable gives version 19's document but for its version.
+pub const FUZZ_VERSION: u32 = 20;
 /// The cases of a campaign that names neither `--cases` nor `--work`.
 pub const DEFAULT_CASES: u64 = 1000;
 /// The `max_work` of every case when `--max-work` is not given.

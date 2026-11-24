@@ -234,7 +234,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     let dir = flow("both", &both());
     // The corpus's compare records an answer of `print 3 ;` in `answers/`, and caches it.
     let (corpus, _) = command(&dir, "compare", &[]);
-    assert_eq!(corpus["version"], 20, "{corpus:#}");
+    assert_eq!(corpus["version"], 21, "{corpus:#}");
     assert!(
         corpus["records"]["written"]
             .as_array()
@@ -252,7 +252,7 @@ fn admit_compare_runs_the_implementations_on_each_candidate() {
     let before = tree(&dir);
     let (document, status) = command(&dir, "admit", &args);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 9, "{document:#}");
+    assert_eq!(document["version"], 10, "{document:#}");
     // `print 3 ;`'s request is the corpus program's (`/5` names no program), and its record in
     // `answers/` is not read: the implementation runs.
     assert_eq!(

@@ -279,7 +279,14 @@ pub const QUERY_SCHEMA: &str = "kink-flow-query";
 /// prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`, as in the run
 /// document's version 54. A flow with no such refused end and no unmet K flow expectation gives
 /// version 18's document but for its version.
-pub const QUERY_VERSION: u64 = 19;
+/// 20 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
+/// does not lower (`crate::pattern`, "Tokens and variables"): such a pattern of the list, or a
+/// chain one of whose steps or `unless` writes one, is `invalid-pattern` (the detail naming each
+/// such variable, its token and its cast) and is asked of no program, where version 19 asked it
+/// and the variable matched every term; and a K flow's case whose `[expect] ends` writes one is
+/// refused (`inputs`/`expectation-value`), as in the run document's version 56. A corpus with no
+/// such variable writes version 19's document but for its version.
+pub const QUERY_VERSION: u64 = 20;
 /// A cached answer's schema, and its key's `schema_version`.
 pub const RECORD_SCHEMA: &str = "kink-flow-pattern";
 /// The record's format and what its answers mean: it changes whenever what counts as a hit or a

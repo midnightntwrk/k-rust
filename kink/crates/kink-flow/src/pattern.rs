@@ -90,6 +90,23 @@
 //! module is loaded and the definition is not compiled again: the compile of the admission is the
 //! one every program runs on.
 //!
+//! **Tokens and variables** ([`token_shadowing_refusal`]). K text reads a capitalised name as a
+//! variable before any token regex of the module can read it, so where a sort the name stands
+//! at has a token of that spelling (`syntax Name ::= r"[A-Z][a-zA-Z]*" [token]`, or `Id`), the
+//! text `<out> Other </out>` reads as a variable, which matches every term there, though its
+//! author may have meant the token `Other`. A pattern that matches every term at a place states
+//! nothing about it: an expectation written so is met by any end, and a query hits any state. So
+//! a pattern whose text writes such a variable does not lower: the refusal names each one (k-rust's
+//! `CompiledSearchPattern::token_shadowing_variables`, in order of first occurrence), the place it
+//! stands at, the sorts it is a token of, and both readings: `#token("Other", "Name")` writes
+//! the token, and a written sort cast (`Other:Name`, `Rest:K`) writes the variable, which is how
+//! K text declares one. A variable at `K` or `KItem` is one where its name is a token of any
+//! sort, since every term stands there; `_`, `_Other` and the variables the compiler generates
+//! are no spelling of a name, and a variable cast on any occurrence is written as one. The check
+//! is part of the lowering, so every reader of K pattern text (a query pattern, a chain's steps
+//! and `unless`, a K flow's `[expect] ends`, an answer's cell and reason, a fuzz pattern goal)
+//! refuses such a text at its own stage, with its own reason.
+//!
 //! **Vocabulary** ([`PatternEntry::imports`], [`Lowering::lower_importing`]). A pattern is a
 //! question about the specification's runs and no sentence of the specification, so which
 //! operations its text may name is the pattern's own: a condition may join two tests with
@@ -1191,7 +1208,9 @@ impl Lowering {
     /// definition every search runs on. The error is k-rust's message; a position in it is a
     /// line and column of the pattern's own text, its surrounding whitespace removed, under the
     /// source name [`PATTERN_SOURCE`], never a line of the file the pattern list came from
-    /// (GUIDE-USABILITY 4).
+    /// (GUIDE-USABILITY 4). A text that k-rust compiles but that writes a variable spelled as a
+    /// token where it stands is refused with each such variable's two readings (module docs,
+    /// "Tokens and variables").
     pub fn lower_importing(
         &self,
         text: &str,

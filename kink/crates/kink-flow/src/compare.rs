@@ -333,7 +333,16 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// that compares no two answers' cells (`Vocabulary::compares_answer_cells`) refuses a pair that
 /// shares an end view (stage `implementation`, reason `unsupported-front-end`). A flow that
 /// declares neither gives version 19's document but for its version.
-pub const COMPARE_VERSION: u64 = 20;
+/// 21 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
+/// does not lower (`crate::pattern`, "Tokens and variables"): on a K flow an answer's cell or
+/// reason text that writes one is `malformed`, its detail naming each such variable, its token
+/// and its cast, where version 20's detail said that the text holds a variable or is no ground
+/// term (the kind is `malformed` in both); a case whose `[expect] ends` writes one is refused
+/// (`inputs`/`expectation-value`), as in the run document's version 56; and a domain pattern
+/// (`hits`, `excludes_hit`) that writes one is `invalid-pattern`, so the membership it decides is
+/// undecided (`domain-undecided`). A corpus and answers with no such variable write version 20's
+/// document but for its version.
+pub const COMPARE_VERSION: u64 = 21;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";

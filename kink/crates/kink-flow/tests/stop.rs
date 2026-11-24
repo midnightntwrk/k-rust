@@ -543,7 +543,7 @@ fn a_run_of_the_clock_ends_at_its_stop() {
     let (document, ok) = coverage(&manifest, &CoverageOptions::default());
     assert!(ok, "{document:#}");
     assert_eq!(document["schema"], "kink-flow-coverage");
-    assert_eq!(document["version"], 32);
+    assert_eq!(document["version"], 33);
     let stop = json!({"before": ["CLOCK.frame"], "after": [], "count": 1});
     assert_eq!(document["stop"], stop);
     let program = &document["programs"][0];
@@ -569,7 +569,7 @@ fn a_run_of_the_clock_ends_at_its_stop() {
 fn mutations_of_the_clock_are_judged_relative_to_the_stop() {
     let dir = fixture("run", &[]);
     let document = search(&dir.join("FLOW.toml"));
-    assert_eq!(document["version"], 55);
+    assert_eq!(document["version"], 56);
     assert_eq!(
         document["stop"],
         json!({"before": ["CLOCK.frame"], "after": [], "count": 1})
@@ -610,7 +610,7 @@ fn mutations_of_the_clock_are_judged_relative_to_the_stop() {
             ..CheckOptions::default()
         },
     );
-    assert_eq!(check["version"], 28);
+    assert_eq!(check["version"], 29);
     assert!(
         warnings(&check, "clock/frame-jump").contains(&"stop-hides-edit".to_owned()),
         "{check:#}"
@@ -1041,7 +1041,7 @@ fn query_answers_through_the_stopped_run() {
     fs::write(dir.join("PATTERNS.toml"), CLOCK_PATTERNS).unwrap();
     let (document, status) = query(&dir.join("FLOW.toml"));
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 19, "{document:#}");
+    assert_eq!(document["version"], 20, "{document:#}");
     assert_eq!(
         document["stop"],
         json!({"before": ["CLOCK.frame"], "after": [], "count": 1}),

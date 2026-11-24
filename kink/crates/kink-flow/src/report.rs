@@ -451,7 +451,13 @@ pub const RUN_SCHEMA: &str = "kink-flow-run";
 /// such failure gives version 54's document but for its version (that a definition applying a
 /// crypto hook is judged run by run is kink-native's definition-exclusion v9, a component of
 /// kink's semantics identity, not of this version).
-pub const RUN_VERSION: u64 = 55;
+/// 56 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
+/// does not lower (`crate::pattern`, "Tokens and variables"): a K flow's case whose `[expect]
+/// ends` writes one is refused (`inputs`/`expectation-value`, the detail naming each such
+/// variable, its token and its cast), where version 55 admitted it, so it runs no mutant and
+/// kills nothing, as every refused program. Every status keeps its meaning; a corpus with no such
+/// variable writes version 55's document but for its version.
+pub const RUN_VERSION: u64 = 56;
 
 /// The `cycle_cells` member of the check and run documents (Foldiboy round 4, R4-2; README,
 /// "What a run compares where it looks for a return"): `{cycle_states, cells}`, each cell

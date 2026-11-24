@@ -115,7 +115,14 @@ pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 /// `exhausted` and the implementation's reason as its detail, as a case whose answer is
 /// `unavailable` is, and its file is left as it is; a flow without an implementation of the fifth
 /// protocol gives version 4's document but for its version.
-pub const ACCEPT_VERSION: u64 = 5;
+/// 6 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
+/// does not lower (`crate::pattern`, "Tokens and variables"), as in `compare` version 21: on a K
+/// flow a case whose answer's cell or reason text writes one is `not-accepted` (`malformed`) with
+/// a detail naming each such variable, its token and its cast; a case whose `[expect] ends`
+/// writes one is refused at admission; and a domain pattern that writes one leaves the
+/// membership it decides undecided (`domain-undecided`). A corpus and answers with no such
+/// variable write version 5's document but for its version.
+pub const ACCEPT_VERSION: u64 = 6;
 
 /// The outcome of a case rejected before it runs (module documentation, "Cases rejected before
 /// they run").

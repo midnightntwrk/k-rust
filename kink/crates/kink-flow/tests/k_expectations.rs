@@ -12,12 +12,13 @@
 //!   pattern stating a cell the second slot leaves out, where one omitting it is met;
 //! - refused at admission: a pattern that does not parse (`inputs`/`expectation-value`), and an
 //!   expectation of a value (`inputs`/`typed-expectation`, pointing to `ends`), in `coverage` and
-//!   `check` alike;
+//!   `check` alike, and a pattern writing a capitalised name where the name is also a token
+//!   (R23), at a cell of a token sort and at one of sort `K`, whose token and cast forms are read;
 //! - `check` reads each expectation again from the records `coverage` wrote, with the same verdict.
 
 use kink_flow::{
     FlowCommand, FlowManifest, FrontEnd, OutputFormat,
-    cli::{CheckOptions, EXIT_NO, EXIT_UNANSWERED, EXIT_YES, run_command},
+    cli::{CheckOptions, EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, run_command},
     coverage::CoverageOptions,
 };
 use serde_json::Value;
@@ -495,4 +496,114 @@ fn a_pattern_that_does_not_parse_refuses_the_case() {
         }
     }
     assert_eq!(verdict(&document, "cases/met.toml"), "met", "{document:#}");
+}
+
+/// A definition with a sort of capitalised tokens, `Name`: `say N` puts the name `N` in `<out>`,
+/// a cell of sort `Name`, and in `<log>`, a cell of sort `K`.
+const TOKENS_K: &str = r#"
+module TOKENS-SYNTAX
+  syntax Name ::= r"[A-Z][a-zA-Z]*" [token]
+  syntax Pgm ::= "say" Name
+endmodule
+
+module TOKENS
+  imports TOKENS-SYNTAX
+  configuration <k> $PGM:Pgm </k> <out> #token("Nobody", "Name") </out> <log> .K </log>
+  rule <k> say N:Name => .K </k> <out> _ => N </out> <log> _ => N </log>
+endmodule
+"#;
+
+/// A K flow in a scratch directory `name` over [`TOKENS_K`], each case `(file, text)` under
+/// `cases/`.
+fn tokens_flow(name: &str, cases: &[(&str, &str)]) -> PathBuf {
+    let dir = scratch(name);
+    write(&dir.join("tokens.k"), TOKENS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"tokens.k\"\nmain_module = \"TOKENS\"\nsyntax_module = \
+         \"TOKENS-SYNTAX\"\n\n[[program]]\ncases = \"cases/*.toml\"\n",
+    );
+    for (file, text) in cases {
+        write(&dir.join("cases").join(file), text);
+    }
+    dir
+}
+
+/// The refusal of the program row `id`, `inputs/REASON: DETAIL`, as coverage (`cause`) and check
+/// (`detail`) write it.
+fn refusal(document: &Value, id: &str) -> String {
+    let row = row(document, id);
+    row["cause"]
+        .as_str()
+        .or_else(|| row["detail"].as_str())
+        .map(|text| {
+            row["reason"].as_str().map_or_else(
+                || text.to_owned(),
+                |reason| format!("inputs/{reason}: {text}"),
+            )
+        })
+        .unwrap_or_else(|| panic!("{id}: {row:#}"))
+}
+
+/// R23: a capitalised name where the name is also a token reads as a variable, which every end
+/// matches, so `<out> Other </out>` would be met by the end `<out> Lbla </out>`. Such a pattern
+/// refuses the case (`inputs`/`expectation-value`), naming the variable, its place, its token
+/// and its cast, at a cell of sort `Name` and at one of sort `K` (whose terms include every
+/// token) alike. Written as the token, the expectation is unmet (and met by the end's own
+/// token); written as a variable with its sort cast, or as `_`, it is admitted and met.
+#[test]
+fn a_variable_spelled_as_a_token_where_it_stands_refuses_the_case() {
+    let say = |expect: &str| case("say Lbla", &format!("ends = [{expect}]"));
+    let dir = tokens_flow(
+        "tokens",
+        &[
+            ("name-bare.toml", &say(r#""<out> Other </out>""#)),
+            (
+                "name-token.toml",
+                &say(r#""<out> #token(\"Other\", \"Name\") </out>""#),
+            ),
+            (
+                "name-own-token.toml",
+                &say(r#""<out> #token(\"Lbla\", \"Name\") </out>""#),
+            ),
+            ("name-cast.toml", &say(r#""<out> Other:Name </out>""#)),
+            ("k-bare.toml", &say(r#""<log> Other </log>""#)),
+            (
+                "k-token.toml",
+                &say(r#""<log> #token(\"Other\", \"Name\") </log>""#),
+            ),
+            ("k-cast.toml", &say(r#""<log> Other:K </log>""#)),
+            ("k-anonymous.toml", &say(r#""<log> _ </log>""#)),
+        ],
+    );
+    let (document, status) = coverage(&dir);
+    let (checked, _) = check(&dir);
+    for document in [&document, &checked] {
+        for (id, place) in [("cases/name-bare.toml", "Name"), ("cases/k-bare.toml", "K")] {
+            assert_eq!(
+                refusal(document, id),
+                format!(
+                    "inputs/expectation-value: expect.ends[0]: the pattern does not lower: the \
+                     pattern writes a variable spelled as a token: `Other` stands at `{place}`, \
+                     and `Other` is also a token of `Name`: K reads it as a variable, which \
+                     matches every `{place}`. Write `#token(\"Other\", \"Name\")` for the \
+                     token, or `Other:{place}` for a variable"
+                ),
+                "{id}: {document:#}"
+            );
+            assert_eq!(verdict(document, id), "inconclusive", "{id}");
+        }
+    }
+    for (id, expected) in [
+        ("cases/name-token.toml", "unmet"),
+        ("cases/name-own-token.toml", "met"),
+        ("cases/name-cast.toml", "met"),
+        ("cases/k-token.toml", "unmet"),
+        ("cases/k-cast.toml", "met"),
+        ("cases/k-anonymous.toml", "met"),
+    ] {
+        assert_eq!(verdict(&document, id), expected, "{id}: {document:#}");
+        assert_eq!(row(&document, id)["class"], "comparable", "{id}");
+    }
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
 }

@@ -76,8 +76,11 @@ use kink_flow::fuzz::FUZZ_VERSION;
 /// the digest is version 17's, since a refusal's reason is an argument of `Refusal::new`.
 /// Version 19 names the projections of a flow that declares `[[projection]]`; the digest moved by
 /// the key `projections` alone, whose value is computed (`FlowManifest::projections_value`).
+/// Version 20 (R23) refuses a pattern job whose pattern writes a variable spelled as a token
+/// where it stands, with the reason `invalid-pattern` it had; the digest is version 19's, since
+/// the refusal's detail is a message.
 const DOCUMENT_SHAPE: (u32, u32, u32, &str) = (
-    19,
+    20,
     13,
     2,
     "a35495835093bb8501e27d5c3da6bb5974e749ffb01df625b2117e6290ca5df7",

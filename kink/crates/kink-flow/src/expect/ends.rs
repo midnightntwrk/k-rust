@@ -17,7 +17,9 @@
 //! specification's main module, with the expectation's own `imports` beside it (as a pattern
 //! list's `imports`); a pattern that does not lower refuses the case at admission
 //! (`inputs`/`expectation-value`, naming the pattern), as a query refuses an invalid pattern
-//! before it asks it. Any key besides `ends` and `imports` is a front end's expectation of a
+//! before it asks it. Among those is a pattern that writes a capitalised name where the name is
+//! also a token (`crate::pattern`, "Tokens and variables"): it reads as a variable, which every
+//! end would match. Any key besides `ends` and `imports` is a front end's expectation of a
 //! value, which a K flow reads none of: the case keeps the refusal it had (`inputs`/
 //! `typed-expectation`), its detail naming the key and pointing to `ends`.
 //!

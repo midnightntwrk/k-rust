@@ -189,7 +189,13 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// refusal of `--compare` states its `reason` (`no-implementation`, at stage `admit`;
 /// compare's own, at stage `compare`). A command without `--compare` writes version 8's document
 /// but for its version.
-pub const ADMIT_VERSION: u64 = 9;
+/// v10 (R23) since a K pattern that writes a variable spelled as a token of a sort where it
+/// stands does not lower (`crate::pattern`, "Tokens and variables"): a K flow's candidate whose
+/// `[expect] ends` writes one is refused (`inputs`/`expectation-value`, as the coverage
+/// document's version 33 refuses such a case), and under `--compare` an answer's cell or reason
+/// text that writes one is `malformed` with that detail, as compare's version 21 gives it. A
+/// corpus and answers with no such variable write version 9's document but for its version.
+pub const ADMIT_VERSION: u64 = 10;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).

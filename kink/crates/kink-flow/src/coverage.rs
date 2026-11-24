@@ -524,7 +524,13 @@ pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
 /// evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow
 /// with no such refused end and no unmet K flow expectation gives version 31's document but for
 /// its version. (R13's `expectations:` line of `--output text` is no part of the document.)
-pub const COVERAGE_VERSION: u64 = 32;
+/// 33 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
+/// does not lower (`crate::pattern`, "Tokens and variables"): a K flow's case whose `[expect]
+/// ends` writes one is refused (`inputs`/`expectation-value`, the detail naming each such
+/// variable, its token and its cast), where version 32 admitted it, ran it and matched the
+/// variable against every end. A corpus with no such variable writes version 32's document but
+/// for its version.
+pub const COVERAGE_VERSION: u64 = 33;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";
