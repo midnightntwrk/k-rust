@@ -6,7 +6,8 @@ IMP.5 `native-kore` (`phase_native` in `tests/imp/verify.py`) proves it on
 every gate run and requires exactly this comparator summary:
 
 ```text
-PASS native KORE: reference=1188 native=1188 reference_injective_withheld=1 native_transport_rewrites=35 native_selector_contracts=38 native_builtin_definedness_rules=5 reference_lambda_symbols=0 native_lambda_symbols=0
+PASS native KORE: reference=1187 native=1187 reference_injective_withheld=1 native_transport_rewrites=35 native_selector_contracts=38 native_builtin_definedness_rules=5 reference_lambda_symbols=0 native_lambda_symbols=0
+reference: accepted as kk:t35-set-concat-overlap: 1
 ```
 
 All non-claim sentences and all 20 claims match.
