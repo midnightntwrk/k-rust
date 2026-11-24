@@ -4351,8 +4351,19 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             result.explored_states,
             result.unexplored_states,
         )?;
+        // The status holds under the readings the proof's steps took (default reading mode).
+        for reading in &result.readings {
+            eprintln!(
+                "warning: the proof of claim {name} took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings answers open({}) there)",
+                reading.reading, reading.parameter, reading.parameter
+            );
+        }
         if result.status == ProofStatus::Proven {
-            disjuncts_proven += 1;
+            // A proof that rests on a reading is no proof of the claim under every reading, so
+            // its claim is not saved for reuse.
+            if result.readings.is_empty() {
+                disjuncts_proven += 1;
+            }
             if disjuncts_proven == disjuncts && reusable.contains(&claim.attributes.unique_id) {
                 proven_ids.insert(identity.clone(), ProvidedHooks::new());
                 proven_in_run_ids.push((identity, settlements.len() - 1));

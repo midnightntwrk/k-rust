@@ -256,6 +256,8 @@ export interface BackendCapabilities {
   passedStops: boolean
   /** `execute` and `executeObserved` take `stopCount` and report each leaf's `stops`. */
   stopCount: boolean
+  /** `execute`, every search and `prove` take `readingMode` and report `readings`. */
+  readingModes: boolean
 }
 
 /**

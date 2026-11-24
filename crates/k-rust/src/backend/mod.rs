@@ -707,6 +707,12 @@ pub struct BackendCapabilities {
     /// An execution ends a path at the arrival at a stop [`ExecuteRequest::stop_count`] names and
     /// reports each leaf's count ([`ExecutionLeaf::stops`]).
     pub stop_count: bool,
+    /// An execution, every search and a proof accept `readingMode` ([`wire::ReadingModeArg`]):
+    /// by default they take the default reading of a parameter K's text leaves open and list it
+    /// in `readings` ([`ExecutionLeaf::readings`]), and in strict mode they answer
+    /// `open(<parameter>)` there. The backend schema version is unchanged: the field is
+    /// optional in requests and omitted from results when empty.
+    pub reading_modes: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -3306,6 +3312,7 @@ impl Backend {
             short_circuit_readings: true,
             passed_stops: true,
             stop_count: true,
+            reading_modes: true,
         }
     }
 
