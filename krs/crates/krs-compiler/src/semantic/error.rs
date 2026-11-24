@@ -218,23 +218,6 @@ pub enum DescriptorLoweringError {
         /// Exact authored range of the selecting pattern, or of the equation's head.
         range: Option<Box<SourceRange>>,
     },
-    /// A sentence with a written priority of 200 or more meets an `owise`
-    /// sentence (an `owise` equation of its function, or an `owise`
-    /// transition it overlaps): `owise` comes after every other sentence that
-    /// applies, and the emitted `owise` attribute fixes no rank against
-    /// priorities 200 to 254, so the two have no single order.
-    PriorityAfterOwise {
-        /// The sentence with the written priority.
-        rule: Box<StableItemId>,
-        /// The `owise` sentence.
-        owise: Box<StableItemId>,
-        /// The written priority.
-        priority: u32,
-        /// The function of two equations; `None` for two transitions.
-        function: Option<String>,
-        /// Sole exact authored range of the written priority.
-        range: Option<Box<SourceRange>>,
-    },
     /// Two arms of one function shorthand body's `match` both apply to one
     /// argument and give it different results.
     OverlappingMatchArms {
@@ -1194,11 +1177,6 @@ macro_rules! by_subject_slots {
                 rule: $named_item,
                 ..
             }
-            | DescriptorLoweringError::PriorityAfterOwise {
-                range: $named_range,
-                rule: $named_item,
-                ..
-            }
             | DescriptorLoweringError::InvalidOverload {
                 range: $named_range,
                 production: $named_item,
@@ -1817,30 +1795,6 @@ impl fmt::Display for DescriptorLoweringError {
                 formatter,
                 "alternatives `{first}` and `{second}` of this or-pattern can match the same term with different bindings; K's #Or then is ambiguous (LLVM takes one, Haskell explores both). Make them disjoint or split the rule."
             ),
-            Self::PriorityAfterOwise {
-                rule,
-                owise,
-                priority,
-                function: Some(function),
-                ..
-            } => write!(
-                formatter,
-                "equation `{}` of `{function}` has priority {priority} beside the `owise` equation `{}`; `owise` gives the value only where no other equation of `{function}` applies, but the emitted `owise` attribute fixes no rank against priorities 200 to 254, so a route that tries equations in order may try the `owise` one first",
-                rule.item_name(),
-                owise.item_name()
-            ),
-            Self::PriorityAfterOwise {
-                rule,
-                owise,
-                priority,
-                function: None,
-                ..
-            } => write!(
-                formatter,
-                "rule `{}` has priority {priority} and can apply where the `owise` rule `{}` does; `owise` comes after every other rule that applies, but the emitted `owise` attribute fixes no rank against priorities 200 to 254, so the two rules have no single order",
-                rule.item_name(),
-                owise.item_name()
-            ),
             Self::NondetGroup { rule, problem, .. } => match problem {
                 NondetGroupProblem::SingleMember { group } => {
                     write!(formatter, "nondet group `{group}` has only one rule")
@@ -2075,7 +2029,6 @@ impl ToDiagnostic for DescriptorLoweringError {
             Self::OverlappingMatchArms { .. } => codes::analysis::OVERLAPPING_MATCH_ARMS,
             Self::AmbiguousOrPattern { .. } => codes::analysis::AMBIGUOUS_OR_PATTERN,
             Self::NondetGroup { .. } => codes::analysis::NONDET_GROUP,
-            Self::PriorityAfterOwise { .. } => codes::analysis::PRIORITY_AFTER_OWISE,
             Self::InvalidOverload { .. } => codes::analysis::INVALID_OVERLOAD,
             Self::MissingPrecedenceChain { .. } => codes::analysis::MISSING_PRECEDENCE_CHAIN,
             Self::PrivateProductionInSpec { .. } => codes::analysis::PRIVATE_PRODUCTION_IN_SPEC,
@@ -2217,19 +2170,6 @@ impl ToDiagnostic for DescriptorLoweringError {
             Self::NondetGroup { rule, .. } | Self::AmbiguousOrPattern { rule, .. } => {
                 diagnostic.with_note(format!("rule: {rule}"))
             }
-            Self::PriorityAfterOwise {
-                rule,
-                owise,
-                function,
-                ..
-            } => diagnostic
-                .with_note(format!("owise: {owise}"))
-                .with_note(format!("unordered against it: {rule}"))
-                .with_help(if function.is_some() {
-                    "give the equation a priority below 200"
-                } else {
-                    "give the rule a priority below 200, or make the two rules disjoint"
-                }),
             Self::ConfigurationCount {
                 first: Some(first), ..
             } => diagnostic.with_secondary(

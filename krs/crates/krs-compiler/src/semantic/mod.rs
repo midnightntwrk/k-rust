@@ -796,18 +796,6 @@ pub(crate) fn admit_rules(
                 second,
                 range: range.map(Box::new),
             },
-            OverlapViolation::AfterOwise {
-                owise,
-                rule,
-                priority,
-                range,
-            } => DescriptorLoweringError::PriorityAfterOwise {
-                rule: Box::new(rule),
-                owise: Box::new(owise),
-                priority,
-                function: None,
-                range: range.map(Box::new),
-            },
             OverlapViolation::StaleGroupMember { group, rule } => {
                 DescriptorLoweringError::NondetGroup {
                     range: range(&rule),
@@ -815,15 +803,6 @@ pub(crate) fn admit_rules(
                     problem: NondetGroupProblem::StaleMember { group },
                 }
             }
-        });
-    }
-    if let Some(after) = crate::equation_domain::first_equation_after_owise(&modules) {
-        return Err(DescriptorLoweringError::PriorityAfterOwise {
-            rule: Box::new(after.equation),
-            owise: Box::new(after.owise),
-            priority: after.priority,
-            function: Some(after.function),
-            range: after.range.map(Box::new),
         });
     }
     // In krs-compiler's own test builds, the guard families' reading of

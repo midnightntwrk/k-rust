@@ -7,7 +7,8 @@
 //! ([`Siblings`]): the transitions at one priority whose patterns unify,
 //! closed transitively. Equations form one family per function instance and
 //! rank, the equations the overlap check of equations compares
-//! ([`equation_families`]); `owise` equations are a rank of their own.
+//! ([`equation_families`]); an `owise` equation has the rank 200
+//! (kk:t248-owise-beside-prio200), so it shares a family with a written 200.
 //!
 //! An atom is a maximal `Bool` subterm of a guard that is not a Boolean
 //! connective (negation, conjunction, disjunction, implication, `==Bool` and
@@ -119,9 +120,9 @@ pub enum FamilyKind {
     Equations {
         /// The function.
         function: StableItemId,
-        /// The written priority, 50 by default; `None` for the `owise`
-        /// equations.
-        priority: Option<u32>,
+        /// The rank ([`crate::equation_domain::equation_rank`]): the written
+        /// priority, 50 by default, 200 for `owise`.
+        priority: u32,
     },
 }
 
@@ -392,8 +393,7 @@ fn equation_family<'m>(
     let input = Input {
         kind: FamilyKind::Equations {
             function: family.production.id().clone(),
-            priority: (family.rank != crate::equation_domain::OWISE_EQUATION_RANK)
-                .then_some(family.rank),
+            priority: family.rank,
         },
         members: &members,
         pairs: &pairs,

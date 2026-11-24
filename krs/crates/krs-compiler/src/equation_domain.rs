@@ -43,7 +43,6 @@ use crate::coverage::{
     production_argument_sorts, symbolic_overlap,
 };
 use crate::int_facts::{IntFact, IntFacts, evaluate_int};
-use crate::overlap::OWISE_UNORDERED_FROM;
 
 /// The argument vectors one analysis may enumerate.
 pub(crate) const POINT_LIMIT: u64 = 1 << 16;
@@ -146,7 +145,7 @@ const CALL_DEPTH: u32 = 64;
 const CALL_BUDGET: u32 = 4096;
 
 /// A total function's equations, by priority band, lowest first; the
-/// `owise` equations are the last band ([`equation_rank`]).
+/// `owise` equations are in the band of 200 ([`equation_rank`]).
 pub(crate) type Bands<'a> = Vec<Vec<EquationView<'a>>>;
 
 /// Evaluates ground terms: builtins on literals, constructors, `P :=K t`
@@ -1089,85 +1088,22 @@ pub(crate) struct EquationOverlap {
     pub(crate) results: (String, String),
 }
 
-/// An equation whose written priority has no single order with an `owise`
-/// equation of its function.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct EquationAfterOwise {
-    /// The function, rendered.
-    pub(crate) function: String,
-    /// The `owise` equation.
-    pub(crate) owise: StableItemId,
-    /// The equation with the written priority.
-    pub(crate) equation: StableItemId,
-    /// That equation's priority.
-    pub(crate) priority: u32,
-    /// The exact authored range of that priority.
-    pub(crate) range: Option<krs_ir::SourceRange>,
-}
-
-/// The first function, in declaration order, with an `owise` equation and an
-/// equation whose written priority is [`OWISE_UNORDERED_FROM`] or more.
-///
-/// K gives an `owise` equation the number 200: it is tried after an equation
-/// of a smaller number (kk:t12-eq-priority-owise, kk:t246-owise-prio200-agree),
-/// beside one of 200 with no order between them
-/// (kk:t248-owise-beside-prio200), and before one of a number above 200
-/// (kk:t211-eq-owise-prio250), not after every other equation. So the
-/// emitted `owise` attribute orders it after every priority below
-/// [`OWISE_UNORDERED_FROM`], leaves it unordered at 200, and orders it first
-/// above 200: from 200 to 254 an `owise` equation is not tried only where
-/// every other equation fails, so refusing those priorities beside it is
-/// conservative.
-/// Every equation of the function can meet the `owise` one, whose pattern is
-/// the function's, so no overlap test narrows this.
-pub(crate) fn first_equation_after_owise(modules: &[SemanticModule]) -> Option<EquationAfterOwise> {
-    function_equations(modules)
-        .into_iter()
-        .find_map(|(production, _, rules)| {
-            let owise = rules.iter().find(|rule| {
-                rule.priority()
-                    .is_some_and(krs_ir_levels::SemanticRulePriority::is_owise)
-            })?;
-            let (equation, priority) = rules.iter().find_map(|rule| {
-                let priority = rule.priority()?;
-                (!priority.is_owise() && priority.value() >= OWISE_UNORDERED_FROM)
-                    .then_some((rule, priority))
-            })?;
-            Some(EquationAfterOwise {
-                function: display_name(production.id()),
-                owise: owise.id().clone(),
-                equation: equation.id().clone(),
-                priority: priority.value(),
-                range: priority.origin().origin().exact_authored_range(),
-            })
-        })
-}
-
 /// The rank under which the analyses order an equation among its function's
-/// equations: its written priority, 50 by default, and for an `owise`
-/// equation [`OWISE_EQUATION_RANK`].
+/// equations: its written priority, 50 by default, and 200 for an `owise`
+/// equation, the value its priority carries.
 ///
-/// K gives `owise` the number 200 (kk:t211-eq-owise-prio250 above it,
-/// kk:t248-owise-beside-prio200 at it, kk:t12-eq-priority-owise and
-/// kk:t246-owise-prio200-agree below it), not a place after every other
-/// equation. Ranking an `owise` equation after every written priority orders
-/// it as 200 does against each priority an accepted package can hold beside
-/// it: [`first_equation_after_owise`] refuses every priority from
-/// [`OWISE_UNORDERED_FROM`] up, so the rest are below 200.
+/// K gives `owise` the number 200, not a place after every other equation:
+/// an `owise` equation is tried after an equation of a smaller number
+/// (kk:t12-eq-priority-owise, kk:t246-owise-prio200-agree), beside one of 200
+/// with no order between them (kk:t248-owise-beside-prio200), and before one
+/// of a number above 200 (kk:t211-eq-owise-prio250,
+/// kk:t426-eq-owise-beside-numbered-sibling). So an `owise` equation and a
+/// written 200 share a band, which the overlap check of equations compares,
+/// and a band above 200 is tried after the `owise` one.
 pub(crate) fn equation_rank(rule: &SemanticRule) -> u32 {
-    rule.priority().map_or(50, |priority| {
-        if priority.is_owise() {
-            OWISE_EQUATION_RANK
-        } else {
-            priority.value()
-        }
-    })
+    rule.priority()
+        .map_or(50, krs_ir_levels::SemanticRulePriority::value)
 }
-
-/// The rank of an `owise` equation in the analyses: after every written
-/// priority (`0..=254`), which agrees with K's 200 wherever
-/// [`first_equation_after_owise`] accepts the function.
-pub(crate) const OWISE_EQUATION_RANK: u32 = u32::MAX;
 
 /// The equations of each function, grouped by the instance their head names.
 pub(crate) fn function_equations(
@@ -1292,7 +1228,7 @@ pub(crate) fn render_point(head: &str, domain: &Domain<'_>, point: &[i128]) -> S
 /// The equations of one function instance at one rank ([`equation_rank`]):
 /// the equations the overlap check of equations compares with one another,
 /// and so a family of the guard families. An `owise` equation is in the
-/// band of its own rank.
+/// band of 200, beside a written 200 (kk:t248-owise-beside-prio200).
 pub(crate) struct EquationFamily<'m> {
     pub(crate) production: &'m SemanticProduction,
     /// The argument sorts of the instance the heads name.

@@ -754,10 +754,10 @@ impl IrRulePriority {
     }
     /// Whether this is an authored `owise`, not a written `priority = N`.
     ///
-    /// `owise` states that its sentence applies where no other equation of its
-    /// function, or no other transition, applies. Its value is 200, which a
-    /// written `priority = 200` shares, so the IR states it as a field of its
-    /// own, set where the key is lowered and carried by every later level.
+    /// K gives `owise` the number 200 (kk:t04-rule-priority-owise), which a
+    /// written `priority = 200` shares; KRS emits it as `owise` itself, so the
+    /// IR states it as a field of its own, set where the key is lowered and
+    /// carried by every later level.
     ///
     /// In a debug build the answer is checked against the generated
     /// descriptor's frame, where the origin carries one: it names the key's
