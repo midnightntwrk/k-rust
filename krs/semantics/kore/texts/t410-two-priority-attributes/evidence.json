@@ -1,6 +1,7 @@
 {
  "implementations": {},
  "inputs": {
-  "answer": "e61ef69e5afd8be7d63cc36e025b4ef3854bd923f559a0cf93c8b3ba2e5903c8"
+  "answer": "e61ef69e5afd8be7d63cc36e025b4ef3854bd923f559a0cf93c8b3ba2e5903c8",
+  "t410-two-priority-attributes.kore": "dc50a5489e90238233d7ab620c7be40f36e176f13aa79f7db02bdfea4034fa4c"
  }
 }
