@@ -7329,13 +7329,14 @@ fn program_row(document: &Value, id: &str) -> Value {
 /// checked against its baseline run by KRS's comparison of ends and reported in its row: `met`,
 /// `unmet` with the first difference by Rust field path (`expected` against `baseline`), or
 /// `inconclusive` with why (an end stopped where the corpus has no stop). A baseline that misses
-/// its own expectation is reported, and the case kept: it still kills the mutation, whose kill
-/// is a difference from the baseline. Under `[stop]` the halt of a stuck end or of one stopped at
-/// a stop rule is not observed: ends that agree on the compared cells are inconclusive, ends that
-/// differ on them unmet, and the row says the halt was not compared; an expectation of a halt no
-/// end of the truncated system has is unmet at the class, with the baseline's class left
-/// unstated. `check` reports each expectation from the case's current result record, and refuses
-/// a case whose expectation is no expectation of the definition.
+/// its own expectation is reported, and the case kept, but it kills nothing: a run the ruling
+/// refutes counts towards no kill (kink-flow README, "Expectations"), while an inconclusive run
+/// still kills: the ruling does not refute it. Under `[stop]` the halt of a stuck end or of one
+/// stopped at a stop rule is not observed: ends that agree on the compared cells are inconclusive,
+/// ends that differ on them unmet, and the row says the halt was not compared; an expectation of a
+/// halt no end of the truncated system has is unmet at the class, with the baseline's class left
+/// unstated. `check` reports each expectation from the case's current result record, and refuses a
+/// case whose expectation is no expectation of the definition.
 #[test]
 fn a_case_expectation_is_reported_and_its_case_kept() {
     let project = project_of(
@@ -7380,17 +7381,13 @@ fn a_case_expectation_is_reported_and_its_case_kept() {
         "{stopped:#}"
     );
 
-    // The unmet case is kept: it kills the mutation as every other case does.
+    // The unmet case is kept, but kills nothing: the other cases kill the mutation.
     let output = project.kink("run", &["--full"]);
     let run = json(&output);
     assert_eq!(run["mutations"][0]["status"], "killed", "{run:#}");
     assert_eq!(
         strings(&run["mutations"][0]["killed_by"]),
-        [
-            "cases/runs.toml#met",
-            "cases/runs.toml#unmet",
-            "cases/runs.toml#stopped"
-        ],
+        ["cases/runs.toml#met", "cases/runs.toml#stopped"],
         "{run:#}"
     );
     assert_eq!(verdicts(&run), expected, "{run:#}");
