@@ -1,0 +1,2559 @@
+# The KORE-in-K entries kompiled by K k-7.1.337-4a46d1231473: one row per entry id. definition.kore is at
+# /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/<key>/definition.kore (not committed). key = sha256 of the
+# command line followed by the sha256 of each file of the entry's [text].files, in order, one per line.
+pin = "k-7.1.337-4a46d1231473"
+
+[[entry]]
+id = "c01-fn-prio"
+dir = "cases/c01-fn-prio"
+key = "f16c79b7b28d22a354c111afb1dd76d442e2b0353bae33c0d98f6058fd010115"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["f257c698952da2b91146d2d34435d1ecd79f187aa959fab4355192c249c635d9", "64d794b71aa23973b6cfc52b597548e5e4e070c75322799a42eb55219c1cbe6b"]
+exit = 0
+definition_kore_sha256 = "6552561e27028a2f221da3cacecadec786ff74b601dd95dec82297f359a95e34"
+wall_s = 11.4
+peak_kib = 471292
+
+[[entry]]
+id = "c02-rule-prio"
+dir = "cases/c02-rule-prio"
+key = "0476712e946faa39f8c13939d892b869982aac560a7ea409072f2a60355c6303"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["59034075d4c81af372c50b7a8b4a346d0be9577ee11970a8e7160db3e64a5f63", "bf2875dd4751c1d0d07ab65aa654f90890518696592505c1badfc54989b78eb6"]
+exit = 0
+definition_kore_sha256 = "795513087cde063ed56d164e1d3a9ae958f4f0ae005c07d017525c53a5e53cb5"
+wall_s = 11.4
+peak_kib = 480048
+
+[[entry]]
+id = "c03-nondet"
+dir = "cases/c03-nondet"
+key = "3e790d3eca1ba822a67464f35d76df65f12103bef5cdb966cc7c749e7b7b09eb"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["f93c8eb127fd31678aa986ad46f60cd53cbc1e4f4957b2e384cb484214a46c22", "73e5efb4e40e31fe17f901e2069a2e81de0ee73690c470343bc516c53e4a72f0"]
+exit = 0
+definition_kore_sha256 = "333cf0bd5d376d4635e13251f4c618e6d4aa71cd57af52c2867572bb331c83e6"
+wall_s = 11.1
+peak_kib = 530416
+
+[[entry]]
+id = "c04-subsort"
+dir = "cases/c04-subsort"
+key = "98ea4516650ba388d86f0582c3af50df1b12962a1f0482405a15dc3ab73005bb"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["433b110311ceb8a69d79541a3b016881f83dabece700ca4292ace389605e9d6e", "82a6373c55f2694e7ae90a30884a9f6966ee5ca764e2119f376d5891fc290871"]
+exit = 0
+definition_kore_sha256 = "d1ffc36be11501b965c3f9bd26e9b23172e95b0c26c272f7b3f8fe1623e4f1f2"
+wall_s = 10.6
+peak_kib = 385060
+
+[[entry]]
+id = "c05-hooks"
+dir = "cases/c05-hooks"
+key = "4c3796d4fc290b3c7a64014b76d55e2d315a49b251093123fe4b29e1048cd776"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["fccec55e5b70cd66af14e0822f4b81f4256e8355e0c52b386aed2a95b0c9aaf9", "fc75c6b38e0c7919baa1a80847d137f5392f0406b819c382122fbd149452a927"]
+exit = 0
+definition_kore_sha256 = "90a5182c70933b1f2f80646feed976e0608f13f0cb47c0aa605d4543dcdbe431"
+wall_s = 8.1
+peak_kib = 484432
+
+[[entry]]
+id = "c06-nonlinear"
+dir = "cases/c06-nonlinear"
+key = "b0275bb53850ba45915e5b2c50644a93b60c42e8baff5d2dc32d31fdfc51af46"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["decb9a03cdc225c4194fe899cc999cbb3af0e9817e0ce38abdc9669e4c97b99e", "688a16c19b56760554e70d937e5706b1ef3c9023a7cafddd2d4173559fd26680"]
+exit = 0
+definition_kore_sha256 = "90951421563c50efb6a706db12d28bb0df17ff609677226ad20f9049c21d1d1a"
+wall_s = 8.1
+peak_kib = 446704
+
+[[entry]]
+id = "c07-strict-args"
+dir = "cases/c07-strict-args"
+key = "0c99fedd4bcd519c9edfff5b03172130c0b194b3935be9e1edf94599dd4d4e7c"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["543e38bfcf364b58d33da50c71c19c254fcdbf7dd9b58cd8f7491b9e8d3c46d7", "26157b99ed52dd1be345c0beb00e8fea7458ef5f4d487eb450aa70f29f12c375"]
+exit = 0
+definition_kore_sha256 = "3a95e97c17f8aea1a24339c899d45a5c95a595804bc942e5f845fccc06b50a59"
+wall_s = 8.2
+peak_kib = 428228
+
+[[entry]]
+id = "c08-undef-rhs-blocks"
+dir = "cases/c08-undef-rhs-blocks"
+key = "3e9a7da5c97a9dc98af6bb69b07951402d241a6a2bd8fb1625be7cf3776f668e"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["7bfd6679654020bf9199ec5a157c4eea3e86ab1cd991158926411ebea6eac813", "b0508f1e94afcebba412876f9e70cf6fb8c451feeb9e64c1280620c015b59834"]
+exit = 0
+definition_kore_sha256 = "e54954725e3acc7a83af0cf90feb8a9e4f031d1b79ac457b0d4247dcefd3e6d5"
+wall_s = 8.5
+peak_kib = 477288
+
+[[entry]]
+id = "c09-undef-requires"
+dir = "cases/c09-undef-requires"
+key = "2f289c2b725cbae1ba2e6fb8b28f72ac380fc29ec56a5f10ad808574508b4ead"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["ca4fefd6ea7195da45c3177294f55a0da93bdf6d58528d746b0aa4ed9ad52b45", "b0508f1e94afcebba412876f9e70cf6fb8c451feeb9e64c1280620c015b59834"]
+exit = 0
+definition_kore_sha256 = "c76e42f15df28007f1d1f574d4d1b9a29a3bc0c8a871ee96d9443d4883c2b457"
+wall_s = 10.4
+peak_kib = 452036
+
+[[entry]]
+id = "c10-strict-ite"
+dir = "cases/c10-strict-ite"
+key = "7d27e89a4481b42532acbdf1d0440dc3c253ded658723d58079253e46e8457e0"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["88f53a95370d897837adac5c6e723d758e05f1025c3fca697860c03b1f959177", "b0508f1e94afcebba412876f9e70cf6fb8c451feeb9e64c1280620c015b59834"]
+exit = 0
+definition_kore_sha256 = "5399d8940a00cb899bd48c6a44553c8c046e4a977408cde5068dcd477849f9e6"
+wall_s = 9.7
+peak_kib = 473584
+
+[[entry]]
+id = "c100-macro-registry-name"
+dir = "cases/c100-macro-registry-name"
+key = "ccf2d5bd56709ca3eb0814edb8a3574d48d4dcfadb17a03a30444975ff17e5fe"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["fe5d4a5bc15e75749b6334eeb1afc6f234d5de418c079c257e3a38c71aaeed71", "26157b99ed52dd1be345c0beb00e8fea7458ef5f4d487eb450aa70f29f12c375"]
+exit = 0
+definition_kore_sha256 = "2a758136d2f09ff18112d415ec1257ffe98c06a4eeea53eb67cf0c1892bebee1"
+wall_s = 9.8
+peak_kib = 451172
+
+[[entry]]
+id = "c11-fn-no-equation"
+dir = "cases/c11-fn-no-equation"
+key = "e7e4df6c8406ff53aa1e14253a3b3403428b0304ce4687f04f50fc306f9a6786"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["e0b32e5cdc12fc20f59493607ea0d9562dcb8e5a4b2aa192ba5c2868a60213c6", "4da72476dc0d06a91fb086b66215c953631ed2ad61f163f4a70cb48993fe1a01"]
+exit = 0
+definition_kore_sha256 = "bd38d29bcb447d66a1ee5129401ce11bd05092f75be56cbbd5296e28d5a0dd96"
+wall_s = 10.0
+peak_kib = 389492
+
+[[entry]]
+id = "c12-undef-init"
+dir = "cases/c12-undef-init"
+key = "9605418e0bd41de1524f79c61c77ff79a513fcdbcf58a4f5e04ec3d9290ee323"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["86c8729e1e576719180a4dada575b1b85f470b313452e9cf554f3163ed336e2f", "c0c519059eaa03459382db987dd867afee610e4ef9efdfd1935ab665ad741315"]
+exit = 0
+definition_kore_sha256 = "e03ef8abe31d50a7eb8028c3493a4bd2bdd247053dabccc89d48f6a46dc2dd0c"
+wall_s = 9.3
+peak_kib = 498636
+
+[[entry]]
+id = "c13-inj-bool"
+dir = "cases/c13-inj-bool"
+key = "50fc92e710161e47d85e13190acdf0774931ea3742d6e2479f6b71bc4bf27584"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["d2f5fb6295d045e95fd60112e31c7451ab0b20cf485b78ee58c948f7273f3eb3", "9d09b88df8e6f6dd150b7b96fd3feaa52f1894a7d5474b961cc28ea71c451b14"]
+exit = 0
+definition_kore_sha256 = "4a0c2ebaba3fdce74e86af69d196583e65cdb088529f18e9d1102111ace143fd"
+wall_s = 9.1
+peak_kib = 520488
+
+[[entry]]
+id = "c130-simplification-false"
+dir = "cases/c130-simplification-false"
+key = "5676e1911a7cea371d02d1b3ff77e9519a44701a5491ddc3580d08fc9f3d7ee0"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["0bfcba11e7e900a66f2ff40ab77bcb96b74a3902517aab8df064bc1d5d4adf5b", "ba810f3b47bef19000e67624e1708cd704950aedea61cba91767db928d749ee6"]
+exit = 0
+definition_kore_sha256 = "5f9f3773af378f06f31adb7e6e96a35bf0b6bf33b0f308646e8dfb7a035d01a2"
+wall_s = 9.5
+peak_kib = 442724
+
+[[entry]]
+id = "c14-fn-undef-requires"
+dir = "cases/c14-fn-undef-requires"
+key = "637f100e06a3f154a4a6bf77d1f4fbbd09484d2b3e2935a7cb23604884d0298a"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["6db316b5c4173225bc22702dd9efdc8e45077c6f951761c87415567913140332", "9d09b88df8e6f6dd150b7b96fd3feaa52f1894a7d5474b961cc28ea71c451b14"]
+exit = 0
+definition_kore_sha256 = "61deb083ac45a812c1fbcd14e900111f9d440b7d89c5373691bf5253378f4d89"
+wall_s = 9.0
+peak_kib = 470244
+
+[[entry]]
+id = "c15-nonlinear-rule"
+dir = "cases/c15-nonlinear-rule"
+key = "ee5eca4f76df69afb35ff3088e8e8db1ef4fa6a74a166c542da99476042fed1e"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["6a038a35bc1d621a83e825431f3dc55c877e415fc44a8aee8eb2bdcdfbbad9e4", "b52c761b3b5bd7a21235ecb205775639084865264af6ff87c9b844eacf371ae3"]
+exit = 0
+definition_kore_sha256 = "6926b8cd2d8acfb099796a3bb4a0e1085bec7688b2d3ba724b1c438a63709260"
+wall_s = 8.7
+peak_kib = 487716
+
+[[entry]]
+id = "c16-bool-pattern"
+dir = "cases/c16-bool-pattern"
+key = "a4fffc0555bbc9c3b41c028724b47b9653ddc11387648f3814a795a84e2d602b"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["57a89b329497cf516c9a9ba1664996ff62c89a4f3fc5a60232bb5826de717075", "f0d6f3772739869d84d12b3d1bcd28d03552b99a15089a8907e568a926d9da85"]
+exit = 0
+definition_kore_sha256 = "f362fb7d82572d8954b55172855bb259c51d570dc5bf77bda2a8cb5f7c4353bc"
+wall_s = 9.2
+peak_kib = 483488
+
+[[entry]]
+id = "c17-init-function"
+dir = "cases/c17-init-function"
+key = "2e645e6ac29d6a6c24bd248905bed3c23d57c4e160185309ac9bc0d0c3b8ff28"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["984ccbebc2a8beb1379ea3f8a279f6bd919454e2bf3d6f607916d74cbeac2624", "c654934074e2897d7eabfef01600d69b53af1ec2be1f62b912e498cc84a3ded8"]
+exit = 0
+definition_kore_sha256 = "8ac4aa2cda67c9d4a9f9819116b30fcf9c76e055e8cf176bba877ca074f7564f"
+wall_s = 8.3
+peak_kib = 431624
+
+[[entry]]
+id = "c18-div-signs"
+dir = "cases/c18-div-signs"
+key = "493b84e11dc73b329ae295ee382b53ab42ea414e03b7f9ec9686b8bc174e6e92"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["6c5edaddf3645f3f008d3e2c30815a5572c50c4ee3abebbea08a478f77b4979a", "7fc19006dc623e8caffebb71ab1703d0556d3991be6e0e539c24308a4b6f14ea"]
+exit = 0
+definition_kore_sha256 = "3fc4c87fc4a9ab642c46adf9b4d33645e94d0892460afcdc914b4bfa07ca4d03"
+wall_s = 8.3
+peak_kib = 463440
+
+[[entry]]
+id = "c19-map-choice"
+dir = "cases/c19-map-choice"
+key = "bf35b6fd448fe6f26d813074949b36bfec9828b3c5d196bb485bd426f108bd55"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["cd0b00092a924f7df9cea8380dfb8ef17bb4f71c5e794bad2ac4f419d1b816f6", "de16d5989f25e49cce1917637044343566f24911144dc5a49eaac6cb35a4e7be"]
+exit = 0
+definition_kore_sha256 = "ee2e8b78566e43e7627176c2fde75925cc6e3cd5d5cc30289e4153ea00e5ed13"
+wall_s = 8.2
+peak_kib = 474584
+
+[[entry]]
+id = "c20-map-key-fixed"
+dir = "cases/c20-map-key-fixed"
+key = "02516975100a8e2c2c07975d24619ba7bd3227a58f82af3e51b43fdfe9f335f7"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["82f3ffd9fc23a132c6d79623365751e63fd328a5a2e22f8dfae648f52a00f344", "b2f8e2271de7747e947080ed9f5f3d95957654d7069ece26a71633014b006ea6"]
+exit = 0
+definition_kore_sha256 = "dd859ce4e97a0e6ed2a6eaba75354462b3c9d6b70a9ae0084e04710bd1c49be2"
+wall_s = 8.3
+peak_kib = 451472
+
+[[entry]]
+id = "c21-map-concat"
+dir = "cases/c21-map-concat"
+key = "879e213c2d83b3ae9726495b18509ed7b1365a0fd055186fc935197d30ad2bc3"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["42972882201c7128f27bbf12af6893be004c8b35a4008ee0bfb01343b22a490b", "fd2dcab7c8777a480611c1f39b6fb436a5761bc0c2ec8ef10a2db49e036f941a"]
+exit = 0
+definition_kore_sha256 = "83bee1f0ed11b85184a854a2fdbc7d6ba039c6e047fc238b84ee207ca81060c0"
+wall_s = 8.1
+peak_kib = 441368
+
+[[entry]]
+id = "c22-map-hooks"
+dir = "cases/c22-map-hooks"
+key = "633739d1231e70cc1a1b8d92fe06888cad632851945da7bfdc77e9e161f9c681"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["532654729d370c1a2352572f96dac517eac70cf95eb7e6ec61f69eebcfb8f477", "f1b019066fb73437009e3b27e11265c393b48ea17e2bfe30092f1b7b95414d9c"]
+exit = 0
+definition_kore_sha256 = "401c8e130e7f9bb575a7b278af9c04cb1160749e16e5bd7db3b9a207a5a428c5"
+wall_s = 8.0
+peak_kib = 440912
+
+[[entry]]
+id = "c23-map-lookup-missing"
+dir = "cases/c23-map-lookup-missing"
+key = "83bb04eea5efc5f775ca682382d4ac73c6d881af8017dfc3b0a39bd46e0ca59b"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["f683d88ec8cba52d752f931c40d1fe37b68d017f92be4cc88e0395cd9c487547", "aea1046db0db814a88f7d25ab5a6b990dfccf1b731b784cb64be12562bdb7d9f"]
+exit = 0
+definition_kore_sha256 = "4fed053e8696a5cf783bb48ed95ead10df78df839ef7ff4c3b1cded3813bab42"
+wall_s = 10.7
+peak_kib = 512504
+
+[[entry]]
+id = "c24-map-fn-pattern"
+dir = "cases/c24-map-fn-pattern"
+key = "c478308ce53a80104cc79ad86a94bae1eba955c4b5a38ecf360451b89fdaa08d"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["d9fbef975e03a7027e8e666bfef0f95a87e3cc393577230960d9937ed5427198", "7162167889ea3775de43f6f3e196e0d4e79ac124034ba3a4a531e3a3065e1f63"]
+exit = 0
+definition_kore_sha256 = "6446564ff5682a29eb01f765b7fc52ad15ed2c3381cd0e16fd9b4d5d33f14c02"
+wall_s = 9.1
+peak_kib = 406196
+
+[[entry]]
+id = "c25-map-equal"
+dir = "cases/c25-map-equal"
+key = "6a82c6c34f1465fed4c89ec39eeeea959197d20bacf9b5698c86e1d859660d0d"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["e7ca4b93742e6f7e95d4edf1d4dbee92eb396f314bdb9125bebc225613bce8b5", "47f74a6f076fb25f16e478603114badfff9cc59febaa22ddd74c520dd385f191"]
+exit = 0
+definition_kore_sha256 = "4553d7cbc06b2565ffb69ff28c73784d6975dbfd5601b7139c46f82db2ddb538"
+wall_s = 8.8
+peak_kib = 433092
+
+[[entry]]
+id = "c26-map-strict"
+dir = "cases/c26-map-strict"
+key = "ae5db7f86ed90f73576a4342681004e07303196e49e1054b19a724e16f325c1f"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["386a36847f5cf152ba0414b37132902750e08842babb3ae445c8278e2ce1fbce", "b53a4dd626b1468c5740d826bbfb185db470fd45e756a031aa187d7b2a3870c1"]
+exit = 0
+definition_kore_sha256 = "7e430729a0aef1bd23f0596f9b78e7e3f240dce4696580901d57ded6b919557f"
+wall_s = 9.7
+peak_kib = 453388
+
+[[entry]]
+id = "c27-set-choice"
+dir = "cases/c27-set-choice"
+key = "0eefa354051b0ad0afe565f7220a5ef6468133e1d0aa148a22767b705b1a61c8"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["24c6b324226e5bcddc54395579e9c2dbe7ec6b9f2573fff979e5775653246a61", "904a6b1aecb049b9169d87e2c7c37785b28188226c003c2d8ecf975ce111888f"]
+exit = 0
+definition_kore_sha256 = "46bb3525412059400838dc7ef50fe308dde2e94efb4876eb65113907bf163172"
+wall_s = 6.9
+peak_kib = 428716
+
+[[entry]]
+id = "c28-set-overlap"
+dir = "cases/c28-set-overlap"
+key = "40434539a71ca55e389321f8894e0b742ccaba964488dfcc37ea6950e455a959"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["502a66db217d7493d1aca6a3cc15c7149b623fd429c754bb2acab18b0e2eb615", "2ebb90266a325f99f337bb24d144825f3c9ef4381fc9351bbd6e7087de7203dd"]
+exit = 0
+definition_kore_sha256 = "fa97f2583229ee0e0cfb2babee15a3b16c1d0d0c41af78ea06931e149fbc6f4c"
+wall_s = 6.8
+peak_kib = 505484
+
+[[entry]]
+id = "c29-set-hooks"
+dir = "cases/c29-set-hooks"
+key = "a8337c9f0aa0c28c6a4bf4c49710a1d34b05ebbbbeb0be59506a930912533aa2"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["54477e7f75755a2fc25c9292fc0064c9e9332373b9f12cb04cc8758079e6197d", "b815071ffa4d438cd22806b559cc94e9c61e257c11b48c2b534bbf4c359ecf8a"]
+exit = 0
+definition_kore_sha256 = "aad0ed37db5a2074e7f64b71fbfa8484f5026b28ac929f11fba5fadf4ddf9714"
+wall_s = 6.5
+peak_kib = 401924
+
+[[entry]]
+id = "c30-list-positions"
+dir = "cases/c30-list-positions"
+key = "02018d39d5bc626c45e76385977b435ea67c239887d8fd0fb6d13e56cd63d379"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["07220c29a7a2e92c147c6c08050b5cdbf54702c2e170ab4d52bface9a8d76325", "8c9d63691603ae5a1001dbfdb6557c23c0a9352fe34cdb964ee976786ef2a420"]
+exit = 0
+definition_kore_sha256 = "365212024bc986d1ed23af0c133e461688cb7d8ed9cf320c824574422ca3640a"
+wall_s = 6.4
+peak_kib = 468264
+
+[[entry]]
+id = "c31-list-concat"
+dir = "cases/c31-list-concat"
+key = "7139941db25939e069520616c1ac95bb1b19795877d00f6526da479d12c5513f"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["3c819397702f968ada4304a9a4e388292eeb86f0eade766a5f3c2f168c352866", "bfa6c90bf9c3a2bd8f2e03f7fbcfc502d617fd9eb57b762be66abf4202f60489"]
+exit = 0
+definition_kore_sha256 = "6ea580b9cbfec2eb349f5e18f06a4b285d707d781431584628978aa4140eac69"
+wall_s = 9.0
+peak_kib = 479960
+
+[[entry]]
+id = "c32-elem-strict"
+dir = "cases/c32-elem-strict"
+key = "6672cc61a3ac4daeaf73ea1c3b8c9c5f7ef146f0d4a5ce7a5ad5c14427d33435"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["7d95ffea5d60dedac94ef7af99d90daecd8bba6847f97824fb61c970ad1b074f", "eff085f1714e6871242cc9b55125a4d8f8a40e60706568603dcb31519bbfa23f"]
+exit = 0
+definition_kore_sha256 = "2cb74d9882b1921142bac9eb85911ef876cf3626560e3ea591d22a0f4573fbc5"
+wall_s = 7.8
+peak_kib = 406864
+
+[[entry]]
+id = "c33-list-middle-frame"
+dir = "cases/c33-list-middle-frame"
+key = "a8f5510e246f10a485ae91bbbe1d8d8cff0aa3fa8f6436ced5f1be1fcfddc4b3"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["b867f021093fa91b905fa56d020b494c989e61111b233015d6c1068efc56769c", "8f7ecb0a5fef73d09f673512a287b531499d5cd653ff1f4d403e733f10c0a77f"]
+exit = 0
+definition_kore_sha256 = "7f151c7cd582754e5ec9743bffabea578abfe71c1b60c1a3b73ae0614be19dbd"
+wall_s = 8.9
+peak_kib = 543388
+
+[[entry]]
+id = "c34-cells-several"
+dir = "cases/c34-cells-several"
+key = "2ca5bbcc4d51a28d828913deed2a5455f30278690fb4ae3cb815535357cf9e4c"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["e8aa247f91a74a985fa0d5639cb6266693129131e5e2c5293e9b926d76edafcf", "1a72383ec129b5d896397aa7b6ca6e9e8b150f163814dfdb5f2fef4084226b5b"]
+exit = 0
+definition_kore_sha256 = "d9f2df41f77268fc056e740dfd3676a1eecec6f221454e1994312a1549fc5e88"
+wall_s = 8.1
+peak_kib = 422756
+
+[[entry]]
+id = "c35-cell-map"
+dir = "cases/c35-cell-map"
+key = "f7db9ee29644a118beaa385ceef8253d1e217a8019d5f2a9d372067430b8dd85"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["6d36a4aa8b83b28efdc92a8ccab95725aed04969c7833cb1aea45c37f7beaa7c", "a6e68aecd48241acf0a4657d4bd69233a5b75c80d82deb83c5990ecf940d654c"]
+exit = 0
+definition_kore_sha256 = "c613b6ee1f9eb45860666ca6f4ee65ae2e18440cbac54fd4ee042c5c2cd6d273"
+wall_s = 8.0
+peak_kib = 460240
+
+[[entry]]
+id = "c36-cell-key-twice"
+dir = "cases/c36-cell-key-twice"
+key = "366b2b81a75f9a2852d8b232bd731b5ec60f235097f023935df5b606d054aff0"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["da70df6d36ee4fba22e99377bbdbe24d0b7e23dbdceebb139371e5c6fb9f4863", "298452b91996a3765175bfc779d815439f6bf74e951d81fd42f616a199e88a57"]
+exit = 0
+definition_kore_sha256 = "b57a835de3ca617c23109b2628659b90c9af21984d7ca9c111506c2046acc940"
+wall_s = 9.0
+peak_kib = 461852
+
+[[entry]]
+id = "c37-keq"
+dir = "cases/c37-keq"
+key = "19d1e59053243d8d3730184f8350f736d42be45079a6e94bdfe2bcb81c82234c"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["93b3f672e838222dd57584b1c9d0915839b6788f502c254062293d80fe245cfe", "5f8ab2cbec1252f919c97f73d1c013926ce5ae36fe80643b8bac9a7de36fdfb8"]
+exit = 0
+definition_kore_sha256 = "8bde27726dad0233d67920311cc0eaa73f1f65808d3c487f9e48fcfe057766f6"
+wall_s = 8.1
+peak_kib = 461724
+
+[[entry]]
+id = "c38-keq-strict"
+dir = "cases/c38-keq-strict"
+key = "0bae610c685a5d08c0d4a2042d92fb60453c8cf6dc04ed1a60b2cb2c5377b7fc"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["c6a8fcb0315687c7425b3de081faf7cc980b822913bbed2c966463b88d7b3549", "9d09b88df8e6f6dd150b7b96fd3feaa52f1894a7d5474b961cc28ea71c451b14"]
+exit = 0
+definition_kore_sha256 = "91cc67ffc631fce1e57c62b1ec4259eb21cd7bb4ab7aecbc55f793e9761cc5fa"
+wall_s = 9.0
+peak_kib = 559036
+
+[[entry]]
+id = "c39-tokens-preds"
+dir = "cases/c39-tokens-preds"
+key = "5427230bff24c4412dc0e20d93b52d45113dff213a80b4a52991b82a36e8d30d"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["ab9892f31656c4c0b803e1d11629437cffa0ba39720e5122587846b0e9f32298", "4725d3c16e0671d09894398eec37e72fb1e4a267eabc79b4e6991fe59a170b32"]
+exit = 0
+definition_kore_sha256 = "35885fdf0b6f0faf6eecce56f3144da7de5153ce77fa23a0068fc245278d7f55"
+wall_s = 7.8
+peak_kib = 454108
+
+[[entry]]
+id = "c40-as-patterns"
+dir = "cases/c40-as-patterns"
+key = "e5893d6cc79d30c4f178a513d7f93b19c7bd19a25a683867fd3882c83d7bae0e"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["dd081fbecc4f86f1448c9f385b7ca747ea41a4f82e016c3d5808b4c9dec07e87", "19ae99b1e9fca426a0943bca797bf3f2e9b89cffde68bb45221b2002ca6217c4"]
+exit = 0
+definition_kore_sha256 = "95e2d67aa7f6d38f862078ef256fac3f84c3b318c8046a9d18ca5500d7003473"
+wall_s = 7.9
+peak_kib = 501908
+
+[[entry]]
+id = "c41-total-requires"
+dir = "cases/c41-total-requires"
+key = "0029cc63049c0cbf5c393dd0d871e97f9662528df8e80cd12cb3d3562c291dbf"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["d65c61abf47ae6ee7a6d1ebcaad4789a9d4b1cb08eec2b96f90aff83991d00a4", "2f7ad6f6c6ef0ac2a750487de52828eafd86aba0bd7b54a02e2c2ad43372697d"]
+exit = 0
+definition_kore_sha256 = "9981ea9939f1c7ceb4c9a6677de72b049cc8973f4566f2cc6af542109ce4e919"
+wall_s = 7.1
+peak_kib = 456964
+
+[[entry]]
+id = "c42-total-no-equation"
+dir = "cases/c42-total-no-equation"
+key = "8fd1c71f70192fe10d983f26ff06c27f67aeab45e7cf804706f33dfb459ce3e1"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["26937aef453f1aefa228493657231ad3b471726c7d138986278625a1641d3dac", "6539422e903b826deb25df4f551048fe1069317a4e3eebdb3df93d790fbdcc4d"]
+exit = 0
+definition_kore_sha256 = "04b3b6b472526c19c0326670a102fb3886ecf277813e434ed340487a877e1a59"
+wall_s = 6.8
+peak_kib = 462692
+
+[[entry]]
+id = "c43-ensures"
+dir = "cases/c43-ensures"
+key = "16c91e9e96f45e7bff557189537cf1114fe7b75fbf1028af12b1d65e619781c8"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["5550de2617b750d154c5efb71648f048f23333a76ef9a04bf03e5ccfa63b37bb", "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"]
+exit = 0
+definition_kore_sha256 = "8cead1916e686c9e58564d56acbdf5f1988a2aca1a619ccd6762b19fafb1f06e"
+wall_s = 5.5
+peak_kib = 439336
+
+[[entry]]
+id = "c44-ensures-priority"
+dir = "cases/c44-ensures-priority"
+key = "8811309de351a3f5e44240bad87f269584a1388f298cdbe0a06251241fc51d97"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["74349fd4da067531e2e94bc642951c6e29b439ffb57030ff43d0a65f47ff1bd9", "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"]
+exit = 0
+definition_kore_sha256 = "ab8a73ec6fadfefc2ad4784aa3735761c017fa1605a669a77c56fa0ab544dbd8"
+wall_s = 7.1
+peak_kib = 525160
+
+[[entry]]
+id = "c45-fn-owise-recursion"
+dir = "cases/c45-fn-owise-recursion"
+key = "4a71b8200700f6b70d20117933c365d851117c6e167bc0cc8b49aef87d392912"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["b02a782692af6303f90ba94a61f8042138ccd2bcef6fcabf06a526b981f97388", "a5fd441d54f35f2e48ff0c1157adef14f5fb3a3e51f0a57119a6aa9ba4c1f2fa"]
+exit = 0
+definition_kore_sha256 = "fad18bdb0c14346d63697767e2317317c0676fc2be8b307d1b335ce1cd739c2f"
+wall_s = 7.0
+peak_kib = 468564
+
+[[entry]]
+id = "c46-prio-nonterm-requires"
+dir = "cases/c46-prio-nonterm-requires"
+key = "28d03d375d6257a7e12d5aff42f2c3f30a947a69009fd78daf4f135e08f7fcc0"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["d78fd31623fa320085102ff8a4bdb5b0ea267a582d87b484a7634c89065a52bb", "4a21833b91b04e601c8c88d9d04ebbf4875a37b8d6dfe49ae7f85b62a70d7759"]
+exit = 0
+definition_kore_sha256 = "972f81067d3b6315f64946a32b7ba03ceade70c69999db11d4a6808b4b31f1cc"
+wall_s = 6.4
+peak_kib = 535132
+
+[[entry]]
+id = "c47-undef-rhs-same-prio"
+dir = "cases/c47-undef-rhs-same-prio"
+key = "665c73df8a3ba1adcac769e3a940ffbdbdcffdfa1f6638dbf855533779677623"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["89d74eb71988e6cb32264099250c1bc76dcc45e652e367f8aae5ee0c18b2a92b", "4a21833b91b04e601c8c88d9d04ebbf4875a37b8d6dfe49ae7f85b62a70d7759"]
+exit = 0
+definition_kore_sha256 = "e0ea07546225fa36b3e2e63b1be6da457538bd9b478b621ed8fd527776d3a90f"
+wall_s = 6.0
+peak_kib = 498160
+
+[[entry]]
+id = "c48-fn-undef-requires-larger"
+dir = "cases/c48-fn-undef-requires-larger"
+key = "b85d3ff20cb513573f0288c048247383a6ff72af04e0fe0015cb983fa9c9dada"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["ec7b55ffa1b0ddf000d1346fd5ddda0b437c94d37ccc4238ac9881a40ee4fca2", "24f57cc7c2be660d785814d7c55cb1812ba0c7a5bc0c20039445378c096e6b18"]
+exit = 0
+definition_kore_sha256 = "ebb7aca90f0bb059b6d66b06f4466494cac98bf42e92910dcd1c1a3edc395ccf"
+wall_s = 5.4
+peak_kib = 449484
+
+[[entry]]
+id = "c49-string-bool-eq"
+dir = "cases/c49-string-bool-eq"
+key = "d7c55ba1d1fdcbce3405bf0c6a6854a2aa9da03baac4e4bae17c0f3a19aa37a3"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["f3be3876fec98f4bf6267e9ff5dac93a65a8bddc967f933bded4a7d94bc01d57", "fcf30c52afccd3e538bf058db18f9a2fce988a13dc8e1e84ac773b32edbdfccf"]
+exit = 0
+definition_kore_sha256 = "dcd4629ffc3b9ec411b05407cc041d15094c2c6b6f5ce54c136b91ddbbc5f3af"
+wall_s = 6.0
+peak_kib = 442708
+
+[[entry]]
+id = "c50-fn-ensures"
+dir = "cases/c50-fn-ensures"
+key = "8e955ffb9e8592f6d977cd56671848f57b8644d1eede90609e7239e7c35dc3ac"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["cbf19e2f7ffdd21aee0a8b4d3d39157bf0ef5027e553d2a37338e8db91734c9d", "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"]
+exit = 0
+definition_kore_sha256 = "bf837293f57d31527d5898f200533b321d01bf40f3f3c5f8780883237d3683ee"
+wall_s = 5.5
+peak_kib = 412952
+
+[[entry]]
+id = "c51-fn-ensures-owise"
+dir = "cases/c51-fn-ensures-owise"
+key = "c46339b09101a6d2bf1b06005bfac2d87a3b740bda7ada0e55b3ec4471354f4e"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["d9c18cf5c11ff0251376ed89079c906516db79321dc3dbd462355661d3333936", "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"]
+exit = 0
+definition_kore_sha256 = "2a4271e8e6d306999f02e329fa85d09d678012d927109e7c73ef3ca09aa708a6"
+wall_s = 7.3
+peak_kib = 474264
+
+[[entry]]
+id = "c52-subsort-one-entry"
+dir = "cases/c52-subsort-one-entry"
+key = "b9ca9549ce4c0c9e6a23da743d3c6eb927a40e5d4382b1d8a6056f76923416fc"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["fe20296b7f49c92dc56a2cd46292f722eadd41ff441490a095f340f9ba4a9388", "1121cfccd5913f0a63fec40a6ffd44ea64f9dc135c66634ba001d10bcf4302a2"]
+exit = 0
+definition_kore_sha256 = "8373e3466fd563732175f0c4f4d59fc8e8f4f9ae8b1cf2b89758ad6691f44bac"
+wall_s = 8.0
+peak_kib = 481136
+
+[[entry]]
+id = "c53-eq-several-owise"
+dir = "cases/c53-eq-several-owise"
+key = "0311f555b26e2cbd31c9f6601405590ff219df8a86b4c1ed8dc2a795e9eba328"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["c8229ae8b052f01f6d45c8b032972a3b1a7443471e057a68ce6b6ae1556a75bb", "0f53b2cd73ec47fc61560e27975742daaa9b79675cb8acf6352cd8b89a0da56c"]
+exit = 0
+definition_kore_sha256 = "b9ae0a76b12f1eb8cacc632870098b5bb4577d392401c12acc3451128d226842"
+wall_s = 7.8
+peak_kib = 553184
+
+[[entry]]
+id = "c54-eq-owise-prio200"
+dir = "cases/c54-eq-owise-prio200"
+key = "0373df1b8acbef1895a76df3d9174f1439bb33080743f4e5adbb2ddd45c0aa45"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["300effe45f52caa68b1335489ce1dc9e30ae5ba8272c9c83da0b086d6a2b5854", "602abd4f191091cd687ff57e744b16e0ad1ec2b6b490012f6bb4306e8ece427f"]
+exit = 0
+definition_kore_sha256 = "aa5c6c93d254ca2f7df4924f404a6297e7688f9acfd10d29fa5403599e8f1023"
+wall_s = 7.6
+peak_kib = 406356
+
+[[entry]]
+id = "c55-eq-prio200-no-owise"
+dir = "cases/c55-eq-prio200-no-owise"
+key = "b630bfe3261d1e5e5ffac946443bee855dcc0218336f745e3f966a9b7f1f6efd"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["435d81d68afcfaf04b652164e8a419e43c4fef49496a12943585edf2968b1a86", "602abd4f191091cd687ff57e744b16e0ad1ec2b6b490012f6bb4306e8ece427f"]
+exit = 0
+definition_kore_sha256 = "d5bf75c01d79566f9c8c99cd9bca1f6e5cac310cb5de8445370d980940a785d4"
+wall_s = 5.2
+peak_kib = 477712
+
+[[entry]]
+id = "c56-rule-owise-prio200-only"
+dir = "cases/c56-rule-owise-prio200-only"
+key = "e95f66943c96eb672392597c30001acb08b0c832f0f9a74d5fc17b98d37fb2ff"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["234765c2d5f0e4fbc18778c3b8224f6e65d135c30fb0344eb7a1324fb656a15b", "4a21833b91b04e601c8c88d9d04ebbf4875a37b8d6dfe49ae7f85b62a70d7759"]
+exit = 0
+definition_kore_sha256 = "98a3322cb934b750596bfb9764e961c78ab085da299a4c610d4b55cbae41b061"
+wall_s = 4.8
+peak_kib = 392912
+
+[[entry]]
+id = "c57-string-lt-prefix"
+dir = "cases/c57-string-lt-prefix"
+key = "807a9043265f09226262bdf3162edd132ccc5ef9f376b4956476a5cbd8c3187b"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["9bb410f5a3a912bb1fb671ea8928935d4245364c1ac379a31bb19df3e8824a8a", "1b0617f8567832da6ae00e1175af061fc770490e923d28a7605cfebb74d80101"]
+exit = 0
+definition_kore_sha256 = "418a819e877a33ea2c2fc7551c809d6c25c4f20048461040d373b9a3668b6a83"
+wall_s = 4.7
+peak_kib = 492480
+
+[[entry]]
+id = "c58-ctor-library-name"
+dir = "cases/c58-ctor-library-name"
+key = "87d47da97a9c6df253da2a1a0561fe20d251a66adf10f3005be83c15b9dd466b"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["46b28aee4fb7f88cd36d608f5a0699d8de9b0bef61f0b3a1647e60c6bdd76ff2", "9c56f015c291e6916c0884293904b7cca0931cd6f472d432a4192ff1dec0bdd7"]
+exit = 0
+definition_kore_sha256 = "2df29729ae7846c25064035131aa0c1d4ac768270a0acfd6f1409bc6f15edc04"
+wall_s = 4.8
+peak_kib = 503276
+
+[[entry]]
+id = "c59-eq-owise-prio40"
+dir = "cases/c59-eq-owise-prio40"
+key = "9b521049ed1b2482288aee648e731fd40a2d2be27b3d3822da8727d62568bf5c"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["fa2dbc74e26702a82743933af2ab7f2ecdeab639da253e6dfe54a347827355ec", "602abd4f191091cd687ff57e744b16e0ad1ec2b6b490012f6bb4306e8ece427f"]
+exit = 0
+definition_kore_sha256 = "e360b061055833bc9b8e239e82dd386c48a0a9dc68c79db81ff1434d992f1c28"
+wall_s = 4.3
+peak_kib = 407360
+
+[[entry]]
+id = "c60-eq-owise-prio250"
+dir = "cases/c60-eq-owise-prio250"
+key = "fbcde2c4e876e6f4ccdb60189a514f251ffeb1011aa0397af932398ea14818db"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["bb7cf17573c9c51a22662de29c98556142bae59130813362513486e9e402de81", "6539422e903b826deb25df4f551048fe1069317a4e3eebdb3df93d790fbdcc4d"]
+exit = 0
+definition_kore_sha256 = "05978149646f69b42b6f9be327584a74d658056a55859e3e376874170733c294"
+wall_s = 4.8
+peak_kib = 476044
+
+[[entry]]
+id = "c61-rule-owise-prio40-only"
+dir = "cases/c61-rule-owise-prio40-only"
+key = "375d293715e23bbfea6ffcc40ef7f419a5f34415c7efedb8293ced282bd9e34f"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["a2177d18f98bd23fd8e124e459115db44ed0e60f5216b6c4b114acd5972d4a68", "4a21833b91b04e601c8c88d9d04ebbf4875a37b8d6dfe49ae7f85b62a70d7759"]
+exit = 0
+definition_kore_sha256 = "43ac60f11e07e9c58460aef35d88438ef745a979658a88f0c6fe5ee6639a2bbc"
+wall_s = 5.3
+peak_kib = 428792
+
+[[entry]]
+id = "c62-rule-owise-beside-prio200"
+dir = "cases/c62-rule-owise-beside-prio200"
+key = "abfd6c4a8f938c0d284022f58c006f624d6f7ef8950b54c5dd6bc69ce3682644"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["6fa7b5e284c9c3566e6831bc77450cc600864e69d552eb1f0596f7c5e049a729", "4a21833b91b04e601c8c88d9d04ebbf4875a37b8d6dfe49ae7f85b62a70d7759"]
+exit = 0
+definition_kore_sha256 = "bb69953a4b76008799918477ca7bb300d7cc56240d6b5bc63b3913e3060ac939"
+wall_s = 5.0
+peak_kib = 403496
+
+[[entry]]
+id = "c85-simplification-inert"
+dir = "cases/c85-simplification-inert"
+key = "aa4a824715bdda0e2ccf952b4141e06156890eabe7c2674a0815d048e892a0c9"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["8f3255aae48275df2e1cb888049f629b61f58db4f0055826bd62ca7a57c50922", "6539422e903b826deb25df4f551048fe1069317a4e3eebdb3df93d790fbdcc4d"]
+exit = 0
+definition_kore_sha256 = "f35c4abe7ddbe4f3b3e6b9142142c7e5c6d326f3acb7e6388b1a3aec9673b833"
+wall_s = 6.9
+peak_kib = 439312
+
+[[entry]]
+id = "c95-user-is-function"
+dir = "cases/c95-user-is-function"
+key = "88727e7522857b78c609744e87bb24139fe9f7162de2f3c862452add9cf1b2df"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+files = ["def.k", "pgm"]
+file_sha256 = ["0089ac9ec20404a73a8937964373461b895b41a025c679bd1463bcbd665a946b", "889dd166f08df62351be11cdcface8b3e7c7fb9355caee017b0fb75db4aee4e5"]
+exit = 0
+definition_kore_sha256 = "7682ac9be742a02d6f310b7861a3f64b26498b847f1bff541d3abc4f3bd0026a"
+wall_s = 8.1
+peak_kib = 442912
+
+[[entry]]
+id = "t01-rule-applies"
+dir = "texts/t01-rule-applies"
+key = "254462ce3cb623d49d2ecc557cc2a0425c1b94eb3db6994abc5196d2c0c61f25"
+command = "kompile --backend haskell t01-rule-applies.k -o out"
+files = ["t01-rule-applies.k"]
+file_sha256 = ["94167088b56a34e05a8a4c8588b3c030cfc897d33b176a05793017395b82ed1d"]
+exit = 0
+definition_kore_sha256 = "733c47d3633accefb313a6a1d216c16990b96b7446f345fb966fcdd8c2efbaae"
+wall_s = 9.6
+peak_kib = 400072
+
+[[entry]]
+id = "t02-step-successors"
+dir = "texts/t02-step-successors"
+key = "30b76eee93b56f0165ce11f2f929a97da490f066d76ca2e38ed02e0112dc74fc"
+command = "kompile --backend haskell t02-step-successors.k -o out"
+files = ["t02-step-successors.k"]
+file_sha256 = ["87d83e28d24d11e50005cddd5119c7c61fb21c51a4317eae29e659a834742d34"]
+exit = 0
+definition_kore_sha256 = "0a041ebf93fdf530990b79308f7264dbfc3d56d4a70543f0e73fff4130c55547"
+wall_s = 8.6
+peak_kib = 405588
+
+[[entry]]
+id = "t03-applied-rule-blocks"
+dir = "texts/t03-applied-rule-blocks"
+key = "0aa61953d0a5bd5107438786707b079953a7789a9fb26e0c0a47f0ad0ed67275"
+command = "kompile --backend haskell t03-applied-rule-blocks.k -o out"
+files = ["t03-applied-rule-blocks.k"]
+file_sha256 = ["6a004d456f5cd00c9689420b80f9e34c0ab358ad628014a7dcf9963cd66e09e4"]
+exit = 0
+definition_kore_sha256 = "56e05005a70558d5af3554e926920d98c1930a57c6fdcbf39f2958f82187219d"
+wall_s = 8.6
+peak_kib = 450236
+
+[[entry]]
+id = "t04-rule-priority-owise"
+dir = "texts/t04-rule-priority-owise"
+key = "bf5a9cb26a80d0c858db92ac598de28538d44a28b080afc67e0c0a5d3a84934c"
+command = "kompile --backend haskell t04-rule-priority-owise.k -o out"
+files = ["t04-rule-priority-owise.k"]
+file_sha256 = ["6910e79528538156815c14322f459ee68eef4e5161925390cfe525ac1fdb22fa"]
+exit = 0
+definition_kore_sha256 = "405fff565b970e0dfea09ff0510f793d082cd9e7e8c6fc25f9fb524700a96aae"
+wall_s = 11.1
+peak_kib = 425900
+
+[[entry]]
+id = "t05-rule-ensures-result"
+dir = "texts/t05-rule-ensures-result"
+key = "0a5f773ba1f2bfd2ad64019a8156ef571f8ef61d0c5743ff81ef9fbe8013c79f"
+command = "kompile --backend haskell t05-rule-ensures-result.k -o out"
+files = ["t05-rule-ensures-result.k"]
+file_sha256 = ["d77137cdbe34fb778f37adc68c770c26278e6bed4c9d86cf3f4643bd9b53ce87"]
+exit = 0
+definition_kore_sha256 = "a30a67e6a8f52a7a6574609d27b4521e420ccd36b27700bf0d33c725c48d86bd"
+wall_s = 10.9
+peak_kib = 426316
+
+[[entry]]
+id = "t06-final-configuration"
+dir = "texts/t06-final-configuration"
+key = "2241cffb52a0b8bd717e3a4f489865b9dcfb4ae6604b48c9099a11015df9d5d5"
+command = "kompile --backend haskell t06-final-configuration.k -o out"
+files = ["t06-final-configuration.k"]
+file_sha256 = ["858c9da00948f423102c26a50ed50d1a697672b0766d14f3ca23593a16d0de9c"]
+exit = 0
+definition_kore_sha256 = "df4e10888e4705f150b3dec3937ee7b0085d2003f8e4a1aaeac33c673e3cfc50"
+wall_s = 12.4
+peak_kib = 465932
+
+[[entry]]
+id = "t07-undefined-initial-term"
+dir = "texts/t07-undefined-initial-term"
+key = "05f090b771739a6a56fa64f0eb5ae9c45ace9b4677ed422f76ae5071a817d3bf"
+command = "kompile --backend haskell t07-undefined-initial-term.k -o out"
+files = ["t07-undefined-initial-term.k"]
+file_sha256 = ["f9a47eadfc76f22995f1d82e95a7ca8369c4ccdad1182da8888eeaab6f5424b5"]
+exit = 0
+definition_kore_sha256 = "0a23885c67437c92c86545695ca42826c73729c687f4ac7d1693e90b10468ffd"
+wall_s = 9.5
+peak_kib = 501720
+
+[[entry]]
+id = "t08-priority-order"
+dir = "texts/t08-priority-order"
+key = "6eb3e708804ad9a102346e3faeeb25b62534a8f5e7c96358d08f69556635dc39"
+command = "kompile --backend haskell t08-priority-order.k -o out"
+files = ["t08-priority-order.k"]
+file_sha256 = ["61e3cb9b2135d10ba564db7ea1ee04af9b4ffa11299f651d514cae2be316d65a"]
+exit = 0
+definition_kore_sha256 = "bcef0e7554b19310039280a16a7c6465565bd8b3cbae7663f6ce3e17e0515f7a"
+wall_s = 11.8
+peak_kib = 464948
+
+[[entry]]
+id = "t10-fn-innermost"
+dir = "texts/t10-fn-innermost"
+key = "8bc8f12d7667c26fe7f5c5cf87b55bdf22a93f27b20aa6bb455e2be7053141cc"
+command = "kompile --backend haskell t10-fn-innermost.k -o out"
+files = ["t10-fn-innermost.k"]
+file_sha256 = ["3ecb16ba1623d16055930ee720b38071b39b3d5b35f87972aca79410995d7297"]
+exit = 0
+definition_kore_sha256 = "50c426362f8d5cafb9fa0bb3a6491da767a1385d76641f8cee0aba3e12dae446"
+wall_s = 10.5
+peak_kib = 438104
+
+[[entry]]
+id = "t100-ctor-unit"
+dir = "texts/t100-ctor-unit"
+key = "7dc3fab9ce62ed3e4042c8ab84a7dc6944a9735e3c15356e1a8100060601562f"
+command = "kompile --backend haskell t100-ctor-unit.k -o out"
+files = ["t100-ctor-unit.k"]
+file_sha256 = ["14e341c286103cc1e2a4f8419d4fdf92a01c4594ddb6a8aa19a3982598c3be29"]
+exit = 0
+definition_kore_sha256 = "82b9a916f77eda85d77f1e265eb78c0f8167b5993d5b1ebfc023def0b663a9a7"
+wall_s = 10.9
+peak_kib = 450204
+
+[[entry]]
+id = "t101-fn-unit-no-assoc"
+dir = "texts/t101-fn-unit-no-assoc"
+key = "7c1a713b6882141dcda7ad49d631abd5d44d3f19318816075e785cd87284d9ec"
+command = "kompile --backend haskell t101-fn-unit-no-assoc.k -o out"
+files = ["t101-fn-unit-no-assoc.k"]
+file_sha256 = ["7a396a61594a0f70abd739db5b692bfd42b18d07d767358a049091f8064cce6a"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 9.9
+peak_kib = 449824
+messages = "[Error] Internal: Unimplemented case when removing unit applications: unit\nattribute but no assoc\n\tSource(/tmp/tmp.w1XUvr0r9P/t101-fn-unit-no-assoc.k)\n\tLocation(4,18,4,72)\n\t4 |\t  syntax Int ::= pu(Int, Int) [function, total, unit(zero), symbol(pu)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Warning] Compiler: Could not find main syntax module with name\nT101-FN-UNIT-NO-ASSOC-SYNTAX in definition.  Use --syntax-module to specify\none. Using T101-FN-UNIT-NO-ASSOC as default.\n"
+
+[[entry]]
+id = "t102-fn-comm"
+dir = "texts/t102-fn-comm"
+key = "721ea2cc5d87a4594a3524881b40a78bdac0bec7133dfba7d22875f05a0e44e8"
+command = "kompile --backend haskell t102-fn-comm.k -o out"
+files = ["t102-fn-comm.k"]
+file_sha256 = ["e3c3943c231d062a0603aca00be628fd6f7c8f5be6e94b407e80e12c1f0bd4a6"]
+exit = 0
+definition_kore_sha256 = "dede5d31f744cf3304b766c5d60243ec6eb6f35f802f21f134e5c99c5783968b"
+wall_s = 11.4
+peak_kib = 503064
+
+[[entry]]
+id = "t103-ctor-hooked-sort"
+dir = "texts/t103-ctor-hooked-sort"
+key = "04256095e597c8c0e78342828d1acb5133a4f5d3b63cdd23275de1cc3f5a0c92"
+command = "kompile --backend haskell t103-ctor-hooked-sort.k -o out"
+files = ["t103-ctor-hooked-sort.k"]
+file_sha256 = ["d89b5b8d73d4cdcbfc713396253aed6cc3a2ba82e655b5aefd885b8da3b49713"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 10.8
+peak_kib = 396976
+messages = "[Error] Compiler: Cannot add new constructors to hooked sort Int\n\tSource(/tmp/tmp.qUeubhtpt3/t103-ctor-hooked-sort.k)\n\tLocation(3,18,3,52)\n\t3 |\t  syntax Int ::= Int \"&\" Int [comm, symbol(andInt)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Sort Int was declared as a token. Productions of this sort\ncan only contain [function] or [token] labels.\n\tSource(/tmp/tmp.qUeubhtpt3/t103-ctor-hooked-sort.k)\n\tLocation(3,18,3,52)\n\t3 |\t  syntax Int ::= Int \"&\" Int [comm, symbol(andInt)]\n\t  .\t                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 2 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT103-CTOR-HOOKED-SORT-SYNTAX in definition.  Use --syntax-module to specify\none. Using T103-CTOR-HOOKED-SORT as default.\n"
+
+[[entry]]
+id = "t105-concrete-rule"
+dir = "texts/t105-concrete-rule"
+key = "91b5368159989ea53dec2026990a4831d57ae008e6fddef10dd49b5920e07dfa"
+command = "kompile --backend haskell t105-concrete-rule.k -o out"
+files = ["t105-concrete-rule.k"]
+file_sha256 = ["ed715f4ebe3d4beac2f586704236e8c7c229517f41317adb20bfa7faa98284ed"]
+exit = 0
+definition_kore_sha256 = "5575ffbb56e3a68c9afa4fa4219affbab613aa0b1f0f4db8d90f53b6d81f722b"
+wall_s = 12.1
+peak_kib = 394948
+
+[[entry]]
+id = "t107-generated-names"
+dir = "texts/t107-generated-names"
+key = "3f04681257ed8fafcb7dd95a2e80f2a40febb3fcf49ae5a28a49724d7909a124"
+command = "kompile --backend haskell t107-generated-names.k -o out"
+files = ["t107-generated-names.k"]
+file_sha256 = ["6919c58df9423f681e58f9f2a675511368551ed6e822b3c03cbc5befb6bee490"]
+exit = 0
+definition_kore_sha256 = "ae21fdd7cd60b292c40c8d15882755535c1034008e5029e25e1e19b5f6771e4a"
+wall_s = 10.4
+peak_kib = 432244
+
+[[entry]]
+id = "t108-kompile-options"
+dir = "texts/t108-kompile-options"
+key = "af5643c4faaae4363c70be117773385971011f9e90ef8cad027b15d3042163c2"
+command = "kompile --backend haskell t108-kompile-options.k -o out"
+files = ["t108-kompile-options.k"]
+file_sha256 = ["8195b78f659e7f211e56d74feeca1d175150cd283c1573cf4f73086c2a24ba54"]
+exit = 0
+definition_kore_sha256 = "bac5d4bb9dac3b76f777e5ebf525b2a47fb611704191e76fb622973a0b7eda22"
+wall_s = 7.5
+peak_kib = 496564
+
+[[entry]]
+id = "t109-smt-lemma-rule"
+dir = "texts/t109-smt-lemma-rule"
+key = "5a73ed5279d5bc2488efda7910b5ee9bbe508831c496f8025b472271606dd922"
+command = "kompile --backend haskell t109-smt-lemma-rule.k -o out"
+files = ["t109-smt-lemma-rule.k"]
+file_sha256 = ["0910133239c8eef991b43ad694434c8056defc25efa4a81ddcbeb8dbd266cab2"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 5.9
+peak_kib = 417272
+messages = "[Error] Compiler: Invalid term in smt-lemma detected. All terms in smt-lemma\nrules require smt-hook or smtlib labels\n\tSource(/tmp/tmp.eQVE26OkFO/t109-smt-lemma-rule.k)\n\tLocation(3,8,3,30)\n\t3 |\t  rule <k> a(X) => X ... </k> [smt-lemma]\n\t  .\t       ^~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Invalid term in smt-lemma detected. All terms in smt-lemma\nrules require smt-hook or smtlib labels\n\tSource(/tmp/tmp.eQVE26OkFO/t109-smt-lemma-rule.k)\n\tLocation(3,12,3,16)\n\t3 |\t  rule <k> a(X) => X ... </k> [smt-lemma]\n\t  .\t           ^~~~\n[Error] Compiler: Had 2 structural errors after macro expansion.\n  while executing phase \"expand macros\" on sentence at\n\tSource(/tmp/tmp.eQVE26OkFO/t109-smt-lemma-rule.k)\n\tLocation(3,8,3,30)\n[Warning] Compiler: Could not find main syntax module with name\nT109-SMT-LEMMA-RULE-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T109-SMT-LEMMA-RULE as default.\n"
+
+[[entry]]
+id = "t11-eq-applies"
+dir = "texts/t11-eq-applies"
+key = "dda132c4ce0246be89470ceb40d916a887f4ad53548e42acb6a991731e5d2a21"
+command = "kompile --backend haskell t11-eq-applies.k -o out"
+files = ["t11-eq-applies.k"]
+file_sha256 = ["1f35fc0ffa1ae70c0f40f0953155e5fff8646db9fa6804da8e432b96c1b38085"]
+exit = 0
+definition_kore_sha256 = "b136287e51072116269fda3bcd2d73b2f378115ac4dacf9612d42e04c50767ff"
+wall_s = 7.4
+peak_kib = 396768
+
+[[entry]]
+id = "t110-klabel-term"
+dir = "texts/t110-klabel-term"
+key = "3f64e7914b64c09418c113661a36bc7a772283d728b20f66615ee8cd27a1e872"
+command = "kompile --backend haskell t110-klabel-term.k -o out"
+files = ["t110-klabel-term.k"]
+file_sha256 = ["ee92db09f1301190eeb76f884cb9d845d6eed742dd7677bf46e62b288e469a58"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 7.2
+peak_kib = 510060
+messages = "[Error] Internal: Cannot yet translate #klabel to kore\n\tSource(/tmp/tmp.Pw5ybmbeQN/t110-klabel-term.k)\n\tLocation(5,23,5,37)\n\t5 |\t  rule <k> bar() => h(#klabel(`bar`)) ... </k>\n\t  .\t                      ^~~~~~~~~~~~~~\n[Warning] Compiler: Could not find main syntax module with name\nT110-KLABEL-TERM-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T110-KLABEL-TERM as default.\n"
+
+[[entry]]
+id = "t111-user-generated-counter"
+dir = "texts/t111-user-generated-counter"
+key = "024c944171e5ea0f633324ea871cbd91eda70aad24918e8c32cd265a9691af19"
+command = "kompile --backend haskell t111-user-generated-counter.k -o out"
+files = ["t111-user-generated-counter.k"]
+file_sha256 = ["f5012c14e24a2957e6b27a084c31ee2667b1ff7ba610bf0397d6c23d3185018b"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 6.0
+peak_kib = 472600
+messages = "[Warning] Compiler: Variable '!X' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.b1lSslOlPn/t111-user-generated-counter.k)\n\tLocation(4,21,4,23)\n\t4 |\t  rule <k> a() => b(!X:Int) ... </k>\n\t  .\t                    ^~\n[Error] Compiler: Found klabel <generatedCounter> not defined in any\nproduction.\n\tSource(/tmp/tmp.b1lSslOlPn/t111-user-generated-counter.k)\n\tLocation(5,34,5,74)\n\t5 |\t  rule <k> b(_) => b(C) ... </k> <generatedCounter> C </generatedCounter>\n\t  .\t                                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT111-USER-GENERATED-COUNTER-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T111-USER-GENERATED-COUNTER as default.\n"
+
+[[entry]]
+id = "t112-prio-owise-written-rejected"
+dir = "texts/t112-prio-owise-written-rejected"
+key = "c9627ea69a47c3448665b00caaa3ea36037e17714d34b3538c7296de9d47cf18"
+command = "kompile --backend haskell t112-prio-owise-written-rejected.k -o out"
+files = ["t112-prio-owise-written-rejected.k"]
+file_sha256 = ["8e0058c04ef013b93761fcd4e3d835459911f627f3fc77677331d3b7552479de"]
+exit = 113
+definition_kore_sha256 = "9b2321902a05ce7b4bd87b43ed42c84ae91886488467e1efb5a84ed6ebdba241"
+wall_s = 8.0
+peak_kib = 443720
+messages = "kore-exec: [199624] Error (ErrorException):\n    An axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 40},Owise {isOwise = True},NotSimplification) Please report this error.\n    CallStack (from HasCallStack):\n      error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n      getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nAn axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 40},Owise {isOwise = True},NotSimplification) Please report this error.\nCallStack (from HasCallStack):\n  error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n  getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT112-PRIO-OWISE-WRITTEN-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T112-PRIO-OWISE-WRITTEN-REJECTED as default.\n"
+
+[[entry]]
+id = "t12-eq-priority-owise"
+dir = "texts/t12-eq-priority-owise"
+key = "810df1499f5c190acb40ffc4ff76a82e47ebd7fb4b96c5b85160e35abd7ca0e8"
+command = "kompile --backend haskell t12-eq-priority-owise.k -o out"
+files = ["t12-eq-priority-owise.k"]
+file_sha256 = ["0ef7df61d5b5b60d79ee8d96941097460b1bea737ef248e584f6117db55c4c3f"]
+exit = 0
+definition_kore_sha256 = "b208e6f60d50b1263ead7070788df5a77deef065586934dab1a25ba18fa53601"
+wall_s = 7.9
+peak_kib = 474008
+
+[[entry]]
+id = "t120-rule-rhs-exists"
+dir = "texts/t120-rule-rhs-exists"
+key = "035f60f7ec3dc1c883a3a0213070eddad72a2daee98dac024cee69d94f6da437"
+command = "kompile --backend haskell t120-rule-rhs-exists.k -o out"
+files = ["t120-rule-rhs-exists.k"]
+file_sha256 = ["b8f34e1ab4d8f887d5bd01ce0c40200e3e07b4886c7d5fb1169cc6f932c4c716"]
+exit = 0
+definition_kore_sha256 = "c1fa153ec51b9ec1fe6d39f1c5d3c715c4199604188e1aa6c91ac90565c6523b"
+wall_s = 9.9
+peak_kib = 365560
+
+[[entry]]
+id = "t121-eq-rhs-exists-ml"
+dir = "texts/t121-eq-rhs-exists-ml"
+key = "e7cee140b2a365d6d77c3db7d11cd40fd4774daaa8602cf4977320e34679ed9c"
+command = "kompile --backend haskell t121-eq-rhs-exists-ml.k -o out"
+files = ["t121-eq-rhs-exists-ml.k"]
+file_sha256 = ["85e0a13a528b710cfb76971b1f11b5e9fcab72e3c34d91603709d423c66edb1a"]
+exit = 0
+definition_kore_sha256 = "4be7a8e2ea8bd44d2d795c75997f1c4f847756ad1ffe86c903c203c111801e41"
+wall_s = 9.7
+peak_kib = 478572
+
+[[entry]]
+id = "t122-rule-lhs-exists"
+dir = "texts/t122-rule-lhs-exists"
+key = "254d28ff739590e6eb7ef2eb1ad5308245a8e73dccb4e68080ecd33f60829d4e"
+command = "kompile --backend haskell t122-rule-lhs-exists.k -o out"
+files = ["t122-rule-lhs-exists.k"]
+file_sha256 = ["bb7b828d24adc3fd1b9b566faa69e59795885f70990f4d7e3e1edabf10161645"]
+exit = 0
+definition_kore_sha256 = "4a96b8d131d89221cf9bcd3c6c83e89839e117b00a6fc8bfbff9a799458cfb17"
+wall_s = 7.9
+peak_kib = 523608
+
+[[entry]]
+id = "t123-req-and"
+dir = "texts/t123-req-and"
+key = "7f2151c8e16c9434ce4a2d391c5cfa8151835ebc493aeb6097f5d5afa2fc408c"
+command = "kompile --backend haskell t123-req-and.k -o out"
+files = ["t123-req-and.k"]
+file_sha256 = ["60573754facd95cb3cd6eec6c64ea77542501f9449093fade5486b90aff7664d"]
+exit = 0
+definition_kore_sha256 = "4a0bb022da43d9a9321ccf195d4ac78b65ca1ae71b42a619badf1b226aa2460c"
+wall_s = 8.4
+peak_kib = 399984
+
+[[entry]]
+id = "t124-rule-lhs-top"
+dir = "texts/t124-rule-lhs-top"
+key = "78aa64155b1bf68c57e9eee1dfcbb41fe05a3705a751caef7e0c1ac9f40284f3"
+command = "kompile --backend haskell t124-rule-lhs-top.k -o out"
+files = ["t124-rule-lhs-top.k"]
+file_sha256 = ["df3410e1791c88d2cefe4bc6bb3bce071c980744199713b92c3688c84a155126"]
+exit = 0
+definition_kore_sha256 = "d26007c7bb35a96b872a34bdf09ba7d29cbb9963cc196bcc65a4619958b32de6"
+wall_s = 7.5
+peak_kib = 436676
+
+[[entry]]
+id = "t125-req-or"
+dir = "texts/t125-req-or"
+key = "653c0d1a567cfb904598181caff286170f58c94bb6f64f0a283765d1f3da8729"
+command = "kompile --backend haskell t125-req-or.k -o out"
+files = ["t125-req-or.k"]
+file_sha256 = ["d55f0392ab625922f4c29164e45f5d76d4c2db091557cd5de7b1b993051c7761"]
+exit = 0
+definition_kore_sha256 = "438c844cddf600f3318ee77f087983803ebe1dd90d57b00f649a2a2e0faf80cd"
+wall_s = 7.0
+peak_kib = 399616
+
+[[entry]]
+id = "t126-rule-lhs-not"
+dir = "texts/t126-rule-lhs-not"
+key = "c6a5392ce7f3de3821f9199c14cde374b416db6abbc5272853ff0edfc35f76f3"
+command = "kompile --backend haskell t126-rule-lhs-not.k -o out"
+files = ["t126-rule-lhs-not.k"]
+file_sha256 = ["5564a5911134b482a3caa2a895ed0f26cecb048d4b013064aea1cdf4e868fc04"]
+exit = 0
+definition_kore_sha256 = "c8dbd96c878f5c5ba04d253462c620e6cc4107e6c675dc2184382f5124272a45"
+wall_s = 6.2
+peak_kib = 377464
+
+[[entry]]
+id = "t127-rule-rhs-bottom"
+dir = "texts/t127-rule-rhs-bottom"
+key = "2342921aeb8f8cfa3be556b3cd32125ed89fd28aba6fdd7dc22c987139ce052a"
+command = "kompile --backend haskell t127-rule-rhs-bottom.k -o out"
+files = ["t127-rule-rhs-bottom.k"]
+file_sha256 = ["69aff1322801729ddd4fb75fb842eb5d73bc8c50ba6ddadf825b878927c01b76"]
+exit = 0
+definition_kore_sha256 = "ec5dcfa0e3eed5e54ebde7d8371bbd7347390a4f0ecef5adee8ba8a384a2d46c"
+wall_s = 5.0
+peak_kib = 510700
+
+[[entry]]
+id = "t128-eq-rhs-bottom"
+dir = "texts/t128-eq-rhs-bottom"
+key = "29078f180480e5e087c7e60f09b9b85bd1a7e6c85ea6989aa721cb03b0ef5f59"
+command = "kompile --backend haskell t128-eq-rhs-bottom.k -o out"
+files = ["t128-eq-rhs-bottom.k"]
+file_sha256 = ["c4dfa21e0f5b6f97f0c50280af48b113386a1ee0e2201f53ffb48bd4025e7ad8"]
+exit = 0
+definition_kore_sha256 = "e2762dbc69cd9f965b19fc5a6ae3482309bae0660d8803efff1d49307b535b34"
+wall_s = 4.9
+peak_kib = 509836
+
+[[entry]]
+id = "t129-setvar-owise"
+dir = "texts/t129-setvar-owise"
+key = "adbffbd15c8323e512855f1b938a176f34b2ea63af0ed6f6b6bf8acf4f1195fa"
+command = "kompile --backend haskell t129-setvar-owise.k -o out"
+files = ["t129-setvar-owise.k"]
+file_sha256 = ["53d23039483bad8a48e01cc82ee2c52fd1ca24d7917e72a98c0e6801022fa33a"]
+exit = 0
+definition_kore_sha256 = "cb775191eff42855e3d92dec52cdc38f46a720d621a990b53df50202b84e4568"
+wall_s = 4.7
+peak_kib = 465948
+
+[[entry]]
+id = "t13-fn-no-equation"
+dir = "texts/t13-fn-no-equation"
+key = "b140e5c8f4a34757fbfd3f1f48971492a6acf052bbf7302e3a4ffd1fe0447e56"
+command = "kompile --backend haskell t13-fn-no-equation.k -o out"
+files = ["t13-fn-no-equation.k"]
+file_sha256 = ["ca18d74603b87f2855d46ed4cadf5cf828b7b89589c96e6fcbd0ffcd9237b3c6"]
+exit = 0
+definition_kore_sha256 = "9dac2fecc2675e94d1400a62a6250b09bcc2f75ea0ad114592c4a989681235b8"
+wall_s = 4.6
+peak_kib = 444656
+
+[[entry]]
+id = "t14-total-no-equation"
+dir = "texts/t14-total-no-equation"
+key = "2ea7b5618f91b483dce54547e9d799bc7687176456843d1973cc465163db097d"
+command = "kompile --backend haskell t14-total-no-equation.k -o out"
+files = ["t14-total-no-equation.k"]
+file_sha256 = ["a1ec9d502419a727c5daad315ee17bdbead6286f9f021e47f92403d78a010753"]
+exit = 0
+definition_kore_sha256 = "2be6d7079d37b672c92f632ccbeea1817e039c4ecea1d5d4dccf696dd503e453"
+wall_s = 5.0
+peak_kib = 447904
+
+[[entry]]
+id = "t15-eq-ensures"
+dir = "texts/t15-eq-ensures"
+key = "16c3d7cbad6cb11b846ab719b757db4d16573835989accc78ddfc9091880fa25"
+command = "kompile --backend haskell t15-eq-ensures.k -o out"
+files = ["t15-eq-ensures.k"]
+file_sha256 = ["781076930f6d018d0485b5a70e64aa880bd16cace027f130b348bd4ec8a815f5"]
+exit = 0
+definition_kore_sha256 = "4699d7422f05b74fa2758d56737b2277ea2f1f5481924adf1d9737c5e3f3d556"
+wall_s = 5.8
+peak_kib = 461192
+
+[[entry]]
+id = "t16-match-inj"
+dir = "texts/t16-match-inj"
+key = "20c6a5c0b026de375a070873a5e196e2b03efd9b4f3b33c0f6a71e6bf3e82b35"
+command = "kompile --backend haskell t16-match-inj.k -o out"
+files = ["t16-match-inj.k"]
+file_sha256 = ["df6fa346a9dfdc1f6e028c62c2eb603773a921a14f290703422997995328ed6b"]
+exit = 0
+definition_kore_sha256 = "c8037078abada5274821d7514102590ac39aab2f844f24e4aa910cd8e65bcad5"
+wall_s = 5.6
+peak_kib = 432448
+
+[[entry]]
+id = "t160-strict-hybrid"
+dir = "texts/t160-strict-hybrid"
+key = "d99e3eb93191153b39c4f2f68755fc5b3630d642a5556ca5d3b4a5f3927bcdf4"
+command = "kompile --backend haskell t160-strict-hybrid.k -o out"
+files = ["t160-strict-hybrid.k"]
+file_sha256 = ["cd0271255b12b6120fe816ddfc93a2cf0c25c0b5b9149d8a3342cee197493c54"]
+exit = 0
+definition_kore_sha256 = "efc14517f7adb73e375939a6cc30ad0fd9a5a09dd543cfde8fa3294d940fd0f4"
+wall_s = 5.7
+peak_kib = 415636
+
+[[entry]]
+id = "t161-strict-base"
+dir = "texts/t161-strict-base"
+key = "b18b4e91c6d3651fc1208fbd224b80bf84300a842f1af7c0a0ac190d1774f5f4"
+command = "kompile --backend haskell t161-strict-base.k -o out"
+files = ["t161-strict-base.k"]
+file_sha256 = ["9a78d6edeef389a8851d0188b1eda4d122feaf2ee8853151b36491641854c379"]
+exit = 0
+definition_kore_sha256 = "9a765847fd064d881c6d8d4c28990835e147f489a633aa9d13a13bfae8b9ba05"
+wall_s = 4.8
+peak_kib = 407236
+
+[[entry]]
+id = "t162-seqstrict-order"
+dir = "texts/t162-seqstrict-order"
+key = "f26bcd448316aed40affc1f5df836f154da619a39959a6bc377b0348f68b85fd"
+command = "kompile --backend haskell t162-seqstrict-order.k -o out"
+files = ["t162-seqstrict-order.k"]
+file_sha256 = ["add216242c65e49dab9ad08b341313cc2855330cf4b49bb133c537372c827b5e"]
+exit = 0
+definition_kore_sha256 = "f225c503eb1d813460ef93ffd513bc8a836078ade90e446e0af3cb6bfe9adf7c"
+wall_s = 4.6
+peak_kib = 429252
+
+[[entry]]
+id = "t163-strict-result"
+dir = "texts/t163-strict-result"
+key = "0e950261d0a1cecf2d9f07538ecf05651f5592165a031fcd1e331140e65bf318"
+command = "kompile --backend haskell t163-strict-result.k -o out"
+files = ["t163-strict-result.k"]
+file_sha256 = ["e0946808290c0cb94a960213c2e9180d7713d9f095d0ddade1d789e4f1f4cc50"]
+exit = 0
+definition_kore_sha256 = "96c26411b7d57004b1aebc7038c9a33af3c91c0f79c61b506db91abc9c3e6cbf"
+wall_s = 4.9
+peak_kib = 460736
+
+[[entry]]
+id = "t164-context-alias"
+dir = "texts/t164-context-alias"
+key = "7ff801b4777d9ca39e7bbf18b6dbd93f9940c43ebd2d298245e6d40e0ca34d6f"
+command = "kompile --backend haskell t164-context-alias.k -o out"
+files = ["t164-context-alias.k"]
+file_sha256 = ["d11fb01bbccea202c10a7dff60cd3744aa44744098f375e6fb406b844f02ec1c"]
+exit = 0
+definition_kore_sha256 = "aa01a3b78b13db17ba53ae308396cb77655e42098b94d6bc885cc0e6312e77a6"
+wall_s = 4.5
+peak_kib = 479656
+
+[[entry]]
+id = "t165-heat-req"
+dir = "texts/t165-heat-req"
+key = "c6f2dcbe2c03895023230c0e6d22747c593278fb026d96b66bc7b99478ab0a90"
+command = "kompile --backend haskell t165-heat-req.k -o out"
+files = ["t165-heat-req.k"]
+file_sha256 = ["2a2f6860a03d3dcc573a543f8f49f983bb74f8b639bc37574df2a42e4e7c7596"]
+exit = 0
+definition_kore_sha256 = "5e4864523cec66f4922867e69188063c2f74e3d8a4fa6c2f1dcd3c6fc0ba0646"
+wall_s = 5.6
+peak_kib = 469832
+
+[[entry]]
+id = "t166-macro"
+dir = "texts/t166-macro"
+key = "c33b6c5a7245d693db0ad5a46ac36453fdfc71e122e768ef435994a3b77d550e"
+command = "kompile --backend haskell t166-macro.k -o out"
+files = ["t166-macro.k"]
+file_sha256 = ["3ffa9f53480c5d3c556a6595e92b200f7b60bab8eead98645eaaade2b860a1da"]
+exit = 0
+definition_kore_sha256 = "d71ba3ee20d8f58cd8f23cfaf474d7e8c870715d28ac2e060d717bc486474fce"
+wall_s = 8.3
+peak_kib = 529328
+
+[[entry]]
+id = "t17-nonlinear"
+dir = "texts/t17-nonlinear"
+key = "c8c06c372462f70c6087e698c813a3d22630d15f77b20f45c12e72e52abe1c3c"
+command = "kompile --backend haskell t17-nonlinear.k -o out"
+files = ["t17-nonlinear.k"]
+file_sha256 = ["abaade596d834bb1f293c12bdf3af9fd9561671797a1de22d78f7c83b88d39e4"]
+exit = 0
+definition_kore_sha256 = "9514862f2b16f1fa986712d1318e17430de39ba5d4dd820bdefaf531fec95590"
+wall_s = 9.5
+peak_kib = 409748
+
+[[entry]]
+id = "t18-as-pattern"
+dir = "texts/t18-as-pattern"
+key = "e3026d8cdae4280c2569f02ffa3827bf610af27356285d7480496650390fb702"
+command = "kompile --backend haskell t18-as-pattern.k -o out"
+files = ["t18-as-pattern.k"]
+file_sha256 = ["b9bcf99a7069bddeb0d6e70e8b4f09af769db5b4e5c0406a65925ba5c2f49fef"]
+exit = 0
+definition_kore_sha256 = "e4176af30e5817cda092db2876df4ae2dca1e5b220e37bcc83b25cabf1f5e34f"
+wall_s = 10.2
+peak_kib = 569388
+
+[[entry]]
+id = "t19-token-sort-pred"
+dir = "texts/t19-token-sort-pred"
+key = "b0908468a961555142b8757a2de92e8e6f6d91d960083c586a9149fddc118506"
+command = "kompile --backend haskell t19-token-sort-pred.k -o out"
+files = ["t19-token-sort-pred.k"]
+file_sha256 = ["072947e11410080577de4bf5b881e66acb77e256a761104e4e1521be2e45d634"]
+exit = 0
+definition_kore_sha256 = "4017302766918b95087684a783f2e89d8cea34fbf376cfb7872bf564a1a45114"
+wall_s = 8.4
+peak_kib = 456516
+
+[[entry]]
+id = "t190-eq-ens-total"
+dir = "texts/t190-eq-ens-total"
+key = "1effec6352fc40d6879d89da30b21e9ddd540f3aa5580ac5c571433be7b87082"
+command = "kompile --backend haskell t190-eq-ens-total.k -o out"
+files = ["t190-eq-ens-total.k"]
+file_sha256 = ["ba0ee20eaf775b13675804d267021257526c599cc3f3f8e6b5a0806f19d64d21"]
+exit = 0
+definition_kore_sha256 = "db40f8efb601015cc0e934884834036e0b6c1a1233ff0ca07696322c3b2a86b0"
+wall_s = 6.7
+peak_kib = 421568
+
+[[entry]]
+id = "t191-eq-rhs-unbound-var"
+dir = "texts/t191-eq-rhs-unbound-var"
+key = "167b82563b1170e1df28f968fa0ccf81f8f3092c1c518210e84de906cca91167"
+command = "kompile --backend haskell t191-eq-rhs-unbound-var.k -o out"
+files = ["t191-eq-rhs-unbound-var.k"]
+file_sha256 = ["e06ac2a32de33ffaac25fa9e608d9284edd0f994b5935428d0c65197bf57a88b"]
+exit = 0
+definition_kore_sha256 = "a4c70ae88b574cbb4aa91540e0b1f2d6a9e4a8c4f3eb6f8ed37e3c2fc9e0c33a"
+wall_s = 5.8
+peak_kib = 501636
+
+[[entry]]
+id = "t192-sort-no-constructor"
+dir = "texts/t192-sort-no-constructor"
+key = "42e6ee38b712572d8d4227b9172fde72d38b80dcd39a377584e260d94ee3d10d"
+command = "kompile --backend haskell t192-sort-no-constructor.k -o out"
+files = ["t192-sort-no-constructor.k"]
+file_sha256 = ["36f94e2f996a4573df69e6282c4dd9097a3312e2fd2462e792eeb81ec520b5d9"]
+exit = 0
+definition_kore_sha256 = "3aa36860227bdb63d42191bfd9f7e8f673b9d9758ea02cd29821edddb7b7907c"
+wall_s = 5.6
+peak_kib = 464972
+
+[[entry]]
+id = "t193-hook-eq-user"
+dir = "texts/t193-hook-eq-user"
+key = "4921c83e5beaeff7f5a4c7ca07c32533b003061622b1b73bd2739bbcf26b0fde"
+command = "kompile --backend haskell t193-hook-eq-user.k -o out"
+files = ["t193-hook-eq-user.k"]
+file_sha256 = ["f0ce5241490e31f4539d966a08655ba93f69f593996147109b1a6cb33d324bc4"]
+exit = 0
+definition_kore_sha256 = "33767d3badd32d8cee5bc6376d075a1a4a677f67307e1fb36d61a6ba3cfac3ec"
+wall_s = 5.1
+peak_kib = 428296
+
+[[entry]]
+id = "t194-registry-symbol-name"
+dir = "texts/t194-registry-symbol-name"
+key = "97d5688b05b77fbace987a3e800336ae00bb647756488d7f4b9ed5de50c08808"
+command = "kompile --backend haskell t194-registry-symbol-name.k -o out"
+files = ["t194-registry-symbol-name.k"]
+file_sha256 = ["475a9a78af22c4b01eee2a91158db4933d798b2db0fefd6085526a390297fd10"]
+exit = 0
+definition_kore_sha256 = "524cbc29aecb417a4157bed89b2f90fcd98412b3552cfe62ce46713fe0c8bfbc"
+wall_s = 4.7
+peak_kib = 444172
+
+[[entry]]
+id = "t195-ite-other-sort"
+dir = "texts/t195-ite-other-sort"
+key = "96d33a673a9ceebd63017f4d28eb0ac3ca7c823e248ca5bee7d2b8b2233388d6"
+command = "kompile --backend haskell t195-ite-other-sort.k -o out"
+files = ["t195-ite-other-sort.k"]
+file_sha256 = ["30354d086f630dbfc11b553a1e79e18ba83d9644a0bd3e25677d0be8d374540b"]
+exit = 0
+definition_kore_sha256 = "05819cc68ab71bf3a7423e70e323933a5a3346bb4afd9c09fca557a919721ae6"
+wall_s = 5.0
+peak_kib = 390464
+
+[[entry]]
+id = "t196-overload-fn"
+dir = "texts/t196-overload-fn"
+key = "078d0b301f00da48d2fe73a1f822326db1561134b9904df03ed64f2722ae958e"
+command = "kompile --backend haskell t196-overload-fn.k -o out"
+files = ["t196-overload-fn.k"]
+file_sha256 = ["0d6d42cc7c2602ea0d51c959ea466e4ea48deb199d5bd3d583f03fa255b00a42"]
+exit = 0
+definition_kore_sha256 = "5d62caccbed3e2717b0e05a463bf1087526aee268aa842c39ff6968a3028343a"
+wall_s = 4.6
+peak_kib = 458860
+
+[[entry]]
+id = "t197-overload-ctor"
+dir = "texts/t197-overload-ctor"
+key = "f13653d8b5eb5ffe4ca5e51d42be5b3c0f95567719065870ade45ce9aafd0e51"
+command = "kompile --backend haskell t197-overload-ctor.k -o out"
+files = ["t197-overload-ctor.k"]
+file_sha256 = ["d222932a9c62b25203d3866e135c36c9d8efeafc1a934cfe6a2221eabe31235d"]
+exit = 0
+definition_kore_sha256 = "fedb4410c7ee2c79f15c3d58960bd65a97ac80e729a0777856ec76c3d5fb77d5"
+wall_s = 5.1
+peak_kib = 476700
+
+[[entry]]
+id = "t210-eq-several-owise"
+dir = "texts/t210-eq-several-owise"
+key = "f07514f715a2bee056ecec63c678b8647ef6936a83d664a765aed8a7507ecc0f"
+command = "kompile --backend haskell t210-eq-several-owise.k -o out"
+files = ["t210-eq-several-owise.k"]
+file_sha256 = ["697359f55992efdbeec244d3cc2ebb5790907a1ad5d27c4026db9ab7ee53c8f6"]
+exit = 0
+definition_kore_sha256 = "67a89fbcd8c076f9e89e511364f45a8c720fce699aa9fd0b204c7841f82d3c67"
+wall_s = 4.7
+peak_kib = 450748
+
+[[entry]]
+id = "t211-eq-owise-prio250"
+dir = "texts/t211-eq-owise-prio250"
+key = "81d575282982ec7cbc82b4c7e6598a6181bbae87bbb68bfa64aeda4dfd23b00f"
+command = "kompile --backend haskell t211-eq-owise-prio250.k -o out"
+files = ["t211-eq-owise-prio250.k"]
+file_sha256 = ["ffa4e38c7cbd01b179c5f37414f461a48bcc8bd3a5e2490302a4921b05139631"]
+exit = 0
+definition_kore_sha256 = "ef25409e40812b967522e85b2220a744a1aba0b7a33cb44e6b4cb73b903b1dff"
+wall_s = 5.3
+peak_kib = 426992
+
+[[entry]]
+id = "t212-eq-owise-prio40"
+dir = "texts/t212-eq-owise-prio40"
+key = "5b338e90673dbca93d294203fe83c45f970b7138af9ef42062ec4e6fa0487990"
+command = "kompile --backend haskell t212-eq-owise-prio40.k -o out"
+files = ["t212-eq-owise-prio40.k"]
+file_sha256 = ["b09695236d11213cdd6c9f7ddbd138a9ae1983b64fb8864975954e0fb8261864"]
+exit = 0
+definition_kore_sha256 = "f3685a1cf81344187f7d1f0e691d313049575ba9435db2420b4c35c48cf279ef"
+wall_s = 5.4
+peak_kib = 463740
+
+[[entry]]
+id = "t213-rule-owise-prio40"
+dir = "texts/t213-rule-owise-prio40"
+key = "a3ddfe3345c52f6079bb39e0f224715e1b7423d2fe4839155d23c045f7b915d5"
+command = "kompile --backend haskell t213-rule-owise-prio40.k -o out"
+files = ["t213-rule-owise-prio40.k"]
+file_sha256 = ["b49e07e62aef7969a68276bd2fb2912cf9f3d31a6c01ff41aa50ea1c021d207e"]
+exit = 0
+definition_kore_sha256 = "ad4cfdfcf35001a0aac72dd756e71745e88b99016cb1d0c8f583c30c41e29b7f"
+wall_s = 5.5
+peak_kib = 414168
+
+[[entry]]
+id = "t214-eq-nonexec-owise"
+dir = "texts/t214-eq-nonexec-owise"
+key = "c8082277ca8a3bd5cac39ca55ab6799d10d88d77080a1b761455897128ba6a72"
+command = "kompile --backend haskell t214-eq-nonexec-owise.k -o out"
+files = ["t214-eq-nonexec-owise.k"]
+file_sha256 = ["31db46b3a626e95efcc608d73a93b15958a85e198700197da79d5104bc979b6a"]
+exit = 0
+definition_kore_sha256 = "2530b25febc3b45f91f61eb74b042512b967ebfa19cd58195ec8db61dab0652e"
+wall_s = 4.9
+peak_kib = 397000
+
+[[entry]]
+id = "t215-simp-req-prio"
+dir = "texts/t215-simp-req-prio"
+key = "9e7978161b363a545e6dccd5c8857a0ea5af9582f3530a7a8588f0320d59d030"
+command = "kompile --backend haskell t215-simp-req-prio.k -o out"
+files = ["t215-simp-req-prio.k"]
+file_sha256 = ["36377c5e76f97cfb8a2990b74f6239ffe5f31387a8f7ff1075430c725faf1140"]
+exit = 0
+definition_kore_sha256 = "bb89cf441acc20d6337e0a79f303441bd2619eba4b9680781e8c3b4fe9a9904e"
+wall_s = 6.5
+peak_kib = 499840
+
+[[entry]]
+id = "t216-simp-owise"
+dir = "texts/t216-simp-owise"
+key = "9fa7523c36b5f0cc342e03f2ac10c35674689e95c5ac0061b344e42b9fd43053"
+command = "kompile --backend haskell t216-simp-owise.k -o out"
+files = ["t216-simp-owise.k"]
+file_sha256 = ["05c995925d69e24ed1b31c422a1e0721ff025c32880df33be1cbb0654d23b01a"]
+exit = 0
+definition_kore_sha256 = "4c63cd907b6d0aabdc926023a3d758b46f4eab7d24fc6bf50173a48bdbde9ff7"
+wall_s = 6.2
+peak_kib = 498644
+
+[[entry]]
+id = "t217-simp-ens"
+dir = "texts/t217-simp-ens"
+key = "7b0967a5197f38d7e42518c52e97084b1747e0f13409489dddaa2617282c7e99"
+command = "kompile --backend haskell t217-simp-ens.k -o out"
+files = ["t217-simp-ens.k"]
+file_sha256 = ["e478c10221b4a03d7380ea6f9f311aea22ebcf526c175e16bad6a386fb092ffe"]
+exit = 0
+definition_kore_sha256 = "20afe2fa65691498e5bf35dbb83ee5bcddd13274d6fb65b2d4aebddbb19df85b"
+wall_s = 6.5
+peak_kib = 443264
+
+[[entry]]
+id = "t220-rule-total-rejected"
+dir = "texts/t220-rule-total-rejected"
+key = "b5403cbc14cdb45ded69bca7b967d9310b284f7d3cdc4566f054435378c6de89"
+command = "kompile --backend haskell t220-rule-total-rejected.k -o out"
+files = ["t220-rule-total-rejected.k"]
+file_sha256 = ["45231638003b1d2126b3949ae4f217c20dbd7b71484989a722317a62f6561fa3"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 4.4
+peak_kib = 460104
+messages = "[Error] Compiler: Rule cannot have the following attributes: [total]\n\tSource(/tmp/tmp.NzDxW2sQkp/t220-rule-total-rejected.k)\n\tLocation(7,8,7,29)\n\t7 |\t  rule <k> a(X) => b(X) </k> [total]\n\t  .\t       ^~~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT220-RULE-TOTAL-REJECTED-SYNTAX in definition.  Use --syntax-module to specify\none. Using T220-RULE-TOTAL-REJECTED as default.\n"
+
+[[entry]]
+id = "t221-anywhere-rule-rejected"
+dir = "texts/t221-anywhere-rule-rejected"
+key = "9a14197afe6323a45348b230849556f748ff060081eeae0c2c28cd61cfb2bad6"
+command = "kompile --backend haskell t221-anywhere-rule-rejected.k -o out"
+files = ["t221-anywhere-rule-rejected.k"]
+file_sha256 = ["08e59d55227ce90931f316429973fc37147505d5d0db6c86afd9edac82234c2b"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 3.4
+peak_kib = 452004
+messages = "[Error] Compiler: anywhere is not supported by the haskell backend.\n\tSource(/tmp/tmp.VdnOy3dKbg/t221-anywhere-rule-rejected.k)\n\tLocation(5,8,5,20)\n\t5 |\t  rule a(X) => b(X) [anywhere]\n\t  .\t       ^~~~~~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT221-ANYWHERE-RULE-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T221-ANYWHERE-RULE-REJECTED as default.\n"
+
+[[entry]]
+id = "t222-rule-lhs-fun-rejected"
+dir = "texts/t222-rule-lhs-fun-rejected"
+key = "839c96d14513ddedaef5ac411f076e994906473f284fe869def1b6e7c34e213f"
+command = "kompile --backend haskell t222-rule-lhs-fun-rejected.k -o out"
+files = ["t222-rule-lhs-fun-rejected.k"]
+file_sha256 = ["428bbd40d30d20e9bed62e632688977727f6002a3204531d3eb8161c32e7d03f"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 3.4
+peak_kib = 395608
+messages = "[Error] Compiler: Illegal function symbol f on LHS of rule. Consider adding\n`simplification` attribute to the rule if this is intended.\n\tSource(/tmp/tmp.I20gmR0C8O/t222-rule-lhs-fun-rejected.k)\n\tLocation(9,14,9,22)\n\t9 |\t  rule <k> c(f(X:Int)) => d(X) ... </k>\n\t  .\t             ^~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT222-RULE-LHS-FUN-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T222-RULE-LHS-FUN-REJECTED as default.\n"
+
+[[entry]]
+id = "t223-map-key-fn"
+dir = "texts/t223-map-key-fn"
+key = "c100320c305d16adc359d98d65b85fdd7b9bc48813950eafd5b699b6c8271f5d"
+command = "kompile --backend haskell t223-map-key-fn.k -o out"
+files = ["t223-map-key-fn.k"]
+file_sha256 = ["45b8f01bd219e9372fccecf9e3dec3808fbcd8fc2a8a6d1c0d42af48dec12f38"]
+exit = 0
+definition_kore_sha256 = "d2e7cbb2202bafc30e67a8d1baa9514f9703394466dea2eb33479d51e36f208a"
+wall_s = 4.7
+peak_kib = 486996
+
+[[entry]]
+id = "t225-pgm-outside-k"
+dir = "texts/t225-pgm-outside-k"
+key = "06630900270b6dba8f950f03312e23a788bb7317fece10d0fc1b21f609e2c89f"
+command = "kompile --backend haskell t225-pgm-outside-k.k -o out"
+files = ["t225-pgm-outside-k.k"]
+file_sha256 = ["d07bb9777aa950f29889352d32c308c628cff370f54ac01e0a0c67f4cea3cfdb"]
+exit = 0
+definition_kore_sha256 = "b8b00595971bc6d712add2c47476346a961fa32dd6d2ca2145b7e4d4d804e041"
+wall_s = 4.6
+peak_kib = 498528
+
+[[entry]]
+id = "t226-preserves-definedness"
+dir = "texts/t226-preserves-definedness"
+key = "3dd7d64af782cd09c5a433e4362994179ab532d822ad27159bdaaee00ca931aa"
+command = "kompile --backend haskell t226-preserves-definedness.k -o out"
+files = ["t226-preserves-definedness.k"]
+file_sha256 = ["b79b0e9133d852caa43646e987727db66c3938241995338988110b68801225b5"]
+exit = 0
+definition_kore_sha256 = "3b919f38bd6a2b2508f3c8bceadae5ee448880a78e8dd8c1e70f813f77cb9cb0"
+wall_s = 4.4
+peak_kib = 492740
+
+[[entry]]
+id = "t227-all-path-module"
+dir = "texts/t227-all-path-module"
+key = "6152086e736c82807be5f04e2aeba9a25252b9d62129322d2e224aa0652ae73b"
+command = "kompile --backend haskell t227-all-path-module.k -o out"
+files = ["t227-all-path-module.k"]
+file_sha256 = ["756aeadccad9cc9e3a5fd9e726fa5755919113b818a85f8115eb1d72848e77d6"]
+exit = 113
+definition_kore_sha256 = "dad2d2bf4c4ce9e2122ea24a7d045fe991cb3cceb3fff507d8ca3d5b0eb865fd"
+wall_s = 4.4
+peak_kib = 419036
+messages = "kore-exec: [17349] Error (ErrorParse):\n    definition.kore:635:3: unexpected token TokenLeftBracket\n\ndefinition.kore:635:3: unexpected token TokenLeftBracket\n\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT227-ALL-PATH-MODULE-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T227-ALL-PATH-MODULE as default.\n"
+
+[[entry]]
+id = "t228-ctor-distinct"
+dir = "texts/t228-ctor-distinct"
+key = "e3e139e06d98489565a018e51ab5576e86fba2f0ae94414a0999a885d057c4e0"
+command = "kompile --backend haskell t228-ctor-distinct.k -o out"
+files = ["t228-ctor-distinct.k"]
+file_sha256 = ["7a3d3594db4c707b8d76d765e929d7e336c6d83ecfa4edf61a01b9050dbf6b5b"]
+exit = 0
+definition_kore_sha256 = "355a25b537a3b9b598ab4a028fbb91a42c7254e04c6a65039aaeffda26a99333"
+wall_s = 4.7
+peak_kib = 393616
+
+[[entry]]
+id = "t230-claim-reading"
+dir = "texts/t230-claim-reading"
+key = "ea6c33244a5067d5e68ec1e1cdeabea7777a75462356c8f0f10360aa06c45443"
+command = "kompile --backend haskell imp-sum-spec.k -o out"
+files = ["imp-sum-spec.k"]
+file_sha256 = ["2a50652404c6d27799296ade7c5dc9639833b822fee51713f43a276ee82815d1"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 3.8
+peak_kib = 440372
+messages = "[Error] Compiler: Claims are not allowed in the definition.\n\tSource(/tmp/tmp.TQFMghQVUc/imp-sum-spec.k)\n\tLocation(168,7,181,21)\n\t    .\t      v~~\n\t168 |\t      <k>\n\t    |\t\t...\n\t181 |\t  requires N >=Int 0\n\t    .\t  ~~~~~~~~~~~~~~~~~^\n[Error] Compiler: Claims are not allowed in the definition.\n\tSource(/tmp/tmp.TQFMghQVUc/imp-sum-spec.k)\n\tLocation(185,7,205,21)\n\t    .\t      v~~\n\t185 |\t      <k>\n\t    |\t\t...\n\t205 |\t   andBool M >=Int 0\n\t    .\t   ~~~~~~~~~~~~~~~~^\n[Error] Compiler: Had 2 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nIMP-SUM-SPEC-SYNTAX in definition.  Use --syntax-module to specify one. Using\nIMP-SUM-SPEC as default.\n"
+
+[[entry]]
+id = "t231-generated-symbol-definition"
+dir = "texts/t231-generated-symbol-definition"
+key = "0d0895e7fafb0719f033596e1ad30dc8e5124a572562f4c09ea459f85befcd8f"
+command = "kompile --backend haskell t231-generated-symbol-definition.k -o out"
+files = ["t231-generated-symbol-definition.k"]
+file_sha256 = ["993b7ad2e3410e193674345db3cd34640e8cfd3d8e1682fc252092983e6dc44f"]
+exit = 0
+definition_kore_sha256 = "4260df0fb9d8c9906f2e3e9a87cafd7729be0e46665963a1f37faf8fc369fe1c"
+wall_s = 4.8
+peak_kib = 469980
+
+[[entry]]
+id = "t232-sort-above-k"
+dir = "texts/t232-sort-above-k"
+key = "7a575fa0fad523805018788c04464ef3e4bd5e8c3e7896b67b21e6dd88145306"
+command = "kompile --backend haskell t232-sort-above-k.k -o out"
+files = ["t232-sort-above-k.k"]
+file_sha256 = ["1ba401dcb3f2e73536ad7d33c0e24905bc072cf66f35ed6f42e9f1383872b723"]
+exit = 0
+definition_kore_sha256 = "a3301aaf4e6908a24d923651911b4ba7fea620d5e4510bf35eafce68b10c3f3b"
+wall_s = 4.4
+peak_kib = 454472
+
+[[entry]]
+id = "t233-rule-conn-cut"
+dir = "texts/t233-rule-conn-cut"
+key = "82ce896f174657f9545764d5e29d271bf2e5a5bc00d3e89e4232bea79639ade1"
+command = "kompile --backend haskell t233-rule-conn-cut.k -o out"
+files = ["t233-rule-conn-cut.k"]
+file_sha256 = ["84d22b98eb2f03f72aa6e0da450621dab28c09c3295a66f690dfa383558c648c"]
+exit = 0
+definition_kore_sha256 = "7f53208a4878e35fe52ebb4367bdaeab366ae1f2b12a5f3894df437a0994ff5c"
+wall_s = 3.8
+peak_kib = 420908
+
+[[entry]]
+id = "t234-lhs-and-pred"
+dir = "texts/t234-lhs-and-pred"
+key = "03e3e2a47a840934ea3294f5b4167e60b96059b53f850cb299a371f109a22c84"
+command = "kompile --backend haskell t234-lhs-and-pred.k -o out"
+files = ["t234-lhs-and-pred.k"]
+file_sha256 = ["67bc02d15647203940292b6dbf2bb2e571933f1802cddcd1ccdce3dd9c5c56eb"]
+exit = 0
+definition_kore_sha256 = "aa8e001bfa51a66b353a3e361157ef904f2368e85c2ef93c87d1777e7f45a618"
+wall_s = 4.6
+peak_kib = 446616
+
+[[entry]]
+id = "t235-req-not-term"
+dir = "texts/t235-req-not-term"
+key = "46fa3b956f824e04ab308eaefd4283b711e3c32fe9ddc574c615e0ad7d019e8f"
+command = "kompile --backend haskell t235-req-not-term.k -o out"
+files = ["t235-req-not-term.k"]
+file_sha256 = ["321ddc13732bea636266f1ffd70d60fc85d8ef5784004d1a548b0e9f019e26c2"]
+exit = 0
+definition_kore_sha256 = "dd9e32a15505c44e7e128230abc417f339f8c477fc36da180d0cb3c9e1f0ab4a"
+wall_s = 3.8
+peak_kib = 494696
+
+[[entry]]
+id = "t236-cond-and-under-app"
+dir = "texts/t236-cond-and-under-app"
+key = "54bd8b8a924e26a01cbcb80bfff15f9a8589b3da83f57661fee07068163bb96a"
+command = "kompile --backend haskell t236-cond-and-under-app.k -o out"
+files = ["t236-cond-and-under-app.k"]
+file_sha256 = ["7d23c18c0ccd0e6301bea68379948a012377768180be3ee665d82abca5bd5973"]
+exit = 0
+definition_kore_sha256 = "d93d8136ce09ba7a609318785c78850f15a08d8cc4519ccd6fa2714eb1e21c7a"
+wall_s = 3.6
+peak_kib = 513012
+
+[[entry]]
+id = "t237-hook-eq-owed"
+dir = "texts/t237-hook-eq-owed"
+key = "4974f25d563f056f2f4f924dcc9e895f98d52705bb85108e9d3bed2165eee16e"
+command = "kompile --backend haskell t237-hook-eq-owed.k -o out"
+files = ["t237-hook-eq-owed.k"]
+file_sha256 = ["590f959bed2b06d5974e3277eb4fb3c711840a578d7829f2273795361cc1bcd5"]
+exit = 0
+definition_kore_sha256 = "e98b4804e0850287dcba1a5c45e90742637df4d0c9a30f23dc56649a414f9fc2"
+wall_s = 3.6
+peak_kib = 469100
+
+[[entry]]
+id = "t238-hooked-lhs-cut"
+dir = "texts/t238-hooked-lhs-cut"
+key = "2761684a185e9d96d514f11c57ea49e2bc3a83d774b48fb1c6f7496b43174958"
+command = "kompile --backend haskell t238-hooked-lhs-cut.k -o out"
+files = ["t238-hooked-lhs-cut.k"]
+file_sha256 = ["da311d6127c2e28c1498a14d14c063ba635f2ac9d892e6a22147b4414e5d5175"]
+exit = 0
+definition_kore_sha256 = "e42772e6c668608313e77b5f1ca9d4a3bf4e769e517e02d6bc48af1846ec0a24"
+wall_s = 3.6
+peak_kib = 425240
+
+[[entry]]
+id = "t239-rat-makerat-overlap"
+dir = "texts/t239-rat-makerat-overlap"
+key = "ff0ee92ee4367cb534b8d88ca15db7cfbca16e6701a0666ab93b229731801e1e"
+command = "kompile --backend haskell t239-rat-makerat-overlap.k -o out"
+files = ["t239-rat-makerat-overlap.k"]
+file_sha256 = ["73d68a3cec4e981263d15d6d481ec0c4441996eebb255f3fc5b607bb8126f15d"]
+exit = 0
+definition_kore_sha256 = "9032978fe3c9af1fa1f61fcc4a10cad822494e3d3af603df8a70058821661f7f"
+wall_s = 3.9
+peak_kib = 559576
+
+[[entry]]
+id = "t240-rat-ceil-div"
+dir = "texts/t240-rat-ceil-div"
+key = "ba37f950145b35ad73859dac49b9c39a0cfdc2b780ef908a2e4f67ff9724b023"
+command = "kompile --backend haskell t240-rat-ceil-div.k -o out"
+files = ["t240-rat-ceil-div.k"]
+file_sha256 = ["359fc40f20720b72578ce4fe91d22bf327af5f0cf5d568bd92c09d04ffb72e49"]
+exit = 0
+definition_kore_sha256 = "096a11cbcb7c5d01fba5a5ecf224d264a917fd641f242ac4fa3eefbd2f1cb555"
+wall_s = 3.8
+peak_kib = 497172
+
+[[entry]]
+id = "t241-kitem-nojunk-sort-left-out"
+dir = "texts/t241-kitem-nojunk-sort-left-out"
+key = "a9a1f4f1a5df3fdd2bf57605c42a0080f69c8f6a2fc721b89ccc95f6f217ad0c"
+command = "kompile --backend haskell t241-kitem-nojunk-sort-left-out.k -o out"
+files = ["t241-kitem-nojunk-sort-left-out.k"]
+file_sha256 = ["25417cb6d69b1c0bbe2d89040d659aef05af661046b67f94e2eb57f1ce9e87d8"]
+exit = 0
+definition_kore_sha256 = "82fa00fd84c82a16b6f0250dcf7379d715744116538d9a2b827f2fabadd6d418"
+wall_s = 3.5
+peak_kib = 405880
+
+[[entry]]
+id = "t242-rat-minmax-overlap"
+dir = "texts/t242-rat-minmax-overlap"
+key = "046ab7377d248e69cf3b0eedc13a26728d1165fbdbea41f029af0f882be2283f"
+command = "kompile --backend haskell t242-rat-minmax-overlap.k -o out"
+files = ["t242-rat-minmax-overlap.k"]
+file_sha256 = ["f947b0dbc30ecd0f819dde989c88629999afe4fc63101e39dc6b3aa24c4e5289"]
+exit = 0
+definition_kore_sha256 = "f4765460dedc38660611fdef40f8d14362a486f402f3b473a0fc85cf4e91c211"
+wall_s = 3.5
+peak_kib = 459108
+
+[[entry]]
+id = "t243-ceil-lemma-fn-undecided"
+dir = "texts/t243-ceil-lemma-fn-undecided"
+key = "ad46025d75a309bc34f7d433732c4b80a10f43078498db90c9eb47dc7587387a"
+command = "kompile --backend haskell t243-ceil-lemma-fn-undecided.k -o out"
+files = ["t243-ceil-lemma-fn-undecided.k"]
+file_sha256 = ["83e67281088bbecf144f9f614aa71cda9b06a001ecd93dfe98b8a223ff41c8cf"]
+exit = 0
+definition_kore_sha256 = "ebdf56e6be291f6db74f8f1d8db012ba3f6cc64b35d24df3770c31b14c1582f3"
+wall_s = 3.7
+peak_kib = 499020
+
+[[entry]]
+id = "t244-eq-many-valued-no-functional"
+dir = "texts/t244-eq-many-valued-no-functional"
+key = "cd7cdeeba043c9b6565fc9835af62faa94c161e8c8d2e096d0bf0b5d4cb3f5d9"
+command = "kompile --backend haskell t244-eq-many-valued-no-functional.k -o out"
+files = ["t244-eq-many-valued-no-functional.k"]
+file_sha256 = ["7054377a6d88c69f6eaea644c676f4865da6c4508f204490a3f2bd63d9df47d4"]
+exit = 0
+definition_kore_sha256 = "a64ab8cb73b8a6658086f78f2adac377292df2f955ab4aace40270f55e7edbcb"
+wall_s = 3.7
+peak_kib = 542592
+
+[[entry]]
+id = "t246-owise-prio200-agree"
+dir = "texts/t246-owise-prio200-agree"
+key = "ee026b579092135165537f1eac20a1646ac7a5c94381e7b39c5058ccc937c599"
+command = "kompile --backend haskell t246-owise-prio200-agree.k -o out"
+files = ["t246-owise-prio200-agree.k"]
+file_sha256 = ["72545e313fe861c14064a41c23a12a09ec77eb7d4c25a622b8a1cbc85a83593f"]
+exit = 0
+definition_kore_sha256 = "0ac6eade9906b65a6a96094fca922c6473aff57a22671574b5a6c5a0a7b8ba7a"
+wall_s = 3.9
+peak_kib = 450828
+
+[[entry]]
+id = "t248-owise-beside-prio200"
+dir = "texts/t248-owise-beside-prio200"
+key = "4dc70c8f6480b135904706d281a451f7f0336e15fb5d3222c71cc06c85baf2bb"
+command = "kompile --backend haskell t248-owise-beside-prio200.k -o out"
+files = ["t248-owise-beside-prio200.k"]
+file_sha256 = ["cae6e1105356dc9f87bd54de6dc0d8a4efe078bd7e1ba2a254d67d0b0c24928e"]
+exit = 0
+definition_kore_sha256 = "0858ceadc80051978cfe49e9c4ed79484b1ab452247beed1a8ee524ffc228ace"
+wall_s = 3.4
+peak_kib = 451340
+
+[[entry]]
+id = "t260-cell-collection-subsort"
+dir = "texts/t260-cell-collection-subsort"
+key = "ac2570a95972132faf116eed1719e72ac57e5bb6241188473bdd2c79652f0467"
+command = "kompile --backend haskell t260-cell-collection-subsort.k -o out"
+files = ["t260-cell-collection-subsort.k"]
+file_sha256 = ["c79186725b4d1528e9edc218aff191e7cf9248edb3e176d60c642aef23f03aa1"]
+exit = 0
+definition_kore_sha256 = "f2d35689d518bf61ea6f4a1edd12edf3078556e7a4c3714bd1a03070bde59040"
+wall_s = 3.6
+peak_kib = 486356
+
+[[entry]]
+id = "t261-cell-nojunk-finite"
+dir = "texts/t261-cell-nojunk-finite"
+key = "4b4b5faf31e42993bc68b04e75bf2904490f99db3fc75648444896e686902f03"
+command = "kompile --backend haskell t261-cell-nojunk-finite.k -o out"
+files = ["t261-cell-nojunk-finite.k"]
+file_sha256 = ["5e5858a39814835b215d870a41c187c579412ddbac96d666b285e081d96b0474"]
+exit = 0
+definition_kore_sha256 = "ca063cea1648f3b56801b01c5fdb7239272df4945e74276e45dfd08463cb68cd"
+wall_s = 3.3
+peak_kib = 467172
+
+[[entry]]
+id = "t265-config-variable-input"
+dir = "texts/t265-config-variable-input"
+key = "34d392ccbe86d71be2a9bcb41f4aff54f4b871812e0c6baaf997dec4bd7138f0"
+command = "kompile --backend haskell t265-config-variable-input.k -o out"
+files = ["t265-config-variable-input.k"]
+file_sha256 = ["e71ff30e414e939e06c1d078a1225afa3fcd28a0929de1a28315a43b0aa1c1d1"]
+exit = 0
+definition_kore_sha256 = "2aaf7e178549493d58540091b47e026a0066ad1c11517ea96fc319ff29cb6b2d"
+wall_s = 3.5
+peak_kib = 531024
+
+[[entry]]
+id = "t280-user-is-predicate"
+dir = "texts/t280-user-is-predicate"
+key = "100d2b8df5c1bceda98b5a41c7bf67faa70379e3494c3f219d488db34dcce35a"
+command = "kompile --backend haskell t280-user-is-predicate.k -o out"
+files = ["t280-user-is-predicate.k"]
+file_sha256 = ["67942cb846702c4676bdffe6eb9b39d5b546f43595d753bc00a94b9d4a4cb646"]
+exit = 0
+definition_kore_sha256 = "15530700112b4eb4c9bd376122be253f5b3b889f10fdbe583d6b7dbab60e19dc"
+wall_s = 3.2
+peak_kib = 470512
+
+[[entry]]
+id = "t285-macro-registry-name"
+dir = "texts/t285-macro-registry-name"
+key = "cefb4d60eae4ebb8b5bc90095ad820187c729b603abda7b216caefdf88911241"
+command = "kompile --backend haskell t285-macro-registry-name.k -o out"
+files = ["t285-macro-registry-name.k"]
+file_sha256 = ["b50d2e8857b84f170946ed0c3740af0281e78aad59a5919d79f11eb1d3f1bb51"]
+exit = 0
+definition_kore_sha256 = "ea7c87f3a5444c8e71c096524c58067054c1093ae2a26447085e291ba0b845a5"
+wall_s = 3.2
+peak_kib = 414840
+
+[[entry]]
+id = "t30-hooks-strict"
+dir = "texts/t30-hooks-strict"
+key = "95b76679becb307996904e62817b91940ac938d6ab79e2964202be664b1013ee"
+command = "kompile --backend haskell t30-hooks-strict.k -o out"
+files = ["t30-hooks-strict.k"]
+file_sha256 = ["3c11164bc620c3a893c7487dd8a1e5c1e483837848615c3d66830da855d40c7a"]
+exit = 0
+definition_kore_sha256 = "525d9e0a0eed93947c49b459f909b0a4c6e24797625611bb811febbe86cd4813"
+wall_s = 3.5
+peak_kib = 494912
+
+[[entry]]
+id = "t305-floor-forall-in-rules"
+dir = "texts/t305-floor-forall-in-rules"
+key = "4a6cecb5045e3f43590680aa9aab9e89755cf98cc3f66944a87fe4db70e1c87f"
+command = "kompile --backend haskell t305-floor-forall-in-rules.k -o out"
+files = ["t305-floor-forall-in-rules.k"]
+file_sha256 = ["6fc6380d3a40620caa578be14bcb8be4d35742f80586fb99074d025eaf10e38e"]
+exit = 0
+definition_kore_sha256 = "ed20c577f7c874c238e64396a4f638491f382e4f83df8c0d8e3344b9f6cd154a"
+wall_s = 3.8
+peak_kib = 493516
+
+[[entry]]
+id = "t306-eq-rhs-top-not"
+dir = "texts/t306-eq-rhs-top-not"
+key = "db7158e02f75d7d918882c8aaeb5cea249d3af39912df044658e44e8c5ebf33a"
+command = "kompile --backend haskell t306-eq-rhs-top-not.k -o out"
+files = ["t306-eq-rhs-top-not.k"]
+file_sha256 = ["4484ca267aa2e4727a822d21e5317b71ee9926dbb916667cc1468e0d5d2af49b"]
+exit = 0
+definition_kore_sha256 = "067a39fc32ac077b28bede6b7b167a95de9e007daa06d6a403bc4ae049d2712c"
+wall_s = 3.5
+peak_kib = 450576
+
+[[entry]]
+id = "t307-req-predicate-at-bool"
+dir = "texts/t307-req-predicate-at-bool"
+key = "a96c9b2426f5ab44ccf6270202779d04b1eddb7322e236083b5b78ccfacaedf3"
+command = "kompile --backend haskell t307-req-predicate-at-bool.k -o out"
+files = ["t307-req-predicate-at-bool.k"]
+file_sha256 = ["af0211e3ebe392820c53c96f74dc5224b37c6777c9e6c55f09bece774b23a7fb"]
+exit = 0
+definition_kore_sha256 = "715fd45f50f3ebc9cc4261b8a19d977d19b1d574352c7e872564aa4334c0ede0"
+wall_s = 3.9
+peak_kib = 448000
+
+[[entry]]
+id = "t308-rule-rhs-bottom-inside"
+dir = "texts/t308-rule-rhs-bottom-inside"
+key = "aa4bf10289788dd57f47f9f0f820805d169fd507f2bc5155268bf41bb982bc33"
+command = "kompile --backend haskell t308-rule-rhs-bottom-inside.k -o out"
+files = ["t308-rule-rhs-bottom-inside.k"]
+file_sha256 = ["5bb2183a5cbe7cf3e31b26a8c5b1dcaa426c3aec7f9dc65f4afbca6cd93eb868"]
+exit = 0
+definition_kore_sha256 = "eb04f71dfd56a2f881aaae7befdd85c3373fabf70c9211eeb6e99236001b3a0a"
+wall_s = 3.7
+peak_kib = 451156
+
+[[entry]]
+id = "t310-rhs-open-under-fn"
+dir = "texts/t310-rhs-open-under-fn"
+key = "b54afa3a27b0045c461cd802bacaf6bdbfdb49f8e33711174bb7c90d74ce5a4c"
+command = "kompile --backend haskell t310-rhs-open-under-fn.k -o out"
+files = ["t310-rhs-open-under-fn.k"]
+file_sha256 = ["65c05fb5f3809d28c30d80625b0f5c2b54faa248a59ccc2ed1e002b058aab702"]
+exit = 0
+definition_kore_sha256 = "18b3eeb88ff2d94da8d8fd30433a370e4b2539a4dfdd6e9eed409c8dddbd978f"
+wall_s = 3.5
+peak_kib = 440440
+
+[[entry]]
+id = "t311-rhs-open-under-collection"
+dir = "texts/t311-rhs-open-under-collection"
+key = "7c6bd137e1215e28e2bee40416ecc5c1fa54034f8677209c0f78411baee2ec72"
+command = "kompile --backend haskell t311-rhs-open-under-collection.k -o out"
+files = ["t311-rhs-open-under-collection.k"]
+file_sha256 = ["70461db23b6ba2715bed8c312afe1300518b7748fc592d3d907a0dfe2fd9b6b2"]
+exit = 0
+definition_kore_sha256 = "539beb918ee948a68b2519a59c2156b165995420b838a5ebbecdaef224666f6c"
+wall_s = 3.8
+peak_kib = 427500
+
+[[entry]]
+id = "t312-eq-exists-unconfined"
+dir = "texts/t312-eq-exists-unconfined"
+key = "38339164acdd717add89e5a3c3b4900a323d7e9df15a40c9dd7746076e46b924"
+command = "kompile --backend haskell t312-eq-exists-unconfined.k -o out"
+files = ["t312-eq-exists-unconfined.k"]
+file_sha256 = ["71be49029b160f2d4024e968b299f334921eb395ae5c40b5992121267e90bdc9"]
+exit = 0
+definition_kore_sha256 = "bab475e55dcaca374f75c62bb02bc610a215da9a5fa0d0b29e71fd1621a70406"
+wall_s = 3.3
+peak_kib = 459652
+
+[[entry]]
+id = "t313-eq-exists-determined"
+dir = "texts/t313-eq-exists-determined"
+key = "f169adb3f0b7c50a55935b35cc0c47a337c6c79a255a6a01e38a47deec8af413"
+command = "kompile --backend haskell t313-eq-exists-determined.k -o out"
+files = ["t313-eq-exists-determined.k"]
+file_sha256 = ["8edf8bb6cf5e82141865114b94a14b11204549db56a4a88683fd3cf03286e915"]
+exit = 0
+definition_kore_sha256 = "ba7aee3e62e6937de5f92d8466c71339984abe59a6b83e13fc886eaf3239e546"
+wall_s = 3.2
+peak_kib = 500968
+
+[[entry]]
+id = "t315-eq-rhs-not-ceil-and"
+dir = "texts/t315-eq-rhs-not-ceil-and"
+key = "b7be4e0c3f89d42480c434a505fa4e8df46d4a70dc3491d554fcc67d84389989"
+command = "kompile --backend haskell t315-eq-rhs-not-ceil-and.k -o out"
+files = ["t315-eq-rhs-not-ceil-and.k"]
+file_sha256 = ["f1f8ecb78d710583c326a1f80aaa9067758179145c46ff1ff1cc8999356e4d99"]
+exit = 0
+definition_kore_sha256 = "e624e787d2fa76f89fd189408a7d0702bb91e19256a827635f22e4199e6cb0d3"
+wall_s = 3.6
+peak_kib = 543904
+
+[[entry]]
+id = "t316-eq-rhs-and-terms"
+dir = "texts/t316-eq-rhs-and-terms"
+key = "18006190043afa681f2ff2ef6be7c99edd2a2afa3f0fe223723804868f5d11b5"
+command = "kompile --backend haskell t316-eq-rhs-and-terms.k -o out"
+files = ["t316-eq-rhs-and-terms.k"]
+file_sha256 = ["048adc4d124dc5a6b9b518157c79b940410bcce677768f478f138479b3f2d0ef"]
+exit = 0
+definition_kore_sha256 = "c71713e99661a87fa19344e2257e706b308d65d1eefc942c608f5ab9ed582851"
+wall_s = 3.4
+peak_kib = 488928
+
+[[entry]]
+id = "t317-eq-rhs-term-and-pred"
+dir = "texts/t317-eq-rhs-term-and-pred"
+key = "4a82175c045c6cf5c158549c222ac2daad1e70ff63771a71c9d1065617e9a4ae"
+command = "kompile --backend haskell t317-eq-rhs-term-and-pred.k -o out"
+files = ["t317-eq-rhs-term-and-pred.k"]
+file_sha256 = ["f91e988913ee8644ff89f78cc19f1fbf86e44bd6039cfbb9300819a5b1878ea6"]
+exit = 0
+definition_kore_sha256 = "db1ca5e712a93115fe4237034db68e81a88fb65a65ee10fa458acd418199a82f"
+wall_s = 3.5
+peak_kib = 463268
+
+[[entry]]
+id = "t320-req-open-linked"
+dir = "texts/t320-req-open-linked"
+key = "32d2f5f29cda9012c07bf47dc2454ef60acc1c0bca444d0a8bc0cbe29c1548af"
+command = "kompile --backend haskell t320-req-open-linked.k -o out"
+files = ["t320-req-open-linked.k"]
+file_sha256 = ["5984d8911fd9301950edecf257ec7a1001a015c557660797a1382907dbe4197f"]
+exit = 0
+definition_kore_sha256 = "99391b557b9e5731028980f4eff03c94681f12cfaa10c318ec52dd26fd00d3ec"
+wall_s = 3.5
+peak_kib = 468264
+
+[[entry]]
+id = "t321-req-genless"
+dir = "texts/t321-req-genless"
+key = "f4c3c2b9d91ec66759548dd6e907f27e04f1d796011688afbcc34c45611d99e3"
+command = "kompile --backend haskell t321-req-genless.k -o out"
+files = ["t321-req-genless.k"]
+file_sha256 = ["a0593214ffd0fdd743cb5d8bc51c3b629f38fe64fae36263ee7fb06b445d7235"]
+exit = 0
+definition_kore_sha256 = "1005eff817202c628e1a8d3c2b34e064ffc2f63990c08d1b58585b8eb11388bd"
+wall_s = 3.6
+peak_kib = 492252
+
+[[entry]]
+id = "t322-req-closed-unbound"
+dir = "texts/t322-req-closed-unbound"
+key = "8521639ec3f73fca087883be232cdbff360805ad9bc05e69265afa422632f831"
+command = "kompile --backend haskell t322-req-closed-unbound.k -o out"
+files = ["t322-req-closed-unbound.k"]
+file_sha256 = ["650247c7476acc59f267fad117c81ba4a5178bd3630affc960268131144fbeb6"]
+exit = 0
+definition_kore_sha256 = "4f404b0a59568b5f357bcb9261f48e11367edcfce12cd999552d5536c0b4f4c3"
+wall_s = 3.6
+peak_kib = 400628
+
+[[entry]]
+id = "t323-req-unbound-nokey"
+dir = "texts/t323-req-unbound-nokey"
+key = "72b721eddd529caed84193e3fdc8ba2b57270cf7ed1246abaf58c494533652f3"
+command = "kompile --backend haskell t323-req-unbound-nokey.k -o out"
+files = ["t323-req-unbound-nokey.k"]
+file_sha256 = ["b27a818e9a9024858f53ee7e8cdb75a223227f3689c9e53df845afc8800973d6"]
+exit = 0
+definition_kore_sha256 = "9af5f254eed394f0e6337d99a91e97cadd1dd96ceba498edcf9773942e448835"
+wall_s = 4.0
+peak_kib = 459492
+
+[[entry]]
+id = "t324-req-genless-rule"
+dir = "texts/t324-req-genless-rule"
+key = "a563b0c743c15816126a07306b5f6c18599b3abfee085034d23ee84f616ec640"
+command = "kompile --backend haskell t324-req-genless-rule.k -o out"
+files = ["t324-req-genless-rule.k"]
+file_sha256 = ["e4faedacf84e9b56d574b7f575116ae80f354f6399b919740f997d9c3c4783fa"]
+exit = 0
+definition_kore_sha256 = "2eb4ea94e921025d0e15ae3f7bccc0a3fa9ffac18abb1c4ba58ebdd7775a08d2"
+wall_s = 3.8
+peak_kib = 498092
+
+[[entry]]
+id = "t330-ovl-fun-ctor"
+dir = "texts/t330-ovl-fun-ctor"
+key = "7f57b720727de142288dc1afeeb04b1b20e6560457a4152de9206f8e7d3cc5aa"
+command = "kompile --backend haskell t330-ovl-fun-ctor.k -o out"
+files = ["t330-ovl-fun-ctor.k"]
+file_sha256 = ["6237d91cd1301ae52e58f930867ce4934d45c1f727b20a6315f842d6143baa4e"]
+exit = 0
+definition_kore_sha256 = "7976d749e5d2bb232956d8e4b2c940ac872283675b1d6ff99acf73e59c5b5cb9"
+wall_s = 4.0
+peak_kib = 456268
+
+[[entry]]
+id = "t331-ovl-fun-lhs"
+dir = "texts/t331-ovl-fun-lhs"
+key = "9aad6f9052c497e26dfc40c3bc4f3b02ed510742a442c49ec0a1e4b9c676adf4"
+command = "kompile --backend haskell t331-ovl-fun-lhs.k -o out"
+files = ["t331-ovl-fun-lhs.k"]
+file_sha256 = ["a2b36b95f2ac6e0ebd74f689ffd5b5214d8b747ed0e153ab08ae1bbccb8a3b1d"]
+exit = 0
+definition_kore_sha256 = "7567b017a8b473fb8c00953ac663ba6fd493a442f90e8c3aff759138c5f6c182"
+wall_s = 3.9
+peak_kib = 448284
+
+[[entry]]
+id = "t332-ovl-fun-lhs-int"
+dir = "texts/t332-ovl-fun-lhs-int"
+key = "037c24dd26123684af2379b2c37a4140af807f1c501799b86d0112bd4fa66279"
+command = "kompile --backend haskell t332-ovl-fun-lhs-int.k -o out"
+files = ["t332-ovl-fun-lhs-int.k"]
+file_sha256 = ["9885f94933d347d668e4c787f4ae096c360baa0f2380b4d1889020b4b9d627c1"]
+exit = 0
+definition_kore_sha256 = "5e0a7dd294179ebdbfcd155da7fee81ef232aba12bf83ccdf037041f414408b9"
+wall_s = 3.6
+peak_kib = 439012
+
+[[entry]]
+id = "t333-ovl-fn-fn-owise"
+dir = "texts/t333-ovl-fn-fn-owise"
+key = "4a38db733c25834af73f4bb7f8f60e396c6b894ebd1cb3ca0f6d0482b9d2a9b5"
+command = "kompile --backend haskell t333-ovl-fn-fn-owise.k -o out"
+files = ["t333-ovl-fn-fn-owise.k"]
+file_sha256 = ["dc64bf4b4bcb59ca6cfa283b482cdb3f26f4a0175624389191d2e3f5c1cbfafd"]
+exit = 0
+definition_kore_sha256 = "f717ca4ce7027facea2d7d4a1a4cb64be5bd34a4f17d8f9df8753d56ac59063b"
+wall_s = 3.6
+peak_kib = 447176
+
+[[entry]]
+id = "t335-ite-own-symbol"
+dir = "texts/t335-ite-own-symbol"
+key = "6f408f27326b62a858a7c2ba2f24f55cdefb5ffb168f6a215edc2638dfdf7bfa"
+command = "kompile --backend haskell t335-ite-own-symbol.k -o out"
+files = ["t335-ite-own-symbol.k"]
+file_sha256 = ["04073d37ac0ac06837ffe0d7f3e0f1ce9008e479780b9565471657d31c701583"]
+exit = 0
+definition_kore_sha256 = "fe949be722d01b64926ce7aa1325ef2b152154c112f6df0e4322d1102ba29bb3"
+wall_s = 3.5
+peak_kib = 451624
+
+[[entry]]
+id = "t336-ite-own-hook"
+dir = "texts/t336-ite-own-hook"
+key = "37a78075190f190c6b97ccb1aa134390c4ea005ed5fff0fa35eb007c8455778f"
+command = "kompile --backend haskell t336-ite-own-hook.k -o out"
+files = ["t336-ite-own-hook.k"]
+file_sha256 = ["73bd242a6a4543b73c1545f9887a181a072fbb7ac969398591f98b2484ca41ec"]
+exit = 0
+definition_kore_sha256 = "4647c533c12b4923093bda7637e79998910a56fd0096fa06bec94de708a609dc"
+wall_s = 3.6
+peak_kib = 382864
+
+[[entry]]
+id = "t337-ite-pick-hook"
+dir = "texts/t337-ite-pick-hook"
+key = "9cde7b81c56eb73f131b24c6394d2a15b9c875b7ef4755e47ed288559fa4b528"
+command = "kompile --backend haskell t337-ite-pick-hook.k -o out"
+files = ["t337-ite-pick-hook.k"]
+file_sha256 = ["e195f441b40755dd006fdf5c217f0413cc4406d08358b113602b02dbf084d62f"]
+exit = 0
+definition_kore_sha256 = "1a340df4883f78081d1a82874e498d21c4faa89812991d1e79391c9d34f8d5f8"
+wall_s = 3.6
+peak_kib = 387812
+
+[[entry]]
+id = "t338-ite-own-two-sort"
+dir = "texts/t338-ite-own-two-sort"
+key = "11bd59e532185495f43e9618624de432692a228f18ebf59124a549d3dde387f9"
+command = "kompile --backend haskell t338-ite-own-two-sort.k -o out"
+files = ["t338-ite-own-two-sort.k"]
+file_sha256 = ["b875de7ba17f7ca675c883b20b1b08bb36b5000252d73ca057e3d0f21bbe347b"]
+exit = 0
+definition_kore_sha256 = "39b32ddf4aa73ed3a54063b771c46cfd440dab19fe51ebbe9494cfb94d8c9a0e"
+wall_s = 3.8
+peak_kib = 417736
+
+[[entry]]
+id = "t34-collection-values"
+dir = "texts/t34-collection-values"
+key = "845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043"
+command = "kompile --backend haskell t34-collection-values.k -o out"
+files = ["t34-collection-values.k"]
+file_sha256 = ["e5a5cf5cd544d22a0cc885097f5d8b925d2150e9dbbe41bbc7e909277bd2d93e"]
+exit = 0
+definition_kore_sha256 = "30f5ecd18f9778df4ef63639ba7ac252c3f555c27a94d1983aed6ef933c0ad97"
+wall_s = 3.7
+peak_kib = 399116
+
+[[entry]]
+id = "t340-hook-eq-values"
+dir = "texts/t340-hook-eq-values"
+key = "b109fc6c38fec310d0f85f3da8958a98a7c41ad4dc9479955c12c732a3f49961"
+command = "kompile --backend haskell t340-hook-eq-values.k -o out"
+files = ["t340-hook-eq-values.k"]
+file_sha256 = ["7cc75c1e7f2790fed9304b737c7cb1752336d2e7aa8857c8b77909015d7dffe6"]
+exit = 0
+definition_kore_sha256 = "e16cb79797cdbc8f704716d87ec817acf350feb688a16cb603e05e061aee28d4"
+wall_s = 3.7
+peak_kib = 469016
+
+[[entry]]
+id = "t341-hook-eq-owise"
+dir = "texts/t341-hook-eq-owise"
+key = "5486270d17915d98448c253fe62a674ddfd25a49995f597a03bd3b6bf8842c2d"
+command = "kompile --backend haskell t341-hook-eq-owise.k -o out"
+files = ["t341-hook-eq-owise.k"]
+file_sha256 = ["c8c2390217e9756f869d5302bd7f0b1c20d2ddcaeb3a18c7b7dcf188d08d3818"]
+exit = 0
+definition_kore_sha256 = "0d85d18778255976c7977090a089b6374f9ffca7810e404a76c6b0e4f7760f5d"
+wall_s = 3.5
+peak_kib = 532592
+
+[[entry]]
+id = "t342-hybrid-registry-sort"
+dir = "texts/t342-hybrid-registry-sort"
+key = "78e60ec8eb1b5a174d76104e8dfe86f5efb7e6bce82d100e22705216a2355392"
+command = "kompile --backend haskell t342-hybrid-registry-sort.k -o out"
+files = ["t342-hybrid-registry-sort.k"]
+file_sha256 = ["6f1f73c383669f653d5a9a7a472f095a74c32ce1290a9db5ac06d8840b181fec"]
+exit = 0
+definition_kore_sha256 = "cd2f1d28474d8f7d1840026f3ffdf0a221730165a00ca9ffb0169da7f76a994a"
+wall_s = 3.6
+peak_kib = 445608
+
+[[entry]]
+id = "t343-pred-user-equation"
+dir = "texts/t343-pred-user-equation"
+key = "56bca50fbd7d20135dcd9ecb03ed67b52ff1c10ebda21857352274e198456eab"
+command = "kompile --backend haskell t343-pred-user-equation.k -o out"
+files = ["t343-pred-user-equation.k"]
+file_sha256 = ["7ac91d1c6efffb1aae483029bee31393621125adb27e45ddfdf5ea83e04d199b"]
+exit = 0
+definition_kore_sha256 = "64f261955d27c372c6989de0d3beba5a9be4650a1ac03b9182e96ad8e4f1dddf"
+wall_s = 3.4
+peak_kib = 410728
+
+[[entry]]
+id = "t344-pred-user-equation-false"
+dir = "texts/t344-pred-user-equation-false"
+key = "ccc9ea48b5384de5f743dfc5d0a00fa6eb7899ebcf08168b2af795a97b195840"
+command = "kompile --backend haskell t344-pred-user-equation-false.k -o out"
+files = ["t344-pred-user-equation-false.k"]
+file_sha256 = ["5e1a4383f99430ff2fcfc27a6b2ec7dd3950fca2de4a0c6d290c1de0b07ee836"]
+exit = 0
+definition_kore_sha256 = "85b272968574c754e97eb206ef926c0ad1e2af7632aff3e9ce81cec66cd300c9"
+wall_s = 3.2
+peak_kib = 438456
+
+[[entry]]
+id = "t350-eq-rhs-or-total"
+dir = "texts/t350-eq-rhs-or-total"
+key = "29faf71585b0de808f2d08cbb5e466c7d81e51a529e3691b5adfb8d3abfba55e"
+command = "kompile --backend haskell t350-eq-rhs-or-total.k -o out"
+files = ["t350-eq-rhs-or-total.k"]
+file_sha256 = ["c116e2b22a174b45b5d44df4c077014a3066d7d82cc9c3f77f24d820f50633af"]
+exit = 0
+definition_kore_sha256 = "e081944a2121ace6cd1ec1262103f3ce7427dad6c8305f65fa4c799c467f1acd"
+wall_s = 4.0
+peak_kib = 509068
+
+[[entry]]
+id = "t351-unbound-empty-sort"
+dir = "texts/t351-unbound-empty-sort"
+key = "62b2ab30c3e17f831534cf81d1487f7213908f859fc923ec7100ccbb0c08e049"
+command = "kompile --backend haskell t351-unbound-empty-sort.k -o out"
+files = ["t351-unbound-empty-sort.k"]
+file_sha256 = ["590f879ebf7345538e51b90aaf0c5752973a45873d79807b16d2c10fd5e48e01"]
+exit = 0
+definition_kore_sha256 = "0123b52978856fe1d85d233dec86ad868502fc53991b74c76c43925d18253444"
+wall_s = 4.1
+peak_kib = 431804
+
+[[entry]]
+id = "t352-keq-syntax-only-and"
+dir = "texts/t352-keq-syntax-only-and"
+key = "e12ce2de1dfeadde754f5ec97879c037a4cc01bf2bea5906b8046ae4ea3567e8"
+command = "kompile --backend haskell t352-keq-syntax-only-and.k -o out"
+files = ["t352-keq-syntax-only-and.k"]
+file_sha256 = ["9c88fe64cc56e70003f23c9921457b6d12870b4c04980ca4688a59ddd7230e56"]
+exit = 0
+definition_kore_sha256 = "563fb44fe6c6a4349dda1f098e7bda0300da3ac149dd97b40ead5f4ef47faf24"
+wall_s = 4.6
+peak_kib = 371736
+
+[[entry]]
+id = "t353-unbound-empty-owise"
+dir = "texts/t353-unbound-empty-owise"
+key = "b4226d6174383fb1206267d5a57631cfcc06de5123ef28a972fcd23ad92b2762"
+command = "kompile --backend haskell t353-unbound-empty-owise.k -o out"
+files = ["t353-unbound-empty-owise.k"]
+file_sha256 = ["cf90dc480b7166394f0bb96e93b56dee74b2a20bee66e21fae0f19ffa7c9b46d"]
+exit = 0
+definition_kore_sha256 = "d6bcb5e663198718c6358cc26502cebed845d210c8a51c5b628a7c77037ddd5e"
+wall_s = 4.8
+peak_kib = 493392
+
+[[entry]]
+id = "t357-endianness-extended"
+dir = "texts/t357-endianness-extended"
+key = "880df6f7ac46ccba75ed4e7f7b40c4a04a729c20918ac3b276f1465d7ec5f672"
+command = "kompile --backend haskell t357-endianness-extended.k -o out"
+files = ["t357-endianness-extended.k"]
+file_sha256 = ["90d77a1840bfa04eaca23eb28a5eacbf4c3ae8854757e853be213c84c239250e"]
+exit = 0
+definition_kore_sha256 = "b1d9239d7fe5a85970612e0f6898b6350c0377862feb892e98f03902fcef02bf"
+wall_s = 5.4
+peak_kib = 478120
+
+[[entry]]
+id = "t358-private-makerat"
+dir = "texts/t358-private-makerat"
+key = "3b7374bc9c91e7883d36afbe70423a3e732213f98ddf1c986b2fd69dd55d501c"
+command = "kompile --backend haskell t358-private-makerat.k -o out"
+files = ["t358-private-makerat.k"]
+file_sha256 = ["cad38e4e5b4940580d6573410f1aced28e0fd83672e984e98b7f917b4cdee97d"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 4.3
+peak_kib = 475860
+messages = "[Error] Inner Parser: Could not find any suitable productions for label makeRat\n\tSource(/tmp/tmp.pjvPkD1Lue/t358-private-makerat.k)\n\tLocation(8,19,8,26)\n\t8 |\t  rule half(I) => makeRat(I, 2)\n\t  .\t                  ^~~~~~~\n[Error] Inner Parser: Could not find any suitable productions for label makeRat\n\tSource(/tmp/tmp.pjvPkD1Lue/t358-private-makerat.k)\n\tLocation(9,8,9,15)\n\t9 |\t  rule makeRat(I, J, D) => 0 requires D <Int 0\n\t  .\t       ^~~~~~~\n[Error] Compiler: Had 2 parsing errors.\n[Warning] Compiler: Could not find main syntax module with name\nT358-PRIVATE-MAKERAT-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T358-PRIVATE-MAKERAT as default.\n"
+
+[[entry]]
+id = "t360-rangemap-pattern-rejected"
+dir = "texts/t360-rangemap-pattern-rejected"
+key = "1997403facdcddaec48cef206b8f333cf63437d12b0aa779c1ebf4a87e9e4232"
+command = "kompile --backend haskell t360-rangemap-pattern-rejected.k -o out"
+files = ["t360-rangemap-pattern-rejected.k"]
+file_sha256 = ["4d2844153e21ce52b295ad1c4b10effe3bdaa82e8b43bbecbc00f372b276ef47"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 4.0
+peak_kib = 398288
+messages = "[Error] Compiler: Illegal function symbol _RangeMap_ on LHS of rule. Consider\nadding `simplification` attribute to the rule if this is intended.\n\tSource(/tmp/tmp.118IoryBaT/t360-rangemap-pattern-rejected.k)\n\tLocation(7,14,7,34)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t             ^~~~~~~~~~~~~~~~~~~~\n[Error] Compiler: Illegal function symbol _r|->_ on LHS of rule. Consider\nadding `simplification` attribute to the rule if this is intended.\n\tSource(/tmp/tmp.118IoryBaT/t360-rangemap-pattern-rejected.k)\n\tLocation(7,15,7,28)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t              ^~~~~~~~~~~~~\n[Warning] Compiler: Variable 'A' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.118IoryBaT/t360-rangemap-pattern-rejected.k)\n\tLocation(7,16,7,17)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t               ^\n[Warning] Compiler: Variable 'B' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.118IoryBaT/t360-rangemap-pattern-rejected.k)\n\tLocation(7,19,7,20)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t                  ^\n[Warning] Compiler: Variable 'Rest' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.118IoryBaT/t360-rangemap-pattern-rejected.k)\n\tLocation(7,30,7,34)\n\t7 |\t  rule <k> m(([A, B) r|-> V) Rest) => V </k>\n\t  .\t                             ^~~~\n[Error] Compiler: Had 2 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT360-RANGEMAP-PATTERN-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T360-RANGEMAP-PATTERN-REJECTED as default.\n"
+
+[[entry]]
+id = "t361-rule-lhs-ceil-fn-rejected"
+dir = "texts/t361-rule-lhs-ceil-fn-rejected"
+key = "b6c6d950353586baf4a2afcd620dc38b9c1f76b60e3482647e1551027dcae4cf"
+command = "kompile --backend haskell t361-rule-lhs-ceil-fn-rejected.k -o out"
+files = ["t361-rule-lhs-ceil-fn-rejected.k"]
+file_sha256 = ["d48f5c176e0a4fdc20f6592fcd6bb7d83e84cc2b9dd1441bb1afcf332ec3ce85"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 3.6
+peak_kib = 448288
+messages = "[Error] Compiler: Illegal function symbol _/Int_ on LHS of rule. Consider\nadding `simplification` attribute to the rule if this is intended.\n\tSource(/tmp/tmp.POtQ2PdnBG/t361-rule-lhs-ceil-fn-rejected.k)\n\tLocation(5,29,5,37)\n\t5 |\t  rule <k> go(X) #And #Ceil(1 /Int X) => done ... </k>\n\t  .\t                            ^~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT361-RULE-LHS-CEIL-FN-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T361-RULE-LHS-CEIL-FN-REJECTED as default.\n"
+
+[[entry]]
+id = "t362-eq-arg-not-rejected"
+dir = "texts/t362-eq-arg-not-rejected"
+key = "e4e1fb908070bcb5d135b09e5c0ca52d6658556212563afef0ffe4eb64d15770"
+command = "kompile --backend haskell t362-eq-arg-not-rejected.k -o out"
+files = ["t362-eq-arg-not-rejected.k"]
+file_sha256 = ["9c11a31071eb3a20cb9215e3bbd44e7fb58493f1c5cbac84b62ed3d78dbab273"]
+exit = 113
+definition_kore_sha256 = "795cf4921ec9b6ff22bd135e6760e1fc36a6914334c4d4de29719fa32e46bb8f"
+wall_s = 3.5
+peak_kib = 456224
+messages = "kore-exec: [50622] Error (ErrorVerify):\n    Error:\n      module 'T362-EQ-ARG-NOT-REJECTED':\n      axiom declaration:\n      (definition.kore 1416:18):\n        Found invalid subterm in argument of function equation:\n            \\not{SortInt{}}(\\dv{SortInt{}}(\"0\"))\n        The equation that the above occurs in is:\n            requires:\n                \\top{_}()\n            argument:\n                \\in{SortInt{}, _}(X0:SortInt{}, \\not{SortInt{}}(\\dv{SortInt{}}(\"0\")))\n            antiLeft:\n                \n            left:\n                Lblf{}(X0:SortInt{})\n            right:\n                \\dv{SortInt{}}(\"1\")\n            ensures:\n                \\top{_}()\nError:\n  module 'T362-EQ-ARG-NOT-REJECTED':\n  axiom declaration:\n  (definition.kore 1416:18):\n    Found invalid subterm in argument of function equation:\n        \\not{SortInt{}}(\\dv{SortInt{}}(\"0\"))\n    The equation that the above occurs in is:\n        requires:\n            \\top{_}()\n        argument:\n            \\in{SortInt{}, _}(X0:SortInt{}, \\not{SortInt{}}(\\dv{SortInt{}}(\"0\")))\n        antiLeft:\n            \n        left:\n            Lblf{}(X0:SortInt{})\n        right:\n            \\dv{SortInt{}}(\"1\")\n        ensures:\n            \\top{_}()\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT362-EQ-ARG-NOT-REJECTED-SYNTAX in definition.  Use --syntax-module to specify\none. Using T362-EQ-ARG-NOT-REJECTED as default.\n"
+
+[[entry]]
+id = "t363-simp-lhs-floor-rejected"
+dir = "texts/t363-simp-lhs-floor-rejected"
+key = "22e95fae74f885cff7ccb1cfb22c414d210ed8a956a3193d576cc033e7cdb2e2"
+command = "kompile --backend haskell t363-simp-lhs-floor-rejected.k -o out"
+files = ["t363-simp-lhs-floor-rejected.k"]
+file_sha256 = ["5b95c7d59f2d9985c6b082cd5779b18b8c281fcc51bc2a285db8a1948bb70f1e"]
+exit = 113
+definition_kore_sha256 = "b6a8789bdf604a1c004ed32b35e5a92c4b8a1d7edc5f929bc02c2455d0f2aabd"
+wall_s = 3.6
+peak_kib = 428812
+messages = "kore-exec: [98256] Error (ErrorVerify):\n    Error:\n      module 'T363-SIMP-LHS-FLOOR-REJECTED':\n      axiom declaration:\n      (definition.kore 618:24):\n        Unsupported LHS of equation:\n        \\floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))\nError:\n  module 'T363-SIMP-LHS-FLOOR-REJECTED':\n  axiom declaration:\n  (definition.kore 618:24):\n    Unsupported LHS of equation:\n    \\floor{SortInt{}, Q0}(Lblf{}(VarX:SortInt{}))\nCreated bug report: kore-exec.tar.gz\n[Warning] Compiler: Variable 'X' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.A0JfLAO590/t363-simp-lhs-floor-rejected.k)\n\tLocation(6,17,6,18)\n\t6 |\t  rule #Floor(f(X)) => #Top [simplification]\n\t  .\t                ^\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT363-SIMP-LHS-FLOOR-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T363-SIMP-LHS-FLOOR-REJECTED as default.\n"
+
+[[entry]]
+id = "t364-eq-rhs-question-var-rejected"
+dir = "texts/t364-eq-rhs-question-var-rejected"
+key = "0ce6b58b18a4e11856d74a97d6737f255cd8e7e90428855f14579f5eeb2e0b85"
+command = "kompile --backend haskell t364-eq-rhs-question-var-rejected.k -o out"
+files = ["t364-eq-rhs-question-var-rejected.k"]
+file_sha256 = ["30bd2ea10bfa34c4a5b8b2855f78ef72d427dbfb07e2a4688bd7c197458413ec"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 3.2
+peak_kib = 510460
+messages = "[Error] Compiler: Cannot encode equations with existential variables to KORE.\n If this is desired, please use #Exists with regular variables.\n Offending variables: [?Z]\n context: rule h(X)=>?Z requires #token(\"true\",\"Bool\") ensures\n`_==Int_`(`_*Int_`(?Z,#token(\"2\",\"Int\")),X)\n[UNIQUE_ID(70ad1b32f340f444fb0d6f7ea25579fb9cc81d0e26023af0eeb5eacd4e4e4d7b),\norg.kframework.attributes.Location(Location(5,8,5,44)),\norg.kframework.attributes.Source(Source(/tmp/tmp.RJSFIOm4gC/t364-eq-rhs-question-var-rejected.k)),\norg.kframework.definition.Production(syntax #RuleContent ::= #RuleBody\n\"ensures\" Bool [symbol(#ruleEnsures)])]\n[Warning] Compiler: Could not find main syntax module with name\nT364-EQ-RHS-QUESTION-VAR-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T364-EQ-RHS-QUESTION-VAR-REJECTED as default.\n"
+
+[[entry]]
+id = "t365-simp-priority-rejected"
+dir = "texts/t365-simp-priority-rejected"
+key = "4b6aa4d6c157d3432a723dd5d82f8077c4a61b8689638d36f30daefedb6b0014"
+command = "kompile --backend haskell t365-simp-priority-rejected.k -o out"
+files = ["t365-simp-priority-rejected.k"]
+file_sha256 = ["c09653621cb965f3a93be4b54159df44e621d696619ccb7565018acb6006a6c9"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 2.8
+peak_kib = 468364
+messages = "[Error] Compiler: priority attribute is not supported on simplification rules.\n\tSource(/tmp/tmp.BlazNrJ0Mw/t365-simp-priority-rejected.k)\n\tLocation(6,8,6,23)\n\t6 |\t  rule f(f(X)) => f(X) [simplification, priority(10)]\n\t  .\t       ^~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT365-SIMP-PRIORITY-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T365-SIMP-PRIORITY-REJECTED as default.\n"
+
+[[entry]]
+id = "t366-simp-owise-rejected"
+dir = "texts/t366-simp-owise-rejected"
+key = "7cd7c1a80a8e6efa0d7684d477df7a901f84bc5aa039d2a3ddbad24cc785e60e"
+command = "kompile --backend haskell t366-simp-owise-rejected.k -o out"
+files = ["t366-simp-owise-rejected.k"]
+file_sha256 = ["95ae9152efa2926053ab6f6194b7250a245614c18f781daa81365126cad577f2"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 2.6
+peak_kib = 496852
+messages = "[Error] Compiler: owise attribute is not supported on simplification rules.\n\tSource(/tmp/tmp.spOWwtnLE2/t366-simp-owise-rejected.k)\n\tLocation(6,8,6,23)\n\t6 |\t  rule f(f(X)) => f(X) [simplification, owise]\n\t  .\t       ^~~~~~~~~~~~~~~\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT366-SIMP-OWISE-REJECTED-SYNTAX in definition.  Use --syntax-module to specify\none. Using T366-SIMP-OWISE-REJECTED as default.\n"
+
+[[entry]]
+id = "t367-simp-anywhere-rejected"
+dir = "texts/t367-simp-anywhere-rejected"
+key = "224dccae01e52b74c587b9acd62e1972ecb0c017c7ae2b4ce3c4a562ab37989c"
+command = "kompile --backend haskell t367-simp-anywhere-rejected.k -o out"
+files = ["t367-simp-anywhere-rejected.k"]
+file_sha256 = ["4efd91c2898d12361bd6a51ad71438da178ff34c84d58941a08f082dac981170"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 2.7
+peak_kib = 418892
+messages = "[Error] Compiler: anywhere attribute is not supported on simplification rules.\n\tSource(/tmp/tmp.zMWlbvfVvl/t367-simp-anywhere-rejected.k)\n\tLocation(6,8,6,23)\n\t6 |\t  rule f(f(X)) => f(X) [simplification, anywhere]\n\t  .\t       ^~~~~~~~~~~~~~~\n[Error] Compiler: anywhere is not supported by the haskell backend.\n\tSource(/tmp/tmp.zMWlbvfVvl/t367-simp-anywhere-rejected.k)\n\tLocation(6,8,6,23)\n\t6 |\t  rule f(f(X)) => f(X) [simplification, anywhere]\n\t  .\t       ^~~~~~~~~~~~~~~\n[Error] Compiler: Had 2 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT367-SIMP-ANYWHERE-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T367-SIMP-ANYWHERE-REJECTED as default.\n"
+
+[[entry]]
+id = "t368-simp-on-rule-rejected"
+dir = "texts/t368-simp-on-rule-rejected"
+key = "daf81080bfff05c7eef0a3825e103cbf67bcb21a1b61918425db75f9ae37ab38"
+command = "kompile --backend haskell t368-simp-on-rule-rejected.k -o out"
+files = ["t368-simp-on-rule-rejected.k"]
+file_sha256 = ["c16246f194ad658e7de4fec1781aebba689c9485f1376ebc372faa341a0aa7c9"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 3.2
+peak_kib = 509540
+messages = "[Error] Compiler: Simplification rules expect function/functional/mlOp symbols\nat the top of the left hand side term.\n\tSource(/tmp/tmp.YfuGkJcFC8/t368-simp-on-rule-rejected.k)\n\tLocation(4,8,4,30)\n\t4 |\t  rule <k> a(X) => X ... </k> [simplification]\n\t  .\t       ^~~~~~~~~~~~~~~~~~~~~~\n[Warning] Compiler: Could not find main syntax module with name\nT368-SIMP-ON-RULE-REJECTED-SYNTAX in definition.  Use --syntax-module to\nspecify one. Using T368-SIMP-ON-RULE-REJECTED as default.\n"
+
+[[entry]]
+id = "t369-rule-owise-prio200-sibling-rejected"
+dir = "texts/t369-rule-owise-prio200-sibling-rejected"
+key = "c5e7d87c9a244deda9c2f9ec7b2451ab35abb8ec04f1f69fedf5f91dd305f124"
+command = "kompile --backend haskell t369-rule-owise-prio200-sibling-rejected.k -o out"
+files = ["t369-rule-owise-prio200-sibling-rejected.k"]
+file_sha256 = ["8f3585e73f222c7d93736b2b18cff5ba6b94fba4107491b43fd78d09e9290552"]
+exit = 113
+definition_kore_sha256 = "0075610f3294f2cbb8bbe9d61eda9ff04866f6d1cae04f4f1f7597e9bbdae399"
+wall_s = 3.5
+peak_kib = 457528
+messages = "kore-exec: [126609] Error (ErrorException):\n    An axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification) Please report this error.\n    CallStack (from HasCallStack):\n      error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n      getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nAn axiom cannot have the following  combination of attributes: (Priority {getPriority = Just 200},Owise {isOwise = True},NotSimplification) Please report this error.\nCallStack (from HasCallStack):\n  error, called at src/Kore/Attribute/Axiom.hs:304:17 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Attribute.Axiom\n  getPriorityOfAxiom, called at src/Kore/Rewrite/Rule.hs:126:24 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Rule\nCreated bug report: kore-exec.tar.gz\n[Error] Critical: Haskell backend reported errors validating compiled\ndefinition.\nExamine output to see errors.\n[Warning] Compiler: Could not find main syntax module with name\nT369-RULE-OWISE-PRIO200-SIBLING-REJECTED-SYNTAX in definition.  Use\n--syntax-module to specify one. Using T369-RULE-OWISE-PRIO200-SIBLING-REJECTED\nas default.\n"
+
+[[entry]]
+id = "t38-collection-patterns"
+dir = "texts/t38-collection-patterns"
+key = "cb6fca0f0fc5f6d39b2b8bc22826a59d0e8f435a0163965bb366f4827d3e5252"
+command = "kompile --backend haskell t38-collection-patterns.k -o out"
+files = ["t38-collection-patterns.k"]
+file_sha256 = ["a4fc24f59733482f51ca52bc7b1af7ab692b533695af22b9cb4e62d627e94561"]
+exit = 0
+definition_kore_sha256 = "626f1f63a5e488c751513be3c5ef6bef7af247be5814c95e0ff08717ebcf221f"
+wall_s = 3.7
+peak_kib = 440860
+
+[[entry]]
+id = "t39-cell-collection-map"
+dir = "texts/t39-cell-collection-map"
+key = "e855c80a0365c4a8e15a579c4d44c9b19daad96e81ee039991649ba5670ee9f7"
+command = "kompile --backend haskell t39-cell-collection-map.k -o out"
+files = ["t39-cell-collection-map.k"]
+file_sha256 = ["f7f7c6daa4339966978c540ef56321a2e67d3dfe206308fa8cdb4639a778f0c7"]
+exit = 0
+definition_kore_sha256 = "8099b2faf63b06b2307e9dedbc52cf409a8a5f62cf55d6cf5a1ad0038aaf7c4e"
+wall_s = 3.7
+peak_kib = 509688
+
+[[entry]]
+id = "t90-float-literal-forms"
+dir = "texts/t90-float-literal-forms"
+key = "69504b9442e8c68edf2b9578e803e4e0a55cab7b21a61bdb760ac4b5b76fa615"
+command = "kompile --backend haskell t90-float-literal-forms.k -o out"
+files = ["t90-float-literal-forms.k"]
+file_sha256 = ["f46be33ac20bb698820b3436383dce01dc05291b32140ba616dcffbbb1ab8ffa"]
+exit = 0
+definition_kore_sha256 = "6994886e0d58843d00b723613a74b85b975e0ece29a313855599c755b8b26f1d"
+wall_s = 3.8
+peak_kib = 512372
+
+[[entry]]
+id = "t91-set-variable-lemmas"
+dir = "texts/t91-set-variable-lemmas"
+key = "b12722ae14a540e5a6f779f68f1ed3d40e02d32c64412f19085b345a7f5f27aa"
+command = "kompile --backend haskell t91-set-variable-lemmas.k -o out"
+files = ["t91-set-variable-lemmas.k"]
+file_sha256 = ["9ee29ab05e06ff112bf1856219b6f8c0acdd3bfbd872e12dc0d325c5545f2628"]
+exit = 0
+definition_kore_sha256 = "0f01a6cdc979bf133cbc565bed73ed9bf0f7177e276d6f4b6af542511a8a57ed"
+wall_s = 3.6
+peak_kib = 502888
+
+[[entry]]
+id = "t92-rule-ensures-axiom"
+dir = "texts/t92-rule-ensures-axiom"
+key = "d45b96ea652e684b41bfae4d86fdc6698f8e1e85447ba3c922cbe93b970b02a6"
+command = "kompile --backend haskell t92-rule-ensures-axiom.k -o out"
+files = ["t92-rule-ensures-axiom.k"]
+file_sha256 = ["6eb003e9a74301260a2a677d0be67547b5db3a2e1e1ad3f60b45ecf84d91b192"]
+exit = 0
+definition_kore_sha256 = "e93942c24c0faa1449860d8188b9328593e419e2cf16f3e07d2507e46c2aaf62"
+wall_s = 3.2
+peak_kib = 517796
+
+[[entry]]
+id = "t93-rhs-unbound-variable"
+dir = "texts/t93-rhs-unbound-variable"
+key = "2aa0de052c619199dc23b8d4a4a271dd99735a09b4e62ea4f4dab51116c84e9b"
+command = "kompile --backend haskell t93-rhs-unbound-variable.k -o out"
+files = ["t93-rhs-unbound-variable.k"]
+file_sha256 = ["a5821ccd7dbb70641697a9fa00abe526ef5cfc286872865a6d508060e21c1629"]
+exit = 113
+definition_kore_sha256 = ""
+wall_s = 2.4
+peak_kib = 465116
+messages = "[Error] Compiler: Found variable Y on right hand side of rule, not bound on\nleft hand side. Did you mean \"?Y\"?\n\tSource(/tmp/tmp.d8viVFrwSj/t93-rhs-unbound-variable.k)\n\tLocation(6,22,6,23)\n\t6 |\t  rule <k> a(X) => b(Y) ... </k> requires X >Int 0\n\t  .\t                     ^\n[Warning] Compiler: Variable 'Y' defined but not used. Prefix variable name\nwith underscore if this is intentional.\n\tSource(/tmp/tmp.d8viVFrwSj/t93-rhs-unbound-variable.k)\n\tLocation(6,22,6,23)\n\t6 |\t  rule <k> a(X) => b(Y) ... </k> requires X >Int 0\n\t  .\t                     ^\n[Error] Compiler: Had 1 structural errors.\n[Warning] Compiler: Could not find main syntax module with name\nT93-RHS-UNBOUND-VARIABLE-SYNTAX in definition.  Use --syntax-module to specify\none. Using T93-RHS-UNBOUND-VARIABLE as default.\n"
