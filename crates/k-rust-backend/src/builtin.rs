@@ -471,14 +471,6 @@ pub enum ChosenClass {
     /// evaluators' `\bottom` at their scoped sites
     /// ([`Undefinedness::Undescribed`]).
     OutsideDomain,
-    /// The element of a literal the literal rules leave open (`crate::literal`): a machine-integer
-    /// literal its width cannot hold. Every Float literal names one element, its rational rounded
-    /// as IEEE 754's correctly rounded decimal-to-binary conversion under roundTiesToEven, and
-    /// `Infinity` the infinity of its sign (`docs/amendments.md`, AM-8). Not a hook value:
-    /// [`chosen_value`] never returns it, and the mark's `hook` is the `UNIQUE_ID` of the rule or
-    /// equation holding the literal, which an execution marks on every attempt, or a request's
-    /// own literal as written.
-    Literal,
 }
 
 impl ChosenClass {
@@ -496,18 +488,17 @@ impl ChosenClass {
             Self::FreshAssociation => "fresh-association",
             Self::FloatRounding => "float-rounding",
             Self::OutsideDomain => "outside-domain",
-            Self::Literal => "literal",
         }
     }
 
     /// Whether the hook's description may leave an application of this class without a value,
     /// so that its definedness is open too unless the symbol is declared `total`:
-    /// `outside-domain` (the description gives no value there, so `\bottom` is a model), and
-    /// `literal`, whose element can decide whether what a sentence holding it computes is
-    /// defined (a machine-integer division by `256p8`, which is zero in k-rust's model). Every
-    /// other class is a choice among values the description gives.
+    /// `outside-domain` (the description gives no value there, so `\bottom` is a model). Every
+    /// other class is a choice among values the description gives. (A machine-integer literal
+    /// its width cannot hold is no class: it is the parameter mint-literal-out-of-range,
+    /// `crate::literal`.)
     pub fn may_be_undefined(self) -> bool {
-        matches!(self, Self::OutsideDomain | Self::Literal)
+        matches!(self, Self::OutsideDomain)
     }
 
     /// Whether an application whose value is of this class is defined in every model, its symbol
@@ -5432,7 +5423,6 @@ mod tests {
                 ChosenClass::FreshAssociation,
                 ChosenClass::FloatRounding,
                 ChosenClass::OutsideDomain,
-                ChosenClass::Literal,
             ]
             .map(ChosenClass::name),
             [
@@ -5447,7 +5437,6 @@ mod tests {
                 "fresh-association",
                 "float-rounding",
                 "outside-domain",
-                "literal",
             ]
         );
     }

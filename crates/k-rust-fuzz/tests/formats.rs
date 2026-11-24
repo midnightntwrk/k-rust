@@ -60,8 +60,11 @@ use k_rust_fuzz::report::{REPORT_VERSION, digest_hex};
 /// with a probe has, which the fuzzer never sends, so no report it writes changes.
 /// Version 14 (R2, open points): the unjudged reason `halt-open-point`, for a leaf that halted at
 /// a step reaching a point K's text leaves open (k-rust's `open-point` cause).
+/// Version 15 (reading modes): the shape is unchanged; a campaign's runs are strict, so an
+/// out-of-range machine-integer literal is unjudged `halt-open-point` where it was unjudged
+/// `implementation-chosen-value` (`REPORT_VERSION`'s documentation).
 const REPORT_SHAPE: (u32, &str) = (
-    14,
+    15,
     "d5406d8cabb3c296f088491f66940bdb7a7a7fc22f2831dba4f3890c419c4ec5",
 );
 

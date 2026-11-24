@@ -146,7 +146,14 @@ pub const REPORT_SCHEMA: &str = "krust-fuzz-report";
 /// point K's text leaves open (k-rust's `open-point` cause, naming its catalogue entry, such as a
 /// cell `Set` collection holding one instance twice), where version 13 had no such halt. A
 /// version-13 reader refuses the reason.
-pub const REPORT_VERSION: u32 = 14;
+///
+/// Version 15 (reading modes): a campaign's runs ask k-rust for strict readings, so a leaf
+/// whose step meets a parameter K's text leaves open answers `open(<parameter>)` and is unjudged
+/// as `halt-open-point`, the parameter named; in particular a rule or equation holding a
+/// machine-integer literal its width cannot hold (`mint-literal-out-of-range`), which version 14
+/// ran with the residue and reported as unjudged `implementation-chosen-value` (class
+/// `literal`). The serialized shape is unchanged; what a report says of such a case is not.
+pub const REPORT_VERSION: u32 = 15;
 
 /// How many hooks a reason or condition names at most ([`ReasonHooks`]); the rest are counted.
 pub const LISTED_HOOKS: usize = 8;

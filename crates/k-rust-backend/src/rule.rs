@@ -1241,8 +1241,11 @@ pub enum AxiomError {
     /// A stated number larger than [`MAX_RULE_PRIORITY`], which the wire does not carry exactly
     /// (ticket krust-priority-numbers); the text is valid KORE.
     UnsupportedPriority(String),
-    /// An equation whose marks state several numbers ([`SeveralNumbers`]), which no catalogue
-    /// entry rules for equations.
+    /// An equation whose marks state several numbers ([`SeveralNumbers`]). KCore's registry
+    /// names owise beside one other number on an equation as the parameter
+    /// equation-owise-beside-priority (kk:t425-eq-owise-beside-another-priority), whose policy
+    /// k-rust does not read yet, and no entry rules an equation of two stated numbers: both are
+    /// refused as unsupported.
     EquationSeveralNumbers(Vec<u64>),
     InvalidConcreteness(String),
     ConcretenessOverlap(String),

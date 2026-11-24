@@ -1111,19 +1111,6 @@ fn chosen_value_met(
             rule_named_by_id(definition, hook),
             class.name()
         ),
-        // `hook` is the `UNIQUE_ID` of the rule or equation holding the literal, or the request's
-        // own literal as written.
-        k_rust_backend::builtin::ChosenClass::Literal if names_an_axiom(definition, hook) => {
-            format!(
-                "attempted rule {}, which holds a literal whose element the definition leaves open ({})",
-                rule_named_by_id(definition, hook),
-                class.name()
-            )
-        }
-        k_rust_backend::builtin::ChosenClass::Literal => format!(
-            "read the literal {hook} of the request, whose element the definition leaves open ({})",
-            class.name()
-        ),
         k_rust_backend::builtin::ChosenClass::OutsideDomain => format!(
             "read an outcome of {hook} the definition leaves open: its value and, where the definition also admits no value, whether it has one ({})",
             class.name()
@@ -1157,14 +1144,6 @@ fn rule_named_by_id(definition: &BackendDefinition, rule_id: &str) -> String {
             || rule_id.to_owned(),
             |attributes| attributes.diagnostic_name(k_label),
         )
-}
-
-/// Whether an axiom of the definition has the `UNIQUE_ID` `id`.
-fn names_an_axiom(definition: &BackendDefinition, id: &str) -> bool {
-    definition
-        .classified_axioms()
-        .iter()
-        .any(|axiom| axiom.attributes().unique_id == id)
 }
 
 /// The warning for an `ImplementationChosenValue` diagnostic, printed once per run: a path to a

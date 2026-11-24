@@ -891,7 +891,6 @@ export type ChosenClass =
   | 'fresh-association'
   | 'float-rounding'
   | 'outside-domain'
-  | 'literal'
 
 /**
  * The `UNIQUE_ID`s of the rules and equations a run used, each list sorted: `applied` those it
@@ -1402,12 +1401,11 @@ export type SearchFailure =
       predicates: Kore[]
       satisfiability: SearchSatisfiability
     }
-  /** A rule holds literals whose element the definition leaves open (class literal); not a solver query. */
   /**
-   * The step reached a point K's text leaves open, `point` its catalogue id (`kk:<id>`), and gives
+   * The step reached a point K's text leaves open where it takes no reading (`readingMode`
+   * 'strict', or an undecided parameter), named by its `parameter` in KCore's registry, and gives
    * no successors: `rule` is the rule whose attempt reached it, `term` the open term, where known.
    */
-  /** A step at a point K's text leaves open, named by its parameter in KCore's registry. */
   | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
 
 export type SearchIncomplete =
@@ -1449,6 +1447,8 @@ export interface SearchResult {
   unsupportedHooks?: UnevaluatedHook[]
   /** Every distinct short-circuit reading the search and its definition's load noted, as for `ExecutionResult.shortCircuitReadings`; absent when none. */
   shortCircuitReadings?: ShortCircuitReading[]
+  /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
+  readings?: ParameterReading[]
 }
 
 export interface PathSearchResult {
@@ -1473,6 +1473,8 @@ export interface PathSearchResult {
   unsupportedHooks?: UnevaluatedHook[]
   /** Every distinct short-circuit reading the search and its definition's load noted, as for `ExecutionResult.shortCircuitReadings`; absent when none. */
   shortCircuitReadings?: ShortCircuitReading[]
+  /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
+  readings?: ParameterReading[]
 }
 
 export interface SearchMatch {
@@ -1507,6 +1509,8 @@ export interface PatternSearchResult {
   unsupportedHooks?: UnevaluatedHook[]
   /** Every distinct short-circuit reading the search and its definition's load noted, as for `ExecutionResult.shortCircuitReadings`; absent when none. */
   shortCircuitReadings?: ShortCircuitReading[]
+  /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
+  readings?: ParameterReading[]
 }
 
 export interface PathSearchMatch {
@@ -1541,6 +1545,8 @@ export interface PathPatternSearchResult {
   unsupportedHooks?: UnevaluatedHook[]
   /** Every distinct short-circuit reading the search and its definition's load noted, as for `ExecutionResult.shortCircuitReadings`; absent when none. */
   shortCircuitReadings?: ShortCircuitReading[]
+  /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
+  readings?: ParameterReading[]
 }
 
 export interface PatternOptions {

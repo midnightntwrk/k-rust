@@ -5835,7 +5835,6 @@ mod tests {
             ChosenClass::FreshAssociation,
             ChosenClass::FloatRounding,
             ChosenClass::OutsideDomain,
-            ChosenClass::Literal,
         ]
         .map(|class| class.name().to_owned())
         .into_iter()
