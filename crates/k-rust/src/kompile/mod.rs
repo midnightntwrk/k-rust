@@ -73,7 +73,8 @@ pub(crate) use passes::{DefinedBody, DefinedInitializer, Injectable, SoleGenerat
 pub(crate) use passes::{Placement, PlacementKind};
 pub use search_pattern::{
     CellFragmentSplits, CompileSearchPatternError, CompiledSearchPattern, KoreVariableIdentity,
-    compile_search_pattern, compile_search_pattern_with_splits, inline_pattern_attributes,
+    TokenShadowingVariable, compile_search_pattern, compile_search_pattern_with_splits,
+    inline_pattern_attributes,
 };
 pub use sort_injections::{
     AmbiguousInstance, BranchTyping, GroundCause, GroundInput, InstanceAtFixedSort, PathMap,

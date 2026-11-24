@@ -5983,6 +5983,7 @@ mod tests {
                 sort: kore_sort("SortGeneratedTopCell"),
             },
             generated_anonymous_variables: BTreeSet::new(),
+            token_shadowing_variables: Vec::new(),
         }
     }
 
@@ -6155,6 +6156,7 @@ mod tests {
             generated_anonymous_variables: BTreeSet::from([
                 k_rust::kompile::KoreVariableIdentity::element("VarAbsent"),
             ]),
+            token_shadowing_variables: Vec::new(),
         };
         let error = prepare_backend_match_target(&backend, compiled).unwrap_err();
 

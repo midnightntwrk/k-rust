@@ -204,6 +204,10 @@ children are stepped (annotations are not nodes):
   or `null` when they are equal (annotations aside).
 - `kastSequenceItems(kast)`: the items of a computation, with `~>` flattened and `.K` empty.
 - `kastTokens(kast, sort?)`: the tokens, with their sort and path.
+- `kastApply(label, args)` and `kastToken(text, sort)`: a term built from its parts, an application
+  of a K label and a token of a K sort, so a script builds K terms by binding calls and never as
+  text. `printKast` prints one; its text reads back as the same term, and as the cell content of a
+  pattern it reads as the term written by hand in the definition's syntax.
 
 ## Fuzzing example
 

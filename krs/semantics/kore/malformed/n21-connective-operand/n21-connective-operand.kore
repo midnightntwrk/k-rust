@@ -1,0 +1,11 @@
+[]
+module N21-CONNECTIVE-OPERAND
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortB{} []
+  symbol Lblc{}() : SortC{} []
+  // the operands of \equals{SortA{}, R} are of its first sort parameter, SortA{}; the first is c(), of sort SortC{}
+  axiom{R} \equals{SortA{}, R} (Lblc{}(), Lbla{}()) []
+endmodule []

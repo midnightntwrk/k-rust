@@ -2416,6 +2416,10 @@ mod checks_off {
         match value {
             Value::Object(object) => {
                 object.remove("contradictedClaims");
+                // The polls count the run's work, the checks' included (docs/compatibility.md,
+                // "Poll budget"): like the counters (`differing`), a measure of the work, not of
+                // the answer, which is what the checks must leave unchanged.
+                object.remove("polls");
                 if let Some(Value::Array(diagnostics)) = object.get_mut("diagnostics") {
                     diagnostics.retain(|diagnostic| diagnostic["kind"] != "contradicted-claim");
                     if diagnostics.is_empty() {
@@ -2435,6 +2439,8 @@ mod checks_off {
     fn console_without_records(mut result: k_rust_backend::rewrite::ExecutionResult) -> Value {
         use k_rust_backend::diagnostic::BackendDiagnostic;
         result.contradicted_claims.clear();
+        // The polls count the run's work, the checks' included (as in `without_records`).
+        result.polls = 0;
         for leaf in &mut result.leaves {
             leaf.diagnostics.retain(|diagnostic| {
                 !matches!(diagnostic, BackendDiagnostic::ContradictedClaim(_))

@@ -1,0 +1,5 @@
+[Error] Inner Parser: Parse error: unexpected token 'X' following token '('.
+	Source(<scratch>/./krs/semantics/kore/native/evidence/glr-probe/inputs/reject-top-with-argument.KorePattern)
+	Location(1,9,1,10)
+	1 |	\top{S}(X:S)
+	  .	        ^

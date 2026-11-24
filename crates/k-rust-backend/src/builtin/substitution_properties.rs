@@ -483,11 +483,13 @@ impl Signature {
                 symbols: collection_symbols("list"),
                 element_sort: Sort::simple("SortExp"),
                 list_sort: "SortList".into(),
+                set_kind: crate::term::SetSortKind::Library,
             }),
             set: Arc::new(ListDefinition {
                 symbols: collection_symbols("set"),
                 element_sort: Sort::simple("SortExp"),
                 list_sort: "SortSet".into(),
+                set_kind: crate::term::SetSortKind::Library,
             }),
             facts: KVarSorts {
                 tokens: BTreeMap::from([("SortKVar".into(), Some(DomainKind::Token))]),

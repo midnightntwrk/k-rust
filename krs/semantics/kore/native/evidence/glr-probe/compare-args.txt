@@ -1,0 +1,33 @@
+KoreDefinition-t412
+KoreDefinition-t413
+KoreDefinition-small
+KoreDefinition-builtin-names
+KoreDefinition-reject-no-module
+KorePattern-accept-left-assoc
+KorePattern-accept-longer-than-keyword
+KorePattern-accept-vt-ff-layout
+KorePattern-reject-keyword-as-sort
+KorePattern-reject-keyword-as-variable
+KorePattern-reject-mu-with-sort
+KorePattern-reject-nested-comment
+KorePattern-reject-top-with-argument
+KorePattern-reject-unknown-escape
+KoreId-t412-module
+--differ KoreDefinition-t412 KoreDefinition-t413
+--only glr-KoreDefinition-ref-peano
+--structure KoreDefinition-ref-peano kcore/kcore-spec/examples/ref-peano/RefPeano/definition.kore
+--structure KoreDefinition-t412 krs/semantics/kore/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore
+--structure KoreDefinition-t413 krs/semantics/kore/texts/t413-inj-no-subsort-pair/t413-inj-no-subsort-pair.kore
+--structure KoreDefinition-small krs/semantics/kore/native/evidence/glr-probe/inputs/small.kore
+--structure KoreDefinition-builtin-names krs/semantics/kore/native/evidence/glr-probe/inputs/builtin-names.kore
+--same krun-glr-all-c krun-glr-all-positional
+--same krun-glr-all-c krun-default-parsers
+--same krun-glr-all-c krun-glr-all-ref-peano
+--only krun-glr-all-ref-peano
+--only glr-KoreDefinition-ref-kk
+--structure KoreDefinition-ref-kk kcore/kcore-spec/examples/ref-kk/RefKk/definition.kore
+--only glr-KoreDefinition-allbuiltins
+--structure KoreDefinition-allbuiltins kcore/kcore-spec/f2-examples/allbuiltins.kompile.kore
+--only glr-KoreDefinition-colls
+--structure KoreDefinition-colls kcore/kcore-spec/examples/colls/Colls/definition.kore
+--only krun-glr-colls-def-by-path

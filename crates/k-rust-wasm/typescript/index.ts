@@ -1368,6 +1368,11 @@ export type SearchFailure =
     }
   /** A rule holds literals whose element the definition leaves open (class literal); not a solver query. */
   | { kind: 'open-literal'; rule: string; literals: string[] }
+  /**
+   * The step reached a point K's text leaves open, `point` its catalogue id (`kk:<id>`), and gives
+   * no successors: `rule` is the rule whose attempt reached it, `term` the open term, where known.
+   */
+  | { kind: 'open-point'; point: string; rule?: string; term?: Kore }
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -2218,6 +2223,7 @@ export type FuzzUnjudgedReason =
   | 'halt-iteration-limit'
   | 'halt-smt'
   | 'halt-unsupported-construct'
+  | 'halt-open-point'
   | 'halt-vacuous'
   | 'halt-unexpected'
   | 'not-ceil-free'

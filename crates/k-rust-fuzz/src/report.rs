@@ -141,7 +141,12 @@ pub const REPORT_SCHEMA: &str = "krust-fuzz-report";
 /// the query, the units and the Z3 build, so the identity names the build, `identity.z3`
 /// (k-rust's `SolverBuild`: the version string and the SHA-256 of the library file Z3's code
 /// comes from), in a build with Z3. A version-12 reader refuses both.
-pub const REPORT_VERSION: u32 = 13;
+///
+/// Version 14 adds the unjudged reason `halt-open-point`: a leaf halted on a step that reached a
+/// point K's text leaves open (k-rust's `open-point` cause, naming its catalogue entry, such as a
+/// cell `Set` collection holding one instance twice), where version 13 had no such halt. A
+/// version-13 reader refuses the reason.
+pub const REPORT_VERSION: u32 = 14;
 
 /// How many hooks a reason or condition names at most ([`ReasonHooks`]); the rest are counted.
 pub const LISTED_HOOKS: usize = 8;
@@ -2911,7 +2916,7 @@ mod tests {
     fn report_bytes_are_stable_for_a_fixed_value() {
         let text = fixed_report().to_canonical_json();
         let expected = concat!(
-            r#"{"schema":"krust-fuzz-report","version":13,"identity":{"engine-version":9,"#,
+            r#"{"schema":"krust-fuzz-report","version":14,"identity":{"engine-version":9,"#,
             r#""k-rust-revision":"b322de1ab","fuzz-revision":"0.8.0+src.0","#,
             r#""definitions":[{"role":"baseline","#,
             r#""main-module":"IMP","syntax-module":"IMP-SYNTAX","#,

@@ -437,6 +437,35 @@ pub fn parse_kast_native(source: String) -> Result<NativeSerializedTerm> {
     })
 }
 
+/// The application of the K label `label` to `arguments` (each KAST JSON v4), as KAST JSON v4:
+/// a term built from parts by the binding, so a caller never writes K text to build one. The
+/// label is taken as given; whether the definition declares it is a question for the
+/// definition that reads the term.
+#[napi]
+pub fn kast_apply_native(label: String, arguments: Vec<String>) -> Result<String> {
+    let arguments = arguments
+        .iter()
+        .map(|json| kast_json::from_str(json))
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .map_err(napi_error)?;
+    let term = KastTerm::Apply {
+        label: k_rust::kast::Label::new(label),
+        arguments,
+    };
+    kast_json::to_string(&term).map_err(napi_error)
+}
+
+/// The token `text` of the K sort `sort` (a sort name as KAST writes one, `KoreId` or `Map`),
+/// as KAST JSON v4.
+#[napi]
+pub fn kast_token_native(text: String, sort: String) -> Result<String> {
+    let term = KastTerm::Token {
+        token: text,
+        sort: parse_sort(&sort).map_err(napi_error)?,
+    };
+    kast_json::to_string(&term).map_err(napi_error)
+}
+
 /// Convert KAST JSON v4 into canonical textual KAST.
 #[napi]
 pub fn print_kast_native(json: String) -> Result<String> {

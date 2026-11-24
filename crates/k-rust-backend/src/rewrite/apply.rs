@@ -444,7 +444,18 @@ pub(super) fn apply_rule_reporting(
         ground_halt,
         site,
     )?;
-    refuse_carried_uncomputed_applications(definition, attempt)
+    // An open point the attempt reached is the rule's: the step stops there, naming both.
+    Ok(
+        match refuse_carried_uncomputed_applications(definition, attempt)? {
+            RuleAttempt::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+                RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
+                    rule_id: rule.attributes.unique_id.clone(),
+                    point,
+                })
+            }
+            attempt => attempt,
+        },
+    )
 }
 
 /// An attempt whose conditions carry an application whose value the backend does not compute

@@ -132,18 +132,26 @@ theorem den_closed (c : Semantics) (v : GroundTerm) : Closed (den c v) :=
 section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 
-theorem sat_sig (hI : I ⊧ᴵP Γ c) {φ : KoreAML.P} (h : ΓSig c φ) : I ⊧ᴵ φ :=
-  hI φ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h))))))
-theorem sat_cons (hI : I ⊧ᴵP Γ c) {φ : KoreAML.P} (h : ΓCons c φ) : I ⊧ᴵ φ :=
-  hI φ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))))
-theorem sat_dom (hI : I ⊧ᴵP Γ c) {φ : KoreAML.P} (h : ΓDomains c φ) : I ⊧ᴵ φ :=
-  hI φ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h)))))
-theorem sat_colls (hI : I ⊧ᴵP Γ c) : I ⊧ᴵP ΓColls c :=
-  fun φ h => hI φ (Or.inl (Or.inl (Or.inl (Or.inr h))))
-theorem sat_fns (hI : I ⊧ᴵP Γ c) {φ : KoreAML.P} (h : ΓFns c φ) : I ⊧ᴵ φ :=
-  hI φ (Or.inl (Or.inl (Or.inr h)))
-theorem sat_rules (hI : I ⊧ᴵP Γ c) {φ : KoreAML.P} (h : ΓRules c φ) : I ⊧ᴵ φ :=
-  hI φ (Or.inl (Or.inr h))
+/-! The readers of what the text states hold at a model of any theory that contains it
+(`SndIn`); the readers of `ΓFallback` (`sat_fb`, `sat_hookRes`, `sat_rest`) stay at `Γ`. -/
+
+theorem sat_sig {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {φ : KoreAML.P}
+    (h : ΓSig c φ) : I ⊧ᴵ φ :=
+  hI φ (SndIn.sub φ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h))))))
+theorem sat_cons {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {φ : KoreAML.P}
+    (h : ΓCons c φ) : I ⊧ᴵ φ :=
+  hI φ (SndIn.sub φ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))))
+theorem sat_dom {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {φ : KoreAML.P}
+    (h : ΓDomains c φ) : I ⊧ᴵ φ :=
+  hI φ (SndIn.sub φ (Or.inl (Or.inl (Or.inl (Or.inr h)))))
+theorem sat_colls {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) : I ⊧ᴵP ΓColls c :=
+  fun φ h => hI φ (SndIn.sub φ (Or.inl (Or.inl (Or.inr h))))
+theorem sat_fns {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {φ : KoreAML.P}
+    (h : ΓFns c φ) : I ⊧ᴵ φ :=
+  hI φ (SndIn.sub φ (Or.inl (Or.inr h)))
+theorem sat_rules {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {φ : KoreAML.P}
+    (h : ΓRules c φ) : I ⊧ᴵ φ :=
+  hI φ (SndIn.sub φ (Or.inr h))
 theorem sat_fb (hI : I ⊧ᴵP Γ c) {φ : KoreAML.P} (h : ΓFallback c φ) : I ⊧ᴵ φ :=
   hI φ (Or.inr h)
 
@@ -165,19 +173,20 @@ theorem sat_rest (hI : I ⊧ᴵP Γ c) {fn : Fn} {vs : List GroundTerm} (hfn : f
     ∀ it ∈ fallbackItems c fn vs, I ⊧ᴵ it.pat :=
   fun it hit => sat_fb hI (Or.inr ⟨fn, vs, hfn, hvs, hnone, it, hit, rfl⟩)
 
-/-- A model of `Γ` interprets `⌈_⌉` as definedness. -/
-theorem defOK (hI : I ⊧ᴵP Γ c) : DefOK I :=
+/-- A model of what the text states interprets `⌈_⌉` as definedness. -/
+theorem defOK {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) : DefOK I :=
   KoreAML.defOK_of fun x => sat_sig hI (Or.inl (Or.inr ⟨x, rfl⟩))
 
-theorem sat_sigItem (hI : I ⊧ᴵP Γ c) {it : KoreAML.Item} (h : it ∈ sigItems c) : I ⊧ᴵ it.pat :=
+theorem sat_sigItem {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {it : KoreAML.Item}
+    (h : it ∈ sigItems c) : I ⊧ᴵ it.pat :=
   sat_sig hI (Or.inl (Or.inl ⟨it, h, rfl⟩))
 
 /-! ## L1. Values are elements -/
 
-/-- **L1.** In a model of `Γ`, a value of sort `s` denotes one element, and that element is in
-the sort `s`. -/
-theorem den_single [Inhabited M] (hI : I ⊧ᴵP Γ c) {v : GroundTerm} {s : Srt} (h : c.sortOf v = some s)
-    (e : Valuation M) :
+/-- **L1.** In a model of what the text states, a value of sort `s` denotes one element, and that
+element is in the sort `s`. -/
+theorem den_single [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {v : GroundTerm}
+    {s : Srt} (h : c.sortOf v = some s) (e : Valuation M) :
     ∃ a, (∀ m, (den c v).interpret I e m ↔ m = a) ∧ (KoreAML.inhOf (sortP (c.sortName s))).interpret I e a := by
   have hD := defOK hI
   have hax := sat_dom hI (Or.inr (Or.inr (Or.inl ⟨v, s, h, rfl⟩))) e default

@@ -1836,6 +1836,7 @@ fn ordered_collections(first: &str, second: &str) -> OrderedCollections {
         symbols,
         element_sort: Sort::simple("SortS"),
         list_sort: "SortSet".into(),
+        set_kind: crate::term::SetSortKind::Library,
     });
     let value = |text: &str| Term::raw_domain_value(sort, text);
     OrderedCollections {
@@ -1905,6 +1906,7 @@ fn ambiguous_set_then_ordered(first: &str, second: &str, ordered: &str) -> Ambig
         },
         element_sort: Sort::simple("SortS"),
         list_sort: "SortSet".into(),
+        set_kind: crate::term::SetSortKind::Library,
     });
     AmbiguousSetThenOrdered {
         set: Pattern {

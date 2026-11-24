@@ -1286,6 +1286,7 @@ mod tests {
                 },
                 element_sort: Sort::simple("SortKey"),
                 list_sort: "SortSet".into(),
+                set_kind: crate::term::SetSortKind::Library,
             })
         }
 
@@ -1514,6 +1515,7 @@ mod tests {
                 },
                 element_sort: Sort::simple("SortKey"),
                 list_sort: "SortList".into(),
+                set_kind: crate::term::SetSortKind::Library,
             })
         }
 
@@ -1710,6 +1712,7 @@ mod tests {
                 },
                 element_sort: Sort::simple("SortKey"),
                 list_sort: sort.into(),
+                set_kind: crate::term::SetSortKind::Library,
             })
         };
         let item = |index: usize, symbolic: &[usize]| {

@@ -1,0 +1,5 @@
+[Error] Inner Parser: Parse error: unexpected end of file following token ']'.
+	Source(<scratch>/./krs/semantics/kore/native/evidence/glr-probe/inputs/reject-no-module.KoreDefinition)
+	Location(1,3,1,3)
+	1 |	[]
+	  .	  ^

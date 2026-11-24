@@ -5,8 +5,10 @@ import {
   createBackendNative,
   decodeKoreLabelNative,
   formatKoreDefinitionNative,
+  kastApplyNative,
   kastFirstDifferenceNative,
   kastSequenceItemsNative,
+  kastTokenNative,
   kastTokensNative,
   koreDefinitionFromJsonNative,
   openRunnableDefinitionNative,
@@ -1537,6 +1539,11 @@ export type SearchFailure =
     }
   /** A rule holds literals whose element the definition leaves open (class literal); not a solver query. */
   | { kind: 'open-literal'; rule: string; literals: string[] }
+  /**
+   * The step reached a point K's text leaves open, `point` its catalogue id (`kk:<id>`), and gives
+   * no successors: `rule` is the rule whose attempt reached it, `term` the open term, where known.
+   */
+  | { kind: 'open-point'; point: string; rule?: string; term?: Kore }
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -2387,6 +2394,7 @@ export type FuzzUnjudgedReason =
   | 'halt-iteration-limit'
   | 'halt-smt'
   | 'halt-unsupported-construct'
+  | 'halt-open-point'
   | 'halt-vacuous'
   | 'halt-unexpected'
   | 'not-ceil-free'
@@ -2817,6 +2825,19 @@ export function parseKast(source: string): SerializedKast {
  */
 export function printKast(kast: Kast): string {
   return printKastNative(JSON.stringify(kast))
+}
+
+/**
+ * The application of the K label `label` to `args`, built by the binding: a K term is built from
+ * its parts here, never as text. Print it with `printKast`.
+ */
+export function kastApply(label: string, args: Kast[]): Kast {
+  return JSON.parse(kastApplyNative(label, args.map((arg) => JSON.stringify(arg)))) as Kast
+}
+
+/** The token `text` of the K sort `sort` (`KoreId`, `Map`), built by the binding. */
+export function kastToken(text: string, sort: string): Kast {
+  return JSON.parse(kastTokenNative(text, sort)) as Kast
 }
 
 /** Parse textual KORE and return both canonical text and typed KORE JSON v1. */

@@ -1,0 +1,5 @@
+[Error] Inner Parser: Parse error: unexpected token 'module'.
+	Source(<scratch>/./krs/semantics/kore/native/evidence/glr-probe/inputs/reject-keyword-as-variable.KorePattern)
+	Location(1,1,1,7)
+	1 |	module:S
+	  .	^~~~~~

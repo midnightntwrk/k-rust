@@ -85,6 +85,7 @@ fn keyed(map: bool) -> KeyedCollection {
             symbols: symbols("set"),
             element_sort: Sort::simple("SortKItem"),
             list_sort: "SortSet".into(),
+            set_kind: crate::term::SetSortKind::Library,
         }))
     }
 }

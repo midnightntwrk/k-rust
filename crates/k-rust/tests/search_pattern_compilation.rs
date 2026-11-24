@@ -1018,3 +1018,97 @@ fn search_pattern_splits_report_every_minted_cell_variable() {
         );
     }
 }
+
+/// A definition whose `<out>` cell holds a `Name`, a sort of capitalised tokens.
+const TOKEN_NAMES: &str = r#"requires "domains.md"
+module MAIN
+  imports DOMAINS
+  syntax Name ::= r"[A-Z][a-zA-Z]*" [token]
+  configuration <k> $PGM:K </k> <out> #token("Lbla", "Name") </out>
+endmodule
+"#;
+
+/// A capitalised name in a pattern reads as a variable even where the module spells it as a
+/// token (K's `#UpperId` outranks the module's regex), so `<out> Other </out>` matches every
+/// `<out>`: the compiled pattern reports the variable, at its place, with the token it spells.
+/// At `K` or `KItem` (`<k> Other </k>`, `SetItem(Other)`), where it also matches every term,
+/// it is reported with every sort it is a token of. A written cast states a variable, and an
+/// anonymous variable is no spelling: neither is reported.
+#[test]
+fn a_variable_spelled_as_a_token_where_it_stands_is_reported() {
+    static CONTEXT: shared::Shared<Context> = shared::Shared::new();
+    let context = CONTEXT.get(|| load_context("search-pattern/token-names.k", TOKEN_NAMES, "MAIN"));
+    let shadowing = |contents: &str| {
+        compile_in(&context, "MAIN", contents)
+            .unwrap_or_else(|error| panic!("{contents}: {error:?}"))
+            .token_shadowing_variables
+    };
+    let found = shadowing("<out> Other </out>");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].name, "Other");
+    assert_eq!(found[0].place, "Name");
+    assert_eq!(found[0].token_sorts, ["Name"]);
+    assert_eq!(found[0].spellings, r#"#token("Other", "Name")"#);
+    for (contents, place) in [("<k> Other </k>", "K"), ("<k> SetItem(Other) </k>", "KItem")] {
+        let found = shadowing(contents);
+        assert_eq!(found.len(), 1, "{contents}: {found:?}");
+        assert_eq!(
+            (found[0].name.as_str(), found[0].place.as_str()),
+            ("Other", place),
+            "{contents}"
+        );
+        assert_eq!(found[0].token_sorts, ["Name"], "{contents}");
+        assert_eq!(found[0].spellings, r#"#token("Other", "Name")"#, "{contents}");
+    }
+    for contents in [
+        "<out> Other:Name </out>",
+        "<k> Other:K </k>",
+        "<out> _ </out>",
+        "<out> _Other </out>",
+    ] {
+        assert!(shadowing(contents).is_empty(), "{contents}");
+    }
+}
+
+/// A definition with a `done` of a set of `KoreId` tokens, as kore.k's answer cells hold.
+const BUILT_TERMS: &str = r#"requires "domains.md"
+module MAIN
+  imports DOMAINS
+  syntax KoreId ::= r"[A-Za-z][A-Za-z0-9]*" [token]
+  syntax KItem ::= done(Set) [symbol(done)]
+  configuration <k> $PGM:K </k>
+endmodule
+"#;
+
+/// A term the binding builds from parts (`kastApply`, `kastToken`: a `Term::Apply` of a label and
+/// a `Term::Token`) and prints (`printKast`) reads, as a pattern's cell content, as the term
+/// written by hand: `done(SetItem(#token("Lbla","KoreId")))`. A cell reader (kink's
+/// `read_cell`) reads a cell's content this way, so a term built through the binding states
+/// what its parts say.
+#[test]
+fn a_term_built_from_parts_reads_as_the_term_written_by_hand() {
+    use k_rust::kast::{Label, Sort, Term, printer::Printer};
+    static CONTEXT: shared::Shared<Context> = shared::Shared::new();
+    let context = CONTEXT.get(|| load_context("search-pattern/built-terms.k", BUILT_TERMS, "MAIN"));
+    let built = Term::Apply {
+        label: Label::new("done"),
+        arguments: vec![Term::Apply {
+            label: Label::new("SetItem"),
+            arguments: vec![Term::Token {
+                token: "Lbla".to_owned(),
+                sort: Sort::new("KoreId"),
+            }],
+        }],
+    };
+    let printed = Printer::new().try_print_term(&built).unwrap();
+    let pattern = |content: &str| {
+        compile_in(&context, "MAIN", &format!("<k> {content} </k>"))
+            .unwrap_or_else(|error| panic!("{content}: {error:?}"))
+            .pattern
+    };
+    assert_eq!(
+        pattern(&printed),
+        pattern(r#"done(SetItem(#token("Lbla","KoreId")))"#),
+        "{printed}"
+    );
+}

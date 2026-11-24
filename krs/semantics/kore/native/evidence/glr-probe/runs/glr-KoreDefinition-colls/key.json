@@ -1,0 +1,20 @@
+{
+  "k_pin": "k-7.1.337-4a46d1231473",
+  "k_store": "18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406",
+  "command": [
+    "parsers/KoreDefinition",
+    "kcore/kcore-spec/examples/colls/Colls/definition.kore"
+  ],
+  "k_opts": "-Xmx8192m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2",
+  "ghcrts": "-M8G",
+  "scope_memory_max": "8G",
+  "timeout_seconds": 240,
+  "inputs": {
+    "krs/semantics/kore/native/kore-syntax.k": "540b6b8736e7ca4af085facc4303052d61cdc06647756f48988cc6d4f7d0bd60",
+    "krs/semantics/kore/native/evidence/glr-probe/stubs/stub.k": "e1d632eda2deeb5fdf6d8648650e67e6b8e6f950fbe1fadf7269dee5c630bb97",
+    "kcore/kcore-spec/examples/colls/Colls/definition.kore": "4c1d788c9063ea5a6138adfe20ccf4ad7bcdafa625a36bb70b20d1c260cd830b"
+  },
+  "derived": {
+    "parsers/KoreDefinition": "511a59f9adbebe3befcbcdc470b423ae8065f8a2226928032345de4c4b232091"
+  }
+}

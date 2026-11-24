@@ -1,0 +1,5 @@
++ 'parsers/KoreDefinition --verbose' /tmp/.krun-2026-11-24-18-39-27-qYuKYeiKwS/tmp.DEF.pretty.a4OxhsZXlW
+/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406/bin-unwrapped/../lib/kframework/k-util.sh: line 105: parsers/KoreDefinition --verbose: No such file or directory
++ ret=127
+[Error] krun: parsers/KoreDefinition --verbose 
+/tmp/.krun-2026-11-24-18-39-27-qYuKYeiKwS/tmp.DEF.pretty.a4OxhsZXlW

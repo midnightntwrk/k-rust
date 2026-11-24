@@ -1,0 +1,14 @@
++ kparse --sort KoreDefinition --definition krun-kompiled --module KORE-NATIVE-KRUN-STUB /tmp/.krun-2026-11-24-18-39-22-hAkWnOJT8W/tmp.DEF.pretty.t6CXqsB5DW
++ ret=0
++ kparse --definition krun-kompiled --module KORE-NATIVE-KRUN-STUB /tmp/.krun-2026-11-24-18-39-22-hAkWnOJT8W/tmp.PGM.pretty.CwWMudgiFr
++ ret=0
++ kparse --sort KoreId --definition krun-kompiled --module KORE-NATIVE-KRUN-STUB /tmp/.krun-2026-11-24-18-39-22-hAkWnOJT8W/tmp.MODULE.pretty.ktCohimU8Z
++ ret=0
++ llvm-krun -c DEF tmp.in.DEF.hbvdi7kZxb KoreDefinition korefile -c PGM tmp.in.PGM.YbS931ZWSe KorePattern korefile -c MODULE tmp.in.MODULE.UVQlQfiyGF KoreId korefile --directory <scratch>/krun-kompiled -v --dry-run -nm -o tmp.in.OxhUJ7yeCd
++ ret=0
++ kore-expand-macros krun-kompiled /tmp/.krun-2026-11-24-18-39-22-hAkWnOJT8W/tmp.in.OxhUJ7yeCd
++ ret=0
++ kore-exec krun-kompiled/haskellDefinition.bin --module KORE-NATIVE-KRUN-STUB --pattern /tmp/.krun-2026-11-24-18-39-22-hAkWnOJT8W/tmp.in.qwzFYxqi1n --output /tmp/.krun-2026-11-24-18-39-22-hAkWnOJT8W/result.kore
++ ret=0
++ kore-print --definition krun-kompiled --output kore /tmp/.krun-2026-11-24-18-39-22-hAkWnOJT8W/result.kore --color off
++ ret=0

@@ -3044,10 +3044,23 @@ mod tests {
             Vec::<Predicate>::new()
         );
 
-        assert_eq!(
-            simplified(absence(&definition, &set, a, &set_rest(a))),
-            vec![Predicate::False]
-        );
+        // `SortSet`'s element is declared at `SortKey`, not `KItem`, so it is no library Set
+        // (`SetSortKind::Other`): a set holding `a` twice is the open point kk:t207, not
+        // `\bottom`, and the absence that would build it is not decided.
+        assert!(matches!(
+            simplify_predicates_with_solver(
+                &definition,
+                &[absence(&definition, &set, a, &set_rest(a))],
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            )
+            .unwrap(),
+            Err(crate::simplify::SimplificationError::OpenPoint {
+                point: crate::open_point::OpenPoint::T207,
+                ..
+            })
+        ));
         assert_eq!(
             simplified(absence(&definition, &set, a, &set_rest(b))),
             vec![
