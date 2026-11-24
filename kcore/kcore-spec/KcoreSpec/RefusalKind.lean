@@ -96,9 +96,9 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   -- UNSURE: in sorted matching logic `X:A` and `X:B` are two variables, so the text is
   -- meaningful; if K's KORE forbids a name at two sorts, it is ill-formed
   | .variableSort => .unsupported
-  -- UNSURE: a `\dv` string that is no value of its sort denotes nothing (a Bool `maybe`); a
-  -- non-canonical Int text (`01`) could be read as a number
-  | .literal => .noMeaning
+  -- UNSURE: a `\dv` that is no value of its sort denotes nothing (a Bool `maybe`), but `lit?`
+  -- also refuses Int texts naming a number (`01`, `+1`) and Floats of a precision `KFloat.spec?` lacks
+  | .literal => .unsupported
   -- a `requires` of another form is a condition KCore does not read
   | .requiresShape => .unsupported
   -- a rewrite axiom of another form is a sentence KCore does not read
@@ -117,9 +117,9 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   -- UNSURE: `hooked-symbol` says its interpretation is the hook's, and none is named: ill-formed
   -- against the hook contract; as plain logic it is an uninterpreted symbol
   | .hookAttribute => .noMeaning
-  -- UNSURE: a collection's element symbol missing or of another arity than the hook's
-  -- (`MAP.element` takes two): ill-formed against the hook, unless the symbol was refused before
-  | .collectionShape => .noMeaning
+  -- UNSURE: an element symbol of another arity than the hook's is ill-formed; one missing from the
+  -- scan's `userHooked` may be declared and refused, or the library's (a cascade)
+  | .collectionShape => .unsupported
   -- the reader's own account of what it read fails: KCore's gap by construction
   | .unaccounted => .unsupported
   -- an overload of another form (cyclic, another lift) is a meaningful axiom KCore does not read
@@ -184,12 +184,14 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   | .hookEqualityUnstated => .unsupported
   -- a sort predicate's, projection's or initializer's equation saying other than `Γ`: meaningful
   | .generatedEquation => .unsupported
-  -- an attribute no text gives a meaning at that sentence (erased, unkeyed, beside a generated key)
+  -- UNSURE: an attribute no text gives a meaning there (erased, unkeyed, beside a generated key);
+  -- KORE's logic ignores attributes, K's KORE reads them, so a meaningless one makes K's reading void
   | .attrOutsideE2 => .noMeaning
   -- UNSURE: `\mu`, `\nu`, `\next`, `\iff` and the assoc forms are meaningful matching logic; a
   -- string pattern outside `\dv` has no sort (ill-formed)
   | .unkompiledForm => .unsupported
-  -- UNSURE: a name no E2 row keys has no meaning at a symbol, unless the table lacks a K key
+  -- UNSURE: a name no E2 row keys (E2 lists K 7.1.337's keys) has no meaning at a symbol, as
+  -- `attrOutsideE2`'s unkeyed arm
   | .symbolAttrUnkeyed => .noMeaning
   -- a connective's operand not of its sort parameter: no valid KORE pattern (kore-syntax.md:330)
   | .rhsOperandSort => .noMeaning
