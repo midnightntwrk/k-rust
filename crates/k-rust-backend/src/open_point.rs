@@ -205,6 +205,16 @@ pub const PARAMETERS: &[Parameter] = &[
         entry: "kk:t260-cell-collection-subsort",
         choice: Choice::Undecided,
     },
+    Parameter {
+        name: "equation-nonexecutable-beside-owise",
+        entry: "kk:t214-eq-nonexec-owise",
+        choice: Choice::Undecided,
+    },
+    Parameter {
+        name: "function-application-without-equation",
+        entry: "kk:t13-fn-no-equation",
+        choice: Choice::Undecided,
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
