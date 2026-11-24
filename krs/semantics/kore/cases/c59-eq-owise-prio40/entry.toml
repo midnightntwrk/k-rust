@@ -53,6 +53,10 @@ statement = "owise holds: the equation f(_) => 0 has priority 200 and is tried o
 finals = ["out(5, 0)"]
 consequence = "The equation of priority 50 gives f(5) = 5."
 
+[[note]]
+implementation = "kompile"
+text = "Finding at the KORE level (T12-RERULE, 2026-11-25). The owise equation's kompiled axiom (kore.txt:120-155, attributes owise{}() and priority{}(\"40\") at :155) has kk:t212-eq-owise-prio40's premise shape: \\and(\\not(\\or(\\exists _Gen0. (_Gen0 >Int 0 = true and X0 in _Gen0), \\bottom)), X0 in _Gen1), which holds exactly at X0 <= 0, excluding every application of the equation of 50 (kore.txt:100-117, premise X0 > 0). Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations, with either candidate number (40 or 200, kk:t425-eq-owise-beside-another-priority), each restricted premise holds exactly where the written one does (kk:t426-eq-owise-beside-numbered-sibling reason (6)): f(x) = x at x > 0 and 0 at x <= 0, so the KORE text has one theory under every reading of kk:t425-eq-owise-beside-another-priority, with f(5) = 5 and the final out(5, 0). The K reading priority-40 (out(0, 0)) is the end of no KORE reading: kompile's premise writes the owise order whatever the number, so that K reading is unreachable from the kompiled text. Evidence only; the ruling is unchanged."
+
 [[disposition]]
 implementation = "haskell"
 is = "difference"
