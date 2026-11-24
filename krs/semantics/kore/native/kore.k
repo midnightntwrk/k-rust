@@ -1238,10 +1238,12 @@ module KORE-NATIVE
   rule distinctVars(`kore'Patterns`(`kore'ElemVar`(X:KoreId, _:KoreSort), Ps:KorePatterns), Seen)
     => notBool X in Seen andBool distinctVars(Ps, Seen |Set SetItem(X))
   rule distinctVars(_, _) => false [owise]
+  // varNames(Ps): the names of the element variables among Ps; any other pattern names none. A
+  // KorePatterns is empty or a cons, so one rule holds each shape: the cons whose head is an
+  // element variable, else ([owise]) any other cons.
   rule varNames(.KorePatterns) => .Set
   rule varNames(`kore'Patterns`(`kore'ElemVar`(X:KoreId, _:KoreSort), Ps:KorePatterns)) => SetItem(X) |Set varNames(Ps)
   rule varNames(`kore'Patterns`(_:KorePattern, Ps:KorePatterns)) => varNames(Ps) [owise]
-  rule varNames(_) => .Set [owise]
   rule pairedAnds(.KorePatterns, .KorePatterns, .KorePatterns) => true
   rule pairedAnds(`kore'Patterns`(X:KorePattern, Xs:KorePatterns), `kore'Patterns`(Y:KorePattern, Ys:KorePatterns),
                   `kore'Patterns`(\and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ), Zs:KorePatterns))
