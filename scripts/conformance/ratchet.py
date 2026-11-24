@@ -98,6 +98,18 @@ def string_array(values: list[str]) -> str:
     return "[" + ", ".join(json.dumps(value, ensure_ascii=False) for value in values) + "]"
 
 
+def inline_table(counts: dict[str, int]) -> str:
+    """A TOML inline table of counts keyed by exclusion id, in key order."""
+    if not counts:
+        return "{}"
+    fields = [f"{json.dumps(key, ensure_ascii=False)} = {counts[key]}" for key in sorted(counts)]
+    return "{ " + ", ".join(fields) + " }"
+
+
+def count_by_id(counts: dict[str, int]) -> str:
+    return ", ".join(f"{key} {counts[key]}" for key in sorted(counts))
+
+
 def inline_counts(counts: Counter) -> str:
     ordered = [
         "match",
@@ -144,6 +156,8 @@ def render_entry(run: dict) -> str:
         "excluded",
     ]:
         lines.append(f"{key} = {string_array(run[key])}")
+    lines.append(f"excluded_steps = {inline_table(run['excluded_steps'])}")
+    lines.append(f"stale_step_exclusions = {string_array(run['stale_step_exclusions'])}")
     lines.append(f"artifacts = {json.dumps(run['artifacts'], ensure_ascii=False)}")
     lines.append("")
     for case in run["case"]:
@@ -153,6 +167,7 @@ def render_entry(run: dict) -> str:
             f"verdict = {json.dumps(case['verdict'])}",
             f"ranked_verdict = {json.dumps(case['ranked_verdict'])}",
             f"step_exclusions = {string_array(case['step_exclusions'])}",
+            f"excluded_steps = {inline_table(case['excluded_steps'])}",
             f"stage = {json.dumps(case['stage'])}",
             f"fallback_verdict = {json.dumps(case['fallback_verdict'])}",
             f"rank = {case['rank']}",
@@ -240,6 +255,42 @@ def ranked_case(result: dict, expectation: dict) -> tuple[str, list[str], str]:
         return result["verdict"], [], ""
     remaining = ranked_steps(kept, result.get("bison_parsers_only", False))
     return case_verdict(remaining) or "match", list(dict.fromkeys(applied)), ""
+
+
+def step_exclusion_usage(result: dict, expectation: dict) -> tuple[dict[str, int], list[dict]]:
+    """How many steps of a measured case each step exclusion id excluded, and the case's step
+    exclusions that match no step of it.
+
+    The first matching exclusion is the one a step is excluded by (`step_exclusion`), so the counts
+    add up to the number of excluded steps. An exclusion is stale only where the case ran, that is
+    recorded steps, and was ranked from all of them: a case excluded as a whole ranks no step, and a
+    run of the generated Bison parsers only (`bison_parsers_only`) leaves the case's other steps
+    out, so neither can show that an exclusion names a step that no longer exists.
+    """
+    if expectation.get("exclusion"):
+        return {}, []
+    steps = result.get("step", [])
+    counts: Counter = Counter()
+    for step in steps:
+        exclusion = step_exclusion(step, expectation)
+        if exclusion is not None:
+            counts[exclusion.get("exclusion", "")] += 1
+    if not steps or result.get("bison_parsers_only", False):
+        return dict(counts), []
+    stale = [
+        exclusion
+        for exclusion in expectation.get("step_exclusions", [])
+        if not any(
+            all(step.get(key) == exclusion[key] for key in STEP_SELECTORS if key in exclusion)
+            for step in steps
+        )
+    ]
+    return dict(counts), stale
+
+
+def describe_step_exclusion(name: str, exclusion: dict) -> str:
+    selectors = ", ".join(f"{key} {exclusion[key]}" for key in ("step", "test", "out") if key in exclusion)
+    return f"case {name}, {selectors}: {exclusion.get('exclusion', '')}"
 
 
 def previous_measurement(runs: list[dict], name: str) -> tuple[dict | None, dict | None]:
@@ -343,10 +394,15 @@ def build_run(
     driver_deltas = []
     oracle_changes = []
     excluded = []
+    excluded_steps: Counter = Counter()
+    stale_step_exclusions = []
     for result in sorted(results, key=lambda row: row["name"]):
         name = result["name"]
         expectation = expectations[name]
         verdict, step_exclusions, exclusion = ranked_case(result, expectation)
+        step_counts, stale = step_exclusion_usage(result, expectation)
+        excluded_steps.update(step_counts)
+        stale_step_exclusions += [describe_step_exclusion(name, row) for row in stale]
         rank = RANK[verdict]
         previous_run, previous_case = previous_measurement(previous_runs, name)
         floor = required_floor(previous_runs, name, expectation)
@@ -373,6 +429,7 @@ def build_run(
                 "verdict": result["verdict"],
                 "ranked_verdict": verdict,
                 "step_exclusions": step_exclusions,
+                "excluded_steps": step_counts,
                 "stage": result.get("stage", "none"),
                 "fallback_verdict": result.get("fallback_verdict", ""),
                 "rank": rank,
@@ -404,6 +461,8 @@ def build_run(
         "driver_deltas": driver_deltas,
         "oracle_changes": oracle_changes,
         "excluded": excluded,
+        "excluded_steps": dict(sorted(excluded_steps.items())),
+        "stale_step_exclusions": stale_step_exclusions,
         "artifacts": artifacts,
         "case": rows,
     }
@@ -416,8 +475,11 @@ def print_pr_block(run: dict) -> None:
     print("|---|---:|---:|---:|---|")
     for case in run["case"]:
         exclusion = f" (excluded: {case['exclusion']})" if case["exclusion"] else ""
-        if case["step_exclusions"]:
-            exclusion += f" (ranked without steps excluded as: {', '.join(case['step_exclusions'])})"
+        if case["excluded_steps"]:
+            counts = case["excluded_steps"]
+            exclusion += (
+                f" (ranked without {sum(counts.values())} excluded steps: {count_by_id(counts)})"
+            )
         print(
             f"| {case['name']} | {case['floor_rank']} | {case['previous_rank']} | "
             f"{case['rank']} | {case['delta']}{exclusion} |"
@@ -429,6 +491,11 @@ def print_pr_block(run: dict) -> None:
     print(f"driver deltas: {len(run['driver_deltas'])}")
     print(f"oracle changes: {len(run['oracle_changes'])}")
     print(f"excluded (measured): {len(run['excluded'])}")
+    by_id = count_by_id(run["excluded_steps"])
+    print(f"excluded steps: {sum(run['excluded_steps'].values())}" + (f" (by id: {by_id})" if by_id else ""))
+    print(f"stale step exclusions: {len(run['stale_step_exclusions'])}")
+    for stale in run["stale_step_exclusions"]:
+        print(f"  {stale} matches no step of the measured case")
     print(f"wall: {run['wall_seconds']} s")
     print(f"peak RSS: {run['peak_rss_mib']} MiB")
     print(f"driver_version: {run['driver_version']}")
@@ -469,7 +536,7 @@ def command_seed(args: argparse.Namespace) -> int:
     )
     write_new_log(args.log, render_entry(run))
     print_pr_block(run)
-    return 3 if run["below_floor"] else 0
+    return 3 if run["below_floor"] or run["stale_step_exclusions"] else 0
 
 
 def command_append(args: argparse.Namespace) -> int:
@@ -499,7 +566,7 @@ def command_append(args: argparse.Namespace) -> int:
     )
     append_log(args.log, render_entry(run))
     print_pr_block(run)
-    return 3 if run["regressions"] or run["below_floor"] else 0
+    return 3 if run["regressions"] or run["below_floor"] or run["stale_step_exclusions"] else 0
 
 
 def command_select(args: argparse.Namespace) -> int:

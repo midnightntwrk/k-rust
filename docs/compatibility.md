@@ -1531,6 +1531,20 @@ K source that krust compiles for the Rust target reaches none of those load refu
 Quantified conditions need a solver: the portable build leaves them `Indeterminate`, and its search reports the states it cannot decide as incomplete.
 KORE written by hand with a built `\and` of two terms is not lowered, and the backend neither decides nor normalizes it, so it can give wrong answers: a run may report an ordinary stuck leaf such as `done(\and(3, 1))`, which denotes nothing, where the step is undefined; and a valid claim with such a conjunction in its left-hand side may be reported failed on a leaf that denotes nothing. The backend refuses it at load only where an operand holds a connective (`RulePatternError::TermConnectiveInConjunction`).
 
+## Existential variables in equations
+
+K's text gives a `?` variable on the right-hand side of an equation a meaning.
+The manual says that "K uses question mark variables of the form `?X` to refer to existential variables", that they may appear only in a rule's right-hand side, and that where rules "represent equations, the `?` variables are quantified at the top of the entire rule" ([K user manual, lines 2438-2446](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/docs/user_manual.md?plain=1#L2438-L2446)).
+No passage of K's text puts the form outside the language; the catalogue rules the pinned frontend's refusal of it "rejected by kompile only, not by the text" (`kk:t364-eq-rhs-question-var-rejected`).
+A `simplification` rule is such an equation, and it is a claim about the functions the definition defines, not a sentence of the definition's theory (`kk:t217-simp-ens`): whatever it states, it leaves the definition's models unchanged.
+So a definition that holds one is a valid definition, and k-rust compiles it.
+
+`checks/existsLHSBoundFail.k` holds one rule, `rule { C #Equals { C }:>Int } => #Exists ?I1. { C #Equals ?I1:Int } [simplification]`.
+Both of its sides are predicates, and both sides of a predicate simplification stand on the condition spine, where every connective is a predicate and a quantifier is the existential of matching logic ([Positions](#positions)); the rule states that `C` equals its projection to `Int` exactly where some integer equals `C`.
+The pinned frontend refuses the definition under both of its backends: with `--backend llvm` it reports "Found existential variable not supported by concrete backend.", and with `--backend haskell` "Cannot encode equations with existential variables to KORE." (exit 113).
+k-rust compiles the definition for `--backend llvm` and for the Rust target, and the Rust backend loads it and runs programs over it (`0` runs to `<k> 0 </k>`).
+The recipe runs no program, so the step compares only the compilation; the conformance expectations record it as `kompile-refuses-equation-existential`.
+
 ## Anywhere heads in equation arguments
 
 A function rule whose left-hand side contains an anywhere production is emitted as a function equation whose argument pattern contains that production's symbol, declared `anywhere` and, when its anywhere equations can identify applications with different arguments, neither `constructor` nor `injective` ([Anywhere rules](#anywhere-rules)).

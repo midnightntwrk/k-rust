@@ -37,6 +37,8 @@ driver and its verdict module, verdicts.py beside it) or if any
 non-excluded measured case is below its initial measurement floor (its first recorded rank),
 whatever the driver version and whether or not this run lowered it.
 The versioned accepted_verdict is also a floor, even for a fresh log or driver.
+It also fails with status 3 when a step exclusion of a measured case matches no
+step of it (a stale exclusion), and reports how many steps each exclusion id excluded.
 A measurement then runs the critical-pair corpus gate (scripts/value-contract-corpus.sh) on the
 cases of its manifest that it compiled, and fails with that gate's status when it differs.
 --seed-acceptance initializes a local log from those recorded verdicts without running tools.

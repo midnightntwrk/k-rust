@@ -3606,6 +3606,125 @@ print(json.dumps({
     );
 }
 
+/// The ratchet reports step exclusions by count, per case and per exclusion id, so that eleven
+/// excluded steps do not read as one, and it fails when a step exclusion matches no step of a
+/// case that ran, naming the case, the selectors and the id, so that an exclusion whose step is
+/// gone (renamed, or no longer run) cannot linger unnoticed. A case excluded as a whole, a case
+/// that recorded no steps, and a run of the generated Bison parsers only, which leaves the case's
+/// other steps out, report no stale exclusion.
+#[test]
+fn the_ratchet_counts_excluded_steps_and_fails_on_a_stale_step_exclusion() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let script = r#"
+import json, subprocess, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import ratchet
+
+EXPECTATIONS = """version = 1
+
+[[case]]
+name = "c"
+accepted_verdict = "match"
+accepted_stage = "krun"
+step_exclusions = [
+  { step = "krun", test = "a", exclusion = "x", reason = "r" },
+  { step = "krun", test = "b", exclusion = "x", reason = "r" },
+  { step = "kompile", out = "k.out", exclusion = "y", reason = "r" },
+%s]
+"""
+RESULTS = """[[case]]
+name = "c"
+verdict = "krust-error"
+stage = "krun"
+step = [
+  { step = "kompile", out = "k.out", verdict = "mismatch" },
+  { step = "krun", test = "a", verdict = "krust-error" },
+  { step = "krun", test = "b", verdict = "krust-error" },
+  { step = "krun", test = "d", verdict = "match" },
+]
+"""
+
+def seed(extra):
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        (root / "expectations.toml").write_text(EXPECTATIONS % extra)
+        (root / "results.toml").write_text(RESULTS)
+        output = subprocess.run(
+            [sys.executable, "-I", str(Path(sys.argv[1]) / "ratchet.py"), "seed",
+             "--results", str(root / "results.toml"), "--expectations", str(root / "expectations.toml"),
+             "--log", str(root / "log.toml"), "--label", "t"],
+            capture_output=True, text=True,
+        )
+        log = ratchet.load_toml(root / "log.toml", "log")["run"][0]
+        return {
+            "status": output.returncode,
+            "lines": [line for line in output.stdout.splitlines()
+                      if line.startswith(("| c ", "excluded", "stale", "  case"))],
+            "case": log["case"][0]["excluded_steps"],
+            "run": log["excluded_steps"],
+            "stale": log["stale_step_exclusions"],
+        }
+
+def stale(result, expectation):
+    return [ratchet.describe_step_exclusion("c", row) for row in ratchet.step_exclusion_usage(result, expectation)[1]]
+
+GONE = {"step": "krun", "test": "gone", "exclusion": "x", "reason": "r"}
+STEPS = [{"step": "bison-parser", "out": "p.out", "verdict": "match"}]
+print(json.dumps({
+    "used": seed(""),
+    "stale": seed('  { step = "krun", test = "gone", exclusion = "x", reason = "r" },\n'),
+    "whole": stale({"verdict": "mismatch", "step": STEPS}, {"exclusion": "z", "step_exclusions": [GONE]}),
+    "unrun": stale({"verdict": "skipped-with-reason"}, {"step_exclusions": [GONE]}),
+    "bison": stale({"verdict": "match", "bison_parsers_only": True, "step": STEPS}, {"step_exclusions": [GONE]}),
+}))
+"#;
+    let output = Command::new("python3")
+        .args(["-I", "-c", script])
+        .arg(workspace.join("scripts/conformance"))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let probes: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        probes,
+        serde_json::json!({
+            "used": {
+                "status": 0,
+                "lines": [
+                    "| c | 3 | -1 | 3 | new (ranked without 3 excluded steps: x 2, y 1) |",
+                    "excluded (measured): 0",
+                    "excluded steps: 3 (by id: x 2, y 1)",
+                    "stale step exclusions: 0",
+                ],
+                "case": {"x": 2, "y": 1},
+                "run": {"x": 2, "y": 1},
+                "stale": [],
+            },
+            "stale": {
+                "status": 3,
+                "lines": [
+                    "| c | 3 | -1 | 3 | new (ranked without 3 excluded steps: x 2, y 1) |",
+                    "excluded (measured): 0",
+                    "excluded steps: 3 (by id: x 2, y 1)",
+                    "stale step exclusions: 1",
+                    "  case c, step krun, test gone: x matches no step of the measured case",
+                ],
+                "case": {"x": 2, "y": 1},
+                "run": {"x": 2, "y": 1},
+                "stale": ["case c, step krun, test gone: x"],
+            },
+            "whole": [],
+            "unrun": [],
+            "bison": [],
+        })
+    );
+}
+
 /// A step exclusion names one step's divergence, so any other step that does not match keeps the
 /// case ranked, whatever its verdict: here the excluded recipe mismatches (the case's verdict)
 /// and another recipe of the same case is `krust-unsupported`, ranked better than `mismatch` but
