@@ -91,7 +91,7 @@ pub fn check_cell_attributes(module: &ResolvedModule, sorts: &SortCatalog<'_>) -
 
 /// The cell name of a cell production's items `"<name>" Sort* "</name>"`, or `None` for items
 /// of another shape.
-fn cell_name(items: &[ProductionItem]) -> Option<&str> {
+pub(crate) fn cell_name(items: &[ProductionItem]) -> Option<&str> {
     let [
         ProductionItem::Terminal(open),
         contents @ ..,

@@ -37,7 +37,6 @@ pub use k_rust_kore::kore;
 /// (`measure::count_at_run_time`, `measure::snapshot`).
 pub use k_rust_kore::measure;
 pub use k_rust_kore::names;
-#[cfg(feature = "cli")]
 pub mod native;
 pub mod outer;
 pub mod provenance;
