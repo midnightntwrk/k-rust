@@ -7,7 +7,7 @@ retro = ["R3"]
 files = ["t05-rule-ensures-result.k"]
 kompile = "accepts"
 frontend = "differs"
-frontend_difference = "Where the ensures is false the manual gives a configuration with no successor by the rule; the axiom kompile writes has the ensures as a conjunct of its right side (kore.txt:104-106), and read as a rewrite axiom it is false in every model where that instance of its left side has an element, so as written the text has no model holding a(0) in the k cell, rather than one where a(0) has no successor."
+frontend_difference = "Where the ensures is false the manual gives a configuration with no successor by the rule; the axiom kompile writes has the ensures as a conjunct of its right side (kore.txt:104-106), and read as a rewrite axiom it is false in every model where that instance of its left side has an element, so as written the text has no model holding a(0) in the k cell, rather than one where a(0) has no successor. Besides, the axiom of the rule of priority 60 has the conjunct top beside its left side and no guard (kore.txt:110-116, 113), its priority being only the attribute priority{}(\"60\") (kore.txt:116), so as written it makes c(1) a successor of a(1) in every model. The priority restriction and the closure of kk:t02-step-successors's [ruling.kore] remove that successor; neither reaches the no-model point at a(0)."
 
 [ruling]
 status = "settled"
@@ -45,7 +45,7 @@ locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
 quote = "a rule with no attributes indicating its priority is assigned the priority 50."
 
 [ruling.kore]
-statement = "The first rule is one rewrite axiom whose right side is the configuration pattern of b(I) and the conjunct \\equals(I >Int 0, true) at sort Bool (kore.txt:99-107). Where I >Int 0 is false (I = 0), the equality denotes the empty set and so does the right side; the axiom then holds only where its left side has no element. So the written sentences have no model in which a(0) in the k cell is an element, while the manual's transition of (1) gives a(0) no successor. Where I >Int 0 is true the right side is b(I)'s pattern. The axioms name no other rule; priority 60 of the second is an attribute (kore.txt:116)."
+statement = "The first rule is one rewrite axiom whose right side is the configuration pattern of b(I) and the conjunct \\equals(I >Int 0, true) at sort Bool (kore.txt:99-107). Where I >Int 0 is false (I = 0), the equality denotes the empty set and so does the right side; the axiom then holds only where its left side has no element. So the written sentences have no model in which a(0) in the k cell is an element, while the manual's transition of (1) gives a(0) no successor. Where I >Int 0 is true the right side is b(I)'s pattern. The axioms name no other rule; priority 60 of the second is an attribute (kore.txt:116). The conventions of kk:t02-step-successors's [ruling.kore] complete them. The first rule has number 50 and no requires, and its ensures stands in its right side, so that it applies is P(I), the configuration pattern of a(I), alone: a false ensures does not keep it from applying (reason (2)). The second axiom, of number 60, enters guarded by \\not(\\exists I. P(I)), which holds no a(n), so it asks nothing. With the closure, a(1) steps to b(1) alone: the ruling. At a(0) the conventions change nothing. The first axiom, of the least number, is unchanged, and its instance at I = 0 still asks a(0) for a successor in the empty set. So the theory with both conventions still has no model holding a(0) in the k cell. The ruling's \"a(0) has no successor\" is what the first axiom states only when it is restricted to the instances whose right side denotes a value. That restriction is keyed on no attribute and is neither the priority restriction nor the closure; whether it is a convention is not ruled here."
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -61,3 +61,13 @@ quote = '''$\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\o
 source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1965-1969 (K 7.1.337)"
 quote = '''$\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'))$ for any $M$-valuation $\rho$, iff for any $a\in\overline{\rho}(\varphi)$ there is some $b \in \overline{\rho}(\varphi')$ such that $a\mathrel{R_s}b$'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:113"
+quote = '''\top{SortGeneratedTopCell{}}()),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:116"
+quote = '''priority{}("60")'''
