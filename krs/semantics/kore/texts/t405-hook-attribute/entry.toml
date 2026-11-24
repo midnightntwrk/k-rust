@@ -1,0 +1,187 @@
+id = "t405-hook-attribute"
+kind = "text"
+subject = "What the attribute hook{}(\"H\") states in a KORE text, where the written sentences carry what K's text says of a hooked operation only by that attribute: on a symbol declaration, such as _+Int_ with hook INT.add (A); at an argument where K's text gives the operation no value, such as a zero divisor (B); and on a sort declaration, such as Int with hook INT.Int (D)."
+rests_on = ["kk:t31-int-division", "kk:t34-collection-values", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)", quote = '''                 Int "+Int" Int                 [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """(A) The hook attribute of a production states that the production is the hooked operation as K's text states it. K's text states what each hooked operation computes in the prose beside the library production that carries the hook (domains.md), read per hook by the catalogue's hook-value entries, and it gives that operation to every production declared with the hook, the text's own included, at the sorts the library declares the operation at. So a production declared with hook(H) has, at every argument at which K's text states H's value, that value, and nothing else is stated of it by the attribute. A production declared with hook(H) at sorts the library does not declare H at is outside this ruling (kk:t207-hook-result-sort).
+(B) Where K's text states that the operation has no value (#False, #Bottom, undefined glossed as #Bottom, nilpotence), the production has no value there. Where K's text says nothing of an argument, or says the behaviour there is left open, the attribute states nothing there: only the text's other sentences constrain the application, a total production having exactly one value that no sentence names. The per-hook points stay in their own entries.
+(D) The hook attribute of a sort states that the sort is the domain K's text names for it. For Int (hook INT.Int) the sort is the integers: each literal denotes the integer it writes, distinct integers' literals denote distinct elements, and there is no other element. A collection sort at the library's signature (MAP.Map, SET.Set, LIST.List) has the values kk:t34-collection-values rules, and no other.
+In a KORE text these are conventions: the written sentences carry them only by the attribute ([ruling.kore])."""
+reason = '''
+(1) What K's text says the hook attribute does.
+  - Beside each hooked production of its library, domains.md states what the production computes: the sum of two integers for +Int, declared with hook(INT.add) (domains.md:1238, 1266); t-division, with no value at a zero divisor, for /Int (1233-1234; kk:t31-int-division). Which sentences state a value, and which do not, is ruled per operation (kk:t140-float-ieee-references (7): an operation's own sentence, its literals' representation and its equality sentence).
+  - The manual says that a production of the user's own, at a sort of the user's own, declared with a hook, is a function "implemented by builtin hooks", and gives its behaviour as the hook's: "The hook STRING.token2string allows conversion of any token to a string", of FooToString(Foo) declared with hook(STRING.token2string) (user_manual.md:620-625). So the hook gives a production the hooked operation whichever production carries it.
+  - The sort sentences say what is implemented and who provides the implementation: Int "is hooked to an implementation of integers" (domains.md:1196-1198). The operations implemented are the ones K's text states: where K's text leaves a point undefined, the implementations may "implement their own behavior without contradicting these semantics" (domains.md:1908-1910). So the semantics is K's text's, and an implementation that provides it does not choose it.
+(2) What KORE's text says. Attributes are hints, their semantic information should correspond to axioms declared explicitly, and the meaning of particular attributes is implementation-defined (kore-syntax.md:223-228). As kk:t02-step-successors rules of priority, that sentence says the implementation defines the attribute, and the implementation that writes and reads a KORE text is K: where K's text gives an attribute a meaning, that is its meaning. By (1) K's text gives hook one. kk:t396-ctor-attribute-alone (8) draws the same line: an attribute has a meaning where a text gives it one.
+(3) The other side, weighed.
+  - The manual's attribute index has "No reference yet" for hook(_) (user_manual.md:3053), and lists "Hooked sorts and symbols" among the features of the tools not yet given documentation (3152-3156); "All of these hooks will also eventually need documentation" (3197). These sentences speak of a missing general section and of features of the tools that provide the hooks. They do not say that what a hooked production computes is unstated, and for the library's operations domains.md states it production by production. A missing general reference is not silence where the specific sentences exist.
+  - The sort sentence's naming of the tool that provides the implementation (domains.md:1197-1198) could be read as handing the meaning to whichever tool provides the hook. It names the provider of an implementation of integers, and domains.md:1908-1910 says the providers implement K's semantics and choose only where it is undefined. So that reading takes the meaning K's text states from every hooked production, and is not what the text says.
+  - Unlike priority, whose manual text describes a matching condition and so restricts a written axiom, the prose of a hooked operation describes a function: its graph. The convention therefore adds sentences. The two agree in class: K's text states them, and the written sentences carry them only by the attribute.
+(4) What A adds, exactly. For a production with hook(H), at every argument at which K's text states H's value: that value. Nothing at another argument. The operation's text is domains.md's prose beside the library production declared with hook(H), with the library's own sentences on that production. The reach is the sorts at which the library declares H: Map is "maps from KItem to KItem" (domains.md:205-207), so a concatenation hooked MAP.concat at a sort whose element takes other sorts is a production K's text does not describe; whether the description carries to it is kk:t207-hook-result-sort's open point.
+(5) B, the three kinds of argument.
+  - K's text states a value: (4).
+  - K's text states that there is none: "#False" (kk:t31-int-division (3): no symbol of KAST, which names the empty pattern #Bottom, kast.md:120; domains.md pairs it with "an exception during concrete execution", 227-229), "#Bottom", "undefined" where the text glosses it as #Bottom (user_manual.md:1375-1377), and nilpotence (domains.md:705-709). The operation has no value there, so the production has none: its application denotes the empty set.
+  - K's text says nothing of the argument, or leaves it open: "undefined" where the text says the implementations choose, "without contradicting these semantics" (1908-1910). The text's general sentence is of this kind: some prelude functions "are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined" (domains.md:14-17). It states that some functions are partial and names no input, and "the behavior is undefined", with a crash as its instance, states no value and excludes none. So the attribute states nothing at such an argument. A production declared total still has exactly one value there (user_manual.md:546-551), and no sentence names it.
+  - Where a stated "no value" meets a sentence that states a value at the same argument (a functional sentence of a total production, an equation), the text states two things of one application and has no model there; this is no refusal.
+  - Which wording falls in which kind is judged per hook, in the hook's own entry: a lone "exception" with no #False, "only defined on", a partial function whose excluded inputs the prose does not name.
+(6) D. Int "is hooked to an implementation of integers" and is "arbitrary-precision integer arithmetic" (domains.md:1196-1198): the sort is the integers. Its literals are its tokens (1209-1210, 1215), the sort being one "inhabited by domain values" (user_manual.md:610-611), and a literal denotes the integer it writes. An element of Int that is no integer would make the sort something other than an implementation of integers, and the catalogue's rulings at the K level read the sort so: an application kept as a term is no element of Int (kk:t13-fn-no-equation (4)), the value of a total production of Int is an integer (kk:t296-total-silent-hook (3)). Matching logic admits any non-empty carrier (introduction-to-matching-logic.tex:704-713); the text chooses among them by saying what the sort is. Each other hooked sort is the domain its own opening and literal sentences name (Float's formats and data, kk:t140-float-ieee-references, kk:t141-float-thin-formats); the collections at the library's signature are kk:t34-collection-values's values. Their per-sort points stay in their entries.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "* Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:620-622 (K 7.1.337)"
+quote = '''You can convert between tokens of one sort via `String`s by defining functions
+implemented by builtin hooks.
+The hook `STRING.token2string` allows conversion of any token to a string:'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:625 (K 7.1.337)"
+quote = "syntax String ::= FooToString(Foo)  [function, total, hook(STRING.token2string)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1198 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of arbitrary-precision
+integer arithmetic in K. This type is hooked to an implementation of integers
+provided by the backend. For a fixed-width integer type, see the `MINT` module'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1908-1910 (K 7.1.337)"
+quote = '''  // Note that the replace function is undefined when Count < 0. This allows different backends to
+  // implement their own behavior without contradicting these semantics. For instance, a symbolic
+  // backend can return #Bottom for that case, while a concrete backend can throw an exception.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = '''Attributes are hints to the backend, often collected by the frontend.
+Some attributes express syntactic information,
+while others express semantic information.
+All semantic information contained in attributes should correspond to axioms declared explicitly.
+The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on.
+The meaning of particular attributes is implementation-defined.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3053 (K 7.1.337)"
+quote = "| `hook(_)`              | prod  | all     | No reference yet                                                                                                                                |"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3152-3156 (K 7.1.337)"
+quote = '''Backend features not yet given documentation:
+
+* Parser of KORE terms and definitions
+* Term representation of K terms
+* Hooked sorts and symbols'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3197 (K 7.1.337)"
+quote = "All of these hooks will also eventually need documentation."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:205-207 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of immutable, associative,
+commutative maps from `KItem` to `KItem`. This type is hooked to an
+implementation of maps provided by the backend. For more information on'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = '''* Compute the quotient `/Int` or modulus `%Int` of two integers using
+  t-division, which rounds towards zero. Division by zero is `#False`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = '''Note that some functions in the K prelude functions are not total, that is,
+they are not defined on all possible input values. When you invoke such a
+function on an undefined input, the behavior is undefined. In particular, when
+this happens, interpreters generated by the K LLVM backend may crash.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1375-1377 (K 7.1.337)"
+quote = '''`{F}:>Foo` will cast `F` to sort `Foo` if `F` is of sort `Foo` and will be
+undefined (i.e., theoretically defined as `#Bottom`, the bottom symbol in
+matching logic) otherwise. Finally, `bar` will project out the child of a `foo`'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1209-1210 (K 7.1.337)"
+quote = '''  syntax Int [hook(INT.Int)]
+  syntax Int ::= r"[0-9]+" [prefer, token, prec(2)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-611 (K 7.1.337)"
+quote = '''The `token` attribute signals to the Kore generator that the associated sort
+will be inhabited by domain values. Sorts inhabited by domain values must not'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = '''The `total` attribute indicates that a symbol cannot be equal to matching logic
+bottom; in other words, it has *at least* one value for every possible set of
+arguments. It can be added to a production with the `function` attribute to
+indicate to the symbolic reasoning engine that a given symbol is a
+*total function*, that is it has *exactly* one return value for every possible
+input. Other uses of the `total` attribute (i.e., on multi-valued symbols to'''
+
+[ruling.kore]
+statement = '''(1) What the written text holds. kompile writes a hooked production as a hooked-symbol sentence with the attribute hook{}("H") and, for a total one, a functional axiom; no axiom states its value at any argument (kk:t193-hook-eq-user, kore.txt:2 and the axioms there). It writes Int as hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int"), ...] and its literals as \dv{SortInt{}}("n"). kore-syntax.md gives \dv a grammar production and no denotation (kore-syntax.md:208-210). So what K's text states of hooked operations and sorts the written text carries only by the hook attribute: conventions of the text's theory, keyed on the attribute's string and the declaration's signature, never on which tool wrote the text.
+(2) The symbol convention (A, B) adds sentences. For a symbol declared hooked-symbol f{...}(S1, ..., Sn) : S [hook{}("H"), ...], where S1, ..., Sn, S are the sorts at which K's library declares H (each named in the text by its sort hook, KItem and K by the prelude's names): at every tuple of values v1, ..., vn at which K's text states H's value w, the theory holds f(v1, ..., vn) = w, one element; at every tuple at which K's text states H has no value, it holds \not(\ceil(f(v1, ..., vn))); at every other tuple it holds nothing. These are the graph of the operation, stated over values; a text whose sentences disagree with them at a point has no model there (kk:t237-hook-eq-owed, kk:t398-hooked-algebraic-attribute). A hooked symbol at another signature is kk:t207-hook-result-sort's point, untouched here. A hook K's text states nothing of (an operation no sentence describes) adds nothing.
+(3) The sort convention (D) restricts the models. In a hooked-sort S declared with hook{}("INT.Int"), the carrier of S is the set of integers, \dv{S}("n") denotes the integer n for every literal of Int's token syntax, whether or not the text writes it, and S has no other element. So every \dv of the sort is one element of it, two \dv of different integers are different elements, and no element is junk. This is the source of those facts: KORE's text gives \dv no semantics of its own, so they are not part of KORE's meaning keyed on the sentence kind. A sort hooked MAP.Map, SET.Set or LIST.List at the library's signature has exactly kk:t34-collection-values's values. A sort with domain values and no hook (hasDomainValues{}() alone, a token sort) is not ruled here (kk:t241-kitem-nojunk-sort-left-out).
+(4) Statement over values, and the exact form at a collection. A collection value is no \dv literal, so (2) is stated over values, not as literal equations. With (3) every element of a collection sort is a value, and a statement at every value is a statement at every element. For SET.concat, whose text makes two sets with an element in common have no concatenation (kk:t35-set-concat-overlap), that statement is the pattern \forall E:SortKItem. \forall A:SortSet. \forall B:SortSet. \not(\ceil(_Set_(_Set_(SetItem(E), A), _Set_(SetItem(E), B)))): two sets with a common element e are SetItem(e) A' and SetItem(e) B' with e in neither, and an instance at which SetItem(E) A has no value holds, an application at an argument with no value having none. Without (3) the pattern states more than the values; with it the two are one.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t193-hook-eq-user/kore.txt:2 (K 7.1.337)"
+quote = '''  hooked-symbol Lblplus{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), symbol'Kywd'{}("plus"), total{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/f16c79b7b28d22a354c111afb1dd76d442e2b0353bae33c0d98f6058fd010115/definition.kore:77 (c01-fn-prio, K 7.1.337)"
+quote = '''  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(1209,3,1209,29)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406/include/kframework/builtin/domains.md)")]'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:208-210 (K 7.1.337)"
+quote = '''    | "\rewrites" "{" <sort> "}" "(" <pattern> "," <pattern> ")"
+    // Domain values
+    | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t39-cell-collection-map/kore.txt:12 (K 7.1.337)"
+quote = '''  hooked-sort SortAcctCellMap{} [concat{}(Lbl'Unds'AcctCellMap'Unds'{}()), element{}(LblAcctCellMapItem{}()), hook{}("MAP.Map"), unit{}(Lbl'Stop'AcctCellMap{}())]'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:728-730 (K 7.1.337)"
+quote = '''\item $\overline{\rho}(\sigma(\varphi_{1},\ldots,\varphi_{n}))=
+\sigma_M(\overline{\rho}(\varphi_1),\ldots \overline{\rho}(\varphi_n))$ for all
+$\sigma\in\Sigma_{s_1...s_n,s}$ and appropriate $\varphi_1,...,\varphi_n$'''
+
+[[note]]
+implementation = "kcore"
+text = "KCore's ΓDomains (Faithful.lean:340-366) holds the graph of every interpreted hooked symbol on ground values, ⊥ where the hook is undefined, the interpretation's value at the silentTable points (Hooks.lean:970), each ground value one element, distinct values of the distinctSorts distinct, and no junk in each collection sort. The graph is A; ⊥ where undefined is B's second kind; silentTable's boundary (Hooks.lean:896-955: #False is no value; a lone exception, a choice left to the implementations, 'only defined on' and undescribed points are silent) agrees with B's third kind at the points this entry rules, and the points in doubt are named in the progress log. KCore states no no-junk sentence for Int, String, Float or Bytes, which D states; its theorems then quantify over more models than D admits, so each stays true of the text's theory, and a theorem that needs D (an Int element is an integer) is not available to it. KCore's dvArityAll (each \\dv of a hooked sort is one element) has its source in D, [ruling.kore] (3). Hooked symbols with ParamSig impl = none (Core.lean:209-212) read the hook as stating nothing; under A that is less than the theory where K's text states the hook's operation."
+
+[[note]]
+implementation = "kompile"
+text = "kompile 7.1.337 writes hooked-symbol and hooked-sort sentences with hook{}(\"H\") and no axiom of any hooked value (kore.txt of kk:t193-hook-eq-user, kk:t237-hook-eq-owed); the hook's meaning reaches the written text only by the attribute."
