@@ -1,0 +1,8 @@
+[]
+module N25-SORT-ARITY
+  sort SortA{} []
+  sort SortList{E} []
+  symbol Lbla{}() : SortA{} []
+  // SortList is declared with one sort parameter and named in this declaration with none
+  symbol Lblnil{}() : SortList{} []
+endmodule []

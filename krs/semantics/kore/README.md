@@ -339,6 +339,7 @@ Configurations of several cells, `Map` cell collections, `==K`, token sorts, sor
 | n24-import-after-sentence | none: an import of an earlier module after a sort sentence (definition 6b) | `refused("kk:t415-import-order")` |
 | n25-sort-undeclared | none: `symbol Lblf{}(SortZ{}) : SortA{}`, SortZ declared nowhere (definition 2b) | `refused("kk:t416-undeclared-in-scope")` |
 | n25-hooked-out-of-scope | none: `hooked-symbol Lblnil{}() : SortList{SortA{}}`, SortA declared only in a module not imported (definition 2b, a sort inside a sort), start `Lblb{}()` | `refused("kk:t416-undeclared-in-scope")` |
+| n25-sort-arity | none: `symbol Lblnil{}() : SortList{}` where `SortList{E}` is declared with one parameter (definition 2b: no declaration of that sort) | `refused("kk:t416-undeclared-in-scope")` |
 | n26-sortvar-repeated | none: `axiom{R, R} ..` (definition 1b) | `refused("kk:t414-duplicate-declaration")` |
 | n27-param-repeated | none: `symbol Lblg{S, S}(S) : S`, never applied (definition 2a) | `refused("kk:t414-duplicate-declaration")` |
 | n28-sortvar-unlisted | none: `symbol Lblf{}(R) : SortA{}`, R not in the empty list (definition 1a) | `refused("kk:t418-variable-binding")` |
