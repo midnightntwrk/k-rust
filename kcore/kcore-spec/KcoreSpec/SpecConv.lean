@@ -401,7 +401,7 @@ def ruleState (rs : List RuleAx) (r : RuleAx) : Except OpenWhy (List RuleAx) :=
     | none => .ok (rs.filter (compAt r · = .yes))
 
 /-- The reading names under which an open reason is named: those of the rule the reason traces to
-(`dependsOn`); none for sort parameters, which no entry names yet. -/
+(`dependsOn`); none for sort parameters, which are ruled and no open point (`stepUnformed`). -/
 def OpenWhy.keys (rs : List RuleAx) : OpenWhy → List String
   | .clash ns ow => clashKeys ns ow
   | .unread => unreadKeys
