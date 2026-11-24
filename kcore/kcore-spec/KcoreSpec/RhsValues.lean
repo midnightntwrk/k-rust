@@ -26,9 +26,9 @@ open ML
 open KoreAML (DefOK Inh IsSort Closed VarKey VarTable)
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c)
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T)
 
-include hI in
+include hS hI in
 /-- G-arity of a kernel symbol, at the head `Term.kore` applies (`symHead`) and elements of its
 argument sorts: what it builds lies in its result sort. -/
 theorem head_arity {k : CtorSig} (hk : k ∈ kernelSyms c) {e : Valuation M} {a : M}
@@ -68,7 +68,7 @@ variable [OvlOK c] (hg : genWf c = true)
   (hvs : vs.length = vars.length)
   (hin : ∀ i < vars.length, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))))
   {L : List CtorSig} (hL : HeadsOK c L)
-include hI hg htr hnm hvs hin hL
+include hS hI hg htr hnm hvs hin hL
 
 -- the lists' halves of the mutual blocks read the section's hypotheses through the terms' halves
 set_option linter.unusedSectionVars false
