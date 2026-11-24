@@ -322,6 +322,7 @@ differs f2-examples/exrhs.kompile.kore
 differs f2-examples/exvarsbool.kompile.kore
 differs f2-examples/exvarslist.kompile.kore
 differs f2-examples/exvarstwo.kompile.kore
+differs f2-examples/fbgenless.kompile.kore
 differs f2-examples/flt-lit.kompile.kore
 differs f2-examples/flt.kompile.kore
 differs f2-examples/fltadd.kompile.kore
