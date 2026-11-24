@@ -1,0 +1,267 @@
+// KC-3, the expectation writer of the native kore.k (WAVE0-PLAN P4).
+//
+//   bun  native/tools/expect.ts --binding BINDING --definition DIR [--check]
+//   node native/tools/expect.ts --binding BINDING --definition DIR [--check]
+//
+// BINDING is the napi binding's entry, crates/k-rust-napi/dist/index.js of a checkout that holds
+// the built binding. DIR is `krust kcompile native/kore.k --main-module KORE-NATIVE
+// --syntax-module KORE-NATIVE-SYNTAX -o DIR`: kore.k's own grammar, through which the binding
+// reads a final pattern at sort KorePattern and a module name at sort KoreId.
+//
+// For each program of slice 1 it writes the kink case document `kore-k.toml` beside the program,
+// which native/FLOW.toml reads: its inputs (DEF the text, PGM the start, MODULE the module whose
+// theory is read) and the end it expects, `[expect] ends`, as the answer cell of kore.k.
+//   - texts/<id>/: every catalogue entry with `[ruling.kore].end` (../SCHEMA.md 2.3). Its text is
+//     the one `.kore` file of `[text].files`, its start `start.kore`, its module the text's one
+//     module.
+//   - malformed/<id>/: every malformed program with `end.toml`, which holds by hand its module and
+//     its end, in `[end]`, in the form of `[ruling.kore].end`. Its text is `<id>.kore`.
+// The answer cell term is built from its parts by the binding (kastApply, kastToken) and printed
+// by it (printKast); a final pattern is read by kore.k's grammar through the binding. No K or KORE
+// is composed or read here as text.
+//
+// With --check it writes nothing: it builds every document again and compares it byte for byte
+// with the file, and also names a `kore-k.toml` it would not write. Exit 0 when all agree, 1 when
+// one differs, 2 on a usage error or a program it cannot read.
+//
+// TOML is read by Python's tomllib (`python3 -I`), plumbing over the documents' structured data;
+// both runtimes read it the same way.
+
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+
+type Kast = unknown;
+interface Binding {
+  KoreDefinition: { parse(source: string): { moduleNames(): string[] } };
+  RunnableDefinition: {
+    open(directory: string): {
+      mainModule: string;
+      syntaxModule: string;
+      parseProgram(text: string, options: { sort: string }): { kast: Kast };
+    };
+  };
+  kastApply(label: string, args: Kast[]): Kast;
+  kastToken(text: string, sort: string): Kast;
+  kastFirstDifference(left: Kast, right: Kast): unknown;
+  printKast(kast: Kast): string;
+}
+
+interface End {
+  finals?: string[];
+  open?: string;
+  refused?: string;
+  unsupported?: string;
+}
+
+interface Program {
+  id: string;          // the program's directory, relative to the corpus root
+  source: string;      // where its end is stated, relative to the corpus root
+  text: string;        // the `.kore` file, relative to the program's directory
+  module: string;
+  end: End;
+}
+
+class Refusal extends Error {}
+
+const corpusRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+function usage(message: string): never {
+  process.stderr.write(`expect.ts: ${message}\n`);
+  process.stderr.write("usage: expect.ts --binding BINDING --definition DIR [--check]\n");
+  process.exit(2);
+}
+
+function readToml(file: string): Record<string, unknown> {
+  const script = "import json, sys, tomllib\nwith open(sys.argv[1], 'rb') as f:\n    json.dump(tomllib.load(f), sys.stdout)\n";
+  return JSON.parse(execFileSync("python3", ["-I", "-c", script, file], { encoding: "utf8" }));
+}
+
+function table(value: unknown, where: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Refusal(`${where}: not a table`);
+  return value as Record<string, unknown>;
+}
+
+function endOf(value: unknown, where: string): End {
+  const t = table(value, where);
+  const keys = Object.keys(t);
+  if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, refused, unsupported, found ${JSON.stringify(keys)}`);
+  const key = keys[0];
+  const v = t[key];
+  if (key === "finals") {
+    if (!Array.isArray(v) || !v.every((p) => typeof p === "string")) throw new Refusal(`${where}.finals: not a list of strings`);
+    return { finals: v as string[] };
+  }
+  if (key === "open" || key === "refused") {
+    if (typeof v !== "string" || !/^kk:t[0-9]+(-[a-z0-9]+)+$/.test(v)) throw new Refusal(`${where}.${key}: not a full catalogue id`);
+    return key === "open" ? { open: v } : { refused: v };
+  }
+  if (key === "unsupported") {
+    if (typeof v !== "string" || !/^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/.test(v)) throw new Refusal(`${where}.unsupported: not a ticket name`);
+    return { unsupported: v };
+  }
+  throw new Refusal(`${where}: unknown key ${key}`);
+}
+
+function sortedDirs(dir: string): string[] {
+  return fs.readdirSync(path.join(corpusRoot, dir), { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .sort();
+}
+
+// The programs: entries with an end, then malformed programs with end.toml, each sorted by name.
+function programs(binding: Binding): Program[] {
+  const out: Program[] = [];
+  for (const name of sortedDirs("texts")) {
+    const id = `texts/${name}`;
+    const entryFile = path.join(corpusRoot, id, "entry.toml");
+    if (!fs.existsSync(entryFile)) continue;
+    const entry = readToml(entryFile);
+    const kore = (table(entry.ruling ?? {}, `${id}/entry.toml ruling`).kore);
+    if (kore === undefined) continue;
+    const end = table(kore, `${id}/entry.toml ruling.kore`).end;
+    if (end === undefined) continue;
+    const files = table(entry.text ?? {}, `${id}/entry.toml text`).files;
+    if (!Array.isArray(files) || files.length !== 1 || typeof files[0] !== "string" || !files[0].endsWith(".kore")) {
+      throw new Refusal(`${id}/entry.toml: an end needs one .kore file in [text].files`);
+    }
+    const modules = binding.KoreDefinition.parse(read(path.join(id, files[0]))).moduleNames();
+    if (modules.length !== 1) throw new Refusal(`${id}/${files[0]}: ${modules.length} modules; the module is the text's one module`);
+    out.push({ id, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: endOf(end, `${id}/entry.toml ruling.kore.end`) });
+  }
+  for (const name of sortedDirs("malformed")) {
+    const id = `malformed/${name}`;
+    const endFile = path.join(corpusRoot, id, "end.toml");
+    if (!fs.existsSync(endFile)) continue;
+    const doc = readToml(endFile);
+    const keys = Object.keys(doc).sort();
+    if (JSON.stringify(keys) !== JSON.stringify(["end", "module"])) throw new Refusal(`${id}/end.toml: keys must be module and end, found ${JSON.stringify(keys)}`);
+    if (typeof doc.module !== "string") throw new Refusal(`${id}/end.toml: module is not a string`);
+    const text = `${name}.kore`;
+    const modules = binding.KoreDefinition.parse(read(path.join(id, text))).moduleNames();
+    if (!modules.includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
+    out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: endOf(doc.end, `${id}/end.toml end`) });
+  }
+  return out;
+}
+
+function read(relative: string): string {
+  const file = path.join(corpusRoot, relative);
+  if (!fs.existsSync(file)) throw new Refusal(`${relative}: no such file`);
+  return fs.readFileSync(file, "utf8");
+}
+
+// The answer cell of kore.k for an end, as a term.
+function answerCell(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, end: End, where: string): Kast {
+  const str = (id: string): Kast => binding.kastToken(`"${id}"`, "String");
+  let answer: Kast;
+  if (end.finals !== undefined) {
+    const items = end.finals.map((p, i) => {
+      try {
+        return binding.kastApply("SetItem", [kore.parseProgram(p, { sort: "KorePattern" }).kast]);
+      } catch (e) {
+        throw new Refusal(`${where}.finals[${i}]: kore.k's grammar does not read it at KorePattern: ${e}`);
+      }
+    });
+    let set: Kast = binding.kastApply(".Set", []);
+    for (let i = items.length - 1; i >= 0; i--) set = i === items.length - 1 ? items[i] : binding.kastApply("_Set_", [items[i], set]);
+    answer = binding.kastApply("done", [set]);
+  } else if (end.open !== undefined) {
+    answer = binding.kastApply("open", [str(end.open)]);
+  } else if (end.refused !== undefined) {
+    answer = binding.kastApply("refused", [str(end.refused)]);
+  } else {
+    answer = binding.kastApply("unsupported", [str(end.unsupported as string)]);
+  }
+  return binding.kastApply("<answer>", [answer]);
+}
+
+function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, p: Program): string {
+  const token = binding.kastToken(p.module, "KoreId");
+  let read: Kast;
+  try {
+    read = kore.parseProgram(p.module, { sort: "KoreId" }).kast;
+  } catch (e) {
+    throw new Refusal(`${p.id}: the module name ${p.module} does not read at KoreId: ${e}`);
+  }
+  if (binding.kastFirstDifference(read, token) !== null) throw new Refusal(`${p.id}: the module name ${p.module} does not read as its KoreId token`);
+  const cell = binding.printKast(answerCell(binding, kore, p.end, p.source));
+  const toml = (s: string): string => JSON.stringify(s);   // a TOML basic string
+  return [
+    `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
+    `# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.`,
+    `# Written by native/tools/expect.ts from ${path.basename(p.source)}; do not edit it by hand.`,
+    ``,
+    `[inputs]`,
+    `DEF = { "$file" = ${toml(p.text)} }`,
+    `PGM = { "$file" = "start.kore" }`,
+    `MODULE = ${toml(p.module)}`,
+    ``,
+    `[expect]`,
+    `ends = [${toml(cell)}]`,
+    ``,
+  ].join("\n");
+}
+
+function main(): number {
+  const args = process.argv.slice(2);
+  let bindingPath: string | undefined;
+  let definition: string | undefined;
+  let check = false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--binding") bindingPath = args[++i];
+    else if (args[i] === "--definition") definition = args[++i];
+    else if (args[i] === "--check") check = true;
+    else usage(`unknown argument ${args[i]}`);
+  }
+  if (bindingPath === undefined || definition === undefined) usage("--binding and --definition are required");
+  const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
+  const kore = binding.RunnableDefinition.open(path.resolve(definition));
+  if (kore.mainModule !== "KORE-NATIVE" || kore.syntaxModule !== "KORE-NATIVE-SYNTAX") {
+    usage(`${definition} is ${kore.mainModule} over ${kore.syntaxModule}, not KORE-NATIVE over KORE-NATIVE-SYNTAX`);
+  }
+  let progs: Program[];
+  const docs = new Map<string, string>();
+  try {
+    progs = programs(binding);
+    for (const p of progs) docs.set(`${p.id}/kore-k.toml`, documentOf(binding, kore, p));
+  } catch (e) {
+    if (e instanceof Refusal) {
+      process.stderr.write(`expect.ts: ${e.message}\n`);
+      return 2;
+    }
+    throw e;
+  }
+  if (!check) {
+    for (const [file, text] of docs) fs.writeFileSync(path.join(corpusRoot, file), text);
+    process.stdout.write(`wrote ${docs.size} documents\n`);
+    return 0;
+  }
+  let differ = 0;
+  for (const [file, text] of docs) {
+    const full = path.join(corpusRoot, file);
+    if (!fs.existsSync(full)) {
+      process.stdout.write(`missing: ${file}\n`);
+      differ++;
+    } else if (fs.readFileSync(full, "utf8") !== text) {
+      process.stdout.write(`differs: ${file}\n`);
+      differ++;
+    }
+  }
+  for (const dir of ["texts", "malformed"]) {
+    for (const name of sortedDirs(dir)) {
+      const file = `${dir}/${name}/kore-k.toml`;
+      if (fs.existsSync(path.join(corpusRoot, file)) && !docs.has(file)) {
+        process.stdout.write(`unwritten: ${file} (no end states it)\n`);
+        differ++;
+      }
+    }
+  }
+  process.stdout.write(`${docs.size} documents, ${differ} differ\n`);
+  return differ === 0 ? 0 : 1;
+}
+
+process.exit(main());
