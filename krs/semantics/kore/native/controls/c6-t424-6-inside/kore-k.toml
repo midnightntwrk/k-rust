@@ -48,4 +48,4 @@ PGM = { "$file" = "start.kore" }
 MODULE = "C6-T424-6-INSIDE"
 
 [expect]
-ends = [{ cells = { answer = "open(#token(\"\\\"kk:t410-two-priority-attributes\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "open(`SetItem`(#token(\"\\\"kk:t410-two-priority-attributes\\\"\",\"String\")))" } }]

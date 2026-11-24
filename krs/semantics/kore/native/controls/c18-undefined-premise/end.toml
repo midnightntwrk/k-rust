@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c18-undefined-premise (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C18-UNDEFINED-PREMISE"
+argument = '''
+The text: at the one sort SortS{}, f and g function symbols; g's one equation, g(X0) = \bottom
+where X0 is a; e, f(X0) = b where g(X0) = a, with no mark (50); e', f(X0) = c for every X0, with
+owise{}() (200); the rewrite axiom d => f(a). Each constant denotes one element, and no two share
+one. It is kk:c14-fn-undef-requires's shape in KORE: a premise whose value is undefined at the
+argument.
+At a. g(a) denotes nothing (kk:t128-eq-rhs-bottom). e's premise g(a) = a is an equality of the
+empty set with a's element, which is false (introduction-to-matching-logic.tex:880-885, quoted in
+kk:t11-eq-applies [ruling.kore]: the equality holds only where the two sides denote the same set).
+So e does not apply at a: "An equation states its right side only at the arguments where its
+requires evaluates to true" (kk:c14-fn-undef-requires, reason (2)). e''s A_200 is e's premise
+under \exists, which fails at a, so e' holds there: f(a) = c.
+The end. d steps to c (kk:t02-step-successors [ruling.kore]), which has no successor: the end is
+{Lblc{}()}, the owise value, as c14 rules of its K text.
+'''
+
+[end]
+finals = ["Lblc{}()"]

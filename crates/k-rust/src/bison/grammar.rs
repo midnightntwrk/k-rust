@@ -1139,6 +1139,16 @@ fn write_production(
 ) -> Result<(), GrammarError> {
     let mut nonterminals = Vec::new();
     let mut rhs_position = 0usize;
+    // A regex is one scanner token per precedence, so a terminal's token is the one at this
+    // production's `prec` (`Scanner::kind`).
+    let Sentence::Production {
+        attributes: source_attributes,
+        ..
+    } = &production.source
+    else {
+        unreachable!("grammar productions retain a production sentence")
+    };
+    let precedence = source_attributes.string(AttributeKey::Prec);
     for item in &production.items {
         #[expect(
             clippy::wildcard_enum_match_arm,
@@ -1155,7 +1165,7 @@ fn write_production(
             terminal => {
                 rhs_position += 1;
                 let kind = scanner
-                    .kind(terminal)
+                    .kind(terminal, precedence)
                     .map_err(|error| GrammarError::Scanner(error.to_string()))?;
                 write!(output, "TOK_{kind} ").expect("writing to a string cannot fail");
             }

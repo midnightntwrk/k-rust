@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c22-bare-equals-conflict.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e, the equation axiom f(X0) = b where X0
+#   is a; q, the bare equality \equals(f(a), c); the rewrite axiom d => f(a). Each constant denotes
+#   one element, and no two share one.
+#   q is no equation axiom. kk:t12-eq-priority-owise [ruling.kore] keys the restriction on the form as
+#   written: "No other axiom is one, whatever it states: neither a bare \equals{S,R}(f(T1, ..., Tn),
+#   Q) nor ..." (2nd bullet). So q is neither restricted nor a competitor, and it is "a sentence of the
+#   theory as written" (3rd bullet): f(a) and c denote one set.
+#   At a. e has no sibling and is unchanged: f(a) = b. q states f(a) = c. b and c are two elements,
+#   so no model makes the two values equal: "where it and an equation axiom of f, restricted, state
+#   values of one application that no model makes equal, the text has no model there" (3rd bullet,
+#   citing kk:t401-inj-ctor-distinct [ruling.kore] (7)).
+#   The end. The run reaches f(a) at d, so the end is no model, ruled by the settled entry
+#   kk:t12-eq-priority-owise: nomodel("kk:t12-eq-priority-owise") (../SCHEMA.md 2.3, `nomodel`).
+
+[inputs]
+DEF = { "$file" = "c22-bare-equals-conflict.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C22-BARE-EQUALS-CONFLICT"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t12-eq-priority-owise\\\"\",\"String\"))" } }]

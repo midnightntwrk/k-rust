@@ -36,7 +36,10 @@
 // there, is written as any other: its document states the entry's end, and native/FLOW.toml states
 // what kore.k reaches today as the program's `[[spec.gap]]`, with the work that closes it.
 //
-// The answer term (done, open, refused, unsupported) is built from its parts by the binding
+// An `open` end is one id or a list of ids, a set (../SCHEMA.md 2.3); either is written as
+// kore.k's `open(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order. A
+// `nomodel` end is written `nomodel("<id>")`.
+// The answer term (done, open, nomodel, refused, unsupported) is built from its parts by the binding
 // (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
 // back as that term (parseKast, kastFirstDifference); a final pattern is read by kore.k's grammar
 // through the binding. No K or KORE is composed or read here as text.
@@ -94,12 +97,17 @@ function isTerm(p: KorePattern): boolean {
   return p.tag === "EVar" || p.tag === "DV";
 }
 
+// `open` is one id or a set of ids (../SCHEMA.md 2.3), held here as the ids once each, sorted by
+// code unit; `nomodel` names the settled entry ruling an inconsistency the run reaches.
 interface End {
   finals?: string[];
-  open?: string;
+  open?: string[];
+  nomodel?: string;
   refused?: string;
   unsupported?: string;
 }
+
+const FULL_ID = /^kk:t[0-9]+(-[a-z0-9]+)+$/;
 
 interface Program {
   id: string;          // the program's directory, relative to the corpus root
@@ -133,16 +141,24 @@ function table(value: unknown, where: string): Record<string, unknown> {
 function endOf(value: unknown, where: string): End {
   const t = table(value, where);
   const keys = Object.keys(t);
-  if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, refused, unsupported, found ${JSON.stringify(keys)}`);
+  if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, nomodel, refused, unsupported, found ${JSON.stringify(keys)}`);
   const key = keys[0];
   const v = t[key];
   if (key === "finals") {
     if (!Array.isArray(v) || !v.every((p) => typeof p === "string")) throw new Refusal(`${where}.finals: not a list of strings`);
     return { finals: v as string[] };
   }
-  if (key === "open" || key === "refused") {
-    if (typeof v !== "string" || !/^kk:t[0-9]+(-[a-z0-9]+)+$/.test(v)) throw new Refusal(`${where}.${key}: not a full catalogue id`);
-    return key === "open" ? { open: v } : { refused: v };
+  if (key === "open") {
+    const ids = typeof v === "string" ? [v] : v;
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === "string" && FULL_ID.test(id))) {
+      throw new Refusal(`${where}.open: not a full catalogue id or a non-empty list of them`);
+    }
+    if (new Set(ids).size !== ids.length) throw new Refusal(`${where}.open: an id listed twice`);
+    return { open: [...(ids as string[])].sort() };
+  }
+  if (key === "nomodel" || key === "refused") {
+    if (typeof v !== "string" || !FULL_ID.test(v)) throw new Refusal(`${where}.${key}: not a full catalogue id`);
+    return key === "nomodel" ? { nomodel: v } : { refused: v };
   }
   if (key === "unsupported") {
     if (typeof v !== "string" || !/^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/.test(v)) throw new Refusal(`${where}.unsupported: not a ticket name`);
@@ -252,6 +268,12 @@ function read(relative: string): string {
 // The content of kore.k's answer cell for an end, as a term.
 function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>, end: End, where: string): Kast {
   const str = (id: string): Kast => binding.kastToken(`"${id}"`, "String");
+  // A ground K Set of the items, in their order: no frame, each item once.
+  const setOf = (items: Kast[]): Kast => {
+    let set: Kast = binding.kastApply(".Set", []);
+    for (let i = items.length - 1; i >= 0; i--) set = i === items.length - 1 ? items[i] : binding.kastApply("_Set_", [items[i], set]);
+    return set;
+  };
   let answer: Kast;
   if (end.finals !== undefined) {
     const items = end.finals.map((p, i) => {
@@ -261,11 +283,11 @@ function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
         throw new Refusal(`${where}.finals[${i}]: kore.k's grammar does not read it at KorePattern: ${e}`);
       }
     });
-    let set: Kast = binding.kastApply(".Set", []);
-    for (let i = items.length - 1; i >= 0; i--) set = i === items.length - 1 ? items[i] : binding.kastApply("_Set_", [items[i], set]);
-    answer = binding.kastApply("done", [set]);
+    answer = binding.kastApply("done", [setOf(items)]);
   } else if (end.open !== undefined) {
-    answer = binding.kastApply("open", [str(end.open)]);
+    answer = binding.kastApply("open", [setOf(end.open.map((id) => binding.kastApply("SetItem", [str(id)])))]);
+  } else if (end.nomodel !== undefined) {
+    answer = binding.kastApply("nomodel", [str(end.nomodel)]);
   } else if (end.refused !== undefined) {
     answer = binding.kastApply("refused", [str(end.refused)]);
   } else {

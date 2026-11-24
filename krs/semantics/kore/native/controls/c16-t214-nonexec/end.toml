@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c16-t214-nonexec (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this
+# file.
+module = "C16-T214-NONEXEC"
+argument = '''
+The text: at the one sort SortS{}, f a function symbol; n, f(X0) = b where X0 is a, with
+non-executable{}() and no priority mark (50); e, f(X0) = c for every X0, with owise{}() (200);
+the rewrite axiom d => f(a). Each constant denotes one element, and no two share one. It is
+kk:t214-eq-nonexec-owise's shape: a non-executable equation beside an owise one that applies
+where it does.
+The point. Whether a non-executable equation counts in the priority order is t214's open point
+(kk:t12-eq-priority-owise [ruling.kore]: "Whether an equation axiom with non-executable{}() is
+one is kk:t214-eq-nonexec-owise's open point"). Its readings, at a:
+- in-order: n has 50 and restricts e; n holds at a, so e states nothing there and f(a) = b; d
+  steps to b (kk:t02-step-successors [ruling.kore]), which has no successor: the end is {b};
+- outside-order: n neither restricts nor is restricted, so e enters unchanged and states
+  f(a) = c, while n states f(a) = b; b and c are two elements and f carries function{}(), so the
+  text has no model there (t214, reason (3): "a and b are two values, so the text has no model
+  there").
+The two readings give two different ends, {b} and no model, so the end is t214's open point,
+open("kk:t214-eq-nonexec-owise") (../SCHEMA.md 2.3, `open`; no model is an end, `nomodel`).
+'''
+
+[end]
+open = "kk:t214-eq-nonexec-owise"

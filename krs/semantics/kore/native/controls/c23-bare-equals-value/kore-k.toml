@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c23-bare-equals-value.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol; e, the equation axiom f(X0) = b where X0
+#   is b; q, the mirrored bare equality \equals(c, f(a)); the rewrite axiom d => f(a). Each constant
+#   denotes one element, and no two share one.
+#   q is no equation axiom: kk:t12-eq-priority-owise [ruling.kore] (2nd bullet) names "the mirrored
+#   \equals{S,R}(Q, f(T1, ..., Tn)), bare or under \implies" among the axioms that are none. It is a
+#   sentence of the theory as written (3rd bullet): c and f(a) denote one set
+#   (introduction-to-matching-logic.tex:880-885, symmetric in what it denotes).
+#   At a. e's premise fails at a (a and b are apart), so no equation axiom applies; q states that f(a)
+#   denotes c's one element. No sentence contradicts it, so f(a) is c's element in every model.
+#   The end. d steps to c (kk:t02-step-successors [ruling.kore]), which has no successor: the end is
+#   {Lblc{}()}.
+
+[inputs]
+DEF = { "$file" = "c23-bare-equals-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C23-BARE-EQUALS-VALUE"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

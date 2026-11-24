@@ -10,7 +10,8 @@
 //! bound = "O(B x (L + Y) x m)"
 //! ```
 //!
-//! K global-winner scanning: longest token, then precedence, then lexeme key. The line terminator
+//! K global-winner scanning: longest token, then precedence, then lexeme key. A regex is one
+//! lexeme per precedence its productions give it ([`LexemeIdentity`]). The line terminator
 //! a `$` anchor requires is not part of the token, so it does not lengthen the candidate. Lines
 //! are those of `crate::lines`, the ones locations count.
 //!
@@ -150,6 +151,34 @@ enum LexemeKey {
     Regex(String),
 }
 
+/// What makes two registered items one lexeme of a scanner: a literal terminal by its text, a
+/// regex by its canonical form and the precedence of the token production that declares it.
+///
+/// A regex is one lexeme per precedence. The K user manual (`prec` attribute) orders token
+/// productions, not regular expressions: of two different tokens of equal length, "token
+/// productions with higher precedence are tried first". Two productions that write the same
+/// regular expression at two precedences are two such productions; no sentence of K's text makes
+/// their regular expressions one object with one precedence, so each production keeps its own,
+/// and the one at the higher precedence takes every text both match, which the other then never
+/// yields (`kk:t429-token-two-prec-int-syntax`: `Int`'s `r"[0-9]+"` at `prec(2)` beside
+/// `syntax Foo ::= r"[0-9]+" [token]`, where every digit string is an `Int`). Productions that
+/// write the same regular expression at the same precedence share one lexeme, which every one of
+/// them accepts, as before.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum LexemeIdentity {
+    Terminal(String),
+    Regex(String, i32),
+}
+
+impl LexemeIdentity {
+    fn new(key: &LexemeKey, precedence: i32) -> Self {
+        match key {
+            LexemeKey::Terminal(text) => Self::Terminal(text.clone()),
+            LexemeKey::Regex(canonical) => Self::Regex(canonical.clone(), precedence),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Lexeme {
     key: LexemeKey,
@@ -204,7 +233,7 @@ impl DeclarationSite {
 #[derive(Clone, Debug, Default)]
 pub(in crate::inner) struct Scanner {
     lexemes: Vec<Lexeme>,
-    ids: BTreeMap<LexemeKey, usize>,
+    ids: BTreeMap<LexemeIdentity, usize>,
     // Invariant: every lexeme id is in exactly one of these: a nonempty terminal under its first
     // byte, any other lexeme (a regex, or an empty terminal) in `unindexed`.
     terminals_by_first_byte: BTreeMap<u8, Vec<usize>>,
@@ -212,7 +241,12 @@ pub(in crate::inner) struct Scanner {
 }
 
 impl Scanner {
-    /// Register the lexeme of a terminal or regex item and return its id; a nonterminal has none.
+    /// Register the lexeme of a terminal or regex item, as a production of precedence
+    /// `precedence` mentions it, and return its id; a nonterminal has none.
+    ///
+    /// A regex is one lexeme per precedence ([`LexemeIdentity`]). A literal is one lexeme whatever
+    /// the productions that mention it, so two productions that give one literal two precedences
+    /// are rejected.
     pub(super) fn register(
         &mut self,
         item: &Item,
@@ -222,13 +256,14 @@ impl Scanner {
         let Some(key) = lexeme_key(item) else {
             return Ok(None);
         };
-        if let Some(existing) = self.ids.get(&key).copied() {
-            let candidate = token_precedence(item, precedence)?;
+        let precedence = token_precedence(item, precedence)?;
+        let identity = LexemeIdentity::new(&key, precedence);
+        if let Some(existing) = self.ids.get(&identity).copied() {
             let lexeme = &self.lexemes[existing];
-            if lexeme.precedence != candidate {
+            if lexeme.precedence != precedence {
                 let mut declarations = vec![
                     lexeme.declaration.declaration(lexeme.precedence),
-                    declaration.declaration(candidate),
+                    declaration.declaration(precedence),
                 ];
                 declarations.sort();
                 return Err(ParseError::InconsistentTokenPrecedence {
@@ -239,9 +274,8 @@ impl Scanner {
             return Ok(Some(existing));
         }
 
-        let precedence = token_precedence(item, precedence)?;
         let index = self.lexemes.len();
-        self.ids.insert(key.clone(), index);
+        self.ids.insert(identity, index);
         match item {
             Item::Terminal(terminal) if !terminal.is_empty() => self
                 .terminals_by_first_byte
@@ -260,14 +294,24 @@ impl Scanner {
         Ok(Some(index))
     }
 
-    /// Mark the lexeme of `item` as one of K's own rule syntax, which wins over a definition's
-    /// lexeme at equal length and precedence ([`Lexeme::wins_over`]). A definition token with the
-    /// same regex is the same lexeme (the domains `String` and K's `KString`), so it stays marked
-    /// whichever registered it first.
-    pub(super) fn mark_kernel(&mut self, item: &Item) {
-        if let Some(index) = lexeme_key(item).and_then(|key| self.ids.get(&key).copied()) {
+    /// Mark the lexeme of `item` at `precedence`, as [`Self::register`] reads them, as one of K's
+    /// own rule syntax, which wins over a definition's lexeme at equal length and precedence
+    /// ([`Lexeme::wins_over`]). A definition token with the same regex at the same precedence is
+    /// the same lexeme (the domains `String` and K's `KString`), so it stays marked whichever
+    /// registered it first.
+    pub(super) fn mark_kernel(
+        &mut self,
+        item: &Item,
+        precedence: Option<&str>,
+    ) -> Result<(), ParseError> {
+        let Some(key) = lexeme_key(item) else {
+            return Ok(());
+        };
+        let identity = LexemeIdentity::new(&key, token_precedence(item, precedence)?);
+        if let Some(index) = self.ids.get(&identity).copied() {
             self.lexemes[index].kernel = true;
         }
+        Ok(())
     }
 
     /// The end of the scanner's winning token at `position` when that token is lexeme `target`.
@@ -309,9 +353,13 @@ impl Scanner {
         }
     }
 
+    /// The lexeme of the literal terminal `terminal`, when a production registered it. A regex is
+    /// one lexeme per precedence, so a production's own regex lexemes are its `item_lexeme_ids`.
     // IDs belong to this scanner and remain stable across append-only registration and clones.
-    pub(super) fn lexeme_id(&self, item: &Item) -> Option<usize> {
-        self.ids.get(&lexeme_key(item)?).copied()
+    pub(super) fn terminal_lexeme_id(&self, terminal: &str) -> Option<usize> {
+        self.ids
+            .get(&LexemeIdentity::Terminal(terminal.to_owned()))
+            .copied()
     }
 
     pub(super) fn winner(
@@ -327,8 +375,8 @@ impl Scanner {
                 measure::bump(Counter::ParserScannerWinnerComputations);
                 // A terminal matches only where the input continues with its first byte, so only
                 // that byte's terminals are attempted. The comparison below orders distinct
-                // lexemes strictly (their keys differ), so the maximum does not depend on the
-                // order in which candidates are attempted.
+                // lexemes strictly (their keys differ, or, for one regex, their precedences), so
+                // the maximum does not depend on the order in which candidates are attempted.
                 let terminals = input
                     .as_bytes()
                     .get(position)
@@ -515,8 +563,9 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// identifier regex), which every grammar with keywords needs; a declared `prec` is the author
 /// asking for another order (for example a literal that loses to an identifier regex), so it
 /// replaces the default for literals exactly as for regexes. Every production that mentions a
-/// lexeme declares its precedence this way, explicitly or by default, and [`Scanner::register`]
-/// rejects a lexeme two productions order differently, whatever their order in the grammar.
+/// lexeme declares its precedence this way, explicitly or by default. A regex at two precedences
+/// is two lexemes ([`LexemeIdentity`]); [`Scanner::register`] rejects a literal two productions
+/// order differently, whatever their order in the grammar.
 fn token_precedence(item: &Item, precedence: Option<&str>) -> Result<i32, ParseError> {
     let Some(value) = precedence else {
         return Ok(if matches!(item, Item::Terminal(_)) {
@@ -628,7 +677,7 @@ mod tests {
                     scanner
                         .register(&item(kernel), None, &declaration(kernel))
                         .unwrap();
-                    scanner.mark_kernel(&item(kernel));
+                    scanner.mark_kernel(&item(kernel), None).unwrap();
                     if !definition_first {
                         add_definition(&mut scanner);
                     }

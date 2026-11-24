@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c7-t425-disjoint.
+# Its text, its start, the module whose theory is read, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol (function{}()); e, f(X0) = b where X0 is
+#   a, with owise{}() and priority{}("40"); e', f(X0) = c where X0 is b, with priority{}("50"); the
+#   rewrite axiom d => f(a). Each constant denotes one element, and no two share one.
+#   e's form. Its marks state two numbers, 40 and 200: kk:t425-eq-owise-beside-another-priority's
+#   form ([ruling.kore], "The form"), and its candidates are 40 and 200. e''s 50 lies in [40, 200],
+#   but "Where it bears" asks also for "a premise that holds together with r's": e' applies where
+#   X0 is b, e where X0 is a, and a and b are apart (the text's \not(\and(a, b))), so no argument
+#   holds both premises. "Where r's written premise excludes the applications of every such
+#   sibling ... each restriction negates what the premises already exclude": under both candidates
+#   the restricted axioms state what the written ones do.
+#   The end. Under kk:t12-eq-priority-owise [ruling.kore]'s priority restriction, at f(a): with 40,
+#   e is unchanged and holds at a, so f(a) = b; with 200, e''s premise fails at a (b is not a), so
+#   e's A_200 is empty there and f(a) = b again. d steps to the element f(a) denotes
+#   (kk:t02-step-successors [ruling.kore]), b, and b has no successor: no rewrite axiom's left side
+#   holds it. Both readings give the end {b}, so no open point stands (../SCHEMA.md 2.3, `open`: "its
+#   readings give different ends"), and the end is {Lblb{}()}.
+#   What this control tells. A reading of t425's point that opens wherever the form stands beside a
+#   number inside its interval would answer open here.
+
+[inputs]
+DEF = { "$file" = "c7-t425-disjoint.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C7-T425-DISJOINT"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

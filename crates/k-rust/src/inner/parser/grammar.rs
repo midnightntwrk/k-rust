@@ -532,7 +532,7 @@ impl Grammar {
         self.invalidate_prediction_analysis();
         if self.has_equivalent_production(&result, std::slice::from_ref(&item), true) {
             let compiled = compile_item(&item, &BTreeMap::new())?;
-            self.scanner.register(
+            let lexeme = self.scanner.register(
                 &compiled,
                 Some(precedence),
                 &DeclarationSite {
@@ -546,7 +546,17 @@ impl Grammar {
                     )),
                 },
             )?;
-            return Ok(());
+            // The production is already in the grammar only when one with its items reads its
+            // lexeme at this precedence. The same regex at another precedence is another lexeme
+            // (`LexemeIdentity`), which this production must accept, or no production would.
+            if self.productions.iter().any(|production| {
+                production.result == result
+                    && production.token
+                    && production.declared_items == std::slice::from_ref(&item)
+                    && production.item_lexeme_ids == [lexeme]
+            }) {
+                return Ok(());
+            }
         }
         self.add_production_with_lexical(
             result,
@@ -572,8 +582,7 @@ impl Grammar {
     ) -> Result<(), ParseError> {
         let compiled = compile_item(&item, &BTreeMap::new())?;
         self.add_token_with_precedence(result, item, precedence)?;
-        self.scanner.mark_kernel(&compiled);
-        Ok(())
+        self.scanner.mark_kernel(&compiled, Some(precedence))
     }
 
     pub(crate) fn add_token_subsort(
