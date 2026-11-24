@@ -17,7 +17,7 @@
     pair `acEq` accepts, `renEq` accepts with the same element pairs and no set pair.
   - `renLe n ee se g t`: `g` is pointwise inside `t` up to the same renaming: the order of
     disjuncts, added conjuncts on the smaller side, implication read contravariantly in its premise,
-    and an equation `A ≡ B` inside `A' ≡ B` when `A ⊆ A' ⊆ B` (the shape of a translated rule with
+    and an equation `A ≡ B` inside `A' ≡ B` when `A ⊆ A'` and `A' ⊆ B` or `A' ⊆ A` (the shape of a rule with
     an added premise, `guards ⇒ (sImp C (L ⋀ D) •R ≡ ⟦C⟧)`). `renLe_interp`, `renLe_sat`.
   - `renEqB`, `renLeB`: the checkers with the free variables of the two sides paired in order of
     first occurrence.
