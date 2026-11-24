@@ -1,0 +1,91 @@
+// The KoreDefinition surface, over definitions read from the Rust tests' fixture files. No KORE
+// text is written here: every definition comes from a file, and every check reads the answers'
+// fields (module, index, hook, cellName) or compares the binding's own prints.
+
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const test = require('node:test')
+
+const { KoreDefinition, decodeKoreLabel } = require('../dist/index.js')
+
+const fixture = (relative) => fs.readFileSync(path.join(__dirname, '../..', relative), 'utf8')
+const cellsFixture = () => KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/query-cells.kore'))
+
+test('a definition survives its JSON form', () => {
+  for (const relative of [
+    'k-rust-kore/tests/fixtures/query-cells.kore',
+    'k-rust-backend/tests/fixtures/fun-prelude-hooked-equations.kore',
+  ]) {
+    const definition = KoreDefinition.parse(fixture(relative))
+    const document = definition.toJson()
+    assert.equal(document.format, 'KORE-DEFINITION')
+    assert.equal(document.version, 1)
+    const back = KoreDefinition.fromJson(JSON.parse(JSON.stringify(document)))
+    assert.equal(back.print(), definition.print(), relative)
+    assert.deepEqual(back.moduleNames(), definition.moduleNames())
+  }
+})
+
+test('a JSON document of another format is refused', () => {
+  const document = cellsFixture().toJson()
+  assert.throws(() => KoreDefinition.fromJson({ ...document, format: 'KORE' }))
+  assert.throws(() => KoreDefinition.fromJson({ ...document, version: 2 }))
+})
+
+test('sentences are selected by kind, module, attribute, hook and label', () => {
+  const definition = cellsFixture()
+  const places = (filter) => definition.sentences(filter).map(({ module, index }) => `${module}#${index}`)
+  assert.deepEqual(places({ kind: 'Symbol', attribute: 'cell' }), ['CELLS#5', 'CELLS#6', 'CELLS#7'])
+  assert.deepEqual(places({ hook: 'INT.add' }), ['CELLS#8'])
+  assert.deepEqual(places({ kind: 'Axiom', label: 'plus-zero' }), ['CELLS#9'])
+  assert.deepEqual(places({ kind: 'Claim' }), ['SPEC#1'])
+  assert.deepEqual(places({ module: 'SPEC' }), ['SPEC#0', 'SPEC#1'])
+  assert.deepEqual(places({ kind: 'Sort', hook: 'MAP.Map' }), ['CELLS#3', 'CELLS#14'])
+  const [plusZero] = definition.sentences({ label: 'plus-zero' })
+  assert.equal(plusZero.label, 'plus-zero')
+  assert.equal(plusZero.sentence.tag, 'Axiom')
+  assert.throws(() => definition.sentences({ kind: 'Symbol', sort: 'any' }))
+})
+
+test('cells report only what their declarations write', () => {
+  const answer = cellsFixture()
+    .cells()
+    .map(({ index, cellName, topcell }) => [index, cellName ?? null, topcell])
+  assert.deepEqual(answer, [
+    [5, null, false],
+    [6, 'top', true],
+    [7, 'account', false],
+  ])
+})
+
+test('collections list each role and the cells their elements hold', () => {
+  const definition = cellsFixture()
+  const indices = (list) => list.map(({ index }) => index)
+  const answer = definition
+    .collections()
+    .map((collection) => [
+      collection.index,
+      collection.hook,
+      indices(collection.concat),
+      indices(collection.unit),
+      indices(collection.element),
+      indices(collection.cellSymbols),
+    ])
+  assert.deepEqual(answer, [
+    [3, 'MAP.Map', [13], [12], [11], [7]],
+    [14, 'MAP.Map', [], [], [15], []],
+  ])
+  const [accounts] = definition.collections()
+  assert.equal(accounts.cellSymbols[0].cellName, 'account')
+  const [account] = definition.sentences({ kind: 'Symbol', attribute: 'cell' }).filter(({ index }) => index === 7)
+  assert.equal(accounts.cellSymbols[0].name, account.sentence.name)
+})
+
+test('a KORE symbol name decodes to the K label it encodes', () => {
+  const [, top] = cellsFixture().cells()
+  const label = decodeKoreLabel(top.sentence.name)
+  assert.equal(typeof label, 'string')
+  assert.notEqual(label, top.sentence.name)
+  assert.equal(decodeKoreLabel(top.sentence.name), label)
+})

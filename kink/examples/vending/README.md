@@ -510,7 +510,7 @@ No baseline of `commands` is accepted yet, so each metric entry is `pending`: no
 <!-- example: output /rows -->
 ```json
 [
-  {"program": "cases/exact.toml", "cached": false,
+  {"program": "cases/exact.toml", "cached": false, "answer_source": "run",
    "answer": {"end": "final", "metrics": {"commands": 3}},
    "views": [{"view": "session", "verdict": "equal"},
              {"view": "commands", "verdict": "pending", "metric": {"value": 3, "baseline": null}},
@@ -588,7 +588,7 @@ kink-flow accept FLOW.toml --projection commands
 ```
 
 `compare` now judges each count against its baseline in the projection's direction, and every one `stayed`.
-`vending.sh` declares `identity`, so every answer since step 7's first `compare` is read from the cache (`cached`), keyed by `vending.sh`'s digest and the request; an edit of `vending.sh` is another build, which runs again:
+`vending.sh` declares `identity`, so every answer since step 7's first `compare` is read from the cache (`answer_source: "cache"`), keyed by `vending.sh`'s digest and the request; an edit of `vending.sh` is another build, which runs again:
 
 <!-- example: run -->
 ```sh
@@ -597,7 +597,7 @@ kink-flow compare FLOW.toml
 
 <!-- example: output /rows/0 -->
 ```json
-{"program": "cases/exact.toml", "cached": true,
+{"program": "cases/exact.toml", "cached": true, "answer_source": "cache",
  "views": [{"view": "session", "verdict": "equal"},
            {"view": "commands", "verdict": "stayed",
             "snapshot": "snapshots/commands/cases/exact.toml.json",
@@ -611,6 +611,10 @@ kink-flow compare FLOW.toml
 [{"implementation": "vending-sh", "projection": "commands", "metric": "commands",
   "measured": 4, "stayed": 4, "improved": 0, "regressed": 0, "pending": 0}]
 ```
+
+The cache is this host's and disposable.
+An implementation whose answers are expensive (a reference K run of minutes per case) or that is not set up on every host also declares `answers = "answers"` beside `identity`: `compare` then writes each answer as a record under `answers/`, one canonical JSON file per request named by its key's digest, which you commit; every later `compare`, on any host, reads a request's record before the cache and the cache before it runs the implementation (`answer_source: "record"`), and `compare --lock kink.lock --locked` exits 1 where a record is missing, so CI checks that the records are complete ([kink-flow's README](../../crates/kink-flow/README.md), "Committed answer records").
+`vending.sh` answers in milliseconds, so this walkthrough commits no records and keeps the cache alone.
 
 A build of `vending.sh` that executed more commands for a case would be `regressed` there, with the change, and one that executed fewer `improved`; the baselines move only when `accept` runs again.
 The snapshots are not committed here: this directory is the walkthrough's starting state, so step 8 writes them, and `.gitignore` leaves `snapshots/` out.

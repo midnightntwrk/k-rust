@@ -51,8 +51,10 @@ inductive Key where
   | conv (C : Spec.ConvReading)
 
 def allKeys : List Key :=
-  [.spec .t396NoConfusion, .spec .t397FunctionalAxiom, .spec .t35SilentHook,
-   .conv .t03AppliedBlocks, .conv .t03UndefinedRhs, .conv .t401ScopeWrittenKore, .conv .t104FreeSequences]
+  [.spec .t396NoConfusion, .spec .t397FunctionalAxiom,
+   .conv .t03AppliedBlocks, .conv .t03UndefinedRhs, .conv .t104FreeSequences,
+   .conv .t400OneValue, .conv .t400AtLeastOne, .conv .t407OverloadEqual,
+   .conv .t407OverloadEqualCoveredOnly, .conv .t407Distinct, .conv .t407AsWritten]
 
 def Key.key : Key → String
   | .spec R => R.key

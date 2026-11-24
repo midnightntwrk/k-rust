@@ -559,15 +559,15 @@ def theory (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (Hs : List Sp
 
 theorem specFull_of_mem {k : Kore.Definition} {ψ : KoreAML.Item}
     (h : ψ ∈ Spec.specSentences k ++ Spec.convSentences k) : Spec.specFull k ψ.pat :=
-  Or.inl ⟨ψ, h, rfl⟩
+  Or.inl (Or.inl ⟨ψ, h, rfl⟩)
 
 theorem specFull_definedness (k : Kore.Definition) (x : EVar) :
     Spec.specFull k (@definedness KoreAML.Sym _ x) :=
-  Or.inr ⟨x, rfl⟩
+  Or.inl (Or.inr ⟨x, rfl⟩)
 
 theorem readingsFull_of_reading {k : Kore.Definition} {Rs : List Spec.ReadingId}
-    {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {R : Spec.ReadingId} (hR : R ∈ Rs)
-    {ψ : KoreAML.Item} (h : ψ ∈ Spec.readings k R) : Spec.readingsFull k Rs Cs Hs ψ.pat :=
+    {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {R : Spec.ReadingId}
+    (hR : R ∈ Spec.liveReadings Rs) {ψ : KoreAML.Item} (h : ψ ∈ Spec.readings k R) : Spec.readingsFull k Rs Cs Hs ψ.pat :=
   Or.inl (Or.inl ⟨R, hR, Or.inl ⟨ψ, h, rfl⟩⟩)
 
 theorem readingsFull_of_conv {k : Kore.Definition} {Rs : List Spec.ReadingId}
@@ -580,7 +580,7 @@ theorem readingsFull_of_conv {k : Kore.Definition} {Rs : List Spec.ReadingId}
 def groups (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading) (k : Kore.Definition) :
     List (String × List KoreAML.Item) :=
   [("spec", Spec.specSentences k), ("conv", Spec.convSentences k)] ++
-    Rs.map (fun R => (R.key, Spec.readings k R)) ++
+    (Spec.liveReadings Rs).map (fun R => (R.key, Spec.readings k R)) ++
     Cs.map (fun C => (C.key, Spec.convReadingItems k C))
 
 /-- The finite sentences of the text's theory. -/

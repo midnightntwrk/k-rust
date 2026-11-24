@@ -31,6 +31,7 @@ mod lines;
 /// `k-rust` and `k-rust-backend` between its old and new commits.
 /// See the module docs of [`backend`].
 pub use k_rust_backend;
+pub use k_rust_kore::json_tree;
 pub use k_rust_kore::kore;
 /// The work counters of the compiler and the backend, for a host that reports them
 /// (`measure::count_at_run_time`, `measure::snapshot`).

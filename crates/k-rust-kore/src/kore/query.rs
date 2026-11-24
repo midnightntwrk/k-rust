@@ -1,0 +1,470 @@
+//! Questions about a KORE definition that a script asks in one call: its sentences by kind,
+//! module and attribute; its symbols by attribute or hook; its axioms by attribute or label; its
+//! claims; its cells; and its collection sorts.
+//!
+//! Every answer reads only the definition's written text: a declaration, its sorts and its
+//! attributes as KORE writes them. Nothing is inferred from how a frontend names things, and
+//! where the text does not state a fact, the answer does not contain it. Each answer has a JSON
+//! form ([`located_node`] and the `*_node` functions) whose sentences are the
+//! [`super::definition_json`] form.
+
+use crate::json_tree::Node;
+
+use super::ast::{Attributes, Definition, Pattern, Sentence, Sort};
+use super::definition_json::sentence_node;
+use super::json::sort_node;
+
+/// A sentence of a definition, with the module that holds it and its index there.
+#[derive(Clone, Copy, Debug)]
+pub struct Located<'a> {
+    pub module: &'a str,
+    pub index: usize,
+    pub sentence: &'a Sentence,
+}
+
+/// The kinds of sentence, as [`super::definition_json`] tags them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SentenceKind {
+    Import,
+    Sort,
+    Symbol,
+    Alias,
+    Axiom,
+    Claim,
+}
+
+impl SentenceKind {
+    #[must_use]
+    pub fn of(sentence: &Sentence) -> Self {
+        match sentence {
+            Sentence::Import { .. } => Self::Import,
+            Sentence::SortDeclaration { .. } => Self::Sort,
+            Sentence::SymbolDeclaration { .. } => Self::Symbol,
+            Sentence::AliasDeclaration { .. } => Self::Alias,
+            Sentence::Axiom { .. } => Self::Axiom,
+            Sentence::Claim { .. } => Self::Claim,
+        }
+    }
+
+    /// The kind a [`super::definition_json`] tag names.
+    #[must_use]
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        Some(match tag {
+            "Import" => Self::Import,
+            "Sort" => Self::Sort,
+            "Symbol" => Self::Symbol,
+            "Alias" => Self::Alias,
+            "Axiom" => Self::Axiom,
+            "Claim" => Self::Claim,
+            _ => return None,
+        })
+    }
+}
+
+/// Which sentences [`sentences`] answers: each given condition must hold.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Filter<'a> {
+    pub kind: Option<SentenceKind>,
+    pub module: Option<&'a str>,
+    /// The sentence has an attribute of this KORE name (`hook`, `label`, `cell`, ...).
+    pub attribute: Option<&'a str>,
+    /// The sentence's `hook` attribute is this string.
+    pub hook: Option<&'a str>,
+    /// The sentence's `label` attribute is this string.
+    pub label: Option<&'a str>,
+}
+
+/// The sentences of `definition` that `filter` admits, in module and sentence order.
+#[must_use]
+pub fn sentences<'a>(definition: &'a Definition, filter: Filter<'_>) -> Vec<Located<'a>> {
+    definition
+        .modules
+        .iter()
+        .filter(|module| filter.module.is_none_or(|name| module.name == name))
+        .flat_map(|module| {
+            module
+                .sentences
+                .iter()
+                .enumerate()
+                .map(move |(index, sentence)| Located {
+                    module: &module.name,
+                    index,
+                    sentence,
+                })
+        })
+        .filter(|located| {
+            let attributes = sentence_attributes(located.sentence);
+            filter
+                .kind
+                .is_none_or(|kind| SentenceKind::of(located.sentence) == kind)
+                && filter
+                    .attribute
+                    .is_none_or(|key| attribute(attributes, key).is_some())
+                && filter
+                    .hook
+                    .is_none_or(|hook| attribute_string(attributes, "hook") == Some(hook))
+                && filter
+                    .label
+                    .is_none_or(|label| attribute_string(attributes, "label") == Some(label))
+        })
+        .collect()
+}
+
+/// The attributes of `sentence`.
+#[must_use]
+pub fn sentence_attributes(sentence: &Sentence) -> &Attributes {
+    match sentence {
+        Sentence::Import { attributes, .. }
+        | Sentence::SortDeclaration { attributes, .. }
+        | Sentence::SymbolDeclaration { attributes, .. }
+        | Sentence::AliasDeclaration { attributes, .. }
+        | Sentence::Axiom { attributes, .. }
+        | Sentence::Claim { attributes, .. } => attributes,
+    }
+}
+
+/// The first attribute of `attributes` that is an application of the KORE name `key`.
+#[must_use]
+pub fn attribute<'a>(attributes: &'a Attributes, key: &str) -> Option<&'a Pattern> {
+    attributes.0.iter().find(
+        |pattern| matches!(pattern, Pattern::Application { symbol, .. } if symbol.name == key),
+    )
+}
+
+/// The string the attribute `key` holds, where it is written with one string argument
+/// (`hook{}("INT.add")`, `label{}("IMP.plus")`), and the string is UTF-8.
+#[must_use]
+pub fn attribute_string<'a>(attributes: &'a Attributes, key: &str) -> Option<&'a str> {
+    match attribute(attributes, key)? {
+        Pattern::Application { arguments, .. } => match arguments.as_slice() {
+            [Pattern::String(value)] => value.as_utf8().ok(),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The symbols declared with the attribute `cell`, the attribute that declares a cell's symbol
+/// in the KORE frontends write. A definition with none declares no cells, and the answer is
+/// empty.
+///
+/// The `cellName` and `topcell` attributes are read where they are written; a frontend that does
+/// not write them (krust writes `cell` alone) leaves them absent from the answer, and the
+/// cell's label is then only its symbol's name.
+#[must_use]
+pub fn cells(definition: &Definition) -> Vec<Cell<'_>> {
+    sentences(
+        definition,
+        Filter {
+            kind: Some(SentenceKind::Symbol),
+            attribute: Some("cell"),
+            ..Filter::default()
+        },
+    )
+    .into_iter()
+    .map(|located| {
+        let attributes = sentence_attributes(located.sentence);
+        Cell {
+            located,
+            cell_name: attribute_string(attributes, "cellName"),
+            topcell: attribute(attributes, "topcell").is_some(),
+        }
+    })
+    .collect()
+}
+
+/// A cell's symbol declaration ([`cells`]).
+#[derive(Clone, Copy, Debug)]
+pub struct Cell<'a> {
+    pub located: Located<'a>,
+    /// The `cellName` attribute's string, where it is written.
+    pub cell_name: Option<&'a str>,
+    /// Whether the `topcell` attribute is written.
+    pub topcell: bool,
+}
+
+/// The collection sorts of K's domains, by the hook their declarations write, with the hook of
+/// each role's symbol: `domains.md` declares `Map` with `hook(MAP.Map)` (line 218) and its
+/// `MAP.concat`, `MAP.unit` and `MAP.element` productions, `RangeMap` (493) with
+/// `RANGEMAP.elementRng` as its element, `Set` (700) and `List` (914) likewise.
+pub const COLLECTION_HOOKS: [CollectionHooks; 4] = [
+    CollectionHooks {
+        sort: "LIST.List",
+        concat: "LIST.concat",
+        unit: "LIST.unit",
+        element: "LIST.element",
+    },
+    CollectionHooks {
+        sort: "MAP.Map",
+        concat: "MAP.concat",
+        unit: "MAP.unit",
+        element: "MAP.element",
+    },
+    CollectionHooks {
+        sort: "RANGEMAP.RangeMap",
+        concat: "RANGEMAP.concat",
+        unit: "RANGEMAP.unit",
+        element: "RANGEMAP.elementRng",
+    },
+    CollectionHooks {
+        sort: "SET.Set",
+        concat: "SET.concat",
+        unit: "SET.unit",
+        element: "SET.element",
+    },
+];
+
+/// The hook of a collection sort and the hooks of its role symbols ([`COLLECTION_HOOKS`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CollectionHooks {
+    pub sort: &'static str,
+    pub concat: &'static str,
+    pub unit: &'static str,
+    pub element: &'static str,
+}
+
+/// The sorts declared with a collection hook ([`COLLECTION_HOOKS`]), each with the symbols of
+/// its roles and the cell symbols it collects.
+///
+/// A role's symbols are read from both places a text writes them: the sort's own `element`,
+/// `concat` and `unit` attributes, each naming a symbol, and the declared symbols of that result
+/// sort whose `hook` is the role's. A collection's cell symbols are the symbols declared with
+/// `cell` whose result sort is an argument sort of one of its element symbols: the cells a
+/// `<account multiplicity="*" type="Map">` collects. A text that writes none of these facts
+/// leaves the corresponding lists empty.
+#[must_use]
+pub fn collections<'a>(definition: &'a Definition) -> Vec<Collection<'a>> {
+    let symbols = sentences(
+        definition,
+        Filter {
+            kind: Some(SentenceKind::Symbol),
+            ..Filter::default()
+        },
+    );
+    let declaration = |name: &str| {
+        symbols
+            .iter()
+            .copied()
+            .find(|located| symbol_name(located.sentence) == Some(name))
+    };
+    let cell_symbols = cells(definition);
+    sentences(
+        definition,
+        Filter {
+            kind: Some(SentenceKind::Sort),
+            ..Filter::default()
+        },
+    )
+    .into_iter()
+    .filter_map(|located| {
+        let Sentence::SortDeclaration {
+            name, attributes, ..
+        } = located.sentence
+        else {
+            return None;
+        };
+        let hook = attribute_string(attributes, "hook")?;
+        let hooks = COLLECTION_HOOKS.iter().find(|hooks| hooks.sort == hook)?;
+        let role = |attribute_key: &str, role_hook: &str| {
+            let mut found = Vec::<Located<'a>>::new();
+            let mut add = |candidate: Located<'a>| {
+                if !found
+                    .iter()
+                    .any(|known| known.module == candidate.module && known.index == candidate.index)
+                {
+                    found.push(candidate);
+                }
+            };
+            if let Some(Pattern::Application { arguments, .. }) = attribute(attributes, attribute_key)
+                && let [Pattern::Application { symbol, .. }] = arguments.as_slice()
+                && let Some(declared) = declaration(&symbol.name)
+            {
+                add(declared);
+            }
+            for candidate in &symbols {
+                if let Sentence::SymbolDeclaration {
+                    result_sort,
+                    attributes: symbol_attributes,
+                    ..
+                } = candidate.sentence
+                    && sort_is(result_sort, name)
+                    && attribute_string(symbol_attributes, "hook") == Some(role_hook)
+                {
+                    add(*candidate);
+                }
+            }
+            found
+        };
+        let elements = role("element", hooks.element);
+        let element_arguments = elements
+            .iter()
+            .filter_map(|element| match element.sentence {
+                Sentence::SymbolDeclaration { argument_sorts, .. } => Some(argument_sorts),
+                _ => None,
+            })
+            .flatten()
+            .collect::<Vec<_>>();
+        let collected = cell_symbols
+            .iter()
+            .copied()
+            .filter(|cell| match cell.located.sentence {
+                Sentence::SymbolDeclaration { result_sort, .. } => {
+                    element_arguments.contains(&result_sort)
+                }
+                _ => false,
+            })
+            .collect();
+        Some(Collection {
+            located,
+            hook,
+            concat: role("concat", hooks.concat),
+            unit: role("unit", hooks.unit),
+            element: elements,
+            cells: collected,
+        })
+    })
+    .collect()
+}
+
+fn symbol_name(sentence: &Sentence) -> Option<&str> {
+    match sentence {
+        Sentence::SymbolDeclaration { symbol, .. } => Some(&symbol.name),
+        _ => None,
+    }
+}
+
+/// Whether `sort` is the sort the declaration `name` declares, applied to no arguments: a
+/// collection sort takes none.
+fn sort_is(sort: &Sort, name: &str) -> bool {
+    matches!(sort, Sort::Application { name: found, arguments } if found == name && arguments.is_empty())
+}
+
+/// A collection sort ([`collections`]).
+#[derive(Clone, Debug)]
+pub struct Collection<'a> {
+    pub located: Located<'a>,
+    /// The sort's collection hook (`MAP.Map`, ...).
+    pub hook: &'a str,
+    pub concat: Vec<Located<'a>>,
+    pub unit: Vec<Located<'a>>,
+    pub element: Vec<Located<'a>>,
+    /// The cell symbols the collection's elements hold.
+    pub cells: Vec<Cell<'a>>,
+}
+
+/// `{"module": ..., "index": ..., "sentence": ...}`, the sentence in [`super::definition_json`]
+/// form, with the extra members `extra`.
+#[must_use]
+pub fn located_node(located: Located<'_>, extra: Vec<(String, Node)>) -> Node {
+    let mut members = vec![
+        ("module".to_owned(), Node::String(located.module.to_owned())),
+        ("index".to_owned(), Node::Number(located.index.to_string())),
+        ("sentence".to_owned(), sentence_node(located.sentence)),
+    ];
+    members.extend(extra);
+    Node::Object(members)
+}
+
+/// The JSON of a [`sentences`] answer: each sentence's [`located_node`], with its `hook` and
+/// `label` attribute strings where written.
+#[must_use]
+pub fn sentences_node(answer: &[Located<'_>]) -> Node {
+    Node::Array(
+        answer
+            .iter()
+            .map(|located| {
+                let attributes = sentence_attributes(located.sentence);
+                let mut extra = Vec::new();
+                for key in ["hook", "label"] {
+                    if let Some(value) = attribute_string(attributes, key) {
+                        extra.push((key.to_owned(), Node::String(value.to_owned())));
+                    }
+                }
+                located_node(*located, extra)
+            })
+            .collect(),
+    )
+}
+
+/// The JSON of a [`cells`] answer.
+#[must_use]
+pub fn cells_node(answer: &[Cell<'_>]) -> Node {
+    Node::Array(
+        answer
+            .iter()
+            .map(|cell| {
+                let mut extra = vec![("topcell".to_owned(), Node::Bool(cell.topcell))];
+                if let Some(name) = cell.cell_name {
+                    extra.push(("cellName".to_owned(), Node::String(name.to_owned())));
+                }
+                located_node(cell.located, extra)
+            })
+            .collect(),
+    )
+}
+
+/// The JSON of a [`collections`] answer: each sort's [`located_node`] with its `sort` name and
+/// `hook`, and for each role, and for the collected cells, the symbols as
+/// `{"module", "index", "name", "argumentSorts", "resultSort"}` (a cell also with `cellName`
+/// where written).
+#[must_use]
+pub fn collections_node(answer: &[Collection<'_>]) -> Node {
+    Node::Array(
+        answer
+            .iter()
+            .map(|collection| {
+                let symbols = |list: &[Located<'_>]| {
+                    Node::Array(list.iter().map(|located| symbol_node(*located, None)).collect())
+                };
+                let sort = match collection.located.sentence {
+                    Sentence::SortDeclaration { name, .. } => name.clone(),
+                    _ => String::new(),
+                };
+                let extra = vec![
+                    ("sort".to_owned(), Node::String(sort)),
+                    ("hook".to_owned(), Node::String(collection.hook.to_owned())),
+                    ("concat".to_owned(), symbols(&collection.concat)),
+                    ("unit".to_owned(), symbols(&collection.unit)),
+                    ("element".to_owned(), symbols(&collection.element)),
+                    (
+                        "cellSymbols".to_owned(),
+                        Node::Array(
+                            collection
+                                .cells
+                                .iter()
+                                .map(|cell| symbol_node(cell.located, cell.cell_name))
+                                .collect(),
+                        ),
+                    ),
+                ];
+                located_node(collection.located, extra)
+            })
+            .collect(),
+    )
+}
+
+fn symbol_node(located: Located<'_>, cell_name: Option<&str>) -> Node {
+    let Sentence::SymbolDeclaration {
+        symbol,
+        argument_sorts,
+        result_sort,
+        ..
+    } = located.sentence
+    else {
+        return Node::Null;
+    };
+    let mut members = vec![
+        ("module".to_owned(), Node::String(located.module.to_owned())),
+        ("index".to_owned(), Node::Number(located.index.to_string())),
+        ("name".to_owned(), Node::String(symbol.name.clone())),
+        (
+            "argumentSorts".to_owned(),
+            Node::Array(argument_sorts.iter().map(sort_node).collect()),
+        ),
+        ("resultSort".to_owned(), sort_node(result_sort)),
+    ];
+    if let Some(name) = cell_name {
+        members.push(("cellName".to_owned(), Node::String(name.to_owned())));
+    }
+    Node::Object(members)
+}

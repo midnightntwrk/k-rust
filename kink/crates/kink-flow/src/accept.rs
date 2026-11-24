@@ -68,8 +68,9 @@
 //! Nothing under the flow but the projection's snapshots, and the cache compare's run writes
 //! (result records, answers of an implementation that declares `identity`, definition traces):
 //! each entry is a function of its key, the entry `compare` writes for the same run, so no later
-//! verdict changes; a later `compare` reads the answer `accept` accepted. No lock is read or
-//! written.
+//! verdict changes; a later `compare` reads the answer `accept` accepted. An implementation's
+//! committed answer records (`answers`, [`crate::answer_records`]) are read as `compare` reads
+//! them, and none is written: they are beside the flow. No lock is read or written.
 //!
 //! # Exit status
 //!

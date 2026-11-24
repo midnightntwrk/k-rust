@@ -636,7 +636,8 @@ pub const OUTSIDE_IDENTITY: [Outside; 55] = [
     Outside {
         krate: "kink-flow",
         constant: "IMPLEMENTATION_ANSWER_VERSION",
-        reason: "the format of a cached answer of another implementation (compare.rs AnswerKey): \
+        reason: "the format of a cached answer of another implementation and of its committed \
+                 answer record (compare.rs AnswerKey, answer_records.rs): \
                  its reader requires it in the record's name and the record, which also hold the \
                  protocol, the implementation's identity digest, its command and the request's \
                  digest; the record holds the implementation's stdout, which every build reads \
