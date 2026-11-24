@@ -322,7 +322,10 @@ the checker accepts, there are registry sorts and hooked symbols, detached as de
 every model of the text's theory is a model of `Γown c D` at their names. `registry_conservative`
 then gives the expansion (`extModel`), and the sentences come back from it (`sentences_pull_back`).
 An expansion given only up to the agreement clauses of `RegistryConservative` does not suffice
-(`restrict_agrees`). -/
+(`restrict_agrees`). `Γown` is cut from `Γc c ∪ Γstep c` and the step's closure names nothing
+detached (`listsB`), so this tie asks a model of `spec k` to satisfy the closure, which `spec k`
+(without `closure k`) does not state: the form for `SpecSound` is this one at the `Γc` part of
+`Γown`, and it needs `ext_model_cv` at that part (its helpers read `Γown`), which is not done. -/
 def TieForwardOwn (tieCheck : Kore.Definition → Semantics → Bool) : Prop :=
   ∀ (k : Kore.Definition) (c : Semantics), tieCheck k c = true →
     ∃ (ss : List Srt) (ks : List Sym), detachedB c ss ks = true ∧
