@@ -127,7 +127,7 @@ def HeldBack (c : Semantics) {M : Type} [Inhabited M] (I : Interpretation KoreAM
     SymE I (c.symName f) bs (elemOf c I w) → ∃ ws, c.sortsOf ws = some k.args ∧ bs = ws.map (elemOf c I)
 
 section Witnessed
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c)
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T)
   [OvlOK c] (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   (hnm : NamesPlain c) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
@@ -135,7 +135,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
   (hin : ∀ i < vars.length, InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (keyAt vs i))))
   {L : List CtorSig} (hL : HeadsOK c L) {H : Sym → Bool}
   (hback : ∀ f k, c.isCtor f = false → H f = true → lookupSig (c.rhsCtx L).heads f = some k → HeldBack c I f k)
-include hI hg htr hnm hvs hin hL hback
+include hS hI hg htr hnm hvs hin hL hback
 
 mutual
   /-- **A right-hand side's held variables, at a value** (over a set H of symbols). If the
@@ -307,10 +307,10 @@ theorem held_lookup {L : List CtorSig} {f : Sym} {k : CtorSig} (hc : c.isCtor f 
         | none => rw [hi] at hcp; simp at hcp
         | some g => rw [hi] at hcp; simpa [hi] using hcp
 
-variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
+variable {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
   (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI hg htr
+include hS hI hg htr
 
 /-- **A collection's symbol has `HeldBack`**: a unit, element or concatenation symbol of a map, list or set collection, by
 `head_back`. -/
@@ -350,7 +350,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 
 /-- **`\in` at a variable, in a model**: where `V ∈ t` holds at some element, the valuation's
 element at V is in t's translation. No evaluation is read: the valuation need not be at values. -/
-theorem mem_elem (hI : I ⊧ᴵP Γ c) [OvlOK c] {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
+theorem mem_elem {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {vs : List KoreAML.Var} {tbl : VarTable} {e : Valuation M}
     {s S : Srt} {v : Nat} {t : Term} {a : M}
     (hs : s < nRegSorts + c.sortNames.length) (hS : S < nRegSorts + c.sortNames.length)
     (hv : InS I (c.sortName s) (e.evalEvar (tbl.ev (keyAt vs v))))
