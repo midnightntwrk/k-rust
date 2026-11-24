@@ -386,7 +386,7 @@ fn a_value_through_a_local_is_judged_where_the_local_is_used() {
         binder-at-rule-condition-block-value: accepted: rule [probe]: <k> hold ( X:Bool ) => .K ... </k> requires ( #let Y:Bool = X:Bool #in Y:Bool )
         binder-at-equation-condition: accepted: rule size ( X:Bool ) => 1 requires ( #let Y:Bool = X:Bool #in Y:Bool ) [label(org_krs_local--size)]
         item-read-at-rule-condition: accepted: rule [probe]: <k> hold ( X:KItem ) => .K ... </k> requires (0 <Int size(ListItem(X:KItem))) andThenBool (isBool(ListItem(X:KItem) [ 0 ]) andThenBool ( #let Y:Bool = {ListItem(X:KItem) [ 0 ]}:>Bool #in Y:Bool ))
-        uses-at-kitem-and-bool: accepted: rule [probe]: <k> hold ( X:Bool ) => .K ... </k> requires ( #let Y:Bool = X:Bool #in ( _ :=K hold ( Y:Bool ) ) andThenBool Y:Bool )
+        uses-at-kitem-and-bool: accepted: rule [probe]: <k> hold ( X:Bool ) => .K ... </k> requires ( #let Y:Bool = X:Bool #in ( _:Stmt :=K hold ( Y:Bool ) ) andThenBool Y:Bool )
         int-literal-at-rule-condition: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-LOCAL::probe (rule): literal `1` of sort Int is not admissible at sort Bool at `1`
         int-application-at-rule-condition: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-LOCAL::probe (rule): application result sort Int is not admissible at sort Bool at `+`
         literal-at-int-and-bool: error[krs::analysis::invalid-term]: invalid descriptor term for ORG-KRS-LOCAL::probe (rule): literal `1` of sort Int is not admissible at sort Bool at `1`

@@ -1437,11 +1437,11 @@ fn readable_k_patterns_match_several_items_a_whole_cell_or_only_read() {
     assert_eq!(
         rules,
         "  rule [store]:\n    <k> V:Int ~> store ( A:Int ) => .K ... </k>\n    <acc> S:Int => S:Int +Int (V:Int +Int A:Int) </acc>\n\
-         \x20 rule [start]:\n    <k> run ( N:Int ) => boundary </k>\n    <left> _ => N:Int </left>\n\
-         \x20 rule [abort]:\n    <k> abort ( C:Int ) ~> _Ignored:KItem => .K </k>\n    <acc> _ => C:Int </acc>\n\
+         \x20 rule [start]:\n    <k> run ( N:Int ) => boundary </k>\n    <left> _:Int => N:Int </left>\n\
+         \x20 rule [abort]:\n    <k> abort ( C:Int ) ~> _Ignored:KItem => .K </k>\n    <acc> _:Int => C:Int </acc>\n\
          \x20 rule [idle]:\n    <k> .K => boundary </k>\n    <left> N:Int => N:Int +Int 1 </left>\n\
          \x20 rule [tick]:\n    <k> boundary ... </k>\n    <left> N:Int => N:Int -Int 1 </left>\n\
-         \x20 rule [wake]:\n    <k> load ( A:Int ) ~> boundary ... </k>\n    <acc> _ => A:Int </acc>",
+         \x20 rule [wake]:\n    <k> load ( A:Int ) ~> boundary ... </k>\n    <acc> _:Int => A:Int </acc>",
     );
 
     // `krs expand` writes each as a `cells!` rule that compiles back to the

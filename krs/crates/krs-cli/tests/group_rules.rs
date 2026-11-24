@@ -592,7 +592,7 @@ fn a_dependency_group_nests_in_a_configuration_whose_rules_name_its_cells() {
     for sentence in [
         "configuration <core> <k> $PGM:Prog </k> <pc> 0 </pc> <acc> 0 </acc> </core> <mem> .Map </mem>",
         "rule [inc]: <k> inc => .K ... </k> <pc> Pc:Int => Pc:Int +Int 1 </pc> <acc> Acc:Int => Acc:Int +Int 1 </acc>",
-        "rule [load]: <k> load ( Addr:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> _ => Value:Int </acc> <mem> Addr:Int |-> Value:Int ... </mem>",
+        "rule [load]: <k> load ( Addr:Int ) ~> Tail:K => .K ~> Tail:K </k> <acc> _:Int => Value:Int </acc> <mem> Addr:Int |-> Value:Int ... </mem>",
     ] {
         assert!(flat.contains(sentence), "no `{sentence}` in:\n{definition}");
     }
@@ -6307,7 +6307,7 @@ pub fn go(
             ],
             [
                 "configuration-list-holder",
-                "rule [go]: <core> <k> go => done ( V:Int ) ... </k> <threads> <thread> <tenv> 0 |-> V:Int _ </tenv> ... </thread> ... </threads> ... </core>",
+                "rule [go]: <core> <k> go => done ( V:Int ) ... </k> <threads> <thread> <tenv> 0 |-> V:Int _:Map </tenv> ... </thread> ... </threads> ... </core>",
             ],
             [
                 "instance-record-two-levels",
@@ -6325,7 +6325,7 @@ pub fn go(
             ],
             [
                 "configuration-optional-holder",
-                "rule [go]: <core> <k> go => done ( V:Int ) ... </k> <fpu> <busy> V:Int </busy> <fa> _ </fa> </fpu> ... </core>",
+                "rule [go]: <core> <k> go => done ( V:Int ) ... </k> <fpu> <busy> V:Int </busy> <fa> _:Int </fa> </fpu> ... </core>",
             ],
             [
                 "instance-record-group-child",

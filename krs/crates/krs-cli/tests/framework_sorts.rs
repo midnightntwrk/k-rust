@@ -278,7 +278,7 @@ fn framework_sorts_resolve_without_a_declaration_below_them() {
         "syntax Exp ::= Exp \"+\" Exp [symbol(add), seqstrict, result(KResult)]",
         "rule done ( E:Exp ) => isKResult(E:Exp)",
         "rule hold ( L:KItem ) => green",
-        "rule peek ( ListItem(_X:KItem) _ ) => red",
+        "rule peek ( ListItem(_X:KItem) _:List ) => red",
         "<k> hold ( red ) => red ... </k>",
     ] {
         assert!(definition.contains(line), "{line}:\n{definition}");

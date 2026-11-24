@@ -1138,14 +1138,7 @@ fn emit_cell_image(
     writer: &mut Writer,
 ) -> Result<(), EmitError> {
     if whole {
-        let mut rendered = render_term(term, context, names, false)?;
-        if let DefinitionTermKind::Variable { variable } = term.kind()
-            && variable.kind() == krs_ir::SemanticIdKind::Wildcard
-        {
-            rendered.text.push(':');
-            rendered.text.push_str(&context.sort_name_ref(term.sort())?);
-        }
-        return writer.append_rendered(rendered);
+        return writer.append_rendered(render_term(term, context, names, false)?);
     }
     let name = context.cell_name(cell)?;
     writer.push("<");
@@ -1700,18 +1693,9 @@ fn emit_cell_clause(
             }
             CellPost::Replace { term } => {
                 writer.push("(");
-                let mut before = render_term(clause.before(), context, names, false)?;
-                if let DefinitionTermKind::Variable { variable } = clause.before().kind()
-                    && variable.kind() == krs_ir::SemanticIdKind::Wildcard
-                {
-                    // A bare `_` beside the cells gives K no sort to infer;
-                    // name the generated cell sort: `(_:FrameCell => F:FrameCell)`.
-                    before.text.push(':');
-                    before
-                        .text
-                        .push_str(&context.sort_name_ref(clause.before().sort())?);
-                }
-                writer.append_rendered(before)?;
+                // A wildcard names the generated cell sort, as every wildcard names its sort:
+                // `(_:FrameCell => F:FrameCell)`.
+                writer.append_rendered(render_term(clause.before(), context, names, false)?)?;
                 writer.push(" => ");
                 writer.append_rendered(render_term(term, context, names, false)?)?;
                 writer.push(")");
@@ -1974,7 +1958,9 @@ fn emit_end_equation(
                 writer.record(function_context.origin().key(), start, writer.source.len())?;
             }
         }
-        None => writer.push("_"),
+        // An equation that reads no cell takes any configuration: the wildcard of the sort of
+        // the function's one argument, the whole configuration.
+        None => writer.push(&format!("_:{}", context.configuration_sort())),
     }
     writer.push(" )");
     writer.record(body.from().origin().key(), head, writer.source.len())?;

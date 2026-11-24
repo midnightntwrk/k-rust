@@ -321,7 +321,7 @@ fn query_asks_the_clauses_of_a_krs_patterns_package() {
     // several list rests.
     assert_eq!(
         written["pattern"],
-        "<bus> _ ListItem(write ( A:Int , V:Int )) _ ListItem(read ( A:Int , V:Int )) _ </bus>",
+        "<bus> _:List ListItem(write ( A:Int , V:Int )) _:List ListItem(read ( A:Int , V:Int )) _:List </bus>",
         "{written:#}"
     );
     assert_eq!(
@@ -372,8 +372,8 @@ fn chains_and_expectations(document: &Value) {
         [
             (json!("<k> mark ... </k>"), Value::Null),
             (
-                json!("<bus> _ ListItem(read ( 1 , V:Int )) _ </bus>"),
-                json!("<bus> _ ListItem(read ( 1 , _ )) _ </bus>")
+                json!("<bus> _:List ListItem(read ( 1 , V:Int )) _:List </bus>"),
+                json!("<bus> _:List ListItem(read ( 1 , _:Int )) _:List </bus>")
             ),
         ],
         "{marked:#}"

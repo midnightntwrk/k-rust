@@ -539,8 +539,8 @@ fn a_record_pattern_may_name_no_field() {
     };
     expect_test::expect![[r#"
         [
-            "<k> step ( pair ( _ , _ ) ) => peek ... </k>",
-            "<k> swapped ( pair ( _ , PY:Exp ) ) => pair ( jump , PY:Exp ) ... </k>",
+            "<k> step ( pair ( _:Exp , _:Exp ) ) => peek ... </k>",
+            "<k> swapped ( pair ( _:Exp , PY:Exp ) ) => pair ( jump , PY:Exp ) ... </k>",
         ]
     "#]]
     .assert_debug_eq(&[rule("step"), rule("swapped")]);
@@ -708,7 +708,7 @@ fn a_whole_use_of_a_group_alias_is_the_group_rebuilt() {
             (_:FrameCell => <frame> <pc> SavedPc:Int </pc> <fuel> SavedFuel:Int </fuel> <depth> SavedDepth:Int </depth> </frame>)
         [peek]:
             <k> peek => .K ... </k>
-            <gas> _ => 0 </gas>
+            <gas> _:Int => 0 </gas>
             <stack> ListItem(<frame> <pc> SavedPc:Int </pc> <fuel> SavedFuel:Int </fuel> <depth> SavedDepth:Int </depth> </frame>) Krs_RestStack:List </stack>
             <frame> <pc> SavedPc:Int </pc> <fuel> SavedFuel:Int </fuel> <depth> SavedDepth:Int </depth> </frame>
         [saves]:
@@ -794,7 +794,7 @@ k::rules! {{
     expect_test::expect![[r"
         [restore]:
             <k> restore => Saved:FrameCell ... </k>
-            <stack> ListItem(( ( <frame> <pc> 0 </pc> <fuel> _ </fuel> <depth> _ </depth> </frame> #as Saved:FrameCell ) #Or ( <frame> <pc> 1 </pc> <fuel> _ </fuel> <depth> _ </depth> </frame> #as Saved:FrameCell ) )) S:List => S:List </stack>"]].assert_eq(&sentence(&definition, "restore"));
+            <stack> ListItem(( ( <frame> <pc> 0 </pc> <fuel> _:Int </fuel> <depth> _:Int </depth> </frame> #as Saved:FrameCell ) #Or ( <frame> <pc> 1 </pc> <fuel> _:Int </fuel> <depth> _:Int </depth> </frame> #as Saved:FrameCell ) )) S:List => S:List </stack>"]].assert_eq(&sentence(&definition, "restore"));
 }
 
 /// Hidden binders are named by their alias and field path, and two paths
@@ -944,7 +944,7 @@ fn a_group_child_below_a_base_is_rebuilt_from_its_children() {
             (_:OuterCell => <outer> SavedFrame:FrameCell <flag> SavedFlag:Int </flag> </outer>)
         [flag]:
             <k> flag => .K ... </k>
-            (<outer> <frame> <pc> ( 0 #as OFramePc:Int ) </pc> <gas> OFrameGas:Int </gas> </frame> <flag> _ </flag> </outer> => <outer> <frame> <pc> OFramePc:Int </pc> <gas> OFrameGas:Int </gas> </frame> <flag> 7 </flag> </outer>)"]].assert_eq(&format!(
+            (<outer> <frame> <pc> ( 0 #as OFramePc:Int ) </pc> <gas> OFrameGas:Int </gas> </frame> <flag> _:Int </flag> </outer> => <outer> <frame> <pc> OFramePc:Int </pc> <gas> OFrameGas:Int </gas> </frame> <flag> 7 </flag> </outer>)"]].assert_eq(&format!(
         "{}\n{}\n{}",
         sentence(&definition, "push"),
         sentence(&definition, "pop"),
@@ -1022,7 +1022,7 @@ k::claims! {{
     let (_, spec) = emitted(target.path(), &manifest);
     expect_test::expect![[r"
         [resets]:
-            <k> step ( tri ( _ , TB:Int , TC:Int ) ) => tri ( 0 , TB:Int , TC:Int ) </k>"]]
+            <k> step ( tri ( _:Int , TB:Int , TC:Int ) ) => tri ( 0 , TB:Int , TC:Int ) </k>"]]
     .assert_eq(&sentence(&spec, "resets"));
     let (success, stdout, stderr) = krs(target.path(), &manifest, "prove", &[]);
     assert!(success, "{stdout}\n{stderr}");

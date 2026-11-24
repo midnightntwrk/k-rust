@@ -385,7 +385,7 @@ fn list_notation_emits_the_k_of_the_constructors_it_denotes() {
     assert_eq!(list_k, constructor_k);
     for sentence in [
         "<wordStack> A:Int : B:Int : Rest:WordStack => chop ( A:Int +Int B:Int ) : Rest:WordStack </wordStack>",
-        "rule depth ( _ : Rest:WordStack ) => 1 +Int depth ( Rest:WordStack )",
+        "rule depth ( _:Int : Rest:WordStack ) => 1 +Int depth ( Rest:WordStack )",
         "rule pairs ( A:Int , B:Int ) => A:Int , B:Int , .Operands",
         "<projections> projectionsCons ( field ( I:Int , FTy:Int ) , Rest:Projections ) => projectionsCons ( field ( I:Int +Int 1 , FTy:Int ) , Rest:Projections ) </projections>",
         "<wordStack> 1 : 2 : Rest:WordStack => 3 : Rest:WordStack </wordStack>",
@@ -496,9 +496,9 @@ fn a_cells_list_entrys_anonymous_rest_keeps_the_subjects_rest() {
     );
     for sentence in [
         "<wordStack> A:Int : B:Int : Krs_RestWordStack:WordStack => B:Int : A:Int : Krs_RestWordStack:WordStack </wordStack>",
-        "<wordStack> _ : Krs_RestWordStack:WordStack </wordStack>",
+        "<wordStack> _:Int : Krs_RestWordStack:WordStack </wordStack>",
         "<wordStack> 1 : 2 : Krs_RestWordStack:WordStack => 3 : Krs_RestWordStack:WordStack </wordStack>",
-        "<wordStack> _ : Krs_RestWordStack:WordStack => Krs_RestWordStack:WordStack </wordStack>",
+        "<wordStack> _:Int : Krs_RestWordStack:WordStack => Krs_RestWordStack:WordStack </wordStack>",
     ] {
         assert!(readable_k.contains(sentence), "{sentence}:\n{readable_k}");
     }
@@ -924,7 +924,7 @@ k::rules! {
     let definition = definition_k(target.path(), temporary.path(), "machine", source);
     for sentence in [
         "<instrs> add => .K ... </instrs>\n    <valstack> A:Int : B:Int : Krs_RestValstack:ValStack => A:Int +Int B:Int : Krs_RestValstack:ValStack </valstack>",
-        "<instrs> drop => .K ... </instrs>\n    <valstack> _ : Krs_RestValstack:ValStack => Krs_RestValstack:ValStack </valstack>",
+        "<instrs> drop => .K ... </instrs>\n    <valstack> _:Int : Krs_RestValstack:ValStack => Krs_RestValstack:ValStack </valstack>",
         "rule [double]:\n    <valstack> A:Int : Krs_RestValstack:ValStack => A:Int : A:Int : Krs_RestValstack:ValStack </valstack>",
     ] {
         assert!(definition.contains(sentence), "{sentence}:\n{definition}");
@@ -1004,7 +1004,7 @@ k::rules! {
         .collect::<Vec<_>>();
     expect_test::expect![[r#"
         [
-            "rule [clear]:\n    <k> clear => .K ... </k>\n    <valstack> _ : . ValStack => . ValStack </valstack>",
+            "rule [clear]:\n    <k> clear => .K ... </k>\n    <valstack> _:Int : . ValStack => . ValStack </valstack>",
             "rule [drop-empty]:\n    <k> drop => trap ... </k>\n    <valstack> . ValStack </valstack>",
         ]
     "#]]
@@ -1087,5 +1087,8 @@ fn a_long_list_is_the_constructors_it_denotes() {
     );
     assert_eq!(list_k, constructor_k);
     assert!(list_k.contains("<wordStack> 0 : 1 : 2 : "), "{list_k}");
-    assert!(list_k.contains(": W39:Int : _ ) => W39:Int"), "{list_k}");
+    assert!(
+        list_k.contains(": W39:Int : _:WordStack ) => W39:Int"),
+        "{list_k}"
+    );
 }

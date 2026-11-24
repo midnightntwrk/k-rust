@@ -474,15 +474,15 @@ fn every_branch_shape_is_anchored_alike_by_the_macro_and_the_collector() {
     assert!(!stderr.contains("error"), "{stderr}");
     expect_test::expect![[r#"
         [
-            "rule shapes ( ( -1 #as Value:Int ) , _ , _ ) => 0 requires (sign ( Value:Int ) ==Int 1) orElseBool (sign ( Value:Int ) ==Int -1) [label(..)]",
-            "rule shapes ( ( 0 #as Value:Int ) , ( Other:TypeInfo #as Info:TypeInfo ) , Flag:Bool ) => 4 requires ((notBool ( tuple ( -1 , _ ) :=K Info:TypeInfo )) andThenBool (notBool (( primitive ( _ ) :=K Info:TypeInfo ) andThenBool Flag:Bool))) andThenBool (sign ( magnitude ( Value:Int ) ) ==Int -1) [label(..)]",
-            "rule shapes ( ( 0 #as Value:Int ) , ( Other:TypeInfo #as Info:TypeInfo ) , Flag:Bool ) => 5 requires ((notBool ( tuple ( -1 , _ ) :=K Info:TypeInfo )) andThenBool (notBool (( primitive ( _ ) :=K Info:TypeInfo ) andThenBool Flag:Bool))) andThenBool (notBool (sign ( magnitude ( Value:Int ) ) ==Int -1)) [label(..)]",
+            "rule shapes ( ( -1 #as Value:Int ) , _:TypeInfo , _:Bool ) => 0 requires (sign ( Value:Int ) ==Int 1) orElseBool (sign ( Value:Int ) ==Int -1) [label(..)]",
+            "rule shapes ( ( 0 #as Value:Int ) , ( Other:TypeInfo #as Info:TypeInfo ) , Flag:Bool ) => 4 requires ((notBool ( tuple ( -1 , _:Int ) :=K Info:TypeInfo )) andThenBool (notBool (( primitive ( _:Primitive ) :=K Info:TypeInfo ) andThenBool Flag:Bool))) andThenBool (sign ( magnitude ( Value:Int ) ) ==Int -1) [label(..)]",
+            "rule shapes ( ( 0 #as Value:Int ) , ( Other:TypeInfo #as Info:TypeInfo ) , Flag:Bool ) => 5 requires ((notBool ( tuple ( -1 , _:Int ) :=K Info:TypeInfo )) andThenBool (notBool (( primitive ( _:Primitive ) :=K Info:TypeInfo ) andThenBool Flag:Bool))) andThenBool (notBool (sign ( magnitude ( Value:Int ) ) ==Int -1)) [label(..)]",
             "rule shapes ( ( 0 #as Value:Int ) , primitive ( Primitive:Primitive ) , Flag:Bool ) => 2 requires Flag:Bool andThenBool (Value:Int <Int 0) [label(..)]",
             "rule shapes ( ( 0 #as Value:Int ) , primitive ( Primitive:Primitive ) , Flag:Bool ) => 3 requires Flag:Bool andThenBool (notBool (Value:Int <Int 0)) [label(..)]",
-            "rule shapes ( ( N:Int #as Value:Int ) , Info:TypeInfo , Flag:Bool ) => Value:Int +Int 6 requires (((sign ( Value:Int ) ==Int -1) andThenBool Flag:Bool) andThenBool (N:Int >Int 0)) andThenBool (notBool ( tuple ( ( 0 #Or -1 ) , _ ) :=K Info:TypeInfo )) [label(..)]",
+            "rule shapes ( ( N:Int #as Value:Int ) , Info:TypeInfo , Flag:Bool ) => Value:Int +Int 6 requires (((sign ( Value:Int ) ==Int -1) andThenBool Flag:Bool) andThenBool (N:Int >Int 0)) andThenBool (notBool ( tuple ( ( 0 #Or -1 ) , _:Int ) :=K Info:TypeInfo )) [label(..)]",
             "rule shapes ( ( N:Int #as Value:Int ) , tuple ( ( 0 #Or -1 ) , Size:Int ) , Flag:Bool ) => N:Int +Int Size:Int requires ((sign ( Value:Int ) ==Int -1) andThenBool Flag:Bool) andThenBool (N:Int >Int 0) [label(..)]",
-            "rule shapes ( 0 , tuple ( -1 , _ ) , _ ) => 1 [label(..)]",
-            "rule shapes ( _ , _ , _ ) => 7 [owise, label(..)]",
+            "rule shapes ( 0 , tuple ( -1 , _:Int ) , _:Bool ) => 1 [label(..)]",
+            "rule shapes ( _:Int , _:TypeInfo , _:Bool ) => 7 [owise, label(..)]",
         ]
     "#]]
     .assert_debug_eq(

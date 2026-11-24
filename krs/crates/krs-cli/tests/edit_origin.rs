@@ -1272,13 +1272,13 @@ fn derived_nodes_follow_the_edit() {
 fn a_new_matches_test_is_read_only_when_it_binds_nothing() {
     let baseline = baseline("guard-mutations", "FLIPS", GUARDS);
     let tag = "rule [tag-other]";
-    let negated = "notBool ( raise _ :=K Next:Cmd )";
-    accepted(&baseline.check(tag, &[(negated, "( raise _ :=K Next:Cmd )")]));
+    let negated = "notBool ( raise _:Int :=K Next:Cmd )";
+    accepted(&baseline.check(tag, &[(negated, "( raise _:Int :=K Next:Cmd )")]));
     accepted(&baseline.check(
         "rule [mark-raise]",
         &[(
-            "( raise _ :=K Next:Cmd )",
-            "(notBool (( raise _ :=K Next:Cmd )))",
+            "( raise _:Int :=K Next:Cmd )",
+            "(notBool (( raise _:Int :=K Next:Cmd )))",
         )],
     ));
     let check = baseline.check(tag, &[(negated, "( raise B:Int :=K Next:Cmd )")]);
@@ -1342,7 +1342,7 @@ fn edits_beside_local_functions_frames_and_heads() {
     accepted(&baseline.check("rule [go]", &[("V:Int ... </mem>", "V:Int </mem>")]));
     // An edit of another cell than the one whose result KRS lifts into a function: the function
     // derives as the baseline's, and the sentence is accepted.
-    accepted(&baseline.check("rule [probe]", &[("_ => 1", "_ => 2")]));
+    accepted(&baseline.check("rule [probe]", &[("_:Int => 1", "_:Int => 2")]));
     // An equation item's head moved to another function of the same signature.
     let check = baseline.check(
         "rule double ( Value:Int )",

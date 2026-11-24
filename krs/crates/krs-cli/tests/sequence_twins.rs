@@ -328,7 +328,7 @@ fn a_wildcard_item_of_an_instance_computation_child_is_one_item() {
         jk: rule [go]: <k> go => .K ... </k> <jobs> <job> <jk> _:KItem ~> Tail0:K </jk> ... </job> ... </jobs>
         claim-tk: claim [go]: <k> go => .K ... </k> <th> <tk> _:KItem ~> Tail0:K </tk> ... </th>
         tk-named: rule [go]: <k> go => .K ... </k> <th> <tk> Y:KItem ~> Tail0:K </tk> ... </th>
-        aux: rule [go]: <aux> _:KItem ... </aux> <ll> _ => .List </ll>"]]
+        aux: rule [go]: <aux> _:KItem ... </aux> <ll> _:List => .List </ll>"]]
     .assert_eq(&lines.join("\n"));
     assert_eq!(
         of(&lines, "tk").replace("_:KItem", "Y:KItem"),
@@ -992,7 +992,7 @@ fn a_moved_rest_has_one_rule_at_fixed_and_optional_cells() {
         readable-ok-mismatch: error[krs::syntax::invalid-list-notation]: the entry of the cell `ok` has a rest (`..`) on one side of the rule only: a result's `..` keeps the rest its subject's `..` matched, and a result without it would keep that rest to K but drop it to a Rust reader; a readable record does not read the items of a `?` computation cell yet; a `cells!` rule writes them in `Some(KCell(..))`, where `..` on both sides keeps the rest and a subject that names it (`Some(KCell(x, rest @ ..))`) may put it back after other items (`KCell(y, ..rest)`), move it into another computation cell (`aux: KCell(..rest)`), or drop it, writing the cell without it (`KCell(y)`)
         readable-tm-whole: rule [go]: <k> go => .K ... </k> <th> <tm> M:Map => M:Map [ 0 <- 1 ] </tm> ... </th>
         readable-tm-named: rule [go]: <k> go => .K ... </k> <th> <tm> 0 |-> V:KItem Rest:Map => 0 |-> 1 </tm> ... </th>
-        readable-env-named: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem Rest:Map </env> <out> _ => ListItem(V:KItem) </out>
+        readable-env-named: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem Rest:Map </env> <out> _:List => ListItem(V:KItem) </out>
         tk-into-aux: error[krs::syntax::unsupported-rule-signature]: the rest `rest` of the computation child `tk` is a remainder of the computation, as a computation cell's `KCell(x, rest @ ..)` rest is, and a rule's typed parameters declare no remainder: leave `rest` out of them"]].assert_eq(&lines.join("\n"));
 }
 

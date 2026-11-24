@@ -659,7 +659,7 @@ pub fn ct(
     let cells_k = flat(&emitted_k(target.path(), &cells));
     for sentence in [
         "<mm> Y:KItem |-> X:KItem ... </mm>",
-        "<mm> Z:KItem |-> Y:KItem => Y:KItem |-> X:Int </mm> <mn> _ => 0 </mn>",
+        "<mm> Z:KItem |-> Y:KItem => Y:KItem |-> X:Int </mm> <mn> _:Int => 0 </mn>",
         "(<hcell> <hl> H:List </hl> <hb> B:Int </hb> </hcell> => <hcell> <hl> H:List </hl> <hb> B:Int +Int 1 </hb> </hcell>)",
     ] {
         assert!(
@@ -835,7 +835,7 @@ pub fn add(
     let cells_k = flat(&emitted_k(target.path(), &cells));
     for sentence in [
         "<cc> Y:KItem ... </cc>",
-        "<cc> Z:KItem => X:Int </cc> <cn> _ => 0 </cn>",
+        "<cc> Z:KItem => X:Int </cc> <cn> _:Int => 0 </cn>",
         "<tjob> <tk> X:Int </tk> <tn> 0 </tn> </tjob>",
     ] {
         assert!(
@@ -1052,7 +1052,7 @@ pub fn go(
     k::cells! { k: k::configuration::KCell(x, ..tail), ..state }
 }
 "#;
-    let framed = "<wcell> <wg> <wa> X:Int </wa> <wb> _ </wb> </wg> <wn> _ </wn> </wcell>";
+    let framed = "<wcell> <wg> <wa> X:Int </wa> <wb> _:Int </wb> </wg> <wn> _:Int </wn> </wcell>";
     for (name, source) in [
         ("nested-open-readable", readable),
         ("nested-open-cells", cells),

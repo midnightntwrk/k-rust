@@ -393,7 +393,7 @@ fn a_computation_child_s_named_rest_is_its_twin_s_remainder() {
         out: rule [go]: <k> go => .K ... </k> <th> <tk> go ~> Rest:K => .K </tk> ... </th> <aux> .K => Rest:K </aux>
         in: rule [go]: <k> go ~> Rest:K => .K </k> <th> <tk> .K => Rest:K </tk> ... </th>
         created: rule [go]: <k> go ~> Rest:K => .K </k> (.Bag => <th> <tid> 1 </tid> <tl> .List </tl> <tk> hold ~> Rest:K </tk> <tm> .Map </tm> <tg> <gm> .Map </gm> <ga> 0 </ga> </tg> </th>)
-        list-declared: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:Int) Rest:List => ListItem(X:Int) </tl> ... </th> <out> _ => Rest:List </out>
+        list-declared: rule [go]: <k> go => .K ... </k> <th> <tl> ListItem(X:Int) Rest:List => ListItem(X:Int) </tl> ... </th> <out> _:List => Rest:List </out>
         list-undeclared: error[krs::syntax::unsupported-rule-signature]: the rest `rest` of the list child `tl` is a list, a term of the child's sort, as a list cell's `Cell([x, rest @ ..])` rest is, and a rule's typed parameters declare every term it binds: declare `rest` among them at the child's sort
         list-undeclared-twin: error[krs::syntax::unsupported-rule-signature]: unsupported rule signature: typed term parameters must declare every term binder of the subject and function context, in first-occurrence order (hole binders included; `_`, remainders, HERE, instance labels and local binders excluded)"]].assert_eq(&table(&rows));
 }
@@ -564,12 +564,12 @@ fn a_result_s_named_rest_is_what_the_name_is() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r"
-        constant-list: rule [go]: <k> open X:Int => .K ... </k> <th> <tl> _ => ListItem(X:Int) ListItem(5) </tl> ... </th>
-        constant-list-twin: rule [go]: <k> open X:Int => .K ... </k> <ll> _ => ListItem(X:Int) ListItem(5) </ll>
-        constant-cons: rule [go]: <k> open X:Int => .K ... </k> <th> <tw> _ => X:Int : . Ws </tw> ... </th>
-        constant-cons-twin: rule [go]: <k> open X:Int => .K ... </k> <ww> _ => X:Int : . Ws </ww>
-        constant-fragment: rule [go]: <k> open X:Int => .K ... </k> <hl> _ => ListItem(X:Int) ListItem(5) </hl>
-        constant-fragment-twin: rule [go]: <k> open X:Int => .K ... </k> <hl> _ => ListItem(X:Int) ListItem(5) </hl>
+        constant-list: rule [go]: <k> open X:Int => .K ... </k> <th> <tl> _:List => ListItem(X:Int) ListItem(5) </tl> ... </th>
+        constant-list-twin: rule [go]: <k> open X:Int => .K ... </k> <ll> _:List => ListItem(X:Int) ListItem(5) </ll>
+        constant-cons: rule [go]: <k> open X:Int => .K ... </k> <th> <tw> _:Ws => X:Int : . Ws </tw> ... </th>
+        constant-cons-twin: rule [go]: <k> open X:Int => .K ... </k> <ww> _:Ws => X:Int : . Ws </ww>
+        constant-fragment: rule [go]: <k> open X:Int => .K ... </k> <hl> _:List => ListItem(X:Int) ListItem(5) </hl>
+        constant-fragment-twin: rule [go]: <k> open X:Int => .K ... </k> <hl> _:List => ListItem(X:Int) ListItem(5) </hl>
         term: rule [go]: <k> saved ( T:K ) => .K ... </k> <th> <tk> .K => hold ~> T:K </tk> ... </th>
         term-twin: rule [go]: <k> saved ( T:K ) => .K ... </k> <aux> .K => hold ~> T:K </aux>
         remainder-in-list: error[krs::syntax::invalid-list-notation]: `..rest` in the list child `tl` writes `rest`, which the subject binds as the rest of a computation (`rest @ ..`), and a list's rest is a list: a remainder is written back only into a cell of its own kind; write the list's elements, or name a list's rest in the subject (`[x, rest @ ..]`, with `rest` declared at the list's sort) and write that
@@ -735,22 +735,22 @@ fn a_map_read_in_an_instance_or_present_group_record_is_its_twin_s() {
         ),
     ];
     expect_test::expect![[r"
-        read-og: rule [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:KItem _ </om> <ov> _ </ov> </og> <out> _ => ListItem(V:KItem) </out>
-        read-og-twin: rule [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:Int _ </om> <ov> _ </ov> </og> <out> _ => ListItem(V:Int) </out>
-        read-inst: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:KItem _ </gm> <ga> _ </ga> </tg> ... </th> <out> _ => ListItem(V:KItem) </out>
-        read-inst-twin: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:Int _ </gm> <ga> _ </ga> </tg> ... </th> <out> _ => ListItem(V:Int) </out>
-        kept-og: rule [go]: <k> go => .K ... </k> (<og> <om> ( 0 |-> V:Int _ #as OgOm:Map ) </om> <ov> _ </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
-        kept-og-twin: rule [go]: <k> go => .K ... </k> (<og> <om> ( 0 |-> V:Int _ #as OgOm:Map ) </om> <ov> _ </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
-        kept-inst: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( 0 |-> V:Int _ #as MeTgGm:Map ) </gm> <ga> _ </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
-        kept-inst-twin: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( 0 |-> V:Int _ #as MeTgGm:Map ) </gm> <ga> _ </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
-        write-og: rule [go]: <k> go => .K ... </k> (<og> <om> _ </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- 1 ] </om> <ov> OgOv:Int </ov> </og>)
-        write-og-twin: rule [go]: <k> go => .K ... </k> (<og> <om> _ </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- 1 ] </om> <ov> OgOv:Int </ov> </og>)
-        write-inst: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> _ </gm> <ga> MeTgGa:Int </ga> </tg> => <tg> <gm> .Map [ 0 <- 1 ] </gm> <ga> MeTgGa:Int </ga> </tg>) ... </th>
-        write-inst-twin: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> _ </gm> <ga> MeTgGa:Int </ga> </tg> => <tg> <gm> .Map [ 0 <- 1 ] </gm> <ga> MeTgGa:Int </ga> </tg>) ... </th>
+        read-og: rule [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:KItem _:Map </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:KItem) </out>
+        read-og-twin: rule [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:Int _:Map </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:Int) </out>
+        read-inst: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:KItem _:Map </gm> <ga> _:Int </ga> </tg> ... </th> <out> _:List => ListItem(V:KItem) </out>
+        read-inst-twin: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:Int _:Map </gm> <ga> _:Int </ga> </tg> ... </th> <out> _:List => ListItem(V:Int) </out>
+        kept-og: rule [go]: <k> go => .K ... </k> (<og> <om> ( 0 |-> V:Int _:Map #as OgOm:Map ) </om> <ov> _:Int </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
+        kept-og-twin: rule [go]: <k> go => .K ... </k> (<og> <om> ( 0 |-> V:Int _:Map #as OgOm:Map ) </om> <ov> _:Int </ov> </og> => <og> <om> OgOm:Map </om> <ov> V:Int </ov> </og>)
+        kept-inst: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( 0 |-> V:Int _:Map #as MeTgGm:Map ) </gm> <ga> _:Int </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
+        kept-inst-twin: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> ( 0 |-> V:Int _:Map #as MeTgGm:Map ) </gm> <ga> _:Int </ga> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> V:Int </ga> </tg>) ... </th>
+        write-og: rule [go]: <k> go => .K ... </k> (<og> <om> _:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- 1 ] </om> <ov> OgOv:Int </ov> </og>)
+        write-og-twin: rule [go]: <k> go => .K ... </k> (<og> <om> _:Map </om> <ov> OgOv:Int </ov> </og> => <og> <om> .Map [ 0 <- 1 ] </om> <ov> OgOv:Int </ov> </og>)
+        write-inst: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> _:Map </gm> <ga> MeTgGa:Int </ga> </tg> => <tg> <gm> .Map [ 0 <- 1 ] </gm> <ga> MeTgGa:Int </ga> </tg>) ... </th>
+        write-inst-twin: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> _:Map </gm> <ga> MeTgGa:Int </ga> </tg> => <tg> <gm> .Map [ 0 <- 1 ] </gm> <ga> MeTgGa:Int </ga> </tg>) ... </th>
         read-in-result: error[krs::syntax::rust-syntax]: the entry of the cell `gm` writes a map read in a result, braces holding a rest (`{ k -> v, .. }`, `{ k -> v, ..m }`) or the cell's `map![k -> v, ..]`, which reads as those braces: a readable record's map read is a pattern, which writes nothing; a result's map is a term, the literal over a map `m` its subject binds, the map whole or its rest named `m @ ..` (`map![k -> v, ..m]`), or those entries alone (`{ k -> v }`, `map![k -> v]`); keeping the entries a result does not name, with `..`, is a frame write no route lowers yet (a stated limitation)
-        named: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:KItem R:Map </gm> <ga> _ </ga> </tg> ... </th> <out> _ => ListItem(V:KItem) </out>
-        named-twin: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:Int R:Map </gm> <ga> _ </ga> </tg> ... </th> <out> _ => ListItem(V:Int) </out>
-        named-top: rule [go]: <k> go => .K ... </k> <gg> <hm> 0 |-> V:KItem R:Map </hm> <ha> _ </ha> <hk> _ </hk> </gg> <out> _ => ListItem(V:KItem) </out>"]].assert_eq(&table(&rows));
+        named: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:KItem R:Map </gm> <ga> _:Int </ga> </tg> ... </th> <out> _:List => ListItem(V:KItem) </out>
+        named-twin: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:Int R:Map </gm> <ga> _:Int </ga> </tg> ... </th> <out> _:List => ListItem(V:Int) </out>
+        named-top: rule [go]: <k> go => .K ... </k> <gg> <hm> 0 |-> V:KItem R:Map </hm> <ha> _:Int </ha> <hk> _:K </hk> </gg> <out> _:List => ListItem(V:KItem) </out>"]].assert_eq(&table(&rows));
 }
 
 /// Rules writing and reading a map in an instance's group record and reading one in a `?` group's
@@ -1124,29 +1124,29 @@ fn every_spelling_of_a_child_means_its_twin() {
         unbound-list: error[krs::expand::unbound-name]: `zz` is not bound in this sentence: a bare snake-case name is a binder, and only the pattern (or a `let`, `#[k::exists]`, or `#[k::fresh]`) introduces one
         claim-list-undeclared: error[krs::syntax::unsupported-rule-signature]: the rest `rest` of the list child `tl` is a list, a term of the child's sort, as a list cell's `Cell([x, rest @ ..])` rest is, and a rule's typed parameters declare every term it binds: declare `rest` among them at the child's sort
         list-undeclared: error[krs::syntax::unsupported-rule-signature]: the rest `rest` of the list child `tl` is a list, a term of the child's sort, as a list cell's `Cell([x, rest @ ..])` rest is, and a rule's typed parameters declare every term it binds: declare `rest` among them at the child's sort
-        claim-map-rest-moved: claim [go]: <k> go => .K ... </k> <hm> 0 |-> _ R:Map </hm> <env> _ => R:Map </env>
-        map-rest-moved: rule [go]: <k> go => .K ... </k> <hm> 0 |-> _ R:Map </hm> <env> _ => R:Map </env>
-        top-write: rule [go]: <k> go => .K ... </k> <hm> _ => 0 |-> 1 </hm>
-        top-write-twin: rule [go]: <k> go => .K ... </k> <hm> _ => 0 |-> 1 </hm>
-        top-named: rule [go]: <k> go => .K ... </k> <gg> <hm> 0 |-> V:KItem R:Map </hm> <ha> _ </ha> <hk> _ </hk> <hl> _ </hl> </gg> <env> _ => R:Map </env>
-        top-named-twin: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:Int R:Map </hm> <env> _ => R:Map </env>
+        claim-map-rest-moved: claim [go]: <k> go => .K ... </k> <hm> 0 |-> _:KItem R:Map </hm> <env> _:Map => R:Map </env>
+        map-rest-moved: rule [go]: <k> go => .K ... </k> <hm> 0 |-> _:KItem R:Map </hm> <env> _:Map => R:Map </env>
+        top-write: rule [go]: <k> go => .K ... </k> <hm> _:Map => 0 |-> 1 </hm>
+        top-write-twin: rule [go]: <k> go => .K ... </k> <hm> _:Map => 0 |-> 1 </hm>
+        top-named: rule [go]: <k> go => .K ... </k> <gg> <hm> 0 |-> V:KItem R:Map </hm> <ha> _:Int </ha> <hk> _:K </hk> <hl> _:List </hl> </gg> <env> _:Map => R:Map </env>
+        top-named-twin: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:Int R:Map </hm> <env> _:Map => R:Map </env>
         top-named-back: error[krs::syntax::rust-syntax]: expected one of: identifier, `::`, `<`, `_`, literal, `const`, `ref`, `mut`, `&`, parentheses, square brackets, `..`, `const`
-        top-named-back-twin: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:Int R:Map => 0 |-> 1 R:Map </hm> <ha> _ => V:Int </ha>
+        top-named-back-twin: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:Int R:Map => 0 |-> 1 R:Map </hm> <ha> _:Int => V:Int </ha>
         k-result: rule [go]: <k> go => .K ... </k> <th> <tk> go => hold ... </tk> ... </th>
         k-result-brackets: rule [go]: <k> go => .K ... </k> <th> <tk> go => hold ... </tk> ... </th>
-        k-fragment: rule [go]: <k> go => .K ... </k> <hk> go ... </hk> <out> _ => ListItem(1) </out>
+        k-fragment: rule [go]: <k> go => .K ... </k> <hk> go ... </hk> <out> _:List => ListItem(1) </out>
         k-fragment-result: error[krs::syntax::invalid-list-notation]: an anonymous `..` in a result record's field keeps no rest: a group's record is read as one term of the group, which writes each child's whole content, so its child keeps none yet (a stated limitation), and a constructor's field is a term; a list there names its rest instead, `rest @ ..` in the pattern and `..rest` in the result, and a group's computation child takes its items exactly (`c: [x]`), or is left out of the record, whose `..` keeps it whole (`G { b: 1, .. }`, `I { b: 1, ..label }`), or, in a group at a fixed position, is its own cell's entry, whose `..` keeps the rest (`G::c: KCell(x, ..)` in `cells!`, and `c: [x, ..]` in a readable rule's record that brackets no other computation); a `?` group's computation child (`Some(G { c: [x, ..], .. })`) is not supported yet in a rule, with or without a rest
-        k-fragment-twin: rule [go]: <k> go => .K ... </k> <hk> go ... </hk> <out> _ => ListItem(1) </out>
+        k-fragment-twin: rule [go]: <k> go => .K ... </k> <hk> go ... </hk> <out> _:List => ListItem(1) </out>
         any-computation: rule [go]: <k> go => .K ... </k> <th> <tk> .K => hold ... </tk> ... </th>
         any-computation-twin: rule [go]: <k> go => .K ... </k> <aux> .K => hold ... </aux>
         any-list: error[krs::syntax::invalid-list-notation]: `[..]` names no element of the list child `tl`, as `Cell([..])` names none at a list cell: it would match any list, so write `_` to match the list whole, or a binder `rest` declared at the list's sort to write it again (`[a, ..rest]`)
         any-list-twin: error[krs::syntax::invalid-list-notation]: `[..]` and `[rest @ ..]` name no element: the first matches any list, so leave a record's field out of the record, whose `..` matches it whole, or, where the list is one value (a leaf's content, a constructor's field), write `_`, or a binder `rest` to write it again (`[a, ..rest]`); the second is the binder `rest` itself
-        map-pattern: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _ => ListItem(V:KItem) </out>
-        map-pattern-present: claim [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:KItem _ </om> <ov> _ </ov> </og> <out> _ => ListItem(V:KItem) </out>
-        map-pattern-instance-group: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:KItem _ </gm> <ga> _ </ga> </tg> ... </th> <out> _ => ListItem(V:KItem) </out>
-        map-pattern-instance: rule [go]: <k> go => .K ... </k> <th> <tm> 0 |-> V:KItem ... </tm> ... </th> <out> _ => ListItem(V:KItem) </out>
-        map-pattern-cell: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _ => ListItem(V:KItem) </out>
-        map-braces: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _ => ListItem(V:KItem) </out>
+        map-pattern: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _:List => ListItem(V:KItem) </out>
+        map-pattern-present: claim [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:KItem _:Map </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:KItem) </out>
+        map-pattern-instance-group: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> 0 |-> V:KItem _:Map </gm> <ga> _:Int </ga> </tg> ... </th> <out> _:List => ListItem(V:KItem) </out>
+        map-pattern-instance: rule [go]: <k> go => .K ... </k> <th> <tm> 0 |-> V:KItem ... </tm> ... </th> <out> _:List => ListItem(V:KItem) </out>
+        map-pattern-cell: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _:List => ListItem(V:KItem) </out>
+        map-braces: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _:List => ListItem(V:KItem) </out>
         named-rest-kept: error[krs::syntax::invalid-list-notation]: the entry of the cell `tl` has a rest (`..`) on one side of the rule only: a result's `..` keeps the rest its subject's `..` matched, and a result without it writes the whole list, which drops a rest the subject leaves unnamed; the subject names the rest `r` (`r @ ..`), which leaves the result's `..` nothing to keep: put `r` back to keep it (`[x, ..r]`), or write the list without `..` to drop it, or to move it where `r` is written elsewhere"]].assert_eq(&table);
 }
 
@@ -1349,28 +1349,28 @@ fn round_two_spellings_mean_their_twins() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r"
-        flat-read: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem R:Map </env> <out> _ => ListItem(V:KItem) </out>
-        flat-read-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int R:Map </env> <out> _ => ListItem(V:Int) </out>
-        flat-moved: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem R:Map </env> <hm> _ => R:Map </hm>
-        flat-moved-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int R:Map </env> <hm> _ => R:Map </hm>
+        flat-read: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem R:Map </env> <out> _:List => ListItem(V:KItem) </out>
+        flat-read-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int R:Map </env> <out> _:List => ListItem(V:Int) </out>
+        flat-moved: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem R:Map </env> <hm> _:Map => R:Map </hm>
+        flat-moved-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int R:Map </env> <hm> _:Map => R:Map </hm>
         flat-whole: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem R:Map => R:Map </env>
         flat-whole-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int R:Map => R:Map </env>
         flat-over: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem R:Map => R:Map [ 0 <- 1 ] </env>
         flat-over-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int R:Map => 0 |-> 1 R:Map </env>
         flat-braces-result: error[krs::syntax::rust-syntax]: the entry of the cell `env` writes a map read in a result, braces holding a rest (`{ k -> v, .. }`, `{ k -> v, ..m }`) or the cell's `map![k -> v, ..]`, which reads as those braces: a readable record's map read is a pattern, which writes nothing; a result's map is a term, the literal over a map `m` its subject binds, the map whole or its rest named `m @ ..` (`map![k -> v, ..m]`), or those entries alone (`{ k -> v }`, `map![k -> v]`); keeping the entries a result does not name, with `..`, is a frame write no route lowers yet (a stated limitation)
-        group-any: rule [go]: <k> go => .K ... </k> <gg> <hm> _ </hm> <ha> _ </ha> <hk> _ </hk> <hl> _ </hl> </gg> <out> _ => ListItem(1) </out>
-        group-any-twin: rule [go]: <k> go => .K ... </k> <hk> .K ... </hk> <out> _ => ListItem(1) </out>
+        group-any: rule [go]: <k> go => .K ... </k> <gg> <hm> _:Map </hm> <ha> _:Int </ha> <hk> _:K </hk> <hl> _:List </hl> </gg> <out> _:List => ListItem(1) </out>
+        group-any-twin: rule [go]: <k> go => .K ... </k> <hk> .K ... </hk> <out> _:List => ListItem(1) </out>
         unbound-instances: error[krs::expand::unbound-name]: `zz` is not bound in this sentence: a bare snake-case name is a binder, and only the pattern (or a `let`, `#[k::exists]`, or `#[k::fresh]`) introduces one
         map-rest-whole-list: error[krs::syntax::invalid-list-notation]: the list cell `ll` is written `r`, which the subject binds as the rest of a map (`r @ ..`), and a list cell holds a list: a remainder is written back only into a cell of its own kind; write the list's elements, or name a list's rest in the subject (`[x, rest @ ..]`, with `rest` declared at the list's sort) and write that
-        group-map-literal: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _ => ListItem(V:KItem) </out>
-        cell-map-literal: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _ => ListItem(V:KItem) </out>
+        group-map-literal: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _:List => ListItem(V:KItem) </out>
+        cell-map-literal: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _:List => ListItem(V:KItem) </out>
         built-map-literal: error[krs::syntax::invalid-expression-notation]: the entry of the cell `th` builds `k::map![..]` with an anonymous `..`, which names no map: a built map's rest is the map its entries are written over (`k::map![k -> v, ..m]`), and keeping the entries a subject's `..` matched is a frame write no route lowers yet (a stated limitation), so a rule names that rest in its subject (`k::map![k -> v, rest @ ..]`) and builds the map over it (`k::map![k -> w, ..rest]`)
         remainder-nested-list: error[krs::syntax::invalid-list-notation]: `..rest` in a list inside the cell `out` writes `rest`, which the subject binds as the rest of a computation (`rest @ ..`), and a list's rest is a list: a remainder is written back only into a cell of its own kind; write the list's elements, or name a list's rest in the subject (`[x, rest @ ..]`, with `rest` declared at the list's sort) and write that
         remainder-condition: error[krs::syntax::invalid-list-notation]: `..rest` in a list in the condition writes `rest`, which the subject binds as the rest of a computation (`rest @ ..`), and a list's rest is a list: a remainder is written back only into a cell of its own kind; write the list's elements, or name a list's rest in the subject (`[x, rest @ ..]`, with `rest` declared at the list's sort) and write that
         constant-rest: error[krs::expand::unbound-name]: `PRELUDE` after `..` is no name this sentence binds: a computation's or a map's rest writes back a remainder or a term binder its subject binds, and a constant is neither; a K-sorted constant stands as an item (`KCell(x, PRELUDE)`)
         constant-item: rule [go]: <k> go => .K ... </k> <aux> .K => hold ~> hold </aux>
         term-macro-subject: error[krs::syntax::rust-syntax]: not supported yet: a result group record whose child is a map entry, over a subject written as a term macro (`k::term![..]`); write the subject's group as its record (`g: G { .. }`) or a record of its children
-        negative-subject: rule [go]: <k> go => .K ... </k> <ha> -1 </ha> <hm> _ => 0 |-> 1 </hm>"]].assert_eq(&table);
+        negative-subject: rule [go]: <k> go => .K ... </k> <ha> -1 </ha> <hm> _:Map => 0 |-> 1 </hm>"]].assert_eq(&table);
 }
 
 /// A wrapper-style configuration with a `Cell<KSequence>` leaf `saved`, and two map leaves.
@@ -1452,8 +1452,8 @@ fn a_remainder_is_a_term_of_its_sort_at_a_leaf_of_that_sort() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r"
-        saved: rule [go]: <k> go ~> Tail:K => .K </k> <saved> _ => Tail:K </saved>
-        map-leaf: rule [go]: <k> go => .K ... </k> <env> 0 |-> _ R:Map => 0 |-> 1 </env> <env2> _ => R:Map </env2>"]].assert_eq(&table);
+        saved: rule [go]: <k> go ~> Tail:K => .K </k> <saved> _:K => Tail:K </saved>
+        map-leaf: rule [go]: <k> go => .K ... </k> <env> 0 |-> _:KItem R:Map => 0 |-> 1 </env> <env2> _:Map => R:Map </env2>"]].assert_eq(&table);
 }
 
 /// [`SOURCE`] with a `?` Map cell `omap` and an `Int` cell `tn` at the top.
@@ -1569,14 +1569,14 @@ fn a_readable_map_literal_at_a_content_root_is_the_cells_map_read() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r#"
-        top: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _ => ListItem(V:KItem) </out>
-        top-braces: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _ => ListItem(V:KItem) </out>
-        top-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int ... </env> <out> _ => ListItem(V:Int) </out>
-        opt: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem ... </omap> <out> _ => ListItem(V:KItem) </out>
-        instance: rule [go]: <k> go => .K ... </k> <th> <tm> 0 |-> V:KItem ... </tm> ... </th> <out> _ => ListItem(V:KItem) </out>
-        fixed: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _ => ListItem(V:KItem) </out>
-        fixed-braces: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _ => ListItem(V:KItem) </out>
-        present: rule [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:KItem _ </om> <ov> _ </ov> </og> <out> _ => ListItem(V:KItem) </out>
+        top: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _:List => ListItem(V:KItem) </out>
+        top-braces: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:KItem ... </env> <out> _:List => ListItem(V:KItem) </out>
+        top-twin: rule [go]: <k> go => .K ... </k> <env> 0 |-> V:Int ... </env> <out> _:List => ListItem(V:Int) </out>
+        opt: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem ... </omap> <out> _:List => ListItem(V:KItem) </out>
+        instance: rule [go]: <k> go => .K ... </k> <th> <tm> 0 |-> V:KItem ... </tm> ... </th> <out> _:List => ListItem(V:KItem) </out>
+        fixed: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _:List => ListItem(V:KItem) </out>
+        fixed-braces: rule [go]: <k> go => .K ... </k> <hm> 0 |-> V:KItem ... </hm> <out> _:List => ListItem(V:KItem) </out>
+        present: rule [go]: <k> go => .K ... </k> <og> <om> 0 |-> V:KItem _:Map </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:KItem) </out>
         non-map: error[krs::analysis::invalid-term]: the cell `ll` holds a `List` leaf, not a map: map notation (`{ k -> v, .. }`, `map![..]`) denotes the entries of a cell whose sort is the builtin `Map`
         no-presence: error[krs::analysis::optional-presence]: the cell `omap` is optional (`multiplicity = "?"`), so its entry states whether it is there: `Some(..)` holds its content when it is, and `None` stands for its absence; write its entry inside `Some(..)`, or as `None` for its absence
         result: error[krs::syntax::rust-syntax]: the entry of the cell `env` writes a map read in a result, braces holding a rest (`{ k -> v, .. }`, `{ k -> v, ..m }`) or the cell's `map![k -> v, ..]`, which reads as those braces: a readable record's map read is a pattern, which writes nothing; a result's map is a term, the literal over a map `m` its subject binds, the map whole or its rest named `m @ ..` (`map![k -> v, ..m]`), or those entries alone (`{ k -> v }`, `map![k -> v]`); keeping the entries a result does not name, with `..`, is a frame write no route lowers yet (a stated limitation)
@@ -1744,22 +1744,22 @@ fn the_map_braces_mean_what_the_literal_means() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r"
-        alias-top: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _ #as M:Map ) </env> <out> _ => ListItem(V:KItem) </out>
-        alias-top-literal: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _ #as M:Map ) </env> <out> _ => ListItem(V:KItem) </out>
-        alias-top-claim: claim [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _ #as M:Map ) </env> <out> _ => ListItem(V:KItem) </out>
-        alias-named: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem R:Map #as M:Map ) </env> <out> _ => ListItem(V:KItem) </out>
-        alias-exact: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem #as M:Map ) </env> <out> _ => ListItem(V:KItem) </out>
-        alias-read: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _ #as M:Map ) </env> <out> _ => ListItem(size(M:Map)) </out>
-        alias-opt: rule [go]: <k> go => .K ... </k> <omap> ( 0 |-> V:KItem _ #as M:Map ) </omap> <out> _ => ListItem(V:KItem) </out>
-        alias-instance: rule [go]: <k> go => .K ... </k> <th> <tm> ( 0 |-> V:KItem _ #as M:Map ) </tm> ... </th> <out> _ => ListItem(V:KItem) </out>
-        alias-fixed: rule [go]: <k> go => .K ... </k> <gg> <hm> ( 0 |-> V:KItem _ #as M:Map ) </hm> <ha> _ </ha> <hk> _ </hk> </gg> <out> _ => ListItem(V:KItem) </out>
-        alias-present: rule [go]: <k> go => .K ... </k> <og> <om> ( 0 |-> V:KItem _ #as M:Map ) </om> <ov> _ </ov> </og> <out> _ => ListItem(V:KItem) </out>
+        alias-top: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-top-literal: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-top-claim: claim [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-named: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem R:Map #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-exact: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem #as M:Map ) </env> <out> _:List => ListItem(V:KItem) </out>
+        alias-read: rule [go]: <k> go => .K ... </k> <env> ( 0 |-> V:KItem _:Map #as M:Map ) </env> <out> _:List => ListItem(size(M:Map)) </out>
+        alias-opt: rule [go]: <k> go => .K ... </k> <omap> ( 0 |-> V:KItem _:Map #as M:Map ) </omap> <out> _:List => ListItem(V:KItem) </out>
+        alias-instance: rule [go]: <k> go => .K ... </k> <th> <tm> ( 0 |-> V:KItem _:Map #as M:Map ) </tm> ... </th> <out> _:List => ListItem(V:KItem) </out>
+        alias-fixed: rule [go]: <k> go => .K ... </k> <gg> <hm> ( 0 |-> V:KItem _:Map #as M:Map ) </hm> <ha> _:Int </ha> <hk> _:K </hk> </gg> <out> _:List => ListItem(V:KItem) </out>
+        alias-present: rule [go]: <k> go => .K ... </k> <og> <om> ( 0 |-> V:KItem _:Map #as M:Map ) </om> <ov> _:Int </ov> </og> <out> _:List => ListItem(V:KItem) </out>
         alias-non-map: error[krs::analysis::invalid-term]: the cell `ll` holds a `List` leaf, not a map: map notation (`{ k -> v, .. }`, `map![..]`) denotes the entries of a cell whose sort is the builtin `Map`
-        opt-named: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem R:Map </omap> <out> _ => ListItem(V:KItem) </out>
-        opt-named-literal: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem R:Map </omap> <out> _ => ListItem(V:KItem) </out>
-        opt-exact: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem </omap> <out> _ => ListItem(V:KItem) </out>
+        opt-named: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem R:Map </omap> <out> _:List => ListItem(V:KItem) </out>
+        opt-named-literal: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem R:Map </omap> <out> _:List => ListItem(V:KItem) </out>
+        opt-exact: rule [go]: <k> go => .K ... </k> <omap> 0 |-> V:KItem </omap> <out> _:List => ListItem(V:KItem) </out>
         opt-splice-result: error[krs::syntax::rust-syntax]: the entry of the cell `omap` writes a map read in a result, braces holding a rest (`{ k -> v, .. }`, `{ k -> v, ..m }`) or the cell's `map![k -> v, ..]`, which reads as those braces: a readable record's map read is a pattern, which writes nothing; a result's map is a term, the literal over a map `m` its subject binds, the map whole or its rest named `m @ ..` (`map![k -> v, ..m]`), or those entries alone (`{ k -> v }`, `map![k -> v]`); keeping the entries a result does not name, with `..`, is a frame write no route lowers yet (a stated limitation)
-        opt-exact-result: rule [go]: <k> go => .K ... </k> <omap> _ => .Map [ 0 <- 1 ] </omap>
+        opt-exact-result: rule [go]: <k> go => .K ... </k> <omap> _:Map => .Map [ 0 <- 1 ] </omap>
         empty-top: error[krs::syntax::rust-syntax]: the entry of the cell `env` writes a map read in a result, braces holding a rest (`{ k -> v, .. }`, `{ k -> v, ..m }`) or the cell's `map![k -> v, ..]`, which reads as those braces: a readable record's map read is a pattern, which writes nothing; a result's map is a term, the literal over a map `m` its subject binds, the map whole or its rest named `m @ ..` (`map![k -> v, ..m]`), or those entries alone (`{ k -> v }`, `map![k -> v]`); keeping the entries a result does not name, with `..`, is a frame write no route lowers yet (a stated limitation)
         empty-opt: error[krs::syntax::rust-syntax]: the entry of the cell `omap` writes a map read in a result, braces holding a rest (`{ k -> v, .. }`, `{ k -> v, ..m }`) or the cell's `map![k -> v, ..]`, which reads as those braces: a readable record's map read is a pattern, which writes nothing; a result's map is a term, the literal over a map `m` its subject binds, the map whole or its rest named `m @ ..` (`map![k -> v, ..m]`), or those entries alone (`{ k -> v }`, `map![k -> v]`); keeping the entries a result does not name, with `..`, is a frame write no route lowers yet (a stated limitation)
         empty-instance: error[krs::syntax::rust-syntax]: the entry of the cell `tm` writes a map read in a result, braces holding a rest (`{ k -> v, .. }`, `{ k -> v, ..m }`) or the cell's `map![k -> v, ..]`, which reads as those braces: a readable record's map read is a pattern, which writes nothing; a result's map is a term, the literal over a map `m` its subject binds, the map whole or its rest named `m @ ..` (`map![k -> v, ..m]`), or those entries alone (`{ k -> v }`, `map![k -> v]`); keeping the entries a result does not name, with `..`, is a frame write no route lowers yet (a stated limitation)
@@ -1878,13 +1878,13 @@ fn the_map_braces_in_a_term_mean_the_literal() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r#"
-        leaf: rule [go]: <k> go => .K ... </k> <cur> load ( 0 |-> V:KItem ) </cur> <out> _ => ListItem(V:KItem) </out>
-        leaf-literal: rule [go]: <k> go => .K ... </k> <cur> load ( 0 |-> V:KItem ) </cur> <out> _ => ListItem(V:KItem) </out>
-        leaf-result: rule [go]: <k> go => .K ... </k> <cur> _ => load ( .Map [ 0 <- 1 ] ) </cur>
-        item-exact: rule [go]: <k> load ( 0 |-> V:KItem ) => .K ... </k> <out> _ => ListItem(V:KItem) </out>
-        element-exact: rule [go]: <k> go => .K ... </k> <ll> ListItem(load ( 0 |-> V:KItem )) Krs_RestLl:List </ll> <out> _ => ListItem(V:KItem) </out>
-        item-named: rule [go]: <k> load ( 0 |-> V:KItem R:Map ) => .K ... </k> <out> _ => ListItem(size(R:Map)) </out>
-        instance-named: rule [go]: <k> go => .K ... </k> <th> <tk> load ( 0 |-> V:KItem R:Map ) ~> Tail0:K </tk> ... </th> <out> _ => ListItem(V:KItem) </out>
+        leaf: rule [go]: <k> go => .K ... </k> <cur> load ( 0 |-> V:KItem ) </cur> <out> _:List => ListItem(V:KItem) </out>
+        leaf-literal: rule [go]: <k> go => .K ... </k> <cur> load ( 0 |-> V:KItem ) </cur> <out> _:List => ListItem(V:KItem) </out>
+        leaf-result: rule [go]: <k> go => .K ... </k> <cur> _:Stmt => load ( .Map [ 0 <- 1 ] ) </cur>
+        item-exact: rule [go]: <k> load ( 0 |-> V:KItem ) => .K ... </k> <out> _:List => ListItem(V:KItem) </out>
+        element-exact: rule [go]: <k> go => .K ... </k> <ll> ListItem(load ( 0 |-> V:KItem )) Krs_RestLl:List </ll> <out> _:List => ListItem(V:KItem) </out>
+        item-named: rule [go]: <k> load ( 0 |-> V:KItem R:Map ) => .K ... </k> <out> _:List => ListItem(size(R:Map)) </out>
+        instance-named: rule [go]: <k> go => .K ... </k> <th> <tk> load ( 0 |-> V:KItem R:Map ) ~> Tail0:K </tk> ... </th> <out> _:List => ListItem(V:KItem) </out>
         item-exact-result: rule [go]: <k> go => load ( .Map [ 0 <- 1 ] ) ... </k>
         item-splice-result: rule [go]: <k> go => load ( R:Map [ 0 <- 1 ] ) ... </k> <env> 0 |-> V:KItem R:Map </env>
         item-anonymous-result: error[krs::syntax::invalid-expression-notation]: the entry of the cell `k` holds a map with an anonymous `..` (`map![k -> v, ..]` or `{ k -> v, .. }`) below the cell's content root, in a list's element, a record written as a term (a constructor's, or a group's at a leaf) or a term a result builds, where it keeps no cell's map: a cell's map is read at its content (the cell's entry, a record's child, `Some(..)`'s content) with `map![k -> v, ..]` or `{ k -> v, .. }`, and a result builds a map as the literal over a map `m` its subject binds (`map![k -> v, ..m]`)
@@ -2017,15 +2017,15 @@ fn a_group_s_computation_child_in_an_instance_is_read_by_its_kind() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r"
-        gk-exact: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _ </gm> <ga> _ </ga> <gk> go </gk> </tg> ... </th> <out> _ => ListItem(1) </out>
-        gk-empty: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _ </gm> <ga> _ </ga> <gk> .K </gk> </tg> ... </th> <out> _ => ListItem(1) </out>
-        gk-anonymous: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _ </gm> <ga> _ </ga> <gk> go ~> _:K </gk> </tg> ... </th> <out> _ => ListItem(1) </out>
+        gk-exact: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _:Map </gm> <ga> _:Int </ga> <gk> go </gk> </tg> ... </th> <out> _:List => ListItem(1) </out>
+        gk-empty: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _:Map </gm> <ga> _:Int </ga> <gk> .K </gk> </tg> ... </th> <out> _:List => ListItem(1) </out>
+        gk-anonymous: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _:Map </gm> <ga> _:Int </ga> <gk> go ~> _:K </gk> </tg> ... </th> <out> _:List => ListItem(1) </out>
         gk-exact-both: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> MeTgGm:Map </gm> <ga> MeTgGa:Int </ga> <gk> go </gk> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> MeTgGa:Int </ga> <gk> hold </gk> </tg>) ... </th>
-        gk-exact-kept: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> MeTgGm:Map </gm> <ga> _ </ga> <gk> ( hold #as MeTgGk:K ) </gk> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> 1 </ga> <gk> MeTgGk:K </gk> </tg>) ... </th>
-        gk-anonymous-kept: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> MeTgGm:Map </gm> <ga> _ </ga> <gk> ( ( hold ~> _:K ) #as MeTgGk:K ) </gk> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> 1 </ga> <gk> MeTgGk:K </gk> </tg>) ... </th>
-        gk-cells-kept: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> MeTgGm:Map </gm> <ga> _ </ga> <gk> ( ( hold ~> _:K ) #as MeTgGk:K ) </gk> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> 1 </ga> <gk> MeTgGk:K </gk> </tg>) ... </th>
-        gk-cells-exact: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _ </gm> <ga> _ </ga> <gk> go </gk> </tg> ... </th> <out> _ => ListItem(1) </out>
-        gk-cells-anonymous: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _ </gm> <ga> _ </ga> <gk> go ~> _:K </gk> </tg> ... </th> <out> _ => ListItem(1) </out>
+        gk-exact-kept: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> MeTgGm:Map </gm> <ga> _:Int </ga> <gk> ( hold #as MeTgGk:K ) </gk> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> 1 </ga> <gk> MeTgGk:K </gk> </tg>) ... </th>
+        gk-anonymous-kept: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> MeTgGm:Map </gm> <ga> _:Int </ga> <gk> ( ( hold ~> _:K ) #as MeTgGk:K ) </gk> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> 1 </ga> <gk> MeTgGk:K </gk> </tg>) ... </th>
+        gk-cells-kept: rule [go]: <k> go => .K ... </k> <th> (<tg> <gm> MeTgGm:Map </gm> <ga> _:Int </ga> <gk> ( ( hold ~> _:K ) #as MeTgGk:K ) </gk> </tg> => <tg> <gm> MeTgGm:Map </gm> <ga> 1 </ga> <gk> MeTgGk:K </gk> </tg>) ... </th>
+        gk-cells-exact: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _:Map </gm> <ga> _:Int </ga> <gk> go </gk> </tg> ... </th> <out> _:List => ListItem(1) </out>
+        gk-cells-anonymous: rule [go]: <k> go => .K ... </k> <th> <tg> <gm> _:Map </gm> <ga> _:Int </ga> <gk> go ~> _:K </gk> </tg> ... </th> <out> _:List => ListItem(1) </out>
         gk-named: error[krs::analysis::collection-entry]: not supported yet: the group `Tg` written in an instance record is the group's term, one term naming every child, and its record writes the child `gk` as a computation's items with a remainder, which no term of the group holds yet
         gk-declared: error[krs::analysis::collection-entry]: not supported yet: the group `Tg` written as a term is one term naming every child, and its record writes the child `gk` as a computation's items with a named rest, a remainder, which no term of the group holds yet"]].assert_eq(&table);
 }
@@ -2117,15 +2117,15 @@ fn braces_naming_no_entry_in_a_term_are_the_literal() {
         .collect::<Vec<_>>()
         .join("\n");
     expect_test::expect![[r"
-        leaf-empty: rule [go]: <k> go => .K ... </k> <cur> load ( .Map ) </cur> <out> _ => ListItem(1) </out>
-        leaf-empty-result: rule [go]: <k> go => .K ... </k> <cur> _ => load ( .Map ) </cur>
-        item-empty: rule [go]: <k> load ( .Map ) => .K ... </k> <out> _ => ListItem(1) </out>
+        leaf-empty: rule [go]: <k> go => .K ... </k> <cur> load ( .Map ) </cur> <out> _:List => ListItem(1) </out>
+        leaf-empty-result: rule [go]: <k> go => .K ... </k> <cur> _:Stmt => load ( .Map ) </cur>
+        item-empty: rule [go]: <k> load ( .Map ) => .K ... </k> <out> _:List => ListItem(1) </out>
         item-empty-result: rule [go]: <k> go => load ( .Map ) ... </k>
-        element-empty: rule [go]: <k> go => .K ... </k> <ll> ListItem(load ( .Map )) Krs_RestLl:List </ll> <out> _ => ListItem(1) </out>
-        instance-item-empty: rule [go]: <k> go => .K ... </k> <th> <tk> load ( .Map ) ~> Tail0:K </tk> ... </th> <out> _ => ListItem(1) </out>
-        group-item-empty: rule [go]: <k> go => .K ... </k> <hk> load ( .Map ) ... </hk> <out> _ => ListItem(1) </out>
-        group-item-exact: rule [go]: <k> go => .K ... </k> <hk> load ( 0 |-> V:KItem ) ... </hk> <out> _ => ListItem(V:KItem) </out>
-        argument-empty: rule [go]: <k> load ( .Map ) => .K ... </k> <out> _ => ListItem(1) </out>
+        element-empty: rule [go]: <k> go => .K ... </k> <ll> ListItem(load ( .Map )) Krs_RestLl:List </ll> <out> _:List => ListItem(1) </out>
+        instance-item-empty: rule [go]: <k> go => .K ... </k> <th> <tk> load ( .Map ) ~> Tail0:K </tk> ... </th> <out> _:List => ListItem(1) </out>
+        group-item-empty: rule [go]: <k> go => .K ... </k> <hk> load ( .Map ) ... </hk> <out> _:List => ListItem(1) </out>
+        group-item-exact: rule [go]: <k> go => .K ... </k> <hk> load ( 0 |-> V:KItem ) ... </hk> <out> _:List => ListItem(V:KItem) </out>
+        argument-empty: rule [go]: <k> load ( .Map ) => .K ... </k> <out> _:List => ListItem(1) </out>
         item-dots: error[krs::syntax::invalid-expression-notation]: `map![..]` names no entry: it matches every map, which `_` says
         item-dots-result: error[krs::syntax::invalid-expression-notation]: in a term, `map![..]` is a literal, and its rest is the map its entries are written over, `map![k -> v, ..m]`; an anonymous `..` names no map. A pattern reads a map's entries with `map![k -> v, ..]`, and a readable record with `{ k -> v, .. }`
         leaf-dots: error[krs::syntax::invalid-expression-notation]: `map![..]` names no entry: it matches every map, which `_` says

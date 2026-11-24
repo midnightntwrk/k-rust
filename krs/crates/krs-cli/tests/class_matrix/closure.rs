@@ -412,21 +412,25 @@ fn spelled(sentence: &str) -> String {
             }
         }
     }
-    // The anonymous variable as a frame: after an item, at the end of its cell.
-    let mut framed = String::with_capacity(text.len());
-    let mut rest = text.as_str();
-    while let Some(index) = rest.find(" _ </") {
-        let before = &rest[..index];
-        framed.push_str(before);
-        framed.push_str(if before.ends_with('>') {
-            " _ </"
-        } else {
-            " ... </"
-        });
-        rest = &rest[index + " _ </".len()..];
+    // The anonymous variable as a frame: after an item, at the end of its cell, of a sort a
+    // named frame above has (KRS writes it with its sort, `_:Map`) or without one.
+    for frame in [" _ </", " _:Map </", " _:List </", " _:Set </", " _:Bag </"] {
+        let mut framed = String::with_capacity(text.len());
+        let mut rest = text.as_str();
+        while let Some(index) = rest.find(frame) {
+            let before = &rest[..index];
+            framed.push_str(before);
+            framed.push_str(if before.ends_with('>') {
+                frame
+            } else {
+                " ... </"
+            });
+            rest = &rest[index + frame.len()..];
+        }
+        framed.push_str(rest);
+        text = framed;
     }
-    framed.push_str(rest);
-    generated_labels(&framed)
+    generated_labels(&text)
 }
 
 /// The variables K reserves, whose name is their meaning: a context's hole and a context alias's
