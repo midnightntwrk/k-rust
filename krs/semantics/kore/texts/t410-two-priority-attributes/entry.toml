@@ -1,0 +1,59 @@
+id = "t410-two-priority-attributes"
+kind = "text"
+subject = "A rewrite axiom whose attributes hold two priority attributes stating two numbers, priority{}(\"40\") and priority{}(\"60\"), beside an axiom of number 50: which number the axiom has. The point kk:t02-step-successors [ruling.kore] (1) leaves open for two priority attributes; no K text produces it (kompile refuses a duplicate attribute), so the entry quotes the attribute's declaration and states the KORE form."
+rests_on = ["kk:t02-step-successors"]
+
+[text]
+declaration = { source = "manual", locator = "docs/user_manual.md:1736 (K 7.1.337)", quote = "rule foo(_) => 1 [priority(200)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The priority attribute specifies a rule's number (user_manual.md:1732-1733), written as one attribute with one numeral (user_manual.md:1736). A rule has one number, by which it is tried (user_manual.md:1727-1730). No K sentence speaks of a rule carrying two priority attributes, and the K text cannot write one: kompile refuses a duplicate attribute at the outer parser ("Duplicate attribute: priority"). A KORE text can: the attributes of an axiom are a list of patterns (kore-syntax.md's grammar of attributes), and nothing in KORE's text forbids two applications of one attribute symbol.
+(2) Where the two attributes state one number ("40" and "040") the axiom has that number (kk:t02-step-successors [ruling.kore] (1)). Where they state two, no sentence says which holds, as for owise with a priority (kk:t213-rule-owise-prio40): the point is open, with no default.
+(3) The readings, as kk:t02-step-successors names them: the axiom has each stated number in turn (priority-40, priority-60), or it is no rule of the step (not-a-rule, as kk:t112-prio-owise-written-rejected's not-a-definition). This entry has no K text: no K source produces the form, and the hand-written KORE kind of text entry RULINGS-NOMEANING was to design does not exist yet, so the entry quotes the attribute as the manual writes it and states the KORE form in [ruling.kore].'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1732-1733 (K 7.1.337)"
+quote = "You can specify the priority of a rule with the `priority` attribute."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1727-1730 (K 7.1.337)"
+quote = "Rules are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively."
+
+[ruling.kore]
+statement = '''The form: a rewrite axiom r = \rewrites{S}(L, R) whose attributes hold two or more applications priority{}("N1"), priority{}("N2"), ..., each with one string-literal argument of digits only (else kk:t409-priority-not-numeral's point), stating at least two different numbers. The text this entry speaks of: at one sort S, r with priority{}("40"), priority{}("60") and right side b(X), beside r' with no priority attribute (50) and right side c(X), both with left side a(X) and no requires. Under kk:t02-step-successors's conventions:
+- priority-40: r has 40; r' is guarded by r's App, which holds every a(n): a(n) steps to b(n) alone;
+- priority-60: r has 60; r is guarded by r' and a(n) steps to c(n) alone;
+- not-a-rule: r enters neither (1) nor (2): a(n) steps to c(n) alone.
+What stays open, by t02 (1): the sentences whose form differs between the stated numbers, here r's guard and r''s; a sentence whose form is the same under each keeps it (kk:c61-rule-owise-prio40-only's text, with owise in place of the second attribute, is such a case: one axiom, no competitor).'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "The meaning of particular attributes is implementation-defined."
+
+[[reading]]
+name = "priority-40"
+statement = "The first stated number holds: the axiom has 40."
+answer = "a(n) steps to b(n) alone: the axiom of 40 blocks the axiom of 50."
+consequence = "Beside an axiom of 50 that matches, the axiom blocks it."
+
+[[reading]]
+name = "priority-60"
+statement = "The second stated number holds: the axiom has 60."
+answer = "a(n) steps to c(n) alone: the axiom of 50 blocks it."
+consequence = "Beside an axiom of 50 that matches, that axiom blocks this one."
+
+[[reading]]
+name = "not-a-rule"
+statement = "An axiom whose attributes state two numbers is no rule of the step."
+answer = "a(n) steps to c(n) alone: the axiom gives no step and blocks nothing."
+consequence = "In this text it agrees with priority-60 on a(n); beside no other rule it leaves a(n) final where the others step it."
+
+[[note]]
+implementation = "kompile"
+text = "kompile 7.1.337 refuses the K text rule a(X) => b(X) [priority(40), priority(60)] at its outer parser, exit 113, \"Duplicate attribute: priority\" (a scratch kompile, this lane's progress log)."
