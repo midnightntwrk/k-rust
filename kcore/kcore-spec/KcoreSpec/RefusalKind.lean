@@ -1,10 +1,13 @@
 /-
   KCore, tooling (compiled, not reviewed). Of each reason the reader refuses a text with
-  (`RefusalReason`), which kind of refusal it is: the text has **no meaning** (its KORE is
-  ill-formed, as a pattern, a sort or against the contract of a hook or an attribute K's KORE
-  gives, or it has no model), or it is **unsupported** (a meaningful theory, possibly one whose
+  (`RefusalReason`), which kind of refusal it is: the text has **no meaning** (it is no
+  well-formed, well-sorted KORE theory: a pattern or an application against its declaration's
+  sorts or arity), or it is **unsupported** (a meaningful theory, possibly one whose
   models disagree on what the reading would fix, that KCore does not read). The second kind is
   what a KCore gap is; the first is no gap, as no reading could give the text a semantics.
+  Attributes are not sentences: an unreadable place, an unknown key, or a `hooked-symbol` that
+  names no hook leaves the theory's sentences intact, so refusing it is KCore's choice, `unsupported`
+  (owner ruling, 2026-11-24).
 
   `RefusalReason.kind` is a match with an arm per reason and no wildcard, so a reason added to
   `RefusalReason` does not compile here until it is tagged. An arm marked `UNSURE` is a reason
@@ -37,11 +40,10 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   | .noModule => .unsupported
   -- another prelude (another K version, or a changed one) is a theory the registry does not stand for
   | .preludeDiffers => .unsupported
-  -- UNSURE: a malformed or doubled `Source` breaks K's place contract; places state nothing, so
-  -- the theory itself is intact (unsupported if only the logic counts)
-  | .moduleSource => .noMeaning
-  -- UNSURE: a malformed or doubled `Location`, as `moduleSource`
-  | .moduleLocation => .noMeaning
+  -- a malformed or doubled `Source`: a place states no sentence, the theory is intact
+  | .moduleSource => .unsupported
+  -- a malformed or doubled `Location`, as `moduleSource`
+  | .moduleLocation => .unsupported
   -- UNSURE: a text without `<generatedTop>`/counter/`<k>` is a theory, not one KCore's
   -- configuration reading covers; no kompiled text lacks them
   | .configuration => .unsupported
@@ -112,11 +114,10 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   -- UNSURE: a rule without a unique id is meaningful (ids state nothing); an unreadable place is
   -- the `location` case
   | .sentenceInfo => .unsupported
-  -- UNSURE: a declaration's malformed or doubled place, as `moduleSource`
-  | .location => .noMeaning
-  -- UNSURE: `hooked-symbol` says its interpretation is the hook's, and none is named: ill-formed
-  -- against the hook contract; as plain logic it is an uninterpreted symbol
-  | .hookAttribute => .noMeaning
+  -- a declaration's malformed or doubled place, as `moduleSource`
+  | .location => .unsupported
+  -- `hooked-symbol` naming no hook: as logic an uninterpreted symbol; KCore reads none such
+  | .hookAttribute => .unsupported
   -- UNSURE: an element symbol of another arity than the hook's is ill-formed; one missing from the
   -- scan's `userHooked` may be declared and refused, or the library's (a cascade)
   | .collectionShape => .unsupported
@@ -184,15 +185,13 @@ def RefusalReason.kind : RefusalReason → RefusalKind
   | .hookEqualityUnstated => .unsupported
   -- a sort predicate's, projection's or initializer's equation saying other than `Γ`: meaningful
   | .generatedEquation => .unsupported
-  -- UNSURE: an attribute no text gives a meaning there (erased, unkeyed, beside a generated key);
-  -- KORE's logic ignores attributes, K's KORE reads them, so a meaningless one makes K's reading void
-  | .attrOutsideE2 => .noMeaning
+  -- an attribute no text gives a meaning there: it changes no sentence; KCore refuses it
+  | .attrOutsideE2 => .unsupported
   -- UNSURE: `\mu`, `\nu`, `\next`, `\iff` and the assoc forms are meaningful matching logic; a
   -- string pattern outside `\dv` has no sort (ill-formed)
   | .unkompiledForm => .unsupported
-  -- UNSURE: a name no E2 row keys (E2 lists K 7.1.337's keys) has no meaning at a symbol, as
-  -- `attrOutsideE2`'s unkeyed arm
-  | .symbolAttrUnkeyed => .noMeaning
+  -- a key no E2 row has: it changes no sentence; KCore cannot show dropping it is faithful
+  | .symbolAttrUnkeyed => .unsupported
   -- a connective's operand not of its sort parameter: no valid KORE pattern (kore-syntax.md:330)
   | .rhsOperandSort => .noMeaning
   -- `syntax B ::= K` states an injection of K into B, meaningful; KCore has no subsort below K
