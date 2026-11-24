@@ -40,7 +40,7 @@ default = "hook-carries"
 reason = "A hook means one library operation at every sort it is declared at: one Set theory for library and cell Sets, with idempotence left out at both, as kk:t35 rules for the library. Under dedup's idempotence, a rule `<c> X </c> REST => REST` also matches with REST holding X again, so every cell-removing rule gains a self-loop in every model, which K's runs do not show either. hook-carries' cost is a stop where a step would join overlapping cell-Set collections."
 status = "decided"
 lean = "HookReadingId.cellCollHookCarries; the alternative ReadingId.cellSetDedup adds back the held-open idem sentence"
-differs = "dedup rests on the manual's cell de-duplication text; a reference leg that de-duplicates differs at an overlap"
+differs = "dedup rests on the manual's cell de-duplication text; a reference leg that de-duplicates differs at an overlap. Census (static, 2026-11-25): IMP, WASM, MIR and KEVM have no cell Set collection (all of theirs are Maps). The only real one found is KOOL's <thread> (kool-untyped-tutorial), whose rules split the frame and rebuild it; an overlap there needs a rebuilt thread equal to another, which is not checked. In the KK corpus: t231, t260, t261, c131."
 
 [[parameter]]
 name = "constructor-attribute-meaning"
