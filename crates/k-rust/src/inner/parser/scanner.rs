@@ -362,6 +362,25 @@ pub(super) fn compile_item(
     }
 }
 
+/// The regex of a token production, compiled as the scanners compile it, to tell whether a text
+/// is one of its tokens.
+#[derive(Clone, Debug)]
+pub(crate) struct TokenRegex(CompiledKRegex);
+
+impl TokenRegex {
+    /// `source` with the named lexical declarations `lexical` expanded, or `None` when it is no
+    /// valid token regex (the regex checks report that).
+    pub(crate) fn compile(source: &str, lexical: &BTreeMap<String, KRegex>) -> Option<Self> {
+        compile_k_regex(source, lexical).ok().map(Self)
+    }
+
+    /// Whether `text`, as a whole text of its own, is one token of this regex. The start of the
+    /// text starts a line and its end is no line end, so a `$`-anchored regex matches no text.
+    pub(crate) fn matches_whole(&self, text: &str) -> bool {
+        match_k_regex(&self.0, text, 0) == Some(text.len())
+    }
+}
+
 impl CompiledKRegex {
     /// The Rust regex syntax this regex compiles to, after named references are expanded.
     pub(super) fn rust_body(&self) -> &str {

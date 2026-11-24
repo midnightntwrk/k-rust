@@ -1024,6 +1024,17 @@ A module that wants such names written as program text in its rules says so: `sy
 The note is given for the failing token, and for the token before it when the lexeme that lost it could go on with the failing token, so a keyword that is read correctly is not reported.
 (`a_no_parse_names_an_expected_lexeme_that_lost_the_text_of_a_token_by_precedence` in [inner_parser.rs](../crates/k-rust/tests/inner_parser.rs), `reference_scan_b_lowercase_identifier_is_not_a_user_token_in_rules`, `a_lowercase_name_in_a_phrase_is_read_by_the_rule_grammar_lexeme_that_outranks_it`, `a_shadowed_label_is_advised_in_its_backquoted_spelling`, `a_shadowed_lexeme_that_is_a_label_and_a_phrase_is_advised_for_both` and `a_shadowed_backquoted_label_is_not_advised_in_its_own_spelling` in [inner_rules.rs](../crates/k-rust/tests/inner_rules.rs).)
 
+A capitalised name has no such error: `#KVariable` stands at every sort, so where the module's token regex also spells the name, the rule reads a variable and parses.
+With `syntax KoreId ::= r"[A-Za-z][A-Za-z0-9'\-]*" [token]` and `KoreSort ::= KoreId`, `rule isB(SortBool) => true` reads `SortBool` as a variable of sort `KoreSort`, which matches every sort, not the one sort the text names.
+A rule writes that token as a literal, `#token("SortBool", "KoreId")`, or uses a variable name the regex does not spell (`Sort_1`, since `KoreId` has no `_`).
+The checks say so for a named variable whose name is a whole token of a sort at or below a sort it stands at, counting a user list's element sort as below the list sort, since the rule grammar reads a list's one element at the list sort.
+A variable at `K` or `KItem` is not reported: a term of every sort stands there, so the place says nothing about the token.
+A variable that occurs once has the token and its literal added to its unused-variable warning.
+A variable that occurs more than once is used, and nothing else reports it, so it is reported as `Warning[VariableShadowsToken]`: `same(Foo{SortBool, SortKItem}, Foo{SortBool, SortKItem})` matches every pair of equal sort applications.
+That warning is shown only under `--warnings all`, since K's own `Id` (`prec(1)`) spells every capitalised name, and a module that imports it would have one for each ordinary variable that stands at an `Id`.
+A sort annotation does not silence it: by the time the checks run, a written `F:KoreId` and the cast sort inference puts around an unannotated `F` are the same term.
+(`an_unused_variable_spelled_as_a_token_of_its_sort_names_the_token_literal`, `a_repeated_variable_spelled_as_a_token_of_its_sort_is_reported` and `a_variable_no_token_spells_at_its_place_is_not_reported_as_shadowing_one` in [definition_checks.rs](../crates/k-rust/tests/definition_checks.rs).)
+
 ## Token regex line anchors
 
 A token regex `^R`, `R$` or `^R$` denotes the tokens of `R` under a condition on where the token is in the scanned text, not on what it contains. `^` holds when the token starts the text or follows a line end, and `$` holds when a line end follows the token. The line end is not part of the token and does not count when candidate tokens are compared by length, and the end of the text is not a line end.

@@ -46,6 +46,7 @@ mod rhs_variables;
 mod root_aliases;
 mod sorts;
 mod term_position;
+mod token_shadows;
 
 pub use attributes::{check_attribute_semantics, check_attributes};
 pub use deprecated::check_deprecated_productions;
@@ -172,7 +173,13 @@ fn check_module_with_options_and_catalog(
         .chain(check_domain_value_tokens(&sentences, sort_catalog))
         .chain(check_k_terms(&sentences))
         .chain(check_rewrites(&sentences))
-        .chain(check_anonymous_variables(&sentences))
+        .chain(check_anonymous_variables_with_shadows(
+            &sentences,
+            Some(&token_shadows::TokenShadows::new(
+                &definition.sentences(module),
+                subsorts,
+            )),
+        ))
         .chain(check_variable_naming_attributes(&sentences))
         .chain(check_rhs_variables(&sentences, options.clone()))
         .chain(if options.backend == StructuralCheckBackend::Rust {
@@ -462,6 +469,18 @@ pub fn check_rewrites(sentences: &[&Sentence]) -> Vec<Diagnostic> {
 /// quantifier or a local function binds; `HOLE` and `HERE` in contexts are exempt. A quantifier whose
 /// binder is an anonymous variable (`#Exists _ . P`) is reported as binding nothing.
 pub fn check_anonymous_variables(sentences: &[&Sentence]) -> Vec<Diagnostic> {
+    check_anonymous_variables_with_shadows(sentences, None)
+}
+
+/// [`check_anonymous_variables`], with the token regexes and subsorts of the module's view in
+/// `shadows`: a named variable spelled as a whole token of a sort at or below a sort it stands at
+/// ([`token_shadows`]) has that said, on the unused-variable warning when it occurs once, and as
+/// a `VariableShadowsToken` warning when it occurs more than once, where the rule otherwise
+/// reads, silently, a variable that matches every term of its sort.
+fn check_anonymous_variables_with_shadows(
+    sentences: &[&Sentence],
+    shadows: Option<&token_shadows::TokenShadows>,
+) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for sentence in sentences {
         if sentence.attributes().string(AttributeKey::Label) == Some("STDIN-STREAM.stdinUnblock") {
@@ -499,10 +518,38 @@ pub fn check_anonymous_variables(sentences: &[&Sentence]) -> Vec<Diagnostic> {
                 // sentence location stands in for the variable's.
                 && sentence.attributes().location().is_some()
             {
+                let shadowed = shadows
+                    .map(|shadows| shadows.shadowed_in(sentence, &name))
+                    .unwrap_or_default();
+                let note = if shadowed.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        " '{name}' is also a token of sort {}, which the rule reads as this variable; write that token {}.",
+                        join_sorts(&shadowed),
+                        token_shadows::token_spellings(&name, &shadowed)
+                    )
+                };
                 diagnostics.push(Diagnostic::warning(
                     DiagnosticCode::UnusedVariable,
                     format!(
-                        "Variable '{name}' defined but not used. Prefix variable name with underscore if this is intentional."
+                        "Variable '{name}' defined but not used. Prefix variable name with underscore if this is intentional.{note}"
+                    ),
+                    sentence,
+                ));
+            } else if count > 1
+                && !named_anonymous
+                && sentence.attributes().location().is_some()
+                && let Some(shadows) = shadows
+                && let shadowed = shadows.shadowed_in(sentence, &name)
+                && !shadowed.is_empty()
+            {
+                diagnostics.push(Diagnostic::warning(
+                    DiagnosticCode::VariableShadowsToken,
+                    format!(
+                        "Variable '{name}' is spelled as a token of sort {}: the rule reads it as a variable, which matches any term where it stands. Write the token {}, or give the variable a name that is no such token.",
+                        join_sorts(&shadowed),
+                        token_shadows::token_spellings(&name, &shadowed)
                     ),
                     sentence,
                 ));
@@ -921,6 +968,14 @@ fn valid_as_alias(alias: &Term) -> bool {
         }
         _ => false,
     }
+}
+
+fn join_sorts(sorts: &BTreeSet<Sort>) -> String {
+    sorts
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn is_named_anonymous(name: &str) -> bool {

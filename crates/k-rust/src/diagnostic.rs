@@ -59,6 +59,11 @@ pub enum WarningCategory {
     MalformedMarkdown,
     InvalidatedCache,
     UnusedSymbol,
+    /// k-rust's own: a variable spelled as a token of a sort it stands at
+    /// (`DiagnosticCode::VariableShadowsToken`). Hidden by default: K's own `Id` is spelled by
+    /// every capitalised name, so a module that imports it would have one for every variable at
+    /// an `Id`.
+    ShadowedToken,
 }
 
 impl WarningCategory {
@@ -207,6 +212,7 @@ diagnostic_codes! {
     ProofModuleSyntax => "ProofModuleSyntax",
     SingletonOverload => "SingletonOverload",
     UnusedVariable => "UnusedVariable",
+    VariableShadowsToken => "VariableShadowsToken",
     UnboundVariable => "UnboundVariable",
     UnadmittedHookNamespace => "UnadmittedHookNamespace",
     UnsupportedExistentialVariable => "UnsupportedExistentialVariable",
@@ -247,6 +253,7 @@ impl DiagnosticCode {
             Self::SingletonOverload => Some(WarningCategory::SingletonOverload),
             Self::UnadmittedHookNamespace => Some(WarningCategory::MissingHook),
             Self::UnusedVariable => Some(WarningCategory::UnusedVar),
+            Self::VariableShadowsToken => Some(WarningCategory::ShadowedToken),
             Self::UnusedSymbol => Some(WarningCategory::UnusedSymbol),
             Self::UnjoinedCriticalPair | Self::ValueClaimPrecondition => {
                 Some(WarningCategory::ValueClaims)
@@ -486,6 +493,7 @@ mod tests {
         assert!(normal.includes(WarningCategory::UnusedVar));
         assert!(!normal.includes(WarningCategory::MalformedMarkdown));
         assert!(!normal.includes(WarningCategory::UnusedSymbol));
+        assert!(!normal.includes(WarningCategory::ShadowedToken));
 
         let all = DiagnosticPolicy {
             level: WarningLevel::All,
@@ -493,6 +501,7 @@ mod tests {
         };
         assert!(all.includes(WarningCategory::MalformedMarkdown));
         assert!(all.includes(WarningCategory::UnusedSymbol));
+        assert!(all.includes(WarningCategory::ShadowedToken));
 
         let none = DiagnosticPolicy {
             level: WarningLevel::None,

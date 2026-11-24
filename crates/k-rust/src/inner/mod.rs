@@ -12,6 +12,7 @@ mod sort_universe;
 
 pub use config::{ConfigError, resolve_configuration_bubbles};
 #[cfg(feature = "cli")]
+pub(crate) use parser::TokenRegex;
 pub(crate) use parser::exclusion::{Exclusions, NodeShape};
 pub use parser::{
     AmbiguityPlace, AmbiguousParse, CyclicDerivation, DiagnosticWork, Grammar, LISTED_READINGS,
