@@ -1,0 +1,51 @@
+id = "t418-variable-binding"
+kind = "text"
+subject = "A hand-written KORE text whose axiom's pattern uses the sort variable R where the axiom's sort variable list is empty: whether the text is a theory at all. The class of validity conditions on how a variable's uses stand to what binds it (a sort variable used in a sentence and not in its list; a binder's variable and its free occurrences in the body at different sorts) and what an implementation does with such a text."
+rests_on = ["kk:t412-ill-sorted-application", "kk:t414-duplicate-declaration"]
+
+[text]
+files = ["t418-variable-binding.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text has no meaning: it is no valid KORE definition. Its axiom axiom{} \\equals{SortA{}, R}(Lbla{}(), Lbla{}()) (t418-variable-binding.kore:6) uses the sort variable R, and its sort variable list is empty, where in any valid sentence every sort variable used appears in the sentence's sort variable list (definition condition 1a).
+(2) The whole text has no meaning, as for kk:t414-duplicate-declaration (2).
+(3) The class: a variable used where what binds it does not bind it at the use's sort. A text has no meaning where
+- a sentence uses a sort variable that its sort variable list does not hold (definition condition 1a): in a symbol or alias sentence's argument or result sorts, in an alias's two sides, in an axiom's or a claim's pattern; a sort variable being a sort written as a bare name, and attributes, which are not patterns of the theory, not counted;
+- a binder, \\exists or \\forall of an element variable, \\mu or \\nu of a set variable, has a free occurrence of its variable's name in its body at another sort than the bound variable's (pattern condition 5), as \\exists{R}(X:SortA{}, \\equals{SortB{}, R}(X:SortB{}, X:SortB{})); an occurrence under an inner binder of the same name is that binder's, not free.
+(4) What an implementation does. It refuses the text, naming this entry (kk:t418-variable-binding). It does not add the sort variable to the list, nor read X:SortB{} as another variable than the bound one."""
+reason = '''
+(1) The conditions. In any sentence every sort variable used in the sentence appears in its sort variable list (kore-syntax.md:303-304, definition condition 1a). In any binder, the sort of the variable argument agrees with its free occurrences in the pattern argument (kore-syntax.md:331, pattern condition 5). The axiom at t418-variable-binding.kore:6 names R as the second sort parameter of \equals; R is a sort variable, a sort written as a bare identifier (kore-syntax.md:142, 146, 152-153), and the axiom's list is empty, so the text fails 1a and is no valid definition.
+(2) Why it has no meaning: as kk:t414-duplicate-declaration (2), a text that is no valid definition is given no reading by KORE's text. Both conditions are on binding: an axiom's sort variable list binds the sort variables its pattern ranges over, and a binder binds its variable in its body. Read without the condition, either text could be given some meaning (R taken as bound by the axiom anyway; X:SortB{} taken as another variable than X:SortA{}, as matching logic's sorted variables would allow), but each such meaning belongs to another text: the axiom axiom{R} ..., or the binder over a renamed variable. No sentence of KORE's text states either repair.
+(3) The class. 1a and 5 are both conditions that a use agree with what binds it, a sentence's sort variable list or a binder's variable, and they fail the same way. 1b, that the list names each variable once, is kk:t414-duplicate-declaration's (a name given twice); a text failing both is ruled by t414 first, since which list element binds a use is one only when the names are distinct. Neither 1a nor 5 reads a declaration or a scope, so both are decided before the import, scope and pattern conditions (kk:t415-import-order, kk:t416-undeclared-in-scope, kk:t417-undeclared-use, kk:t412-ill-sorted-application). Pattern condition 5 holds of free occurrences: an occurrence of X under an inner binder of X is bound there, and is that binder's.
+(4) What follows for an implementation. A reader refuses the text and names this entry.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:303-304 (K 7.1.337)"
+quote = "1.  In any sentence, a. every sort variable used in the sentence appears in the sort variable list;"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:331 (K 7.1.337)"
+quote = "5.  In any binder (quantifier or fixpoint), the sort of the variable argument agrees with its free occurrences in the pattern argument."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:142-153 (K 7.1.337)"
+quote = '''A sort is either a _sort variable_ or a _sort constructor_ applied to a list of _sort parameters_. ... <sort> ::= <sort-variable> | <sort-identifier> "{" <sorts> "}" ... <sort-variable> ::= <sort-identifier>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[note]]
+implementation = "krust"
+text = "k-rust's validity check (kore::validity, main b6d783810, through the napi binding's validity(), 2026-11-24) refuses this text under definition condition 1 (SortVariable), and finds malformed/n29-binder-sort valid: it does not check pattern condition 5."
+
+[[note]]
+implementation = "kompile"
+text = "Census of the 193 cached kompiled texts (K 7.1.337, /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/*/definition.kore), read through the napi binding's KORE definition JSON by native/evidence/validity-census/census-sentences.ts: no sentence of the 79731 uses a sort variable its list does not hold (0 of 193 texts), and no binder of the 25946 has a free occurrence of its variable at another sort (0). The control text native/evidence/validity-census/controls/sentences is counted once for each."
