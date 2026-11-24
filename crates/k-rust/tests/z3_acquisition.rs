@@ -38,8 +38,15 @@ fn z3_acquisition_is_feature_selectable() {
             "dep:socket2",
             "dep:tracing-chrome",
             "dep:tracing-subscriber",
+            // The wasmtime hook-module provider (HM-23); it depends on no Z3 crate.
+            "hook-modules",
             "z3-inference",
         ],
+    );
+    assert_feature(
+        frontend_features,
+        "hook-modules",
+        &["dep:k-rust-hook-wasmtime"],
     );
     assert_feature(
         frontend_features,
@@ -57,7 +64,12 @@ fn z3_acquisition_is_feature_selectable() {
     );
 
     let backend_features = backend["features"].as_table().unwrap();
-    assert_feature(backend_features, "z3", &["dep:z3", "dep:z3-sys"]);
+    // serde_json writes the SMT trace (`K_RUST_SMT_TRACE`, 8805183ee); it acquires nothing.
+    assert_feature(
+        backend_features,
+        "z3",
+        &["dep:z3", "dep:z3-sys", "dep:serde_json"],
+    );
     assert_feature(backend_features, "z3-gh-release", &["z3", "z3/gh-release"]);
 
     for (name, features) in [
