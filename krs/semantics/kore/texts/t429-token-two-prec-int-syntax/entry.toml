@@ -1,0 +1,73 @@
+id = "t429-token-two-prec-int-syntax"
+kind = "text"
+subject = '''kk:t428-token-two-prec's token production Foo ::= r"[0-9]+" [token] in a module that imports INT-SYNTAX, which brings Int's r"[0-9]+" [prefer, token, prec(2)]: one regular expression given two precedences by two productions in view, and how a digit string lexes.'''
+rests_on = ["kk:t428-token-two-prec"]
+
+[text]
+files = ["t429-token-two-prec-int-syntax.k"]
+kompile = "rejects"
+frontend = "manual-silent"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What is in view. The module imports INT-SYNTAX, which imports UNSIGNED-INT-SYNTAX (domains.md:1208-1216), so the module contains their sentences (user_manual.md:272-273): Int's r"[0-9]+" [prefer, token, prec(2)] and Int's signed regular expression of domains.md:1215, also [prefer, token, prec(2)], beside its own Foo ::= r"[0-9]+" [token], whose precedence is the default zero (user_manual.md:681-686). What K adds to the module brings no other token production whose regular expression matches a digit string (kk:t428-token-two-prec, points (2) to (4)), and this holds of the program parser and of the rule parser alike. Every digit string is matched at its whole length by the three productions.
+(2) What the manual states. The lexer prefers longer tokens; when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first (user_manual.md:681-686). It does not take into account which production a token is parsed for, and where nothing orders the candidates it chooses an arbitrary sort for the token (user_manual.md:673-677). prefer and avoid resolve parses that remain after the other disambiguation (user_manual.md:764-769): they choose among parses, after the lexer has chosen a token's sort.
+(3) What the text leaves open. The manual gives precedence to token productions. The tutorial gives it to regular expressions: among ambiguous regular expressions the lexer picks the one with the highest prec attribute (03_parsing/README.md:107-109). Here the two wordings part. The text writes r"[0-9]+" twice, with precedence 2 in Int's production and the default 0 in Foo's. No sentence says whether two productions that write the same regular expression give the lexer two regular expressions or one, nor, if one, which of the two precedences it has, or whether a text that gives it two is no definition. Taken as two, the tutorial's sentence orders them as the manual's does: reading per-production. Taken as one, the text is silent on its precedence: readings max-prec and error.
+(4) Readings set aside. A single regular expression that keeps the default zero has no sentence for it, since the default stands where no prec attribute is specified (user_manual.md:685-686) and Int's production specifies one; its answer, Int's signed regular expression at 2 tried first, is per-production's answer, so it is no reading of its own. A lexer that gives one digit string both sorts and leaves prefer to choose Int's parse is excluded by user_manual.md:673-677, where the lexer chooses a sort.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1208-1216 (K 7.1.337)"
+quote = '''module UNSIGNED-INT-SYNTAX syntax Int [hook(INT.Int)] syntax Int ::= r"[0-9]+" [prefer, token, prec(2)] endmodule module INT-SYNTAX imports UNSIGNED-INT-SYNTAX syntax Int ::= r"[\\+\\-]?[0-9]+" [prefer, token, prec(2)] endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:272-273 (K 7.1.337)"
+quote = "An import tells the compiler that this module should contain all the sentences (recursively) contained by the module being imported."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:673-679 (K 7.1.337)"
+quote = "Although, it seems that K has enough information to parse the programs `underbar(foo)` and `sharp(foo)` with, the lexer does not take into account whether a token is being parsed for the `sharp` or for the `underbar` production. It chooses an arbitary sort for the token `foo` (perhaps `NameWithUnderbar`). Thus, during paring it is unable to construct a valid term for one of those programs (`sharp(foo)`) and produces the error message: `Inner Parser: Parse error: unexpected token 'foo'.`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:764-769 (K 7.1.337)"
+quote = "Priority is applied individually to each possible ambiguous parse of a term. It then either accepts or rejects that parse. If there is only a single remaining parse (after all the other disambiguation steps have happened), this is the parse that is chosen. If all the parses were rejected, it is a parse error. If multiple parses remain, they might be resolved by further disambiguation such as via the `prefer` and `avoid` attributes"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:107-109 (K 7.1.337)"
+quote = "Flex looks for the longest possible match of a regular expression in the input. If there are ambiguities between two or more regular expressions, it will pick the one with the highest `prec` attribute."
+
+[[reading]]
+name = "per-production"
+statement = '''Precedence belongs to each token production, as user_manual.md:684-685 words it: two productions that write one regular expression keep their own precedences, here 2 for Int's and 0 for Foo's, and the tutorial's regular expressions are the productions' terminals, two here. The two precedences differ, so no tie arises between Int's production and Foo's: the precedence orders them.'''
+answer = '''A digit string is matched at equal length by Int's two productions, at 2, and by Foo's, at 0. Int's are tried first and give the one sort Int, so every digit string is lexed as a token of sort Int, in the program parser and in the rule parser. Foo's production yields no token, since every string it matches is lexed as Int. The text is valid.'''
+consequence = "A program or a rule that needs a Foo written as digits does not parse, as sharp(foo) does not in user_manual.md:673-679; a consumer lexes digit strings as Int and accepts the text."
+
+[[reading]]
+name = "max-prec"
+statement = '''Precedence belongs to a regular expression (03_parsing/README.md:107-109), and the r"[0-9]+" that the two productions write is one regular expression. Its precedence is the one the text specifies for it, 2 by Int's production, the default zero standing only where no prec attribute is specified (user_manual.md:685-686). In this text the specified precedence is also the larger of the two, so the name, the maximum, and the argument, the specified value, give the same 2; a text that specified two different precedences for one regular expression would part them, and this reading does not rule that text.'''
+answer = '''A digit string is matched at equal length by r"[0-9]+" and by Int's signed regular expression (domains.md:1215), both at 2, so no precedence orders them, and r"[0-9]+" belongs to Int and to Foo. The lexer chooses an arbitrary sort for the token (user_manual.md:673-677): Int or Foo, and the text does not determine which. The text is valid.'''
+consequence = "A digit string may be lexed as Foo or as Int; a program or a rule that needs the sort not chosen does not parse. A consumer accepts the text and must name the choice it makes."
+
+[[reading]]
+name = "error"
+statement = '''Precedence belongs to a regular expression (03_parsing/README.md:107-109), and the r"[0-9]+" that the two productions write is one regular expression. K must be given its precedence (user_manual.md:681-682), and a text that gives one regular expression two precedences, 2 and 0, has given none that holds.'''
+answer = "There is no lexer for the text: it is no valid definition and has no meaning."
+consequence = '''A consumer refuses the text, naming the two precedences of r"[0-9]+".'''
+
+[[observe]]
+file = "kompile.txt"
+contains = "Inconsistent token precedence detected"
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 refuses the text (kompile.txt), as it refuses kk:t428-token-two-prec's, with "Inconsistent token precedence detected". The refusal is what reading error answers; it is an observation of one release and no evidence for that reading.'''

@@ -1,0 +1,13 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "50c1c5d480f27a6b6c4b993793d6247f7a9e215da5f45c9c72c7d5dca1a6ea35",
+  "t428-token-two-prec.k": "f93404709e27d1fd8c7086fe3213f1138ce0e730c29ef2499dde8b33fe80792c"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t428-token-two-prec.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 113,
+  "message": "[Error] Compiler: Inconsistent token precedence detected.\n\tSource(NIXSTORE/include/kframework/builtin/domains.md)\n\tLocation(1210,18,1210,52)\n\t1210 |\t  syntax Int ::= r\"[0-9]+\" [prefer, token, prec(2)]\n\t     .\t                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n[Warning] Compiler: Could not find main syntax module with name\nT428-TOKEN-TWO-PREC-SYNTAX in definition.  Use --syntax-module to specify one.\nUsing T428-TOKEN-TWO-PREC as default.",
+  "release": "K v7.1.337"
+ }
+}
