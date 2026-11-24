@@ -886,10 +886,12 @@ fn reference_text(files: &[String], modules: &[String]) -> String {
 /// Modules that fail a standalone default compilation at k-rust 501f18b9 (re-measured by the
 /// re-pin, finding E-16: at 927b9ce6 KAST, KSEQ, KSEQ-SYMBOLIC, K, K-TERM,
 /// ID-SYNTAX-PROGRAM-PARSING and KVAR-SYNTAX-PROGRAM-PARSING failed too; at 501f18b9 they compile
-/// alone and are reference census inputs).
+/// alone and are reference census inputs). DEFAULT-LAYOUT failed too until k-rust 49b42e2ee, which
+/// gives a `#Layout` production no generated symbol where it gave each of the module's three the
+/// one label `_MOD_#Layout` (DuplicateKLabel); it compiles alone since and is a reference census
+/// input, declaring no hooked symbol, so no hook's reference signatures change.
 /// The census tests also check that none declares a hooked symbol.
-pub const EXCLUDED_REFERENCE_MODULES: &[&str] =
-    &["KCELLS", "RULE-CELLS", "CONFIG-CELLS", "DEFAULT-LAYOUT"];
+pub const EXCLUDED_REFERENCE_MODULES: &[&str] = &["KCELLS", "RULE-CELLS", "CONFIG-CELLS"];
 
 fn build_reference() -> Result<Reference, CensusError> {
     let files: Vec<String> = REFERENCE_FILES
