@@ -36,7 +36,11 @@
 //! by measurement (`via=LISTED-PATH`) lists a file that calls such a function; it is pinned like
 //! any entry and is stale once the file no longer imports that module. An inventoried importer is
 //! not pinned, so it could start calling the listed module's KORE functions undetected; only
-//! porting the listed module closes that gap. A load whose path or module name is not a string
+//! porting the listed module closes that gap. An entry by measurement of K text
+//! (`PATH TICKET BLOB k-text`, owner-added) lists a file that handles K or KORE text that no marker
+//! spells (a regex over K tokens, a parse of krun's `<k>` cell); it is pinned like any entry and is
+//! stale only once the file is no longer tracked, since no marker can tell that its port is done:
+//! its port removes the entry. A load whose path or module name is not a string
 //! literal is not resolved (`crates/k-rust/tests/fixtures/conformance/expected_errors.py` imports
 //! `scripts/conformance/run.py` through an argv `sys.path` entry, undetected).
 
@@ -237,13 +241,15 @@ fn tracked_python(root: &Path) -> Vec<String> {
     paths
 }
 
-/// An allowlist entry: its port ticket or owner, the git blob id of the file's bytes, and, for an
-/// entry by measurement, the listed module through which the file handles KORE text (`via=`).
+/// An allowlist entry: its port ticket or owner, the git blob id of the file's bytes, for an
+/// entry by measurement the listed module through which the file handles KORE text (`via=`), and
+/// whether it is an entry by measurement of K text no marker spells (`k-text`).
 #[derive(Debug)]
 struct Entry {
     ticket: String,
     blob: String,
     via: Option<String>,
+    k_text: bool,
 }
 
 /// The allowlist: the entries by path, and the importer inventory, each line an importer and the
@@ -292,21 +298,22 @@ fn parse_allowlist(text: &str) -> Result<Allowlist, String> {
                 "line {number}: {line:?} follows the importer inventory; the entries come first"
             ));
         }
-        let (path, ticket, blob, via) = match fields[..] {
-            [path, ticket, blob] => (path, ticket, blob, None),
+        let (path, ticket, blob, via, k_text) = match fields[..] {
+            [path, ticket, blob] => (path, ticket, blob, None, false),
+            [path, ticket, blob, "k-text"] => (path, ticket, blob, None, true),
             [path, ticket, blob, via] => {
                 let Some(via) = via.strip_prefix("via=").filter(|via| !via.is_empty()) else {
                     return Err(format!(
-                        "line {number}: the fourth field of {path} must be `via=LISTED-PATH`, \
-                         found {via:?}"
+                        "line {number}: the fourth field of {path} must be `via=LISTED-PATH` or \
+                         `k-text`, found {via:?}"
                     ));
                 };
-                (path, ticket, blob, Some(via.to_owned()))
+                (path, ticket, blob, Some(via.to_owned()), false)
             }
             _ => {
                 return Err(format!(
-                    "line {number}: expected `PATH TICKET BLOB` or `PATH TICKET BLOB \
-                     via=LISTED-PATH`, found {line:?}"
+                    "line {number}: expected `PATH TICKET BLOB`, `PATH TICKET BLOB \
+                     via=LISTED-PATH` or `PATH TICKET BLOB k-text`, found {line:?}"
                 ));
             }
         };
@@ -333,6 +340,7 @@ fn parse_allowlist(text: &str) -> Result<Allowlist, String> {
                 ticket: ticket.to_owned(),
                 blob: blob.to_ascii_lowercase(),
                 via,
+                k_text,
             },
         );
     }
@@ -810,6 +818,14 @@ fn problems(
                 ));
                 continue;
             }
+        } else if entry.k_text {
+            if !blobs.contains_key(path) {
+                problems.push(format!(
+                    "{path}: on the allowlist ({ticket}) as K text no marker spells, but no longer \
+                     tracked; remove its entry"
+                ));
+                continue;
+            }
         } else if !flagged.contains_key(path) {
             problems.push(format!(
                 "{path}: on the allowlist ({ticket}) but no longer flagged or no longer tracked; remove its entry"
@@ -1234,6 +1250,21 @@ fn the_importer_inventory_only_shrinks() {
     let allowlist = parse_allowlist(&format!("user.py krs {id} via=other.py\n")).unwrap();
     let found = problems(&BTreeMap::new(), &imports, &allowlist, &BTreeMap::new());
     assert!(found[0].starts_with("user.py: via=other.py names no listed module"));
+
+    // A k-text entry is pinned, and stale only once its file is gone, flagged or not.
+    let allowlist = parse_allowlist(&format!("k.py krs {id} k-text\n")).unwrap();
+    let here: BTreeMap<String, String> = [("k.py".to_owned(), id.to_owned())].into();
+    assert!(problems(&BTreeMap::new(), &BTreeMap::new(), &allowlist, &here).is_empty());
+    let found = problems(
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &allowlist,
+        &BTreeMap::new(),
+    );
+    assert!(found[0].starts_with("k.py: on the allowlist (krs) as K text no marker spells"));
+    let grown: BTreeMap<String, String> = [("k.py".to_owned(), "f".repeat(40))].into();
+    let found = problems(&BTreeMap::new(), &BTreeMap::new(), &allowlist, &grown);
+    assert!(found[0].starts_with("k.py: changed since"), "{found:?}");
 
     assert!(parse_allowlist(&format!("a.py T {id} lib.py\n")).is_err());
     assert!(parse_allowlist("importer a.py\n").is_err());
