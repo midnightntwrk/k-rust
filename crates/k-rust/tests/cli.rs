@@ -15319,7 +15319,7 @@ endmodule
     // circularities, whose proofs took one.
     assert!(
         output.contains(
-            "plain is proven through circularities whose proofs took the reading residue"
+            "plain is proven through circularities whose proofs took the reading residue of the open parameter mint-literal-out-of-range; it is not saved"
         ),
         "{output}"
     );

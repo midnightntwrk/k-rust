@@ -950,6 +950,30 @@ fn other_ends_of_a_counted_run_are_looked_for_past_its_earlier_stops() {
     });
 }
 
+/// A run whose end rests on a reading of a parameter K's text leaves open may end otherwise
+/// under another reading: its other ends name the reading, labelled `parameter = reading`,
+/// where the same run with no reading chose nothing.
+#[test]
+fn other_ends_of_a_run_that_took_a_reading_name_it() {
+    on(branching(), |semantics| {
+        let start = initial(semantics);
+        let first = stopping(counted(&after("boundary"), 1));
+        let mut report = semantics.run(&start, first.clone()).unwrap();
+        assert_eq!(semantics.other_ends(&start, &first, &report).unwrap(), None);
+        report.readings = vec![krs_exec::ReadingOutput {
+            parameter: "rule-with-two-priorities".to_owned(),
+            reading: "priority-smaller".to_owned(),
+        }];
+        let reason = semantics.other_ends(&start, &first, &report).unwrap();
+        assert!(
+            reason.as_deref().is_some_and(
+                |reason| reason.contains("rule-with-two-priorities = priority-smaller")
+            ),
+            "{reason:?}"
+        );
+    });
+}
+
 /// A run that ends on its own before the Nth arrival reports that end, and how many arrivals
 /// it counted.
 #[test]
