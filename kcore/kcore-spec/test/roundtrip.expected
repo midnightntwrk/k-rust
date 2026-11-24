@@ -513,6 +513,7 @@ exact examples/lazy/Lazy/definition.kore
 exact examples/peano/Peano/definition.kore
 exact examples/ph/Ph/definition.kore
 exact examples/prio/Prio/definition.kore
+differs examples/proj-hook/ProjHook/definition.kore
 differs examples/ref-fprio/RefFprio/definition.kore
 differs examples/ref-kimp/RefKimp/definition.kore
 differs examples/ref-kk/RefKk/definition.kore
