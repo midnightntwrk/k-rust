@@ -2,10 +2,12 @@
 # vending.sh: another implementation of the vending machine vending.k defines, an interpreter of
 # one session in POSIX sh and awk, for `kink-flow compare` (FLOW.toml, `[[implementation]]`).
 #
-# kink runs it once per case, writes one JSON request of kink-implementation/4 on its stdin, and
+# kink runs it once per case, writes one JSON request of kink-implementation/5 on its stdin, and
 # reads one JSON answer from its stdout. The request gives the session's text as
-# `inputs.PGM["$text"]`; the answer is
-# - `{"end": "final", ...}`: the machine ran every command;
+# `inputs.PGM["$text"]`, and no case id; the answer is
+# - `{"end": "final", "cells": {"credit": "C", "vended": "V"}, ...}`: the machine ran every
+#   command, ending with the credit C and V items sold, each cell's content as K text (an `Int`
+#   token), which the end view `till` compares with vending.k's `<credit>` and `<vended>`;
 # - `{"end": "rejected", "message": "short by N", "refused": {"end": "unpaid"}, ...}`: it stopped
 #   at a `buy` its credit does not cover, the end vending.k's `unpaid` declares;
 # - `{"end": "rejected", "message": "..."}`: the text is no session (it does not parse);
@@ -141,6 +143,7 @@ END {
   lex(unescaped(request, at + length(key)))
   parse()
   credit = 0
+  vended = 0
   ran = 0
   for (i = 1; i <= m; i++) {
     if (commands[i] == "coin") credit += amount(amounts[i])
@@ -150,10 +153,11 @@ END {
       if (price > credit)
         answer("{\"end\": \"rejected\", \"message\": \"short by " sprintf("%.0f", price - credit) "\", \"refused\": {\"end\": \"unpaid\"}, \"metrics\": {\"commands\": " ran "}}")
       credit -= price
+      vended++
     } else credit = 0
     if (credit > 999999999999999 || credit < -999999999999999) beyond("the credit after command " i)
     ran++
   }
-  answer("{\"end\": \"final\", \"metrics\": {\"commands\": " ran "}}")
+  answer("{\"end\": \"final\", \"cells\": {\"credit\": \"" sprintf("%.0f", credit) "\", \"vended\": \"" vended "\"}, \"metrics\": {\"commands\": " ran "}}")
 }
 '

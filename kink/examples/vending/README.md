@@ -1,7 +1,7 @@
 # A vending machine: a K flow, feature by feature
 
 This directory is a small K flow (kink-flow's own front end, a K definition and no krs package) that uses kink-flow's newer features together, each declared and commented where it is written:
-declared ends, case expectations as K patterns, an `accepts` projection and an `end` projection (one with a `domain`), rule mutations with verdicts per projection, a generated grammar set with a parse negative that kills its row, candidate cases for `admit`, and another implementation of the machine that `compare` judges by acceptance and by a metric whose baselines `accept` writes.
+declared ends, case expectations as K patterns, an `accepts` projection and an `end` projection (one with a `domain`), rule mutations with verdicts per projection, a generated grammar set with a parse negative that kills its row, candidate cases for `admit`, and another implementation of the machine that `compare` judges by acceptance, by K cells its answer states as K text, and by a metric whose baselines `accept` writes.
 The walkthrough below runs the commands in the order a corpus author runs them and shows an abridged part of each output, saying what it means and which line of which file causes it.
 [`crates/kink-flow/README.md`](../../crates/kink-flow/README.md) is the reference for every field; the sections named below are its.
 
@@ -13,7 +13,7 @@ The walkthrough below runs the commands in the order a corpus author runs them a
 | `malformed/missing-semicolon.vend` | `coin 2 buy 2`: a session with a `;` missing. | `expect = { rejected = "parse" }` |
 | `MUTATIONS.toml` | Six rule mutations and one generated grammar set. | `expect` per projection, `grammar = "default"` |
 | `candidates/found.toml` | Two candidate cases found elsewhere, outside the corpus. | `admit` |
-| `vending.sh` | Another implementation of the machine: an interpreter of one session in POSIX `sh` and `awk`, with no other dependency. | `compare` (`kink-implementation/4`), `accept` |
+| `vending.sh` | Another implementation of the machine: an interpreter of one session in POSIX `sh` and `awk`, with no other dependency. | `compare` (`kink-implementation/5`), `accept` |
 
 Every output below is real: [`crates/kink-flow/tests/examples.rs`](../../crates/kink-flow/tests/examples.rs) follows this file on a fresh copy of the directory, runs each command shown, checks its exit status and checks that each JSON block is contained in the command's document at the JSON pointer its marker names (an object may leave keys out; an array lists every element, or ends in `"..."` where it lists the first ones), and that each line of a text block is a line of the command's `--output text`, in order.
 It also checks that each manifest excerpt is the file's text.
@@ -467,23 +467,24 @@ So the declared `finished` end is what lets a parse negative kill a grammar muta
 ```toml
 [[implementation]]
 name = "vending-sh"
-protocol = "kink-implementation/4"   # /3, and an answer `unavailable` where awk is missing
+protocol = "kink-implementation/5"   # /4 (an answer `unavailable` where awk is missing), cells as K text
 command = ["sh", "vending.sh"]
 given = "inputs"
 identity = { file = "vending.sh" }   # its answers are cached under this file's digest
 views = [
   { projection = "session", required = true },
   { projection = "commands" },
+  { projection = "till" },
 ]
 ```
 
-`compare` runs it once per case, in this directory, with one JSON request on its stdin: the case's id and its inputs, here the session's text by configuration variable (`"inputs": {"PGM": {"$text": "coin 2 ; buy 2 ; refund"}}`).
-It answers with one JSON document on its stdout, which it computes by its own reading of `vending.k`'s semantics: `final` where it ran every command; `rejected` where it stopped at a `buy` its credit does not cover, with its own `message` and the declared refused end it names (`refused`, `unpaid`); and `rejected` with a message and no `refused` where the text does not parse, since that rejection is no end of a run.
+`compare` runs it once per case, in this directory, with one JSON request on its stdin: the case's inputs, here the session's text by configuration variable (`"inputs": {"PGM": {"$text": "coin 2 ; buy 2 ; refund"}}`), and no case id, since an answer may depend on nothing but what the request states.
+It answers with one JSON document on its stdout, which it computes by its own reading of `vending.k`'s semantics: `final` where it ran every command, with the end's `<credit>` and `<vended>` as K text (`"cells": {"credit": "0", "vended": "1"}`); `rejected` where it stopped at a `buy` its credit does not cover, with its own `message` and the declared refused end it names (`refused`, `unpaid`); and `rejected` with a message and no `refused` where the text does not parse, since that rejection is no end of a run.
 Every such answer states a metric of its run, `commands`, the number of commands it executed.
 A slug is always returned: the definition lets the machine keep or return a worn coin, and `vending.sh` is the machine that returns it.
-Its protocol is the fourth, which may also answer `{"end": "unavailable", "reason": ...}`: `vending.sh` says so where `awk` is not on `PATH`, and `compare` then reports a failure of the run, as for a command that cannot be started, never a verdict about the case.
+Its protocol is the fifth, which, as the fourth, may also answer `{"end": "unavailable", "reason": ...}`: `vending.sh` says so where `awk` is not on `PATH`, and `compare` then reports a failure of the run, as for a command that cannot be started, never a verdict about the case.
 
-Under the fourth protocol an answer on a K flow states no cells (under `kink-implementation/5` an end view such as `till` would compare the cells it states as K text, [kink-flow's README](../../crates/kink-flow/README.md), "Comparing implementations on a K flow"), so kink-flow's own front end gives `vending-sh` the inputs alone (`given = "inputs"`) and compares it under views that need no cell: an acceptance view, the `session` projection, and a metric view, `commands`:
+kink-flow's own front end gives `vending-sh` the inputs alone (`given = "inputs"`) and compares it under three views: an acceptance view, the `session` projection; an end view of K cells, the `till` projection (`compare = ["credit", "vended"]`), whose cells the answer states as K text, each read as the content of its cell as a case's `ends` pattern is and matched against the definition's end ([kink-flow's README](../../crates/kink-flow/README.md), "Comparing implementations on a K flow"); and a metric view, `commands`:
 
 <!-- example: excerpt FLOW.toml -->
 ```toml
@@ -502,6 +503,8 @@ kink-flow compare FLOW.toml
 Under `session` both sides accept `cases/exact.toml`, and both reject `cases/short.toml`, where the implementation's refusal is the definition's own declared end there, so the entry has `refused`.
 The parse negative is rejected by the definition before it runs and by `vending.sh` as no session, so it is `equal` too; its answer names no refused end, and none would be compared, since a text that does not parse has no end.
 `cases/slug.toml` is outside `session`'s domain, so that view is `not-compared` there (`outside-domain`, status 0); its metric view applies to every case, so the implementation is still asked.
+Under `till`, `cases/exact.toml`'s answer states `<credit>` 0 and `<vended>` 1, and both match the definition's end (`distance` counts the two cells); a case the definition rejects at every end, `cases/short.toml` and the parse negative, is judged by acceptance, as under `session`.
+`cases/slug.toml` is `different` under `till`: the definition's run has two ends, one where the slug was kept and the item sold, and `vending.sh`, which returns the slug, rejects the session, so its word (`rejected`) is not the definition's (`final`, `kink-end/1`); `till` is reported only, so this decides no exit status.
 No baseline of `commands` is accepted yet, so each metric entry is `pending`: no answer, but the view is reported only (a metric without `max_regression` decides no exit status), so `compare` exits 0.
 
 <!-- example: output /rows -->
@@ -510,24 +513,32 @@ No baseline of `commands` is accepted yet, so each metric entry is `pending`: no
   {"program": "cases/exact.toml", "cached": false,
    "answer": {"end": "final", "metrics": {"commands": 3}},
    "views": [{"view": "session", "verdict": "equal"},
-             {"view": "commands", "verdict": "pending", "metric": {"value": 3, "baseline": null}}]},
+             {"view": "commands", "verdict": "pending", "metric": {"value": 3, "baseline": null}},
+             {"view": "till", "verdict": "equal",
+              "distance": {"differing_cells": 0, "compared_cells": 2}}]},
   {"program": "cases/short.toml",
    "answer": {"end": "rejected", "message": "short by 1", "refused": {"end": "unpaid"}},
    "views": [{"view": "session", "verdict": "equal", "refused": {"end": "unpaid"}},
-             {"view": "commands", "verdict": "pending", "metric": {"value": 1}}]},
+             {"view": "commands", "verdict": "pending", "metric": {"value": 1}},
+             {"view": "till", "verdict": "equal", "refused": {"end": "unpaid"}}]},
   {"program": "cases/slug.toml",
    "views": [{"view": "session", "verdict": "not-compared", "reason": "outside-domain"},
-             {"view": "commands", "verdict": "pending", "metric": {"value": 1}}]},
+             {"view": "commands", "verdict": "pending", "metric": {"value": 1}},
+             {"view": "till", "verdict": "different",
+              "difference": {"format": "kink-end/1", "at": "end", "definition": "final",
+                             "implementation": "rejected"}}]},
   {"program": "malformed/missing-semicolon.vend",
    "answer": {"end": "rejected", "refused": null},
    "views": [{"view": "session", "verdict": "equal"},
-             {"view": "commands", "verdict": "pending", "metric": {"value": 0}}]}
+             {"view": "commands", "verdict": "pending", "metric": {"value": 0}},
+             {"view": "till", "verdict": "equal"}]}
 ]
 ```
 
 <!-- example: output /summary/views -->
 ```json
-[{"implementation": "vending-sh", "view": "session", "required": true, "compared": 3, "agreeing": 3}]
+[{"implementation": "vending-sh", "view": "session", "required": true, "compared": 3, "agreeing": 3},
+ {"implementation": "vending-sh", "view": "till", "required": false, "compared": 4, "agreeing": 3}]
 ```
 
 The text output prints, on a line of the row before its verdicts, a rejection's `message`, which no verdict compares: the implementation's own diagnostic, on one line and cut after 160 characters (the document holds it whole):
@@ -540,11 +551,14 @@ kink-flow compare FLOW.toml --output text
 <!-- example: printed -->
 ```text
 vending-sh cases/exact.toml session (required): equal
+vending-sh cases/exact.toml till (reported): equal
 vending-sh cases/short.toml: rejected: short by 1
 vending-sh cases/short.toml session (required): equal
+vending-sh cases/slug.toml till (reported): different at end
 vending-sh malformed/missing-semicolon.vend: rejected: the session does not parse: `buy` at character 8 follows a command with no `;` between them
 vending-sh malformed/missing-semicolon.vend session (required): equal
 vending-sh session (required): 3 of 3 programs compared agree
+vending-sh till (reported): 3 of 4 programs compared agree
 ```
 
 ## 8. `accept`: the metric's baselines, then `stayed`
@@ -591,7 +605,8 @@ kink-flow compare FLOW.toml
            {"view": "commands", "verdict": "stayed",
             "snapshot": "snapshots/commands/cases/exact.toml.json",
             "metric": {"name": "commands", "direction": "lower", "value": 3, "baseline": 3,
-                       "change": 0}}]}
+                       "change": 0}},
+           {"view": "till", "verdict": "equal"}]}
 ```
 
 <!-- example: output /summary/metrics -->
