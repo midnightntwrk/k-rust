@@ -392,6 +392,29 @@ pub enum SearchTypeArg {
     OneOrMoreSteps,
 }
 
+/// How a run, search or proof reads the parameters K's text leaves open (wire `readingMode`,
+/// `k_rust_backend::open_point::ReadingMode`): `default` (when absent) steps on a decided
+/// parameter's default or policy pick and lists it in the `readings` of every state, leaf or
+/// result whose path took it; `strict` answers `open(<parameter>)` (an `open-point` cause) at
+/// such a step. An undecided parameter answers open in both. Conformance gates and reference
+/// differentials ask for `strict`.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReadingModeArg {
+    #[default]
+    Default,
+    Strict,
+}
+
+impl From<ReadingModeArg> for k_rust_backend::open_point::ReadingMode {
+    fn from(mode: ReadingModeArg) -> Self {
+        match mode {
+            ReadingModeArg::Default => Self::Default,
+            ReadingModeArg::Strict => Self::Strict,
+        }
+    }
+}
+
 /// Deserializes a KORE JSON pattern field of a host request.
 ///
 /// The field's JSON text is captured without building a generic JSON value: serde_json scans a
@@ -464,6 +487,9 @@ pub struct SearchRequest {
     pub max_results: Option<usize>,
     #[serde(default = "default_max_simplification_iterations")]
     pub max_simplification_iterations: usize,
+    /// How the search reads the parameters K's text leaves open ([`ReadingModeArg`]).
+    #[serde(default)]
+    pub reading_mode: ReadingModeArg,
     #[serde(default = "super::default_backend_schema_version")]
     pub schema_version: u32,
 }
@@ -479,6 +505,7 @@ impl SearchRequest {
             max_breadth: None,
             max_results: None,
             max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
+            reading_mode: ReadingModeArg::Default,
             schema_version: BACKEND_SCHEMA_VERSION,
         }
     }
@@ -508,6 +535,9 @@ pub struct SearchPatternRequest {
     pub max_results: Option<usize>,
     #[serde(default = "default_max_simplification_iterations")]
     pub max_simplification_iterations: usize,
+    /// How the search reads the parameters K's text leaves open ([`ReadingModeArg`]).
+    #[serde(default)]
+    pub reading_mode: ReadingModeArg,
     #[serde(default = "super::default_backend_schema_version")]
     pub schema_version: u32,
 }
@@ -526,6 +556,7 @@ impl SearchPatternRequest {
             max_breadth: search.max_breadth,
             max_results: search.max_results,
             max_simplification_iterations: search.max_simplification_iterations,
+            reading_mode: search.reading_mode,
             schema_version: search.schema_version,
         }
     }
@@ -599,6 +630,10 @@ pub struct SearchStateOutput<K = Value> {
     /// order the path first met them; omitted when the path emitted none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the path's steps took ([`ReadingOutput`]); omitted when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
     pub depth: u64,
     pub trace: Vec<TraceEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -616,6 +651,10 @@ pub struct PathWitnessOutput<K = Value> {
     /// The backend diagnostics of this witness's path, as for `SearchStateOutput::diagnostics`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the path's steps took ([`ReadingOutput`]); omitted when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
     pub depth: u64,
     pub trace: Vec<TraceEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1009,11 +1048,13 @@ pub enum SearchFailureOutput<K = Value> {
         rule: String,
         literals: Vec<String>,
     },
-    /// The step reached a point K's text leaves open (`point`, a catalogue id `kk:<id>`), so it
-    /// gives no successors: `rule` is the rule whose attempt reached it, if a rule's did, and
-    /// `term` the open term, where the failure carries it. Not a solver query.
+    /// The step reached a point K's text leaves open, named by its `parameter` in KCore's
+    /// registry (`k_rust_backend::open_point::PARAMETERS`), where the step answers open: in strict
+    /// mode, or at an undecided parameter or one default mode does not yet take, so it gives no
+    /// successors: `rule` is the rule whose attempt reached it, if a rule's did, and `term` the
+    /// open term, where the failure carries it. Not a solver query.
     OpenPoint {
-        point: String,
+        parameter: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1584,9 +1625,11 @@ fn search_state_output<K: WireKore>(
     state: SearchState,
 ) -> Result<SearchStateOutput<K>, BackendError> {
     let result_sort = state.pattern.term.sort();
+    let (diagnostics, readings) = diagnostics_output(state.diagnostics, &result_sort)?;
     Ok(SearchStateOutput {
         state: encode_constrained(&state.pattern)?,
-        diagnostics: diagnostics_output(state.diagnostics, &result_sort)?,
+        diagnostics,
+        readings,
         depth: state.depth,
         trace: state.trace.into_iter().map(trace_entry).collect(),
         branch: state.branch.into_iter().map(transition_id_output).collect(),
@@ -1598,10 +1641,12 @@ fn path_witness_output<K: WireKore>(
     witness: PathWitness,
 ) -> Result<PathWitnessOutput<K>, BackendError> {
     let result_sort = witness.pattern.term.sort();
+    let (diagnostics, readings) = diagnostics_output(witness.diagnostics, &result_sort)?;
     Ok(PathWitnessOutput {
         id: witness.id.into_iter().map(transition_id_output).collect(),
         state: encode_constrained(&witness.pattern)?,
-        diagnostics: diagnostics_output(witness.diagnostics, &result_sort)?,
+        diagnostics,
+        readings,
         depth: witness.depth,
         trace: witness.trace.into_iter().map(trace_entry).collect(),
         observations: observations_output(witness.observations)?,
@@ -1618,7 +1663,7 @@ fn builtin_search_failure_output<K: WireKore>(
     let error = match error {
         BuiltinError::OpenPoint { point, term } => {
             return Ok(SearchFailureOutput::OpenPoint {
-                point: point.id.to_owned(),
+                parameter: point.parameter.to_owned(),
                 rule: None,
                 term: Some(encode_term(&term)?),
             });
@@ -1843,28 +1888,80 @@ fn diagnostic_output<K: WireKore>(
         BackendDiagnostic::ContradictedClaim(claim) => {
             BackendDiagnosticOutput::ContradictedClaim(contradicted_claim_output(&claim)?)
         }
+        BackendDiagnostic::ParameterReading(_) => {
+            unreachable!("a reading is reported apart from the diagnostics (diagnostics_output)")
+        }
     })
 }
 
+/// A reading of a parameter K's text leaves open that a step of a path took in default mode
+/// (`k_rust_backend::open_point`, `BackendDiagnostic::ParameterReading`): `parameter` is the
+/// parameter's registry name, `reading` one of its catalogue entry's readings, the one its
+/// default or policy gave there. A state, leaf, candidate or match lists those of its path as
+/// `readings`, sorted and each once, and omits the key when there are none; a strict-mode run
+/// takes none.
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ReadingOutput {
+    pub parameter: String,
+    pub reading: String,
+}
+
+impl From<k_rust_backend::open_point::ParameterReading> for ReadingOutput {
+    fn from(reading: k_rust_backend::open_point::ParameterReading) -> Self {
+        Self {
+            parameter: reading.parameter.to_owned(),
+            reading: reading.reading.to_owned(),
+        }
+    }
+}
+
+/// The readings `readings` on the wire, in their order.
+pub(crate) fn readings_output(
+    readings: Vec<k_rust_backend::open_point::ParameterReading>,
+) -> Vec<ReadingOutput> {
+    readings.into_iter().map(ReadingOutput::from).collect()
+}
+
+/// A path's diagnostics on the wire: every diagnostic but the readings, in their order, and the
+/// readings, sorted and each once ([`ReadingOutput`]).
 fn diagnostics_output<K: WireKore>(
     diagnostics: Vec<BackendDiagnostic>,
     result_sort: &Sort,
-) -> Result<Vec<BackendDiagnosticOutput<K>>, BackendError> {
-    diagnostics
+) -> Result<(Vec<BackendDiagnosticOutput<K>>, Vec<ReadingOutput>), BackendError> {
+    let readings = readings_output(k_rust_backend::diagnostic::parameter_readings(
+        &diagnostics,
+    ));
+    let diagnostics = diagnostics
         .into_iter()
+        .filter(|diagnostic| diagnostic.parameter_reading().is_none())
         .map(|diagnostic| diagnostic_output(diagnostic, result_sort))
-        .collect()
+        .collect::<Result<_, _>>()?;
+    Ok((diagnostics, readings))
+}
+
+/// The diagnostics of matching a state against a target. A match takes no rewrite step, so it
+/// takes no reading; the readings of the matched state's path are on the state.
+fn match_diagnostics_output<K: WireKore>(
+    diagnostics: Vec<BackendDiagnostic>,
+    result_sort: &Sort,
+) -> Result<Vec<BackendDiagnosticOutput<K>>, BackendError> {
+    let (diagnostics, readings) = diagnostics_output(diagnostics, result_sort)?;
+    debug_assert!(readings.is_empty(), "a match takes no reading: {readings:?}");
+    Ok(diagnostics)
 }
 
 fn candidate_output<K: WireKore>(
     candidate: AppliedRule,
 ) -> Result<ExecutionCandidateOutput<K>, BackendError> {
     let result_sort = candidate.pattern.term.sort();
+    let (diagnostics, readings) = diagnostics_output(candidate.diagnostics, &result_sort)?;
     Ok(ExecutionCandidateOutput {
         state: encode_constrained(&candidate.pattern)?,
         unique_id: candidate.unique_id,
         label: candidate.label,
-        diagnostics: diagnostics_output(candidate.diagnostics, &result_sort)?,
+        diagnostics,
+        readings,
     })
 }
 
@@ -1872,10 +1969,12 @@ fn remainder_output<K: WireKore>(
     remainder: RemainderBranch,
 ) -> Result<ExecutionRemainderOutput<K>, BackendError> {
     let result_sort = remainder.pattern.term.sort();
+    let (diagnostics, readings) = diagnostics_output(remainder.diagnostics, &result_sort)?;
     Ok(ExecutionRemainderOutput {
         state: encode_constrained(&remainder.pattern)?,
         rule_ids: remainder.rule_ids,
-        diagnostics: diagnostics_output(remainder.diagnostics, &result_sort)?,
+        diagnostics,
+        readings,
     })
 }
 
@@ -2029,7 +2128,7 @@ fn simplification_failure_output<K: WireKore>(
             }
         }
         SimplificationError::OpenPoint { point, term } => SearchFailureOutput::OpenPoint {
-            point: point.id.to_owned(),
+            parameter: point.parameter.to_owned(),
             rule: None,
             term: Some(encode_term(&term)?),
         },
@@ -2092,7 +2191,7 @@ fn indeterminate_failure_output<K: WireKore>(
             }
         }
         IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
-            point: point.id.to_owned(),
+            parameter: point.parameter.to_owned(),
             rule: Some(rule_id),
             term: None,
         },
@@ -2458,9 +2557,11 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::WorkBound => None,
     };
     let (candidates, remainder) = execution_candidates_output(leaf.halt_reason)?;
+    let (diagnostics, readings) = diagnostics_output(leaf.diagnostics, &result_sort)?;
     Ok(ExecutionLeaf {
         state: S::of_leaf(leaf.pattern)?,
-        diagnostics: diagnostics_output(leaf.diagnostics, &result_sort)?,
+        diagnostics,
+        readings,
         candidates,
         remainder,
         depth: leaf.depth,
@@ -2590,6 +2691,7 @@ fn chain_completion_output<K: WireKore>(
         .pattern
         .term
         .sort();
+    let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
     Ok(super::ChainCompletionOutput {
         steps: found
             .steps
@@ -2604,7 +2706,8 @@ fn chain_completion_output<K: WireKore>(
                 })
             })
             .collect::<Result<_, BackendError>>()?,
-        diagnostics: diagnostics_output(found.diagnostics, &result_sort)?,
+        diagnostics,
+        readings,
         term_conjunction: found.term_conjunction,
     })
 }
@@ -2613,10 +2716,12 @@ fn state_match_output<K: WireKore>(
     found: k_rust_backend::rewrite::StateMatch,
 ) -> Result<super::StateMatchOutput<K>, BackendError> {
     let result_sort = found.pattern.term.sort();
+    let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
     Ok(super::StateMatchOutput {
         depth: found.depth,
         state: encode_constrained(&found.pattern)?,
-        diagnostics: diagnostics_output(found.diagnostics, &result_sort)?,
+        diagnostics,
+        readings,
         term_conjunction: found.term_conjunction,
     })
 }
@@ -2944,7 +3049,7 @@ pub(super) fn pattern_search_response<K: WireKore>(
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
                     state: search_state_output(found.state)?,
-                    diagnostics: diagnostics_output(found.diagnostics, &result_sort)?,
+                    diagnostics: match_diagnostics_output(found.diagnostics, &result_sort)?,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
@@ -2987,7 +3092,7 @@ pub(super) fn path_pattern_search_response<K: WireKore>(
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
                     witness: path_witness_output(found.witness)?,
-                    diagnostics: diagnostics_output(found.diagnostics, &result_sort)?,
+                    diagnostics: match_diagnostics_output(found.diagnostics, &result_sort)?,
                 })
             })
             .collect::<Result<_, BackendError>>()?,

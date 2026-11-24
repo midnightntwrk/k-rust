@@ -106,6 +106,7 @@ fn single_path(backend: &mut Backend, state: &Pattern, budget: ExecutionBudget) 
             match_states: None,
             collect_committed: false,
             collect_windows: None,
+            reading_mode: k_rust::backend::ReadingModeArg::Strict,
             schema_version: BACKEND_SCHEMA_VERSION,
         })
         .unwrap();

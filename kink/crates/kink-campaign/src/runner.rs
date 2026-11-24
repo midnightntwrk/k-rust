@@ -7097,6 +7097,7 @@ mod tests {
                             k_rust::backend::ExecutionLeaf {
                                 state: leaf.branch.state.clone(),
                                 diagnostics: Vec::new(),
+                                readings: Vec::new(),
                                 candidates: None,
                                 remainder: None,
                                 depth: leaf.branch.depth,
@@ -7392,6 +7393,7 @@ mod tests {
                         .map(|leaf| k_rust::backend::ExecutionLeaf {
                             state: leaf.branch.state.clone(),
                             diagnostics: Vec::new(),
+                            readings: Vec::new(),
                             candidates: None,
                             remainder: None,
                             depth: leaf.branch.depth,
@@ -7753,6 +7755,7 @@ mod tests {
                         .map(|leaf| ExecutionLeaf {
                             state: leaf.branch.state.clone(),
                             diagnostics: Vec::new(),
+                            readings: Vec::new(),
                             candidates: None,
                             remainder: None,
                             depth: leaf.branch.depth,

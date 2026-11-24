@@ -1775,6 +1775,8 @@ fn search(
         depth,
         max_solutions: request.max_solutions,
         trace: request.trace,
+        // `krs search` takes the defaults of K's open parameters and reports them.
+        reading_mode: Default::default(),
     };
     if let Some(case) = &case {
         states_no_declared_class(case, &expected)?;
@@ -2353,6 +2355,7 @@ fn prove(semantics: &mut Semantics, request: &ProveRequest) -> Result<CommandOut
         claims: request.claims.clone(),
         depth: request.depth,
         claim_timeout: request.claim_timeout,
+        reading_mode: Default::default(),
     };
     let selection = semantics.prove_selection(&options)?;
     // A leaf is a printed state, as a run's and a search's are.

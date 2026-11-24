@@ -1481,6 +1481,8 @@ impl ChainCompletion {
         let ChainCompletionOutput {
             steps,
             diagnostics,
+            // kink runs in strict mode (`request`), which takes no reading.
+            readings: _,
             term_conjunction,
         } = output;
         Self {
@@ -1542,6 +1544,8 @@ impl MatchedState {
             depth,
             state,
             diagnostics,
+            // kink runs in strict mode (`request`), which takes no reading.
+            readings: _,
             term_conjunction,
         } = output;
         Self {
@@ -1916,6 +1920,10 @@ fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) ->
         match_states: matching.cloned(),
         collect_committed: true,
         collect_windows: depth,
+        // A verdict rests on what every reading of K's text gives: a step whose successors
+        // depend on an open parameter answers open, as every run did before reading modes, so
+        // the request returns what it returned under v3 and later.
+        reading_mode: k_rust::backend::ReadingModeArg::Strict,
         schema_version: BACKEND_SCHEMA_VERSION,
     }
 }
@@ -3672,6 +3680,7 @@ mod tests {
         let mut leaf = KoreExecutionLeaf {
             state: state.clone(),
             diagnostics: Vec::new(),
+            readings: Vec::new(),
             candidates: None,
             remainder: None,
             depth: 1,
@@ -4255,10 +4264,12 @@ mod tests {
             unique_id: format!("id-{name}"),
             label: Some(name.to_owned()),
             diagnostics: Vec::new(),
+            readings: Vec::new(),
         };
         let leaf = |reason, candidates| KoreExecutionLeaf {
             state: constant("Lblunit"),
             diagnostics: Vec::new(),
+            readings: Vec::new(),
             candidates,
             remainder: None,
             depth: 1,
@@ -4697,6 +4708,7 @@ mod tests {
         let leaf = |reason| KoreExecutionLeaf {
             state: state.clone(),
             diagnostics: Vec::new(),
+            readings: Vec::new(),
             candidates: None,
             remainder: None,
             depth: 0,

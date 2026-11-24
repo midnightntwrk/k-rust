@@ -386,6 +386,12 @@ struct ExecuteParams {
     /// program, listing them in k-rust's documented order; its states must not feed a proof.
     #[serde(default)]
     evaluation_mode: EvaluationModeParam,
+    /// k-rust extension: `"default"` (when absent) or `"strict"`, how the run reads the
+    /// parameters K's text leaves open (`k_rust::backend::ReadingModeArg`). In default mode the
+    /// answer lists the readings the run took as `readings`; in strict mode a step whose
+    /// successors depend on one answers open(<parameter>).
+    #[serde(default)]
+    reading_mode: k_rust::backend::ReadingModeArg,
 }
 
 /// The `evaluation-mode` of an `execute` request (`k_rust_backend::evaluation::EvaluationMode`).
@@ -801,6 +807,7 @@ impl RpcService {
             booster_only,
             haskell_logging,
             evaluation_mode,
+            reading_mode,
         } = params;
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
@@ -850,6 +857,7 @@ impl RpcService {
                         request_names: RequestNames::of_received(&[&syntax]),
                         evaluation,
                         request_literals: literals.to_vec(),
+                        reading_mode: reading_mode.into(),
                         ..ExecutionOptions::default()
                     },
                     solver,
@@ -937,6 +945,26 @@ impl RpcService {
                 }
                 if let Some(rule) = rule {
                     output.insert("rule".into(), Value::String(rule).into());
+                }
+                // k-rust extension: the readings of open parameters the run's steps took in
+                // default mode, each `{parameter, reading}`; absent when none.
+                let readings = leaf.readings();
+                if !readings.is_empty() {
+                    output.insert(
+                        "readings".into(),
+                        Value::Array(
+                            readings
+                                .into_iter()
+                                .map(|reading| {
+                                    serde_json::json!({
+                                        "parameter": reading.parameter,
+                                        "reading": reading.reading,
+                                    })
+                                })
+                                .collect(),
+                        )
+                        .into(),
+                    );
                 }
                 output.insert(
                     "state".into(),

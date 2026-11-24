@@ -1835,6 +1835,8 @@ impl Searcher {
             max_breadth: None,
             max_results: Some(1),
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+            // A verdict rests on every reading of K's text: open parameters answer open.
+            reading_mode: k_rust::backend::ReadingModeArg::Strict,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -1888,6 +1890,8 @@ impl Searcher {
             max_breadth: None,
             max_results: None,
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+            // A verdict rests on every reading of K's text: open parameters answer open.
+            reading_mode: k_rust::backend::ReadingModeArg::Strict,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let time = Duration::from_millis(self.budget.time_ms);
@@ -2108,6 +2112,8 @@ impl Searcher {
             max_breadth: None,
             max_results: None,
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+            // A verdict rests on every reading of K's text: open parameters answer open.
+            reading_mode: k_rust::backend::ReadingModeArg::Strict,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
         let absent = |reason: String| json!({ "absent": reason });
@@ -3344,6 +3350,7 @@ mod tests {
         SearchStateOutput {
             state,
             diagnostics: Vec::new(),
+            readings: Vec::new(),
             depth,
             trace: Vec::new(),
             branch: Vec::new(),
@@ -3951,6 +3958,7 @@ mod tests {
                         max_breadth: None,
                         max_results: Some(1),
                         max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+                        reading_mode: k_rust::backend::ReadingModeArg::Strict,
                         schema_version: BACKEND_SCHEMA_VERSION,
                     })
                     .unwrap();

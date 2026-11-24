@@ -906,7 +906,7 @@ endmodule
         &hooks,
         &provided,
         &claim,
-        None,
+        (None, Default::default()),
         Some(std::time::Duration::ZERO),
     )
     .unwrap();
@@ -915,7 +915,15 @@ endmodule
     assert_eq!(cancelled.provided_hooks, None);
     assert!(!cancelled.depends_on_provided_hooks());
     let reports =
-        [super::prove_claim(&mut backend, &hooks, &provided, &claim, None, None).unwrap()];
+        [super::prove_claim(
+            &mut backend,
+            &hooks,
+            &provided,
+            &claim,
+            (None, Default::default()),
+            None,
+        )
+        .unwrap()];
     assert_eq!(reports[0].verdict, super::Verdict::Proven);
     // A proof that read no provided hook lists each of the table's, none evaluated.
     let listed = reports[0].provided_hooks.as_deref().unwrap();
@@ -928,7 +936,7 @@ endmodule
         &hooks,
         &provided,
         &claim,
-        None,
+        (None, Default::default()),
         Some(std::time::Duration::from_secs(600)),
     )
     .unwrap();

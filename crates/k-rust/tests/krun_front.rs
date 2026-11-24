@@ -633,6 +633,7 @@ mod cli {
                 capture_stdout: false,
                 execution_input: None,
                 request_literals: term.request_literals,
+                reading_mode: Default::default(),
             },
         )
     }

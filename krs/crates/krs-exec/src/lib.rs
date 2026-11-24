@@ -115,8 +115,8 @@ pub use k_rust::backend::{
     BackendError, BackendOptions, ChosenValueOutput, DEFAULT_SMT_RESOURCE_LIMIT, SmtBudget,
 };
 use k_rust::backend::{
-    BackendErrorKind, InProcess, Probe, ProbeDecision, ProbeRules, StepTimeoutMode, StopCondition,
-    StopSide,
+    BackendErrorKind, InProcess, Probe, ProbeDecision, ProbeRules, ReadingModeArg,
+    StepTimeoutMode, StopCondition, StopSide,
 };
 use k_rust::k_rust_backend::stop::{with_operation_record, with_poll_budget};
 /// The printer crate, for callers that print a term through [`Semantics::unparser`].
@@ -189,6 +189,10 @@ pub struct RunOptions {
     pub end_kast: EndKast,
     /// Whether the report's end state is built with its KORE pattern ([`RunReport::state`]).
     pub end_pattern: EndPattern,
+    /// How the run reads the parameters K's text leaves open (k-rust's `readingMode`): by
+    /// default a step takes a decided parameter's default; a gate asks for strict, where such a
+    /// step answers open(<parameter>).
+    pub reading_mode: ReadingModeArg,
 }
 
 /// Whether a run's report builds the KORE pattern of its end state
@@ -495,6 +499,8 @@ pub struct SearchOptions {
     pub max_solutions: Option<usize>,
     /// Record each solution's rewrite steps.
     pub trace: bool,
+    /// How the search reads the parameters K's text leaves open ([`RunOptions::reading_mode`]).
+    pub reading_mode: ReadingModeArg,
 }
 
 /// Options for [`Semantics::prove`].
@@ -513,6 +519,8 @@ pub struct ProveOptions {
     /// backend's next stop check, after the Z3 attempt in progress ends. A zero duration cancels
     /// before the proof starts. `None`: no wall-clock bound.
     pub claim_timeout: Option<std::time::Duration>,
+    /// How the proof reads the parameters K's text leaves open ([`RunOptions::reading_mode`]).
+    pub reading_mode: ReadingModeArg,
 }
 
 /// Program text, with the name diagnostics cite: FILE, which binds the main parameter, or a
@@ -4112,7 +4120,7 @@ impl Semantics {
             prover.sort_hooks,
             &provided,
             claim,
-            options.depth,
+            (options.depth, options.reading_mode),
             options.claim_timeout,
         )
     }
@@ -4412,6 +4420,7 @@ fn run_request(start: &Pattern, options: &RunOptions, stops: &StopIds) -> Execut
     request.strategy = ExecutionStrategy::Any;
     request.max_depth = options.depth;
     request.trace = options.trace;
+    request.reading_mode = options.reading_mode;
     request.cut_point_rules.clone_from(&stops.before);
     request.terminal_rules.clone_from(&stops.after);
     if !stops.is_empty() {
@@ -4618,16 +4627,17 @@ fn prove_claim(
     sort_hooks: &HashMap<String, String>,
     provided: &[k_rust::backend::proving::ProvidedHook],
     claim: &ClaimInfo,
-    depth: Option<u64>,
+    (depth, reading_mode): (Option<u64>, ReadingModeArg),
     timeout: Option<std::time::Duration>,
 ) -> Result<ProofReport, ExecError> {
+    let bounds = (depth, reading_mode);
     let Some(timeout) = timeout else {
-        return prove_claim_within(backend, sort_hooks, provided, claim, depth, None);
+        return prove_claim_within(backend, sort_hooks, provided, claim, bounds, None);
     };
     let token = k_rust::backend::CancellationToken::new();
     if timeout.is_zero() {
         token.cancel();
-        return prove_claim_within(backend, sort_hooks, provided, claim, depth, Some(&token));
+        return prove_claim_within(backend, sort_hooks, provided, claim, bounds, Some(&token));
     }
     // The wall: a thread that cancels the proof's token when `timeout` passes, unless the proof
     // ends first and drops the channel's sender, which wakes it.
@@ -4639,7 +4649,7 @@ fn prove_claim(
                 cancel.cancel();
             }
         });
-        let report = prove_claim_within(backend, sort_hooks, provided, claim, depth, Some(&token));
+        let report = prove_claim_within(backend, sort_hooks, provided, claim, bounds, Some(&token));
         drop(ended);
         report
     })
@@ -4661,7 +4671,7 @@ fn prove_claim_within(
     sort_hooks: &HashMap<String, String>,
     provided: &[k_rust::backend::proving::ProvidedHook],
     claim: &ClaimInfo,
-    depth: Option<u64>,
+    (depth, reading_mode): (Option<u64>, ReadingModeArg),
     token: Option<&k_rust::backend::CancellationToken>,
 ) -> Result<ProofReport, ExecError> {
     let claim = claim.clone();
@@ -4684,6 +4694,7 @@ fn prove_claim_within(
         let request = ProveRequest {
             claim: Some(selector),
             max_depth: depth,
+            reading_mode,
             ..ProveRequest::default()
         };
         let result = match token {
@@ -5075,6 +5086,7 @@ fn search_backend(
     request.search_type = options.mode.backend();
     request.max_depth = options.depth;
     request.max_results = options.max_solutions;
+    request.reading_mode = options.reading_mode;
     Ok(backend.search_kore(request)?)
 }
 

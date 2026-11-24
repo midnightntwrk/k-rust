@@ -97,6 +97,9 @@ pub struct BackendRunOptions {
     /// (`k_rust_backend::definition::Admitted::for_execution`): the run marks every leaf with
     /// each, beside the match target's.
     pub request_literals: Vec<std::sync::Arc<str>>,
+    /// How the run or search reads the parameters K's text leaves open (`--strict-readings`
+    /// asks for strict; `k_rust_backend::open_point`).
+    pub reading_mode: k_rust_backend::open_point::ReadingMode,
 }
 
 pub struct BackendRunOutput {
@@ -1318,6 +1321,15 @@ fn report_diagnostics<'a>(
             BackendDiagnostic::UnsupportedHookUnevaluated { hook, reason } => eprintln!(
                 "warning: hook {hook} was left unevaluated on a path to the result at depth {depth} ({reason}); the result may not be fully simplified"
             ),
+            // A reading names no result: once per run.
+            BackendDiagnostic::ParameterReading(reading) => {
+                if run_wide.insert(diagnostic) {
+                    eprintln!(
+                        "warning: the run took the reading {} of the open parameter {}, its default; under another reading the results may differ (--strict-readings answers open({}) there)",
+                        reading.reading, reading.parameter, reading.parameter
+                    );
+                }
+            }
         }
     }
 }
@@ -1732,6 +1744,7 @@ fn run_backend_in_execution(
                 // The output below reads each match's substitution, constraints, pattern, depth
                 // and diagnostics, and an incomplete entry's description; none reads a trace.
                 retain_trace: false,
+                reading_mode: options.reading_mode,
             },
             solver,
         );
@@ -1819,6 +1832,7 @@ fn run_backend_in_execution(
                 .as_ref()
                 .map_or(&[][..], |target| &target.request_literals),
         ),
+        reading_mode: options.reading_mode,
         ..ExecutionOptions::default()
     };
     let live_io = options.execution_input.is_some();

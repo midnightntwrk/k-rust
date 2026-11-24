@@ -715,6 +715,7 @@ mod tests {
             depth,
             state: int(i64::try_from(depth).unwrap()),
             diagnostics,
+            readings: Vec::new(),
             term_conjunction: false,
         }
     }
@@ -727,6 +728,7 @@ mod tests {
             leaves: vec![ExecutionLeaf {
                 state: int(2),
                 diagnostics: Vec::new(),
+                readings: Vec::new(),
                 candidates: None,
                 remainder: None,
                 depth: 2,
@@ -1054,6 +1056,7 @@ mod tests {
                 })
                 .collect(),
             diagnostics,
+            readings: Vec::new(),
             term_conjunction: false,
         }
     }

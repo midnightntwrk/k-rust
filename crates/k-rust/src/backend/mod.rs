@@ -928,6 +928,12 @@ pub struct ExecuteRequest {
     /// (docs/compatibility.md, "Rule windows").
     #[serde(default)]
     pub collect_windows: Option<std::num::NonZeroUsize>,
+    /// How the run reads the parameters K's text leaves open (wire `readingMode`,
+    /// [`wire::ReadingModeArg`]): `default` (when absent) steps on a decided parameter's default
+    /// or policy pick and lists it in the `readings` of each leaf whose path took it; `strict`
+    /// answers `open(<parameter>)` there.
+    #[serde(default)]
+    pub reading_mode: wire::ReadingModeArg,
     #[serde(default = "default_backend_schema_version")]
     pub schema_version: u32,
 }
@@ -1064,6 +1070,7 @@ impl ExecuteRequest {
             match_states: None,
             collect_committed: false,
             collect_windows: None,
+            reading_mode: wire::ReadingModeArg::Default,
             schema_version: BACKEND_SCHEMA_VERSION,
         }
     }
@@ -1116,6 +1123,7 @@ impl<K, S> ExecutionLeaf<K, S> {
         let Self {
             state: had,
             diagnostics,
+            readings,
             candidates,
             remainder,
             depth,
@@ -1136,6 +1144,7 @@ impl<K, S> ExecutionLeaf<K, S> {
             ExecutionLeaf {
                 state,
                 diagnostics,
+                readings,
                 candidates,
                 remainder,
                 depth,
@@ -1510,6 +1519,10 @@ pub struct ChainCompletionOutput<K = Value> {
     pub steps: Vec<ChainStepMatchOutput<K>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
+    /// when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<wire::ReadingOutput>,
     /// A step state's term holds a term-level `\and` (present only when true).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub term_conjunction: bool,
@@ -1562,6 +1575,10 @@ pub struct StateMatchOutput<K = Value> {
     pub state: K,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
+    /// when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<wire::ReadingOutput>,
     /// The state's term holds a term-level `\and` (present only when true).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub term_conjunction: bool,
@@ -2454,6 +2471,12 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     /// own variables), and diagnostics equal up to such names are each listed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of parameters K's text leaves open that the steps of this leaf's path took
+    /// in default mode ([`wire::ReadingOutput`], `readingMode`), sorted, each once: the leaf is
+    /// those readings' answer. Under `state-set` it lists those of every path merged into it.
+    /// Omitted when none; a strict-mode run takes none, and answers `open(<parameter>)` there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<wire::ReadingOutput>,
     /// Successors reported by a branch or cut-point halt, including each successor's diagnostics.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub candidates: Option<Vec<ExecutionCandidateOutput<K>>>,
@@ -2529,6 +2552,10 @@ pub struct ExecutionCandidateOutput<K = Value> {
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the candidate's own work took
+    /// ([`wire::ReadingOutput`]); omitted when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<wire::ReadingOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -2539,6 +2566,10 @@ pub struct ExecutionRemainderOutput<K = Value> {
     pub rule_ids: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
+    /// The readings of open parameters the remainder's own work took
+    /// ([`wire::ReadingOutput`]); omitted when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<wire::ReadingOutput>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -2791,6 +2822,9 @@ pub struct ProveRequest {
     pub depth_first: bool,
     pub step_timeout_ms: Option<u64>,
     pub moving_average_timeout: bool,
+    /// How the proof reads the parameters K's text leaves open (wire `readingMode`,
+    /// [`wire::ReadingModeArg`]); the readings its steps took are the result's `readings`.
+    pub reading_mode: wire::ReadingModeArg,
     pub schema_version: u32,
 }
 
@@ -2809,6 +2843,7 @@ impl Default for ProveRequest {
             depth_first: false,
             step_timeout_ms: None,
             moving_average_timeout: false,
+            reading_mode: wire::ReadingModeArg::Default,
             schema_version: BACKEND_SCHEMA_VERSION,
         }
     }
@@ -2834,6 +2869,12 @@ pub struct ProofResultOutput<K> {
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub provided_hooks: BTreeSet<String>,
     pub leaves: Vec<ProofLeafOutput<K>>,
+    /// The readings of parameters K's text leaves open that the proof's steps took in default
+    /// mode ([`wire::ReadingOutput`]), sorted, each once: the status holds under them. A
+    /// proof's status is a property of its whole search tree, so they are the result's, not a
+    /// leaf's. Absent when none; a strict-mode proof takes none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<wire::ReadingOutput>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -3679,6 +3720,7 @@ impl Backend {
                 collect_windows: request.collect_windows,
                 request_literals: literals.to_vec(),
                 probe_rules,
+                reading_mode: request.reading_mode.into(),
             };
             let observation = observation_rules
                 .map(|rules| observation_options(definition, rules))
@@ -4391,6 +4433,7 @@ impl Backend {
                     },
                     step_timeout: request.step_timeout_ms.map(Duration::from_millis),
                     moving_average_timeout: request.moving_average_timeout,
+                    reading_mode: request.reading_mode.into(),
                 },
                 solver,
             )
@@ -4447,6 +4490,7 @@ impl Backend {
                     .into_iter()
                     .collect(),
                 provided_hooks: result.provided_hooks,
+                readings: wire::readings_output(result.readings),
                 leaves: result
                     .leaves
                     .into_iter()
@@ -4680,6 +4724,7 @@ fn search_options(request: &SearchRequest) -> SearchOptions {
         request.max_breadth,
         request.max_results,
         request.max_simplification_iterations,
+        request.reading_mode,
     )
 }
 
@@ -4689,6 +4734,7 @@ fn bounded_search_options(
     max_breadth: Option<usize>,
     max_results: Option<usize>,
     max_simplification_iterations: usize,
+    reading_mode: wire::ReadingModeArg,
 ) -> SearchOptions {
     SearchOptions {
         search_type: match search_type {
@@ -4709,6 +4755,7 @@ fn bounded_search_options(
         request_literals: Vec::new(),
         // The responses carry each reported state's trace.
         retain_trace: true,
+        reading_mode: reading_mode.into(),
     }
 }
 
@@ -4735,6 +4782,7 @@ fn pattern_search_options(request: &SearchPatternRequest) -> SearchOptions {
         request.max_breadth,
         request.max_results,
         request.max_simplification_iterations,
+        request.reading_mode,
     )
 }
 
@@ -6446,6 +6494,10 @@ mod tests {
             diagnostics: vec![BackendDiagnosticOutput::SimplificationBudgetExhausted {
                 limit: 3,
                 subject: BudgetSubjectOutput::Term,
+            }],
+            readings: vec![ReadingOutput {
+                parameter: "rule-with-two-priorities".into(),
+                reading: "priority-smaller".into(),
             }],
             depth: 1,
             trace: Vec::new(),

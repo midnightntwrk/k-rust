@@ -8,7 +8,7 @@ use crate::{
 use k_rust::{
     backend::{
         Backend, ChosenValueOutput, ExecuteRequest, InProcess, LeafState, ProbeRules, ProveRequest,
-        SearchRequest,
+        ReadingModeArg, SearchRequest,
     },
     k_rust_backend::definition::Admission,
     kast::identifier,
@@ -31,6 +31,11 @@ use std::{
     path::Path,
 };
 
+/// How every run, search and proof of a gate session reads the parameters K's text leaves open:
+/// strict, since a gate compares against what every reading gives. A step whose successors
+/// depend on an open parameter answers open(<parameter>) instead of taking its default.
+pub const GATE_READING_MODE: ReadingModeArg = ReadingModeArg::Strict;
+
 fn required_string<'a>(request: &'a Value, key: &str) -> Result<&'a str, Box<dyn Error>> {
     request
         .get(key)
@@ -52,6 +57,7 @@ fn execute(
     };
     let mut execute = ExecuteRequest::new(parse_pattern(required_string(request, "pattern")?)?);
     execute.max_depth = max_depth;
+    execute.reading_mode = GATE_READING_MODE;
     if let Some(value) = request.get("max_simplification_iterations") {
         execute.max_simplification_iterations =
             usize::try_from(value.as_u64().ok_or(
@@ -119,6 +125,7 @@ fn prove(backend: &mut Backend, request: &Value) -> Result<Value, Box<dyn Error>
     if disjuncts.len() <= 1 {
         let result = backend.prove_kore(ProveRequest {
             claim: Some(claim.to_owned()),
+            reading_mode: GATE_READING_MODE,
             ..ProveRequest::default()
         })?;
         return Ok(serde_json::to_value(result)?);
@@ -127,6 +134,7 @@ fn prove(backend: &mut Backend, request: &Value) -> Result<Value, Box<dyn Error>
     for selector in disjuncts {
         let result = backend.prove_kore(ProveRequest {
             claim: Some(selector),
+            reading_mode: GATE_READING_MODE,
             ..ProveRequest::default()
         })?;
         combined = Some(match combined {
@@ -181,6 +189,7 @@ fn search(backend: &mut Backend, request: &Value) -> Result<SearchOutcome, Box<d
     let mut search = SearchRequest::new(parse_pattern(required_string(request, "pattern")?)?);
     search.max_depth = limit("max_depth")?;
     search.max_results = limit("max_results")?.map(usize::try_from).transpose()?;
+    search.reading_mode = GATE_READING_MODE;
     let result = backend.search_kore(search)?;
     if request.get("keep_each").is_some() {
         let retained = result
@@ -446,6 +455,7 @@ impl Session {
                 .get("trace")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            reading_mode: GATE_READING_MODE,
             ..RunOptions::default()
         };
         let pretty = match request.get("print") {
@@ -555,6 +565,7 @@ impl Session {
                 .get("trace")
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            reading_mode: GATE_READING_MODE,
         };
         let semantics = self.semantics()?;
         let state = semantics.configure(&inputs)?;
@@ -587,6 +598,7 @@ impl Session {
             claims,
             depth: optional_u64(request, "depth")?,
             claim_timeout: None,
+            reading_mode: GATE_READING_MODE,
         };
         Ok(serde_json::to_value(self.semantics()?.prove(&options)?)?)
     }

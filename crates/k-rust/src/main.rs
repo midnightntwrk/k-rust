@@ -750,6 +750,28 @@ struct SearchArgs {
     search_bound: Option<usize>,
 }
 
+/// How a run, search or proof reads the parameters K's text leaves open
+/// (`k_rust_backend::open_point`).
+#[derive(Debug, Args)]
+struct ReadingArgs {
+    /// Take no default reading of a parameter K's text leaves open: a step whose successors
+    /// depend on one answers open(<parameter>) instead. Without it, a step takes the parameter's
+    /// default (or its policy's pick) and the run warns which reading it took. Conformance gates
+    /// and reference differentials pass it.
+    #[arg(long = "strict-readings")]
+    strict_readings: bool,
+}
+
+impl ReadingArgs {
+    fn mode(&self) -> k_rust_backend::open_point::ReadingMode {
+        if self.strict_readings {
+            k_rust_backend::open_point::ReadingMode::Strict
+        } else {
+            k_rust_backend::open_point::ReadingMode::Default
+        }
+    }
+}
+
 #[derive(Debug, Args)]
 struct ExecutionTimeoutArgs {
     /// Cancel a semantic rewrite step after this many milliseconds.
@@ -909,6 +931,9 @@ struct KrunArgs {
     timeout: ExecutionTimeoutArgs,
 
     #[command(flatten)]
+    readings: ReadingArgs,
+
+    #[command(flatten)]
     smt: SmtArgs,
 
     /// Write phase timings in seconds as JSON (excludes process startup and teardown). A run
@@ -996,6 +1021,9 @@ struct KoreExecArgs {
 
     #[command(flatten)]
     timeout: ExecutionTimeoutArgs,
+
+    #[command(flatten)]
+    readings: ReadingArgs,
 
     #[command(flatten)]
     smt: SmtArgs,
@@ -1249,6 +1277,9 @@ struct KproveArgs {
     /// names each such claim's hooks and providers either way.
     #[arg(long)]
     require_implementation_independent: bool,
+
+    #[command(flatten)]
+    readings: ReadingArgs,
 
     #[command(flatten)]
     smt: SmtArgs,
@@ -1573,6 +1604,7 @@ struct KrunOptions {
     search: Option<SearchRunOptions>,
     step_timeout: Option<Duration>,
     moving_average_timeout: bool,
+    reading_mode: k_rust_backend::open_point::ReadingMode,
     smt: BackendOptions,
     hook_modules: Vec<PathBuf>,
     timings: Option<PathBuf>,
@@ -1634,6 +1666,7 @@ struct KproveOptions {
     graph_search: ProofSearchOrder,
     step_timeout: Option<Duration>,
     moving_average_timeout: bool,
+    reading_mode: k_rust_backend::open_point::ReadingMode,
     smt: BackendOptions,
     hook_modules: Vec<PathBuf>,
     /// `--require-implementation-independent`.
@@ -2068,6 +2101,7 @@ impl From<KrunArgs> for KrunOptions {
             search: arguments.search.into_options(),
             step_timeout: arguments.timeout.timeout(),
             moving_average_timeout: arguments.timeout.moving_average,
+            reading_mode: arguments.readings.mode(),
             smt: arguments.smt.options(),
             hook_modules: arguments.hook_modules,
             timings: arguments.timings,
@@ -2142,6 +2176,7 @@ impl From<KproveArgs> for KproveOptions {
                 .step_timeout
                 .map(|seconds| Duration::from_secs(seconds.get() as u64)),
             moving_average_timeout: arguments.moving_average,
+            reading_mode: arguments.readings.mode(),
             smt: arguments.smt.options(),
             hook_modules: arguments.hook_modules,
             require_implementation_independent: arguments.require_implementation_independent,
@@ -3173,6 +3208,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                     capture_stdout: options.output == KrunOutputArg::Captured,
                     execution_input,
                     request_literals: term.request_literals,
+                    reading_mode: options.reading_mode,
                 },
             )?;
             let execute_seconds = started.elapsed().as_secs_f64();
@@ -3356,6 +3392,7 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
                     capture_stdout: false,
                     execution_input: None,
                     request_literals,
+                    reading_mode: options.readings.mode(),
                 },
             )?;
             output
@@ -4234,6 +4271,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             search_order: options.graph_search,
             step_timeout: options.step_timeout,
             moving_average_timeout: options.moving_average_timeout,
+            reading_mode: options.reading_mode,
         };
         let result = backend.with_solver(None, |definition, solver| {
             let result = k_rust::backend::proving::run_claim(

@@ -1815,6 +1815,7 @@ fn execute_request(state: Pattern, max_depth: u64) -> ExecuteRequest {
         match_states: None,
         collect_committed: false,
         collect_windows: None,
+        reading_mode: k_rust::backend::ReadingModeArg::Strict,
         schema_version: BACKEND_SCHEMA_VERSION,
     }
 }
@@ -1889,6 +1890,7 @@ impl Stepper {
                     max_breadth: None,
                     max_results: Some(1),
                     max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
+                    reading_mode: k_rust::backend::ReadingModeArg::Strict,
                     schema_version: BACKEND_SCHEMA_VERSION,
                 })
                 .unwrap();
