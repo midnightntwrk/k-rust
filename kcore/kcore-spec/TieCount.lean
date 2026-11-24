@@ -97,7 +97,7 @@ def convOf : Key → Option Spec.ConvReading
   | .spec _ => none
 
 def whyName : Spec.OpenWhy → String
-  | .clash ns => s!"clash {ns}"
+  | .clash ns ow => s!"clash {ns}{if ow then " owise" else ""}"
   | .unread => "unread"
   | .form => "form"
   | .setVar => "set-variable"
