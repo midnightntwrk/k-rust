@@ -175,7 +175,7 @@ mutual
 end
 
 /-- **`⌈t = true⌉` under two tables**, likewise. -/
-theorem tr_reqPat_congr [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] {vs : List KoreAML.Var} {tbl tbl' : VarTable}
+theorem tr_reqPat_congr [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] {vs : List KoreAML.Var} {tbl tbl' : VarTable}
     {e e' : Valuation M} {t : Term}
     (h : ∀ i ∈ varOccs t, e.evalEvar (tbl.ev (keyAt vs i)) = e'.evalEvar (tbl'.ev (keyAt vs i))) (m : M) :
     (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c topCellSort) (some (Term.kore c vs t)))).interpret I e m ↔
