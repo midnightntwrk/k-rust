@@ -54,5 +54,5 @@ module NAT
   // KRS tour-nat-functions/src/lib.rs: times_succ
   rule times ( s ( M:Nat ) , N:Nat ) => plus ( N:Nat , times ( M:Nat , N:Nat ) ) [label(nat--times_succ)]
   // KRS tour-nat-functions/src/lib.rs: times_zero
-  rule times ( zero , _ ) => zero [label(nat--times_zero)]
+  rule times ( zero , _:Nat ) => zero [label(nat--times_zero)]
 endmodule
