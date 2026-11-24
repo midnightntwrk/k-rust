@@ -41,10 +41,10 @@ theorem prelude_eq : kore.modules.dropLast = KCore.preludeModules := by kernel_r
 
 theorem refused_nil : scanAll.refused = [] := by kernel_rfl
 
-/-- The text is valid KORE (kk:t412-ill-sorted-application: conditions 1a, 1b, 4). -/
-theorem well_sorted : Kore.wellSorted kore = .ok () := by kernel_rfl
+/-- The text is valid KORE (`Kore.valid`: kore-syntax.md's Validity, each pattern in its module's scope). -/
+theorem valid : Kore.valid kore = .ok () := by kernel_rfl
 
 theorem parse_defn : KCore.Parse.parse kore = .ok defn :=
-  KCore.Parse.parse_of_scan well_sorted last_module prelude_eq scan_eq refused_nil finish_defn
+  KCore.Parse.parse_of_scan valid last_module prelude_eq scan_eq refused_nil finish_defn
 
 end Peano

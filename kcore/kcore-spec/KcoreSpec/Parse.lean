@@ -34,7 +34,7 @@ import KcoreSpec.RightHeld
 import KcoreSpec.OvlHeldDefs
 import KcoreSpec.ParseAttr
 import KcoreSpec.ClausePlainEx
-import KoreParser.WellSorted
+import KoreParser.Validity
 
 set_option autoImplicit false
 
@@ -122,12 +122,12 @@ inductive RefusalReason where
   definition has (`instName`): a hooked or constructor instance, one of a symbol outside the user's
   files, or one at sorts the definition does not have. -/
   | parametricSymbol
-  /-- `inj` not applied to two sorts and one argument; or, by `Kore.wellSorted` before the reader
-  (`illSortedRefusal`), an application of the text's declared `inj` with another number of sort
+  /-- `inj` not applied to two sorts and one argument; or, by `Kore.valid` before the reader
+  (`validityRefusal`), an application of the text's declared `inj` with another number of sort
   arguments or arguments than its declaration. -/
   | injShape
-  /-- An application in an axiom or claim against its symbol's or alias's declaration in the text
-  (`Kore.wellSorted`): another number of sort arguments (validity condition 1a, kore-syntax.md:325)
+  /-- An application in a pattern against its symbol's or alias's declaration in scope in its module
+  (`Kore.valid`): another number of sort arguments (validity condition 1a, kore-syntax.md:325)
   or of arguments than declared, or an argument of another sort than the declared one at the
   application's sort arguments (1b, kore-syntax.md:326). `inj`'s numbers are `injShape`. -/
   | illSortedApplication
@@ -457,7 +457,7 @@ inductive RefusalReason where
   or reads a conjunction or a disjunction of terms as a fresh variable, and that keeps the right
   side's elements only where they agree; it checks them before it reads the right side. The detail
   names the connective, its sort and the operand's. Every axiom and claim is checked for the same
-  condition first, by `Kore.wellSorted` (`illSortedRefusal`), the detail the operand's position. -/
+  condition first, by `Kore.valid` (`validityRefusal`), the detail the operand's position. -/
   | rhsOperandSort
   /-- A subsort axiom whose lower sort is K (`[subsort{SortK{}, B}()]`, `∃v. v = inj{K, B}(x)`:
   kompile's sentence for `syntax B ::= K`, `sortAboveKOf?`). It states that `inj{K, B}` gives every
@@ -468,6 +468,52 @@ inductive RefusalReason where
   generators only, none where it has no other (`Semantics.gens`), while the text gives it one per
   element of K; no generator the semantics has stands for the injection. The detail names B. -/
   | sortAboveK
+  /-- A text that names a sort, symbol or alias twice where a valid definition names it once and
+  the two name different things, so that no stated rule chooses one (kk:t414-duplicate-declaration
+  (3)): two declarations of one name that differ (definition condition 3, kore-syntax.md:309), a
+  symbol or alias declaring one sort parameter twice (2a, :306-307), two modules of one name (5,
+  :315). The detail names the name. -/
+  | ambiguousName
+  /-- A text that names something twice where a valid definition names it once, the two being one
+  (kk:t414-duplicate-declaration (3)): two declarations of one name that are the same declaration up
+  to the names of their sort parameters, or a sort and a symbol or alias of one name (definition
+  condition 3, kore-syntax.md:309), a sentence's sort variable list naming a variable twice (1b,
+  :305). The text would have a definite theory, and is invalid KORE all the same. -/
+  | duplicateDeclaration
+  /-- A sentence that uses a sort variable its sort variable list does not hold (definition
+  condition 1a, kore-syntax.md:304): bound by nothing, so the sentence states no pattern or schema
+  (kk:t418-variable-binding (2)). The detail names the variable. -/
+  | unboundSortVariable
+  /-- A binder whose variable's name occurs free in its body at another sort (pattern condition 5,
+  kore-syntax.md:331): the occurrence is another variable, so the text would have a definite
+  theory, and is invalid KORE (kk:t418-variable-binding (3)). -/
+  | binderVariableSort
+  /-- An import of a module the text does not define (definition condition 6a, kore-syntax.md:317):
+  the module's scope, and so its signature, is not determined (kk:t415-import-order (3)). -/
+  | undefinedImport
+  /-- An import of a module the text defines later, of the importing module itself (definition
+  condition 6a, kore-syntax.md:317), or after another sentence of its module (6b, :318): the
+  scope is what it would be with the modules sorted and the import first, so the text would have
+  a definite theory, and is invalid KORE (kk:t415-import-order (3)). -/
+  | importOrder
+  /-- A symbol or alias sentence whose argument or result sort has no declaration in scope in its
+  module, at its number of sort parameters (definition condition 2b, kore-syntax.md:308, scope
+  :320): the symbol is no symbol of the module's signature (kk:t416-undeclared-in-scope). -/
+  | undeclaredInScope
+  /-- A pattern that applies a symbol or alias, or names a sort, with no declaration in scope in its
+  module (pattern condition 3, kore-syntax.md:329, "declared before being used" read as declared
+  in scope, kk:t417-undeclared-use (2)). -/
+  | undeclaredUse
+  /-- An occurrence of a sort in a pattern at another number of sort parameters than its
+  declaration (pattern condition 2, kore-syntax.md:328): at no sort of the signature
+  (kk:t412-ill-sorted-application (3)). -/
+  | sortArity
+  /-- An alias sentence whose left side is not distinct variables (definition condition 4a,
+  kore-syntax.md:311), not of the declared number and sorts (4b, :312), whose right side is not of
+  the declared result sort (4c, :313) or has a free variable the left side does not have (4d,
+  :314): what an application of the alias stands for is not determined
+  (kk:t419-alias-sentence (2)). -/
+  | illFormedAlias
   deriving Repr, DecidableEq, Inhabited
 
 /-- The reason the reader refuses with, for a key `attrVerdict` refuses. -/
@@ -9367,37 +9413,65 @@ def preludeRefusal (k : Kore.Definition) : Refusal :=
 /-- The number of sentences in the modules before the user module. -/
 def preludeLength (k : Kore.Definition) : Nat := (k.modules.dropLast.map (·.sentences.length)).sum
 
-/-- The refusal of a text one of whose axioms or claims is no valid KORE pattern (`Kore.wellSorted`),
-at the first violation: the sentence's position in the file and head, and the place in it. An
-application against its declaration is `illSortedApplication` (`injShape` for `inj`'s numbers of
-sorts and arguments), a connective's operand of another sort than its argument sort parameter
-`rhsOperandSort` (both kk:t412-ill-sorted-application); an undeclared symbol or sort keeps the
-reader's reasons for one, `unknownSymbol` and `unknownSort`. -/
-def illSortedRefusal (k : Kore.Definition) (v : Kore.Violation) : Refusal :=
-  let at_ := fun (r : RefusalReason) (detail : String) =>
-    (⟨some v.sentence, (k.sentencesFlat[v.sentence]?.map headOf).getD "", r, detail⟩ : Refusal)
+/-- The refusal of a text that is no valid KORE definition (`Kore.valid`), at the first violation
+in the order of the validity entries: the sentence's position in the file and head (the module's
+name for a module as a whole), the reason of the violated condition's entry and kind, and the
+place in it. kk:t412-ill-sorted-application's are `illSortedApplication` (`injShape` for `inj`'s
+numbers of sorts and arguments), `rhsOperandSort` for a connective's operand, and `sortArity`. -/
+def validityRefusal (k : Kore.Definition) (v : Kore.Violation) : Refusal :=
+  let head := match v.sentence with
+    | some i => (k.sentencesFlat[i]?.map headOf).getD ""
+    | none => (k.modules[v.module]?.map (·.name.ident.name)).getD ""
+  let at_ := fun (r : RefusalReason) (detail : String) => (⟨v.sentence, head, r, detail⟩ : Refusal)
   let found := fun (o : Option Kore.KSort) => (o.map Kore.Printer.sort).getD "a string literal (no sort)"
-  match v.cause with
-  | .undeclaredSymbol h => at_ .unknownSymbol h.ident.name
-  | .undeclaredSort s => at_ .unknownSort (Kore.Printer.sort s)
-  | .sortArgCount h e n =>
-    at_ (if h.ident.name == "inj" then .injShape else .illSortedApplication)
-      s!"{h.ident.name}: {n} sort arguments, declared with {e} sort parameters"
-  | .argCount h e n =>
-    at_ (if h.ident.name == "inj" then .injShape else .illSortedApplication)
-      s!"{h.ident.name}: {n} arguments, declared with {e}"
-  | .argSort h i e o =>
-    at_ .illSortedApplication s!"{h.ident.name}: argument {i} of sort {found o}, declared {Kore.Printer.sort e}"
-  | .operandSort c i e o =>
-    at_ .rhsOperandSort s!"{c}\{{Kore.Printer.sort e}}: operand {i} of sort {found o}"
+  let sv := fun (x : Kore.SortVar) => x.ident.ident.name
+  let sortFault := fun
+    | Kore.SortFault.undeclared h => s!"{h.ident.name} has no declaration in scope"
+    | .arity h e n => s!"{h.ident.name} at {n} sorts, declared with {e} sort parameters"
+  match v.cond with
+  | .unboundSortVar x => at_ .unboundSortVariable s!"{sv x}: not in the sentence's sort variable list"
+  | .repeatedSortVar x => at_ .duplicateDeclaration s!"{sv x}: named again in the sentence's sort variable list"
+  | .repeatedSortParam x => at_ .ambiguousName s!"{sv x}: declared again as a sort parameter"
+  | .sortOutOfScope s f => at_ .undeclaredInScope s!"{Kore.Printer.sort s}: {sortFault f}"
+  | .redeclared n e same =>
+    at_ (if same then .duplicateDeclaration else .ambiguousName)
+      s!"{n}: declared again (first at {e}), {if same then "the same declaration" else "another declaration"}"
+  | .sharedName n e => at_ .duplicateDeclaration s!"{n}: a sort and a symbol or alias (the other at {e})"
+  | .repeatedModule n e => at_ .ambiguousName s!"module {n.ident.name}: a module of this name at {e}"
+  | .importUndefined n => at_ .undefinedImport s!"{n.ident.name}: no module of the text"
+  | .importNotEarlier n j => at_ .importOrder s!"{n.ident.name}: the module at {j}, not earlier"
+  | .importLate n => at_ .importOrder s!"{n.ident.name}: after another sentence of the module"
+  | .alias f => at_ .illFormedAlias <| match f with
+    | .lhsNotVariable i => s!"left side: argument {i} is no variable"
+    | .lhsRepeated x => s!"left side: {x.name} named twice"
+    | .lhsCount e n => s!"left side: {n} variables, declared {e} argument sorts"
+    | .lhsSort i e s => s!"left side: variable {i} of sort {Kore.Printer.sort s}, declared {Kore.Printer.sort e}"
+    | .rhsSort e o => s!"right side of sort {found o}, declared {Kore.Printer.sort e}"
+    | .freeVariable x => s!"right side: {Kore.Printer.varPattern x} free, not on the left side"
+  | .pattern f => match f with
+    | .undeclaredSymbol h => at_ .undeclaredUse s!"{h.ident.name}: no declaration in scope"
+    | .undeclaredSort h => at_ .undeclaredUse s!"{h.ident.name}: no declaration in scope"
+    | .sortArity h e n => at_ .sortArity s!"{h.ident.name} at {n} sorts, declared with {e} sort parameters"
+    | .sortArgCount h e n =>
+      at_ (if h.ident.name == "inj" then .injShape else .illSortedApplication)
+        s!"{h.ident.name}: {n} sort arguments, declared with {e} sort parameters"
+    | .argCount h e n =>
+      at_ (if h.ident.name == "inj" then .injShape else .illSortedApplication)
+        s!"{h.ident.name}: {n} arguments, declared with {e}"
+    | .argSort h i e o =>
+      at_ .illSortedApplication s!"{h.ident.name}: argument {i} of sort {found o}, declared {Kore.Printer.sort e}"
+    | .operandSort c i e o =>
+      at_ .rhsOperandSort s!"{c}\{{Kore.Printer.sort e}}: operand {i} of sort {found o}"
+    | .binderSort _ x b s =>
+      at_ .binderVariableSort s!"{x.name}: bound at {Kore.Printer.sort b}, free in the body at {Kore.Printer.sort s}"
 
-/-- KCore's reading of a KORE text: a text one of whose axioms or claims is no valid KORE pattern
-has no meaning (kk:t412-ill-sorted-application) and is refused first (`illSortedRefusal`); else its
-last module is the user module, the modules before it K's prelude; the user module's sentences
-classified read are scanned, and the definition is built from the scan (`finish`). -/
+/-- KCore's reading of a KORE text: a text that is no valid KORE definition (`Kore.valid`) is
+refused first, at its first violation in the order of the validity entries (`validityRefusal`);
+else its last module is the user module, the modules before it K's prelude; the user module's
+sentences classified read are scanned, and the definition is built from the scan (`finish`). -/
 def parse (k : Kore.Definition) : Except Refusal Definition :=
-  match Kore.wellSorted k with
-  | .error v => .error (illSortedRefusal k v)
+  match Kore.valid k with
+  | .error v => .error (validityRefusal k v)
   | .ok () =>
   match k.modules.getLast? with
   | none => .error ⟨none, "", .noModule, ""⟩
@@ -9412,18 +9486,19 @@ def parse (k : Kore.Definition) : Except Refusal Definition :=
 /-- `parse` from its stages: the prelude, the scan of the user module's sentences (none refused),
 and `finish`. -/
 theorem parse_of_scan {k : Kore.Definition} {m : Kore.Module} {S : Scan} {d : Definition}
-    (hw : Kore.wellSorted k = .ok ())
+    (hw : Kore.valid k = .ok ())
     (h₁ : k.modules.getLast? = some m) (h₀ : k.modules.dropLast = preludeModules)
     (h₂ : scan m.sentences = S) (hr : S.refused = []) (h₃ : finish m S = .ok d) :
     parse k = .ok d := by
   simp only [parse, hw, h₁, h₀, ite_true, h₂, hr, h₃]
   rfl
 
-/-- A text `parse` reads is well sorted: every application and connective of its axioms and claims
-meets KORE's validity conditions 1a, 1b and 4 (`Kore.wellSorted_occurs`). -/
-theorem parse_wellSorted {k : Kore.Definition} {d : Definition} (h : parse k = .ok d) :
-    Kore.wellSorted k = .ok () := by
-  cases hw : Kore.wellSorted k with
+/-- A text `parse` reads is valid KORE: it meets every condition of kore-syntax.md's Validity, each
+pattern against its module's scope (`Kore.valid_iff`); in particular every application and
+connective of its patterns meets conditions 1a, 1b and 4 (`Kore.wellSorted_occurs`). -/
+theorem parse_valid {k : Kore.Definition} {d : Definition} (h : parse k = .ok d) :
+    Kore.valid k = .ok () := by
+  cases hw : Kore.valid k with
   | error v => simp [parse, hw] at h
   | ok u => rfl
 

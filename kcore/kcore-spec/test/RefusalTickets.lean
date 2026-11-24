@@ -26,7 +26,7 @@ def citedIds : List String :=
   (RefusalReason.all.filterMap fun r => (r.ticket.dropPrefix? "kk:").map (·.toString)) ++ openEntries
 
 #guard RefusalReason.all.all RefusalReason.ticketCites
-#guard RefusalReason.all.length == 70
+#guard RefusalReason.all.length == 80
 #guard RefusalReason.all.all fun r => !r.ticket.isEmpty
 
 #eval show IO Unit from do
