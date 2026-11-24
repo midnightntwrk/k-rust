@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "1b09453fab730f83c6515c867fb636bcb7cc0a26da077ade5a8473357e85942e",
+  "t398-hooked-algebraic-attribute.k": "a1479544765992bad7b879268df830af9b2db2c74f97cb51e0483dad49c022bc"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t398-hooked-algebraic-attribute.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "57c294fd1d01bb4a9d5e01afc3f06094c2e2c346b9001b0d9a3c9828ba78249c",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

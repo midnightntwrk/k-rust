@@ -1,0 +1,55 @@
+//@ definition.kore:10-11
+    symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+    symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+//@ definition.kore:151
+  symbol Lbla{}(SortInt{}) : SortT{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("a")]
+//@ definition.kore:153
+  symbol Lblb{}(SortInt{}) : SortT{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("b")]
+//@ definition.kore:155
+  symbol Lblc{}(SortInt{}) : SortU{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("c")]
+//@ definition.kore:156
+  symbol Lbld{}(SortInt{}) : SortU{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("d")]
+//@ definition.kore:235
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortInt{}, SortT{}} (From:SortInt{}))) [subsort{SortInt{}, SortT{}}()] // subsort
+//@ definition.kore:295-297
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbla{}(K0:SortInt{}))) [functional{}()] // functional
+  axiom{}\implies{SortT{}} (\and{SortT{}} (Lbla{}(X0:SortInt{}), Lbla{}(Y0:SortInt{})), Lbla{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+  axiom{}\not{SortT{}} (\and{SortT{}} (Lbla{}(X0:SortInt{}), Lblb{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+//@ definition.kore:299-305 (298, of absInt, left out)
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}(K0:SortInt{}))) [functional{}()] // functional
+  axiom{}\implies{SortT{}} (\and{SortT{}} (Lblb{}(X0:SortInt{}), Lblb{}(Y0:SortInt{})), Lblb{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblc{}(K0:SortInt{}))) [functional{}()] // functional
+  axiom{}\implies{SortU{}} (\and{SortU{}} (Lblc{}(X0:SortInt{}), Lblc{}(Y0:SortInt{})), Lblc{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+  axiom{}\not{SortU{}} (\and{SortU{}} (Lblc{}(X0:SortInt{}), Lbld{}(Y0:SortInt{}))) [constructor{}()] // no confusion different constructors
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lbld{}(K0:SortInt{}))) [functional{}()] // functional
+  axiom{}\implies{SortU{}} (\and{SortU{}} (Lbld{}(X0:SortInt{}), Lbld{}(Y0:SortInt{})), Lbld{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}))) [constructor{}()] // no confusion same constructor
+//@ definition.kore:349-350
+  axiom{} \or{SortT{}} (\exists{SortT{}} (X0:SortInt{}, Lbla{}(X0:SortInt{})), \exists{SortT{}} (X0:SortInt{}, Lblb{}(X0:SortInt{})), \exists{SortT{}} (Val:SortInt{}, inj{SortInt{}, SortT{}} (Val:SortInt{})), \bottom{SortT{}}()) [constructor{}()] // no junk
+  axiom{} \or{SortU{}} (\exists{SortU{}} (X0:SortInt{}, Lblc{}(X0:SortInt{})), \exists{SortU{}} (X0:SortInt{}, Lbld{}(X0:SortInt{})), \bottom{SortU{}}()) [constructor{}()] // no junk
+//@ definition.kore:644-651
+  axiom{R,Q0} \implies{R} (
+    \top{R}(),
+    \equals{Q0,R} (
+      \equals{SortK{}, Q0}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")),dotk{}()),dotk{}()),
+     \and{Q0} (
+       \top{Q0}(),
+        \top{Q0}())))
+  [UNIQUE'Unds'ID{}("37a6715795be3a9af81ed6a39f7b2e97b0ce8a75fe5abbb3e51867101cea19bc"), simplification{}("")]
+//@ definition.kore:654-661
+  axiom{R,Q0} \implies{R} (
+    \top{R}(),
+    \equals{Q0,R} (
+      \equals{SortK{}, Q0}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")),dotk{}()),kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3")),dotk{}())),
+     \and{Q0} (
+       \top{Q0}(),
+        \top{Q0}())))
+  [UNIQUE'Unds'ID{}("d266895186198d797fe2540e61fda1c96918e0506e4cf77879b678921ea03433"), simplification{}("")]
+//@ definition.kore:664-671
+  axiom{R,Q0} \implies{R} (
+    \top{R}(),
+    \equals{Q0,R} (
+      \equals{SortU{}, Q0}(Lblc{}(\dv{SortInt{}}("0")),Lbld{}(\dv{SortInt{}}("0"))),
+     \and{Q0} (
+       \top{Q0}(),
+        \top{Q0}())))
+  [UNIQUE'Unds'ID{}("1af1c50fae5c850e32b0a72d9d2f4033281747ce61dc49d73b8b985ff85f622f"), simplification{}("")]

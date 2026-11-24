@@ -1,0 +1,10 @@
+command: kompile --backend haskell t397-functional-attribute-alone.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 0
+definition.kore sha256: 64d407ef6f6fe767b98c5876e72ddabe8a91beb19e5dd1cb79907f726aa9849a
+messages:
+  [Warning] Compiler: Could not find main syntax module with name
+  T397-FUNCTIONAL-ATTRIBUTE-ALONE-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T397-FUNCTIONAL-ATTRIBUTE-ALONE as default.
+
+kore.txt: the declarations of kseq, dotk and append and append's two equations (the prelude's); the declarations of arb and pf; arb's functional axiom; and the two simplifications. No other sentence of the kompiled text names kseq, dotk or append except as an argument. Written by hand from the kompiled text (tools/case.py writes no text entry, and is retired): each excerpt follows a line //@ definition.kore:N-M that names its lines in the kompiled definition.kore, quoted as sed -n prints them, except that the attributes org'Stop'kframework'Stop'attributes'Stop'Location and org'Stop'kframework'Stop'attributes'Stop'Source are taken out of the declarations and attribute lists that carry them, so that no absolute path is committed. evidence.json holds the fields SCHEMA.md section 4 gives a text entry (inputs, kompile), hashes computed as tools/check.py's answer_hash and sha compute them, and no implementation row.

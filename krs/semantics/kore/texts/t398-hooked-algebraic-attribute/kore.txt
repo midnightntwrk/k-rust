@@ -1,0 +1,43 @@
+//@ definition.kore:129
+  hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{} [element{}(Lbl'UndsPipe'-'-GT-Unds'{}()), function{}(), hook{}("MAP.concat"), symbol'Kywd'{}("_Map_"), unit{}(Lbl'Stop'Map{}())]
+//@ definition.kore:130
+  hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{} [element{}(LblSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(), symbol'Kywd'{}("_Set_"), unit{}(Lbl'Stop'Set{}())]
+//@ definition.kore:154
+  hooked-symbol Lblhadd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), symbol'Kywd'{}("hadd"), total{}(), unit{}(Lblzero{}())]
+//@ definition.kore:155
+  hooked-symbol Lblhmax{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.max"), idem{}(), symbol'Kywd'{}("hmax"), total{}()]
+//@ definition.kore:156
+  hooked-symbol Lblhsub{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.sub"), idem{}(), symbol'Kywd'{}("hsub"), total{}(), unit{}(Lblzero{}())]
+//@ definition.kore:210
+  symbol Lblzero{}() : SortInt{} [function{}(), functional{}(), symbol'Kywd'{}("zero"), total{}()]
+//@ definition.kore:244
+  axiom{R} \exists{R} (Val:SortSet{}, \equals{SortSet{}, R} (Val:SortSet{}, LblSetItem{}(K0:SortKItem{}))) [functional{}()] // functional
+//@ definition.kore:266-272
+  axiom{R} \equals{SortMap{}, R} (Lbl'Unds'Map'Unds'{}(Lbl'Unds'Map'Unds'{}(K1:SortMap{},K2:SortMap{}),K3:SortMap{}),Lbl'Unds'Map'Unds'{}(K1:SortMap{},Lbl'Unds'Map'Unds'{}(K2:SortMap{},K3:SortMap{}))) [assoc{}()] // associativity
+  axiom{R}\equals{SortMap{}, R} (Lbl'Unds'Map'Unds'{}(K:SortMap{},Lbl'Stop'Map{}()),K:SortMap{}) [unit{}()] // right unit
+  axiom{R}\equals{SortMap{}, R} (Lbl'Unds'Map'Unds'{}(Lbl'Stop'Map{}(),K:SortMap{}),K:SortMap{}) [unit{}()] // left unit
+  axiom{R} \equals{SortSet{}, R} (Lbl'Unds'Set'Unds'{}(Lbl'Unds'Set'Unds'{}(K1:SortSet{},K2:SortSet{}),K3:SortSet{}),Lbl'Unds'Set'Unds'{}(K1:SortSet{},Lbl'Unds'Set'Unds'{}(K2:SortSet{},K3:SortSet{}))) [assoc{}()] // associativity
+  axiom{R} \equals{SortSet{}, R} (Lbl'Unds'Set'Unds'{}(K:SortSet{},K:SortSet{}),K:SortSet{}) [idem{}()] // idempotency
+  axiom{R}\equals{SortSet{}, R} (Lbl'Unds'Set'Unds'{}(K:SortSet{},Lbl'Stop'Set{}()),K:SortSet{}) [unit{}()] // right unit
+  axiom{R}\equals{SortSet{}, R} (Lbl'Unds'Set'Unds'{}(Lbl'Stop'Set{}(),K:SortSet{}),K:SortSet{}) [unit{}()] // left unit
+//@ definition.kore:288-299
+  axiom{R} \equals{SortInt{}, R} (Lblhadd{}(Lblhadd{}(K1:SortInt{},K2:SortInt{}),K3:SortInt{}),Lblhadd{}(K1:SortInt{},Lblhadd{}(K2:SortInt{},K3:SortInt{}))) [assoc{}()] // associativity
+  axiom{R}\equals{SortInt{}, R} (Lblhadd{}(K:SortInt{},Lblzero{}()),K:SortInt{}) [unit{}()] // right unit
+  axiom{R}\equals{SortInt{}, R} (Lblhadd{}(Lblzero{}(),K:SortInt{}),K:SortInt{}) [unit{}()] // left unit
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblhadd{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+  axiom{R} \equals{SortInt{}, R} (Lblhmax{}(Lblhmax{}(K1:SortInt{},K2:SortInt{}),K3:SortInt{}),Lblhmax{}(K1:SortInt{},Lblhmax{}(K2:SortInt{},K3:SortInt{}))) [assoc{}()] // associativity
+  axiom{R} \equals{SortInt{}, R} (Lblhmax{}(K:SortInt{},K:SortInt{}),K:SortInt{}) [idem{}()] // idempotency
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblhmax{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+  axiom{R} \equals{SortInt{}, R} (Lblhsub{}(Lblhsub{}(K1:SortInt{},K2:SortInt{}),K3:SortInt{}),Lblhsub{}(K1:SortInt{},Lblhsub{}(K2:SortInt{},K3:SortInt{}))) [assoc{}()] // associativity
+  axiom{R} \equals{SortInt{}, R} (Lblhsub{}(K:SortInt{},K:SortInt{}),K:SortInt{}) [idem{}()] // idempotency
+  axiom{R}\equals{SortInt{}, R} (Lblhsub{}(K:SortInt{},Lblzero{}()),K:SortInt{}) [unit{}()] // right unit
+  axiom{R}\equals{SortInt{}, R} (Lblhsub{}(Lblzero{}(),K:SortInt{}),K:SortInt{}) [unit{}()] // left unit
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblhsub{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+//@ definition.kore:329
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblzero{}())) [functional{}()] // functional
+//@ definition.kore:2642-2646
+    \equals{SortInt{},R} (
+      Lblzero{}(),
+     \and{SortInt{}} (
+       \dv{SortInt{}}("0"),
+        \top{SortInt{}}())))

@@ -1,0 +1,10 @@
+command: kompile --backend haskell t398-hooked-algebraic-attribute.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 0
+definition.kore sha256: 1f580d4700650747d7bb1d13af799185e7fd2a39da89a5d1cd218fd13f5be6b3
+messages:
+  [Warning] Compiler: Could not find main syntax module with name
+  T398-HOOKED-ALGEBRAIC-ATTRIBUTE-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T398-HOOKED-ALGEBRAIC-ATTRIBUTE as default.
+
+kore.txt: the declarations of _Map_ and _Set_ (domains.md's), of hadd, hmax, hsub and zero; SetItem's functional axiom; the axioms written for _Map_'s and _Set_'s attributes; the axioms written for hadd's, hmax's and hsub's attributes and their functional axioms; zero's functional axiom and the right side of its equation. The kompiled text holds no occurrence of comm. Written by hand from the kompiled text (tools/case.py writes no text entry, and is retired): each excerpt follows a line //@ definition.kore:N-M that names its lines in the kompiled definition.kore, quoted as sed -n prints them, except that the attributes org'Stop'kframework'Stop'attributes'Stop'Location and org'Stop'kframework'Stop'attributes'Stop'Source are taken out of the declarations and attribute lists that carry them, so that no absolute path is committed. evidence.json holds the fields SCHEMA.md section 4 gives a text entry (inputs, kompile), hashes computed as tools/check.py's answer_hash and sha compute them, and no implementation row.
