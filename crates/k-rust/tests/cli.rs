@@ -13446,6 +13446,7 @@ fn kprove_does_not_reuse_a_proof_saved_under_the_earlier_claim_reading() {
             smt_prelude: None,
             allow_vacuous: false,
             providers: &[],
+            reading_mode: k_rust::k_rust_backend::open_point::ReadingMode::Default,
         },
         None,
     );

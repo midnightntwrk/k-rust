@@ -3385,6 +3385,7 @@ mod tests {
             allowance_refusals: Vec::new(),
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
         }
     }
 

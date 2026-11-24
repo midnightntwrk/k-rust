@@ -185,13 +185,39 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 SetAsideRequires::Unused
             };
         match scan_group(rules, indeterminate, |rule| {
-            // An equation holding a literal whose element the definition leaves open: marked in
-            // an execution, undecided elsewhere, so that no lower group fires in its place
-            // (`crate::literal`).
-            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
-                return Ok(EquationAttempt::Indeterminate(
-                    ConditionIndeterminacy::ImplicationIndeterminate,
-                ));
+            // An equation holding a machine-integer literal its width cannot hold
+            // (`crate::literal`): where its left-hand side may match the term under some reading
+            // of the literal, a default-mode run takes the reading `residue` and goes on, a
+            // strict run answers open(mint-literal-out-of-range), and work no run answers with
+            // leaves the equation undecided, so that no lower group fires in its place. Where its
+            // left-hand side matches the term under no reading, the equation does not apply and
+            // takes no reading: a left-hand side that holds no such literal is refuted as
+            // written, by its key, and one that holds one with each value an open literal may
+            // have written replaced by a variable (`literal::generalized`).
+            if let Some(answer) = crate::literal::answer_where(
+                definition,
+                rule,
+                term,
+                || {
+                    rule.computed_attributes
+                        .left_side_key
+                        .refutes(definition, term)
+                },
+            ) {
+                match answer {
+                    crate::literal::Attempt::Refuted(failed) => {
+                        return Ok(EquationAttempt::NotApplicable(failed));
+                    }
+                    crate::literal::Attempt::Read => {}
+                    crate::literal::Attempt::Withheld => {
+                        return Ok(EquationAttempt::Indeterminate(
+                            ConditionIndeterminacy::ImplicationIndeterminate,
+                        ));
+                    }
+                    crate::literal::Attempt::Open => {
+                        return Err(crate::literal::open_point_failure(term).into());
+                    }
+                }
             }
             // The roots of the term's arguments decide that the left-hand side does not match
             // it (`LeftSideKey`): the outcome a matching of the two would give, without one.

@@ -444,7 +444,7 @@ pub enum SearchEnd<E> {
 /// let result = SearchResult { states: vec![], effects: vec![], incomplete: vec![],
 /// initial_bottom: false, implementation_chosen_values: vec![], contradicted_claims: vec![],
 /// allowance_refusals: vec![], unsupported_hooks: vec![],
-/// short_circuit_readings: vec![] };
+/// short_circuit_readings: vec![], readings: vec![] };
 /// ```
 ///
 /// ```
@@ -453,7 +453,7 @@ pub enum SearchEnd<E> {
 /// let result = SearchResult { states: vec![], effects: vec![], incomplete: vec![], end:
 /// SearchEnd::Stopped(StopCause::Cancelled), initial_bottom: false,
 /// implementation_chosen_values: vec![], contradicted_claims: vec![], allowance_refusals: vec![],
-/// unsupported_hooks: vec![], short_circuit_readings: vec![] };
+/// unsupported_hooks: vec![], short_circuit_readings: vec![], readings: vec![] };
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SearchResult {
@@ -499,6 +499,11 @@ pub struct SearchResult {
     /// skips and did not find it defined, as for
     /// [`crate::rewrite::ExecutionResult::short_circuit_readings`].
     pub short_circuit_readings: Vec<crate::path_facts::ShortCircuitReading>,
+    /// Every reading of an open parameter the search took (default reading mode,
+    /// `crate::open_point`), sorted, each once: those on the reported states' paths and those of
+    /// work on no result's path, the step that decided whether further results may exist
+    /// included, so that [`Self::end`] holds under them.
+    pub readings: Vec<crate::open_point::ParameterReading>,
 }
 
 impl SearchResult {
@@ -552,6 +557,8 @@ pub struct PathSearchResult {
     pub unsupported_hooks: Vec<crate::path_facts::UnevaluatedHook>,
     /// As for [`SearchResult::short_circuit_readings`].
     pub short_circuit_readings: Vec<crate::path_facts::ShortCircuitReading>,
+    /// As for [`SearchResult::readings`].
+    pub readings: Vec<crate::open_point::ParameterReading>,
 }
 
 impl PathSearchResult {
@@ -652,6 +659,8 @@ pub struct PatternSearchResult {
     pub unsupported_hooks: Vec<crate::path_facts::UnevaluatedHook>,
     /// As for [`SearchResult::short_circuit_readings`].
     pub short_circuit_readings: Vec<crate::path_facts::ShortCircuitReading>,
+    /// As for [`SearchResult::readings`].
+    pub readings: Vec<crate::open_point::ParameterReading>,
 }
 
 impl PatternSearchResult {
@@ -696,6 +705,8 @@ pub struct PatternPathSearchResult {
     pub unsupported_hooks: Vec<crate::path_facts::UnevaluatedHook>,
     /// As for [`SearchResult::short_circuit_readings`].
     pub short_circuit_readings: Vec<crate::path_facts::ShortCircuitReading>,
+    /// As for [`SearchResult::readings`].
+    pub readings: Vec<crate::open_point::ParameterReading>,
 }
 
 impl PatternPathSearchResult {
@@ -965,18 +976,27 @@ fn search_graph_using(
     result.allowance_refusals = record.allowance_refusals;
     result.unsupported_hooks = record.unsupported_hooks;
     result.short_circuit_readings = record.short_circuit_readings;
+    result.readings = record.readings;
     result
 }
 
 /// The reading of a request's own out-of-range literals (`SearchOptions::request_literals`,
 /// `crate::literal`), noted for the run's record, as the diagnostics every initial state starts
-/// with: every path reads them.
-fn request_literal_marks(
+/// with: every path reads them. `None` in strict mode, where every initial state answers
+/// `open(mint-literal-out-of-range)` instead ([`open_initial_state`]).
+fn request_literal_readings(
     literals: &[std::sync::Arc<str>],
-) -> Vec<crate::diagnostic::BackendDiagnostic> {
-    let ((), facts) =
+) -> Option<Vec<crate::diagnostic::BackendDiagnostic>> {
+    let (read, facts) =
         crate::path_facts::collect(|| crate::literal::note_request_literals(literals));
-    crate::path_facts::diagnostics(&facts.all())
+    read.then(|| crate::path_facts::diagnostics(&facts.all()))
+}
+
+/// The entry of an initial state a strict search does not explore: its request holds an
+/// out-of-range literal, so the state answers `open(mint-literal-out-of-range)`.
+fn open_initial_state(state: SearchState) -> IncompleteSearch {
+    let error = crate::literal::open_point_failure(&state.pattern.term);
+    IncompleteSearch::Simplification { state, error }
 }
 
 /// The chosen values among a search's run record (`crate::path_facts::run`).
@@ -1045,7 +1065,7 @@ fn search_graph_collecting(
     let initial_count = initial.len();
     let mut initial_without_instance = 0;
     let mut pending = SearchFrontier::with_capacity(initial.len());
-    let request_marks = request_literal_marks(&options.request_literals);
+    let request_readings = request_literal_readings(&options.request_literals);
     // Invariant: `pending` holds, in input order, the initial states without a surviving macro or
     // alias symbol, and `incomplete` one entry per other initial state.
     for pattern in initial {
@@ -1065,7 +1085,11 @@ fn search_graph_collecting(
             rule: None,
             parent: None,
         };
-        work.diagnostics.extend(&request_marks);
+        let Some(request_readings) = &request_readings else {
+            incomplete.push(open_initial_state(work.materialize(&observation_log)));
+            continue;
+        };
+        work.diagnostics.extend(request_readings);
         if let Some(symbol) = work.state.pattern.macro_or_alias_symbol() {
             incomplete.push(IncompleteSearch::Indeterminate {
                 state: work.materialize(&observation_log),
@@ -1095,6 +1119,7 @@ fn search_graph_collecting(
             allowance_refusals: Vec::new(),
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
         };
     }
     if options.max_results == Some(0) {
@@ -1109,6 +1134,7 @@ fn search_graph_collecting(
             allowance_refusals: Vec::new(),
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
         };
     }
 
@@ -1634,6 +1660,7 @@ fn search_graph_collecting(
         allowance_refusals: Vec::new(),
         unsupported_hooks: Vec::new(),
         short_circuit_readings: Vec::new(),
+        readings: Vec::new(),
     }
 }
 
@@ -2229,6 +2256,7 @@ fn search_paths_using(
     result.allowance_refusals = record.allowance_refusals;
     result.unsupported_hooks = record.unsupported_hooks;
     result.short_circuit_readings = record.short_circuit_readings;
+    result.readings = record.readings;
     result
 }
 
@@ -2257,7 +2285,7 @@ fn search_paths_collecting(
 
     // The state keys this search has met, numbered: a path's `visited` holds the numbers.
     let mut state_keys = StateKeyIds::default();
-    let request_marks = request_literal_marks(&options.request_literals);
+    let request_readings = request_literal_readings(&options.request_literals);
     let mut initial = PathSearchState {
         state: SearchState {
             pattern: initial,
@@ -2275,11 +2303,17 @@ fn search_paths_collecting(
         kind: QueuedStateKind::Rewritable,
         rule: None,
     };
-    initial.diagnostics.extend(&request_marks);
     let mut pending = VecDeque::with_capacity(1);
     // `pending` holds the initial path unless its state has a surviving macro or alias symbol,
-    // in which case `incomplete` reports it.
-    if let Some(symbol) = initial.state.pattern.macro_or_alias_symbol() {
+    // or, in a strict search, an out-of-range literal, in which case `incomplete` reports it.
+    if let Some(request_readings) = &request_readings {
+        initial.diagnostics.extend(request_readings);
+    }
+    if request_readings.is_none() {
+        incomplete.push(open_initial_state(
+            initial.materialize_state(&observation_log),
+        ));
+    } else if let Some(symbol) = initial.state.pattern.macro_or_alias_symbol() {
         incomplete.push(IncompleteSearch::Indeterminate {
             state: initial.materialize_state(&observation_log),
             reason: IndeterminateReason::SurvivingMacroOrAlias { symbol },
@@ -2307,6 +2341,7 @@ fn search_paths_collecting(
             allowance_refusals: Vec::new(),
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
         };
     }
     if options.max_results == Some(0) {
@@ -2321,6 +2356,7 @@ fn search_paths_collecting(
             allowance_refusals: Vec::new(),
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
         };
     }
 
@@ -2707,6 +2743,7 @@ fn search_paths_collecting(
         allowance_refusals: Vec::new(),
         unsupported_hooks: Vec::new(),
         short_circuit_readings: Vec::new(),
+        readings: Vec::new(),
     }
 }
 
@@ -2969,6 +3006,7 @@ fn search_pattern_using(
             allowance_refusals: Vec::new(),
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
         };
     }
     let graph_options = SearchOptions {
@@ -3085,6 +3123,7 @@ fn search_pattern_using(
         allowance_refusals: record.allowance_refusals,
         unsupported_hooks: record.unsupported_hooks,
         short_circuit_readings: record.short_circuit_readings,
+        readings: record.readings,
     }
 }
 
@@ -3173,6 +3212,7 @@ fn search_pattern_paths_using(
             allowance_refusals: Vec::new(),
             unsupported_hooks: Vec::new(),
             short_circuit_readings: Vec::new(),
+            readings: Vec::new(),
         };
     }
     let graph_options = SearchOptions {
@@ -3248,6 +3288,7 @@ fn search_pattern_paths_using(
         allowance_refusals: record.allowance_refusals,
         unsupported_hooks: record.unsupported_hooks,
         short_circuit_readings: record.short_circuit_readings,
+        readings: record.readings,
     }
 }
 

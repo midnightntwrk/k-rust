@@ -100,29 +100,41 @@ pub(crate) fn open_rule_orders(
     open
 }
 
-/// The reading the choice of the axiom's parameter gives an axiom of a form: the least of its
-/// candidates, which is the backend's rank of it ([`crate::rule::RuleAttributes::priority`]).
-fn reading(numbers: &RuleNumbers, form: SeveralNumbers) -> ParameterReading {
+/// The readings the choices of the axiom's parameters give an axiom of a form: its rank, the
+/// least of its candidates ([`crate::rule::RuleAttributes::priority`]), composes each of them.
+/// Two or more stated numbers take rule-with-two-priorities' `priority-smaller`; owise beside
+/// them, or beside one number other than 200, takes rule-owise-beside-priority's
+/// `least-candidate` pick between the least stated number and owise's 200: `priority-attribute`
+/// where the stated number is below 200, `priority-owise` where it is above (they differ from
+/// 200 for the form beside one number; beside several, a least stated number of 200 makes the
+/// two agree, which the policy reads as the attribute's).
+fn axiom_readings(numbers: &RuleNumbers, form: SeveralNumbers) -> Vec<ParameterReading> {
+    let least = *numbers
+        .stated
+        .first()
+        .expect("an axiom of a form states a number");
+    let owise_pick = || {
+        ParameterReading::of(
+            OpenPoint::RULE_OWISE_BESIDE_PRIORITY,
+            if least <= OWISE_NUMBER {
+                PRIORITY_ATTRIBUTE
+            } else {
+                PRIORITY_OWISE
+            },
+        )
+    };
     match form {
         SeveralNumbers::TwoNumbers => {
-            ParameterReading::of(OpenPoint::RULE_WITH_TWO_PRIORITIES, SMALLER_PRIORITY)
+            let mut readings = vec![ParameterReading::of(
+                OpenPoint::RULE_WITH_TWO_PRIORITIES,
+                SMALLER_PRIORITY,
+            )];
+            if numbers.owise {
+                readings.push(owise_pick());
+            }
+            readings
         }
-        SeveralNumbers::OwiseBeside => {
-            let stated = *numbers
-                .stated
-                .first()
-                .expect("owise beside a number states one");
-            // `least-candidate`: the attribute's number below owise's 200, owise's above it
-            // (the form has a number other than 200).
-            ParameterReading::of(
-                OpenPoint::RULE_OWISE_BESIDE_PRIORITY,
-                if stated < OWISE_NUMBER {
-                    PRIORITY_ATTRIBUTE
-                } else {
-                    PRIORITY_OWISE
-                },
-            )
-        }
+        SeveralNumbers::OwiseBeside => vec![owise_pick()],
     }
 }
 
@@ -169,7 +181,7 @@ fn verdict(rules: &[(&RuleNumbers, &str)]) -> Option<OpenRuleOrder> {
         .collect::<Vec<_>>();
     let readings = bearing
         .iter()
-        .map(|&(index, form)| reading(rules[index].0, form))
+        .flat_map(|&(index, form)| axiom_readings(rules[index].0, form))
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect::<Vec<_>>();
@@ -304,6 +316,23 @@ mod tests {
 
     /// t424's text: owise beside 40, with a 50 at the sort, is open; a pure owise rule counts as
     /// 200; owise with "200" is one number; owise beside two numbers is t410's form, which wins.
+    #[test]
+    fn owise_beside_two_numbers_records_both_readings_its_rank_composes() {
+        // {300, 400} with owise ranks 200, the least candidate: the reading of two priorities
+        // (the least stated number, 300) and the owise policy's pick (owise's 200 below 300).
+        let r = numbers(&[300, 400], true);
+        assert_eq!(r.several(), Some(SeveralNumbers::TwoNumbers));
+        let sort = [(r.clone(), "r"), (numbers(&[250], false), "s")];
+        assert_eq!(at(&sort), open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "r"));
+        assert_eq!(readings(&sort), [OWISE, TWO]);
+        // {40, 60} with owise ranks 40: the owise policy picks the attribute's number.
+        let sort = [
+            (numbers(&[40, 60], true), "r"),
+            (numbers(&[50], false), "s"),
+        ];
+        assert_eq!(readings(&sort), [ATTRIBUTE, TWO]);
+    }
+
     #[test]
     fn owise_beside_a_number_is_open_where_another_number_lies_between_them() {
         let r = numbers(&[40], true);

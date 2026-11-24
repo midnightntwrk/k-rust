@@ -97,6 +97,7 @@ fn claim(lhs: Pattern, rhs: Vec<Pattern>, existentials: &[Variable]) -> Reachabi
             sentence: 0,
         },
         unstated: None,
+        open_literals: Vec::new(),
     }
 }
 

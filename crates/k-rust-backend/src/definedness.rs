@@ -1193,8 +1193,9 @@ fn value_production_ceil_equations(
         crate::simplify::scan::equation_probe(definition, term),
     );
     for rule in selection.groups().flat_map(|(_, rules)| rules) {
-        // A ceil equation holding an open literal leaves the existence opaque outside an
-        // execution, as an undecided matching does (`crate::literal`).
+        // A ceil equation holding an out-of-range machine-integer literal is taken with the
+        // reading `residue` in a default-mode run, which records it, and otherwise leaves the
+        // existence opaque, as an undecided matching does (`crate::literal`).
         if crate::literal::withheld(&rule.computed_attributes.open_literals) {
             return None;
         }
@@ -1297,8 +1298,10 @@ fn ceil_theory_condition(definition: &BackendDefinition, term: &Term) -> Option<
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
-            // A ceil equation holding an open literal is marked in an execution and not used
-            // elsewhere (`crate::literal`); each ceil equation is an axiom of its own.
+            // A ceil equation holding an out-of-range machine-integer literal is used with the
+            // reading `residue` in a default-mode run, which records it, and not used otherwise
+            // (`crate::literal`): the obligation stays, stated under every reading. Each ceil
+            // equation is an axiom of its own.
             if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 continue;
             }

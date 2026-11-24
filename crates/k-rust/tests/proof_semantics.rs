@@ -3260,6 +3260,7 @@ fn partial_condition_correction_invalidates_saved_proofs_from_the_previous_readi
         smt_prelude: None,
         allow_vacuous: false,
         providers: &[],
+        reading_mode: k_rust::k_rust_backend::open_point::ReadingMode::Default,
     };
     let previous = saved_proofs_digest_under_reading(
         &definition,
@@ -3292,6 +3293,7 @@ fn solver_definedness_correction_invalidates_saved_proofs_from_the_previous_read
         smt_prelude: None,
         allow_vacuous: false,
         providers: &[],
+        reading_mode: k_rust::k_rust_backend::open_point::ReadingMode::Default,
     };
     let previous = saved_proofs_digest_under_reading(
         &definition,

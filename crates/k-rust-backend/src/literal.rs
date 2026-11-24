@@ -34,7 +34,7 @@ use std::{cell::RefCell, sync::Arc};
 
 use crate::{
     definition::BackendDefinition,
-    open_point::{OpenPoint, ParameterReading},
+    open_point::{Answer, OpenPoint, ParameterReading},
     term::{DomainKind, Term, TermKind},
 };
 
@@ -177,32 +177,95 @@ fn residue() -> ParameterReading {
     )
 }
 
-/// Whether an attempt of a sentence holding `open_literals` stops here, answering
-/// `open(mint-literal-out-of-range)`. A run in default reading mode goes on with the residue of
-/// each literal, and records the reading from the attempt's own scope, whatever becomes of it (a
-/// failed match also read the literal). Strict mode, and every evaluation outside a run (an
-/// implication, a simplification request, a load analysis, which open no reading scope), stops
-/// the attempt, undecided: it must not rest on an element K's text does not fix, and a skipped
-/// attempt would be read as a rule that does not apply.
+/// How an attempt of a sentence holding `open_literals` answers, where the attempt's outcome may
+/// rest on their element (`None` where it holds none): a run in default reading mode goes on
+/// with the residue of each literal and records the reading from the attempt's own scope
+/// ([`Answer::Read`]); a strict run answers `open(mint-literal-out-of-range)` ([`Answer::Open`]:
+/// a rewrite step's indeterminate cause, an equation's [`open_point_failure`]); work no run
+/// answers with (an implication, a simplification request, a load analysis, a judgement that
+/// must hold in every reading) leaves the attempt undecided ([`Answer::Withhold`]). It never
+/// skips the attempt: a skipped attempt would be read as a sentence that does not apply.
+pub(crate) fn answer(open_literals: &[Arc<str>]) -> Option<Answer> {
+    (!open_literals.is_empty()).then(|| {
+        crate::open_point::answer(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()])
+    })
+}
+
+/// How an attempt of the equation `rule` at `subject` answers for the out-of-range literals the
+/// equation holds ([`answer_where`]).
+#[derive(Debug)]
+pub(crate) enum Attempt {
+    /// The left-hand side matches `subject` under no reading of the literals: the equation does
+    /// not apply, and no reading is taken.
+    Refuted(crate::matching::MatchFailed),
+    /// A default-mode run took the reading `residue`; the attempt goes on.
+    Read,
+    /// Work no run answers with: the attempt is undecided.
+    Withheld,
+    /// A strict run: the evaluation answers `open(mint-literal-out-of-range)`.
+    Open,
+}
+
+/// How an attempt of the equation `rule` at `subject` answers for the out-of-range literals it
+/// holds (`None` where it holds none). First, whether its left-hand side may match `subject`
+/// under some reading: one that holds no such literal is refuted as written (`key_refutes`, the
+/// caller's refutation by the left-hand side's key), and one that holds one with each value an
+/// open literal may have written replaced by a variable of its sort ([`generalized`]), which
+/// matches whatever the left-hand side matches under any reading; a refuted equation takes no
+/// reading. Then [`answer`].
+pub(crate) fn answer_where(
+    definition: &BackendDefinition,
+    rule: &crate::rule::RewriteRule,
+    subject: &Term,
+    key_refutes: impl FnOnce() -> Option<crate::matching::MatchFailed>,
+) -> Option<Attempt> {
+    if rule.computed_attributes.open_literals.is_empty() {
+        return None;
+    }
+    let refuted = if rule.computed_attributes.open_literal_in_lhs {
+        crate::matching::match_terms_in_definition(
+            crate::matching::MatchMode::Evaluate,
+            definition,
+            &generalized(definition, &rule.lhs, subject),
+            subject,
+        )
+        .refutation()
+    } else {
+        key_refutes()
+    };
+    if let Some(failed) = refuted {
+        return Some(Attempt::Refuted(failed));
+    }
+    Some(match answer(&rule.computed_attributes.open_literals)? {
+        Answer::Read => Attempt::Read,
+        Answer::Withhold => Attempt::Withheld,
+        Answer::Open => Attempt::Open,
+    })
+}
+
+/// Whether an attempt of a sentence holding `open_literals` stops here ([`answer`] is not
+/// [`Answer::Read`]).
 pub(crate) fn withheld(open_literals: &[Arc<str>]) -> bool {
-    !open_literals.is_empty()
-        && !crate::open_point::takes_readings(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()])
+    !matches!(answer(open_literals), None | Some(Answer::Read))
+}
+
+/// The failure an evaluation of `term` answers where a strict run meets an equation holding an
+/// out-of-range literal that may apply to it: `open(mint-literal-out-of-range)`, which a rewrite
+/// step reports as its open-point cause.
+pub(crate) fn open_point_failure(term: &Term) -> crate::simplify::SimplificationError {
+    crate::simplify::SimplificationError::OpenPoint {
+        point: OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
+        term: term.clone(),
+    }
 }
 
 /// Note that a request's own out-of-range literals (`literals`, as written) are read by every
 /// path of the run: in default mode each path takes the reading `residue`, recorded as a fact of
-/// the initial states. A strict-mode request holds none: its admission refuses them
-/// (`definition::Admitted::for_execution` is for a default-mode run only).
-pub(crate) fn note_request_literals(literals: &[Arc<str>]) {
-    if literals.is_empty() {
-        return;
-    }
-    let taken =
-        crate::open_point::takes_readings(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()]);
-    debug_assert!(
-        taken,
-        "a request's out-of-range literals {literals:?} are admitted for a default-mode run only"
-    );
+/// the initial states. `false` where the run takes no reading (strict mode): the request's
+/// states then answer `open(mint-literal-out-of-range)` without a step.
+pub(crate) fn note_request_literals(literals: &[Arc<str>]) -> bool {
+    literals.is_empty()
+        || crate::open_point::takes_readings(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()])
 }
 
 #[cfg(test)]

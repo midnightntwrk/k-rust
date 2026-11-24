@@ -558,10 +558,12 @@ impl<'a> Execution<'a> {
             // resumed from a reported one does not evaluate the operands its run left
             // unevaluated. One over an operand whose definedness depends on an impure
             // application is the unsupported-hook outcome.
+            // The request's own out-of-range literals are read by every path: each takes their
+            // reading, or, in strict mode, every initial state answers open
+            // (`crate::literal`).
+            let mut read = true;
             let (resumed, facts) = crate::path_facts::collect(|| {
-                // The request's own out-of-range literals are read by every path: each takes
-                // their reading (`crate::literal`).
-                crate::literal::note_request_literals(&options.request_literals);
+                read = crate::literal::note_request_literals(&options.request_literals);
                 crate::deferred::resumed_constraints(
                     definition,
                     std::mem::take(&mut state.pattern.constraints),
@@ -579,6 +581,14 @@ impl<'a> Execution<'a> {
                     ));
                     continue;
                 }
+            }
+            if !read {
+                let failure = crate::literal::open_point_failure(&state.pattern.term);
+                leaves.push(state.leaf(
+                    HaltReason::Simplification(failure),
+                    &ObservationLog::default(),
+                ));
+                continue;
             }
             if let Some(symbol) = state.pattern.macro_or_alias_symbol() {
                 leaves.push(state.leaf(

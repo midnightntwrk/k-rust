@@ -693,15 +693,22 @@ pub(crate) struct RunRecord {
     pub(crate) allowance_refusals: Vec<UnevaluatedHook>,
     pub(crate) unsupported_hooks: Vec<UnevaluatedHook>,
     pub(crate) short_circuit_readings: Vec<ShortCircuitReading>,
+    /// Every reading of an open parameter the run took, on a path to a result or not (the work
+    /// that decided a search's end included), sorted, each once.
+    pub(crate) readings: Vec<crate::open_point::ParameterReading>,
 }
 
 impl RunRecord {
     pub(crate) fn of<'a>(facts: impl IntoIterator<Item = &'a PathFact>) -> Self {
         let mut record = Self::default();
         let mut unsupported = Vec::new();
+        let mut readings = BTreeSet::new();
         for fact in facts {
             match fact {
-                PathFact::ChosenValue(_) | PathFact::ParameterReading(_) => {}
+                PathFact::ChosenValue(_) => {}
+                PathFact::ParameterReading(reading) => {
+                    readings.insert(*reading);
+                }
                 PathFact::ContradictedClaim(claim) => {
                     if !record.contradicted_claims.contains(claim) {
                         record
@@ -732,6 +739,7 @@ impl RunRecord {
             .into_iter()
             .filter(|hook| !record.allowance_refusals.contains(hook))
             .collect();
+        record.readings = readings.into_iter().collect();
         record
     }
 }

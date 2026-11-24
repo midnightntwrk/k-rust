@@ -1351,8 +1351,10 @@ fn ceil_equation(
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
-            // A ceil equation holding an open literal is marked in an execution and not used
-            // elsewhere (`crate::literal`); each ceil equation is an axiom of its own.
+            // A ceil equation holding an out-of-range machine-integer literal is used with the
+            // reading `residue` in a default-mode run, which records it, and not used otherwise
+            // (`crate::literal`): the definedness stays a condition of the state, which states
+            // it under every reading. Each ceil equation is an axiom of its own.
             if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 continue;
             }
@@ -1613,8 +1615,10 @@ fn select_single_step(
                 selection.give_back();
                 return Ok(None);
             }
-            // A function equation holding an open literal: marked in an execution, and outside
-            // one the single step gives up, as for an undecided matching (`crate::literal`).
+            // A function equation holding an out-of-range machine-integer literal: taken with the
+            // reading `residue` in a default-mode run, which records it; otherwise this single
+            // step of a deferred atom gives up, as for an undecided matching, and the atom stays a
+            // condition every reading states (`crate::literal`).
             if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 return Ok(None);
             }

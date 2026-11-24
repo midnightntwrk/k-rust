@@ -240,9 +240,12 @@ impl ParameterReading {
     }
 }
 
-/// The readings of the innermost open [`ReadingScope`]: its mode and what its steps took.
+/// The readings of the innermost open [`ReadingScope`]: its mode, whether a point it takes no
+/// reading of answers open (a run's scope) or is withheld undecided (work that must hold in every
+/// reading, inside or outside a run), and what its steps took.
 struct Record {
     mode: ReadingMode,
+    answers_open: bool,
     used: BTreeSet<ParameterReading>,
 }
 
@@ -264,11 +267,29 @@ pub struct ReadingScope {
 }
 
 impl ReadingScope {
+    /// The scope of a run (an execution, a search, a proof) in `mode`: in strict mode a point
+    /// its work meets answers `open(<parameter>)` ([`Answer::Open`]).
     pub fn enter(mode: ReadingMode) -> Self {
-        let record = Record {
+        Self::open(Record {
             mode,
+            answers_open: true,
             used: BTreeSet::new(),
-        };
+        })
+    }
+
+    /// The scope of work that must hold in every reading and is no run's answer (the load, a
+    /// judgement in `Proof` evaluation mode inside a run, a probe's, an observer's or a state
+    /// match's work): it takes no reading, and a point it meets is withheld undecided
+    /// ([`Answer::Withhold`]), as outside every scope.
+    pub fn withholding() -> Self {
+        Self::open(Record {
+            mode: ReadingMode::Strict,
+            answers_open: false,
+            used: BTreeSet::new(),
+        })
+    }
+
+    fn open(record: Record) -> Self {
         Self {
             previous: SCOPE.with_borrow_mut(|scope| scope.replace(record)),
             _thread: PhantomData,
@@ -301,7 +322,7 @@ impl Drop for ReadingScope {
 /// evaluation mode inside a run, an observer's or a probe's isolated work), in a strict scope:
 /// it takes no reading, whatever scope it runs in.
 pub(crate) fn reading_free<R>(action: impl FnOnce() -> R) -> R {
-    let _strict = ReadingScope::enter(ReadingMode::Strict);
+    let _withholding = ReadingScope::withholding();
     action()
 }
 
@@ -310,31 +331,76 @@ pub fn current() -> Option<ReadingMode> {
     SCOPE.with_borrow(|scope| scope.as_ref().map(|record| record.mode))
 }
 
-/// How a step answers `point`, where its successors depend on the parameter `point` names and on
-/// the parameters of `readings`, what their choices give there: `false` when it answers open
-/// (strict mode, no scope open, or an undecided parameter), and `true` when it steps on
-/// `readings`, which are then recorded in the scope and as facts of the step's path
-/// (`crate::path_facts`).
-pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) -> bool {
+/// What a cache of evaluations keys on to serve an entry only to work that answers the
+/// parameters alike: the innermost scope's mode and whether it answers open (a run's) or
+/// withholds, `None` with no scope open.
+pub(crate) fn scope_key() -> Option<(ReadingMode, bool)> {
+    SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| (record.mode, record.answers_open))
+    })
+}
+
+/// The registry this build mirrors, as one line per parameter (`name=default`,
+/// `name=policy:pick,pick`, `name=undecided`): what a cache or digest of results that rest on
+/// the parameters' choices keys on, beside the reading mode.
+pub fn registry_text() -> String {
+    PARAMETERS
+        .iter()
+        .map(|parameter| match &parameter.choice {
+            Choice::Default(default) => format!("{}={default}\n", parameter.name),
+            Choice::Policy { name, picks } => {
+                format!("{}={name}:{}\n", parameter.name, picks.join(","))
+            }
+            Choice::Undecided => format!("{}=undecided\n", parameter.name),
+        })
+        .collect()
+}
+
+/// How a piece of work answers a point it meets ([`answer`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Answer {
+    /// It takes the readings, which are recorded in the scope and as facts of the path.
+    Read,
+    /// It takes none and leaves the point undecided: work no run answers with (no scope, or a
+    /// [`ReadingScope::withholding`] one).
+    Withhold,
+    /// It takes none and answers `open(<parameter>)`: a strict run, or an undecided parameter
+    /// met by a run.
+    Open,
+}
+
+/// How work answers `point`, where what it decides depends on the parameter `point` names and on
+/// the parameters of `readings`, what their choices give there ([`Answer`]). An undecided
+/// parameter is never read.
+pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
     let decided = point.parameter().choice != Choice::Undecided
         && readings.iter().all(|reading| {
             Parameter::named(reading.parameter)
                 .is_some_and(|parameter| parameter.choice.admits(reading.reading))
         });
-    let takes = decided
-        && SCOPE.with_borrow_mut(|scope| match scope {
-            Some(record) if record.mode == ReadingMode::Default => {
-                record.used.extend(readings.iter().copied());
-                true
-            }
-            _ => false,
-        });
-    if takes {
+    let answer = SCOPE.with_borrow_mut(|scope| match scope {
+        Some(record) if decided && record.mode == ReadingMode::Default => {
+            record.used.extend(readings.iter().copied());
+            Answer::Read
+        }
+        Some(record) if record.answers_open => Answer::Open,
+        _ => Answer::Withhold,
+    });
+    if answer == Answer::Read {
         for reading in readings {
             crate::path_facts::note(crate::path_facts::PathFact::ParameterReading(*reading));
         }
     }
-    takes
+    answer
+}
+
+/// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step
+/// that does not answers `open(<parameter>)` whether its scope withholds or answers open, since a
+/// step has no undecided answer of its own.
+pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) -> bool {
+    answer(point, readings) == Answer::Read
 }
 
 #[cfg(test)]

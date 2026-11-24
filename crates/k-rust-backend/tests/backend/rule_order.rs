@@ -195,6 +195,25 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
             None
         )]
     );
+    // Owise beside 300 and 400, beside a 250: the rank is the least candidate, owise's 200, which
+    // composes both parameters' choices, so a steps to b and records both readings; strict mode
+    // answers open there.
+    let both = r#"owise{}(), priority{}("300"), priority{}("400")"#;
+    assert_eq!(
+        run(both, Some(r#"priority{}("250")"#), ReadingMode::Default),
+        [(
+            b.clone(),
+            vec![
+                ("rule-owise-beside-priority", "priority-owise"),
+                ("rule-with-two-priorities", "priority-smaller")
+            ],
+            None
+        )]
+    );
+    assert_eq!(
+        run(both, Some(r#"priority{}("250")"#), ReadingMode::Strict)[0].2,
+        Some(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+    );
     // Where every number gives one order, no step takes a reading, in either mode.
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         assert_eq!(run(FORTY_SIXTY, None, mode), [(b.clone(), vec![], None)]);

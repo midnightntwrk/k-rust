@@ -338,8 +338,7 @@ impl fmt::Display for ProofError {
         match self {
             Self::Implication(error) => write!(formatter, "{error}"),
             Self::UnstatedDefinedness(
-                reason @ (crate::definition::UnstatedDefinedness::OpenLiteral(_)
-                | crate::definition::UnstatedDefinedness::SetVariable(_)),
+                reason @ crate::definition::UnstatedDefinedness::SetVariable(_),
             ) => write!(formatter, "the claim cannot be read faithfully: {reason}"),
             Self::UnstatedDefinedness(reason) => {
                 write!(
@@ -388,16 +387,49 @@ pub fn prove_claim(
     if let Some(reason) = &claim.unstated {
         return Err(ProofError::UnstatedDefinedness(reason.clone()));
     }
-    // A claim whose meaning cannot be stated is no assumption either, trusted or not.
-    let circularities = circularities
-        .iter()
-        .copied()
-        .filter(|circularity| circularity.unstated.is_none())
-        .collect::<Vec<_>>();
-    let circularities = circularities.as_slice();
     if options.max_counterexamples == 0 {
         return Err(ProofError::ZeroCounterexampleLimit);
     }
+    // A claim holding a machine-integer literal its width cannot hold states one configuration
+    // per reading of it: a default-mode proof takes the reading `residue` and records it, and a
+    // strict one answers open(mint-literal-out-of-range) at the claim's left-hand side, without
+    // a step (`crate::literal`).
+    if crate::literal::answer(&claim.open_literals)
+        .is_some_and(|answer| answer != crate::open_point::Answer::Read)
+    {
+        return Ok(ProofResult {
+            status: ProofStatus::Indeterminate,
+            leaves: vec![ProofLeaf {
+                pattern: claim.lhs.clone(),
+                depth: 0,
+                trace: Vec::new(),
+                outcome: ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
+                    crate::literal::open_point_failure(&claim.lhs.term),
+                )),
+                certified: false,
+                contradicted_total: None,
+            }],
+            explored_states: 0,
+            unexplored_states: 1,
+            stopped: None,
+            settled: true,
+            provided_hooks: read_provided_hooks(definition, &provided_hooks),
+            readings: Vec::new(),
+        });
+    }
+    // A claim whose meaning cannot be stated is no assumption either, trusted or not; one
+    // holding an out-of-range literal is one in default reading mode only, which records the
+    // reading it rests on.
+    let circularities = circularities
+        .iter()
+        .copied()
+        .filter(|circularity| {
+            circularity.unstated.is_none()
+                && crate::literal::answer(&circularity.open_literals)
+                    .is_none_or(|answer| answer == crate::open_point::Answer::Read)
+        })
+        .collect::<Vec<_>>();
+    let circularities = circularities.as_slice();
     if claim.attributes.trusted {
         return Ok(ProofResult {
             status: ProofStatus::Proven,
@@ -414,7 +446,7 @@ pub fn prove_claim(
             stopped: None,
             settled: true,
             provided_hooks: read_provided_hooks(definition, &provided_hooks),
-            readings: Vec::new(),
+            readings: readings.readings(),
         });
     }
 
@@ -2664,6 +2696,7 @@ fn freshen_claim(
         mode: claim.mode,
         attributes: claim.attributes.clone(),
         unstated: claim.unstated.clone(),
+        open_literals: claim.open_literals.clone(),
     }
 }
 
@@ -3372,6 +3405,7 @@ mod tests {
                 sentence: 0,
             },
             unstated: None,
+            open_literals: Vec::new(),
         }
     }
 
@@ -7397,6 +7431,7 @@ mod tests {
                 sentence: 0,
             },
             unstated: Some(crate::definition::UnstatedDefinedness::TermReadAsPredicate),
+            open_literals: Vec::new(),
         };
         let refused = super::prove_claim(
             &definition,
@@ -7449,6 +7484,7 @@ mod tests {
                 sentence: 0,
             },
             unstated: None,
+            open_literals: Vec::new(),
         };
         let prove = |cancels| {
             let token = crate::stop::CancellationToken::new();

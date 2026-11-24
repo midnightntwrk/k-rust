@@ -1692,19 +1692,6 @@ fn run_backend_with_solver(
     initial: Vec<Pattern>,
     options: BackendRunOptions,
 ) -> Result<BackendRunOutput, Box<dyn Error>> {
-    // The patterns were admitted for a run in default reading mode (`Admitted::for_execution`);
-    // a strict run takes no reading, so a pattern holding a machine-integer literal its width
-    // cannot hold answers open(mint-literal-out-of-range), as its admission would.
-    if options.reading_mode == k_rust_backend::open_point::ReadingMode::Strict
-        && let Some(literal) = options.request_literals.first().or(options
-            .match_target
-            .as_ref()
-            .and_then(|target| target.request_literals.first()))
-    {
-        return Err(
-            k_rust_backend::definition::DefinitionError::OpenLiteral(literal.to_string()).into(),
-        );
-    }
     with_evaluation(EvaluationMode::Execution, || {
         run_backend_in_execution(backend, solver, initial, options)
     })
@@ -1738,14 +1725,6 @@ fn run_backend_in_execution(
                 },
             },
         };
-        if options.reading_mode == k_rust_backend::open_point::ReadingMode::Strict
-            && let Some(literal) = target.request_literals.first()
-        {
-            return Err(k_rust_backend::definition::DefinitionError::OpenLiteral(
-                literal.to_string(),
-            )
-            .into());
-        }
         let result = search_pattern_disjunction_with_solver(
             backend,
             initial,

@@ -701,32 +701,19 @@ impl<'a> Admitted<'a> {
         self.definition
     }
 
-    /// The pattern admitted for a run in default reading mode, which takes the reading `residue`
-    /// of each machine-integer literal its width cannot hold (`crate::literal`, the parameter
-    /// mint-literal-out-of-range) and records it: every internalization adds the pattern's open
-    /// literals, as written, to `literals`, which the caller hands to the run
-    /// (`rewrite::ExecutionOptions::request_literals`). Without it an internalization refuses a
-    /// pattern holding one ([`DefinitionError::OpenLiteral`]), answering
-    /// open(mint-literal-out-of-range), as every other route (a strict-mode run, a request that
-    /// is no run) must not rest on a reading.
+    /// The pattern admitted for a run (an execution or a search), which answers for each
+    /// machine-integer literal its width cannot hold (`crate::literal`, the parameter
+    /// mint-literal-out-of-range): every internalization adds the pattern's open literals, as
+    /// written, to `literals`, which the caller hands to the run
+    /// (`rewrite::ExecutionOptions::request_literals`); in default reading mode every path of the
+    /// run records the reading `residue`, and in strict mode every initial state answers
+    /// `open(mint-literal-out-of-range)` (`crate::literal::note_request_literals`). Without it an
+    /// internalization refuses a pattern holding one ([`DefinitionError::OpenLiteral`]), as a
+    /// request that is no run must not rest on a reading.
     pub fn for_execution(self, literals: &'a RequestLiterals) -> Self {
         Self {
             literals: Some(literals),
             ..self
-        }
-    }
-
-    /// The pattern admitted for a run in `mode`: [`Self::for_execution`] in default mode; in
-    /// strict mode the pattern as admitted, which refuses an out-of-range literal, answering
-    /// open(mint-literal-out-of-range), since a strict run takes no reading.
-    pub fn for_run(
-        self,
-        mode: crate::open_point::ReadingMode,
-        literals: &'a RequestLiterals,
-    ) -> Self {
-        match mode {
-            crate::open_point::ReadingMode::Default => self.for_execution(literals),
-            crate::open_point::ReadingMode::Strict => self,
         }
     }
 
@@ -1775,11 +1762,6 @@ pub enum UnstatedDefinedness {
     /// evaluate depends on an impure application (of the hook or symbol `hook`), which deciding
     /// it would perform, and a constraint must not hold one (`crate::deferred`).
     Impure { hook: String, detail: String },
-    /// Not a definedness: a claim holds this literal, as written, whose element the definition
-    /// leaves open (`crate::literal`, class `literal`), so the claim states one configuration
-    /// per element, and no proof decision answers for all of them. It is refused as a claim
-    /// whose meaning cannot be stated is, and is no assumption either.
-    OpenLiteral(String),
     /// An `\equals` whose operands are not both terms holds a term where a predicate is read
     /// (`\equals{Bool, R}(\and{Bool}(B1, B2), false)`, `\equals{Bool, R}(B, \top{Bool}())`):
     /// that equality would be read as the `\iff` of its operands taken as predicates, which is
@@ -1823,10 +1805,6 @@ impl fmt::Display for UnstatedDefinedness {
                  read",
             ),
             Self::RefusedReading(error) => write!(formatter, "{error}"),
-            Self::OpenLiteral(literal) => write!(
-                formatter,
-                "the claim holds the literal `{literal}`, whose element K's text leaves open: open(mint-literal-out-of-range)"
-            ),
             Self::SetVariable(variable) => write!(
                 formatter,
                 "it holds the set variable `{variable}` free, which may denote several elements \
@@ -2141,10 +2119,7 @@ impl fmt::Display for DefinitionError {
                 formatter,
                 "The predicates of the pattern cannot be read faithfully: {error}"
             ),
-            Self::UnstatedDefinedness(
-                reason
-                @ (UnstatedDefinedness::OpenLiteral(_) | UnstatedDefinedness::SetVariable(_)),
-            ) => {
+            Self::UnstatedDefinedness(reason @ UnstatedDefinedness::SetVariable(_)) => {
                 write!(formatter, "The pattern cannot be read faithfully: {reason}")
             }
             Self::OpenLiteral(literal) => write!(
@@ -3190,8 +3165,7 @@ impl BackendDefinition {
         // (`crate::open_point`).
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _strict =
-            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+        let _withholding = crate::open_point::ReadingScope::withholding();
         let mut axioms = Vec::new();
         let mut claims = Vec::new();
         let mut subsorts = Vec::new();
@@ -3604,8 +3578,7 @@ impl BackendDefinition {
     ) -> crate::confluence::ValueClaims {
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
-        let _strict =
-            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+        let _withholding = crate::open_point::ReadingScope::withholding();
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
         crate::confluence::check(&copy, scope, memo)

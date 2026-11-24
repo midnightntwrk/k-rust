@@ -139,8 +139,8 @@ pub(super) struct RpcService {
     /// definition is internalized once per session and warned about once
     /// (`backend::execution::value_claim_warnings`).
     warned: BTreeSet<usize>,
-    /// How an `execute` request that names no `reading-mode` reads the parameters K's text
-    /// leaves open: the server's `--strict-readings` asks for strict.
+    /// The floor of the reading mode of an `execute` request: the server's `--strict-readings`
+    /// makes every request strict, whatever its `reading-mode` names.
     reading_mode: k_rust::backend::ReadingModeArg,
 }
 
@@ -389,11 +389,12 @@ struct ExecuteParams {
     /// program, listing them in k-rust's documented order; its states must not feed a proof.
     #[serde(default)]
     evaluation_mode: EvaluationModeParam,
-    /// k-rust extension: `"default"` or `"strict"`, how the run reads the parameters K's text
-    /// leaves open (`k_rust::backend::ReadingModeArg`); absent, the server's (`kore-rpc
-    /// --strict-readings` makes it strict). In default mode the answer lists the readings the run
-    /// took as `readings`; in strict mode a step whose successors depend on one answers
-    /// open(<parameter>).
+    /// k-rust extension: `"default"` (when absent) or `"strict"`, how the run reads the
+    /// parameters K's text leaves open (`k_rust::backend::ReadingModeArg`). A server started
+    /// with `kore-rpc --strict-readings` answers every request strictly, whatever this names. In
+    /// default mode the answer lists the readings the run took as `readings` (and each next
+    /// state those of its own work); in strict mode a step whose successors depend on one
+    /// answers open(<parameter>).
     #[serde(default)]
     reading_mode: Option<k_rust::backend::ReadingModeArg>,
 }
@@ -821,7 +822,12 @@ impl RpcService {
             evaluation_mode,
             reading_mode,
         } = params;
-        let reading_mode = reading_mode.unwrap_or(self.reading_mode);
+        // The server's mode is a floor: a server started with `--strict-readings` answers every
+        // request strictly, whatever it names; a default server takes the request's.
+        let reading_mode = match self.reading_mode {
+            k_rust::backend::ReadingModeArg::Strict => k_rust::backend::ReadingModeArg::Strict,
+            k_rust::backend::ReadingModeArg::Default => reading_mode.unwrap_or_default(),
+        };
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
         let syntax = state.0;
@@ -833,14 +839,14 @@ impl RpcService {
                 definition
                     .validate_executable_pattern(&associated)
                     .map_err(|error| pattern_fault(error, &syntax))?;
-                // A run in default reading mode takes the residue of a machine-integer literal its
-                // width cannot hold and records the reading (`readings`); in strict mode a state
-                // holding one is refused, answering open(mint-literal-out-of-range).
+                // The run answers for a machine-integer literal its width cannot hold: in default
+                // reading mode it takes the residue and records the reading (`readings`); in
+                // strict mode the state answers open(mint-literal-out-of-range).
                 let evaluation: EvaluationMode = evaluation_mode.into();
                 let literals = k_rust_backend::definition::RequestLiterals::new();
                 let initial = definition
                     .admit_unverified(&associated, &[])
-                    .for_run(reading_mode.into(), &literals)
+                    .for_execution(&literals)
                     .internalize_pattern()
                     .map_err(|error| pattern_fault(error, &syntax))?;
                 let configuration_variables = pattern_variables(&initial);
@@ -957,23 +963,8 @@ impl RpcService {
                 }
                 // k-rust extension: the readings of open parameters the run's steps took in
                 // default mode, each `{parameter, reading}`; absent when none.
-                let readings = leaf.readings();
-                if !readings.is_empty() {
-                    output.insert(
-                        "readings".into(),
-                        Value::Array(
-                            readings
-                                .into_iter()
-                                .map(|reading| {
-                                    serde_json::json!({
-                                        "parameter": reading.parameter,
-                                        "reading": reading.reading,
-                                    })
-                                })
-                                .collect(),
-                        )
-                        .into(),
-                    );
+                if let Some(readings) = readings_value(&leaf.readings()) {
+                    output.insert("readings".into(), readings);
                 }
                 output.insert(
                     "state".into(),
@@ -2288,6 +2279,25 @@ fn execute_state(
     Ok(RpcValue::Object(state))
 }
 
+/// k-rust extension: `readings` as an answer lists them, each `{parameter, reading}`; `None`
+/// when there are none, so that the key is absent.
+fn readings_value(readings: &[k_rust_backend::open_point::ParameterReading]) -> Option<RpcValue> {
+    (!readings.is_empty()).then(|| {
+        Value::Array(
+            readings
+                .iter()
+                .map(|reading| {
+                    serde_json::json!({
+                        "parameter": reading.parameter,
+                        "reading": reading.reading,
+                    })
+                })
+                .collect(),
+        )
+        .into()
+    })
+}
+
 fn execute_applied_state(
     definition: &BackendDefinition,
     applied: &AppliedRule,
@@ -2297,6 +2307,12 @@ fn execute_applied_state(
     let RpcValue::Object(object) = &mut state else {
         unreachable!("execute_state always returns an object")
     };
+    // k-rust extension: the readings the candidate's own work took (`readings`).
+    if let Some(readings) = readings_value(&k_rust_backend::diagnostic::parameter_readings(
+        &applied.diagnostics,
+    )) {
+        object.insert("readings".into(), readings);
+    }
     object.insert(
         "rule-id".into(),
         Value::String(applied.unique_id.clone()).into(),

@@ -370,6 +370,11 @@ struct Scalars {
     /// The choice-sampling seed in force (`choice_sampling::seed`, always `None` without the
     /// feature): a value the definition leaves open is chosen by it.
     seed: Option<u64>,
+    /// How the work reads the parameters K's text leaves open (`open_point::scope_key`): a
+    /// simplification that withheld an equation in one mode is never served to work that would
+    /// have taken the reading, nor the reverse. The registry's choices are this build's
+    /// constants (`open_point::PARAMETERS`), the same for every entry of a process.
+    reading: Option<(crate::open_point::ReadingMode, bool)>,
 }
 
 thread_local! {
@@ -614,6 +619,7 @@ impl<'a> Probe<'a> {
                 general_path: crate::condition::on_general_condition_path(),
                 stated_ceil_conditions: crate::definedness::ceil_conditions_stated(),
                 seed: crate::choice_sampling::seed(),
+                reading: crate::open_point::scope_key(),
             },
             budget,
         }))

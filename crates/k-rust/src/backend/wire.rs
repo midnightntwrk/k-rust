@@ -1237,6 +1237,11 @@ pub struct SearchResponse<K = Value> {
     /// empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub short_circuit_readings: Vec<ShortCircuitReadingOutput<K>>,
+    /// Every reading of an open parameter the search took ([`ReadingOutput`]), on a reported
+    /// path or not, the work that decided whether further results may exist included: the
+    /// search's end holds under them. Absent when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1266,6 +1271,11 @@ pub struct PathSearchResponse<K = Value> {
     /// As [`SearchResponse::short_circuit_readings`]; omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub short_circuit_readings: Vec<ShortCircuitReadingOutput<K>>,
+    /// Every reading of an open parameter the search took ([`ReadingOutput`]), on a reported
+    /// path or not, the work that decided whether further results may exist included: the
+    /// search's end holds under them. Absent when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1316,6 +1326,11 @@ pub struct PatternSearchResponse<K = Value> {
     /// As [`SearchResponse::short_circuit_readings`]; omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub short_circuit_readings: Vec<ShortCircuitReadingOutput<K>>,
+    /// Every reading of an open parameter the search took ([`ReadingOutput`]), on a reported
+    /// path or not, the work that decided whether further results may exist included: the
+    /// search's end holds under them. Absent when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1365,6 +1380,11 @@ pub struct PathPatternSearchResponse<K = Value> {
     /// As [`SearchResponse::short_circuit_readings`]; omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub short_circuit_readings: Vec<ShortCircuitReadingOutput<K>>,
+    /// Every reading of an open parameter the search took ([`ReadingOutput`]), on a reported
+    /// path or not, the work that decided whether further results may exist included: the
+    /// search's end holds under them. Absent when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
 }
 
 pub(super) trait WireKore: Sized {
@@ -2979,6 +2999,7 @@ pub(super) fn search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        readings: readings_output(result.readings),
     })
 }
 
@@ -3014,6 +3035,7 @@ pub(super) fn path_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        readings: readings_output(result.readings),
     })
 }
 
@@ -3059,6 +3081,7 @@ pub(super) fn pattern_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        readings: readings_output(result.readings),
     })
 }
 
@@ -3104,6 +3127,7 @@ pub(super) fn path_pattern_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        readings: readings_output(result.readings),
     })
 }
 

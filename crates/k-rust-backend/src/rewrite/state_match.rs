@@ -581,8 +581,7 @@ impl<'a> StateReader<'a> {
     ) -> StateWays {
         // A match is no step of the run: it takes no reading of an open parameter, and an
         // evaluation that would rest on one is left undecided, which claims nothing.
-        let _strict =
-            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+        let _withholding = crate::open_point::ReadingScope::withholding();
         let outcome: Stoppable<PatternMatches> = with_evaluation(mode, || {
             let subjects = std::slice::from_ref(pattern);
             if carried.is_empty() {

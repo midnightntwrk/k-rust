@@ -61,6 +61,12 @@ pub struct ReachabilityClaim {
     pub attributes: ClaimAttributes,
     /// Why the claim's constraints have no definedness-explicit form, when they have none.
     pub unstated: Option<UnstatedDefinedness>,
+    /// The machine-integer literals the claim holds whose width cannot hold them, as written
+    /// (`crate::literal`, the parameter mint-literal-out-of-range): the claim states one
+    /// configuration per reading of them, so a proof in default reading mode takes the reading
+    /// `residue` and records it, and one in strict mode answers
+    /// `open(mint-literal-out-of-range)` (`crate::proof::prove_claim`).
+    pub open_literals: Vec<std::sync::Arc<str>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -154,13 +160,7 @@ pub(crate) fn internalize_reachability_claim(
         )
     });
     let (unstated, lhs, rhs) = sides?;
-    let unstated = unstated
-        .or_else(|| {
-            open_literals
-                .first()
-                .map(|literal| UnstatedDefinedness::OpenLiteral(literal.to_string()))
-        })
-        .or_else(|| set_variable(&lhs, &rhs, &existentials));
+    let unstated = unstated.or_else(|| set_variable(&lhs, &rhs, &existentials));
     if rhs.is_empty() {
         return Err(DefinitionError::Claim(ClaimError::MissingRightHandSide));
     }
@@ -188,6 +188,7 @@ pub(crate) fn internalize_reachability_claim(
             mode,
             attributes: attributes.clone(),
             unstated: unstated.clone(),
+            open_literals: open_literals.clone(),
         })
         .collect())
 }

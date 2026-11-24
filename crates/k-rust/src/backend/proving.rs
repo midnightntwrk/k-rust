@@ -311,6 +311,10 @@ pub struct ProofAssumptions<'a> {
     /// evaluated a provided hook certifies its claim for the function that hook's provider
     /// computes, so it holds for that provider only.
     pub providers: &'a [ProviderIdentity],
+    /// The reading mode the run's proofs read K's open parameters in
+    /// (`k_rust_backend::open_point`): a saved proof is served only to a run of the same mode
+    /// and the same registry choices (`open_point::registry_text`), which the digest names.
+    pub reading_mode: k_rust_backend::open_point::ReadingMode,
 }
 
 /// The digest a run's saved proofs are bound to: the `CLAIM_READING`, the
@@ -376,6 +380,15 @@ pub fn saved_proofs_digest_under_reading(
     if let Some(reading) = reading {
         part(b"claim-reading");
         part(reading.as_bytes());
+        // The reading mode and the registry's choices the proofs were made under: a k-rust that
+        // names a claim reading names these too.
+        part(b"reading-mode");
+        part(match assumptions.reading_mode {
+            k_rust_backend::open_point::ReadingMode::Default => b"default",
+            k_rust_backend::open_point::ReadingMode::Strict => b"strict",
+        });
+        part(b"open-point-registry");
+        part(k_rust_backend::open_point::registry_text().as_bytes());
     }
     part(b"definition");
     part(definition_digest(definition, spec_module).as_bytes());
@@ -1126,6 +1139,7 @@ mod tests {
                 smt_prelude: None,
                 allow_vacuous: false,
                 providers,
+                reading_mode: k_rust_backend::open_point::ReadingMode::Default,
             },
         )
     }

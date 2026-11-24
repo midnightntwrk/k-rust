@@ -1129,7 +1129,8 @@ struct KoreRpcArgs {
     #[arg(long, default_value = "127.0.0.1", value_name = "ADDRESS")]
     host: String,
 
-    /// The reading mode of an `execute` request that names no `reading-mode`.
+    /// The floor of every `execute` request's reading mode: with `--strict-readings` every
+    /// request is answered strictly, whatever its `reading-mode` names.
     #[command(flatten)]
     readings: ReadingArgs,
 
@@ -4156,6 +4157,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                     smt_prelude: smt_prelude.as_deref(),
                     allow_vacuous: options.allow_vacuous,
                     providers: &providers,
+                    reading_mode: options.reading_mode,
                 },
             )
         })
@@ -4196,6 +4198,9 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     // saved, only when all its disjuncts are proven in this run.
     let positions = k_rust::backend::proving::disjunct_positions(&kept);
     let mut disjuncts_proven = 0;
+    // The readings of open parameters the run's proven claims' proofs took: each claim proven
+    // in this run may apply the others as circularities, so it rests on all of them.
+    let mut run_readings = BTreeSet::<k_rust_backend::open_point::ParameterReading>::new();
     // The claims this run proves that no saved proof supported, by name.
     let mut proven_in_run = Vec::new();
     // Invariant: proven_ids contains the saved proofs and the claim ID and modality of each claim
@@ -4352,6 +4357,11 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             result.unexplored_states,
         )?;
         // The status holds under the readings the proof's steps took (default reading mode).
+        // Every claim of the run is a circularity of every proof of it, so a proven claim rests
+        // on the readings of every proof of the run that proves its claim (`run_readings`).
+        if result.status == ProofStatus::Proven {
+            run_readings.extend(result.readings.iter().copied());
+        }
         for reading in &result.readings {
             eprintln!(
                 "warning: the proof of claim {name} took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings answers open({}) there)",
@@ -4477,6 +4487,24 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             write_claim_dependence(&mut output, name, settlement, hooks, &provided)?;
             dependent.push(name.as_str());
         }
+    }
+    // A claim this run proves rests on the readings any proof of the run took, through the
+    // circularities it may apply: each is named, and none of them is saved, since its proof is
+    // no proof under every reading.
+    if !run_readings.is_empty() {
+        for name in &proven_in_run {
+            for reading in &run_readings {
+                eprintln!(
+                    "warning: claim {name} is proven through circularities whose proofs took the reading {} of the open parameter {}; it is not saved",
+                    reading.reading, reading.parameter
+                );
+            }
+        }
+        for (identity, _) in &proven_in_run_ids {
+            proven_ids.remove(identity);
+        }
+        proven_in_run_ids.clear();
+        proven_in_run.clear();
     }
     // A claim this run proves is saved with what it depends on, to which the claims proven after
     // it may have added.

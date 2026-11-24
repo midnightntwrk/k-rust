@@ -2163,6 +2163,12 @@ fn simplify_rule_predicates_or_keep(
     ) {
         Ok(simplified) => Ok(simplified),
         Err(Unwind::Stop(stop)) => Err(Unwind::Stop(stop)),
+        // A point K's text leaves open, where the work answers open (`crate::open_point`): the
+        // condition's truth differs between the readings, so the attempt answers it too, never
+        // decides on the unsimplified form as if the condition were merely undecided.
+        Err(Unwind::Fail(failure)) if matches!(*failure, SimplificationError::OpenPoint { .. }) => {
+            Err(Unwind::Fail(failure))
+        }
         Err(Unwind::Fail(failure)) => {
             record_rule_condition_failure(rule, *failure);
             Ok(predicates)
@@ -5133,12 +5139,22 @@ fn apply_ceil_theory(
     );
     for (_, rules) in selection.groups() {
         match scan_group(rules, indeterminate, |rule| {
-            // A ceil equation holding an open literal (`crate::literal`): undecided outside an
-            // execution.
-            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
-                return Ok(EquationAttempt::Indeterminate(
-                    ConditionIndeterminacy::ImplicationIndeterminate,
-                ));
+            // A ceil equation holding an out-of-range machine-integer literal
+            // (`crate::literal::answer_where`): refuted by its left-hand side as any other, taken
+            // with the reading `residue` in a default-mode run, `open(mint-literal-out-of-range)`
+            // in a strict one, undecided in work no run answers with.
+            // A refuted one goes on to its attempt, whose match fails as written.
+            match crate::literal::answer_where(definition, rule, term, || None) {
+                None
+                | Some(crate::literal::Attempt::Read | crate::literal::Attempt::Refuted(_)) => {}
+                Some(crate::literal::Attempt::Withheld) => {
+                    return Ok(EquationAttempt::Indeterminate(
+                        ConditionIndeterminacy::ImplicationIndeterminate,
+                    ));
+                }
+                Some(crate::literal::Attempt::Open) => {
+                    return Err(crate::literal::open_point_failure(term).into());
+                }
             }
             apply_ceil_equation(
                 definition,
@@ -5572,8 +5588,10 @@ fn apply_predicate_theory(
     );
     for (_, rules) in selection.groups() {
         match scan_group(rules, indeterminate, |rule| {
-            // A predicate equation holding an open literal (`crate::literal`): undecided outside
-            // an execution.
+            // A predicate equation holding an out-of-range machine-integer literal
+            // (`crate::literal`): taken with the reading `residue` in a default-mode run, and
+            // left undecided otherwise, so that the predicate stays as written, a condition
+            // every reading agrees is the predicate itself.
             if crate::literal::withheld(&rule.open_literals) {
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
@@ -8025,10 +8043,19 @@ fn matches_top_equation(
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
-            // A lemma holding an open literal is marked in an execution and not used elsewhere
-            // (`crate::literal`); a lemma not used leaves the operand as it is.
-            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
-                continue;
+            // A lemma holding an out-of-range machine-integer literal
+            // (`crate::literal::answer_where`): refuted by its left-hand side as any other, taken
+            // with the reading `residue` in a default-mode run, `open(mint-literal-out-of-range)`
+            // in a strict one, and not used in work no run answers with (a lemma not used leaves
+            // the operand as it is).
+            match crate::literal::answer_where(definition, rule, term, || None) {
+                None | Some(crate::literal::Attempt::Read) => {}
+                Some(crate::literal::Attempt::Refuted(_) | crate::literal::Attempt::Withheld) => {
+                    continue;
+                }
+                Some(crate::literal::Attempt::Open) => {
+                    return Err(crate::literal::open_point_failure(term).into());
+                }
             }
             let (rule, instances) = equation_instances(definition, rule, term, known_predicates);
             let instances = match instances {
