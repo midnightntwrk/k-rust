@@ -57,9 +57,10 @@ cases = "texts/*/kore-k.toml"
 cases = "malformed/*/kore-k.toml"
 
 # The controls (README.md, "Controls"): hand-written KORE programs, no catalogue entries, each with
-# an axiom of kk:t409's, kk:t410's or kk:t424's form where the form does not bear (alone at its sort,
-# or beside numbers outside its interval only); end.toml beside each states and argues its end. The
-# pattern is relative to the corpus root, as the two above are.
+# an axiom of kk:t409's, kk:t410's or kk:t424's form. c1 to c5 hold it where the form does not bear
+# (alone at its sort, or beside numbers outside its interval only); c6 holds it where it bears only
+# because owise's 200 is a candidate beside two stated numbers. end.toml beside each states and
+# argues its end. The pattern is relative to the corpus root, as the two above are.
 [[program]]
 cases = "native/controls/*/kore-k.toml"
 

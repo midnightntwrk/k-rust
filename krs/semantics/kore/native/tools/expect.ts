@@ -32,6 +32,14 @@
 // yet, so every executor answers `unsupported` where one is due: the native kore.k's answer there
 // is no end the entry states, and the document waits for that ruling. Such a program is named on
 // stdout as waiting, and `--check` names a `kore-k.toml` beside it as unwritten.
+// A second rule leaves programs unwritten by name (`UNSUPPORTED_WAITS`): each entry of
+// UNSUPPORTED_WAITING, with the ticket of the construct kore.k does not cover in it. kore.k answers
+// `unsupported(<ticket>)` there, which is no end the entry states, and a kink expectation is met or
+// unmet with no class of its own for an unsupported answer, so an unsupported program would count
+// as unmet, or, with its end replaced by the refusal, as met. Neither is the ruling. The program
+// waits instead, named on stdout with its ticket and counted apart from the programs that run,
+// until kore.k covers the construct and the entry is taken off the list. A listed entry that states
+// no end, or is no directory, is refused, so the list cannot outlive its entries.
 //
 // The answer term (done, open, refused, unsupported) is built from its parts by the binding
 // (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
@@ -76,6 +84,18 @@ type KorePattern = { tag: string; args?: KorePattern[] };
 // The rule that leaves a program unwritten (the head of this file).
 const CONDITIONED_END_WAITS =
   "a conditioned finals end waits for the normal-form ruling (../SCHEMA.md 2.3, \"The patterns\")";
+
+// The rule that leaves the listed programs unwritten (the head of this file), and the list: each
+// program directory with the ticket of the construct the native kore.k does not cover there.
+const UNSUPPORTED_WAITS =
+  "kore.k answers unsupported there, which is no end the entry states; the program waits for the ticket";
+// t425 and t426: an equation axiom of a function symbol, evaluated by the run d => f(a); kore.k
+// refuses a function symbol in a rule (README.md, "Unsupported, KK-WAVE0-S2") and answers
+// unsupported("KK-WAVE0-S2") on both (kink-flow coverage, T12-RERULE, 2026-11-25).
+const UNSUPPORTED_WAITING: ReadonlyMap<string, string> = new Map([
+  ["texts/t425-eq-owise-beside-another-priority", "KK-WAVE0-S2"],
+  ["texts/t426-eq-owise-beside-numbered-sibling", "KK-WAVE0-S2"],
+]);
 
 // The rule that reads the control programs (the head of this file), and their directory.
 const CONTROLS_ARGUE_THEIR_END =
@@ -169,9 +189,11 @@ function conditioned(binding: Binding, end: End, where: string): boolean {
 }
 
 // The programs: entries with an end, then malformed programs with end.toml, each sorted by name.
-// `waiting` receives the program directories CONDITIONED_END_WAITS leaves unwritten.
-function programs(binding: Binding, waiting: Set<string>): Program[] {
+// `waiting` receives the program directories CONDITIONED_END_WAITS and UNSUPPORTED_WAITS leave
+// unwritten, each with the rule and, for UNSUPPORTED_WAITS, the ticket.
+function programs(binding: Binding, waiting: Map<string, string>): Program[] {
   const out: Program[] = [];
+  const listed = new Set<string>();
   for (const name of sortedDirs("texts")) {
     const id = `texts/${name}`;
     const entryFile = path.join(corpusRoot, id, "entry.toml");
@@ -189,11 +211,20 @@ function programs(binding: Binding, waiting: Set<string>): Program[] {
     if (modules.length !== 1) throw new Refusal(`${id}/${files[0]}: ${modules.length} modules; the module is the text's one module`);
     const where = `${id}/entry.toml ruling.kore.end`;
     const parsed = endOf(end, where);
+    const ticket = UNSUPPORTED_WAITING.get(id);
+    if (ticket !== undefined) {
+      listed.add(id);
+      waiting.set(id, `${UNSUPPORTED_WAITS}: ${ticket}`);
+      continue;
+    }
     if (conditioned(binding, parsed, where)) {
-      waiting.add(id);
+      waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
     out.push({ id, source: `${id}/entry.toml`, text: files[0], module: modules[0], end: parsed });
+  }
+  for (const id of UNSUPPORTED_WAITING.keys()) {
+    if (!listed.has(id)) throw new Refusal(`${id}: listed by UNSUPPORTED_WAITS but no entry there states an end`);
   }
   for (const name of sortedDirs("malformed")) {
     const id = `malformed/${name}`;
@@ -209,7 +240,7 @@ function programs(binding: Binding, waiting: Set<string>): Program[] {
     const where = `${id}/end.toml end`;
     const parsed = endOf(doc.end, where);
     if (conditioned(binding, parsed, where)) {
-      waiting.add(id);
+      waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
     out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: parsed });
@@ -231,7 +262,7 @@ function programs(binding: Binding, waiting: Set<string>): Program[] {
     const where = `${id}/end.toml end`;
     const parsed = endOf(doc.end, where);
     if (conditioned(binding, parsed, where)) {
-      waiting.add(id);
+      waiting.set(id, CONDITIONED_END_WAITS);
       continue;
     }
     out.push({ id, source: `${id}/end.toml`, text, module: doc.module, end: parsed, argument: doc.argument.trim() });
@@ -324,7 +355,7 @@ function main(): number {
   }
   let progs: Program[];
   const docs = new Map<string, string>();
-  const waiting = new Set<string>();
+  const waiting = new Map<string, string>();
   try {
     progs = programs(binding, waiting);
     for (const p of progs) docs.set(`${p.id}/kore-k.toml`, documentOf(binding, kore, p));
@@ -335,10 +366,12 @@ function main(): number {
     }
     throw e;
   }
-  for (const id of waiting) process.stdout.write(`waiting: ${id} (${CONDITIONED_END_WAITS})\n`);
+  for (const [id, why] of waiting) process.stdout.write(`waiting: ${id} (${why})\n`);
+  const unsupported = [...waiting.values()].filter((why) => why.startsWith(UNSUPPORTED_WAITS)).length;
+  const counts = `${waiting.size} waiting (${waiting.size - unsupported} conditioned, ${unsupported} unsupported)`;
   if (!check) {
     for (const [file, text] of docs) fs.writeFileSync(path.join(corpusRoot, file), text);
-    process.stdout.write(`wrote ${docs.size} documents\n`);
+    process.stdout.write(`wrote ${docs.size} documents, ${counts}\n`);
     return 0;
   }
   let differ = 0;
@@ -356,13 +389,13 @@ function main(): number {
     for (const name of sortedDirs(dir)) {
       const file = `${dir}/${name}/kore-k.toml`;
       if (fs.existsSync(path.join(corpusRoot, file)) && !docs.has(file)) {
-        const why = waiting.has(`${dir}/${name}`) ? CONDITIONED_END_WAITS : "no end states it";
+        const why = waiting.get(`${dir}/${name}`) ?? "no end states it";
         process.stdout.write(`unwritten: ${file} (${why})\n`);
         differ++;
       }
     }
   }
-  process.stdout.write(`${docs.size} documents, ${differ} differ\n`);
+  process.stdout.write(`${docs.size} documents, ${differ} differ, ${counts}\n`);
   return differ === 0 ? 0 : 1;
 }
 
