@@ -210,8 +210,9 @@ impl Lexeme {
     }
 }
 
-/// Where a lexeme was declared, for a token-precedence conflict; the production's text is
-/// rendered only when a conflict reports it.
+/// Where a lexeme was declared, for the refusal of a literal given two precedences
+/// ([`ParseError::LiteralPrecedenceOpen`]); the production's text is rendered only when that
+/// refusal reports it.
 #[derive(Clone, Debug)]
 pub(super) struct DeclarationSite {
     pub(super) source: Option<String>,
@@ -244,9 +245,13 @@ impl Scanner {
     /// Register the lexeme of a terminal or regex item, as a production of precedence
     /// `precedence` mentions it, and return its id; a nonterminal has none.
     ///
-    /// A regex is one lexeme per precedence ([`LexemeIdentity`]). A literal is one lexeme whatever
-    /// the productions that mention it, so two productions that give one literal two precedences
-    /// are rejected.
+    /// A regex is one lexeme per precedence ([`LexemeIdentity`]). The scanner keys a literal by
+    /// its text alone. K's text does not settle whether a literal may have two precedences, or
+    /// how it then lexes (a literal is also the keyword of ordinary productions, which
+    /// `kk:t429-token-two-prec-int-syntax`, a ruling on regular expressions, does not reach), so
+    /// two productions that give one literal two precedences stop the scanner with
+    /// [`ParseError::LiteralPrecedenceOpen`]: krust takes no reading of that open point, which is
+    /// no judgement that the text is invalid.
     pub(super) fn register(
         &mut self,
         item: &Item,
@@ -266,7 +271,7 @@ impl Scanner {
                     declaration.declaration(precedence),
                 ];
                 declarations.sort();
-                return Err(ParseError::InconsistentTokenPrecedence {
+                return Err(ParseError::LiteralPrecedenceOpen {
                     token: item.description(),
                     declarations,
                 });
@@ -564,8 +569,9 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// asking for another order (for example a literal that loses to an identifier regex), so it
 /// replaces the default for literals exactly as for regexes. Every production that mentions a
 /// lexeme declares its precedence this way, explicitly or by default. A regex at two precedences
-/// is two lexemes ([`LexemeIdentity`]); [`Scanner::register`] rejects a literal two productions
-/// order differently, whatever their order in the grammar.
+/// is two lexemes ([`LexemeIdentity`]); [`Scanner::register`] stops at a literal two productions
+/// order differently, whatever their order in the grammar, an open point of which krust takes no
+/// reading ([`ParseError::LiteralPrecedenceOpen`]).
 fn token_precedence(item: &Item, precedence: Option<&str>) -> Result<i32, ParseError> {
     let Some(value) = precedence else {
         return Ok(if matches!(item, Item::Terminal(_)) {

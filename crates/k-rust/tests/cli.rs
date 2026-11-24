@@ -25167,10 +25167,7 @@ fn kcompile_accepts_a_token_regex_at_two_precedences_and_lexes_the_higher() {
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{imports:?} {sort}: {stderr}");
-        assert!(
-            !stderr.contains("Inconsistent token precedence"),
-            "{stderr}"
-        );
+        assert!(!stderr.contains("is given two precedences"), "{stderr}");
         let token = if imports.is_empty() {
             r#"\dv{SortFoo{}}("12")"#
         } else {
@@ -25211,6 +25208,44 @@ fn kcompile_accepts_a_token_regex_at_two_precedences_and_lexes_the_higher() {
         stderr.contains("could not parse rule")
             && stderr.contains("of sort Int, not as r\"[0-9]+\" (prec(0)) of sort Foo"),
         "{stderr}"
+    );
+}
+
+/// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
+/// two precedences. K's text does not settle whether a literal may have two precedences or how
+/// it then lexes (`kk:t429-token-two-prec-int-syntax` rules on regular expressions only), so
+/// `kcompile` stops at that open point: it compiles nothing, says that it takes no reading of
+/// the point, and does not call the text invalid. The literal at one precedence compiles.
+#[test]
+fn kcompile_stops_at_a_literal_given_two_precedences_and_takes_no_reading() {
+    let source = |second: &str| {
+        format!(
+            "module MAIN\n  syntax Foo ::= \"ab\" [token, prec(-1)]\n  syntax Bar ::= \"ab\" \"!\" {second}\nendmodule\n"
+        )
+    };
+    let output = kcompile_source(&source(""));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(
+        stderr.contains(&format!(
+            "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's \
+             text does not settle whether a literal may have two precedences or how it then \
+             lexes, and krust takes no reading of this open point, so it does not compile the \
+             text",
+            i32::MAX
+        )),
+        "{stderr}"
+    );
+    assert!(
+        !stderr.to_lowercase().contains("invalid") && !stderr.contains("Inconsistent"),
+        "{stderr}"
+    );
+
+    let output = kcompile_source(&source("[prec(-1)]"));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 

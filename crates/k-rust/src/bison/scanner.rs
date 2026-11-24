@@ -123,16 +123,23 @@ impl Scanner {
                         let Some(key) = TokenKey::from_item(item)? else {
                             continue;
                         };
-                        // Every mention of a literal must agree on its precedence; a regex at
-                        // another precedence is another token (`TokenIdentity`).
+                        // A regex at another precedence is another token (`TokenIdentity`). A
+                        // literal is keyed by its text alone, and K's text does not settle
+                        // whether a literal may have two precedences or how it then lexes, so
+                        // the export stops at one given two, as the in-process scanner does
+                        // (`ParseError::LiteralPrecedenceOpen`): an open point of which krust
+                        // takes no reading, not a judgement that the text is invalid.
                         let precedence = token_precedence(&key, declared);
                         let key = TokenIdentity::new(key, precedence);
                         match precedences.get(&key) {
                             Some(existing) if *existing != precedence => {
-                                return Err(Error::render(format!(
-                                    "inconsistent token precedence for {}: {existing} and {precedence}",
-                                    key.key.description()
-                                )));
+                                return Err(Error::render(
+                                    crate::inner::literal_precedence_open_message(
+                                        &key.key.description(),
+                                        (*existing).min(precedence),
+                                        (*existing).max(precedence),
+                                    ),
+                                ));
                             }
                             Some(_) => {}
                             None => {
@@ -695,9 +702,12 @@ mod tests {
     }
 
     /// The export gives a literal the in-process scanner's precedence: its production's `prec`,
-    /// or the largest precedence, and rejects a literal two productions order differently.
+    /// or the largest precedence. A literal two productions order differently is an open point
+    /// of K's text, of which the export takes no reading: it stops with the in-process scanner's
+    /// refusal (`ParseError::LiteralPrecedenceOpen`), the same text in either order, which does
+    /// not call the text invalid.
     #[test]
-    fn literal_precedence_is_declared_or_largest_and_must_agree() {
+    fn literal_precedence_is_declared_or_largest_and_two_stop_at_an_open_point() {
         let literal = |prec: Option<&str>| {
             let mut attributes = Attributes::default();
             if let Some(prec) = prec {
@@ -719,14 +729,26 @@ mod tests {
 
         assert_eq!(precedence(&[literal(Some("-1"))]), Ok(-1));
         assert_eq!(precedence(&[literal(None)]), Ok(i32::MAX));
+        assert_eq!(
+            precedence(&[literal(Some("-1")), literal(Some("-1"))]),
+            Ok(-1)
+        );
+        let expected = format!(
+            "the literal \"ab\" is given two precedences, -1 and {}, by two productions; K's text \
+             does not settle whether a literal may have two precedences or how it then lexes, \
+             and krust takes no reading of this open point, so it does not compile the text",
+            i32::MAX
+        );
         for sentences in [
             [literal(Some("-1")), literal(None)],
             [literal(None), literal(Some("-1"))],
         ] {
+            let message = precedence(&sentences).unwrap_err();
+            assert_eq!(message, expected);
+            assert!(!message.to_lowercase().contains("invalid"), "{message}");
             assert!(
-                precedence(&sentences)
-                    .unwrap_err()
-                    .starts_with("inconsistent token precedence for \"ab\"")
+                !message.to_lowercase().contains("inconsistent"),
+                "{message}"
             );
         }
     }
