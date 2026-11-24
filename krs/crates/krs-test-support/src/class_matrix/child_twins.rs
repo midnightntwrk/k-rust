@@ -1682,6 +1682,16 @@ mod tests {
             projection(&open, "gl", "tl"),
             Some(vec!["<k> c </k>\n<tl> L:List </tl>".to_owned()])
         );
+        // As KRS writes them, with their cells' sorts.
+        let typed = [
+            "<k> c </k>\n<gg> <gk> _:K </gk> <gl> L:List </gl> <gn> _:Int </gn> </gg>".to_owned(),
+        ];
+        assert_eq!(
+            projection(&typed, "gl", "tl"),
+            Some(vec!["<k> c </k>\n<tl> L:List </tl>".to_owned()])
+        );
+        let named = ["<k> c </k>\n<gg> <gk> K:K </gk> <gl> L:List </gl> </gg>".to_owned()];
+        assert_eq!(projection(&named, "gl", "tl"), None);
         // A rewrite of the whole holder that keeps its other cells is the child's rewrite.
         let whole = ["<k> c </k>\n(<og> <ok> V1:K </ok> <ol> _ </ol> </og> => <og> <ok> V1:K </ok> <ol> ListItem(V0:Int) </ol> </og>)".to_owned()];
         assert_eq!(
