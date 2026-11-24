@@ -346,9 +346,13 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
 /// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
 /// one is admitted where version 21 refused it at stage `declaration-census` (`vi-t13`), and the
-/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
-/// definition that declares neither hook other than at `Id`'s signatures writes version 21's
-/// document but for its version.
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. Also in
+/// 22 (KN-1): an element of a K flow's `[expect] ends` may state cells by name and content,
+/// `{ cells = { <cell> = "<content>" } }` (`crate::expect::ends::EndPattern`): a case stating one
+/// is admitted where version 21 refused it (`inputs`/`expectation-value`), and an unmet
+/// expectation's `kink-k-ends/1` difference prints the element as the table written. A corpus whose
+/// expectations are all strings, over a definition that declares neither hook other than at `Id`'s
+/// signatures, writes version 21's document but for its version.
 pub const COMPARE_VERSION: u64 = 22;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).

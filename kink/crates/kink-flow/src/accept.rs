@@ -126,9 +126,13 @@ pub const ACCEPT_SCHEMA: &str = "kink-flow-accept";
 /// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
 /// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
 /// one is admitted where version 6 refused it at stage `declaration-census` (`vi-t13`), and the
-/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. A
-/// definition that declares neither hook other than at `Id`'s signatures writes version 6's
-/// document but for its version.
+/// detail of a refusal of either hook at another sort names that signature beside `Id`'s. Also in 7
+/// (KN-1): an element of a K flow's `[expect] ends` may state cells by name and content,
+/// `{ cells = { <cell> = "<content>" } }` (`crate::expect::ends::EndPattern`): a case stating one
+/// is admitted where version 6 refused it (`inputs`/`expectation-value`), and an unmet
+/// expectation's `kink-k-ends/1` difference prints the element as the table written. A corpus whose
+/// expectations are all strings, over a definition that declares neither hook other than at `Id`'s
+/// signatures, writes version 6's document but for its version.
 pub const ACCEPT_VERSION: u64 = 7;
 
 /// The outcome of a case rejected before it runs (module documentation, "Cases rejected before

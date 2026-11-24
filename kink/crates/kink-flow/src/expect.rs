@@ -239,12 +239,7 @@ pub(crate) fn admit_expectation(
                 reader
                     .with(spec, |matcher| matcher.admit(&expectation))
                     .map_err(|why| refused(format!("{key}: {why}")))?
-                    .map_err(|(index, why)| {
-                        refused(format!(
-                            "{key}.{}[{index}]: the pattern does not lower: {why}",
-                            ends::ENDS
-                        ))
-                    })?;
+                    .map_err(|why| refused(format!("{key}.{why}")))?;
             }
         }
         return Ok(());

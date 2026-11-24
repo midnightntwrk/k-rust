@@ -81,7 +81,8 @@ use kink_flow::fuzz::FUZZ_VERSION;
 /// the refusal's detail is a message. It also embeds report version 14 (the unjudged reason
 /// `halt-open-point`); the document's own keys are unchanged.
 /// Version 21 (KN-1) admits a specification that declares a token conversion at an unhooked
-/// token sort; the document's own keys are unchanged.
+/// token sort, and a case whose `[expect] ends` states cells as a table; the document's own keys
+/// are unchanged.
 const DOCUMENT_SHAPE: (u32, u32, u32, &str) = (
     21,
     14,

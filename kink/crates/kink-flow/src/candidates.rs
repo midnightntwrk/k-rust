@@ -200,8 +200,13 @@ pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
 /// definition with no sort hook (kink-native `census::natural_token_hook`, census v3): a
 /// specification that declares one is admitted where version 10 refused it at stage
 /// `declaration-census` (`vi-t13`), and the detail of a refusal of either hook at another sort
-/// names that signature beside `Id`'s. A definition that declares neither hook other than at `Id`'s
-/// signatures writes version 10's document but for its version.
+/// names that signature beside `Id`'s. Also in 11 (KN-1): an element of a K flow's `[expect] ends`
+/// may state cells by name and content, `{ cells = { <cell> = "<content>" } }`
+/// (`crate::expect::ends::EndPattern`): a case stating one is admitted where version 10 refused it
+/// (`inputs`/`expectation-value`), and an unmet expectation's `kink-k-ends/1` difference prints the
+/// element as the table written, as a candidate's `fragment` writes it. A corpus whose expectations
+/// are all strings, over a definition that declares neither hook other than at `Id`'s signatures,
+/// writes version 10's document but for its version.
 pub const ADMIT_VERSION: u64 = 11;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
@@ -1942,6 +1947,29 @@ mod tests {
             },
         );
         assert_eq!(provenance.unwrap().found_by, None);
+    }
+
+    /// KN-1: a table element of `[expect] ends` is written back as a table, alone in its list or
+    /// beside a string, and the fragment reads back as the case it came from.
+    #[test]
+    fn the_fragment_writes_a_table_element_of_ends_as_a_table() {
+        for ends in [
+            "[{ cells = { answer = \"done(#token(\\\"Ann\\\", \\\"Name\\\"), 1)\" } }]",
+            "[\"<k> .K </k>\", { cells = { answer = \"done(N, 2)\", steps = \"1\" } }]",
+        ] {
+            let table: Table = toml::from_str(&format!(
+                "[inputs]\nPGM = \"say Ann\"\n[expect]\nends = {ends}\n"
+            ))
+            .unwrap();
+            let (text, _) = fragment(&table, &Provenance::default());
+            let read: Table = toml::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+            assert_eq!(read, table, "{text}");
+            let elements = read["expect"]["ends"].as_array().unwrap();
+            assert!(
+                elements.last().unwrap()["cells"]["answer"].is_str(),
+                "{text}"
+            );
+        }
     }
 
     /// The fragment states `provenance` first, as one inline table, then the case's keys: a

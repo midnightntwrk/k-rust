@@ -607,3 +607,189 @@ fn a_variable_spelled_as_a_token_where_it_stands_refuses_the_case() {
     }
     assert_eq!(status, EXIT_UNASKED, "{document:#}");
 }
+
+/// A definition shaped as KRS's native kore.k is: an `<answer>` cell whose content is an
+/// application with token arguments (`done(N, I)`, `N` of the token sort `Name`), beside `<k>`
+/// and `<steps>`. `say N` ends with `done(N, 1)` after one step; `choose N` ends with `done(N, 1)`
+/// or `done(N, 2)`.
+const CELLS_K: &str = r#"
+module CELLS-SYNTAX
+  imports INT-SYNTAX
+  syntax Name ::= r"[A-Z][a-zA-Z]*" [token]
+  syntax Pgm ::= "say" Name | "choose" Name
+endmodule
+
+module CELLS
+  imports CELLS-SYNTAX
+  imports INT
+  syntax Answer ::= done(Name, Int) | "none"
+  configuration <k> $PGM:Pgm </k> <answer> none </answer> <steps> 0 </steps>
+  rule <k> say N:Name => .K </k> <answer> _ => done(N, 1) </answer> <steps> S => S +Int 1 </steps>
+  rule <k> choose N:Name => .K </k> <answer> _ => done(N, 1) </answer>
+  rule <k> choose N:Name => .K </k> <answer> _ => done(N, 2) </answer>
+endmodule
+"#;
+
+/// A K flow in a scratch directory `name` over [`CELLS_K`], each case `(file, text)` under
+/// `cases/`.
+fn cells_flow(name: &str, cases: &[(&str, &str)]) -> PathBuf {
+    let dir = scratch(name);
+    write(&dir.join("cells.k"), CELLS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        "[spec]\nentry = \"cells.k\"\nmain_module = \"CELLS\"\nsyntax_module = \
+         \"CELLS-SYNTAX\"\n\n[[program]]\ncases = \"cases/*.toml\"\n",
+    );
+    for (file, text) in cases {
+        write(&dir.join("cases").join(file), text);
+    }
+    dir
+}
+
+/// KN-1: an element of `ends` may state cells by name and content, `{ cells = { answer = ".." } }`,
+/// the pattern of those cells, every other cell left out. Met: one cell, written with `#token`
+/// as a printer of terms writes a token; two cells in one table, one end matching both; a content
+/// with a variable, met by both ends of a run with two; strings and tables in one list. Unmet: a
+/// content no end has, whose difference prints the table as written. Refused at admission
+/// (`inputs`/`expectation-value`): a cell the configuration does not declare, naming its cells;
+/// an empty `cells`; a key beside `cells`; and a capitalised name in a content where the name is
+/// also a token (R23), since a content is lowered as every pattern is. `check` reads the same
+/// verdicts from the records.
+#[test]
+fn an_expectation_may_state_cells_by_name_and_content() {
+    let ann = r#"done(#token(\"Ann\", \"Name\"), 1)"#;
+    let bob = r#"done(#token(\"Bob\", \"Name\"), 1)"#;
+    let cases = [
+        (
+            "met.toml",
+            case(
+                "say Ann",
+                &format!("ends = [{{ cells = {{ answer = \"{ann}\" }} }}]"),
+            ),
+        ),
+        (
+            "two-cells.toml",
+            case(
+                "say Ann",
+                &format!("ends = [{{ cells = {{ answer = \"{ann}\", steps = \"1\" }} }}]"),
+            ),
+        ),
+        (
+            "variable.toml",
+            case(
+                "choose Ann",
+                r#"ends = [{ cells = { answer = "done(#token(\"Ann\", \"Name\"), I:Int)" } }]"#,
+            ),
+        ),
+        (
+            "mixed.toml",
+            case(
+                "choose Ann",
+                &format!(
+                    "ends = [\"<answer> done(#token(\\\"Ann\\\", \\\"Name\\\"), 2) </answer>\", \
+                     {{ cells = {{ answer = \"{ann}\" }} }}]"
+                ),
+            ),
+        ),
+        (
+            "unmet.toml",
+            case(
+                "say Ann",
+                &format!("ends = [{{ cells = {{ answer = \"{bob}\" }} }}]"),
+            ),
+        ),
+        (
+            "unknown.toml",
+            case("say Ann", "ends = [{ cells = { result = \"1\" } }]"),
+        ),
+        ("empty.toml", case("say Ann", "ends = [{ cells = {} }]")),
+        (
+            "other-key.toml",
+            case(
+                "say Ann",
+                &format!("ends = [{{ cells = {{ answer = \"{ann}\" }}, requires = \"true\" }}]"),
+            ),
+        ),
+        (
+            "token-bare.toml",
+            case(
+                "say Ann",
+                "ends = [{ cells = { answer = \"done(Other, 1)\" } }]",
+            ),
+        ),
+    ];
+    let cases: Vec<(&str, &str)> = cases
+        .iter()
+        .map(|(file, text)| (*file, text.as_str()))
+        .collect();
+    let dir = cells_flow("cells", &cases);
+    let (document, status) = coverage(&dir);
+    let (checked, _) = check(&dir);
+    for id in [
+        "cases/met.toml",
+        "cases/two-cells.toml",
+        "cases/variable.toml",
+        "cases/mixed.toml",
+    ] {
+        assert_eq!(verdict(&document, id), "met", "{id}: {document:#}");
+        assert_eq!(verdict(&checked, id), "met", "{id}: {checked:#}");
+    }
+    assert_eq!(
+        row(&document, "cases/variable.toml")["ends"]
+            .as_array()
+            .map(Vec::len),
+        Some(2),
+        "{document:#}"
+    );
+    let unmet = &row(&document, "cases/unmet.toml")["expectation"];
+    assert_eq!(unmet["verdict"], "unmet", "{document:#}");
+    assert_eq!(unmet["difference"]["format"], "kink-k-ends/1", "{unmet:#}");
+    // The difference prints the element as written: a table, not the composed text.
+    assert_eq!(
+        unmet["difference"]["ends"],
+        serde_json::json!([{"cells": {"answer": "done(#token(\"Bob\", \"Name\"), 1)"}}]),
+        "{unmet:#}"
+    );
+    assert_eq!(
+        row(&checked, "cases/unmet.toml")["expectation"]["difference"],
+        unmet["difference"],
+        "{checked:#}"
+    );
+    for document in [&document, &checked] {
+        let unknown = refusal(document, "cases/unknown.toml");
+        assert_eq!(
+            unknown,
+            "inputs/expectation-value: expect.ends[0].cells: `result` is no cell of the \
+             configuration, whose cells are `k`, `answer`, `steps`",
+            "{document:#}"
+        );
+        let empty = refusal(document, "cases/empty.toml");
+        assert!(
+            empty.starts_with("inputs/expectation-value: expect.ends[0].cells: an empty table"),
+            "{empty}"
+        );
+        let other = refusal(document, "cases/other-key.toml");
+        assert!(
+            other.starts_with("inputs/expectation-value: expect.ends[0].requires:")
+                && other.contains("string form"),
+            "{other}"
+        );
+        let bare = refusal(document, "cases/token-bare.toml");
+        assert!(
+            bare.starts_with(
+                "inputs/expectation-value: expect.ends[0]: the pattern does not lower: the \
+                 pattern writes a variable spelled as a token: `Other` stands at `Name`"
+            ),
+            "{bare}"
+        );
+        for id in [
+            "cases/unknown.toml",
+            "cases/empty.toml",
+            "cases/other-key.toml",
+            "cases/token-bare.toml",
+        ] {
+            assert_eq!(verdict(document, id), "inconclusive", "{id}");
+        }
+    }
+    assert_eq!(status, EXIT_UNASKED, "{document:#}");
+}
