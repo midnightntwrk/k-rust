@@ -38,22 +38,48 @@ module MAIN
 endmodule []`
 
 test('publishes an indeterminate execution cause through the native binding', () => {
+  // The rule's condition `Y = 0` is open at `wrap(Y)`, and one Z3 resource unit with no retry
+  // cannot decide it: the step is neither taken nor refuted.
+  const definitionKore = String.raw`[]
+module MAIN
+  sort SortS{} []
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  symbol wrap{}(SortInt{}) : SortS{} [constructor{}()]
+  symbol done{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}}(
+    \and{SortS{}}(
+      wrap{}(X:SortInt{}),
+      \equals{SortInt{}, SortS{}}(X:SortInt{}, \dv{SortInt{}}("0"))
+    ), done{}()
+  ) [label{}("guarded")]
+endmodule []`
+  const backend = createBackend({
+    definitionKore,
+    moduleName: 'MAIN',
+    smtResourceLimit: 1,
+    smtRetryLimit: 0,
+  })
+  const [leaf] = backend.execute({ state: parseKore('wrap{}(Y:SortInt{})').kore, maxDepth: 2 }).leaves
+  assert.equal(leaf.reason, 'indeterminate')
+  assert.equal(leaf.depth, 0)
+  assert.equal(leaf.cause.kind, 'smt')
+  assert.equal(leaf.cause.rule, 'guarded')
+  assert.equal(leaf.cause.error.kind, 'unknown')
+})
+
+test('refuses an execution state holding a free set variable', () => {
+  // A free set variable may denote several elements or none, and the backend reads each state's
+  // term as denoting at most one, so the state is refused rather than stepped.
   const definitionKore = String.raw`[]
 module MAIN
   sort SortS{} []
   symbol wrap{}(SortS{}) : SortS{} [constructor{}()]
-  symbol pair{}(SortS{}, SortS{}) : SortS{}
-    [function{}(), total{}(), injective{}(), no-evaluators{}()]
-  axiom{} \rewrites{SortS{}}(
-    \and{SortS{}}(wrap{}(I:SortS{}), \top{SortS{}}()),
-    pair{}(I:SortS{}, I:SortS{})
-  ) [label{}("duplicate")]
 endmodule []`
   const backend = createBackend({ definitionKore, moduleName: 'MAIN' })
-  const leaf = backend.execute({ state: parseKore('wrap{}(@Y:SortS{})').kore }).leaves[0]
-  assert.equal(leaf.reason, 'indeterminate')
-  assert.equal(leaf.cause.kind, 'match')
-  assert.equal(leaf.cause.rule, 'duplicate')
+  assert.throws(
+    () => backend.execute({ state: parseKore('wrap{}(@Y:SortS{})').kore, maxDepth: 1 }),
+    /set variable `@Y` free/,
+  )
 })
 
 test('exposes a simplification budget diagnostic on its execution leaf', () => {
@@ -515,7 +541,7 @@ const impCampaign = (campaign = {}) => ({
 test('runs one fuzz campaign on IMP to a confirmed witness', () => {
   const { json, report } = runFuzzCampaign(impCampaign())
   assert.equal(report.schema, 'krust-fuzz-report')
-  assert.equal(report.version, 10)
+  assert.equal(report.version, 13)
   assert.equal(report.identity.solver, SOLVER)
   assert.equal(report.identity.seed, '24301')
   assert.deepEqual(report.identity.budget, { cases: '64' })

@@ -44,3 +44,25 @@ quote = "The `Map` sort represents a generalized associative array. Each key can
 source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:205-206 (K 7.1.337)"
 quote = "Provided here is the syntax of an implementation of immutable, associative, commutative maps from `KItem` to `KItem`."
+
+[ruling.kore]
+statement = '''(1) What the written text holds. _Map_ is a hooked symbol with hook{}("MAP.concat"), declared with function{}() and without total{}(), its element{}() and unit{}() attributes naming _|->_ and .Map (the kompiled definition of kk:t34-collection-values, definition.kore:130). No sentence of the written text states where it has a value, or which. So [ruling] reaches the written text only by the hook attribute (kk:t405-hook-attribute A and B). Its sentences, at S, UNIT, ELEM and CONCAT as in kk:t34-collection-values [ruling.kore] (2), S hooked MAP.Map, are two; their free variables range over every element (an axiom holds at every valuation, introduction-to-matching-logic.tex:767-768).
+(2) No value at a key in common: axiom{R} \not{R}(\ceil{S, R}(CONCAT{}(CONCAT{}(ELEM{}(K:SortKItem{}, V1:SortKItem{}), A:S), CONCAT{}(ELEM{}(K:SortKItem{}, V2:SortKItem{}), B:S)))). Two maps with a key k in common are k |-> v1 added to the rest of the first and k |-> v2 added to the rest of the second, so CONCAT has no value at them, whether or not v1 and v2 are equal. An instance whose first or second argument has no value (K a key of A, or of B) holds as well, a symbol applied to an argument with no value having none (the extension of a symbol's interpretation to argument sets, :714-716). The sentence states nothing at two maps with no key in common: no instance whose two arguments have values is such a pair.
+  This is the candidate of kk:t207-hook-result-sort and kk:t39-cell-collection-map, \not(\ceil(f(v1, v2))) at every two values v1, v2 with a key in common: confirmed as a statement over values. It is no sentence by itself, being one instance per pair of values, and the values are maps of elements of SortKItem{}, which no ground term need name; the sentence above is its one sentence over elements, which with kk:t34-collection-values's no junk states the same.
+(3) A value at two maps with no key in common: axiom{R} \implies{R}(\not{R}(\exists{R}(W:SortKItem{}, \exists{R}(B:S, \equals{S, R}(A:S, CONCAT{}(ELEM{}(K:SortKItem{}, W:SortKItem{}), B:S))))), \exists{R}(Z:S, \equals{S, R}(Z:S, CONCAT{}(ELEM{}(K:SortKItem{}, V:SortKItem{}), A:S)))). Where K is no key of A (A is no pair at K added to a rest), adding the pair K |-> V gives one map. With kk:t34-collection-values [ruling.kore] (2)'s no junk and order sentences (unit, associativity, commutativity), CONCAT has one value at every two maps with no key in common, the map of the pairs of both, by induction on the pairs of the first, and it does not depend on their order.
+(4) [ruling]'s points as instances: (1 |-> 2) (1 |-> 3) and (1 |-> 2) (1 |-> 2) are (2)'s at K = 1, A = B = .Map, V1 = 2 and V2 = 3 or 2; (1 |-> 2) (3 |-> 4) has a value by (3) at K = 1, V = 2, A = 3 |-> 4, equal to (3 |-> 4) (1 |-> 2) by commutativity; (1 |-> 2) .Map is 1 |-> 2 by the unit sentence.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/845215ecbf35a28be4d64a334c3db7cb119fed7c9e4548ebaa81920d8b96c043/definition.kore:130 (K 7.1.337)"
+quote = '''hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{} [element{}(Lbl'UndsPipe'-'-GT-Unds'{}()), function{}(), hook{}("MAP.concat") ... symbol'Kywd'{}("_Map_"), unit{}(Lbl'Stop'Map{}())]'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:714-716 (K 7.1.337)"
+quote = '''We tacitly use the same notation $\sigma_M$ for its extension to argument sets, ${\cal P}(M_{s_1})\times\cdots\times {\cal P}(M_{s_n}) \rightarrow {\cal P}(M_s)$.'''

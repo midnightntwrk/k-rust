@@ -481,3 +481,4 @@ import KcoreSpec.NameCodesReg
 import KcoreSpec.TieTotals
 import KcoreSpec.FallbackGuard
 import KcoreSpec.SpecTransfer
+import KcoreSpec.SpecSoundStep

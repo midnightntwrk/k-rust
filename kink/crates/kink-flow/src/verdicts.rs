@@ -315,6 +315,12 @@ pub const VERDICTS_SCHEMA: &str = "kink-flow-verdicts";
 /// with hook modules has it (a K flow's `[spec] hook_modules`, or the modules the krs front end
 /// builds for a package with a hooks crate), no committed record's flow is, and a flow without
 /// modules renders the bytes it rendered.
+/// A `[compare]` section's `[[compare.pair]]` rows (kc3, KC3-C: the verdict of each pair of
+/// implementations `agrees_with` declares, per program and view, after the `[[compare.verdict]]`
+/// rows, with the comment saying what one is) were added at 29 for the same reason: only a flow
+/// that declares `agrees_with` has them, no committed record's flow does, and every other section
+/// is the bytes it was. A new version would refuse every committed section under `--locked`
+/// until a run rewrote it, for rows none of them holds.
 pub const VERDICTS_VERSION: u64 = 29;
 
 /// The comment a record opens with, before its `schema`: what the file is, which section each
@@ -382,6 +388,16 @@ pub const COMPARE_LEGEND: &[&str] = &[
     "that the implementation's element k is its state at the definition's",
     "point k is the implementation's claim. `request_sha256` names the request it was given, and",
     "`identity_sha256` its build (its `identity` file); a run that gave no answer keeps its rows.",
+];
+
+/// The comment before a compare section's first `[[compare.pair]]`: what a pair row is.
+pub const PAIR_LEGEND: &[&str] = &[
+    "Each [[compare.pair]] is one view on one program of two implementations one of which",
+    "declares that they compute the same function (`agrees_with`), their two answers compared",
+    "with each other as an answer is compared with the definition: agree, disagree",
+    "(`difference`, the first difference), both-differ-from-definition (they agree, and both",
+    "are different from the definition there) or not-compared (`reason` says why); a pair a run",
+    "gave no answer to keeps its row.",
 ];
 
 /// The comment before a compare section's first `[[compare.view]]`: what its counts are.
@@ -1151,6 +1167,34 @@ fn compare(text: &mut String, document: &Value) {
             if let Some(digest) = row[key].as_str() {
                 line(text, key, &string(digest));
             }
+        }
+    }
+    // The pairs' verdicts (`agrees_with`), only in the section of a flow that compares a pair.
+    let pairs = crate::compare::claims::pair_rows(document);
+    if !pairs.is_empty() {
+        text.push('\n');
+        comment(text, PAIR_LEGEND);
+    }
+    for (index, pair) in pairs.iter().enumerate() {
+        text.push_str(if index == 0 {
+            "[[compare.pair]]\n"
+        } else {
+            "\n[[compare.pair]]\n"
+        });
+        for key in [
+            "implementation",
+            "agrees_with",
+            "program",
+            "view",
+            "verdict",
+        ] {
+            line(text, key, &string(pair[key].as_str().unwrap_or_default()));
+        }
+        if let Some(reason) = pair["reason"].as_str() {
+            line(text, "reason", &string(reason));
+        }
+        if let Some(difference) = pair["difference"].as_str() {
+            line(text, "difference", &literal(difference));
         }
     }
     // The agreement of each (implementation, view), counted from the rows the section holds,

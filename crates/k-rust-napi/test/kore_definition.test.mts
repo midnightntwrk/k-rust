@@ -2,14 +2,20 @@
 // text is written here: every definition comes from a file, and every check reads the answers'
 // fields (module, index, hook, cellName) or compares the binding's own prints.
 
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
-const test = require('node:test')
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
 
-const { KoreDefinition, decodeKoreLabel } = require('../dist/index.js')
+// `dist` is CommonJS: its default import is the exports object under both node and Bun, where a
+// named import of it is not detected by every runtime.
+import binding from '../dist/index.js'
+import type { KoreDefinitionDocument, KoreSentenceFilter } from '../dist/index.js'
 
-const fixture = (relative) => fs.readFileSync(path.join(__dirname, '../..', relative), 'utf8')
+const { KoreDefinition, decodeKoreLabel } = binding
+
+const fixture = (relative: string): string =>
+  fs.readFileSync(path.join(import.meta.dirname, '../..', relative), 'utf8')
 const cellsFixture = () => KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/query-cells.kore'))
 
 test('a definition survives its JSON form', () => {
@@ -21,7 +27,7 @@ test('a definition survives its JSON form', () => {
     const document = definition.toJson()
     assert.equal(document.format, 'KORE-DEFINITION')
     assert.equal(document.version, 1)
-    const back = KoreDefinition.fromJson(JSON.parse(JSON.stringify(document)))
+    const back = KoreDefinition.fromJson(JSON.parse(JSON.stringify(document)) as KoreDefinitionDocument)
     assert.equal(back.print(), definition.print(), relative)
     assert.deepEqual(back.moduleNames(), definition.moduleNames())
   }
@@ -29,13 +35,13 @@ test('a definition survives its JSON form', () => {
 
 test('a JSON document of another format is refused', () => {
   const document = cellsFixture().toJson()
-  assert.throws(() => KoreDefinition.fromJson({ ...document, format: 'KORE' }))
-  assert.throws(() => KoreDefinition.fromJson({ ...document, version: 2 }))
+  assert.throws(() => KoreDefinition.fromJson({ ...document, format: 'KORE' } as unknown as KoreDefinitionDocument))
+  assert.throws(() => KoreDefinition.fromJson({ ...document, version: 2 } as unknown as KoreDefinitionDocument))
 })
 
 test('sentences are selected by kind, module, attribute, hook and label', () => {
   const definition = cellsFixture()
-  const places = (filter) => definition.sentences(filter).map(({ module, index }) => `${module}#${index}`)
+  const places = (filter: KoreSentenceFilter) => definition.sentences(filter).map(({ module, index }) => `${module}#${index}`)
   assert.deepEqual(places({ kind: 'Symbol', attribute: 'cell' }), ['CELLS#5', 'CELLS#6', 'CELLS#7'])
   assert.deepEqual(places({ hook: 'INT.add' }), ['CELLS#8'])
   assert.deepEqual(places({ kind: 'Axiom', label: 'plus-zero' }), ['CELLS#9'])
@@ -45,7 +51,7 @@ test('sentences are selected by kind, module, attribute, hook and label', () => 
   const [plusZero] = definition.sentences({ label: 'plus-zero' })
   assert.equal(plusZero.label, 'plus-zero')
   assert.equal(plusZero.sentence.tag, 'Axiom')
-  assert.throws(() => definition.sentences({ kind: 'Symbol', sort: 'any' }))
+  assert.throws(() => definition.sentences({ kind: 'Symbol', sort: 'any' } as KoreSentenceFilter))
 })
 
 test('cells report only what their declarations write', () => {
@@ -61,7 +67,7 @@ test('cells report only what their declarations write', () => {
 
 test('collections list each role and the cells their elements hold', () => {
   const definition = cellsFixture()
-  const indices = (list) => list.map(({ index }) => index)
+  const indices = (list: { index: number }[]) => list.map(({ index }) => index)
   const answer = definition
     .collections()
     .map((collection) => [

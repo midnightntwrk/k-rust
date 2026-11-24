@@ -18,7 +18,15 @@
     where neither `spec` nor `conv` certifies it: the readings the item needs), the own items it
     does not certify, and up to 3 labels of those.
   - `first_uncertified`: the first own item family 1 does not certify, its part, rule and label.
-  - `accepted`: `tieCheck`, computed from the witnesses (`TieCheck.tieCheck_eq_witness`).
+  - `sound`, `complete`: the two verdicts of the tie per part (lane L3c). `sound` is
+    `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
+    (`tieCheckSound_eq_witness`); `complete` is `tieCheckComplete`, the sound part and the closure's
+    item (`closureOK_eq_witness`). Each has `accepted`, `uncertified` (the own items of its parts
+    family 1 does not certify) and `reject`: `null` where it accepts, else the first cause, either
+    `{"part": "detachedB", "check": …}` (the first conjunct of `detachedB` that fails) or the first
+    uncertified own item's `part`, `rule` and `label`. A complete reject whose sound part accepts
+    is the closure's.
+  - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
   - `step_open`: `SpecConv.stepOpen`, the step sentences in neither spec nor a reading: a rule by its
     axiom index and why, or the closure at a sort.
   - `schemas`: the schema hypotheses `tieForwardOwn_of` takes. `SchemaDvArity` and `SchemaDomains`
@@ -80,9 +88,10 @@ def stepOpenJson : Spec.StepOpen → Json
 def countsJson (ns : List String) : Json :=
   Json.mkObj (ns.eraseDups.map fun n => (n, toJson (ns.count n)))
 
-/-- A part's row, and its first uncertified own item. Each own item's witness is computed once. -/
+/-- A part's row, its number of uncertified own items, and its first uncertified own item. Each
+own item's witness is computed once. -/
 def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP))
-    (p : String × List KoreAML.Item) : Json × Option (String × KoreAML.Item) :=
+    (p : String × List KoreAML.Item) : Json × Nat × Option (String × KoreAML.Item) :=
   let ownIts := p.2.filter fun it => own k c it.pat
   let ws := ownIts.map fun it => (it, witness G (kp it.pat))
   let ok := ws.filterMap (·.2)
@@ -94,7 +103,26 @@ def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP)
     ("by_source", countsJson (ok.map (·.1))),
     ("uncertified", toJson bad.length),
     ("labels", toJson ((bad.take 3).map fun it => (it.label.take 200).toString))],
-   bad.head?.map (p.1, ·))
+   bad.length, bad.head?.map (p.1, ·))
+
+/-- The first conjunct of `detachedB` that fails, in its order. -/
+def detachedWhy (c : Semantics) (ss : List Srt) (ks : List Sym) : Option String :=
+  [("sortsB", DetachedB.sortsB c ss ks), ("hooks", ks.all fun k => hookSigs.any (·.name == k)),
+   ("colls", builtinColls.all fun k => DetachedB.sOK c ss ks k.sort || (Faithful.collAxioms c k).isEmpty),
+   ("listsB", DetachedB.listsB c ss ks), ("valuesB", DetachedB.valuesB c ss ks),
+   ("graphsB", DetachedB.graphsB c ss ks)].findSome? fun (n, b) => if b then none else some n
+
+/-- A reject's cause, as `reject` prints it. -/
+def rejectJson (why : Option String) (first : Option (String × KoreAML.Item)) : Json :=
+  match why, first with
+  | some w, _ => Json.mkObj [("part", toJson "detachedB"), ("check", toJson w)]
+  | none, some (n, it) => Json.mkObj [("part", toJson n), ("rule", toJson it.rule),
+      ("label", toJson (it.label.take 200).toString)]
+  | none, none => Json.null
+
+/-- A verdict's row. -/
+def verdictJson (acc : Bool) (uncertified : Nat) (reject : Json) : Json :=
+  Json.mkObj [("accepted", toJson acc), ("uncertified", toJson uncertified), ("reject", reject)]
 
 def run (Ks : List Key) (file : String) : IO Json := do
   let t0 ← IO.monoMsNow
@@ -119,8 +147,19 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let gs := groups Rs Cs k
     let G := kgroups gs
     let det := detachedB c (detSorts k) (detSyms k)
-    let ps := (parts c).map fun p => (p.1, partJson k c G p)
-    let first := ps.findSome? (·.2.2)
+    -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
+    let psS := (partsSound c).map fun p => (p.1, partJson k c G p)
+    let psC := [closurePart c].map fun p => (p.1, partJson k c G p)
+    let ps := psS ++ psC
+    let first := ps.findSome? (·.2.2.2)
+    let firstS := psS.findSome? (·.2.2.2)
+    let why := detachedWhy c (detSorts k) (detSyms k)
+    let unc : List (String × Json × Nat × Option (String × KoreAML.Item)) → Nat := fun qs =>
+      qs.foldl (fun n q => n + q.2.2.1) 0
+    -- `tieCheckSound`, by `tieCheckSound_eq_witness`: every own item of `partsSound` has a witness
+    let accS := det && firstS.isNone
+    -- `tieCheckComplete`, by `closureOK_eq_witness`: and the closure's item, if own, has one
+    let accC := accS && (psC.findSome? (·.2.2.2)).isNone
     -- `tieCheck Rs Cs k c`, by `tieCheck_eq_witness`: every own item has a witness
     let acc := det && first.isNone
     let fbEmpty := c.allFns.isEmpty && hookSigs.all fun h => (detSyms k).contains h.name
@@ -134,6 +173,8 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
       ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
       ("first_uncertified", firstJ),
+      ("sound", verdictJson accS (unc psS) (if accS then Json.null else rejectJson why firstS)),
+      ("complete", verdictJson accC (unc ps) (if accC then Json.null else rejectJson why first)),
       ("accepted", toJson acc),
       ("step_open", stepOpenJ),
       ("schemas", Json.mkObj [("SchemaDvArity", toJson "applies"), ("SchemaDomains", toJson "applies"),

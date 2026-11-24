@@ -22,6 +22,9 @@ npm run build:debug
 npm test
 ```
 
+The tests run on the built `dist/` and native module. The `.test.mts` tests are TypeScript run by
+Node's type stripping, which needs Node 22.18 or later; they use erasable syntax only.
+
 ## Parsing example
 
 ```typescript
