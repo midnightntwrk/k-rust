@@ -97,6 +97,9 @@ source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:783-786 (K 7.1.337)"
 quote = '''Given specification $T=(S,\Sigma,A)$ we let $\Mod(T)$, ... be its (category of) models $\{M \ \mid \ M \in \Mod_{\Sigma},\ M \models_{\Sigma} A \}$.'''
 
+[ruling.kore.end]
+refused = "kk:t412-ill-sorted-application"
+
 [[note]]
 implementation = "krust"
 text = "k-rust's KORE parser (crates/k-rust-kore, through the prebuilt napi binding's parseKoreDefinitionNative and formatKoreDefinitionNative, 2026-11-24) parses the text and prints it back unchanged but for spacing. It checks the grammar and not the validity conditions of a pattern, so its acceptance says nothing of this ruling."
