@@ -2748,6 +2748,34 @@ fn reference_scan_b_lowercase_identifier_is_not_a_user_token_in_rules() {
     resolve_rule_bubbles(&lowered(&literal)).expect("the literal spells the Id token");
 }
 
+/// A definition's string token of the default precedence ties K's string lexeme on a quoted
+/// text: KORE's string syntax beside the domains `String`, whose regex is K's `KString`. At equal
+/// length and precedence K's lexeme wins, so a rule's `"kseq"` is a `String`, and a `KoreString`
+/// is written as a literal (or its production given a `prec` above K's).
+#[test]
+fn a_quoted_text_in_a_rule_is_ks_string_where_a_definition_string_token_ties_it() {
+    let source = indoc! {r##"
+        module MAIN
+          syntax String ::= r"[\\\"](([^\\\"\\n\\r\\\\])|([\\\\][nrtf\\\"\\\\])|([\\\\][x][0-9a-fA-F]{2})|([\\\\][u][0-9a-fA-F]{4})|([\\\\][U][0-9a-fA-F]{8}))*[\\\"]" [token]
+          syntax KoreString ::= r"[\\\"](([\\ !#-\\[\\]-~])|([\\\\][tnfr\\\"\\\\])|([\\\\][x][0-9a-fA-F]{2})|([\\\\][u]([0-9a-cA-C][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2}|[eEfF][0-9a-fA-F]{3}))|([\\\\][U][0][0]([1][0][0-9a-fA-F]{4}|[0][1-9a-fA-F][0-9a-fA-F]{4}|[0][0]([0-9a-cA-C][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2}|[eEfF][0-9a-fA-F]{3}))))*[\\\"]" [token]
+          syntax KItem ::= s(String) | k(KoreString) | "done"
+          rule RULE
+        endmodule
+    "##};
+    let with_rule = |rule: &str| lowered(&source.replace("RULE", rule));
+    resolve_rule_bubbles(&with_rule(r#"s("kseq") => done"#))
+        .expect("a quoted text in a rule is K's string");
+    resolve_rule_bubbles(&with_rule(r#"k(#token("\"kseq\"", "KoreString")) => done"#))
+        .expect("the literal spells the KoreString token");
+    let message = resolve_rule_bubbles(&with_rule(r#"k("kseq") => done"#))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        message.contains(r#"#token("\"kseq\"", "KoreString")"#),
+        "{message}"
+    );
+}
+
 #[cfg(feature = "z3-inference")]
 #[test]
 fn reference_scan_d_upperid_token_and_variable_are_a_reported_ambiguity() {

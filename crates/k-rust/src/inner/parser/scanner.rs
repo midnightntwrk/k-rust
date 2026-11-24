@@ -19,6 +19,7 @@
 //! position, giving O(input bytes * (L + layout patterns)) attempts per parse attempt.
 //! `ParserScannerWinnerComputations` counts cache misses.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
@@ -154,7 +155,30 @@ struct Lexeme {
     key: LexemeKey,
     item: Item,
     precedence: i32,
+    /// Whether the lexeme is one of K's own rule syntax ([`Scanner::mark_kernel`]).
+    kernel: bool,
     declaration: DeclarationSite,
+}
+
+impl Lexeme {
+    /// The order in which lexemes matching from one position win: the longer match, then the
+    /// higher precedence, then a lexeme of K's own rule syntax over one the definition declares,
+    /// then the lexeme whose key is smaller.
+    ///
+    /// The K user manual (`prec` attribute) orders tokens by length and then precedence only, and
+    /// says the lexer "chooses an arbitrary sort" among the rest. A rule is K text over the
+    /// definition's syntax: its variables, labels, strings and cell names are K's, and a
+    /// definition that declares a token of its own at a K lexeme's precedence (KORE's string
+    /// syntax beside K's `String`) has not asked for K's to be read otherwise; a `prec` above K's
+    /// is how it would. So a K lexeme wins over a definition's at equal length and precedence,
+    /// where the arbitrary order would have read every K string of a rule as the definition's.
+    /// Lexemes otherwise tied are ordered by key, which is arbitrary but fixed.
+    fn wins_over(&self, end: usize, other: &Self, other_end: usize) -> Ordering {
+        end.cmp(&other_end)
+            .then_with(|| self.precedence.cmp(&other.precedence))
+            .then_with(|| self.kernel.cmp(&other.kernel))
+            .then_with(|| other.key.cmp(&self.key))
+    }
 }
 
 /// Where a lexeme was declared, for a token-precedence conflict; the production's text is
@@ -230,9 +254,20 @@ impl Scanner {
             key,
             item: item.clone(),
             precedence,
+            kernel: false,
             declaration: declaration.clone(),
         });
         Ok(Some(index))
+    }
+
+    /// Mark the lexeme of `item` as one of K's own rule syntax, which wins over a definition's
+    /// lexeme at equal length and precedence ([`Lexeme::wins_over`]). A definition token with the
+    /// same regex is the same lexeme (the domains `String` and K's `KString`), so it stays marked
+    /// whichever registered it first.
+    pub(super) fn mark_kernel(&mut self, item: &Item) {
+        if let Some(index) = lexeme_key(item).and_then(|key| self.ids.get(&key).copied()) {
+            self.lexemes[index].kernel = true;
+        }
     }
 
     /// The end of the scanner's winning token at `position` when that token is lexeme `target`.
@@ -307,10 +342,7 @@ impl Scanner {
                         match_lexeme(&lexeme.item, input, position).map(|end| (index, lexeme, end))
                     })
                     .max_by(|(_, left, left_end), (_, right, right_end)| {
-                        left_end
-                            .cmp(right_end)
-                            .then_with(|| left.precedence.cmp(&right.precedence))
-                            .then_with(|| right.key.cmp(&left.key))
+                        left.wins_over(*left_end, right, *right_end)
                     })
                     .map(|(index, _, end)| (index, end));
                 let winner = match (layout.longest_match(input, position), token) {
@@ -339,10 +371,7 @@ impl Scanner {
                     .and_then(|end| (end == input.len()).then_some((lexeme, end)))
             })
             .max_by(|(left, left_end), (right, right_end)| {
-                left_end
-                    .cmp(right_end)
-                    .then_with(|| left.precedence.cmp(&right.precedence))
-                    .then_with(|| right.key.cmp(&left.key))
+                left.wins_over(*left_end, right, *right_end)
             })
             .map(|(lexeme, _)| lexeme.item.description())
     }
@@ -561,6 +590,55 @@ mod tests {
                 Some((Some(scanner.lexemes[lexeme].key.clone()), end))
             }
             None => None,
+        }
+    }
+
+    /// At equal length and precedence a lexeme of K's own rule syntax wins over a definition's,
+    /// whichever key is smaller and whichever registered first; a definition token with K's
+    /// regex is K's lexeme (the domains `String` and `KString`) in either order.
+    #[test]
+    fn a_kernel_lexeme_wins_a_tie_with_a_definition_lexeme() {
+        let item =
+            |regex: &str| compile_item(&ProductionItem::regex(regex), &BTreeMap::new()).unwrap();
+        let kernel = "[a-z]+";
+        let definitions = ["([a-z])+[a-z]*", "[a-z]+z*", "z*[a-z]+", "(a|[a-z])+"];
+        let key = |regex: &str| lexeme_key(&item(regex)).unwrap();
+        // Keys on both sides of the kernel's, so neither outcome is the key order's.
+        assert!(definitions.iter().any(|regex| key(regex) < key(kernel)));
+        assert!(definitions.iter().any(|regex| key(regex) > key(kernel)));
+        let winner =
+            |scanner: &Scanner| semantic_winner(scanner, "kseq", 0).and_then(|(key, _)| key);
+        for definition in definitions {
+            for definition_first in [false, true] {
+                for shared in [false, true] {
+                    let mut scanner = Scanner::default();
+                    let add_definition = |scanner: &mut Scanner| {
+                        scanner
+                            .register(&item(definition), None, &declaration(definition))
+                            .unwrap();
+                        if shared {
+                            scanner
+                                .register(&item(kernel), None, &declaration(kernel))
+                                .unwrap();
+                        }
+                    };
+                    if definition_first {
+                        add_definition(&mut scanner);
+                    }
+                    scanner
+                        .register(&item(kernel), None, &declaration(kernel))
+                        .unwrap();
+                    scanner.mark_kernel(&item(kernel));
+                    if !definition_first {
+                        add_definition(&mut scanner);
+                    }
+                    assert_eq!(
+                        winner(&scanner),
+                        Some(key(kernel)),
+                        "{definition}, definition first: {definition_first}, shared: {shared}"
+                    );
+                }
+            }
         }
     }
 

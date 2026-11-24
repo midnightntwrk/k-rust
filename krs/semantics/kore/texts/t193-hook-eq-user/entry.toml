@@ -3,7 +3,7 @@ kind = "text"
 subject = "A symbol of the text's own hooked to INT.add, with an equation of the text's own, plus(X, 0) => X: what the equation states beside the hook."
 retro = ["F6"]
 origin = "kcore-spec fixture c3-hook-eq"
-rests_on = ["kk:t11-eq-applies"]
+rests_on = ["kk:t11-eq-applies", "kk:t405-hook-attribute"]
 
 [text]
 files = ["t193-hook-eq-user.k"]
@@ -30,7 +30,7 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)
 quote = 'Int "+Int" Int [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]'
 
 [ruling.kore]
-statement = "kompile writes plus as a hooked symbol with hook INT.add and total (kore.txt:2) and the equation as plus(X0, X1) = X at X0 = X, X1 = 0 (kore.txt:68-86), X a free variable of the axiom, so it holds at every integer X."
+statement = "kompile writes plus as a hooked symbol with hook INT.add and total (kore.txt:2) and the equation as plus(X0, X1) = X at X0 = X, X1 = 0 (kore.txt:68-86), X a free variable of the axiom, so it holds at every element X of Int, and every element of Int is an integer (kk:t405-hook-attribute, D). The written text states no value of plus beside that equation; the attribute hook{}(\"INT.add\") at the signature (Int, Int) : Int adds the sum at every pair of integers, a convention of the text's theory (kk:t405-hook-attribute, A). The equation is true of the sum, so the written text has the model of [ruling], and in every model plus is the sum."
 
 [[ruling.kore.basis]]
 source = "kompiled"

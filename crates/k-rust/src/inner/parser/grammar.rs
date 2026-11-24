@@ -561,6 +561,21 @@ impl Grammar {
         )
     }
 
+    /// [`Self::add_token_with_precedence`] for a lexeme of K's own rule syntax (a variable, a
+    /// label, a string, a cell name), which wins over a definition's lexeme at equal length and
+    /// precedence (`Scanner::mark_kernel`).
+    pub(crate) fn add_kernel_token(
+        &mut self,
+        result: Sort,
+        item: ProductionItem,
+        precedence: &str,
+    ) -> Result<(), ParseError> {
+        let compiled = compile_item(&item, &BTreeMap::new())?;
+        self.add_token_with_precedence(result, item, precedence)?;
+        self.scanner.mark_kernel(&compiled);
+        Ok(())
+    }
+
     pub(crate) fn add_token_subsort(
         &mut self,
         result: impl Into<String>,

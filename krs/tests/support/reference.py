@@ -277,26 +277,6 @@ def json_sorted_lists(names: Sequence[str]) -> Callable[[str], str]:
     return reduce
 
 
-def sorted_kore_claims(text: str) -> str:
-    """A reducer that sorts the claim blocks of a KORE spec module by their text.
-
-    `kprove` writes each claim as a `// claim` comment line followed by its
-    axiom, in an order that varies between runs; the comparators read the
-    claims by label. Every line is kept.
-    """
-
-    lines = text.splitlines(keepends=True)
-    starts = [index for index, line in enumerate(lines) if line.startswith("// claim ")]
-    if not starts:
-        return text
-    end = next(
-        (index for index in range(starts[-1], len(lines)) if lines[index].startswith("endmodule")),
-        len(lines),
-    )
-    blocks = ["".join(lines[start:stop]) for start, stop in zip(starts, [*starts[1:], end])]
-    return "".join(lines[:starts[0]]) + "".join(sorted(blocks)) + "".join(lines[end:])
-
-
 def indented_json(text: str) -> str:
     """A reducer that spells one JSON document with one member or element per line.
 
@@ -321,8 +301,9 @@ def substitute(pattern: str, replacement: str) -> Callable[[str], str]:
 
 
 # upstream k/run-dependent-output-text covers this and the reducers below that remove
-# run-dependent Java K text: k-util temp names, fold -s breaks, kprove temp
-# directories, and KORE import order.
+# run-dependent Java K text: k-util temp names, fold -s breaks, and kprove temp
+# directories. A stored KORE output is reduced by `krs-gate kore-canonicalize`
+# (`support.krs_gate.kore_canonicalizer`).
 reduce_kore_exec_log = substitute(r"(?m)^kore-exec: \[\d+\]", "kore-exec: [-]")
 """kore-exec prefixes each log line with a run-dependent number; no comparator reads it."""
 
@@ -447,82 +428,6 @@ def reduce_run_dependent_text(text: str) -> str:
 # upstream k/run-dependent-output-text
 reduce_kprove_temp = substitute(r"\.kprove-[0-9a-f-]+", ".kprove-TEMP")
 """kprove names its directory under `--temp-dir` by time and a random UUID; no comparator reads it."""
-
-reduce_store_paths = substitute(r"/nix/store/[0-9a-z]{32}-[^/\s\")]*", "NIX-STORE")
-"""K records the install path of its prelude (`domains.md`) in source attributes, which no comparator reads."""
-
-
-_KORE_SENTENCE = re.compile(r"\s*(?:axiom|claim|symbol|hooked-symbol|sort|hooked-sort|alias|import|module|endmodule)\b")
-_KORE_IMPORT = re.compile(r"\s*import\s")
-_KORE_GENERATED = re.compile(r"(?<![A-Za-z0-9'-])Var'Unds'Gen([0-9]+)(?![A-Za-z0-9'-])")
-
-
-def _kore_sentences(text: str) -> list[list[str]]:
-    """The lines of a KORE text split before each line that starts a sentence or module."""
-
-    chunks: list[list[str]] = [[]]
-    for line in text.splitlines(keepends=True):
-        if _KORE_SENTENCE.match(line) and chunks[-1]:
-            chunks.append([])
-        chunks[-1].append(line)
-    return chunks
-
-
-# upstream k/run-dependent-output-text
-def sorted_kore_imports(text: str) -> str:
-    """A reducer that sorts each run of consecutive `import` lines of a KORE text.
-
-    K writes a module's imports in an order that can vary between runs; the
-    KORE comparator reads a module's sentences as a multiset.
-    """
-
-    lines = text.splitlines(keepends=True)
-    result: list[str] = []
-    run_lines: list[str] = []
-    for line in lines:
-        if _KORE_IMPORT.match(line):
-            run_lines.append(line)
-            continue
-        result.extend(sorted(run_lines))
-        run_lines = []
-        result.append(line)
-    result.extend(sorted(run_lines))
-    return "".join(result)
-
-
-def renumbered_kore_generated_variables(text: str) -> str:
-    """A reducer that renumbers K's generated `_GenN` variables within each KORE sentence.
-
-    The Haskell backend numbers the variables it generates (such as those of an
-    `owise` rule's negated side condition) in an order that can vary between
-    runs. A variable is local to its sentence, so each sentence's `_Gen`
-    variables are renamed bijectively to `_Gen0`, `_Gen1`, ... in order of first
-    occurrence: an alpha-renaming, which the KORE comparator's per-sentence
-    alpha normalization already ignores.
-    """
-
-    def renumber(chunk: str) -> str:
-        names: dict[str, str] = {}
-
-        def rename(match: re.Match[str]) -> str:
-            return names.setdefault(match.group(1), f"Var'Unds'Gen{len(names)}")
-
-        return _KORE_GENERATED.sub(rename, chunk)
-
-    return "".join(renumber("".join(chunk)) for chunk in _kore_sentences(text))
-
-
-def reduce_kore_definition(text: str) -> str:
-    """A reducer for a kompiled `definition.kore` that `krs-gate kore-compare` reads.
-
-    It replaces K's install path, sorts each run of `import` lines, and
-    renumbers the generated `_Gen` variables of each sentence; K writes the
-    last two in a run-dependent order, and the comparator reads sentences as an
-    alpha-normalized multiset.
-    """
-
-    return renumbered_kore_generated_variables(sorted_kore_imports(reduce_store_paths(text)))
-
 
 def repository_inputs(paths: Sequence[Path]) -> dict[str, Path]:
     """Name each input file by its repository-relative path."""

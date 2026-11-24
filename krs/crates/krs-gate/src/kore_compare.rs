@@ -22,6 +22,7 @@ use k_rust::kore::printer::Printer;
 mod declared_differences;
 mod freezer_labels;
 mod lambda_labels;
+mod store_paths;
 
 /// Compare the requested module using the command-line arguments after `kore-compare`.
 ///
@@ -106,42 +107,62 @@ pub fn run(
     Ok(())
 }
 
-/// Canonicalize the generated lambda symbols and sentence order of one KORE definition file.
+/// Write [`canonicalize_definition`] of one KORE definition file.
 ///
-/// The arguments after `kore-canonicalize` are the input and output paths.
+/// The arguments after `kore-canonicalize` are an optional `--compact`, then the input and output paths.
+/// The output is printed pretty at width 100, or with `--compact` one sentence per line.
 ///
 /// # Errors
 ///
 /// Returns an error for invalid arguments, unreadable or malformed KORE, or lambda symbols that [`canonicalize_definition`] cannot number.
 pub fn run_canonicalize(
-    mut arguments: impl Iterator<Item = OsString>,
+    arguments: impl Iterator<Item = OsString>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let mut arguments = arguments.peekable();
+    let compact = arguments
+        .next_if(|argument| argument == "--compact")
+        .is_some();
     let input = PathBuf::from(arguments.next().ok_or("missing input KORE path")?);
     let output = PathBuf::from(arguments.next().ok_or("missing output KORE path")?);
     if let Some(argument) = arguments.next() {
         return Err(format!("unknown argument {}", argument.display()).into());
     }
+    let printer = if compact {
+        Printer::compact()
+    } else {
+        Printer::pretty(100)
+    };
     fs::write(
         output,
-        canonicalize_definition(&fs::read_to_string(input)?)?,
+        canonicalize_definition(&fs::read_to_string(input)?, printer)?,
     )?;
     Ok(())
 }
 
-/// Rewrite a KORE definition a K tool wrote into a form that does not depend on the order in which the tool met its sentences.
+/// Rewrite a KORE definition a K tool wrote into a form that does not depend on the order in which the tool met its sentences, on the names it gave the variables it generated, or on where K is installed.
 ///
+/// Each Nix store object path in an attribute string becomes `NIX-STORE` (`store_paths`).
+/// In each sentence, the generated variables (`Var'Unds'Gen<n>`) are renamed in order of first occurrence, as the comparator's per-sentence alpha normalization names them.
 /// Within each module, the generated lambda symbols of each `#lambda<hint1>_<hint2>_` family are renumbered by content, as the comparator pairs them, and the sentences are ordered by their printed form.
-/// The comparator reads a module as a sentence multiset and names lambdas by content, so it reads the result as it reads the input.
-/// Java K numbers a lambda family by a hash that includes the source path, so the numbering differs between checkouts and a stored `definition.kore` passes through this rewrite (upstream k/resolvefun-lambda-label-nondeterminism).
+/// The comparator drops source attributes, reads a module as a sentence multiset of alpha-normalized sentences, and names lambdas by content, so it reads the result as it reads the input.
+/// The result is the stored form of a K tool's KORE, whose digest a gate pins, so none of these may vary between runs of one tool invocation.
+/// Java K numbers a lambda family by a hash that includes the source path, so the numbering differs between checkouts (upstream k/resolvefun-lambda-label-nondeterminism); it also writes a module's imports, and numbers the generated variables of a sentence such as an `owise` rule's negated condition, in an order that can differ between runs; and `kprove` writes claims in an order that differs between runs.
+///
+/// `output` prints the result. The pretty print breaks a line by the width of what it holds, so its layout follows the lengths of the paths in source attributes; the compact print, one sentence per line, does not.
+/// The order is the same in either print: it compares sentences printed pretty at width 100.
 ///
 /// # Errors
 ///
 /// Returns an error when the definition is malformed or two lambda symbols cannot be numbered by content.
-pub fn canonicalize_definition(source: &str) -> Result<String, CompareError> {
+pub fn canonicalize_definition(source: &str, output: Printer) -> Result<String, CompareError> {
     let mut definition = parse_definition(source)
         .map_err(|error| CompareError::new(format!("cannot parse KORE: {error}")))?;
+    store_paths::replace_store_paths(&mut definition);
     let printer = Printer::pretty(100);
     for module in &mut definition.modules {
+        for sentence in &mut module.sentences {
+            renumber_generated_variables(sentence);
+        }
         let mut normalized = module.clone();
         normalize_module(&mut normalized, &ComparePolicy::default())?;
         lambda_labels::renumber_lambda_families(module, &normalized)?;
@@ -165,7 +186,7 @@ pub fn canonicalize_definition(source: &str) -> Result<String, CompareError> {
         keyed.sort_by(|left, right| left.0.cmp(&right.0));
         module.sentences = keyed.into_iter().map(|(_, sentence)| sentence).collect();
     }
-    Ok(printer.print_definition(&definition))
+    Ok(output.print_definition(&definition))
 }
 
 fn utf8_argument(value: OsString, name: &str) -> Result<String, Box<dyn std::error::Error>> {
@@ -908,7 +929,7 @@ fn alpha_normalize_pattern(
     pattern: &mut Pattern,
     names: &mut BTreeMap<(VariableKind, String, Sort), String>,
 ) {
-    alpha_normalize_pattern_with(pattern, names, false);
+    alpha_normalize_pattern_with(pattern, names, Renaming::Every);
 }
 
 /// Normalize only compiler-generated variable names in a sentence for location-independent digests.
@@ -917,47 +938,72 @@ fn alpha_normalize_pattern(
 pub(crate) fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
     let mut names = BTreeMap::new();
     for pattern in sentence_patterns_mut(sentence) {
-        alpha_normalize_pattern_with(pattern, &mut names, true);
+        alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedAsAlpha);
     }
 }
+
+/// Renumber the compiler-generated variables of a sentence `Var'Unds'Gen0`, `Var'Unds'Gen1`, ... in order of first occurrence.
+///
+/// Generated free variables are implicitly quantified by their sentence, so their names are alpha names.
+/// Every generated variable is renamed, one new name per kind, name and sort, and only to a generated name, which no other variable has, so no variable is captured.
+fn renumber_generated_variables(sentence: &mut Sentence) {
+    let mut names = BTreeMap::new();
+    for pattern in sentence_patterns_mut(sentence) {
+        alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedInPlace);
+    }
+}
+
+/// The variables a per-sentence alpha renaming renames, and the spelling of their new names.
+#[derive(Clone, Copy)]
+enum Renaming {
+    /// Every variable, as `VarAlpha<n>`.
+    Every,
+    /// The compiler-generated variables, as `VarAlpha<n>`.
+    GeneratedAsAlpha,
+    /// The compiler-generated variables, as generated variables `Var'Unds'Gen<n>`.
+    GeneratedInPlace,
+}
+
+/// The name prefix of a compiler-generated variable, which a nonempty run of digits follows.
+const GENERATED_VARIABLE: &str = "Var'Unds'Gen";
 
 fn alpha_normalize_pattern_with(
     pattern: &mut Pattern,
     names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-    generated_only: bool,
+    renaming: Renaming,
 ) {
     match pattern {
         Pattern::Variable(variable) => {
-            alpha_normalize_variable_with(variable, names, generated_only);
+            alpha_normalize_variable_with(variable, names, renaming);
         }
         Pattern::Application { arguments, .. }
         | Pattern::And { arguments, .. }
         | Pattern::Or { arguments, .. }
         | Pattern::AssociativeApplication { arguments, .. } => {
             for argument in arguments {
-                alpha_normalize_pattern_with(argument, names, generated_only);
+                alpha_normalize_pattern_with(argument, names, renaming);
             }
         }
         Pattern::Not { argument, .. }
         | Pattern::Next { argument, .. }
         | Pattern::Ceil { argument, .. }
         | Pattern::Floor { argument, .. } => {
-            alpha_normalize_pattern_with(argument, names, generated_only);
+            alpha_normalize_pattern_with(argument, names, renaming);
         }
         Pattern::Implies { left, right, .. }
         | Pattern::Iff { left, right, .. }
         | Pattern::Rewrites { left, right, .. }
         | Pattern::Equals { left, right, .. }
         | Pattern::In { left, right, .. } => {
-            alpha_normalize_pattern_with(left, names, generated_only);
-            alpha_normalize_pattern_with(right, names, generated_only);
+            alpha_normalize_pattern_with(left, names, renaming);
+            alpha_normalize_pattern_with(right, names, renaming);
         }
         Pattern::Exists { variable, body, .. }
         | Pattern::Forall { variable, body, .. }
         | Pattern::Mu { variable, body }
         | Pattern::Nu { variable, body } => {
-            alpha_normalize_variable_with(variable, names, generated_only);
-            alpha_normalize_pattern_with(body, names, generated_only);
+            alpha_normalize_variable_with(variable, names, renaming);
+            alpha_normalize_pattern_with(body, names, renaming);
         }
         Pattern::String(_)
         | Pattern::Top { .. }
@@ -969,12 +1015,12 @@ fn alpha_normalize_pattern_with(
 fn alpha_normalize_variable_with(
     variable: &mut Variable,
     names: &mut BTreeMap<(VariableKind, String, Sort), String>,
-    generated_only: bool,
+    renaming: Renaming,
 ) {
-    if generated_only
+    if !matches!(renaming, Renaming::Every)
         && !variable
             .name
-            .strip_prefix("Var'Unds'Gen")
+            .strip_prefix(GENERATED_VARIABLE)
             .is_some_and(|suffix| {
                 !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
             })
@@ -983,11 +1029,12 @@ fn alpha_normalize_variable_with(
     }
     let key = (variable.kind, variable.name.clone(), variable.sort.clone());
     let next = names.len();
-    variable.name.clone_from(
-        names
-            .entry(key)
-            .or_insert_with(|| format!("VarAlpha{next}")),
-    );
+    variable
+        .name
+        .clone_from(names.entry(key).or_insert_with(|| match renaming {
+            Renaming::Every | Renaming::GeneratedAsAlpha => format!("VarAlpha{next}"),
+            Renaming::GeneratedInPlace => format!("{GENERATED_VARIABLE}{next}"),
+        }));
 }
 
 fn validate_claims(module: &Module, route: &str) -> Result<(), CompareError> {
@@ -1381,14 +1428,100 @@ mod tests {
                 "VarE:SortExp{}))) [UNIQUE'Unds'ID{}(\"run-dependent\")]",
             )
         };
-        let first = canonicalize_definition(&with_ids("", "2")).unwrap();
-        let second = canonicalize_definition(&with_ids("2", "")).unwrap();
+        let first = canonicalize_definition(&with_ids("", "2"), Printer::pretty(100)).unwrap();
+        let second = canonicalize_definition(&with_ids("2", ""), Printer::pretty(100)).unwrap();
         assert_eq!(first, second);
         assert!(!first.contains("UNIQUE'Unds'ID"));
         assert!(first.contains("Lbl'Hash'lambdaE'Unds'pair'Unds'2"));
         let report =
             compare_kore(&first, &with_ids("2", ""), "M", &ComparePolicy::default()).unwrap();
         assert_eq!(report.reference_lambda_symbols, 2);
+    }
+
+    fn compact_canonical(source: &str) -> String {
+        canonicalize_definition(source, Printer::compact()).unwrap()
+    }
+
+    #[test]
+    fn canonical_definitions_do_not_depend_on_import_or_claim_order() {
+        let module =
+            |sentences: &[&str]| format!("[] module M-SPEC {} endmodule []", sentences.join(" "));
+        let b = r#"claim{} \top{SortK{}}() [label{}("b")]"#;
+        let a = r#"claim{} \bottom{SortK{}}() [label{}("a")]"#;
+        let written = module(&["import Z []", "import B []", b, a]);
+        let other = module(&["import B []", a, "import Z []", b]);
+        assert_eq!(compact_canonical(&written), compact_canonical(&other));
+        assert_eq!(
+            canonicalize_definition(&written, Printer::pretty(100)).unwrap(),
+            canonicalize_definition(&other, Printer::pretty(100)).unwrap()
+        );
+    }
+
+    #[test]
+    fn canonical_definitions_renumber_generated_variables_per_sentence_by_first_occurrence() {
+        let module = |first: &str, second: &str, third: &str| {
+            format!(
+                "[] module M \
+                 axiom{{R}} \\equals{{SortS{{}}, R}}(Lblf{{}}(Var'Unds'Gen{first}:SortS{{}}, Var'Unds'Gen{second}:SortS{{}}, Var'Unds'Gen{first}:SortS{{}}), \
+                 Lblg{{}}(Var'Unds'Gen10'Unds':SortS{{}}, Var'Ques'Unds'Gen2:SortS{{}}, VarAlpha0:SortS{{}})) [] \
+                 axiom{{R}} \\equals{{SortS{{}}, R}}(Lblh{{}}(Var'Unds'Gen{third}:SortS{{}}), Lblh{{}}(Var'Unds'Gen{third}:SortT{{}})) [] \
+                 endmodule []"
+            )
+        };
+        let canonical = compact_canonical(&module("3", "1", "1"));
+        assert_eq!(canonical, compact_canonical(&module("0", "1", "0")));
+        assert_eq!(canonical, compact_canonical(&module("7", "12", "4")));
+        assert_eq!(compact_canonical(&canonical), canonical);
+        // Only generated names are renamed, each to a generated name: `Var'Unds'Gen10'Unds'`,
+        // `Var'Ques'Unds'Gen2` and `VarAlpha0` are kept, and nothing merges with them.
+        assert!(
+            canonical.contains(
+                "Lblf{}(Var'Unds'Gen0:SortS{}, Var'Unds'Gen1:SortS{}, Var'Unds'Gen0:SortS{})"
+            ),
+            "{canonical}"
+        );
+        assert!(canonical.contains(
+            "Lblg{}(Var'Unds'Gen10'Unds':SortS{}, Var'Ques'Unds'Gen2:SortS{}, VarAlpha0:SortS{})"
+        ), "{canonical}");
+        // A variable is its name and sort: one name at two sorts is two variables.
+        assert!(
+            canonical.contains("Lblh{}(Var'Unds'Gen0:SortS{}), Lblh{}(Var'Unds'Gen1:SortT{})"),
+            "{canonical}"
+        );
+    }
+
+    #[test]
+    fn canonical_definitions_name_no_store_object_in_attributes() {
+        let object = format!("/nix/store/{}-k-7.1.337-4a46d123", "a".repeat(32));
+        let source = format!(
+            "[] module M axiom{{}} \\equals{{SortString{{}}, SortString{{}}}}(\\dv{{SortString{{}}}}(\"{object}/x\"), \\dv{{SortString{{}}}}(\"y\")) \
+             [org'Stop'kframework'Stop'attributes'Stop'Source{{}}(\"Source({object}/include/kframework/builtin/domains.md)\")] \
+             endmodule []"
+        );
+        let canonical = compact_canonical(&source);
+        assert!(
+            canonical.contains(
+                "org'Stop'kframework'Stop'attributes'Stop'Source{}(\"Source(NIX-STORE/include/kframework/builtin/domains.md)\")"
+            ),
+            "{canonical}"
+        );
+        // A string in a pattern is what the sentence says, and is kept.
+        assert!(
+            canonical.contains(&format!("\\dv{{SortString{{}}}}(\"{object}/x\")")),
+            "{canonical}"
+        );
+    }
+
+    #[test]
+    fn the_compact_canonical_print_holds_one_sentence_per_line() {
+        let source = lambda_module("", "2");
+        let compact = compact_canonical(&source);
+        let pretty = canonicalize_definition(&source, Printer::pretty(100)).unwrap();
+        assert_eq!(compact.lines().count(), 1 + 1 + 6 + 1, "{compact}");
+        assert_eq!(
+            parse_definition(&compact).unwrap(),
+            parse_definition(&pretty).unwrap()
+        );
     }
 
     #[test]

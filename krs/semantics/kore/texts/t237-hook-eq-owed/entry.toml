@@ -2,7 +2,7 @@ id = "t237-hook-eq-owed"
 kind = "text"
 subject = "Equations of the text's own for two symbols of the INT module whose values the module states: X +Int 0 => X with no attribute, and X *Int 1 => X [simplification]. What each states, whether the attribute changes it, and how the sentences stand against the values the module gives."
 origin = "kcore-spec fixture c3-hook-eq-lib (its rule), and a simplification rule"
-rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t193-hook-eq-user", "kk:t217-simp-ens"]
+rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t91-set-variable-lemmas", "kk:t193-hook-eq-user", "kk:t217-simp-ens", "kk:t405-hook-attribute"]
 
 [text]
 files = ["t237-hook-eq-owed.k"]
@@ -55,7 +55,7 @@ locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
 
 [ruling.kore]
-statement = '''kompile writes the first rule as an equation of +Int, \implies(X0 in X and X1 in 0, +Int(X0, X1) = X) (kore.txt:71-89), and the second as \implies(\top, *Int(X, 1) = X) with the attribute simplification{}("") (kore.txt:61-68). The premises of the first say no more than X0 = X and X1 = 0 (a membership in a variable or a literal holds exactly at its one element), so the two sentences are the equalities of the ruling, each holding at every valuation of X in the carrier of Int. The INT module states the values of +Int and *Int at integers. That every element of Int's carrier is an integer is what the hooked sort Int is (an implementation of arbitrary-precision integer arithmetic, domains.md:1196-1197), not a sentence the text writes: at an element of Int's carrier that is no integer, if a model has one, the module states no value of the two symbols, and the two sentences are claims of the text's own there.'''
+statement = '''kompile writes the first rule as an equation of +Int, \implies(X0 in X and X1 in 0, +Int(X0, X1) = X) (kore.txt:71-89), and the second as \implies(\top, *Int(X, 1) = X) with the attribute simplification{}("") (kore.txt:61-68). The premises of the first say no more than X0 = X and X1 = 0 (a membership in a variable or a literal holds exactly at its one element), so the two sentences are the equalities of the ruling, each holding at every valuation of X in the carrier of Int. The INT module states the values of +Int and *Int at integers, and the written text carries them only by hook{}("INT.add") and hook{}("INT.mul"), which add the sum and the product at every pair of integers (kk:t405-hook-attribute, A). That every element of Int's carrier is an integer is what the hooked sort Int is (an implementation of arbitrary-precision integer arithmetic, domains.md:1196-1197), not a sentence the text writes: the sort's hook{}("INT.Int") carries it, a convention that leaves Int no element that is no integer (kk:t405-hook-attribute, D). So the first sentence states at every element of Int what the hook states there, and the written text has the model of [ruling]; the second is a claim, true there.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"

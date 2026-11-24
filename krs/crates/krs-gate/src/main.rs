@@ -8,7 +8,7 @@ const USAGE: &str = "usage:
   krs-gate cell-kinds DESCRIPTOR-BUNDLE CARGO-PACKAGE=SOURCE-DIR...
   krs-gate session
   krs-gate kore-compare REFERENCE NATIVE MODULE [--label FROM=CANONICAL]... [--reference-claims PATH MODULE]
-  krs-gate kore-canonicalize INPUT OUTPUT
+  krs-gate kore-canonicalize [--compact] INPUT OUTPUT
   krs-gate proof split DEFINITION OUTPUT-DIR MODULE SPEC-MODULE LABEL...
   krs-gate proof classify RESULT
   krs-gate proof assert-spec SPEC SPEC-MODULE MODULE LABEL
