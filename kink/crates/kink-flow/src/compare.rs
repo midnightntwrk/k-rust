@@ -310,10 +310,13 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// implementations whose two answers are compared with each other under every acceptance and end
 /// view both declare alike, one verdict per (pair, program, view) in the document's `pairs`
 /// (`agree`, `disagree` with a first difference of the format `kink-pair/1` and status 1,
-/// `not-compared`, `both-differ-from-definition`), counted in `summary.pairs`, which `--output
+/// `not-compared`, status 0 for `no-answer` and else its reason's, `both-differ-from-definition`),
+/// counted in `summary.pairs`, which `--output
 /// text` prints one line each and counts on its `verdicts:` line. An implementation's entry in
-/// `implementations` names its `differences` and `agrees_with` where it declares them. A flow
-/// that declares neither gives version 18's document but for its version.
+/// `implementations` names its `differences` and `agrees_with` where it declares them. A front end
+/// that compares no two answers' cells (`Vocabulary::compares_answer_cells`) refuses a pair that
+/// shares an end view (stage `implementation`, reason `unsupported-front-end`). A flow that
+/// declares neither gives version 18's document but for its version.
 pub const COMPARE_VERSION: u64 = 20;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
@@ -758,23 +761,29 @@ pub trait Vocabulary {
         Err("this front end compares no ends under a projection".to_owned())
     }
 
+    /// Whether the front end compares two answers' cells ([`Self::compare_answers`]). A pair
+    /// of implementations (`agrees_with`) sharing an end view is a declaration `compare` refuses
+    /// before anything runs where it does not ([`front_end_compares`], stage `implementation`,
+    /// reason `unsupported-front-end`), so no pair is reported as compared where nothing was.
+    /// False by default: a front end that compares an answer only with the definition's ends.
+    fn compares_answer_cells(&self) -> bool {
+        false
+    }
+
     /// Compare the cells of two implementations' answers under one view both declare
     /// ([`AnswersQuestion`], "Pairs" in [`claims`]), as [`Self::compare`] compares an answer's
     /// cells with the definition's end: equal, different with the first difference (its format
     /// [`PAIR_DIFFERENCE_FORMAT`], `at = "cell"`, the sides named `implementation` and
-    /// `agrees_with`), or not compared. By default not compared (`unreadable`): a front end that
-    /// compares an answer only with the definition's ends compares no two answers.
+    /// `agrees_with`), or not compared. Asked only of a front end that
+    /// [`Self::compares_answer_cells`]; by default unsupported, an error.
     ///
     /// # Errors
     ///
-    /// A failure of the comparison itself, which fails the command.
+    /// A failure of the comparison itself, which fails the command; by default, that the front
+    /// end compares no two answers' cells.
     fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
         let _ = question;
-        Ok(Judged::NotCompared(NotCompared::Unreadable(
-            "this front end compares an answer's cells with the definition's ends only, not \
-             with another implementation's"
-                .to_owned(),
-        )))
+        Err(claims::NO_ANSWER_COMPARISON.to_owned())
     }
 
     /// Compare two `rejected` answers' refusals ([`AnswerRefusals`]) on the parts both state,
@@ -782,7 +791,7 @@ pub trait Vocabulary {
     /// their reasons where both state one. By default from their canonical documents
     /// ([`Self::read_refusal_of`]): two ends of other names differ, and two reasons agree where
     /// their documents are one and are not decided otherwise (a document's spelling is the front
-    /// end's, so two documents may be one value).
+    /// end's, so two documents may be one value), which is status 3, never a pass.
     ///
     /// # Errors
     ///
@@ -3225,7 +3234,18 @@ pub fn front_end_compares(
     vocabulary: Option<&dyn Vocabulary>,
 ) -> Result<(), FrontEndRefusal> {
     match vocabulary {
-        Some(_) => Ok(()),
+        // A pair's end view needs a comparison of two answers' cells (`claims`).
+        Some(vocabulary) => {
+            match claims::pair_refusal(manifest, implementation, vocabulary.compares_answer_cells())
+            {
+                None => Ok(()),
+                Some(detail) => Err(FrontEndRefusal {
+                    reason: "unsupported-front-end",
+                    detail,
+                }),
+            }
+        }
+        // kink-flow's own front end compares two answers' K cells.
         None => match crate::own_vocabulary::refusal(manifest, [implementation]) {
             None => Ok(()),
             Some(detail) => Err(FrontEndRefusal {

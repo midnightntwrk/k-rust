@@ -639,6 +639,10 @@ impl Vocabulary for OwnVocabulary<'_> {
         })?
     }
 
+    fn compares_answer_cells(&self) -> bool {
+        true
+    }
+
     /// The view's cells of two answers, each answer's text read as [`Self::compare`] reads it,
     /// the first's reading matched against the second's content as against an end
     /// ([`EndMatcher::match_reading`]; module documentation, "Pairs"). A view without

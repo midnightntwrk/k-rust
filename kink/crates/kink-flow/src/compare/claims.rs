@@ -43,13 +43,21 @@
 //! [`super::Vocabulary::read_answer`] and [`super::Vocabulary::read_refusal_of`]), and each
 //! comparison asks whether two readings are one value, which does not depend on which is
 //! called the first. The verdict per (pair, program, view) is `agree`, `disagree` (status 1, the
-//! first difference of format [`super::PAIR_DIFFERENCE_FORMAT`]), `not-compared` (status 0: a side
-//! gave no answer, answered `could-not-apply` or `horizon`, or a comparison did not conclude; the
-//! rows carry each side's own failure), or `both-differ-from-definition` (status 0): the two agree
-//! and both are `different` from the definition there (an expected difference included). That
+//! first difference of format [`super::PAIR_DIFFERENCE_FORMAT`]), `not-compared` (`no-answer`,
+//! status 0, where a side gave no answer or answered `could-not-apply` or `horizon`, that side's
+//! own row carrying its status; else the reason of a comparison both answered that did not
+//! conclude, with a definition row's status for it, [`super::NotCompared::status`]), or
+//! `both-differ-from-definition` (status 0): the two agree and both are `different` from the
+//! definition there (an expected difference included). That
 //! verdict is the finding of the claim's fixed point: two implementations that agree while the
 //! definition differs point at the definition's side, which two independent `different` rows
 //! cannot show; the rows carry the definition's verdicts, and their statuses.
+//!
+//! A front end that compares no two answers' cells
+//! ([`super::Vocabulary::compares_answer_cells`]) refuses a pair that shares an end view before
+//! anything runs ([`pair_refusal`], read by [`super::front_end_compares`], so `check` reports it
+//! too): such a pair would compare nothing there and report no difference. A pair of acceptance
+//! views compares no cell, so every front end compares it.
 //!
 //! A pair is compared only where `compare` runs both of its implementations (`--only` selecting
 //! one leaves it out), and a view outside its projection's domain is no pair's. The lock's
@@ -58,8 +66,8 @@
 //! recorded row, as the rows of that run do ([`kept_pairs`]).
 
 use super::{
-    AnswerRefusals, AnswersQuestion, Judged, PAIR_DIFFERENCE_FORMAT, RefusalJudged, Stated,
-    StatedEnd, Vocabulary,
+    AnswerRefusals, AnswersQuestion, Judged, NotCompared, PAIR_DIFFERENCE_FORMAT, RefusalJudged,
+    Stated, StatedEnd, Vocabulary,
 };
 use crate::cli::{EXIT_NO, EXIT_YES};
 use crate::manifest::{FlowManifest, ImplementationSection, ViewSection, agreement_pairs};
@@ -90,6 +98,51 @@ pub(super) const DIFFERENCE_OUTCOMES: [&str; 3] = ["expected", "difference-gone"
 
 /// The reason of a pair view one side of which gave no answer to compare.
 const NO_ANSWER: &str = "no-answer";
+
+/// What a front end that compares no two answers' cells says when asked to
+/// ([`super::Vocabulary::compare_answers`]); [`pair_refusal`] refuses the declarations that would
+/// ask it.
+pub(super) const NO_ANSWER_COMPARISON: &str = "this front end compares an answer's cells with \
+     the definition's ends only, not with another implementation's answer \
+     (`Vocabulary::compare_answers`)";
+
+/// Why `implementation` of `manifest` is a declaration a front end cannot compare, where the
+/// front end compares no two answers' cells (`compares_cells` false): the first end view a pair
+/// it is in (`agrees_with`, either side's) is compared under, which would compare nothing and be
+/// reported as no difference. `None` where it is in no such pair, or the front end compares
+/// cells. An acceptance view compares no cell, so a pair of acceptance views is compared by every
+/// front end.
+pub(super) fn pair_refusal(
+    manifest: &FlowManifest,
+    implementation: &ImplementationSection,
+    compares_cells: bool,
+) -> Option<String> {
+    if compares_cells {
+        return None;
+    }
+    let projections = manifest.projections();
+    let implementations = &manifest.implementations;
+    agreement_pairs(implementations)
+        .into_iter()
+        .filter(|&(first, second)| {
+            implementations[first].name == implementation.name
+                || implementations[second].name == implementation.name
+        })
+        .find_map(|(first, second)| {
+            let (first, second) = (&implementations[first], &implementations[second]);
+            crate::manifest::paired_views(first, second, &projections)
+                .into_iter()
+                .find(|view| !view.accepts)
+                .map(|view| {
+                    format!(
+                        "implementation `{}`: the pair `{}` ~ `{}` (`agrees_with`) compares the \
+                         end view `{}`, and {NO_ANSWER_COMPARISON}: compare the pair under its \
+                         acceptance views alone, or with a front end that compares two answers",
+                        implementation.name, first.name, second.name, view.name
+                    )
+                })
+        })
+}
 
 /// The pairs of `selected` (the implementations compare runs, in the declaration's order) that
 /// `agrees_with` declares, by their positions in `selected`; a pair one of whose sides is not
@@ -122,7 +175,12 @@ fn entry<'r>(row: &'r Value, view: &str) -> Option<&'r Value> {
 enum PairJudged {
     Agree,
     Disagree(Value),
-    NotCompared(&'static str, String),
+    /// A side gave no answer to compare (reason `no-answer`, status 0: that side's own row
+    /// carries the status of its failure, or of its answer).
+    NoAnswer(String),
+    /// Both sides answered and the comparison did not conclude: the reason, whose status is a
+    /// definition row's for it ([`NotCompared::status`]).
+    NotCompared(NotCompared),
 }
 
 /// The verdicts of every pair of `pairs` on one program (module documentation, "Pairs"): `rows`
@@ -188,10 +246,7 @@ pub(super) fn program_pairs(
                             }
                         })
                         .collect::<Vec<_>>();
-                    PairJudged::NotCompared(
-                        NO_ANSWER,
-                        format!("{}: no answer to compare", silent.join(" and ")),
-                    )
+                    PairJudged::NoAnswer(format!("{}: no answer to compare", silent.join(" and ")))
                 }
             };
             let definition =
@@ -222,10 +277,16 @@ pub(super) fn program_pairs(
                     row["difference"] = difference;
                     row["status"] = json!(EXIT_NO);
                 }
-                PairJudged::NotCompared(reason, detail) => {
+                PairJudged::NoAnswer(detail) => {
                     row["verdict"] = json!("not-compared");
-                    row["reason"] = json!(reason);
+                    row["reason"] = json!(NO_ANSWER);
                     row["detail"] = json!(detail);
+                }
+                PairJudged::NotCompared(reason) => {
+                    row["verdict"] = json!("not-compared");
+                    row["reason"] = json!(reason.reason());
+                    row["detail"] = json!(reason.detail());
+                    row["status"] = json!(reason.status());
                 }
             }
             verdicts.push(row);
@@ -263,14 +324,11 @@ fn judge(
     let mut words = [""; 2];
     for (position, (stated, _)) in sides.iter().enumerate() {
         let Some(word) = accepts(stated) else {
-            return Ok(PairJudged::NotCompared(
-                NO_ANSWER,
-                format!(
-                    "`{}` answered `{}`, which neither accepts nor rejects the program",
-                    implementations[position].name,
-                    stated.word()
-                ),
-            ));
+            return Ok(PairJudged::NoAnswer(format!(
+                "`{}` answered `{}`, which neither accepts nor rejects the program",
+                implementations[position].name,
+                stated.word()
+            )));
         };
         words[position] = word;
     }
@@ -295,7 +353,7 @@ fn judge(
                     RefusalJudged::Agree => PairJudged::Agree,
                     RefusalJudged::Different(difference) => PairJudged::Disagree(difference),
                     RefusalJudged::SeveralEnds(detail) | RefusalJudged::Undecided(detail) => {
-                        PairJudged::NotCompared("undecided", detail)
+                        PairJudged::NotCompared(NotCompared::Undecided(detail))
                     }
                 }
             }
@@ -311,8 +369,7 @@ fn judge(
         return Ok(difference("end", json!(ends[0]), json!(ends[1])));
     }
     let (Some(first), Some(second)) = (sides[0].0.cells.as_ref(), sides[1].0.cells.as_ref()) else {
-        return Ok(PairJudged::NotCompared(
-            NO_ANSWER,
+        return Ok(PairJudged::NoAnswer(
             "an answer an end view compares states no `cells`".to_owned(),
         ));
     };
@@ -325,17 +382,14 @@ fn judge(
         })? {
             Judged::Equal {
                 compared_cells: 0, ..
-            } => PairJudged::NotCompared(
-                "compared-nothing",
+            } => PairJudged::NotCompared(NotCompared::ComparedNothing(
                 "the view compares no cell both answers state: a comparison of nothing is no \
                  agreement"
                     .to_owned(),
-            ),
+            )),
             Judged::Equal { .. } => PairJudged::Agree,
             Judged::Different { difference, .. } => PairJudged::Disagree(difference),
-            Judged::NotCompared(reason) => {
-                PairJudged::NotCompared(reason.reason(), reason.detail())
-            }
+            Judged::NotCompared(reason) => PairJudged::NotCompared(reason),
         },
     )
 }
@@ -746,14 +800,67 @@ mod tests {
         match judge(&Defaults, view, [&a, &b], [one, other], &[]).unwrap() {
             PairJudged::Agree => json!(["agree"]),
             PairJudged::Disagree(difference) => json!(["disagree", difference["at"]]),
-            PairJudged::NotCompared(reason, _) => json!(["not-compared", reason]),
+            PairJudged::NoAnswer(_) => json!(["not-compared", super::NO_ANSWER, 0]),
+            PairJudged::NotCompared(reason) => {
+                json!(["not-compared", reason.reason(), reason.status()])
+            }
+        }
+    }
+
+    /// A front end that compares no two answers' cells (the default, as krs's is) refuses a
+    /// pair sharing an end view before anything runs (stage `implementation`, reason
+    /// `unsupported-front-end`, naming the view), from either side, and admits a pair of
+    /// acceptance views; kink-flow's own front end (no vocabulary) admits both.
+    #[test]
+    fn the_default_front_end_refuses_a_pair_of_end_views() {
+        let flow = |views: &str| {
+            let implementation = |name: &str, keys: &str| {
+                format!(
+                    "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
+                     \"inputs\"\nviews = [{views}]\n{keys}\n"
+                )
+            };
+            crate::manifest::FlowManifest::decode(
+                &format!(
+                    "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n{}{}",
+                    implementation("a", ""),
+                    implementation("b", "agrees_with = \"a\"\n")
+                ),
+                std::path::Path::new("."),
+            )
+            .unwrap()
+        };
+        let end = flow(
+            "{ name = \"accepts\", kind = \"accepts\" }, { name = \"out\", compare = [\"pc\"] }",
+        );
+        for implementation in &end.implementations {
+            let refusal = crate::compare::front_end_compares(&end, implementation, Some(&Defaults))
+                .expect_err("the pair's end view is refused");
+            assert_eq!(refusal.reason, "unsupported-front-end");
+            assert!(
+                refusal.detail.starts_with(&format!(
+                    "implementation `{}`: the pair `a` ~ `b` (`agrees_with`) compares the end \
+                     view `out`, and this front end compares an answer's cells with the \
+                     definition's ends only",
+                    implementation.name
+                )),
+                "{}",
+                refusal.detail
+            );
+        }
+        let acceptance = flow("{ name = \"accepts\", kind = \"accepts\" }");
+        for implementation in &acceptance.implementations {
+            assert!(
+                crate::compare::front_end_compares(&acceptance, implementation, Some(&Defaults))
+                    .is_ok()
+            );
         }
     }
 
     /// A front end that compares no two answers' cells (the default, as krs's is) still compares a
-    /// pair's acceptance and refused ends: the end view of two accepting answers is not compared
-    /// (`unreadable`), and two refusals of one end whose reasons are other documents are not
-    /// decided; refusals of other ends differ, and equal documents agree.
+    /// pair's acceptance and refused ends: two refusals of one end whose reasons are other
+    /// documents are not decided, status 3 as a definition row's `undecided` is, never a pass;
+    /// refusals of other ends differ, and equal documents agree.
     #[test]
     fn the_default_front_end_compares_acceptance_and_refused_ends() {
         let accepts = ended(json!({"x": 1}));
@@ -763,10 +870,6 @@ mod tests {
         assert_eq!(
             judged(&acceptance, &accepts, &refused("e", Value::Null)),
             json!(["disagree", "accepts"])
-        );
-        assert_eq!(
-            judged(&end, &accepts, &ended(json!({"x": 2}))),
-            json!(["not-compared", "unreadable"])
         );
         assert_eq!(
             judged(
@@ -786,7 +889,7 @@ mod tests {
         );
         assert_eq!(
             judged(&end, &refused("e", json!(1)), &refused("e", json!(2))),
-            json!(["not-compared", "undecided"])
+            json!(["not-compared", "undecided", 3])
         );
         assert_eq!(
             judged(
