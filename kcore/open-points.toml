@@ -143,14 +143,14 @@ entry = "kk:t214-eq-nonexec-owise"
 default = "in-order"
 reason = "non-executable is an attribute about a backend's use, and no ruling gives it meaning. kk:t12-eq-priority-owise's restriction then applies by number to every equation, so outside-order would let an attribute reorder the theory. outside-order is also a reading under which the text can have no model."
 status = "decided"
-lean = "Parse.nonExec: a non-executable equation is a clause no [owise] premise negates (Clause.aside)"
+lean = "Parse.nonExec, Clause.aside: today a non-executable equation is a clause no [owise] premise negates, so it blocks no clause, which is outside-order, not this default"
 
 [[parameter]]
 name = "function-application-without-equation"
 entry = "kk:t13-fn-no-equation"
 reason = "Undecided. Leaning closure-none (a function's graph is exactly its equations, like kk:t02-step-successors's step closure), weighed against any-member, which matches K's runs (the application stays as an unnamed value)."
 status = "undecided"
-lean = "names neither reading"
+lean = "not checked at L18a; Parse reads a function with no equation and no total or functional as a parameter symbol"
 
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
