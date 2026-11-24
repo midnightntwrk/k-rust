@@ -651,7 +651,7 @@ const N: &str = "{ name = \"n\", compare = [\"n\"] }";
 
 /// The pairs' corpus: `first` rejects as the definition does, on every view; `same` answers and
 /// declares alike; `off` ends every program with `n + 1` in `n`; `silent` answers as `first` and
-/// omits `n`; each of them `agrees_with` `first`.
+/// omits `n`; `reason` names the reason 2 for `n = 1`; each of them `agrees_with` `first`.
 fn pairs() -> String {
     let all = format!("{ACCEPTS}, {WHOLE}, {N}");
     [
@@ -665,6 +665,7 @@ fn pairs() -> String {
             Some("first"),
         ),
         paired("silent", "rejects", "[\"k\", \"n\"]", N, Some("first")),
+        paired("reason", "wrong-reason", "[\"k\"]", ACCEPTS, Some("first")),
     ]
     .concat()
 }
@@ -691,7 +692,8 @@ fn pair<'d>(document: &'d Value, second: &str, case: &str, view: &str) -> &'d Va
 /// view; one that ends where the other rejects disagrees on acceptance, and one that ends with
 /// another `n` disagrees at the cell `n` of the end views. An end view that compares a cell one
 /// side omits compares nothing both answers state there: `not-compared` (`omitted`), with a
-/// definition row's status for it. The record keeps each pair verdict.
+/// definition row's status for it. Two refusals of one end whose reasons are other values (1 and
+/// 2, both data) disagree. The record keeps each pair verdict.
 #[test]
 fn compare_compares_the_two_answers_of_a_pair() {
     let package = Package::with_implementations(&CASES[..2], &pairs(), None);
@@ -752,6 +754,20 @@ fn compare_compares_the_two_answers_of_a_pair() {
     assert_eq!(omitted["status"], 2, "{omitted:#}");
     // Two rejections are compared by their refusals, which compare no cell.
     assert_eq!(pair(&document, "silent", "trap", "n")["verdict"], "agree");
+
+    let refused = pair(&document, "reason", "trap", "accepts");
+    assert_eq!(refused["verdict"], "disagree", "{refused:#}");
+    assert_eq!(
+        refused["difference"],
+        json!({"format": "kink-pair/1", "at": "refused",
+               "implementation": {"end": "crate::trapped", "reason": 1},
+               "agrees_with": {"end": "crate::trapped", "reason": 2}}),
+        "{refused:#}"
+    );
+    assert_eq!(
+        pair(&document, "reason", "halt", "accepts")["verdict"],
+        "agree"
+    );
 
     // The omitted view's status joins the disagreements'.
     assert_status(&output, 2);

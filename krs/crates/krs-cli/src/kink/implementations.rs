@@ -49,13 +49,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use k_rust::kore::ast::Pattern;
-use kink_flow::compare::{AnswersQuestion, PAIR_DIFFERENCE_FORMAT};
+use kink_flow::compare::{AnswerRefusals, AnswersQuestion, PAIR_DIFFERENCE_FORMAT};
 use kink_flow::{
     Distance, EndsJudged, EndsQuestion, ImplementationSection, Judged, NotCompared, Program,
     Question, RefusalJudged, RefusalQuestion, TraceAnswer, TraceQuestion, ViewSection, Vocabulary,
 };
 use krs_exec::{
     Compared, Comparison, ConfigValue, End, EndClass, EndError, Ends, Halt, Semantics, Side,
+    ValueIndex,
 };
 use serde_json::{Value, json};
 
@@ -801,6 +802,60 @@ impl Vocabulary for KrsImplementations {
             })
     }
 
+    /// Two `rejected` answers' refusals, each read as a declared class of the definition
+    /// ([`refusal_end`]), compared on the parts both state: their ends by item, then their
+    /// reasons, where both state one. Two refusals of one end have reasons of one type, the
+    /// declared result type of that end's reason, and each reason is a value of the definition
+    /// read at it. Where both are data (no function application and no opaque part,
+    /// [`is_data`]) each is its own value, so they are one value exactly when they are equal:
+    /// equal reasons agree and others differ (`kink-pair/1` at `refused`, each side its canonical
+    /// refusal). A reason that applies a function (`$call`) states a computation, whose value
+    /// another spelling may state, and equality of the two terms does not decide it: undecided.
+    fn judge_answer_refusals(
+        &self,
+        question: &AnswerRefusals<'_>,
+    ) -> Result<RefusalJudged, String> {
+        let different = || {
+            RefusalJudged::Different(json!({
+                "format": PAIR_DIFFERENCE_FORMAT,
+                "at": "refused",
+                "implementation": question.canonical[0],
+                "agrees_with": question.canonical[1],
+            }))
+        };
+        self.inputs
+            .with_semantics("comparing two implementations' refusals", |semantics| {
+                let declared = |refused: &Value| {
+                    refusal_end(semantics, refused)
+                        .map(|end| end.class.declared.unwrap_or_default())
+                };
+                let (first, second) = (
+                    declared(question.written[0])?,
+                    declared(question.written[1])?,
+                );
+                if first.end != second.end {
+                    return Ok(different());
+                }
+                let (Some(one), Some(other)) = (&first.reason, &second.reason) else {
+                    // A reason one side does not state is compared with nothing.
+                    return Ok(RefusalJudged::Agree);
+                };
+                let values = semantics.values();
+                Ok(if one.value == other.value {
+                    RefusalJudged::Agree
+                } else if is_data(values, &one.value) && is_data(values, &other.value) {
+                    different()
+                } else {
+                    RefusalJudged::Undecided(format!(
+                        "the two reasons, `{}` and `{}`, are other terms and one of them applies \
+                         a function or holds a part with no value of its own, so whether they \
+                         are one value is not decided",
+                        one.text, other.text
+                    ))
+                })
+            })
+    }
+
     /// Each definition end gets its declared class as an expectation's comparison gives it
     /// ([`with_declared_classes`]), and is compared with the answer's refusal under a comparison
     /// of no cell, so only the parts of the declared class both state decide
@@ -899,6 +954,37 @@ fn sides<'e>(definition: &'e Ends, answered: &'e Ends) -> [Side<'e>; 2] {
             ends: answered,
         },
     ]
+}
+
+/// Whether `value` is data: no opaque part and no application of a function, every constructor
+/// one the definition declares (named by its full path among the constructors,
+/// [`ValueIndex::decl`]), so that it is its own value and two such values are one value exactly
+/// when they are equal.
+fn is_data(values: &ValueIndex, value: &krs_exec::Value) -> bool {
+    use krs_exec::Value as Term;
+    match value {
+        Term::Ctor(ctor) => {
+            values
+                .decl(ctor.decl().path())
+                .is_ok_and(|decl| decl == *ctor.decl())
+                && ctor
+                    .fields()
+                    .iter()
+                    .all(|(_, field)| is_data(values, field))
+        }
+        Term::Seq(items) | Term::List(items) => items.iter().all(|item| is_data(values, item)),
+        Term::Set(items) => items.iter().all(|item| is_data(values, item)),
+        Term::Map(entries) => entries
+            .iter()
+            .all(|(key, value)| is_data(values, key) && is_data(values, value)),
+        Term::Opaque(_) => false,
+        Term::Int(_)
+        | Term::Bool(_)
+        | Term::String(_)
+        | Term::Bytes(_)
+        | Term::Float(_)
+        | Term::Token { .. } => true,
+    }
 }
 
 /// The first difference of a pair's two answers ([`PAIR_DIFFERENCE_FORMAT`]) from krs's first
