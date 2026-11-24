@@ -25,10 +25,10 @@
       "definition.k": "dd555562ddc7c54225745590f11e27f379396cd668deef068920139b5666930a"
     },
     "krs-configuration-cells-groups": {
-      "definition.k": "68d1b921f02c3736a81ba1e1f7f1d907716f95ee179981d4ab5554ad49e1b205"
+      "definition.k": "5ee6dc91b6e72c59f41962ca4ddffea61feab289445e2d7539811d11495d7956"
     },
     "krs-configuration-cells-optional": {
-      "definition.k": "a77f557ebc9db0f67f3491d0af062bf89900568114629bf91b3bdccc237bfc1f"
+      "definition.k": "f90a7640f5f63d94b16dbf123c7b6f08c09d3609a3c803a212750bf5ad7fa07c"
     },
     "krs-configuration-cells-threads": {
       "definition.k": "b59476b0c65747b1c3aba0f3ae6b82b445078b3a0823ec702a2c5b41c730df96"
@@ -46,10 +46,10 @@
       "definition.k": "3dc775303b7967351c61ec6cdf1ccbb8d32e36bf3070d60bbb39976185972e77"
     },
     "krs-configuration-cells-group-small": {
-      "definition.k": "18767df7233f3fc1f24dd3f336add8fafed56b82de1d26a1d84a12dfc8022401"
+      "definition.k": "1ec25cee94ec5ff7f1ab1a3f10fe5a0fb1ca111984fdfb700ca65c5fbd62f0b6"
     },
     "krs-configuration-cells-group-board": {
-      "definition.k": "cb8e4b26d9349e944bde0325d614364abccbc5b1e8f1db32ac9983802c6d663e"
+      "definition.k": "163970cc7ff4d676610882902bf69dc78e204c8f587ee14aeddbb161ba3140a9"
     },
     "krs-configuration-cells-group-harts-smp": {
       "definition.k": "0049860869c09f91c91837cd2382b9d40c07b46592443c6704ac4dc82b450352"
@@ -64,37 +64,37 @@
       "definition.k": "92637b808b6628f6100cba97800de462039a4c354ffbfd15d7c54f6756c6e6a4"
     },
     "krs-configuration-cells-group-boot-board": {
-      "definition.k": "b34fffe3ce26b797d51d6213c8257e4ef3fde5a67b8ee3242a8db0ab1f14db87"
+      "definition.k": "cc1ac29db6abf5bc0c75aa0f113af89bd3fcf0b220b21c8e022e3e50d9c6e39a"
     },
     "krs-configuration-cells-group-slot": {
-      "definition.k": "44b141acf8959b19a0715ecb8aa64605e6370a45dc2f8c1b5024d709124c203f"
+      "definition.k": "51723b60a87a4814901e0dd1a51c65539a0e438299e831c59ac6d4b54bb3debe"
     },
     "krs-configuration-cells-end-small": {
-      "definition.k": "b18bcc3c1d63a39ac9f51096e2aff33e4686635d49b339b5d1f16a9ce41404f7"
+      "definition.k": "cf5b4e658e199c6b6edb1161ed74bec741650a8810d67319cb8a4a71dd14d017"
     },
     "krs-configuration-cells-end-board": {
-      "definition.k": "8b42650114dcdc5796bb29a2f80a81e324255830ec0da99c6fa30b13d8e289c1"
+      "definition.k": "9af8efe4c3faaae2a847e916d63c251e7b8c1a89459dfcbd7217c4c4e864f095"
     }
   },
   "reference_sha256": {
     "krs-configuration-cells-framing": "41dbee78961f771f3a4b11f357ae5199dc1b90bf608eef866a3fb7a8ccdf9333",
-    "krs-configuration-cells-groups": "f57aa8724ec840665e18f0570bc0d055210662344c4e38c7823d11ab3ca8a22b",
-    "krs-configuration-cells-optional": "7d891a60714e0a5d2cbab93471541431575389468bb9545ae7c10ffaf6d869e2",
+    "krs-configuration-cells-groups": "904ead9df0f51ec15719fc14950aaf8ce3258878689937047a33028b5b3b7e52",
+    "krs-configuration-cells-optional": "015cac02aab36065168de6d5218b94b9fda4f738a8f63907046d50065906413d",
     "krs-configuration-cells-objects": "28038a6ab77511c8c116981cd4e7ff24781d914eae11b63ba924a2be7f37d3b3",
     "krs-configuration-cells-queue": "4bf0544e1af8313d8b2f2c988ba6751cbd1263c964fd7794d656ea5602684a3d",
     "krs-configuration-cells-optional-config-var-initial": "158b35c1e423a89c9a1ebc361863b026e26c8af395096e7b7158b32c05516d3b",
     "krs-configuration-cells-set-instances": "3dd08f3eeeee6db674c5acf23b2bacecc5d2e2251c47a27ec52c23365de69004",
     "krs-configuration-cells-threads": "950fe699f2d28429dd62ccd98a0ba4974b65ced8a7aa5d4d1299c77556cdad1b",
-    "krs-configuration-cells-group-small": "0d0333ce2b3d0b51f92fb914e78356806e6526c96d640595bdbc0be1fb6c6bfe",
-    "krs-configuration-cells-group-board": "6b945abff9835781adc94113aad0f305682cd19ea5a130823ee9e7a4da720c8d",
+    "krs-configuration-cells-group-small": "2e90fa45186b3e93b39615f2375f4064c3f57725b692bdadb8782117e24ce428",
+    "krs-configuration-cells-group-board": "3715d7a06942a4befadc73f56b13e46a5a3dc962affe1dd19f9488c6dc4eea1b",
     "krs-configuration-cells-group-harts-smp": "6c4e912f54d88a7e18ffede691df59f735817e1e006bc9846dd528a45038afff",
     "krs-configuration-cells-group-harts-nested": "0a5968396c65bea2ff443f25c897617de6add477f091d561aecad5132f67246d",
     "krs-configuration-cells-group-harts-opt": "d392076ea60cff51e41e2e72c635bd8bd6556f3091db8d7a688d90333ff723bd",
     "krs-configuration-cells-shared-memory": "f4a02b3393a1059a4a70a024f18cac967ab4523c82f637347ae7573eb876a1f8",
-    "krs-configuration-cells-group-boot-board": "b2d6b61d61b39889250375795bcf79bc61bb574ee4fc7e98a1bf4ea975563e10",
-    "krs-configuration-cells-group-slot": "e54c4050c664b7b76a9feb3e0b3c0509c7a191158deff3abdc45967a4e74f3ee",
-    "krs-configuration-cells-end-small": "1e4268dc69a6eab940b0a7d5e5a35d8d436f2aae21cda6ff85d4cc6cfc00ca01",
-    "krs-configuration-cells-end-board": "148964dd0192655632c593d75796be08c27d6c8697ca454dc7c48df8963f3580"
+    "krs-configuration-cells-group-boot-board": "fd0022c9fe6b82b0a84d33a6892f8c22f2eefed0a02f8474f20643e3a729d975",
+    "krs-configuration-cells-group-slot": "7a748a86f11621cfd33af4cf0657bcf54d9ca71cd0e01d613b9d34ccc464ef80",
+    "krs-configuration-cells-end-small": "289e19b51c5e62ad5f940b9aaa05abbddcf0edc597600f14b21f9b979656c84c",
+    "krs-configuration-cells-end-board": "c31251dbf5cbd9dcaa8be3dad9ba48644b7e6c95ade0086a1ccfaeb4493a6fd9"
   },
   "outcomes": {
     "krs-configuration-cells-framing": {

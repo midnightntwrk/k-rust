@@ -5,15 +5,15 @@ schema = 1
 [macro_output.imp]
 
 [macro_output.imp."tests/imp/rust-definition/src/claims.rs"]
-text_sha256 = "bc63575c93daf9ce107994a1289825ec990f9e92fd156c260bf3cbf1e5869513"
-source_map_sha256 = "d0311747638d623d913bb9dcd81fd18f963690f8079f0f9a72bb43558478aea4"
+text_sha256 = "9271ade30e8c4950738ce1200f7e961448a4bd0827058ec03d90818dec7dfeb0"
+source_map_sha256 = "5dbf599495da4a09ee3463c7f88e7f9f184208b8d4accb772f390af1ba6b8844"
 
 [macro_output.imp."tests/imp/rust-definition/src/identity_adversary.rs"]
 refusal_sha256 = "b56ec1282fdb48a079f6f96835c41979b35727b016fd95f85c131682588c23ac"
 
 [macro_output.imp."tests/imp/rust-definition/src/imp.rs"]
-text_sha256 = "62e0a77838b38611892f37d69b30ce0b052f27878cb18f488cd6fef6d94520e3"
-source_map_sha256 = "a68d5846a0b5566570da18b50afb055ab4f54d45df382ed147ae3ee2598db291"
+text_sha256 = "0fd6f9e2ca129ac50a43607be8c46e449a7b1d9fc2785af04df85c35ca711e1d"
+source_map_sha256 = "e49bf893e8c30b38131724b59133c9b5e746dfe5dd52327cd4d4c6ec301dd3b7"
 
 [macro_output.imp."tests/imp/rust-definition/src/lib.rs"]
 text_sha256 = "39715992111fe6c7c802d2fa710c67e95c17393478c6b89980d9383fb89fb6e7"
@@ -23,39 +23,39 @@ source_map_sha256 = "630083ff5565c5588b5deb4f292789747aba1f46ef73d5b485db3bfa3b2
 refusal_sha256 = "a8cf6cb56ee1a96ff5414ce9dfb7c1fd58a986682fd0739c65d3838644226c50"
 
 [macro_output.imp."tests/imp/rust-definition/src/static_adjunct.rs"]
-text_sha256 = "9cb2393af9cbf32845d9efbefc9124d9dbb22f4546a5d136c6728b41291fb8b4"
-source_map_sha256 = "447bfab3bab5f66e1a2b0d4df1712e818f88462a48a2c52697c33f07387ee816"
+text_sha256 = "0d9bd0775d3416ce95bf9844ee0775f295ded6cd4066933118410e77c47113dc"
+source_map_sha256 = "ed9a4ce6d88b7da114f11750b41be2870e734a33e556eebd949a685b52296141"
 
 [macro_output.imp."tests/imp/rust-definition/src/verification.rs"]
-text_sha256 = "134de03d79ab6b20c5875240e7213345e829895fd14e866bc4837b7a27b9a6f8"
-source_map_sha256 = "2dadd6d85eb385b972743ef5b06b855e532f52db837fc318db18fd2d5c89eca1"
+text_sha256 = "55d24725d51e5c4f6a017d0ea11845190d03ce1969ff0ed1926cfbccf66f813a"
+source_map_sha256 = "0c3dfb2c4bf8646613e491e8330e9a44df04c994d3de1782d8542f6eb779705a"
 
 [macro_output.imp."tests/imp/expanded-definition/src/imp.rs"]
-text_sha256 = "702350e00ded4a12006c16c5b190cc82f3d89c22de394d9339d493026a1cc963"
-source_map_sha256 = "d6affeb335b979c1617aa7f6db4c4623f1dee858858d04eb2a2b9aefea1a675a"
+text_sha256 = "8052a1649d61e9bb0f17119fcac70c6f4631eacdae26e07f874a9de6598b0249"
+source_map_sha256 = "a10701f8cba798a4677fedf952694b8f96f8291bae82745aea0f8524eb0aa96f"
 
 [macro_output.imp."tests/imp/expanded-definition/src/lib.rs"]
 text_sha256 = "a9fed310ab5d2ae6c5c7802a5ddd77c0adbed7fffdfb672ece0d37fca2498ba9"
 source_map_sha256 = "fb4361d667218b859488bd5a795f5756a7ae892b9ef9b369aaa208f7635cdbf1"
 
 [macro_output.imp."tests/imp/expanded-definition/src/static_adjunct.rs"]
-text_sha256 = "022ca528c2f6832070c0fc072d7c7831a30568091a96aa251254d12e4dcaa17d"
-source_map_sha256 = "a808d91b775d05f7d0570c38cc06a2eb12f6a31f140e8b35d0f3aa39275432cd"
+text_sha256 = "b3af87da04dd8e3b95bf9597ab518c6beee4388fe84ed47b87a976e15937defb"
+source_map_sha256 = "ba989d36f4456eaf7519b358abd408e6458f2e4ba300f38689b41f6476cf1525"
 
 [macro_output.kevm]
 
 [macro_output.kevm."semantics/kevm/src/lib.rs"]
-text_sha256 = "22411424d385aa48eb13ccdb2329b069dc5a9d26d83d3890f899126468dd437d"
-source_map_sha256 = "a65e4c4862f811256126b9799825b8c1b26a7a5be7efb7d642a843fe015999c5"
+text_sha256 = "e606742870c2bc4d6e325f028a7cc25b7b91e59ea223e9e13183ba203db37c10"
+source_map_sha256 = "2f216b52f47cfdf066737022119d358231ff15ffcb922dfcc766c1164ce92121"
 
 [macro_output.kmir]
 
 [macro_output.kmir."semantics/kmir/src/lib.rs"]
-text_sha256 = "0af4c43a911100a888715f2e1a85a259f494bb5ba37939c6a5a0f0177bdcb56c"
-source_map_sha256 = "cd7e382afc93098c158090d3189de0de4ad979cfd412da2c5b43bda008b5143d"
+text_sha256 = "a52166e3e1e5bd2d459d5b760e85c3dc8c57874291691cca4eafe3bec8829c90"
+source_map_sha256 = "e3809a1edf7beb684d63274433ed40aa661e80a4085a2e2175b480ebbf7b9b15"
 
 [macro_output.kwasm]
 
 [macro_output.kwasm."semantics/kwasm/src/lib.rs"]
-text_sha256 = "b6407c1fcac609a5d46455fb9adc1c9de0383362b52baef00f017502c0724bb9"
-source_map_sha256 = "31f9b5a5dd9be93a478c72c6c87c13463808e9c5ff5acbc5f8b7d85866f89a9f"
+text_sha256 = "9a16a7572fbc549528e3a9df19e626624ddc197b70c37d9d2c5aa901748b93d9"
+source_map_sha256 = "69c76ae04b289424702abc6d327d48ef83d2eaadfd747c0b19d3d9d0fa666f91"
