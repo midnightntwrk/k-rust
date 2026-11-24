@@ -42,7 +42,7 @@ variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 well-sorted σ' under which the premise holds, there are a table holding the axiom's variables and a
 valuation that agrees with σ' at which the elements of `f(ws)` are the elements of the result sort
 in `right`. `eqn_atCl` for a right side that is not `rhs ∧ ens`. -/
-theorem eqn_atRightEx [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
+theorem eqn_atRightEx [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c)
     {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {vars : List Srt} {prem right : Kore.Pattern}
     (hmem : KoreAML.trAxiom [] [] ⟨0, "kernel",
       { sortVars := [KoreAML.Rv], pattern := .implies KoreAML.R prem (eqConclEx c fn right), attributes := [] }⟩ ∈ fnItems c)
@@ -375,7 +375,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 result sort: it holds `m` exactly where `r` denotes `m`, where the body at the valuation itself
 holds what `r` denotes (`hgive`) and the body at a valuation that differs at the binders only, each
 at an element of its sort, holds `m` only if `r` denotes it (`hsound`). -/
-theorem clauseRightEx_read (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c) {fn : Fn} (hfnm : fn ∈ c.allFns)
+theorem clauseRightEx_read {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c) {fn : Fn} (hfnm : fn ∈ c.allFns)
     {cl : Clause} (hlt : ∀ i ∈ cl.exs, i < cl.vars.length) (hnd : cl.exs.Nodup) {tbl : VarTable}
     (hkeys : ∀ i < cl.vars.length, canonKey c cl.vars i ∈ tbl) {e : Valuation M} {r : Option GroundTerm}
     (hinE : ∀ i ∈ cl.exs, InS I (c.sortName (cl.vars.getD i 0)) (e.evalEvar (tbl.ev (canonKey c cl.vars i))))
@@ -421,7 +421,7 @@ holds at the valuations of the match σ' (`hprem`): `f` applied to the arguments
 `r` denotes, where the body of the right side at a valuation that agrees with σ' holds what `r`
 denotes (`hgive`), and at one that differs from it at the binders only holds an element of the
 result sort only if `r` denotes it (`hsound`). -/
-theorem clause_den_exAt (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
+theorem clause_den_exAt {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c)
     {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {cl : Clause} {prem : Kore.Pattern}
     (hmem : KoreAML.trAxiom [] [] ⟨0, "kernel",
       { sortVars := [KoreAML.Rv], pattern := .implies KoreAML.R prem (eqConclEx c fn (clauseRightEx c fn cl)),
@@ -502,7 +502,7 @@ theorem clause_den_exAt (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
 a clause, the reading of its right side `rhs ∧ ens` replaced by the two readings of the body
 `rhs ∧ ens ∧ post` under the binders (`hgive`, `hsound`). σ' is a match that is well sorted on all
 the clause's variables (an instance). -/
-theorem clause_den_exCore (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
+theorem clause_den_exCore {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
     (hph : patHooksApart c = true) {f : Sym} {fn : Fn} {cl : Clause} {ws : List GroundTerm} {σ' : Subst}
     {r : Option GroundTerm}
     (hfn : c.lookupFn f = some fn) (hcl : cl ∈ fn.clauses)
@@ -618,7 +618,7 @@ theorem clause_den_exCore (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : S
 values**: where `e''` differs from a valuation `e` that agrees with a well-sorted σ₀ at the
 existential variables only, and gives each of them the element of a value of its sort, there is a
 well-sorted σ' that is σ₀ off the existential variables with which `e''` agrees. -/
-theorem subst_of_witnessedEx (hI : I ⊧ᴵP Γ c) [OvlOK c] (hg : genWf c = true)
+theorem subst_of_witnessedEx {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hg : genWf c = true)
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {cl : Clause} (hlt : ∀ i ∈ cl.exs, i < cl.vars.length) {σ₀ : Subst} (hσ₀ : c.WellSorted cl.vars σ₀)
     {tbl : VarTable} (hkeys : ∀ i < cl.vars.length, canonKey c cl.vars i ∈ tbl) {e e'' : Valuation M}
