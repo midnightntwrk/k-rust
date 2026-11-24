@@ -1820,6 +1820,10 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
                 "A rule holds a literal whose element the definition leaves open",
                 Some(rule_id),
             ),
+            k_rust_backend::rewrite::IndeterminateReason::OpenPoint { rule_id, .. } => (
+                "A rule reaches a point K's text leaves open",
+                Some(rule_id),
+            ),
         },
         HaltReason::Simplification(_) => ("Internal match error", None),
         // A stop arrival whose condition is undecided ends the path at a stop, as `Stopped`

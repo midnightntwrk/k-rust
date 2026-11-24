@@ -33,6 +33,7 @@ pub mod implication;
 pub mod literal;
 pub mod matching;
 pub mod model;
+pub mod open_point;
 pub mod path_facts;
 pub mod proof;
 pub mod provided_hooks;

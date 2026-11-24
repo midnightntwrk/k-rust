@@ -460,6 +460,7 @@ fn forced_collection_collisions_have_negative_shape_flags() {
         symbols: symbols("Set"),
         element_sort: Sort::simple("SortInt"),
         list_sort: "SortSet".into(),
+        set_kind: crate::term::SetSortKind::Library,
     });
     let int = |value: &str| Term::raw_domain_value(Sort::simple("SortInt"), value);
     let set = |elements| Term::set(set_definition.clone(), elements, None);
@@ -658,11 +659,13 @@ fn collection_definitions() -> (Arc<MapDefinition>, Arc<ListDefinition>, Arc<Lis
             symbols: symbols("Set"),
             element_sort: Sort::simple("SortKItem"),
             list_sort: "SortSet".into(),
+            set_kind: crate::term::SetSortKind::Library,
         }),
         Arc::new(ListDefinition {
             symbols: symbols("List"),
             element_sort: Sort::simple("SortKItem"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         }),
     )
 }
@@ -756,6 +759,7 @@ fn grouped_disequalities_are_the_pairwise_ones() {
         },
         element_sort: Sort::simple("SortKItem"),
         list_sort: "SortSet".into(),
+        set_kind: crate::term::SetSortKind::Library,
     });
     // Pairs skipped by the grouping, pairs with a disequality, and collections with a repeat.
     let (mut skipped, mut stated, mut repeats) = (0, 0, 0);

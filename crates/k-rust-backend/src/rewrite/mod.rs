@@ -593,6 +593,13 @@ pub enum IndeterminateReason {
         rule_id: String,
         literals: Vec<std::sync::Arc<str>>,
     },
+    /// The rule's attempt (its right-hand side, its conditions, or what they evaluate) reached a
+    /// point K's text leaves open ([`crate::open_point`]): the configuration's successors differ
+    /// between the readings of `point`'s entry, so the step gives none and names it.
+    OpenPoint {
+        rule_id: String,
+        point: crate::open_point::OpenPoint,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

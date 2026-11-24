@@ -1658,8 +1658,10 @@ It differs from both pinned reference backends: LLVM returns the taken operand a
 
 ## Set concatenation is nilpotent
 
-k-rust implements one theory of `_Set_`, in concrete and in symbolic evaluation: concatenation is nilpotent.
+k-rust implements one theory of the library's `_Set_`, in concrete and in symbolic evaluation: concatenation is nilpotent.
 `S1 S2` is the disjoint union, defined only when `S1` and `S2` share no element; `SetItem(X) SetItem(X)` is `\bottom`.
+The library's Set sort is the one ruling t405 (2) describes: hooked `SET.Set`, with its `element` symbol declared at `KItem`.
+At every other `SET.Set` sort, the concatenation of two sets with an element in common is an open point, and k-rust takes no side there ([At other Set sorts an overlap is open](#at-other-set-sorts-an-overlap-is-open)).
 The union of sets that may overlap is `|Set`, which `domains.md` defines as `S1 (S2 -Set S1)` and which is unchanged; its `SET.union` hook computes that set for two closed sets of constructor-like elements; on any other operands it gives no result, and `domains.md`'s rules for `|Set` (the `[concrete]` equation on ground operands, the `|Set` simplifications) apply as before.
 This is the theory the `domains.md` prose states ([`domains.md`](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md), "Set concatenation": "the concatenation of two sets containing elements in common is `#False`").
 It is also the theory AC matching of sets rests on: a pattern `SetItem(X) R` decomposes a set in one way per element because `X` is not in `R`.
@@ -1668,8 +1670,6 @@ What a set in an execution result holds, and how a leaf's state writes it, is in
 So a concrete run that concatenates sets sharing an element ends in an undefined step, like any rule whose right-hand side is undefined ([Undefined steps in proofs](#undefined-steps-in-proofs), [Trivial rule results](#trivial-rule-results)).
 `krun` warns that the rule "applied with an undefined result" and prints `\bottom`; a hooked function applied to such a set, such as `size`, is `\bottom` too.
 Concatenating disjoint sets and `|Set` give the same results as before.
-A cell collection declared with `type="Set"` is such a set too: a step that adds a cell equal to one the collection holds, or makes two of its cells equal, is undefined, where it used to merge them.
-The `STAR-CELL-HEATING-SET` fixture shows it: its two tasks complete to the same cell, so `two.pgm` ends in an undefined step at depth 10.
 
 The reason is that concrete and symbolic evaluation are two evaluators of one definition and must agree on every ground instance.
 The symbolic side already reads concatenation as nilpotent: the definedness of `S SetItem(I)` is `I` not in `S`.
@@ -1678,7 +1678,7 @@ The concrete check costs nothing extra: concatenation inserts every element of o
 Internally, `Term::set` keeps a repeated element (sorted, adjacent), as `Term::map` keeps a repeated key, so definedness (`\not(X = X)`), matching (no match), the hooks (`\bottom`) and the simplifier see it.
 The simplifier reports a set holding a syntactically repeated element as `\bottom` where it is built, as it reports a builtin's undefined result such as `10 /Int 0`: in a rule's right-hand side, in the result of a function equation, or after a substitution.
 
-This diverges from the reference LLVM backend's concrete execution, which merges overlapping sets: there, `krun` of the `STAR-CELL-HEATING-SET` fixture's `two.pgm` ends with one `<task>` cell, and `domains.md` notes that overlap "may be silently allowed during concrete execution". The pinned Haskell backend does not merge on that program: it reports a disjunction that its own simplifier reduces to `\bottom`, k-rust's result (N41 in the execution gate).
+This diverges from the reference LLVM backend's concrete execution, which merges overlapping sets, as `domains.md` notes that overlap "may be silently allowed during concrete execution".
 A definition whose concrete runs rely on that merge gets an undefined step in k-rust at the step that concatenates; writing `|Set` there states the union it means.
 
 The `_Set_` production in `domains.md` also carries `idem`, which states `S S = S`.
@@ -1697,7 +1697,29 @@ A `total` function whose equation concatenates overlapping sets is not total; k-
 So `tAdd(SetItem(1), 1)`, with `tAdd(S, I) => S SetItem(I)` declared `total`, is an undefined step in `krun` and fails a ground claim, as `10 /Int 0` does.
 Elements that are not syntactically equal, such as `1` and `I` in `tAdd(SetItem(1), I)`, may denote one element; that stays the set's definedness condition (`\not(1 = I)`), which a trusted `total` application does not raise, so a symbolic claim over it can still be proven.
 
-The `set_concatenation_is_nilpotent_in_krun_and_kprove` CLI test, `spawning_a_duplicate_ground_cell_is_an_undefined_step` and `a_set_holding_an_element_twice_matches_nothing` in the [backend tests](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/tests/backend), and the unit tests of [set.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/builtin/set.rs) cover this.
+The `set_concatenation_is_nilpotent_in_krun_and_kprove` CLI test, `a_set_holding_an_element_twice_matches_nothing` in the [backend tests](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/tests/backend), and the unit tests of [set.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/builtin/set.rs) cover this.
+
+### At other Set sorts an overlap is open
+
+Two kinds of `SET.Set` sort are not the library's, and at each K's text fixes no value for the concatenation of two sets with an element in common.
+- A cell collection's sort, one declared with `type="Set"`, which passes ruling t405's reader test of a cell collection's sort (`k_rust_kore::kore::query::cell_collection_sort`). The Set sort's concatenation has no value there (`domains.md`), while the manual says duplicate occurrences of a `type="Set"` cell are de-duplicated: this is the open point of ruling t207, point 5.
+- Any other `SET.Set` sort, whose element is declared at a sort other than `KItem` and which is no cell collection's. K's text does not state `SET.concat` there, and the readings of ruling t207, point 7 disagree.
+
+k-rust reads which kind a `SET.Set` sort is from the written text when it loads a definition (`SetSortKind` in [term.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/term.rs)).
+At these two kinds, a set holding a syntactically repeated element is the open point `kk:t207-hook-result-sort`, not `\bottom` and not the set with the element once.
+The evaluation that builds one stops there and names the point, wherever it builds it: the simplifier's root step, the `SET` hooks given or giving such a set, and so a rule's right-hand side, a function equation's result, or a substitution.
+A rewrite step that reaches it is indeterminate with the cause `open-point`, naming the entry and the rule, and it gives no successors: neither the readings' common successors nor any partial list.
+`krun` exits with an error naming `open(kk:t207-hook-result-sort)`, and the fuzzer counts such a case as unjudged (`halt-open-point`).
+Under any reading of the entry, that is no false answer: k-rust gives no configuration where the readings disagree.
+
+The `STAR-CELL-HEATING-SET` fixture shows it: its two tasks complete to the same `<task>` cell, so the step at depth 9 of `two.pgm` reaches the open point, and `krun` prints no configuration (`krun_completes_star_cell_heating_with_one_or_two_cells`).
+The reference LLVM backend merges the two cells there (one of the readings), and the pinned Haskell backend reports a disjunction its own simplifier reduces to `\bottom` (another).
+`spawning_a_duplicate_ground_cell_reaches_an_open_point` in the [backend tests](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/tests/backend) covers a `SET.Set` sort of the second kind.
+
+Two places still read such a set by the Set sort's nilpotence, as the reading `kk:t207-hook-result-sort#hook-carries` does, and are not yet open there:
+- the definedness of a set whose elements are not syntactically equal, such as `SetItem(X) SetItem(Y)`, carries `\not(X = Y)`, where under de-duplication it is defined at `X = Y` too;
+- a pattern whose elements become equal under the substitution so far matches nothing, where under de-duplication it denotes the set with the element once.
+Each answers what one reading answers; neither is ruled in every reading.
 
 ## User productions with `assoc`, `comm`, `idem` or `unit`
 

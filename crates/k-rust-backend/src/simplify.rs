@@ -410,6 +410,15 @@ pub enum SimplificationError {
         reason: UnsupportedHookReason,
         term: Term,
     },
+    /// `term` is a point K's text leaves open ([`crate::open_point`]): a set of a sort at which
+    /// the concatenation of sets with an element in common is open
+    /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice. No reading is
+    /// taken there: the evaluation that built it stops, naming the point, instead of answering
+    /// `\bottom` (one reading's answer) or a value (another's).
+    OpenPoint {
+        point: crate::open_point::OpenPoint,
+        term: Term,
+    },
 }
 
 /// The result of a simplification inside this module: `?` propagates a stop and a failure alike.
@@ -2191,6 +2200,7 @@ fn record_rule_condition_failure(rule: &RuleAttributes, failure: SimplificationE
             diagnostic::emit(BackendDiagnostic::UnsupportedHookUnevaluated { hook, reason });
         }
         failure @ (SimplificationError::Smt { .. }
+        | SimplificationError::OpenPoint { .. }
         | SimplificationError::SmtPredicate { .. }
         | SimplificationError::Builtin(..)
         | SimplificationError::UnstatedDefinedness { .. }
@@ -8991,6 +9001,17 @@ fn root_builtin(
     // `ceil_term` states for the node. A `ceil_free` collection has pairwise distinct
     // elements and keys, so only other collections are scanned.
     if !term.attributes().ceil_free() && term.repeated_collection_key().is_some() {
+        // At a `SET.Set` sort other than the library's, whether the repeat has no value is open
+        // (`SetSortKind`): the evaluation stops there, naming the point.
+        if let TermKind::Set { definition, .. } = term.kind()
+            && let Some(point) = definition.set_kind.repeat_open_point()
+        {
+            return Err(SimplificationError::OpenPoint {
+                point,
+                term: term.clone(),
+            }
+            .into());
+        }
         return Ok(ControlFlow::Break((
             Simplification::repeated_collection(term),
             RootStep::Other,
@@ -11797,11 +11818,13 @@ mod tests {
             symbols: collection_symbols("list"),
             element_sort: Sort::simple("SortInt"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let set_definition = Arc::new(ListDefinition {
             symbols: collection_symbols("set"),
             element_sort: Sort::simple("SortInt"),
             list_sort: "SortSet".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let composite = Term::and(
             Term::injection(int, Sort::simple("SortKItem"), one.clone()),

@@ -2361,6 +2361,7 @@ mod captured_stdout_tests {
             },
             element_sort: Sort::simple("SortKItem"),
             list_sort: format!("Sort{sort}").into(),
+            set_kind: k_rust_backend::term::SetSortKind::Library,
         })
     }
 

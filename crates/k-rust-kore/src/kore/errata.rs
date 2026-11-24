@@ -8,7 +8,7 @@
 //! form and one implementation.
 
 use super::ast::{Definition, Pattern, Sentence, Sort, VariableKind};
-use super::query::{attribute, attribute_string, cell_collection_sort};
+use super::query::{attribute_string, cell_collection_sort, library_set_sort};
 
 /// An erratum a sentence can match.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -128,67 +128,4 @@ pub fn matching(definition: &Definition, sentence: &Sentence) -> Option<Erratum>
         return None;
     }
     Some(Erratum::T35)
-}
-
-/// Whether the sort `name` passes kk:t405-hook-attribute [ruling.kore] (2)'s test of the
-/// library's Set sort: it is declared exactly once, without sort parameters, with
-/// `hook{}("SET.Set")` and an `element{}()` attribute naming a symbol declared exactly once,
-/// without sort parameters, at the one argument sort `SortKItem{}`.
-fn library_set_sort(definition: &Definition, name: &str) -> bool {
-    let all = || {
-        definition
-            .modules
-            .iter()
-            .flat_map(|module| &module.sentences)
-    };
-    let sorts = all()
-        .filter_map(|sentence| match sentence {
-            Sentence::SortDeclaration {
-                name: declared,
-                parameters,
-                attributes,
-                ..
-            } if declared == name => Some((parameters, attributes)),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let [(parameters, attributes)] = sorts.as_slice() else {
-        return false;
-    };
-    if !parameters.is_empty() || attribute_string(attributes, "hook") != Some("SET.Set") {
-        return false;
-    }
-    let Some(Pattern::Application { arguments, .. }) = attribute(attributes, "element") else {
-        return false;
-    };
-    let [
-        Pattern::Application {
-            symbol: element,
-            arguments: element_arguments,
-        },
-    ] = arguments.as_slice()
-    else {
-        return false;
-    };
-    if !element.sort_parameters.is_empty() || !element_arguments.is_empty() {
-        return false;
-    }
-    let declarations = all()
-        .filter_map(|sentence| match sentence {
-            Sentence::SymbolDeclaration {
-                symbol,
-                argument_sorts,
-                ..
-            } if symbol.name == element.name => Some((symbol, argument_sorts)),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let [(declared, argument_sorts)] = declarations.as_slice() else {
-        return false;
-    };
-    declared.sort_parameters.is_empty()
-        && matches!(
-            argument_sorts.as_slice(),
-            [Sort::Application { name, arguments }] if name == "SortKItem" && arguments.is_empty()
-        )
 }

@@ -84,6 +84,10 @@ fn definition_source(guarded: bool, attribute: &str) -> String {
                     Value:SortKItem{{}},
                     \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortAddress{{}}, SortKItem{{}}}}(From:SortAddress{{}}))
                 ) [subsort{{SortAddress{{}}, SortKItem{{}}}}()]
+                axiom{{R}} \exists{{R}}(
+                    Value:SortKItem{{}},
+                    \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortCell{{}}, SortKItem{{}}}}(From:SortCell{{}}))
+                ) [subsort{{SortCell{{}}, SortKItem{{}}}}()]
                 symbol sub{{}}() : SortSub{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
                 symbol item{{}}(SortKItem{{}}) : SortCell{{}}
                     [constructor{{}}(), functional{{}}(), injective{{}}()]
@@ -107,7 +111,7 @@ fn definition_source(guarded: bool, attribute: &str) -> String {
                 symbol condition{{}}() : SortBool{{}} [function{{}}(), total{{}}(), no-evaluators{{}}()]
                 hooked-symbol setUnit{{}}() : SortCellSet{{}}
                     [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
-                hooked-symbol setItem{{}}(SortCell{{}}) : SortCellSet{{}}
+                hooked-symbol setItem{{}}(SortKItem{{}}) : SortCellSet{{}}
                     [function{{}}(), total{{}}(), hook{{}}("SET.element")]
                 hooked-symbol setConcat{{}}(SortCellSet{{}}, SortCellSet{{}}) : SortCellSet{{}}
                     [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}()]
@@ -176,17 +180,25 @@ fn simplify_equality(
     .expect("the equality should simplify")
 }
 
+/// A `SortCell` element of `SortCellSet`, the library Set of the fixture (its element declared
+/// at `KItem`, where an overlap has no value): its injection into `KItem`.
+const CELL_ITEM: &str = "inj{SortCell{}, SortKItem{}}";
+
 fn set_of_cells(definition: &BackendDefinition, left: &str, right: &str) -> Term {
     internal_term(
         definition,
-        &format!("setConcat{{}}(setItem{{}}(cell{{}}({left})), setItem{{}}(cell{{}}({right})))"),
+        &format!(
+            "setConcat{{}}(setItem{{}}({CELL_ITEM}(cell{{}}({left}))), setItem{{}}({CELL_ITEM}(cell{{}}({right}))))"
+        ),
     )
 }
 
 fn set_of_elements(definition: &BackendDefinition, left: &str, right: &str) -> Term {
     internal_term(
         definition,
-        &format!("setConcat{{}}(setItem{{}}({left}), setItem{{}}({right}))"),
+        &format!(
+            "setConcat{{}}(setItem{{}}({CELL_ITEM}({left})), setItem{{}}({CELL_ITEM}({right})))"
+        ),
     )
 }
 
@@ -421,7 +433,9 @@ fn injections_are_separated_by_sorts_and_certified_normal_forms_only() {
             &guarded,
             &internal_term(
                 &guarded,
-                &format!("setConcat{{}}(setItem{{}}({sub}), setItem{{}}({wrapped}))"),
+                &format!(
+                    "setConcat{{}}(setItem{{}}({CELL_ITEM}({sub})), setItem{{}}({CELL_ITEM}({wrapped})))"
+                ),
             ),
         )
         .unwrap()
@@ -553,12 +567,17 @@ module MAIN
   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
   hooked-sort SortMap{} [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
   hooked-sort SortSet{} [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+  sort SortKItem{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
   sort SortR{} []
   hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
   hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
   hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(mapUnit{}())]
   hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
-  hooked-symbol setItem{}(SortInt{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
   hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{} [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), unit{}(setUnit{}())]
   symbol cMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
   symbol dMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
@@ -581,11 +600,12 @@ fn disjoint_collection_cases() -> [(&'static str, &'static str, &'static str, &'
             r#"mapConcat{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1")), mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")))"#,
             r#"mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1"))"#,
         ),
+        // The library Set (its element declared at `KItem`), where an overlap has no value.
         (
             "disjoint set",
             "Set",
-            r#"setConcat{}(setItem{}(\dv{SortInt{}}("1")), setItem{}(\dv{SortInt{}}("1")))"#,
-            r#"setItem{}(\dv{SortInt{}}("1"))"#,
+            r#"setConcat{}(setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))"#,
+            r#"setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))"#,
         ),
     ]
 }

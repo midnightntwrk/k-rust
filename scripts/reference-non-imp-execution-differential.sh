@@ -341,10 +341,37 @@ for name in "${selected[@]}"; do
         --strategy all \
         --io off \
         --builtin-directory "$k_checkout/k-distribution/include/kframework/builtin" \
-        </dev/null >"$work/$name-$program_name.rust.kore"
+        </dev/null >"$work/$name-$program_name.rust.kore" 2>"$work/$name-$program_name.rust.stderr"
     )
     rust_status=$?
     set -e
+    cat "$work/$name-$program_name.rust.stderr" >&2
+
+    # A program at which krust answers that K's text leaves the result open: krust must halt
+    # naming the point, and the reference's result is kept as one reading's answer, checked
+    # against its committed file and not compared with krust's (scripts/reference-manifest.py
+    # validates the entry).
+    open_point=$(jq -c --arg program "$program" \
+      '(."open-point" // [])[] | select(.program == $program)' <<<"$suite")
+    if [[ -n "$open_point" ]]; then
+      point=$(jq -r '.point' <<<"$open_point")
+      recorded_reference=$(jq -r '.reference' <<<"$open_point")
+      reading=$(jq -r '.reading' <<<"$open_point")
+      echo "[$name:$program_name] open-point $point: $(jq -r '.reason' <<<"$open_point")"
+      if ((rust_status != 1)) ||
+        ! grep -qF "open($point)" "$work/$name-$program_name.rust.stderr"; then
+        echo "error: krust krun exited $rust_status without naming open($point)" >&2
+        exit 1
+      fi
+      compare_execution \
+        "$recorded_reference" \
+        "$work/$name-$program_name.reference.kore" \
+        "$definition/definition.kore" \
+        "$main_module"
+      echo "[$name:$program_name] reference: the reading $reading of $point ($recorded_reference)"
+      continue
+    fi
+
     if ((rust_status != expected_exit_code)); then
       echo "error: krust krun exited $rust_status instead of $expected_exit_code" >&2
       exit 1

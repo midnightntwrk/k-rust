@@ -1454,9 +1454,12 @@ unwind_failures!(
 impl From<crate::builtin::BuiltinError> for Unwind<crate::simplify::SimplificationError> {
     #[cold]
     fn from(failure: crate::builtin::BuiltinError) -> Self {
-        Self::Fail(Box::new(crate::simplify::SimplificationError::Builtin(
-            failure,
-        )))
+        Self::Fail(Box::new(match failure {
+            crate::builtin::BuiltinError::OpenPoint { point, term } => {
+                crate::simplify::SimplificationError::OpenPoint { point, term }
+            }
+            failure => crate::simplify::SimplificationError::Builtin(failure),
+        }))
     }
 }
 

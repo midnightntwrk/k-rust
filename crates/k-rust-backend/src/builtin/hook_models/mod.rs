@@ -223,11 +223,13 @@ impl Shapes {
                 symbols: symbols(list),
                 element_sort: element_sort(),
                 list_sort: list[0].into(),
+                set_kind: crate::term::SetSortKind::Library,
             }),
             set: Arc::new(SetDefinition {
                 symbols: symbols(set),
                 element_sort: element_sort(),
                 list_sort: set[0].into(),
+                set_kind: crate::term::SetSortKind::Library,
             }),
             map: Arc::new(MapDefinition {
                 symbols: symbols(map),

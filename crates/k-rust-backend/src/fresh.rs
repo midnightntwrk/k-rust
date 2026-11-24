@@ -1580,6 +1580,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortS"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let list = Term::list(
             list_definition,
@@ -1706,6 +1707,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortS"),
             list_sort: "SortSet".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         Term::set(
             definition,
@@ -1931,6 +1933,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortS"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         for (kind, wrap) in wrappers {
             // The list holds `keys`; the constraints pair `constrained` with `values`.

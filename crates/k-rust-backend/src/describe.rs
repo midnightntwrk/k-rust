@@ -307,6 +307,10 @@ impl Display for AtSort<'_, IndeterminateReason> {
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
+            IndeterminateReason::OpenPoint { rule_id, point } => write!(
+                formatter,
+                "rule {rule_id} reaches open({point}): K's text leaves it open, so the step gives no successors"
+            ),
         }
     }
 }
@@ -383,6 +387,10 @@ impl Display for SimplificationError {
                 formatter,
                 "unsupported hook '{hook}' on constructor-like arguments: {reason}"
             ),
+            Self::OpenPoint { point, .. } => write!(
+                formatter,
+                "open({point}): a set holding an element twice at a sort where K's text leaves its value open"
+            ),
         }
     }
 }
@@ -391,7 +399,8 @@ impl Display for AtSort<'_, SimplificationError> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let error = self.reason;
         match error {
-            SimplificationError::UnsupportedHook { term, .. } => {
+            SimplificationError::UnsupportedHook { term, .. }
+            | SimplificationError::OpenPoint { term, .. } => {
                 write!(formatter, "{error}\n{}", pretty_term(term))
             }
             SimplificationError::IterationLimit { limit, term } => write!(
@@ -473,6 +482,10 @@ impl Display for BuiltinError {
             } => write!(
                 formatter,
                 "hook {hook} failed in its provider {provider}: {message}"
+            ),
+            Self::OpenPoint { point, .. } => write!(
+                formatter,
+                "open({point}): a set holding an element twice at a sort where K's text leaves its value open"
             ),
         }
     }

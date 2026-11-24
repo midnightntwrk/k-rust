@@ -1007,6 +1007,16 @@ pub enum SearchFailureOutput<K = Value> {
         rule: String,
         literals: Vec<String>,
     },
+    /// The step reached a point K's text leaves open (`point`, a catalogue id `kk:<id>`), so it
+    /// gives no successors: `rule` is the rule whose attempt reached it, if a rule's did, and
+    /// `term` the open term, where the failure carries it. Not a solver query.
+    OpenPoint {
+        point: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        term: Option<K>,
+    },
 }
 
 impl<K> SearchFailureOutput<K> {
@@ -1598,9 +1608,31 @@ fn path_witness_output<K: WireKore>(
 
 /// Search publishes builtin failures only inside a simplification failure. A builtin failure is
 /// a fact about the hook's arguments, or a hook provider's failure (`hook-failed`); a hook's stop
-/// reaches search on the outer layer of the simplifier's result, never as a failure.
-fn builtin_failure_output(error: BuiltinError) -> Result<BuiltinFailureOutput, BackendError> {
-    Ok(match error {
+/// reaches search on the outer layer of the simplifier's result, never as a failure. A hook that
+/// reached an open point is that point's failure (`open-point`), as from the simplifier.
+fn builtin_search_failure_output<K: WireKore>(
+    error: BuiltinError,
+) -> Result<SearchFailureOutput<K>, BackendError> {
+    let error = match error {
+        BuiltinError::OpenPoint { point, term } => {
+            return Ok(SearchFailureOutput::OpenPoint {
+                point: point.id.to_owned(),
+                rule: None,
+                term: Some(encode_term(&term)?),
+            });
+        }
+        BuiltinError::WrongArity { .. }
+        | BuiltinError::UnexpectedSort { .. }
+        | BuiltinError::AlternativeSortsDiffer { .. }
+        | BuiltinError::IncompatibleMapSorts { .. }
+        | BuiltinError::InvalidFloatToken { .. }
+        | BuiltinError::HookFailed { .. } => builtin_failure_output(error),
+    };
+    Ok(SearchFailureOutput::Builtin { error })
+}
+
+fn builtin_failure_output(error: BuiltinError) -> BuiltinFailureOutput {
+    match error {
         BuiltinError::WrongArity {
             hook,
             expected,
@@ -1644,7 +1676,8 @@ fn builtin_failure_output(error: BuiltinError) -> Result<BuiltinFailureOutput, B
             provider,
             message,
         },
-    })
+        BuiltinError::OpenPoint { .. } => unreachable!("an open point is no builtin failure"),
+    }
 }
 
 fn translation_failure_output<K: WireKore>(
@@ -1945,9 +1978,7 @@ fn simplification_failure_output<K: WireKore>(
         SimplificationError::UnstatedDefinedness { reason } => {
             SearchFailureOutput::UnstatedDefinedness { reason }
         }
-        SimplificationError::Builtin(error) => SearchFailureOutput::Builtin {
-            error: builtin_failure_output(error)?,
-        },
+        SimplificationError::Builtin(error) => builtin_search_failure_output(error)?,
         SimplificationError::DisjunctiveResult {
             rule_id,
             alternatives,
@@ -1995,6 +2026,11 @@ fn simplification_failure_output<K: WireKore>(
                 term: encode_term(&term)?,
             }
         }
+        SimplificationError::OpenPoint { point, term } => SearchFailureOutput::OpenPoint {
+            point: point.id.to_owned(),
+            rule: None,
+            term: Some(encode_term(&term)?),
+        },
     })
 }
 
@@ -2053,6 +2089,11 @@ fn indeterminate_failure_output<K: WireKore>(
                 literals: literals.iter().map(ToString::to_string).collect(),
             }
         }
+        IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
+            point: point.id.to_owned(),
+            rule: Some(rule_id),
+            term: None,
+        },
     })
 }
 

@@ -1612,6 +1612,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortExp"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let map = Term::map(
             map_definition.clone(),
@@ -1679,6 +1680,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortExp"),
             list_sort: "SortSet".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let set = Term::set(definition, vec![exp_var("x"), exp_var("y")], None);
 

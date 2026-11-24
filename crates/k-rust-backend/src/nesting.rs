@@ -1315,6 +1315,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortKItem"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let item = Term::injection(
             Sort::simple("SortInt"),

@@ -757,6 +757,7 @@ mod tests {
             },
             element_sort: Sort::simple("SortElement"),
             list_sort: "SortList".into(),
+            set_kind: crate::term::SetSortKind::Library,
         });
         let substitution = Substitution::from([
             (

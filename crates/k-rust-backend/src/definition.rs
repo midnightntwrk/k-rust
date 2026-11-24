@@ -96,8 +96,8 @@ use crate::{
     smt::{SExpr, SmtType},
     term::{
         AlgebraicAxioms, CollectionMetadata, CollectionSymbols, DomainKind, FunctionType, HeadRole,
-        ListDefinition, MapDefinition, Name, Sort, SortNode, Sorts, Symbol, SymbolAttributes,
-        SymbolDeclaration, SymbolType, Term, TermKind, Variable, VariableKind,
+        ListDefinition, MapDefinition, Name, SetSortKind, Sort, SortNode, Sorts, Symbol,
+        SymbolAttributes, SymbolDeclaration, SymbolType, Term, TermKind, Variable, VariableKind,
         domain::{TextRejection, validate_text},
         names::{HookName, variable_name_problems},
         sort_name,
@@ -3058,7 +3058,7 @@ impl BackendDefinition {
             }
         }
 
-        attach_collection_metadata(&sorts, &mut symbols)?;
+        attach_collection_metadata(definition, &sorts, &mut symbols)?;
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
         reject_collection_role_misfits(ordered, &sorts, &symbols)?;
@@ -4970,6 +4970,7 @@ fn collection_sort(
 /// (`collection`) and to every hooked symbol whose result sort is that sort
 /// (`result_collection`): a value of the sort is built from its own symbols, whatever computes it.
 fn attach_collection_metadata(
+    definition: &kore::Definition,
     sorts: &BTreeMap<Name, SortInfo>,
     symbols: &mut BTreeMap<Name, Arc<Symbol>>,
 ) -> Result<(), DefinitionError> {
@@ -5024,10 +5025,15 @@ fn attach_collection_metadata(
                     )));
                 };
                 closed_element_sort(&names.element, element_sort)?;
+                let set_kind = match collection {
+                    CollectionSort::Set(_) => SetSortKind::of(definition, sort_name),
+                    CollectionSort::List(_) | CollectionSort::Map(_) => SetSortKind::Library,
+                };
                 let definition = Arc::new(ListDefinition {
                     symbols: names.clone(),
                     element_sort: *element_sort,
                     list_sort: sort_name.clone(),
+                    set_kind,
                 });
                 let collection = match collection {
                     CollectionSort::List(_) => CollectionMetadata::List(definition),
