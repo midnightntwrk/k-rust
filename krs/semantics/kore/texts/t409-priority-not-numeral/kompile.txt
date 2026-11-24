@@ -1,0 +1,10 @@
+command: kompile --backend haskell t409-priority-not-numeral.k -o out  (cwd: a directory holding the K file alone, this lane's scratch kompile)
+release: K v7.1.337
+exit: 0
+definition.kore sha256: b1cc395b3f46e7d80e2e3de41a4427f5340cec4f22bdcd185c1b898920396ddd
+messages:
+  [Warning] Compiler: Could not find main syntax module with name
+  T409-PRIORITY-NOT-NUMERAL-SYNTAX in definition.  Use --syntax-module to specify
+  one. Using T409-PRIORITY-NOT-NUMERAL as default.
+
+kore.txt: not written. The kompiled text is cached at /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/cc20884c50b08aa9c2a0cc4c8916da8e1a313cf86391cdb6836a4000a14d6f1f/definition.kore (with meta.json); its rewrite axioms were listed through a lister written in Rust on crates/k-rust-kore (this lane's progress log), but the lines that hold them in definition.kore were not located, so no excerpt of whole lines was made. evidence.json records the kompile run without a kore.txt hash.
