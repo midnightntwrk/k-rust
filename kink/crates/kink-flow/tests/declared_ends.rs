@@ -1447,3 +1447,106 @@ fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
         );
     }
 }
+
+/// R14 (kc3) on the shape vending's `till` has: a view naming a projection with `compare`, on a
+/// flow whose ends leave the other cells out. A wrong cell is `different` (the pattern leaves out
+/// every left-out cell, so its refutation is decided), a view naming a left-out cell is
+/// `left-out`, a program with two ends is `several-ends`, and a cell of multiplicity `*` has no
+/// one content (`unreadable`).
+#[test]
+fn an_end_view_of_a_projection_compares_k_cells_where_the_ends_leave_cells_out() {
+    const TWO_K: &str = r#"
+module TWO-SYNTAX
+  imports INT-SYNTAX
+  syntax Stmt ::= "pick" [symbol(pick)]
+                | "put" Int [symbol(put)]
+endmodule
+
+module TWO
+  imports TWO-SYNTAX
+  imports INT
+  configuration <T> <k> $PGM:Stmt </k> <out> 0 </out> <seen> 0 </seen>
+                  <items> <item multiplicity="*" type="Set"> 0 </item> </items> </T>
+
+  rule [one]: <k> pick => .K </k> <out> _ => 1 </out>
+  rule [two]: <k> pick => .K </k> <out> _ => 2 </out>
+  rule [put]: <k> put I => .K </k> <out> _ => I </out> <seen> _ => I </seen>
+endmodule
+"#;
+    let dir = scratch("k-cells-projection");
+    write(&dir.join("two.k"), TWO_K);
+    let views = "{ projection = \"outs\", required = true }, { name = \"seen\", compare = \
+                 [\"seen\"] }, { projection = \"items\" }";
+    let implementation = |name: &str, put: &str| {
+        let script = format!("{name}.sh");
+        write(
+            &dir.join(&script),
+            &format!(
+                "req=$(cat)\ncase \"$req\" in\n  *'\"$text\":\"put 3\"'*) printf '%s\\n' '{put}' \
+                 ;;\n  *) printf '%s\\n' '{{\"end\": \"final\", \"cells\": {{\"out\": \"1\", \
+                 \"seen\": \"0\", \"item\": \"0\"}}}}' ;;\nesac\n"
+            ),
+        );
+        format!(
+            "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/5\"\n\
+             given = \"inputs\"\ncommand = [\"sh\", \"{script}\"]\nviews = [{views}]\n\n"
+        )
+    };
+    let implementations = [
+        implementation(
+            "right",
+            r#"{"end": "final", "cells": {"out": "3", "seen": "3", "item": "0"}}"#,
+        ),
+        implementation(
+            "wrong",
+            r#"{"end": "final", "cells": {"out": "4", "seen": "3", "item": "0"}}"#,
+        ),
+    ]
+    .concat();
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"two.k\"\nmain_module = \"TWO\"\nsyntax_module = \
+             \"TWO-SYNTAX\"\n\n[[projection]]\nname = \"outs\"\ncompare = [\"out\"]\n\n\
+             [[projection]]\nname = \"items\"\ncompare = [\"item\"]\n\n{}{}{implementations}",
+            program("put", "put 3"),
+            program("pick", "pick")
+        ),
+    );
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let entry = |name: &str, program: &str, view: usize| {
+        let entry = &compare_row(&document, name, program)["views"][view];
+        json!([entry["verdict"], entry["reason"]])
+    };
+    assert_eq!(
+        entry("right", "put", 0),
+        json!(["equal", null]),
+        "{document:#}"
+    );
+    assert_eq!(
+        entry("wrong", "put", 0),
+        json!(["different", null]),
+        "{document:#}"
+    );
+    assert_eq!(
+        compare_row(&document, "wrong", "put")["views"][0]["difference"]["cell"],
+        "out",
+        "{document:#}"
+    );
+    assert_eq!(
+        entry("right", "put", 1),
+        json!(["not-compared", "left-out"]),
+        "{document:#}"
+    );
+    assert_eq!(
+        entry("right", "put", 2),
+        json!(["not-compared", "unreadable"]),
+        "{document:#}"
+    );
+    assert_eq!(
+        entry("right", "pick", 0),
+        json!(["not-compared", "several-ends"]),
+        "{document:#}"
+    );
+}

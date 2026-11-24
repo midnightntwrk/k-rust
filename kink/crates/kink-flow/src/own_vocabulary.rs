@@ -28,7 +28,9 @@
 //! (`several-ends`): one answer against several ends is inclusion. A cell the corpus's ends leave
 //! out is `left-out` where the view names it, and is not asked where the view compares the cells
 //! the answer states. A `different` entry's difference (`kink-k-cell/1`) names the first cell that
-//! differs, in the view's order, and both contents as K text on one line, cut.
+//! differs, in the view's order, and both contents as K text on one line, cut. A cell the end
+//! holds other than once (multiplicity `*`) has no one content, and is `not-compared`
+//! (`unreadable`).
 //!
 //! What still needs values a K flow has not is refused before anything runs, stage
 //! `implementation`, reason `unsupported-front-end`, naming it ([`refusal`]): `given = "start"`
@@ -479,6 +481,17 @@ impl Vocabulary for OwnVocabulary<'_> {
                 .filter(|cell| !question.not_compared.iter().any(|left| left == cell))
                 .collect()
         });
+        // A cell the end holds other than once (a cell of multiplicity `*`) has no one content:
+        // its pattern would match where some instance holds the text, which is no equality.
+        if let Some(cell) = compared
+            .iter()
+            .find(|cell| cell_content(end, cell).is_none())
+        {
+            return Ok(Judged::NotCompared(NotCompared::Unreadable(format!(
+                "the definition's end holds <{cell}> other than once (a cell of multiplicity \
+                 `*`, or none): it has no one content an answer's text could state"
+            ))));
+        }
         self.with_cells(|reader| {
             let mut differing = Vec::new();
             let mut undecided = None;
