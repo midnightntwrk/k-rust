@@ -319,10 +319,10 @@ fn a_declaration_every_occurrence_admits_emits_its_sort() {
                 "<k> eval ( S:Int ) => S:Int ... </k>",
             ],
             [
-                "<k> pair ( S:Value , eval ( _ ) ) => S:Value ... </k>",
+                "<k> pair ( S:Value , eval ( _:Exp ) ) => S:Value ... </k>",
             ],
             [
-                "<k> pair ( eval ( _ ) , S:Value ) => run ( S:Value ) ... </k>",
+                "<k> pair ( eval ( _:Exp ) , S:Value ) => run ( S:Value ) ... </k>",
             ],
             [
                 "<k> hold ( S:Stmt ) => S:Stmt ... </k>",

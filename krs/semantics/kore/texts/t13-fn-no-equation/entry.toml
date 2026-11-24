@@ -2,13 +2,12 @@ id = "t13-fn-no-equation"
 kind = "text"
 subject = "A function applied at arguments where no equation applies: g(1), where g has the one equation g(0) => 1. What the text states of the application there."
 retro = ["F1"]
-rests_on = ["kk:t11-eq-applies"]
+rests_on = ["kk:t11-eq-applies", "kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute"]
 
 [text]
 files = ["t13-fn-no-equation.k"]
 kompile = "accepts"
-frontend = "differs"
-frontend_difference = "The manual says a function has at most one value at each argument; kompile writes the function attribute and no axiom stating it (kore.txt:2), so the kompiled sentences do not bound g(1) to one element."
+frontend = "as-ruled"
 
 [ruling]
 status = "unsettled"
@@ -16,7 +15,12 @@ reason = """
 (1) A symbol is interpreted as a function into the subsets of its result sort's carrier (introduction-to-matching-logic.tex:704-713), so g(1) denotes some set of integers.
 (2) The function attribute bounds that set to at most one element (user_manual.md:540-544). The one equation states g(0) = 1 and nothing at 1: its argument pattern 0 does not denote 1 (kk:t11-eq-applies states what an equation states). No sentence of the text speaks of the arguments at which no equation applies, and g is not declared total, so nothing bounds the set from below either.
 (3) So the text admits a model where g(1) denotes nothing and, for each integer n, a model where it denotes n. The K sources name the same freedom for one of their own functions: the replace function of the STRING module is undefined where its equations do not apply, and that is said to allow several behaviours, #Bottom among them, none contradicting the equations (domains.md:1908-1910).
-(4) The readings below differ in what they take g(1) to be; the application kept as a term is no reading, since a term g(1) that is not an integer is no element of the carrier of Int."""
+(4) The readings below differ in what they take g(1) to be; the application kept as a term is no reading, since a term g(1) that is not an integer is no element of the carrier of Int.
+(5) The manual's own example of such a point. The manual defines _/Word_ as a function without total, by one equation that requires its denominator to be other than 0, and says: Notice how _/Word_ is not defined when the denominator is 0 (user_manual.md:554-558, 562, 565). That is g's shape at 1: a production with the function attribute and no total, unhooked, at an argument no equation applies to. The sentence bears on closure-none, and is its strongest ground in K's text.
+  - Read with defined meaning having a value, the use of the manual's sentences on total (cannot be equal to matching logic bottom, user_manual.md:546-548) just before it, the sentence says that _/Word_ has no value at a denominator of 0. That is closure-none's answer for that text. Under any-member _/Word_ would have an integer there, and under rest one in some interpretations, so the sentence would be false of its own text under either.
+  - K's text also uses the word for a value that the definition does not describe: replace is undefined where Count < 0, which allows the implementations their own behaviour without contradicting the semantics (domains.md:1908-1910), a point left open (kk:t405-hook-attribute (5), its third kind). Read so, the _/Word_ sentence says only that the equation does not cover 0, which is true under every reading.
+  - Nothing at 554-558 fixes which use it has. "Partial function" there is the manual's at most one value (user_manual.md:540-544), true under every reading. The sentence is about one example and states no rule for other functions. K's general sentence on functions not defined on all inputs names no input and states nothing at one (domains.md:14-17; kk:t405-hook-attribute (5)).
+  - So the entry stays unsettled and no reading's answer changes. The step that would settle it is reading defined at 554-558 as having a value and the example as K's account of every function at an uncovered point; a ruling that takes that step makes closure-none the answer and this entry settled."""
 
 [[ruling.basis]]
 source = "matching-logic"
@@ -32,6 +36,31 @@ quote = "Semantically, it means that evaluation of that symbol will result in at
 source = "builtin-module"
 locator = "k-distribution/include/kframework/builtin/domains.md:1908-1910 (K 7.1.337)"
 quote = "// Note that the replace function is undefined when Count < 0. This allows different backends to // implement their own behavior without contradicting these semantics. For instance, a symbolic // backend can return #Bottom for that case, while a concrete backend can throw an exception."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:554-558 (K 7.1.337)"
+quote = "For example, here we define the `_+Word_` total function and the `_/Word_` partial function, which can be used to do addition/division modulo `2 ^Int 256`. These functions can be used anywhere in the semantics where integers should not grow larger than `2 ^Int 256`. Notice how `_/Word_` is *not* defined when the denominator is `0`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:562 (K 7.1.337)"
+quote = '''| Int "/Word" Int [function]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:565 (K 7.1.337)"
+quote = "rule I1 /Word I2 => (I1 /Int I2) modInt (2 ^Int 256) requires I2 =/=Int 0"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined."
 
 [[reading]]
 name = "closure-none"
@@ -52,7 +81,7 @@ answer = "g(1) is, per interpretation, nothing or one integer; a statement true 
 consequence = "Only what holds under both closure-none and every choice of any-member is a consequence of the text."
 
 [ruling.kore]
-statement = '''g carries function{}() and no functional axiom (kore.txt:2), and its one axiom states g(X0) = 1 where X0 is 0 (kore.txt:63-78). No axiom names g at another argument, and none bounds the values of g to at most one: at the KORE level function{}() is an attribute, a hint whose semantic content should correspond to an axiom (kore-syntax.md:223-228), and no such axiom is written. So the kompiled sentences admit g(1) to denote any subset of Int; the bound of one value is the K text's sentence (user_manual.md:540-544).'''
+statement = '''g carries function{}() and no functional axiom (kore.txt:2), and its one axiom states g(X0) = 1 where X0 is 0 (kore.txt:63-78). No written axiom names g at another argument, and none bounds the values of g to at most one: KORE's text says the semantic content of an attribute should correspond to an axiom (kore-syntax.md:223-228), and no such axiom is written. So the written sentences alone admit g(1) to denote any subset of Int. The bound is carried by the attribute function{}(): KORE's text leaves an attribute's meaning to the implementation (kore-syntax.md:223-228), K's manual gives function the bound (user_manual.md:540-544), and the convention keyed on function{}() adds it (kk:t244-eq-many-valued-no-functional, [ruling.kore] (1), (5)). In the theory g(1) denotes at most one integer, as reason (2) states of the K text. Whether it denotes none or one, and which, is the open point of the readings, at the KORE level as at the K level.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"

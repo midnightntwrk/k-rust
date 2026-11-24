@@ -704,7 +704,7 @@ fn main() {
                 if stmt_fns.contains_key(sym) || !d.params.is_empty() {
                     continue;
                 }
-                let Some(h) = hooks::for_symbol(d) else {
+                let Some(h) = hooks::for_symbol(&def, d) else {
                     continue;
                 };
                 let args: Option<Vec<String>> = d.args.iter().map(model::sort_name).collect();

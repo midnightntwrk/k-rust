@@ -437,11 +437,11 @@ def verify_matches(harness: FixtureGate, workspace: Path) -> None:
     harness.expand(MATCHES)
     emitted = harness.emit(MATCHES)
     emitted_fragments(emitted, (
-        "requires ( pair ( _ , _ ) :=K E:Exp )",
-        "requires notBool ( pair ( _ , _ ) :=K E:Exp )",
-        "requires ( pair ( ( pair ( _ , _ ) #as P:Exp ) , P:Exp ) :=K E:Exp )",
+        "requires ( pair ( _:Exp , _:Exp ) :=K E:Exp )",
+        "requires notBool ( pair ( _:Exp , _:Exp ) :=K E:Exp )",
+        "requires ( pair ( ( pair ( _:Exp , _:Exp ) #as P:Exp ) , P:Exp ) :=K E:Exp )",
         "rule twin ( E:Exp ) => ( pair ( X:Exp , X:Exp ) :=K E:Exp ) [label(",
-        "rule known ( E:Exp ) => ( ( pair ( _ , _ ) #Or unit ( ) ) :=K E:Exp ) [label(",
+        "rule known ( E:Exp ) => ( ( pair ( _:Exp , _:Exp ) #Or unit ( ) ) :=K E:Exp ) [label(",
     ))
     observed = harness.compare(emitted, MATCHES_PROGRAMS, sort="Exp", kore=True)
     agree_with_reference(
@@ -519,8 +519,8 @@ def verify_aliases(harness: FixtureGate, workspace: Path) -> None:
     emitted = harness.emit(ALIASES)
     emitted_fragments(emitted, (
         "<k> dup ( ( pair ( A:Exp , B:Exp ) #as P:Exp ) ) => pair ( P:Exp , pair ( B:Exp , A:Exp ) ) ... </k>",
-        "<k> wrap ( ( pair ( A:Exp , _ ) #as P:Exp ) ) ~> Tail:K => pair ( A:Exp , P:Exp ) ~> Tail:K </k>",
-        "rule rest ( cons ( _ , ( cons ( _ , _ ) #as More:Seq ) ) ) => More:Seq [label(",
+        "<k> wrap ( ( pair ( A:Exp , _:Exp ) #as P:Exp ) ) ~> Tail:K => pair ( A:Exp , P:Exp ) ~> Tail:K </k>",
+        "rule rest ( cons ( _:Exp , ( cons ( _:Exp , _:Seq ) #as More:Seq ) ) ) => More:Seq [label(",
     ))
     observed = harness.compare(emitted, ALIASES_PROGRAMS, sort="Exp", kore=True)
     agree_with_reference(
@@ -547,7 +547,7 @@ def verify_sugar(harness: FixtureGate) -> None:
         'syntax Int ::= "byte" "(" Int ")" [symbol(byte), function, total]',
         'syntax Int ::= "pick" "(" Bool "," Int ")" [symbol(pick), function, total]',
         "rule r8 ( -1 ) => rhl [label(",
-        "rule r8 ( _ ) => ra [owise, label(",
+        "rule r8 ( _:Int ) => ra [owise, label(",
         "requires Value:Int >=Int 0 [label(",
     ))
     harness.compare(emitted, SUGAR_PROGRAMS, sort="Exp", kore=True)

@@ -31,21 +31,13 @@ pub(super) fn render_context_term(
             if index != 0 {
                 output.push(" ~> ");
             }
-            if is_wildcard(item) {
-                output.append(render_sequence_wildcard(item, context)?);
-            } else if let Some(rewrite) = render_sequence_rewrite(item, context, |to| {
-                render_context_term(to, here, here_origin, context, names)
-            })? {
-                output.append(rewrite);
-            } else {
-                output.append(render_context_term(
-                    item,
-                    here,
-                    here_origin,
-                    context,
-                    names,
-                )?);
-            }
+            output.append(render_context_term(
+                item,
+                here,
+                here_origin,
+                context,
+                names,
+            )?);
         }
         if items.is_empty() {
             output.push(".K");
@@ -55,43 +47,28 @@ pub(super) fn render_context_term(
     render_term(term, context, names, false)
 }
 
-/// `_` as an item of a K sequence, with its sort: `_:KItem`, one item, or the narrower sort it
-/// stands for (`_:Stmt` at a `for Stmt` clause's root, as a bare name there is `S:Stmt`). K's
-/// `~>` joins terms of sort `K`, a sequence of any length, so a bare `_` there could be read at
-/// `K`, matching no item or several; the sort says it is the one item written.
-fn render_sequence_wildcard(
-    item: &DefinitionTerm,
+/// A wildcard, `_:S` with `S` its sort. The wildcard means any term of `S` (the native route's
+/// variable of that sort), and in K's rule text a bare `_` has no sort of its own: the parse gives
+/// it the sort of the place it fills. Where two productions differ only in the sort of that place
+/// (`Item ::= Left ";" Int` and `Item ::= Right ";" Int`), or where the place is a sequence of any
+/// length (an item of `~>`, the left side of an item's removal, `(_ => .K)`), the bare `_` has
+/// several readings; with its sort it has the one KRS means, wherever it stands.
+///
+/// A wildcard of a sort parameter stays bare: K's rule text names a parameter only in its
+/// production's `syntax {S}`, and where it stands the parse reads it at the instance there, which
+/// is what the parameter means at that place. At a parametric place of a fixed-instance head the
+/// wildcard is the instance's strict cast instead (X13, KF-027; [`render_term_with_binders`]).
+fn push_wildcard(
+    term: &DefinitionTerm,
     context: &EmitContext<'_>,
-) -> Result<Rendered, EmitError> {
-    let mut wildcard = Rendered::default();
-    wildcard.push("_:");
-    wildcard.push(&context.sort_name_ref(item.sort())?);
-    Ok(wildcard.finish(item.origin().key(), 0))
-}
-
-/// A K-sequence item `(_ => to)` whose left side is a wildcard, the item's removal
-/// (`k::rewrite!(_ => ())`) among them: the `_` is the one item the rewrite replaces, so it is
-/// printed with its sort, as a lone `_` item is ([`render_sequence_wildcard`]); bare, K would
-/// read it at the sort of the rewrite there, `K`, and the rule would replace any part of the
-/// computation. `None` for every other item.
-fn render_sequence_rewrite(
-    item: &DefinitionTerm,
-    context: &EmitContext<'_>,
-    render_to: impl FnOnce(&DefinitionTerm) -> Result<Rendered, EmitError>,
-) -> Result<Option<Rendered>, EmitError> {
-    let DefinitionTermKind::Rewrite { from, to } = item.kind() else {
-        return Ok(None);
-    };
-    if !is_wildcard(from) {
-        return Ok(None);
+    output: &mut Rendered,
+) -> Result<(), EmitError> {
+    output.push("_");
+    if !matches!(term.sort(), DefinitionSortRef::Parameter(_)) {
+        output.push(":");
+        output.push(&context.sort_name_ref(term.sort())?);
     }
-    let mut output = Rendered::default();
-    output.push("(");
-    output.append(render_sequence_wildcard(from, context)?);
-    output.push(" => ");
-    output.append(render_to(to)?);
-    output.push(")");
-    Ok(Some(output.finish(item.origin().key(), 0)))
+    Ok(())
 }
 
 #[derive(Default)]
@@ -182,17 +159,8 @@ fn render_term_with_binders<'t>(
     let within = within(term, enclosing);
     match term.kind() {
         DefinitionTermKind::Variable { variable } => {
-            // A wildcard at a `?` leaf cell's place names the cell's sort, whose values are the
-            // cell and its absence: a bare `_` among a cell's children is placed by K's reading
-            // of an untyped variable there, which with two of them depends on how K shares the
-            // children out among them.
-            if variable.kind() == SemanticIdKind::Wildcard
-                && matches!(term.sort(), DefinitionSortRef::LeafCell(_))
-            {
-                output.push("_:");
-                output.push(&context.sort_name_ref(term.sort())?);
-            } else if variable.kind() == SemanticIdKind::Wildcard {
-                output.push("_");
+            if variable.kind() == SemanticIdKind::Wildcard {
+                push_wildcard(term, context, &mut output)?;
             } else {
                 output.push(names.name(variable).ok_or_else(|| {
                     EmitError::InvalidReference(format!(
@@ -232,14 +200,6 @@ fn render_term_with_binders<'t>(
             }
             ApplicationRef::Declared(symbol) => {
                 let production = context.production(symbol)?;
-                // K parses an untyped `_` at an argument of an overloaded
-                // production as the most general family member, so a
-                // wildcard there names its sort and K selects the member
-                // the structured term denotes.
-                let overloaded = production
-                    .attributes()
-                    .iter()
-                    .any(|attribute| matches!(attribute, ProductionAttribute::Overload { .. }));
                 let mut arguments = arguments.iter();
                 for (index, item) in production.items().iter().enumerate() {
                     if index != 0 {
@@ -285,16 +245,9 @@ fn render_term_with_binders<'t>(
                             if parenthesize {
                                 output.push("(");
                             }
-                            if overloaded && is_wildcard(argument) {
-                                let mut wildcard = Rendered::default();
-                                wildcard.push("_:");
-                                wildcard.push(&context.sort_name_ref(argument.sort())?);
-                                output.append(wildcard.finish(argument.origin().key(), 0));
-                            } else {
-                                output.append(render_term_with_binders(
-                                    argument, context, false, names, within,
-                                )?);
-                            }
+                            output.append(render_term_with_binders(
+                                argument, context, false, names, within,
+                            )?);
                             if parenthesize {
                                 output.push(")");
                             }
@@ -340,17 +293,9 @@ fn render_term_with_binders<'t>(
                     if index != 0 {
                         output.push(" ~> ");
                     }
-                    if is_wildcard(item) {
-                        output.append(render_sequence_wildcard(item, context)?);
-                    } else if let Some(rewrite) = render_sequence_rewrite(item, context, |to| {
-                        render_term_with_binders(to, context, false, names, within)
-                    })? {
-                        output.append(rewrite);
-                    } else {
-                        output.append(render_term_with_binders(
-                            item, context, false, names, within,
-                        )?);
-                    }
+                    output.append(render_term_with_binders(
+                        item, context, false, names, within,
+                    )?);
                 }
             }
         }
@@ -648,13 +593,6 @@ fn within<'t>(term: &'t DefinitionTerm, enclosing: Enclosing<'t>) -> Enclosing<'
         None if term.origin().origin().inserted().is_some() => enclosing,
         None => None,
     }
-}
-
-fn is_wildcard(term: &DefinitionTerm) -> bool {
-    matches!(
-        term.kind(),
-        DefinitionTermKind::Variable { variable } if variable.kind() == SemanticIdKind::Wildcard
-    )
 }
 
 /// Whether a declared child at `parent` item `index` needs parentheses for
@@ -987,34 +925,11 @@ fn render_map<'t>(
             output.push(MapOperation::CONCATENATION.separator);
         }
         // A value wildcard declared at a sort narrower than `KItem` (a readable map read's `_`,
-        // narrowed by `_: S` or at the cell's value sort) matches only values of that sort,
-        // and K's map value position is `KItem`, where a bare `_` would match any: it names
-        // its sort, `K |-> _:S`, as a variable read once there would.
-        let spec = MapOperation::Item.spec();
-        if is_wildcard(&entry.value)
-            && context.sort_name_ref(entry.value.sort())? != "KItem"
-            && let CollectionNotation::Mixfix { pieces } = spec.k_notation
-            && let [open, arrow, close] = pieces
-        {
-            let parenthesize = parenthesize_collection_operand(spec, 0, &entry.key, open, arrow);
-            output.push(open);
-            if parenthesize {
-                output.push("(");
-            }
-            output.append(render_term_with_binders(
-                &entry.key, context, false, names, enclosing,
-            )?);
-            if parenthesize {
-                output.push(")");
-            }
-            output.push(arrow);
-            output.append(render_sequence_wildcard(&entry.value, context)?);
-            output.push(close);
-            continue;
-        }
+        // narrowed by `_: S` or at the cell's value sort) matches only values of that sort; it
+        // is printed with its sort, `K |-> _:S`, as every wildcard is.
         render_collection(
             result_sort,
-            spec,
+            MapOperation::Item.spec(),
             [&entry.key, &entry.value].into_iter(),
             context,
             names,

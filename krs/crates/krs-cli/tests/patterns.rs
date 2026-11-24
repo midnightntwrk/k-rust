@@ -625,7 +625,7 @@ fn e1_and_e2_emit_each_step_as_the_k_its_claim_subject_is() {
                 None
             ),
             (
-                "<k> selectVector ( _ ) ... </k> <memory> 65295 |-> After:Int ... </memory> requires (After:Int &Int 5) ==Int 5",
+                "<k> selectVector ( _:Int ) ... </k> <memory> 65295 |-> After:Int ... </memory> requires (After:Int &Int 5) ==Int 5",
                 Some("<k> boundary ... </k>")
             ),
         ]
@@ -1083,7 +1083,7 @@ fn several_rests_in_a_step_s_list_are_items_in_order() {
     assert_eq!(
         steps("written-then-read"),
         [(
-            "<bus> _ ListItem(write ( 49424 , V:Int )) _ ListItem(read ( 49424 , V:Int )) _ </bus>"
+            "<bus> _:List ListItem(write ( 49424 , V:Int )) _:List ListItem(read ( 49424 , V:Int )) _:List </bus>"
                 .to_owned(),
             None
         )]
@@ -1092,12 +1092,12 @@ fn several_rests_in_a_step_s_list_are_items_in_order() {
         steps("shared"),
         [
             (
-                "<bus> _ ListItem(write ( 1 , V:Int )) _ </bus>".to_owned(),
+                "<bus> _:List ListItem(write ( 1 , V:Int )) _:List </bus>".to_owned(),
                 None
             ),
             (
-                "<bus> _ ListItem(read ( 2 , V:Int )) _ </bus>".to_owned(),
-                Some("<bus> _ ListItem(read ( 1 , V:Int )) _ </bus>".to_owned())
+                "<bus> _:List ListItem(read ( 2 , V:Int )) _:List </bus>".to_owned(),
+                Some("<bus> _:List ListItem(read ( 1 , V:Int )) _:List </bus>".to_owned())
             ),
         ]
     );
@@ -1105,7 +1105,7 @@ fn several_rests_in_a_step_s_list_are_items_in_order() {
     assert_eq!(member.len(), 1);
     assert_eq!(
         member[0].0,
-        "<bus> _ ListItem(write ( 3 , V:Int )) L:List ListItem(write ( 4 , V:Int )) _ </bus> requires read ( 3 , V:Int ) in L:List",
+        "<bus> _:List ListItem(write ( 3 , V:Int )) L:List ListItem(write ( 4 , V:Int )) _:List </bus> requires read ( 3 , V:Int ) in L:List",
     );
 }
 

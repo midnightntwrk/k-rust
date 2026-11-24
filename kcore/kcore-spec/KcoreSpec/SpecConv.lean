@@ -722,9 +722,10 @@ def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.
 def convReadingItems (k : Kore.Definition) (C : ConvReading) : List Item :=
   (convReadingAxioms k C).map fun (i, ax) => axiomItem k ⟨i, C.key, ax⟩
 
-/-- `Spec.lean`'s readings that may be chosen. `kk:t35#silent-hook` is retired: refuted by kk:t405
-(4)'s settled nilpotence (`hookSpec`, in `specFull`), its idem sentence would make the theory
-inconsistent. -/
+/-- `Spec.lean`'s readings that may be chosen. `kk:t35#silent-hook` is retired: it gives back only
+the library Set's idem sentence (the erratum form matches no cell Set), which kk:t405 (4)'s settled
+nilpotence (`hookSpec`, in `specFull`) refutes. The cell Set's idem sentence is held open under
+kk:t207 and comes back under t207's own reading, `kk:t207#dedup` (`cellSetDedup`). -/
 def liveReadings (Rs : List ReadingId) : List ReadingId := Rs.filter (· ≠ .setIdemAsWritten)
 
 /-- The chosen readings, `Spec.lean`'s live ones (`liveReadings`) and the conventions'. -/

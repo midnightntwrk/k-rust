@@ -223,7 +223,7 @@ fn rules_match_and_build_bytes_and_id_literals() {
     for expected in [
         r#"<stack> S:List => ListItem(tag ( b"\x7fELF" )) S:List </stack>"#,
         r#"<stack> ListItem(tag ( b"\x01" )) S:List => S:List </stack>"#,
-        r#"<stack> S:List => ListItem(named ( #token("$main","Id") )) S:List </stack>"#,
+        r#"<stack> S:List => ListItem(named ( #token("$main","Id")::Id )) S:List </stack>"#,
         r#"<stack> ListItem(tag ( b"\x7fELF" )) S:List => ListItem(tag ( b"\x01" )) S:List </stack>"#,
         r#"rule isElf ( b"\x7fELF" ) => 1"#,
         r#"rule kind ( b"\x01" ) => 5"#,

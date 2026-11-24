@@ -12,11 +12,17 @@
   - `detachedB`: the detached names' check, at `detSorts`/`detSyms` (their counts in `detached`).
   - `sources`: the number of sentences of each source of `textSentences` (`TieCheck.groups`).
   - `parts`: for each finite part of `Γc c ∪ Γstep c` (`TieCheck.parts`): its items, those naming a
-    detached name (not `Γown`'s, not checked), the own items family 1 certifies, by checker
-    (`renEq`, `renLe`) and by the source that certifies them (`by_source`: the first source, in
-    the order of `sources`, with a sentence that certifies the item, so a reading is counted only
-    where neither `spec` nor `conv` certifies it: the readings the item needs), the own items it
-    does not certify, and up to 3 labels of those.
+    detached name (not `Γown`'s, not checked), the own items certified, by checker (`renEq`,
+    `renLe`: family 1; `consEntailed`: a constructor item whose premises family 1 certifies,
+    `TieCheck.consEntailed`) and by the source that certifies them (`by_source`: the first source,
+    in the order of `sources`, with a sentence that certifies the item, so a reading is counted only
+    where neither `spec` nor `conv` certifies it: the readings the item needs; for `consEntailed`
+    the sources its premises read, joined by `+`), the own items not certified, their count by rule
+    (`uncertified_by_rule`), and up to 3 labels of those.
+  - `bool_closed_conv`: where Bool is a literal sort of the semantics, whether the tie's checker
+    certifies `boolClosed` from the conventions alone (`itemOK`'s family 1 or `consEntailed` over the
+    one source `conv`, `Spec.convSentences k`); `null` elsewhere. Γcl states the item only where the
+    semantics also reads a confined sort.
   - `first_uncertified`: the first own item family 1 does not certify, its part, rule and label.
   - `sound`, `complete`: the two verdicts of the tie per part (lane L3c). `sound` is
     `TieCheck.tieCheckSound` (the parts but the closure, `partsSound`), computed from the witnesses
@@ -45,13 +51,29 @@ open Lean KCore KCore.TieCheck
 
 namespace TieCount
 
+/-- Every written subsort `a < b` (`Spec.subsortPairs`) that KCore's reader does not hold in
+`c.subsorts`, with the ticket that is to add it, so that no written sentence goes missing silently.
+- `L15`: `b` a collection sort, today a cell sort below its cell collection's sort (Parse's `eventOf`
+  admits a cell sort below a user sort only, FaithOK's `genWf` a constructor sort above). KCore's Γ
+  then misses `inj{a,b}` and states an apartness the text's triangle refutes; the tie refuses it.
+- `subsort-drop`: any other, a finding to report (none in base or the KK corpus, 2026-11-24: 7 texts
+  drop a subsort, all at a collection sort). -/
+def droppedSubsorts (k : Kore.Definition) (c : Semantics) : List (String × String × String) :=
+  -- KCore names a sort without the KORE name's `Sort` prefix
+  let named := fun (s : Srt) (n : String) => "Sort" ++ c.sortName s == n
+  (Spec.subsortPairs k).filterMap fun (a, b) =>
+    let an := match a with | .ctor A [] => A.ident.name | _ => toString (repr a)
+    let bn := match b with | .ctor B [] => B.ident.name | _ => toString (repr b)
+    if c.subsorts.any (fun (x, y) => named x an && named y bn) then none
+    else some (if c.allColls.any (fun cs => named cs.sort bn) then "L15" else "subsort-drop", an, bn)
+
 /-- A chosen finite reading of either list. -/
 inductive Key where
   | spec (R : Spec.ReadingId)
   | conv (C : Spec.ConvReading)
 
 def allKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr,
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .cellSetDedup,
    .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock, .conv .kFreeSequences,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten]
@@ -92,18 +114,20 @@ def countsJson (ns : List String) : Json :=
 
 /-- A part's row, its number of uncertified own items, and its first uncertified own item. Each
 own item's witness is computed once. -/
-def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP))
+def partJson (k : Kore.Definition) (c : Semantics) (G : List (String × List KP)) (X : ConsIndex)
     (p : String × List KoreAML.Item) : Json × Nat × Option (String × KoreAML.Item) :=
   let ownIts := p.2.filter fun it => own k c it.pat
-  let ws := ownIts.map fun it => (it, witness G (kp it.pat))
+  let ws := ownIts.map fun it => (it, witnessItem G X it)
   let ok := ws.filterMap (·.2)
   let bad := (ws.filter (·.2.isNone)).map (·.1)
   (Json.mkObj [("items", toJson p.2.length), ("detached", toJson (p.2.length - ownIts.length)),
     ("certified", toJson ok.length),
     ("renEq", toJson (ok.filter (·.2 == .renEq)).length),
     ("renLe", toJson (ok.filter (·.2 == .renLe)).length),
+    ("consEntailed", toJson (ok.filter (·.2 == .consEntailed)).length),
     ("by_source", countsJson (ok.map (·.1))),
     ("uncertified", toJson bad.length),
+    ("uncertified_by_rule", countsJson (bad.map (·.rule))),
     ("labels", toJson ((bad.take 3).map fun it => (it.label.take 200).toString))],
    bad.length, bad.head?.map (p.1, ·))
 
@@ -148,10 +172,11 @@ def run (Ks : List Key) (file : String) : IO Json := do
     let t1 ← IO.monoMsNow
     let gs := groups Rs Cs k
     let G := kgroups gs
+    let X := consIndex c
     let det := detachedB c (detSorts k) (detSyms k)
     -- `parts c = partsSound c ++ [closurePart c]` (`parts_eq`)
-    let psS := (partsSound c).map fun p => (p.1, partJson k c G p)
-    let psC := [closurePart c].map fun p => (p.1, partJson k c G p)
+    let psS := (partsSound c).map fun p => (p.1, partJson k c G X p)
+    let psC := [closurePart c].map fun p => (p.1, partJson k c G X p)
     let ps := psS ++ psC
     let first := ps.findSome? (·.2.2.2)
     let firstS := psS.findSome? (·.2.2.2)
@@ -175,9 +200,16 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
       ("parts", Json.mkObj (ps.map fun p => (p.1, p.2.1))),
       ("first_uncertified", firstJ),
+      ("bool_closed_conv", if c.litSort Srt.bool then
+          let Gc := kgroups [("conv", Spec.convSentences k)]
+          let it := patItem "bool-closed" "Bool-Closed" (Faithful.boolClosed c)
+          toJson (certifyG Gc (kp it.pat) || consEntailed Gc X it) else Json.null),
       ("sound", verdictJson accS (unc psS) (if accS then Json.null else rejectJson why firstS)),
       ("complete", verdictJson accC (unc ps) (if accC then Json.null else rejectJson why first)),
       ("accepted", toJson acc),
+      ("unsupported", Json.arr ((droppedSubsorts k c).map fun (t, a, b) =>
+        Json.mkObj [("ticket", toJson t), ("what", toJson "written subsort the reader drops"),
+          ("subsort", toJson s!"{a} < {b}")]).toArray),
       ("step_open", stepOpenJ),
       ("schemas", Json.mkObj [("SchemaDvArity", toJson "applies"), ("SchemaDomains", toJson "applies"),
         ("SchemaFallback", toJson (if fbEmpty then "empty" else "applies"))])]

@@ -1031,10 +1031,10 @@ fn assert_exact_source(source: &str) {
             <k> if ( C:Expr ) S:Stmt => if ( C:Expr ) S:Stmt else { } ... </k>
           // KRS imp/src/imp.rs: if-false
           rule [if-false]:
-            <k> if ( false ) _ else S2:Stmt => S2:Stmt ... </k>
+            <k> if ( false ) _:Stmt else S2:Stmt => S2:Stmt ... </k>
           // KRS imp/src/imp.rs: if-true
           rule [if-true]:
-            <k> if ( true ) S1:Stmt else _ => S1:Stmt ... </k>
+            <k> if ( true ) S1:Stmt else _:Stmt => S1:Stmt ... </k>
           // KRS imp/src/imp.rs: while
           rule [while]:
             <k> while ( C:Expr ) S:Stmt => if ( C:Expr ) { S:Stmt while ( C:Expr ) S:Stmt } else { } ... </k>

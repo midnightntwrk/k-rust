@@ -2,6 +2,7 @@ id = "t202-int-pow-negative"
 kind = "text"
 subject = "^Int at a negative exponent: what the INT module states of A ^Int B for B < 0."
 retro = ["H4"]
+rests_on = ["kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1250 (K 7.1.337)", quote = 'Int "^Int" Int [function, symbol(_^Int_), left, smt-hook(^), hook(INT.pow)]' }
@@ -14,7 +15,14 @@ What every reading shares:
 (1) domains.md:1228: ^Int is the exponentiation of two integers. For B >= 0, A ^Int B is A to the power B: 2 ^Int 3 = 8 and (-2) ^Int 3 = -8.
 (2) ^Int is declared function and not total (domains.md:1250): at most one value at each pair of arguments (user_manual.md:540-544), and at least one is not stated.
 What the text does not determine:
-(3) A ^Int B at B < 0. The sentence speaks of the exponentiation of two integers, whose result at a negative exponent is an integer only where |A| = 1; it writes no #False and no restriction, and no other sentence speaks of the point."""
+(3) A ^Int B at B < 0. The sentence speaks of the exponentiation of two integers, whose result at a negative exponent is an integer only where |A| = 1; it writes no #False and no restriction, and no other sentence speaks of the point.
+Why the text states no absence of a value there:
+(4) The list of integer operations (domains.md:1225-1245) writes #False at each argument it excludes: division by zero for /Int, %Int, divInt and modInt (1233-1237), shifting by a negative quantity for >>Int and <<Int (1239-1242), and so does log2Int's sentence at zero or a negative argument (1298-1301). ^Int's item writes none, and names no excluded exponent. Unlike ~Int, *Int and +Int, ^Int is not declared total (1248-1253, 1266), which leaves room for arguments with no value or with no described value and names none: t405 (5)'s "partial function whose excluded inputs the prose does not name". K's general sentence on functions that are not total (14-16) names no input, and t405 (5) rules that it states nothing at any. So the text states no absence of a value at B < 0.
+Why it states no value there, but perhaps at |A| = 1:
+(5) Int is the integers (kk:t405-hook-attribute D). At B < 0 and |A| > 1 the power of A is no integer, and at A = 0 it is no number: the sentence names no element of Int there, and so states nothing. Read as holding of every value of the production, it would leave none where no integer is the power: that is the ground of the candidate no-value, and K's text does not read its sentences so, since in this same list it writes #False where it means no value ((4)).
+(6) At |A| = 1 the power at a negative exponent is an integer, 1 or -1. Whether the sentence's "exponentiation of two integers" reaches a negative exponent, the power taken in the rationals, or is the power within the integers, at a non-negative exponent only, the text does not say. So at |A| = 1 it is open between a stated value (integer-power, t405 B's first kind) and nothing stated (rest, its third).
+(7) ^%Int is "equal in value to (A ^Int B) %Int C" (1229-1231), and carries this open point to B < 0 (kk:t208-int-powmod-negative).
+So at B < 0 K's text says nothing of A ^Int B where |A| is not 1, A = 0 included, and at |A| = 1 is read either way. The readings are named: rest, the choice left to each interpretation; integer-power, the value at |A| = 1; and no-value, a candidate no sentence states."""
 
 [[ruling.basis]]
 source = "domains"
@@ -25,6 +33,55 @@ quote = "* Compute the exponentiation `^Int` of two integers."
 source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1229-1231 (K 7.1.337)"
+quote = '''* Compute the exponentiation of two integers modulo another integer (`^%Int`).
+  `A ^%Int B C` is equal in value to `(A ^Int B) %Int C`, but has a better
+  asymptotic complexity.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1242 (K 7.1.337)"
+quote = '''* Compute the quotient `/Int` or modulus `%Int` of two integers using
+  t-division, which rounds towards zero. Division by zero is `#False`.
+* Compute the quotient `divInt` or modulus `modInt` of two integers using
+  Euclidean division, in which the remainder is always non-negative. Division
+  by zero is `#False`.
+* Compute the sum `+Int` or difference `-Int` of two integers.
+* Compute the arithmetic right shift `>>Int` of two integers. Shifting by a
+  negative quantity is `#False`.
+* Compute the left shift of two integers. Shifting by a negative quantity is
+  `#False`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1298-1301 (K 7.1.337)"
+quote = '''You can compute the log base 2, rounded towards zero, of an integer. The log
+base 2 of an integer is equal to the index of the highest bit set in the
+representation of a positive integer. Log base 2 of zero or a negative number
+is `#False`.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1248-1253 (K 7.1.337)"
+quote = '''  syntax Int ::= "~Int" Int                     [function, symbol(~Int_), total, hook(INT.not), smtlib(notInt)]
+               > left:
+                 Int "^Int" Int                 [function, symbol(_^Int_), left, smt-hook(^), hook(INT.pow)]
+               | Int "^%Int" Int Int            [function, symbol(_^%Int__), left, smt-hook((mod (^ #1 #2) #3)), hook(INT.powmod)]
+               > left:
+                 Int "*Int" Int                 [function, total, symbol(_*Int_), left, comm, smt-hook(*), hook(INT.mul)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)"
+quote = '''                 Int "+Int" Int                 [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
 
 [[reading]]
 name = "rest"
@@ -40,6 +97,6 @@ consequence = "At |A| = 1 the value is fixed; elsewhere as under rest."
 
 [[reading]]
 name = "no-value"
-statement = "A ^Int B has no value at B < 0, the power not being an integer in general."
+statement = "A ^Int B has no value at any B < 0. No sentence states it, the list writing no #False at ^Int; it is the candidate that reads the exponentiation's sentence as holding of every value, so that none is left where no integer is the power, and takes no value at |A| = 1 as well."
 answer = "2 ^Int -1 and 1 ^Int -3 have no value."
 consequence = "A rule whose right side holds A ^Int B with B < 0 gives no successor."

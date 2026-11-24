@@ -1163,7 +1163,7 @@ pub fn main(args: &[String]) {
         if fns.contains_key(sym) || !d.params.is_empty() {
             continue;
         }
-        let Some(h) = d.hook().and_then(|h| hooks::lookup(&h)) else {
+        let Some(h) = hooks::implementation(&def, d) else {
             continue;
         };
         let args: Option<Vec<String>> = d.args.iter().map(model::sort_name).collect();

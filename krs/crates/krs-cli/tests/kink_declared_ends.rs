@@ -14,8 +14,9 @@
 
 #![cfg(feature = "kink")]
 
+use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Output;
 
 use krs_test_support::{
@@ -115,12 +116,15 @@ pub fn Same(x: Term<Int>) -> Term<Int> {
 /// program on its own with the input `n` in `n`; `rejects` does so for `n <= 0`, rejects `n = 1`
 /// naming the definition's refusal (`crate::trapped`, reason 1) with a message, and rejects
 /// `n >= 2` with a message alone; `wrong-reason` names the reason 2 for `n = 1`; `misnamed` names
-/// the finished end `crate::halted` as its refusal for `n = 1`; `crash` exits 3.
+/// the finished end `crate::halted` as its refusal for `n = 1`; `crash` exits 3; `off` ends every
+/// program on its own with `n + 1` in `n`; `call` names the reason `Same(1)`, an application of
+/// the function [`ASSUMED`] declares, for `n = 1`.
 const FAKE: &str = r#"#!/bin/sh
 mode=${1:-final}
 request=$(cat)
 n=$(printf '%s' "$request" | sed -n 's/.*"inputs":{"n":\(-\{0,1\}[0-9]*\)}.*/\1/p')
 if [ "$mode" = crash ]; then echo "fake: crashed" >&2; exit 3; fi
+if [ "$mode" = off ]; then printf '{"end":"final","cells":{"n":%s}}\n' "$((n + 1))"; exit 0; fi
 if [ "$mode" = final ] || [ "$n" -le 0 ]; then
   printf '{"end":"final","cells":{"n":%s}}\n' "$n"; exit 0
 fi
@@ -128,6 +132,7 @@ case "$mode:$n" in
   rejects:1) printf '{"end":"rejected","message":"trap at %s","refused":{"end":"crate::trapped","reason":1}}\n' "$n";;
   wrong-reason:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":2}}\n';;
   misnamed:1) printf '{"end":"rejected","refused":{"end":"crate::halted"}}\n';;
+  call:1) printf '{"end":"rejected","refused":{"end":"crate::trapped","reason":{"$call":{"Same":{"x":1}}}}}\n';;
   *) printf '{"end":"rejected","message":"no rule for %s"}\n' "$n";;
 esac
 "#;
@@ -164,6 +169,16 @@ impl Package {
     /// The package, with `assumed` as the reason of an assumed totality (none for `None`), and
     /// its corpus `kink` of `cases` (a name and the case document's text).
     fn new(assumed: Option<&str>, cases: &[(&str, &str)]) -> Self {
+        Self::with_implementations(cases, IMPLEMENTATIONS, assumed)
+    }
+
+    /// The package of [`Self::new`], its corpus declaring `implementations` (`[[implementation]]`
+    /// tables, as TOML text).
+    fn with_implementations(
+        cases: &[(&str, &str)],
+        implementations: &str,
+        assumed: Option<&str>,
+    ) -> Self {
         let krs = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../krs")
             .canonicalize()
@@ -184,7 +199,7 @@ impl Package {
             "kink/FLOW.toml",
             &format!(
                 "[spec]\nkrs = {{ package = \"{PACKAGE}\", definition = \"main\" }}\n\n[budget]\ntime_ms = 600000\n\n\
-                 [[program]]\ncases = \"cases/*.toml\"\n\n{IMPLEMENTATIONS}"
+                 [[program]]\ncases = \"cases/*.toml\"\n\n{implementations}"
             ),
         );
         package.write("kink/fake.sh", FAKE);
@@ -550,6 +565,364 @@ fn assert_acceptance_record(package: &Package) {
              required = true\nverdict = \"different\"\n"
         ),
         "{record}"
+    );
+}
+
+/// `krs kink compare` prints the lines of the committed answer records on stderr, as kink-flow's
+/// own front end does: under `--locked`, a record missing from `answers` is named with its
+/// implementation and program, the answer is read from the cache and written nowhere, and the
+/// run exits 1. Without `--locked` the record is written again, and `--locked` then passes with
+/// no such line.
+#[test]
+fn compare_names_a_missing_answer_record() {
+    const RECORDED: &str = "[[implementation]]\nname = \"recorded\"\n\
+         protocol = \"kink-implementation/3\"\ncommand = [\"sh\", \"fake.sh\", \"rejects\"]\n\
+         given = \"inputs\"\nomits = [\"k\"]\nidentity = { file = \"fake.sh\" }\n\
+         answers = \"answers\"\n\
+         views = [{ name = \"accepts\", kind = \"accepts\", required = true }]\n";
+    let package = Package::with_implementations(&CASES[..2], RECORDED, None);
+    let output = package.kink("compare", &[]);
+    assert_status(&output, 0);
+    let document = json_of(&output);
+    let written = document["records"]["written"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .clone();
+    assert_eq!(written.len(), 2, "{document:#}");
+    let trap = written
+        .iter()
+        .find(|entry| entry["program"] == "cases/trap.toml")
+        .unwrap_or_else(|| panic!("{document:#}"));
+    let record = trap["record"].as_str().unwrap().to_owned();
+    let bytes = fs::read(package.directory.path().join("kink").join(&record)).unwrap();
+    fs::remove_file(package.directory.path().join("kink").join(&record)).unwrap();
+
+    let output = package.kink("compare", &["--locked"]);
+    assert_status(&output, 1);
+    let document = json_of(&output);
+    assert_eq!(
+        document["records"]["missing"].as_array().map(Vec::len),
+        Some(1),
+        "{document:#}"
+    );
+    assert!(!package.directory.path().join("kink").join(&record).exists());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let lines = stderr
+        .lines()
+        .filter(|line| line.contains("no record of"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        lines,
+        [format!(
+            "krs kink: {record}: no record of recorded's answer to cases/trap.toml (--locked \
+             writes none: run compare without it and commit the record)"
+        )],
+        "{stderr}"
+    );
+
+    assert_status(&package.kink("compare", &[]), 0);
+    assert_eq!(
+        fs::read(package.directory.path().join("kink").join(&record)).unwrap(),
+        bytes
+    );
+    let output = package.kink("compare", &["--locked"]);
+    assert_status(&output, 0);
+    assert!(
+        !String::from_utf8_lossy(&output.stderr).contains("no record of"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// One implementation of the pairs' corpus ([`FAKE`] in `mode`), of the third protocol, given the
+/// inputs, omitting `omits`, with `identity` (so its answers are cached) and the views `views`;
+/// `agrees_with` names the other side of its pair.
+fn paired(name: &str, mode: &str, omits: &str, views: &str, agrees_with: Option<&str>) -> String {
+    let agrees_with =
+        agrees_with.map_or_else(String::new, |other| format!("agrees_with = \"{other}\"\n"));
+    format!(
+        "[[implementation]]\nname = \"{name}\"\nprotocol = \"kink-implementation/3\"\n\
+         command = [\"sh\", \"fake.sh\", \"{mode}\"]\ngiven = \"inputs\"\nomits = {omits}\n\
+         identity = {{ file = \"fake.sh\" }}\n{agrees_with}views = [{views}]\n\n"
+    )
+}
+
+/// An acceptance view, an end view of the stated cells, and an end view of `n`.
+const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\" }";
+const WHOLE: &str = "{ name = \"whole\" }";
+const N: &str = "{ name = \"n\", compare = [\"n\"] }";
+
+/// The pairs' corpus: `first` rejects as the definition does, on every view; `same` answers and
+/// declares alike; `off` ends every program with `n + 1` in `n`; `silent` answers as `first` and
+/// omits `n`; `reason` names the reason 2 for `n = 1`; each of them `agrees_with` `first`.
+fn pairs() -> String {
+    let all = format!("{ACCEPTS}, {WHOLE}, {N}");
+    [
+        paired("first", "rejects", "[\"k\"]", &all, None),
+        paired("same", "rejects", "[\"k\"]", &all, Some("first")),
+        paired(
+            "off",
+            "off",
+            "[\"k\"]",
+            &format!("{ACCEPTS}, {WHOLE}"),
+            Some("first"),
+        ),
+        paired("silent", "rejects", "[\"k\", \"n\"]", N, Some("first")),
+        paired("reason", "wrong-reason", "[\"k\"]", ACCEPTS, Some("first")),
+    ]
+    .concat()
+}
+
+/// The verdict of the pair `first ~ second` on `case` under `view`.
+fn pair<'d>(document: &'d Value, second: &str, case: &str, view: &str) -> &'d Value {
+    document["pairs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"))
+        .iter()
+        .find(|pair| {
+            pair["implementation"] == "first"
+                && pair["agrees_with"] == second
+                && pair["program"] == format!("cases/{case}.toml").as_str()
+                && pair["view"] == view
+        })
+        .unwrap_or_else(|| panic!("no pair first ~ {second} {case} {view}: {document:#}"))
+}
+
+/// `krs kink compare` compares the two answers of a pair (`agrees_with`) with each other under
+/// every view both declare, as it compares an answer with the definition: whether each accepts
+/// the program, the refusals of two rejections, and under an end view the cells, read as end
+/// documents and compared through the view. Two implementations that answer alike agree on every
+/// view; one that ends where the other rejects disagrees on acceptance, and one that ends with
+/// another `n` disagrees at the cell `n` of the end views. An end view that compares a cell one
+/// side omits compares nothing both answers state there: `not-compared` (`omitted`), with a
+/// definition row's status for it. Two refusals of one end whose reasons are other values (1 and
+/// 2, both data) disagree. The record keeps each pair verdict.
+#[test]
+fn compare_compares_the_two_answers_of_a_pair() {
+    let package = Package::with_implementations(&CASES[..2], &pairs(), None);
+    let output = package.kink("compare", &[]);
+    let document = json_of(&output);
+
+    for case in ["halt", "trap"] {
+        for view in ["accepts", "whole", "n"] {
+            let agreed = pair(&document, "same", case, view);
+            assert_eq!(agreed["verdict"], "agree", "{agreed:#}");
+        }
+    }
+
+    let accepts = pair(&document, "off", "trap", "accepts");
+    assert_eq!(accepts["verdict"], "disagree", "{accepts:#}");
+    assert_eq!(
+        accepts["difference"],
+        json!({"format": "kink-pair/1", "at": "accepts", "implementation": "rejects",
+               "agrees_with": "accepts"}),
+        "{accepts:#}"
+    );
+    assert_eq!(accepts["status"], 1, "{accepts:#}");
+    assert_eq!(
+        pair(&document, "off", "halt", "accepts")["verdict"],
+        "agree"
+    );
+    let cell = pair(&document, "off", "halt", "whole");
+    assert_eq!(cell["verdict"], "disagree", "{cell:#}");
+    assert_eq!(cell["status"], 1, "{cell:#}");
+    let difference = &cell["difference"];
+    assert_eq!(
+        (
+            &difference["format"],
+            &difference["at"],
+            &difference["cell"],
+            &difference["path"]
+        ),
+        (
+            &json!("kink-pair/1"),
+            &json!("cell"),
+            &json!("n"),
+            &json!("n")
+        ),
+        "{cell:#}"
+    );
+    assert_eq!(difference["implementation"]["document"], 0, "{cell:#}");
+    assert_eq!(difference["agrees_with"]["document"], 1, "{cell:#}");
+    // The definition's verdicts there: only `off` differs from it.
+    assert_eq!(
+        cell["definition"],
+        json!(["equal", "different"]),
+        "{cell:#}"
+    );
+
+    let omitted = pair(&document, "silent", "halt", "n");
+    assert_eq!(omitted["verdict"], "not-compared", "{omitted:#}");
+    assert_eq!(omitted["reason"], "omitted", "{omitted:#}");
+    assert_eq!(omitted["status"], 2, "{omitted:#}");
+    // Two rejections are compared by their refusals, which compare no cell.
+    assert_eq!(pair(&document, "silent", "trap", "n")["verdict"], "agree");
+
+    let refused = pair(&document, "reason", "trap", "accepts");
+    assert_eq!(refused["verdict"], "disagree", "{refused:#}");
+    assert_eq!(
+        refused["difference"],
+        json!({"format": "kink-pair/1", "at": "refused",
+               "implementation": {"end": "crate::trapped", "reason": 1},
+               "agrees_with": {"end": "crate::trapped", "reason": 2}}),
+        "{refused:#}"
+    );
+    assert_eq!(
+        pair(&document, "reason", "halt", "accepts")["verdict"],
+        "agree"
+    );
+
+    // The omitted view's status joins the disagreements'.
+    assert_status(&output, 2);
+    let record = package.read("kink/kink.lock");
+    assert!(
+        record.contains(
+            "[[compare.pair]]\nimplementation = \"first\"\nagrees_with = \"off\"\nprogram = \
+             \"cases/halt.toml\"\nview = \"whole\"\nverdict = \"disagree\"\n"
+        ),
+        "{record}"
+    );
+}
+
+/// A pair's end view that compares a cell the corpus's ends leave out (`n`, which no projection
+/// compares where the corpus's one projection compares `k`) is `not-compared` (`left-out`, status
+/// 2) though both answers state the cell, as each side's row of the view is: the pair answers the
+/// question its rows answer.
+#[test]
+fn a_pair_is_not_compared_on_a_cell_the_corpus_leaves_out() {
+    let implementations = format!(
+        "[[projection]]\nname = \"kept\"\ncompare = [\"k\"]\n\n{}{}",
+        paired("first", "rejects", "[\"k\"]", N, None),
+        paired("same", "rejects", "[\"k\"]", N, Some("first")),
+    );
+    let package = Package::with_implementations(&CASES[..1], &implementations, None);
+    let output = package.kink("compare", &[]);
+    let document = json_of(&output);
+    let left_out = pair(&document, "same", "halt", "n");
+    assert_eq!(left_out["verdict"], "not-compared", "{left_out:#}");
+    assert_eq!(left_out["reason"], "left-out", "{left_out:#}");
+    assert_eq!(left_out["status"], 2, "{left_out:#}");
+    let rows = document["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{document:#}"));
+    assert_eq!(rows.len(), 2, "{document:#}");
+    for row in rows {
+        assert_eq!(row["views"][0]["reason"], "left-out", "{row:#}");
+    }
+    assert_status(&output, 2);
+}
+
+/// A reason that applies a function (`$call`) states a computation, whose value another
+/// spelling may state: where the two reasons of a pair's refusals are other terms and one of
+/// them applies a function, the pair is `not-compared` (`undecided`, status 3), never a
+/// disagreement.
+#[test]
+fn a_pair_whose_reason_applies_a_function_is_undecided() {
+    let implementations = [
+        paired("first", "rejects", "[\"k\"]", ACCEPTS, None),
+        paired("call", "call", "[\"k\"]", ACCEPTS, Some("first")),
+    ]
+    .concat();
+    let package =
+        Package::with_implementations(&CASES[1..2], &implementations, Some("the identity"));
+    let output = package.kink("compare", &[]);
+    let document = json_of(&output);
+    let undecided = pair(&document, "call", "trap", "accepts");
+    assert_eq!(undecided["verdict"], "not-compared", "{undecided:#}");
+    assert_eq!(undecided["reason"], "undecided", "{undecided:#}");
+    assert_eq!(undecided["status"], 3, "{undecided:#}");
+    assert!(
+        undecided["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("applies a function")),
+        "{undecided:#}"
+    );
+}
+
+/// Every file under `dir` with its bytes, by its path relative to `dir`.
+fn files_under(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(at) = pending.pop() {
+        for entry in fs::read_dir(&at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let bytes = fs::read(&path).unwrap();
+                found.insert(path.strip_prefix(dir).unwrap().to_path_buf(), bytes);
+            }
+        }
+    }
+    found
+}
+
+/// `krs kink admit FILE --compare` on a flow with implementations: each is run on the admitted
+/// candidate as `compare` runs it on a program, and the candidate's `compare` has their rows and
+/// the pairs' verdicts. A `different` verdict and a `disagree` pair are the answer asked of the
+/// candidate, so the command exits 0. Nothing is written but the implementations' answers in
+/// the cache (`.kink-flow/implementation-answers/`): no case file, no record.
+#[test]
+fn admit_compares_a_candidate_and_writes_only_the_answers() {
+    let views = format!("{ACCEPTS}, {WHOLE}");
+    let implementations = [
+        paired("first", "rejects", "[\"k\"]", &views, None),
+        paired("off", "off", "[\"k\"]", &views, Some("first")),
+    ]
+    .concat();
+    let package = Package::with_implementations(&CASES[..2], &implementations, None);
+    // Every file a command keeps fresh (`definition.k`, the record) is written before.
+    assert_status(&package.kink("compare", &[]), 1);
+    package.write("kink/cand/found.toml", "[inputs]\nn = -5\n");
+    let before = files_under(package.directory.path());
+
+    let output = package.kink("admit", &["kink/cand/found.toml", "--compare"]);
+    assert_status(&output, 0);
+    let document = json_of(&output);
+    let candidate = &document["candidates"][0];
+    assert_eq!(candidate["outcome"], "accepted", "{candidate:#}");
+    let compare = &candidate["compare"];
+    let row = compare["rows"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{candidate:#}"))
+        .iter()
+        .find(|row| row["implementation"] == "off")
+        .unwrap_or_else(|| panic!("{candidate:#}"));
+    let whole = row["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["view"] == "whole")
+        .unwrap_or_else(|| panic!("{row:#}"));
+    assert_eq!(whole["verdict"], "different", "{row:#}");
+    let disagreed = compare["pairs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{candidate:#}"))
+        .iter()
+        .find(|pair| pair["agrees_with"] == "off" && pair["view"] == "whole")
+        .unwrap_or_else(|| panic!("{candidate:#}"));
+    assert_eq!(disagreed["verdict"], "disagree", "{disagreed:#}");
+
+    let after = files_under(package.directory.path());
+    assert!(
+        before.keys().all(|path| after.contains_key(path)),
+        "removed: {:?}",
+        before
+            .keys()
+            .filter(|path| !after.contains_key(*path))
+            .collect::<Vec<_>>()
+    );
+    let written = after
+        .iter()
+        .filter(|(path, bytes)| before.get(*path) != Some(*bytes))
+        .map(|(path, _)| path)
+        .collect::<Vec<_>>();
+    assert!(!written.is_empty());
+    assert!(
+        written
+            .iter()
+            .all(|path| path.starts_with("kink/.kink-flow/implementation-answers")),
+        "{written:?}"
     );
 }
 

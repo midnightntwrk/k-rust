@@ -279,7 +279,7 @@ Usage:
                    [--output json|text] [--locked]
   krs kink admit   --package P --definition D [--corpus DIR] FILE... [--found-by TEXT]
                    [--reason TEXT] [--cache DIR] [--mutations PATH [--lock FILE] [--only ID]...]
-                   [--progress] [--locked]
+                   [--compare] [--progress] [--locked]
   krs kink accept  --package P --definition D [--corpus DIR] --projection NAME [--only CASE]...
                    [--cache DIR] [--output json|text] [--locked]
 
@@ -402,8 +402,9 @@ the definition accepts or rejects it (or neither is known), and which obligation
 run would newly discharge (no flip, which needs mutant runs; with --mutations PATH, each mutation
 of the list each case would kill under every projection run judges, and which of those kills no
 corpus case gives today, read from --lock's [run] section or from run's own search); it prints
-each admitted case as a case document carrying provenance from --found-by and --reason, and
-writes no case file, lock or cache entry. accept --projection NAME writes the value each case's
+each admitted case as a case document carrying provenance from --found-by and --reason. It
+writes no case file or lock, and with --compare runs the flow's implementations on each case as
+compare does, writing only their answers to --cache. accept --projection NAME writes the value each case's
 implementation states under a snapshot projection of FLOW.toml (relation = \"snapshot\", or a
 metric's baseline under kind = \"metric\"; a host-dependent metric has none) as the case's
 snapshot, snapshots/<projection>/<case id>.json in the corpus, from compare's own run of the
@@ -510,7 +511,7 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
         "admit",
         "krs kink admit --package P --definition D [--corpus DIR] FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations PATH [--lock FILE] [--only ID]...] \
-         [--progress] [--locked]",
+         [--compare] [--progress] [--locked]",
     ),
     (
         "accept",

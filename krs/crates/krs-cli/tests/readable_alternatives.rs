@@ -206,13 +206,13 @@ fn an_alias_inside_a_list_elements_alternatives_names_the_element() {
     expect_test::expect![[r"
         rule [restore]:
             <k> pick => .K ... </k>
-            <stack> ListItem(( ( <frame> <pc> 0 </pc> <gas> _ </gas> </frame> #as Saved:FrameCell ) #Or ( <frame> <pc> 1 </pc> <gas> _ </gas> </frame> #as Saved:FrameCell ) )) S:List => S:List </stack>
+            <stack> ListItem(( ( <frame> <pc> 0 </pc> <gas> _:Int </gas> </frame> #as Saved:FrameCell ) #Or ( <frame> <pc> 1 </pc> <gas> _:Int </gas> </frame> #as Saved:FrameCell ) )) S:List => S:List </stack>
             (_:FrameCell => Saved:FrameCell)"]]
     .assert_eq(rule(&concat, "restore"));
     expect_test::expect![[r"
         rule [restore]:
             <k> pick => .K ... </k>
-            <stack> ListItem(( ( <frame> <pc> 0 </pc> <gas> _ </gas> </frame> #Or <frame> <pc> 1 </pc> <gas> _ </gas> </frame> ) #as Saved:FrameCell )) S:List => S:List </stack>
+            <stack> ListItem(( ( <frame> <pc> 0 </pc> <gas> _:Int </gas> </frame> #Or <frame> <pc> 1 </pc> <gas> _:Int </gas> </frame> ) #as Saved:FrameCell )) S:List => S:List </stack>
             (_:FrameCell => Saved:FrameCell)"]]
     .assert_eq(rule(&over, "restore"));
 }

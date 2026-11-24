@@ -192,7 +192,8 @@ pub fn case_k(additions: &[String], tag: &str) -> String {
 /// - a cell's unit beside its frame, `<c> .Map ... </c>` (`.K`, `.List`, `.Set` alike), and its
 ///   frame alone, `<c> ... </c>`, match every content of the cell, as `_` does;
 /// - an anonymous variable of a list, map or set cell's own sort at its content's edge, `<c>
-///   _:List ..`, constrains nothing `_` does not: the cell's content has that sort;
+///   _:List ..`, constrains nothing `_` does not: the cell's content has that sort; nor does the
+///   wildcard that is a cell's whole content, `<c> _:Int </c>`, which KRS writes with its sort;
 /// - a cell whose whole content is one parenthesized rewrite, `<c> (A => B) </c>`, is `<c> A => B
 ///   </c>`, only where the parentheses hold the whole content and a rewrite at their top level:
 ///   parentheses group and denote nothing, so both are the rewrite of the cell's content (a
@@ -234,7 +235,31 @@ fn twin_normal(text: &str) -> String {
             .replace(&format!("> _:{sort} "), "> _ ")
             .replace(&format!(" _:{sort} </"), " _ </");
     }
-    renamed(&text)
+    renamed(&whole_content_wildcards(&text))
+}
+
+/// `text` with each cell whose whole content is a wildcard, `<c> _:S </c>`, written `<c> _ </c>`:
+/// the content of a cell has the cell's sort, so the wildcard of that sort matches every content,
+/// as the frame alone does ([`twin_equal`]).
+fn whole_content_wildcards(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(found) = rest.find("> _:") {
+        let sort_start = found + "> _:".len();
+        let sort_len = rest[sort_start..]
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(rest.len() - sort_start);
+        let after = sort_start + sort_len;
+        if sort_len > 0 && rest[after..].starts_with(" </") {
+            out.push_str(&rest[..found]);
+            out.push_str("> _");
+        } else {
+            out.push_str(&rest[..after]);
+        }
+        rest = &rest[after..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `text` with the parentheses of each cell's whole content that is one rewrite taken away, as
@@ -412,21 +437,25 @@ fn spelled(sentence: &str) -> String {
             }
         }
     }
-    // The anonymous variable as a frame: after an item, at the end of its cell.
-    let mut framed = String::with_capacity(text.len());
-    let mut rest = text.as_str();
-    while let Some(index) = rest.find(" _ </") {
-        let before = &rest[..index];
-        framed.push_str(before);
-        framed.push_str(if before.ends_with('>') {
-            " _ </"
-        } else {
-            " ... </"
-        });
-        rest = &rest[index + " _ </".len()..];
+    // The anonymous variable as a frame: after an item, at the end of its cell, of a sort a
+    // named frame above has (KRS writes it with its sort, `_:Map`) or without one.
+    for frame in [" _ </", " _:Map </", " _:List </", " _:Set </", " _:Bag </"] {
+        let mut framed = String::with_capacity(text.len());
+        let mut rest = text.as_str();
+        while let Some(index) = rest.find(frame) {
+            let before = &rest[..index];
+            framed.push_str(before);
+            framed.push_str(if before.ends_with('>') {
+                frame
+            } else {
+                " ... </"
+            });
+            rest = &rest[index + frame.len()..];
+        }
+        framed.push_str(rest);
+        text = framed;
     }
-    framed.push_str(rest);
-    generated_labels(&framed)
+    generated_labels(&text)
 }
 
 /// The variables K reserves, whose name is their meaning: a context's hole and a context alias's
@@ -598,6 +627,24 @@ mod tests {
             "<k> c </k>\n<tn> (V1:Int => V0:Int) </tn>",
             "<k> c </k>\n<tn> V1:Int => V0:Int </tn>"
         ));
+        // A cell's frame alone and the wildcard of its sort as its whole content match alike.
+        for (frame, wildcard) in [
+            ("<tn> ... </tn>", "<tn> _:Int </tn>"),
+            ("<tk> .K ... </tk>", "<tk> _:K </tk>"),
+            ("<tl> ... </tl>", "<tl> _:List </tl>"),
+        ] {
+            assert!(
+                twin_equal(
+                    &format!("<k> c </k>\n{frame}"),
+                    &format!("<k> c </k>\n{wildcard}")
+                ),
+                "{frame} {wildcard}"
+            );
+        }
+        assert!(!twin_equal(
+            "<k> c </k>\n<tn> _:Int => 1 </tn>",
+            "<k> c </k>\n<tn> 2 => 1 </tn>"
+        ));
         assert_eq!(
             content_rewrites("<tl> (_ => ListItem(V0:Int)) </tl> <k> (c => .K) ... </k>"),
             "<tl> _ => ListItem(V0:Int) </tl> <k> (c => .K) ... </k>"
@@ -690,6 +737,16 @@ mod tests {
             normalize("rule [r]:\n<stack> ListItem(X:KItem) _ </stack>\n<pc> _ </pc>"),
             normalize("rule [r]:\n<stack> ListItem(Y:KItem) ... </stack>\n<pc> _ </pc>")
         );
+        // KRS writes the anonymous frame with its sort; a cell's whole content keeps it.
+        assert_eq!(
+            normalize("rule [r]:\n<stack> ListItem(X:KItem) _:List </stack>\n<pc> _:Int </pc>"),
+            normalize("rule [r]:\n<stack> ListItem(Y:KItem) ... </stack>\n<pc> _:Int </pc>")
+        );
+        assert_eq!(
+            normalize("rule [r]:\n<env> 0 |-> V:KItem _:Map </env>"),
+            normalize("rule [r]:\n<env> 0 |-> V:KItem ... </env>")
+        );
+        assert!(normalize("rule [r]:\n<env> _:Map </env>").contains("<env> _:Map </env>"));
         assert_eq!(
             normalize("rule f ( 1 ) => 0 [label(krsRule_0123abcd)]"),
             normalize("rule f ( 1 ) => 0 [label(krsRule_ffff0000)]")

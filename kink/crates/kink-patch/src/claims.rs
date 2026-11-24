@@ -202,11 +202,15 @@ pub enum ClaimRemoval {
 /// `k-rust/src/kompile/module_to_kore.rs` `symbol_attributes`), a value production's
 /// `functional` (derived from its equations, `compatibility.md` "Anywhere rules"), `trusted` (on
 /// reachability claims, which execution never reads, `compatibility.md` "Undefined instances of
-/// the initial configuration"), the `assoc`, `unit` and `idem` axioms of a function (emitted but
-/// never used by the backend, which evaluates it by its equations, `compatibility.md` "User
-/// productions with `assoc`, `comm`, `idem` or `unit`"; `comm` is not emitted on a function)
-/// and kompile's generated lambdas (KK-71). A rewrite rule's `ensures` is the rule's meaning,
-/// and `freshGenerator`, `impure`, `memo` and `no-evaluators` are not consistency axioms.
+/// the initial configuration"), the `assoc`, `unit` and `idem` axioms of a function (never used
+/// by the backend, which evaluates it by its equations, `compatibility.md` "User productions with
+/// `assoc`, `comm`, `idem` or `unit`"; `comm` is not emitted on a function; every `assoc` and
+/// `unit` axiom is emitted, and every `idem` axiom but the one kompile leaves out as a compiler
+/// erratum, `k_rust_kore::kore::errata::matching`: the unconditional idempotence of the library
+/// Set's `SET.concat`, kk:t35, which gives the text no model; a cell Set collection's is emitted,
+/// its nilpotence being open, kk:t207 (5)) and kompile's generated lambdas (KK-71). A rewrite
+/// rule's `ensures` is the rule's meaning, and `freshGenerator`, `impure`, `memo` and
+/// `no-evaluators` are not consistency axioms.
 /// Termination and the SMT prelude stay premises.
 /// The `smt-hook`, `smtlib` and `smt-lemma` rows trust the definition's SMT reading: each
 /// `smt-hook` is exact where its symbol is defined, and each `smt-lemma` axiom holds of the

@@ -185,14 +185,15 @@ pub fn run(def: &Def, rest: &[String]) {
     let mut hook_ns: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     let mut missing_hooks: BTreeSet<String> = BTreeSet::new();
     for n in &hooked {
-        let h = def.symbols[*n].hook().unwrap();
+        let d = &def.symbols[*n];
+        let h = d.hook().unwrap();
         let ns = h.split('.').next().unwrap_or("").to_string();
         let e = hook_ns.entry(ns).or_default();
         e.0 += 1;
-        if hooks::lookup(&h).is_some() || adapted(def, &h) {
+        if hooks::implementation(def, d).is_some() || adapted(def, &h) {
             e.1 += 1;
         } else {
-            missing_hooks.insert(h);
+            missing_hooks.insert(missing(def, d, h));
         }
     }
     println!(
@@ -270,7 +271,7 @@ pub fn run(def: &Def, rest: &[String]) {
             (Some(a), Some(r)) => (a, r),
             _ => (vec!["?".into(); d.args.len()], "?".into()),
         };
-        let (lean, partial) = match hooks::for_symbol(d) {
+        let (lean, partial) = match hooks::for_symbol(def, d) {
             Some(h) => (h.lean.to_string(), h.partial),
             None => (funcs::fn_name(sym), true),
         };
@@ -442,7 +443,7 @@ pub fn run(def: &Def, rest: &[String]) {
         let Some(d) = def.symbols.get(&f) else {
             continue;
         };
-        if crate::hooks::for_symbol(d).is_some() {
+        if crate::hooks::for_symbol(def, d).is_some() {
             continue;
         }
         let mut cs = BTreeSet::new();
@@ -464,7 +465,7 @@ pub fn run(def: &Def, rest: &[String]) {
         .filter_map(|f| {
             let d = def.symbols.get(f)?;
             let h = d.hook()?;
-            (!implemented(def, d) && !eqs.contains_key(f)).then_some(h)
+            (!implemented(def, d) && !eqs.contains_key(f)).then(|| missing(def, d, h))
         })
         .collect();
     let with_eqs = reach
@@ -474,7 +475,7 @@ pub fn run(def: &Def, rest: &[String]) {
                 && def
                     .symbols
                     .get(*f)
-                    .is_some_and(|d| crate::hooks::for_symbol(d).is_none())
+                    .is_some_and(|d| crate::hooks::for_symbol(def, d).is_none())
         })
         .count();
     println!(
@@ -516,9 +517,18 @@ fn adapted(def: &Def, h: &str) -> bool {
     hooks::adapted(h, |c| def.symbols.contains_key(c))
 }
 
+/// A missing hook as listed: its name, and the reason when the library implements the hook at
+/// other sorts (`hooks::open_reading`).
+fn missing(def: &Def, d: &crate::ir::SymbolDecl, h: String) -> String {
+    match hooks::open_reading(def, d) {
+        Some(why) => format!("{h} ({why})"),
+        None => h,
+    }
+}
+
 /// Whether the generator implements the hooked function `d` (the hook library, or an adapter).
 fn implemented(def: &Def, d: &crate::ir::SymbolDecl) -> bool {
-    hooks::for_symbol(d).is_some() || d.hook().is_some_and(|h| adapted(def, &h))
+    hooks::for_symbol(def, d).is_some() || d.hook().is_some_and(|h| adapted(def, &h))
 }
 
 fn recursive_fns_cache_contains(

@@ -2,13 +2,12 @@ id = "t312-eq-exists-unconfined"
 kind = "text"
 subject = "#Exists on a function equation's right side over a sort the argument does not confine or a sort with no closed value: h(X) => #Exists Z:Int. (Z #And {(Z *Int 2 ==Int X) #Equals true}); fl() => true #Or (#Exists B:S. (k(B) #And {B #Equals lp()})), S having the one constructor s(S) and k and lp no equation; p(X) => #Exists Z:S. X. None of the functions is total. What each equation states."
 origin = "kcore-spec fixtures e3-eq-exists-int-ml, e3-eq-exists-ml-in-or-empty and e3-eq-exists-unheld-empty-ml (their equations, in one text)"
-rests_on = ["kk:t11-eq-applies", "kk:t192-sort-no-constructor"]
+rests_on = ["kk:t11-eq-applies", "kk:t192-sort-no-constructor", "kk:t244-eq-many-valued-no-functional"]
 
 [text]
 files = ["t312-eq-exists-unconfined.k"]
 kompile = "accepts"
-frontend = "differs"
-frontend_difference = "The manual gives fl at most one value (user_manual.md:540-544), so fl() is true. kompile writes function{}() on fl and no axiom that bounds it, so the sentences as written leave open whether fl() also has the value false, where lp() is one element l and k(l) is false."
+frontend = "as-ruled"
 
 [ruling]
 status = "settled"
@@ -21,12 +20,22 @@ reason = '''
 (4) p. Every carrier of a model is non-empty (introduction-to-matching-logic.tex:704-707), so S has an element in every model, although its one constructor takes an S and no closed term denotes one (kk:t192-sort-no-constructor, point (1)). Z does not occur in X, so #Exists Z:S. X denotes what X denotes (kk:t192-sort-no-constructor, point (2), for the same step at a sort with no constructor): p(b) is b.'''
 
 [ruling.kore]
-statement = '''The declarations carry function{}() and no functional axiom is written for h, fl, p, k or lp. The equations are written \equals(h(X0), \exists(Z, \and(Z, \equals(Z *Int 2 ==Int X, true)))) (kore.txt:103-118), \equals(fl(), \or(true, \exists(B:S, \and(k(B), \equals(B, lp()))))) (kore.txt:90-100) and \equals(p(X0), \exists(Z:S, X)) (kore.txt:175-189). They state (1) and (3) of the ruling. Of fl they state that fl() is true together with k(l) where lp() is one element l: with no sentence bounding fl(), the written sentences leave open whether fl() also has the value false, which a model where lp() is one element and k(l) is false gives.'''
+statement = '''The declarations carry function{}() and no functional axiom is written for h, fl, p, k or lp. The equations are written \equals(h(X0), \exists(Z, \and(Z, \equals(Z *Int 2 ==Int X, true)))) (kore.txt:103-118), \equals(fl(), \or(true, \exists(B:S, \and(k(B), \equals(B, lp()))))) (kore.txt:90-100) and \equals(p(X0), \exists(Z:S, X)) (kore.txt:175-189). They state (1) and (3) of the ruling. Of fl they state that fl() is true together with k(l) where lp() is one element l. No written axiom bounds fl(): the written sentences alone leave open whether fl() also has the value false, which a model of them where lp() is one element and k(l) is false gives. The declarations of fl, k and lp carry function{}() (kore.txt:4, 10, 12), and the convention keyed on it (kk:t244-eq-many-valued-no-functional, [ruling.kore] (1), (5)) adds the bound at each: the theory holds that fl(), lp() and k(b) at every b have at most one element. So in the theory fl(), which holds true, is true and nothing else, and k(l) is true or nothing wherever lp() is one element l: (2) of the ruling, now a statement of the theory and not of the K text only. The bound takes no model from the written sentences: fl, k and lp occur only in their declarations and in fl's equation (kore.txt:4, 10, 12, 90-100), so from a model of the written sentences, reinterpreting lp() as one element of S, k as true at every element of S and fl() as true gives a model of them in which the bound holds at all three. The convention adds nothing at h and p, whose equations give at most one element at every argument ((1), (3)).'''
 
 [[ruling.kore.basis]]
 source = "kompiled"
 locator = "kore.txt:99"
 quote = '''\or{SortBool{}}(\dv{SortBool{}}("true"),\exists{SortBool{}}(VarB:SortS{},\and{SortBool{}}(Lblk{}(VarB:SortS{}),\equals{SortS{}, SortBool{}}(VarB:SortS{},Lbllp{}())))),'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:4"
+quote = '''symbol Lblfl{}() : SortBool{} [function{}(), symbol'Kywd'{}("fl")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:10"
+quote = '''symbol Lblk{}(SortS{}) : SortBool{} [function{}(), symbol'Kywd'{}("k")]'''
 
 [[ruling.basis]]
 source = "builtin-module"

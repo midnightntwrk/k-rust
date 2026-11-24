@@ -1950,10 +1950,12 @@ fn finish(
     status: u8,
     output: OutputFormat,
 ) -> KinkOutcome {
-    // A lock `--locked` found stale: what would change, one line each, whatever the output.
+    // A lock `--locked` found stale: what would change, one line each, whatever the output; then
+    // a record of an implementation's answer `--locked` found missing, or that cannot be written.
     outcome.notes.extend(
         kink_flow::lock::stale_lines(document)
             .into_iter()
+            .chain(kink_flow::answer_records::record_lines(document))
             .chain(kink_flow::lock::lock_notes(document))
             .map(|line| format!("krs kink: {line}")),
     );

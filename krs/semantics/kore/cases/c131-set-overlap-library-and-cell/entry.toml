@@ -1,0 +1,88 @@
+id = "c131-set-overlap-library-and-cell"
+kind = "case"
+subject = "Two sets with an element in common, at the library Set sort (part (a): S SetItem(1) at S = SetItem(1), entry point a(SetItem(1))) and at a cell collection of multiplicity=\"*\" and type=\"Set\" (part (b): two instances <x> 1 </x> put into the empty collection by one right side, entry point b(1)); the program go reaches both. The entry points are tracked beside it as pgm-a and pgm-b, with their KORE pgm-a.kore and pgm-b.kore. (a) has no value; (b) is the open point of kk:t207-hook-result-sort (5)."
+rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t35-set-concat-overlap", "kk:t405-hook-attribute", "kk:t207-hook-result-sort"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What every reading shares:
+(1) The rules of the text have priority 50 and no requires (user_manual.md:1748-1749). Where several rules apply to a configuration, each whose result has a value gives a successor, whatever the others give (kk:t02-step-successors). The two rules for go give a(SetItem(1)) and b(1). The <x> cells are a collection that holds no instance in the initial configuration, since no configuration variable is in it (user_manual.md:1036-1042), and no rule for go or a changes <xs>: every configuration below holds <xs> empty unless it says otherwise.
+(2) Part (a). At a(SetItem(1)) the rule a(S) => ra(S SetItem(1)) matches with S = SetItem(1), and its right side concatenates two sets with the element 1 in common: the sets are nilpotent, the concatenation is #False, no value (domains.md:705-709; kk:t35-set-concat-overlap; kk:t405-hook-attribute (B), and its [ruling.kore] (4) for the written text). So ra(SetItem(1) SetItem(1)) has no value (kk:t10-fn-innermost) and that rule gives no successor. The rule a(_) => doneA gives doneA. No rule's left side matches doneA, so it is final (kk:t06-final-configuration). No final configuration holds ra(_).
+(3) Part (b), what is stated. At b(1) the rule b(_) => doneB gives doneB, final as doneA is. The rule for b matches, its <xs> being the empty collection, and its right side puts in <xs> the concatenation of two collections each of the one instance <x> 1 </x>. A Set cell collection behaves as the Set sort at a sort of its own (17_cell_multiplicity/README.md:87-92): its unit, its element, and the concatenation of collections with no instance in common are stated (kk:t405-hook-attribute A).
+(4) At both a(SetItem(1)) and b(1) a rule of priority 50 gives a successor, so neither configuration is final in any reading, and whether a rule whose result has no value has applied (kk:t03-applied-rule-blocks) changes no final configuration here.
+What the text does not determine:
+(5) The concatenation of two Set cell collections with an instance in common: the Set sort's concatenation there is #False (domains.md:705-709), and the manual says duplicate occurrences of a type="Set" cell are de-duplicated (user_manual.md:1061-1062). That is the open point of kk:t207-hook-result-sort (5), and the readings are that entry's at it: hook-carries, no value, so the rule for b gives no successor; dedup, the collection of the one instance <x> 1 </x>, so b(1) steps to rb beside it, final since no rule's left side matches rb; rest, an element of the collection's sort that the interpretation chooses, or none.
+(6) The final configurations are written in the canonical text, since the configuration has several cells and its collection holds no instance or one: each symbol by its name in the kompiled text with its arguments, an injection as inj{A,B}(v), an integer as its numeral, and the collection of sort XCellSet as SortXCellSet{...} with the texts of its instances in sorted order, a set being given by its elements and not their order.'''
+interpreter = "unsupported"
+unsupported_ticket = "KK-CELLSET"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1748-1749 (K 7.1.337)"
+quote = "There is one more rule by which priorities are assigned: a rule with no attributes indicating its priority is assigned the priority 50."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1036-1042 (K 7.1.337)"
+quote = "Declaring `multiplicity=\"*\"` indicates that the cell may appear any number of times in a runtime configuration. Setting `multiplicity=\"?\"` indicates that the cell may only appear exactly 0 or 1 times in a runtime configuration. If there are no configuration variables present in the cell collection, the initial configuration will start with exactly 0 instances of the cell collection."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:705-709 (K 7.1.337)"
+quote = "The `Set` sort represents a mathematical set (A collection of unique items). The sets are nilpotent, i.e., the concatenation of two sets containing elements in common is `#False` (note however, this may be silently allowed during concrete execution). If you intend to add an element to a set that might already be present in the set, use the `|Set` operator instead."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/17_cell_multiplicity/README.md:87-92 (K 7.1.337)"
+quote = '''All cell collections are required to have the `type` attribute set to either
+`Set` or `Map`. A `Set` cell collection is represented as a set and behaves
+internally the same as the `Set` sort, although it actually declares a new
+sort. A `Map` cell collection is represented as a `Map` in which the first
+subcell of the cell collection is the key and the remaining cells are the
+value.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1061-1062 (K 7.1.337)"
+quote = '''Declaring `type="Set"` indicates that duplicate occurrences of the cell should
+be de-duplicated'''
+
+[[reading]]
+name = "hook-carries"
+statement = "The concatenation of two Set cell collections with an instance in common has no value, the Set sort's nilpotence at the collection's own sort (kk:t207-hook-result-sort, reading hook-carries): the rule for b gives b(1) no successor."
+finals_canonical = ["Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneA'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))", "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneB'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))"]
+consequence = "The final configurations are doneA and doneB, each with <xs> empty: part (a) and part (b) alike give no configuration of the overlap."
+
+[[reading]]
+name = "dedup"
+statement = "The concatenation of two Set cell collections is the collection of the instances of either, each once (kk:t207-hook-result-sort, reading dedup): the rule for b gives b(1) the successor rb with the one instance <x> 1 </x>."
+finals_canonical = ["Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneA'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))", "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneB'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))", "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(Lblrb'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{Lbl'-LT-'x'-GT-'(1)}))"]
+consequence = "Beside doneA and doneB, rb with the one instance <x> 1 </x> is final; part (a) still gives no configuration of its overlap."
+
+[[reading]]
+name = "rest"
+statement = "At the concatenation of two Set cell collections with an instance in common the value is not stated (kk:t207-hook-result-sort, reading rest): each interpretation gives it an element of the collection's sort of its choice, or none."
+answer = "In every interpretation doneA and doneB, each with <xs> empty, are final; where the interpretation gives the concatenation a collection C, rb with <xs> holding C is final besides, and where it gives none, nothing else is."
+consequence = "Part (a) is as in the other readings; part (b) concludes nothing at rb beyond the sort of its collection."
+
+[[disposition]]
+implementation = "llvm"
+is = "difference"
+reason = "The result holds two more final configurations, ra(SetItem(1)) and rb with the one instance <x> 1 </x>. ra(SetItem(1)) takes S SetItem(1) at S = SetItem(1) as SetItem(1); domains.md:705-709: \"the concatenation of two sets containing elements in common is `#False` (note however, this may be silently allowed during concrete execution)\", so that concatenation has no value in every reading, and no reading holds ra(_). rb alone would be dedup's at part (b), but with ra(SetItem(1)) the finals are no reading's."
+
+[[note]]
+implementation = "kore.k"
+text = "Run on the kore.pgm that tools/case.py's encoder wrote for this text, through tools/check.py's own runner (krust 0.8.0 from k-rust main af978fdf0); kore.pgm and symbols.json are not committed, as no entry from the 2026-11-24 corpus landing on carries the encoder's artifacts. Finals: doneA and doneB, each with <xs> empty, hook-carries's. The encoder reads SortXCellSet, hooked SET.Set, as a set collection like the library's (symbols.json collections: SortXCellSet with Lbl'Unds'XCellSet'Unds', LblXCellSetItem, Lbl'Stop'XCellSet), so kore.k gives the cell concatenation the library's nilpotence: that value comes from a misencoding, a cell collection's sort read as the library Set, and is no evidence on the open point of kk:t207-hook-result-sort (5). Hence interpreter = \"unsupported\", with the ticket KK-CELLSET, under which kore.k is to tell a cell collection's sort apart and answer open(kk:t207-hook-result-sort) at a cell-Set overlap."
+
+[[note]]
+implementation = "krust"
+text = "krust 0.8.0 built from k-rust main af978fdf0: krust kcompile def.k --main-module CASE --syntax-module CASE-SYNTAX (definition.krust.kore) and krust krun --search-final --strategy all. At go: doneA and doneB, each with <xs> empty; at the entry point a(SetItem(1)): doneA alone; at b(1): doneB alone. So part (a) has no value, and at part (b) the cell overlap gives no successor, which is hook-carries's finals, not the named open outcome open(kk:t207-hook-result-sort) the Set worklist expects there (k-rust R2, pending)."
+
+[[note]]
+implementation = "haskell"
+text = "haskell's finals at (b) are the hook-carries reading's: evidence of one reading, not a settlement of kk:t207-hook-result-sort (5). The catalogue's own executors (KCore, kore.k, krust) are to answer open(kk:t207-hook-result-sort) there (KCore C2, kore.k KK-CELLSET, k-rust R2 of the Set worklist); at k-rust main af978fdf0 krust gives no value there (its note), and kore.k is unsupported (its note)."

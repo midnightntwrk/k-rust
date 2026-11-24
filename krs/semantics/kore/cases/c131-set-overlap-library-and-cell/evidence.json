@@ -1,0 +1,45 @@
+{
+ "implementations": {
+  "haskell": {
+   "finals": [
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneA'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))",
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneB'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))"
+   ],
+   "version": "K v7.1.337: kompile --backend haskell; krun --search (kore-exec 0.1.155)"
+  },
+  "llvm": {
+   "finals": [
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneA'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))",
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneB'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))",
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(Lblra'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Set(SortSet{inj{SortInt,SortKItem}(1)})),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))",
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(Lblrb'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{Lbl'-LT-'x'-GT-'(1)}))"
+   ],
+   "version": "K v7.1.337: kompile --backend llvm --enable-search; krun --search (llvm backend 0.1.140)"
+  }
+ },
+ "inputs": {
+  "answer": "6fddd9132c026b9a02c89f3793856aae10b9b91cf3c29fb84d2fe9ea65ba0765",
+  "def.k": "74af578228d80e0342d01c7156a0409052f4612cc181e19cc45430ec3adcbc70",
+  "pgm": "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"
+ },
+ "kompile": {
+  "command": "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs",
+  "exit": 0,
+  "kore.txt": "828f2ba0168a772a7c762ff75652f5612bc024f19b3cb7e3d8b28e79d975d340",
+  "message": null,
+  "release": "K v7.1.337"
+ },
+ "ruling_canonical": {
+  "readings": {
+   "dedup": [
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneA'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))",
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneB'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))",
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(Lblrb'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{Lbl'-LT-'x'-GT-'(1)}))"
+   ],
+   "hook-carries": [
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneA'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))",
+    "Lbl'-LT-'t'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj{SortS,SortKItem}(LbldoneB'Unds'CASE-SYNTAX'Unds'S()),dotk())),Lbl'-LT-'xs'-GT-'(SortXCellSet{}))"
+   ]
+  }
+ }
+}

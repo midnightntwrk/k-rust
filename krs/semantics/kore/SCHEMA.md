@@ -49,7 +49,8 @@ kompile = "accepts"                # accepts | rejects | not-run (a declaration 
 status = "unsettled"               # settled | unsettled
 reason = """
 The derivation, in sentences: which sentence gives which step. No implementation is named in it."""
-interpreter = "applied-blocks"     # unsettled case only: the reading kore.k computes, "outside", or "refused"
+interpreter = "applied-blocks"     # unsettled case only: the reading kore.k computes, "outside", "refused", or "unsupported"
+# unsupported_ticket = "KK-..."    # with interpreter = "unsupported" only: the ticket that covers the construct
 separates = ["undefined-result-does-not-block", "ensures-false-not-applied"]
 
 [[ruling.basis]]                   # at least one; each is a sentence of a text
@@ -95,7 +96,8 @@ reason = "Why the result is not the ruling, or no reading."
 | `finals_canonical` | `[ruling]`, `[[reading]]` | no | finals in the canonical text of `tools/korek.py`, where `kast` cannot parse them from `def.k`'s syntax; then in place of `finals` |
 | `statement`, `form` | `[ruling]` | settled text entry | section 3 |
 | `[ruling.kore]` | `[ruling]` | no | the ruling on the written KORE sentences: `statement`, and its own `[[ruling.kore.basis]]` |
-| `interpreter` | `[ruling]` | unsettled case | the name of the reading `kore.k` computes, `"outside"`, or `"refused"` |
+| `interpreter` | `[ruling]` | unsettled case | the name of the reading `kore.k` computes, `"outside"`, `"refused"`, or `"unsupported"` |
+| `unsupported_ticket` | `[ruling]` | with `interpreter = "unsupported"` | the ticket that covers the construct `kore.k` does not, as a non-empty string |
 | `separates` | `[ruling]` | no, unsettled case | the mutations of `MUTATIONS.toml` that tell the readings apart |
 | `[[reading]]` | top | unsettled: at least two | `name`, `statement`, `consequence`, and `finals` (or `finals_canonical`) or `answer` |
 | `[[disposition]]` | top | one per implementation result that is not the ruling | `implementation`, `is`, `reason` |
@@ -109,7 +111,7 @@ reason = "Why the result is not the ruling, or no reading."
 - **`rests_on`.** A case rests on several readings at once (strict evaluation, when a rule applies, what a priority does). Those readings are text entries, and a case cites them instead of restating them. A `settled` entry rests only on `settled` entries. An entry that rests on an `unsettled` entry is `unsettled`, and its readings are named after that entry's.
 - **`unsettled`.** Where the text is silent, the entry has no answer of its own and at least two readings. Each reading has a name, a statement, an answer and a consequence. A reading without a single ground answer carries `answer` in prose instead of `finals`.
 - **A value the text leaves open.** Where the text states that a value exists and not which (a `total` function no equation covers, `kk:t14-total-no-equation`) or not whether one exists (`kk:t13-fn-no-equation`), the readings that each fix the value are joined by a reading `rest` that keeps the choice open per interpretation, with a prose `answer`: the result in each interpretation. A result given per interpretation, each reading's result under the condition that selects it, is that reading (`reading:rest`, c11, c42).
-- **`interpreter`.** `kore.k` computes something at an unsettled case, or refuses the text. The entry says which reading it computes, or `"outside"` when what `kore.k` computes is no reading of the text, or `"refused"` when `kore.k` refuses the text for a reason that names the open point of an unsettled entry the case rests on (`tools/korek.py`, `REFUSALS`: such a refusal says that the text leaves that point open, which is what the ruling says); `"outside"` needs a disposition for `kore.k`, and only then has `kore.k` one; `"refused"` needs an entry in `rests_on` whose point a reason names.
+- **`interpreter`.** `kore.k` computes something at an unsettled case, or refuses the text. The entry says which reading it computes, or `"outside"` when what `kore.k` computes is no reading of the text, or `"refused"` when `kore.k` refuses the text for a reason that names the open point of an unsettled entry the case rests on (`tools/korek.py`, `REFUSALS`: such a refusal says that the text leaves that point open, which is what the ruling says); `"outside"` needs a disposition for `kore.k`, and only then has `kore.k` one; `"refused"` needs an entry in `rests_on` whose point a reason names. `"unsupported"` says that the text holds a construct `kore.k` does not cover, so that its result, if it gives one, is no evidence on the case's point: a label distinct from silence (a result that is a reading) and from a difference (a disposition). It needs `unsupported_ticket`, the ticket that covers the construct, and no disposition names `kore.k` there.
 - **`disposition`.** How an implementation's result stands against the ruling, with its reason. At a settled entry the one form is `difference`: the result is not the ruling. At an unsettled entry:
   - `difference`: the result is no reading;
   - `reading:<name>`: the result is that reading and cannot be compared mechanically (finals under conditions that cover several readings);
@@ -171,19 +173,19 @@ Written by `tools/case.py`, never by hand.
 
 An entry fails for one of three causes.
 
-1. **Schema fault.** `entry.toml` does not parse; a field of section 2.1 is missing, has a value outside its list, or is not one of the fields; no `ruling.basis`, or one without `locator` and `quote`; an unsettled entry with fewer than two readings, or a reading without an answer and a consequence; a settled entry resting on an entry that is not settled; `rests_on` naming no entry; an unsettled case without `interpreter`; `interpreter = "refused"` where no unsettled entry of `rests_on` has its open point named by a reason of `kore.k`'s refusals; a word of an implementation in `reason` (`haskell`, `llvm`, `krust`, `kcore`, `backend`, `compatibility.md`); `[text].kompile` against the exit code in `evidence.json`; an `[[observe]]` pointer that does not hold.
+1. **Schema fault.** `entry.toml` does not parse; a field of section 2.1 is missing, has a value outside its list, or is not one of the fields; no `ruling.basis`, or one without `locator` and `quote`; an unsettled entry with fewer than two readings, or a reading without an answer and a consequence; a settled entry resting on an entry that is not settled; `rests_on` naming no entry; an unsettled case without `interpreter`; `interpreter = "refused"` where no unsettled entry of `rests_on` has its open point named by a reason of `kore.k`'s refusals; `interpreter = "unsupported"` without `unsupported_ticket`, or `unsupported_ticket` beside another `interpreter`; a word of an implementation in `reason` (`haskell`, `llvm`, `krust`, `kcore`, `backend`, `compatibility.md`); `[text].kompile` against the exit code in `evidence.json`; an `[[observe]]` pointer that does not hold.
 2. **Stale.** A hash in `evidence.json` is not the present one (the answer, a file of the K text, `kore.txt`), the canonical text of the ruling is missing, or there is no `evidence.json`.
 3. **Unrecorded or outlived difference**, for each implementation result of a case, `kore.k`'s included:
    - settled: the result equals `ruling_canonical.settled`, or a disposition names the implementation. Equal and named fails: a disposition does not outlive its difference.
    - unsettled: the result equals one reading's finals and no disposition names the implementation; or a disposition names it, and then `difference` requires that the result equal no reading, and `coincides:<name>` that it equal that reading's finals. `reading:<name>` is not compared.
-   - `kore.k` at an unsettled case: its result equals the finals of the reading `interpreter` names (not compared where that reading's answer is prose); or `interpreter` is `"outside"` and a disposition names `kore.k`; or `interpreter` is `"refused"` and `kore.k` refuses the text for a reason that names the open point of an unsettled entry the case rests on. A refusal is no reading's finals, so at an entry whose `interpreter` is not `"refused"` it fails, and at a settled entry it is a difference.
+   - `kore.k` at an unsettled case: its result equals the finals of the reading `interpreter` names (not compared where that reading's answer is prose); or `interpreter` is `"outside"` and a disposition names `kore.k`; or `interpreter` is `"refused"` and `kore.k` refuses the text for a reason that names the open point of an unsettled entry the case rests on. A refusal is no reading's finals, so at an entry whose `interpreter` is not `"refused"` it fails, and at a settled entry it is a difference. Where `interpreter` is `"unsupported"`, `kore.k` is not run, its result is not compared and needs no disposition, and the line names the ticket (`kore.k:unsupported:<ticket>`).
    - a disposition names an implementation of which no result is recorded.
 
 An implementation that differs from the ruling under a disposition is not a failure, whichever implementation it is.
 A text entry is checked for causes 1 and 2.
 What the script does not check: that a `quote` stands at its `locator`, that the reason follows from the basis, and the rule on `source = "kompiled"`.
 
-It prints one line per entry, its status and, for a case, how each implementation stands (`=`, `reading:<name>`, `coincides:<name>`, `refused:<reason>`, `differs`), then a summary: the entries that pass, how many are settled and unsettled, and per implementation the number of recorded differences, `kore.k`'s apart. `kore.k`'s count is the list of cases where the catalogue's interpreter does not compute the settled ruling or computes no reading of the text: work for `kore.k`, not a fault of the entry.
+It prints one line per entry, its status and, for a case, how each implementation stands (`=`, `reading:<name>`, `coincides:<name>`, `refused:<reason>`, `unsupported:<ticket>`, `differs`), then a summary: the entries that pass, how many are settled and unsettled, and per implementation the number of recorded differences, `kore.k`'s apart. `kore.k`'s count is the list of cases where the catalogue's interpreter does not compute the settled ruling or computes no reading of the text: work for `kore.k`, not a fault of the entry.
 
 ## 6. The ruling hash
 

@@ -8,11 +8,16 @@ impl Parser<'_> {
         self.expect(TokenKind::Module)?;
         let name = self.expect(TokenKind::Id)?.text.to_owned();
         let mut sentences = Vec::new();
+        let mut spans = Vec::new();
         while !self.at(TokenKind::EndModule) {
-            if self.peek().is_none() {
+            let Some(first) = self.peek() else {
                 return Err(self.expected(TokenKind::EndModule));
-            }
+            };
             sentences.push(self.sentence()?);
+            spans.push(first.offset..self.consumed_end());
+        }
+        if let Some(modules) = &mut self.spans {
+            modules.push(spans);
         }
         self.expect(TokenKind::EndModule)?;
         let attributes = self.attributes()?;
