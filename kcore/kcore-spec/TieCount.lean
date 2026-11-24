@@ -36,6 +36,11 @@
   - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
   - `step_open`: `SpecConv.stepOpen`, the step sentences in neither spec nor a reading: a rule by its
     axiom index and why, or the closure at a sort.
+  - `eq_open`: `SpecConv.eqOpen`, the equation sentences in neither spec nor silent: an equation
+    axiom by its index, why (its numbers, its form, or `non-executable`: kk:t214-eq-nonexec-owise's
+    point) and the reading names it is open under.
+  - `eq_restricted`: the indices of the equation axioms that are in spec with a restricted premise
+    (kk:t12-eq-priority-owise `[ruling.kore]`), not as written.
   - `schemas`: the schema hypotheses `tieForwardOwn_of` takes. `SchemaDvArity` and `SchemaDomains`
     always have own premises. `SchemaFallback` is reported `empty` only when the semantics has no
     function and every interpreted hook is detached (then every fallback premise names a detached
@@ -77,7 +82,8 @@ def allKeys : List Key :=
   [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .cellSetDedup,
    .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock, .conv .kFreeSequences,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
-   .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten]
+   .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten,
+   .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder]
 
 def Key.key : Key → String
   | .spec R => R.key
@@ -108,6 +114,19 @@ def stepOpenJson : Spec.StepOpen → Json
   | .closure S w => Json.mkObj [("closure", toJson (Kore.Printer.sort S)), ("why", toJson (whyName w))]
   | .paramSort n => Json.mkObj [("param-sort", toJson n)]
   | .injections ns => Json.mkObj [("injections", toJson ns)]
+
+def eqOpenJson (k : Kore.Definition) (o : Spec.EqOpen) : Json :=
+  match o with
+  | .state i w => Json.mkObj [("axiom", toJson i), ("why", toJson (whyName w)), ("keys", toJson (o.keys k))]
+  | .nonExec i => Json.mkObj [("axiom", toJson i), ("why", toJson "non-executable"), ("keys", toJson (o.keys k))]
+
+/-- The indices of the equation axioms whose sentence in spec is not the written one: those with a
+competitor (`Spec.eqState`). -/
+def eqRestricted (k : Kore.Definition) : List Nat :=
+  let es := Spec.eqns k
+  es.filterMap fun r => match Spec.eqState es r with
+    | .ok (_ :: _) => if Spec.eqSettled es r then some r.ad.index else none
+    | _ => none
 
 /-- The counts of a list of names, in order of first occurrence. -/
 def countsJson (ns : List String) : Json :=
@@ -212,6 +231,8 @@ def run (Ks : List Key) (file : String) : IO Json := do
         Json.mkObj [("ticket", toJson t), ("what", toJson "written subsort the reader drops"),
           ("subsort", toJson s!"{a} < {b}")]).toArray),
       ("step_open", stepOpenJ),
+      ("eq_open", Json.arr ((Spec.eqOpen k).map (eqOpenJson k)).toArray),
+      ("eq_restricted", toJson (eqRestricted k)),
       ("schemas", Json.mkObj [("SchemaDvArity", toJson "applies"), ("SchemaDomains", toJson "applies"),
         ("SchemaFallback", toJson (if fbEmpty then "empty" else "applies"))])]
     -- the row is computed before the clock is read: the branch reads it
