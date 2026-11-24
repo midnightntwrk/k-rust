@@ -745,16 +745,20 @@ impl<'r> SequentialGuards<'r> {
 }
 
 /// The step from `pattern` where the order of the rewrite axioms at its sort is an open point
-/// (`rule_order`): it gives no successors and names the point, whichever rule would apply, since
-/// the readings of the point give the sort's rules different guards (t410's and t424's
-/// [ruling.kore], "Where it bears").
+/// (`rule_order`), unless it runs on the readings its parameters' choices give there
+/// (`open_point::takes_readings`: default mode, which records them): it gives no successors and
+/// names the point, whichever rule would apply, since the readings of the point give the sort's
+/// rules different guards (t410's and t424's [ruling.kore], "Where it bears").
 fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<RewriteResult> {
-    let (point, rule) = definition.open_rule_order(|| pattern.term.sort())?;
+    let order = definition.open_rule_order(|| pattern.term.sort())?;
+    if crate::open_point::takes_readings(order.point, &order.readings) {
+        return None;
+    }
     Some(RewriteResult::Indeterminate {
         pattern: pattern.clone(),
         reason: IndeterminateReason::OpenPoint {
-            rule_id: rule.to_owned(),
-            point,
+            rule_id: order.rule.clone(),
+            point: order.point,
         },
     })
 }

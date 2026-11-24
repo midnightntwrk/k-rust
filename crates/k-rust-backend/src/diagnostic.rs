@@ -138,6 +138,12 @@ pub enum BackendDiagnostic {
     /// `ImplementationChosenValue` is: never withdrawn with the work that found it, noted again
     /// wherever a stored evaluation is reused, and no part of a state-set merge's comparison.
     ContradictedClaim(Box<crate::path_facts::ContradictedClaim>),
+    /// A step of the path took `reading` of a parameter K's text leaves open (default mode,
+    /// `crate::open_point`): the path is that reading's, and under another reading of the
+    /// parameter the leaf may differ or be absent. A path fact, as `ImplementationChosenValue`
+    /// is. A result reports these apart from its other diagnostics
+    /// (`rewrite::ExecutionLeaf::readings`).
+    ParameterReading(crate::open_point::ParameterReading),
 }
 
 impl BackendDiagnostic {
@@ -147,9 +153,32 @@ impl BackendDiagnostic {
     pub(crate) fn is_path_fact(&self) -> bool {
         matches!(
             self,
-            Self::ImplementationChosenValue { .. } | Self::ContradictedClaim(_)
+            Self::ImplementationChosenValue { .. }
+                | Self::ContradictedClaim(_)
+                | Self::ParameterReading(_)
         )
     }
+
+    /// The reading, when the diagnostic records one ([`Self::ParameterReading`]).
+    pub fn parameter_reading(&self) -> Option<crate::open_point::ParameterReading> {
+        match self {
+            Self::ParameterReading(reading) => Some(*reading),
+            _ => None,
+        }
+    }
+}
+
+/// The readings `diagnostics` record ([`BackendDiagnostic::ParameterReading`]), sorted, each
+/// once.
+pub fn parameter_readings<'a>(
+    diagnostics: impl IntoIterator<Item = &'a BackendDiagnostic>,
+) -> Vec<crate::open_point::ParameterReading> {
+    diagnostics
+        .into_iter()
+        .filter_map(BackendDiagnostic::parameter_reading)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect()
 }
 
 /// A free variable of an [`BackendDiagnostic::UndecidedCondition`]'s predicates that is a

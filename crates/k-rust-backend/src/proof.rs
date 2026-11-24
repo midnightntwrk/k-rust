@@ -108,6 +108,10 @@ pub struct ProofOptions {
     pub search_order: ProofSearchOrder,
     pub step_timeout: Option<Duration>,
     pub moving_average_timeout: bool,
+    /// How the proof reads the parameters K's text leaves open (`crate::open_point`), as
+    /// [`crate::rewrite::ExecutionOptions::reading_mode`] says; the readings it took are
+    /// [`ProofResult::readings`].
+    pub reading_mode: crate::open_point::ReadingMode,
 }
 
 /// The order the proof takes its pending states in.
@@ -135,6 +139,7 @@ impl Default for ProofOptions {
             search_order: ProofSearchOrder::BreadthFirst,
             step_timeout: None,
             moving_average_timeout: false,
+            reading_mode: crate::open_point::ReadingMode::Default,
         }
     }
 }
@@ -310,6 +315,12 @@ pub struct ProofResult {
     /// ([`BackendDefinition::load_provided_hooks`]), whose verdicts every proof reads, but not
     /// yet what a solver's answer cache serves from an earlier request.
     pub provided_hooks: crate::provided_hooks::ProvidedHooks,
+    /// The readings of open parameters the proof's steps took (default mode,
+    /// `crate::open_point`), sorted, each once: the status holds under them. A proof's status is
+    /// a property of its whole search tree, so they are listed for the result, not per leaf.
+    /// Empty where no step met an open parameter, and always in strict mode
+    /// ([`ProofOptions::reading_mode`]).
+    pub readings: Vec<crate::open_point::ParameterReading>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -361,6 +372,9 @@ pub fn prove_claim(
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
+    // Every step of the proof reads the parameters K's text leaves open in the request's mode,
+    // and the result lists what its steps took (`crate::open_point`).
+    let readings = crate::open_point::ReadingScope::enter(options.reading_mode);
     // The proof's equation-condition verdicts, kept until it ends (`simplify::ConditionMemo`);
     // the proof queries the scope's solver, which counts the undecided answers its decisions
     // receive.
@@ -400,6 +414,7 @@ pub fn prove_claim(
             stopped: None,
             settled: true,
             provided_hooks: read_provided_hooks(definition, &provided_hooks),
+            readings: Vec::new(),
         });
     }
 
@@ -424,6 +439,7 @@ pub fn prove_claim(
     )?;
     report_leaves(&mut result, &unexplored, options, &names);
     result.provided_hooks = read_provided_hooks(definition, &provided_hooks);
+    result.readings = readings.readings();
     Ok(result)
 }
 
@@ -2701,6 +2717,7 @@ fn finish(leaves: Vec<ProofLeaf>, explored_states: u64, unexplored_states: u64) 
         stopped: None,
         settled: true,
         provided_hooks: crate::provided_hooks::ProvidedHooks::new(),
+        readings: Vec::new(),
     }
 }
 

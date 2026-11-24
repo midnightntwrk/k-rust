@@ -680,7 +680,9 @@ pub struct ListDefinition {
 /// - `Other`: any other `SET.Set` sort. K's text does not state `SET.concat` there
 ///   (kk:t207-hook-result-sort (7)), and its readings disagree.
 ///
-/// At the last two a repeated element is the open point [`OpenPoint::T207`]: an evaluation that
+/// At the last two a repeated element is the open point
+/// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT): an
+/// evaluation that
 /// builds one stops there, naming it, and does not answer `\bottom`.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SetSortKind {
@@ -710,7 +712,9 @@ impl SetSortKind {
     pub fn repeat_open_point(self) -> Option<crate::open_point::OpenPoint> {
         match self {
             Self::Library => None,
-            Self::CellCollection | Self::Other => Some(crate::open_point::OpenPoint::T207),
+            Self::CellCollection | Self::Other => {
+                Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+            }
         }
     }
 }

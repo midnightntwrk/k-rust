@@ -16,7 +16,11 @@
 //!   of the run only (`PathFact::on_paths`), which reach the run record and no path;
 //! - an evaluation that used the strict definedness of an operand a short-circuiting reading of
 //!   the Boolean connectives and `#if` skips, and found it not to hold or left it open
-//!   ([`PathFact::ShortCircuitReading`]): a fact of the run only.
+//!   ([`PathFact::ShortCircuitReading`]): a fact of the run only;
+//! - a step that took a reading of a parameter K's text leaves open ([`PathFact::ParameterReading`],
+//!   `crate::open_point`, default mode): a leaf whose path went through it is that reading's
+//!   answer. Work that noted one counts as dependent ([`PathFact::makes_dependent`]): a reading
+//!   is a hypothesis, no consequence of the text.
 //!
 //! Such a fact is a fact about the decisions a path rests on, not about the result the work
 //! contributed to, so it is never withdrawn with that work. The diagnostic channel
@@ -84,6 +88,9 @@ pub enum PathFact {
     /// An evaluation used the strict definedness of an operand that a short-circuiting reading
     /// skips, and that definedness was not established ([`ShortCircuitReading`]).
     ShortCircuitReading(Box<ShortCircuitReading>),
+    /// A step took a reading of a parameter K's text leaves open (`crate::open_point`, default
+    /// mode): the paths through it are that reading's.
+    ParameterReading(crate::open_point::ParameterReading),
 }
 
 impl PathFact {
@@ -92,7 +99,7 @@ impl PathFact {
     /// report, and the run record keeps what undone work dropped of it.
     pub(crate) fn on_paths(&self) -> bool {
         match self {
-            Self::ChosenValue(_) | Self::ContradictedClaim(_) => true,
+            Self::ChosenValue(_) | Self::ContradictedClaim(_) | Self::ParameterReading(_) => true,
             Self::AllowanceRefusal(_) | Self::UnsupportedHook(_) | Self::ShortCircuitReading(_) => {
                 false
             }
@@ -127,6 +134,7 @@ impl PathFact {
                 reading.observed_in = ObservedIn::Load;
                 Self::ShortCircuitReading(reading)
             }
+            Self::ParameterReading(reading) => Self::ParameterReading(reading),
         }
     }
 
@@ -141,6 +149,7 @@ impl PathFact {
             Self::ContradictedClaim(claim) => {
                 Some(BackendDiagnostic::ContradictedClaim(claim.clone()))
             }
+            Self::ParameterReading(reading) => Some(BackendDiagnostic::ParameterReading(*reading)),
             Self::AllowanceRefusal(_) | Self::UnsupportedHook(_) | Self::ShortCircuitReading(_) => {
                 None
             }
@@ -156,6 +165,7 @@ impl PathFact {
             BackendDiagnostic::ContradictedClaim(claim) => {
                 Some(Self::ContradictedClaim(claim.clone()))
             }
+            BackendDiagnostic::ParameterReading(reading) => Some(Self::ParameterReading(*reading)),
             _ => None,
         }
     }
@@ -691,7 +701,7 @@ impl RunRecord {
         let mut unsupported = Vec::new();
         for fact in facts {
             match fact {
-                PathFact::ChosenValue(_) => {}
+                PathFact::ChosenValue(_) | PathFact::ParameterReading(_) => {}
                 PathFact::ContradictedClaim(claim) => {
                     if !record.contradicted_claims.contains(claim) {
                         record

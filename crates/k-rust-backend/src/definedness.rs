@@ -3057,7 +3057,7 @@ mod tests {
             )
             .unwrap(),
             Err(crate::simplify::SimplificationError::OpenPoint {
-                point: crate::open_point::OpenPoint::T207,
+                point: crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
                 ..
             })
         ));

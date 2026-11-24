@@ -202,6 +202,10 @@ pub struct SearchOptions {
     /// reports are the same either way. The path search keeps every witness's trace whatever
     /// this says.
     pub retain_trace: bool,
+    /// How the search reads the parameters K's text leaves open (`crate::open_point`), as
+    /// [`crate::rewrite::ExecutionOptions::reading_mode`] says: in default mode each state,
+    /// witness and match records the readings its path took (`crate::diagnostic::parameter_readings`).
+    pub reading_mode: crate::open_point::ReadingMode,
 }
 
 impl Default for SearchOptions {
@@ -216,6 +220,7 @@ impl Default for SearchOptions {
             evaluation: EvaluationMode::Proof,
             request_literals: Vec::new(),
             retain_trace: true,
+            reading_mode: crate::open_point::ReadingMode::Default,
         }
     }
 }
@@ -243,6 +248,14 @@ pub struct SearchState {
     /// its path was left undecided; a caller collecting with `diagnostic::collect` around the
     /// search still receives every diagnostic.
     pub diagnostics: Vec<BackendDiagnostic>,
+}
+
+impl SearchState {
+    /// The readings of open parameters the steps of this state's path took (default mode,
+    /// `crate::open_point`), sorted, each once ([`crate::diagnostic::parameter_readings`]).
+    pub fn readings(&self) -> Vec<crate::open_point::ParameterReading> {
+        crate::diagnostic::parameter_readings(&self.diagnostics)
+    }
 }
 
 /// A state, or a frontier, whose exploration the search did not finish.
@@ -999,6 +1012,7 @@ fn search_graph_collecting(
     mut pattern_bound_reached: impl FnMut(&SearchState) -> bool,
 ) -> SearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
+    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
     let _span = measure::algorithm_span(Algorithm::BackendSearchConfigurations);
     let mut observation_log = ObservationLog::default();
     let request_diagnostics = PathDiagnostics::new_request();
@@ -2200,6 +2214,7 @@ fn search_paths_using(
     observation: Option<&ObservationOptions>,
 ) -> PathSearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
+    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
     let (mut result, facts) = crate::path_facts::run(|| {
         search_paths_collecting(
             definition,
@@ -2941,6 +2956,7 @@ fn search_pattern_using(
     observation: Option<&ObservationOptions>,
 ) -> PatternSearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
+    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
     let _span = measure::algorithm_span(Algorithm::BackendSearchPatterns);
     let requested_bound = options.max_results;
     // A zero result bound stops before the first initial state, leaving every one unexplored.
@@ -3142,6 +3158,7 @@ fn search_pattern_paths_using(
     observation: Option<&ObservationOptions>,
 ) -> PatternPathSearchResult {
     let _evaluation = EvaluationScope::enter(options.evaluation);
+    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
     let _span = measure::algorithm_span(Algorithm::BackendSearchPatterns);
     let requested_bound = options.max_results;
     // A zero result bound stops before the initial state, leaving it unexplored: the frontier

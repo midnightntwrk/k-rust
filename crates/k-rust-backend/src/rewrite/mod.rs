@@ -828,6 +828,12 @@ pub struct ExecutionOptions {
     /// (`probe`, [`execute_with_probe`]); none by default. Without a probe nothing is asked and
     /// the selection changes nothing.
     pub probe_rules: ProbeRules,
+    /// How the run reads the parameters K's text leaves open (`crate::open_point`):
+    /// [`ReadingMode::Default`](crate::open_point::ReadingMode::Default), the default, steps on
+    /// a decided parameter's default or policy pick and records it on each leaf whose path took
+    /// it ([`ExecutionLeaf::readings`]); `Strict` answers `open(<parameter>)` at such a step. The
+    /// load of the definition reads no mode.
+    pub reading_mode: crate::open_point::ReadingMode,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -874,6 +880,7 @@ impl Default for ExecutionOptions {
             collect_windows: None,
             request_literals: Vec::new(),
             probe_rules: ProbeRules::default(),
+            reading_mode: crate::open_point::ReadingMode::Default,
         }
     }
 }
@@ -1129,6 +1136,16 @@ pub struct ExecutionLeaf {
     /// The arrivals at a stop this leaf's path passed, whatever a stop condition answered there
     /// (`stop_condition`); equal to [`Self::stops`] on a run without a stop condition.
     pub arrivals: u64,
+}
+
+impl ExecutionLeaf {
+    /// The readings of open parameters the steps of this leaf's path took (default mode,
+    /// `crate::open_point`), sorted, each once: those its diagnostics record
+    /// ([`BackendDiagnostic::ParameterReading`]), so a `StateSet` leaf lists those of every path
+    /// merged into it. Empty where no step met an open parameter, and always in strict mode.
+    pub fn readings(&self) -> Vec<crate::open_point::ParameterReading> {
+        crate::diagnostic::parameter_readings(&self.diagnostics)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

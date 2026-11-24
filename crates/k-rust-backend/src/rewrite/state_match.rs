@@ -46,7 +46,8 @@
 //! A reach is *clean* when the diagnostics of the path that reached the state, up to the state,
 //! hold nothing the existence of that path may rest on without having been decided: no
 //! implementation-chosen value (in another model the path may differ), no contradicted claim (a
-//! model of the claim may decide otherwise), no simplification budget exhaustion and no failed
+//! model of the claim may decide otherwise), no reading of an open parameter (under another
+//! reading the path may differ), no simplification budget exhaustion and no failed
 //! condition simplification (a rule may have been left unapplied for lack of budget, or because
 //! simplifying its condition failed, rather than because its condition is open, so the path
 //! taken may not exist), and no undecided definedness of the initial configuration (the path
@@ -618,6 +619,7 @@ fn clean(diagnostics: &PathDiagnostics) -> bool {
             diagnostic,
             BackendDiagnostic::ImplementationChosenValue { .. }
                 | BackendDiagnostic::ContradictedClaim(_)
+                | BackendDiagnostic::ParameterReading(_)
                 | BackendDiagnostic::SimplificationBudgetExhausted { .. }
                 | BackendDiagnostic::RuleConditionUnsimplified { .. }
                 | BackendDiagnostic::RuleConditionFailed { .. }

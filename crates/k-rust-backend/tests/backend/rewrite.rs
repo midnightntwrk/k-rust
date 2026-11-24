@@ -445,9 +445,9 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
                 reason: IndeterminateReason::OpenPoint { rule_id, point },
             } if pattern == &subject
                 && rule_id == "spawn-duplicate"
-                && *point == k_rust_backend::open_point::OpenPoint::T207
+                && *point == k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT
         ),
-        "the duplicate set rule must reach open(kk:t207-hook-result-sort): {result:#?}"
+        "the duplicate set rule must reach open(hook-at-declared-sort): {result:#?}"
     );
 }
 

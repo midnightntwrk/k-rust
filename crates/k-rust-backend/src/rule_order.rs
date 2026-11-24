@@ -7,14 +7,20 @@
 //! axioms of one sort differs between them: for an axiom of the form whose candidates range from
 //! N1 to N2, where another rewrite axiom of its sort has one number q with N1 <= q <= N2 (q = N1
 //! or q = N2 moves a tie to a strict order; t410's and t424's [ruling.kore], "Where it bears").
-//! A run steps terms of its start's sort only, so the point is answered at a step from that sort
-//! ([`crate::rewrite::IndeterminateReason::OpenPoint`]), and nowhere else: at any other sort
-//! every candidate gives the one order, and the axiom runs with the least of them (its
-//! [`crate::rule::RuleAttributes::priority`]).
+//! Two axioms of a form whose intervals meet order each other differently too.
 //!
-//! One case is refused at load as unsupported, naming a ticket: two axioms of a form whose
-//! candidates order each other with no single number in either's interval: no entry rules how
-//! their readings combine (ticket rewrite-several-numbers-overlap).
+//! A run steps terms of its start's sort only, so the point is met at a step from that sort and
+//! nowhere else: at any other sort every candidate gives the one order. Each axiom of a form
+//! runs with the least of its candidates (its [`crate::rule::RuleAttributes::priority`]), which
+//! is what its parameter's choice gives (`crate::open_point`): rule-with-two-priorities' default
+//! `priority-smaller` for two or more stated numbers, and for owise beside one number N
+//! rule-owise-beside-priority's policy `least-candidate`, whose pick is `priority-attribute`
+//! where N < 200 and `priority-owise` where N > 200. So at a sort where the order is open a
+//! step in default mode runs as at any other sort and records the readings of the axioms whose
+//! numbers bear on the order there ([`OpenRuleOrder::readings`]); in strict mode it answers the
+//! point ([`crate::rewrite::IndeterminateReason::OpenPoint`]), a parameter's name. Where each of
+//! two meeting axioms takes its own parameter's choice, the readings combine as the two choices
+//! do, and nothing further is chosen.
 //!
 //! An owise function equation ranks owise's 200 beside its function's other equations, as K's
 //! text gives it (kk:t211, kk:t248): after every sibling below 200, unordered against a sibling of
@@ -27,20 +33,33 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use k_rust_kore::kore::ast as kore;
 
-use crate::definition::{DefinitionError, SortInfo, internalize_sort};
-use crate::open_point::OpenPoint;
-use crate::rule::{ClassifiedAxiom, RuleNumbers, SeveralNumbers};
+use crate::definition::{SortInfo, internalize_sort};
+use crate::open_point::{
+    OpenPoint, PRIORITY_ATTRIBUTE, PRIORITY_OWISE, ParameterReading, SMALLER_PRIORITY,
+};
+use crate::rule::{ClassifiedAxiom, OWISE_NUMBER, RuleNumbers, SeveralNumbers};
 use crate::term::{Name, Sort};
 
-/// The sorts at which the order of the rewrite axioms is an open point, each with the point and
-/// how a diagnostic names the axiom whose marks leave it open; or the unsupported case the text
-/// holds.
+/// How a step from a sort answers where the order of the sort's rewrite axioms is an open point.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct OpenRuleOrder {
+    /// The point strict mode answers.
+    pub(crate) point: OpenPoint,
+    /// How a diagnostic names the axiom whose marks leave the order open.
+    pub(crate) rule: String,
+    /// What the parameters' choices give the axioms of a form whose numbers bear on the order
+    /// at the sort, sorted, each once: what a step in default mode runs on and records.
+    pub(crate) readings: Vec<ParameterReading>,
+}
+
+/// The sorts at which the order of the rewrite axioms is an open point, each with how a step
+/// from it answers.
 pub(crate) fn open_rule_orders(
     axioms: &[ClassifiedAxiom],
     sorts: &BTreeMap<Name, SortInfo>,
-) -> Result<BTreeMap<Sort, (OpenPoint, String)>, DefinitionError> {
-    // Each sort with its written form, for a message, and its rewrite axioms.
-    let mut by_sort = BTreeMap::<Sort, (String, Vec<(&RuleNumbers, String)>)>::new();
+) -> BTreeMap<Sort, OpenRuleOrder> {
+    // Each sort with its rewrite axioms.
+    let mut by_sort = BTreeMap::<Sort, Vec<(&RuleNumbers, String)>>::new();
     for axiom in axioms {
         let ClassifiedAxiom::Rewrite {
             sort_parameters,
@@ -62,59 +81,59 @@ pub(crate) fn open_rule_orders(
         };
         by_sort
             .entry(internal)
-            .or_insert_with(|| (sort.to_string(), Vec::new()))
-            .1
+            .or_default()
             .push((
                 &attributes.numbers,
                 attributes.diagnostic_name(str::to_owned),
             ));
     }
     let mut open = BTreeMap::new();
-    for (sort, (written, rules)) in by_sort {
-        if rules
-            .iter()
-            .all(|(numbers, _)| numbers.several().is_none() && !numbers.owise)
-        {
+    for (sort, rules) in by_sort {
+        if rules.iter().all(|(numbers, _)| numbers.several().is_none()) {
             continue;
         }
         let rules = rules
             .iter()
             .map(|(numbers, name)| (*numbers, name.as_str()))
             .collect::<Vec<_>>();
-        match verdict(&rules) {
-            Verdict::Agreed => {}
-            Verdict::Open(point, rule) => {
-                open.insert(sort, (point, rule));
-            }
-            Verdict::Unsupported { ticket, detail } => {
-                return Err(DefinitionError::UnsupportedRuleOrder {
-                    sort: written,
-                    ticket,
-                    detail,
-                });
-            }
+        if let Some(order) = verdict(&rules) {
+            open.insert(sort, order);
         }
     }
-    Ok(open)
+    open
 }
 
-#[derive(Debug, Eq, PartialEq)]
-enum Verdict {
-    /// Every reading gives the rules of the sort one order.
-    Agreed,
-    /// The order differs between the readings of the point, at the axiom named.
-    Open(OpenPoint, String),
-    Unsupported {
-        ticket: &'static str,
-        detail: String,
-    },
+/// The reading the choice of the axiom's parameter gives an axiom of a form: the least of its
+/// candidates, which is the backend's rank of it ([`crate::rule::RuleAttributes::priority`]).
+fn reading(numbers: &RuleNumbers, form: SeveralNumbers) -> ParameterReading {
+    match form {
+        SeveralNumbers::TwoNumbers => {
+            ParameterReading::of(OpenPoint::RULE_WITH_TWO_PRIORITIES, SMALLER_PRIORITY)
+        }
+        SeveralNumbers::OwiseBeside => {
+            let stated = *numbers.stated.first().expect("owise beside a number states one");
+            // `least-candidate`: the attribute's number below owise's 200, owise's above it
+            // (the form has a number other than 200).
+            ParameterReading::of(
+                OpenPoint::RULE_OWISE_BESIDE_PRIORITY,
+                if stated < OWISE_NUMBER {
+                    PRIORITY_ATTRIBUTE
+                } else {
+                    PRIORITY_OWISE
+                },
+            )
+        }
+    }
 }
 
-/// The verdict at one sort, from its rewrite axioms' numbers and unique ids. The open points come
-/// first, t410's before t424's (whose form presupposes the priority attributes state one number);
-/// an open point's answer does not depend on how the backend ranks the rules, so it holds
-/// whatever the unsupported case after it would say.
-fn verdict(rules: &[(&RuleNumbers, &str)]) -> Verdict {
+/// The answer at one sort, from its rewrite axioms' numbers and unique ids: `None` where every
+/// reading gives the rules of the sort one order. The point strict mode answers is
+/// rule-with-two-priorities' where an axiom of two numbers has a single number in its interval,
+/// then rule-owise-beside-priority's where an axiom of owise beside a number has (its form
+/// presupposes the priority attributes state one number); where only two axioms of a form meet,
+/// rule-with-two-priorities' if either of them states two numbers, rule-owise-beside-priority's
+/// otherwise.
+fn verdict(rules: &[(&RuleNumbers, &str)]) -> Option<OpenRuleOrder> {
     let candidates = rules
         .iter()
         .map(|(numbers, _)| numbers.candidates())
@@ -127,47 +146,69 @@ fn verdict(rules: &[(&RuleNumbers, &str)]) -> Verdict {
         )
     };
     let others = |index: usize| (0..rules.len()).filter(move |&other| other != index);
-    let fixed_within = |index: usize| {
+    // Two intervals meet where neither lies wholly below the other; a single number meets an
+    // interval where it lies within it.
+    let meet = |index: usize, other: usize| {
         let (least, most) = interval(index);
-        others(index).any(|other| {
-            candidates[other].len() == 1 && {
-                let number = interval(other).0;
-                least <= number && number <= most
-            }
+        let (other_least, other_most) = interval(other);
+        !(other_most < least || most < other_least)
+    };
+    let fixed_within = |index: usize| {
+        others(index).any(|other| candidates[other].len() == 1 && meet(index, other))
+    };
+    // The axioms of a form whose candidates order some other axiom of the sort differently: a
+    // single number in its interval, or another axiom of a form whose interval meets it. Every
+    // other axiom of a form has one order against every other axiom whatever its number.
+    let bearing = (0..rules.len())
+        .filter_map(|index| {
+            let form = rules[index].0.several()?;
+            others(index)
+                .any(|other| meet(index, other))
+                .then_some((index, form))
+        })
+        .collect::<Vec<_>>();
+    let readings = bearing
+        .iter()
+        .map(|&(index, form)| reading(rules[index].0, form))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let open = |point: OpenPoint, index: usize| {
+        Some(OpenRuleOrder {
+            point,
+            rule: rules[index].1.to_owned(),
+            readings: readings.clone(),
         })
     };
     for (form, point) in [
-        (SeveralNumbers::TwoNumbers, OpenPoint::T410),
-        (SeveralNumbers::OwiseBeside, OpenPoint::T424),
+        (
+            SeveralNumbers::TwoNumbers,
+            OpenPoint::RULE_WITH_TWO_PRIORITIES,
+        ),
+        (
+            SeveralNumbers::OwiseBeside,
+            OpenPoint::RULE_OWISE_BESIDE_PRIORITY,
+        ),
     ] {
-        if let Some(index) = (0..rules.len())
-            .find(|&index| rules[index].0.several() == Some(form) && fixed_within(index))
+        if let Some(&(index, _)) = bearing
+            .iter()
+            .find(|&&(index, found)| found == form && fixed_within(index))
         {
-            return Verdict::Open(point, rules[index].1.to_owned());
+            return open(point, index);
         }
     }
-    // Two intervals meet where neither lies wholly below the other. A single number in an
-    // interval was an open point above, so a meeting here is of two axioms of a form.
-    for index in 0..rules.len() {
-        if rules[index].0.several().is_none() {
-            continue;
-        }
-        let (least, most) = interval(index);
-        if let Some(other) = others(index).find(|&other| {
-            let (other_least, other_most) = interval(other);
-            !(other_most < least || most < other_least)
-        }) {
-            return Verdict::Unsupported {
-                ticket: "rewrite-several-numbers-overlap",
-                detail: format!(
-                    "the rewrite axioms {} and {} each state several numbers, and their \
-                     candidates order each other, which no catalogue entry rules",
-                    rules[index].1, rules[other].1
-                ),
-            };
-        }
+    // No single number lies in an interval, so a bearing axiom meets another axiom of a form.
+    let &(index, form) = bearing.first()?;
+    let other = others(index)
+        .find(|&other| meet(index, other))
+        .expect("a bearing axiom meets another");
+    if form == SeveralNumbers::TwoNumbers {
+        open(OpenPoint::RULE_WITH_TWO_PRIORITIES, index)
+    } else if rules[other].0.several() == Some(SeveralNumbers::TwoNumbers) {
+        open(OpenPoint::RULE_WITH_TWO_PRIORITIES, other)
+    } else {
+        open(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, index)
     }
-    Verdict::Agreed
 }
 
 #[cfg(test)]
@@ -181,7 +222,14 @@ mod tests {
         }
     }
 
-    fn at(rules: &[(RuleNumbers, &str)]) -> Verdict {
+    /// The strict answer at a sort.
+    #[derive(Debug, Eq, PartialEq)]
+    enum Verdict {
+        Agreed,
+        Open(OpenPoint, String),
+    }
+
+    fn order(rules: &[(RuleNumbers, &str)]) -> Option<OpenRuleOrder> {
         verdict(
             &rules
                 .iter()
@@ -189,6 +237,30 @@ mod tests {
                 .collect::<Vec<_>>(),
         )
     }
+
+    fn at(rules: &[(RuleNumbers, &str)]) -> Verdict {
+        match order(rules) {
+            None => Verdict::Agreed,
+            Some(order) => Verdict::Open(order.point, order.rule),
+        }
+    }
+
+    /// The readings a step in default mode takes at a sort, as (parameter, reading).
+    fn readings(rules: &[(RuleNumbers, &str)]) -> Vec<(&'static str, &'static str)> {
+        order(rules)
+            .map(|order| {
+                order
+                    .readings
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    const TWO: (&str, &str) = ("rule-with-two-priorities", "priority-smaller");
+    const ATTRIBUTE: (&str, &str) = ("rule-owise-beside-priority", "priority-attribute");
+    const OWISE: (&str, &str) = ("rule-owise-beside-priority", "priority-owise");
 
     fn open(point: OpenPoint, rule: &str) -> Verdict {
         Verdict::Open(point, rule.to_owned())
@@ -201,7 +273,11 @@ mod tests {
         let r = numbers(&[40, 60], false);
         assert_eq!(
             at(&[(r.clone(), "r"), (numbers(&[], false), "s")]),
-            open(OpenPoint::T410, "r")
+            open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "r")
+        );
+        assert_eq!(
+            readings(&[(r.clone(), "r"), (numbers(&[], false), "s")]),
+            [TWO]
         );
         assert_eq!(at(&[(r.clone(), "r")]), Verdict::Agreed);
         assert_eq!(
@@ -215,7 +291,7 @@ mod tests {
         for end in [40, 60] {
             assert_eq!(
                 at(&[(r.clone(), "r"), (numbers(&[end], false), "s")]),
-                open(OpenPoint::T410, "r")
+                open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "r")
             );
         }
         // One number stated twice ("40" and "040") is of no form: t422's control runs.
@@ -234,11 +310,23 @@ mod tests {
         assert_eq!(r.several(), Some(SeveralNumbers::OwiseBeside));
         assert_eq!(
             at(&[(r.clone(), "r"), (numbers(&[50], false), "s")]),
-            open(OpenPoint::T424, "r")
+            open(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, "r")
+        );
+        assert_eq!(
+            readings(&[(r.clone(), "r"), (numbers(&[50], false), "s")]),
+            [ATTRIBUTE]
         );
         assert_eq!(
             at(&[(r.clone(), "r"), (numbers(&[], true), "s")]),
-            open(OpenPoint::T424, "r")
+            open(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, "r")
+        );
+        // Owise beside 300 is ranked 200, owise's number: the policy picks priority-owise.
+        assert_eq!(
+            readings(&[
+                (numbers(&[300], true), "r"),
+                (numbers(&[250], false), "s")
+            ]),
+            [OWISE]
         );
         assert_eq!(
             at(&[(r.clone(), "r"), (numbers(&[30], false), "s")]),
@@ -256,26 +344,51 @@ mod tests {
                 (numbers(&[40, 60], false), "r"),
                 (numbers(&[50], false), "s"),
             ]),
-            open(OpenPoint::T410, "r")
+            open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "r")
+        );
+        assert_eq!(
+            readings(&[
+                (numbers(&[40], true), "u"),
+                (numbers(&[40, 60], false), "r"),
+                (numbers(&[50], false), "s"),
+            ]),
+            [ATTRIBUTE, TWO]
         );
     }
 
-    /// Two axioms of a form whose intervals meet with no single number in either: unsupported.
-    /// A pure owise axiom beside a single number, below, at or above its 200, agrees: owise
-    /// ranks 200, as K's text gives it.
+    /// Two axioms of a form whose intervals meet with no single number in either: each takes its
+    /// own parameter's choice, and strict mode answers rule-with-two-priorities where either
+    /// states two numbers. A pure owise axiom beside a single number, below, at or above its
+    /// 200, agrees: owise ranks 200, as K's text gives it.
     #[test]
-    fn the_unruled_case_is_unsupported() {
-        let ticket = |verdict: Verdict| match verdict {
-            Verdict::Unsupported { ticket, .. } => ticket,
-            other => panic!("expected unsupported, found {other:?}"),
-        };
+    fn two_axioms_of_a_form_that_meet_take_each_its_own_choice() {
+        let two = [
+            (numbers(&[40, 60], false), "r"),
+            (numbers(&[50, 70], false), "s"),
+        ];
         assert_eq!(
-            ticket(at(&[
-                (numbers(&[40, 60], false), "r"),
-                (numbers(&[50, 70], false), "s")
-            ])),
-            "rewrite-several-numbers-overlap"
+            at(&two),
+            open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "r")
         );
+        assert_eq!(readings(&two), [TWO]);
+        let mixed = [
+            (numbers(&[40], true), "u"),
+            (numbers(&[50, 70], false), "s"),
+        ];
+        assert_eq!(
+            at(&mixed),
+            open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "s")
+        );
+        assert_eq!(readings(&mixed), [ATTRIBUTE, TWO]);
+        let owise = [
+            (numbers(&[40], true), "u"),
+            (numbers(&[300], true), "v"),
+        ];
+        assert_eq!(
+            at(&owise),
+            open(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, "u")
+        );
+        assert_eq!(readings(&owise), [ATTRIBUTE, OWISE]);
         for number in [199, 200, 254, 300] {
             assert_eq!(
                 at(&[(numbers(&[], true), "o"), (numbers(&[number], false), "s")]),

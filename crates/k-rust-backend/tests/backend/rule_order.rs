@@ -1,12 +1,17 @@
 //! Rewrite axioms whose marks state several numbers (kk:t410-two-priority-attributes,
 //! kk:t424-rewrite-owise-beside-another-priority): a step from a sort where the order of the
-//! rewrite axioms differs between the numbers answers the entry's open point, and elsewhere the
-//! rules run in the one order every number gives (`rule_order`).
+//! rewrite axioms differs between the numbers answers the parameter's open point in strict mode
+//! (and with no reading scope open, as a bare step has), steps on the parameter's default or
+//! policy pick in default mode and records it on the leaves, and elsewhere the rules run in the
+//! one order every number gives (`rule_order`).
 
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::fresh::FreshCounter;
-use k_rust_backend::open_point::OpenPoint;
-use k_rust_backend::rewrite::{IndeterminateReason, Pattern, RewriteResult, rewrite_step};
+use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+use k_rust_backend::rewrite::{
+    ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult, execute,
+    rewrite_step,
+};
 use k_rust_kore::kore::parser::parse_definition;
 
 use crate::support::internal_term;
@@ -78,14 +83,139 @@ const OWISE_FORTY: &str = r#"owise{}(), priority{}("40")"#;
 /// t410's text, in either order of its attributes, is open; t422's control, which states one
 /// number twice, steps a to b.
 #[test]
-fn two_numbers_beside_a_number_between_them_are_t410s_open_point() {
-    assert_eq!(step(FORTY_SIXTY, Some("")), Ok(OpenPoint::T410));
-    assert_eq!(step(SIXTY_FORTY, Some("")), Ok(OpenPoint::T410));
+fn two_numbers_beside_a_number_between_them_are_an_open_point() {
+    assert_eq!(
+        step(FORTY_SIXTY, Some("")),
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+    );
+    assert_eq!(
+        step(SIXTY_FORTY, Some("")),
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+    );
     assert_eq!(
         step(FORTY_SIXTY, Some(r#"priority{}("60")"#)),
-        Ok(OpenPoint::T410)
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
     );
     steps_to(r#"priority{}("40"), priority{}("040")"#, Some(""), "Lblb");
+}
+
+/// The run from a in `mode`, one step deep: each leaf's term as the internal term prints, its
+/// readings as (parameter, reading), and the open point it halted at, if it did.
+#[allow(clippy::type_complexity)]
+fn run(
+    first: &str,
+    second: Option<&str>,
+    mode: ReadingMode,
+) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+    let definition = load(first, second).expect("the text loads");
+    let subject = Pattern {
+        term: internal_term(&definition, "Lbla{}()"),
+        constraints: Vec::new(),
+    };
+    let result = execute(
+        &definition,
+        subject,
+        ExecutionOptions {
+            max_depth: 1,
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+    );
+    result
+        .leaves
+        .iter()
+        .map(|leaf| {
+            (
+                format!("{:?}", leaf.pattern.term),
+                leaf.readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect(),
+                match &leaf.halt_reason {
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
+                        Some(*point)
+                    }
+                    _ => None,
+                },
+            )
+        })
+        .collect()
+}
+
+fn printed(definition_of: (&str, Option<&str>), constant: &str) -> String {
+    let definition = load(definition_of.0, definition_of.1).expect("the text loads");
+    format!(
+        "{:?}",
+        internal_term(&definition, &format!("{constant}{{}}()"))
+    )
+}
+
+/// Strict mode keeps the open answer, with no reading recorded; default mode steps on the
+/// parameter's choice (40, `priority-smaller`, before the unstated 50: a to b) and the leaf
+/// records the reading. A run that meets no open point records nothing.
+#[test]
+fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open() {
+    let b = printed((FORTY_SIXTY, Some("")), "Lblb");
+    let a = printed((FORTY_SIXTY, Some("")), "Lbla");
+    assert_eq!(
+        run(FORTY_SIXTY, Some(""), ReadingMode::Strict),
+        [(a, vec![], Some(OpenPoint::RULE_WITH_TWO_PRIORITIES))]
+    );
+    assert_eq!(
+        run(FORTY_SIXTY, Some(""), ReadingMode::Default),
+        [(
+            b.clone(),
+            vec![("rule-with-two-priorities", "priority-smaller")],
+            None
+        )]
+    );
+    // Owise beside 40, before the 50: the policy picks the attribute's number, so a steps to b.
+    assert_eq!(
+        run(OWISE_FORTY, Some(r#"priority{}("50")"#), ReadingMode::Default),
+        [(
+            b.clone(),
+            vec![("rule-owise-beside-priority", "priority-attribute")],
+            None
+        )]
+    );
+    // Owise beside 300, beside a 250: the policy picks owise's 200, so a steps to b.
+    assert_eq!(
+        run(
+            r#"owise{}(), priority{}("300")"#,
+            Some(r#"priority{}("250")"#),
+            ReadingMode::Default
+        ),
+        [(
+            b.clone(),
+            vec![("rule-owise-beside-priority", "priority-owise")],
+            None
+        )]
+    );
+    // Where every number gives one order, no step takes a reading, in either mode.
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(run(FORTY_SIXTY, None, mode), [(b.clone(), vec![], None)]);
+    }
+}
+
+/// A bare step opens no reading scope, so it takes no reading it would not record; inside a
+/// default-mode scope it steps and the scope records the reading.
+#[test]
+fn a_step_takes_a_reading_only_inside_a_default_mode_scope() {
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    steps_to(FORTY_SIXTY, Some(""), "Lblb");
+    assert_eq!(
+        scope.readings(),
+        [ParameterReading {
+            parameter: "rule-with-two-priorities",
+            reading: "priority-smaller",
+        }]
+    );
+    drop(scope);
+    let _strict = ReadingScope::enter(ReadingMode::Strict);
+    assert_eq!(
+        step(FORTY_SIXTY, Some("")),
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+    );
 }
 
 /// Where every number gives one order the step runs: the form alone at its sort, or beside a
@@ -99,14 +229,37 @@ fn two_numbers_that_give_one_order_run() {
 
 /// t424's text is open; alone, or beside a number below both of its own, it runs.
 #[test]
-fn owise_beside_a_number_is_t424s_open_point_where_the_order_differs() {
-    assert_eq!(step(OWISE_FORTY, Some("")), Ok(OpenPoint::T424));
+fn owise_beside_a_number_is_an_open_point_where_the_order_differs() {
+    assert_eq!(
+        step(OWISE_FORTY, Some("")),
+        Ok(OpenPoint::RULE_OWISE_BESIDE_PRIORITY)
+    );
     steps_to(OWISE_FORTY, None, "Lblb");
     steps_to(OWISE_FORTY, Some(r#"priority{}("30")"#), "Lblc");
     steps_to(
         r#"owise{}(), priority{}("200")"#,
         Some(r#"priority{}("40")"#),
         "Lblc",
+    );
+}
+
+/// Two axioms of two numbers whose candidates order each other load: strict mode answers
+/// rule-with-two-priorities, and default mode runs each at its least number (40 before 50: a to
+/// b), recording the reading.
+#[test]
+fn two_axioms_of_two_numbers_that_meet_load_and_run() {
+    let second = Some(r#"priority{}("50"), priority{}("70")"#);
+    assert_eq!(
+        step(FORTY_SIXTY, second),
+        Ok(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+    );
+    assert_eq!(
+        run(FORTY_SIXTY, second, ReadingMode::Default),
+        [(
+            printed((FORTY_SIXTY, second), "Lblb"),
+            vec![("rule-with-two-priorities", "priority-smaller")],
+            None
+        )]
     );
 }
 
@@ -123,11 +276,6 @@ fn unranked_numbers_are_unsupported() {
             "owise{}()",
             Some(r#"priority{}("18446744073709551616")"#),
             "krust-priority-numbers",
-        ),
-        (
-            FORTY_SIXTY,
-            Some(r#"priority{}("50"), priority{}("70")"#),
-            "rewrite-several-numbers-overlap",
         ),
     ] {
         let error = load(first, second).expect_err("refused").to_string();

@@ -47,6 +47,8 @@ mod mixed_float_formats;
 mod names;
 #[path = "backend/nan_sign.rs"]
 mod nan_sign;
+#[path = "backend/open_points.rs"]
+mod open_points;
 #[path = "backend/overloaded_list_owise.rs"]
 mod overloaded_list_owise;
 #[path = "backend/parametric_collection_elements.rs"]

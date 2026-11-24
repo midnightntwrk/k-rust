@@ -1,14 +1,32 @@
-//! Open points: where K's text fixes no answer, and the catalogue entry that says so.
+//! Open points: where K's text fixes no answer, as the named parameters of KCore's registry
+//! (`kcore/open-points.toml`), and how a run answers one.
 //!
-//! An evaluation that reaches an open point does not pick one of its readings. It stops there
-//! with the entry's id, so that the answer it gives (none, at that configuration) is true in
-//! every reading.
+//! Each place K's text leaves a behaviour open is a [`Parameter`]: a stable name, the catalogue
+//! entry that rules it open (provenance only), and its [`Choice`]: a default reading, a policy
+//! that picks one reading per instance, or undecided. The readings themselves are the entry's
+//! `[[reading]]` tables (`krs/semantics/kore/texts/<dir>/entry.toml`); [`PARAMETERS`] mirrors
+//! the registry and names none but those.
+//!
+//! A run reads its parameters in a [`ReadingMode`]:
+//!
+//! - [`ReadingMode::Default`] (the default) takes a decided parameter's default, or its policy's
+//!   pick, where the parameter decides a step, and records the `(parameter, reading)` pair it
+//!   used ([`ParameterReading`]) on every leaf whose path the step is on. A default is no part of
+//!   the text's theory: it is one named reading, a hypothesis, and the record says which.
+//! - [`ReadingMode::Strict`] takes none: a step whose successors depend on the parameter gives
+//!   no successors and answers `open(<parameter>)`, which is true in every reading.
+//!
+//! An undecided parameter answers open in both modes. The mode is the innermost open
+//! [`ReadingScope`] on the thread; with none open a step answers open, so that no step runs on a
+//! reading no one records.
 
-/// A point K's text leaves open, named by the catalogue entry that rules it open.
+use std::{cell::RefCell, collections::BTreeSet, marker::PhantomData};
+
+/// A point K's text leaves open, as one of KCore's named parameters ([`PARAMETERS`]).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct OpenPoint {
-    /// The entry's full id, as `kk:<id>` (`SCHEMA.md`:17).
-    pub id: &'static str,
+    /// The parameter's registry name ([`Parameter::name`]).
+    pub parameter: &'static str,
 }
 
 impl OpenPoint {
@@ -16,27 +34,328 @@ impl OpenPoint {
     /// sort. At a cell `Set` collection's sort ((5)) and at any other `SET.Set` sort that is not
     /// the library's ((7)), the concatenation of two sets with an element in common is no value
     /// under one reading and a value under another.
-    pub const T207: Self = Self {
-        id: "kk:t207-hook-result-sort",
+    pub const HOOK_AT_DECLARED_SORT: Self = Self {
+        parameter: "hook-at-declared-sort",
     };
 
     /// kk:t410-two-priority-attributes: the number of a rewrite axiom whose priority attributes
     /// state two or more numbers, where the order of the rewrite axioms at the run's sort differs
     /// between them (`rule_order`).
-    pub const T410: Self = Self {
-        id: "kk:t410-two-priority-attributes",
+    pub const RULE_WITH_TWO_PRIORITIES: Self = Self {
+        parameter: "rule-with-two-priorities",
     };
 
     /// kk:t424-rewrite-owise-beside-another-priority: the number of a rewrite axiom marked
     /// `owise{}()` beside a priority of another number, where the order of the rewrite axioms at
     /// the run's sort differs between the two (`rule_order`).
-    pub const T424: Self = Self {
-        id: "kk:t424-rewrite-owise-beside-another-priority",
+    pub const RULE_OWISE_BESIDE_PRIORITY: Self = Self {
+        parameter: "rule-owise-beside-priority",
     };
+
+    /// The registry's parameter this point names.
+    pub fn parameter(self) -> &'static Parameter {
+        Parameter::named(self.parameter).expect("an open point names a registry parameter")
+    }
 }
 
 impl std::fmt::Display for OpenPoint {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(self.id)
+        formatter.write_str(self.parameter)
+    }
+}
+
+/// One of KCore's open-point parameters, as `kcore/open-points.toml` states it.
+#[derive(Debug, Eq, PartialEq)]
+pub struct Parameter {
+    /// The stable descriptive name: the identifier a run's answer and record use.
+    pub name: &'static str,
+    /// The catalogue entry that rules the point open, `kk:<dir>`. Provenance for readers only:
+    /// nothing a run answers or records names it.
+    pub entry: &'static str,
+    /// The registry's `default`, or its `policy` and `picks`; [`Choice::Undecided`] exactly when
+    /// its `status` is `undecided`.
+    pub choice: Choice,
+}
+
+/// How a parameter's reading is chosen.
+#[derive(Debug, Eq, PartialEq)]
+pub enum Choice {
+    /// One of the entry's readings, everywhere.
+    Default(&'static str),
+    /// A stated rule that picks one of `picks`, each one of the entry's readings, per instance.
+    Policy {
+        name: &'static str,
+        picks: &'static [&'static str],
+    },
+    /// No reading is chosen: a run answers open in both modes.
+    Undecided,
+}
+
+impl Choice {
+    /// Whether a run in [`ReadingMode::Default`] may read `reading` under this choice.
+    pub fn admits(&self, reading: &str) -> bool {
+        match self {
+            Self::Default(default) => *default == reading,
+            Self::Policy { picks, .. } => picks.contains(&reading),
+            Self::Undecided => false,
+        }
+    }
+}
+
+impl Parameter {
+    /// The parameter of the registry named `name`.
+    pub fn named(name: &str) -> Option<&'static Self> {
+        PARAMETERS.iter().find(|parameter| parameter.name == name)
+    }
+}
+
+/// kk:t410-two-priority-attributes' reading `priority-smaller`: the least stated number holds.
+pub(crate) const SMALLER_PRIORITY: &str = "priority-smaller";
+/// kk:t424-rewrite-owise-beside-another-priority's reading `priority-attribute`: the priority
+/// attribute's number holds.
+pub(crate) const PRIORITY_ATTRIBUTE: &str = "priority-attribute";
+/// kk:t424-rewrite-owise-beside-another-priority's reading `priority-owise`: owise's 200 holds.
+pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
+
+/// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
+/// `q-registry` at 9926171b6).
+pub const PARAMETERS: &[Parameter] = &[
+    Parameter {
+        name: "rule-blocks-with-undefined-result",
+        entry: "kk:t03-applied-rule-blocks",
+        choice: Choice::Default("applied-blocks"),
+    },
+    Parameter {
+        name: "hook-at-declared-sort",
+        entry: "kk:t207-hook-result-sort",
+        choice: Choice::Default("hook-carries"),
+    },
+    Parameter {
+        name: "constructor-attribute-meaning",
+        entry: "kk:t396-ctor-attribute-alone",
+        choice: Choice::Default("constructors-for-sort"),
+    },
+    Parameter {
+        name: "functional-attribute-meaning",
+        entry: "kk:t397-functional-attribute-alone",
+        choice: Choice::Default("functional-axiom"),
+    },
+    Parameter {
+        name: "constructor-term-value-count",
+        entry: "kk:t400-ctor-functional",
+        choice: Choice::Default("one-value"),
+    },
+    Parameter {
+        name: "k-sequence-structure",
+        entry: "kk:t104-kseq-attributes",
+        choice: Choice::Default("free-sequences"),
+    },
+    Parameter {
+        name: "rule-with-two-priorities",
+        entry: "kk:t410-two-priority-attributes",
+        choice: Choice::Default(SMALLER_PRIORITY),
+    },
+    Parameter {
+        name: "rule-owise-beside-priority",
+        entry: "kk:t424-rewrite-owise-beside-another-priority",
+        choice: Choice::Policy {
+            name: "least-candidate",
+            picks: &[PRIORITY_ATTRIBUTE, PRIORITY_OWISE],
+        },
+    },
+    Parameter {
+        name: "equation-owise-beside-priority",
+        entry: "kk:t425-eq-owise-beside-another-priority",
+        choice: Choice::Policy {
+            name: "least-candidate",
+            picks: &[PRIORITY_ATTRIBUTE, PRIORITY_OWISE],
+        },
+    },
+    Parameter {
+        name: "overload-uncovered-arguments",
+        entry: "kk:t407-overload-uncovered",
+        choice: Choice::Undecided,
+    },
+    Parameter {
+        name: "priority-not-a-numeral",
+        entry: "kk:t409-priority-not-numeral",
+        choice: Choice::Undecided,
+    },
+    Parameter {
+        name: "rewrite-free-set-variable",
+        entry: "kk:t411-rewrite-free-set-variable",
+        choice: Choice::Undecided,
+    },
+    Parameter {
+        name: "cell-below-its-collection",
+        entry: "kk:t260-cell-collection-subsort",
+        choice: Choice::Undecided,
+    },
+];
+
+/// How a run reads the parameters it meets (module documentation).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum ReadingMode {
+    /// Take a decided parameter's default, or its policy's pick, and record it on the leaves.
+    #[default]
+    Default,
+    /// Take no reading: answer `open(<parameter>)` where a parameter decides a step.
+    Strict,
+}
+
+/// A reading a step of a run took for a parameter: `reading` is one of the readings of the
+/// parameter's catalogue entry, the one its default or policy gave there.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct ParameterReading {
+    /// The parameter's registry name ([`Parameter::name`]).
+    pub parameter: &'static str,
+    pub reading: &'static str,
+}
+
+impl ParameterReading {
+    /// `reading` of the parameter `point` names.
+    pub(crate) fn of(point: OpenPoint, reading: &'static str) -> Self {
+        debug_assert!(
+            point.parameter().choice.admits(reading),
+            "{reading} is no reading {point}'s choice takes"
+        );
+        Self {
+            parameter: point.parameter,
+            reading,
+        }
+    }
+}
+
+/// The readings of the innermost open [`ReadingScope`]: its mode and what its steps took.
+struct Record {
+    mode: ReadingMode,
+    used: BTreeSet<ParameterReading>,
+}
+
+thread_local! {
+    static SCOPE: RefCell<Option<Record>> = const { RefCell::new(None) };
+}
+
+/// An open reading mode: steps on this thread read their parameters in its mode until it is
+/// dropped, or until a scope opened inside it is open. Each reading a step takes inside it is
+/// recorded in it, and, once an inner scope is dropped, in the scope it was opened in.
+///
+/// Every run that steps (an execution, a search, a proof) opens one with the mode its options
+/// ask for. Scopes must be dropped innermost first, as local guards are. The guard is not `Send`,
+/// since the scope belongs to the thread that entered it.
+#[must_use = "the mode holds only while the scope is alive"]
+pub struct ReadingScope {
+    previous: Option<Record>,
+    _thread: PhantomData<*const ()>,
+}
+
+impl ReadingScope {
+    pub fn enter(mode: ReadingMode) -> Self {
+        let record = Record {
+            mode,
+            used: BTreeSet::new(),
+        };
+        Self {
+            previous: SCOPE.with_borrow_mut(|scope| scope.replace(record)),
+            _thread: PhantomData,
+        }
+    }
+
+    /// The readings the steps inside this scope took so far, sorted, each once.
+    pub fn readings(&self) -> Vec<ParameterReading> {
+        SCOPE.with_borrow(|scope| {
+            scope
+                .as_ref()
+                .map(|record| record.used.iter().copied().collect())
+                .unwrap_or_default()
+        })
+    }
+}
+
+impl Drop for ReadingScope {
+    fn drop(&mut self) {
+        SCOPE.with_borrow_mut(|scope| {
+            let inner = std::mem::replace(scope, self.previous.take());
+            if let (Some(inner), Some(outer)) = (inner, scope.as_mut()) {
+                outer.used.extend(inner.used);
+            }
+        });
+    }
+}
+
+/// The mode of the innermost open [`ReadingScope`] on this thread, `None` when none is open.
+pub fn current() -> Option<ReadingMode> {
+    SCOPE.with_borrow(|scope| scope.as_ref().map(|record| record.mode))
+}
+
+/// How a step answers `point`, where its successors depend on the parameter `point` names and on
+/// the parameters of `readings`, what their choices give there: `false` when it answers open
+/// (strict mode, no scope open, or an undecided parameter), and `true` when it steps on
+/// `readings`, which are then recorded in the scope and as facts of the step's path
+/// (`crate::path_facts`).
+pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) -> bool {
+    let decided = point.parameter().choice != Choice::Undecided
+        && readings.iter().all(|reading| {
+            Parameter::named(reading.parameter)
+                .is_some_and(|parameter| parameter.choice.admits(reading.reading))
+        });
+    let takes = decided
+        && SCOPE.with_borrow_mut(|scope| match scope {
+            Some(record) if record.mode == ReadingMode::Default => {
+                record.used.extend(readings.iter().copied());
+                true
+            }
+            _ => false,
+        });
+    if takes {
+        for reading in readings {
+            crate::path_facts::note(crate::path_facts::PathFact::ParameterReading(*reading));
+        }
+    }
+    takes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const READING: ParameterReading = ParameterReading {
+        parameter: "rule-with-two-priorities",
+        reading: SMALLER_PRIORITY,
+    };
+
+    #[test]
+    fn a_step_takes_a_reading_in_default_mode_only_and_the_scope_records_it() {
+        assert!(!takes_readings(
+            OpenPoint::RULE_WITH_TWO_PRIORITIES,
+            &[READING]
+        ));
+        let outer = ReadingScope::enter(ReadingMode::Default);
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!takes_readings(
+                OpenPoint::RULE_WITH_TWO_PRIORITIES,
+                &[READING]
+            ));
+            assert_eq!(strict.readings(), []);
+            let inner = ReadingScope::enter(ReadingMode::Default);
+            assert!(takes_readings(
+                OpenPoint::RULE_WITH_TWO_PRIORITIES,
+                &[READING]
+            ));
+            assert_eq!(inner.readings(), [READING]);
+        }
+        assert_eq!(outer.readings(), [READING]);
+        drop(outer);
+        assert_eq!(current(), None);
+    }
+
+    #[test]
+    fn an_undecided_parameter_is_open_in_both_modes() {
+        let _scope = ReadingScope::enter(ReadingMode::Default);
+        let point = OpenPoint {
+            parameter: "priority-not-a-numeral",
+        };
+        assert!(!takes_readings(point, &[]));
     }
 }

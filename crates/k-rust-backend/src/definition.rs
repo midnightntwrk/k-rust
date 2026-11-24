@@ -1337,9 +1337,8 @@ pub struct BackendDefinition {
     axioms: Vec<PendingAxiom>,
     classified_axioms: Vec<ClassifiedAxiom>,
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
-    /// with the point and the axiom whose marks leave it open: a step from a term of the sort
-    /// answers the point.
-    open_rule_orders: BTreeMap<Sort, (crate::open_point::OpenPoint, String)>,
+    /// with how a step from a term of the sort answers it.
+    open_rule_orders: BTreeMap<Sort, crate::rule_order::OpenRuleOrder>,
     claims: Vec<PendingAxiom>,
     reachability_claims: Vec<ReachabilityClaim>,
     rewrite_theory: RewriteTheory,
@@ -1719,13 +1718,6 @@ pub enum DefinitionError {
         refused: crate::nesting::SegmentRefused,
     },
     Axiom(AxiomError),
-    /// The rewrite axioms at `sort` are valid KORE whose order this backend does not run
-    /// (`rule_order`): `detail` says why, and `ticket` names the work that would run it.
-    UnsupportedRuleOrder {
-        sort: String,
-        ticket: &'static str,
-        detail: String,
-    },
     /// The priority conjunct `\not(alias{}())` of the left-hand side of the rewrite axiom
     /// `sentence` is not discharged: what `alias` denotes is not shown to lie where a rule of
     /// strictly smaller priority applies (`priority_conjunct`).
@@ -2092,14 +2084,6 @@ impl fmt::Display for DefinitionError {
             ),
             // Valid KORE the backend does not run says so, and names its ticket.
             Self::Axiom(error) if error.is_unsupported() => write!(formatter, "{error}"),
-            Self::UnsupportedRuleOrder {
-                sort,
-                ticket,
-                detail,
-            } => write!(
-                formatter,
-                "unsupported: at sort {sort}, {detail} (ticket {ticket}); the text is valid KORE"
-            ),
             Self::Axiom(error) => write!(formatter, "Invalid axiom: {error}"),
             Self::PriorityConjunct {
                 sentence,
@@ -2665,18 +2649,16 @@ impl BackendDefinition {
 
     /// The stored classified axioms of this semantic snapshot.
     #[inline]
-    /// The open point a step from a term of `sort` answers, with the rewrite axiom whose marks
-    /// leave the order of the rules at `sort` open (`rule_order`), if any.
+    /// How a step from a term of `sort` answers where the order of the rules at `sort` is open
+    /// (`rule_order`), if it is.
     pub(crate) fn open_rule_order(
         &self,
         sort: impl FnOnce() -> Sort,
-    ) -> Option<(crate::open_point::OpenPoint, &str)> {
+    ) -> Option<&crate::rule_order::OpenRuleOrder> {
         if self.open_rule_orders.is_empty() {
             return None;
         }
-        self.open_rule_orders
-            .get(&sort())
-            .map(|(point, rule)| (*point, rule.as_str()))
+        self.open_rule_orders.get(&sort())
     }
 
     pub fn classified_axioms(&self) -> &[ClassifiedAxiom] {
@@ -3323,7 +3305,7 @@ impl BackendDefinition {
         // analyses below already reads this table. A symbol the table serves may not declare a
         // law of its function (`injective`, an overload): the provider does not state it.
         let hooks = crate::hook_table::HookHost::bind(hooks, symbols.values(), &overloads)?;
-        let open_rule_orders = crate::rule_order::open_rule_orders(&classified_axioms, &sorts)?;
+        let open_rule_orders = crate::rule_order::open_rule_orders(&classified_axioms, &sorts);
         let mut result = Self {
             main_module: main_module.into(),
             modules: ordered
