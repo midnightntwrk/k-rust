@@ -1,7 +1,7 @@
 id = "t409-priority-not-numeral"
 kind = "text"
-subject = "A rule whose priority attribute's argument is no non-negative decimal numeral, here priority(-1), beside a rule with no priority attribute: what number the rule has, and so which rule steps a(n). The point kk:t02-step-successors [ruling.kore] (1) leaves open for every priority{}(\"N\") whose N is not digits only (\"-1\", \"+5\", \"x1\", \"\"), and for a priority attribute with no argument, several, or one that is no string literal."
-rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors"]
+subject = "A rule whose priority attribute's argument is no non-negative decimal numeral, here priority(-1), beside a rule with no priority attribute: what number the rule has, and so which rule steps a(n). The point kk:t02-step-successors [ruling.kore] (1) leaves open for every priority{}(\"N\") whose N is not digits only (\"-1\", \"+5\", \"x1\", \"\"), and for a priority attribute with no argument, several, or one that is no string literal. Since 2026-11-25 the form covers equation axioms too, whose number kk:t12-eq-priority-owise [ruling.kore] reads as kk:t02-step-successors [ruling.kore] (1) reads a rule's (reason (6))."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t11-eq-applies", "kk:t12-eq-priority-owise"]
 
 [text]
 files = ["t409-priority-not-numeral.k"]
@@ -19,7 +19,8 @@ What the text does not determine:
 (5) not-a-rule (the axiom is no rule of the step, and is not in the theory as a rewrite axiom) is no reading of the form: no sentence of K's text gives it.
 - K's text says nothing of a rule whose priority attribute states no non-negative integer ((2)). No sentence says that such a rule is no rule, or that its axiom states nothing.
 - Its one stated source was kk:t112-prio-owise-written-rejected's not-a-definition, "A K definition is a text kompile accepts; a text it writes and then rejects is no definition.": a reading of which K texts are definitions. A KORE text is a definition where it meets the conditions of validity (kore-syntax.md:301), and no condition names a tool's acceptance of a K text. So not-a-definition reaches no KORE text, this entry's included, as kk:t410-two-priority-attributes (4) and kk:t424-rewrite-owise-beside-another-priority (3) rule for two stated numbers.
-So the readings are the three of (3), and under each the axiom is a rule of the step.'''
+So the readings are the three of (3), and under each the axiom is a rule of the step.
+(6) A function's equation. K's text numbers a function's equations by the same sentences: the section that gives rules their numbers has a function's two equations as its example, the second "only tried after the first rule has been shown not to apply" (user_manual.md:1716-1724), and the tutorial's lesson on priority speaks of functions only (07_side_conditions/README.md:58-60) and orders "the rules of this function" by their numbers (:185-188). So an equation carrying a priority attribute that is no non-negative decimal numeral is the point of (2): it carries an attribute indicating its priority, so 50 is not its number, and no sentence states another. The readings are the three of (3), read of the equation, and (5) holds of it as of a rule: no sentence makes it no equation. At the KORE level the number bears through kk:t12-eq-priority-owise [ruling.kore]'s priority restriction of equations, whose number is read from the marks as kk:t02-step-successors [ruling.kore] (1) reads a rule's, and an equation applies where its premise holds (kk:t11-eq-applies). [ruling.kore] states the form and where it bears.'''
 
 [[ruling.basis]]
 source = "manual"
@@ -46,15 +47,31 @@ source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
 quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
 
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1716-1724 (K 7.1.337)"
+quote = "syntax Int ::= foo(Int) [function] rule foo(0) => 0 rule foo(_) => 1 [owise] ``` Here `foo(0)` is defined explicitly as `0`. Any other integer yields the integer `1`. In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:58-60 (K 7.1.337)"
+quote = "So far, all the rules we have introduced have had the same **priority**. ... We have only discussed functions so far in K"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/07_side_conditions/README.md:185-188 (K 7.1.337)"
+quote = "In this example, we have explicitly expressed the order in which the rules of this function are tried. Since rules are tried in increasing numerical priority, we first try the rule with priority 50, then 51, then 52, 53, and finally 54."
+
 [ruling.kore]
-statement = '''kompile writes each rule as one rewrite axiom at SortGeneratedTopCell{}, the first with the attribute priority{}("-1") and the second with no priority attribute (the kompiled text cached as /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/cc20884c50b08aa9c2a0cc4c8916da8e1a313cf86391cdb6836a4000a14d6f1f/definition.kore, its main module's sentence #297, listed through k-rust-kore). The exact form of the point: an axiom \rewrites{S}(L, R) whose attributes hold priority{}(A) where A is a string literal whose string, after its escapes, is not one or more of the digits 0 to 9 and nothing else, or a priority attribute with no argument, several, or one that is no string literal (kk:t02-step-successors [ruling.kore] (1)). At such an axiom r of sort S:
-- unread-is-50: r's number is 50;
-- unstated: r has a number no sentence names, fixed by each interpretation; the guards A_p at S and the closure at S are those of that number;
-- as-integer: where A is an optional sign followed by digits, r's number is that integer ("-1" is -1, tried before 0); any other form is open under this reading as well.
+statement = '''kompile writes each rule as one rewrite axiom at SortGeneratedTopCell{}, the first with the attribute priority{}("-1") and the second with no priority attribute (the kompiled text cached as /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/cc20884c50b08aa9c2a0cc4c8916da8e1a313cf86391cdb6836a4000a14d6f1f/definition.kore, its main module's sentence #297, listed through k-rust-kore). The exact form of the point: a rewrite axiom \rewrites{S}(L, R), or an equation axiom of a function symbol f, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)) with no simplification attribute (kk:t12-eq-priority-owise [ruling.kore]), whose attributes hold priority{}(A) where A is a string literal whose string, after its escapes, is not one or more of the digits 0 to 9 and nothing else, or a priority attribute with no argument, several, or one that is no string literal (kk:t02-step-successors [ruling.kore] (1)). The form held rewrite axioms only until 2026-11-25; it is widened to equation axioms, with the same readings, by reason (6). At such an axiom r, of sort S where it is a rewrite axiom and of f where it is an equation axiom:
+- unread-is-50: r's number is 50; where owise{}() stands beside the attribute, the attribute indicates no priority and owise{}() alone states r's number, 200;
+- unstated: r has a number no sentence names, fixed by each interpretation; the guards A_p at S and the closure at S, or the restrictions A_p of f's equation axioms (kk:t12-eq-priority-owise [ruling.kore]), are those of that number; where owise{}() stands beside the attribute, the candidates are still every number, 200 among them;
+- as-integer: where A is an optional sign followed by digits, r's number is that integer ("-1" is -1, tried before 0); any other form is open under this reading as well; where owise{}() stands beside the attribute, the marks state two numbers, the integer and 200, and the number is open under this reading as kk:t424-rewrite-owise-beside-another-priority and kk:t425-eq-owise-beside-another-priority rule for two stated numbers.
 Where it bears. By t02 (1) the sentences whose form differs between the candidates for r's number stay open, and "A sentence whose form is the same under every candidate keeps that form." (kk:t02-step-successors [ruling.kore] (1)). The candidates are those the readings give: 50 (unread-is-50); the integer A states, where it states one, which may be below 0 (as-integer); and every number (unstated: the text names none, and a rule's number is a natural number, t02 (1)). A guard of (1) reads only which rewrite axioms of its sort have a smaller number, and the closure at S holds the guards at S. So:
 - Where r stands alone at S, its guard is \bottom{S}() under every candidate, and every sentence keeps its one form: the readings do not part there.
 - Where another rewrite axiom r' of number q stands at S, they part, and no interval bounds where, because unstated alone gives r a number on both sides of every q. r' is in r's guard exactly when q is below r's number, true at q + 1 and false at q, so r's own guard and the closure at S differ for every such r'. r is in r''s guard exactly when r's number is below q, true at 0 and false at q for every q above 0; for q = 0 only a negative candidate is below it, so r''s guard differs at q = 0 only where A is a negative integer numeral (as-integer's -1 here).
-In this text q is 50: r's guard, the second axiom's (A_50 holds a(X) exactly when r's number is below 50) and the closure at S differ, and the point bears.'''
+In this text q is 50: r's guard, the second axiom's (A_50 holds a(X) exactly when r's number is below 50) and the closure at S differ, and the point bears.
+Where it bears on an equation axiom r of f. Under kk:t12-eq-priority-owise [ruling.kore] an equation axiom is restricted only by the equation axioms of its own function, so another equation axiom r' of f, of number q, bears on r's number and nothing else does: r' is in r's A exactly when q is below r's number, true at q + 1 and false at q, so r's own restriction differs between the candidates for every such r'. r is in r''s A exactly when r's number is below q, true at 0 and false at q for every q above 0; for q = 0 only a negative candidate is below it, so r''s restriction differs at q = 0 only where A is a negative integer numeral. What the restricted axioms state differs between the candidates exactly where r''s written premise holds together with r's at some arguments, as kk:t425-eq-owise-beside-another-priority [ruling.kore] says of two stated numbers: there r's restricted axiom, r''s and the value of f at those arguments differ, and stay open. Where every such r' has a premise that excludes r's, or r excludes every r''s, as the premise written for an owise equation does, each restricted axiom is equivalent to its written form under every candidate, and the theory is one (kk:t426-eq-owise-beside-numbered-sibling, reason (6)). Where r is f's only equation axiom, its A is \bottom{R}() under every candidate, and the readings do not part. A simplification axiom is neither r nor r': it is no equation axiom of the form, and its marks give it no rank (kk:t425-eq-owise-beside-another-priority, reason (4)).'''
 
 [[ruling.kore.basis]]
 source = "kore-syntax"
