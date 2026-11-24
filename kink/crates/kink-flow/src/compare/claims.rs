@@ -1,0 +1,588 @@
+//! What an `[[implementation]]` declares of its own verdicts beside its views: the programs on
+//! which it is expected to differ from the definition (`[[implementation.difference]]`), and the
+//! other implementation it computes the same function as (`agrees_with`).
+//!
+//! # Expected differences
+//!
+//! `[[implementation.difference]] program, view, reason` says that the implementation's answer on
+//! `program` differs from the definition under `view`, for `reason`. The entry is a claim about
+//! one verdict, which [`with_differences`] reads:
+//!
+//! - `different`: the claim holds. The verdict and its first difference are kept (the lock pins
+//!   them as it pins every row), the entry has `expected_difference: {reason, outcome:
+//!   "expected"}`, and its status is 0 where a required view's `different` is 1.
+//! - `equal`: the claim is false, so the entry outlives its difference (`difference-gone`,
+//!   status 1, whether or not the view is required): remove it.
+//! - any other verdict (`not-compared`, `pending`, `could-not-apply`, a metric's), or no verdict
+//!   (a failed run, a view outside its domain): no evidence either way (`unconfirmed`). The
+//!   entry has the row's own status, and is neither a pass nor a finding by itself.
+//!
+//! The document lists every entry of a selected implementation with its outcome (`differences`),
+//! so an entry whose row has no verdict entry is reported too.
+//!
+//! # Pairs
+//!
+//! `agrees_with = "<other>"` says that the two implementations compute the same function. The
+//! relation is symmetric: a pair declared on both sides is one pair, its first the implementation
+//! declared first ([`crate::manifest::agreement_pairs`]). For every program and every view both
+//! declare alike that compares an answer with the definition's (an acceptance view or an end view,
+//! [`crate::manifest::paired_views`]), the two answers are compared with each other
+//! ([`program_pairs`]) by the comparisons that compare an answer with the definition's side:
+//!
+//! - whether each accepts the program (an end word `stopped` or `final` accepts, `rejected`
+//!   rejects), as an acceptance view compares;
+//! - for two rejections, the parts of their refusals both state
+//!   ([`super::Vocabulary::judge_answer_refusals`]), as an acceptance view compares a refusal
+//!   with the definition's ends;
+//! - for an end view of two answers that accept, the words of their ends, then the view's cells
+//!   ([`super::Vocabulary::compare_answers`]), as an end view compares an answer's cells with the
+//!   definition's end.
+//!
+//! The definition's side of each of those comparisons is a reading of the definition; the pair's
+//! is a second answer, read by the same reader as the first (its cells and its refusal accepted by
+//! [`super::Vocabulary::read_answer`] and [`super::Vocabulary::read_refusal_of`]), and each
+//! comparison asks whether two readings are one value, which does not depend on which is
+//! called the first. The verdict per (pair, program, view) is `agree`, `disagree` (status 1, the
+//! first difference of format [`super::PAIR_DIFFERENCE_FORMAT`]), `not-compared` (status 0: a side
+//! gave no answer, answered `could-not-apply` or `horizon`, or a comparison did not conclude; the
+//! rows carry each side's own failure), or `both-differ-from-definition` (status 0): the two agree
+//! and both are `different` from the definition there (an expected difference included). That
+//! verdict is the finding of the claim's fixed point: two implementations that agree while the
+//! definition differs point at the definition's side, which two independent `different` rows
+//! cannot show; the rows carry the definition's verdicts, and their statuses.
+//!
+//! A pair is compared only where `compare` runs both of its implementations (`--only` selecting
+//! one leaves it out), and a view outside its projection's domain is no pair's. The lock's
+//! `[compare]` section holds each pair verdict as a `[[compare.pair]]` row after its
+//! `[[compare.verdict]]` rows ([`pair_rows`]); a pair whose side's run gave no answer keeps its
+//! recorded row, as the rows of that run do ([`kept_pairs`]).
+
+use super::{
+    AnswerRefusals, AnswersQuestion, Judged, PAIR_DIFFERENCE_FORMAT, RefusalJudged, Stated,
+    StatedEnd, Vocabulary,
+};
+use crate::cli::{EXIT_NO, EXIT_YES};
+use crate::manifest::{FlowManifest, ImplementationSection, ViewSection, agreement_pairs};
+use kink_patch::canonical_json;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
+/// One implementation's answer on a program, as compare read it: the answer and its canonical
+/// `refused`; `None` where its run gave none.
+pub(super) type Side = Option<(Stated, Option<Value>)>;
+
+/// The member of a document, and of a lock section, that holds the pairs' verdicts.
+pub(super) const PAIRS: &str = "pairs";
+
+/// The lock section's table of a pair row (`[[compare.pair]]`).
+pub const PAIR_ROW: &str = "pair";
+
+/// The pair verdicts, in the order a summary counts them.
+pub(super) const PAIR_VERDICTS: [&str; 4] = [
+    "agree",
+    "disagree",
+    "both-differ-from-definition",
+    "not-compared",
+];
+
+/// The outcomes of an expected difference, in the order a summary counts them.
+pub(super) const DIFFERENCE_OUTCOMES: [&str; 3] = ["expected", "difference-gone", "unconfirmed"];
+
+/// The reason of a pair view one side of which gave no answer to compare.
+const NO_ANSWER: &str = "no-answer";
+
+/// The pairs of `selected` (the implementations compare runs, in the declaration's order) that
+/// `agrees_with` declares, by their positions in `selected`; a pair one of whose sides is not
+/// selected is none.
+pub(super) fn selected_pairs(
+    manifest: &FlowManifest,
+    selected: &[&ImplementationSection],
+) -> Vec<(usize, usize)> {
+    let position = |index: usize| {
+        selected
+            .iter()
+            .position(|implementation| implementation.name == manifest.implementations[index].name)
+    };
+    agreement_pairs(&manifest.implementations)
+        .into_iter()
+        .filter_map(|(first, second)| Some((position(first)?, position(second)?)))
+        .collect()
+}
+
+/// The entry of `view` in an (implementation, program) row.
+fn entry<'r>(row: &'r Value, view: &str) -> Option<&'r Value> {
+    row["views"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entry| entry["view"] == view)
+}
+
+/// A pair view's comparison.
+enum PairJudged {
+    Agree,
+    Disagree(Value),
+    NotCompared(&'static str, String),
+}
+
+/// The verdicts of every pair of `pairs` on one program (module documentation, "Pairs"): `rows`
+/// and `sides` are the program's rows and answers, one per implementation of `selected`.
+///
+/// # Errors
+///
+/// A failure of a front end's comparison, which fails the command.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn program_pairs(
+    manifest: &FlowManifest,
+    vocabulary: &dyn Vocabulary,
+    pairs: &[(usize, usize)],
+    selected: &[&ImplementationSection],
+    program: &str,
+    rows: &[Value],
+    sides: &[Side],
+    not_compared: &[String],
+) -> Result<Vec<Value>, String> {
+    let projections = manifest.projections();
+    let mut verdicts = Vec::new();
+    for &(first, second) in pairs {
+        let implementations = [selected[first], selected[second]];
+        for view in crate::manifest::paired_views(implementations[0], implementations[1], &projections)
+        {
+            let entries = [
+                entry(&rows[first], &view.name),
+                entry(&rows[second], &view.name),
+            ];
+            // A view outside its projection's domain, or whose membership is not decided, asks
+            // nothing: it is no pair's.
+            if entries.iter().flatten().any(|entry| {
+                entry["reason"] == super::OUTSIDE_DOMAIN_REASON
+                    || entry["reason"] == super::DOMAIN_UNDECIDED_REASON
+            }) {
+                continue;
+            }
+            let answered = |position: usize| {
+                sides[position]
+                    .as_ref()
+                    .filter(|_| !rows[position]["failure"].is_object())
+            };
+            let judged = match (answered(first), answered(second)) {
+                (Some(one), Some(other)) => {
+                    judge(vocabulary, view, implementations, [one, other], not_compared)?
+                }
+                _ => {
+                    let silent = [first, second]
+                        .into_iter()
+                        .zip(implementations)
+                        .filter(|(position, _)| answered(*position).is_none())
+                        .map(|(position, implementation)| {
+                            match rows[position]["failure"]["kind"].as_str() {
+                                Some(kind) => {
+                                    format!("`{}`'s run failed ({kind})", implementation.name)
+                                }
+                                None => format!("`{}` was not asked", implementation.name),
+                            }
+                        })
+                        .collect::<Vec<_>>();
+                    PairJudged::NotCompared(
+                        NO_ANSWER,
+                        format!("{}: no answer to compare", silent.join(" and ")),
+                    )
+                }
+            };
+            let definition = entries.map(|entry| entry.map_or(Value::Null, |e| e["verdict"].clone()));
+            let mut row = json!({
+                "implementation": implementations[0].name,
+                "agrees_with": implementations[1].name,
+                "program": program,
+                "view": view.name,
+                "verdict": null,
+                "difference": null,
+                "reason": null,
+                "detail": null,
+                "status": EXIT_YES,
+                "definition": definition,
+            });
+            match judged {
+                PairJudged::Agree if definition.iter().all(|verdict| *verdict == "different") => {
+                    row["verdict"] = json!("both-differ-from-definition");
+                    row["detail"] = json!(
+                        "the two answers agree, and both differ from the definition: the \
+                         definition's side, or both implementations, is wrong here"
+                    );
+                }
+                PairJudged::Agree => row["verdict"] = json!("agree"),
+                PairJudged::Disagree(difference) => {
+                    row["verdict"] = json!("disagree");
+                    row["difference"] = difference;
+                    row["status"] = json!(EXIT_NO);
+                }
+                PairJudged::NotCompared(reason, detail) => {
+                    row["verdict"] = json!("not-compared");
+                    row["reason"] = json!(reason);
+                    row["detail"] = json!(detail);
+                }
+            }
+            verdicts.push(row);
+        }
+    }
+    Ok(verdicts)
+}
+
+/// Whether an answer accepts (`stopped`, `final`) or rejects the program; `None` for one that
+/// states neither (`horizon`, `could-not-apply`).
+const fn accepts(stated: &Stated) -> Option<&'static str> {
+    match &stated.end {
+        StatedEnd::Ended(_) => Some("accepts"),
+        StatedEnd::Rejected { .. } => Some("rejects"),
+        StatedEnd::Horizon | StatedEnd::CouldNotApply(_) => None,
+    }
+}
+
+/// The comparison of two answers under `view` (module documentation, "Pairs").
+fn judge(
+    vocabulary: &dyn Vocabulary,
+    view: &ViewSection,
+    implementations: [&ImplementationSection; 2],
+    sides: [&(Stated, Option<Value>); 2],
+    not_compared: &[String],
+) -> Result<PairJudged, String> {
+    let difference = |at: &str, first: Value, second: Value| {
+        PairJudged::Disagree(json!({
+            "format": PAIR_DIFFERENCE_FORMAT,
+            "at": at,
+            "implementation": first,
+            "agrees_with": second,
+        }))
+    };
+    let mut words = [""; 2];
+    for (position, (stated, _)) in sides.iter().enumerate() {
+        let Some(word) = accepts(stated) else {
+            return Ok(PairJudged::NotCompared(
+                NO_ANSWER,
+                format!(
+                    "`{}` answered `{}`, which neither accepts nor rejects the program",
+                    implementations[position].name,
+                    stated.word()
+                ),
+            ));
+        };
+        words[position] = word;
+    }
+    if words[0] != words[1] {
+        return Ok(difference("accepts", json!(words[0]), json!(words[1])));
+    }
+    if words[0] == "rejects" {
+        let written = sides.map(|(stated, _)| match &stated.end {
+            StatedEnd::Rejected {
+                refused: Some(refused),
+                ..
+            } => Some(refused),
+            _ => None,
+        });
+        return Ok(match (written, sides[0].1.as_ref(), sides[1].1.as_ref()) {
+            ([Some(first), Some(second)], Some(one), Some(other)) => {
+                match vocabulary.judge_answer_refusals(&AnswerRefusals {
+                    implementations,
+                    written: [first, second],
+                    canonical: [one, other],
+                })? {
+                    RefusalJudged::Agree => PairJudged::Agree,
+                    RefusalJudged::Different(difference) => PairJudged::Disagree(difference),
+                    RefusalJudged::SeveralEnds(detail) | RefusalJudged::Undecided(detail) => {
+                        PairJudged::NotCompared("undecided", detail)
+                    }
+                }
+            }
+            // A refusal one side does not state is compared with nothing.
+            _ => PairJudged::Agree,
+        });
+    }
+    if view.accepts {
+        return Ok(PairJudged::Agree);
+    }
+    let ends = sides.map(|(stated, _)| stated.word());
+    if ends[0] != ends[1] {
+        return Ok(difference("end", json!(ends[0]), json!(ends[1])));
+    }
+    let (Some(first), Some(second)) = (sides[0].0.cells.as_ref(), sides[1].0.cells.as_ref()) else {
+        return Ok(PairJudged::NotCompared(
+            NO_ANSWER,
+            "an answer an end view compares states no `cells`".to_owned(),
+        ));
+    };
+    Ok(
+        match vocabulary.compare_answers(&AnswersQuestion {
+            implementations,
+            view,
+            cells: [first, second],
+            not_compared,
+        })? {
+            Judged::Equal {
+                compared_cells: 0, ..
+            } => PairJudged::NotCompared(
+                "compared-nothing",
+                "the view compares no cell both answers state: a comparison of nothing is no \
+                 agreement"
+                    .to_owned(),
+            ),
+            Judged::Equal { .. } => PairJudged::Agree,
+            Judged::Different { difference, .. } => PairJudged::Disagree(difference),
+            Judged::NotCompared(reason) => PairJudged::NotCompared(reason.reason(), reason.detail()),
+        },
+    )
+}
+
+/// Each `[[implementation.difference]]` of `selected` read against its verdict in `rows`
+/// (module documentation, "Expected differences"): the entry of the view gets
+/// `expected_difference`, and the value is the document's `differences`, one per entry, `{
+/// implementation, program, view, reason, outcome, verdict}` (`verdict` null where the row has no
+/// entry of the view).
+pub(super) fn with_differences(selected: &[&ImplementationSection], rows: &mut [Value]) -> Vec<Value> {
+    let mut differences = Vec::new();
+    for implementation in selected {
+        for difference in &implementation.differences {
+            let row = rows.iter_mut().find(|row| {
+                row["implementation"] == implementation.name.as_str()
+                    && row["program"] == difference.program.as_str()
+            });
+            let entry = row.and_then(|row| {
+                row["views"]
+                    .as_array_mut()
+                    .into_iter()
+                    .flatten()
+                    .find(|entry| entry["view"] == difference.view.as_str())
+            });
+            let verdict = entry
+                .as_ref()
+                .map_or(Value::Null, |entry| entry["verdict"].clone());
+            let outcome = match verdict.as_str() {
+                Some("different") => "expected",
+                Some("equal") => "difference-gone",
+                _ => "unconfirmed",
+            };
+            if let Some(entry) = entry {
+                entry["expected_difference"] =
+                    json!({"reason": difference.reason, "outcome": outcome});
+            }
+            differences.push(json!({
+                "implementation": implementation.name,
+                "program": difference.program,
+                "view": difference.view,
+                "reason": difference.reason,
+                "outcome": outcome,
+                "verdict": verdict,
+            }));
+        }
+    }
+    differences
+}
+
+/// The status a view entry's `expected_difference` gives it, beside its verdict's: `Some(0)` for
+/// an expected `different` (in place of the verdict's), `Some(1)` for `difference-gone` (joined
+/// with the verdict's, whether or not the view is required), `None` otherwise (the verdict's own).
+pub(super) fn difference_status(entry: &Value) -> Option<u8> {
+    match entry["expected_difference"]["outcome"].as_str() {
+        Some("expected") => Some(EXIT_YES),
+        Some("difference-gone") => Some(EXIT_NO),
+        _ => None,
+    }
+}
+
+/// The counts of a summary: each pair verdict over `pairs`, and each outcome over
+/// `differences`; `None` for a member a document does not have.
+pub(super) fn counts(pairs: Option<&[Value]>, differences: Option<&[Value]>) -> [Option<Value>; 2] {
+    let count = |rows: &[Value], key: &str, values: &[&str]| {
+        let mut counts = serde_json::Map::new();
+        for value in values {
+            counts.insert(
+                (*value).into(),
+                json!(rows.iter().filter(|row| row[key] == *value).count()),
+            );
+        }
+        Value::Object(counts)
+    };
+    [
+        pairs.map(|pairs| count(pairs, "verdict", &PAIR_VERDICTS)),
+        differences.map(|differences| count(differences, "outcome", &DIFFERENCE_OUTCOMES)),
+    ]
+}
+
+/// The id of a pair row: its (implementation, agrees_with, program, view) as one JSON array.
+fn pair_id(row: &Value) -> String {
+    let field = |key: &str| row[key].as_str().unwrap_or_default();
+    json!([
+        field("implementation"),
+        field("agrees_with"),
+        field("program"),
+        field("view")
+    ])
+    .to_string()
+}
+
+/// The pair rows of a compare document's lock section, in the document's order: `{implementation,
+/// agrees_with, program, view, verdict, reason, difference}`, `reason` a `not-compared` verdict's
+/// and `difference` canonical JSON, as a verdict row's are. A pair's `detail` is words, never
+/// recorded. The rows are `pair_verdicts` where a lock set them ([`kept_pairs`]), else the live
+/// ones.
+#[must_use]
+pub fn pair_rows(document: &Value) -> Vec<Value> {
+    if let Some(rows) = document["pair_verdicts"].as_array() {
+        return rows.clone();
+    }
+    document[PAIRS]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|pair| {
+            json!({
+                "implementation": pair["implementation"],
+                "agrees_with": pair["agrees_with"],
+                "program": pair["program"],
+                "view": pair["view"],
+                "verdict": pair["verdict"],
+                "reason": if pair["verdict"] == "not-compared" { pair["reason"].clone() } else { Value::Null },
+                "difference": if pair["difference"].is_null() {
+                    Value::Null
+                } else {
+                    json!(canonical_json(&pair["difference"]))
+                },
+            })
+        })
+        .collect()
+}
+
+/// The recorded pair rows of `recorded` (a lock's `[compare]` section), each as JSON.
+fn recorded_pairs(recorded: Option<&toml::Table>) -> Vec<Value> {
+    recorded
+        .and_then(|table| table.get(PAIR_ROW))
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|row| serde_json::to_value(row).ok())
+        .map(|mut row| {
+            for key in ["reason", "difference"] {
+                if row.get(key).is_none() {
+                    row[key] = Value::Null;
+                }
+            }
+            row
+        })
+        .collect()
+}
+
+/// The pair rows the lock section holds after a run: each live row ([`pair_rows`]), but the
+/// recorded row of a pair one of whose (implementation, program) rows rests on a run that gave no
+/// answer (`undecided`, [`super::keep`]): no verdict of it was decided on this host, so none can
+/// contradict the record. A pair with no recorded row has its live row.
+pub(super) fn kept_pairs(
+    recorded: Option<&toml::Table>,
+    document: &Value,
+    undecided: &BTreeSet<(String, String)>,
+) -> Vec<Value> {
+    let recorded = recorded_pairs(recorded);
+    pair_rows(document)
+        .into_iter()
+        .map(|live| {
+            let program = live["program"].as_str().unwrap_or_default().to_owned();
+            let rests = ["implementation", "agrees_with"].iter().any(|key| {
+                undecided.contains(&(
+                    live[*key].as_str().unwrap_or_default().to_owned(),
+                    program.clone(),
+                ))
+            });
+            if rests
+                && let Some(row) = recorded.iter().find(|row| pair_id(row) == pair_id(&live))
+            {
+                let mut row = row.clone();
+                if let Some(members) = row.as_object_mut() {
+                    members.retain(|key, _| live.get(key).is_some());
+                }
+                return row;
+            }
+            live
+        })
+        .collect()
+}
+
+/// Whether the pair rows a run gives (`document`, after [`super::keep`]) differ from those
+/// `recorded` holds of the pairs it compared, for `--locked --only`, which compares the rows it
+/// selected rather than the whole section: a pair is compared only where both its implementations
+/// are selected, so every live pair row is one `--only` selected.
+#[must_use]
+pub fn pairs_changed(recorded: Option<&toml::Table>, document: &Value) -> bool {
+    let recorded = recorded_pairs(recorded);
+    pair_rows(document).iter().any(|live| {
+        let compared = |row: &Value| {
+            json!([row["verdict"], row["reason"], row["difference"]])
+        };
+        recorded
+            .iter()
+            .find(|row| pair_id(row) == pair_id(live))
+            .is_none_or(|row| compared(row) != compared(live))
+    })
+}
+
+/// The `--output text` lines of a document's pairs, one per pair verdict: `FIRST ~ SECOND PROGRAM
+/// VIEW: VERDICT`, with a disagreement's first difference and a `not-compared` verdict's detail.
+pub(super) fn pair_lines(document: &Value) -> Vec<String> {
+    let text = |value: &Value| match value {
+        Value::String(text) => text.clone(),
+        Value::Null => "?".to_owned(),
+        other => other.to_string(),
+    };
+    document[PAIRS]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|pair| {
+            let (first, second) = (text(&pair["implementation"]), text(&pair["agrees_with"]));
+            let verdict = text(&pair["verdict"]);
+            let detail = match verdict.as_str() {
+                "disagree" => {
+                    let difference = &pair["difference"];
+                    let at = match difference["at"].as_str() {
+                        Some("cell") => format!("cell `{}`", text(&difference["cell"])),
+                        Some(at) => at.to_owned(),
+                        None => "?".to_owned(),
+                    };
+                    format!(
+                        " at {at}: {first} {}, {second} {}",
+                        text(&difference["implementation"]),
+                        text(&difference["agrees_with"])
+                    )
+                }
+                "not-compared" => format!(
+                    " ({}): {}",
+                    text(&pair["reason"]),
+                    pair["detail"].as_str().unwrap_or_default()
+                ),
+                _ => String::new(),
+            };
+            format!(
+                "{first} ~ {second} {} {}: {verdict}{detail}",
+                text(&pair["program"]),
+                text(&pair["view"])
+            )
+        })
+        .collect()
+}
+
+/// The `--output text` lines of the expected differences no view entry carries: one per entry
+/// whose row has no verdict of its view (`unconfirmed` with a null `verdict`).
+pub(super) fn difference_lines(document: &Value) -> Vec<String> {
+    document["differences"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|difference| difference["verdict"].is_null())
+        .map(|difference| {
+            format!(
+                "{} {} {}: expected difference unconfirmed (no verdict): {}",
+                difference["implementation"].as_str().unwrap_or("?"),
+                difference["program"].as_str().unwrap_or("?"),
+                difference["view"].as_str().unwrap_or("?"),
+                super::quoted_line(difference["reason"].as_str().unwrap_or_default())
+            )
+        })
+        .collect()
+}

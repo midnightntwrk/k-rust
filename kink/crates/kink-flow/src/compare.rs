@@ -120,6 +120,12 @@
 //! the clock stopped the definition's baseline or depth-0 run) keeps its recorded value
 //! ([`keep`]): no verdict was decided, so none can contradict the record.
 //!
+//! An implementation may also declare what it claims of its verdicts ([`claims`]): a difference
+//! from the definition the corpus expects on one (program, view) (`[[implementation.difference]]`,
+//! whose `different` is then status 0 and whose `equal` a finding), and that it computes the same
+//! function as another implementation (`agrees_with`), whose two answers are then compared with
+//! each other under every view both declare, as an answer is compared with the definition.
+//!
 //! An implementation that declares `identity` has its answers cached
 //! ([`IMPLEMENTATION_ANSWER_VERSION`]): the protocol answer of a run that exited 0 (an answer the
 //! protocol reads, `exhausted` included, and no other failure) is stored in the result cache
@@ -134,6 +140,8 @@
 //! they are then, so an edit of the definition, the corpus or a view is never answered from the
 //! cache. Without `identity` nothing says which build answered, and the implementation always
 //! runs.
+
+pub mod claims;
 
 use crate::admit::{InputFiles, admit_spec, case_root};
 use crate::cli::{EXIT_NO, EXIT_UNANSWERED, EXIT_UNASKED, EXIT_YES, exit_join};
@@ -293,7 +301,20 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// `different` (`kink-end/1`): its acceptance is among the definition's outcomes, so the word
 /// decides nothing the acceptance view cannot. A program whose ends agree on acceptance keeps
 /// its verdict.
-pub const COMPARE_VERSION: u64 = 18;
+/// 20 (kc3, KC3-C) since an implementation may declare what it claims of its verdicts
+/// ([`claims`]): `[[implementation.difference]]` entries, each making its `different` verdict
+/// on a (program, view) expected (status 0, the entry's `expected_difference: {reason, outcome}`
+/// with the outcome `expected`), its `equal` verdict the finding `difference-gone` (status 1)
+/// and any other verdict `unconfirmed` (the row's own status), listed in the document's
+/// `differences` and counted in `summary.differences`; and `agrees_with`, a pair of
+/// implementations whose two answers are compared with each other under every acceptance and end
+/// view both declare alike, one verdict per (pair, program, view) in the document's `pairs`
+/// (`agree`, `disagree` with a first difference of the format `kink-pair/1` and status 1,
+/// `not-compared`, `both-differ-from-definition`), counted in `summary.pairs`, which `--output
+/// text` prints one line each and counts on its `verdicts:` line. An implementation's entry in
+/// `implementations` names its `differences` and `agrees_with` where it declares them. A flow
+/// that declares neither gives version 18's document but for its version.
+pub const COMPARE_VERSION: u64 = 20;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
 /// implementation declares another ([`Protocol`]).
 pub const PROTOCOL: &str = "kink-implementation/1";
@@ -737,6 +758,61 @@ pub trait Vocabulary {
         Err("this front end compares no ends under a projection".to_owned())
     }
 
+    /// Compare the cells of two implementations' answers under one view both declare
+    /// ([`AnswersQuestion`], "Pairs" in [`claims`]), as [`Self::compare`] compares an answer's
+    /// cells with the definition's end: equal, different with the first difference (its format
+    /// [`PAIR_DIFFERENCE_FORMAT`], `at = "cell"`, the sides named `implementation` and
+    /// `agrees_with`), or not compared. By default not compared (`unreadable`): a front end that
+    /// compares an answer only with the definition's ends compares no two answers.
+    ///
+    /// # Errors
+    ///
+    /// A failure of the comparison itself, which fails the command.
+    fn compare_answers(&self, question: &AnswersQuestion<'_>) -> Result<Judged, String> {
+        let _ = question;
+        Ok(Judged::NotCompared(NotCompared::Unreadable(
+            "this front end compares an answer's cells with the definition's ends only, not \
+             with another implementation's"
+                .to_owned(),
+        )))
+    }
+
+    /// Compare two `rejected` answers' refusals ([`AnswerRefusals`]) on the parts both state,
+    /// as [`Self::judge_refusal`] compares one with the definition's ends: the refused ends, and
+    /// their reasons where both state one. By default from their canonical documents
+    /// ([`Self::read_refusal_of`]): two ends of other names differ, and two reasons agree where
+    /// their documents are one and are not decided otherwise (a document's spelling is the front
+    /// end's, so two documents may be one value).
+    ///
+    /// # Errors
+    ///
+    /// A failure of the comparison itself, which fails the command.
+    fn judge_answer_refusals(
+        &self,
+        question: &AnswerRefusals<'_>,
+    ) -> Result<RefusalJudged, String> {
+        let [first, second] = question.canonical;
+        if first["end"] != second["end"] {
+            return Ok(RefusalJudged::Different(json!({
+                "format": PAIR_DIFFERENCE_FORMAT,
+                "at": "refused",
+                "implementation": first,
+                "agrees_with": second,
+            })));
+        }
+        Ok(
+            if first["reason"].is_null() || second["reason"].is_null() || first == second {
+                RefusalJudged::Agree
+            } else {
+                RefusalJudged::Undecided(
+                    "the two reasons are other documents, and this front end does not decide \
+                     whether two documents are one value"
+                        .to_owned(),
+                )
+            },
+        )
+    }
+
     /// Compare a `rejected` answer's `refused` with each of the definition's ends (every one of
     /// them rejected), on the parts of their declared class both state ([`RefusalJudged`]).
     ///
@@ -747,6 +823,37 @@ pub trait Vocabulary {
         let _ = question;
         Err("this front end compares no refusal".to_owned())
     }
+}
+
+/// The format of a difference between the two answers of a pair ([`claims`]): `{format, at,
+/// implementation, agrees_with}`, `at` naming what differs (`accepts`, whether each accepts;
+/// `end`, the words of two ends; `refused`, two refusals; `cell`, with `cell`, a compared cell)
+/// and each side's part, `implementation` the pair's first and `agrees_with` its second.
+pub const PAIR_DIFFERENCE_FORMAT: &str = "kink-pair/1";
+
+/// One question to the front end ([`Vocabulary::compare_answers`]): the cells of two
+/// implementations' answers on one program, under one view both declare alike.
+pub struct AnswersQuestion<'a> {
+    /// The pair's two implementations, its first then its second.
+    pub implementations: [&'a ImplementationSection; 2],
+    /// The view, the first's declaration of it.
+    pub view: &'a ViewSection,
+    /// Each answer's `cells`, as its implementation wrote them; [`Vocabulary::read_answer`]
+    /// accepted both.
+    pub cells: [&'a Value; 2],
+    /// The cells the corpus's ends leave out, by the front end's cell names.
+    pub not_compared: &'a [String],
+}
+
+/// One question to the front end ([`Vocabulary::judge_answer_refusals`]): the refusals of two
+/// `rejected` answers on one program, each as written and as its canonical document.
+pub struct AnswerRefusals<'a> {
+    /// The pair's two implementations, its first then its second.
+    pub implementations: [&'a ImplementationSection; 2],
+    /// Each answer's `refused`, as written.
+    pub written: [&'a Value; 2],
+    /// Each answer's canonical `refused` ([`Vocabulary::read_refusal_of`]).
+    pub canonical: [&'a Value; 2],
 }
 
 /// One question to the front end for `run` ([`Vocabulary::compare_ends`]): the definition's ends
@@ -2975,10 +3082,21 @@ pub fn row_status(row: &Value) -> u8 {
         .flatten()
         .filter(|view| view["required"] == true);
     let mut status = EXIT_YES;
+    // An expected difference's own outcome (`claims`): an entry that outlives its difference is
+    // a finding whether or not its view is required.
+    for view in row["views"].as_array().into_iter().flatten() {
+        if claims::difference_status(view) == Some(EXIT_NO) {
+            status = exit_join(status, EXIT_NO);
+        }
+    }
     for view in required {
         status = exit_join(
             status,
             match view["verdict"].as_str() {
+                // A `different` the implementation declares (`[[implementation.difference]]`).
+                Some("different") if claims::difference_status(view) == Some(EXIT_YES) => {
+                    EXIT_YES
+                }
                 Some("equal") => EXIT_YES,
                 Some("different" | "could-not-apply") => EXIT_NO,
                 Some("pending") => EXIT_UNANSWERED,
@@ -3021,11 +3139,23 @@ pub fn compare_status(document: &Value) -> u8 {
     {
         return EXIT_UNASKED;
     }
+    // A pair's verdict decides its own status (`claims`): a disagreement is a finding.
+    let pairs = document[claims::PAIRS]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|pair| {
+            pair["status"]
+                .as_u64()
+                .and_then(|status| u8::try_from(status).ok())
+                .unwrap_or(EXIT_UNASKED)
+        });
     document["rows"]
         .as_array()
         .into_iter()
         .flatten()
         .map(row_status)
+        .chain(pairs)
         .fold(crate::cli::lock_status(document), exit_join)
 }
 
@@ -3496,6 +3626,9 @@ fn compared_selected(
         Ok(cases) => cases,
         Err(refusal) => return refused(manifest, "manifest-directory", refusal.detail),
     };
+    // The pairs `agrees_with` declares whose two implementations are selected (`claims`).
+    let pairs = claims::selected_pairs(manifest, &selected);
+    let mut pair_verdicts = Vec::new();
     let mut declared = Vec::new();
     // Per selected implementation with a trace view: the channels its requests ask for and
     // their shapes, which no program changes.
@@ -3662,6 +3795,8 @@ fn compared_selected(
         // selected implementation; per pair, the rows of its views outside their domain.
         let first = rows.len();
         let mut outside = Vec::new();
+        // Each selected implementation's answer on the program, where a pair compares it.
+        let mut sides: Vec<claims::Side> = vec![None; selected.len()];
         for (((implementation, declaration), shapes), domains) in
             selected.iter().zip(&declared).zip(&traced).zip(&domains)
         {
@@ -3927,6 +4062,9 @@ fn compared_selected(
                     }
                 }
                 Ok((stated, refused)) => {
+                    if !pairs.is_empty() {
+                        sides[rows.len() - first] = Some((stated.clone(), refused.clone()));
+                    }
                     // The trace views' side: the front end's comparison of the answer's
                     // observations with the values of the definition's channels, which one
                     // more run of the program's baseline reads, once per program.
@@ -4111,7 +4249,30 @@ fn compared_selected(
                 row["clock_stopped"] = json!(clock);
             }
         }
+        if !pairs.is_empty() {
+            match claims::program_pairs(
+                manifest,
+                vocabulary,
+                &pairs,
+                &selected,
+                &program.id,
+                &rows[first..],
+                &sides,
+                &not_compared,
+            ) {
+                Ok(verdicts) => pair_verdicts.extend(verdicts),
+                Err(detail) => {
+                    document["refusal"] = json!({
+                        "stage": "compare",
+                        "reason": "front-end",
+                        "detail": format!("program `{}`: {detail}", program.id),
+                    });
+                }
+            }
+        }
     }
+    // Each expected difference read against its verdict (`claims`).
+    let differences = claims::with_differences(&selected, &mut rows);
     document["implementations"] = json!(declared);
     document["programs"] = json!(programs);
     if let Some(stop) = manifest.stop_value() {
@@ -4125,6 +4286,20 @@ fn compared_selected(
     let snapshots = snapshot_views(&declarations);
     let metrics = metric_views(&declarations);
     document["summary"] = summary(&rows, second_protocol, &snapshots, &metrics);
+    // A flow without a selected pair or an expected difference has neither member.
+    let declares_pairs = !pairs.is_empty();
+    let [pair_counts, difference_counts] = claims::counts(
+        declares_pairs.then_some(pair_verdicts.as_slice()),
+        (!differences.is_empty()).then_some(differences.as_slice()),
+    );
+    if let Some(counts) = pair_counts {
+        document["summary"][claims::PAIRS] = counts;
+        document[claims::PAIRS] = json!(pair_verdicts);
+    }
+    if let Some(counts) = difference_counts {
+        document["summary"]["differences"] = counts;
+        document["differences"] = json!(differences);
+    }
     document["rows"] = json!(rows);
     if programs_failed(&update) && document["refusal"].is_null() {
         document["cache_error"] = json!(true);
@@ -4847,6 +5022,10 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
     }
     let mut document = document.clone();
     document["verdicts"] = json!(verdicts);
+    if document[claims::PAIRS].is_array() {
+        document["pair_verdicts"] =
+            json!(claims::kept_pairs(lock.recorded_table().as_ref(), &document, &undecided));
+    }
     Kept {
         document,
         stopped,
@@ -5430,11 +5609,29 @@ pub fn text(document: &Value) -> Result<String, String> {
             } else {
                 String::new()
             };
+            // What the implementation declares of the verdict (`[[implementation.difference]]`).
+            let expected = &view["expected_difference"];
+            let verdict = match expected["outcome"].as_str() {
+                Some("expected") => format!("{verdict} (expected)"),
+                Some(outcome) => format!("{verdict} ({outcome})"),
+                None => verdict.to_owned(),
+            };
+            let reason = expected["reason"]
+                .as_str()
+                .map(|reason| format!("; declared: {}", quoted_line(reason)))
+                .unwrap_or_default();
             text.push_str(&format!(
-                "{name} {} ({required}): {verdict}{detail}{testing}\n",
+                "{name} {} ({required}): {verdict}{detail}{testing}{reason}\n",
                 view["view"].as_str().unwrap_or("?")
             ));
         }
+    }
+    for line in claims::difference_lines(document)
+        .into_iter()
+        .chain(claims::pair_lines(document))
+    {
+        text.push_str(&line);
+        text.push('\n');
     }
     let summary = &document["summary"];
     if summary.is_object() {
@@ -5499,9 +5696,29 @@ pub fn text(document: &Value) -> Result<String, String> {
                 )
             });
         }
+        // A pair's verdicts and the expected differences' outcomes, where the document has them.
+        let claimed = |member: &str, words: &[&str], name: &str| {
+            summary[member]
+                .as_object()
+                .map(|counts| {
+                    let counts = words
+                        .iter()
+                        .map(|word| format!("{} {word}", counts.get(*word).unwrap_or(&json!(0))))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    format!("; {name}: {counts}")
+                })
+                .unwrap_or_default()
+        };
         text.push_str(&format!(
-            "verdicts: {}; required views: {}; failed runs: {}\n",
+            "verdicts: {}{}{}; required views: {}; failed runs: {}\n",
             counts("verdicts"),
+            claimed(claims::PAIRS, &claims::PAIR_VERDICTS, "pairs"),
+            claimed(
+                "differences",
+                &claims::DIFFERENCE_OUTCOMES,
+                "expected differences"
+            ),
             counts("required"),
             summary["failures"]
         ));

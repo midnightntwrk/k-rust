@@ -1053,10 +1053,18 @@ impl Lock {
             value
         };
         if run.locked {
+            // Under `--only` the pairs it compared are compared row by row too: each is one of two
+            // selected implementations.
             let differs = if run.only.is_empty() {
                 !file_header || self.section.as_deref() != Some(section.as_str())
             } else {
-                header || !changes.is_empty()
+                header
+                    || !changes.is_empty()
+                    || (kind == LockKind::Compare
+                        && crate::compare::claims::pairs_changed(
+                            self.recorded_table().as_ref(),
+                            document,
+                        ))
             };
             // Not a difference, and not confirmed either: some entry rests on a run the clock
             // stopped (or, for `compare`, on a run of an implementation that gave no answer), so
@@ -1534,6 +1542,10 @@ fn header_values(table: &toml::Table, kind: LockKind) -> BTreeMap<String, Value>
             // So are a compare section's counts per view, snapshot and metric view
             // (`[[compare.view]]`, `[[compare.snapshot]]`, `[[compare.metric]]`).
             toml::Value::Array(_) if count_rows(kind, key) => {}
+            // A compare section's pair rows (`[[compare.pair]]`) are rows, compared as the
+            // section's text is.
+            toml::Value::Array(_)
+                if kind == LockKind::Compare && key == crate::compare::claims::PAIR_ROW => {}
             toml::Value::Table(_)
                 if kind == LockKind::Coverage
                     && (crate::coverage::FAMILIES.contains(&key.as_str())
