@@ -735,6 +735,11 @@ theorem ctorApartAxioms_shape (k : Kore.Definition) (ax : Kore.Axiom) (h : ax �
     have hc := List.mem_filter.mp hc
     exact ⟨n, c, s', c.result, (Bool.and_eq_true _ _ ▸ hc.2).1, hc.1, rfl⟩
 
+/-- t401 (1)'s sentences are in spec. -/
+theorem ctorApart_mem_convSentences {k : Kore.Definition} {ax : Kore.Axiom} (h : ax ∈ ctorApartAxioms k) :
+    readingItem k "kk:t401" ax ∈ convSentences k :=
+  List.mem_append_right _ (List.mem_map_of_mem h)
+
 /-! ## Tests -/
 
 section Tests
