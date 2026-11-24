@@ -123,6 +123,114 @@ theorem tr_equalsVars (t : VarTable) (al : List String) (ev : Valuation M) {S : 
     show a = varAt t ev x ↔ a = varAt t ev y
     rw [h]
 
+/-! ## The image of `P`: the connectives -/
+
+omit [Inhabited M] hc in
+/-- `\top{S}()` at a sort constant: the sort. -/
+theorem tr_top (t : VarTable) (al : List String) (ev : Valuation M) {S : String} {σ : M}
+    (hS : ∀ a, (KoreAML.Cons.sortP S).interpret I ev a ↔ a = σ) (m : M) :
+    (KoreAML.tr ⟨t, al⟩ (.top (Spec.namedSort ("Sort" ++ S)))).interpret I ev m ↔ KoreAML.Inh I σ m := by
+  rw [KoreAML.tr]
+  simp only [Spec.namedSort, KoreAML.trSort_const]
+  rw [KoreAML.interp_sTop hD rfl]
+  exact KoreAML.interp_inhOf_of hS
+
+omit [Inhabited M] hc in
+/-- `\bottom{S}()` at a sort constant: no element. -/
+theorem tr_bottom (t : VarTable) (al : List String) (ev : Valuation M) (S : String) (m : M) :
+    ¬ (KoreAML.tr ⟨t, al⟩ (.bottom (Spec.namedSort ("Sort" ++ S)))).interpret I ev m := by
+  rw [KoreAML.tr]
+  simp only [Spec.namedSort, KoreAML.trSort_const]
+  unfold KoreAML.sBot
+  rw [KoreAML.interp_sNot, KoreAML.interp_sTop hD rfl]
+  exact fun h => h.1 h.2
+
+omit [Inhabited M] hD hc in
+/-- `\and{s}(φ₁,…,φₙ)` with at least one operand: each operand holds (as
+`Faithful.interp_trAndList`, which this file does not import). -/
+theorem interp_trAndList {ctx : KoreAML.Ctx} {s : KoreAML.P} {e : Valuation M} {m : M} :
+    ∀ {ps : List Kore.Pattern}, ps ≠ [] →
+      ((KoreAML.trAndList ctx s ps).interpret I e m ↔ ∀ p ∈ ps, (KoreAML.tr ctx p).interpret I e m)
+  | [], h => absurd rfl h
+  | [p], _ => by simp [KoreAML.trAndList]
+  | p :: q :: ps, _ => by
+    rw [KoreAML.trAndList, KoreAML.interp_sAnd, interp_trAndList (List.cons_ne_nil _ _)]
+    simp only [List.mem_cons, forall_eq_or_imp]
+
+omit [Inhabited M] hD hc in
+/-- "A conjunction of one pattern is that pattern": `andOne` of at least one pattern holds where
+each does. -/
+theorem tr_andOne {ctx : KoreAML.Ctx} {S : Kore.KSort} {e : Valuation M} {m : M} :
+    ∀ {ps : List Kore.Pattern}, ps ≠ [] →
+      ((KoreAML.tr ctx (Spec.andOne S ps)).interpret I e m ↔ ∀ p ∈ ps, (KoreAML.tr ctx p).interpret I e m)
+  | [], h => absurd rfl h
+  | [p], _ => by simp [Spec.andOne]
+  | p :: q :: ps, _ => by
+    show (KoreAML.tr ctx (.and S (p :: q :: ps))).interpret I e m ↔ _
+    rw [KoreAML.tr]
+    exact interp_trAndList (List.cons_ne_nil _ _)
+
+omit [Inhabited M] hD hc in
+/-- `\or{s}(φ₁,…,φₙ)` with at least one operand, each inside the sort: one operand holds. -/
+theorem interp_trOrList {ctx : KoreAML.Ctx} {s : KoreAML.P} {e : Valuation M} {m : M} :
+    ∀ {ps : List Kore.Pattern}, ps ≠ [] →
+      (∀ p ∈ ps, (KoreAML.tr ctx p).interpret I e m → (KoreAML.inhOf s).interpret I e m) →
+      ((KoreAML.trOrList ctx s ps).interpret I e m ↔ ∃ p ∈ ps, (KoreAML.tr ctx p).interpret I e m)
+  | [], h, _ => absurd rfl h
+  | [p], _, _ => by simp [KoreAML.trOrList]
+  | p :: q :: ps, _, hin => by
+    rw [KoreAML.trOrList, KoreAML.interp_sOr,
+      interp_trOrList (List.cons_ne_nil _ _) (fun r hr => hin r (List.mem_cons_of_mem _ hr))]
+    constructor
+    · rintro ⟨_, h | ⟨r, hr, h⟩⟩
+      · exact ⟨p, List.mem_cons_self .., h⟩
+      · exact ⟨r, List.mem_cons_of_mem _ hr, h⟩
+    · rintro ⟨r, hr, h⟩
+      refine ⟨hin r hr h, ?_⟩
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact .inl h
+      · exact .inr ⟨r, hr, h⟩
+
+omit [Inhabited M] hD hc in
+/-- "A disjunction of one pattern is that pattern": `orOne` of at least one pattern, each inside
+the sort, holds where one does. -/
+theorem tr_orOne {ctx : KoreAML.Ctx} {S : Kore.KSort} {e : Valuation M} {m : M} :
+    ∀ {ps : List Kore.Pattern}, ps ≠ [] →
+      (∀ p ∈ ps, (KoreAML.tr ctx p).interpret I e m →
+        (KoreAML.inhOf (KoreAML.trSort ctx.vars S)).interpret I e m) →
+      ((KoreAML.tr ctx (Spec.orOne S ps)).interpret I e m ↔ ∃ p ∈ ps, (KoreAML.tr ctx p).interpret I e m)
+  | [], h, _ => absurd rfl h
+  | [p], _, _ => by simp [Spec.orOne]
+  | p :: q :: ps, _, hin => by
+    show (KoreAML.tr ctx (.or S (p :: q :: ps))).interpret I e m ↔ _
+    rw [KoreAML.tr]
+    exact interp_trOrList (List.cons_ne_nil _ _) hin
+
+/-- **The image of `Q`** at the `i`-th item of a side and the `j`-th of another, the first one's
+elements in `SortKItem{}`: the sort `S` where the two items are equal. -/
+theorem tr_collSameItem (c : Spec.CollAt) (t : VarTable) (al : List String) (ev : Valuation M) {S : String}
+    {σ σK : M} (hcS : c.S = Spec.namedSort ("Sort" ++ S))
+    (hS : ∀ a, (KoreAML.Cons.sortP S).interpret I ev a ↔ a = σ) (hσ : KoreAML.IsSort I σ)
+    (hK : ∀ a, (KoreAML.Cons.sortP "KItem").interpret I ev a ↔ a = σK) (hσK : KoreAML.IsSort I σK)
+    (a : String) (i : Nat) (b : String) (j : Nat) (ha : ItemIn I σK (itemAt c t ev a i)) (m : M) :
+    (KoreAML.tr ⟨t, al⟩ (Spec.collSameItem c a i b j)).interpret I ev m ↔
+      KoreAML.Inh I σ m ∧ itemAt c t ev a i = itemAt c t ev b j := by
+  have q := fun (x y : String) hx => tr_equalsVars hD hc t al ev hS hσ hK hσK x y hx m
+  by_cases hm : c.dom = "MAP.Map"
+  · simp only [itemAt, hm, ite_true] at ha ⊢
+    simp only [Spec.collSameItem, hm, ite_true, hcS, Spec.collItemVar]
+    rw [KoreAML.tr, interp_trAndList (by simp)]
+    simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq]
+    rw [q _ _ (ha _ (by simp)), q _ _ (ha _ (by simp))]
+    simp only [List.cons.injEq, and_true]
+    constructor
+    · rintro ⟨⟨h, h1⟩, _, h2⟩; exact ⟨h, h1, h2⟩
+    · rintro ⟨h, h1, h2⟩; exact ⟨⟨h, h1⟩, h, h2⟩
+  · simp only [itemAt, hm, ite_false] at ha ⊢
+    simp only [Spec.collSameItem, hm, ite_false, hcS, Spec.collItemVar]
+    rw [q _ _ (ha _ (by simp))]
+    simp only [List.cons.injEq, and_true]
+
 end
 
 end CollDistinctSem
