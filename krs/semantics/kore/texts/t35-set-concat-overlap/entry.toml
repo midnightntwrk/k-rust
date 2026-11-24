@@ -7,6 +7,8 @@ rests_on = ["kk:t31-int-division", "kk:t34-collection-values"]
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:721 (K 7.1.337)", quote = "syntax Set ::= Set Set [left, function, hook(SET.concat), symbol(_Set_), assoc, comm, unit(.Set), idem, element(SetItem), format(%1%n%2)]" }
 kompile = "not-run"
+frontend = "differs"
+frontend_difference = "kompile writes, in the prelude of every text, the unconditional axiom _Set_(K,K) = K [idem] for every Set K (kk:t398-hooked-algebraic-attribute, kore.txt:20), a sentence the K text does not state: the declaration's idem states no value where S S has none ([ruling], (3)-(4)). It is a kompile erratum (NORTH-STAR, Compiler errata)."
 
 [ruling]
 status = "settled"
@@ -37,6 +39,33 @@ source = "manual"
 locator = "docs/user_manual.md:958-963 (K 7.1.337)"
 quote = "These attributes are used to indicate whether a collection or a production is associative, commutative, idempotent, and/or has a unit. In general, you should not need to apply these attributes to productions yourself, however, they do have certain special meaning to K. K will generate axioms related to each of these concepts into your definition for you automatically."
 
+[ruling.kore]
+statement = '''(1) The written text declares _Set_ hooked to SET.concat, with idem and unit(.Set) on the declaration (kk:t398-hooked-algebraic-attribute, kore.txt:4), and writes associativity, the two units, and idempotency as the axiom \equals{SortSet{}, R}(_Set_(K, K), K) [idem{}()] at every element K of Set, with no simplification attribute (kore.txt:19-22).
+(2) That axiom is a sentence of the written theory, not a claim. The manual says K generates the axioms of these attributes into the definition (user_manual.md:958-963); its attribute is idem, not simplification, and no K or KORE text puts it outside the main semantics. t217's no-model test chooses among readings of a K text (and t35 (4) applies it at the K level); it cannot make a written KORE sentence a claim where no text says so.
+(3) The text as written has no model. SET.concat has no value on two sets with an element in common ([ruling]; the hook's value, as kk:t193-hook-eq-user, kk:t237-hook-eq-owed and kk:t296-total-silent-hook read hook). SetItem is functional (kore.txt:14) and every carrier has an element, so some set SetItem(x) has a value; at K = SetItem(x) the left side of the axiom has no value while the right side has one, and the equality fails. The axiom is in the prelude, so this holds of every text kompile 7.1.337 writes.
+(4) This is a kompile erratum: a written sentence the K text does not state. The K text keeps [ruling]'s model. Under NORTH-STAR's compiler-errata rule, a case's expected end is the written text's meaning without this sentence, and every implementation excludes it by name; reading it is a mutation a case kills.
+(5) What idem warrants. K's text gives idem on _Set_ no unconditional reading: S S = S at every S contradicts the nilpotence domains.md states ([ruling], (3)-(4)). The most K's text states is that where S S has a value it is S; for a nilpotent concatenation S S has a value only at S = .Set, where the unit law already states .Set .Set = .Set. So the idem attribute of a symbol whose hook's text makes it nilpotent warrants no generated axiom: a compiler that writes the unconditional idempotency axiom for it writes a sentence the K text does not state, whichever compiler it is.
+(6) The open point (D2) is the hook reading only: if hook{}() stated nothing of SET.concat's value, the written text would have models in which _Set_ is idempotent.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t398-hooked-algebraic-attribute/kore.txt:20 (K 7.1.337)"
+quote = "axiom{R} \\equals{SortSet{}, R} (Lbl'Unds'Set'Unds'{}(K:SortSet{},K:SortSet{}),K:SortSet{}) [idem{}()] // idempotency"
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "texts/t398-hooked-algebraic-attribute/kore.txt:14 (K 7.1.337)"
+quote = "axiom{R} \\exists{R} (Val:SortSet{}, \\equals{SortSet{}, R} (Val:SortSet{}, LblSetItem{}(K0:SortKItem{}))) [functional{}()] // functional"
+
+[[ruling.kore.basis]]
+source = "manual"
+locator = "docs/user_manual.md:958-963 (K 7.1.337)"
+quote = "These attributes are used to indicate whether a collection or a production is associative, commutative, idempotent, and/or has a unit."
+
 [[note]]
 implementation = "kcore"
 text = "KCore reads the same value: Set concatenation has no value on two sets with an element in common. The kompiled text it reads holds an idempotence sentence for _Set_, a strict equation, which is refuted there by the nilpotence the prose states (DONE-0, trusted base (4)); that sentence is one of the KORE text, and this entry rules the K text, where no sentence states the equation. The Kore-in-K case c28-set-overlap is this point on a definition."
+
+[[note]]
+implementation = "krust"
+text = "Provisional (k-rust session, 2026-11-24): krust kcompile also writes the unconditional idempotency axiom for _Set_, generically from the idem attribute (module_to_kore/axioms.rs). The erratum is then keyed on each compiler's pin separately: reference kompile K 7.1.337, and krust at the build that writes it. To be confirmed from a krust-compiled text."
