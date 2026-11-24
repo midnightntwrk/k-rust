@@ -95,5 +95,35 @@ theorem tr_collTerm (c : Spec.CollAt) (t : VarTable) {al : List String} (hu : al
       TermHolds I c.unit c.elem c.concat (itemsAt c t ev side 1 n) a :=
   tr_collTermFrom c t hu he hc ev side n 1 a
 
+/-! ## The image of `Q`: two items are one -/
+
+/-- Each element of an item is of the sort `σ`. -/
+def ItemIn (I : Interpretation KoreAML.Sym M) (σ : M) (x : List M) : Prop := ∀ a ∈ x, KoreAML.Inh I σ a
+
+section
+variable [Inhabited M] (hD : KoreAML.DefOK I) (hc : I ⊧ᴵ KoreAML.ceilDefItem.pat)
+include hD hc
+
+/-- `\equals{SortKItem{}, S}(x, y)` at two variables of `SortKItem{}`, the first one's value in
+the sort: the sort `S` where the values are equal, empty where they are not. -/
+theorem tr_equalsVars (t : VarTable) (al : List String) (ev : Valuation M) {S : String} {σ σK : M}
+    (hS : ∀ a, (KoreAML.Cons.sortP S).interpret I ev a ↔ a = σ) (hσ : KoreAML.IsSort I σ)
+    (hK : ∀ a, (KoreAML.Cons.sortP "KItem").interpret I ev a ↔ a = σK) (hσK : KoreAML.IsSort I σK)
+    (x y : String) (hx : KoreAML.Inh I σK (varAt t ev x)) (m : M) :
+    (KoreAML.tr ⟨t, al⟩ (.equals Spec.kItemSort (Spec.namedSort ("Sort" ++ S)) (Spec.evP x Spec.kItemSort)
+      (Spec.evP y Spec.kItemSort))).interpret I ev m ↔ KoreAML.Inh I σ m ∧ varAt t ev x = varAt t ev y := by
+  rw [KoreAML.tr]
+  simp only [Spec.kItemSort, Spec.namedSort, KoreAML.trSort_const]
+  refine (KoreAML.interp_sEquals hD hc (φ := .evar (t.ev (.evar x Spec.kItemSort)))
+    (ψ := .evar (t.ev (.evar y Spec.kItemSort))) hK hS hσK hσ m).trans (and_congr_right fun _ => ?_)
+  constructor
+  · intro h
+    exact ((h _ hx).mp rfl).symm ▸ rfl
+  · intro h a _
+    show a = varAt t ev x ↔ a = varAt t ev y
+    rw [h]
+
+end
+
 end CollDistinctSem
 end KCore
