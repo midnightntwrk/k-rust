@@ -304,9 +304,10 @@ pub const COMPARE_SCHEMA: &str = "kink-flow-compare";
 /// committed answer records ([`crate::answer_records`]), read before the cache: every row has
 /// `answer_source` (`record`, `cache` or `run`, null where nothing was asked; `cached` is true
 /// where it is not `run`), and the document of a flow whose selected implementation declares
-/// `answers` has `records`, `{written, missing, unwritten, stale}`, a record `--locked` finds
-/// missing being a finding (status 1) and one that cannot be written status 2, which
-/// `--output text` counts on one line. A document of a flow none of whose selected
+/// `answers` has `records`, `{written, missing, unwritten, unreadable, stale, stale_undecided}`,
+/// a record `--locked` finds missing being a finding (status 1), one that cannot be written or a
+/// file that is no record of its name status 2, and `stale` null where some program's request
+/// was not built, which `--output text` counts on one line. A document of a flow none of whose selected
 /// implementations declares `answers` is version 18's but for its version and `answer_source`.
 pub const COMPARE_VERSION: u64 = 19;
 /// The protocol a request names (`protocol`) and its answer is read by, unless the
@@ -3624,6 +3625,11 @@ fn compared_selected(
     let mut records = Records::new(
         record_mode,
         &root,
+        manifest
+            .programs
+            .iter()
+            .map(|program| program.id.clone())
+            .collect(),
         selected
             .iter()
             .zip(&declared)
@@ -3870,7 +3876,7 @@ fn compared_selected(
             // Its committed record first, then the cache, then a run.
             let stored = key.as_ref().and_then(|key| {
                 records
-                    .read(&implementation.name, key)
+                    .read(&implementation.name, &program.id, key)
                     .map(|stdout| (AnswerSource::Record, stdout))
                     .or_else(|| {
                         key.read(&answers)
@@ -5585,12 +5591,21 @@ pub fn text(document: &Value) -> Result<String, String> {
                 .and_then(Value::as_array)
                 .map_or(0, Vec::len)
         };
+        // Stale is known only where every program's request was built.
+        let stale = if records.get("stale").is_some_and(Value::is_array) {
+            format!("{} stale", count("stale"))
+        } else {
+            format!(
+                "stale undecided ({} requests not built)",
+                count("stale_undecided")
+            )
+        };
         text.push_str(&format!(
-            "records: {} written, {} missing, {} unwritten, {} stale\n",
+            "records: {} written, {} missing, {} unwritten, {} unreadable, {stale}\n",
             count("written"),
             count("missing"),
             count("unwritten"),
-            count("stale")
+            count("unreadable"),
         ));
     }
     Ok(text)

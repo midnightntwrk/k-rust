@@ -171,6 +171,23 @@ fn listed(document: &Value, member: &str) -> Vec<Value> {
         .collect()
 }
 
+/// `dir`'s manifest with `projections` declared and the implementation's views `views`.
+fn with_views(dir: &Path, projections: &str, views: &str) {
+    let text = fs::read_to_string(dir.join("FLOW.toml")).unwrap();
+    let start = text.find("views = [").unwrap();
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{}views = [{views}]\n\n{projections}", &text[..start]),
+    );
+}
+
+fn accept(dir: &Path, projection: &str) -> (Value, u8) {
+    let args = ["--projection".to_owned(), projection.to_owned()];
+    let command = FlowCommand::parse("accept", CommandFiles::default(), &args).unwrap();
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    dispatch(manifest, command, FrontEnd::default()).expect("the command's thread does not panic")
+}
+
 fn remove_cache(dir: &Path) {
     let _ = fs::remove_dir_all(dir.join(kink_flow::results::CACHE_DIRECTORY));
 }
@@ -352,7 +369,7 @@ fn answers_are_recorded_beside_the_flow_and_read_first() {
     assert_eq!(records(&dir), written);
     let text = kink_flow::compare::text(&removed).unwrap();
     assert!(
-        text.contains("records: 0 written, 0 missing, 0 unwritten, 1 stale\n"),
+        text.contains("records: 0 written, 0 missing, 0 unwritten, 0 unreadable, 1 stale\n"),
         "{text}"
     );
 
@@ -475,4 +492,182 @@ fn failures_are_never_recorded_and_exhausted_is() {
     let lines = kink_flow::answer_records::record_lines(&unwritten);
     assert_eq!(lines.len(), 2, "{lines:?}");
     assert!(lines[0].contains("cannot be written"), "{lines:?}");
+}
+
+/// A record is read by its key, whatever its spelling: one an editor reformatted answers its
+/// request and is never written over. A file of the directory that is no record of its name (it
+/// does not decode, or holds another key) is `unreadable`, exit 2: it is left as it is, and its
+/// key is answered as if it had no record, by a run, with no record written and none `missing`.
+#[test]
+fn no_record_file_is_ever_written_over() {
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = flow("no-overwrite", &programs, "kink-implementation/5");
+    let (first, status) = compare(&dir, &[]);
+    assert_eq!(status, EXIT_YES, "{first:#}");
+    let record = |program: &str| {
+        listed(&first, "written")
+            .into_iter()
+            .find(|entry| entry[1] == program)
+            .unwrap()[2]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let (print, fail) = (record("print"), record("fail"));
+
+    // Reformatted: read, and kept as it is.
+    let value: Value = serde_json::from_slice(&fs::read(dir.join(&print)).unwrap()).unwrap();
+    let pretty = serde_json::to_string_pretty(&value).unwrap();
+    write(&dir.join(&print), &pretty);
+    fs::remove_file(dir.join("run")).unwrap();
+    remove_cache(&dir);
+    let (reformatted, status) = compare(&dir, &[]);
+    assert_eq!(status, EXIT_YES, "{reformatted:#}");
+    assert_eq!(
+        sources(&reformatted),
+        json!([["print", "record", true], ["fail", "record", true]]),
+        "{reformatted:#}"
+    );
+    assert!(
+        listed(&reformatted, "unreadable").is_empty(),
+        "{reformatted:#}"
+    );
+    assert_eq!(fs::read_to_string(dir.join(&print)).unwrap(), pretty);
+
+    // `fail`'s record no JSON, and a record of `print`'s key under another name: unreadable.
+    install_run(&dir);
+    write(&dir.join(&fail), "not json");
+    let misnamed = "answers/0000.json";
+    write(&dir.join(misnamed), &pretty);
+    let before = records(&dir);
+    let lock = dir.join("kink.lock").to_str().unwrap().to_owned();
+    for locked in [false, true] {
+        let args = if locked {
+            let (_, status) = compare(&dir, &["--lock", &lock]);
+            assert_eq!(status, EXIT_UNASKED);
+            remove_cache(&dir);
+            vec!["--lock", lock.as_str(), "--locked"]
+        } else {
+            Vec::new()
+        };
+        let args = &args[..];
+        let (unreadable, status) = compare(&dir, args);
+        assert_eq!(status, EXIT_UNASKED, "{args:?} {unreadable:#}");
+        let entries = unreadable["records"]["unreadable"].as_array().unwrap();
+        assert_eq!(
+            entries
+                .iter()
+                .map(|e| e["record"].clone())
+                .collect::<Vec<_>>(),
+            {
+                let mut paths = vec![json!(misnamed), json!(fail)];
+                paths.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+                paths
+            },
+            "{unreadable:#}"
+        );
+        assert!(
+            entries.iter().any(|e| e["detail"]
+                .as_str()
+                .unwrap()
+                .starts_with(&format!("{fail} does not decode as JSON"))),
+            "{unreadable:#}"
+        );
+        assert!(
+            entries
+                .iter()
+                .any(|e| e["detail"].as_str().unwrap().contains("not its name's")),
+            "{unreadable:#}"
+        );
+        assert_eq!(
+            sources(&unreadable),
+            json!([["print", "record", true], ["fail", "run", false]]),
+            "{unreadable:#}"
+        );
+        assert!(listed(&unreadable, "written").is_empty(), "{unreadable:#}");
+        assert!(listed(&unreadable, "missing").is_empty(), "{unreadable:#}");
+        assert_eq!(records(&dir), before);
+        remove_cache(&dir);
+    }
+}
+
+/// A record is stale only where no current program's request has its digest, which is known
+/// only where every program's request was built: a program the implementation is not asked about
+/// (here outside its only view's domain) leaves `stale` null and is named in `stale_undecided`,
+/// so its record is never offered for deletion.
+#[test]
+fn stale_is_undecided_where_a_request_was_not_built() {
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = flow("undecided", &programs, "kink-implementation/5");
+    let (first, status) = compare(&dir, &[]);
+    assert_eq!(status, EXIT_YES, "{first:#}");
+    assert_eq!(first["records"]["stale"], json!([]), "{first:#}");
+    assert_eq!(first["records"]["stale_undecided"], json!([]), "{first:#}");
+    with_views(
+        &dir,
+        "[[projection]]\nname = \"acc\"\nkind = \"accepts\"\ndomain = [\"print\"]\n\n\
+         [[projection]]\nname = \"cell\"\ncompare = [\"out\"]\ndomain = [\"print\"]\n",
+        "{ projection = \"acc\", required = true }, { projection = \"cell\" }",
+    );
+    let (narrowed, status) = compare(&dir, &[]);
+    assert_eq!(status, EXIT_YES, "{narrowed:#}");
+    assert_eq!(narrowed["records"]["stale"], Value::Null, "{narrowed:#}");
+    assert_eq!(
+        narrowed["records"]["stale_undecided"],
+        json!([{"implementation": "run", "program": "fail"}]),
+        "{narrowed:#}"
+    );
+    let text = kink_flow::compare::text(&narrowed).unwrap();
+    assert!(
+        text.contains("0 unreadable, stale undecided (1 requests not built)\n"),
+        "{text}"
+    );
+    assert_eq!(records(&dir).len(), 2);
+}
+
+/// `accept` reads an implementation's records as `compare` does, and writes and lists none: with
+/// the command gone it accepts each case's value from its record, and with a record removed it
+/// asks the implementation and writes no record.
+#[test]
+fn accept_reads_records_and_writes_none() {
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = flow("accept", &programs, "kink-implementation/5");
+    with_views(
+        &dir,
+        "[[projection]]\nname = \"default\"\n\n[[projection]]\nname = \"msg\"\nkind = \
+         \"accepts\"\nrelation = \"snapshot\"\n",
+        "{ name = \"accepts\", kind = \"accepts\", required = true }, { name = \"out\", compare = \
+         [\"out\"] }, { projection = \"msg\" }",
+    );
+    let (first, status) = compare(&dir, &[]);
+    assert_eq!(status, EXIT_YES, "{first:#}");
+    let written = records(&dir);
+    assert_eq!(written.len(), 2, "{first:#}");
+    let modified = || {
+        fs::read_dir(dir.join("answers"))
+            .unwrap()
+            .map(|entry| entry.unwrap().metadata().unwrap().modified().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let times = modified();
+
+    fs::remove_file(dir.join("run")).unwrap();
+    remove_cache(&dir);
+    let (accepted, status) = accept(&dir, "msg");
+    assert_eq!(status, EXIT_YES, "{accepted:#}");
+    for case in accepted["cases"].as_array().unwrap() {
+        assert_eq!(case["outcome"], "created", "{accepted:#}");
+    }
+    assert!(accepted.get("records").is_none(), "{accepted:#}");
+    assert_eq!(records(&dir), written);
+    assert_eq!(modified(), times);
+
+    install_run(&dir);
+    remove_cache(&dir);
+    let gone = written.keys().next().unwrap().clone();
+    fs::remove_file(dir.join("answers").join(&gone)).unwrap();
+    let (asked, status) = accept(&dir, "msg");
+    assert_eq!(status, EXIT_YES, "{asked:#}");
+    assert!(!dir.join("answers").join(&gone).exists());
+    assert_eq!(records(&dir).len(), 1);
 }

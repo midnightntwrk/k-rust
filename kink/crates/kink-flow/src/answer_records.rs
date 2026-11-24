@@ -11,24 +11,32 @@
 //! writes the same file, and a record already there is never written again.
 //!
 //! `compare` reads the record of a request before the cache, and the cache before it runs the
-//! implementation; each row names where its answer came from (`answer_source`). Without
-//! `--locked` it writes the record of every answer that has none, whether a run or the cache gave
-//! it, once the row's reading of the answer is complete: an answer the protocol, the front end and
-//! the trace comparison read, or an `exhausted` one (the build's answer within its own budget).
-//! A failure (`spawn`, `exit`, `malformed`, `timeout`, `unavailable`) is never written: it is no
-//! answer, or a fact of the host. Under `--locked` nothing is written: an answer that would have
-//! been is `missing`, a finding (status 1), so a check that passes `--locked` has every record it
-//! needs. A record in the directory under the implementation's identity and command whose request
-//! the run sent to no program is `stale`, listed and never deleted.
+//! implementation; each row names where its answer came from (`answer_source`). A record is read
+//! where its key members are its key's, whatever its spelling (an editor may have reformatted it).
+//! Without `--locked` it writes the record of every answer whose key has no file, whether a run
+//! or the cache gave it, once the row's reading of the answer is complete: an answer the
+//! protocol, the front end and the trace comparison read, or an `exhausted` one (the build's
+//! answer within its own budget). A failure (`spawn`, `exit`, `malformed`, `timeout`,
+//! `unavailable`) is never written: it is no answer, or a fact of the host. No file is ever
+//! written over: a record is expensive evidence, and a committed file kink rewrote by itself would
+//! be a surprise. A file of the directory that is no record, or whose key is not its name's, is
+//! `unreadable` (status 2: the user resolves it), its key answered as if it had none and the file
+//! left as it is. Under `--locked` nothing is written: an answer that would have been is
+//! `missing`, a finding (status 1), so a check that passes `--locked` has every record it needs.
+//! A record in the directory under the implementation's identity and command whose request the
+//! run sent to no program is `stale`, listed and never deleted; that is known only where every
+//! program's request was built, so a run that built some program's request not (its baseline
+//! stopped, its inputs unreadable) lists none, and names those programs (`stale_undecided`).
 
 use crate::compare::{AnswerKey, EXHAUSTED, IMPLEMENTATION_ANSWER_VERSION};
 use crate::manifest::ImplementationSection;
-use kink_corpus::Store;
-use kink_patch::canonical_json;
+use kink_patch::{canonical_json, sha256};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
+    io::Write,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
 };
 
 /// What a run does with the records: `compare` writes them, `compare --locked` reports the
@@ -69,11 +77,15 @@ struct Directory {
     command: Value,
     /// The names of the records of every request this run sent.
     sent: BTreeSet<String>,
+    /// The programs whose request this run built.
+    built: BTreeSet<String>,
 }
 
 /// The record directories of the selected implementations that declare `answers`.
 pub(crate) struct Records {
     mode: RecordMode,
+    /// Every program of the flow, in corpus order.
+    programs: Vec<String>,
     directories: BTreeMap<String, Directory>,
     written: Vec<Value>,
     missing: Vec<Value>,
@@ -82,10 +94,11 @@ pub(crate) struct Records {
 
 impl Records {
     /// The directories of `implementations` (each with its identity's digest where it declares
-    /// one), relative to `root`, the flow's directory.
+    /// one), relative to `root`, the flow's directory, over the flow's `programs`.
     pub(crate) fn new<'a>(
         mode: RecordMode,
         root: &Path,
+        programs: Vec<String>,
         implementations: impl IntoIterator<Item = (&'a ImplementationSection, Option<&'a str>)>,
     ) -> Self {
         let directories = implementations
@@ -100,12 +113,14 @@ impl Records {
                         identity: identity?.to_owned(),
                         command: json!(implementation.command),
                         sent: BTreeSet::new(),
+                        built: BTreeSet::new(),
                     },
                 ))
             })
             .collect();
         Self {
             mode,
+            programs,
             directories,
             written: Vec::new(),
             missing: Vec::new(),
@@ -113,17 +128,28 @@ impl Records {
         }
     }
 
-    /// The answer `implementation`'s record of `key` holds, where it has one; the request is
-    /// sent either way, so its record is not stale.
-    pub(crate) fn read(&mut self, implementation: &str, key: &AnswerKey) -> Option<Vec<u8>> {
+    /// The answer `implementation`'s record of `key`, the request built for `program`, holds,
+    /// where it has one that reads; the request is sent either way, so its record is not stale.
+    pub(crate) fn read(
+        &mut self,
+        implementation: &str,
+        program: &str,
+        key: &AnswerKey,
+    ) -> Option<Vec<u8>> {
         let directory = self.directories.get_mut(implementation)?;
         directory.sent.insert(key.name.clone());
-        read_record(&directory.path.join(file_name(key)), key)
+        directory.built.insert(program.to_owned());
+        let path = directory.path.join(file_name(key));
+        match read_record(&path, Some(&key.name)) {
+            Ok(answer) => Some(answer.into_bytes()),
+            Err(_) => None,
+        }
     }
 
     /// Settle the record of `key` once `implementation`'s row of `program` is complete: `stdout`
     /// is the answer it holds where the protocol read it (or it is `exhausted`), `row` the row.
-    /// An answer read from its record, or a row whose answer is a failure, writes nothing.
+    /// An answer read from its record, a row whose answer is a failure, or a key whose file
+    /// exists (an unreadable one, which `value` lists) writes nothing.
     pub(crate) fn settle(
         &mut self,
         implementation: &str,
@@ -143,47 +169,75 @@ impl Records {
         let Ok(answer) = std::str::from_utf8(stdout) else {
             return;
         };
+        let path = directory.path.join(file_name(key));
+        if path.symlink_metadata().is_ok() {
+            return;
+        }
         let record = format!("{}/{}", directory.written_as, file_name(key));
         let entry = json!({"implementation": implementation, "program": program, "record": record});
         match self.mode {
             RecordMode::Read => {}
             RecordMode::Locked => self.missing.push(entry),
-            RecordMode::Write => {
-                let path = directory.path.join(file_name(key));
-                match Store::new(&directory.path).write_text(&path, &record_text(key, answer)) {
-                    Ok(()) => self.written.push(entry),
-                    Err(error) => {
-                        let mut entry = entry;
-                        entry["detail"] = json!(format!("{record} cannot be written: {error}"));
-                        self.unwritten.push(entry);
-                    }
+            RecordMode::Write => match write_new(&directory.path, &path, &record_text(key, answer))
+            {
+                Ok(true) => self.written.push(entry),
+                // Another writer's file appeared since: it is left as it is.
+                Ok(false) => {}
+                Err(error) => {
+                    let mut entry = entry;
+                    entry["detail"] = json!(format!("{record} cannot be written: {error}"));
+                    self.unwritten.push(entry);
                 }
-            }
+            },
         }
     }
 
-    /// The document's `records`: `{written, missing, unwritten, stale}`, each entry naming the
-    /// implementation and the record's path relative to the flow's directory (and, but in
-    /// `stale`, the program); `None` where no selected implementation declares `answers`, or
-    /// where the run only reads them.
+    /// The document's `records`: `{written, missing, unwritten, unreadable, stale,
+    /// stale_undecided}`. `written`, `missing` and `unwritten` name the implementation, the
+    /// program and the record's path relative to the flow's directory (`unwritten` with its
+    /// `detail`); `unreadable` each file of a directory that is no record of its name, `{record,
+    /// detail}`; `stale` the records no request of the run reads, `{implementation, record}`, or
+    /// null where some program's request was not built, which `stale_undecided` names,
+    /// `{implementation, program}`. `None` where no selected implementation declares `answers`,
+    /// or where the run only reads them.
     pub(crate) fn value(self) -> Option<Value> {
         if self.directories.is_empty() || self.mode == RecordMode::Read {
             return None;
         }
-        let stale = self
+        let undecided = self
             .directories
             .iter()
             .flat_map(|(implementation, directory)| {
-                stale(directory)
-                    .into_iter()
-                    .map(move |record| json!({"implementation": implementation, "record": record}))
+                self.programs
+                    .iter()
+                    .filter(|program| !directory.built.contains(*program))
+                    .map(move |program| json!({"implementation": implementation, "program": program}))
             })
+            .collect::<Vec<_>>();
+        let stale = undecided.is_empty().then(|| {
+            self.directories
+                .iter()
+                .flat_map(|(implementation, directory)| {
+                    stale(directory).into_iter().map(
+                        move |record| json!({"implementation": implementation, "record": record}),
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
+        let mut seen = BTreeSet::new();
+        let unreadable = self
+            .directories
+            .values()
+            .filter(|directory| seen.insert(directory.path.clone()))
+            .flat_map(unreadable)
             .collect::<Vec<_>>();
         Some(json!({
             "written": self.written,
             "missing": self.missing,
             "unwritten": self.unwritten,
+            "unreadable": unreadable,
             "stale": stale,
+            "stale_undecided": undecided,
         }))
     }
 }
@@ -199,19 +253,90 @@ fn record_text(key: &AnswerKey, answer: &str) -> String {
     format!("{}\n", canonical_json(&record))
 }
 
-/// The answer the record at `path` holds, where it is the record of `key` written as kink writes
-/// it; `None` otherwise (no file, another key, or another text), so the answer is asked again and
-/// the record written over.
-fn read_record(path: &Path, key: &AnswerKey) -> Option<Vec<u8>> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let mut record: Value = serde_json::from_str(&text).ok()?;
-    let answer = record.as_object_mut()?.remove("answer")?;
-    let answer = answer.as_str()?;
-    (record == key.record && text == record_text(key, answer)).then(|| answer.as_bytes().to_vec())
+/// Write `text` at `path`, a file of `directory`, only where no file is there: to a temporary file
+/// beside it, then linked at `path`, which fails where a file appeared meanwhile, so no file is
+/// ever written over. `Ok(false)`: a file was there.
+fn write_new(directory: &Path, path: &Path, text: &str) -> std::io::Result<bool> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    std::fs::create_dir_all(directory)?;
+    let temporary = directory.join(format!(
+        ".tmp-record-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let result = (|| {
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        match std::fs::hard_link(&temporary, path) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
+            Err(error) => Err(error),
+        }
+    })();
+    let _ = std::fs::remove_file(&temporary);
+    result
+}
+
+/// The answer the file at `path` holds where it is a record whose key's digest is `name` (its
+/// file name's stem); otherwise why it is none. A record's spelling is not read: an editor's
+/// reformatting leaves it the record of its key.
+fn read_record(path: &Path, name: Option<&str>) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|error| format!("cannot be read: {error}"))?;
+    let mut record: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("does not decode as JSON: {error}"))?;
+    let members = record
+        .as_object_mut()
+        .ok_or_else(|| "is no JSON object".to_owned())?;
+    let answer = match members.remove("answer") {
+        Some(Value::String(answer)) => answer,
+        _ => return Err("has no `answer` string".to_owned()),
+    };
+    if record["version"] != IMPLEMENTATION_ANSWER_VERSION {
+        return Err(format!(
+            "is no record of `{IMPLEMENTATION_ANSWER_VERSION}` (its `version` is {})",
+            record["version"]
+        ));
+    }
+    let digest = sha256(canonical_json(&record).as_bytes()).to_string();
+    match name {
+        Some(name) if name != digest => Err(format!(
+            "its key's digest is {digest}, not its name's: the record of another key"
+        )),
+        _ => Ok(answer),
+    }
+}
+
+/// The files of `directory` (`*.json`, not hidden) that are no record of their name, with why,
+/// sorted by path.
+fn unreadable(directory: &Directory) -> Vec<Value> {
+    let Ok(entries) = std::fs::read_dir(&directory.path) else {
+        return Vec::new();
+    };
+    let mut unreadable = entries
+        .filter_map(|entry| {
+            let path = entry.ok()?.path();
+            let name = path.file_name()?.to_str()?.to_owned();
+            let stem = name.strip_suffix(".json")?;
+            if name.starts_with('.') || path.is_dir() {
+                return None;
+            }
+            let detail = read_record(&path, Some(stem)).err()?;
+            let record = format!("{}/{name}", directory.written_as);
+            Some(json!({"record": record, "detail": format!("{record} {detail}")}))
+        })
+        .collect::<Vec<_>>();
+    unreadable.sort_by(|a, b| a["record"].as_str().cmp(&b["record"].as_str()));
+    unreadable
 }
 
 /// The records of `directory` under its implementation's identity and command, of any protocol,
 /// whose request this run sent to no program, by path relative to the flow's directory, sorted.
+/// A record of another identity (an earlier build, or a flow sharing the directory) is not this
+/// implementation's, and is not listed.
 fn stale(directory: &Directory) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(&directory.path) else {
         return Vec::new();
@@ -221,9 +346,9 @@ fn stale(directory: &Directory) -> Vec<String> {
             let path = entry.ok()?.path();
             let name = path.file_name()?.to_str()?;
             let stem = name.strip_suffix(".json")?;
+            read_record(&path, Some(stem)).ok()?;
             let record: Value = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
-            (record["version"] == IMPLEMENTATION_ANSWER_VERSION
-                && record["identity_sha256"] == directory.identity.as_str()
+            (record["identity_sha256"] == directory.identity.as_str()
                 && record["command"] == directory.command
                 && !directory.sent.contains(stem))
             .then(|| format!("{}/{name}", directory.written_as))
@@ -233,8 +358,8 @@ fn stale(directory: &Directory) -> Vec<String> {
     stale
 }
 
-/// The status `records` decides: 1 where `--locked` found a record missing, 2 where one could
-/// not be written, else 0.
+/// The status `records` decides: 2 where a record could not be written or a file is unreadable,
+/// 1 where `--locked` found a record missing, else 0.
 pub(crate) fn status(document: &Value) -> u8 {
     let records = &document["records"];
     let listed = |member: &str| {
@@ -242,7 +367,7 @@ pub(crate) fn status(document: &Value) -> u8 {
             .as_array()
             .is_some_and(|list| !list.is_empty())
     };
-    if listed("unwritten") {
+    if listed("unwritten") || listed("unreadable") {
         crate::cli::EXIT_UNASKED
     } else if listed("missing") {
         crate::cli::EXIT_NO
@@ -251,7 +376,8 @@ pub(crate) fn status(document: &Value) -> u8 {
     }
 }
 
-/// One stderr line per record `--locked` found missing or that could not be written.
+/// One stderr line per record `--locked` found missing, that could not be written, or that is
+/// unreadable.
 #[must_use]
 pub fn record_lines(document: &Value) -> Vec<String> {
     if document["schema"] != crate::compare::COMPARE_SCHEMA {
@@ -276,5 +402,12 @@ pub fn record_lines(document: &Value) -> Vec<String> {
     });
     let unwritten =
         entries("unwritten").map(|entry| entry["detail"].as_str().unwrap_or("?").to_owned());
-    missing.chain(unwritten).collect()
+    let unreadable = entries("unreadable").map(|entry| {
+        format!(
+            "{}: its key is answered as if it had no record; resolve the file (kink writes over \
+             none)",
+            entry["detail"].as_str().unwrap_or("?")
+        )
+    });
+    missing.chain(unwritten).chain(unreadable).collect()
 }
