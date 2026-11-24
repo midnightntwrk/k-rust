@@ -52,10 +52,13 @@ use crate::{
     term::{HeadRole, Name, Term, TermKind},
 };
 
-/// The priority of every witness group: below every priority group a definition can write
-/// (`owise` is 200). A witness at an index that already has a group at this priority, or whose
-/// bare-variable index has one, is not proposed, since it would not be below that group.
-pub(super) const WITNESS_PRIORITY: u8 = u8::MAX;
+/// The priority of every witness group: below every priority group a definition can write. It
+/// is above [`k_rust_kore::names::MAX_RULE_PRIORITY`], the largest rank an axiom may state, so
+/// no written group ever shares it; a witness below an owise group (rank 200) stands as one below
+/// any numbered group does. A witness at an index that already has a group at this priority, or
+/// whose bare-variable index has one, is not proposed, since it would not be below that group;
+/// no written group has it, so the check is a guard only.
+pub(super) const WITNESS_PRIORITY: u64 = u64::MAX;
 
 /// A pair, by what identifies it in both passes: the unique ids of its two equations (a hook
 /// pair's second is a written meaning, labelled `{hook} meaning {i}`), the position, whether it
@@ -355,7 +358,7 @@ fn witness_rule(lhs: &Term, rhs: &Term, origins: Vec<RuleOrigin>) -> Arc<Rewrite
         origins,
         overload: None,
         numbers: crate::rule::RuleNumbers {
-            stated: std::collections::BTreeSet::from([u64::from(WITNESS_PRIORITY)]),
+            stated: std::collections::BTreeSet::from([WITNESS_PRIORITY]),
             owise: false,
         },
     };

@@ -894,7 +894,7 @@ pub struct GroupKey {
     /// The index of the group's left-hand sides.
     pub index: TermIndex,
     /// The group's priority (a lower number is tried first).
-    pub priority: u8,
+    pub priority: u64,
 }
 
 /// What the check counted in one index and priority group ([`ValueClaims::group_counts`]).
@@ -1644,7 +1644,7 @@ fn right_hand_side(rule: &RewriteRule) -> Result<Option<Term>, ()> {
 }
 
 /// Executable equations by index and priority.
-type Groups = BTreeMap<TermIndex, BTreeMap<u8, Vec<Arc<RewriteRule>>>>;
+type Groups = BTreeMap<TermIndex, BTreeMap<u64, Vec<Arc<RewriteRule>>>>;
 
 /// The state of one check.
 pub(crate) struct Context<'d> {

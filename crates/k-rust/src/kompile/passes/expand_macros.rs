@@ -4140,7 +4140,9 @@ fn macro_priority(attributes: &Attributes) -> Result<MacroRank, Diagnostic> {
     } else if attributes.has(AttributeKey::Owise) {
         Ok(MacroRank::Owise)
     } else {
-        Ok(MacroRank::Ranked(i64::from(DEFAULT_RULE_PRIORITY)))
+        Ok(MacroRank::Ranked(
+            i64::try_from(DEFAULT_RULE_PRIORITY).expect("the default rule priority is 50"),
+        ))
     }
 }
 

@@ -560,7 +560,7 @@ impl<'d> Catalog<'d> {
         // and the current priority with its own guards: `applicable_groups` yields priorities in
         // ascending order, so a later equation ranks no higher than an earlier one.
         let mut excluded: Vec<Arc<Guard>> = Vec::new();
-        let mut current: Option<(u8, Vec<Arc<Guard>>)> = None;
+        let mut current: Option<(u64, Vec<Arc<Guard>>)> = None;
         for (source, equation) in offered {
             admitted!(self.work());
             let apart = rename_apart(&source, &formal.attributes().variables, &[]);

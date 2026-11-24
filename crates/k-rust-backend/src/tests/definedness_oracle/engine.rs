@@ -137,7 +137,7 @@ impl<'d> Universe<'d> {
             .into_iter()
             .map(|(greater, lesser)| (symbol_ids[&greater], symbol_ids[&lesser]))
             .collect();
-        let mut groups = vec![BTreeMap::<u8, Vec<usize>>::new(); definition.symbols.len()];
+        let mut groups = vec![BTreeMap::<u64, Vec<usize>>::new(); definition.symbols.len()];
         for (index, equation) in definition.equations.iter().enumerate() {
             // A `symbolic` equation is no step of `->E` on ground terms.
             if equation.symbolic {

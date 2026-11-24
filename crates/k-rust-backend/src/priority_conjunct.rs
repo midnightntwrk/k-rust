@@ -97,8 +97,8 @@ pub enum PriorityConjunctFailure {
     /// `own` of the rule carrying the conjunct; `path` lists the steps from the conjunct's alias
     /// down to the disjunct that names `rule`.
     NotStrictlyHigher {
-        named: u8,
-        own: u8,
+        named: u64,
+        own: u64,
         rule: SentenceKey,
         path: Vec<DisjunctStep>,
     },
@@ -152,7 +152,7 @@ impl fmt::Display for PriorityConjunctFailure {
 /// The highest priority a nullary alias names, and where.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Witness {
-    pub(crate) priority: u8,
+    pub(crate) priority: u64,
     /// The named rule of that priority.
     pub(crate) rule: SentenceKey,
     /// The steps from the summarised alias down to the disjunct that names `rule`.
@@ -178,7 +178,7 @@ struct WrittenRule<'a> {
     attributes: &'a kore::Attributes,
     application: Vec<&'a kore::Pattern>,
     /// `(priority, executable)` once the attributes are parsed: only rules a disjunct names are.
-    facts: Option<(u8, bool)>,
+    facts: Option<(u64, bool)>,
 }
 
 /// The rewrite axioms of a definition by applicability pattern, and the memoised summaries of its
@@ -322,7 +322,7 @@ impl<'a> PriorityConjuncts<'a> {
                         .all(|(component, applied)| renaming.pattern(component, applied))
             })
             .collect::<Vec<_>>();
-        let mut named: Option<(u8, SentenceKey)> = None;
+        let mut named: Option<(u64, SentenceKey)> = None;
         let mut excluded = None;
         for candidate in matching {
             let (priority, executable) = self.facts(candidate)?;
@@ -342,7 +342,7 @@ impl<'a> PriorityConjuncts<'a> {
         })
     }
 
-    fn facts(&mut self, rule: usize) -> Result<(u8, bool), SummaryError> {
+    fn facts(&mut self, rule: usize) -> Result<(u64, bool), SummaryError> {
         let rule = &mut self.rules[rule];
         if let Some(facts) = rule.facts {
             return Ok(facts);
@@ -466,7 +466,7 @@ fn without_conjuncts(
 enum Named {
     /// The rules of least priority among the qualifying rules it names.
     Rule {
-        priority: u8,
+        priority: u64,
         rule: SentenceKey,
     },
     /// It has the applicability pattern of rules, none of which qualifies.
@@ -651,7 +651,7 @@ mod tests {
             .collect()
     }
 
-    fn witness(priority: u8, index: usize, steps: &[(&str, usize)]) -> Summary {
+    fn witness(priority: u64, index: usize, steps: &[(&str, usize)]) -> Summary {
         Ok(Some(Witness {
             priority,
             rule: rule(index),

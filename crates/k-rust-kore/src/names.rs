@@ -348,34 +348,36 @@ impl KoreAttribute {
 }
 
 /// The rank of a rule whose `priority` or `simplification` attribute names none.
-pub const DEFAULT_RULE_PRIORITY: u8 = 50;
+pub const DEFAULT_RULE_PRIORITY: u64 = 50;
 
-/// The rank of an `owise` rule: after every rank a `priority` or `simplification` attribute
-/// names.
+/// The rank of an `owise` rule: K's text gives `owise` the number 200
+/// (kk:t02-step-successors [ruling.kore] (1); user_manual.md 1739-1741).
 ///
-/// An `owise` rule applies only where no other rule of its group applies, whatever that rule's
-/// priority, so its rank must be strictly larger than every explicit rank. Rules of one rank
-/// are alternatives of each other, so an explicit rank equal to this one would let the `owise`
-/// rule apply beside a rule it must yield to. [`rule_priority`] therefore reads no explicit rank
-/// at or above this value.
-pub const OWISE_RULE_PRIORITY: u8 = u8::MAX;
+/// A rule applies only where no rule of its group with a smaller rank does, and rules of one
+/// rank are alternatives of each other; so an `owise` rule yields to every rule of a smaller
+/// number and ties with one of 200.
+pub const OWISE_RULE_PRIORITY: u64 = 200;
+
+/// The largest rank a rule may have: 2^53 - 1, the largest integer every consumer of the wire
+/// represents exactly, the binding's JavaScript `number` included (`Number.MAX_SAFE_INTEGER`).
+/// A larger number is valid KORE whose rank the wire would not carry exactly, so the backend
+/// does not run it (ticket krust-priority-numbers).
+pub const MAX_RULE_PRIORITY: u64 = (1 << 53) - 1;
 
 /// The rank a `priority` or `simplification` attribute's string names: the default for the empty
-/// string, otherwise a decimal natural number below [`OWISE_RULE_PRIORITY`]. `None` for every
-/// other string.
+/// string, otherwise a decimal numeral of digits only, read as a natural number no larger than
+/// [`MAX_RULE_PRIORITY`]. `None` for every other string.
 ///
 /// A priority ranks the rules of a group: a rule applies only where no rule of a smaller rank
-/// does. Ranks are natural numbers, and the backend represents them in a byte whose largest
-/// value is reserved for `owise` rules. The frontend rejects, at the sentence, every attribute
-/// value this function does not read, so a compiled definition carries only readable ranks.
-pub fn rule_priority(value: &str) -> Option<u8> {
+/// does. The frontend rejects, at the sentence, every attribute value this function does not
+/// read, so a compiled definition carries only readable ranks.
+pub fn rule_priority(value: &str) -> Option<u64> {
     if value.is_empty() {
         Some(DEFAULT_RULE_PRIORITY)
+    } else if value.bytes().all(|byte| byte.is_ascii_digit()) {
+        value.parse().ok().filter(|&rank| rank <= MAX_RULE_PRIORITY)
     } else {
-        value
-            .parse()
-            .ok()
-            .filter(|&rank| rank < OWISE_RULE_PRIORITY)
+        None
     }
 }
 
@@ -513,12 +515,28 @@ impl Attributes {
 mod tests {
 
     #[test]
-    fn rule_priority_reads_the_default_and_the_naturals_below_the_owise_rank() {
+    fn rule_priority_reads_the_default_and_the_naturals_the_wire_carries() {
         assert_eq!(rule_priority(""), Some(DEFAULT_RULE_PRIORITY));
         assert_eq!(rule_priority("0"), Some(0));
         assert_eq!(rule_priority("254"), Some(254));
+        assert_eq!(rule_priority("255"), Some(255));
+        assert_eq!(rule_priority("300"), Some(300));
         assert_eq!(rule_priority("007"), Some(7));
-        for value in ["255", "256", "-1", "abc", " 5", "5.0", "1e2"] {
+        assert_eq!(
+            rule_priority("9007199254740991"),
+            Some(9_007_199_254_740_991)
+        );
+        assert_eq!(MAX_RULE_PRIORITY, 9_007_199_254_740_991);
+        for value in [
+            "9007199254740992",
+            "18446744073709551616",
+            "+40",
+            "-1",
+            "abc",
+            " 5",
+            "5.0",
+            "1e2",
+        ] {
             assert_eq!(rule_priority(value), None, "{value}");
         }
     }

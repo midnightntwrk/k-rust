@@ -216,7 +216,7 @@ mod subject {
         /// The remainders of the current priority's applications, which narrow the subject when
         /// the priority ends. Only a `Remainder` enters it.
         blocked: Vec<Predicate>,
-        priority: Option<u8>,
+        priority: Option<u64>,
         /// The subject's decided definedness, until the first narrowing states it
         /// (`SubjectDefinedness::Where`): what an earlier rule leaves over is offered on, and
         /// its instances where that definedness fails are no configuration.
@@ -258,7 +258,7 @@ mod subject {
         }
 
         /// The priority whose rules the subject is being offered to.
-        pub(in crate::rewrite) fn priority(&self) -> Option<u8> {
+        pub(in crate::rewrite) fn priority(&self) -> Option<u64> {
             self.priority
         }
 
@@ -295,7 +295,7 @@ mod subject {
         /// waiting remainder narrows the subject, since a rule that applies blocks the lower
         /// priorities whether its result is defined or not. Whether the subject's constraints
         /// grew.
-        pub(in crate::rewrite) fn enter_priority(&mut self, priority: Option<u8>) -> bool {
+        pub(in crate::rewrite) fn enter_priority(&mut self, priority: Option<u64>) -> bool {
             let before = self.pattern.constraints.len();
             if !self.blocked.is_empty() {
                 self.restrict();

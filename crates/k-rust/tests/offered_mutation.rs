@@ -14,9 +14,8 @@
 //! - `concrete` and `symbolic` removed, where it has one;
 //! - lowered: the axiom ranked one below the lowest other axiom it competes with (the rewrite
 //!   rules, for a rule; the equations of its kind and head symbol, or of its connective for a
-//!   ceil or predicate equation), as `owise` where that rank is 255, and skipped where it already
-//!   ranks below all of them or no rank is left below them (an `owise` competitor, or a
-//!   simplification competitor at 254).
+//!   ceil or predicate equation), and skipped where it already ranks below all of them or no
+//!   rank the backend reads is left below them.
 //!
 //! The mutant's leaves (state, depth, halt reason, trace, candidates and remainder) must equal
 //! the original run's. Diagnostics are not compared: they explain work, and the mutant may do
@@ -45,6 +44,7 @@ use k_rust::{
         parser::{parse_definition, parse_pattern},
         printer::Printer,
     },
+    names::{MAX_RULE_PRIORITY, OWISE_RULE_PRIORITY},
     outer::{LoadOptions, ResolvedSource, load_with_options},
 };
 use serde_json::Value;
@@ -222,16 +222,15 @@ fn attribute_value<'a>(attributes: &'a Attributes, name: &str) -> Option<&'a str
     })
 }
 
-/// The rank the backend reads from an axiom's attributes: 255 for `owise`, otherwise its
-/// `priority` or `simplification` value, 50 when it has none or an empty one.
-fn rank(attributes: &Attributes) -> u16 {
-    if attribute_value(attributes, "owise").is_some() {
-        return 255;
-    }
-    attribute_value(attributes, "priority")
+/// The rank the backend reads from an axiom's attributes: the least of its `priority` or
+/// `simplification` value and, for `owise`, 200; 50 when it has none or an empty one.
+fn rank(attributes: &Attributes) -> u64 {
+    let stated = attribute_value(attributes, "priority")
         .or_else(|| attribute_value(attributes, "simplification"))
         .filter(|value| !value.is_empty())
-        .map_or(50, |value| value.parse().unwrap())
+        .map(|value| value.parse().unwrap());
+    let owise = attribute_value(attributes, "owise").map(|_| OWISE_RULE_PRIORITY);
+    stated.into_iter().chain(owise).min().unwrap_or(50)
 }
 
 /// The axioms an axiom competes with by priority share this key: every rewrite rule, and the
@@ -265,7 +264,7 @@ fn competition(pattern: &Pattern, attributes: &Attributes) -> String {
 
 /// The rank one below every other catalog axiom that the axioms with id `id` compete with;
 /// `None` where they already rank below all of them, or no rank is left below them.
-fn lowered_rank(definition: &Definition, id: &str, catalog: &BTreeSet<String>) -> Option<u16> {
+fn lowered_rank(definition: &Definition, id: &str, catalog: &BTreeSet<String>) -> Option<u64> {
     let axioms = definition
         .modules
         .iter()
@@ -301,10 +300,8 @@ fn lowered_rank(definition: &Definition, id: &str, catalog: &BTreeSet<String>) -
         .map(|&(_, _, rank, _)| rank)
         .max()?;
     let own_rank = own.iter().map(|&&(_, _, rank, _)| rank).min()?;
-    let simplification = own.iter().any(|&&(.., simplification)| simplification);
     let lowered = lowest_other + 1;
-    (own_rank <= lowest_other && lowered <= if simplification { 254 } else { 255 })
-        .then_some(lowered)
+    (own_rank <= lowest_other && lowered <= MAX_RULE_PRIORITY).then_some(lowered)
 }
 
 /// The kinds of mutant of one axiom.
@@ -314,7 +311,7 @@ enum Mutation {
     OwiseRemoved,
     SetAsideRemoved,
     /// Ranked at the given rank, below every other axiom it competes with.
-    Lowered(u16),
+    Lowered(u64),
 }
 
 impl Mutation {
@@ -369,10 +366,10 @@ impl Mutation {
                     )
                 });
                 let rank = rank.to_string();
-                attributes.0.push(match (simplification, rank.as_str()) {
-                    (true, _) => attribute("simplification", Some(&rank)),
-                    (false, "255") => attribute("owise", None),
-                    (false, _) => attribute("priority", Some(&rank)),
+                attributes.0.push(if simplification {
+                    attribute("simplification", Some(&rank))
+                } else {
+                    attribute("priority", Some(&rank))
                 });
                 true
             }

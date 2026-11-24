@@ -12,30 +12,24 @@
 //! every candidate gives the one order, and the axiom runs with the least of them (its
 //! [`crate::rule::RuleAttributes::priority`]).
 //!
-//! Two cases are refused at load as unsupported, naming a ticket:
-//! - two axioms of a form whose candidates order each other with no single number in either's
-//!   interval: no entry rules how their readings combine (ticket
-//!   rewrite-several-numbers-overlap);
-//! - a rewrite rule this backend ranks after every explicit number for owise (its least
-//!   candidate is owise's 200) beside a rewrite rule of its sort with a number from 200 to 254
-//!   that can match a term it matches: K's text gives owise 200, so the two orders differ, and on
-//!   that term the order is observable (ticket krust-priority-numbers). Two rules that match no
-//!   common term need no order ([`unranked_owise`]).
+//! One case is refused at load as unsupported, naming a ticket: two axioms of a form whose
+//! candidates order each other with no single number in either's interval: no entry rules how
+//! their readings combine (ticket rewrite-several-numbers-overlap).
 //!
-//! The rewrite axioms of a sort with sort parameters stand for their instances, which the first
-//! check does not form; they are left out of it. The second reads the internal rules, those of
-//! such axioms included, and so refuses at least where it would on the instances.
+//! An owise function equation ranks owise's 200 beside its function's other equations, as K's
+//! text gives it (kk:t211, kk:t248): after every sibling below 200, unordered against a sibling of
+//! 200, before a sibling above 200.
+//!
+//! The rewrite axioms of a sort with sort parameters stand for their instances, which this check
+//! does not form; they are left out of it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use k_rust_kore::kore::ast as kore;
 
-use crate::definition::{BackendDefinition, DefinitionError, SortInfo, internalize_sort};
+use crate::definition::{DefinitionError, SortInfo, internalize_sort};
 use crate::open_point::OpenPoint;
-use crate::rule::{
-    ClassifiedAxiom, IndexedRewriteRule, OWISE_NUMBER, RuleNumbers, SeveralNumbers,
-    left_sides_apart,
-};
+use crate::rule::{ClassifiedAxiom, RuleNumbers, SeveralNumbers};
 use crate::term::{Name, Sort};
 
 /// The sorts at which the order of the rewrite axioms is an open point, each with the point and
@@ -119,7 +113,7 @@ enum Verdict {
 /// The verdict at one sort, from its rewrite axioms' numbers and unique ids. The open points come
 /// first, t410's before t424's (whose form presupposes the priority attributes state one number);
 /// an open point's answer does not depend on how the backend ranks the rules, so it holds
-/// whatever the unsupported cases after it (and [`unranked_owise`]) would say.
+/// whatever the unsupported case after it would say.
 fn verdict(rules: &[(&RuleNumbers, &str)]) -> Verdict {
     let candidates = rules
         .iter()
@@ -174,60 +168,6 @@ fn verdict(rules: &[(&RuleNumbers, &str)]) -> Verdict {
         }
     }
     Verdict::Agreed
-}
-
-/// The owise guard, once the rewrite rules are internalized and keyed: at a sort whose order is
-/// not open, a rule this backend ranks [`k_rust_kore::names::OWISE_RULE_PRIORITY`] (an owise
-/// rule whose least candidate is owise's 200) beside a rule with a stated number from 200 to 254
-/// is unsupported unless no term is matched by both left-hand sides. K's text ranks the first
-/// 200, at or before the second, where this backend ranks it after; on a term both match the
-/// step tries them in the two orders. Where no term is matched by both, at most one applies to
-/// any instance of a state, so the order is not observable. Two rules this backend ranks alike
-/// are no pair: both have owise's 200 as least candidate, which K's text ties, unless one is of a
-/// form whose interval holds the other's 200, an open point the first check found.
-pub(crate) fn unranked_owise(definition: &BackendDefinition) -> Result<(), DefinitionError> {
-    let owise_rank = k_rust_kore::names::OWISE_RULE_PRIORITY;
-    let mut by_sort = BTreeMap::<Sort, Vec<&IndexedRewriteRule>>::new();
-    for rule in definition
-        .rewrite_theory()
-        .values()
-        .flat_map(BTreeMap::values)
-        .flatten()
-    {
-        by_sort.entry(rule.lhs.sort()).or_default().push(rule);
-    }
-    for (sort, rules) in by_sort {
-        if definition.open_rule_order(|| sort).is_some() {
-            continue;
-        }
-        let ranked_late = |number: &u64| (OWISE_NUMBER..u64::from(owise_rank)).contains(number);
-        for owise in rules
-            .iter()
-            .filter(|rule| rule.attributes.priority == owise_rank)
-        {
-            let Some(other) = rules.iter().find(|other| {
-                other.attributes.priority != owise_rank
-                    && other.attributes.numbers.stated.iter().any(ranked_late)
-                    && !left_sides_apart(definition, owise, other)
-            }) else {
-                continue;
-            };
-            let name = |rule: &IndexedRewriteRule| rule.attributes.diagnostic_name(str::to_owned);
-            return Err(DefinitionError::UnsupportedRuleOrder {
-                sort: crate::externalize::sort(&sort).to_string(),
-                ticket: "krust-priority-numbers",
-                detail: format!(
-                    "the owise rewrite axiom {} stands beside the rewrite axiom {} of a number \
-                     from {OWISE_NUMBER} to {}, and a term may match both: K's text gives owise \
-                     {OWISE_NUMBER}, and this backend ranks owise after every explicit number",
-                    name(owise),
-                    name(other),
-                    owise_rank - 1
-                ),
-            });
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -321,8 +261,8 @@ mod tests {
     }
 
     /// Two axioms of a form whose intervals meet with no single number in either: unsupported.
-    /// An owise axiom beside a number from 200 to 254 is no verdict at a sort: its guard reads
-    /// the rules' left-hand sides (`unranked_owise`).
+    /// A pure owise axiom beside a single number, below, at or above its 200, agrees: owise
+    /// ranks 200, as K's text gives it.
     #[test]
     fn the_unruled_case_is_unsupported() {
         let ticket = |verdict: Verdict| match verdict {
@@ -336,7 +276,7 @@ mod tests {
             ])),
             "rewrite-several-numbers-overlap"
         );
-        for number in [199, 200, 254] {
+        for number in [199, 200, 254, 300] {
             assert_eq!(
                 at(&[(numbers(&[], true), "o"), (numbers(&[number], false), "s")]),
                 Verdict::Agreed

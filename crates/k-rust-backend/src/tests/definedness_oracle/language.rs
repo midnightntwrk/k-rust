@@ -116,8 +116,8 @@ impl Symbol {
 }
 
 /// The priority of an equation: lower applies first. `owise` is 200, the default 50.
-pub(super) const DEFAULT_PRIORITY: u8 = 50;
-pub(super) const OWISE_PRIORITY: u8 = 200;
+pub(super) const DEFAULT_PRIORITY: u64 = 50;
+pub(super) const OWISE_PRIORITY: u64 = 200;
 
 #[derive(Clone, Debug)]
 pub(super) struct Equation {
@@ -127,7 +127,7 @@ pub(super) struct Equation {
     pub(super) requires: Option<Pat>,
     /// A Boolean term the equation ensures true: where it is false the instance is `\bottom`.
     pub(super) ensures: Option<Pat>,
-    pub(super) priority: u8,
+    pub(super) priority: u64,
     /// `Some((greater, lesser))` for an overload equation.
     pub(super) overload: Option<(String, String)>,
     /// `symbolic`: an axiom the evaluator never applies to a ground term (precondition P4).
@@ -406,7 +406,7 @@ impl Definition {
         rhs: Pat,
         requires: Option<Pat>,
         ensures: Option<Pat>,
-        priority: u8,
+        priority: u64,
     ) -> Self {
         self.equations.push(Equation {
             lhs,

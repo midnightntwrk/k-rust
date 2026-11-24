@@ -850,8 +850,9 @@ pub(super) const JUNK: &str = "M+";
 pub(super) const WITNESS: &str = "W";
 
 /// The priority of the witness equations in `D+`: below every priority group a definition of
-/// the oracle's language writes.
-pub(super) const WITNESS_PRIORITY: u8 = u8::MAX;
+/// the oracle's language writes, as the backend's witnesses are
+/// (`confluence::witness::WITNESS_PRIORITY`).
+pub(super) const WITNESS_PRIORITY: u64 = u64::MAX;
 
 /// The oracle's pattern of a backend pattern, when it is one the oracle's language writes over
 /// `definition`'s symbols and sorts.

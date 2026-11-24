@@ -613,7 +613,14 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
 /// unchanged; a definition loaded with a table of its own is now judged by that table, so an
 /// equation at a hook one of its entries serves is paired with the hook's written meaning rather
 /// than counted unevaluated.
-const CONFLUENCE_RS: &str = "2172757e441f06276e0dceb9ae1bf606cdddd0cb5b3b554bf868603184cf9a10";
+/// k-rust step 2 (t02/t410/t424 priority numbers): 2172757e -> faefd2db: GroupKey.priority and
+/// Groups' rank key u8 -> u64, no logic change in this file. Beside it, witness.rs's
+/// WITNESS_PRIORITY moves from u8::MAX, which was also the owise rank, to u64::MAX above every
+/// writable rank, and owise ranks 200. The guard that kept witnesses off every index with an
+/// owise group fired only through that collision, so witnesses are now proposed there too,
+/// adopted under the same no-pair-lost test. A pair can only join where it did not, so kink can
+/// only admit more.
+const CONFLUENCE_RS: &str = "faefd2db43a2d5dbd3fbcfbceee2c4a4bc79766b7b2ee70d329eb325416abff4";
 
 /// The taint closure (`confluence/closure.rs`): `taintable`, which with `certified_root` decides
 /// the early return the probe head turns off (an equation head is taintable), by digest (re-pin

@@ -365,7 +365,9 @@ pub struct CompiledRuleOutput {
     pub kind: CompiledRuleKind,
     pub executable: bool,
     pub label: Option<String>,
-    pub priority: u8,
+    /// The rule's rank, at most `k_rust_kore::names::MAX_RULE_PRIORITY` (2^53 - 1), so that a
+    /// JavaScript `number` holds it exactly.
+    pub priority: u64,
     pub origins: Vec<CompiledRuleOriginOutput>,
     pub shared_identity: bool,
 }

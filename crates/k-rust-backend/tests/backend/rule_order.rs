@@ -115,11 +115,15 @@ fn owise_beside_a_number_is_t424s_open_point_where_the_order_differs() {
 fn unranked_numbers_are_unsupported() {
     for (first, second, ticket) in [
         (
-            "owise{}()",
-            Some(r#"priority{}("210")"#),
+            r#"priority{}("9007199254740992")"#,
+            None,
             "krust-priority-numbers",
         ),
-        (r#"priority{}("300")"#, None, "krust-priority-numbers"),
+        (
+            "owise{}()",
+            Some(r#"priority{}("18446744073709551616")"#),
+            "krust-priority-numbers",
+        ),
         (
             FORTY_SIXTY,
             Some(r#"priority{}("50"), priority{}("70")"#),
@@ -136,103 +140,86 @@ fn unranked_numbers_are_unsupported() {
     }
 }
 
-/// An owise rule beside a rule of a number from 200 to 254 whose left-hand side matches no term
-/// the owise rule's does needs no order between them: the text loads, and each runs.
-#[test]
-fn an_owise_rule_apart_from_a_late_number_runs() {
-    let definition = BackendDefinition::internalize(
-        &parse_definition(&text_from(
-            "Lblb",
-            "owise{}()",
-            Some(r#"priority{}("210")"#),
-        ))
-        .unwrap(),
-        "M",
-    )
-    .expect("the text loads");
-    for (from, to) in [("Lbla", "Lblb"), ("Lblb", "Lblc")] {
-        let subject = Pattern {
-            term: internal_term(&definition, &format!("{from}{{}}()")),
-            constraints: Vec::new(),
-        };
-        let expected = format!("{:?}", internal_term(&definition, &format!("{to}{{}}()")));
-        let found = match rewrite_step(&definition, &subject, &mut FreshCounter::default())
-            .expect("not stopped")
-        {
-            RewriteResult::Finished(applied) => format!("{:?}", applied.pattern.term),
-            RewriteResult::Branch { branches, .. } if branches.len() == 1 => {
-                format!("{:?}", branches[0].pattern.term)
-            }
-            other => panic!("unexpected step: {other:#?}"),
-        };
-        assert_eq!(found, expected, "{from}");
-    }
+/// The successors of the step from a, each as the internal term prints, sorted.
+fn successors(first: &str, second: Option<&str>) -> Vec<String> {
+    let definition = load(first, second).expect("the text loads");
+    let subject = Pattern {
+        term: internal_term(&definition, "Lbla{}()"),
+        constraints: Vec::new(),
+    };
+    let mut found = match rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        .expect("not stopped")
+    {
+        RewriteResult::Finished(applied) => vec![format!("{:?}", applied.pattern.term)],
+        RewriteResult::Branch { branches, .. } => branches
+            .iter()
+            .map(|branch| format!("{:?}", branch.pattern.term))
+            .collect(),
+        other => panic!("unexpected step: {other:#?}"),
+    };
+    found.sort();
+    found
 }
 
-/// A configuration with one `<k>` cell (`one`) and one with threads, each a `<k>` cell, in a set
-/// (`top`), with an owise rule whose cell starts with `owise_head` and a rule of priority 210
-/// whose cell starts with `late_head`.
-fn cells(
-    threads: bool,
-    owise_head: &str,
-    late_head: &str,
-) -> Result<BackendDefinition, DefinitionError> {
-    let rule = |head: &str, attributes: &str| {
-        if threads {
+/// owise ranks 200, as K's text gives it (kk:t02-step-successors (1)): before a rule of 210, so
+/// a steps to b; after a rule of 190, so a steps to c; beside a rule of 200 a tie, so a steps to
+/// both. A priority past a byte, alone, loads and runs.
+#[test]
+fn owise_ranks_200_among_the_rewrite_rules() {
+    steps_to("owise{}()", Some(r#"priority{}("210")"#), "Lblb");
+    steps_to("owise{}()", Some(r#"priority{}("190")"#), "Lblc");
+    let definition = load("owise{}()", Some(r#"priority{}("200")"#)).expect("the text loads");
+    let mut both = ["Lblb", "Lblc"]
+        .map(|constant| {
             format!(
-                r"  axiom{{}} \rewrites{{SortGeneratedTopCell{{}}}}(\and{{SortGeneratedTopCell{{}}}}(\top{{SortGeneratedTopCell{{}}}}(), top{{}}(threads{{}}(thread{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}({head}{{}}(), dotk{{}}()))), Rest:SortThreads{{}}))), top{{}}(Rest:SortThreads{{}})) [{attributes}]
-"
+                "{:?}",
+                internal_term(&definition, &format!("{constant}{{}}()"))
             )
-        } else {
-            format!(
-                r"  axiom{{}} \rewrites{{SortGeneratedTopCell{{}}}}(\and{{SortGeneratedTopCell{{}}}}(\top{{SortGeneratedTopCell{{}}}}(), one{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}({head}{{}}(), dotk{{}}())))), one{{}}(Lbl'-LT-'k'-GT-'{{}}(dotk{{}}()))) [{attributes}]
-"
-            )
-        }
+        })
+        .to_vec();
+    both.sort();
+    assert_eq!(successors("owise{}()", Some(r#"priority{}("200")"#)), both);
+    steps_to(r#"priority{}("300")"#, None, "Lblb");
+    steps_to(
+        r#"priority{}("9007199254740991")"#,
+        Some(r#"priority{}("300")"#),
+        "Lblc",
+    );
+}
+
+/// A function `f` with an owise equation f(X) = c and an equation f(a) = b with `attributes`.
+fn equations(attributes: &str) -> Result<BackendDefinition, DefinitionError> {
+    let equation = |argument: &str, result: &str, attributes: &str| {
+        format!(
+            "  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortS{{}}, R}}(X0:SortS{{}}, {argument}), \\top{{R}}())), \\equals{{SortS{{}}, R}}(Lblf{{}}(X0:SortS{{}}), \\and{{SortS{{}}}}({result}{{}}(), \\top{{SortS{{}}}}()))) [{attributes}]\n"
+        )
     };
-    let text = String::from(
-        r#"[]
-module M
-  sort SortK{} []
-  sort SortKItem{} []
-  sort SortKCell{} []
-  sort SortGeneratedTopCell{} []
-  symbol inj{From, To}(From) : To [sortInjection{}()]
-  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}()]
-  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
-  symbol Lbl'-LT-'k'-GT-'{}(SortK{}) : SortKCell{} [constructor{}(), functional{}()]
-  symbol A{}() : SortKItem{} [constructor{}(), functional{}()]
-  symbol B{}() : SortKItem{} [constructor{}(), functional{}()]
-  hooked-sort SortThreads{}
-    [hook{}("SET.Set"), unit{}(dotThreads{}()), element{}(thread{}()), concat{}(threads{}())]
-  hooked-symbol dotThreads{}() : SortThreads{} [function{}(), total{}(), hook{}("SET.unit")]
-  hooked-symbol thread{}(SortKCell{}) : SortThreads{}
-    [function{}(), total{}(), hook{}("SET.element")]
-  hooked-symbol threads{}(SortThreads{}, SortThreads{}) : SortThreads{}
-    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
-  symbol top{}(SortThreads{}) : SortGeneratedTopCell{} [constructor{}(), functional{}()]
-  symbol one{}(SortKCell{}) : SortGeneratedTopCell{} [constructor{}(), functional{}()]
-"#,
-    ) + &rule(owise_head, "owise{}()")
-        + &rule(late_head, r#"priority{}("210")"#)
-        + "endmodule []\n";
+    let mut text = String::from("[]\nmodule M\n  sort SortS{} []\n");
+    for constant in ["Lbla", "Lblb", "Lblc"] {
+        text.push_str(&format!(
+            "  symbol {constant}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]\n"
+        ));
+    }
+    text.push_str("  symbol Lblf{}(SortS{}) : SortS{} [function{}()]\n");
+    text.push_str(&equation(
+        "VarO:SortS{}",
+        "Lblc",
+        r#"label{}("f-owise"), owise{}()"#,
+    ));
+    text.push_str(&equation("Lbla{}()", "Lblb", attributes));
+    text.push_str("endmodule []\n");
     BackendDefinition::internalize(&parse_definition(&text).unwrap(), "M")
 }
 
-/// Two rules whose one `<k>` cell, at one position, starts with distinct constructors match no
-/// common term: the owise rule beside a late number loads. Threads in a set are matched cell by
-/// cell, so a state holding both threads matches both rules whatever their heads, and the pair
-/// is refused; as it is with one cell when the heads are the same.
+/// An owise function equation ranks 200 beside its function's other equations, as K's text gives
+/// it: the function loads whatever its sibling's number, below, at or above 200, or none.
 #[test]
-fn the_owise_guard_reads_the_k_cell_only_at_one_position() {
-    cells(false, "A", "B").expect("one cell, distinct heads: the text loads");
-    for (threads, late_head) in [(false, "A"), (true, "B"), (true, "A")] {
-        let error = cells(threads, "A", late_head)
-            .expect_err("refused")
-            .to_string();
-        assert!(
-            error.starts_with("unsupported: ") && error.contains("krust-priority-numbers"),
-            "threads {threads}, {late_head}: {error}"
-        );
+fn an_owise_equation_beside_any_sibling_loads() {
+    for number in ["199", "200", "210", "300"] {
+        equations(&format!(
+            r#"label{{}}("f-sibling"), priority{{}}("{number}")"#
+        ))
+        .unwrap_or_else(|error| panic!("{number}: {error}"));
     }
+    equations(r#"label{}("f-plain")"#).expect("a sibling of no stated number loads");
 }

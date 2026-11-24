@@ -1677,7 +1677,7 @@ fn group_counts_keep_priorities_and_the_bare_variable_group_apart() {
         ),
     ));
     let claims = definition.value_claims_in_scope(CheckScope::All);
-    let at = |index: TermIndex, priority: u8| {
+    let at = |index: TermIndex, priority: u64| {
         claims
             .group_counts()
             .get(&GroupKey { index, priority })
@@ -1689,7 +1689,7 @@ fn group_counts_keep_priorities_and_the_bare_variable_group_apart() {
     assert_eq!(shape(f(10)), (1, 0, 0), "{:?}", f(10));
     assert_eq!(shape(f(50)), (2, 1, 0), "{:?}", f(50));
     assert_eq!(f(50).joined, 1, "{:?}", f(50));
-    assert_eq!(shape(f(255)), (1, 0, 0), "{:?}", f(255));
+    assert_eq!(shape(f(200)), (1, 0, 0), "{:?}", f(200));
     let f_groups = claims
         .group_counts()
         .keys()
@@ -1702,7 +1702,7 @@ fn group_counts_keep_priorities_and_the_bare_variable_group_apart() {
     assert_eq!(shape(variable), (1, 0, 0), "{variable:?}");
     // The groups of `f` hold its four executable equations, not the simplification equation,
     // and the groups together count exactly the check's executable equations.
-    assert_eq!(f(10).equations + f(50).equations + f(255).equations, 4);
+    assert_eq!(f(10).equations + f(50).equations + f(200).equations, 4);
     assert_eq!(
         summed_group_counts(&claims).equations,
         claims.counts().equations

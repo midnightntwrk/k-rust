@@ -176,7 +176,7 @@ impl Writer {
             self.text(b'x', &name);
             self.text(b's', &sort);
         }
-        self.number(b'p', u64::from(*priority));
+        self.number(b'p', *priority);
         // Marks of one number are their rank; marks of several state each candidate, so two
         // rules that differ there are told apart (and every other rule's digest is unchanged).
         if numbers.several().is_some() {
@@ -185,6 +185,11 @@ impl Writer {
             for candidate in candidates {
                 self.number(b'm', candidate);
             }
+        } else if numbers.owise {
+            // An owise mark of one number ranks 200, as a stated 200 does, but the two are
+            // different marks (an owise sentence applies only where no other of its group does,
+            // and `deferred::fold_selected_requires` reads the mark), so they are told apart.
+            self.number(b'o', 1);
         }
         self.number(b'b', u64::from(*simplification));
         self.number(b'b', u64::from(*preserves_definedness));

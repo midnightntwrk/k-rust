@@ -868,7 +868,7 @@ impl Candidate for crate::rule::PredicateRewriteRule {
 pub(crate) struct Selection<'a, R, G, P>
 where
     R: Candidate + 'a,
-    G: Iterator<Item = (u8, &'a [Arc<R>])> + Clone,
+    G: Iterator<Item = (u64, &'a [Arc<R>])> + Clone,
     P: FnMut(&R) -> bool,
 {
     groups: G,
@@ -882,7 +882,7 @@ where
 impl<'a, R, G, P> Selection<'a, R, G, P>
 where
     R: Candidate + 'a,
-    G: Iterator<Item = (u8, &'a [Arc<R>])> + Clone,
+    G: Iterator<Item = (u64, &'a [Arc<R>])> + Clone,
     P: FnMut(&R) -> bool,
 {
     pub(crate) fn new(groups: G, candidate: fn(&R) -> bool, probe: P) -> Self {
@@ -895,7 +895,7 @@ where
     }
 
     /// The groups in order, each with its priority and its candidates, which it yields in order.
-    pub(crate) fn groups(&self) -> impl Iterator<Item = (u8, Group<'_, 'a, R>)> + '_ {
+    pub(crate) fn groups(&self) -> impl Iterator<Item = (u64, Group<'_, 'a, R>)> + '_ {
         self.groups
             .clone()
             .enumerate()
@@ -928,7 +928,7 @@ where
 impl<'a, R, G, P> Drop for Selection<'a, R, G, P>
 where
     R: Candidate + 'a,
-    G: Iterator<Item = (u8, &'a [Arc<R>])> + Clone,
+    G: Iterator<Item = (u64, &'a [Arc<R>])> + Clone,
     P: FnMut(&R) -> bool,
 {
     fn drop(&mut self) {
@@ -942,7 +942,7 @@ where
 impl<'a, R, G, P> Selection<'a, R, G, P>
 where
     R: Candidate + 'a,
-    G: Iterator<Item = (u8, &'a [Arc<R>])> + Clone,
+    G: Iterator<Item = (u64, &'a [Arc<R>])> + Clone,
     P: FnMut(&R) -> bool,
 {
     /// Offer every candidate not taken ([`Selection`]). Out of line, so that the probe's work is
@@ -999,8 +999,8 @@ impl<'a, R> Iterator for Group<'_, 'a, R> {
 
 /// The groups of a selection stored by priority, as a [`Selection`] takes them.
 pub(crate) fn by_priority<R>(
-    groups: &std::collections::BTreeMap<u8, Vec<Arc<R>>>,
-) -> impl Iterator<Item = (u8, &[Arc<R>])> + Clone {
+    groups: &std::collections::BTreeMap<u64, Vec<Arc<R>>>,
+) -> impl Iterator<Item = (u64, &[Arc<R>])> + Clone {
     groups
         .iter()
         .map(|(priority, rules)| (*priority, rules.as_slice()))
@@ -1016,7 +1016,7 @@ pub(crate) fn every<R>(_: &R) -> bool {
 pub(crate) fn offer_all<'a, R, G, P>(groups: G, candidate: fn(&R) -> bool, probe: P)
 where
     R: Candidate + 'a,
-    G: Iterator<Item = (u8, &'a [Arc<R>])> + Clone,
+    G: Iterator<Item = (u64, &'a [Arc<R>])> + Clone,
     P: FnMut(&R) -> bool,
 {
     drop(Selection::new(groups, candidate, probe));

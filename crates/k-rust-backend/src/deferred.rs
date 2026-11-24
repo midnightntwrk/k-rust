@@ -42,7 +42,7 @@
 
 use std::{cell::RefCell, collections::VecDeque, marker::PhantomData, sync::Arc};
 
-use k_rust_kore::names::{BuiltinSort, OWISE_RULE_PRIORITY};
+use k_rust_kore::names::BuiltinSort;
 
 use crate::{
     builtin::{
@@ -1715,7 +1715,12 @@ fn fold_selected_requires(
     arguments: &[Term],
 ) -> Stoppable<Option<bool>> {
     let mut requires = rule.requires.iter().peekable();
-    if rule.attributes.priority == OWISE_RULE_PRIORITY
+    // An owise equation by its mark, not by its rank: an equation stated 200 shares owise's rank
+    // and keeps its leading `\not`. This skip assumes the leading `\not` is the competitor
+    // antecedent, but loading already drops that antecedent (`rule::function_conditions`), so
+    // here the skip can only drop the author's own leading `\not` conjunct; ticket
+    // krust-equation-premise-dropped removes it. Step 2 keeps the behaviour as it was.
+    if rule.attributes.numbers.owise
         && requires
             .peek()
             .is_some_and(|first| matches!(first, Predicate::Not(_)))
@@ -2085,6 +2090,63 @@ mod tests {
         definition
             .internalize_term(&syntax, &[])
             .expect("the term internalizes")
+    }
+
+    /// The skip reads the owise mark, not the rank: an equation stated 200 shares owise's rank
+    /// and keeps its leading `\not`. This pins the skip as step 2 left it; ticket
+    /// krust-equation-premise-dropped removes the skip, and this test with it.
+    #[test]
+    fn only_an_owise_equation_drops_its_leading_not() {
+        use std::collections::BTreeSet;
+
+        use crate::rule::{
+            Concreteness, Predicate, RuleAttributes, RuleNumbers, RuleRhs, make_rule,
+        };
+
+        let definition = definition();
+        let lhs = term(&definition, "done{}()");
+        let rule = |numbers: RuleNumbers| {
+            make_rule(
+                lhs.clone(),
+                RuleRhs::Term(lhs.clone()),
+                vec![Predicate::Not(Arc::new(Predicate::True))],
+                Vec::new(),
+                RuleAttributes {
+                    priority: 200,
+                    label: None,
+                    unique_id: "equation".into(),
+                    simplification: false,
+                    preserves_definedness: false,
+                    concreteness: Concreteness::Unconstrained,
+                    smt_lemma: false,
+                    executable: true,
+                    origins: Vec::new(),
+                    overload: None,
+                    numbers,
+                },
+                BTreeSet::new(),
+                None,
+            )
+        };
+        let folded = |numbers: RuleNumbers| {
+            super::fold_selected_requires(
+                &definition,
+                &rule(numbers),
+                &crate::substitution::Substitution::new(),
+                &[],
+            )
+            .expect("no stop is armed")
+        };
+        let owise = RuleNumbers {
+            stated: BTreeSet::new(),
+            owise: true,
+        };
+        let stated = RuleNumbers {
+            stated: BTreeSet::from([200]),
+            owise: false,
+        };
+        assert_eq!(folded(owise), Some(true));
+        assert_eq!(folded(stated), Some(false));
     }
 
     #[test]

@@ -127,7 +127,7 @@ pub struct LawIdentity {
     /// Its label.
     pub label: Option<String>,
     /// Its priority.
-    pub priority: u8,
+    pub priority: u64,
     /// Every written sentence it was internalized from, with its `Source` and `Location`.
     pub origins: Vec<RuleOrigin>,
     /// Its position among the rules its axiom gave, when the axiom gave several.

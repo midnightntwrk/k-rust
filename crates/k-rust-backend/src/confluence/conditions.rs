@@ -565,7 +565,7 @@ pub(super) fn memberships(definition: &BackendDefinition) -> Memberships {
 fn membership_sort(
     definition: &BackendDefinition,
     name: &Name,
-    groups: &std::collections::BTreeMap<u8, Vec<std::sync::Arc<RewriteRule>>>,
+    groups: &std::collections::BTreeMap<u64, Vec<std::sync::Arc<RewriteRule>>>,
 ) -> Option<Sort> {
     if definition.overloads().is_overloaded(name) {
         return None;

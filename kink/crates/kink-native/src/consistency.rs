@@ -250,13 +250,13 @@ impl fmt::Display for Inconsistency {
 /// indexes whose equations mention it; and for each equation, the sentences that wrote it.
 #[derive(Clone, Debug)]
 pub struct CompiledEquations {
-    theory: BTreeMap<TermIndex, BTreeMap<u8, Vec<RewriteRule>>>,
+    theory: BTreeMap<TermIndex, BTreeMap<u64, Vec<RewriteRule>>>,
     /// The simplification and ceil lemmas by index (k-rust's `simplification_theory` and
     /// `ceil_theory`), read alike: a changed lemma about a symbol changes how its terms are
     /// simplified, which a join of a pair that reaches it may read.
-    lemmas: [BTreeMap<TermIndex, BTreeMap<u8, Vec<RewriteRule>>>; 2],
+    lemmas: [BTreeMap<TermIndex, BTreeMap<u64, Vec<RewriteRule>>>; 2],
     /// The lemmas whose left-hand side is a predicate, by priority, read alike.
-    predicate_lemmas: BTreeMap<u8, Vec<PredicateRewriteRule>>,
+    predicate_lemmas: BTreeMap<u64, Vec<PredicateRewriteRule>>,
     /// For each symbol, the indexes whose equations apply it in their left-hand side, right-hand
     /// side, `requires` or `ensures`, and the members of its overload family.
     dependents: BTreeMap<String, BTreeSet<TermIndex>>,
@@ -300,7 +300,7 @@ impl CompiledEquations {
 
     fn read(definition: &BackendDefinition, side: &ValidatedDefinition) -> Self {
         let authors = authors(side);
-        let mut theory = BTreeMap::<TermIndex, BTreeMap<u8, Vec<RewriteRule>>>::new();
+        let mut theory = BTreeMap::<TermIndex, BTreeMap<u64, Vec<RewriteRule>>>::new();
         let mut dependents = BTreeMap::<String, BTreeSet<TermIndex>>::new();
         let mut equations = Vec::new();
         for (index, priorities) in definition.function_theory() {
@@ -866,8 +866,8 @@ pub fn admit_mutant_with(
 
 /// The indexes whose equations differ between two theories, an index of one only included.
 fn changed_indexes(
-    baseline: &BTreeMap<TermIndex, BTreeMap<u8, Vec<RewriteRule>>>,
-    mutant: &BTreeMap<TermIndex, BTreeMap<u8, Vec<RewriteRule>>>,
+    baseline: &BTreeMap<TermIndex, BTreeMap<u64, Vec<RewriteRule>>>,
+    mutant: &BTreeMap<TermIndex, BTreeMap<u64, Vec<RewriteRule>>>,
 ) -> BTreeSet<TermIndex> {
     baseline
         .keys()
@@ -955,8 +955,8 @@ fn reach(
 /// equations are ([`meaning`]): the check renames each witness's variables canonically, so two
 /// witnesses equal up to a renaming compare equal, and their unique ids (their text) and origins
 /// (the proposing equation) are not read.
-fn witness_theory(facts: &DataFacts) -> BTreeMap<TermIndex, BTreeMap<u8, Vec<RewriteRule>>> {
-    let mut theory = BTreeMap::<TermIndex, BTreeMap<u8, Vec<RewriteRule>>>::new();
+fn witness_theory(facts: &DataFacts) -> BTreeMap<TermIndex, BTreeMap<u64, Vec<RewriteRule>>> {
+    let mut theory = BTreeMap::<TermIndex, BTreeMap<u64, Vec<RewriteRule>>>::new();
     for rule in facts.witnesses() {
         theory
             .entry(term_index(&rule.lhs))

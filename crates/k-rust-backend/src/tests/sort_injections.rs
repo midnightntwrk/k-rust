@@ -173,7 +173,7 @@ fn dead_function_binder_is_absent_from_theory() {
         equations
             .values()
             .flatten()
-            .all(|rule| rule.attributes.priority == u8::MAX)
+            .all(|rule| rule.attributes.numbers.owise)
     );
 }
 

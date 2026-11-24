@@ -69,7 +69,8 @@ use k_rust_kore::kore::ast::{self as kore, KoreString};
 use k_rust_kore::kore::walk;
 use k_rust_kore::measure::{self, Algorithm, Counter};
 use k_rust_kore::names::{
-    DEFAULT_RULE_PRIORITY, KoreAttribute, MalformedAttribute, OWISE_RULE_PRIORITY, WellKnownSymbol,
+    DEFAULT_RULE_PRIORITY, KoreAttribute, MAX_RULE_PRIORITY, MalformedAttribute,
+    OWISE_RULE_PRIORITY, WellKnownSymbol,
 };
 
 use crate::{
@@ -682,23 +683,6 @@ impl CellIndex {
             )
     }
 
-    /// Whether no term is matched by both a pattern keyed `self` and one keyed `other`: one of
-    /// them is `None`, which matches nothing, or they are two distinct rigid keys (a free
-    /// constructor, a domain value, a collection), which the matcher refutes against each other.
-    /// Every other pair may meet: a wildcard, an overloaded head through a common overload, an
-    /// `anywhere` head through its equations.
-    pub(crate) fn apart(&self, other: &Self) -> bool {
-        let rigid = |key: &Self| {
-            matches!(
-                key,
-                Self::Constructor(_) | Self::Value(_) | Self::Map | Self::List | Self::Set
-            )
-        };
-        matches!(self, Self::None)
-            || matches!(other, Self::None)
-            || (rigid(self) && rigid(other) && self != other)
-    }
-
     /// The key of a conjunction `left /\ right`. The matcher matches each conjunct against the
     /// same term, so the conjunction is refuted where either conjunct is, and the key must still
     /// cover every term that both conjuncts' keys cover. A function conjunct is `Anything` and
@@ -758,86 +742,6 @@ impl RuleIndex {
 
     pub fn cells(&self) -> &[CellIndex] {
         &self.0
-    }
-
-    /// Whether no `<k>` cell is matched by both a rule's cell with these keys and one with
-    /// `other`'s: at some position the two keys are apart ([`CellIndex::apart`]). Two rules may
-    /// still match one subject through two of its cells ([`left_sides_apart`]).
-    pub(crate) fn apart(&self, other: &Self) -> bool {
-        self.0.len() == other.0.len()
-            && self
-                .0
-                .iter()
-                .zip(&other.0)
-                .any(|(left, right)| left.apart(right))
-    }
-}
-
-/// Whether no term is matched by both left-hand sides: their roots are apart, or both reach their
-/// one `<k>` cell along one path ([`k_cell_path`]) and the keys of those cells
-/// ([`RuleIndex::apart`]) are apart. A root is keyed as a `<k>` cell item is, and as there a key
-/// read from a domain value an open literal may have put there is widened.
-///
-/// The cell keys alone do not show it: a rule's one `<k>` cell may be matched against any of a
-/// subject's several cells (threads under a collection), so two rules keyed on distinct heads
-/// may both match a subject, each through another cell. Along a path of free constructor
-/// applications and injections the matcher pairs the rule's cell with the subject's term at that
-/// same position, so two rules with one such path meet the subject's one term there.
-pub(crate) fn left_sides_apart(
-    definition: &BackendDefinition,
-    left: &IndexedRewriteRule,
-    right: &IndexedRewriteRule,
-) -> bool {
-    let root = |rule: &IndexedRewriteRule| match cell_index(definition, &rule.lhs, KeySide::Rule) {
-        CellIndex::Value(_) | CellIndex::None if rule.computed_attributes.open_literal_in_lhs => {
-            CellIndex::Anything
-        }
-        key => key,
-    };
-    if root(left).apart(&root(right)) {
-        return true;
-    }
-    let path = |rule: &IndexedRewriteRule| k_cell_path(definition, &rule.lhs);
-    matches!(
-        (path(left), path(right)),
-        (Some(left_path), Some(right_path)) if left_path == right_path
-    ) && left.index.apart(&right.index)
-}
-
-/// The path to the one `<k>` cell of a rule's left-hand side, when every term on the way is a
-/// free constructor application outside every overload relation (the symbol and the argument
-/// position the path takes at each) or an injection. `None` when the side holds no cell or
-/// several, or a collection, a function, an equation head, an overloaded head or a conjunction
-/// lies on the way, where the cell may meet a subject's term at another position.
-fn k_cell_path(definition: &BackendDefinition, term: &Term) -> Option<Vec<(Name, usize)>> {
-    if term.attributes().k_cells() != 1 {
-        return None;
-    }
-    let mut path = Vec::new();
-    let mut term = term;
-    loop {
-        match term.kind() {
-            TermKind::Application {
-                symbol, arguments, ..
-            } => {
-                if symbol.is(WellKnownSymbol::KCell) {
-                    return Some(path);
-                }
-                if symbol.attributes.head_role() != HeadRole::FreeConstructor
-                    || definition.overloads().is_overloaded(&symbol.name)
-                {
-                    return None;
-                }
-                let (position, argument) = arguments
-                    .iter()
-                    .enumerate()
-                    .find(|(_, argument)| argument.attributes().k_cells() > 0)?;
-                path.push((symbol.name.clone(), position));
-                term = argument;
-            }
-            TermKind::Injection { term: operand, .. } => term = operand,
-            _ => return None,
-        }
     }
 }
 
@@ -922,9 +826,9 @@ impl std::ops::Deref for IndexedRewriteRule {
     }
 }
 
-pub type Theory = BTreeMap<TermIndex, BTreeMap<u8, Vec<Arc<RewriteRule>>>>;
-pub type RewriteTheory = BTreeMap<TermIndex, BTreeMap<u8, Vec<IndexedRewriteRule>>>;
-pub type PredicateTheory = BTreeMap<u8, Vec<Arc<PredicateRewriteRule>>>;
+pub type Theory = BTreeMap<TermIndex, BTreeMap<u64, Vec<Arc<RewriteRule>>>>;
+pub type RewriteTheory = BTreeMap<TermIndex, BTreeMap<u64, Vec<IndexedRewriteRule>>>;
+pub type PredicateTheory = BTreeMap<u64, Vec<Arc<PredicateRewriteRule>>>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RuleKind {
@@ -1136,7 +1040,7 @@ pub enum Concreteness {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RuleAttributes {
-    pub priority: u8,
+    pub priority: u64,
     pub label: Option<String>,
     pub unique_id: String,
     pub simplification: bool,
@@ -1168,10 +1072,10 @@ pub struct RuleAttributes {
 
 /// The number `owise{}()` states (kk:t02-step-successors [ruling.kore] (1); user_manual.md
 /// 1739-1741).
-pub const OWISE_NUMBER: u64 = 200;
+pub const OWISE_NUMBER: u64 = OWISE_RULE_PRIORITY;
 
 /// The number of an axiom no mark gives one (kk:t02-step-successors [ruling.kore] (1)).
-pub const UNSTATED_NUMBER: u64 = DEFAULT_RULE_PRIORITY as u64;
+pub const UNSTATED_NUMBER: u64 = DEFAULT_RULE_PRIORITY;
 
 /// The numbers an axiom's marks state, as K's text reads them (kk:t02-step-successors
 /// [ruling.kore] (1)): each `priority` attribute's decimal numeral of digits only, compared as
@@ -1334,8 +1238,8 @@ pub enum AxiomError {
     /// A `priority` attribute whose string is no decimal numeral of digits only
     /// (kk:t409-priority-not-numeral).
     InvalidPriority(String),
-    /// A stated number of 255 or more, which the backend does not rank (ticket
-    /// krust-priority-numbers); the text is valid KORE.
+    /// A stated number larger than [`MAX_RULE_PRIORITY`], which the wire does not carry exactly
+    /// (ticket krust-priority-numbers); the text is valid KORE.
     UnsupportedPriority(String),
     /// An equation whose marks state several numbers ([`SeveralNumbers`]), which no catalogue
     /// entry rules for equations.
@@ -1400,8 +1304,9 @@ impl std::fmt::Display for AxiomError {
             ),
             Self::UnsupportedPriority(value) => write!(
                 formatter,
-                "unsupported: the priority '{value}' is {OWISE_RULE_PRIORITY} or more, which this \
-                 backend does not rank (ticket krust-priority-numbers); the text is valid KORE"
+                "unsupported: the priority '{value}' exceeds {MAX_RULE_PRIORITY}, the largest \
+                 number the wire carries exactly (ticket krust-priority-numbers); the text is \
+                 valid KORE"
             ),
             Self::EquationSeveralNumbers(numbers) => write!(
                 formatter,
@@ -3170,7 +3075,7 @@ pub fn term_index(term: &Term) -> TermIndex {
 pub(crate) fn applicable_groups(
     theory: &Theory,
     index: &TermIndex,
-) -> BTreeMap<u8, Vec<Arc<RewriteRule>>> {
+) -> BTreeMap<u64, Vec<Arc<RewriteRule>>> {
     let _span = measure::algorithm_span(Algorithm::BackendRuleSelect);
     let mut groups = BTreeMap::new();
     let covered = if index == &TermIndex::Variable {
@@ -3237,7 +3142,7 @@ pub(crate) fn applicable_groups(
 pub fn applicable_rewrite_groups(
     definition: &BackendDefinition,
     subject: &SubjectKey,
-) -> BTreeMap<u8, Vec<Arc<RewriteRule>>> {
+) -> BTreeMap<u64, Vec<Arc<RewriteRule>>> {
     let _span = measure::algorithm_span(Algorithm::BackendRuleSelect);
     let theory = definition.rewrite_theory();
     let mut groups = BTreeMap::new();
@@ -5305,23 +5210,17 @@ fn rename_concreteness(
 /// The number a `priority` (or `simplification`) attribute's string states: a decimal numeral of
 /// digits only, compared as a number, a leading zero changing nothing
 /// (kk:t420-priority-numerals). Any other string states no number
-/// (kk:t409-priority-not-numeral).
+/// (kk:t409-priority-not-numeral). A number larger than [`MAX_RULE_PRIORITY`], the largest the
+/// wire carries exactly, is valid KORE the backend does not run (ticket krust-priority-numbers).
 fn stated_number(value: &str) -> Result<u64, AxiomError> {
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(AxiomError::InvalidPriority(value.to_owned()));
     }
     value
         .parse()
-        .map_err(|_| AxiomError::UnsupportedPriority(value.to_owned()))
-}
-
-/// The backend's rank for a stated number: the backend ranks in a byte whose largest value is
-/// owise's, so it does not run a number of 255 or more (ticket krust-priority-numbers).
-fn backend_rank(number: u64, written: &str) -> Result<u8, AxiomError> {
-    u8::try_from(number)
         .ok()
-        .filter(|&rank| rank < OWISE_RULE_PRIORITY)
-        .ok_or_else(|| AxiomError::UnsupportedPriority(written.to_owned()))
+        .filter(|&number| number <= MAX_RULE_PRIORITY)
+        .ok_or_else(|| AxiomError::UnsupportedPriority(value.to_owned()))
 }
 
 impl RuleAttributes {
@@ -5353,22 +5252,9 @@ impl RuleAttributes {
         let numbers = RuleNumbers { stated, owise };
         let priority = match simplification_priority {
             Some("") => DEFAULT_RULE_PRIORITY,
-            Some(value) => backend_rank(stated_number(value)?, value)?,
-            None => {
-                for &number in &numbers.stated {
-                    backend_rank(number, &number.to_string())?;
-                }
-                let least = *numbers.candidates().first().expect("an axiom has a number");
-                // An owise rule keeps the backend's owise rank: the backend orders it after
-                // every explicit rank (`OWISE_RULE_PRIORITY`), where K's text gives it 200
-                // (ticket krust-priority-numbers; the definition refuses a sort where the two
-                // orders can differ).
-                if owise && least == OWISE_NUMBER {
-                    OWISE_RULE_PRIORITY
-                } else {
-                    backend_rank(least, &least.to_string())?
-                }
-            }
+            Some(value) => stated_number(value)?,
+            // Every stated number was read above, within the bound; owise contributes its 200.
+            None => *numbers.candidates().first().expect("an axiom has a number"),
         };
         let label = attributes.string(KoreAttribute::Label)?.map(str::to_owned);
         let unique_id = attributes
@@ -6519,7 +6405,7 @@ mod tests {
         };
         assert_eq!(
             (attributes.priority, attributes.numbers.several()),
-            (OWISE_RULE_PRIORITY, None)
+            (OWISE_NUMBER, None)
         );
         assert_eq!(
             classify(
@@ -6541,11 +6427,12 @@ mod tests {
         assert!(AxiomError::EquationSeveralNumbers(vec![]).is_unsupported());
     }
 
-    /// An `owise` rule ranks after every explicit priority, so no explicit priority names its
-    /// rank. A number the byte does not rank is valid KORE the backend does not run; a string
-    /// that is no numeral of digits only states no number (kk:t409-priority-not-numeral).
+    /// An `owise` rule ranks 200, as K's text gives it, and every number up to the largest the
+    /// wire carries exactly ranks as stated. A larger number is valid KORE the backend does not
+    /// run; a string that is no numeral of digits only states no number
+    /// (kk:t409-priority-not-numeral).
     #[test]
-    fn owise_ranks_after_every_explicit_priority() {
+    fn owise_ranks_200_and_numbers_rank_as_stated() {
         let rank = |attributes: &str| {
             let source = format!(
                 r#"axiom{{}} \rewrites{{S{{}}}}(
@@ -6558,10 +6445,20 @@ mod tests {
                 Err(error) => Err(error),
             }
         };
-        assert_eq!(rank("owise{}()"), Ok(OWISE_RULE_PRIORITY));
+        assert_eq!(rank("owise{}()"), Ok(200));
         assert_eq!(rank(r#"priority{}("254")"#), Ok(254));
+        assert_eq!(rank(r#"priority{}("255")"#), Ok(255));
+        assert_eq!(rank(r#"priority{}("300")"#), Ok(300));
         assert_eq!(rank(r#"priority{}("060")"#), Ok(60));
-        for unranked in ["255", "300", "99999999999999999999999"] {
+        assert_eq!(
+            rank(r#"priority{}("9007199254740991")"#),
+            Ok(MAX_RULE_PRIORITY)
+        );
+        for unranked in [
+            "9007199254740992",
+            "18446744073709551616",
+            "99999999999999999999999",
+        ] {
             let error = rank(&format!(r#"priority{{}}("{unranked}")"#)).unwrap_err();
             assert_eq!(error, AxiomError::UnsupportedPriority(unranked.into()));
             assert!(error.is_unsupported());

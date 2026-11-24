@@ -3424,8 +3424,6 @@ impl BackendDefinition {
                 InternalizedRule::Predicate(rule) => predicate_rules.push(rule),
             }
         }
-        // The owise guard reads the rewrite rules' keys (`rule_order::unranked_owise`).
-        crate::rule_order::unranked_owise(&result)?;
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
         // all loaded.

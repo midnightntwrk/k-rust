@@ -1231,7 +1231,7 @@ impl ClaimSupport {
         // The rank condition: for each edited head, no kept equation of it ranks after the
         // smallest rank among its edited equations. A narrowed equation keeps its attributes, so
         // the baseline's ranks are the mutant's.
-        let mut smallest = BTreeMap::<&str, u8>::new();
+        let mut smallest = BTreeMap::<&str, u64>::new();
         for weakened in &equations {
             if let Some(head) = &weakened.head {
                 let rank = rule_rank(baseline.sentence(&weakened.at)?)?;
@@ -2373,7 +2373,7 @@ fn same_node<'o, 'r>(
 /// The rank of a rule among the equations of its head: its `priority`, else
 /// [`k_rust::names::OWISE_RULE_PRIORITY`] for `owise`, else the default rank. `None` for a
 /// `priority` the reading does not accept (fail closed).
-fn rule_rank(sentence: &Sentence) -> Option<u8> {
+fn rule_rank(sentence: &Sentence) -> Option<u64> {
     let attributes = sentence.attributes();
     if let Some(priority) = attributes.string(AttributeKey::Priority) {
         k_rust::names::rule_priority(priority)

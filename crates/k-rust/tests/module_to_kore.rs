@@ -4232,9 +4232,8 @@ fn an_associativity_attribute_effective_in_no_importing_module_is_a_located_erro
 }
 
 /// A priority ranks rules by a natural number the compiled definition carries and the backend
-/// reads below the `owise` rank 255; any other `priority` or `simplification` value is an error
-/// at the sentence whose emitted rules it would rank. 255 itself would rank a rule beside the
-/// `owise` rules that must yield to it.
+/// reads, up to 2^53 - 1, the largest the wire carries exactly; any other `priority` or
+/// `simplification` value is an error at the sentence whose emitted rules it would rank.
 ///
 /// `rule` is rejected at its line.
 fn assert_rule_priority_names_no_rank(rule: &str) {
@@ -4256,21 +4255,20 @@ fn assert_generated_rule_priority_names_no_rank(sentences: &str, line: u32) {
 
 case_tests! {
     a_priority_that_names_no_rank_is_a_located_error => assert_rule_priority_names_no_rank {
-        above_owise: ("a => b [priority(300)]"),
-        the_owise_rank: ("a => b [priority(255)]"),
+        above_the_wire_bound: ("a => b [priority(9007199254740992)]"),
+        past_64_bits: ("a => b [priority(18446744073709551616)]"),
         negative: ("a => b [priority(-1)]"),
         not_a_number: ("a => b [priority(abc)]"),
         not_an_integer: ("a => b [priority(5.0)]"),
-        above_owise_on_a_function_rule: ("f(X) => X [priority(256)]"),
-        simplification_above_owise: ("f(a) => b [simplification(300)]"),
-        simplification_at_the_owise_rank: ("f(a) => b [simplification(255)]"),
+        above_the_wire_bound_on_a_function_rule: ("f(X) => X [priority(9007199254740992)]"),
+        simplification_above_the_wire_bound: ("f(a) => b [simplification(9007199254740992)]"),
         simplification_not_a_number: ("f(a) => b [simplification(abc)]"),
     }
 
     #[test]
     fn on_a_context() {
         super::assert_generated_rule_priority_names_no_rank(
-            "syntax Foo ::= g(Int) [seqstrict, symbol(g)]\n  context g(HOLE) [priority(300)]",
+            "syntax Foo ::= g(Int) [seqstrict, symbol(g)]\n  context g(HOLE) [priority(9007199254740992)]",
             4,
         );
     }
@@ -4311,10 +4309,12 @@ macro_rules! readable_priorities_and_macro_priorities_compile_and_load {
 
 readable_priorities_and_macro_priorities_compile_and_load! {
     lowest_rank: "a => b [priority(0)]",
-    highest_rank_below_owise: "a => b [priority(254)]",
+    rank_past_a_byte: "a => b [priority(300)]",
+    highest_rank_the_wire_carries: "a => b [priority(9007199254740991)]",
     leading_zeros_on_a_function_rule: "f(X) => X [priority(007)]",
+    function_rank_past_a_byte: "f(X) => X [priority(256)]",
     simplification_without_a_rank: "f(a) => b [simplification]",
-    simplification_rank: "f(a) => b [simplification(254)]",
+    simplification_rank: "f(a) => b [simplification(255)]",
     macro_rank_above_owise: "m(X) => X [priority(300)]",
     negative_macro_rank: "m(X) => X [priority(-1)]",
 }

@@ -902,9 +902,9 @@ struct LowerGroups {
     /// the other is not, so a key without that fact would reuse groups selected for the other.
     selected_for: SubjectKey,
     /// The priority of the last group applied.
-    visited: u8,
+    visited: u64,
     /// Every priority of the selection above `visited`, each with its candidates.
-    groups: BTreeMap<u8, Vec<Arc<RewriteRule>>>,
+    groups: BTreeMap<u64, Vec<Arc<RewriteRule>>>,
 }
 
 /// Apply each lower priority group once, in priority order, to the remainder. A rule of a lower
@@ -1130,7 +1130,7 @@ pub(super) struct SequentialDeterminism {
     /// The sub-cases covered so far in this step, each with its priority: the constraints of the
     /// pattern the rule was applied to and the sub-case where an application of the rule has a
     /// defined result there.
-    covered: Vec<(u8, Vec<Predicate>)>,
+    covered: Vec<(u64, Vec<Predicate>)>,
 }
 
 impl SequentialDeterminism {
@@ -1181,7 +1181,7 @@ impl SequentialDeterminism {
         &mut self,
         definition: &BackendDefinition,
         rule: &RewriteRule,
-        priority: u8,
+        priority: u64,
         pattern: &Pattern,
         remaining: &Pattern,
         attempt: &RuleAttempt,
@@ -1330,7 +1330,7 @@ fn close_priority(
     definition: &BackendDefinition,
     pattern: &Pattern,
     remaining: &mut SequentialSubject,
-    priority: Option<u8>,
+    priority: Option<u64>,
     blocked_diagnostics: &mut Vec<BackendDiagnostic>,
     remaining_diagnostics: &mut Vec<BackendDiagnostic>,
     simplification_options: SimplificationOptions,
