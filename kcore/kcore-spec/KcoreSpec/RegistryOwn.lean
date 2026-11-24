@@ -58,11 +58,6 @@ def Γown (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := f
 
 namespace TieCheck
 
-/-- The six parts of `Γc c` other than `ΓFallback c`: what `KCore` states of the text's own
-symbols, without the values it chooses where the text is silent. -/
-def ΓsndC (c : Semantics) : Premises KoreAML.Sym :=
-  ΓSig c ∪ ΓCons c ∪ ΓDomains c ∪ ΓColls c ∪ ΓFns c ∪ ΓRules c ∪ Γcl c
-
 /-- The own premises of `ΓsndC`: `Γown` without its closure and its fallback premises (the tie's
 sound part, lane L3c). -/
 def ΓownSound (c : Semantics) (D : KoreAML.Sym → Prop) : Premises KoreAML.Sym := fun φ =>
