@@ -42,7 +42,7 @@ fn only_the_t35_form_matches() {
             .iter()
             .all(|(_, erratum)| erratum.is_none_or(|e| e == Erratum::T35))
     );
-    assert_eq!(Erratum::T35.id(), "kk:t35");
+    assert_eq!(Erratum::T35.id(), "kk:t35-set-concat-overlap");
     assert_eq!(verdicts.len(), 13, "every case of the fixture is read");
 }
 
