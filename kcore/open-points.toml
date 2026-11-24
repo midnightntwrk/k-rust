@@ -93,18 +93,10 @@ lean = "clashKeys' kk:t213 names (priority-40, owise-200), the N = 40 instance"
 
 [[parameter]]
 name = "equation-owise-beside-priority"
-entry = "kk:t212-eq-owise-prio40"
-default = "priority-40"
-reason = "The policy of rule-owise-beside-priority, for equations: an equation's priority is a restriction of its premise, as for rules (kk:t12, re-ruled), so the least number holds; here that is 40. An equation whose marks state other numbers takes the same policy once its entry rules readings (KRS EQ-TWO-NUMBERS); until then executions answer open there."
-status = "decided"
-lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
-
-[[parameter]]
-name = "equation-owise-beside-priority-general"
 entry = "kk:t425-eq-owise-beside-another-priority"
 policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
-reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. equation-owise-beside-priority is the N = 40 instance."
+reason = "rule-owise-beside-priority's policy, for equations: an equation's number restricts its premise as a rule's does (kk:t12, re-ruled). priority-attribute holds where N < 200, priority-owise where N > 200, and at N = 200 the two agree. kk:t212-eq-owise-prio40 is its N = 40 instance and folds in here."
 status = "decided"
 lean = "Parse refuses owise beside a priority on an equation (owisePriority)"
 
@@ -138,6 +130,7 @@ lean = "the subsort is dropped (droppedSubsorts: unsupported, L15)"
 
 # Not parameters:
 # - kk:t213-rule-owise-prio40: the N = 40 instance of rule-owise-beside-priority.
+# - kk:t212-eq-owise-prio40: the N = 40 instance of equation-owise-beside-priority.
 # - kk:t35#silent-hook: a retired placeholder (kk:t35 is settled).
 # - kk:t405's int/float-no-other-hypothesis names: kk:t405 is settled. L18a's checker decides whether
 #   these names are live.
