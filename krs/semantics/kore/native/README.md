@@ -75,7 +75,8 @@ Its cells are `start`, `sorts`, `symbols`, `rules`, `stated`, `missing` and `ans
   - An ill pattern anywhere in scope refuses the whole text: `refused("kk:t412-ill-sorted-application")`.
   - Otherwise a construct not read answers `unsupported`, with its ticket:
     - `KK-WAVE0-S2`: `\mu`, `\nu`, `\left-assoc`, `\right-assoc`, a string literal as a pattern, an alias or a claim sentence;
-    - `KK-WAVE0-L2`: a module name in scope that no module has, or that two modules have; an application of a symbol declared twice or not at all; an application of a declaration that repeats a sort parameter. These are validity conditions no entry rules yet. A symbol declared twice and never applied, and a sort declared twice, change no answer.
+    - `KK-WAVE0-L2`: a module name in scope that no module has, or that two modules have; an application of a symbol declared twice or not at all; an application of a declaration that repeats a sort parameter. These are validity conditions no entry rules yet. A symbol declared twice and never applied, and a sort declared twice, change no answer. `KK-WAVE0-L2` is a ticket name, not a catalogue id.
+      - Candidate validity entry: a duplicate declaration of a sort, symbol or alias is invalid KORE (kore-syntax.md:309, a definition's condition 3), but no catalogue entry rules it yet.
   - Otherwise the text is valid. Its rewrite axioms are held in `<rules>` with their attributes, and its other axioms are stated, not executed, in `<stated>`. It answers `unsupported("KK-WAVE0-L3")`, since the step is lane L3's.
 - **Unused answers.** `done(Set)` and `open(String)` are declared `unused` until L3 produces them.
   - L2 never answers `done(SetItem(start))`, even for t413's text, which has no rewrite axiom.
@@ -89,8 +90,11 @@ krust kcompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNT
 krust krun --definition OUT --sort KorePattern -c "DEF=$(cat TEXT.kore)" -c MODULE=MODULE-NAME start.kore
 ```
 
-The negatives `../malformed/n20-arity`, `n20-arity-sorts` and `n21-connective-operand` are native texts of this reader (`../README.md`, "Malformed programs").
+The negatives `../malformed/n20-arity`, `n20-arity-count`, `n20-arity-sorts` and `n21-connective-operand` are native texts of this reader (`../README.md`, "Malformed programs").
 
 ## Next
 
-Lane L3 adds the step: t02 (1) to (3), with t409, t410 and t411 recognised and ending in `open`.
+- **L3** adds the step: t02 (1) to (3), with t409, t410 and t411 recognised and ending in `open`.
+- **L2b: validity over every module, each in its own import scope.**
+  - t412 rules the *text* invalid. A module's patterns are well-sorted relative to that module's own imports, so "the text is valid" means every module of the definition is valid in its own scope.
+  - Today the reader checks only `$MODULE` and its transitive imports. An ill pattern in a module `$MODULE` does not import is not read, and a text that is otherwise valid answers `unsupported("KK-WAVE0-L3")`.
