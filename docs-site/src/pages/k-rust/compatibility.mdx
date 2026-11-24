@@ -1043,8 +1043,9 @@ A variable at `K` or `KItem` is not reported: a term of every sort stands there,
 A variable that occurs once has the token and its literal added to its unused-variable warning.
 A variable that occurs more than once is used, and nothing else reports it, so it is reported as `Warning[VariableShadowsToken]`: `same(Foo{SortBool, SortKItem}, Foo{SortBool, SortKItem})` matches every pair of equal sort applications.
 That warning is shown only under `--warnings all`, since K's own `Id` (`prec(1)`) spells every capitalised name, and a module that imports it would have one for each ordinary variable that stands at an `Id`.
-A sort annotation does not silence it: by the time the checks run, a written `F:KoreId` and the cast sort inference puts around an unannotated `F` are the same term.
-(`an_unused_variable_spelled_as_a_token_of_its_sort_names_the_token_literal`, `a_repeated_variable_spelled_as_a_token_of_its_sort_is_reported` and `a_variable_no_token_spells_at_its_place_is_not_reported_as_shadowing_one` in [definition_checks.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/definition_checks.rs).)
+A sort cast written on any occurrence of the variable (`F:KoreId`) silences both: a cast on a variable is how K text declares one, so the author has stated a variable there.
+The cast that sort inference puts around an unannotated `F` does not count; the checks tell the two apart because only the written one is located in the source.
+(`an_unused_variable_spelled_as_a_token_of_its_sort_names_the_token_literal`, `a_repeated_variable_spelled_as_a_token_of_its_sort_is_reported`, `a_variable_no_token_spells_at_its_place_is_not_reported_as_shadowing_one` and `a_variable_written_with_a_sort_cast_is_not_reported_as_shadowing_a_token` in [definition_checks.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/definition_checks.rs).)
 
 ## Token regex line anchors
 

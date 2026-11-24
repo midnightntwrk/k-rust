@@ -95,8 +95,14 @@ impl TokenShadows {
             .collect()
     }
 
-    /// [`Self::shadowed`] at every sort the variable `name` stands at in `sentence`.
+    /// [`Self::shadowed`] at every sort the variable `name` stands at in `sentence`, or none
+    /// where the sentence writes a sort cast on the variable `name` (`F:KoreId`): a cast on a
+    /// variable is how K text declares one, so the author states a variable there, and the rule
+    /// reads what they wrote.
     pub(crate) fn shadowed_in(&self, sentence: &Sentence, name: &str) -> BTreeSet<Sort> {
+        if has_written_cast(sentence, name) {
+            return BTreeSet::new();
+        }
         variable_sorts(sentence, name)
             .iter()
             .flat_map(|sort| self.shadowed(name, sort))
@@ -131,6 +137,32 @@ fn variable_sorts(sentence: &Sentence, name: &str) -> BTreeSet<Sort> {
         });
     }
     sorts
+}
+
+/// Whether `sentence` writes a semantic cast on the variable `name`. Sort inference records a
+/// variable's sort with a cast of its own (`insert_inferred_casts`), which it builds with no
+/// metadata, and the parser locates every node it reads from the source; so a cast that carries a
+/// source span is one the text wrote. A sentence with no spans, such as one loaded from JSON, has
+/// none that counts as written, and its variables are not located for the checks either.
+fn has_written_cast(sentence: &Sentence, name: &str) -> bool {
+    let mut pending = sentence.terms().map(|(_, root)| root).collect::<Vec<_>>();
+    // Invariant: every term popped so far that is a located cast was not on `name`, and
+    // `pending` holds the subterms not yet examined, annotations kept.
+    while let Some(term) = pending.pop() {
+        let located = term
+            .metadata()
+            .is_some_and(|metadata| metadata.span.is_some());
+        if located
+            && let Term::Apply { label, arguments } = term.unannotated()
+            && let Some(GeneratedLabel::SemanticCast { .. }) = label.generated()
+            && let [argument] = arguments.as_slice()
+            && matches!(argument.unannotated(), Term::Variable { name: found, .. } if found == name)
+        {
+            return true;
+        }
+        pending.extend(term.children());
+    }
+    false
 }
 
 /// The advice for a variable `name` spelled as a token of each of `sorts`: the `#token` literal

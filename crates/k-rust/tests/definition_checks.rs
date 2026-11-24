@@ -5843,6 +5843,42 @@ fn a_repeated_variable_spelled_as_a_token_of_its_sort_is_reported() {
     );
 }
 
+/// A written cast declares a variable: `F:KoreSort` states that `F` is one, so neither the
+/// repeated variable nor the unused one is reported as a token the rule misreads, wherever the
+/// cast is written among the occurrences. The same rule without the cast is reported.
+#[test]
+fn a_variable_written_with_a_sort_cast_is_not_reported_as_shadowing_a_token() {
+    let shadowing = |rule: &str| {
+        rule_check_warnings(&kore_names_module(rule), "MAIN")
+            .into_iter()
+            .filter(|warning| warning.code == DiagnosticCode::VariableShadowsToken)
+            .map(|warning| warning.message)
+            .collect::<Vec<_>>()
+    };
+    for rule in [
+        "same(F:KoreSort, F) => isB(F)",
+        "same(F, F:KoreSort) => isB(F)",
+        "same(F, F) => isB(F:KoreSort)",
+        "same(F:KoreId, F) => done",
+    ] {
+        assert_eq!(shadowing(rule), Vec::<String>::new(), "{rule}");
+    }
+    let unannotated = shadowing("same(F, F) => isB(F)");
+    assert_eq!(unannotated.len(), 1, "{unannotated:#?}");
+    assert!(
+        unannotated[0].starts_with("Variable 'F' is spelled as a token of sort KoreId"),
+        "{unannotated:#?}"
+    );
+
+    let warnings =
+        rule_check_warnings(&kore_names_module("isB(SortBool:KoreSort) => done"), "MAIN");
+    let unused = warnings
+        .iter()
+        .find(|warning| warning.code == DiagnosticCode::UnusedVariable)
+        .unwrap_or_else(|| panic!("{warnings:#?}"));
+    assert!(!unused.message.contains("#token"), "{unused:?}");
+}
+
 /// No report where the name is no token of the sort it stands at (`KoreId` has no `_`), where
 /// the variable is anonymous, and at `K`, where a term of every sort stands.
 #[test]
