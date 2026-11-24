@@ -1,0 +1,13 @@
+command: kompile --backend haskell t429-token-two-prec-int-syntax.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 113
+kore.txt: none, kompile wrote no definition
+messages:
+  [Error] Compiler: Inconsistent token precedence detected.
+  	Source(NIXSTORE/include/kframework/builtin/domains.md)
+  	Location(1210,18,1210,52)
+  	1210 |	  syntax Int ::= r"[0-9]+" [prefer, token, prec(2)]
+  	     .	                 ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  [Warning] Compiler: Could not find main syntax module with name
+  T429-TOKEN-TWO-PREC-INT-SYNTAX-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T429-TOKEN-TWO-PREC-INT-SYNTAX as default.

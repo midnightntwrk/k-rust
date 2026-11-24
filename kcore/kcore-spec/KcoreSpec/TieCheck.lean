@@ -680,7 +680,7 @@ theorem readingsFull_of_reading {k : Kore.Definition} {Rs : List Spec.ReadingId}
 theorem readingsFull_of_conv {k : Kore.Definition} {Rs : List Spec.ReadingId}
     {Cs : List Spec.ConvReading} {Hs : List Spec.HookReadingId} {C : Spec.ConvReading} (hC : C ∈ Cs)
     {ψ : KoreAML.Item} (h : ψ ∈ Spec.convReadingItems k C) : Spec.readingsFull k Rs Cs Hs ψ.pat :=
-  Or.inr ⟨C, hC, Or.inl ⟨ψ, h, rfl⟩⟩
+  Or.inr (Or.inl ⟨C, hC, Or.inl ⟨ψ, h, rfl⟩⟩)
 
 /-- The finite sentences of the text's theory by source: `spec` (the kept written sentences),
 `conv` (the conventions in `specFull`), then each chosen finite reading by its key. -/

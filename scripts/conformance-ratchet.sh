@@ -372,6 +372,10 @@ driver_args=(
   "${previous_results_args[@]}"
   --cases "${selected[@]}"
 )
+# Every krust run and proof the driver spawns reads KCore's parameters strictly: it stops at a step
+# depending on one, taking no reading of it (krust reads KRUST_READING_MODE when no
+# --strict-readings is given; the driver passes the environment on).
+export KRUST_READING_MODE=strict
 driver_command=("$driver")
 if [[ "$driver" == *.py ]]; then
   driver_command=(python3 "$driver")

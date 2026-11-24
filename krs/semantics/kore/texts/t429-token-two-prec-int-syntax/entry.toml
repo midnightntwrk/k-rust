@@ -1,0 +1,61 @@
+id = "t429-token-two-prec-int-syntax"
+kind = "text"
+subject = '''kk:t428-token-two-prec's token production Foo ::= r"[0-9]+" [token] in a module that imports INT-SYNTAX, which brings Int's r"[0-9]+" [prefer, token, prec(2)]: two productions in view whose regular expressions are spelled alike, at two precedences, and how a digit string lexes.'''
+rests_on = ["kk:t428-token-two-prec"]
+
+[text]
+files = ["t429-token-two-prec-int-syntax.k"]
+kompile = "rejects"
+frontend = "differs"
+frontend_difference = '''The text is valid and a digit string is lexed as Int (the ruling); kompile 7.1.337 refuses it with "Inconsistent token precedence detected", located at Int's r"[0-9]+" [prefer, token, prec(2)] (domains.md:1210), and delivers no text. No sentence of K's text makes two productions whose regular expressions are spelled alike, at two precedences, an error.'''
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text is valid. Its module holds three token productions whose regular expressions match every digit string at its whole length: Int's r"[0-9]+" and Int's signed regular expression, both at precedence 2, and Foo's r"[0-9]+", at the default 0. Int's productions have the higher precedence and are tried first, so in the program parser and in the rule parser every digit string is lexed as a token of sort Int. Foo's production yields no token: every string it matches is lexed as Int.'''
+reason = '''
+(1) What is in view. The module imports INT-SYNTAX, which imports UNSIGNED-INT-SYNTAX (domains.md:1208-1216), so the module contains their sentences (user_manual.md:272-273): Int's r"[0-9]+" [prefer, token, prec(2)] and Int's signed regular expression of domains.md:1215, also [prefer, token, prec(2)], beside its own Foo ::= r"[0-9]+" [token], whose precedence is the default zero (user_manual.md:681-686). What K adds to the module brings no other token production whose regular expression matches a digit string (kk:t428-token-two-prec, points (2) to (4)), and this holds of the program parser and of the rule parser alike. Every digit string is matched at its whole length by the three productions.
+(2) The manual orders them. The lexer prefers longer tokens; when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first, and the default precedence is zero (user_manual.md:681-686). The three productions give tokens of equal length, Int's two at 2 and Foo's at 0, so Int's are tried first; they agree on the sort Int.
+(3) The tutorial orders them the same way. Among ambiguous regular expressions the lexer picks the one with the highest prec attribute (03_parsing/README.md:107-109). The text writes two regular expressions r"[0-9]+", one in each production, beside the signed one; the highest prec attribute among them is 2, Int's. No sentence makes two regular expressions spelled alike one object with a single precedence, so the manual's token productions and the tutorial's regular expressions name the same candidates here, and both sentences give Int.
+(4) The choice does not depend on the parse. The lexer does not take into account which production a token is parsed for (user_manual.md:673-677), so trying Int's productions first is no attempt that a failing parse undoes: a digit string where the grammar asks for a Foo stays an Int token and does not parse, as sharp(foo) does not in user_manual.md:673-679. prefer and avoid resolve parses that remain after the other disambiguation (user_manual.md:764-769), after the lexer has chosen the token's sort, and act on nothing here.
+(5) Two readings the text does not support.
+- A single regular expression at the precedence the text specifies for it, 2, so that its token belongs to Int and Foo alike and the lexer chooses an arbitrary sort (user_manual.md:673-677). It needs the two productions' r"[0-9]+" to be one regular expression whose precedence is merged, and no sentence says that; (3) reads the tutorial's sentence over the regular expressions the text writes. The arbitrary choice of user_manual.md:673-677 is where precedence leaves two tokens unordered, which it does not here.
+- No valid definition, because one regular expression is given two precedences. It rests on the same merging, which no sentence states, and on "we must provide this information to K" (user_manual.md:681-682). In its context that sentence says why the prec attribute exists, that K cannot compute inclusions between regular expressions and the author supplies the order; it states no condition of validity, and no sentence calls a text invalid whose productions spell one regular expression at two precedences.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1208-1216 (K 7.1.337)"
+quote = '''module UNSIGNED-INT-SYNTAX syntax Int [hook(INT.Int)] syntax Int ::= r"[0-9]+" [prefer, token, prec(2)] endmodule module INT-SYNTAX imports UNSIGNED-INT-SYNTAX syntax Int ::= r"[\\+\\-]?[0-9]+" [prefer, token, prec(2)] endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:272-273 (K 7.1.337)"
+quote = "An import tells the compiler that this module should contain all the sentences (recursively) contained by the module being imported."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:681-686 (K 7.1.337)"
+quote = "Since calculating inclusions and intersections between regular expressions is tricky, we must provide this information to K. We do this via the `prec(N)` attribute. The lexer will always prefer longer tokens to shorter tokens. However, when it has to choose between two different tokens of equal length, token productions with higher precedence are tried first. Note that the default precedence value is zero when the `prec` attribute is not specified."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:673-679 (K 7.1.337)"
+quote = "Although, it seems that K has enough information to parse the programs `underbar(foo)` and `sharp(foo)` with, the lexer does not take into account whether a token is being parsed for the `sharp` or for the `underbar` production. It chooses an arbitary sort for the token `foo` (perhaps `NameWithUnderbar`). Thus, during paring it is unable to construct a valid term for one of those programs (`sharp(foo)`) and produces the error message: `Inner Parser: Parse error: unexpected token 'foo'.`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:764-769 (K 7.1.337)"
+quote = "Priority is applied individually to each possible ambiguous parse of a term. It then either accepts or rejects that parse. If there is only a single remaining parse (after all the other disambiguation steps have happened), this is the parse that is chosen. If all the parses were rejected, it is a parse error. If multiple parses remain, they might be resolved by further disambiguation such as via the `prefer` and `avoid` attributes"
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:107-109 (K 7.1.337)"
+quote = "Flex looks for the longest possible match of a regular expression in the input. If there are ambiguities between two or more regular expressions, it will pick the one with the highest `prec` attribute."
+
+[[observe]]
+file = "kompile.txt"
+contains = "Inconsistent token precedence detected"
+
+[[note]]
+implementation = "kompile"
+text = '''kompile 7.1.337 refuses the text (kompile.txt), as it refuses kk:t428-token-two-prec's, with "Inconsistent token precedence detected"; the frontend difference is recorded in [text].'''

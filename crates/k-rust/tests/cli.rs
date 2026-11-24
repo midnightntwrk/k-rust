@@ -2067,6 +2067,53 @@ fn kprove_proves_nothing_through_two_spellings_of_one_mint_element() {
     }
 }
 
+/// `FP-A2`'s "failed" rests on the default reading of mint-literal-out-of-range: the default-mode
+/// proof says it took the reading `residue`, and under `--strict-readings` the claim is
+/// indeterminate, not failed.
+#[test]
+fn a_failed_proof_resting_on_the_residue_names_the_reading_and_strict_stops() {
+    let claim = "claim <k> step(X) => done() ... </k> requires X ==K 511p8";
+    let source = format!("{MINT_SPELLINGS}module FP-A2\n  imports FP\n  {claim}\nendmodule\n");
+    let run = |extra: &[&str]| {
+        let (root, definition) = fixture();
+        fs::write(&definition, &source).unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kprove",
+                definition.to_str().unwrap(),
+                "--main-module",
+                "FP-A2",
+                "--definition-module",
+                "FP",
+            ])
+            .args(extra)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        let verdict = stdout
+            .lines()
+            .find_map(|line| line.strip_prefix("claim #1: "))
+            .unwrap_or_else(|| panic!("no verdict in {stdout}\n{stderr}"))
+            .split_whitespace()
+            .next()
+            .unwrap()
+            .to_owned();
+        (verdict, format!("{stdout}\n{stderr}"))
+    };
+    let (verdict, output) = run(&[]);
+    assert_eq!(verdict, "failed", "{output}");
+    assert!(
+        output.contains("took the reading residue of the open parameter mint-literal-out-of-range"),
+        "{output}"
+    );
+    let (verdict, output) = run(&["--strict-readings"]);
+    assert_eq!(verdict, "indeterminate", "{output}");
+    assert!(!output.contains("took the reading"), "{output}");
+}
+
 /// The load-time literals of a sort hooked `INT.Int` under its own name are read by the hook:
 /// `#token("07", "MyInt")` and `#token("7", "MyInt")` are one term, so the claim that `07`
 /// reaches `done()` is disproved by the certified `bad()` state.

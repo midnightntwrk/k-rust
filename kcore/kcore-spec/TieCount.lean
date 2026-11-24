@@ -35,7 +35,13 @@
     is the closure's.
   - `accepted`: `tieCheck`, which is `complete` (`TieCheck.tieCheckComplete_eq`).
   - `step_open`: `SpecConv.stepOpen`, the step sentences in neither spec nor a reading: a rule by its
-    axiom index and why, or the closure at a sort.
+    axiom index and why, or the closure at a sort. No entry comes from a sort with sort parameters:
+    a declared one is a constructor whose instances each have their closure (`Spec.closureSchema`).
+    `tieCheck` does not read this list: it asks the closure at the run's sort only (the top cell's,
+    `Faithful.stepClosureItem`), so an entry at another sort is reported and blocks nothing.
+    `step_open_run_sort` holds the entries at a rule or closure of the run's sort (`SortGeneratedTopCell`).
+  - `unsupported` also lists `SpecConv.stepUnformed` (ticket `param-sort-closure`): the sentences of
+    a rule with sort parameters, ruled instance by instance and not formed by KCore.
   - `eq_open`: `SpecConv.eqOpen`, the equation sentences in neither spec nor silent: an equation
     axiom by its index, why (its numbers, its form, or `non-executable`: kk:t214-eq-nonexec-owise's
     point) and the reading names it is open under.
@@ -112,7 +118,6 @@ def whyName : Spec.OpenWhy → String
 def stepOpenJson : Spec.StepOpen → Json
   | .rule i w => Json.mkObj [("rule", toJson i), ("why", toJson (whyName w))]
   | .closure S w => Json.mkObj [("closure", toJson (Kore.Printer.sort S)), ("why", toJson (whyName w))]
-  | .paramSort n => Json.mkObj [("param-sort", toJson n)]
   | .injections ns => Json.mkObj [("injections", toJson ns)]
 
 def eqOpenJson (k : Kore.Definition) (o : Spec.EqOpen) : Json :=
@@ -215,6 +220,15 @@ def run (Ks : List Key) (file : String) : IO Json := do
           ("label", toJson (it.label.take 200).toString)]
       | none => Json.null
     let stepOpenJ := Json.arr ((Spec.stepOpen k).map stepOpenJson).toArray
+    -- the run's sort: the top cell's, as the reader names it (`Faithful.stepClosureItem`'s sort)
+    let runSort := KCore.srtOf c topCellSort
+    let atRun : Spec.StepOpen → Bool
+      | .rule i _ => (Spec.rules k).any fun r => r.ad.index == i && Spec.reaches r runSort
+      | .closure S _ => decide (S = runSort)
+      | .injections _ => false
+    let stepOpenRunJ := Json.arr (((Spec.stepOpen k).filter atRun).map stepOpenJson).toArray
+    let unformedJ := (Spec.stepUnformed k).map fun o => Json.mkObj [("ticket", toJson "param-sort-closure"),
+      ("what", toJson "sentence of a rule with sort parameters, not formed"), ("sentence", stepOpenJson o)]
     let rest : List (String × Json) := [("read", toJson "ok"), ("detachedB", toJson det),
       ("detached", Json.mkObj [("sorts", toJson (detSorts k).length), ("syms", toJson (detSyms k).length)]),
       ("sources", Json.mkObj (gs.map fun g => (g.1, toJson g.2.length))),
@@ -227,10 +241,11 @@ def run (Ks : List Key) (file : String) : IO Json := do
       ("sound", verdictJson accS (unc psS) (if accS then Json.null else rejectJson why firstS)),
       ("complete", verdictJson accC (unc ps) (if accC then Json.null else rejectJson why first)),
       ("accepted", toJson acc),
-      ("unsupported", Json.arr ((droppedSubsorts k c).map fun (t, a, b) =>
+      ("unsupported", Json.arr (((droppedSubsorts k c).map fun ((t, a, b) : String × String × String) =>
         Json.mkObj [("ticket", toJson t), ("what", toJson "written subsort the reader drops"),
-          ("subsort", toJson s!"{a} < {b}")]).toArray),
+          ("subsort", toJson s!"{a} < {b}")]) ++ unformedJ).toArray),
       ("step_open", stepOpenJ),
+      ("step_open_run_sort", stepOpenRunJ),
       ("eq_open", Json.arr ((Spec.eqOpen k).map (eqOpenJson k)).toArray),
       ("eq_restricted", toJson (eqRestricted k)),
       ("schemas", Json.mkObj [("SchemaDvArity", toJson "applies"), ("SchemaDomains", toJson "applies"),
