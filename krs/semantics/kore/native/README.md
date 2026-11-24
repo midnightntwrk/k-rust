@@ -259,14 +259,16 @@ krun -d <kompiled> --output kore --depth 100000 -cDEF=<text> -pDEF=parsers/KoreD
   - `refused(R)` and `unsupported(R)` answer `rejected`, with `refused = {end = "answerRefused", reason = R}`;
   - any other content answers `final`, with the cell as K text, so a run that ends with no answer is compared as it is.
 - **Bounds,** as `scripts/reference-memory-guard.sh` bounds a job:
-  - its own scope, MemoryMax 16G and no swap (an RLIMIT_AS of 24 GiB where there is no user manager);
-  - a JVM heap of 8 GiB;
+  - its own scope, MemoryMax 16G, no swap and `OOMPolicy=continue` (an RLIMIT_AS of 24 GiB where there is no user manager);
+  - a JVM heap of 8 GiB (`K_OPTS`), which bounds nothing here: see "Exhausted";
   - `GHCRTS=-M8G`;
   - nice 19.
-- **Exhausted.** The answer is `exhausted` where the run took all 100000 steps (`[budget] max_depth`) or a heap bound was exceeded. The adapter has no clock; kink's `time_ms` is the host's.
+- **Exhausted.** The answer is `exhausted` where the run took all 100000 steps (`[budget] max_depth`) or a memory bound was exceeded. An exit status alone is never read as a bound. The adapter has no clock; kink's `time_ms` is the host's.
   - kore-exec prints `WarnDepthLimitExceeded` whenever N steps were taken, also for a run that ends on its own at step N. t412 ends at step 5: the warning shows at `--depth 5` and not at 6, and both outputs are the term of the full run.
   - So a run of exactly 100000 steps answers `exhausted`, which is undecided, never wrong. No slice-1 run comes near: each takes a few steps.
-  - The heap branch was tested on t412 with a scratch copy of the adapter at `GHCRTS=-M160M`: kore-exec reports `Error (ErrorException): heap overflow`, answered `exhausted`. The JVM's branch (`java.lang.OutOfMemoryError`) is untested: t412 runs to its end even at `-Xmx24m`. A run the scope's MemoryMax kills is a failed run, not `exhausted`.
+  - **The scope's MemoryMax** is judged by the scope's own `memory.events`: its `oom_kill` count, which the shell inside the scope records before the scope ends. `OOMPolicy=continue` lets the scope outlive the killed process, so the count is there to read. Tested on t412 with a scratch copy at MemoryMax 300M (KK-POSTL6): krun exit 137, `oom_kill` 1, answered `exhausted`. As a control, a copy passing krun an unknown option exits 1 with `oom_kill` 0, and that is a failed run.
+  - **kore-exec's heap** was tested on t412 with a scratch copy at `GHCRTS=-M160M`: kore-exec reports `Error (ErrorException): heap overflow`, answered `exhausted`.
+  - **The JVM's heap** is reached by no run. The pinned krun is a shell script that runs kparse, the Java frontend, only for a variable without `-p`. With the three GLR parsers it starts no JVM. Copies at `-Xmx8m` to `-Xmx24m`, and one with an invalid JVM option, all ran t412 to its end. So the `java.lang.OutOfMemoryError` branch is kept only for a krun that would start a JVM.
 - **Environment.** `KORE_K_BINDING` is the binding's `k-rust.linux-x64-gnu.node`, and `KORE_K_KRUST_DEFINITION` is `krust kcompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`. Without them, the pinned store path or a cache entry, the answer is `unavailable`.
 
 ### Symbol identity
@@ -276,19 +278,19 @@ The adapter's reading is the reference's term only where both compilers name eac
 Each run checks this from the two `definition.kore` files, through the binding. Each of these is a hard failure, exit 3 with no answer:
 - a name both sides declare with other sort parameters, argument sorts, result sort or hookedness;
 - a symbol the output applies that either side does not declare;
-- an output with other than one answer cell.
+- an output with other than one answer cell;
+- a name one side declares and the other does not, unless the adapter's pinned list `ONE_SIDED` names it, on that side, with its reason;
+- an entry of `ONE_SIDED` that is no longer declared by its side only (a stale entry).
+
+`ONE_SIDED` in `adapters/reference-k-kore-k.mts` is the list of one-sided names and the reason for each, citing k-rust's source. It is part of the leg's identity, being in the adapter. A new one-sided name fails the leg until someone names it there.
 
 The binding does not refuse an unknown symbol. `koreToKast` of t412's output over the kcompile of a rule-free stub throws nothing, and finds no answer cell. The same run through the adapter exits 3, naming each symbol.
 
 **Census (2026-11-25).**
 - Both definitions have modules BASIC-K, KSEQ, INJ, K and KORE-NATIVE, and 616 symbol declarations each.
 - 612 names are declared on both sides, each with the same signature. Every symbol any of the 33 outputs applies is among them.
-- **The two sets are not identical.** Two names are the reference's only:
-  - `Lbl'Unds'KORE-NATIVE-SYNTAX'UndsHash'Layout`, the `#Layout` production of `kore-syntax.k:30`;
-  - `Lblis'Hash'Layout`, its sort predicate. krust gives a layout production no symbol (workaround 1 above).
-- Two names are krust's only: `Lbl'Hash'KConfigValue` and `Lbl'Hash'unboxKConfigValue`. krust's kcompile of the one-line stub declares them too, so they come from no `kore.k` production.
-- None of the four is applied in any output.
-- Whether a name declared on one side only fails the leg is not ruled (k-rust-a8). So the check does not fail on one, and the census records all four.
+- **The two sets are not identical.** Two names are the reference's only and two krust's only, the four of `ONE_SIDED`. None of the four is applied in any output.
+- k-rust-a8 ruled (2026-11-25) that a one-sided name fails the leg unless it is pinned with its reason; `ONE_SIDED` pins these four (KK-POSTL6).
 
 ### Verdicts (kink-flow compare, 2026-11-25)
 

@@ -36,20 +36,29 @@
 // the reference's term. Checked on every run, from the two definition.kore files read by the
 // binding: (1) a symbol both declare has the same sort parameters, argument sorts, result sort and
 // hookedness in both; (2) every symbol the reference output applies is declared by both, alike;
-// (3) the output has exactly one answer cell. A name only one of them declares is no failure here
-// (README, "Symbol identity").
+// (3) the output has exactly one answer cell; (4) a name only one of them declares is one of
+// ONE_SIDED below, on the side it names, and every name of ONE_SIDED is declared by that side
+// only: an unlisted one-sided name fails until someone names it with its reason, and a listed
+// name that is no longer one-sided fails as a stale entry, so the list describes what is there.
 //
 // Budget, answered {"end": "exhausted"}: the run took all of its --depth steps (kore-exec's
 // WarnDepthLimitExceeded, which it also prints for a run that ends on its own at exactly that
-// step: such a run is answered exhausted, an undecided answer, never a wrong one), or a heap bound
-// was exceeded: the JVM's 8 GiB (K_OPTS; java.lang.OutOfMemoryError) or kore-exec's 8 GiB
-// (GHCRTS=-M8G; kore-exec reports GHC's HeapOverflow as `Error (ErrorException): heap overflow`,
-// and the RTS's own message is `Heap exhausted`). A run the scope's MemoryMax kills is no answer:
-// a failed run. The adapter has no clock of its own; kink's time_ms is the host's.
+// step: such a run is answered exhausted, an undecided answer, never a wrong one), or a memory
+// bound was exceeded: the scope's MemoryMax, judged by the scope's own memory.events (an oom_kill
+// count above 0, read inside the scope before it ends; the scope keeps running after a kill,
+// OOMPolicy=continue, so that the count is read), or kore-exec's 8 GiB (GHCRTS=-M8G; kore-exec
+// reports GHC's HeapOverflow as `Error (ErrorException): heap overflow`, and the RTS's own message
+// is `Heap exhausted`). An exit status alone is never read as a bound. The pinned krun is a shell
+// script that starts no JVM when every variable has its -p parser, as here (it calls kparse, the
+// Java frontend, only for a variable without one): K_OPTS, the memory guard's 8 GiB heap, is set
+// for a krun that would start one, and its java.lang.OutOfMemoryError branch is reached by no run
+// of this adapter (KK-POSTL6's progress log). The adapter has no clock of its own; kink's time_ms
+// is the host's.
 //
 // The run is bounded as scripts/reference-memory-guard.sh bounds a reference job: its own
 // `systemd-run --user --scope` with MemoryMax 16G and no swap, or, with no user manager, an
-// RLIMIT_AS of 24 GiB; under nice 19.
+// RLIMIT_AS of 24 GiB (no scope, so no memory.events: there a memory bound shows as the JVM's or
+// kore-exec's own report); under nice 19.
 //
 // Not set up on this host, answered {"end": "unavailable"}: KORE_K_BINDING (the binding's
 // k-rust.linux-x64-gnu.node) or KORE_K_KRUST_DEFINITION (`krust kcompile kore.k --main-module
@@ -58,8 +67,8 @@
 // or 2 with its reason on stderr, which kink reports as a failed run.
 //
 // Evidence: with REFERENCE_K_KORE_K_EVIDENCE=FILE, one JSON line per run is appended to FILE (the
-// stdin's sha256, the routes, krun's exit, wall time and the scope's memory.peak); it is never part
-// of the answer. REFERENCE_K_KORE_K_BY_PATH=1 sends every value by path, to test that route.
+// stdin's sha256, the routes, krun's exit, wall time, the scope's memory.peak and its oom_kill
+// count); it is never part of the answer. REFERENCE_K_KORE_K_BY_PATH=1 sends every value by path, to test that route.
 //
 // No KORE or K is read, composed or compared here as text: the binding reads and prints every term,
 // and the adapter routes its answers.
@@ -83,6 +92,43 @@ const MAX_ARG_STRLEN = 131072; // bytes of one argument, its terminating NUL inc
 const KOMPILE = "kompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX --backend haskell -w all -o kompiled";
 const PARSER = (sort: string) => `kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s ${sort} parser`;
 const VARIABLES: [string, string][] = [["DEF", "KoreDefinition"], ["PGM", "KorePattern"], ["MODULE", "KoreId"]];
+
+// The symbol names one compilation of kore.k declares and the other does not, each with the side
+// that declares it and why (README, "Symbol identity"). None may be applied by an output: an
+// applied name must be declared by both (check (2)).
+const ONE_SIDED: { name: string; side: "reference" | "krust"; reason: string }[] = [
+  {
+    name: "Lbl'Unds'KORE-NATIVE-SYNTAX'UndsHash'Layout",
+    side: "reference",
+    reason:
+      "the #Layout production of kore-syntax.k:30, which the reference compiles to a symbol; krust gives a " +
+      "layout production no symbol (k-rust 49b42e2ee)",
+  },
+  {
+    name: "Lblis'Hash'Layout",
+    side: "reference",
+    reason:
+      "the reference's sort predicate of #Layout; both declare the sort, and krust declares the predicate isS only for " +
+      "a sort whose role has one, which parser scaffolding such as #Layout has not " +
+      "(crates/k-rust/src/kast/sort_role.rs:243-267, used at crates/k-rust/src/kompile/passes/generate_sort_helpers.rs:106-120; " +
+      "its test pins is#Layout absent, :747)",
+  },
+  {
+    name: "Lbl'Hash'KConfigValue",
+    side: "krust",
+    reason:
+      "the box of krust's private module K-RUST-CONFIGURATION-VALUES (crates/k-rust/src/definition/configuration_value.rs:15-17, " +
+      "module() :20-52), which krust adds to a definition whose configuration reads a $VAR " +
+      "(crates/k-rust/src/definition/configuration.rs:286-316); kore.k's reads $DEF, $PGM and $MODULE",
+  },
+  {
+    name: "Lbl'Hash'unboxKConfigValue",
+    side: "krust",
+    reason:
+      "the unbox of the same module, through which krust's initial configuration reads each $VAR's value " +
+      "(crates/k-rust/src/definition/configuration.rs:1648-1677)",
+  },
+];
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -177,6 +223,7 @@ interface Run {
   stderr: string;
   wallMs: number | null;
   peakBytes: number | null;
+  oomKills: number | null; // the scope's memory.events oom_kill; null under the rlimit fallback
   guard: string;
 }
 
@@ -187,8 +234,14 @@ function runKrun(s: Setup, dir: string, args: string[]): Run {
     'cg=$(sed -n "s/^0:://p" /proc/self/cgroup); start=$(date +%s%N); ' +
     'nice -n 19 "$@" > krun.stdout 2> krun.stderr; echo $? > krun.exit; ' +
     'echo $(( ($(date +%s%N) - start) / 1000000 )) > krun.wall; ' +
-    'if [ -r "/sys/fs/cgroup$cg/memory.peak" ]; then cat "/sys/fs/cgroup$cg/memory.peak" > krun.peak; fi';
-  const scope = ["--user", "--scope", "--quiet", "--collect", "-p", `MemoryMax=${SCOPE_MEMORY_MAX}`, "-p", "MemorySwapMax=0"];
+    'if [ -r "/sys/fs/cgroup$cg/memory.peak" ]; then cat "/sys/fs/cgroup$cg/memory.peak" > krun.peak; fi; ' +
+    'if [ -r "/sys/fs/cgroup$cg/memory.events" ]; then cat "/sys/fs/cgroup$cg/memory.events" > krun.events; fi';
+  // OOMPolicy=continue: a kill at MemoryMax ends the process the kernel picks, not the scope, so
+  // that the shell above records the exit and the scope's memory.events before the scope ends.
+  const scope = [
+    "--user", "--scope", "--quiet", "--collect",
+    "-p", `MemoryMax=${SCOPE_MEMORY_MAX}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue",
+  ];
   const probe = spawnSync("systemd-run", [...scope, "--", "true"], { stdio: "ignore" });
   let guard: string;
   if (probe.status === 0) {
@@ -204,14 +257,30 @@ function runKrun(s: Setup, dir: string, args: string[]): Run {
   if (exit === null) fail(1, `krun's scope ended before its exit was recorded (${guard})`);
   const wall = read("krun.wall");
   const peak = read("krun.peak");
+  const events = read("krun.events");
+  if (guard === "systemd-scope" && events === null) fail(1, "the scope's memory.events was not recorded");
   return {
     exit: Number(exit.trim()),
     stdout: read("krun.stdout") ?? "",
     stderr: read("krun.stderr") ?? "",
     wallMs: wall === null ? null : Number(wall.trim()),
     peakBytes: peak === null ? null : Number(peak.trim()),
+    oomKills: events === null ? null : oomKills(events),
     guard,
   };
+}
+
+// The oom_kill count of a cgroup's memory.events, `key value` lines (the kernel's cgroup v2 file).
+function oomKills(events: string): number {
+  for (const line of events.split("\n")) {
+    const [key, value] = line.trim().split(/\s+/);
+    if (key === "oom_kill") {
+      const n = Number(value);
+      if (!Number.isInteger(n) || n < 0) fail(1, `memory.events has oom_kill ${value}`);
+      return n;
+    }
+  }
+  return fail(1, "memory.events has no oom_kill line");
 }
 
 type Signature = string;
@@ -255,6 +324,20 @@ function checkIdentity(s: Setup, outputJson: string): void {
     if (!reference.has(name)) faults.push(`${name}: applied by the reference output, declared by no reference symbol sentence`);
     else if (!krust.has(name)) faults.push(`${name}: applied by the reference output, not declared by krust's kcompile of kore.k`);
   }
+  const listed = new Map(ONE_SIDED.map((entry) => [entry.name, entry.side]));
+  const sides: ["reference" | "krust", Map<string, Signature>, Map<string, Signature>][] = [
+    ["reference", reference, krust],
+    ["krust", krust, reference],
+  ];
+  for (const [side, own, other] of sides) {
+    for (const name of own.keys()) {
+      if (!other.has(name) && listed.get(name) !== side) faults.push(`${name}: declared by ${side} only, and not pinned as ${side}'s in ONE_SIDED`);
+    }
+  }
+  for (const { name, side } of ONE_SIDED) {
+    const [, own, other] = side === "reference" ? sides[0] : sides[1];
+    if (!own.has(name) || other.has(name)) faults.push(`${name}: a stale ONE_SIDED entry, no longer declared by ${side} only`);
+  }
   if (faults.length > 0) throw new IdentityFailure(faults.join("; "));
 }
 
@@ -297,8 +380,14 @@ function respond(stdin: string): unknown {
     const run = runKrun(s, dir, args);
     const evidence = process.env.REFERENCE_K_KORE_K_EVIDENCE;
     if (evidence) {
-      const line = { stdin_sha256: sha256(stdin), routes, guard: run.guard, exit: run.exit, wall_ms: run.wallMs, scope_memory_peak_bytes: run.peakBytes };
+      const line = {
+        stdin_sha256: sha256(stdin), routes, guard: run.guard, exit: run.exit, wall_ms: run.wallMs,
+        scope_memory_peak_bytes: run.peakBytes, scope_oom_kill: run.oomKills,
+      };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
+    }
+    if (run.oomKills !== null && run.oomKills > 0) {
+      return { end: "exhausted", reason: `the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${run.oomKills})` };
     }
     if (run.stderr.includes("java.lang.OutOfMemoryError")) return { end: "exhausted", reason: "the reference JVM exceeded its 8 GiB heap (K_OPTS -Xmx8192m)" };
     if (run.stderr.includes("heap overflow") || run.stderr.includes("Heap exhausted")) return { end: "exhausted", reason: "kore-exec exceeded its 8 GiB heap (GHCRTS=-M8G)" };
