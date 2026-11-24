@@ -205,13 +205,140 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
 
   kink's reason, as `coverage` gives it in `data.findings`: for self, "the overlap has a map or set pattern that matches one collection in several ways, with a result that depends on the choice"; for root, "the overlap has two collections the unifier does not decide (two maps with no key written alike and no size clash, two sets, or lists with elements at both ends)". The names did not change under KK-FOLLOWUP's edits: the five folds are unedited, and no new function matches a Set pattern (`mostOf` and `overlaps` go through `leastOf`, `size` and `-Set`).
 
-`kink.lock` records the verdicts (kink-flow on main `ff94d0472`, KK-FOLLOWUP). Every program's baseline meets its expectation (33 programs: 6 finished, 27 refused; t423 waits, see expect.ts). `coverage` at depth 1 covers 607 of 1007 obligations (syntax 80 of 97, rules 339 of 546, requirements 188 of 364), and no flip is derived for a K flow. `run` kills all 22 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart (11 killed, 8 survived, 3 unknown). The cache `.kink-flow/` is not committed.
+`kink.lock` records the verdicts (kink-flow on main `ff94d0472`, KK-FOLLOWUP). Every program's baseline meets its expectation (33 programs: 6 finished, 27 refused; t423 waits, see expect.ts). `coverage` at depth 1 covers 607 of 1007 obligations (syntax 80 of 97, rules 339 of 546, requirements 188 of 364), and no flip is derived for a K flow. `run` kills all 22 mutations under `answer`. Under `kore-text` the mutations that keep a program's class (refused for unsupported, done for open) survive or are unknown, as acceptance alone cannot tell them apart (11 killed, 8 survived, 3 unknown). Its `[compare]` section is the reference leg's ("The reference leg", below). The cache `.kink-flow/` is not committed.
 
 ```sh
 kink-flow check FLOW.toml --mutations MUTATIONS.toml
 kink-flow coverage FLOW.toml --lock kink.lock [--locked]
 kink-flow run FLOW.toml MUTATIONS.toml --full --lock kink.lock    # or --lock kink.lock --locked
 ```
+
+## The reference leg (L6)
+
+The reference leg is a second implementation of the flow: the same `kore.k`, kompiled by reference K (the Java frontend on the Haskell backend) and run by reference `krun` on each program's three inputs. `kink-flow compare` then says whether it answers as the specification does (krust's kcompile of `kore.k`).
+
+### Files
+
+- **`reference-k.pin`**: K 7.1.337 (`k/result/lib/kframework/version`), store path `/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406`, cache pin `k-7.1.337-4a46d1231473`.
+- **`kompiled.toml`**: the four reference builds, in `/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/<key>/` (not committed).
+  - Each is keyed as `../kompiled.toml` keys its rows: sha256 of the command line, then of `kore.k` and `kore-syntax.k`, one per line.
+  - The builds are the one kompile and one GLR parser per input sort (WAVE0-P1, `evidence/glr-probe/VERDICT.md`):
+
+    ```sh
+    kompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX --backend haskell -w all -o kompiled
+    kast -d kompiled --gen-glr-parser -m KORE-NATIVE-SYNTAX -s SORT parser    # KoreDefinition, KorePattern, KoreId
+    ```
+
+  - Each ran in its keyed directory: the kompile over byte copies of the two files, a parser with `kompiled` a symlink to the kompile's.
+  - Each had its own systemd user scope (MemoryMax 16G, 8G for a parser, no swap), an 8 GiB JVM heap and `GHCRTS=-M8G`, under nice 19.
+  - The kompile took 6.8 s, scope peak 1.57 GB, with one warning: `_KORE-NATIVE-SYNTAX_#Layout` defined but not used. Each parser took 0.9 s, peak at most 0.18 GB.
+- **`adapters/reference-k-kore-k.mts`** (bun): `kink-implementation/5`, `given = "inputs"`. Its header is its specification (below).
+- **`answers/`**: the 33 answers, committed records (R15).
+  - A host without the reference reads them, so `compare --locked` needs no reference K.
+  - The identity is the adapter, the pin, `kore.k` and `kore-syntax.k` (R16, R17), so an edit of any of them orphans every record (R2). kink lists no orphaned record as stale; delete the old ones by hand.
+
+```sh
+export KORE_K_BINDING=<checkout>/crates/k-rust-napi/k-rust.linux-x64-gnu.node KORE_K_KRUST_DEFINITION=<kcompile dir>
+kink-flow compare FLOW.toml --lock kink.lock [--locked]
+```
+
+### What the adapter does
+
+It writes the request's inputs to a temporary directory and runs
+
+```sh
+krun -d <kompiled> --output kore --depth 100000 -cDEF=<text> -pDEF=parsers/KoreDefinition \
+  -cPGM=<text> -pPGM=parsers/KorePattern -cMODULE=<text> -pMODULE=parsers/KoreId
+```
+
+- **By path.** A `-cNAME=` argument over Linux's 128 KiB single-argument bound goes by path instead: `-cNAME=<file>`, and `-pNAME=` a wrapper the adapter writes, which runs the same parser on the file named.
+  - Slice 1's texts all go inline.
+  - The path route was tested once, on t412 (`REFERENCE_K_KORE_K_BY_PATH=1`). It gave the inline answer; both were read by the binding.
+- **Reading.** Through the binding only: `parseKoreNative`, then `koreToKast` and `cells(.., "answer")` over krust's kcompile of `kore.k`, then `printKastNative`. krust's parse or KORE never enters the run.
+- **Answers,** by `kore.k`'s declared ends:
+  - `refused(R)` and `unsupported(R)` answer `rejected`, with `refused = {end = "answerRefused", reason = R}`;
+  - any other content answers `final`, with the cell as K text, so a run that ends with no answer is compared as it is.
+- **Bounds,** as `scripts/reference-memory-guard.sh` bounds a job:
+  - its own scope, MemoryMax 16G and no swap (an RLIMIT_AS of 24 GiB where there is no user manager);
+  - a JVM heap of 8 GiB;
+  - `GHCRTS=-M8G`;
+  - nice 19.
+- **Exhausted.** The answer is `exhausted` where the run took all 100000 steps (`[budget] max_depth`) or a heap bound was exceeded. The adapter has no clock; kink's `time_ms` is the host's.
+  - kore-exec prints `WarnDepthLimitExceeded` whenever N steps were taken, also for a run that ends on its own at step N. t412 ends at step 5: the warning shows at `--depth 5` and not at 6, and both outputs are the term of the full run.
+  - So a run of exactly 100000 steps answers `exhausted`, which is undecided, never wrong. No slice-1 run comes near: each takes a few steps.
+- **Environment.** `KORE_K_BINDING` is the binding's `k-rust.linux-x64-gnu.node`, and `KORE_K_KRUST_DEFINITION` is `krust kcompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -o DIR`. Without them, the pinned store path or a cache entry, the answer is `unavailable`.
+
+### Symbol identity
+
+The adapter's reading is the reference's term only where both compilers name each symbol alike (WAVE0-PLAN R6).
+
+Each run checks this from the two `definition.kore` files, through the binding. Each of these is a hard failure, exit 3 with no answer:
+- a name both sides declare with other sort parameters, argument sorts, result sort or hookedness;
+- a symbol the output applies that either side does not declare;
+- an output with other than one answer cell.
+
+The binding does not refuse an unknown symbol. `koreToKast` of t412's output over the kcompile of a rule-free stub throws nothing, and finds no answer cell. The same run through the adapter exits 3, naming each symbol.
+
+**Census (2026-11-25).**
+- Both definitions have modules BASIC-K, KSEQ, INJ, K and KORE-NATIVE, and 616 symbol declarations each.
+- 612 names are declared on both sides, each with the same signature. Every symbol any of the 33 outputs applies is among them.
+- **The two sets are not identical.** Two names are the reference's only:
+  - `Lbl'Unds'KORE-NATIVE-SYNTAX'UndsHash'Layout`, the `#Layout` production of `kore-syntax.k:30`;
+  - `Lblis'Hash'Layout`, its sort predicate. krust gives a layout production no symbol (workaround 1 above).
+- Two names are krust's only: `Lbl'Hash'KConfigValue` and `Lbl'Hash'unboxKConfigValue`. krust's kcompile of the one-line stub declares them too, so they come from no `kore.k` production.
+- None of the four is applied in any output.
+- Whether a name declared on one side only fails the leg is not ruled (k-rust-a8). So the check does not fail on one, and the census records all four.
+
+### Verdicts (kink-flow compare, 2026-11-25)
+
+Both required views, `answer` and `kore-text`, are `equal` on all 33 programs.
+- 6 programs end finished (`final`) and 27 refused (`rejected`).
+- No run is `exhausted`, and no answer differs.
+- `compare --lock kink.lock` wrote the `[compare]` section, the only change to `kink.lock`. `compare --locked` exits 0, and a second `compare` writes no byte.
+- Each krun ran alone, one JVM at a time: wall 0.44 to 0.96 s, scope peak 0.74 to 0.97 GiB (largest t420, 992 MiB). The whole compare took 33 s.
+
+| program | answer | answer, kore-text | krun wall (ms) | scope peak (MiB) |
+| --- | --- | --- | --- | --- |
+| `texts/t410-two-priority-attributes` | final | equal, equal | 900 | 979 |
+| `texts/t412-ill-sorted-application` | rejected | equal, equal | 568 | 898 |
+| `texts/t413-inj-no-subsort-pair` | final | equal, equal | 582 | 979 |
+| `texts/t420-priority-numerals` | final | equal, equal | 959 | 992 |
+| `texts/t421-next-control` | final | equal, equal | 644 | 979 |
+| `texts/t422-two-priority-attributes-one-number` | final | equal, equal | 771 | 980 |
+| `texts/t424-rewrite-owise-beside-another-priority` | final | equal, equal | 758 | 979 |
+| `malformed/n20-arity-count` | rejected | equal, equal | 528 | 923 |
+| `malformed/n20-arity-sorts` | rejected | equal, equal | 613 | 913 |
+| `malformed/n20-arity` | rejected | equal, equal | 521 | 909 |
+| `malformed/n21-connective-operand` | rejected | equal, equal | 650 | 883 |
+| `malformed/n22-ill-unimported` | rejected | equal, equal | 551 | 954 |
+| `malformed/n23-dup-module` | rejected | equal, equal | 539 | 759 |
+| `malformed/n23-dup-sort` | rejected | equal, equal | 606 | 756 |
+| `malformed/n23-dup-symbol` | rejected | equal, equal | 505 | 764 |
+| `malformed/n23-dup-unimported` | rejected | equal, equal | 472 | 757 |
+| `malformed/n23-name-shared` | rejected | equal, equal | 448 | 759 |
+| `malformed/n24-import-after-sentence` | rejected | equal, equal | 448 | 786 |
+| `malformed/n24-import-undefined` | rejected | equal, equal | 443 | 778 |
+| `malformed/n25-hooked-out-of-scope` | rejected | equal, equal | 483 | 835 |
+| `malformed/n25-sort-arity` | rejected | equal, equal | 488 | 819 |
+| `malformed/n25-sort-undeclared` | rejected | equal, equal | 481 | 809 |
+| `malformed/n26-sortvar-repeated` | rejected | equal, equal | 480 | 762 |
+| `malformed/n27-param-repeated` | rejected | equal, equal | 468 | 761 |
+| `malformed/n28-sortvar-unlisted` | rejected | equal, equal | 461 | 772 |
+| `malformed/n29-binder-sort` | rejected | equal, equal | 489 | 805 |
+| `malformed/n30-sort-arity` | rejected | equal, equal | 557 | 849 |
+| `malformed/n31-sort-undeclared` | rejected | equal, equal | 490 | 833 |
+| `malformed/n31-symbol-out-of-scope` | rejected | equal, equal | 508 | 895 |
+| `malformed/n32-alias-free-variable` | rejected | equal, equal | 495 | 836 |
+| `malformed/n32-alias-lhs-repeated` | rejected | equal, equal | 490 | 845 |
+| `malformed/n32-alias-lhs-sorts` | rejected | equal, equal | 505 | 851 |
+| `malformed/n32-alias-result-sort` | rejected | equal, equal | 494 | 844 |
+
+**What `equal` shows.**
+- For the 27 refused programs, kink compares acceptance and the refusal's reason. The reason is the full catalogue id, a String compared in its normal form.
+  - A `rejected` answer that states no reason agrees with any refusal, so the adapter always states one.
+  - As a control, a scratch stub answering t412 with a wrong reason was `different`.
+- For the 6 finished programs, kink compares the whole answer cell (`done(..)`) with the definition's end.
+- t423 waits (expect.ts), so it is no program of the flow and was not compared.
 
 ## Next
 
