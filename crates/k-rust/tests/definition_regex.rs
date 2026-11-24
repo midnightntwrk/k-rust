@@ -488,9 +488,12 @@ fn flex_printer_keeps_each_anchor_as_written() {
     }
 }
 
+/// A K regex has no letter escape but `\n`, `\r` and `\t` (`\d` is refused), so a letter is the
+/// letter, and the Rust pattern holds it as written, not as one of Rust's escapes.
 #[test]
-fn rust_printer_treats_k_backslash_letters_as_literals() {
-    let pattern = regex::parse(r"\d+").unwrap().to_flex_pattern().unwrap();
+fn rust_printer_keeps_k_letters_literal() {
+    assert!(regex::parse(r"\d+").is_err());
+    let pattern = regex::parse("d+").unwrap().to_flex_pattern().unwrap();
     let compiled = RustRegex::new(&format!(r"\A(?:{})\z", pattern.body)).unwrap();
 
     assert!(compiled.is_match("ddd"));

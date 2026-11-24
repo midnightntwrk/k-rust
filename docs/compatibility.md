@@ -532,6 +532,15 @@ Both scanners krust builds match a class against whole characters: the Flex scan
 This diverges from the pinned K, which rejects a non-ASCII range endpoint with "Unsupported non-ASCII characters found in character class range" and a non-ASCII member of a negated class with "Unsupported non-ASCII characters found in negated character class".
 (`a_class_may_hold_any_character_as_a_member_or_a_range_endpoint` in [k-rust-regex's tests](../crates/k-rust-regex/tests/regex.rs), `kast_gen_parser_scanner_matches_a_class_range_of_non_ascii_characters` in [cli.rs](../crates/k-rust/tests/cli.rs), `flex_printer_classes_match_whole_characters_as_the_in_process_pattern_does`, `a_class_range_across_the_surrogate_gap_holds_exactly_its_characters` and `flex_printer_classes_denote_the_characters_of_the_class` in [definition_regex.rs](../crates/k-rust/tests/definition_regex.rs).)
 
+## Token-regex escapes
+
+In a token or layout regex, a backslash before a reserved or other punctuation character writes that character (`\*`, `\ `, `\-`), and `\n`, `\r` and `\t` write a line feed, a carriage return and a tab, the three control characters the K text's own regexes write that way.
+K's text gives no other escape a meaning, and a backslash before any other ASCII letter or digit is refused (`Unknown escape '\d'`), so `\d`, `\s`, `\f`, `\v`, `\x0b`, `\u0085` and `\1` are errors rather than the letter or digit itself.
+Regex dialects read such escapes as classes, code points or back-references, so reading `r"\d+"` as the tokens `d`, `dd`, ... would give the regex other tokens than the ones it was written for, without a word.
+A control character other than those three is written as itself or in a class range: `[\n-\r]` holds line feed, vertical tab, form feed and carriage return.
+The pinned K reads an unknown escape as the character after the backslash; this is a recorded divergence.
+(`an_escape_of_a_letter_or_digit_other_than_n_r_t_is_refused` in [k-rust-regex's tests](../crates/k-rust-regex/tests/regex.rs), `reference_regex_backslash_d_is_refused_as_an_unknown_escape` in [inner_programs.rs](../crates/k-rust/tests/inner_programs.rs), `rust_printer_keeps_k_letters_literal` in [definition_regex.rs](../crates/k-rust/tests/definition_regex.rs).)
+
 ## Generated parser token literals
 
 A generated parser prints each token as a domain value whose KORE string literal denotes the code points krust's frontend reads from the token's text, the same term the in-process route converts the token to (see [Strings and their literals](#strings-and-their-literals)): a token of a sort hooked `STRING.String` denotes the characters its K escapes write, one of a sort hooked `BYTES.Bytes` the bytes after its leading `b`, each as the code point of its value, and any other token its characters.

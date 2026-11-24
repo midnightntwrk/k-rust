@@ -525,24 +525,19 @@ program_snapshot!(
     "0 + 3 ;; comment"
 );
 
+/// K's text gives `\d` no meaning in a token regex, and reading it as the letter `d` would make
+/// `r"\d+"` a regex of `ddd` where a reader expects digits, so the grammar is refused with the
+/// escape named. (The pinned K reads it as the letter.)
 #[test]
-fn reference_regex_backslash_d_is_a_literal_d() {
+fn reference_regex_backslash_d_is_refused_as_an_unknown_escape() {
     let definition = lowered(include_str!("fixtures/reference/inner/regex/rx.k"), "RX");
-    let parser =
-        ProgramParser::new(&definition, "RX-SYNTAX").expect("program grammar should build");
-
-    let parsed = parser
-        .parse(&Sort::new("Pgm"), "ddd")
-        .expect(r"K treats \d as the literal character d");
+    let error = ProgramParser::new(&definition, "RX-SYNTAX")
+        .err()
+        .expect(r"\d is no escape of a token regex");
     assert!(
-        parsed
-            .typed_term()
-            .to_string()
-            .contains("#token(\"ddd\",\"Foo\")")
+        error.to_string().contains("Unknown escape '\\d'"),
+        "{error}"
     );
-    parser
-        .parse(&Sort::new("Pgm"), "123")
-        .expect_err(r"K does not treat \d as a digit character class");
 }
 
 #[test]
@@ -655,9 +650,9 @@ fn regex_terminals_do_not_depend_on_unrelated_lexical_declarations() {
     let definition = lowered(
         indoc! {r#"
             module MAIN
-              syntax Foo ::= r"\\d+" [token]
+              syntax Foo ::= r"d+" [token]
               syntax lexical Unused = r"x"
-              syntax Bar ::= r"\\d+" [token]
+              syntax Bar ::= r"d+" [token]
             endmodule
         "#},
         "MAIN",
@@ -670,7 +665,7 @@ fn regex_terminals_do_not_depend_on_unrelated_lexical_declarations() {
             .unwrap_or_else(|error| panic!("{sort} should parse literal d characters: {error}"));
         assert!(
             parser.parse(&Sort::new(sort), "123").is_err(),
-            "{sort} unexpectedly treated K's \\d as a Rust digit class"
+            "{sort} unexpectedly read digits"
         );
     }
 }

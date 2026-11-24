@@ -115,3 +115,45 @@ fn named_references_are_deduplicated_in_preorder() {
     // Name resolution is definition-dependent, so check does not report references.
     assert!(check(&regex).is_empty());
 }
+
+/// A letter or digit escape other than `\n`, `\r` and `\t` has no meaning in K's token regexes,
+/// so it is refused at its backslash rather than read as the letter or digit itself; an escaped
+/// reserved or other punctuation character is that character.
+#[test]
+fn an_escape_of_a_letter_or_digit_other_than_n_r_t_is_refused() {
+    for (source, index) in [
+        (r"\d+", 0),
+        (r"a\f", 1),
+        (r"[\v]", 1),
+        (r"\x0b", 0),
+        (r"[a-\u0085]", 3),
+        (r"(a)\1", 3),
+    ] {
+        let error = parse(source).unwrap_err();
+        let escaped = source[index + 1..].chars().next().unwrap();
+        assert_eq!(error.index, index, "{source}: {error}");
+        assert!(
+            error
+                .message
+                .starts_with(&format!("Unknown escape '\\{escaped}'")),
+            "{source}: {error}"
+        );
+    }
+    for (source, character) in [
+        (r"\n", '\n'),
+        (r"\r", '\r'),
+        (r"\t", '\t'),
+        (r"\*", '*'),
+        (r"\ ", ' '),
+        (r"\-", '-'),
+        (r"\é", 'é'),
+    ] {
+        assert_eq!(
+            parse(source)
+                .unwrap_or_else(|error| panic!("{source}: {error}"))
+                .body,
+            RegexBody::Char(character),
+            "{source}"
+        );
+    }
+}
