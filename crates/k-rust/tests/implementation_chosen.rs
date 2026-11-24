@@ -1744,17 +1744,81 @@ fn an_open_literal_of_the_request_records_the_reading() {
         assert_eq!(readings(state), residue(), "{response:#}");
     }
     assert!(run_marks(&response).is_empty(), "{response:#}");
-    let strict = backend(&kore)
-        .execute_kore(ExecuteRequest {
-            reading_mode: ReadingModeArg::Strict,
-            ..ExecuteRequest::new(initial)
-        })
-        .expect_err("a strict run refuses the literal");
+    assert_eq!(
+        readings_list(&response["readings"]),
+        residue(),
+        "{response:#}"
+    );
+    // A strict search answers open at its initial state, which it does not explore.
+    let strict = serde_json::to_value(
+        backend(&kore)
+            .search_kore(SearchRequest {
+                search_type: SearchTypeArg::All,
+                reading_mode: ReadingModeArg::Strict,
+                ..SearchRequest::new(initial)
+            })
+            .unwrap(),
+    )
+    .unwrap();
     assert!(
-        strict
-            .to_string()
-            .contains("open(mint-literal-out-of-range)"),
-        "{strict}"
+        strict["states"].as_array().is_none_or(Vec::is_empty),
+        "{strict:#}"
+    );
+    assert!(
+        strict.to_string().contains("mint-literal-out-of-range"),
+        "{strict:#}"
+    );
+}
+
+/// A list of `{parameter, reading}`, as (parameter, reading).
+fn readings_list(list: &Value) -> Vec<(String, String)> {
+    readings(&serde_json::json!({ "readings": list }))
+}
+
+/// A search's completeness verdict that rests on a reading records it: `m(257p8)` may match
+/// `m(0p8)` under some reading, so deciding that no further result exists took the reading
+/// `residue` (under it `257p8` is `1p8`, apart from `0p8`). In strict mode further results may
+/// exist.
+#[test]
+fn a_search_completeness_verdict_records_its_reading() {
+    const SOURCE: &str = r#"
+module MAIN
+  imports INT
+  imports MINT
+  syntax MInt{8}
+  syntax Pgm ::= m(MInt{8}) | n()
+  configuration <k> $PGM:Pgm </k>
+  rule m(257p8) => n()
+endmodule
+"#;
+    let (kore, initial) = compile(SOURCE, "m(0p8)");
+    let search = |mode| {
+        serde_json::to_value(
+            backend(&kore)
+                .search_kore(SearchRequest {
+                    search_type: SearchTypeArg::All,
+                    max_results: Some(1),
+                    reading_mode: mode,
+                    ..SearchRequest::new(initial.clone())
+                })
+                .unwrap(),
+        )
+        .unwrap()
+    };
+    let default = search(ReadingModeArg::Default);
+    assert_eq!(
+        readings_list(&default["readings"]),
+        residue(),
+        "{default:#}"
+    );
+    let strict = search(ReadingModeArg::Strict);
+    assert!(
+        readings_list(&strict["readings"]).is_empty(),
+        "{strict:#}"
+    );
+    assert_ne!(
+        default["incomplete"], strict["incomplete"],
+        "{default:#}\n{strict:#}"
     );
 }
 
@@ -1793,6 +1857,78 @@ endmodule
 fn a_rule_keyed_by_an_open_literal_is_attempted_whatever_the_head() {
     assert_read(KEYED_LITERAL, "go(1)", true);
     assert_marked(KEYED_FLOAT, "go(1)", &[]);
+}
+
+/// Every leaf of a strict run of `program` answers open(mint-literal-out-of-range): none is a
+/// final configuration, in either modality.
+fn assert_strict_open(source: &str, program: &str) {
+    let (kore, initial) = compile(source, program);
+    for modality in MODALITIES {
+        let strict = execute_edited(
+            &kore,
+            &initial,
+            modality,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = ReadingModeArg::Strict,
+        );
+        let context = format!("{program} under {modality:?}: {strict:#}");
+        assert!(!leaves(&strict).is_empty(), "{context}");
+        for leaf in leaves(&strict) {
+            assert_eq!(leaf["cause"]["kind"], "open-point", "{context}");
+            assert_eq!(
+                leaf["cause"]["parameter"], "mint-literal-out-of-range",
+                "{context}"
+            );
+            assert!(readings(leaf).is_empty(), "{context}");
+        }
+    }
+}
+
+/// A rule whose condition reads an equation holding an out-of-range literal on its left-hand
+/// side, with an owise sibling: `isz(256p8)` is `isz(0p8)` under the reading `residue`, another
+/// element under another reading.
+const LITERAL_CONDITION: &str = r#"
+module MAIN
+  imports INT
+  imports MINT
+  imports BOOL
+  syntax Bool ::= isz(MInt{8}) [function]
+  syntax MInt{8} ::= f(Int) [function]
+  syntax Pgm ::= g(MInt{8}) | go(Int) | yes() | no() | done(KItem)
+  configuration <k> $PGM:Pgm </k>
+  rule isz(256p8) => true
+  rule isz(_) => false [owise]
+  rule f(0) => 256p8
+  rule f(1) => 1p8
+  rule g(X) => yes() requires isz(X)
+  rule g(_) => no() [owise]
+  rule go(I) => done(f(I))
+endmodule
+"#;
+
+/// A strict run whose only route passes an equation holding an out-of-range literal that may
+/// apply ends open, never with a final leaf: the literal in the equation's result (`eq(1)`
+/// through `lim() => 256p8`) and in its left-hand side read by a rule's condition (`g(0p8)`
+/// through `isz(256p8) => true`). In default mode both take the residue and record the reading.
+/// An equation whose left-hand side matches the subject under no reading takes none (`go(1)`:
+/// `f(0) => 256p8` does not match `f(1)`).
+#[test]
+fn a_strict_run_through_an_equation_holding_an_open_literal_ends_open() {
+    assert_strict_open(LITERALS, "eq(1)");
+    assert_strict_open(LITERAL_CONDITION, "g(0p8)");
+    assert_read(LITERAL_CONDITION, "g(0p8)", true);
+    let (kore, initial) = compile(LITERAL_CONDITION, "g(0p8)");
+    let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    assert_eq!(leaves(&default).len(), 1, "{default:#}");
+    assert!(printed(&leaves(&default)[0]).contains("yes"), "{default:#}");
+    assert_read(LITERAL_CONDITION, "go(1)", false);
+}
+
+/// A strict run's own out-of-range literal answers open at its initial state, a leaf, not a
+/// refusal of the request.
+#[test]
+fn a_strict_run_of_a_request_holding_an_open_literal_ends_open() {
+    assert_strict_open(LITERALS, "mid(256p8)");
 }
 
 /// The backend's own executions, for what the facade does not reach: several initial patterns

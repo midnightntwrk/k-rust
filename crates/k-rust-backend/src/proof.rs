@@ -425,8 +425,8 @@ pub fn prove_claim(
         .copied()
         .filter(|circularity| {
             circularity.unstated.is_none()
-                && crate::literal::answer(&circularity.open_literals)
-                    .is_none_or(|answer| answer == crate::open_point::Answer::Read)
+                && (circularity.open_literals.is_empty()
+                    || crate::open_point::current() == Some(crate::open_point::ReadingMode::Default))
         })
         .collect::<Vec<_>>();
     let circularities = circularities.as_slice();
@@ -2198,6 +2198,13 @@ fn apply_claim(
             },
         ))
     };
+    // A circularity holding an out-of-range machine-integer literal applies under the reading
+    // `residue`, which a default-mode proof records where it may apply; where its match fails,
+    // leaving it unapplied assumes nothing (`crate::literal`).
+    if !matches!(matched, MatchResult::Failed(_)) && crate::literal::withheld(&claim.open_literals)
+    {
+        return undecided();
+    }
     let matched = match matched {
         MatchResult::Success(substitution) => MatchSolution::new(substitution),
         MatchResult::Failed(_) => return Ok(ClaimApplication::NotApplicable),

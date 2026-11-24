@@ -222,17 +222,22 @@ pub(crate) fn answer_where(
     if rule.computed_attributes.open_literals.is_empty() {
         return None;
     }
-    let refuted = if rule.computed_attributes.open_literal_in_lhs {
-        crate::matching::match_terms_in_definition(
-            crate::matching::MatchMode::Evaluate,
-            definition,
-            &generalized(definition, &rule.lhs, subject),
-            subject,
-        )
-        .refutation()
+    let pattern = if rule.computed_attributes.open_literal_in_lhs {
+        generalized(definition, &rule.lhs, subject)
     } else {
-        key_refutes()
+        rule.lhs.clone()
     };
+    let refuted = key_refutes()
+        .filter(|_| !rule.computed_attributes.open_literal_in_lhs)
+        .or_else(|| {
+            crate::matching::match_terms_in_definition(
+                crate::matching::MatchMode::Evaluate,
+                definition,
+                &pattern,
+                subject,
+            )
+            .refutation()
+        });
     if let Some(failed) = refuted {
         return Some(Attempt::Refuted(failed));
     }
@@ -373,8 +378,7 @@ mod tests {
                             SimplificationOptions::default(),
                         )
                         .unwrap()
-                        .unwrap()
-                        .term
+                        .map(|simplified| simplified.term)
                     })
                 });
                 let readings = crate::diagnostic::parameter_readings(
@@ -394,17 +398,27 @@ mod tests {
         };
         for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
             let name = "wide";
-            for mode in [None, Some(ReadingMode::Strict)] {
-                let (value, readings) = simplified(mode, evaluation, name);
-                assert!(
-                    matches!(value.kind(), TermKind::Application { .. }),
-                    "{name} {mode:?}: {value:?}"
-                );
-                assert!(readings.is_empty(), "{name} {mode:?}: {readings:?}");
-            }
+            // Outside every run the equation is withheld: the application stays as written.
+            let (value, readings) = simplified(None, evaluation, name);
+            assert!(
+                matches!(value, Ok(ref value) if matches!(value.kind(), TermKind::Application { .. })),
+                "{name}: {value:?}"
+            );
+            assert!(readings.is_empty(), "{name}: {readings:?}");
+            // A strict run answers open(mint-literal-out-of-range).
+            let (value, readings) = simplified(Some(ReadingMode::Strict), evaluation, name);
+            assert!(
+                matches!(
+                    value,
+                    Err(crate::simplify::SimplificationError::OpenPoint { point, .. })
+                        if point == crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE
+                ),
+                "{name}: {value:?}"
+            );
+            assert!(readings.is_empty(), "{name}: {readings:?}");
             let (value, readings) = simplified(Some(ReadingMode::Default), evaluation, name);
             assert!(
-                matches!(value.kind(), TermKind::DomainValue { .. }),
+                matches!(value, Ok(ref value) if matches!(value.kind(), TermKind::DomainValue { .. })),
                 "{name}: {value:?}"
             );
             assert_eq!(readings, [("mint-literal-out-of-range", "residue")]);
@@ -412,7 +426,7 @@ mod tests {
                 for mode in [None, Some(ReadingMode::Strict), Some(ReadingMode::Default)] {
                     let (value, readings) = simplified(mode, evaluation, name);
                     assert!(
-                        matches!(value.kind(), TermKind::DomainValue { .. }),
+                        matches!(value, Ok(ref value) if matches!(value.kind(), TermKind::DomainValue { .. })),
                         "{name}: {value:?}"
                     );
                     assert!(readings.is_empty(), "{name}: {readings:?}");

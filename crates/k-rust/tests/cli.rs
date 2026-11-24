@@ -15268,15 +15268,15 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&source, "LIT", "LIT-SPEC", &["--strict-readings"]);
+    // Each answers open(mint-literal-out-of-range): indeterminate, never failed or refused, the
+    // claim holding the literal itself (`id-lit`) included.
     for claim in ["big-near", "eq-near", "id-lit", "gidx", "grhs", "gctor"] {
-        assert_undecided(&verdicts, claim, &output);
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "indeterminate",
+            "{claim}: {output}"
+        );
     }
-    assert_eq!(
-        claim_verdict(&verdicts, "id-lit", &output),
-        "refused",
-        "{output}"
-    );
-    assert!(output.contains("256p8"), "{output}");
     // No claim rests on these equations, so the load names none of them (it named each as never
     // applied before K3, although an execution applies it).
     assert!(!output.contains("never applied"), "{output}");
@@ -15299,23 +15299,82 @@ fn kprove_takes_the_residue_in_default_mode_and_warns() {
 module LIT-SPEC
   imports LIT
   claim [big-zero]: <k> big(1) => r(0p8) </k>
+  claim [id-lit]: <k> id(256p8) => r(256p8) </k>
+  claim [plain]: <k> plain(1) => r(1p8) </k>
 endmodule
 "
     );
     let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
-    assert_eq!(
-        claim_verdict(&verdicts, "big-zero", &output),
-        "proven",
-        "{output}"
-    );
+    // A claim holding the literal itself takes the residue too, and is proven, not refused.
+    for claim in ["big-zero", "id-lit", "plain"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+    }
     assert!(
         output.contains("took the reading residue of the open parameter mint-literal-out-of-range"),
         "{output}"
     );
+    // `plain`'s own proof takes no reading, but it may apply the other claims as
+    // circularities, whose proofs took one.
+    assert!(
+        output.contains("plain is proven through circularities whose proofs took the reading residue"),
+        "{output}"
+    );
     let (verdicts, output) =
         claim_verdicts_with(&source, "LIT", "LIT-SPEC", &["--strict-readings"]);
-    assert_undecided(&verdicts, "big-zero", &output);
+    for claim in ["big-zero", "id-lit"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "indeterminate",
+            "{claim}: {output}"
+        );
+    }
+    assert_eq!(
+        claim_verdict(&verdicts, "plain", &output),
+        "proven",
+        "{output}"
+    );
     assert!(!output.contains("took the reading"), "{output}");
+}
+
+/// A rule whose condition reads a function equation holding an out-of-range literal on its
+/// left-hand side, with owise siblings: a strict proof of either successor answers open
+/// (indeterminate), never `failed`.
+#[test]
+fn kprove_through_a_condition_on_an_open_literal_is_open_under_strict_readings() {
+    let source = r#"
+module ISZ
+  imports INT
+  imports MINT
+  imports BOOL
+  syntax MInt{8}
+  syntax Bool ::= isz(MInt{8}) [function]
+  syntax Pgm ::= g(MInt{8}) | yes() | no()
+  configuration <k> $PGM:Pgm </k>
+  rule isz(256p8) => true
+  rule isz(_) => false [owise]
+  rule g(X) => yes() requires isz(X)
+  rule g(_) => no() [owise]
+endmodule
+
+module ISZ-SPEC
+  imports ISZ
+  claim [to-no]: <k> g(0p8) => no() </k>
+  claim [to-yes]: <k> g(0p8) => yes() </k>
+endmodule
+"#;
+    let (verdicts, output) =
+        claim_verdicts_with(source, "ISZ", "ISZ-SPEC", &["--strict-readings"]);
+    for claim in ["to-no", "to-yes"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "indeterminate",
+            "{claim}: {output}"
+        );
+    }
 }
 
 /// GAP A2: the definition K3 wrote with `1.0e400` in each of [`OPEN_LITERALS`]'s places, beside
