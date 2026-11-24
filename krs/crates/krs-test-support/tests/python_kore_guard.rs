@@ -246,6 +246,13 @@ fn parse_allowlist(text: &str) -> Result<BTreeMap<String, Entry>, String> {
                 index + 1
             ));
         };
+        if ticket == "unassigned" {
+            return Err(format!(
+                "line {}: {path} names no owner; give its port ticket, or the session that owns \
+                 it (kcore, k-rust or krs)",
+                index + 1
+            ));
+        }
         if blob.len() != 40 || !blob.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(format!(
                 "line {}: {blob:?} is not a git blob id (40 hex digits)",
@@ -476,6 +483,19 @@ fn the_allowlist_only_shrinks() {
     assert!(parse_allowlist(&format!("a.py T {id}\na.py T {id}\n")).is_err());
     assert!(parse_allowlist("a.py T\n").is_err());
     assert!(parse_allowlist("a.py T 1234\n").is_err());
+}
+
+#[test]
+fn every_entry_names_an_owner() {
+    let id = "0123456789abcdef0123456789abcdef01234567";
+    let error = parse_allowlist(&format!("a.py unassigned {id}\n")).unwrap_err();
+    assert!(error.starts_with("line 1: a.py names no owner"), "{error}");
+    for owner in ["kcore", "k-rust", "krs", "PY.port-kk"] {
+        assert_eq!(
+            parse_allowlist(&format!("a.py {owner} {id}\n")).unwrap()["a.py"].ticket,
+            owner
+        );
+    }
 }
 
 #[test]
