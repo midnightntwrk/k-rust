@@ -21,7 +21,7 @@ from support.krs import Invocation, build  # noqa: E402
 from support.pins import Ledger  # noqa: E402
 from support.process import compact, run  # noqa: E402
 from support.reference import (  # noqa: E402
-    Key, Output, Pin, Snapshot, add_refresh_argument, reduce_kprove_temp, sorted_kore_claims,
+    Key, Output, Pin, Snapshot, add_refresh_argument, reduce_kprove_temp,
 )
 from support.report import Results  # noqa: E402
 from support.tools import checkout_scratch, executable, tool_target, z3_environment  # noqa: E402
@@ -621,7 +621,8 @@ def dollar_id_claims(
                 "--dry-run", "--temp-dir", spec_temp,
             ],
             timeout=240,
-            outputs=(Output(spec_kore, sorted_kore_claims, locate=lambda: dry_run_spec(spec_temp)),),
+            # One claim, so kprove's run-dependent claim order cannot show: stored as written.
+            outputs=(Output(spec_kore, locate=lambda: dry_run_spec(spec_temp)),),
             streams={"stdout": reduce_kprove_temp},
         )
         if dry_run.returncode != 0 or not spec_kore.is_file():

@@ -46,8 +46,9 @@ either side changes, and when a pinned divergence disappears.
 A fixture compared with `kore=True` also compares its native `definition.kore`
 with the one Java K kompiled, as normalized sentence multisets of the main
 module (`krs-gate kore-compare`, the IMP comparator). The stored Java
-`definition.kore` passes through `krs-gate kore-canonicalize`, because Java K
-numbers generated lambdas in an order that varies between runs. A difference
+`definition.kore` is stored as `krs-gate kore-canonicalize` writes it, because Java K
+writes its install path, the numbering of generated variables and lambdas, and the
+order of sentences differently between runs of one kompile. A difference
 fails unless the ledger declares it as `known_divergences.<package>."definition.kore"`,
 the first line of the comparator's report; its sentence counts are not compared,
 and neither the summary nor the report is pinned, because they count k-rust's
@@ -91,7 +92,7 @@ import shutil
 from support.krs import Invocation
 from support.pins import Ledger
 from support.process import run
-from support.reference import Key, Output, Pin, Snapshot, reduce_kore_definition, repository_inputs, substitute
+from support.reference import Key, Output, Pin, Snapshot, repository_inputs, substitute
 
 
 UNDEFINED = "undefined"
@@ -492,25 +493,17 @@ class FixtureGate:
         return Output(self._java_kore(emitted), self._kore_reducer(emitted), lambda: compiled / "definition.kore")
 
     def _kore_reducer(self, emitted: Emitted):
-        """Reduce Java K's `definition.kore` and renumber its lambda families with `krs-gate kore-canonicalize`.
+        """Store Java K's `definition.kore` as `krs-gate kore-canonicalize` writes it.
 
-        Java K numbers the lambdas of one family in an order that varies
-        between runs of one kompile, and orders their sentences by it.
+        Java K writes the install path of its prelude, the numbering of
+        generated variables and lambdas, and the order of sentences
+        differently between runs of one kompile.
         """
 
-        def reduce(text: str) -> str:
-            directory = self.workspace / "java-kore-canonical" / emitted.fixture.package
-            directory.mkdir(parents=True, exist_ok=True)
-            source = directory / "reduced.kore"
-            canonical = directory / "canonical.kore"
-            source.write_text(reduce_kore_definition(text), encoding="utf-8")
-            run(
-                [os.fspath(self.gate), "kore-canonicalize", os.fspath(source), os.fspath(canonical)],
-                environment=self.environment, timeout=600,
-            )
-            return canonical.read_text(encoding="utf-8")
-
-        return reduce
+        return krs_gate.kore_canonicalizer(
+            self.gate, self.workspace / "java-kore-canonical" / emitted.fixture.package,
+            environment=self.environment,
+        )
 
     def compare_kore(self, emitted: Emitted, *, native: Path | None = None) -> dict[str, str]:
         """Compare the native `definition.kore` with Java K's in the main module.

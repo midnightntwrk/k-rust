@@ -166,11 +166,13 @@ Replay never falls back to a live tool and never skips a layer.
 
 The stored evidence is reduced only where no comparator reads the difference, and a live run hands the comparators the same reduced text:
 the definitions omit the metadata attributes krs-gate removes and list each module's `localSentences` and `imports` in sorted order,
-the actual `definition.kore` sorts each run of `import` lines and renumbers each sentence's generated `_Gen` variables in order of first occurrence,
-and `spec.kore` lists its claims in sorted order, because K writes all of these in a run-dependent order
+and the actual `definition.kore` and `spec.kore` are stored as `krs-gate kore-canonicalize --compact` writes them:
+each module's sentences (imports and claims included) ordered by printed form, one per line, and each sentence's generated `_Gen` variables renumbered in order of first occurrence,
+because K writes all of these in a run-dependent order
 (the imports of a module even differ between checkouts of the same revision);
-krs-gate's projection reads a module's imports and sentences as sets, and its KORE comparator reads sentences as an alpha-normalized multiset, so none of these orders is evidence;
-the install path of K's prelude, the name of `kprove`'s directory under `--temp-dir`, and the run-dependent number of each `kore-exec` log line are replaced by fixed text.
+krs-gate's projection reads a module's imports and sentences as sets, and its KORE comparator reads sentences as an alpha-normalized multiset, so none of these orders is evidence.
+The stored `definition.kore` lies beside the kompiled directory, whose own file the live K runs of later layers read.
+The install path of K's prelude, the name of `kprove`'s directory under `--temp-dir`, and the run-dependent number of each `kore-exec` log line are replaced by fixed text.
 
 A snapshot the cache does not hold, and every snapshot under `--refresh-reference`, runs Java K live.
 IMP.1 then requires the K tools (`kompile`, `kast`, `krun`, `kprove`, `kore-exec`, `llvm-kompile`) at the `Krs.lock` versions, in `KRS_K_BIN` or on `PATH`,
