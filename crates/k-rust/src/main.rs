@@ -750,12 +750,12 @@ struct SearchArgs {
     search_bound: Option<usize>,
 }
 
-/// How a run, search or proof reads the parameters K's text leaves open
+/// How a run, search or proof reads the parameters of KCore's registry
 /// (`k_rust_backend::open_point`).
 #[derive(Debug, Args)]
 struct ReadingArgs {
-    /// Take no default reading of a parameter K's text leaves open: a step whose successors
-    /// depend on one answers open(<parameter>) instead. Without it, a step takes the parameter's
+    /// Take no default reading of a parameter of KCore's registry: the run stops at a step
+    /// depending on one, taking no reading of it, instead. Without it, a step takes the parameter's
     /// default (or its policy's pick) and the run warns which reading it took. Conformance gates
     /// and reference differentials pass it.
     #[arg(long = "strict-readings")]
@@ -4364,7 +4364,7 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         }
         for reading in &result.readings {
             eprintln!(
-                "warning: the proof of claim {name} took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings answers open({}) there)",
+                "warning: the proof of claim {name} took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
                 reading.reading, reading.parameter, reading.parameter
             );
         }

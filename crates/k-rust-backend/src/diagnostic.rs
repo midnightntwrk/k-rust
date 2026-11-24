@@ -138,7 +138,7 @@ pub enum BackendDiagnostic {
     /// `ImplementationChosenValue` is: never withdrawn with the work that found it, noted again
     /// wherever a stored evaluation is reused, and no part of a state-set merge's comparison.
     ContradictedClaim(Box<crate::path_facts::ContradictedClaim>),
-    /// A step of the path took `reading` of a parameter K's text leaves open (default mode,
+    /// A step of the path took `reading` of a parameter of KCore's registry (default mode,
     /// `crate::open_point`): the path is that reading's, and under another reading of the
     /// parameter the leaf may differ or be absent. A path fact, as `ImplementationChosenValue`
     /// is. A result reports these apart from its other diagnostics

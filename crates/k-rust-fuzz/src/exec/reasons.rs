@@ -102,9 +102,10 @@ pub enum UnjudgedReason {
     /// A leaf's simplification met a construct k-rust leaves undecided by design: equations of
     /// one priority that give different results (`conflicting-results`), or an unsupported hook.
     HaltUnsupportedConstruct,
-    /// A step reached a point K's text leaves open (an `open-point` cause naming its catalogue
-    /// entry, such as a cell `Set` collection holding one instance twice): the step's successors
-    /// differ between the entry's readings, so the run gives none there, and the case has no
+    /// The run stopped at a step depending on a parameter of `KCore`'s registry, taking no reading
+    /// of it (an `open-point` cause naming the parameter, such as a cell `Set` collection holding
+    /// one instance twice): the step's successors may differ between the readings, so the run
+    /// gives none there, and the case has no
     /// verdict in every reading.
     HaltOpenPoint,
     /// A leaf halted `vacuous` after depth 0: its state has no instance.
@@ -334,9 +335,9 @@ const REACHED_END_NOT_DATA_REMEDY: &str = concat!(
 
 /// The remedy of [`UnjudgedReason::HaltOpenPoint`].
 const HALT_OPEN_POINT_REMEDY: &str = concat!(
-    "a step reached a point K's text leaves open (the halt's cause names its catalogue entry), ",
-    "so no run answers there in every reading; choose a program or hole range whose runs do not ",
-    "reach it",
+    "the run stopped at a step depending on a parameter, taking no reading of it (the halt's ",
+    "cause names the parameter), so no run goes past it in every reading; choose a program or ",
+    "hole range whose runs do not reach it",
 );
 
 /// The remedy of [`UnjudgedReason::HaltSmt`].

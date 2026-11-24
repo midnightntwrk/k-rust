@@ -142,13 +142,14 @@ pub const REPORT_SCHEMA: &str = "krust-fuzz-report";
 /// (k-rust's `SolverBuild`: the version string and the SHA-256 of the library file Z3's code
 /// comes from), in a build with Z3. A version-12 reader refuses both.
 ///
-/// Version 14 adds the unjudged reason `halt-open-point`: a leaf halted on a step that reached a
-/// point K's text leaves open (k-rust's `open-point` cause, naming its catalogue entry, such as a
+/// Version 14 adds the unjudged reason `halt-open-point`: a leaf halted at a step depending on a
+/// parameter, taking no reading of it (k-rust's `open-point` cause, naming it, such as a
 /// cell `Set` collection holding one instance twice), where version 13 had no such halt. A
 /// version-13 reader refuses the reason.
 ///
 /// Version 15 (reading modes): a campaign's runs ask k-rust for strict readings, so a leaf
-/// whose step meets a parameter K's text leaves open answers `open(<parameter>)` and is unjudged
+/// whose step depends on a parameter of `KCore`'s registry stops there, taking no reading of it
+/// (the `open(<parameter>)` halt), and is unjudged
 /// as `halt-open-point`, the parameter named; in particular a rule or equation holding a
 /// machine-integer literal its width cannot hold (`mint-literal-out-of-range`), which version 14
 /// ran with the residue and reported as unjudged `implementation-chosen-value` (class

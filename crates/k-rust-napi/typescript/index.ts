@@ -490,11 +490,11 @@ export interface CreateBackendOptions {
 export type ExecutionStrategy = 'all' | 'any'
 
 /**
- * How a run, search or proof reads the parameters K's text leaves open (KCore's registry):
+ * How a run, search or proof reads the parameters of KCore's registry:
  * 'default' (when absent) steps on a decided parameter's default or policy pick and lists it in
- * the `readings` of every state or leaf whose path took it; 'strict' answers
- * `open(<parameter>)` (an 'open-point' cause) at such a step. An undecided parameter answers
- * open in both. Conformance gates and reference differentials ask for 'strict'.
+ * the `readings` of every state or leaf whose path took it; 'strict' stops at such a step,
+ * taking no reading of it (an 'open-point' cause). A run stops so at an undecided parameter in
+ * both modes. Conformance gates and reference differentials ask for 'strict'.
  */
 export type ReadingMode = 'default' | 'strict'
 
@@ -620,7 +620,7 @@ export interface ExecuteOptions {
    * field (docs/compatibility.md, "Rule windows").
    */
   collectWindows?: number
-  /** How the run reads the parameters K's text leaves open (default 'default'). */
+  /** How the run reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
   schemaVersion?: number
 }
@@ -1440,7 +1440,7 @@ export interface SearchOptions {
    */
   maxResults?: number
   maxSimplificationIterations?: number
-  /** How the search reads the parameters K's text leaves open (default 'default'). */
+  /** How the search reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
   schemaVersion?: number
 }
@@ -1601,9 +1601,10 @@ export type SearchFailure =
       satisfiability: SearchSatisfiability
     }
   /**
-   * The step reached a point K's text leaves open where it takes no reading (`readingMode`
-   * 'strict', or an undecided parameter), named by its `parameter` in KCore's registry, and gives
-   * no successors: `rule` is the rule whose attempt reached it, `term` the open term, where known.
+   * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
+   * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
+   * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
+   * on, where known.
    */
   | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
 
@@ -1810,7 +1811,7 @@ export interface ProveOptions {
   depthFirst?: boolean
   stepTimeoutMs?: number
   movingAverageTimeout?: boolean
-  /** How the proof reads the parameters K's text leaves open (default 'default'). */
+  /** How the proof reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
   schemaVersion?: number
 }
@@ -1848,7 +1849,7 @@ export interface ProofLeaf {
     | 'indeterminate'
   /** Why a 'timeout', 'stack-exhausted' or 'indeterminate' leaf ended there, for a reader only. */
   detail?: string
-  /** The parameter K's text leaves open at which an 'indeterminate' leaf stopped, taking no reading of it (strict mode, or an undecided parameter): its answer is `open(<parameter>)`. Absent otherwise. */
+  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise. */
   openPoint?: string
 }
 

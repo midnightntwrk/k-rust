@@ -17,7 +17,7 @@
 //! - an evaluation that used the strict definedness of an operand a short-circuiting reading of
 //!   the Boolean connectives and `#if` skips, and found it not to hold or left it open
 //!   ([`PathFact::ShortCircuitReading`]): a fact of the run only;
-//! - a step that took a reading of a parameter K's text leaves open ([`PathFact::ParameterReading`],
+//! - a step that took a reading of a parameter of KCore's registry ([`PathFact::ParameterReading`],
 //!   `crate::open_point`, default mode): a leaf whose path went through it is that reading's
 //!   answer. Work that noted one counts as dependent ([`PathFact::makes_dependent`]): a reading
 //!   is a hypothesis, no consequence of the text.
@@ -88,7 +88,7 @@ pub enum PathFact {
     /// An evaluation used the strict definedness of an operand that a short-circuiting reading
     /// skips, and that definedness was not established ([`ShortCircuitReading`]).
     ShortCircuitReading(Box<ShortCircuitReading>),
-    /// A step took a reading of a parameter K's text leaves open (`crate::open_point`, default
+    /// A step took a reading of a parameter of KCore's registry (`crate::open_point`, default
     /// mode): the paths through it are that reading's.
     ParameterReading(crate::open_point::ParameterReading),
 }

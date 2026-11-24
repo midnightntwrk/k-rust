@@ -97,7 +97,7 @@ pub struct BackendRunOptions {
     /// (`k_rust_backend::definition::Admitted::for_execution`): the run marks every leaf with
     /// each, beside the match target's.
     pub request_literals: Vec<std::sync::Arc<str>>,
-    /// How the run or search reads the parameters K's text leaves open (`--strict-readings`
+    /// How the run or search reads the parameters of KCore's registry (`--strict-readings`
     /// asks for strict; `k_rust_backend::open_point`).
     pub reading_mode: k_rust_backend::open_point::ReadingMode,
 }
@@ -465,7 +465,7 @@ pub fn value_claim_findings(definition: &BackendDefinition) -> Vec<ValueClaimFin
                 // default reading mode applies the equation, with the residue of the literal, and
                 // records the reading; strict mode and every other evaluation withhold it.
                 format!(
-                    "the equation {} holds the literal `{literal}`, whose element K's text leaves open (mint-literal-out-of-range): a run applies it with the reading residue and records it, --strict-readings and every other evaluation do not apply it, and no overlap of it is decided on that element{claims}",
+                    "the equation {} holds the literal `{literal}`, which its width cannot hold (mint-literal-out-of-range): a run applies it with the reading residue and records it, --strict-readings stops at a step depending on it, taking no reading of it, every other evaluation does not apply it, and no overlap of it is decided on that element{claims}",
                     equation(&pair.first),
                 )
             } else if matches!(pair.reason, UnjoinedReason::ComputedBelowRoot(_)) {
@@ -1304,7 +1304,7 @@ fn report_diagnostics<'a>(
             BackendDiagnostic::ParameterReading(reading) => {
                 if run_wide.insert(diagnostic) {
                     eprintln!(
-                        "warning: the run took the reading {} of the open parameter {}, its default; under another reading the results may differ (--strict-readings answers open({}) there)",
+                        "warning: the run took the reading {} of the open parameter {}, its default; under another reading the results may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
                         reading.reading, reading.parameter, reading.parameter
                     );
                 }
@@ -2709,7 +2709,7 @@ mod value_claim_finding_tests {
         assert!(finding.withdrawn.contains(&"c".to_owned()), "{finding:?}");
         assert!(
             finding.message.starts_with(
-                "the equation open holds the literal `256p8`, whose element K's text leaves open (mint-literal-out-of-range): a run applies it with the reading residue and records it, --strict-readings and every other evaluation do not apply it"
+                "the equation open holds the literal `256p8`, which its width cannot hold (mint-literal-out-of-range): a run applies it with the reading residue and records it, --strict-readings stops at a step depending on it, taking no reading of it, every other evaluation does not apply it"
             ),
             "{finding:?}"
         );

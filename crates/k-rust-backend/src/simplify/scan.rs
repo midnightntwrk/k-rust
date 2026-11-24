@@ -188,7 +188,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
             // An equation holding a machine-integer literal its width cannot hold
             // (`crate::literal`): where its left-hand side may match the term under some reading
             // of the literal, a default-mode run takes the reading `residue` and goes on, a
-            // strict run answers open(mint-literal-out-of-range), and work no run answers with
+            // strict run stops there, taking no reading of it (the `open(...)` halt), and work no run answers with
             // leaves the equation undecided, so that no lower group fires in its place. Where its
             // left-hand side matches the term under no reading, the equation does not apply and
             // takes no reading: a left-hand side that holds no such literal is refuted as

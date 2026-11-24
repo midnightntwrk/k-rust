@@ -1,4 +1,4 @@
-//! Literals whose element K's text leaves open: the parameter `mint-literal-out-of-range`
+//! Machine-integer literals their width cannot hold: the parameter `mint-literal-out-of-range`
 //! (kk:t427-mint-literal-width, `crate::open_point`).
 //!
 //! A literal gets its element when its text is internalized (`Term::domain_value_of`), so no
@@ -17,16 +17,19 @@
 //! runs [`recording`], and [`observe`], called on every domain value read from text, adds the
 //! open ones to the innermost recording. The load, which reads no mode, stores a sentence's in
 //! `ComputedRuleAttributes::open_literals` and a claim's in `ReachabilityClaim::open_literals`: a
-//! default-mode proof of such a claim takes the residue and records it, and a strict one answers
-//! indeterminate at `open(mint-literal-out-of-range)` (`proof::prove_claim`). A run's request
-//! collects its own (`definition::Admitted::for_execution`, [`note_request_literals`]): in
-//! default mode every leaf records the reading `residue`, and in strict mode the initial state
-//! answers open; a request that is no run (an implication, a simplification) is refused
-//! (`DefinitionError::OpenLiteral`). An attempt of a rule or an equation holding one whose
-//! left-hand side may match the subject under some reading ([`answer_where`]) records the
-//! reading and goes on with the residue in a default-mode run, answers
-//! `open(mint-literal-out-of-range)` in a strict run, and is withheld (left undecided) by every
-//! evaluation outside a run; an attempt whose left-hand side cannot match takes no reading.
+//! default-mode proof of such a claim takes the residue and records it, and a strict one stops at
+//! the claim's left-hand side, taking no reading of it, and is indeterminate
+//! (`proof::prove_claim`). A run's request collects its own
+//! (`definition::Admitted::for_execution`, [`note_request_literals`]): in default mode every
+//! leaf records the reading `residue`, and in strict mode the initial state stops, taking no
+//! reading; a request that is no run (an implication, a simplification) reads them through
+//! `open_point::read_request` where its route does (RPC), and is refused
+//! (`DefinitionError::OpenLiteral`) elsewhere. An attempt of a rule or an equation holding one
+//! whose left-hand side may match the subject under some reading ([`answer_where`]) records the
+//! reading and goes on with the residue in a default-mode run, stops there, taking no reading of
+//! it (the `open(mint-literal-out-of-range)` halt), in a strict run, and is withheld (left
+//! undecided) by every evaluation outside a run; an attempt whose left-hand side cannot match
+//! takes no reading.
 //!
 //! No hook builds a `Float` from text: `STRING.string2float` and `STRING.float2string` have no
 //! evaluator (their applications are the unsupported-hook outcome). An evaluator added for them
@@ -184,7 +187,7 @@ fn residue() -> ParameterReading {
 /// How an attempt of a sentence holding `open_literals` answers, where the attempt's outcome may
 /// rest on their element (`None` where it holds none): a run in default reading mode goes on
 /// with the residue of each literal and records the reading from the attempt's own scope
-/// ([`Answer::Read`]); a strict run answers `open(mint-literal-out-of-range)` ([`Answer::Open`]:
+/// ([`Answer::Read`]); a strict run stops there, taking no reading of it ([`Answer::Open`]:
 /// a rewrite step's indeterminate cause, an equation's [`open_point_failure`]); work no run
 /// answers with (an implication, a simplification request, a load analysis, a judgement that
 /// must hold in every reading) leaves the attempt undecided ([`Answer::Withhold`]). It never
@@ -205,7 +208,8 @@ pub(crate) enum Attempt {
     Read,
     /// Work no run answers with: the attempt is undecided.
     Withheld,
-    /// A strict run: the evaluation answers `open(mint-literal-out-of-range)`.
+    /// A strict run: the evaluation stops, taking no reading (the
+    /// `open(mint-literal-out-of-range)` halt).
     Open,
 }
 
@@ -270,7 +274,7 @@ pub(crate) fn open_point_failure(term: &Term) -> crate::simplify::Simplification
 /// Note that a request's own out-of-range literals (`literals`, as written) are read by every
 /// path of the run: in default mode each path takes the reading `residue`, recorded as a fact of
 /// the initial states. `false` where the run takes no reading (strict mode): the request's
-/// states then answer `open(mint-literal-out-of-range)` without a step.
+/// states then stop without a step, taking no reading of them.
 pub(crate) fn note_request_literals(literals: &[Arc<str>]) -> bool {
     literals.is_empty()
         || crate::open_point::takes_readings(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()])
@@ -408,7 +412,7 @@ mod tests {
                 "{name}: {value:?}"
             );
             assert!(readings.is_empty(), "{name}: {readings:?}");
-            // A strict run answers open(mint-literal-out-of-range).
+            // A strict run stops there, taking no reading of it.
             let (value, readings) = simplified(Some(ReadingMode::Strict), evaluation, name);
             assert!(
                 matches!(

@@ -1446,7 +1446,7 @@ fn a_proof_report_names_each_provided_hook_and_whether_it_was_evaluated() {
     );
 }
 
-/// A result that took readings of parameters K's text leaves open says so, labelling each
+/// A result that took readings of parameters of `KCore`'s registry says so, labelling each
 /// `parameter = reading`; one that took none has no such reason.
 #[test]
 fn a_result_resting_on_readings_labels_each_reading() {

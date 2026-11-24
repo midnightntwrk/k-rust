@@ -236,7 +236,7 @@ fn execute_counted(
     // the request asks for (`crate::evaluation`), and knows whether the run has a console.
     let _evaluation =
         crate::evaluation::EvaluationScope::enter_run(options.evaluation, initial_io.is_some());
-    // Every step of the run reads the parameters K's text leaves open in the request's mode
+    // Every step of the run reads the parameters of KCore's registry in the request's mode
     // (`crate::open_point`).
     let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
     let _domain = crate::term::domain::DomainScope::enter(definition);
@@ -559,7 +559,7 @@ impl<'a> Execution<'a> {
             // unevaluated. One over an operand whose definedness depends on an impure
             // application is the unsupported-hook outcome.
             // The request's own out-of-range literals are read by every path: each takes their
-            // reading, or, in strict mode, every initial state answers open
+            // reading, or, in strict mode, every initial state stops, taking no reading of them
             // (`crate::literal`).
             let mut read = true;
             let (resumed, facts) = crate::path_facts::collect(|| {

@@ -1,8 +1,8 @@
-//! Open points: where K's text fixes no answer, as the named parameters of KCore's registry
-//! (`kcore/open-points.toml`), and how a run answers one.
+//! Open points: the named parameters of KCore's registry (`kcore/open-points.toml`), each a
+//! place where K's text admits several readings of a step, and how a run reads one.
 //!
-//! Each place K's text leaves a behaviour open is a [`Parameter`]: a stable name, the catalogue
-//! entry that rules it open (provenance only), and its [`Choice`]: a default reading, a policy
+//! Each such place is a [`Parameter`]: a stable name, the catalogue entry that rules on it
+//! (provenance only), and its [`Choice`]: a default reading, a policy
 //! that picks one reading per instance, or undecided. The readings themselves are the entry's
 //! `[[reading]]` tables (`krs/semantics/kore/texts/<dir>/entry.toml`); [`PARAMETERS`] mirrors
 //! the registry and names none but those.
@@ -13,16 +13,18 @@
 //!   pick, where the parameter decides a step, and records the `(parameter, reading)` pair it
 //!   used ([`ParameterReading`]) on every leaf whose path the step is on. A default is no part of
 //!   the text's theory: it is one named reading, a hypothesis, and the record says which.
-//! - [`ReadingMode::Strict`] takes none: a step whose successors depend on the parameter gives
-//!   no successors and answers `open(<parameter>)`, which is true in every reading.
+//! - [`ReadingMode::Strict`] takes none: a run stops at a step whose successors depend on the
+//!   parameter, taking no reading of it (the `open(<parameter>)` halt); the step gives no
+//!   successors, which holds in every reading, and what lies past it may or may not differ
+//!   between the readings.
 //!
-//! An undecided parameter answers open in both modes. The mode is the innermost open
-//! [`ReadingScope`] on the thread; with none open a step answers open, so that no step runs on a
+//! A run stops so at an undecided parameter in both modes. The mode is the innermost open
+//! [`ReadingScope`] on the thread; with none open a step stops so too, so that no step runs on a
 //! reading no one records.
 
 use std::{cell::RefCell, collections::BTreeSet, marker::PhantomData};
 
-/// A point K's text leaves open, as one of KCore's named parameters ([`PARAMETERS`]).
+/// A place where a step depends on one of KCore's named parameters ([`PARAMETERS`]).
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct OpenPoint {
     /// The parameter's registry name ([`Parameter::name`]).
@@ -75,7 +77,7 @@ impl std::fmt::Display for OpenPoint {
 pub struct Parameter {
     /// The stable descriptive name: the identifier a run's answer and record use.
     pub name: &'static str,
-    /// The catalogue entry that rules the point open, `kk:<dir>`. Provenance for readers only:
+    /// The catalogue entry that rules on the point, `kk:<dir>`. Provenance for readers only:
     /// nothing a run answers or records names it.
     pub entry: &'static str,
     /// The registry's `default`, or its `policy` and `picks`; [`Choice::Undecided`] exactly when
@@ -93,7 +95,8 @@ pub enum Choice {
         name: &'static str,
         picks: &'static [&'static str],
     },
-    /// No reading is chosen: a run answers open in both modes.
+    /// No reading is chosen: a run stops at a step depending on the parameter, taking no
+    /// reading of it, in both modes.
     Undecided,
 }
 
@@ -223,7 +226,7 @@ pub enum ReadingMode {
     /// Take a decided parameter's default, or its policy's pick, and record it on the leaves.
     #[default]
     Default,
-    /// Take no reading: answer `open(<parameter>)` where a parameter decides a step.
+    /// Take no reading: stop at a step depending on a parameter (the `open(<parameter>)` halt).
     Strict,
 }
 
@@ -250,14 +253,14 @@ impl ParameterReading {
     }
 }
 
-/// The readings of the innermost open [`ReadingScope`]: its mode, whether a point it takes no
-/// reading of answers open (a run's scope) or is withheld undecided (work that must hold in every
+/// The readings of the innermost open [`ReadingScope`]: its mode, whether a step depending on a
+/// parameter it takes no reading of stops the work there (a run's scope) or is withheld undecided (work that must hold in every
 /// reading, inside or outside a run), and what its steps took.
 struct Record {
     mode: ReadingMode,
     answers_open: bool,
     used: BTreeSet<ParameterReading>,
-    /// The first point the work inside answered open ([`Answer::Open`]).
+    /// The first point at which the work inside stopped, taking no reading ([`Answer::Open`]).
     opened: Option<OpenPoint>,
     /// Whether the scope is a request's ([`read_request`]) whose own out-of-range literals it
     /// has read (default mode): its admissions take them as written.
@@ -282,8 +285,8 @@ pub struct ReadingScope {
 }
 
 impl ReadingScope {
-    /// The scope of a run (an execution, a search, a proof) in `mode`: in strict mode a point
-    /// its work meets answers `open(<parameter>)` ([`Answer::Open`]).
+    /// The scope of a run (an execution, a search, a proof) in `mode`: in strict mode its work
+    /// stops at a step depending on a parameter, taking no reading of it ([`Answer::Open`]).
     pub fn enter(mode: ReadingMode) -> Self {
         Self::open(Record {
             mode,
@@ -325,7 +328,8 @@ impl ReadingScope {
         })
     }
 
-    /// The first point the work inside this scope answered open so far, `None` when it answered
+    /// The first point at which the work inside this scope stopped, taking no reading, so far;
+    /// `None` when it stopped at
     /// none.
     pub fn opened(&self) -> Option<OpenPoint> {
         SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.opened))
@@ -364,7 +368,8 @@ pub enum RequestAnswer<T> {
 /// admitting its patterns `for_execution`). In default mode the request reads them as their
 /// residue, records the reading, and its admissions inside `action` take them; equations
 /// holding such literals are taken with the residue too. In strict mode a request holding one
-/// answers open without running `action`, and so does one whose work answered a point open.
+/// stops without running `action`, taking no reading of its literals, and so does one whose
+/// work stopped at a step depending on a parameter.
 pub fn read_request<T>(
     mode: ReadingMode,
     request_literals: &[std::sync::Arc<str>],
@@ -413,7 +418,7 @@ pub fn current() -> Option<ReadingMode> {
 }
 
 /// What a cache of evaluations keys on to serve an entry only to work that answers the
-/// parameters alike: the innermost scope's mode and whether it answers open (a run's) or
+/// parameters alike: the innermost scope's mode and whether it stops at them (a run's) or
 /// withholds, `None` with no scope open.
 pub(crate) fn scope_key() -> Option<(ReadingMode, bool)> {
     SCOPE.with_borrow(|scope| {
@@ -471,7 +476,7 @@ pub(crate) enum Answer {
     /// It takes none and leaves the point undecided: work no run answers with (no scope, or a
     /// [`ReadingScope::withholding`] one).
     Withhold,
-    /// It takes none and answers `open(<parameter>)`: a strict run, or an undecided parameter
+    /// It takes none and stops there (the `open(<parameter>)` halt): a strict run, or an undecided parameter
     /// met by a run.
     Open,
 }
@@ -505,7 +510,7 @@ pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer 
 }
 
 /// Whether a step takes `readings` at `point` ([`answer`] is [`Answer::Read`]); a rewrite step
-/// that does not answers `open(<parameter>)` whether its scope withholds or answers open, since a
+/// that does not stops there (the `open(<parameter>)` halt) whether its scope withholds or stops, since a
 /// step has no undecided answer of its own.
 pub(crate) fn takes_readings(point: OpenPoint, readings: &[ParameterReading]) -> bool {
     answer(point, readings) == Answer::Read

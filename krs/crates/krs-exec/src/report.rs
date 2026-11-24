@@ -74,7 +74,8 @@ pub const RUN_REPORT_SCHEMA_DECLARED_ENDS: &str = "krs-exec/8";
 
 /// The schema name of a run document of a definition that declares ends (`declares_ends`) or
 /// none: [`RUN_REPORT_SCHEMA_DECLARED_ENDS`] or [`RUN_REPORT_SCHEMA`]. A run that rests on a
-/// reading or answered open has a version of its own ([`RunReport::schema`]).
+/// reading or stopped at a step depending on a parameter has a version of its own
+/// ([`RunReport::schema`]).
 #[must_use]
 pub const fn run_report_schema(declares_ends: bool) -> &'static str {
     if declares_ends {
@@ -85,7 +86,7 @@ pub const fn run_report_schema(declares_ends: bool) -> &'static str {
 }
 
 /// The schema name of a run document, of a definition that declares no end, whose run took a
-/// reading of a parameter of KCore's registry or stopped at one ([`RunReport::reading_mode`]).
+/// reading of a parameter of `KCore`'s registry or stopped at one ([`RunReport::reading_mode`]).
 ///
 /// In k-rust's default reading mode a step whose successors depend on such a parameter takes its
 /// default (`readings`, [`RunReport::readings`]), and the run's end and observations are reached
@@ -103,7 +104,7 @@ pub const RUN_REPORT_SCHEMA_READINGS: &str = "krs-exec/10";
 /// misreads its `readings` and `open_point` as a `krs-exec/7` reader does.
 pub const RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS: &str = "krs-exec/11";
 
-/// The schema name of a search document whose search took a reading of a parameter of KCore's
+/// The schema name of a search document whose search took a reading of a parameter of `KCore`'s
 /// registry or stopped at one ([`SearchReport::reading_mode`]).
 ///
 /// Its solutions and its completeness are reached under that reading (`readings`,
@@ -117,7 +118,7 @@ pub const RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS: &str = "krs-exec/11";
 pub const SEARCH_REPORT_SCHEMA_READINGS: &str = "krs-exec/12";
 
 /// The schema name of a proof document one of whose claims' proofs took a reading of a
-/// parameter of KCore's registry or stopped at one ([`ProofReport::reading_mode`]).
+/// parameter of `KCore`'s registry or stopped at one ([`ProofReport::reading_mode`]).
 ///
 /// A `proven` or `failed` verdict whose proof took a reading (`readings`,
 /// [`ProofReport::readings`]) is reached under that reading; under another it may or may not
@@ -902,7 +903,7 @@ pub struct RunReport {
     /// omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub implementation_chosen_values: Vec<ChosenValueOutput>,
-    /// Every reading of a parameter of KCore's registry that the run took (k-rust's default
+    /// Every reading of a parameter of `KCore`'s registry that the run took (k-rust's default
     /// reading mode; `ExecutionLeaf::readings`), over every path the backend reported, sorted and
     /// each once: the run's end is reached under them, and under another reading it may or may
     /// not differ ([`crate::open_readings`]). Omitted when empty; a strict-mode run takes none.
@@ -1047,7 +1048,7 @@ pub struct SearchReport {
     /// omitted when empty.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub implementation_chosen_values: Vec<ChosenValueOutput>,
-    /// Every reading of a parameter of KCore's registry that the search took
+    /// Every reading of a parameter of `KCore`'s registry that the search took
     /// (`SearchResponse::readings`), the work that decided `complete` included, sorted and each
     /// once: the solutions and the completeness are reached under them, and under another
     /// reading they may or may not differ ([`crate::open_readings`]). Omitted when empty.
@@ -1252,7 +1253,7 @@ pub struct ProofReport {
     /// and a `timeout` claim, whose cancelled proof's record is lost.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provided_hooks: Option<Vec<ProvidedHookReport>>,
-    /// Every reading of a parameter K's text leaves open that the proof took
+    /// Every reading of a parameter of `KCore`'s registry that the proof took
     /// (`ProofResultOutput::readings`), over every disjunct of the claim, sorted and each once:
     /// the verdict is reached under them, and under another reading it may or may not differ
     /// ([`crate::open_readings`]). Omitted when empty.

@@ -390,11 +390,11 @@ struct ExecuteParams {
     #[serde(default)]
     evaluation_mode: EvaluationModeParam,
     /// k-rust extension: `"default"` (when absent) or `"strict"`, how the run reads the
-    /// parameters K's text leaves open (`k_rust::backend::ReadingModeArg`). A server started
+    /// parameters of KCore's registry (`k_rust::backend::ReadingModeArg`). A server started
     /// with `kore-rpc --strict-readings` answers every request strictly, whatever this names. In
     /// default mode the answer lists the readings the run took as `readings` (and each next
-    /// state those of its own work); in strict mode a step whose successors depend on one
-    /// answers open(<parameter>).
+    /// state those of its own work); in strict mode the run stops at a step depending on one,
+    /// taking no reading of it (`aborted` with the extension field `open-point`).
     #[serde(default)]
     reading_mode: Option<k_rust::backend::ReadingModeArg>,
 }
@@ -638,7 +638,7 @@ impl RpcService {
         }
     }
 
-    /// The service whose `execute` requests read the parameters K's text leaves open in `mode`
+    /// The service whose `execute` requests read the parameters of KCore's registry in `mode`
     /// unless a request names its own `reading-mode`.
     pub(super) fn with_reading_mode(mut self, mode: k_rust::backend::ReadingModeArg) -> Self {
         self.reading_mode = mode;
@@ -847,7 +847,7 @@ impl RpcService {
                     .map_err(|error| pattern_fault(error, &syntax))?;
                 // The run answers for a machine-integer literal its width cannot hold: in default
                 // reading mode it takes the residue and records the reading (`readings`); in
-                // strict mode the state answers open(mint-literal-out-of-range).
+                // strict mode the state stops, taking no reading of it.
                 let evaluation: EvaluationMode = evaluation_mode.into();
                 let literals = k_rust_backend::definition::RequestLiterals::new();
                 let initial = definition
@@ -960,9 +960,9 @@ impl RpcService {
                     }
                 };
                 output.insert("reason".into(), Value::String(reason.into()).into());
-                // k-rust extension: the parameter K's text leaves open at which an `aborted`
-                // leaf stopped, where it stopped at one (`open-point`): its answer is open, not
-                // an aborted computation a larger budget would finish.
+                // k-rust extension: the parameter P of an `aborted` leaf that stopped at a step
+                // depending on P, taking no reading of it (`open-point`): no larger budget passes
+                // that step.
                 let open_point = match &leaf.halt_reason {
                     HaltReason::Indeterminate(
                         k_rust_backend::rewrite::IndeterminateReason::OpenPoint { point, .. },
@@ -2010,9 +2010,10 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
                 "Uncertain about the remainder after applying a rule",
                 rule_ids.first(),
             ),
-            k_rust_backend::rewrite::IndeterminateReason::OpenPoint { rule_id, .. } => {
-                ("A rule reaches a point K's text leaves open", Some(rule_id))
-            }
+            k_rust_backend::rewrite::IndeterminateReason::OpenPoint { rule_id, .. } => (
+                "A rule stopped at a step depending on a parameter, taking no reading of it",
+                Some(rule_id),
+            ),
         },
         HaltReason::Simplification(_) => ("Internal match error", None),
         // A stop arrival whose condition is undecided ends the path at a stop, as `Stopped`
@@ -6614,8 +6615,8 @@ endmodule
         ))
     }
 
-    /// The server's strict reading mode is a floor: a request that names `default` is still
-    /// answered open, with no reading; a default server answers a `default` request with the
+    /// The server's strict reading mode is a floor: a request that names `default` still stops
+    /// at the step depending on the parameter, taking no reading; a default server answers a `default` request with the
     /// step the reading gives and lists the reading.
     #[test]
     fn a_strict_server_answers_open_whatever_reading_mode_a_request_names() {

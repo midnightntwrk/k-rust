@@ -3272,7 +3272,7 @@ fn partial_condition_correction_invalidates_saved_proofs_from_the_previous_readi
     assert_ne!(current, previous);
 }
 
-/// A proof saved in default reading mode may rest on readings of parameters K's text leaves open,
+/// A proof saved in default reading mode may rest on readings of parameters of KCore's registry,
 /// which a strict-mode proof does not take: the saved proofs' digest names the reading mode, so
 /// proofs saved in one mode are not reused in the other, and it is the same digest for the same
 /// mode.

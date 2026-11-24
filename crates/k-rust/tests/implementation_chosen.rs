@@ -1749,7 +1749,7 @@ fn an_open_literal_of_the_request_records_the_reading() {
         residue(),
         "{response:#}"
     );
-    // A strict search answers open at its initial state, which it does not explore.
+    // A strict search stops at its initial state, taking no reading, and does not explore it.
     let strict = serde_json::to_value(
         backend(&kore)
             .search_kore(SearchRequest {
@@ -1856,7 +1856,8 @@ fn a_rule_keyed_by_an_open_literal_is_attempted_whatever_the_head() {
     assert_marked(KEYED_FLOAT, "go(1)", &[]);
 }
 
-/// Every leaf of a strict run of `program` answers open(mint-literal-out-of-range): none is a
+/// Every leaf of a strict run of `program` stopped at a step depending on
+/// mint-literal-out-of-range, taking no reading of it (an `open-point` cause): none is a
 /// final configuration, in either modality.
 fn assert_strict_open(source: &str, program: &str) {
     let (kore, initial) = compile(source, program);
@@ -1904,7 +1905,8 @@ endmodule
 "#;
 
 /// A strict run whose only route passes an equation holding an out-of-range literal that may
-/// apply ends open, never with a final leaf: the literal in the equation's result (`eq(1)`
+/// apply stops at a step depending on the parameter, taking no reading of it, never with a
+/// final leaf: the literal in the equation's result (`eq(1)`
 /// through `lim() => 256p8`) and in its left-hand side read by a rule's condition (`g(0p8)`
 /// through `isz(256p8) => true`). In default mode both take the residue and record the reading.
 /// An equation whose left-hand side matches the subject under no reading takes none (`go(1)`:
@@ -1921,7 +1923,7 @@ fn a_strict_run_through_an_equation_holding_an_open_literal_ends_open() {
     assert_read(LITERAL_CONDITION, "go(1)", false);
 }
 
-/// A strict run's own out-of-range literal answers open at its initial state, a leaf, not a
+/// A strict run's own out-of-range literal stops it at its initial state, taking no reading, a leaf, not a
 /// refusal of the request.
 #[test]
 fn a_strict_run_of_a_request_holding_an_open_literal_ends_open() {
@@ -1929,7 +1931,7 @@ fn a_strict_run_of_a_request_holding_an_open_literal_ends_open() {
 }
 
 /// A rule whose result needs the definedness of `h(1p8)`, which only a ceil equation holding an
-/// out-of-range literal states: a strict run ends open, never at a final `b(h(1p8))` resting on
+/// out-of-range literal states: a strict run stops at that step, taking no reading, never at a final `b(h(1p8))` resting on
 /// the definedness the residue gives, and a default-mode run takes the residue.
 const LITERAL_CEIL: &str = r#"
 module MAIN

@@ -197,7 +197,7 @@ fn default_mode_steps_on_the_choice_and_records_it_and_strict_mode_answers_open(
     );
     // Owise beside 300 and 400, beside a 250: the rank is the least candidate, owise's 200, which
     // composes both parameters' choices, so a steps to b and records both readings; strict mode
-    // answers open there.
+    // stops there, taking no reading.
     let both = r#"owise{}(), priority{}("300"), priority{}("400")"#;
     assert_eq!(
         run(both, Some(r#"priority{}("250")"#), ReadingMode::Default),

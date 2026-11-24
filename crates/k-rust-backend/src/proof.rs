@@ -108,7 +108,7 @@ pub struct ProofOptions {
     pub search_order: ProofSearchOrder,
     pub step_timeout: Option<Duration>,
     pub moving_average_timeout: bool,
-    /// How the proof reads the parameters K's text leaves open (`crate::open_point`), as
+    /// How the proof reads the parameters of KCore's registry (`crate::open_point`), as
     /// [`crate::rewrite::ExecutionOptions::reading_mode`] says; the readings it took are
     /// [`ProofResult::readings`].
     pub reading_mode: crate::open_point::ReadingMode,
@@ -371,7 +371,7 @@ pub fn prove_claim(
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
-    // Every step of the proof reads the parameters K's text leaves open in the request's mode,
+    // Every step of the proof reads the parameters of KCore's registry in the request's mode,
     // and the result lists what its steps took (`crate::open_point`).
     let readings = crate::open_point::ReadingScope::enter(options.reading_mode);
     // The proof's equation-condition verdicts, kept until it ends (`simplify::ConditionMemo`);
@@ -392,7 +392,8 @@ pub fn prove_claim(
     }
     // A claim holding a machine-integer literal its width cannot hold states one configuration
     // per reading of it: a default-mode proof takes the reading `residue` and records it, and a
-    // strict one answers open(mint-literal-out-of-range) at the claim's left-hand side, without
+    // strict one stops at the claim's left-hand side, taking no reading of it (the
+    // `open(mint-literal-out-of-range)` halt), without
     // a step (`crate::literal`).
     if crate::literal::answer(&claim.open_literals)
         .is_some_and(|answer| answer != crate::open_point::Answer::Read)

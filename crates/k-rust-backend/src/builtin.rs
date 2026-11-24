@@ -120,9 +120,10 @@ pub enum BuiltinError {
         provider: String,
         message: String,
     },
-    /// The application reaches a point K's text leaves open (`crate::open_point`): a `SET`
-    /// hook given or giving `term`, a set of a sort at which the concatenation of sets with an
-    /// element in common is open, holding an element twice. It is no claim about the hook's
+    /// The application stopped at a step depending on a parameter of KCore's registry, taking
+    /// no reading of it (`crate::open_point`): a `SET` hook given or giving `term`, a set of a
+    /// sort at which the concatenation of sets with an element in common depends on
+    /// hook-at-declared-sort, holding an element twice. It is no claim about the hook's
     /// meaning: the evaluation stops there, naming the point, as the simplifier does for such a
     /// set wherever it is built (`SimplificationError::OpenPoint`, which this becomes).
     OpenPoint {

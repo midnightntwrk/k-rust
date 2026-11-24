@@ -827,7 +827,7 @@ impl CaseRequestShape {
             collect_guards: needs.collect_guards.clone(),
             collect_bindings: needs.collect_bindings.clone(),
             // A judged case rests on what every reading of K's text gives: a step whose
-            // successors depend on an open parameter answers open (unjudged,
+            // successors depend on a parameter stops there, taking no reading (unjudged,
             // `halt-open-point`), as a value the definition leaves open is unjudged.
             reading_mode: k_rust::backend::ReadingModeArg::Strict,
             ..ExecuteRequest::new(placeholder)

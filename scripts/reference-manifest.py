@@ -282,7 +282,7 @@ CATALOGUE_ID_PART = re.compile(r"(?:^|-)t[0-9]+(?:-|$)")
 
 def validate_open_points(manifest: dict) -> None:
     """An [[execution]] case lists each program at which krust, run with --strict-readings,
-    answers that K's text leaves the result open (execution.open-point): the program, one of the
+    stops at a step depending on a parameter, taking no reading of it (execution.open-point): the program, one of the
     case's programs; the parameter krust names (open(<parameter>), a name of KCore's registry);
     the reference's result there, a committed file (reference), and the reading of the
     parameter's catalogue entry it is (reading); and why (reason). The gate runs the reference

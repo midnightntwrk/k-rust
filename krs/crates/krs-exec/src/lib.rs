@@ -33,7 +33,7 @@
 //! A kind's version must change when a reader of its old version would read a document of the new shape falsely, a field that keeps its name and changes what it denotes included.
 //! Each document kind (run, search, proof) carries the version of its own last change, and the numbers are one sequence shared by every kind: a change to any kind's shape takes the number after the highest any kind uses, never a number another kind already uses.
 //! A version therefore names one shape of each kind, whatever kind a reader expects.
-//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter K's text leaves open, or answers one open, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), and every other document keeps the version and the bytes it had.
+//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), and every other document keeps the version and the bytes it had.
 
 mod cell_types;
 mod claims;
@@ -196,9 +196,9 @@ pub struct RunOptions {
     pub end_kast: EndKast,
     /// Whether the report's end state is built with its KORE pattern ([`RunReport::state`]).
     pub end_pattern: EndPattern,
-    /// How the run reads the parameters K's text leaves open (k-rust's `readingMode`): by
-    /// default a step takes a decided parameter's default; a gate asks for strict, where such a
-    /// step answers open(<parameter>).
+    /// How the run reads the parameters of `KCore`'s registry (k-rust's `readingMode`): by
+    /// default a step takes a decided parameter's default; a gate asks for strict, where the run
+    /// stops at such a step, taking no reading of it.
     pub reading_mode: ReadingModeArg,
 }
 
@@ -506,7 +506,7 @@ pub struct SearchOptions {
     pub max_solutions: Option<usize>,
     /// Record each solution's rewrite steps.
     pub trace: bool,
-    /// How the search reads the parameters K's text leaves open ([`RunOptions::reading_mode`]).
+    /// How the search reads the parameters of `KCore`'s registry ([`RunOptions::reading_mode`]).
     pub reading_mode: ReadingModeArg,
 }
 
@@ -526,7 +526,7 @@ pub struct ProveOptions {
     /// backend's next stop check, after the Z3 attempt in progress ends. A zero duration cancels
     /// before the proof starts. `None`: no wall-clock bound.
     pub claim_timeout: Option<std::time::Duration>,
-    /// How the proof reads the parameters K's text leaves open ([`RunOptions::reading_mode`]).
+    /// How the proof reads the parameters of `KCore`'s registry ([`RunOptions::reading_mode`]).
     pub reading_mode: ReadingModeArg,
 }
 
@@ -3130,7 +3130,7 @@ impl Semantics {
     /// - where the run read a value the definition leaves open
     ///   ([`RunReport::implementation_chosen_values`], [`open_values`]): another implementation
     ///   of the definition may choose another value, and end elsewhere;
-    /// - where the run took a reading of a parameter K's text leaves open
+    /// - where the run took a reading of a parameter of `KCore`'s registry
     ///   ([`RunReport::readings`], [`open_readings`]): under another reading it may end elsewhere;
     /// - where a state of the path has several successors: another path goes on from another
     ///   one. The path is followed again from `state` under the same bound and stop rules with
@@ -4530,14 +4530,14 @@ pub fn open_values(values: &[ChosenValueOutput]) -> Option<String> {
     ))
 }
 
-/// Why a result that took `readings` of parameters K's text leaves open (k-rust's default reading
+/// Why a result that took `readings` of parameters of `KCore`'s registry (k-rust's default reading
 /// mode: [`RunReport::readings`], [`SearchReport::readings`], [`ProofReport::readings`]) is one
 /// reading's, in words that follow "the run" or "the search" and label each reading
 /// `parameter = reading`; `None` when it took none.
 ///
-/// The text gives such a parameter no one meaning, so a result resting on its reading holds of
-/// that reading only: another reading, or another implementation reading it otherwise, may give
-/// another result, and no difference from it is a definite finding.
+/// A result resting on such a reading is reached under that reading; under another reading, or
+/// in another implementation reading the step otherwise, it may or may not differ, so no
+/// difference from it is a definite finding.
 #[must_use]
 pub fn open_readings(readings: &[k_rust::backend::ReadingOutput]) -> Option<String> {
     if readings.is_empty() {
@@ -4549,7 +4549,7 @@ pub fn open_readings(readings: &[k_rust::backend::ReadingOutput]) -> Option<Stri
         .collect::<Vec<_>>()
         .join(", ");
     Some(format!(
-        "took readings of parameters the definition's text leaves open ({labels}), so under another reading it may end otherwise"
+        "took readings of parameters of `KCore`'s registry ({labels}), so under another reading it may or may not end otherwise"
     ))
 }
 
@@ -4972,7 +4972,7 @@ fn search_open_points(
 }
 
 /// How one claim's proof is bounded and read ([`ProveOptions`]): its depth bound, and the
-/// reading mode of the parameters of KCore's registry.
+/// reading mode of the parameters of `KCore`'s registry.
 #[derive(Clone, Copy, Debug)]
 struct ProofBounds {
     depth: Option<u64>,

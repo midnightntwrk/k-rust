@@ -708,9 +708,9 @@ pub struct BackendCapabilities {
     /// reports each leaf's count ([`ExecutionLeaf::stops`]).
     pub stop_count: bool,
     /// An execution, every search and a proof accept `readingMode` ([`wire::ReadingModeArg`]):
-    /// by default they take the default reading of a parameter K's text leaves open and list it
-    /// in `readings` ([`ExecutionLeaf::readings`]), and in strict mode they answer
-    /// `open(<parameter>)` there. The backend schema version is unchanged: the field is
+    /// by default they take the default reading of a parameter of KCore's registry and list it
+    /// in `readings` ([`ExecutionLeaf::readings`]), and in strict mode they stop at a step
+    /// depending on it, taking no reading of it. The backend schema version is unchanged: the field is
     /// optional in requests and omitted from results when empty.
     pub reading_modes: bool,
     /// The identity of the open-parameter registry this build reads
@@ -950,10 +950,10 @@ pub struct ExecuteRequest {
     /// (docs/compatibility.md, "Rule windows").
     #[serde(default)]
     pub collect_windows: Option<std::num::NonZeroUsize>,
-    /// How the run reads the parameters K's text leaves open (wire `readingMode`,
+    /// How the run reads the parameters of KCore's registry (wire `readingMode`,
     /// [`wire::ReadingModeArg`]): `default` (when absent) steps on a decided parameter's default
     /// or policy pick and lists it in the `readings` of each leaf whose path took it; `strict`
-    /// answers `open(<parameter>)` there.
+    /// stops at such a step, taking no reading of it (an `open-point` cause).
     #[serde(default)]
     pub reading_mode: wire::ReadingModeArg,
     #[serde(default = "default_backend_schema_version")]
@@ -2493,10 +2493,10 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     /// own variables), and diagnostics equal up to such names are each listed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of parameters K's text leaves open that the steps of this leaf's path took
+    /// The readings of parameters of KCore's registry that the steps of this leaf's path took
     /// in default mode ([`wire::ReadingOutput`], `readingMode`), sorted, each once: the leaf is
     /// those readings' answer. Under `state-set` it lists those of every path merged into it.
-    /// Omitted when none; a strict-mode run takes none, and answers `open(<parameter>)` there.
+    /// Omitted when none; a strict-mode run takes none, and stops at such a step instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// Successors reported by a branch or cut-point halt, including each successor's diagnostics.
@@ -2844,7 +2844,7 @@ pub struct ProveRequest {
     pub depth_first: bool,
     pub step_timeout_ms: Option<u64>,
     pub moving_average_timeout: bool,
-    /// How the proof reads the parameters K's text leaves open (wire `readingMode`,
+    /// How the proof reads the parameters of KCore's registry (wire `readingMode`,
     /// [`wire::ReadingModeArg`]); the readings its steps took are the result's `readings`.
     pub reading_mode: wire::ReadingModeArg,
     pub schema_version: u32,
@@ -2891,7 +2891,7 @@ pub struct ProofResultOutput<K> {
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub provided_hooks: BTreeSet<String>,
     pub leaves: Vec<ProofLeafOutput<K>>,
-    /// The readings of parameters K's text leaves open that the proof's steps took in default
+    /// The readings of parameters of KCore's registry that the proof's steps took in default
     /// mode ([`wire::ReadingOutput`]), sorted, each once: the status holds under them. A
     /// proof's status is a property of its whole search tree, so they are the result's, not a
     /// leaf's. Absent when none; a strict-mode proof takes none.
@@ -2926,9 +2926,9 @@ pub struct ProofLeafOutput<K> {
     /// is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
-    /// The parameter K's text leaves open at which an `indeterminate` leaf stopped, where it
-    /// stopped at one that its proof takes no reading of (strict mode, or an undecided
-    /// parameter): the leaf's answer is `open(<parameter>)`. Absent on every other leaf.
+    /// The parameter P of an `indeterminate` leaf that stopped at a step depending on P, taking
+    /// no reading of it (strict mode, or an undecided parameter); what lies past the step may or
+    /// may not differ between P's readings. Absent on every other leaf.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_point: Option<String>,
 }
@@ -3863,7 +3863,7 @@ impl Backend {
                 ))?;
             // A search answers for the machine-integer literals it reads whose width cannot hold
             // them, the target's included: in default reading mode every state records the
-            // reading, in strict mode the initial state answers open(mint-literal-out-of-range).
+            // reading, in strict mode the initial state stops, taking no reading of them.
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&syntax, &[])
@@ -3944,7 +3944,7 @@ impl Backend {
                 ))?;
             // A search answers for the machine-integer literals it reads whose width cannot hold
             // them, the target's included: in default reading mode every state records the
-            // reading, in strict mode the initial state answers open(mint-literal-out-of-range).
+            // reading, in strict mode the initial state stops, taking no reading of them.
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&syntax, &[])
@@ -4031,7 +4031,7 @@ impl Backend {
                 ))?;
             // A search answers for the machine-integer literals it reads whose width cannot hold
             // them, the target's included: in default reading mode every state records the
-            // reading, in strict mode the initial state answers open(mint-literal-out-of-range).
+            // reading, in strict mode the initial state stops, taking no reading of them.
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&initial_syntax, &[])
@@ -4120,7 +4120,7 @@ impl Backend {
                 ))?;
             // A search answers for the machine-integer literals it reads whose width cannot hold
             // them, the target's included: in default reading mode every state records the
-            // reading, in strict mode the initial state answers open(mint-literal-out-of-range).
+            // reading, in strict mode the initial state stops, taking no reading of them.
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&initial_syntax, &[])

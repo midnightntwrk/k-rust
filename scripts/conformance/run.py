@@ -35,8 +35,8 @@ K_CHECKOUT = os.environ.get("K_CHECKOUT", f"{KR}/k")
 KBIN = os.path.dirname(os.environ["K_KOMPILE"]) if os.environ.get("K_KOMPILE") else f"{K_CHECKOUT}/result/bin"
 BUILTIN = f"{K_CHECKOUT}/k-distribution/include/kframework/builtin"
 KRUST = os.environ.get("CONFORMANCE_KRUST", f"{KR}/target/release/krust")
-# Every krust run and proof the conformance gate compares reads K's open parameters strictly: a
-# step whose successors depend on one answers open(<parameter>) instead of taking its default.
+# Every krust run and proof the conformance gate compares reads KCore's parameters strictly: a
+# run stops at a step depending on one, taking no reading of it, instead of taking its default.
 KRUST_READING_ARGS = ["--strict-readings"]
 SRC_TREE = f"{K_CHECKOUT}/k-distribution"
 WORK_TREE = "/tmp/k-rust-conformance/k-distribution"

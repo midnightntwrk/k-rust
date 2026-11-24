@@ -410,11 +410,13 @@ pub enum SimplificationError {
         reason: UnsupportedHookReason,
         term: Term,
     },
-    /// `term` is a point K's text leaves open ([`crate::open_point`]): a set of a sort at which
-    /// the concatenation of sets with an element in common is open
-    /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice. No reading is
-    /// taken there: the evaluation that built it stops, naming the point, instead of answering
-    /// `\bottom` (one reading's answer) or a value (another's).
+    /// The evaluation stopped at a step depending on `point`'s parameter, taking no reading of
+    /// it ([`crate::open_point`]), at `term`: a set of a sort at which the concatenation of sets
+    /// with an element in common depends on hook-at-declared-sort
+    /// ([`crate::term::SetSortKind::repeat_open_point`]) holding an element twice, or an
+    /// application an equation holding an out-of-range machine-integer literal may rewrite
+    /// (mint-literal-out-of-range). It names the parameter instead of answering `\bottom` or a
+    /// value, which may differ between the readings.
     OpenPoint {
         point: crate::open_point::OpenPoint,
         term: Term,
@@ -2163,9 +2165,10 @@ fn simplify_rule_predicates_or_keep(
     ) {
         Ok(simplified) => Ok(simplified),
         Err(Unwind::Stop(stop)) => Err(Unwind::Stop(stop)),
-        // A point K's text leaves open, where the work answers open (`crate::open_point`): the
-        // condition's truth differs between the readings, so the attempt answers it too, never
-        // decides on the unsimplified form as if the condition were merely undecided.
+        // The work stopped at a step depending on a parameter, taking no reading of it
+        // (`crate::open_point`): the condition's truth may differ between the readings, so the
+        // attempt stops there too, never deciding on the unsimplified form as if the condition
+        // were merely undecided.
         Err(Unwind::Fail(failure)) if matches!(*failure, SimplificationError::OpenPoint { .. }) => {
             Err(Unwind::Fail(failure))
         }
@@ -3112,7 +3115,7 @@ struct HeadScalars {
     solver: usize,
     general_path: bool,
     stated_ceil_conditions: bool,
-    /// How the decision answers a parameter K's text leaves open (`open_point::scope_key`): a
+    /// How the decision reads a parameter of KCore's registry (`open_point::scope_key`): a
     /// verdict a default-mode run decided on a reading is no verdict for a nested evaluation that
     /// withholds it, nor one a withholding evaluation left undecided a run's.
     reading: Option<(crate::open_point::ReadingMode, bool)>,
@@ -5619,12 +5622,12 @@ fn apply_predicate_theory(
         match scan_group(rules, indeterminate, |rule| {
             // A predicate equation holding an out-of-range machine-integer literal
             // (`crate::literal`): taken with the reading `residue` in a default-mode run. A
-            // strict run answers `open(mint-literal-out-of-range)` at every attempt, since
+            // strict run stops at every attempt, taking no reading of it, since
             // whether it applies, and what it rewrites the predicate to, may differ between the
             // readings; a path whose condition kept the predicate as written could otherwise
             // reach a leaf only another reading excludes. (No generalized match of a predicate
             // equation's left-hand side is made, so this over-approximates: an attempt whose
-            // left-hand side matches under no reading answers open too.) Every evaluation
+            // left-hand side matches under no reading stops too.) Every evaluation
             // outside a run leaves it undecided, the predicate staying as written.
             match crate::literal::answer(&rule.open_literals) {
                 None | Some(crate::open_point::Answer::Read) => {}

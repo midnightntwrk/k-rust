@@ -57,7 +57,7 @@ esac
 krust_gate_binary="$krust_gate_target_dir/release/krust"
 # The arguments every krust run, search, proof and kore-exec a gate compares passes: a gate
 # compares against what every reading of K's text gives, so a step whose successors depend on a
-# parameter K's text leaves open answers open(<parameter>) instead of taking its default
+# parameter of KCore's registry stops there, taking no reading of it, instead of taking its default
 # (k_rust_backend::open_point). crates/k-rust/tests/differential_manifest.rs pins that each
 # gate's krust execution passes them.
 # shellcheck disable=SC2034  # the gate scripts that source this file pass it

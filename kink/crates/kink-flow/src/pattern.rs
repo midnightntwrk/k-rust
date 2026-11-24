@@ -1835,7 +1835,8 @@ impl Searcher {
             max_breadth: None,
             max_results: Some(1),
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-            // A verdict rests on every reading of K's text: open parameters answer open.
+            // A verdict rests on every reading of K's text: a run stops at a step depending on a
+            // parameter, taking no reading of it.
             reading_mode: k_rust::backend::ReadingModeArg::Strict,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
@@ -1890,7 +1891,8 @@ impl Searcher {
             max_breadth: None,
             max_results: None,
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-            // A verdict rests on every reading of K's text: open parameters answer open.
+            // A verdict rests on every reading of K's text: a run stops at a step depending on a
+            // parameter, taking no reading of it.
             reading_mode: k_rust::backend::ReadingModeArg::Strict,
             schema_version: BACKEND_SCHEMA_VERSION,
         };
@@ -2112,7 +2114,8 @@ impl Searcher {
             max_breadth: None,
             max_results: None,
             max_simplification_iterations: SIMPLIFICATION_ITERATIONS,
-            // A verdict rests on every reading of K's text: open parameters answer open.
+            // A verdict rests on every reading of K's text: a run stops at a step depending on a
+            // parameter, taking no reading of it.
             reading_mode: k_rust::backend::ReadingModeArg::Strict,
             schema_version: BACKEND_SCHEMA_VERSION,
         };

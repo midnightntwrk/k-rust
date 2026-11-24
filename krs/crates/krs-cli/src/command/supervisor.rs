@@ -118,7 +118,7 @@ impl<'a> ProveOutput<'a> {
 
     /// A claim's proof ended with `verdict`: `report` is its serialized report (needed only when
     /// [`Self::wants_report`]), `dependent` whether its proof evaluated a provided hook, `reads`
-    /// whether its report has a `reading_mode` (its proof took a reading or answered open, so a
+    /// whether its report has a `reading_mode` (its proof took a reading or stopped at a step depending on a parameter, so a
     /// JSON document holding it is of a readings version, [`krs_exec::prove_report_schema`]),
     /// `text` what the text outputs print for it, `warnings` what its prints raised.
     ///
@@ -643,7 +643,8 @@ struct Event {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     dependent: bool,
     /// Whether the claim's report has a `reading_mode` ([`ProofReport::reading_mode`]): its proof
-    /// took a reading or answered open, so its document is of a readings version.
+    /// took a reading or stopped at a step depending on a parameter, so its document is of a
+    /// readings version.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     reads: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

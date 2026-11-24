@@ -594,7 +594,7 @@ pub struct Admitted<'a> {
     match_target: bool,
 }
 
-/// The literals of a request whose element K's text leaves open (`crate::literal`), as written,
+/// The machine-integer literals of a request its width cannot hold (`crate::literal`), as written,
 /// in first-read order: the internalizations of a default-mode run's patterns add them
 /// ([`Admitted::for_execution`]), and every leaf of the run records the reading `residue`
 /// (`rewrite::ExecutionOptions::request_literals`).
@@ -1751,10 +1751,11 @@ pub enum DefinitionError {
     /// A request's predicate whose definedness the backend cannot state as an equivalent
     /// predicate ([`Admitted`]), so it is refused rather than decided as written.
     UnstatedDefinedness(UnstatedDefinedness),
-    /// A request holds this machine-integer literal, as written, whose element K's text leaves
-    /// open (`crate::literal`, the parameter mint-literal-out-of-range), and is no run in default
-    /// reading mode, the one answer that may rest on the reading `residue`, which it records
-    /// ([`Admitted::for_execution`]): the request answers open(mint-literal-out-of-range).
+    /// A request holds this machine-integer literal, as written, which its width cannot hold
+    /// (`crate::literal`, the parameter mint-literal-out-of-range), and reads no reading of it
+    /// (neither a run, [`Admitted::for_execution`], nor a request read through
+    /// `open_point::read_request`): it is refused, naming the parameter, rather than answered
+    /// on a reading no one records.
     OpenLiteral(String),
 }
 
@@ -2127,9 +2128,9 @@ impl fmt::Display for DefinitionError {
             }
             Self::OpenLiteral(literal) => write!(
                 formatter,
-                "The request holds the literal `{literal}`, whose element K's text leaves open: \
-                 open(mint-literal-out-of-range); only a run in default reading mode takes the \
-                 reading residue, and records it"
+                "The request holds the literal `{literal}`, which its width cannot hold \
+                 (mint-literal-out-of-range); this route takes no reading of it, and only a run \
+                 or request in default reading mode takes the reading residue, and records it"
             ),
         }
     }
@@ -3164,7 +3165,7 @@ impl BackendDefinition {
         // rewrite rules' definedness) computes facts that proofs read later, so it evaluates only
         // consequences of the definition, whatever scope the caller loads it in
         // (`crate::evaluation`). The load reads no reading mode: it takes no reading of a
-        // parameter K's text leaves open, whatever scope the caller loads it in
+        // parameter of KCore's registry, whatever scope the caller loads it in
         // (`crate::open_point`).
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
@@ -6324,7 +6325,8 @@ mod tests {
         )
         .expect_err("ignored axioms must have their application arity verified");
         assert!(
-            format!("{error}").contains("Expected 1 operands, but got 0. (kk:t412-ill-sorted-application)"),
+            format!("{error}")
+                .contains("Expected 1 operands, but got 0. (kk:t412-ill-sorted-application)"),
             "{error}"
         );
     }

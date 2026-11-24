@@ -348,8 +348,8 @@ for name in "${selected[@]}"; do
     set -e
     cat "$work/$name-$program_name.rust.stderr" >&2
 
-    # A program at which krust, run with --strict-readings, answers that K's text leaves the
-    # result open: krust must halt naming the parameter, and the reference's result is kept as
+    # A program at which krust, run with --strict-readings, stops at a step depending on a
+    # parameter, taking no reading of it: krust must halt naming the parameter, and the reference's result is kept as
     # one reading's answer, checked against its committed file and not compared with krust's
     # (scripts/reference-manifest.py validates the entry).
     open_point=$(jq -c --arg program "$program" \

@@ -15266,7 +15266,8 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&source, "LIT", "LIT-SPEC", &["--strict-readings"]);
-    // Each answers open(mint-literal-out-of-range): indeterminate, never failed or refused, the
+    // Each stops at a step depending on mint-literal-out-of-range, taking no reading of it:
+    // indeterminate, never failed or refused, the
     // claim holding the literal itself (`id-lit`) included.
     for claim in ["big-near", "eq-near", "id-lit", "gidx", "grhs", "gctor"] {
         assert_eq!(
@@ -15341,8 +15342,8 @@ endmodule
 }
 
 /// A rule whose condition reads a function equation holding an out-of-range literal on its
-/// left-hand side, with owise siblings: a strict proof of either successor answers open
-/// (indeterminate), never `failed`.
+/// left-hand side, with owise siblings: a strict proof of either successor stops at a step
+/// depending on the parameter, taking no reading of it (indeterminate), never `failed`.
 #[test]
 fn kprove_through_a_condition_on_an_open_literal_is_open_under_strict_readings() {
     let source = r#"
@@ -15440,7 +15441,7 @@ endmodule
     assert!(!success && stdout.is_empty(), "{stdout}\n{stderr}");
     assert!(
         stderr.contains(
-            "open(mint-literal-out-of-range): an equation holding a machine-integer literal"
+            "stopped at a step depending on mint-literal-out-of-range, taking no reading of it (open-point halt open(mint-literal-out-of-range)): an equation holding a machine-integer literal"
         ),
         "{stderr}"
     );
@@ -15482,7 +15483,9 @@ endmodule
         );
     }
     assert!(
-        output.contains("reaches open(mint-literal-out-of-range)"),
+        output.contains(
+            "stopped at a step depending on mint-literal-out-of-range, taking no reading of it"
+        ),
         "{output}"
     );
     let (_, output) = claim_verdicts_with(source, "CEIL", "CEIL-SPEC", &[]);
@@ -23722,7 +23725,9 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     assert!(!output.status.success(), "Set-cell variant: {stdout}");
     assert!(
         stderr.contains("halted at depth 9")
-            && stderr.contains("reaches open(hook-at-declared-sort)"),
+            && stderr.contains(
+                "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
+            ),
         "{stderr}"
     );
     assert_eq!(stdout.trim(), "", "{stdout}");
@@ -23884,7 +23889,9 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "{program}: {stderr}");
         assert!(
-            stderr.contains("reaches open(hook-at-declared-sort)"),
+            stderr.contains(
+                "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
+            ),
             "{program}: {stderr}"
         );
         assert_eq!(

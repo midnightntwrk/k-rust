@@ -4466,7 +4466,7 @@ if [[ ${FAKE_OPEN_POINT:-1} == 1 ]]; then
       */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm | \
         */star-cell-map-nested-set/pos-two.pgm | */star-cell-map-nested-set/pos2-two.pgm | \
         */star-cell-map-nested-set/two.pgm)
-        echo "error: rule r reaches open(hook-at-declared-sort): K's text leaves it open" >&2
+        echo "error: rule r stopped at a step depending on hook-at-declared-sort, taking no reading of it (open-point halt open(hook-at-declared-sort))" >&2
         exit 1
         ;;
     esac

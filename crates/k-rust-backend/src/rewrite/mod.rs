@@ -587,10 +587,10 @@ pub enum IndeterminateReason {
         satisfiability: Result<Satisfiability, SmtError>,
     },
     /// The rule's attempt (its left-hand side, its right-hand side, its conditions, or what they
-    /// evaluate) reached a point K's text leaves open ([`crate::open_point`]) where the step takes
-    /// no reading (strict mode, an undecided parameter, or a route outside a run): the
-    /// configuration's successors differ between the readings of `point`'s parameter, so the
-    /// step gives none and names it. A rule holding a machine-integer literal its width cannot
+    /// evaluate) stopped at a step depending on `point`'s parameter ([`crate::open_point`]),
+    /// taking no reading of it (strict mode, an undecided parameter, or a route outside a run):
+    /// the configuration's successors may differ between the parameter's readings, so the step
+    /// gives none and names it. A rule holding a machine-integer literal its width cannot
     /// hold answers `mint-literal-out-of-range` (`crate::literal`).
     OpenPoint {
         rule_id: String,
@@ -815,20 +815,21 @@ pub struct ExecutionOptions {
     /// arrival takes the windows that go on into the recorded state's subtree (the cost is stated
     /// in `coverage::windows`). Asking changes nothing else in the result.
     pub collect_windows: Option<std::num::NonZeroUsize>,
-    /// The machine-integer literals of the request whose element K's text leaves open, as
-    /// written (`definition::Admitted::for_execution`, admitted for a default-mode run only):
-    /// every path reads them, so each initial state, and every leaf after it, records the
-    /// reading `residue` of mint-literal-out-of-range ([`ExecutionLeaf::readings`]; empty by
-    /// default).
+    /// The machine-integer literals of the request whose width cannot hold them
+    /// (mint-literal-out-of-range), as written (`definition::Admitted::for_execution`): every
+    /// path reads them, so in default mode each initial state, and every leaf after it, records
+    /// the reading `residue`, and in strict mode each initial state stops, taking no reading of
+    /// them ([`ExecutionLeaf::readings`]; empty by default).
     pub request_literals: Vec<std::sync::Arc<str>>,
     /// The rules whose steps an in-process probe observes, on their before or after side
     /// (`probe`, [`execute_with_probe`]); none by default. Without a probe nothing is asked and
     /// the selection changes nothing.
     pub probe_rules: ProbeRules,
-    /// How the run reads the parameters K's text leaves open (`crate::open_point`):
+    /// How the run reads the parameters of KCore's registry (`crate::open_point`):
     /// [`ReadingMode::Default`](crate::open_point::ReadingMode::Default), the default, steps on
     /// a decided parameter's default or policy pick and records it on each leaf whose path took
-    /// it ([`ExecutionLeaf::readings`]); `Strict` answers `open(<parameter>)` at such a step. The
+    /// it ([`ExecutionLeaf::readings`]); `Strict` stops at such a step, taking no reading of it
+    /// (the `open(<parameter>)` halt). The
     /// load of the definition reads no mode.
     pub reading_mode: crate::open_point::ReadingMode,
 }

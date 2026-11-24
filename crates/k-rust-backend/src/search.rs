@@ -191,10 +191,10 @@ pub struct SearchOptions {
     /// evaluation of the search sees it, the conditions of rules and equations and the matching
     /// of the target included.
     pub evaluation: EvaluationMode,
-    /// The machine-integer literals of the request whose element K's text leaves open, as
-    /// written (`definition::Admitted::for_execution`, admitted for a default-mode search only):
-    /// every state of the search records the reading `residue` of mint-literal-out-of-range
-    /// (empty by default).
+    /// The machine-integer literals of the request whose width cannot hold them
+    /// (mint-literal-out-of-range), as written (`definition::Admitted::for_execution`): in
+    /// default mode every state of the search records the reading `residue`, and in strict mode
+    /// each initial state stops, taking no reading of them (empty by default).
     pub request_literals: Vec<std::sync::Arc<str>>,
     /// Whether every state the configuration search reports carries its path's trace
     /// (`SearchState::trace`), as by default. A caller that reads no trace passes `false`: the
@@ -203,7 +203,7 @@ pub struct SearchOptions {
     /// reports are the same either way. The path search keeps every witness's trace whatever
     /// this says.
     pub retain_trace: bool,
-    /// How the search reads the parameters K's text leaves open (`crate::open_point`), as
+    /// How the search reads the parameters of KCore's registry (`crate::open_point`), as
     /// [`crate::rewrite::ExecutionOptions::reading_mode`] says: in default mode each state,
     /// witness and match records the readings its path took (`crate::diagnostic::parameter_readings`).
     pub reading_mode: crate::open_point::ReadingMode,
@@ -993,7 +993,8 @@ fn request_literal_readings(
 }
 
 /// The entry of an initial state a strict search does not explore: its request holds an
-/// out-of-range literal, so the state answers `open(mint-literal-out-of-range)`.
+/// out-of-range literal, so the state stops, taking no reading of mint-literal-out-of-range (the
+/// `open(mint-literal-out-of-range)` halt).
 fn open_initial_state(state: SearchState) -> IncompleteSearch {
     let error = crate::literal::open_point_failure(&state.pattern.term);
     IncompleteSearch::Simplification { state, error }

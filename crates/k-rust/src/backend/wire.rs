@@ -392,11 +392,12 @@ pub enum SearchTypeArg {
     OneOrMoreSteps,
 }
 
-/// How a run, search or proof reads the parameters K's text leaves open (wire `readingMode`,
+/// How a run, search or proof reads the parameters of KCore's registry (wire `readingMode`,
 /// `k_rust_backend::open_point::ReadingMode`): `default` (when absent) steps on a decided
 /// parameter's default or policy pick and lists it in the `readings` of every state, leaf or
-/// result whose path took it; `strict` answers `open(<parameter>)` (an `open-point` cause) at
-/// such a step. An undecided parameter answers open in both. Conformance gates and reference
+/// result whose path took it; `strict` stops at such a step, taking no reading of it (an
+/// `open-point` cause naming the parameter). A run stops so at an undecided parameter in both
+/// modes. Conformance gates and reference
 /// differentials ask for `strict`.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -487,7 +488,7 @@ pub struct SearchRequest {
     pub max_results: Option<usize>,
     #[serde(default = "default_max_simplification_iterations")]
     pub max_simplification_iterations: usize,
-    /// How the search reads the parameters K's text leaves open ([`ReadingModeArg`]).
+    /// How the search reads the parameters of KCore's registry ([`ReadingModeArg`]).
     #[serde(default)]
     pub reading_mode: ReadingModeArg,
     #[serde(default = "super::default_backend_schema_version")]
@@ -535,7 +536,7 @@ pub struct SearchPatternRequest {
     pub max_results: Option<usize>,
     #[serde(default = "default_max_simplification_iterations")]
     pub max_simplification_iterations: usize,
-    /// How the search reads the parameters K's text leaves open ([`ReadingModeArg`]).
+    /// How the search reads the parameters of KCore's registry ([`ReadingModeArg`]).
     #[serde(default)]
     pub reading_mode: ReadingModeArg,
     #[serde(default = "super::default_backend_schema_version")]
@@ -1042,11 +1043,12 @@ pub enum SearchFailureOutput<K = Value> {
         predicates: Vec<K>,
         satisfiability: SatisfiabilityOutput<K>,
     },
-    /// The step reached a point K's text leaves open, named by its `parameter` in KCore's
-    /// registry (`k_rust_backend::open_point::PARAMETERS`), where the step answers open: in strict
-    /// mode, or at an undecided parameter or one default mode does not yet take, so it gives no
-    /// successors: `rule` is the rule whose attempt reached it, if a rule's did, and `term` the
-    /// open term, where the failure carries it. Not a solver query.
+    /// The run stopped at a step depending on `parameter`, a parameter of KCore's registry
+    /// (`k_rust_backend::open_point::PARAMETERS`), taking no reading of it: in strict mode, or at
+    /// an undecided parameter or one default mode does not yet take, so the step gives no
+    /// successors, and what lies past it may or may not differ between the readings: `rule` is
+    /// the rule whose attempt stopped there, if a rule's did, and `term` the term the step
+    /// depends on, where the failure carries it. Not a solver query.
     OpenPoint {
         parameter: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1917,7 +1919,7 @@ fn diagnostic_output<K: WireKore>(
     })
 }
 
-/// A reading of a parameter K's text leaves open that a step of a path took in default mode
+/// A reading of a parameter of KCore's registry that a step of a path took in default mode
 /// (`k_rust_backend::open_point`, `BackendDiagnostic::ParameterReading`): `parameter` is the
 /// parameter's registry name, `reading` one of its catalogue entry's readings, the one its
 /// default or policy gave there. A state, leaf, candidate or match lists those of its path as

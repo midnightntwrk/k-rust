@@ -59,7 +59,7 @@ use k_rust_fuzz::report::{REPORT_VERSION, digest_hex};
 /// `probe-mark`, the halt of an in-process probe's mark and never of a leaf, which only a request
 /// with a probe has, which the fuzzer never sends, so no report it writes changes.
 /// Version 14 (R2, open points): the unjudged reason `halt-open-point`, for a leaf that halted at
-/// a step reaching a point K's text leaves open (k-rust's `open-point` cause).
+/// a step depending on a parameter, taking no reading of it (k-rust's `open-point` cause).
 /// Version 15 (reading modes): the shape is unchanged; a campaign's runs are strict, so an
 /// out-of-range machine-integer literal is unjudged `halt-open-point` where it was unjudged
 /// `implementation-chosen-value` (`REPORT_VERSION`'s documentation).

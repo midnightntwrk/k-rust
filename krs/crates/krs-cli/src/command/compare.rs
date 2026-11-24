@@ -39,7 +39,7 @@
 //!   difference may be one implementation's choice (where one side's run read none, that side's
 //!   path is the definition's only one up to its record's open points, so a difference from it
 //!   holds), and an agreement holds only where neither side's run read one;
-//! - inconclusive where either side's run took a reading of a parameter K's text leaves open
+//! - inconclusive where either side's run took a reading of a parameter of `KCore`'s registry
 //!   (k-rust's default reading mode, [`RunReport::readings`]): what that run recorded and where
 //!   it ended are that reading's, which the text does not fix, so a difference from it, or an
 //!   agreement with it, is no finding about the definition; the reason labels each reading
@@ -1255,8 +1255,8 @@ struct CaseRun {
     /// Why the run's path may not be the definition's only one up to its record's open points:
     /// it read values the definition leaves open ([`open_values`]); `None` where it read none.
     chosen: Option<String>,
-    /// Why the run's result is one reading's: it took readings of parameters K's text leaves
-    /// open, each labelled `parameter = reading` ([`open_readings`]); `None` where it took none.
+    /// Why the run's result is one reading's: it took readings of parameters of `KCore`'s
+    /// registry, each labelled `parameter = reading` ([`open_readings`]); `None` where it took none.
     readings: Option<String>,
     /// The note of the stop rules the run went on past ([`krs_exec::RunReport::passed_stops`]),
     /// naming the case; `None` when it passed none.
@@ -1433,7 +1433,7 @@ impl Produced {
         }
     }
 
-    /// Why the side's result is one reading's of a parameter K's text leaves open
+    /// Why the side's result is one reading's of a parameter of `KCore`'s registry
     /// ([`CaseRun::readings`]).
     fn readings(&self) -> Option<&str> {
         match &self.source {
@@ -1769,7 +1769,7 @@ fn compare_sides(
 }
 
 /// `compared`, the ends of `left` and `right` compared, as a finding about the definition: an
-/// end a side reached under a reading of a parameter K's text leaves open is that reading's end,
+/// end a side reached under a reading of a parameter of `KCore`'s registry is that reading's end,
 /// which another reading may not reach, so a difference that rests on it is inconclusive,
 /// labelled with the readings. (Equal rests on both sides' completeness, which such a run lacks,
 /// so it is inconclusive already.)
@@ -1789,7 +1789,7 @@ fn unread(compared: Compared, left: &Produced, right: &Produced) -> Compared {
     }
 }
 
-/// The readings of parameters K's text leaves open that the runs of `left` and `right` took, in
+/// The readings of parameters of `KCore`'s registry that the runs of `left` and `right` took, in
 /// words naming each side and labelling each reading `parameter = reading`; `None` where
 /// neither side's run took one.
 fn readings_label(left: &Produced, right: &Produced) -> Option<String> {
@@ -1843,7 +1843,7 @@ fn observations_part(left: &Produced, right: &Produced) -> Option<ObservationsPa
         side.chosen()
             .map(|reason| format!("the {} side's run {reason}", side.name))
     };
-    // A side that took a reading of a parameter K's text leaves open recorded what that reading
+    // A side that took a reading of a parameter of `KCore`'s registry recorded what that reading
     // gives, which the text does not fix: neither a difference from it nor an agreement with it
     // is a finding about the definition, whichever side it is.
     let readings = readings_label(left, right);
@@ -2858,8 +2858,8 @@ mod tests {
         }
     }
 
-    /// [`side`] whose run took `readings` (`(parameter, reading)`) of parameters K's text leaves
-    /// open.
+    /// [`side`] whose run took `readings` (`(parameter, reading)`) of parameters of `KCore`'s
+    /// registry.
     fn side_reading(
         name: &'static str,
         value: i64,
@@ -2927,7 +2927,7 @@ mod tests {
         );
     }
 
-    /// A record a run made under a reading of a parameter K's text leaves open is that
+    /// A record a run made under a reading of a parameter of `KCore`'s registry is that
     /// reading's: a difference from it, against a record or against a run that read nothing
     /// open, is no finding, and neither is an agreement with it; the reason labels the reading
     /// `parameter = reading`.
@@ -2961,8 +2961,8 @@ mod tests {
         }
     }
 
-    /// An ends difference that rests on a side whose run took a reading of a parameter K's text
-    /// leaves open is inconclusive, labelled `parameter = reading`; the same difference between
+    /// An ends difference that rests on a side whose run took a reading of a parameter of
+    /// `KCore`'s registry is inconclusive, labelled `parameter = reading`; the same difference between
     /// sides that took none stays a difference, and an inconclusive or equal verdict is kept.
     ///
     /// KRS cannot author a definition whose run takes a reading (a rule states at most one

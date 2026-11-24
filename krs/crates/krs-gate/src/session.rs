@@ -31,9 +31,9 @@ use std::{
     path::Path,
 };
 
-/// How every run, search and proof of a gate session reads the parameters K's text leaves open:
-/// strict, since a gate compares against what every reading gives. A step whose successors
-/// depend on an open parameter answers open(<parameter>) instead of taking its default.
+/// How every run, search and proof of a gate session reads the parameters of KCore's registry:
+/// strict, since a gate compares against what every reading gives. A run stops at a step
+/// depending on a parameter, taking no reading of it, instead of taking its default.
 pub const GATE_READING_MODE: ReadingModeArg = ReadingModeArg::Strict;
 
 fn required_string<'a>(request: &'a Value, key: &str) -> Result<&'a str, Box<dyn Error>> {

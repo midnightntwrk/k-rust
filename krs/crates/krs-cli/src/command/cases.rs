@@ -1067,7 +1067,7 @@ fn run_case(
 }
 
 /// Whether a case record can state what a run reached: not where the run stopped at a step
-/// depending on a parameter of KCore's registry, taking no reading of it (`open_point`,
+/// depending on a parameter of `KCore`'s registry, taking no reading of it (`open_point`,
 /// [`krs_exec::RunReport::open_point`]), or took readings of such parameters (`readings`,
 /// [`krs_exec::RunReport::readings`]). A record carries neither yet, so it would state a halt at
 /// such a step, or an end reached under one reading, as the definition's; the case is refused
@@ -1088,7 +1088,7 @@ fn record_carries(
             .collect::<Vec<_>>()
             .join(", ");
         return Err(format!(
-            "the run took readings of parameters of KCore's registry ({readings}); a case record does not carry them yet"
+            "the run took readings of parameters of `KCore`'s registry ({readings}); a case record does not carry them yet"
         ));
     }
     Ok(())

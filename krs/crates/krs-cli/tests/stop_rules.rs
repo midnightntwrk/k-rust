@@ -950,8 +950,8 @@ fn other_ends_of_a_counted_run_are_looked_for_past_its_earlier_stops() {
     });
 }
 
-/// A run whose end rests on a reading of a parameter K's text leaves open may end otherwise
-/// under another reading: its other ends name the reading, labelled `parameter = reading`,
+/// A run whose end rests on a reading of a parameter of `KCore`'s registry may or may not end
+/// otherwise under another reading: its other ends name the reading, labelled `parameter = reading`,
 /// where the same run with no reading chose nothing.
 #[test]
 fn other_ends_of_a_run_that_took_a_reading_name_it() {
