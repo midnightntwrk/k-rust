@@ -63,6 +63,21 @@ source = "matching-logic"
 locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1029-1032 (K 7.1.337)"
 quote = '''Additionally, if each $c_i$ is total-function-like, then we call them \textbf{total-function-like constructors}. The usual way to define a set of constructors is to have $A$ include all the patterns above.'''
 
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "The `function` attribute tells K that a given symbol should be simplified immediately when it appears anywhere in the configuration. Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:551-552 (K 7.1.337)"
+quote = "Other uses of the `total` attribute (i.e., on multi-valued symbols to indicate they always have at least one value) are not yet implemented."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:19-21 (K 7.1.337)"
+quote = "If the argument to the function match the patterns, then the function is evaluated to the value constructed by substituting the bindings for the variables into the right-hand side of the rule."
+
 [ruling.kore]
 statement = '''(1) kompile writes a functional axiom for each constructor production of the K text: \exists Val. Val = c(K0, ...) at every argument (the form of introduction-to-matching-logic.tex:960-964), for t100's .E, x and plus (texts/t100-ctor-unit/kore.txt:16, 30, 24) and t396's a, b, c, d (texts/t396-ctor-attribute-alone/kore.txt:15, 19, 21, 24). Under one-value each is a sentence the K text states, so neither an erratum nor a convention; under at-least-one its at-least part is stated (reason (2)) and its at-most part is not, an erratum under that reading. As a written sentence it holds in the written text whatever kk:t397-functional-attribute-alone's attribute functional{}(), which the same declarations carry, is read to state.
 (2) The prelude's kseq and dotk carry functional{}() and have no functional axiom (kk:t397-functional-attribute-alone); this entry's ruling is about K productions, and the prelude's symbols are not productions of the K text. A KORE symbol that carries constructor{}() without functional{}() and without a functional axiom is given no functionality by any reading of kk:t396-ctor-attribute-alone (its point (5)).
