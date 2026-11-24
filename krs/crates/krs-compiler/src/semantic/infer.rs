@@ -1083,7 +1083,7 @@ impl StructuredTermBuilder<'_> {
     }
 
     /// The least sort both `left` and `right` inject into, if there is one.
-    fn join_sort(
+    pub(super) fn join_sort(
         &self,
         left: &SemanticSortRef,
         right: &SemanticSortRef,
