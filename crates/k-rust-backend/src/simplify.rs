@@ -3112,6 +3112,10 @@ struct HeadScalars {
     solver: usize,
     general_path: bool,
     stated_ceil_conditions: bool,
+    /// How the decision answers a parameter K's text leaves open (`open_point::scope_key`): a
+    /// verdict a default-mode run decided on a reading is no verdict for a nested evaluation that
+    /// withholds it, nor one a withholding evaluation left undecided a run's.
+    reading: Option<(crate::open_point::ReadingMode, bool)>,
 }
 
 /// A head's content, borrowed from a kept key ([`ConditionMemoHead::view`]) or from a decision's
@@ -3260,6 +3264,7 @@ impl<'a, 'i> ConditionMemoProbe<'a, 'i> {
                 solver: solver_address(solver),
                 general_path: crate::condition::on_general_condition_path(),
                 stated_ceil_conditions: crate::definedness::ceil_conditions_stated(),
+                reading: crate::open_point::scope_key(),
             },
             rule_id,
             anchor,

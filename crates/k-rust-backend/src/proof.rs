@@ -426,7 +426,8 @@ pub fn prove_claim(
         .filter(|circularity| {
             circularity.unstated.is_none()
                 && (circularity.open_literals.is_empty()
-                    || crate::open_point::current() == Some(crate::open_point::ReadingMode::Default))
+                    || crate::open_point::current()
+                        == Some(crate::open_point::ReadingMode::Default))
         })
         .collect::<Vec<_>>();
     let circularities = circularities.as_slice();

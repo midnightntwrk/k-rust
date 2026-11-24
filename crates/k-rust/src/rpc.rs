@@ -954,6 +954,24 @@ impl RpcService {
                     }
                 };
                 output.insert("reason".into(), Value::String(reason.into()).into());
+                // k-rust extension: the parameter K's text leaves open at which an `aborted`
+                // leaf stopped, where it stopped at one (`open-point`): its answer is open, not
+                // an aborted computation a larger budget would finish.
+                let open_point = match &leaf.halt_reason {
+                    HaltReason::Indeterminate(
+                        k_rust_backend::rewrite::IndeterminateReason::OpenPoint { point, .. },
+                    )
+                    | HaltReason::Simplification(SimplificationError::OpenPoint {
+                        point, ..
+                    }) => Some(point.parameter),
+                    _ => None,
+                };
+                if let Some(parameter) = open_point {
+                    output.insert(
+                        "open-point".into(),
+                        Value::String(parameter.to_owned()).into(),
+                    );
+                }
                 output.insert("depth".into(), Value::from(leaf.depth).into());
                 if stop_count.is_some() {
                     output.insert("stops".into(), Value::from(leaf.stops).into());
@@ -6425,6 +6443,77 @@ endmodule
         assert_eq!(response["result"]["reason"], "depth-bound");
         assert_eq!(response["result"]["depth"], 0);
         assert_eq!(response["result"]["state"]["term"]["format"], "KORE");
+    }
+
+    /// A service whose rule `a => b` states two priorities, 40 and 60, beside `a => c` at
+    /// `second`: whether a steps to b alone, to c alone or to both depends on which number ranks
+    /// the first rule (the parameter rule-with-two-priorities).
+    fn two_priorities_service(second: &str) -> RpcService {
+        let text = format!(
+            r#"[]
+            module TEST
+              sort SortS{{}} []
+              symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+              symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+              symbol c{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+              axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(\top{{SortS{{}}}}(), a{{}}()), \and{{SortS{{}}}}(\top{{SortS{{}}}}(), b{{}}())) [priority{{}}("40"), priority{{}}("60"), UNIQUE'Unds'ID{{}}("to-b")]
+              axiom{{}} \rewrites{{SortS{{}}}}(\and{{SortS{{}}}}(\top{{SortS{{}}}}(), a{{}}()), \and{{SortS{{}}}}(\top{{SortS{{}}}}(), c{{}}())) [priority{{}}("{second}"), UNIQUE'Unds'ID{{}}("to-c")]
+            endmodule []"#
+        );
+        RpcService::new(BackendSession::new(
+            parse_definition(&text).unwrap(),
+            "TEST",
+        ))
+    }
+
+    /// The server's strict reading mode is a floor: a request that names `default` is still
+    /// answered open, with no reading; a default server answers a `default` request with the
+    /// step the reading gives and lists the reading.
+    #[test]
+    fn a_strict_server_answers_open_whatever_reading_mode_a_request_names() {
+        let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();
+        let params = json!({ "state": state, "max-depth": 1, "reading-mode": "default" });
+        let mut strict =
+            two_priorities_service("50").with_reading_mode(k_rust::backend::ReadingModeArg::Strict);
+        let response = request(&mut strict, 1, "execute", params.clone());
+        assert_eq!(response["result"]["reason"], "aborted", "{response:#}");
+        assert_eq!(
+            response["result"]["open-point"], "rule-with-two-priorities",
+            "{response:#}"
+        );
+        assert!(response["result"].get("readings").is_none(), "{response:#}");
+        let mut default = two_priorities_service("50");
+        let response = request(&mut default, 1, "execute", params);
+        assert_eq!(
+            response["result"]["readings"],
+            json!([{ "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }]),
+            "{response:#}"
+        );
+    }
+
+    /// At a branch, each next state lists the readings its own candidate took: with `a => b` at
+    /// 40 under `priority-smaller` beside `a => c` at 40, both apply.
+    #[test]
+    fn next_states_carry_their_own_readings() {
+        let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();
+        let mut service = two_priorities_service("40");
+        let response = request(
+            &mut service,
+            1,
+            "execute",
+            json!({ "state": state, "max-depth": 1 }),
+        );
+        assert_eq!(response["result"]["reason"], "branching", "{response:#}");
+        let next_states = response["result"]["next-states"].as_array().unwrap();
+        let to_b = next_states
+            .iter()
+            .find(|state| state["rule-id"] == "to-b")
+            .unwrap_or_else(|| panic!("{response:#}"));
+        assert_eq!(
+            to_b["readings"],
+            json!([{ "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }]),
+            "{response:#}"
+        );
     }
 
     #[test]

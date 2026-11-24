@@ -194,16 +194,11 @@ pub(super) fn scan_term_theory<K: TermTheory>(
             // takes no reading: a left-hand side that holds no such literal is refuted as
             // written, by its key, and one that holds one with each value an open literal may
             // have written replaced by a variable (`literal::generalized`).
-            if let Some(answer) = crate::literal::answer_where(
-                definition,
-                rule,
-                term,
-                || {
-                    rule.computed_attributes
-                        .left_side_key
-                        .refutes(definition, term)
-                },
-            ) {
+            if let Some(answer) = crate::literal::answer_where(definition, rule, term, || {
+                rule.computed_attributes
+                    .left_side_key
+                    .refutes(definition, term)
+            }) {
                 match answer {
                     crate::literal::Attempt::Refuted(failed) => {
                         return Ok(EquationAttempt::NotApplicable(failed));

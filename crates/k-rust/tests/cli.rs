@@ -2030,9 +2030,11 @@ fn kprove_single_claim(source: &str, spec: &str, definition_module: &str) -> (St
 ///
 /// GAP K3 re-pin: `FP-A2` (`X ==K 511p8`) failed at its `bad()` state, on k-rust's residue. 511 is
 /// outside `[-128, 256)`, and "Machine integer of bit width and value" gives no element of
-/// `MInt{8}` to a value the width cannot hold, so which pattern `511p8` names is open (class
-/// `literal`): the claim states one configuration per pattern, and is refused with the literal
-/// named, neither proven nor disproved, as before.
+/// `MInt{8}` to a value the width cannot hold, so which pattern `511p8` names is the open
+/// parameter mint-literal-out-of-range: a default-mode proof takes the reading `residue`, under
+/// which the claim fails at its `bad()` state as before and the proof warns that it took the
+/// reading (the strict proofs of such claims are indeterminate:
+/// `kprove_takes_the_residue_in_default_mode_and_warns`).
 #[test]
 fn kprove_proves_nothing_through_two_spellings_of_one_mint_element() {
     // Each claim states that a spelling of `255p8` reaches `done()`: `-1p8` and `511p8` are the
@@ -2047,7 +2049,7 @@ fn kprove_proves_nothing_through_two_spellings_of_one_mint_element() {
         (
             "FP-A2",
             "claim <k> step(X) => done() ... </k> requires X ==K 511p8",
-            "refused",
+            "failed",
         ),
         (
             "FP-B",
@@ -2058,10 +2060,6 @@ fn kprove_proves_nothing_through_two_spellings_of_one_mint_element() {
         let source = format!("{MINT_SPELLINGS}module {spec}\n  imports FP\n  {claim}\nendmodule\n");
         let (verdict, stdout) = kprove_single_claim(&source, spec, "FP");
         assert_eq!(verdict, expected, "{spec}: {stdout}");
-        if expected == "refused" {
-            assert!(stdout.contains("`511p8`"), "{spec}: {stdout}");
-            continue;
-        }
         assert!(
             stdout.contains(r"Lblbad'LParRParUnds'FP-SYNTAX'Unds'Pgm{}()"),
             "{spec}: no bad() leaf in {stdout}"
@@ -15320,7 +15318,9 @@ endmodule
     // `plain`'s own proof takes no reading, but it may apply the other claims as
     // circularities, whose proofs took one.
     assert!(
-        output.contains("plain is proven through circularities whose proofs took the reading residue"),
+        output.contains(
+            "plain is proven through circularities whose proofs took the reading residue"
+        ),
         "{output}"
     );
     let (verdicts, output) =
@@ -15366,12 +15366,60 @@ module ISZ-SPEC
   claim [to-yes]: <k> g(0p8) => yes() </k>
 endmodule
 "#;
-    let (verdicts, output) =
-        claim_verdicts_with(source, "ISZ", "ISZ-SPEC", &["--strict-readings"]);
+    let (verdicts, output) = claim_verdicts_with(source, "ISZ", "ISZ-SPEC", &["--strict-readings"]);
     for claim in ["to-no", "to-yes"] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "indeterminate",
+            "{claim}: {output}"
+        );
+    }
+}
+
+/// A proof whose step needs the definedness of an application that only a ceil equation holding
+/// an out-of-range literal states (`#Ceil(h(X))`, whose element of `256p8` decides where `h` is
+/// defined): `--strict-readings` answers indeterminate at open(mint-literal-out-of-range), never
+/// `failed`, and default mode takes the residue and warns that the proof took it.
+#[test]
+fn kprove_through_a_ceil_equation_holding_an_open_literal_is_open_under_strict_readings() {
+    let source = r#"
+module CEIL
+  imports INT
+  imports MINT
+  imports BOOL
+  syntax MInt{8}
+  syntax MInt{8} ::= h(MInt{8}) [function]
+  syntax Pgm ::= a(MInt{8}) | b(MInt{8})
+  configuration <k> $PGM:Pgm </k>
+  rule a(X) => b(h(X))
+  rule #Ceil(h(X)) => {X ==MInt 256p8 #Equals false} [simplification]
+endmodule
+
+module CEIL-SPEC
+  imports CEIL
+  claim [one]: <k> a(X) => b(h(X)) </k> requires X ==MInt 1p8
+  claim [any]: <k> a(X) => b(h(X)) </k>
+endmodule
+"#;
+    let (verdicts, output) =
+        claim_verdicts_with(source, "CEIL", "CEIL-SPEC", &["--strict-readings"]);
+    for claim in ["one", "any"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "indeterminate",
+            "{claim}: {output}"
+        );
+    }
+    assert!(
+        output.contains("reaches open(mint-literal-out-of-range)"),
+        "{output}"
+    );
+    let (_, output) = claim_verdicts_with(source, "CEIL", "CEIL-SPEC", &[]);
+    for claim in ["one", "any"] {
+        assert!(
+            output.contains(&format!(
+                "warning: the proof of claim CEIL-SPEC.{claim} took the reading residue of the open parameter mint-literal-out-of-range"
+            )),
             "{claim}: {output}"
         );
     }

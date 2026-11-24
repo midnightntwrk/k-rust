@@ -16,13 +16,17 @@
 //! So the text is classified where it is read: every internalization of a sentence or a request
 //! runs [`recording`], and [`observe`], called on every domain value read from text, adds the
 //! open ones to the innermost recording. The load, which reads no mode, stores a sentence's in
-//! `ComputedRuleAttributes::open_literals`; a claim holding one is refused
-//! (`definition::UnstatedDefinedness::OpenLiteral`); a request's are refused unless it is a run
-//! in default reading mode, which records the reading `residue` on every leaf
-//! (`definition::Admitted::for_execution`, [`note_request_literals`]). An attempt of a rule or an
-//! equation holding one asks [`withheld`]: a run in default mode records the reading and goes on
-//! with the residue; strict mode, and every evaluation outside a run, stops the attempt there,
-//! answering `open(mint-literal-out-of-range)`.
+//! `ComputedRuleAttributes::open_literals` and a claim's in `ReachabilityClaim::open_literals`: a
+//! default-mode proof of such a claim takes the residue and records it, and a strict one answers
+//! indeterminate at `open(mint-literal-out-of-range)` (`proof::prove_claim`). A run's request
+//! collects its own (`definition::Admitted::for_execution`, [`note_request_literals`]): in
+//! default mode every leaf records the reading `residue`, and in strict mode the initial state
+//! answers open; a request that is no run (an implication, a simplification) is refused
+//! (`DefinitionError::OpenLiteral`). An attempt of a rule or an equation holding one whose
+//! left-hand side may match the subject under some reading ([`answer_where`]) records the
+//! reading and goes on with the residue in a default-mode run, answers
+//! `open(mint-literal-out-of-range)` in a strict run, and is withheld (left undecided) by every
+//! evaluation outside a run; an attempt whose left-hand side cannot match takes no reading.
 //!
 //! No hook builds a `Float` from text: `STRING.string2float` and `STRING.float2string` have no
 //! evaluator (their applications are the unsupported-hook outcome). An evaluator added for them
@@ -186,9 +190,8 @@ fn residue() -> ParameterReading {
 /// must hold in every reading) leaves the attempt undecided ([`Answer::Withhold`]). It never
 /// skips the attempt: a skipped attempt would be read as a sentence that does not apply.
 pub(crate) fn answer(open_literals: &[Arc<str>]) -> Option<Answer> {
-    (!open_literals.is_empty()).then(|| {
-        crate::open_point::answer(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()])
-    })
+    (!open_literals.is_empty())
+        .then(|| crate::open_point::answer(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()]))
 }
 
 /// How an attempt of the equation `rule` at `subject` answers for the out-of-range literals the

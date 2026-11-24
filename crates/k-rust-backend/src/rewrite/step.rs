@@ -763,8 +763,63 @@ fn open_rule_order(definition: &BackendDefinition, pattern: &Pattern) -> Option<
     })
 }
 
+/// `result`, a step from `pattern`, with the readings of the open rule order at its sort that
+/// the step took (`open_rule_order`, default mode) recorded on each candidate it gives: which
+/// rules a step tries, and so which candidates it gives, rest on the order, so each candidate
+/// rests on those readings, as its leaf does. A step that took none is `result` itself.
+fn with_order_readings(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    mut result: Stoppable<RewriteResult>,
+) -> Stoppable<RewriteResult> {
+    if crate::open_point::current() != Some(crate::open_point::ReadingMode::Default) {
+        return result;
+    }
+    let Some(order) = definition.open_rule_order(|| pattern.term.sort()) else {
+        return result;
+    };
+    let candidates = match &mut result {
+        Ok(RewriteResult::Finished(applied)) => std::slice::from_mut(applied),
+        Ok(RewriteResult::Branch { branches, .. }) => branches.as_mut_slice(),
+        _ => return result,
+    };
+    for applied in candidates {
+        for reading in &order.readings {
+            let diagnostic = crate::diagnostic::BackendDiagnostic::ParameterReading(*reading);
+            if !applied.diagnostics.contains(&diagnostic) {
+                applied.diagnostics.push(diagnostic);
+            }
+        }
+    }
+    result
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_all(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    fresh_counter: &mut FreshCounter,
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    subject_definedness: SubjectDefinedness<'_>,
+    io: Option<&ExecutionIoState>,
+    ground_halt: bool,
+) -> Stoppable<RewriteResult> {
+    let result = rewrite_step_all_ranked(
+        definition,
+        pattern,
+        fresh_counter,
+        simplification_options,
+        solver,
+        subject_definedness,
+        io,
+        ground_halt,
+    );
+    with_order_readings(definition, pattern, result)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rewrite_step_all_ranked(
     definition: &BackendDefinition,
     pattern: &Pattern,
     fresh_counter: &mut FreshCounter,
@@ -1398,6 +1453,36 @@ fn check_successor_satisfiability(
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn rewrite_step_any(
+    definition: &BackendDefinition,
+    pattern: &Pattern,
+    fresh_counter: &mut FreshCounter,
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+    restriction: &[Predicate],
+    io: Option<&ExecutionIoState>,
+    ground_halt: bool,
+    determinism: Option<&mut SequentialDeterminism>,
+    memo: Option<&mut RefutationMemo>,
+    satisfiability: SuccessorSatisfiability,
+) -> Stoppable<RewriteResult> {
+    let result = rewrite_step_any_ranked(
+        definition,
+        pattern,
+        fresh_counter,
+        simplification_options,
+        solver,
+        restriction,
+        io,
+        ground_halt,
+        determinism,
+        memo,
+        satisfiability,
+    );
+    with_order_readings(definition, pattern, result)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rewrite_step_any_ranked(
     definition: &BackendDefinition,
     pattern: &Pattern,
     fresh_counter: &mut FreshCounter,

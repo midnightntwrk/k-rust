@@ -1812,10 +1812,7 @@ endmodule
         "{default:#}"
     );
     let strict = search(ReadingModeArg::Strict);
-    assert!(
-        readings_list(&strict["readings"]).is_empty(),
-        "{strict:#}"
-    );
+    assert!(readings_list(&strict["readings"]).is_empty(), "{strict:#}");
     assert_ne!(
         default["incomplete"], strict["incomplete"],
         "{default:#}\n{strict:#}"

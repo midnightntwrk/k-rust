@@ -1762,25 +1762,30 @@ fn compare_sides(
             changed |= right.settle(semantics, conditions)?;
         }
         if !changed {
-            verdict.ends = Some(match compared {
-                // An end a side reached under a reading of a parameter K's text leaves open is
-                // that reading's end, which another reading may not reach: a difference that
-                // rests on it is no finding about the definition. (Equal rests on both sides'
-                // completeness, which such a run lacks, so it is inconclusive already.)
-                Compared::Differs(difference) => match readings_label(&left, &right) {
-                    Some(readings) => Compared::Inconclusive(format!(
-                        "the ends differ {}, but {readings}, so the difference may be that reading's",
-                        difference
-                            .path
-                            .as_deref()
-                            .map_or_else(|| "in their class".to_owned(), |path| format!("at `{path}`"))
-                    )),
-                    None => Compared::Differs(difference),
-                },
-                compared => compared,
-            });
+            verdict.ends = Some(unread(compared, &left, &right));
             return Ok(verdict);
         }
+    }
+}
+
+/// `compared`, the ends of `left` and `right` compared, as a finding about the definition: an
+/// end a side reached under a reading of a parameter K's text leaves open is that reading's end,
+/// which another reading may not reach, so a difference that rests on it is inconclusive,
+/// labelled with the readings. (Equal rests on both sides' completeness, which such a run lacks,
+/// so it is inconclusive already.)
+fn unread(compared: Compared, left: &Produced, right: &Produced) -> Compared {
+    match compared {
+        Compared::Differs(difference) => match readings_label(left, right) {
+            Some(readings) => Compared::Inconclusive(format!(
+                "the ends differ {}, but {readings}, so the difference may be that reading's",
+                difference.path.as_deref().map_or_else(
+                    || "in their class".to_owned(),
+                    |path| format!("at `{path}`")
+                )
+            )),
+            None => Compared::Differs(difference),
+        },
+        compared => compared,
     }
 }
 
@@ -1874,9 +1879,12 @@ fn observations_part(left: &Produced, right: &Produced) -> Option<ObservationsPa
                 })
             });
             let inconclusive = undecided.or_else(|| {
-                readings.or_else(|| chosen(left)).or_else(|| chosen(right)).map(|reason| {
-                    format!("the observations agree as far as both are known, but {reason}")
-                })
+                readings
+                    .or_else(|| chosen(left))
+                    .or_else(|| chosen(right))
+                    .map(|reason| {
+                        format!("the observations agree as far as both are known, but {reason}")
+                    })
             });
             ObservationsPart::Agree {
                 channels,

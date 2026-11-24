@@ -3272,6 +3272,38 @@ fn partial_condition_correction_invalidates_saved_proofs_from_the_previous_readi
     assert_ne!(current, previous);
 }
 
+/// A proof saved in default reading mode may rest on readings of parameters K's text leaves open,
+/// which a strict-mode proof does not take: the saved proofs' digest names the reading mode, so
+/// proofs saved in one mode are not reused in the other, and it is the same digest for the same
+/// mode.
+#[test]
+fn saved_proofs_are_keyed_on_the_reading_mode() {
+    use k_rust::backend::proving::{ProofAssumptions, saved_proofs_digest};
+    use k_rust::k_rust_backend::open_point::ReadingMode;
+    let kore = compile(
+        proof_sources::PARTIAL_EQUALITY_CONDITIONS,
+        "PARTIAL-CONDITIONS-SPEC",
+        "PARTIAL-CONDITIONS",
+    );
+    let definition = k_rust::kore::parser::parse_definition(&kore).unwrap();
+    let trusted = std::collections::BTreeSet::new();
+    let digest = |reading_mode| {
+        saved_proofs_digest(
+            &definition,
+            "PARTIAL-CONDITIONS-SPEC",
+            &ProofAssumptions {
+                trusted: &trusted,
+                smt_prelude: None,
+                allow_vacuous: false,
+                providers: &[],
+                reading_mode,
+            },
+        )
+    };
+    assert_ne!(digest(ReadingMode::Default), digest(ReadingMode::Strict));
+    assert_eq!(digest(ReadingMode::Strict), digest(ReadingMode::Strict));
+}
+
 /// GAP K18: the solver's reading of an atom over a partial operand changed (each atom is read
 /// with its operands' domains, and a ceil equation's instance holds only at defined bindings), so
 /// a proof saved under the previous reading may rest on a solver answer K does not give, and is

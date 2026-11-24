@@ -1961,7 +1961,7 @@ pub(super) fn check_run(
     let mut checked = check(semantics, observers, run.case, expected, &actual, budget)?;
     // A search reads the same open values and takes the same readings; it decides only where
     // the path chose.
-    if krs_exec::open_choices(&run.report).is_none() {
+    if krs_exec::open_choices(run.report).is_none() {
         checked.note = Some("krs search --case checks every final state against the expectation");
     }
     Ok(checked)
