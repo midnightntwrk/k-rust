@@ -275,7 +275,10 @@ pub const FUZZ_SCHEMA: &str = "kink-flow-fuzz";
 /// does not lower (`crate::pattern`, "Tokens and variables"): a pattern job whose pattern writes
 /// one is refused at stage `pattern` (`invalid-pattern`, the detail naming each such variable,
 /// its token and its cast), where version 19 searched for a state the variable matched whatever
-/// it held. A pattern with no such variable gives version 19's document but for its version.
+/// it held. It also embeds k-rust-fuzz reports of version 14, whose unjudged reasons include
+/// `halt-open-point` (a step at an open point of K's text, such as kk:t207-hook-result-sort). A
+/// pattern with no such variable gives version 19's document but for its version and the embedded
+/// report's.
 pub const FUZZ_VERSION: u32 = 20;
 /// The cases of a campaign that names neither `--cases` nor `--work`.
 pub const DEFAULT_CASES: u64 = 1000;
