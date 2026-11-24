@@ -14,7 +14,7 @@
       sentence's form, whoever wrote the text: KCore reads any KORE text, and no theorem rests on
       provenance. The evidence that a compiler writes the form is a field no definition reads.
 
-  **`readingItems k R`** for the finite readings (`ReadingId`, keyed `kk:tNNN#name`):
+  **`readings k R`** for the finite readings (`ReadingId`, keyed `kk:tNNN#name`):
   - `kk:t396#no-confusion`: for the symbols carrying `constructor`, the no confusion of each with
     itself and of two of one result sort, in the shape a kompiled text writes them;
   - `kk:t397#functional-axiom`: for the symbols carrying `functional`, `∃Val. Val = f(X̄)`;
@@ -236,7 +236,7 @@ def functionalAxiom (f : SymDecl) : Kore.Axiom :=
   ⟨R :: f.params, .exist (.var R) (evarK "Val" f.result)
     (.equals f.result (.var R) v (appD f (argVars "X" f.args))), []⟩
 
-/-- The sentences each finite reading says the attribute states, as KORE axioms. -/
+/-- The sentences each finite reading states, as KORE axioms. -/
 def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
   | .t396NoConfusion =>
     let cs := (symDecls k).filter (hasAttr ·.attrs "constructor")
@@ -244,11 +244,11 @@ def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
       ((pairs cs).filter fun (c, d) => c.name ≠ d.name && c.result = d.result).map
         fun (c, d) => noConfusionPair c d
   | .t397FunctionalAxiom => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
-  | .t35SilentHook => []
+  | .t35SilentHook => ((droppedAxioms k).filter (·.2 = "kk:t35")).map (·.1.ax)
 
 /-- The items of a finite reading. `kk:t35#silent-hook` gives back the axioms the erratum form
 leaves out, translated exactly as `spec` would have. -/
-def readingItems (k : Kore.Definition) : ReadingId → List Item
+def readings (k : Kore.Definition) : ReadingId → List Item
   | .t35SilentHook => ((droppedAxioms k).filter (·.2 = "kk:t35")).map (axiomItem k ·.1)
   | R => (readingAxioms k R).map (readingItem k R.key)
 
@@ -313,9 +313,12 @@ def hookPremises (k : Kore.Definition) (H : HookReadingId) : Premises KoreAML.Sy
 
 /-! ## The readings, together -/
 
-/-- Every reading's sentences, for the M1 statements' `spec k ∪ readings k`. -/
-def readings (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  (∃ R, itemsPremises (readingItems k R) φ) ∨ ∃ H, hookPremises k H φ
+/-- The sentences of the chosen readings, for the M1 statements' `spec k ∪ readings k`. There is
+no union of all of them: some are alternatives (`kk:t35#silent-hook` puts back the sentence the
+hook readings refute), so a statement names the readings it assumes. -/
+def readingsP (k : Kore.Definition) (Rs : List ReadingId) (Hs : List HookReadingId) :
+    Premises KoreAML.Sym := fun φ =>
+  (∃ R ∈ Rs, itemsPremises (readings k R) φ) ∨ ∃ H ∈ Hs, hookPremises k H φ
 
 /-! ## Tests -/
 
@@ -369,7 +372,7 @@ example : (keptAxioms (tdef "SET.concat")).map (·.index) = [3, 4] := by decide
 example : (keptAxioms (tdef "SET.union")).map (·.index) = [1, 3, 4] := by decide
 
 /-- `silent-hook` gives back exactly the dropped erratum. -/
-example : (readingItems (tdef "SET.concat") .t35SilentHook).length = 1 := by decide
+example : (readings (tdef "SET.concat") .t35SilentHook).length = 1 := by decide
 
 /-- The constructors' no-confusion items: each with itself, and `a` with `b`. -/
 example : readingAxioms (tdef "SET.concat") .t396NoConfusion =
