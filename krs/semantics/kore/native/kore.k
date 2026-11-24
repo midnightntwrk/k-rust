@@ -1030,33 +1030,17 @@ module KORE-NATIVE
   syntax Bool ::= numLess(Int, Int) [function, total, symbol(numLess)]
   rule numLess(I, J) => I <Int J
 
-  // Two priority attributes of two numbers (kk:t410-two-priority-attributes): what stays open is
-  // the sentences whose form differs between the stated numbers; one that is the same under each
-  // keeps its form. The forms at sort S depend on a rule's number only through how it compares with
-  // the numbers of the other rules of S: rule r's guard holds r' exactly where r''s number is
-  // smaller, and the closure at S is made of the guarded left sides. So the forms are fixed exactly
-  // where, for every two rules of S, one comparison (smaller, the same, larger) holds under every
-  // pair of their candidate numbers. A rule alone at its sort keeps its form whatever it states.
-  syntax Bool ::= numbersFixed(List)       [function, total, symbol(numbersFixed)]   // a List of nrule
-                | fixedAgainst(Set, List)  [function, total, symbol(fixedAgainst)]
-  syntax Set  ::= cmps(Set, Set)           [function, total, symbol(cmps)]
-                | cmpsWith(Int, Set)       [function, total, symbol(cmpsWith)]
-  syntax Int  ::= cmpNum(Int, Int)         [function, total, symbol(cmpNum)]
+  // Two priority attributes of two numbers (kk:t410-two-priority-attributes): open wherever such
+  // a rewrite axiom stands at the start's sort, as t409 and t411 are. Its readings are each stated
+  // number and not-a-rule; not-a-rule leaves no rewrite sentence for the axiom at all, so it parts
+  // from both numbers even for an axiom alone at its sort (no rule gives no step where a rule
+  // gives one): the sentences whose form differs between the readings ([ruling.kore]) include the
+  // closure at that sort. Attributes that state one number twice ("40" and "040") are that
+  // number, and no t410 point.
+  syntax Bool ::= numbersFixed(List) [function, total, symbol(numbersFixed)]   // a List of nrule
   rule numbersFixed(.List) => true
-  rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => fixedAgainst(N, L) andBool numbersFixed(L)
+  rule numbersFixed(ListItem(nrule(nums(N, _), _, _)) L) => size(N) <=Int 1 andBool numbersFixed(L)
   rule numbersFixed(ListItem(_) L) => numbersFixed(L) [owise]
-  rule fixedAgainst(_, .List) => true
-  rule fixedAgainst(N, ListItem(nrule(nums(M, _), _, _)) L) => size(cmps(N, M)) ==Int 1 andBool fixedAgainst(N, L)
-  rule fixedAgainst(N, ListItem(_) L) => fixedAgainst(N, L) [owise]
-  rule cmps(.Set, _) => .Set
-  rule cmps(SetItem(I:Int) Ns, M) => cmpsWith(I, M) |Set cmps(Ns, M)
-  rule cmps(SetItem(_) Ns, M) => cmps(Ns, M) [owise]
-  rule cmpsWith(_, .Set) => .Set
-  rule cmpsWith(I, SetItem(J:Int) Ms) => SetItem(cmpNum(I, J)) |Set cmpsWith(I, Ms)
-  rule cmpsWith(I, SetItem(_) Ms) => cmpsWith(I, Ms) [owise]
-  rule cmpNum(I, J) => -1 requires numLess(I, J)
-  rule cmpNum(I, J) => 1  requires numLess(J, I)
-  rule cmpNum(I, J) => 0  requires notBool numLess(I, J) andBool notBool numLess(J, I)
 
   // ---------------------------------------------------------------- 2. the rules at a sort
   //
@@ -1130,8 +1114,7 @@ module KORE-NATIVE
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
 
-  // The rules, each with one number: its candidates compare alike with every other rule's (they
-  // passed numbersFixed), so the least of them stands for all.
+  // The rules, each with its one number (numbersFixed held).
   syntax List ::= ruleList(List) [function, total, symbol(ruleList)]
   syntax Int  ::= leastOf(Set)   [function, total, symbol(leastOf)]
                 | leastFrom(Int, Set) [function, total, symbol(leastFrom)]
@@ -1150,7 +1133,7 @@ module KORE-NATIVE
   // number this definition does not read). Then the open points of t02's conventions at S, each of
   // which leaves the closure at S open, and so the successors of every term of S:
   //   kk:t409-priority-not-numeral, a rule of no number;
-  //   kk:t410-two-priority-attributes, numbers whose comparison is not fixed; its form presupposes
+  //   kk:t410-two-priority-attributes, a rule stating two numbers; its form presupposes
   //     that every priority argument is digits only (t410 [ruling.kore]), so t409 comes first;
   //   kk:t411-rewrite-free-set-variable, a rule with a free set variable; its open guard is that
   //     of each rule of a larger number than this one, which reads the numbers, so it comes last.

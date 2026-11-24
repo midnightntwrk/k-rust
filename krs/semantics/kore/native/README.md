@@ -121,7 +121,7 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
   - A rule applies only where no rule of a smaller number at its sort applies. At a term, the successors are the results of the matching rules of the least number.
 - **Open points at the start's sort**, in this order. Each leaves the closure at that sort open, and with it the successors of every term of the sort:
   1. `kk:t409-priority-not-numeral`: a priority attribute of another form. This covers not digits only (`"x1"`, `"-1"`, `""`), no argument or several, an argument that is no string literal, and sort parameters. t409 comes first because t410's form presupposes digits-only arguments.
-  2. `kk:t410-two-priority-attributes`: two stated numbers, but only where they change how the rule compares (smaller, same, larger) with some other rule of its sort. That is t410's "the sentences whose form differs between the stated numbers". A lone axiom with "40" and "60", or "40" and "45" beside a rule of 50, keeps its form.
+  2. `kk:t410-two-priority-attributes`: a rewrite axiom stating two numbers. Its reading `not-a-rule` leaves the axiom no rewrite sentence, so it differs from both number readings even for an axiom alone at its sort. For example, "40" and "60" alone at a sort gives `open`. "40" with "040" states one number and is not t410's point.
   3. `kk:t411-rewrite-free-set-variable`: a rule with a free set variable. Its open guard is that of each rule of a larger number, which reads the numbers, so it comes after them.
 
   Such a rule at another sort changes nothing (scratch `t409-other-sort`, `setvar-other-sort`).
@@ -135,7 +135,7 @@ From the start `$PGM`, under the theory of `$MODULE`, kore.k answers `done(Fs)`,
   Where a needed fact is not written:
   - symbols carrying `constructor{}()` give `open("kk:t396-ctor-attribute-alone")` (apart, one way);
   - a symbol carrying `functional{}()` gives `open("kk:t397-functional-attribute-alone")` (one value);
-  - otherwise the answer is `unsupported("KK-WAVE0-L3-UNSTATED")`. No reading of either entry states the fact (t396 (6), t397 (4)), and no entry names the point. This is a ticket name, not a catalogue id.
+  - otherwise the answer is `unsupported("KK-WAVE0-L3-UNSTATED")`. No reading of either entry states the fact (t396 (6), t397 (4)), and no entry names the point. The name is a provisional ticket, not a catalogue id. Such a text is not unsupported in kind: its finals vary across its models, so it has no single end. A catalogue entry ruling what such an underdetermined text answers is queued, and its id replaces this ticket.
 
   A term of a sort that no rule has is final whatever its symbols state. So t413's text, which has no rewrite axiom, gives `done(SetItem(Lbla{}()))` with no fact. Neither t396's nor t397's point is met there.
 - **Result restriction, t02 (3).** It holds without effect wherever the step answers `done`, because every result it builds is required to denote one element. Where that is not known, the answer is the missing fact's. For the same reason, App' is the same under both of `kk:t03-applied-rule-blocks`'s readings at every step taken.
