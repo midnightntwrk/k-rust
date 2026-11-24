@@ -1,0 +1,511 @@
+
+use super::*;
+use kink_patch::{Claim, SentenceOrigin, UNREAD_EQUATION_CLAIM};
+
+/// Foldiboy round 2, R2-1: a program's stop set is the channels every projection judged on it
+/// reads; an `accepts` projection, a definition metric or an `end` projection reading no
+/// channel empties it; a `trace` projection reading none and a projection with the search's
+/// own observation constrain nothing; a projection whose domain does not hold the program is
+/// not judged there; a set of every channel is no set. An `accepts` projection empties it
+/// whatever the definition declares (RTB-1): a definition with no `finished` end still
+/// decides the acceptance of ends at the stop and of declared refusals, which needs the
+/// mutant's run to its end; but over a program whose baseline acceptance is undecided it
+/// constrains nothing, since no mutant run decides it there.
+#[test]
+fn a_programs_stop_set_is_what_every_projection_judged_on_it_reads() {
+    let stops_of = |projections: &str, decided: bool| {
+        let manifest = FlowManifest::decode(
+                &format!(
+                    "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\n\n\
+                     [[observe.point]]\nname = \"a\"\nafter = [\"CALC.a\"]\nstutter = \"count\"\n\n\
+                     [[observe.point]]\nname = \"b\"\nafter = [\"CALC.b\"]\nstutter = \"count\"\n\n\
+                     [[observe.point]]\nname = \"c\"\nafter = [\"CALC.c\"]\nstutter = \"count\"\n\n\
+                     {projections}\
+                     [[program]]\nid = \"p\"\ntext = \"1\"\n\n[[program]]\nid = \"q\"\ntext = \"2\"\n"
+                ),
+                Path::new("corpus"),
+            )
+            .unwrap();
+        let listed = listed_judges(&manifest);
+        let every = ["a", "b", "c"].map(str::to_owned).into_iter().collect();
+        manifest
+            .programs
+            .iter()
+            .map(|program| {
+                program_stops(&every, &listed, program, || decided)
+                    .map(|set| set.into_iter().collect::<Vec<_>>())
+            })
+            .collect::<Vec<_>>()
+    };
+    let stops = |projections: &str| stops_of(projections, true);
+    let set = |channels: &[&str]| Some(channels.iter().map(|c| (*c).to_owned()).collect());
+    // The search's own observation alone: every channel, no set.
+    assert_eq!(
+        stops("[[projection]]\nname = \"d\"\nchannels = [\"a\", \"b\", \"c\"]\n\n"),
+        [None, None]
+    );
+    // Channel subsets meet; a trace reading none constrains nothing.
+    assert_eq!(
+        stops(
+            "[[projection]]\nname = \"d\"\nchannels = [\"a\", \"b\", \"c\"]\n\n\
+                 [[projection]]\nname = \"x\"\nchannels = [\"a\", \"b\"]\n\n\
+                 [[projection]]\nname = \"t\"\nkind = \"trace\"\nchannels = [\"b\", \"c\"]\n\n"
+        ),
+        [set(&["b"]), set(&["b"])]
+    );
+    // An `end` projection reading no channel, a metric, an `accepts`: the empty set.
+    for projection in [
+        "[[projection]]\nname = \"o\"\ncompare = [\"k\"]\n\n",
+        "[[projection]]\nname = \"m\"\nkind = \"metric\"\nsource = \"definition\"\n\
+             count = { channel = \"a\" }\ndirection = \"lower\"\n\n",
+        "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n",
+    ] {
+        assert_eq!(stops(projection), [set(&[]), set(&[])], "{projection}");
+    }
+    // An `accepts` projection over a program whose baseline acceptance is undecided reads
+    // nothing of its request (no mutant run decides it); the other projections still do.
+    assert_eq!(
+        stops_of(
+            "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n",
+            false
+        ),
+        [None, None]
+    );
+    assert_eq!(
+        stops_of(
+            "[[projection]]\nname = \"y\"\nkind = \"accepts\"\n\n\
+                 [[projection]]\nname = \"x\"\nchannels = [\"a\"]\n\n",
+            false
+        ),
+        [set(&["a"]), set(&["a"])]
+    );
+    // A domain: the projection is judged only on the programs it holds.
+    assert_eq!(
+        stops("[[projection]]\nname = \"o\"\ncompare = [\"k\"]\ndomain = [\"p\"]\n\n"),
+        [set(&[]), None]
+    );
+}
+
+/// An executed entry carries each count of undecided solver answers, k-rust's and kink's,
+/// exactly when it is not zero, whatever the other count is.
+#[test]
+fn an_entry_carries_each_nonzero_count_of_undecided_answers() {
+    for (smt, decider) in [(0, 0), (2, 0), (0, 3), (2, 3)] {
+        let notes = kink_campaign::RunNotes {
+            smt_unknowns: smt,
+            decider_smt_unknowns: decider,
+            ..kink_campaign::RunNotes::default()
+        };
+        let mut entry = json!({"program": "p"});
+        undecided_answers(&mut entry, &notes);
+        for (count, value) in [("smt_unknowns", smt), ("decider_smt_unknowns", decider)] {
+            assert_eq!(
+                entry.get(count),
+                (value > 0).then(|| json!(value)).as_ref(),
+                "{count} of ({smt}, {decider})"
+            );
+        }
+    }
+}
+
+/// A stored witness is read back when it has the ground reading, whatever claims were
+/// withdrawn. One without `reading`, written from the claim-free side alone, is read only
+/// where that side's edit is the ground reading: no claim withdrawn, or one that is not a
+/// definedness claim, `global` or not. Where only definedness claims were withdrawn it is
+/// not read, `global` (a withdrawn `total`) or not (a withdrawn `preserves-definedness`,
+/// whose rule attribute the claim-free side reads as a site-local edit), nor where the row's
+/// `removed_claims` does not decode.
+#[test]
+fn a_stored_witness_without_reading_is_read_only_where_it_is_the_ground_reading() {
+    let witness = EditWitness {
+        global: false,
+        matched: BTreeSet::from([("M".to_owned(), 3)]),
+        applied: BTreeSet::from([("M".to_owned(), 4)]),
+    };
+    let global = EditWitness {
+        global: true,
+        ..EditWitness::default()
+    };
+    let claims = |keys: &[&str]| {
+        json!({
+            "removed": keys.iter().map(|key| json!({"module": "M", "index": 1, "label": null, "key": key, "value": ""})).collect::<Vec<_>>(),
+            "unsupported": [],
+        })
+    };
+    let legacy = |witness: &EditWitness| {
+        let mut value = witness.value();
+        value.as_object_mut().unwrap().remove("reading");
+        value
+    };
+    for removed in [
+        claims(&[]),
+        claims(&["total"]),
+        claims(&["preserves-definedness"]),
+        claims(&["simplification"]),
+        Value::Null,
+    ] {
+        for stored in [&witness, &global] {
+            assert_eq!(
+                EditWitness::from_value(&stored.value(), &removed).as_ref(),
+                Some(stored),
+                "current reading, removed {removed}"
+            );
+            let mut other = stored.value();
+            other["reading"] = json!("claim-free");
+            assert_eq!(EditWitness::from_value(&other, &removed), None, "{removed}");
+        }
+    }
+    for keys in [
+        &[][..],
+        &["injective"],
+        &["simplification"],
+        &["total", "smt-lemma"],
+    ] {
+        for stored in [&witness, &global] {
+            assert_eq!(
+                EditWitness::from_value(&legacy(stored), &claims(keys)).as_ref(),
+                Some(stored),
+                "legacy, removed {keys:?}"
+            );
+        }
+    }
+    for keys in [
+        &["total"][..],
+        &["functional"],
+        &["preserves-definedness"],
+        &["total", "preserves-definedness"],
+    ] {
+        for stored in [&witness, &global] {
+            assert_eq!(
+                EditWitness::from_value(&legacy(stored), &claims(keys)),
+                None,
+                "legacy, removed {keys:?}"
+            );
+        }
+    }
+    assert_eq!(
+        EditWitness::from_value(&legacy(&witness), &Value::Null),
+        None
+    );
+    assert_eq!(EditWitness::from_value(&Value::Null, &claims(&[])), None);
+}
+
+/// Re-pin R0-tail (R0c-fix-4 review minor 2): a refusal the compiled reading's cross-check
+/// gives is named in the row's `removed_claims`, from the plan's claims. No input is known to
+/// reach that refusal through the binary (R0c-fix-4 and its review), so this pins the fill
+/// rule itself: a plan with claims replaces the row's reading, and a plan without leaves it.
+#[test]
+fn the_deciding_plans_claims_fill_the_row() {
+    let reading = json!({"removed": [], "unsupported": []});
+    let mut row = Map::new();
+    row.insert("removed_claims".into(), reading.clone());
+    verdict_claims(&mut row, &Withdrawal::default(), |_| {
+        panic!("a plan without claims is not read")
+    });
+    assert_eq!(row["removed_claims"], reading);
+    let mut claims = Withdrawal::default();
+    claims.unsupported.push(Claim {
+        origin: SentenceOrigin::Inserted { edit: 0 },
+        key: UNREAD_EQUATION_CLAIM.to_owned(),
+        value: json!({"head": "Lblf", "equation": "f"}),
+    });
+    verdict_claims(&mut row, &claims, |claims| {
+        json!(
+            claims
+                .unsupported
+                .iter()
+                .map(|claim| claim.key.clone())
+                .collect::<Vec<_>>()
+        )
+    });
+    assert_eq!(row["removed_claims"], json!(["unread-equation"]));
+}
+
+/// The tier-1 rule that the search ([`Search::search_facts`]), the memo stop and the
+/// compile-ahead guess ([`Search::live_compiles`]) decide by, under each schedule, with and
+/// without a recorded killer and a stored C. No run document can show the guess: a wrong one
+/// costs a compile, never a row, a record or a lock, so the rule they share is pinned here.
+/// Under a projection the decision is tier 1's over the programs judged under it: the first
+/// kill in C once every program of its domain before it in C is judged, else the programs
+/// it needs; its recorded killer (decision U2) is kept while it kills, and runs alone while
+/// it is not judged.
+#[test]
+fn a_projection_is_decided_as_tier_one_decides_over_its_judged_programs() {
+    let judged = |pairs: &[(usize, Verdict)]| pairs.iter().cloned().collect::<BTreeMap<_, _>>();
+    let unknown = || Verdict::Unknown("u".to_owned());
+    // Its domain: 0, 1, 2; C with 2 first.
+    let o = [0, 1, 2];
+    let c = [2, 0, 1];
+    let first = |verdicts: &BTreeMap<usize, Verdict>, search, recorded| {
+        projection_need(&o, verdicts, search, recorded, ScheduleMode::FirstKill)
+    };
+    let killer = |(decision, need): (Tier1, ProjectionNeed)| match decision {
+        Tier1::Decided { killer, .. } => (Some(killer), need),
+        _ => (None, need),
+    };
+    // The run's kill at 2 agrees under the projection: the rest of its domain is needed, in
+    // C.
+    assert_eq!(
+        killer(first(&judged(&[(2, Verdict::Agree)]), Some(&c), None)),
+        (None, ProjectionNeed::Run(vec![0, 1]))
+    );
+    // A later kill in C, with every program before it judged, decides; one with an unjudged
+    // program before it in C does not, and the programs before it are needed.
+    assert_eq!(
+        killer(first(
+            &judged(&[(2, Verdict::Agree), (0, unknown()), (1, Verdict::Killed)]),
+            Some(&c),
+            None
+        )),
+        (Some(Some(1)), ProjectionNeed::Nothing)
+    );
+    assert_eq!(
+        killer(first(
+            &judged(&[(2, Verdict::Agree), (1, Verdict::Killed)]),
+            Some(&c),
+            None
+        )),
+        (None, ProjectionNeed::Run(vec![0]))
+    );
+    // Every program judged with no kill: the fold.
+    let none = judged(&[(2, Verdict::Agree), (0, unknown()), (1, Verdict::Agree)]);
+    assert_eq!(
+        first(&none, Some(&c), None).0,
+        Tier1::Decided {
+            killer: None,
+            read: vec![0, 1, 2]
+        }
+    );
+    assert_eq!(
+        decision_status(
+            "p",
+            &first(&none, Some(&c), None).0,
+            [Verdict::Agree, unknown()].iter(),
+            None,
+            |_| "x"
+        ),
+        ProjectionStatus {
+            name: "p".to_owned(),
+            status: "unknown".to_owned(),
+            killer: None,
+            reason: Some("u".to_owned()),
+        }
+    );
+    // FX1: a program of the domain judged under it whose run the clock stopped makes it
+    // `timeout` where nothing kills (the row's own rule), whatever else is unknown; a kill
+    // under it is a kill whatever the clock stopped.
+    assert_eq!(
+        decision_status(
+            "p",
+            &first(&none, Some(&c), None).0,
+            [Verdict::Agree, unknown()].iter(),
+            Some("stopped"),
+            |_| "x"
+        ),
+        ProjectionStatus {
+            name: "p".to_owned(),
+            status: "timeout".to_owned(),
+            killer: None,
+            reason: Some("stopped".to_owned()),
+        }
+    );
+    let killed = judged(&[(2, Verdict::Killed)]);
+    assert_eq!(
+        decision_status(
+            "p",
+            &first(&killed, Some(&c), None).0,
+            std::iter::empty(),
+            Some("stopped"),
+            |_| "x"
+        )
+        .status,
+        "killed"
+    );
+    // U2: the recorded killer is kept while it kills under the projection, wherever it is
+    // in C; while it is not judged it runs alone; once it agrees the first kill in C is the
+    // killer.
+    let kills = judged(&[
+        (2, Verdict::Killed),
+        (0, Verdict::Agree),
+        (1, Verdict::Killed),
+    ]);
+    assert_eq!(killer(first(&kills, Some(&c), Some(1))).0, Some(Some(1)));
+    assert_eq!(killer(first(&kills, Some(&c), None)).0, Some(Some(2)));
+    assert_eq!(
+        killer(first(&judged(&[(2, Verdict::Killed)]), Some(&c), Some(1))),
+        (None, ProjectionNeed::Alone(1))
+    );
+    assert_eq!(
+        killer(first(
+            &judged(&[
+                (2, Verdict::Agree),
+                (1, Verdict::Agree),
+                (0, Verdict::Killed)
+            ]),
+            Some(&c),
+            Some(1)
+        )),
+        (Some(Some(0)), ProjectionNeed::Nothing)
+    );
+    // Full: every program of the domain is needed until each is judged.
+    assert_eq!(
+        projection_need(
+            &o,
+            &judged(&[(0, Verdict::Killed)]),
+            Some(&c),
+            None,
+            ScheduleMode::Full
+        )
+        .1,
+        ProjectionNeed::Run(vec![1, 2])
+    );
+    // An empty domain decides `error`; a projection with programs it cannot get stays
+    // undecided.
+    let (empty, need) = projection_need(&[], &judged(&[]), None, None, ScheduleMode::FirstKill);
+    assert_eq!(need, ProjectionNeed::Nothing);
+    assert_eq!(
+        decision_status("p", &empty, std::iter::empty(), None, |_| "x").status,
+        "error"
+    );
+    assert_eq!(
+        decision_status(
+            "p",
+            &Tier1::Call { records: true },
+            std::iter::empty(),
+            Some("stopped"),
+            |_| "x"
+        )
+        .reason
+        .as_deref(),
+        Some(crate::projected::PROJECTION_SEARCH)
+    );
+    // C unknown with several judged kills (no record keeps the compiled edit): under either
+    // schedule a call of the first judged kill in corpus order gives C, rather than an
+    // `undecided` resting on what the cache holds; once C is known it decides.
+    let several = judged(&[
+        (0, Verdict::Agree),
+        (1, Verdict::Killed),
+        (2, Verdict::Killed),
+    ]);
+    for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+        assert_eq!(
+            projection_need(&o, &several, None, None, schedule),
+            (Tier1::Call { records: false }, ProjectionNeed::Order(1))
+        );
+        assert_eq!(
+            killer(projection_need(&o, &several, Some(&c), None, schedule)),
+            (Some(Some(2)), ProjectionNeed::Nothing)
+        );
+    }
+}
+
+#[test]
+fn tier_one_follows_the_record() {
+    let record = |outcome| OutcomeRecord {
+        program_id: String::new(),
+        baseline_run_sha256: String::new(),
+        outcome,
+        slots: Vec::new(),
+        mutant_run_sha256: String::new(),
+        difference: Value::Null,
+        cause: None,
+        open_application: false,
+        smt_unknowns: 0,
+        decider_smt_unknowns: 0,
+        allowance_bytes: None,
+        observation: serde_json::Value::Null,
+        polls: crate::outcomes::RunPolls {
+            count: 0,
+            bound: 0,
+            cut: false,
+        },
+        extent: kink_campaign::Extent::Complete,
+        request: None,
+        stops: None,
+    };
+    let killed = |c| (c, record(CachedOutcome::Killed));
+    let agree = |c| (c, record(CachedOutcome::Agree));
+    let unknown = |c| (c, record(CachedOutcome::Unknown));
+    let o = [0, 1, 2];
+    // C with the witness 2 first.
+    let c = [2, 0, 1];
+    let first = |records: &[(usize, OutcomeRecord)], search, recorded| {
+        tier1_decision(&o, records, search, recorded, ScheduleMode::FirstKill)
+    };
+    let full = |records: &[(usize, OutcomeRecord)], search, recorded| {
+        tier1_decision(&o, records, search, recorded, ScheduleMode::Full)
+    };
+    let decided = |killer, read: &[usize]| Tier1::Decided {
+        killer,
+        read: read.to_vec(),
+    };
+    let call = Tier1::Call { records: true };
+    let fallback = Tier1::Call { records: false };
+    // No program in O: nothing can run, under either schedule.
+    for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+        assert_eq!(tier1_decision(&[], &[], None, None, schedule), Tier1::Empty);
+    }
+    // No record, or records for part of O with no kill: the rest of O runs.
+    assert_eq!(first(&[], Some(&c), None), call);
+    assert_eq!(first(&[agree(0), unknown(2)], Some(&c), None), call);
+    assert_eq!(full(&[agree(0), killed(2)], Some(&c), None), call);
+    // Every program cached with no kill: the fold, under both schedules.
+    let all = [agree(0), unknown(1), agree(2)];
+    assert_eq!(first(&all, None, None), decided(None, &[0, 1, 2]));
+    assert_eq!(full(&all, None, Some(1)), decided(None, &[0, 1, 2]));
+    // The recorded killer's cached kill decides a first-kill row, alone, wherever it is in C.
+    assert_eq!(
+        first(&[killed(1)], Some(&c), Some(1)),
+        decided(Some(1), &[1])
+    );
+    assert_eq!(first(&[killed(1)], None, Some(1)), decided(Some(1), &[1]));
+    // A recorded killer with no valid record runs, whatever else is cached.
+    assert_eq!(first(&[killed(2), agree(0)], Some(&c), Some(1)), call);
+    // A recorded killer that agreed: the canonical killer, the first cached kill in C once
+    // every program before it in C is cached.
+    assert_eq!(
+        first(&[killed(0), agree(1)], Some(&c), Some(1)),
+        call,
+        "2 comes before 0 in C and has no record"
+    );
+    // The recorded killer's agreement is read beside the prefix: it decides that the
+    // killer is not the recorded one.
+    assert_eq!(
+        first(&[agree(2), killed(0), agree(1)], Some(&c), Some(1)),
+        decided(Some(0), &[2, 0, 1])
+    );
+    assert_eq!(first(&[killed(2)], Some(&c), None), decided(Some(2), &[2]));
+    // A recorded killer outside O reads as none.
+    assert_eq!(
+        first(&[killed(2)], Some(&c), Some(7)),
+        decided(Some(2), &[2])
+    );
+    // Kills cached and no stored C: the prefix is unknown, so the row runs; with every
+    // program cached, one kill decides (C does not matter), several are the fallback.
+    assert_eq!(first(&[killed(2), agree(0)], None, None), call);
+    assert_eq!(
+        first(&[agree(0), agree(1), killed(2)], None, None),
+        decided(Some(2), &[0, 1, 2])
+    );
+    assert_eq!(
+        first(&[killed(0), agree(1), killed(2)], None, None),
+        fallback
+    );
+    assert_eq!(
+        first(&[killed(0), agree(1), killed(2)], Some(&c), None),
+        decided(Some(2), &[2])
+    );
+    // Full: a cached kill never decides alone; with every cell cached the killer is the
+    // recorded one among the kills, else the only one, else the first in C.
+    let kills = [killed(0), agree(1), killed(2)];
+    assert_eq!(full(&kills, None, Some(0)), decided(Some(0), &[0, 1, 2]));
+    assert_eq!(
+        full(&kills, Some(&c), Some(1)),
+        decided(Some(2), &[0, 1, 2])
+    );
+    assert_eq!(full(&kills, None, Some(1)), fallback);
+    assert_eq!(
+        full(&[killed(0), agree(1), agree(2)], None, None),
+        decided(Some(0), &[0, 1, 2])
+    );
+}
