@@ -17,8 +17,8 @@
 //! loaded without the module that computes its hooks, where their applications would be left
 //! unevaluated.
 //!
-//! A build without a hook provider (krs-exec without its `wasmtime-hook-modules` feature, or for
-//! a wasm32 target, where wasmtime does not build) refuses every stage that carries a module,
+//! A build without a hook provider (krs-exec without its `hook-modules` feature, or for
+//! a wasm target, where wasmtime does not build) refuses every stage that carries a module,
 //! naming the module's namespace, as the load's failure: a declared hook is never skipped. A
 //! stage that carries none loads with the default table, as in any build.
 
@@ -111,7 +111,7 @@ pub(crate) fn hook_table(modules: &[HookModule]) -> Result<Option<HookTable>, Ex
 
 /// The default table with one wasmtime provider per module of `modules`, as [`hook_table`]
 /// describes.
-#[cfg(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "hook-modules", not(target_family = "wasm")))]
 fn provided_table(modules: &[HookModule]) -> Result<HookTable, ExecError> {
     use k_rust::k_rust_backend::hook_table::default_table;
     use k_rust_hook_wasmtime::{HookEngine, Limits};
@@ -163,11 +163,11 @@ fn provided_table(modules: &[HookModule]) -> Result<HookTable, ExecError> {
 
 /// The refusal of `modules`, which are not empty, in a build without a hook provider: the first
 /// module names the stage's failure to load.
-#[cfg(not(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32"))))]
+#[cfg(not(all(feature = "hook-modules", not(target_family = "wasm"))))]
 fn provided_table(modules: &[HookModule]) -> Result<HookTable, ExecError> {
     let module = &modules[0];
     Err(ExecError::Backend(format!(
-        "the hook module of the namespace `{}` ({}) cannot be loaded: no hook provider is available in this build (krs-exec is built without its `wasmtime-hook-modules` feature, or for a wasm32 target)",
+        "the hook module of the namespace `{}` ({}) cannot be loaded: no hook provider is available in this build (krs-exec is built without its `hook-modules` feature, or for a wasm target)",
         module.namespace, module.identity
     )))
 }

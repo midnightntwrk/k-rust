@@ -33,7 +33,7 @@ krs-collector = { path = "../krs-collector" }
 krs-compiler = { path = "../krs-compiler" }
 krs-diagnostic = { path = "../krs-diagnostic" }
 # Hook modules are served whatever the Z3 route: the feature is named here, not through a default.
-krs-exec = { path = "../krs-exec", default-features = false, features = ["wasmtime-hook-modules"] }
+krs-exec = { path = "../krs-exec", default-features = false, features = ["hook-modules"] }
 krs-fmt = { path = "../krs-fmt" }
 krs-ir = { path = "../krs-ir" }
 krs-ir-levels = { path = "../krs-ir-levels" }

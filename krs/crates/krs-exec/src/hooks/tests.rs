@@ -71,7 +71,7 @@ fn fixture() -> HookModule {
 }
 
 /// A definition whose one rule leaves `initial` for `done(FIXTURE.f(1))`.
-#[cfg(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "hook-modules", not(target_family = "wasm")))]
 const DEFINITION: &str = r#"[]
     module MAIN
         hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
@@ -145,12 +145,12 @@ fn a_hook_free_definition_runs_with_the_default_table() {
 
 /// A build without a hook provider refuses a module as the load's failure, naming the first
 /// module's namespace and identity: a declared hook is never skipped.
-#[cfg(not(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32"))))]
+#[cfg(not(all(feature = "hook-modules", not(target_family = "wasm"))))]
 #[test]
 fn without_a_hook_provider_a_hook_module_is_refused_at_load() {
     let module = fixture();
     let expected = format!(
-        "the hook module of the namespace `FIXTURE` ({}) cannot be loaded: no hook provider is available in this build (krs-exec is built without its `wasmtime-hook-modules` feature, or for a wasm32 target)",
+        "the hook module of the namespace `FIXTURE` ({}) cannot be loaded: no hook provider is available in this build (krs-exec is built without its `hook-modules` feature, or for a wasm target)",
         module.identity()
     );
     assert_eq!(refusal(std::slice::from_ref(&module)), expected);
@@ -163,7 +163,7 @@ fn without_a_hook_provider_a_hook_module_is_refused_at_load() {
 /// one, no evaluator serves the hook and no equation applies, so the successor cannot be
 /// simplified: the search reports the hook unsupported and claims no final state, as for any
 /// hook no table serves.
-#[cfg(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "hook-modules", not(target_family = "wasm")))]
 #[test]
 fn a_definition_evaluates_a_project_hook_through_its_module() {
     assert_eq!(
@@ -197,7 +197,7 @@ fn a_definition_evaluates_a_project_hook_through_its_module() {
 
 /// The table of a definition with modules is the default table with the modules' providers: the
 /// default providers' names are still served.
-#[cfg(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "hook-modules", not(target_family = "wasm")))]
 #[test]
 fn the_table_extends_the_default_table() {
     let table = hook_table(&[fixture()])
@@ -219,7 +219,7 @@ fn refusal(modules: &[HookModule]) -> String {
 }
 
 /// A module the loader refuses fails with the loader's diagnostic, naming the module.
-#[cfg(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32")))]
+#[cfg(all(feature = "hook-modules", not(target_family = "wasm")))]
 #[test]
 fn a_refused_module_fails_with_the_loaders_diagnostic() {
     let value = Outcome::Value(Value::Int(BigInt::from(0)));
