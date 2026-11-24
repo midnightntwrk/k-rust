@@ -46,7 +46,7 @@ finals = ["c(0)"]
 consequence = "a(0) steps to c(0) alone, which is final."
 
 [ruling.kore]
-statement = "Each rule is one rewrite axiom; neither names the other, and the first carries priority 40 as an attribute (kore.txt:99-105, 108-114). The right side of the first holds 10 /Int X (kore.txt:104), which denotes nothing at X = 0, so at that instance the first axiom holds only where its left side has no element; a is a constructor with a functional axiom (kore.txt:60). The written sentences have no model in which a(0) in the k cell is an element, and state no blocking of one rule by another."
+statement = "Each rule is one rewrite axiom; neither names the other, and the first carries priority 40 as an attribute (kore.txt:99-105, 108-114). The right side of the first holds 10 /Int X (kore.txt:104), which denotes nothing at X = 0, so at that instance the first axiom holds only where its left side has no element; a is a constructor with a functional axiom (kore.txt:60). The written sentences have no model in which a(0) in the k cell is an element, and state no blocking of one rule by another. That is the axioms read alone. The theory holds them under the conventions of kk:t02-step-successors [ruling.kore]: by its (3), the result restriction, the first axiom enters as \\rewrites(\\and(L, \\ceil(R)), R) (no rule has a number below 40, so its guard of (1) is empty), and at X = 0 \\ceil(R) holds no element, so the axiom asks nothing of a(0), which stays a configuration with no successor from the first rule; by its (1) the second axiom is guarded by the first's App', whose form at a(0) is kk:t03-applied-rule-blocks's open point, and so are the finals of the readings. The no-model point is the unrestricted axiom's, recorded as frontend_difference."
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -65,7 +65,7 @@ quote = '''$\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'
 
 [[ruling.kore.basis]]
 source = "kore-syntax"
-locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
 quote = "The meaning of particular attributes is implementation-defined."
 
 [[disposition]]

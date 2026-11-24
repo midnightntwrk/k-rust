@@ -42,7 +42,7 @@ locator = "k-distribution/include/kframework/builtin/domains.md:1324-1325 (K 7.1
 quote = "You can compute whether two integers are less than or equal to, less than, greater than or equal to, greater than, equal, or unequal to another integer."
 
 [ruling.kore]
-statement = "The rule of priority 50 is one rewrite axiom whose right side is the configuration pattern of b(I) and the conjunct \\equals(I >Int 0, true) at sort Bool (kore.txt:109-117); the rule of priority 60 is another, which names no other rule and carries its priority as an attribute (kore.txt:120-126). At I = 0 the equality denotes the empty set and so does the first right side, so the first axiom holds only where its left side has no element. a is a constructor with a functional axiom (kore.txt:62), and go has a successor among the configurations of a(0) (kore.txt:129-135): the written sentences have no model in which go or a(0) in the k cell is an element, and state no blocking of the second rule by the first; the manual's transition gives go the final configuration b(1)."
+statement = "The rule of priority 50 is one rewrite axiom whose right side is the configuration pattern of b(I) and the conjunct \\equals(I >Int 0, true) at sort Bool (kore.txt:109-117); the rule of priority 60 is another, which names no other rule and carries its priority as an attribute (kore.txt:120-126). At I = 0 the equality denotes the empty set and so does the first right side, so the first axiom holds only where its left side has no element. a is a constructor with a functional axiom (kore.txt:62), and go has a successor among the configurations of a(0) (kore.txt:129-135): the written sentences have no model in which go or a(0) in the k cell is an element, and state no blocking of the second rule by the first; the manual's transition gives go the final configuration b(1). That is the axioms read alone. The theory holds them under the conventions of kk:t02-step-successors [ruling.kore]: by its (3), the result restriction, the first axiom enters as \\rewrites(\\and(L, \\ceil(R)), R), R its right side with the ensures conjunct, and at I = 0 \\ceil(R) holds no element, so the axiom asks nothing of a(0), which stays a configuration, with no successor from the first rule; by its (1) the second axiom is guarded by the first's App', its left side as written, which holds a(0) under both readings of kk:t03-applied-rule-blocks (the ensures is no part of App', kk:t05-rule-ensures-result), so the second axiom asks nothing of a(0) either; and the closure (2) gives a(0) no successor. So the theory has [ruling]'s model, with the finals b(1). The no-model point is the unrestricted axiom's, recorded as frontend_difference."
 
 [[ruling.kore.basis]]
 source = "kompiled"
@@ -66,7 +66,7 @@ quote = '''$\overline{\rho}(\varphi) \subseteq \snext_M(\overline{\rho}(\varphi'
 
 [[ruling.kore.basis]]
 source = "kore-syntax"
-locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
 quote = "The meaning of particular attributes is implementation-defined."
 
 [[disposition]]
