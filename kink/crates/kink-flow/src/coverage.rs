@@ -366,182 +366,6 @@ mod windows;
 
 /// The `schema` of the coverage document.
 pub const COVERAGE_SCHEMA: &str = "kink-flow-coverage";
-/// The version of the coverage document: 1, the first, which replaces the results document (its
-/// last version 11), whose program rows, rule rows and guard outcomes it holds; 2 since the
-/// syntax family is built (`families.syntax`, its items, binders, counts and targets, and its
-/// line of the summary), where version 1 had `null`; 3 since the flips family runs where a front
-/// end derives the flips (`settings.tiers` `[1, 2]`, the family's items, counts, measure and
-/// search, its targets and `summary.per_family.flips`); 4 since the document has its coverage
-/// lock (`lock`, null without `--lock`) and each flip its `recorded_killer` and `killer_change`,
-/// and `settings.depth` is the depth computed (`--depth`, else `[coverage] depth`); 5 since
-/// `[observe]`: a corpus with observation channels names the declaration (`observe`, absent
-/// without one), a program row carries the channels its baseline recorded and their horizons
-/// (`observations`), and a program whose baseline its deterministic bounds cut is
-/// `comparable-prefix`, a program that can kill by its channels; 6 since
-/// `[[coverage.argued]]` is read: `settings.argued`, an argued item's status `argued` with its
-/// `argument` and `unargued_status`, a needless argument's `argument_needless`, each family's
-/// `argued` and `counts.argued`, and the summary's `covered` and `needless_arguments`; 7 since
-/// each horizon names why its channel opened (a program row's `observations.horizon` is
-/// `{<channel>: {elements, opening}}`, and each open channel's `open` has `opening`), each flip
-/// has `horizon` (an undistinguished flip's agreements up to a horizon, null otherwise), a
-/// prefix program none of whose channels kept an element within its budget or closed by a cycle
-/// is `unknown`, and a program row's channel can be `closed` by `cycle`; 8 since
-/// `[coverage] mcdc` is read: `settings.mcdc` may be `true`, and under a selection the selected
-/// rules' guards keep their valuation combinations (`guard.combinations`), the requirements
-/// family lists their unique-cause requirements (`level` `mcdc`, status `covered`, `open` or
-/// `undecided`, with `pair`, `needed` and `truncated_by`), its counts have `undecided`, and it
-/// has `mcdc`; without one the document is version 7's; 9 since the rules family lists the
-/// heating rules the compile generates from `strict` and `seqstrict` productions and `context`
-/// sentences: each rules item has `kind` (`rule`, or `heating` with `heating`), a heating item is
-/// an obligation named `rule:<production>:heat:<position>` (`rule:<context>:heat`), its status
-/// read from the records' `strictness`, and the family's counts have `heating`, so a reader of
-/// version 8 would count obligations it does not know as rules; 10 since a program row's
-/// `observations` for a run with several paths gives its prefix sets' facts, `{paths, real,
-/// channels: [{name, complete_to}], horizon}`, where version 9 showed each channel open at 0 by
-/// `branch` whatever was explored; 11 since a target's `fuzz` spells `fuzz --cover <item>` for
-/// every open requirement but a unique-cause one, every unreached production, every unreached
-/// field value whose item names its `binder` (`{axiom, variable, encodings}`, a front end's),
-/// every open heating rule and every open function equation, where version 10 had `null`; 12
-/// since a document of depth above 1 is computed instead of refused (`depth-unsupported`): it has
-/// the rule windows family (`families.rule_windows`, its items, counts, measure, frontier
-/// targets and `summary.per_family.rule_windows`), and a universe above `[coverage]
-/// max_obligations` is refused (`max-obligations`); 13 since every family shares one static
-/// scope: a claim helper is `claim-helper` whatever the programs did (in version 12 one some
-/// program matched or fired was an obligation), with its `reason`, and a front end's flip that
-/// changes only sentences outside the scope is listed under the flips family's `not_generated`
-/// (`{reason, id, atom, sentences, pair, detail}`) instead of counted, so the denominators of the
-/// rules, requirements, syntax and flips families can differ from version 12's on the same
-/// definition; an `unknown` flip has `causes` (`[{program, cause}]`), which its target states
-/// after its reason or its kink status; and a requirement's `reaching` restates each step
-/// through negations (an `else`'s negation `true` is the condition before it `false`); 14 since
-/// a document of depth above 1 also has the syntax paths family (`families.syntax_paths`, its
-/// items, counts, measure, frontier targets and `summary.per_family.syntax_paths`), where
-/// version 13 had `null`, its universe is held to `max_obligations` as well, and the text
-/// rendering says a depth-dependent family is computed above depth 1 only where version 13 said
-/// it was not built; 15 since a function equation is matched, and its requirements are
-/// covered, at every application its left-hand side matches whose deciding priority group is its
-/// own, whether or not the run tried it there (result schema v25), where version 14 read the
-/// tried equations only, so that of two complementary equations the one tried second was never
-/// refuted and, where the other applied, not matched; a rule's `matched_by`, and so its status, a
-/// requirement's `entered_by` and a flip's reached occurrences, list the programs whose run
-/// entered its condition, and an undecided requirement program can have the cause `untried`; 16
-/// since an argued entry can name an invariant (`[[coverage.invariant]]`): `settings.invariants`
-/// lists the declared invariants (`{name, function, cells, identity}`), each `settings.argued`
-/// entry has `invariant`, every argued item has `argument_check`, what its argument rests on
-/// (`{standing: "text"}`, or under an invariant `{invariant, standing: "unchecked", connection,
-/// evidence, proof}`, no check yet run), the summary has `argued_by_standing` and
-/// `failed_arguments`, a coverage lock's state has `argument_changes`, and the text rendering
-/// states each argued item's standing; 17 since an argued item's invariant is checked by its
-/// connection: each `settings.invariants` entry has the `identity` its front end resolved
-/// (`{definition, symbol, cells}`, with the front end's own members), the document has
-/// `argument_checks` (by item id, `{invariant, connection}`), an argued item's
-/// `argument_check` has `reason` and `connection`, `{status, axioms, reason, model, cached,
-/// smt_unknown}` with status `holds` or `undecided`, its standing `unchecked` either way while
-/// the evidence is not run, and an item whose
-/// connection `fails` is not argued: it keeps its status and target, has `argument_failed`
-/// (`{check, detail}`), is listed in `summary.failed_arguments`, and the text lists it under
-/// `failed arguments`; 18 since an argued item's invariant is also checked by its evidence on
-/// the corpus's runs: each `argument_checks` entry and each argued item's `argument_check` has
-/// `evidence`, `{status, rules, states, steps, programs, failure, reason, cached}` with status
-/// `holds`, `vacuous`, `fails` or `incomplete`, the standing is `checked-on-runs` where the
-/// connection and the evidence hold and `connected` where the connection holds and the evidence
-/// is vacuous, an item whose evidence fails is not argued (its `argument_failed` check is
-/// `evidence`), and the summary has `invariant_runs` (`{run, cached}`); 19 since an equation of a
-/// function only the manifest's invariants reach is no obligation of any family (status
-/// [`INVARIANT`], with its `reason`; the rules family's `counts.invariant`; a front end's flip
-/// that changes only such sentences listed under the flips family's `not_generated` with reason
-/// `invariant`), so the denominators of the rules, requirements, syntax and flips families can
-/// differ from version 18's on the same corpus; and since an argued item's standing rests on its
-/// invariant being a function: each `argument_checks` entry and each argued item's
-/// `argument_check` under an invariant has `function` (`{status, findings, reason}`, status
-/// `shown`, `assumed` or `not-shown`), and an item whose invariant is not shown to be a function
-/// is `unchecked` with that reason, and is not refuted by a failing check.
-/// Version 20 names each finding of the full critical-pair check by its kind, sentences and a
-/// digest of its compiled sentences (`root:A,B#D`, k-rust-backend `data_term::names`) where it
-/// named it by generated-K positions, gives each finding its `sentences` (`{part, at}`, `at`
-/// information only), and refuses a `[spec] assume_joined` name with one of the reasons
-/// `malformed`, `position-name`, `unnamed-sentence`, `no-digest`, `changed`, `no-finding`,
-/// `decided` or `ambiguous` where it refused `name-refused` (KINK-FINDING-NAMES), and an argued
-/// item's standing names the findings it assumes by these names.
-/// Version 21 keeps a coverage lock entry a run the clock (`budget.time_ms`) stopped could
-/// change ([`crate::clock`]): the lock has `kept` and `clock_stopped`, `--locked` gives the
-/// status `undecided` where nothing else differs, and each flip names the programs whose run on
-/// its mutant the clock stopped (`timed_out`), and each argued item's evidence the programs whose
-/// evidence run it stopped (`argument_check.evidence.clock_stopped`; FB45-LOCKED-TIMEOUT).
-/// 22 bounds every flip's mutant run by the work budget, a bound of polls on by default
-/// (FB45-KINK): `settings` names `work_factor`, each program row its baseline's `polls`, and a
-/// flip whose mutant run the bound cut is `unknown`, with the program's cause naming the polls and
-/// the bound, where a flip that never ends was `unknown` by a timeout.
-/// 23 since such a flip, every undecided program of which the work budget cut, has the reason
-/// `work-budget` (the run row's, `report::WORK_BUDGET_REASON`).
-/// 24 since an argued item's evidence names the programs whose run read a step of the item's
-/// rules (`argument_check.evidence.stepped_by`, and each `argument_checks` entry's): a holding
-/// evidence is non-vacuous by any one of them, which `prune` reads ([`crate::prune`]).
-/// 25 since, in a definition that declares ends, program rows carry their ends' declared classes
-/// and `declared_end` as the run document's do (`crate::report::RUN_VERSION` 42), which the exit
-/// status joins (`undeclared-end` 1, `end-classes-overlap` 2, `end-undecided` 3), and an equation
-/// only the declared ends reach has the status `declared-end` (`counts.declared_end`), from which
-/// no flip is derived; a definition that declares none writes the document it wrote.
-/// 26 since the row of a case whose case document states `provenance` carries it, as the run
-/// document's does (`crate::report::RUN_VERSION` 43); a corpus that states none writes the
-/// document it wrote.
-/// 27 since a flow that declares `[[projection]]` names its projections (`projections`, as the run
-/// document does, `crate::report::RUN_VERSION` 44); a flow that declares none gives version 26's
-/// document but for its version.
-/// 28 since a program whose entry states that it must be rejected before it runs has the class
-/// `rejected` or `accepted` with its `expectation`, as in the run document
-/// (`crate::report::RUN_VERSION` 45): it covers nothing, its argued items' evidence reads no run
-/// of it, its class exits 0 and an unmet statement exits 1, as an unmet expectation does; a flow
-/// whose entries state no rejection gives version 27's document but for its version.
-/// Still 28 (branch-only) since a program row states a baseline's undefined step
-/// (`undefined_steps`, only where a path of its run takes one; FX1): a corpus none of whose
-/// baseline runs takes one gives the document it gave.
-/// 29 (Foldiboy round 2, R2-2) since `--locked` that finds the whole section stale gives
-/// `lock` the member `rendering_only`: whether the file differs from the rendering only in how its
-/// values are written ("The corpus record"); every other document is version 28's but for its
-/// version.
-/// 30 (Foldiboy round 2, R2-1) since a flip's mutant whose one path returns to an earlier state
-/// of itself with nothing new observed (kink-campaign's observation probe, "Cycles") has the
-/// empty set of ends, which differs from a baseline's ends, so such a flip is killed where it was
-/// `unknown` (a flip's search judges under no projection, so its requests still end at their
-/// first decided difference). A flow without `[observe]` gives version 29's document but for its
-/// version.
-/// 31 (feedback R4) reads a K flow's case expectation as K patterns over its end
-/// (`crate::expect::ends`): a case stating `ends` is admitted where version 30 refused it
-/// `typed-expectation`, its row carries `expectation` (an unmet one exits 1), and a pattern that does not lower
-/// refuses the case (`expectation-value`). A flow whose cases state no expectation gives version
-/// 30's document but for its version.
-/// Still 31 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
-/// kink-flow's own front end then fills program rows' `declared` and `declared_end`, the exit
-/// status by them and the `declared-end` status as a front end that reads declared ends does, with
-/// the same keys and meanings, and admission may refuse the declaration at stage `ends`. A K flow
-/// without `[[end]]` writes the document it wrote, and `[[end]]` did not decode before, so no
-/// document written before changes.
-/// 32 (kc2 KC2-A, D5 and R10) since a refused end with no reason function states no reason, so
-/// its end summary's `reason_text` is null where version 31 wrote `""` (`reason` was null
-/// already), under either front end; and since a K flow's unmet expectation shows the end it
-/// failed on: its `kink-k-ends/1` difference has `configuration`, the end printed as kill
-/// evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its index `end`. A flow
-/// with no such refused end and no unmet K flow expectation gives version 31's document but for
-/// its version. (R13's `expectations:` line of `--output text` is no part of the document.)
-/// 33 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
-/// does not lower (`crate::pattern`, "Tokens and variables"): a K flow's case whose `[expect]
-/// ends` writes one is refused (`inputs`/`expectation-value`, the detail naming each such
-/// variable, its token and its cast), where version 32 admitted it, ran it and matched the
-/// variable against every end. A corpus with no such variable writes version 32's document but
-/// for its version.
-/// 34 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
-/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
-/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
-/// one is admitted where version 33 refused it at stage `declaration-census` (`vi-t13`), and the
-/// detail of a refusal of either hook at another sort names that signature beside the reference's.
-/// Also in 34 (KN-1): an element of a K flow's `[expect] ends` may state cells by name and content,
-/// `{ cells = { <cell> = "<content>" } }` (`crate::expect::ends::EndPattern`): a case stating one
-/// is admitted where version 33 refused it (`inputs`/`expectation-value`), and an unmet
-/// expectation's `kink-k-ends/1` difference prints the element as the table written. A corpus whose
-/// expectations are all strings, over a definition that declares neither hook other than at the
-/// reference's signatures, writes version 33's document but for its version.
-pub const COVERAGE_VERSION: u64 = 34;
 
 /// The status of a rule some comparable program fired.
 pub const FIRED: &str = "fired";
@@ -766,7 +590,6 @@ pub fn settle_lock(
 pub fn lock_refused(path: &Path, detail: &str) -> Value {
     crate::with_z3_build(json!({
         "schema": COVERAGE_SCHEMA,
-        "version": COVERAGE_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
         "lock": crate::lock::refused_value(path, detail),
@@ -2710,7 +2533,6 @@ fn document(
     // (`crate::with_z3_build`), which the verdicts rendering names.
     crate::with_z3_build(json!({
         "schema": COVERAGE_SCHEMA,
-        "version": COVERAGE_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "profile": SolverProfile::BUILD.name(),
         "result_schema_version": RESULT_SCHEMA_VERSION,

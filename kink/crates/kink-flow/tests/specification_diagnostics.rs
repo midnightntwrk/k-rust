@@ -263,7 +263,6 @@ mod kink_tier {
                 locked: false,
             },
         );
-        assert_eq!(document["version"], kink_flow::report::RUN_VERSION);
         assert_sib_record(
             &program(&document, "sib-0")["specification_diagnostics"],
             "SPEC.sibtd",

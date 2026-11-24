@@ -221,20 +221,6 @@ fn path_value(path: &PathInput, execution: &AdaptedExecution) -> Value {
     })
 }
 
-/// The report schema version. Version 2 (SYM-3B-01) adds the SMT options to `budget`; version 3
-/// (SYM-3B-02) adds `discarded` and the path feasibility values `"solver"` and `"unsat"`;
-/// version 4 adds the path `cause`, the k-rust `SearchFailure` of an indeterminate leaf (null
-/// otherwise); version 5 adds the stop `"undefined-step"` of a `Trivial` leaf, whose `terminal` is
-/// its pre-step term; paths now use raw leaf ordinals (`bridge::leaf_keys`). Version 6
-/// adds the path `undefined_rule`, the compiled `id` and qualified `label` of the rule whose
-/// application is the undefined step of a `Trivial` leaf (null for every other path, and for a
-/// `Trivial` leaf k-rust names no rule for). Version 7 adds `budget.smt_resource_limit`, the
-/// first attempt's Z3 resource units of the backend options (null in clock mode): with the
-/// retries, the bound every Z3 attempt of the run had. Version 8 makes `budget.smt_timeout_ms`
-/// null outside clock mode: a budget is either units or a clock (k-rust `SmtBudget`), so
-/// exactly one of `smt_timeout_ms` and `smt_resource_limit` is a number.
-pub const REPORT_VERSION: u64 = 8;
-
 /// Builds the exact version-8 step-3 report schema.
 #[must_use]
 pub fn step3_report(input: ReportInput<'_>) -> Value {
@@ -333,7 +319,6 @@ pub fn step3_report(input: ReportInput<'_>) -> Value {
     };
     json!({
         "schema": "kink-step3-report",
-        "version": REPORT_VERSION,
         "profile": input.profile.name(),
         "test_id": input.test_id,
         "budget": budget,
@@ -523,7 +508,6 @@ mod tests {
             keys(&report),
             BTreeSet::from([
                 "schema",
-                "version",
                 "profile",
                 "test_id",
                 "budget",
@@ -607,7 +591,6 @@ mod tests {
             BTreeSet::from(["left", "right"])
         );
         assert_eq!(report["schema"], "kink-step3-report");
-        assert_eq!(report["version"], 8);
         assert_eq!(path["cause"], Value::Null);
         assert_eq!(path["undefined_rule"], Value::Null);
         assert_eq!(report["discarded"], json!([]));

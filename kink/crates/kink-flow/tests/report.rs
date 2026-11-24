@@ -7,7 +7,7 @@
 use kink_flow::{
     FlowManifest, MutationList,
     cli::{EXIT_UNASKED, EXIT_YES},
-    report::{MISSING_SCHEMA, RUN_SCHEMA, RUN_VERSION},
+    report::{MISSING_SCHEMA, RUN_SCHEMA},
     results::CACHE_DIRECTORY,
     search::{REPORT_FILE, RunOptions, run},
 };
@@ -601,7 +601,6 @@ mod kink_tier {
             (document.clone(), true)
         );
         let mut before = document.clone();
-        before["version"] = json!(6);
         before.as_object_mut().unwrap().remove("kink");
         // Re-pin L1-2-land: a document from before the one-sided rule was a component (830c18e).
         let mut before_one_sided = document.clone();
@@ -735,7 +734,6 @@ mod kink_tier {
         let (document, ok) = search(&manifest, &manifest.with_file_name("MUTATIONS.toml"), &[]);
         assert!(ok, "{document:#}");
         assert_eq!(document["schema"], RUN_SCHEMA);
-        assert_eq!(document["version"], RUN_VERSION);
         assert_eq!(document["survivors"], json!(["add-swaps-operands"]));
         assert_eq!(document["unusable_programs"], json!([]));
         let survivor = mutation(&document, "add-swaps-operands");
@@ -844,7 +842,6 @@ mod kink_tier {
             &["add-becomes-sub"],
         );
         assert!(ok, "{document:#}");
-        assert_eq!(document["version"], RUN_VERSION);
         assert_eq!(document["kink_build"], this_build);
         let manifest = FlowManifest::read(&path).unwrap();
         let stored = path.with_file_name(CACHE_DIRECTORY).join(REPORT_FILE);
@@ -853,8 +850,6 @@ mod kink_tier {
         other["kink_build"] = json!(kink_patch::sha256(b"another kink build").to_string());
         let mut none = document.clone();
         none.as_object_mut().unwrap().remove("kink_build");
-        let mut before = none.clone();
-        before["version"] = json!(7);
         // Under the Z3 profile the statuses are also a function of the Z3 build, which a
         // dynamically linked Z3 keeps outside the executable `kink_build` digests: a document of
         // this build that names another Z3 build (or, under the portable profile, any) is refused,
@@ -865,7 +860,7 @@ mod kink_tier {
             "version": "5.3.3.0",
             "library_sha256": kink_patch::sha256(b"another Z3 build").to_string(),
         });
-        let mut stale = vec![other, none, before, other_z3];
+        let mut stale = vec![other, none, other_z3];
         if document.get("z3").is_some() {
             let mut no_z3 = document.clone();
             no_z3.as_object_mut().unwrap().remove("z3");

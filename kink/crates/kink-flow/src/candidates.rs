@@ -133,81 +133,6 @@ use toml::Table;
 
 /// The document's `schema`.
 pub const ADMIT_SCHEMA: &str = "kink-flow-admit";
-/// The document's `version`. v2 (PJ-36): a candidate may state that it is rejected before it
-/// runs (a K case document), so `rejected` may have the stage `parse` or `input` (with the
-/// refusal's `reason` and `detail`, and no `ends`) and `accepted` may be an unmet statement (its
-/// `expectation` unmet, exit 1); both rows carry `provenance` and `fragment`.
-/// v3 (reply W5): with `--mutations`, each admitted candidate's row has `kills`, `newly_killed`
-/// and `kills_undecided` (each mutation of the list judged on the candidate alone under every
-/// listed projection, [`mutation_kills`]), and `families.mutations` is computed, naming the list
-/// (`list`) and where the corpus's verdicts were read (`corpus`: `lock` or `run`); a command that
-/// names no list writes version 2's document but for its version.
-/// v4 (Foldiboy round 2, R2-1): each mutation's cells on a candidate are judged as the run
-/// document's version 49 judges them: under a projection that reads less than the search's slots
-/// from the mutant's run past its first decided difference, so `kills` may hold a cell and
-/// `kills_undecided` lose one where it was undecided, and a mutant whose one path returns to an
-/// earlier state of itself with nothing new observed is killed where the baseline has ends. A
-/// flow without `[observe]` writes version 3's document but for its version.
-/// v5 (Foldiboy round 3, R3-1 and R3-3): the cells are judged as the run document's version 50
-/// judges them: a kill at a mark stands on the facts known at its point, and a cell under a
-/// definition metric is a kill where the mutant's one path passes the baseline's closed count. A
-/// flow without `[observe]` writes version 4's document but for its version.
-/// v6 (RTB-1): a candidate's outcome reads its ends by `compare`'s acceptance rule
-/// (`crate::compare::ends_acceptance_of`): every end of a declared `refused` class is
-/// `rejected` (stage `end`) whatever else the definition declares, where version 5 made it
-/// `unknown` (`no-finished-end`) over a definition with no `finished` end; an end off the stop
-/// of no declared class is still `unknown` there, now reason `no-finished-end` also where the
-/// definition declares no end at all (version 5: `undecided`). Each mutation's cells are judged
-/// as the run document's version 52 judges them. A definition that declares a `finished` end
-/// gives version 5's document but for its version.
-/// v7 (KCore feedback kc1, R8): `--only ID` judges only the mutations it selects, as `run`'s
-/// does, and `families.mutations` then has `only`, the ids as given (absent without `--only`);
-/// a command without `--only` writes version 6's document but for its version.
-/// Still 7 (KC-A) since a K flow may declare its ends (`[[end]]`, `crate::declared_ends`):
-/// kink-flow's own front end then fills a candidate's outcome by the classes of its ends as a front
-/// end that reads declared ends does, with the same keys and meanings, and admission may refuse the
-/// declaration at stage `ends`. A K flow without `[[end]]` writes the document it wrote, and
-/// `[[end]]` did not decode before, so no document written before changes.
-/// Still 7 (KC-D) since a candidate's `fragment` states `provenance` first, as one inline table,
-/// then `inputs`, `expect` and `expect_for` ([`fragment`]), where its keys were in sorted order:
-/// the text reads as the same TOML document, so every member keeps its meaning.
-/// v8 (kc2 KC2-A, D5 and R10): a candidate's `ends` and `expectation` are its coverage row's, as
-/// the coverage document's version 32 writes them: a refused end with no reason function states
-/// no reason, so its `reason_text` is null where version 7 wrote `""` (`reason` was null
-/// already), under either front end; and a K flow's unmet expectation has `configuration`, the
-/// end printed as kill evidence prints a value (`crate::expect::ends::K_ENDS_FORMAT`), beside its
-/// index `end` in its `kink-k-ends/1` difference. A corpus with no such refused end and no unmet K
-/// flow expectation writes version 7's document but for its version.
-/// v9 (kc3, KC3-D): `--compare` runs every `[[implementation]]` of the flow on each admitted
-/// candidate as `compare` runs it on a corpus program, and the candidate's row has `compare`,
-/// `{rows, pairs, summary, not_run}`, compare's rows and pair verdicts of the candidate with no
-/// expected difference applied, its summary counted over them, and `not_run` where an unmet
-/// statement asks no implementation (module docs, "Comparing implementations"); a disagreement is
-/// an answer about the candidate (status 0), a verdict not asked or not decided joins the status
-/// (2, 3), but for a required view's `pending` (no value or baseline accepted for the candidate,
-/// which has no accepted past: status 0, the row and the summary as compare writes them). A
-/// refusal of `--compare` states its `reason` (`no-implementation`, at stage `admit`;
-/// compare's own, at stage `compare`). A command without `--compare` writes version 8's document
-/// but for its version.
-/// v10 (R23) since a K pattern that writes a variable spelled as a token of a sort where it
-/// stands does not lower (`crate::pattern`, "Tokens and variables"): a K flow's candidate whose
-/// `[expect] ends` writes one is refused (`inputs`/`expectation-value`, as the coverage
-/// document's version 33 refuses such a case), and under `--compare` an answer's cell or reason
-/// text that writes one is `malformed` with that detail, as compare's version 21 gives it. A
-/// corpus and answers with no such variable write version 9's document but for its version.
-/// v11 (KN-1) since rule H of the declaration census passes `STRING.token2string` at
-/// `(T) -> String` and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the
-/// definition with no sort hook (kink-native `census::natural_token_hook`, census v3): a
-/// specification that declares one is admitted where version 10 refused it at stage
-/// `declaration-census` (`vi-t13`), and the detail of a refusal of either hook at another sort
-/// names that signature beside the reference's. Also in 11 (KN-1): an element of a K flow's
-/// `[expect] ends` may state cells by name and content, `{ cells = { <cell> = "<content>" } }`
-/// (`crate::expect::ends::EndPattern`): a case stating one is admitted where version 10 refused it
-/// (`inputs`/`expectation-value`), and an unmet expectation's `kink-k-ends/1` difference prints the
-/// element as the table written, as a candidate's `fragment` writes it. A corpus whose expectations
-/// are all strings, over a definition that declares neither hook other than at the reference's
-/// signatures, writes version 10's document but for its version.
-pub const ADMIT_VERSION: u64 = 11;
 
 /// The coverage families a baseline run decides, in the document's order (`flips`, tier 2, is
 /// not among them).
@@ -338,7 +263,6 @@ fn unread_row(file: &str, detail: String) -> Value {
 fn refused(stage: &str, detail: &str, spec: Option<&Value>, candidates: Vec<Value>) -> Value {
     json!({
         "schema": ADMIT_SCHEMA,
-        "version": ADMIT_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "spec": spec.cloned().unwrap_or(Value::Null),
         "refusal": {"stage": stage, "detail": detail},
@@ -741,7 +665,6 @@ pub fn command(
         .count();
     let document = json!({
         "schema": ADMIT_SCHEMA,
-        "version": ADMIT_VERSION,
         "k_rust_revision": crate::k_rust_revision(),
         "spec": coverage["spec"],
         "result_cache": coverage["result_cache"],

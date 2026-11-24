@@ -124,7 +124,6 @@ fn a_change_only_to_an_unobservable_cell_survives_and_every_document_names_the_c
 
     let (document, status) = check(&manifest);
     assert_eq!(status, EXIT_YES, "{document:#}");
-    assert_eq!(document["version"], 30);
     assert_eq!(document["result"], expected);
     // A flow that declares no projection names none: its `default` is what `result` names.
     assert_eq!(document.get("projections"), None, "{document:#}");
@@ -1024,7 +1023,6 @@ fn views_within(name: &str, domain: &str, named: &str) {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Equal), "compare");
-    assert_eq!(document["version"], 22, "{document:#}");
     let views = |implementation: &str, program: &str| -> Vec<(String, String, Value)> {
         let row = document["rows"]
             .as_array()
@@ -1267,7 +1265,6 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         ..Default::default()
     };
     let document = kink_flow::compare::command(&read, &options, Some(&Accepting), "compare");
-    assert_eq!(document["version"], 22, "{document:#}");
     assert!(document["refusal"].is_null(), "{document:#}");
     let class = |program: &str| {
         document["programs"]
@@ -2915,7 +2912,6 @@ fn a_metric_view_measures_the_answer_against_its_baseline() {
     };
 
     let first = compare(false);
-    assert_eq!(first["version"], 22);
     assert_eq!(
         verdicts(&first, "meter", "alloc"),
         [
@@ -3374,7 +3370,6 @@ fn a_projection_that_reads_less_is_decided_past_the_first_difference() {
         quad("note-offset-emits", "emits", "killed", Some("both")),
     ];
     let document = read();
-    assert_eq!(document["version"], 57, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("emit-doubles", "killed"), ("note-offset-emits", "killed")]),
@@ -4012,7 +4007,6 @@ fn a_count_is_decided_where_it_passes_the_baselines_and_a_cut_past_the_first_dif
         reasons
     };
     let document = read();
-    assert_eq!(document["version"], 57, "{document:#}");
     assert_eq!(
         statuses(&document),
         pairs(&[("go-loops", "killed"), ("go-spins", "killed")]),
@@ -4355,7 +4349,6 @@ fn a_channel_count_is_judged_by_check_against_its_accepted_baseline() {
     // No record yet: `no-record`, no answer, which decides nothing without the gate.
     let (cold, status) = check(&manifest);
     assert_eq!(status, EXIT_YES, "{cold:#}");
-    assert_eq!(cold["version"], 30);
     assert_eq!(
         cold["definition_metrics"][0]["cases"][0]["reason"],
         "no-record"
@@ -4491,7 +4484,6 @@ fn accept_skips_a_case_rejected_before_it_runs_as_check_does() {
     let manifest = dir.join("FLOW-counted.toml");
     let (accepted, status) = accept_definition(&manifest, "emits");
     assert_eq!(status, EXIT_YES, "{accepted:#}");
-    assert_eq!(accepted["version"], 7, "{accepted:#}");
     let bad = accepted["cases"]
         .as_array()
         .unwrap()
@@ -4583,7 +4575,6 @@ fn behavioral(name: &str, extra: &str, patterns: bool) -> PathBuf {
 fn a_behavioral_domain_holds_the_cases_whose_baseline_hits_its_patterns() {
     let manifest = behavioral("behavioral", BEHAVIORAL, true);
     let (document, _) = dispatched(&manifest, "run");
-    assert_eq!(document["version"], 57, "{document:#}");
     assert_eq!(
         document["projection_domains"],
         json!({"one": ["both"], "broken": ["bad"]}),
@@ -4675,7 +4666,6 @@ fn compare_names_a_view_whose_domain_membership_is_undecided() {
     );
     let read = FlowManifest::read(&manifest).unwrap();
     let document = kink_flow::compare::command(&read, &Default::default(), Some(&Equal), "compare");
-    assert_eq!(document["version"], 22, "{document:#}");
     let views = |program: &str| {
         document["rows"]
             .as_array()

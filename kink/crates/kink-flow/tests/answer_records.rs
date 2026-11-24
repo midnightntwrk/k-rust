@@ -206,7 +206,6 @@ fn answers_are_recorded_beside_the_flow_and_read_first() {
 
     let (first, status) = compare(&dir, &[]);
     assert_eq!(status, EXIT_YES, "{first:#}");
-    assert_eq!(first["version"], 22, "{first:#}");
     assert_eq!(
         first["implementations"][0]["answers"], "answers",
         "{first:#}"

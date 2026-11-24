@@ -188,109 +188,6 @@ use toml::{Table, Value as Toml};
 
 /// The document's `schema`.
 pub const FUZZ_SCHEMA: &str = "kink-flow-fuzz";
-/// The document's `version`. Version 3 (fz26 FZ-COMPARABLE-B) adds `job.filter`, the `stopped`
-/// value `client-refused`, the warning `client-refused` and the refusal `initial-state-excluded`,
-/// and embeds fuzz reports that carry the witness filter's fields. Version 4 (fz26 round 4,
-/// FZ-REPLAY-WHOLE) embeds k-rust-fuzz reports of version 10: their identity records the
-/// k-rust-fuzz build and the parser's diagnostic work limit, their totals the first case outside
-/// the determinism contract, and every source location they name is relative to the main
-/// module's file; it also adds the `stopped` value `domain-exhausted` and the warning
-/// `witness-not-terminating` (FZ-ENGINE-R4), and the embedded totals' `domain`, `diverging` and
-/// `coverage-last-grew`. Version 5 adds the warning `reaching-not-computed`: the last run's
-/// `reaching` is null for a mutation whose compiled edit it neither computed nor found in the
-/// outcome cache, and so is `template.last_run.mutation.reaching`. Version 6 (CF-40c2) names each
-/// coverage predicate as every kink-flow document does: the rule jobs are `--matched RULE` and
-/// `--fired RULE` (job kinds `matched` and `fired`, refusal stage `rule`) in place of `--reach RULE
-/// [--fired]` (kind `reach`), whose `job.rule.mode` (k-rust-fuzz's goal name, `condition-reached`
-/// or `covered`, which `job.kind` says again) is gone, a rule job's confirmation status is
-/// `matched` or `not-matched` (`fired`, `not-fired`) for a comparable program and `not-comparable`
-/// for any other, in place of `reached` or `unreached`, the last run's `mutation.reaching` is
-/// `mutation.witnesses`, and the warnings `reaching-not-computed`, `no-reaching-program` and
-/// `template-not-reaching` are `witnesses-not-computed`, `no-witness` and `template-not-a-witness`;
-/// a version 5 document's names are the old ones. Version 7 adds the refusal at stage `stop`
-/// (reason `unsupported-verb`) of a corpus with `[stop]`, with its `stopped` value `refused` and
-/// its `action`. Version 8 adds `template.last_run.mutation.witnesses_global`, the last run row's
-/// `witnesses_global`, and the warning `global-witnesses`: the mutation's edit is not site-local,
-/// so every program is a witness by default, the template included, whatever its case reaches.
-/// Version 9 refuses a kill job of a mutation kink decides from its edit (stage `mutation`, reason
-/// `unkillable` or `equivalent`, with `job.status`, `job.reason` and `job.weakening`) in place of
-/// the warning `unkillable`, adds the `stopped` value `stack-stops` (`--stack-stops N`
-/// consecutive cases that stopped for lack of native stack), the warning `stack-stop` (the last
-/// run's reason for the mutation) and the warning `not-ceil-free` (each function the campaign's
-/// report names as held unevaluated in a leaf it could not judge).
-/// Version 10 adds the `stopped` value `open-stops` (`--open-stops N` consecutive cases of a kill
-/// job whose mutant run ends holding a term not shown to exist), the warnings `open-application`
-/// (the last run's reason for the mutation) and `last-run-without-mutation` (the last run has no
-/// row for it), gives `global-witnesses` only where the template's own program does not reach an
-/// edited rule, and names the kill job's list and cache in every next step that runs `run`.
-/// Version 11 adds the kill job of a condition flip the front end derives (`--kill FLIP` where no
-/// list given holds the id, [`fuzz_derived`]): a kill job's `job.flip` says whether its mutation is
-/// such a flip; a flip the front end's judge refused is refused at stage `mutation` with
-/// `job.status` `refused` and the judge's reason; and a flip's next steps that would run `run`
-/// run `coverage`, whose flips family judges it.
-/// Version 12 names, under the Z3 profile, the Z3 build the confirmations were decided on (`z3`,
-/// [`crate::with_z3_build`]): a confirmation is a kink run of the program found, whose classes and
-/// kill are a function of the build that counts its solver queries' units.
-/// Version 13 (CS-8) adds the coverage-gap jobs, `--refuted RULE` (job kind `refuted`, with
-/// `job.rule`) and `--cover ITEM` (kind `cover`): each has `job.item`, the obligation it covers
-/// (`{id, family, kind, file, line, facts}`), is refused at stage `item` (reasons
-/// `unknown-item`, `mcdc-requirement`, `no-requirement`, `no-obligation`, `no-binder`,
-/// `no-skeleton`, `no-syntax-facts`, `no-fact`), runs a k-rust-fuzz coverage target with the
-/// climb beside blind sampling, and has the confirmation statuses `covered` and `not-covered`
-/// (reason `listed`, `not-listed` or `unknown-item`) beside `not-comparable`. The other jobs'
-/// documents are version 12's.
-/// Version 14 adds `job.expect` to a kill job, the verdict its mutation states it expects
-/// (`survive`, `kill` or null, [`crate::Expect`]), and the warning `expected-to-survive`: the
-/// search of a mutation expected to survive is not refused, since it is the most direct attempt
-/// to refute the claim, and a witness it finds is a finding when kink confirmed it and it needs no
-/// premise the flow lacks ([`refutes_survival`], `crate::cli::fuzz_status`), whose action says
-/// so; another witness of it is a candidate, and its action says what is left to decide. The
-/// other jobs' documents are version 13's.
-/// Version 15 runs a corpus with `[stop]` and one with `[observe]` (module documentation): the
-/// refusals at stages `stop` and `observe` are narrowed to a stop condition and to a kill job
-/// under observations; the document names the manifest's `stop` and `observe` (its declaration)
-/// when it has them, `template.stop_count` is the count the template's runs end at, a
-/// single-definition job under observations has `job.observe` (`{ignored}`, why it ignores
-/// them), a kill job whose mutant the stop does not resolve is refused at stage `mutant`
-/// (`job.status` `not-admitted`, reason `stop-unresolved`), the warning `stop-hides-edit` is
-/// given, a template may give `stop_count`, and its fragment writes it; it embeds k-rust-fuzz
-/// reports of version 11, whose identity records the stop.
-/// `tests/formats.rs` ties the version to the document's shape.
-/// 16 names each finding of the full critical-pair check by its kind, sentences and a digest of its
-/// compiled sentences (`root:A,B#D`, k-rust-backend `data_term::names`) where it named it by
-/// generated-K positions, gives each finding its `sentences` (`{part, at}`, `at` information only),
-/// and refuses a `[spec] assume_joined` name with one of the reasons `malformed`, `position-name`,
-/// `unnamed-sentence`, `no-digest`, `changed`, `no-finding`, `decided` or `ambiguous` where it
-/// refused `name-refused` (KINK-FINDING-NAMES); the names it prints and reads (`assumed`,
-/// `findings`, `--assume-joined`) are those names, and it embeds k-rust-fuzz reports of version 12.
-/// 17 embeds k-rust-fuzz reports of version 13, whose identity bounds the solver by Z3 resource
-/// units unless the campaign asks for the clock and names the Z3 build (CF-33).
-/// 18 refuses a pattern job whose pattern is a chain (`steps`), with the refusal stage `pattern`
-/// and reason `chain-pattern`: a fuzz goal is one state to reach.
-/// 19 names the projections of a flow that declares `[[projection]]` (`projections`,
-/// [`crate::FlowManifest::projections_value`]), as every kink-flow document does: a kill job's
-/// confirmation compares the cells the projections keep; a flow that declares none gives version
-/// 18's document but for its version.
-/// 20 (R23) since a K pattern that writes a variable spelled as a token of a sort where it stands
-/// does not lower (`crate::pattern`, "Tokens and variables"): a pattern job whose pattern writes
-/// one is refused at stage `pattern` (`invalid-pattern`, the detail naming each such variable,
-/// its token and its cast), where version 19 searched for a state the variable matched whatever
-/// it held. It also embeds k-rust-fuzz reports of version 14, whose unjudged reasons include
-/// `halt-open-point` (a step at an open point of K's text, such as kk:t207-hook-result-sort). A
-/// pattern with no such variable gives version 19's document but for its version and the embedded
-/// report's.
-/// 21 (KN-1) since rule H of the declaration census passes `STRING.token2string` at `(T) -> String`
-/// and `STRING.string2token` at `(String) -> T`, `T` a `[token]` sort of the definition with no
-/// sort hook (kink-native `census::natural_token_hook`, census v3): a specification that declares
-/// one is admitted where version 20 refused it at stage `declaration-census` (`vi-t13`), and the
-/// detail of a refusal of either hook at another sort names that signature beside the reference's.
-/// Also in 21 (KN-1): an element of a K flow's `[expect] ends` may state cells by name and content,
-/// `{ cells = { <cell> = "<content>" } }` (`crate::expect::ends::EndPattern`): a case stating one
-/// is admitted where version 20 refused it (`inputs`/`expectation-value`), and an unmet
-/// expectation's `kink-k-ends/1` difference prints the element as the table written. A corpus whose
-/// expectations are all strings, over a definition that declares neither hook other than at the
-/// reference's signatures, writes version 20's document but for its version.
-pub const FUZZ_VERSION: u32 = 21;
 /// The cases of a campaign that names neither `--cases` nor `--work`.
 pub const DEFAULT_CASES: u64 = 1000;
 /// The `max_work` of every case when `--max-work` is not given.
@@ -751,7 +648,6 @@ impl Refusal {
 fn document() -> Value {
     crate::with_z3_build(json!({
         "schema": FUZZ_SCHEMA,
-        "version": FUZZ_VERSION,
         // k-rust's build identity, the one the embedded fuzz report records (GUIDE-USABILITY 5):
         // its version and a digest of its sources. `kink.k_rust_revision` is the identity
         // component, the version alone; `kink_build` pins the whole executable.

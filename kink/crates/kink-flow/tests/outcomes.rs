@@ -566,7 +566,7 @@ fn an_outcome_written_under_another_identity_is_ignored() {
 /// which has none, is not current.
 #[test]
 fn the_outcome_file_keeps_the_compiled_edit() {
-    use kink_flow::outcomes::{CachedOutcome, OUTCOMES_VERSION, OutcomeRecord, OutcomeStore};
+    use kink_flow::outcomes::{CachedOutcome, OutcomeRecord, OutcomeStore};
     let cache = scratch("witness");
     let store = kink_corpus::Store::new(&cache);
     let outcomes = OutcomeStore::new(&cache, json!({"test": "witness"}));
@@ -645,8 +645,8 @@ fn the_outcome_file_keeps_the_compiled_edit() {
     assert_eq!(outcomes.read_with_witness(identity).1, global);
     let path = outcomes.path(identity);
     let mut file: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(file["version"], OUTCOMES_VERSION);
-    file["version"] = json!(2);
+    assert!(file.get("version").is_none(), "{file:#}");
+    file["context_sha256"] = json!("0".repeat(64));
     fs::write(&path, file.to_string()).unwrap();
     let (records, read) = outcomes.read_with_witness(identity);
     assert!(records.is_empty() && read.is_null());
@@ -1271,9 +1271,7 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn a_live_call_stores_the_ends_of_each_run_beside_its_outcome() {
-        use kink_flow::mutant_ends::{
-            MUTANT_ENDS_DIRECTORY, MUTANT_ENDS_SCHEMA, MUTANT_ENDS_VERSION,
-        };
+        use kink_flow::mutant_ends::{MUTANT_ENDS_DIRECTORY, MUTANT_ENDS_SCHEMA};
         let (dir, cold) = calc_after_cold("mutant-ends");
         let manifest = dir.join("FLOW.toml");
         let root = cache_of(&manifest).join(MUTANT_ENDS_DIRECTORY);
@@ -1307,7 +1305,6 @@ mod kink_tier {
             for file in files {
                 let record = read_json(&file.unwrap().path());
                 assert_eq!(record["schema"], MUTANT_ENDS_SCHEMA);
-                assert_eq!(record["version"], MUTANT_ENDS_VERSION);
                 assert_eq!(record["context_sha256"], context.as_str());
                 assert_eq!(record["mutation_identity"], identity);
                 let program = record["program_id"].as_str().unwrap();

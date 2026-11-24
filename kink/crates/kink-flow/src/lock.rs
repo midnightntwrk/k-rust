@@ -86,10 +86,9 @@
 //! beside the record ([`Lock::adopt_legacy`]): while the record has no section for the command,
 //! its killers are read from the old file, and the next write moves them into the record.
 //!
-//! Under `--locked` a lock whose section is of another version is refused, naming the command
-//! that rewrites it ([`Lock::refuse_other_version`]): another version writes other bytes for the
-//! same verdicts, so the check could only fail, and a command without `--locked` reads its killers
-//! and rewrites it. So is an old file a front end names, while it is there.
+//! Under `--locked` an old file a front end names is refused while it is there. A section that
+//! still names `version = N` (written while the rendering had a version) is read without that
+//! line ([`without_version`]): it is current when its verdicts are.
 
 use crate::verdicts::{ASSUMED_TOTALS, VERDICTS_SCHEMA, lock_section_with, record_header};
 use kink_corpus::Store;
@@ -521,8 +520,8 @@ impl Lock {
     /// refused, whatever the command: its sections are that definition's verdicts, so this
     /// command's rows would replace them (or, read as this flow's, give killers and statuses of
     /// another specification). A file that names none is read: it is a K flow's record, or one
-    /// written before version 28, which a command without `--locked` rewrites with the name
-    /// ([`Lock::refuse_other_version`] refuses it under `--locked`).
+    /// written before the record named it, which a command without `--locked` rewrites with the
+    /// name (under `--locked` it is stale: its header lacks the line).
     pub fn for_definition(mut self, definition: Option<&str>) -> Result<Self, String> {
         if let Some(recorded) = &self.recorded_definition
             && Some(recorded.as_str()) != definition
@@ -581,7 +580,7 @@ impl Lock {
     /// Read `kind`'s section of the record at `path` for a command whose flow is for
     /// `definition` ([`Lock::for_definition`]): [`Lock::read_kind`], the old
     /// file `legacy` a front end kept the command's lock in ([`Lock::adopt_legacy`]), and under
-    /// `--locked` ([`Lock::refuse_other_version`], [`Lock::refuse_legacy`]) the refusals that name
+    /// `--locked` ([`Lock::refuse_legacy`]) the refusal that names
     /// `command`, the front end's spelling of the verb, as the command that rewrites the file.
     pub fn read_for(
         path: &Path,
@@ -597,7 +596,6 @@ impl Lock {
         }
         if locked {
             lock.refuse_legacy(command)?;
-            lock.refuse_other_version(command)?;
         }
         Ok(lock)
     }
@@ -639,7 +637,9 @@ impl Lock {
                     .into_iter()
                     .find(|(found, _, _)| *found == kind);
                 match found {
-                    Some((_, line, slice)) => (source, Some(trimmed(slice)), line),
+                    Some((_, line, slice)) => {
+                        (source, Some(without_version(&trimmed(slice))), line)
+                    }
                     None if table.contains_key(name) => {
                         return Err(refused(format!(
                             "its {name} section does not begin with a line `{}`",
@@ -772,7 +772,13 @@ impl Lock {
             section,
             section_line,
             rows,
-            header: header_values(source, kind),
+            header: {
+                // A section written while the rendering had a version names it; it says nothing
+                // of the verdicts ([`without_version`]).
+                let mut header = header_values(source, kind);
+                header.remove("version");
+                header
+            },
             open: listed("open"),
             argued: listed("argued"),
             arguments,
@@ -862,37 +868,6 @@ impl Lock {
                  {section} section now keeps; delete {old}"
             )
         })
-    }
-
-    /// Refuse a lock `--locked` cannot find current whatever the command decides: a section (or
-    /// a lock before version 24) whose `version` is not the rendering's
-    /// ([`crate::verdicts::VERDICTS_VERSION`]), or that names none. The rendering of another
-    /// version writes other bytes for the same verdicts, so the comparison would only say so
-    /// after a whole run; the refusal says it before admission, and names the command that
-    /// rewrites the section, `command` (the front end's spelling of the verb) without
-    /// `--locked`. A command without `--locked` reads such a lock for its killers and rewrites
-    /// it. A file with no section for the command is no refusal: it is stale.
-    pub fn refuse_other_version(&self, command: &str) -> Result<(), String> {
-        if !self.records() {
-            return Ok(());
-        }
-        let current = crate::verdicts::VERDICTS_VERSION;
-        let recorded = match self.header.get("version") {
-            Some(version) if version.as_u64() == Some(current) => return Ok(()),
-            Some(version) => format!("is recorded at version {version} of the verdicts rendering"),
-            None => "names no version of the verdicts rendering".to_owned(),
-        };
-        let what = if self.section.is_some() {
-            format!("its {} section", self.kind.heading())
-        } else {
-            "it".to_owned()
-        };
-        Err(format!(
-            "{}: {what} {recorded}, and this build writes version {current}, so --locked cannot \
-             find it current; run `{command}` without --locked once to rewrite it, and review \
-             its diff",
-            self.path.display()
-        ))
     }
 
     /// Each mutation (or flip) id with its recorded killer; empty for a compare or query section,
@@ -1720,6 +1695,28 @@ fn sections(text: &str) -> Vec<(LockKind, u64, &str)> {
 fn trimmed(slice: &str) -> String {
     format!("{}\n", slice.trim_end_matches('\n'))
 }
+
+/// `section` without the header line `version = N` that the rendering wrote while it had a
+/// version (a line before the first row): a lock written then is current when its verdicts are,
+/// so `--locked` compares it as the rendering would write it now, and the next write drops the
+/// line.
+fn without_version(section: &str) -> String {
+    let mut out = String::with_capacity(section.len());
+    let mut in_header = true;
+    for line in section.split_inclusive('\n') {
+        if line.starts_with("[[") {
+            in_header = false;
+        }
+        let is_version = line
+            .trim_end()
+            .strip_prefix("version = ")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        if !(in_header && is_version) {
+            out.push_str(line);
+        }
+    }
+    out
+}
 /// The run document's `lock` of a lock that does not decode: `{path, outcome: "refused",
 /// detail}`.
 #[must_use]
@@ -1777,8 +1774,6 @@ pub fn stale_lines(document: &Value) -> Vec<String> {
                     value.to_string()
                 }
             };
-            // `version` differs on no stale lock: under `--locked` a lock of another version is
-            // refused before the command runs ([`Lock::refuse_other_version`]).
             let why = match key {
                 "profile" => " (another solver profile)",
                 "z3_version" | "z3_library_sha256" => " (another Z3 build)",
@@ -2235,7 +2230,7 @@ mod tests {
                       implementation = \"cpu\"\nview = \"parity\"\nrequired = false\n\
                       compared = 2\nagreeing = 0\n";
         format!(
-            "[compare]\n{preamble}version = 29\nprofile = \"no-z3\"\n\
+            "[compare]\n{preamble}profile = \"no-z3\"\n\
              protocols = [\"kink-implementation/1\"]\n\n[compare.spec]\noutcome = \
              \"admitted\"\n\n{legend}{rows}\n{counts_legend}{counts}"
         )
@@ -2276,7 +2271,7 @@ mod tests {
             )
         );
         assert_eq!(lock.header["protocols"], "[\"kink-implementation/1\"]");
-        assert_eq!(lock.header["version"], 29);
+        assert!(!lock.header.contains_key("version"), "{:?}", lock.header);
         // A row with no implementation, program or view does not decode.
         let broken = text.replacen("view = \"whole\"\n", "", 1);
         assert!(
@@ -2653,7 +2648,8 @@ identity_sha256 = "aa"
                 .collect::<Vec<_>>();
             (stated, rows.to_owned())
         };
-        let (before, rows_before) = parts(COMPARE_SECTION_28);
+        // The rendering no longer names a version: the old one's line is the one it lacks.
+        let (before, rows_before) = parts(&COMPARE_SECTION_28.replace("version = 28\n", ""));
         let (now, rows_now) = parts(&section);
         let (rows_now, counts) = rows_now
             .split_once("\n\n# Each [[compare.view]]")
@@ -2668,13 +2664,10 @@ identity_sha256 = "aa"
         assert_eq!(before.len(), now.len());
         assert_eq!(
             moved,
-            [
-                (&"version = 28".to_owned(), &"version = 29".to_owned()),
-                (
-                    &"protocol = \"kink-implementation/1\"".to_owned(),
-                    &"protocols = [\"kink-implementation/1\"]".to_owned()
-                ),
-            ]
+            [(
+                &"protocol = \"kink-implementation/1\"".to_owned(),
+                &"protocols = [\"kink-implementation/1\"]".to_owned()
+            ),]
         );
         // The comments say that a verdict is a test, and of what.
         for said in [
@@ -2684,16 +2677,10 @@ identity_sha256 = "aa"
         ] {
             assert!(section.contains(said), "{said}\n{section}");
         }
-        // A record version 28 wrote is of another version: `--locked` refuses it, naming the
-        // command that rewrites it.
+        // A record an older rendering wrote still reads, its rows without what it lacked.
         let old = format!("{}\n{COMPARE_SECTION_28}", record_header(None));
         let lock = decoded(&old, LockKind::Compare);
         assert!(lock.rows.iter().all(|row| row.horizon.is_none()));
-        assert!(
-            lock.refuse_other_version("kink-flow compare FLOW.toml --lock kink.lock")
-                .unwrap_err()
-                .starts_with("kink.lock: its [compare] section is recorded at version 28"),
-        );
     }
 
     /// The row of `cpu` on `program` whose one view, the trace view `ticks`, agrees with the
@@ -4003,9 +3990,7 @@ identity_sha256 = "aa"
         assert!(run.starts_with(&format!("{header}\n[run]\n# ")), "{run}");
         assert!(!header.contains("version"), "{header}");
         assert!(
-            run.contains(
-                "\nversion = 29\nprofile = \"no-z3\"\n\n[run.spec]\noutcome = \"admitted\"\n"
-            ),
+            run.contains("\nprofile = \"no-z3\"\n\n[run.spec]\noutcome = \"admitted\"\n"),
             "{run}"
         );
         assert!(
@@ -4022,7 +4007,7 @@ identity_sha256 = "aa"
             lock.killers(),
             BTreeMap::from([("a".to_owned(), "t1".to_owned())])
         );
-        assert_eq!(lock.header["version"], 29);
+        assert!(!lock.header.contains_key("version"), "{:?}", lock.header);
         // The other command finds no section of its own: it records nothing, and is no error.
         let coverage = decoded(&run, LockKind::Coverage);
         assert_eq!(
@@ -4271,7 +4256,6 @@ identity_sha256 = "aa"
         assert_eq!(
             header_key_order(&coverage, "coverage"),
             [
-                "version",
                 "profile",
                 "spec.outcome",
                 "settings.depth",
@@ -4296,7 +4280,6 @@ identity_sha256 = "aa"
                 "settings.depth",
                 "settings.mcdc",
                 "spec.outcome",
-                "version"
             ]
         );
         assert_eq!(lock.argued["rules"], ["rule:a"]);
@@ -4517,34 +4500,20 @@ identity_sha256 = "aa"
             "{:?}",
             lock.header
         );
-        let command = "krs kink coverage --package p --definition main";
-        assert_eq!(
-            lock.refuse_other_version(command).unwrap_err(),
-            "kink.lock: it is recorded at version 23 of the verdicts rendering, and this build \
-             writes version 29, so --locked cannot find it current; run `krs kink coverage \
-             --package p --definition main` without --locked once to rewrite it, and review its \
-             diff"
-        );
-        let unversioned = decoded(&old.replace("version = 23\n", ""), kind);
-        assert!(
-            unversioned
-                .refuse_other_version(command)
-                .unwrap_err()
-                .contains("it names no version of the verdicts rendering"),
-        );
+        // A section that still names the rendering's old `version` line reads as the rendering
+        // writes it now: `--locked` finds it current when its verdicts are.
+        assert!(!lock.header.contains_key("version"), "{:?}", lock.header);
         let current = lock_text(&coverage_document(&[], &[])).unwrap();
+        assert!(!current.contains("\nversion = "), "{current}");
+        let versioned = current.replacen("\nprofile = ", "\nversion = 29\nprofile = ", 1);
+        assert_ne!(
+            versioned, current,
+            "the rendering has a `profile` line to put it before"
+        );
         assert_eq!(
-            decoded(&current, kind).refuse_other_version(command),
-            Ok(())
+            decoded(&versioned, kind).section,
+            decoded(&current, kind).section
         );
-        let other_version = current.replace("\nversion = 29\n", "\nversion = 30\n");
-        assert!(
-            decoded(&other_version, kind)
-                .refuse_other_version(command)
-                .unwrap_err()
-                .starts_with("kink.lock: its [coverage] section is recorded at version 30"),
-        );
-        assert_eq!(Lock::default().refuse_other_version(command), Ok(()));
         let refused = Lock::decode(Path::new(LOCK_FILE), old.to_owned(), LockKind::Run);
         assert!(
             refused

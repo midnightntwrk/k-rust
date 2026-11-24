@@ -622,7 +622,6 @@ fn compare_runs_on_a_k_flow_by_acceptance_alone() {
     let dir = flow("compare", &format!("{ENDS}\n{programs}{implementations}"));
     let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
     assert!(document["refusal"].is_null(), "{document:#}");
-    assert_eq!(document["version"], 22, "{document:#}");
     let verdict = |implementation: &str, program: &str| {
         let row = document["rows"]
             .as_array()
@@ -723,7 +722,6 @@ fn accept_writes_an_acceptance_snapshot_on_a_k_flow() {
         &["--projection", "msg"],
     );
     assert!(document["refusal"].is_null(), "{document:#}");
-    assert_eq!(document["version"], 7, "{document:#}");
     assert_eq!(status, EXIT_YES, "{document:#}");
     for case in ["print", "fail"] {
         assert!(
@@ -834,7 +832,6 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
     mode("ok");
     let (written, status) = compare(&["--lock", &lock_arg]);
     assert_eq!(status, EXIT_YES, "{written:#}");
-    assert_eq!(written["version"], 22, "{written:#}");
     let (accepted, status) = command(
         &dir,
         "accept",
@@ -842,7 +839,6 @@ fn an_unavailable_implementation_fails_as_one_that_cannot_start() {
         &["--projection", "msg"],
     );
     assert_eq!(status, EXIT_YES, "{accepted:#}");
-    assert_eq!(accepted["version"], 7, "{accepted:#}");
     let recorded = fs::read(&lock).unwrap();
     let snapshots = |dir: &Path| {
         let mut files = Vec::new();

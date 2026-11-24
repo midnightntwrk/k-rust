@@ -381,8 +381,8 @@ fn every_versioned_constant_is_in_the_identity_or_listed_outside_it() {
         ("kink-native", "DEFINITION_EXCLUSION_VERSION"),
         ("kink-native", "EXECUTION_REQUEST_VERSION"),
         ("kink-campaign", "CAMPAIGN_REPORT_VERSION"),
-        ("kink-flow", "RUN_VERSION"),
-        ("kink-flow", "OUTCOME_SCHEMA_VERSION"),
+        ("kink-flow", "IMPLEMENTATION_ANSWER_VERSION"),
+        ("kink-flow", "OUTCOME_CONTEXT_DOMAIN"),
         ("kink-flow", "EXECUTION_DIGEST_KIND"),
     ] {
         let id = (id.0.to_owned(), id.1.to_owned());

@@ -222,27 +222,6 @@ use std::{
 
 /// The `schema` field of an outcome file.
 pub const OUTCOMES_SCHEMA: &str = "kink-flow-outcomes";
-/// The outcome file's version: 2 since CF-16 added each record's `difference`; 3 since the file
-/// keeps the mutant's compiled edit (`witness`, module doc); 4 since each record's `difference`
-/// names its format, and is a front end's evidence where the context names one (`evidence`); 5
-/// since a record's outcome can be `unknown` (CF-33d) and every record carries `cause`,
-/// `smt_unknowns` and `decider_smt_unknowns`; 6 since an `unknown` record keeps whether its cause
-/// is an open application of an edited function (`open_application`); 7 since every record keeps
-/// the polls of the mutant's run (`polls`: its count, the bound it ran under and whether it ended
-/// there, FB45-KINK), which decide the bounds the record serves, and the context no longer names
-/// the work budget; 8 (Foldiboy round 2, R2-1) since every record names how far the mutant's
-/// request went (`extent`, `cut` or `complete`), which decides the needs it serves, and a
-/// `complete` record under `[observe]` keeps the request past the run's first difference
-/// (`request`: its end slots, whether it diverged, each channel judged alone); 9 (Foldiboy round
-/// 2, R2-1 step 4b, branch-only) since a `cut` record made under a narrower stop set names it
-/// (`stops`, and a record key `<program digest>@<set digest>`) and serves exactly that set, and
-/// the file kept known withdrawals; 10 (R2-1 step 4c) since the file keeps no withdrawal (a cache
-/// never changes an answer) and a request's channel says whether the probe found a difference on
-/// it (`differs`), which decides whether the request serves a request with every channel; 11
-/// (Foldiboy round 3, R3-1 and R3-2) since a request's channel keeps where the mutant's path
-/// passed the baseline's closed count (`passed`) and the request what ended it past its first
-/// difference (`past`).
-pub const OUTCOMES_VERSION: u64 = 11;
 /// Domain of a record's integrity digest: v2 since CF-16 added `difference` to the digest; v3
 /// since CF-33d added the record's report (`cause`, `smt_unknowns`, `decider_smt_unknowns`); v4
 /// since the report holds `open_application`; v5 since the digest holds `polls`; v6 (Foldiboy
@@ -894,7 +873,6 @@ impl OutcomeStore {
         let text = fs::read_to_string(self.path(identity)).ok()?;
         let value = kink_patch::parse_json(&text).ok()?;
         let current = value["schema"] == OUTCOMES_SCHEMA
-            && value["version"] == OUTCOMES_VERSION
             && value["context"] == self.context
             && value["context_sha256"] == self.context_sha256.as_str()
             && value["mutation_identity"] == identity.to_string();
@@ -1084,7 +1062,6 @@ impl OutcomeStore {
             .len();
         let file = json!({
             "schema": OUTCOMES_SCHEMA,
-            "version": OUTCOMES_VERSION,
             "context": self.context,
             "context_sha256": self.context_sha256,
             "mutation_identity": identity_text,
