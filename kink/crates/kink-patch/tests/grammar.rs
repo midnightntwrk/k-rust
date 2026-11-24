@@ -129,6 +129,9 @@ const GRAMMAR_PASSAGES: [passage::Passage; 4] = [
 /// Last, that a disagreement of the checked inference's two engines
 /// (`ParseError::InferenceEngineDisagreement`) is kept apart from a rejection, which kink-corpus
 /// reads as `InputError::InferenceDisagreement`, never `InputError::Parse` (FX2).
+/// Re-anchor (k-rust f4e574e67, `kast --output kore`): `program_file`'s parse moved, unchanged,
+/// into `expanded_program`, which `program_file` calls and which keeps the syntax module's
+/// parser with the configuration values' parsers; the two passages' lines and digests are as before.
 const PARSER_PASSAGES: [passage::Passage; 12] = [
     passage::Passage {
         file: "crates/k-rust/src/inner/parser.rs",
@@ -188,14 +191,14 @@ const PARSER_PASSAGES: [passage::Passage; 12] = [
     },
     passage::Passage {
         file: "crates/k-rust/src/kompile/initial_configuration.rs",
-        anchor: "pub fn program_file(",
+        anchor: "fn expanded_program(",
         opening: "ProgramParser::from_resolved(self.grammar.resolved(), &self.syntax_module)?,",
         lines: 1,
         digest: "0f0ff160a5133d94aed1c2c37be63ecbbcea60a9a27c4d1c3ec28ff3c8899f46",
     },
     passage::Passage {
         file: "crates/k-rust/src/kompile/initial_configuration.rs",
-        anchor: "pub fn program_file(",
+        anchor: "fn expanded_program(",
         opening: ".parse_file(start_sort, text, file)",
         lines: 2,
         digest: "ebeffcedf31258b2edce0352fbad497a0253bfc40f63fc15de800b5190e6136b",

@@ -46,18 +46,25 @@ use std::sync::Arc;
 /// imports: the KAST definition carries the new module and the import, the five sentences are at
 /// their new lines, and every prelude sentence after line 1394 is five lines, and their bytes,
 /// earlier. No sentence changed, and the user modules are equal.
+///
+/// Re-pin LAYOUT-SYMBOL (k-rust 49b42e2ee, "give a #Layout or #LineMarker production no generated
+/// symbol"): both digests moved again. The prelude's `DEFAULT-LAYOUT` declares its layout as three
+/// productions, which each had the generated label `_DEFAULT-LAYOUT_#Layout` and now have none, and
+/// the semantic input and the KAST definition carry the prelude's productions. With
+/// `outer/lower.rs` as before 49b42e2ee every old digest here comes back, so no other change
+/// reaches them; the compiled KORE below does not move with it.
 #[test]
 fn literal_digests() {
     for (name, artifact, structure) in [
         (
             "counter.k",
-            "32d348cc87eb71adac6198a1f598fdd20c6232b712a040570d59332960a9b5cc",
-            "a2362c75a59d5846c0dec0f793d2de2f16fd4675a9419ab94e953ec8a49333ba",
+            "8cbc192559f49784ccfad42bbb2cebc731d4dc01c5a9a224a97143781746ebb2",
+            "97d95281792b755107209b2308fe7f50a5350a7f9dc5619be10baacf85bd798c",
         ),
         (
             "symmem.k",
-            "cadb09037a76948c11e8a1bee1b6a1e4073e0ee1da05d3cb6cb86b70cb3b8393",
-            "4eb58cd93acecaa668038a7d515a0cdb2c95754a1641e27e6cee545559f27378",
+            "e5ce535428ccf02bd3c19acb6d9f2f3695b063f31d8ac1921bac276db4619064",
+            "71ad24c98cc28e41ab0a6885d00bec053600e4375907aac3c8bbed15052543db",
         ),
     ] {
         let baseline = support::load(name);
@@ -95,20 +102,28 @@ fn literal_digests() {
 /// ahead of `INT-SYMBOLIC-KORE`'s own (the imported module's sentences come first), and every
 /// prelude sentence after line 1394 at a location five lines earlier; no axiom and no KORE module
 /// was added or changed otherwise, and the read-back still compiles to equal artifacts.
+///
+/// Re-pin T35 (k-rust 3f3f2ac9f, in its form since cb43c1412): the compiled KORE moved because
+/// kcompile leaves out the library Set's unconditional idempotency axiom,
+/// `\equals(_Set_(K, K), K)`, the erratum kk:t35-set-concat-overlap, through
+/// `k_rust_kore::kore::errata::matching`, and each fixture imports the library `SET`. With that
+/// filter off (`module_to_kore.rs` `leave_out_errata` keeping every axiom) every old digest here
+/// comes back, so no other change reaches them. A cell Set collection keeps its axiom (open,
+/// kk:t207-hook-result-sort (5)); no fixture here declares one.
 #[test]
 fn compiled_kore_is_unchanged_by_the_provenance_move_and_by_a_read_back() {
     for (name, kore) in [
         (
             "counter.k",
-            "0d18db45c057e6d07f8c65949d64621e91428e817f97c7e92a3a5cd0c97b27e3",
+            "b3db70210875d38c611299bf39bac7b0baa8b27bd2b682707bfe0573d06ac8b2",
         ),
         (
             "symmem.k",
-            "e17db9dfe69a209f3e40130a1462d4e1ead24ac49f168886960fce03eaf0d098",
+            "55adbc1d88dea37d6cab578edaec9fef35d083cf9deccebefad86be8e289e9a6",
         ),
         (
             "guardedmem.k",
-            "ce5cfbd6f45f4a97306343958ec088220d8fd2a910bc2d56edcf05742c3b44f2",
+            "efaeb47edba4692d497a7f549b88d6cff9c034976f418c46976c191240ee8caf",
         ),
     ] {
         let baseline = support::load(name);
