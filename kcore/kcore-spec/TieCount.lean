@@ -72,6 +72,7 @@ def whyName : Spec.OpenWhy → String
 def stepOpenJson : Spec.StepOpen → Json
   | .rule i w => Json.mkObj [("rule", toJson i), ("why", toJson (whyName w))]
   | .closure S => Json.mkObj [("closure", toJson (Kore.Printer.sort S))]
+  | .config w => Json.mkObj [("config", toJson (reprStr w))]
 
 /-- The counts of a list of names, in order of first occurrence. -/
 def countsJson (ns : List String) : Json :=
