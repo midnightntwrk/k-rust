@@ -1,0 +1,9 @@
+# The reference K the reference leg runs (FLOW.toml, implementation reference-k-kore-k): the release
+# k/result/lib/kframework/version names, and the nix store path k/result resolves to. The adapter runs
+# that store path's kompile-built cache and its krun, so this file names the build its answers are
+# recorded under (it is in the implementation's identity). `pin` is the cache directory's name under
+# /artifacts/kk-kompiled/, as ../kompiled.toml names it: the release and the first 12 characters of
+# the store path's commit.
+version = "7.1.337"
+store = "/nix/store/18pfm4wc0m4b8phf1x7nwla65iv2s44r-k-7.1.337-4a46d1231473b599c699160132fd6e76a5c46406"
+pin = "k-7.1.337-4a46d1231473"

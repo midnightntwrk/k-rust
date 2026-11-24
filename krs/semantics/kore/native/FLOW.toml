@@ -83,3 +83,17 @@ cases = "texts/*/kore-k.toml"
 
 [[program]]
 cases = "malformed/*/kore-k.toml"
+
+# The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
+# backend (reference-k.pin), run by reference krun on each program's three inputs, its answer cell
+# read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
+# and its answers are committed records (answers/), so a host without the reference reads them.
+# Both projections are required: the answer cell, and acceptance.
+[[implementation]]
+name = "reference-k-kore-k"
+protocol = "kink-implementation/5"
+command = ["bun", "adapters/reference-k-kore-k.mts"]
+given = "inputs"
+identity = { files = ["adapters/reference-k-kore-k.mts", "reference-k.pin", "kore.k", "kore-syntax.k"] }
+answers = "answers/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
