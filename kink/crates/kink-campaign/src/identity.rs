@@ -712,7 +712,9 @@ pub const OUTSIDE_IDENTITY: [Outside; 55] = [
         krate: "kink-flow",
         constant: "ADMIT_VERSION",
         reason: "the admit document's format (candidates.rs): no command reads an admit document \
-                 back, and admit writes nothing a later command reads",
+                 back, and admit writes nothing a later command reads but, with --compare, the \
+                 implementations' cached answers, compare's own records under compare's key \
+                 (IMPLEMENTATION_ANSWER_VERSION), which hold nothing of the admit document",
     },
     Outside {
         krate: "kink-flow",

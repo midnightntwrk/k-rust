@@ -5,6 +5,7 @@ mod pattern;
 mod sentence;
 
 use std::fmt;
+use std::ops::Range;
 
 use crate::kore::ast::{Definition, Module, Pattern, Sentence};
 use crate::kore::lexer::{LexError, Token, TokenKind, lex};
@@ -23,6 +24,107 @@ pub fn parse_module(input: &str) -> Result<Module, ParseError> {
 
 pub fn parse_definition(input: &str) -> Result<Definition, ParseError> {
     Parser::new(input)?.finish(Parser::definition)
+}
+
+/// Parse a definition and say where in `input` each of its sentences is written.
+pub fn parse_definition_with_spans(input: &str) -> Result<(Definition, SentenceSpans), ParseError> {
+    let mut parser = Parser::new(input)?;
+    parser.spans = Some(Vec::new());
+    let definition = parser.definition()?;
+    if let Some(token) = parser.peek() {
+        return Err(ParseError {
+            offset: token.offset,
+            message: format!("unexpected trailing token {}", token.kind),
+        });
+    }
+    let modules = parser.spans.take().unwrap_or_default();
+    Ok((definition, SentenceSpans { modules }))
+}
+
+/// Where each sentence of a parsed definition is written in the text it was parsed from: the
+/// bytes from its first token's first byte to its last token's last byte, so comments and
+/// whitespace around it are not part of it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SentenceSpans {
+    /// For each module in definition order, its sentences' byte ranges in sentence order.
+    pub modules: Vec<Vec<Range<usize>>>,
+}
+
+impl SentenceSpans {
+    /// The byte range of sentence `index` of the module at position `module` in the definition.
+    #[must_use]
+    pub fn get(&self, module: usize, index: usize) -> Option<Range<usize>> {
+        self.modules.get(module)?.get(index).cloned()
+    }
+
+    /// The same spans as one-based line numbers of `input`, the text they were parsed from.
+    #[must_use]
+    pub fn lines(&self, input: &str) -> SentenceLines {
+        let lines = LineIndex::new(input);
+        SentenceLines {
+            modules: self
+                .modules
+                .iter()
+                .map(|module| {
+                    module
+                        .iter()
+                        .map(|range| LineSpan {
+                            start_line: lines.line_of(range.start),
+                            end_line: lines.line_of(range.end.saturating_sub(1).max(range.start)),
+                        })
+                        .collect()
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The first and last line a sentence is written on, numbered from 1. A line ends after each
+/// `\n` (so a CRLF text numbers its lines as an LF text does, and a lone `\r` ends none).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LineSpan {
+    pub start_line: usize,
+    pub end_line: usize,
+}
+
+/// [`SentenceSpans`] as lines, which is what the text's reader needs once the text itself is
+/// no longer held.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct SentenceLines {
+    /// For each module in definition order, its sentences' lines in sentence order.
+    pub modules: Vec<Vec<LineSpan>>,
+}
+
+impl SentenceLines {
+    /// The lines of sentence `index` of the module at position `module` in the definition.
+    #[must_use]
+    pub fn get(&self, module: usize, index: usize) -> Option<LineSpan> {
+        self.modules.get(module)?.get(index).copied()
+    }
+}
+
+/// The byte offset at which each line of a text starts.
+struct LineIndex {
+    starts: Vec<usize>,
+}
+
+impl LineIndex {
+    fn new(input: &str) -> Self {
+        let mut starts = vec![0];
+        starts.extend(
+            input
+                .bytes()
+                .enumerate()
+                .filter(|&(_, byte)| byte == b'\n')
+                .map(|(offset, _)| offset + 1),
+        );
+        Self { starts }
+    }
+
+    /// The one-based line holding the byte at `offset`.
+    fn line_of(&self, offset: usize) -> usize {
+        self.starts.partition_point(|&start| start <= offset)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -52,6 +154,8 @@ struct Parser<'a> {
     tokens: Vec<Token<'a>>,
     cursor: usize,
     input_len: usize,
+    /// Each parsed module's sentences' byte ranges, when the caller asked for them.
+    spans: Option<Vec<Vec<Range<usize>>>>,
 }
 
 impl<'a> Parser<'a> {
@@ -60,6 +164,7 @@ impl<'a> Parser<'a> {
             tokens: lex(input)?,
             cursor: 0,
             input_len: input.len(),
+            spans: None,
         })
     }
 
@@ -75,6 +180,13 @@ impl<'a> Parser<'a> {
             });
         }
         Ok(value)
+    }
+
+    /// The byte just past the last token consumed.
+    fn consumed_end(&self) -> usize {
+        self.cursor.checked_sub(1).map_or(0, |last| {
+            self.tokens[last].offset + self.tokens[last].text.len()
+        })
     }
 
     fn peek(&self) -> Option<Token<'a>> {

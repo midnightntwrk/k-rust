@@ -120,3 +120,16 @@ test('the collection hook table is exported', () => {
   assert.deepEqual(hooks.map(({ sort }) => sort), ['LIST.List', 'MAP.Map', 'RANGEMAP.RangeMap', 'SET.Set'])
   assert.equal(hooks.find(({ sort }) => sort === 'RANGEMAP.RangeMap')?.element, 'RANGEMAP.elementRng')
 })
+
+test('each sentence of a parsed text reports the lines it is written on', () => {
+  const definition = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/sentence-spans.kore'))
+  const spans = definition.sentences().map((located) => [located.module, located.index, located.span])
+  assert.deepEqual(spans, [
+    ['FIRST', 0, { startLine: 3, endLine: 3 }],
+    ['FIRST', 1, { startLine: 3, endLine: 3 }],
+    ['FIRST', 2, { startLine: 6, endLine: 7 }],
+    ['FIRST', 0, { startLine: 11, endLine: 15 }],
+  ])
+  const back = KoreDefinition.fromJson(definition.toJson())
+  assert.ok(back.sentences().every((located) => located.span === undefined))
+})

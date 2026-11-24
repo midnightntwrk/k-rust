@@ -230,6 +230,18 @@ export interface LocatedKoreSentence {
   hook?: string
   /** The `label` attribute's string, where written. */
   label?: string
+  /**
+   * The lines the sentence is written on, numbered from 1, from its first token to its last
+   * (comments and blank lines around it excluded). Lines of the exact text given to
+   * `KoreDefinition.parse`, not of `print()`'s output; absent for a definition read by `fromJson`.
+   */
+  span?: KoreSentenceSpan
+}
+
+/** The first and last line, numbered from 1, a sentence is written on; a line ends after each `\n`. */
+export interface KoreSentenceSpan {
+  startLine: number
+  endLine: number
 }
 
 /** A symbol declared with the `cell` attribute; `cellName` and `topcell` only where written. */
@@ -274,7 +286,7 @@ export interface KoreCollection {
 
 /**
  * The parts of kk:t405-hook-attribute [ruling.kore] (5)'s reader test, as the written text holds
- * them: (a) the `cell` symbols that take the sort as an argument, the symbol the sort's `element`
+ * them: (a) the `cell` symbols whose one argument sort is the sort, the symbol the sort's `element`
  * attribute names, and (b) the `cell` symbols at whose result sort `C` the element is declared,
  * at `(C)` for a Set and at `(K, C)` for a Map. `passes` is the test's answer.
  */

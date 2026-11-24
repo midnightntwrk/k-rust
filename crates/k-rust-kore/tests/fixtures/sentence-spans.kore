@@ -1,0 +1,16 @@
+[]
+module FIRST
+  sort SortA{} [] sort SortB{} []
+  /* a comment
+     over two lines */
+  symbol a{}() : SortA{}
+    []
+endmodule []
+// the second module repeats the first's name, which parses
+module FIRST
+  axiom{R}
+    \equals{SortA{}, R}(
+      a{}(),
+      a{}())
+    [label{}("two\nlines")]
+endmodule []
