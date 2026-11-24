@@ -57,9 +57,9 @@ use crate::support::{
 /// what its halt already states, and its line is left out alike; so is the leaf's count of all
 /// its arrivals (`ExecutionLeaf::arrivals`), which equals it on a run without a stop condition.
 /// A result's list of the stop rules a run passed as one of several successors
-/// (`ExecutionResult::passed_stops`) and its list of the short-circuit readings its work rests
-/// on (`short_circuit_readings`) were added later as well. Both are empty in each of these
-/// results, so their empty lines are left out alike; a listed entry would still move a pin.
+/// (`ExecutionResult::passed_stops`), its list of short-circuit readings
+/// (`short_circuit_readings`), and its probe marks (`marks`) were added later as well.
+/// Empty lists are left out, and a listed entry still moves the pin.
 /// A term node's stored head shape (`shape` in its attributes) was added later too, and it is
 /// present on every node, so no line filter can leave it out. It is a function of the node's
 /// kind, which the rendering already shows, so the pins were re-taken with it and still state
@@ -79,6 +79,7 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "arrivals: 1,"
                         | "passed_stops: [],"
                         | "short_circuit_readings: [],"
+                        | "marks: [],"
                 )
         })
         .collect::<Vec<_>>()
@@ -3732,7 +3733,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "f688724ca5aa56466483613b473a95f871c7c432dcb0a6fae4d9de1b71d2b8ee",
+        "cb1f920314851bd56eae1655a1531a67bcfb57de1f2816e3c811d830586fbbf6",
     );
 }
 
@@ -3802,7 +3803,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "55a97b01ade6430eccd5896e18e172976e22c08a931352ab2d4b11643f76d5ea",
+        "c58eb30281578c2fc9df618d435293597f6b310dda61f25aef53eb974f01be31",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -3952,7 +3953,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "770de5ef53a92a721bc2c28c6b8b18e447ecd3b308e2db0a24626a86f636c89a",
+        "acdb91b2491a585c83229facebc92005782dce335b90029a90d09af794ad485d",
     );
 }
 
@@ -4016,7 +4017,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "4bbd38411206aaf8ce443c3320d75c1bb51aa31c0692ec8f3eb8f307698291b2",
+        "ba89f72b73f5b46f5895e2ac94be4a1cf17f859011bd49688a02a01d4fa83a76",
     );
 }
 
@@ -4078,7 +4079,7 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
     assert_be08_capture(
         "T14 result and solver transcript",
         &(&result, &transcript),
-        "10e87c96c4791c5f3adf78aa9e94af9233da28b19e9424fb6f86874e273d248b",
+        "409a9fc591a632e71e16f11ebda163618d0c76768738f5f7feca87b15f1626a8",
     );
 }
 
@@ -4141,7 +4142,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "83ddea2201f7c82cea67d4447d42462795245a07043b91b772016ec669903ce1",
+        "5309fe23b4342952c87c7995a240e564a39b6ebcf31faa9e03a280a7be75fdd5",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
