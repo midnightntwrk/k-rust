@@ -1353,10 +1353,7 @@ fn ceil_equation(
         for rule in rules {
             // A ceil equation holding an open literal is marked in an execution and not used
             // elsewhere (`crate::literal`); each ceil equation is an axiom of its own.
-            if crate::literal::withheld(
-                &rule.computed_attributes.open_literals,
-                &rule.attributes.unique_id,
-            ) {
+            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 continue;
             }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {
@@ -1618,10 +1615,7 @@ fn select_single_step(
             }
             // A function equation holding an open literal: marked in an execution, and outside
             // one the single step gives up, as for an undecided matching (`crate::literal`).
-            if crate::literal::withheld(
-                &rule.computed_attributes.open_literals,
-                &rule.attributes.unique_id,
-            ) {
+            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 return Ok(None);
             }
             let (renamed, instances) = equation_instances(definition, rule, term, &[]);

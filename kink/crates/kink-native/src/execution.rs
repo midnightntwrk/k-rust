@@ -1921,8 +1921,7 @@ fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) ->
         collect_committed: true,
         collect_windows: depth,
         // A verdict rests on what every reading of K's text gives: a step whose successors
-        // depend on an open parameter answers open, as every run did before reading modes, so
-        // the request returns what it returned under v3 and later.
+        // depend on an open parameter answers open ([`EXECUTION_REQUEST_VERSION`] v10).
         reading_mode: k_rust::backend::ReadingModeArg::Strict,
         schema_version: BACKEND_SCHEMA_VERSION,
     }
@@ -1998,7 +1997,14 @@ fn request(state: Pattern, budget: ExecutionBudget, requested: Requested<'_>) ->
 /// exactly then ([`HaltClass::PollBound`]), and kink-campaign bounds a mutant's result run by
 /// polls, `max(factor × P, floor)` with `P` the polls of the baseline's run of the test, in place
 /// of v8's bound of states (`WorkBudget`); a run without the bound sends the request of v8.
-pub const EXECUTION_REQUEST_VERSION: &str = "kink-native/execution-request/v9";
+/// v10: every request asks k-rust for strict readings (`readingMode: "strict"`): a step whose
+/// successors depend on a parameter K's text leaves open answers open(<parameter>) (an
+/// `indeterminate` leaf with an `open-point` cause) instead of taking the parameter's default.
+/// Under v9 k-rust answered open at an open rule order too, but ran a rule or equation holding a
+/// machine-integer literal its width cannot hold with the residue, marking the run (class
+/// `literal`); such a run now answers open(mint-literal-out-of-range) there, so its leaves
+/// differ.
+pub const EXECUTION_REQUEST_VERSION: &str = "kink-native/execution-request/v10";
 
 /// The request of a stepped run: an observed path set without a work budget or stop rules.
 const STEPPED: Requested<'static> = Requested::unstopped(ResultRun {

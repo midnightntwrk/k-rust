@@ -191,9 +191,10 @@ pub struct SearchOptions {
     /// evaluation of the search sees it, the conditions of rules and equations and the matching
     /// of the target included.
     pub evaluation: EvaluationMode,
-    /// The literals of the request whose element the definition leaves open, as written
-    /// (`definition::Admitted::for_execution`): every state of the search, and the run's list,
-    /// carries the mark `literal` of each (empty by default).
+    /// The machine-integer literals of the request whose element K's text leaves open, as
+    /// written (`definition::Admitted::for_execution`, admitted for a default-mode search only):
+    /// every state of the search records the reading `residue` of mint-literal-out-of-range
+    /// (empty by default).
     pub request_literals: Vec<std::sync::Arc<str>>,
     /// Whether every state the configuration search reports carries its path's trace
     /// (`SearchState::trace`), as by default. A caller that reads no trace passes `false`: the
@@ -967,18 +968,14 @@ fn search_graph_using(
     result
 }
 
-/// The marks of a request's own open literals (`SearchOptions::request_literals`), noted for the
-/// run's record, as the diagnostics every initial state starts with: every path reads them.
+/// The reading of a request's own out-of-range literals (`SearchOptions::request_literals`,
+/// `crate::literal`), noted for the run's record, as the diagnostics every initial state starts
+/// with: every path reads them.
 fn request_literal_marks(
     literals: &[std::sync::Arc<str>],
 ) -> Vec<crate::diagnostic::BackendDiagnostic> {
-    let ((), facts) = crate::path_facts::collect(|| {
-        for literal in literals {
-            crate::path_facts::note(crate::path_facts::PathFact::ChosenValue(
-                crate::literal::mark(literal),
-            ));
-        }
-    });
+    let ((), facts) =
+        crate::path_facts::collect(|| crate::literal::note_request_literals(literals));
     crate::path_facts::diagnostics(&facts.all())
 }
 

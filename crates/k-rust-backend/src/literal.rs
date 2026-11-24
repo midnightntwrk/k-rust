@@ -1,20 +1,28 @@
-//! Literals whose element the definition leaves open (`builtin::ChosenClass::Literal`).
+//! Literals whose element K's text leaves open: the parameter `mint-literal-out-of-range`
+//! (kk:t427-mint-literal-width, `crate::open_point`).
 //!
 //! A literal gets its element when its text is internalized (`Term::domain_value_of`), so no
-//! evaluation can leave it open or mark it. The literal rules leave open the element of a
-//! machine-integer literal its width cannot hold (`term::mint_literal_open`), and k-rust builds
-//! its own element of each, the residue. Every Float literal names one element: its rational
-//! rounded as IEEE 754's correctly rounded decimal-to-binary conversion under roundTiesToEven, an
-//! `Infinity` lexeme the infinity of its sign (`docs/amendments.md`, AM-8).
+//! evaluation can leave it open. The literal rules leave open the element of a machine-integer
+//! literal its width cannot hold, an integer outside `[-2^(W-1), 2^W)` (`term::mint_literal_open`;
+//! a literal of the half range, `-1p64` or `2^64-1` at width 64, names the one bit pattern
+//! both readings of two's complement give, and is no open literal), and k-rust builds its own
+//! element of each, the residue modulo 2^W: the parameter's default reading, `residue`. A literal
+//! whose suffix names another width than its sort's, and a literal with no width suffix, name no
+//! element at all and are refused where their text is read (`k_rust_domain::validate_text`).
+//! Every Float literal names one element: its rational rounded as IEEE 754's correctly rounded
+//! decimal-to-binary conversion under roundTiesToEven, an `Infinity` lexeme the infinity of its
+//! sign (`docs/amendments.md`, AM-8).
 //!
 //! So the text is classified where it is read: every internalization of a sentence or a request
 //! runs [`recording`], and [`observe`], called on every domain value read from text, adds the
-//! open ones to the innermost recording. The load stores a sentence's in
+//! open ones to the innermost recording. The load, which reads no mode, stores a sentence's in
 //! `ComputedRuleAttributes::open_literals`; a claim holding one is refused
-//! (`definition::UnstatedDefinedness::OpenLiteral`); a request's are refused or, for an
-//! execution, marked on every leaf (`definition::Admitted`). An attempt of a rule or an equation
-//! holding one asks [`withheld`]: an execution marks it, with the rule's `UNIQUE_ID`, and goes on;
-//! every other evaluation stops the attempt there, undecided.
+//! (`definition::UnstatedDefinedness::OpenLiteral`); a request's are refused unless it is a run
+//! in default reading mode, which records the reading `residue` on every leaf
+//! (`definition::Admitted::for_execution`, [`note_request_literals`]). An attempt of a rule or an
+//! equation holding one asks [`withheld`]: a run in default mode records the reading and goes on
+//! with the residue; strict mode, and every evaluation outside a run, stops the attempt there,
+//! answering `open(mint-literal-out-of-range)`.
 //!
 //! No hook builds a `Float` from text: `STRING.string2float` and `STRING.float2string` have no
 //! evaluator (their applications are the unsupported-hook outcome). An evaluator added for them
@@ -25,10 +33,8 @@
 use std::{cell::RefCell, sync::Arc};
 
 use crate::{
-    builtin::{ChosenClass, ChosenValue},
     definition::BackendDefinition,
-    evaluation::EvaluationMode,
-    path_facts::PathFact,
+    open_point::{OpenPoint, ParameterReading},
     term::{DomainKind, Term, TermKind},
 };
 
@@ -161,28 +167,42 @@ pub(crate) fn may_hold_open_literal(definition: &BackendDefinition, term: &Term)
     false
 }
 
-/// The mark of an open literal: `hook` is the `UNIQUE_ID` of the rule or equation holding it, or,
-/// for a request's own literal, the literal as written.
-pub(crate) fn mark(hook: &str) -> ChosenValue {
-    ChosenValue::new(Arc::from(hook), ChosenClass::Literal)
+/// The reading a run in default mode takes of every machine-integer literal its width cannot
+/// hold: `mint-literal-out-of-range`'s default, `residue`, the numeral modulo 2^W, which is the
+/// element k-rust builds (`crate::open_point`).
+fn residue() -> ParameterReading {
+    ParameterReading::of(
+        OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
+        crate::open_point::RESIDUE,
+    )
 }
 
-/// Whether an attempt of the sentence `unique_id`, which holds `open_literals`, stops here. In an
-/// execution it goes on with k-rust's element of each literal, and the attempt is marked from its
-/// own scope, whatever becomes of it (a failed match also read the literal). Every other
-/// evaluation stops the attempt, undecided: a proof, an implication or a load analysis must not
-/// rest on an element the definition does not fix, and a skipped attempt would be read as a rule
-/// that does not apply.
-pub(crate) fn withheld(open_literals: &[Arc<str>], unique_id: &str) -> bool {
-    if open_literals.is_empty() {
-        return false;
+/// Whether an attempt of a sentence holding `open_literals` stops here, answering
+/// `open(mint-literal-out-of-range)`. A run in default reading mode goes on with the residue of
+/// each literal, and records the reading from the attempt's own scope, whatever becomes of it (a
+/// failed match also read the literal). Strict mode, and every evaluation outside a run (an
+/// implication, a simplification request, a load analysis, which open no reading scope), stops
+/// the attempt, undecided: it must not rest on an element K's text does not fix, and a skipped
+/// attempt would be read as a rule that does not apply.
+pub(crate) fn withheld(open_literals: &[Arc<str>]) -> bool {
+    !open_literals.is_empty()
+        && !crate::open_point::takes_readings(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()])
+}
+
+/// Note that a request's own out-of-range literals (`literals`, as written) are read by every
+/// path of the run: in default mode each path takes the reading `residue`, recorded as a fact of
+/// the initial states. A strict-mode request holds none: its admission refuses them
+/// (`definition::Admitted::for_execution` is for a default-mode run only).
+pub(crate) fn note_request_literals(literals: &[Arc<str>]) {
+    if literals.is_empty() {
+        return;
     }
-    if crate::evaluation::current() == EvaluationMode::Execution {
-        crate::path_facts::note(PathFact::ChosenValue(mark(unique_id)));
-        false
-    } else {
-        true
-    }
+    let taken =
+        crate::open_point::takes_readings(OpenPoint::MINT_LITERAL_OUT_OF_RANGE, &[residue()]);
+    debug_assert!(
+        taken,
+        "a request's out-of-range literals {literals:?} are admitted for a default-mode run only"
+    );
 }
 
 #[cfg(test)]
@@ -192,10 +212,10 @@ mod tests {
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
     use crate::{
-        builtin::ChosenClass,
         confluence::{CheckScope, UnjoinedReason},
         definition::{BackendDefinition, DefinitionError, RequestLiterals},
         evaluation::{EvaluationMode, with_evaluation},
+        open_point::{ReadingMode, ReadingScope},
         simplify::SimplificationOptions,
         term::{Term, TermKind},
     };
@@ -274,12 +294,15 @@ mod tests {
     /// marks the attempt; every other evaluation leaves the application unevaluated, and an
     /// equation of determined literals is evaluated in every mode.
     #[test]
-    fn an_equation_holding_an_open_literal_is_marked_in_an_execution_and_withheld_elsewhere() {
+    fn an_equation_holding_an_open_literal_takes_the_residue_in_default_mode_only() {
         let definition = definition();
-        let simplified = |mode, name: &str| {
+        // The simplification of `name()` in reading mode `mode` (none: no scope, as outside a
+        // run), under either evaluation mode, with the readings its path took.
+        let simplified = |mode: Option<ReadingMode>, evaluation, name: &str| {
             let subject = term(&definition, &format!("{name}{{}}()"));
-            with_evaluation(mode, || {
-                crate::path_facts::run(|| {
+            let _scope = mode.map(ReadingScope::enter);
+            with_evaluation(evaluation, || {
+                let ((value, facts), _run) = crate::path_facts::run(|| {
                     crate::path_facts::collect(|| {
                         crate::simplify::simplify(
                             &definition,
@@ -290,41 +313,69 @@ mod tests {
                         .unwrap()
                         .term
                     })
-                    .0
-                })
+                });
+                let readings = crate::diagnostic::parameter_readings(
+                    &crate::path_facts::diagnostics(&facts.all()),
+                )
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+                let marks = facts
+                    .all()
+                    .iter()
+                    .filter_map(crate::path_facts::PathFact::chosen_value)
+                    .count();
+                assert_eq!(marks, 0, "{name}: an open literal is no chosen value");
+                (value, readings)
             })
         };
-        let marks = |facts: &[crate::path_facts::PathFact]| {
-            facts
-                .iter()
-                .filter_map(crate::path_facts::PathFact::chosen_value)
-                .map(|chosen| (chosen.hook.to_string(), chosen.class))
-                .collect::<Vec<_>>()
-        };
-        {
+        for evaluation in [EvaluationMode::Proof, EvaluationMode::Execution] {
             let name = "wide";
-            let (proof, facts) = simplified(EvaluationMode::Proof, name);
-            assert!(
-                matches!(proof.kind(), TermKind::Application { .. }),
-                "{name}: {proof:?}"
-            );
-            assert!(marks(&facts).is_empty(), "{name}: {facts:?}");
-            let (execution, facts) = simplified(EvaluationMode::Execution, name);
-            assert!(
-                matches!(execution.kind(), TermKind::DomainValue { .. }),
-                "{name}: {execution:?}"
-            );
-            assert_eq!(marks(&facts), [(name.to_owned(), ChosenClass::Literal)]);
-        }
-        for name in ["big", "near", "narrow"] {
-            for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
-                let (value, facts) = simplified(mode, name);
+            for mode in [None, Some(ReadingMode::Strict)] {
+                let (value, readings) = simplified(mode, evaluation, name);
                 assert!(
-                    matches!(value.kind(), TermKind::DomainValue { .. }),
-                    "{name}: {value:?}"
+                    matches!(value.kind(), TermKind::Application { .. }),
+                    "{name} {mode:?}: {value:?}"
                 );
-                assert!(marks(&facts).is_empty(), "{name}: {facts:?}");
+                assert!(readings.is_empty(), "{name} {mode:?}: {readings:?}");
             }
+            let (value, readings) = simplified(Some(ReadingMode::Default), evaluation, name);
+            assert!(
+                matches!(value.kind(), TermKind::DomainValue { .. }),
+                "{name}: {value:?}"
+            );
+            assert_eq!(readings, [("mint-literal-out-of-range", "residue")]);
+            for name in ["big", "near", "narrow"] {
+                for mode in [None, Some(ReadingMode::Strict), Some(ReadingMode::Default)] {
+                    let (value, readings) = simplified(mode, evaluation, name);
+                    assert!(
+                        matches!(value.kind(), TermKind::DomainValue { .. }),
+                        "{name}: {value:?}"
+                    );
+                    assert!(readings.is_empty(), "{name}: {readings:?}");
+                }
+            }
+        }
+    }
+
+    /// A literal of the half range names the one bit pattern both readings of two's complement
+    /// give, and is no open literal: `-1p64`, `2^63p64` and `(2^64 - 1)p64`; one past either end
+    /// is.
+    #[test]
+    fn half_range_literals_are_ordinary_values() {
+        use crate::term::DomainKind;
+        let width = k_rust_domain::MIntWidth::Bits(64);
+        for text in [
+            "-1p64",
+            "9223372036854775808p64",
+            "18446744073709551615p64",
+            "-9223372036854775808p64",
+            "0p64",
+        ] {
+            assert!(!super::open(DomainKind::MInt(width), text), "{text}");
+        }
+        for text in ["18446744073709551616p64", "-9223372036854775809p64"] {
+            assert!(super::open(DomainKind::MInt(width), text), "{text}");
         }
     }
 

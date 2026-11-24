@@ -188,10 +188,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
             // An equation holding a literal whose element the definition leaves open: marked in
             // an execution, undecided elsewhere, so that no lower group fires in its place
             // (`crate::literal`).
-            if crate::literal::withheld(
-                &rule.computed_attributes.open_literals,
-                &rule.attributes.unique_id,
-            ) {
+            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));

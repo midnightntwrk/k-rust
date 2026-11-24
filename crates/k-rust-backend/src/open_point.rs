@@ -52,6 +52,12 @@ impl OpenPoint {
         parameter: "rule-owise-beside-priority",
     };
 
+    /// kk:t427-mint-literal-width: the element of a machine-integer literal whose integer the
+    /// width cannot hold, outside `[-2^(W-1), 2^W)` (`literal`, `term::mint_literal_open`).
+    pub const MINT_LITERAL_OUT_OF_RANGE: Self = Self {
+        parameter: "mint-literal-out-of-range",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -116,9 +122,12 @@ pub(crate) const SMALLER_PRIORITY: &str = "priority-smaller";
 pub(crate) const PRIORITY_ATTRIBUTE: &str = "priority-attribute";
 /// kk:t424-rewrite-owise-beside-another-priority's reading `priority-owise`: owise's 200 holds.
 pub(crate) const PRIORITY_OWISE: &str = "priority-owise";
+/// kk:t427-mint-literal-width's reading `residue`: a machine-integer literal names its numeral
+/// modulo 2^N, whatever its magnitude or sign.
+pub(crate) const RESIDUE: &str = "residue";
 
 /// Every parameter of KCore's registry, `kcore/open-points.toml`, in its order (as of KCore's
-/// `q-registry` at 9926171b6).
+/// `q-registry` at 39863774f).
 pub const PARAMETERS: &[Parameter] = &[
     Parameter {
         name: "rule-blocks-with-undefined-result",
@@ -170,6 +179,11 @@ pub const PARAMETERS: &[Parameter] = &[
             name: "least-candidate",
             picks: &[PRIORITY_ATTRIBUTE, PRIORITY_OWISE],
         },
+    },
+    Parameter {
+        name: "mint-literal-out-of-range",
+        entry: "kk:t427-mint-literal-width",
+        choice: Choice::Default(RESIDUE),
     },
     Parameter {
         name: "overload-uncovered-arguments",

@@ -594,9 +594,9 @@ pub struct Admitted<'a> {
     match_target: bool,
 }
 
-/// The literals of a request whose element the definition leaves open (`crate::literal`), as
-/// written, in first-read order: the internalizations of an execution's patterns add them
-/// ([`Admitted::for_execution`]), and the run marks every leaf with each
+/// The literals of a request whose element K's text leaves open (`crate::literal`), as written,
+/// in first-read order: the internalizations of a default-mode run's patterns add them
+/// ([`Admitted::for_execution`]), and every leaf of the run records the reading `residue`
 /// (`rewrite::ExecutionOptions::request_literals`).
 #[derive(Debug, Default)]
 pub struct RequestLiterals(std::cell::RefCell<Vec<std::sync::Arc<str>>>);
@@ -701,16 +701,32 @@ impl<'a> Admitted<'a> {
         self.definition
     }
 
-    /// The pattern admitted for an execution, which takes k-rust's element of each literal the
-    /// definition leaves open (`crate::literal`) and marks it: every internalization adds the
-    /// pattern's open literals, as written, to `literals`, which the caller hands to the run
+    /// The pattern admitted for a run in default reading mode, which takes the reading `residue`
+    /// of each machine-integer literal its width cannot hold (`crate::literal`, the parameter
+    /// mint-literal-out-of-range) and records it: every internalization adds the pattern's open
+    /// literals, as written, to `literals`, which the caller hands to the run
     /// (`rewrite::ExecutionOptions::request_literals`). Without it an internalization refuses a
-    /// pattern holding one ([`DefinitionError::OpenLiteral`]), as every route but an execution
-    /// must not rest on k-rust's element.
+    /// pattern holding one ([`DefinitionError::OpenLiteral`]), answering
+    /// open(mint-literal-out-of-range), as every other route (a strict-mode run, a request that
+    /// is no run) must not rest on a reading.
     pub fn for_execution(self, literals: &'a RequestLiterals) -> Self {
         Self {
             literals: Some(literals),
             ..self
+        }
+    }
+
+    /// The pattern admitted for a run in `mode`: [`Self::for_execution`] in default mode; in
+    /// strict mode the pattern as admitted, which refuses an out-of-range literal, answering
+    /// open(mint-literal-out-of-range), since a strict run takes no reading.
+    pub fn for_run(
+        self,
+        mode: crate::open_point::ReadingMode,
+        literals: &'a RequestLiterals,
+    ) -> Self {
+        match mode {
+            crate::open_point::ReadingMode::Default => self.for_execution(literals),
+            crate::open_point::ReadingMode::Strict => self,
         }
     }
 
@@ -1745,9 +1761,10 @@ pub enum DefinitionError {
     /// A request's predicate whose definedness the backend cannot state as an equivalent
     /// predicate ([`Admitted`]), so it is refused rather than decided as written.
     UnstatedDefinedness(UnstatedDefinedness),
-    /// A request outside an execution holds this literal, as written, whose element the
-    /// definition leaves open (`crate::literal`, class `literal`): no answer but an execution's,
-    /// which marks it, may rest on k-rust's element ([`Admitted::for_execution`]).
+    /// A request holds this machine-integer literal, as written, whose element K's text leaves
+    /// open (`crate::literal`, the parameter mint-literal-out-of-range), and is no run in default
+    /// reading mode, the one answer that may rest on the reading `residue`, which it records
+    /// ([`Admitted::for_execution`]): the request answers open(mint-literal-out-of-range).
     OpenLiteral(String),
 }
 
@@ -1808,7 +1825,7 @@ impl fmt::Display for UnstatedDefinedness {
             Self::RefusedReading(error) => write!(formatter, "{error}"),
             Self::OpenLiteral(literal) => write!(
                 formatter,
-                "the claim holds the literal `{literal}`, whose element the definition leaves open (class literal)"
+                "the claim holds the literal `{literal}`, whose element K's text leaves open: open(mint-literal-out-of-range)"
             ),
             Self::SetVariable(variable) => write!(
                 formatter,
@@ -2132,8 +2149,9 @@ impl fmt::Display for DefinitionError {
             }
             Self::OpenLiteral(literal) => write!(
                 formatter,
-                "The request holds the literal `{literal}`, whose element the definition leaves \
-                 open (class literal): only an execution takes k-rust's element, and marks it"
+                "The request holds the literal `{literal}`, whose element K's text leaves open: \
+                 open(mint-literal-out-of-range); only a run in default reading mode takes the \
+                 reading residue, and records it"
             ),
         }
     }
@@ -3167,9 +3185,13 @@ impl BackendDefinition {
         // Every analysis of the load (the critical-pair check behind the value claims, the
         // rewrite rules' definedness) computes facts that proofs read later, so it evaluates only
         // consequences of the definition, whatever scope the caller loads it in
-        // (`crate::evaluation`).
+        // (`crate::evaluation`). The load reads no reading mode: it takes no reading of a
+        // parameter K's text leaves open, whatever scope the caller loads it in
+        // (`crate::open_point`).
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
+        let _strict =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
         let mut axioms = Vec::new();
         let mut claims = Vec::new();
         let mut subsorts = Vec::new();
@@ -3582,6 +3604,8 @@ impl BackendDefinition {
     ) -> crate::confluence::ValueClaims {
         let _proof =
             crate::evaluation::EvaluationScope::enter(crate::evaluation::EvaluationMode::Proof);
+        let _strict =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
         let mut copy = self.clone();
         copy.value_claims = crate::confluence::ValueClaims::withheld();
         crate::confluence::check(&copy, scope, memo)

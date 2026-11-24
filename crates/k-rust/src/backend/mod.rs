@@ -3635,12 +3635,14 @@ impl Backend {
                     "invalid executable state",
                     BackendErrorKind::InvalidState,
                 ))?;
-            // An execution runs a program, which takes k-rust's element of a literal the definition
-            // leaves open and marks every leaf with it, the state-match target's included.
+            // An execution in default reading mode takes the residue of a machine-integer literal
+            // its width cannot hold and records the reading on every leaf, the state-match
+            // target's included; in strict mode such a literal is refused (`Admitted::for_run`).
             let literals = k_rust_backend::definition::RequestLiterals::new();
+            let reading_mode = request.reading_mode.into();
             let initial = definition
                 .admit_unverified(&syntax, &[])
-                .for_execution(&literals)
+                .for_run(reading_mode, &literals)
                 .internalize_pattern()
                 .map_err(kinded(
                     "could not internalize execution state",
@@ -3653,7 +3655,7 @@ impl Backend {
             let match_target = |pattern: &KorePattern, context: &'static str| {
                 definition
                     .admit_unverified(pattern, &[])
-                    .for_execution(&literals)
+                    .for_run(reading_mode, &literals)
                     .as_match_target()
                     .internalize_pattern()
                     .map_err(error(context))
@@ -3805,12 +3807,13 @@ impl Backend {
                     "invalid executable state",
                     BackendErrorKind::InvalidState,
                 ))?;
-            // A search of a program marks the literals it reads whose element the definition
-            // leaves open, on every state, the target's included.
+            // A search in default reading mode records the reading of the machine-integer literals
+            // it reads whose width cannot hold them, on every state, the target's included; in
+            // strict mode such a literal is refused (`Admitted::for_run`).
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&syntax, &[])
-                .for_execution(&literals)
+                .for_run(options.reading_mode, &literals)
                 .internalize_pattern()
                 .map_err(kinded(
                     "could not internalize search state",
@@ -3885,12 +3888,13 @@ impl Backend {
                     "invalid executable state",
                     BackendErrorKind::InvalidState,
                 ))?;
-            // A search of a program marks the literals it reads whose element the definition
-            // leaves open, on every state, the target's included.
+            // A search in default reading mode records the reading of the machine-integer literals
+            // it reads whose width cannot hold them, on every state, the target's included; in
+            // strict mode such a literal is refused (`Admitted::for_run`).
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&syntax, &[])
-                .for_execution(&literals)
+                .for_run(options.reading_mode, &literals)
                 .internalize_pattern()
                 .map_err(kinded(
                     "could not internalize path-search state",
@@ -3971,12 +3975,13 @@ impl Backend {
                     "invalid executable state",
                     BackendErrorKind::InvalidState,
                 ))?;
-            // A search of a program marks the literals it reads whose element the definition
-            // leaves open, on every state, the target's included.
+            // A search in default reading mode records the reading of the machine-integer literals
+            // it reads whose width cannot hold them, on every state, the target's included; in
+            // strict mode such a literal is refused (`Admitted::for_run`).
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&initial_syntax, &[])
-                .for_execution(&literals)
+                .for_run(options.reading_mode, &literals)
                 .internalize_pattern()
                 .map_err(kinded(
                     "could not internalize pattern-search state",
@@ -3984,7 +3989,7 @@ impl Backend {
                 ))?;
             let target = definition
                 .admit_unverified(&target_syntax, &[])
-                .for_execution(&literals)
+                .for_run(options.reading_mode, &literals)
                 .as_match_target()
                 .internalize_pattern()
                 .map_err(error("could not internalize search pattern"))?;
@@ -4059,12 +4064,13 @@ impl Backend {
                     "invalid executable state",
                     BackendErrorKind::InvalidState,
                 ))?;
-            // A search of a program marks the literals it reads whose element the definition
-            // leaves open, on every state, the target's included.
+            // A search in default reading mode records the reading of the machine-integer literals
+            // it reads whose width cannot hold them, on every state, the target's included; in
+            // strict mode such a literal is refused (`Admitted::for_run`).
             let literals = k_rust_backend::definition::RequestLiterals::new();
             let initial = definition
                 .admit_unverified(&initial_syntax, &[])
-                .for_execution(&literals)
+                .for_run(options.reading_mode, &literals)
                 .internalize_pattern()
                 .map_err(kinded(
                     "could not internalize path-pattern-search state",
@@ -4072,7 +4078,7 @@ impl Backend {
                 ))?;
             let target = definition
                 .admit_unverified(&target_syntax, &[])
-                .for_execution(&literals)
+                .for_run(options.reading_mode, &literals)
                 .as_match_target()
                 .internalize_pattern()
                 .map_err(error("could not internalize search pattern"))?;

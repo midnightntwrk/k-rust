@@ -2581,8 +2581,12 @@ fn krun_names_each_ill_formed_float_application_and_wide_mint_literal_at_load() 
         ("nested", "rule", &["`FLOAT.min`", "p24x8", "p53x11"]),
         ("convert", "rule", &["`FLOAT.mul`", "p24x8", "p53x11"]),
         ("mixf", "equation", &["`FLOAT.sub`", "p24x8", "p53x11"]),
-        ("wide", "rule", &["`256p8`", "(class literal)", "Int2MInt"]),
-        ("widef", "equation", &["`-129p8`", "(class literal)"]),
+        (
+            "wide",
+            "rule",
+            &["`256p8`", "(mint-literal-out-of-range)", "Int2MInt"],
+        ),
+        ("widef", "equation", &["`-129p8`", "(mint-literal-out-of-range)"]),
     ];
     for (label, kind, needles) in expected {
         let found = named(label);

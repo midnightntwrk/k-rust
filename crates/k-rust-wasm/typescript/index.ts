@@ -1401,7 +1401,6 @@ export type SearchFailure =
       satisfiability: SearchSatisfiability
     }
   /** A rule holds literals whose element the definition leaves open (class literal); not a solver query. */
-  | { kind: 'open-literal'; rule: string; literals: string[] }
   /**
    * The step reached a point K's text leaves open, `point` its catalogue id (`kk:<id>`), and gives
    * no successors: `rule` is the rule whose attempt reached it, `term` the open term, where known.

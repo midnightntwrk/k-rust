@@ -833,18 +833,14 @@ impl RpcService {
                 definition
                     .validate_executable_pattern(&associated)
                     .map_err(|error| pattern_fault(error, &syntax))?;
-                // An execution takes k-rust's element of a literal the definition leaves open and
-                // marks every leaf with it; in the default mode a state holding one is refused,
-                // as no answer outside an execution may rest on that element.
+                // A run in default reading mode takes the residue of a machine-integer literal its
+                // width cannot hold and records the reading (`readings`); in strict mode a state
+                // holding one is refused, answering open(mint-literal-out-of-range).
                 let evaluation: EvaluationMode = evaluation_mode.into();
                 let literals = k_rust_backend::definition::RequestLiterals::new();
-                let admitted = definition.admit_unverified(&associated, &[]);
-                let admitted = if evaluation == EvaluationMode::Execution {
-                    admitted.for_execution(&literals)
-                } else {
-                    admitted
-                };
-                let initial = admitted
+                let initial = definition
+                    .admit_unverified(&associated, &[])
+                    .for_run(reading_mode.into(), &literals)
                     .internalize_pattern()
                     .map_err(|error| pattern_fault(error, &syntax))?;
                 let configuration_variables = pattern_variables(&initial);
@@ -1856,10 +1852,6 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
             k_rust_backend::rewrite::IndeterminateReason::Remainder { rule_ids, .. } => (
                 "Uncertain about the remainder after applying a rule",
                 rule_ids.first(),
-            ),
-            k_rust_backend::rewrite::IndeterminateReason::OpenLiteral { rule_id, .. } => (
-                "A rule holds a literal whose element the definition leaves open",
-                Some(rule_id),
             ),
             k_rust_backend::rewrite::IndeterminateReason::OpenPoint { rule_id, .. } => (
                 "A rule reaches a point K's text leaves open",

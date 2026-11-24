@@ -634,20 +634,19 @@ pub(super) fn apply_rule_with_match(
     }
     let _span = measure::algorithm_span(Algorithm::BackendRewriteApply);
     measure::bump(Counter::RewriteRuleAttempts);
-    // A rule holding a literal whose element the definition leaves open: an execution marks the
-    // attempt from its own scope, whatever becomes of it; every other route stops it undecided,
-    // never skips it, as a skipped successor would be read as one no model has
-    // (`crate::literal`). It is stopped only where its left-hand side may match the subject in
-    // some model: where the left-hand side holds no open literal
-    // (`ComputedRuleAttributes::open_literal_in_lhs`), its match is the same in every model, and
-    // otherwise the left-hand side with each value an open literal may have written replaced by
-    // a variable (`literal::generalized`) matches whatever it matches in any of them. A failed
-    // match of that pattern refutes the rule in every model, as in any attempt; a match that
-    // succeeds or is undecided (the attempt would go on to read the literal) stops it.
-    if crate::literal::withheld(
-        &rule.computed_attributes.open_literals,
-        &rule.attributes.unique_id,
-    ) {
+    // A rule holding a machine-integer literal its width cannot hold, whose element K's text
+    // leaves open (`crate::literal`, the parameter mint-literal-out-of-range): where its
+    // left-hand side may match the subject under some reading, a run in default reading mode
+    // records the reading `residue` and goes on with the residue, and strict mode, or any route
+    // outside a run, stops the attempt answering open(mint-literal-out-of-range), never skips it,
+    // as a skipped successor would be read as one no reading has. Where the left-hand side holds
+    // no open literal (`ComputedRuleAttributes::open_literal_in_lhs`), its match is the same
+    // under every reading, and otherwise the left-hand side with each value an open literal may
+    // have written replaced by a variable (`literal::generalized`) matches whatever it matches
+    // under any of them. A failed match of that pattern refutes the rule under every reading, as
+    // in any attempt, and takes no reading; a match that succeeds or is undecided (the attempt
+    // would go on to read the literal) takes one or stops.
+    if !rule.computed_attributes.open_literals.is_empty() {
         // The rule is apart from the subject here: the renaming above re-entered otherwise. The
         // generalized pattern's own variables are checked apart by the matcher.
         let refuted = matched.is_none()
@@ -668,12 +667,12 @@ pub(super) fn apply_rule_with_match(
             measure::bump(Counter::RewriteMatchFailures);
             return Ok(RuleAttempt::NotApplicable);
         }
-        return Ok(RuleAttempt::Indeterminate(
-            IndeterminateReason::OpenLiteral {
+        if crate::literal::withheld(&rule.computed_attributes.open_literals) {
+            return Ok(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
                 rule_id: rule.attributes.unique_id.clone(),
-                literals: rule.computed_attributes.open_literals.to_vec(),
-            },
-        ));
+                point: crate::open_point::OpenPoint::MINT_LITERAL_OUT_OF_RANGE,
+            }));
+        }
     }
     // Every contradicted claim the attempt observes, in its match, its conditions or its
     // right-hand side, names this rule (`crate::path_facts`).

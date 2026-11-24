@@ -1042,12 +1042,6 @@ pub enum SearchFailureOutput<K = Value> {
         predicates: Vec<K>,
         satisfiability: SatisfiabilityOutput<K>,
     },
-    /// A rule holds literals whose element the definition leaves open (class `literal`), as
-    /// written: outside an execution its attempt stops there. Not a solver query.
-    OpenLiteral {
-        rule: String,
-        literals: Vec<String>,
-    },
     /// The step reached a point K's text leaves open, named by its `parameter` in KCore's
     /// registry (`k_rust_backend::open_point::PARAMETERS`), where the step answers open: in strict
     /// mode, or at an undecided parameter or one default mode does not yet take, so it gives no
@@ -2184,12 +2178,6 @@ fn indeterminate_failure_output<K: WireKore>(
             predicates: predicates_output(predicates, result_sort)?,
             satisfiability: satisfiability_output(satisfiability, result_sort)?,
         },
-        IndeterminateReason::OpenLiteral { rule_id, literals } => {
-            SearchFailureOutput::OpenLiteral {
-                rule: rule_id,
-                literals: literals.iter().map(ToString::to_string).collect(),
-            }
-        }
         IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
             parameter: point.parameter.to_owned(),
             rule: Some(rule_id),

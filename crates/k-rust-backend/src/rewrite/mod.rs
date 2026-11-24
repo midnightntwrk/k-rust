@@ -586,16 +586,12 @@ pub enum IndeterminateReason {
         predicates: Vec<Predicate>,
         satisfiability: Result<Satisfiability, SmtError>,
     },
-    /// The rule holds literals whose element the definition leaves open (`crate::literal`,
-    /// class `literal`), as written: outside an execution its attempt stops there, as whether
-    /// and how it applies may differ in another model.
-    OpenLiteral {
-        rule_id: String,
-        literals: Vec<std::sync::Arc<str>>,
-    },
-    /// The rule's attempt (its right-hand side, its conditions, or what they evaluate) reached a
-    /// point K's text leaves open ([`crate::open_point`]): the configuration's successors differ
-    /// between the readings of `point`'s entry, so the step gives none and names it.
+    /// The rule's attempt (its left-hand side, its right-hand side, its conditions, or what they
+    /// evaluate) reached a point K's text leaves open ([`crate::open_point`]) where the step takes
+    /// no reading (strict mode, an undecided parameter, or a route outside a run): the
+    /// configuration's successors differ between the readings of `point`'s parameter, so the
+    /// step gives none and names it. A rule holding a machine-integer literal its width cannot
+    /// hold answers `mint-literal-out-of-range` (`crate::literal`).
     OpenPoint {
         rule_id: String,
         point: crate::open_point::OpenPoint,
@@ -819,10 +815,11 @@ pub struct ExecutionOptions {
     /// arrival takes the windows that go on into the recorded state's subtree (the cost is stated
     /// in `coverage::windows`). Asking changes nothing else in the result.
     pub collect_windows: Option<std::num::NonZeroUsize>,
-    /// The literals of the request whose element the definition leaves open, as written
-    /// (`definition::Admitted::for_execution`): every path reads them, so each initial state, and
-    /// every leaf after it, carries the mark `literal` of each, and so does the run's list
-    /// (empty by default).
+    /// The machine-integer literals of the request whose element K's text leaves open, as
+    /// written (`definition::Admitted::for_execution`, admitted for a default-mode run only):
+    /// every path reads them, so each initial state, and every leaf after it, records the
+    /// reading `residue` of mint-literal-out-of-range ([`ExecutionLeaf::readings`]; empty by
+    /// default).
     pub request_literals: Vec<std::sync::Arc<str>>,
     /// The rules whose steps an in-process probe observes, on their before or after side
     /// (`probe`, [`execute_with_probe`]); none by default. Without a probe nothing is asked and

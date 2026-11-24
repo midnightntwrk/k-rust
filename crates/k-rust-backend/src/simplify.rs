@@ -5135,10 +5135,7 @@ fn apply_ceil_theory(
         match scan_group(rules, indeterminate, |rule| {
             // A ceil equation holding an open literal (`crate::literal`): undecided outside an
             // execution.
-            if crate::literal::withheld(
-                &rule.computed_attributes.open_literals,
-                &rule.attributes.unique_id,
-            ) {
+            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
@@ -5577,7 +5574,7 @@ fn apply_predicate_theory(
         match scan_group(rules, indeterminate, |rule| {
             // A predicate equation holding an open literal (`crate::literal`): undecided outside
             // an execution.
-            if crate::literal::withheld(&rule.open_literals, &rule.attributes.unique_id) {
+            if crate::literal::withheld(&rule.open_literals) {
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
@@ -8030,10 +8027,7 @@ fn matches_top_equation(
         for rule in rules {
             // A lemma holding an open literal is marked in an execution and not used elsewhere
             // (`crate::literal`); a lemma not used leaves the operand as it is.
-            if crate::literal::withheld(
-                &rule.computed_attributes.open_literals,
-                &rule.attributes.unique_id,
-            ) {
+            if crate::literal::withheld(&rule.computed_attributes.open_literals) {
                 continue;
             }
             let (rule, instances) = equation_instances(definition, rule, term, known_predicates);

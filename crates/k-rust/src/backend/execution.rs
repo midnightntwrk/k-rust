@@ -461,11 +461,11 @@ pub fn value_claim_findings(definition: &BackendDefinition) -> Vec<ValueClaimFin
                     pair.reason,
                 )
             } else if let UnjoinedReason::OpenLiteral(literal) = &pair.reason {
-                // Reported only where it withdraws a claim (`UnjoinedPair::reported`): an
-                // execution applies the equation, with k-rust's element of the literal, and marks
-                // the run; every other evaluation withholds it.
+                // Reported only where it withdraws a claim (`UnjoinedPair::reported`): a run in
+                // default reading mode applies the equation, with the residue of the literal, and
+                // records the reading; strict mode and every other evaluation withhold it.
                 format!(
-                    "the equation {} holds the literal `{literal}`, whose element the definition leaves open: an execution applies it with k-rust's element and marks the run (class literal), no other evaluation applies it, and no overlap of it is decided on that element{claims}",
+                    "the equation {} holds the literal `{literal}`, whose element K's text leaves open (mint-literal-out-of-range): a run applies it with the reading residue and records it, --strict-readings and every other evaluation do not apply it, and no overlap of it is decided on that element{claims}",
                     equation(&pair.first),
                 )
             } else if matches!(pair.reason, UnjoinedReason::ComputedBelowRoot(_)) {
@@ -614,7 +614,7 @@ pub fn ill_formed_use_findings(definition: &BackendDefinition) -> Vec<ValueClaim
                 IllFormed::WideLiteral(literal) => (
                     format!("the machine-integer literal `{literal}` outside its width"),
                     format!(
-                        "{sentence} holds the machine-integer literal `{literal}`, whose value its width `W` cannot hold (it is outside [-2^(W-1), 2^W)): domains.md gives it no element, so an execution takes k-rust's, the value modulo 2^W, and marks every attempt of the {} (class literal), and every other evaluation stops such an attempt undecided; Int2MInt of the integer is that element in every model",
+                        "{sentence} holds the machine-integer literal `{literal}`, whose value its width `W` cannot hold (it is outside [-2^(W-1), 2^W)): domains.md gives it no element (mint-literal-out-of-range), so a run takes the reading residue, the value modulo 2^W, and records it at every attempt of the {}, and --strict-readings and every other evaluation stop such an attempt at open(mint-literal-out-of-range); Int2MInt of the integer is that element in every model",
                         match found.sentence {
                             Sentence::Rule => "rule",
                             Sentence::Equation => "equation",
@@ -1692,6 +1692,19 @@ fn run_backend_with_solver(
     initial: Vec<Pattern>,
     options: BackendRunOptions,
 ) -> Result<BackendRunOutput, Box<dyn Error>> {
+    // The patterns were admitted for a run in default reading mode (`Admitted::for_execution`);
+    // a strict run takes no reading, so a pattern holding a machine-integer literal its width
+    // cannot hold answers open(mint-literal-out-of-range), as its admission would.
+    if options.reading_mode == k_rust_backend::open_point::ReadingMode::Strict
+        && let Some(literal) = options.request_literals.first().or(options
+            .match_target
+            .as_ref()
+            .and_then(|target| target.request_literals.first()))
+    {
+        return Err(
+            k_rust_backend::definition::DefinitionError::OpenLiteral(literal.to_string()).into(),
+        );
+    }
     with_evaluation(EvaluationMode::Execution, || {
         run_backend_in_execution(backend, solver, initial, options)
     })
@@ -1725,6 +1738,14 @@ fn run_backend_in_execution(
                 },
             },
         };
+        if options.reading_mode == k_rust_backend::open_point::ReadingMode::Strict
+            && let Some(literal) = target.request_literals.first()
+        {
+            return Err(
+                k_rust_backend::definition::DefinitionError::OpenLiteral(literal.to_string())
+                    .into(),
+            );
+        }
         let result = search_pattern_disjunction_with_solver(
             backend,
             initial,
@@ -2730,7 +2751,7 @@ mod value_claim_finding_tests {
         assert!(finding.withdrawn.contains(&"c".to_owned()), "{finding:?}");
         assert!(
             finding.message.starts_with(
-                "the equation open holds the literal `256p8`, whose element the definition leaves open: an execution applies it with k-rust's element and marks the run (class literal), no other evaluation applies it"
+                "the equation open holds the literal `256p8`, whose element K's text leaves open (mint-literal-out-of-range): a run applies it with the reading residue and records it, --strict-readings and every other evaluation do not apply it"
             ),
             "{finding:?}"
         );

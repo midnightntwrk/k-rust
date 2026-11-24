@@ -82,7 +82,10 @@ fn the_parameters_mirror_kcores_registry() {
 
 /// The entries the registry names that land with KCore's registry and are not in the catalogue
 /// yet. The list only shrinks: an entry here that exists fails the test below.
-const PENDING_ENTRIES: &[&str] = &["kk:t425-eq-owise-beside-another-priority"];
+const PENDING_ENTRIES: &[&str] = &[
+    "kk:t425-eq-owise-beside-another-priority",
+    "kk:t427-mint-literal-width",
+];
 
 /// Every decided default and every policy pick is one of the `[[reading]]` names of the
 /// parameter's catalogue entry.
