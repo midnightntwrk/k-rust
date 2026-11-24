@@ -64,6 +64,28 @@ impl KoreVariableIdentity {
 pub struct CompiledSearchPattern {
     pub pattern: Pattern,
     pub generated_anonymous_variables: BTreeSet<KoreVariableIdentity>,
+    /// Each named variable of the pattern text whose name is a whole token of a sort at or below
+    /// a sort it stands at, in order of first occurrence (the check of `VariableShadowsToken`,
+    /// over the pattern's module view). K's own `#UpperId` lexeme outranks a module's token
+    /// regex, so such a name reads as a variable, which matches every term where it stands,
+    /// though the author may have meant the token. A variable with a written sort cast
+    /// (`X:Name`) states a variable and is not reported, nor is one at `K` or `KItem`, nor a
+    /// generated, anonymous or set variable; one occurrence is reported as several are.
+    pub token_shadowing_variables: Vec<TokenShadowingVariable>,
+}
+
+/// A variable of a search pattern spelled as a token of a sort where it stands
+/// ([`CompiledSearchPattern::token_shadowing_variables`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TokenShadowingVariable {
+    /// The name as written.
+    pub name: String,
+    /// The K sort the variable stands at, after sort inference.
+    pub place: String,
+    /// The K sorts at or below `place` of which `name` is a whole token.
+    pub token_sorts: Vec<String>,
+    /// The `#token` literals that write the token instead, such as `#token("Other", "Name")`.
+    pub spellings: String,
 }
 
 /// What cell completion did to the cell fragments of a compiled search pattern
@@ -257,7 +279,19 @@ pub fn compile_search_pattern_with_splits(
     let mut sentence = sentence;
     rename_bound_apart_in_sentence(&mut sentence);
     let (sentence, mut generated) = resolve_anon_vars_in_sentence(sentence);
+    // A variable written with a sort cast, read before the casts are resolved into the
+    // variables they type.
+    let cast_variables = written_cast_variables(&sentence);
     let sentence = resolve_semantic_casts_with_pending_predicates_in_sentence(subsorts, sentence)?;
+    // After sort inference, which gives every variable the sort it stands at.
+    let token_shadowing_variables = token_shadowing_variables(
+        parsing_definition,
+        module,
+        subsorts,
+        &sentence,
+        &generated,
+        &cast_variables,
+    );
     let (sentence, cell_generated, fragment_splits) =
         concretize_cells_in_sentence_splitting(execution_definition, module, sentence)?;
     generated.extend(cell_generated);
@@ -439,9 +473,61 @@ pub fn compile_search_pattern_with_splits(
         CompiledSearchPattern {
             pattern,
             generated_anonymous_variables,
+            token_shadowing_variables,
         },
         splits,
     ))
+}
+
+/// The variables of `sentence` the text writes a sort cast on (`X:Name`), which states a variable.
+fn written_cast_variables(sentence: &Sentence) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for (_, root) in sentence.terms() {
+        root.visit_preorder(&mut |term| {
+            if let Term::Variable { name, .. } = term.unannotated() {
+                names.insert(name.clone());
+            }
+        });
+    }
+    names.retain(|name| crate::definition::checks::token_shadows::has_written_cast(sentence, name));
+    names
+}
+
+/// [`CompiledSearchPattern::token_shadowing_variables`] of `sentence`, the pattern after sort
+/// inference: over the token productions of `module`'s view in `parsing_definition`, whose
+/// grammar read the text, and `subsorts`. A variable the passes minted (`generated`) or an
+/// anonymous one is no author's spelling.
+fn token_shadowing_variables(
+    parsing_definition: &ResolvedDefinition,
+    module: &str,
+    subsorts: &crate::definition::partial_order::PartialOrder<Sort>,
+    sentence: &Sentence,
+    generated: &BTreeSet<GeneratedVariableIdentity>,
+    cast_variables: &BTreeSet<String>,
+) -> Vec<TokenShadowingVariable> {
+    use crate::definition::checks::token_shadows::{
+        TokenShadows, shadowing_variables, token_spellings,
+    };
+    let Some(module_id) = parsing_definition.module_id(module) else {
+        return Vec::new();
+    };
+    let shadows = TokenShadows::new(&parsing_definition.sentences(module_id), subsorts);
+    shadowing_variables(&shadows, sentence, |name| {
+        crate::kast::binding::is_unresolved_anonymous(name)
+            || name.starts_with('_')
+            || name.starts_with("?_")
+            || name.starts_with("!_")
+            || generated.contains(&GeneratedVariableIdentity::element(name.to_owned()))
+            || cast_variables.contains(name)
+    })
+    .into_iter()
+    .map(|(name, place, sorts)| TokenShadowingVariable {
+        spellings: token_spellings(&name, &sorts),
+        place: place.to_string(),
+        token_sorts: sorts.iter().map(ToString::to_string).collect(),
+        name,
+    })
+    .collect()
 }
 
 /// Reject a pattern that writes text taking no part in what it denotes.
