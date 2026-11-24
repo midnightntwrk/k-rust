@@ -7,8 +7,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 
-import { KoreDefinition, decodeKoreLabel } from '../dist/index.js'
+// `dist` is CommonJS: its default import is the exports object under both node and Bun, where a
+// named import of it is not detected by every runtime.
+import binding from '../dist/index.js'
 import type { KoreDefinitionDocument, KoreSentenceFilter } from '../dist/index.js'
+
+const { KoreDefinition, decodeKoreLabel } = binding
 
 const fixture = (relative: string): string =>
   fs.readFileSync(path.join(import.meta.dirname, '../..', relative), 'utf8')
