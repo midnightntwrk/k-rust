@@ -222,8 +222,8 @@ def verify_functions(harness: FixtureGate) -> None:
         "rule choose ( false , _::Int , B::Int ) => B:Int [label(",
         "rule choose ( true , A::Bool , _::Bool ) => A:Bool [label(",
         "rule choose ( true , A::Exp , _::Exp ) => A:Exp [label(",
-        "<n> _ => choose ( B:Bool , I:Int , 0 ) </n>",
-        "<bit> _ => choose ( B:Bool , false , true ) </bit>",
+        "<n> _:Int => choose ( B:Bool , I:Int , 0 ) </n>",
+        "<bit> _:Bool => choose ( B:Bool , false , true ) </bit>",
         "<k> pick ( C:Bool , X:Exp , Y:Exp ) => choose ( C:Bool , X:Exp , Y:Exp ) ... </k>",
     ))
     native = harness._native_outcomes(emitted, FUNCTIONS_PROGRAMS)  # noqa: SLF001
