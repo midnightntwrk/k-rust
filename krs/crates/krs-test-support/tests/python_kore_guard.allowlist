@@ -57,6 +57,7 @@ krs/semantics/kore/tools/test_case.py PY.port-kk 46fb8043af0ebe5559ad06be1ccd300
 krs/semantics/kore/tools/test_check.py PY.port-kk 49c4e731eed70035e8e3b8504433e3b724122fc6
 krs/semantics/kore/tools/test_expect.py PY.port-kk be83409f737ee375612ea8f715fb09bed59313b5
 krs/semantics/kore/tools/test_korek.py PY.port-kk e15342cc6b8a9d3b1e8f5f487441577aeea74f95
+krs/tests/cli/verify.py PY.port-krs-reference 653202742bf44f987c138b57f0df0781c31d033c via=krs/tests/support/reference.py
 krs/tests/imp/verify.py PY.port-krs-reference 9584646596bb0408a6c668a0a7f10d65fccb0d9b via=krs/tests/support/reference.py
 krs/tests/repo-hygiene/verify.py PY.hygiene-into-guard 5bc88afbd9cc809ffe515589418cf9a5d7bd5829
 krs/tests/support/fixture_gate.py PY.port-krs-reference 0ce66381490b9d98681276b848b6801d2dbcb785 via=krs/tests/support/reference.py
@@ -68,28 +69,38 @@ scripts/conformance/test_stdout_stream.py k-rust 26ec3e742c2d0b79b801217caa627ac
 scripts/reference-llvm-verification.py k-rust aa0ef31e1a0ef29ab444fbf1d58594e25bd677e1
 
 # Importer inventory: every tracked .py file, not itself listed, that imports a listed module
-# (an entry without via=), as `importer PATH LISTED-PATH`, sorted. Shrink-only: an importer missing
-# from it fails, and so does a line whose import is gone. Importers are not blob-pinned.
+# (any entry, via= ones included), as `importer PATH LISTED-PATH`, sorted. Shrink-only: an importer
+# missing from it fails, and so does a line whose import is gone. Importers are not blob-pinned.
 importer kcore/kcore-spec/test/constructs/account-depth.py kcore/kcore-spec/test/constructs/kfix.py
 importer kcore/kcore-spec/test/constructs/modifiers.py kcore/kcore-spec/test/constructs/kfix.py
 importer kcore/kcore-spec/test/constructs/scope-count.py kcore/kcore-spec/test/constructs/kfix.py
 importer krs/semantics/kore/tools/check.py krs/semantics/kore/tools/korek.py
 importer krs/semantics/kore/tools/kcore.py krs/semantics/kore/tools/korek.py
+importer krs/tests/builtin-domains/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/builtin-domains/verify.py krs/tests/support/reference.py
-importer krs/tests/cli/verify.py krs/tests/support/reference.py
+importer krs/tests/configuration-cells/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/configuration-cells/verify.py krs/tests/support/reference.py
+importer krs/tests/grammar-lexing/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/grammar-lexing/verify.py krs/tests/support/reference.py
 importer krs/tests/imp/compatibility/diagnostics/k-frontend/probe.py krs/tests/support/reference.py
 importer krs/tests/imp/oracle/behavior.py krs/tests/support/reference.py
 importer krs/tests/imp/oracle/run_proofs.py krs/tests/support/reference.py
+importer krs/tests/imp/test_gate.py krs/tests/imp/verify.py
 importer krs/tests/imp_static_semantics/verify.py krs/tests/support/reference.py
+importer krs/tests/patterns-functions/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/patterns-functions/verify.py krs/tests/support/reference.py
+importer krs/tests/ports-emit/verify.py krs/tests/imp/verify.py
 importer krs/tests/precedence-associativity/verify.py krs/tests/support/reference.py
 importer krs/tests/repo-hygiene/test_reference_outputs.py krs/tests/repo-hygiene/verify.py
 importer krs/tests/repo-hygiene/test_vocabulary.py krs/tests/repo-hygiene/verify.py
+importer krs/tests/rule-forms/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/rule-forms/verify.py krs/tests/support/reference.py
+importer krs/tests/sorts-algebra/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/sorts-algebra/verify.py krs/tests/support/reference.py
 importer krs/tests/support/imp_oracle.py krs/tests/support/reference.py
+importer krs/tests/support/test_fixture_gate.py krs/tests/support/fixture_gate.py
+importer krs/tests/support/test_route_wiring.py krs/tests/imp/verify.py
+importer krs/tests/verification-surface/verify.py krs/tests/support/fixture_gate.py
 importer krs/tests/verification-surface/verify.py krs/tests/support/reference.py
 importer scripts/conformance/test_kore_output_comparison.py scripts/conformance/run.py
 importer scripts/conformance/test_run_names.py scripts/conformance/run.py

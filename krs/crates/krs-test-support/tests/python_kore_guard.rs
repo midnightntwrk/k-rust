@@ -339,15 +339,10 @@ fn parse_allowlist(text: &str) -> Result<Allowlist, String> {
     Ok(allowlist)
 }
 
-/// The listed modules whose importers the guard inventories: the entries flagged by a marker,
-/// that is every entry without `via=`.
+/// The listed modules whose importers the guard inventories: every entry, an entry by measurement
+/// included, since a file that imports one may handle KORE text through it as through any other.
 fn import_targets(allowlist: &Allowlist) -> BTreeSet<String> {
-    allowlist
-        .entries
-        .iter()
-        .filter(|(_, entry)| entry.via.is_none())
-        .map(|(path, _)| path.clone())
-        .collect()
+    allowlist.entries.keys().cloned().collect()
 }
 
 /// A token of Python source: a name (or number), the body of a string literal, or another byte.
@@ -1207,7 +1202,7 @@ fn the_importer_inventory_only_shrinks() {
          importer gone.py lib.py\nimporter kept.py lib.py\nimporter lib.py lib.py\n"
     ))
     .unwrap();
-    assert_eq!(import_targets(&allowlist), targets(&["lib.py"]));
+    assert_eq!(import_targets(&allowlist), targets(&["lib.py", "user.py"]));
     let imports: BTreeMap<String, BTreeSet<String>> = [
         ("kept.py".to_owned(), targets(&["lib.py"])),
         ("new.py".to_owned(), targets(&["lib.py"])),
