@@ -88,6 +88,10 @@ const COUNTER_SORT: &str = "SortGeneratedCounterCell";
 #[derive(Clone, Debug)]
 struct Function {
     symbol: String,
+    /// Its K label, as written.
+    label: String,
+    /// Its result sort, as K writes it.
+    result: String,
 }
 
 /// One declared end, resolved.
@@ -107,6 +111,8 @@ pub struct KEnds {
     /// The configuration's top cells, as indices among the arguments of [`GENERATED_TOP`]: what
     /// every function of the configuration is applied to, in order.
     cells: Vec<usize>,
+    /// The sort of each top cell, as K writes it, in the order of [`Self::cells`].
+    cell_sorts: Vec<String>,
     definition: Arc<BackendDefinition>,
     /// The printer of a refused end's reason as K text; `None` where no end has a reason.
     printer: Option<EndReader>,
@@ -181,6 +187,11 @@ pub fn resolve(
     Ok(Some(Arc::new(KEnds {
         ends,
         cells: parameters.cells.iter().map(|(index, _)| *index).collect(),
+        cell_sorts: parameters
+            .cells
+            .iter()
+            .map(|(_, sort)| k_sort(*sort))
+            .collect(),
         definition: Arc::clone(definition),
         printer,
         memo: Mutex::new(BTreeMap::new()),
@@ -337,7 +348,11 @@ fn function(
             ),
         ));
     }
-    Ok(Function { symbol })
+    Ok(Function {
+        symbol,
+        label: label.to_owned(),
+        result: k_sort(declared.result_sort),
+    })
 }
 
 /// One evaluation's answer, and whether it may be kept ([`KEnds::memo`]).
@@ -361,7 +376,61 @@ impl<T> Answer<T> {
     }
 }
 
+/// The K module whose `==K` a reason's pattern compares terms with ([`KEnds::reason_pattern`]).
+pub const K_EQUAL: &str = "K-EQUAL";
+
+/// The pattern that compares a refused end's reason with a term ([`KEnds::reason_pattern`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReasonPattern {
+    /// The pattern's text, written as an expectation's, read with [`K_EQUAL`] beside the main
+    /// module.
+    pub text: String,
+    /// The KORE symbol of the reason function.
+    pub symbol: String,
+    /// Its K label and result sort, as K writes them.
+    pub label: String,
+    pub sort: String,
+}
+
 impl KEnds {
+    /// The pattern that holds at an end exactly where the reason of the declared refused end
+    /// `item` there is the term `text` reads at the reason's sort, `None` where `item` names no
+    /// declared end with a reason: the configuration's top cells bound by variables, and the
+    /// condition that the reason function applied to them is, by `==K`, `text` read as a strict
+    /// cast to the function's result sort (a text of another sort does not read). The closing
+    /// parenthesis is on a line of its own, so a line comment in the text cannot reach it. The
+    /// definition's own evaluation decides the condition, so the comparison is of terms up to
+    /// the definition's structure and functions, never of spellings.
+    #[must_use]
+    pub fn reason_pattern(&self, item: &str, text: &str) -> Option<ReasonPattern> {
+        let reason = self
+            .ends
+            .iter()
+            .find(|end| end.class == EndClass::Refused && end.item == item)?
+            .reason
+            .as_ref()?;
+        let cells = (0..self.cell_sorts.len())
+            .map(|index| format!("KinkReasonCell{index}"))
+            .collect::<Vec<_>>();
+        let body = cells
+            .iter()
+            .zip(&self.cell_sorts)
+            .map(|(cell, sort)| format!("{cell}:{sort}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        Some(ReasonPattern {
+            text: format!(
+                "{body} requires `{}`({}) ==K ({text}\n)::{}",
+                reason.label,
+                cells.join(", "),
+                reason.result
+            ),
+            symbol: reason.symbol.clone(),
+            label: reason.label.clone(),
+            sort: reason.result.clone(),
+        })
+    }
+
     /// Whether a `finished` end is declared.
     #[must_use]
     pub fn declares_finished(&self) -> bool {

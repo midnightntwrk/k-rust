@@ -679,6 +679,22 @@ pub trait Vocabulary {
         Err("this front end reads no declared end, so it cannot read `refused`".to_owned())
     }
 
+    /// [`Self::read_refusal`] of an answer of `implementation`, for a front end whose reading
+    /// depends on the implementation's protocol (kink-flow's own: a K flow's `refused.reason`
+    /// under `kink-implementation/5`); by default, [`Self::read_refusal`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read_refusal`].
+    fn read_refusal_of(
+        &self,
+        implementation: &ImplementationSection,
+        refused: &Value,
+    ) -> Result<Value, String> {
+        let _ = implementation;
+        self.read_refusal(refused)
+    }
+
     /// Compare the definition's ends with a mutant's ends of one program under one `end`
     /// projection of the flow ([`EndsQuestion`]), for `run`'s judgement of a kill under it
     /// ([`crate::projected`]): equal when the two sets of ends are equal under the projection's
@@ -752,6 +768,12 @@ pub struct RefusalQuestion<'a> {
 pub enum RefusalJudged {
     /// It agrees with every end.
     Agree,
+    /// It agrees with every end, and this is the refusal's canonical document, which the entry
+    /// and a lock row then hold in place of [`Vocabulary::read_refusal`]'s: the definition's
+    /// side, where the answer's part is a term the front end compared with it, so that no
+    /// spelling of an agreeing answer changes the record (kink-flow's own front end, a K flow's
+    /// `refused.reason`).
+    AgreeAs(Value),
     /// It agrees with no end: the first difference (the front end's document).
     Different(Value),
     /// It agrees with some ends and not others: one answer against several ends is inclusion.
@@ -961,6 +983,10 @@ fn acceptance_row(
     match refusal {
         None => row["verdict"] = json!("equal"),
         Some((refused, RefusalJudged::Agree)) => {
+            row["verdict"] = json!("equal");
+            row["refused"] = refused.clone();
+        }
+        Some((_, RefusalJudged::AgreeAs(refused))) => {
             row["verdict"] = json!("equal");
             row["refused"] = refused.clone();
         }
@@ -3800,15 +3826,16 @@ fn compared_selected(
                 }
                 // A rejection's `refused` names a refusal of the definition, read in its
                 // vocabulary: its canonical document, which a lock row holds.
-                let refused = match &stated.end {
-                    StatedEnd::Rejected {
-                        refused: Some(refused),
-                        ..
-                    } => Some(vocabulary.read_refusal(refused).map_err(|detail| {
-                        Failure::new("malformed", format!("`refused`: {detail}"))
-                    })?),
-                    _ => None,
-                };
+                let refused =
+                    match &stated.end {
+                        StatedEnd::Rejected {
+                            refused: Some(refused),
+                            ..
+                        } => Some(vocabulary.read_refusal_of(front, refused).map_err(
+                            |detail| Failure::new("malformed", format!("`refused`: {detail}")),
+                        )?),
+                        _ => None,
+                    };
                 Ok((stated, refused))
             });
             match answer {

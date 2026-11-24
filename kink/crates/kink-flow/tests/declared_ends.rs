@@ -1371,3 +1371,79 @@ endmodule
     assert_eq!(verdict("short"), "different", "{document:#}");
     assert_eq!(status, EXIT_NO, "{document:#}");
 }
+
+/// R19 (kc3): under `kink-implementation/5` a `rejected` answer's `refused.reason` on a K flow is
+/// K text, read as a term at the sort of the declared end's reason function (`why`, a `String`)
+/// and compared with its value at the end as a term: `"fail 4"` and `"fail " +String "4"` agree,
+/// and the entry holds the definition's reason for both, so no spelling changes the record;
+/// `"fail 5"` differs, naming both reasons; a text of another sort is `malformed`. Under `/4` a
+/// reason is still refused.
+#[test]
+fn a_refusal_s_reason_on_a_k_flow_is_compared_as_a_term() {
+    const ACCEPTS: &str = "{ name = \"accepts\", kind = \"accepts\", required = true }";
+    let programs = [program("print", "print 3 ;"), program("fail", "fail 4")].concat();
+    let dir = scratch("k-reasons");
+    let rejects = |reason: &str| {
+        format!(r#"{{"end": "rejected", "refused": {{"end": "failed", "reason": {reason}}}}}"#)
+    };
+    let implementations = [
+        ("same", r#""\"fail 4\"""#),
+        ("respelled", r#""\"fail \" +String \"4\"""#),
+        ("other", r#""\"fail 5\"""#),
+        ("sorted", r#""4""#),
+    ]
+    .map(|(name, reason)| fifth(&dir, name, ACCEPTS, r#"{"end": "final"}"#, &rejects(reason)))
+    .concat();
+    let fourth = fifth(
+        &dir,
+        "fourth",
+        ACCEPTS,
+        r#"{"end": "final"}"#,
+        &rejects(r#""\"fail 4\"""#),
+    )
+    .replace("kink-implementation/5", "kink-implementation/4");
+    write(&dir.join("ends.k"), ENDS_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!("{SPEC}\n{ENDS}\n{programs}{implementations}{fourth}"),
+    );
+    let (document, _) = command(&dir, "compare", CommandFiles::default(), &[]);
+    assert!(document["refusal"].is_null(), "{document:#}");
+    let entry = |name: &str| compare_row(&document, name, "fail")["views"][0].clone();
+    let agreed = json!({"end": "failed", "reason": "\"fail 4\""});
+    for name in ["same", "respelled"] {
+        assert_eq!(
+            json!([entry(name)["verdict"], entry(name)["refused"]]),
+            json!(["equal", agreed]),
+            "{name}: {document:#}"
+        );
+    }
+    assert_eq!(entry("other")["verdict"], "different", "{document:#}");
+    assert_eq!(
+        entry("other")["difference"],
+        json!({"format": "kink-k-refusal/1",
+               "definition": {"class": "refused", "end": "failed", "reason": "\"fail 4\""},
+               "implementation": {"class": "refused", "end": "failed", "reason": "\"fail 5\""}}),
+        "{document:#}"
+    );
+    for (name, expected) in [
+        (
+            "sorted",
+            "`refused`: `refused.reason` does not read as a term of `String`, the sort of `why`: ",
+        ),
+        (
+            "fourth",
+            "`refused`: `refused.reason`: a K flow's reasons have no typed document",
+        ),
+    ] {
+        let row = compare_row(&document, name, "fail");
+        assert_eq!(row["failure"]["kind"], "malformed", "{name}: {row:#}");
+        assert!(
+            row["failure"]["detail"]
+                .as_str()
+                .unwrap()
+                .starts_with(expected),
+            "{name}: {row:#}"
+        );
+    }
+}

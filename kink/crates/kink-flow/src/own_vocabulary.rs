@@ -55,7 +55,7 @@ use crate::compare::{
     Distance, EndsJudged, EndsQuestion, Judged, NotCompared, Question, RefusalJudged,
     RefusalQuestion, TraceAnswer, TraceQuestion, UNSUPPORTED_FRONT_END, Vocabulary,
 };
-use crate::declared_ends::KEnds;
+use crate::declared_ends::{KEnds, ReasonPattern};
 use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
 use crate::expect::ends::{EndMatcher, K_CELL_FORMAT, Matched, cell_content};
 use crate::manifest::{
@@ -213,6 +213,17 @@ impl CellReader {
         read
     }
 
+    /// The reading of a refused end's reason, read once per command.
+    fn reason(&mut self, pattern: &ReasonPattern) -> Result<LoweredPattern, String> {
+        let key = (format!("reason {}", pattern.symbol), pattern.text.clone());
+        if let Some(read) = self.read.get(&key) {
+            return read.clone();
+        }
+        let read = self.matcher.read_reason(pattern);
+        self.read.insert(key, read.clone());
+        read
+    }
+
     /// The content of `cell` in `end` as K text on one line, cut.
     fn printed(&self, end: &Pattern, cell: &str) -> String {
         let Some(content) = cell_content(end, cell) else {
@@ -261,11 +272,10 @@ impl<'m> OwnVocabulary<'m> {
     pub fn admitted(&self, spec: &AdmittedSpec) {
         let _ = self.ends.set(spec.ends.clone());
         if self.manifest.definition.is_none()
-            && self
-                .manifest
-                .implementations
-                .iter()
-                .any(|implementation| compares_cells(self.manifest, implementation))
+            && self.manifest.implementations.iter().any(|implementation| {
+                compares_cells(self.manifest, implementation)
+                    || implementation.protocol().is_some_and(Protocol::has_k_text)
+            })
         {
             let reader =
                 EndMatcher::new(spec, &self.manifest.spec.main_module, self.manifest.budget)
@@ -277,6 +287,26 @@ impl<'m> OwnVocabulary<'m> {
                     .map_err(|why| format!("cannot build the reader of K cells: {why}"));
             *self.cells.borrow_mut() = Some(reader);
         }
+    }
+
+    /// The pattern that reads `text` as the reason of the declared refused end `end`.
+    ///
+    /// # Errors
+    ///
+    /// Where the flow's declared ends are not resolved, or `end` has no reason function.
+    fn reason_pattern(&self, end: &str, text: &str) -> Result<ReasonPattern, String> {
+        let ends = self
+            .ends
+            .get()
+            .cloned()
+            .flatten()
+            .ok_or("the flow's declared ends are not resolved")?;
+        ends.reason_pattern(end, text).ok_or_else(|| {
+            format!(
+                "`refused.reason`: the declared refused end `{end}` has no reason function \
+                 (`reason`), so the definition states no reason there to compare"
+            )
+        })
     }
 
     /// `work` on the reader of K cells.
@@ -538,12 +568,45 @@ impl Vocabulary for OwnVocabulary<'_> {
         Ok(json!({"end": end, "reason": null}))
     }
 
+    /// [`Self::read_refusal`], and under `kink-implementation/5` a `reason`: K text, read as a
+    /// term at the sort of the declared refused end's reason function (module documentation,
+    /// "Refusals"). The canonical document holds the text as written; where it is compared and
+    /// agrees, the entry holds the definition's reason instead ([`RefusalJudged::AgreeAs`]).
+    fn read_refusal_of(
+        &self,
+        implementation: &ImplementationSection,
+        refused: &Value,
+    ) -> Result<Value, String> {
+        let reason = refused.get("reason").filter(|reason| !reason.is_null());
+        if reason.is_none() || !implementation.protocol().is_some_and(Protocol::has_k_text) {
+            return self.read_refusal(refused);
+        }
+        let mut without = refused.clone();
+        without["reason"] = Value::Null;
+        let canonical = self.read_refusal(&without)?;
+        let end = canonical["end"].as_str().unwrap_or_default().to_owned();
+        let text = reason
+            .and_then(Value::as_str)
+            .ok_or("`refused.reason` is not a string, the reason as K text")?;
+        let pattern = self.reason_pattern(&end, text)?;
+        self.with_cells(|reader| reader.reason(&pattern))?
+            .map_err(|why| {
+                format!(
+                    "`refused.reason` does not read as a term of `{}`, the sort of `{}`: {why}",
+                    pattern.sort, pattern.label
+                )
+            })?;
+        Ok(json!({"end": end, "reason": text}))
+    }
+
     fn compare_ends(&self, _: &EndsQuestion<'_>) -> Result<EndsJudged, String> {
         Err(no_cell_vocabulary("comparison of ends"))
     }
 
     /// The answer's refused end against each end's declared class: the same refused end agrees,
-    /// any other class (another refused end, a gap) differs.
+    /// any other class (another refused end, a gap) differs. Where the answer states a `reason`
+    /// (`kink-implementation/5`), it is compared too, as a term with the end's reason (module
+    /// documentation, "Refusals"): the agreement's document then holds the definition's reason.
     fn judge_refusal(&self, question: &RefusalQuestion<'_>) -> Result<RefusalJudged, String> {
         let stated = question
             .refused
@@ -556,13 +619,50 @@ impl Vocabulary for OwnVocabulary<'_> {
             .cloned()
             .flatten()
             .ok_or("the flow's declared ends are not resolved")?;
+        let reason = match question.refused.get("reason").and_then(Value::as_str) {
+            None => None,
+            Some(text) => {
+                let pattern = self.reason_pattern(stated, text)?;
+                let lowered = self.with_cells(|reader| reader.reason(&pattern))??;
+                Some((text, lowered))
+            }
+        };
         let configurations = question.ends.iter().cloned().collect::<Vec<_>>();
         let classes = ends.classes(&configurations, question.not_compared);
         let mut agree = 0;
+        let mut agreed = None;
         let mut first_difference = None;
-        for class in &classes {
+        for (class, end) in classes.iter().zip(&configurations) {
             match class {
-                DeclaredEnd::Refused { item, .. } if item == stated => agree += 1,
+                DeclaredEnd::Refused { item, text, .. } if item == stated => {
+                    let Some((written, lowered)) = &reason else {
+                        agree += 1;
+                        continue;
+                    };
+                    match self.with_cells(|reader| reader.matcher.match_cell(lowered, end))? {
+                        Matched::Hit => {
+                            agree += 1;
+                            agreed.get_or_insert_with(|| text.clone());
+                        }
+                        Matched::No => {
+                            first_difference.get_or_insert_with(|| {
+                                json!({
+                                    "format": K_REFUSAL_DIFFERENCE_FORMAT,
+                                    "definition": {"class": "refused", "end": item,
+                                                   "reason": text},
+                                    "implementation": {"class": "refused", "end": stated,
+                                                       "reason": one_line(written)},
+                                })
+                            });
+                        }
+                        Matched::Undecided(cause) => {
+                            return Ok(RefusalJudged::Undecided(format!(
+                                "whether the answer's reason is the definition's reason at its \
+                                 end is not decided: {cause}"
+                            )));
+                        }
+                    }
+                }
                 DeclaredEnd::Undecided(reason) => {
                     return Ok(RefusalJudged::Undecided(reason.clone()));
                 }
@@ -574,20 +674,27 @@ impl Vocabulary for OwnVocabulary<'_> {
                             }
                             _ => Value::Null,
                         };
-                        json!({
+                        let mut difference = json!({
                             "format": K_REFUSAL_DIFFERENCE_FORMAT,
                             "definition": {"class": other.word(), "end": end},
                             "implementation": {"class": "refused", "end": stated},
-                        })
+                        });
+                        if let Some((written, _)) = &reason {
+                            difference["implementation"]["reason"] = json!(one_line(written));
+                        }
+                        difference
                     });
                 }
             }
         }
         Ok(match first_difference {
-            None => RefusalJudged::Agree,
+            None => match agreed {
+                Some(text) => RefusalJudged::AgreeAs(json!({"end": stated, "reason": text})),
+                None => RefusalJudged::Agree,
+            },
             Some(difference) if agree == 0 => RefusalJudged::Different(difference),
             Some(_) => RefusalJudged::SeveralEnds(format!(
-                "the answer's refused end `{stated}` is the class of {agree} of the definition's \
+                "the answer's refusal `{stated}` is the refusal of {agree} of the definition's \
                  {} ends: one answer against several ends is a question of inclusion",
                 classes.len()
             )),

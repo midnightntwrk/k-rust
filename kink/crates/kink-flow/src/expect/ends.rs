@@ -64,6 +64,7 @@
 
 use crate::{
     admit::AdmittedSpec,
+    declared_ends::{K_EQUAL, ReasonPattern},
     evidence::{EndReader, VALUE_CAP},
     expect::{CheckedExpectation, ExpectationVerdict},
     manifest::Budget,
@@ -458,7 +459,27 @@ impl EndMatcher {
         Ok(lowered)
     }
 
-    /// The match of a cell's reading ([`Self::read_cell`]) against `end`, a recorded end.
+    /// The reading of a refused end's reason as a term
+    /// ([`crate::declared_ends::KEnds::reason_pattern`]), lowered with [`K_EQUAL`] beside the main
+    /// module, and checked to compare the reason with one ground term: its condition is a
+    /// conjunction of the sort tests of the configuration's cells and one `==K` of the reason
+    /// function's application and a term that holds no variable. A text that closes the cast's
+    /// parenthesis to add a condition of its own states more than a term.
+    ///
+    /// # Errors
+    ///
+    /// Why the text is no term of the reason's sort: k-rust's message where it does not lower
+    /// (a text of another sort does not), or the part that is not one ground term.
+    pub fn read_reason(&mut self, pattern: &ReasonPattern) -> Result<LoweredPattern, String> {
+        let lowered = self.lower(&[K_EQUAL.to_owned()], &pattern.text)?;
+        compares_one_term(&lowered, &pattern.symbol).map_err(|why| {
+            format!("{why}: an answer states the reason its run refused with, one ground term")
+        })?;
+        Ok(lowered)
+    }
+
+    /// The match of a reading ([`Self::read_cell`], [`Self::read_reason`]) against `end`, a
+    /// recorded end.
     pub fn match_cell(&mut self, lowered: &LoweredPattern, end: &Pattern) -> Matched {
         let at = MatchedEnd::of(end);
         self.matched(&at, lowered)
@@ -546,6 +567,78 @@ fn ground_cell(lowered: &LoweredPattern, cell: &str) -> Result<(), String> {
         ));
     }
     Ok(())
+}
+
+/// The KORE symbol of `==K` and of `andBool`.
+const EQUALS_K: &str = "Lbl'UndsEqlsEqls'K'Unds'";
+const AND_BOOL: &str = "Lbl'Unds'andBool'Unds'";
+
+/// That `lowered`, a reason's pattern ([`EndMatcher::read_reason`]), compares the application of
+/// `reason` (its KORE symbol) with one ground term and states nothing else.
+fn compares_one_term(lowered: &LoweredPattern, reason: &str) -> Result<(), String> {
+    let conditions = match &lowered.target {
+        Pattern::And { arguments, .. } => arguments.get(1..).unwrap_or_default(),
+        _ => &[],
+    };
+    let [condition] = conditions else {
+        return Err("the text does not read as one condition".to_owned());
+    };
+    let Pattern::Equals { left, right, .. } = condition else {
+        return Err("the text does not read as one condition".to_owned());
+    };
+    let holds = match (left.as_ref(), right.as_ref()) {
+        (Pattern::DomainValue { .. }, holds) | (holds, Pattern::DomainValue { .. }) => holds,
+        _ => return Err("the text does not read as one condition".to_owned()),
+    };
+    let mut conjuncts = vec![holds];
+    let mut compared = 0;
+    while let Some(conjunct) = conjuncts.pop() {
+        let Pattern::Application { symbol, arguments } = conjunct else {
+            return Err("the text adds a condition of its own".to_owned());
+        };
+        match (symbol.name.as_str(), arguments.as_slice()) {
+            (AND_BOOL, [left, right]) => conjuncts.extend([left, right]),
+            (EQUALS_K, [applied, term]) => {
+                let mut applies = false;
+                walk::for_each_post_order(applied, |node| {
+                    applies |= matches!(node, Pattern::Application { symbol, .. }
+                        if symbol.name == reason);
+                });
+                if !applies {
+                    return Err("the text adds a comparison of its own".to_owned());
+                }
+                if holds_variable(term) {
+                    return Err(
+                        "the text holds a variable (a named or anonymous variable), which \
+                         stands for many terms"
+                            .to_owned(),
+                    );
+                }
+                compared += 1;
+            }
+            // The sort test of a variable binding a cell of the configuration.
+            (name, [argument])
+                if name.starts_with("Lblis")
+                    && holds_variable(argument)
+                    && !applies_any(argument, &[reason, EQUALS_K]) => {}
+            _ => return Err("the text adds a condition of its own".to_owned()),
+        }
+    }
+    if compared == 1 {
+        Ok(())
+    } else {
+        Err("the text adds a comparison of its own".to_owned())
+    }
+}
+
+/// Whether `pattern` applies one of `symbols`.
+fn applies_any(pattern: &Pattern, symbols: &[&str]) -> bool {
+    let mut applies = false;
+    walk::for_each_post_order(pattern, |node| {
+        applies |= matches!(node, Pattern::Application { symbol, .. }
+            if symbols.contains(&symbol.name.as_str()));
+    });
+    applies
 }
 
 /// The K flow's reader of expectations, held by the program inputs of one command: its
