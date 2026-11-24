@@ -1,8 +1,8 @@
 id = "t13-fn-no-equation"
 kind = "text"
-subject = "A function applied at arguments where no equation applies: g(1), where g has the one equation g(0) => 1. What the text states of the application there."
+subject = "A function applied at arguments where no equation applies: g(1), where g has the one equation g(0) => 1. What the text states of the application there. Since 2026-11-25 the point also stands where equations apply and fix no value: an equation whose right side is its own application, f(0) => f(0), a cycle of equations whose right sides are each the next application, and a chain of them with no end (reason (6), [ruling.kore])."
 retro = ["F1"]
-rests_on = ["kk:t11-eq-applies", "kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute"]
+rests_on = ["kk:t11-eq-applies", "kk:t12-eq-priority-owise", "kk:t244-eq-many-valued-no-functional", "kk:t405-hook-attribute"]
 
 [text]
 files = ["t13-fn-no-equation.k"]
@@ -20,7 +20,13 @@ reason = """
   - Read with defined meaning having a value, the use of the manual's sentences on total (cannot be equal to matching logic bottom, user_manual.md:546-548) just before it, the sentence says that _/Word_ has no value at a denominator of 0. That is closure-none's answer for that text. Under any-member _/Word_ would have an integer there, and under rest one in some interpretations, so the sentence would be false of its own text under either.
   - K's text also uses the word for a value that the definition does not describe: replace is undefined where Count < 0, which allows the implementations their own behaviour without contradicting the semantics (domains.md:1908-1910), a point left open (kk:t405-hook-attribute (5), its third kind). Read so, the _/Word_ sentence says only that the equation does not cover 0, which is true under every reading.
   - Nothing at 554-558 fixes which use it has. "Partial function" there is the manual's at most one value (user_manual.md:540-544), true under every reading. The sentence is about one example and states no rule for other functions. K's general sentence on functions not defined on all inputs names no input and states nothing at one (domains.md:14-17; kk:t405-hook-attribute (5)).
-  - So the entry stays unsettled and no reading's answer changes. The step that would settle it is reading defined at 554-558 as having a value and the example as K's account of every function at an uncovered point; a ruling that takes that step makes closure-none the answer and this entry settled."""
+  - So the entry stays unsettled and no reading's answer changes. The step that would settle it is reading defined at 554-558 as having a value and the example as K's account of every function at an uncovered point; a ruling that takes that step makes closure-none the answer and this entry settled.
+(6) Equations that apply and fix no value (widened 2026-11-25). Take rule f(0) => f(0), f declared with the function attribute and not total.
+  - Which side it falls on. Its argument pattern matches 0 and it has no requires, so it applies at 0 (kk:t11-eq-applies). A rule of f of a larger number is tried only after it has been shown not to apply (user_manual.md:1722-1724), so none is tried at 0 (kk:t12-eq-priority-owise). It is on the side where an equation applies, and the condition of (2), arguments no equation applies to, does not hold at 0.
+  - What it states. It states that f(0) equals f(0), and an equality of a pattern with itself is the whole carrier at every valuation (introduction-to-matching-logic.tex:880-885). So the equation holds in every model and bounds f(0) neither from above nor from below. f(0) is then bounded by the function attribute alone, as g(1) is in (2), and (3) holds of it word for word: the text admits a model where f(0) denotes nothing and, for each integer n, one where it denotes n.
+  - A cycle, rule f(0) => g(0) and rule g(0) => f(0), states that f(0) and g(0) are equal and nothing else of them: both denote nothing, or both the same element. A chain with no end, rule f(X) => f(X +Int 1), states that f is the same at every integer and nothing else of it, as kk:t08-priority-order [ruling.kore] says of its loop.
+  - K's text says that a function whose argument matches is evaluated to the value constructed by substituting the bindings into the right-hand side (13_rewrite_rules/README.md:19-21). Here that right-hand side is the application itself, or the next one of the cycle or chain, so the evaluation never constructs a value. No sentence of K's text says what an application denotes where that evaluation does not end.
+  - So the point is (2)'s and (3)'s at those applications, and the readings below read it there. The widening changes no answer at g(1). [ruling.kore] states the written form, and what is not this point."""
 
 [[ruling.basis]]
 source = "matching-logic"
@@ -62,15 +68,30 @@ source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
 quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined."
 
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1722-1724 (K 7.1.337)"
+quote = "In particular, the second rule above will only be tried after the first rule has been shown not to apply."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:19-21 (K 7.1.337)"
+quote = "If the argument to the function match the patterns, then the function is evaluated to the value constructed by substituting the bindings for the variables into the right-hand side of the rule."
+
 [[reading]]
 name = "closure-none"
-statement = "An application at arguments no equation applies to has no value."
+statement = "An application whose value no equation fixes has no value: at arguments no equation applies to, and at an application whose applying equations state only that it equals itself or the other applications of a cycle or chain of such equations (reason (6))."
 answer = "g(1) denotes nothing; any term containing it as an argument denotes nothing."
 consequence = "A rule whose right side holds g(1) gives no successor from a configuration that needs it."
 
 [[reading]]
 name = "any-member"
-statement = "An application at arguments no equation applies to has one value of its sort, the same at every occurrence, which the text does not name."
+statement = "An application whose value no equation fixes, as closure-none says, has one value of its sort, the same at every occurrence, which the text does not name; on a cycle or chain of reason (6), one value shared by every application on it."
 answer = "g(1) is some integer n; the text does not say which."
 consequence = "A rule whose right side holds g(1) has a successor, holding an integer the text does not determine."
 
@@ -81,7 +102,14 @@ answer = "g(1) is, per interpretation, nothing or one integer; a statement true 
 consequence = "Only what holds under both closure-none and every choice of any-member is a consequence of the text."
 
 [ruling.kore]
-statement = '''g carries function{}() and no functional axiom (kore.txt:2), and its one axiom states g(X0) = 1 where X0 is 0 (kore.txt:63-78). No written axiom names g at another argument, and none bounds the values of g to at most one: KORE's text says the semantic content of an attribute should correspond to an axiom (kore-syntax.md:223-228), and no such axiom is written. So the written sentences alone admit g(1) to denote any subset of Int. The bound is carried by the attribute function{}(): KORE's text leaves an attribute's meaning to the implementation (kore-syntax.md:223-228), K's manual gives function the bound (user_manual.md:540-544), and the convention keyed on function{}() adds it (kk:t244-eq-many-valued-no-functional, [ruling.kore] (1), (5)). In the theory g(1) denotes at most one integer, as reason (2) states of the K text. Whether it denotes none or one, and which, is the open point of the readings, at the KORE level as at the K level.'''
+statement = '''g carries function{}() and no functional axiom (kore.txt:2), and its one axiom states g(X0) = 1 where X0 is 0 (kore.txt:63-78). No written axiom names g at another argument, and none bounds the values of g to at most one: KORE's text says the semantic content of an attribute should correspond to an axiom (kore-syntax.md:223-228), and no such axiom is written. So the written sentences alone admit g(1) to denote any subset of Int. The bound is carried by the attribute function{}(): KORE's text leaves an attribute's meaning to the implementation (kore-syntax.md:223-228), K's manual gives function the bound (user_manual.md:540-544), and the convention keyed on function{}() adds it (kk:t244-eq-many-valued-no-functional, [ruling.kore] (1), (5)). In the theory g(1) denotes at most one integer, as reason (2) states of the K text. Whether it denotes none or one, and which, is the open point of the readings, at the KORE level as at the K level.
+Where else the point stands (widened 2026-11-25; reason (6)). Let C be a set of applications f_i(v_i), each of a function symbol declared by a symbol sentence (not a hooked-symbol sentence, whose values a hook may state, kk:t405-hook-attribute) and carrying function{}(), at arguments that each denote one element, such that at each member every equation axiom of its function that states its value there, those of the least number that applies under kk:t12-eq-priority-owise [ruling.kore], has a right side that at its matching is an application of the same kind whose arguments denote the single elements of a member of C, alone or conjoined with \top. A member where no equation axiom applies is allowed: it is the form above.
+- The side these equations fall on. Each applies where its written premise holds (kk:t11-eq-applies), so it is in the A of every equation axiom of its function of a larger number and restricts each of them there, an owise axiom included, while one of a smaller number that applies restricts it. They are on the side of an equation applying.
+- What they state. At each member the equations state its equality with members of C (introduction-to-matching-logic.tex:880-885), and an equality of the application with itself is the whole carrier at every valuation, so that equation holds in every model. So the equation axioms state of C's members only that the members they link are one set, and the function{}() bound makes each set at most one element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)). That is the freedom of g(1), shared along each linked part of C: C is a single self-application f(0) = f(0), a cycle f(0) = g(0), g(0) = f(0), or a chain with no end, f(X0) = f(X0 +Int 1) at every integer.
+- So each member of C is this entry's point where nothing else in the theory bears on the members linked to it: no written axiom applies their symbols at those arguments other than the equation axioms above (an axiom outside kk:t12-eq-priority-owise [ruling.kore]'s form among them) or a one-value fact, and no symbol of them carries functional{}() without its functional axiom, which is kk:t397-functional-attribute-alone's point and comes first. There closure-none gives each member no value, any-member one value, the same along its linked part, and rest either, per interpretation. Where a one-value fact, a functional axiom \exists Val. \equals(Val, f_i(K..)), covers a member, every member linked to it has exactly one value, and the point is kk:t14-total-no-equation's: a value the text names none of, where the end of a run holds the unnamed application and is never open (SCHEMA.md 2.3).
+- An equation of the least number at a member whose right side is anything else gives the member that value, and a self-equation beside it adds nothing.
+- Not this point, and not ruled here: a right side that applies the application under a context, as f(a) = s(f(a)) or f(a) = f(a) +Int 1, a right side with an ensures that is not \top, and a premise that applies the application. Each states a condition the theory may decide or leave open. f(a) = f(a) +Int 1 holds at no integer, so f(a) denotes nothing in every model; f(a) = s(f(a)) holds where f(a) denotes nothing or an element that s maps to itself, which the text's other sentences may exclude; an ensures makes the value empty where it fails (kk:t15-eq-ensures).
+- That an evaluation of the equations does not end is a fact of an evaluation order, not of the theory, whose models give the end. An executor whose evaluation does not end gives no answer of SCHEMA.md 2.3; the end of a run of the text is what the theory states, which at a member of C with no one-value fact is this entry's point, open where its readings part the ends.'''
 
 [[ruling.kore.basis]]
 source = "kompiled"

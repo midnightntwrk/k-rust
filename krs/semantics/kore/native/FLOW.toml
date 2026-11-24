@@ -14,6 +14,24 @@ syntax_module = "KORE-NATIVE-SYNTAX"
 # setVarIn, oneWayAll and valuesWhy, whose twelve critical-pair findings were assumed joined here
 # before; README.md, "The kink flow"), and kink's critical-pair check finds none.
 
+# Gaps (kink-flow README, "Gaps of the specification"): programs whose stated end kore.k does not
+# reach yet. Each case states its entry's end; each gap states what kore.k reaches today and the
+# work that closes it. A waived program counts towards no kill and no obligation.
+# kk:t425 and kk:t426: the run d => f(a) applies a function symbol f whose value at a only the
+# text's equation axioms state. kore.k holds only rewrite axioms as rules (classify), keeps every
+# other axiom as stated, never evaluated, and reads no equation's priority or owise marks; a rule
+# side applying a function symbol is outside the forms it reads (allFormed, ctorSym), so prepareAt
+# answers unsupported("KK-WAVE0-S2") before any step.
+[[spec.gap]]
+program = "texts/t425-eq-owise-beside-another-priority/kore-k.toml"
+reason = 'kk:t425-eq-owise-beside-another-priority: the run d => f(a) needs the value of the function symbol f, which only equation axioms state, and kore.k evaluates no equation axiom (KK-WAVE0-S2), so it reads neither equation marks nor kk:t12-eq-priority-owise [ruling.kore] priority restriction of equations. Closer: kore.k evaluates equation axioms under that restriction and, strict, answers open("kk:t425-eq-owise-beside-another-priority") where the entry point bears (another equation of f numbered within the candidates 40 to 200 whose premise holds with this one), with no default reading.'
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2\\\"\",\"String\"))" } }]
+
+[[spec.gap]]
+program = "texts/t426-eq-owise-beside-numbered-sibling/kore-k.toml"
+reason = 'kk:t426-eq-owise-beside-numbered-sibling: the run d => f(a) needs the value of the function symbol f, which only equation axioms state, and kore.k evaluates no equation axiom (KK-WAVE0-S2), so it reads neither equation marks nor kk:t12-eq-priority-owise [ruling.kore] priority restriction of equations. Closer: kore.k evaluates equation axioms under that restriction, numbering each by its marks as a rule is numbered (owise 200, priority N, neither 50), so the owise equation (200) holds before its priority 250 sibling by number, whatever the written premises exclude, and the end is the settled one, owise first, f(a) = c.'
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2\\\"\",\"String\"))" } }]
+
 # The cases sit beside the entries and the malformed programs, which belong to no definition.
 [corpus]
 root = ".."

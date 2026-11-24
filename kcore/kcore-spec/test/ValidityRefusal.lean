@@ -8,6 +8,14 @@
   - each entry's tracked text (t412, t414 to t419) is refused naming that entry, at its kind;
   - one mutation per condition whose case no tracked text shows, refused naming its entry, at its
     kind (and an alias whose left side has `X:S` and `@X:S`, two variables, not refused for 4a); one with two violations of different entries names the earlier entry;
+  - two declarations of one name, refused `invalid` where they are the same declaration and as no
+    meaning where they differ (kk:t414-duplicate-declaration (3)): symbols that differ in
+    attributes or parameter names only, a hooked-symbol beside a symbol and a hooked-sort beside a
+    sort, all the same; aliases whose sides are α-equivalent once their left side's variables are
+    renamed (the same: a left variable renamed, an inner binder's variable renamed, an inner binder
+    shadowing a left variable), or that differ in a variable's kind, a variable's sort, by a
+    renaming that an inner binder would capture, or by an inner body that is a left variable where
+    the other's is the bound one (each different);
   - t413's tracked text is valid, and not refused as no meaning or invalid;
   - base and bandctor read; every f2-examples text is valid but the three fixtures built ill-sorted
     (refused at L17 already): no text that read is newly refused.
@@ -55,6 +63,21 @@ def symbolDecl (n : String) (args : List KSort) (res : KSort) : Sentence :=
 
 def aliasDecl (n : String) (args : List KSort) (res : KSort) (lhs : List Pattern) (rhs : Pattern) : Sentence :=
   .alias ⟨⟨⟨sym n, []⟩⟩, args, res, ⟨sym n, [], lhs⟩, rhs, []⟩
+
+def attr (n : String) (args : List Pattern := []) : AppPattern := ⟨sym n, [], args⟩
+def hookAttr : AppPattern := attr "hook" [.string "X"]
+
+/-- `symbol n{params}(args) : res [attrs]`, or a `hooked-symbol`. -/
+def symbolWith (hooked : Bool) (n : String) (params : List String) (args : List KSort) (res : KSort)
+    (attrs : List AppPattern) : Sentence :=
+  let s : Symbol := ⟨⟨sym n, params.map svar⟩⟩
+  if hooked then .hookedSymbol ⟨s, args, res, attrs⟩ else .symbol ⟨s, args, res, attrs⟩
+
+def exists_ (s : KSort) (x : String) (p : Pattern) : Pattern := .exist s ⟨⟨⟨x⟩⟩, s⟩ p
+
+/-- The tracked text's module with the sentences from position `keep` on replaced by `ss`. -/
+def withPair (keep : Nat) (ss : List Sentence) (d : Definition) : Option Definition :=
+  some (onLast d fun xs => xs.take keep ++ ss)
 
 /-- The first sort the last module declares. -/
 def firstOwnSort (d : Definition) : Option String :=
@@ -176,6 +199,72 @@ def mutations : List (String × String × (Definition → Option Definition) × 
     -- pattern 5: a binder of X:SortK{} whose body has X free at SortKItem{}
     ("pattern-5-binder-sort", "base", fun d => some (onLast d (· ++ [binderAxiom])),
       some (invalid "t418-variable-binding" "binderVariableSort")),
+    -- definition 3, the same declaration: `symbol f{S}(S) : S [a{}()]` beside `symbol f{T}(T) : T []`,
+    -- which differ in attributes and in the names of their sort parameters
+    ("def-3-same-symbol-attributes-and-parameters", "t414-duplicate-declaration", withPair 1
+      [symbolWith false "f" ["S"] [.var (svar "S")] (.var (svar "S")) [attr "a"],
+       symbolWith false "f" ["T"] [.var (svar "T")] (.var (svar "T")) []],
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
+    -- definition 3, the same declaration: the two differ in the names of their sort parameters only
+    ("def-3-same-symbol-parameters", "t414-duplicate-declaration", withPair 1
+      [symbolWith false "f" ["S"] [.var (svar "S")] (.var (svar "S")) [],
+       symbolWith false "f" ["T"] [.var (svar "T")] (.var (svar "T")) []],
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
+    -- definition 3, the same declaration: a hooked-symbol declares a symbol
+    ("def-3-same-hooked-symbol", "t414-duplicate-declaration", withPair 1
+      [symbolWith true "f" ["S"] [.var (svar "S")] (.var (svar "S")) [hookAttr],
+       symbolWith false "f" ["S"] [.var (svar "S")] (.var (svar "S")) []],
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
+    -- definition 3, the same declaration: a hooked-sort declares a sort
+    ("def-3-same-hooked-sort", "t414-duplicate-declaration", withPair 0
+      [.hookedSort ⟨sid "SortA", [], [hookAttr]⟩, .sort ⟨sid "SortA", [], []⟩],
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
+    -- definition 3, aliases (kk:t414-duplicate-declaration (3)): the same declaration when their
+    -- sides agree up to a renaming of the left side's variables, each to one of its kind and sort.
+    -- `Lblf{}(X:SortA{}) := X:SortA{}` beside `Lblf{}(Y:SortA{}) := Y:SortA{}`: the same
+    ("def-3-alias-variable-renamed", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (evar "X" A),
+       aliasDecl "Lblf" [A] A [evar "Y" A] (evar "Y" A)],
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
+    -- an element variable `X` beside a set variable `@X`: of another kind, different
+    ("def-3-alias-element-and-set-variable", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (evar "X" A),
+       aliasDecl "Lblf" [A] A [setVar "X" A] (setVar "X" A)],
+      some (noMeaning "t414-duplicate-declaration" "ambiguousName")),
+    -- `X:SortA{}` beside `X:SortB{}`, the declared sorts equal (the second fails 4b, which t414
+    -- masks): a variable of another sort, different
+    ("def-3-alias-variable-sort", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (.top A),
+       aliasDecl "Lblf" [A] A [evar "X" B] (.top A)],
+      some (noMeaning "t414-duplicate-declaration" "ambiguousName")),
+    -- an inner binder shadows the left variable `X`: `\and(X, \exists X. X)` beside
+    -- `\and(Y, \exists X. X)`, the renaming of X to Y reaching the free `X` only: the same, as
+    -- kk:t414-duplicate-declaration (3) states ("so that \and(X, \exists X. X) with left variable X
+    -- and \and(Y, \exists X. X) with left variable Y are the same declaration")
+    ("def-3-alias-inner-binder-shadows", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (.and A [evar "X" A, exists_ A "X" (evar "X" A)]),
+       aliasDecl "Lblf" [A] A [evar "Y" A] (.and A [evar "Y" A, exists_ A "X" (evar "X" A)])],
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
+    -- kk:t414-duplicate-declaration (3)'s non-example: `\and(X, \exists X. X)` beside
+    -- `\and(Y, \exists X. Y)`, whose inner body is the left variable Y, not the bound X; the sides
+    -- are the same only "up to α-equivalence", by a renaming "that captures no other variable", and
+    -- no such renaming takes one to the other: different
+    ("def-3-alias-inner-body-left-variable", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (.and A [evar "X" A, exists_ A "X" (evar "X" A)]),
+       aliasDecl "Lblf" [A] A [evar "Y" A] (.and A [evar "Y" A, exists_ A "X" (evar "Y" A)])],
+      some (noMeaning "t414-duplicate-declaration" "ambiguousName")),
+    -- `\exists X. X` beside `\exists Y. Y` under left variables X and Y: the two sides are
+    -- α-equivalent, one pattern, the same
+    ("def-3-alias-inner-binder-renamed", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (exists_ A "X" (evar "X" A)),
+       aliasDecl "Lblf" [A] A [evar "Y" A] (exists_ A "Y" (evar "Y" A))],
+      some (invalid "t414-duplicate-declaration" "duplicateDeclaration")),
+    -- `Lblf(X) := \exists Y. X` beside `Lblf(Y) := \exists Y. Y`: the renaming of Y to X would be
+    -- captured by the inner binder, so the second's right side is no renaming of the first's
+    ("def-3-alias-renaming-captured", "t419-alias-sentence", withPair 3
+      [aliasDecl "Lblf" [A] A [evar "X" A] (exists_ A "Y" (evar "X" A)),
+       aliasDecl "Lblf" [A] A [evar "Y" A] (exists_ A "Y" (evar "Y" A))],
+      some (noMeaning "t414-duplicate-declaration" "ambiguousName")),
     -- two violations: t412's ill-sorted axiom, and its symbol Lblb declared a second time, the same
     -- declaration: t414 comes first, and says invalid
     ("two-entries-t414-masks-t412", "t412-ill-sorted-application", fun d => do

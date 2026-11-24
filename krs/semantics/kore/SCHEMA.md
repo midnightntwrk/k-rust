@@ -128,24 +128,27 @@ The end a run of the written KORE has, stated so that a tool can read it: the ex
 ```toml
 [ruling.kore.end]
 finals = ["<KORE pattern>", ...]   # or
-# open = "kk:<full id>"
+# open = "kk:<full id>"            # or open = ["kk:<full id>", ...], a set
+# nomodel = "kk:<full id>"
 # refused = "kk:<full id>"
 # unsupported = "<ticket>"
 ```
 
 | key | value | the end |
 | --- | --- | --- |
-| `finals` | a list of KORE patterns, each a string; `[]` for none | the text's theory (its written sentences with the conventions, without the ruled errata) has a model, and in each of its models the states with no successor reachable in zero or more steps from a state the start denotes are exactly the states the patterns denote |
-| `open` | the full id of an unsettled entry, the entry itself or one of `rests_on` | the end depends on that entry's open point: its readings give different ends |
+| `finals` | a list of KORE patterns, each a string; `[]` for none | the text's theory (its written sentences with the conventions, without the ruled errata) has a model, and in each of its models the states reachable in zero or more steps from a state the start denotes to which no rule applies (`kk:t06-final-configuration`) are exactly the states the patterns denote. A state to which a rule applies with a result that has no value is no end: it is not final, and it has no successor by that rule (`kk:t05-rule-ensures-result`); whether a rule whose right side has no value applies there is `kk:t03-applied-rule-blocks`'s point |
+| `open` | the full id of an unsettled entry, the entry itself or one of `rests_on`; or a non-empty list of such ids, each once, read as a set (its order means nothing) | the end depends on the open points the ids name: for each id p, two assignments of readings that differ only at p's point give different sets of ends, compared by meaning; a single string is the set of one id. Where every assignment gives one set of ends, the end is that set (`finals`), not `open` |
+| `nomodel` | the full id of a settled entry, the entry itself or one of `rests_on` | the run reaches a point where the text's theory has no model, as that entry rules (an inconsistency reached, such as two equations of one number giving one application two apart values); the other end forms are stated under the hypothesis that the theory has a model |
 | `refused` | the full id of a settled entry | the text is invalid, and an implementation refuses it naming that entry: the first entry of the validity family, in the order of `kk:t414-duplicate-declaration` reason (5), whose condition the text fails |
 | `unsupported` | a ticket's name, not a `kk:` id | the text holds a construct the native `kore.k` does not cover yet, and the ticket covers it; the answer expected is that refusal, distinct from a no-meaning one |
 
-- **The start.** At a text entry the run starts at the pattern of `start.kore` (section 1), at the text's module; the statement names both. At a case it starts at `pgm`. At a text entry an `end` is of a hand-written KORE text only (one `.kore` file in `[text].files`, `kompile = "not-run"`), and `finals` and `open` need `start.kore`. A `refused` end does not depend on the start, which the run still needs.
+- **The start.** At a text entry the run starts at the pattern of `start.kore` (section 1), at the text's module; the statement names both. At a case it starts at `pgm`. At a text entry an `end` is of a hand-written KORE text only (one `.kore` file in `[text].files`, `kompile = "not-run"`), and `finals`, `open` and `nomodel` need `start.kore`. A `refused` end does not depend on the start, which the run still needs.
 - **The patterns.** A pattern of `finals` is a string: `tools/check.py` checks that it is one and does not parse it. The expectation writer reads it through the binding.
   - A pattern may carry a condition, a predicate conjoined to a term (`\and{S}(T, \ceil{S', S}(P))`, `\and{S}(T, \not{S}(P))`). The denotations of the patterns then vary across models where the theory leaves a fact undecided, while the end, the list, is the same in every model (`kk:t423-unstated-fact-conditional-end`).
-  - A pattern holds no `\next`, `\rewrites`, `\mu` or `\nu`. With them every text with a model has a trivially true `finals` list ("what is reachable from the start and has no successor"), which states no end.
+  - A pattern holds no `\next`, `\rewrites`, `\mu` or `\nu`. With them every text with a model has a trivially true `finals` list ("what is reachable from the start and no rule applies to"), which states no end.
   - An executor's end is matched against `finals` by meaning, through k-rust's canonical form, never by string. The normal form of a conditioned pattern (operand order, `\ceil` against `\equals`) is ruled when the first executor emits one, or when kink reads text-entry ends, whichever is first. Until then every executor answers `unsupported` where a conditioned end is due.
-- **Which end.** `finals` is an answer, so only a settled entry has it; an unsettled entry's end is `open`, `refused` or `unsupported`. A text of form `invalid` has the end `refused`, where it has an end.
+- **Which end.** `finals` and `nomodel` are answers, so only a settled entry has them; an unsettled entry's end is `open`, `refused` or `unsupported`.
+- **A value the text names none of.** Where the text states that exactly one value exists and names none (a written one-value fact, `kk:t14-total-no-equation`'s shape), the end holds the unnamed application itself as a pattern (`f(a)`), which denotes the end in every model; where the run inspects that value, the end is conditioned (`kk:t423-unstated-fact-conditional-end`). It is never `open` on such a point, which no unsettled entry's readings part. Where no one-value fact is written the application may denote nothing, and that is `kk:t13-fn-no-equation`'s point. A text of form `invalid` has the end `refused`, where it has an end.
 - **`end` alone.** At a hand-written KORE text, `[ruling]` already rules the written sentences, so `[ruling.kore]` may hold `end` alone, with no statement and no basis; the end then follows from `[ruling]`.
 - `end` is part of `[ruling]`, so it is inside the ruling hash (section 6): setting or changing an end moves it.
 

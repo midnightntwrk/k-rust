@@ -447,7 +447,8 @@ fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
 /// their position, which is an injective renaming of the variables the declaration binds, so two
 /// declarations that differ only in those names are the same; their order is kept, so
 /// `f{S, T}(S) : T` and `f{T, S}(S) : T` differ. An alias's two sides are then alpha-renamed
-/// together, its left side's variables binding in its right. Attributes and whether the
+/// together, its left side's variables binding in its right and each inner binder scoped to its
+/// body ([`ScopedNames`]). Attributes and whether the
 /// declaration is hooked are no part of the signature it gives, so they are left out.
 fn declaration_form(sentence: &Sentence) -> Sentence {
     // A name no sort variable can be written as, so no renamed parameter meets a written one.
@@ -533,10 +534,93 @@ fn declaration_form(sentence: &Sentence) -> Sentence {
         }
         Sentence::Import { .. } | Sentence::Axiom { .. } | Sentence::Claim { .. } => {}
     }
-    if matches!(form, Sentence::AliasDeclaration { .. }) {
-        super::canonical::alpha_normalize_sentence(&mut form);
+    if let Sentence::AliasDeclaration { left, right, .. } = &mut form {
+        let mut names = ScopedNames::default();
+        for side in [left.as_mut(), right.as_mut()] {
+            super::canonical::normalize_commuting_exists(side);
+            names.rename(side);
+        }
     }
     form
+}
+
+/// An alpha-renaming of an alias's two sides that respects scope. A variable free in a side is
+/// renamed by its first occurrence, one name shared by both sides, so the left side's variables
+/// bind in the right. A binder gives the variable it binds a fresh name for its body only, so an
+/// inner binder that reuses a name shadows it there and nowhere else: `\and(X, \exists X . X)`
+/// and `\and(Y, \exists X . X)` are renamings of each other. Variables are told apart by kind,
+/// name and sort. The new names are ones no variable can be written as, so none meets an old one.
+#[derive(Default)]
+struct ScopedNames {
+    given: BTreeMap<(VariableKind, String, Sort), String>,
+    next: usize,
+}
+
+impl ScopedNames {
+    fn fresh(&mut self) -> String {
+        let name = format!("variable {}", self.next);
+        self.next += 1;
+        name
+    }
+
+    fn key(variable: &Variable) -> (VariableKind, String, Sort) {
+        (variable.kind, variable.name.clone(), variable.sort.clone())
+    }
+
+    fn rename(&mut self, pattern: &mut Pattern) {
+        match pattern {
+            Pattern::Variable(variable) => {
+                let key = Self::key(variable);
+                let name = match self.given.get(&key) {
+                    Some(name) => name.clone(),
+                    None => {
+                        let name = self.fresh();
+                        self.given.insert(key, name.clone());
+                        name
+                    }
+                };
+                variable.name = name;
+            }
+            Pattern::Application { arguments, .. }
+            | Pattern::And { arguments, .. }
+            | Pattern::Or { arguments, .. }
+            | Pattern::AssociativeApplication { arguments, .. } => {
+                for argument in arguments {
+                    self.rename(argument);
+                }
+            }
+            Pattern::Not { argument, .. }
+            | Pattern::Next { argument, .. }
+            | Pattern::Ceil { argument, .. }
+            | Pattern::Floor { argument, .. } => self.rename(argument),
+            Pattern::Implies { left, right, .. }
+            | Pattern::Iff { left, right, .. }
+            | Pattern::Rewrites { left, right, .. }
+            | Pattern::Equals { left, right, .. }
+            | Pattern::In { left, right, .. } => {
+                self.rename(left);
+                self.rename(right);
+            }
+            Pattern::Exists { variable, body, .. }
+            | Pattern::Forall { variable, body, .. }
+            | Pattern::Mu { variable, body }
+            | Pattern::Nu { variable, body } => {
+                let key = Self::key(variable);
+                let name = self.fresh();
+                let outer = self.given.insert(key.clone(), name.clone());
+                self.rename(body);
+                match outer {
+                    Some(outer) => self.given.insert(key, outer),
+                    None => self.given.remove(&key),
+                };
+                variable.name = name;
+            }
+            Pattern::String(_)
+            | Pattern::Top { .. }
+            | Pattern::Bottom { .. }
+            | Pattern::DomainValue { .. } => {}
+        }
+    }
 }
 
 /// A sort's or a head's declaration: the module that declares it, its parameters, and, for a

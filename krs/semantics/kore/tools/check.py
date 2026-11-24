@@ -99,7 +99,7 @@ RULING_KEYS = {'status', 'reason', 'basis', 'kore', 'finals', 'finals_canonical'
 READING_KEYS = {'name', 'statement', 'finals', 'finals_canonical', 'answer', 'consequence'}
 KORE_KEYS = {'statement', 'basis', 'end'}
 # [ruling.kore].end holds exactly one of these (SCHEMA.md, section 2.3)
-END_KEYS = ('finals', 'open', 'refused', 'unsupported')
+END_KEYS = ('finals', 'open', 'nomodel', 'refused', 'unsupported')
 # the start of the run an end is of, beside a hand-written KORE text
 START = 'start.kore'
 # [default], KCore's default for an unsettled entry's open point (SCHEMA.md, section 2.4): execution's
@@ -574,14 +574,31 @@ def end_faults(entry, directory, index):
             out.append('ruling.kore.end.finals is not a list of patterns, each a string')
         if status != 'settled':
             out.append('ruling.kore.end.finals is an answer, which an unsettled entry has not')
-    elif key in ('open', 'refused'):
+    elif key == 'open':
+        # one id, or the set of the ids whose readings part the ends (a list, each once)
+        ids = [value] if is_text(value) else value
+        if not is_texts(ids) or not ids or len(set(ids)) != len(ids):
+            out.append('ruling.kore.end.open is an id, or a non-empty list of ids, each once')
+            ids = []
+        for one in ids:
+            if not one.startswith('kk:') or one[3:] not in index:
+                out.append(f'ruling.kore.end.open: {one!r} names no entry by its full id')
+            elif index[one[3:]] != 'unsettled':
+                out.append(f'ruling.kore.end.open: {one} is settled and has no open point')
+            elif one != own and one not in rests:
+                out.append(f'ruling.kore.end.open: {one} is neither this entry nor one of rests_on')
+    elif key == 'nomodel':
+        if status != 'settled':
+            out.append('ruling.kore.end.nomodel is an answer, which an unsettled entry has not')
+        if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
+            out.append(f'ruling.kore.end.nomodel: {value!r} names no entry by its full id')
+        elif index[value[3:]] != 'settled':
+            out.append(f'ruling.kore.end.nomodel: {value} is not settled')
+        elif value != own and value not in rests:
+            out.append(f'ruling.kore.end.nomodel: {value} is neither this entry nor one of rests_on')
+    elif key == 'refused':
         if not is_text(value) or not value.startswith('kk:') or value[3:] not in index:
             out.append(f'ruling.kore.end.{key}: {value!r} names no entry by its full id')
-        elif key == 'open':
-            if index[value[3:]] != 'unsettled':
-                out.append(f'ruling.kore.end.open: {value} is settled and has no open point')
-            elif value != own and value not in rests:
-                out.append(f'ruling.kore.end.open: {value} is neither this entry nor one of rests_on')
         elif index[value[3:]] != 'settled':
             out.append(f'ruling.kore.end.refused: {value} is not settled')
         elif value == own and ruling.get('form') != 'invalid':
@@ -593,7 +610,7 @@ def end_faults(entry, directory, index):
     if entry.get('kind') == 'text':
         if not hand_written_kore(entry):
             out.append('an end at a text entry is of a hand-written KORE text only')
-        elif key in ('finals', 'open') and not os.path.isfile(os.path.join(directory, START)):
+        elif key in ('finals', 'open', 'nomodel') and not os.path.isfile(os.path.join(directory, START)):
             out.append(f'an end of {key} needs its start, {START}, in the entry')
     return out
 
