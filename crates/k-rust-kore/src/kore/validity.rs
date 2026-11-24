@@ -35,10 +35,12 @@ pub enum Condition {
     /// A module name declared more than once (definition 5).
     DuplicateModule,
     /// A sort, symbol or alias name declared twice in one category by declarations that differ
-    /// (definition 3).
+    /// in what they declare (definition 3): no meaning.
     DifferingDuplicate,
-    /// A sort, symbol or alias name declared twice in one category by identical declarations
-    /// (definition 3).
+    /// A sort, symbol or alias name declared twice in one category by the same declaration
+    /// (definition 3): the same number of sort parameters, the same argument and result sorts,
+    /// and for an alias the same two sides, up to the names of the sort parameters and the
+    /// alias's variables, whatever their attributes. The text would have a definite theory.
     IdenticalDuplicate,
     /// A name declared as a sort and as a symbol or alias (definition 3). Sorts and symbols are
     /// separate sets of a signature, and a sort is written only where a sort stands, so the name
@@ -405,7 +407,7 @@ fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
                 earlier.push((module.name.as_str(), category, sentence));
             }
             let (condition, what) = if first_category == category {
-                if first == sentence {
+                if declaration_form(first) == declaration_form(sentence) {
                     (
                         Condition::IdenticalDuplicate,
                         format!("{category} {name} is declared twice, identically"),
@@ -437,6 +439,104 @@ fn duplicate_names(definition: &Definition, found: &mut Vec<Violation>) {
             ));
         }
     }
+}
+
+/// What a declaration declares, for telling two declarations of one name the same or not
+/// (kk:t414-duplicate-declaration (3)): its category, the number of its sort parameters, its
+/// argument and result sorts, and for an alias its two sides. Its sort parameters are renamed by
+/// their position, which is an injective renaming of the variables the declaration binds, so two
+/// declarations that differ only in those names are the same; their order is kept, so
+/// `f{S, T}(S) : T` and `f{T, S}(S) : T` differ. An alias's two sides are then alpha-renamed
+/// together, its left side's variables binding in its right. Attributes and whether the
+/// declaration is hooked are no part of the signature it gives, so they are left out.
+fn declaration_form(sentence: &Sentence) -> Sentence {
+    // A name no sort variable can be written as, so no renamed parameter meets a written one.
+    let renamed = |position: usize| format!("sort parameter {position}");
+    let parameter_map = |parameters: &[Sort]| -> BTreeMap<String, String> {
+        parameters
+            .iter()
+            .enumerate()
+            .filter_map(|(position, parameter)| match parameter {
+                Sort::Variable(name) => Some((name.clone(), renamed(position))),
+                Sort::Application { .. } => None,
+            })
+            .collect()
+    };
+    fn rename(sort: &mut Sort, map: &BTreeMap<String, String>) {
+        match sort {
+            Sort::Variable(name) => {
+                if let Some(new) = map.get(name.as_str()) {
+                    name.clone_from(new);
+                }
+            }
+            Sort::Application { arguments, .. } => {
+                for argument in arguments {
+                    rename(argument, map);
+                }
+            }
+        }
+    }
+    let mut form = sentence.clone();
+    match &mut form {
+        Sentence::SortDeclaration {
+            hooked,
+            parameters,
+            attributes,
+            ..
+        } => {
+            *hooked = false;
+            attributes.0.clear();
+            for (position, parameter) in parameters.iter_mut().enumerate() {
+                *parameter = renamed(position);
+            }
+        }
+        Sentence::SymbolDeclaration {
+            hooked,
+            symbol,
+            argument_sorts,
+            result_sort,
+            attributes,
+        } => {
+            *hooked = false;
+            attributes.0.clear();
+            let map = parameter_map(&symbol.sort_parameters);
+            for sort in symbol
+                .sort_parameters
+                .iter_mut()
+                .chain(argument_sorts.iter_mut())
+                .chain(std::iter::once(result_sort))
+            {
+                rename(sort, &map);
+            }
+        }
+        Sentence::AliasDeclaration {
+            alias,
+            argument_sorts,
+            result_sort,
+            left,
+            right,
+            attributes,
+        } => {
+            attributes.0.clear();
+            let map = parameter_map(&alias.sort_parameters);
+            for sort in alias
+                .sort_parameters
+                .iter_mut()
+                .chain(argument_sorts.iter_mut())
+                .chain(std::iter::once(result_sort))
+            {
+                rename(sort, &map);
+            }
+            for side in [left.as_mut(), right.as_mut()] {
+                super::canonical::visit_pattern_sorts(side, &mut |sort| rename(sort, &map));
+            }
+        }
+        Sentence::Import { .. } | Sentence::Axiom { .. } | Sentence::Claim { .. } => {}
+    }
+    if matches!(form, Sentence::AliasDeclaration { .. }) {
+        super::canonical::alpha_normalize_sentence(&mut form);
+    }
+    form
 }
 
 /// A sort's or a head's declaration: the module that declares it, its parameters, and, for a

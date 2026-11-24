@@ -135,6 +135,70 @@ fn a_symbol_and_an_alias_of_one_name_have_no_meaning() {
     );
 }
 
+/// Two declarations of one name are the same declaration when they declare the same: the same
+/// number of sort parameters, the same argument and result sorts and, for an alias, the same two
+/// sides, up to the names of the sort parameters and of the alias's variables, whatever their
+/// attributes (kk:t414-duplicate-declaration (3)). The order of the parameters is part of it.
+#[test]
+fn the_same_declaration_is_the_same_up_to_its_parameter_names_and_attributes() {
+    let condition = |first: &str, second: &str| {
+        let text = format!(
+            "[]\nmodule M\n  sort SortA{{}} []\n  sort SortB{{}} []\n{first}\n{second}\nendmodule []\n"
+        );
+        first_violation(&parse_definition(&text).unwrap())
+            .expect("a name is declared twice")
+            .condition
+    };
+    let same = [
+        // Attributes only.
+        (
+            "  symbol Lblf{}(SortA{}) : SortB{} [functional{}()]",
+            "  symbol Lblf{}(SortA{}) : SortB{} []",
+        ),
+        // Parameter names only.
+        (
+            "  symbol Lblg{S, T}(S) : T []",
+            "  symbol Lblg{X, Y}(X) : Y []",
+        ),
+        ("  sort SortC{S} []", "  sort SortC{T} [unit{}()]"),
+        // Hooked or not: the signature is the same.
+        (
+            "  hooked-symbol Lblf{}(SortA{}) : SortB{} [hook{}(\"X.f\")]",
+            "  symbol Lblf{}(SortA{}) : SortB{} []",
+        ),
+        // An alias whose parameters and variables are named otherwise.
+        (
+            "  alias Lblh{S}(S) : S where Lblh{S}(V:S) := \\and{S}(V:S, V:S) []",
+            "  alias Lblh{T}(T) : T where Lblh{T}(W:T) := \\and{T}(W:T, W:T) [x{}()]",
+        ),
+    ];
+    for (first, second) in same {
+        let found = condition(first, second);
+        assert_eq!(found, Condition::IdenticalDuplicate, "{first} / {second}");
+        assert!(found.definite());
+    }
+    let differing = [
+        // The parameters permuted: f{S, T}(S) : T and f{T, S}(S) : T.
+        (
+            "  symbol Lblg{S, T}(S) : T []",
+            "  symbol Lblg{T, S}(S) : T []",
+        ),
+        (
+            "  symbol Lblf{}(SortA{}) : SortB{} []",
+            "  symbol Lblf{}(SortB{}) : SortB{} []",
+        ),
+        (
+            "  alias Lblh{S}(S) : S where Lblh{S}(V:S) := \\and{S}(V:S, V:S) []",
+            "  alias Lblh{S}(S) : S where Lblh{S}(V:S) := \\or{S}(V:S, V:S) []",
+        ),
+    ];
+    for (first, second) in differing {
+        let found = condition(first, second);
+        assert_eq!(found, Condition::DifferingDuplicate, "{first} / {second}");
+        assert!(!found.definite());
+    }
+}
+
 /// The walk keeps its own stack: a pattern far deeper than the thread's stack would allow a
 /// recursive walk is checked, and its one violation, at the bottom, is found.
 #[test]

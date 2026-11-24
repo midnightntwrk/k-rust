@@ -108,7 +108,7 @@ fn rename_sort_variables(
 }
 
 /// Calls `visit` on every sort written in `pattern`, in preorder.
-fn visit_pattern_sorts(pattern: &mut Pattern, visit: &mut impl FnMut(&mut Sort)) {
+pub(crate) fn visit_pattern_sorts(pattern: &mut Pattern, visit: &mut impl FnMut(&mut Sort)) {
     match pattern {
         Pattern::String(_) => {}
         Pattern::Variable(variable) => visit(&mut variable.sort),
