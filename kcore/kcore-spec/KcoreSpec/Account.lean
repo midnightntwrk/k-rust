@@ -75,7 +75,9 @@ def refusals (k : Kore.Definition) : List Refusal :=
   | none => [⟨none, "", .noModule, ""⟩]
   | some m =>
     let off := preludeLength k
-    let pre := if k.modules.dropLast = preludeModules then [] else [preludeRefusal k]
+    -- an ill-sorted text names no theory (kk:t412-ill-sorted-application): `parse` refuses it first
+    let invalid := match Kore.wellSorted k with | .error v => [illSortedRefusal k v] | .ok () => []
+    let pre := invalid ++ if k.modules.dropLast = preludeModules then [] else [preludeRefusal k]
     let P := scanCtx m.sentences
     let cls := m.sentences.zipIdx.filterMap fun (s, i) => match classifyShapeIn P s with
       | .refused r => some (⟨some (off + i), headOf s, r, classDetail m s r⟩ : Refusal)

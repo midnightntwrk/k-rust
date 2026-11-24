@@ -3,3 +3,4 @@ import KoreParser.Parser
 import KoreParser.Printer
 import KoreParser.Tokens
 import KoreParser.Stats
+import KoreParser.WellSorted
