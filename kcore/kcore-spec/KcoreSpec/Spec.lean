@@ -10,22 +10,22 @@
   - the signature of `Theory.ofDefinition k`, as it is;
   - its axioms, translated by the same `trAxiom` at the same positions, minus
     - those whose attributes include `simplification`: claims, kk:t217-simp-ens;
-    - the rewrite axioms as written: they enter restricted (kk:t02 (1), (3)), in `SpecConv.lean`;
+    - the rewrite axioms as written: they enter restricted (kk:t02-step-successors (1), (3)), in `SpecConv.lean`;
     - those of a ruled erratum form (`errata`): kk:t35-set-concat-overlap. The drop is by the
       sentence's form, whoever wrote the text: KCore reads any KORE text, and no theorem rests on
       provenance. The evidence that a compiler writes the form is a field no definition reads.
 
-  **`readings k R`** for the finite readings (`ReadingId`, keyed `kk:tNNN#name`):
-  - `kk:t396#no-confusion`: for the symbols carrying `constructor`, the no confusion of each with
+  **`readings k R`** for the finite readings (`ReadingId`, keyed `kk:<dir>#<reading>`, the entry's directory and one of its `[[reading]]` names):
+  - `kk:t396-ctor-attribute-alone#no-confusion`: for the symbols carrying `constructor`, the no confusion of each with
     itself and of two of one result sort, in the shape a kompiled text writes them;
-  - `kk:t397#functional-axiom`: for the symbols carrying `functional`, `∃Val. Val = f(X̄)`;
-  - `kk:t35#silent-hook` (placeholder until RULINGS-INJ names it): the axioms the t35 erratum
+  - `kk:t397-functional-attribute-alone#functional-axiom`: for the symbols carrying `functional`, `∃Val. Val = f(X̄)`;
+  - `kk:t35-set-concat-overlap#silent-hook` (placeholder until RULINGS-INJ names it): the axioms the t35 erratum
     form leaves out of `spec`, as sentences. `SpecConv.liveReadings` retires it: at the library Set
     t405 `[ruling.kore]` (4) (entry.toml:267) refutes it. It only ever gives back library-Set axioms: at a
-    cell Set the idem sentence is no erratum: it is held open under kk:t207 (`heldOpen`), and
-    `kk:t207#dedup` (`cellSetDedup`) adds it back.
+    cell Set the idem sentence is no erratum: it is held open under kk:t207-hook-result-sort (`heldOpen`), and
+    `kk:t207-hook-result-sort#dedup` (`cellSetDedup`) adds it back.
 
-  `kk:t35#nilpotent-hook` is not a reading any more: t405 `[ruling.kore]` (4) states SET.concat's
+  `nilpotent-hook`, once a name under kk:t35-set-concat-overlap, is not a reading any more: t405 `[ruling.kore]` (4) states SET.concat's
   nilpotence in spec (below), in its exact form.
 
   **`hookSpec k`** (t405-hook-attribute, settled): spec's addition, an infinite schema (premises),
@@ -37,8 +37,8 @@
     symbol declared at "SortKItem{} for LIST.List and SET.Set, SortKItem{}, SortKItem{} for
     MAP.Map". A MAP or SET hook at a cell collection's sort (`cellCollSort`, (5)'s reader's test,
     entry.toml:270) is in reach (`.cellColl`), with no spec sentence: (5)'s convention is stated
-    over values, and a cell Set's shared instance is kk:t207 (5)'s (t405:272). A sort that fails puts
-    the declaration under kk:t207 (6), (7); a sort at which (2) names no test (Endianness, RangeMap)
+    over values, and a cell Set's shared instance is kk:t207-hook-result-sort (5)'s (t405:272). A sort that fails puts
+    the declaration under kk:t207-hook-result-sort (6), (7); a sort at which (2) names no test (Endianness, RangeMap)
     leaves it unread.
   - A and B at literal tuples (`hookLitAxiom?`), where the arguments and the result are literal
     sorts: "f(v1, ..., vn) = w" as `axiom{R} \equals{S,R}(f(\dv(v̄)), \dv{S}(w))`; "\not(\ceil(f(v1,
@@ -51,12 +51,12 @@
     (`dvSameAx`); the same first two at every String literal (`dvStringSentences`, :383).
   - RULINGS-T405D's finite sentences (`domainSentences`, joined to `SpecConv.convSentences`): Bool's
     four (:382), Int's `\mu` at each INT.add or INT.sub symbol (:381), and at each library
-    collection (`collAts`) kk:t34 `[ruling.kore]` (2)(a)-(b), kk:t36 `[ruling.kore]` (2)-(3) and
+    collection (`collAts`) kk:t34-collection-values `[ruling.kore]` (2)(a)-(b), kk:t36-map-concat `[ruling.kore]` (2)-(3) and
     t405 (4)'s union at disjoint sets. What (3) leaves as a hypothesis or open is
     `DomainCondition`, with no sentence. Not written yet: t34 (2)(c) (distinct collections, a schema)
     and Float's literal sentences (no reader of Float's token syntax in the Lean surface).
 
-  **`hookPremises k .cellCollHookCarries`** (`kk:t207#hook-carries`): (4)'s nilpotence at a cell
+  **`hookPremises k .cellCollHookCarries`** (`kk:t207-hook-result-sort#hook-carries`): (4)'s nilpotence at a cell
   Set's concatenation (t207 (5)) and outside the reach (t207 (6), (7)); no literal sentence and no
   MAP.concat form (t405 (5) states the shared key over values, entry.toml:271, with no pattern).
 
@@ -129,7 +129,7 @@ def sortHook? (k : Kore.Definition) (C : String) : Option String :=
 def elementSym? (k : Kore.Definition) (C : String) : Option String :=
   (sortDeclAttrs k C).findSome? elementAttr?
 
-/-- A cell collection's sort, kk:t405 `[ruling.kore]` (5)'s reader's test (entry.toml:270), from the
+/-- A cell collection's sort, kk:t405-hook-attribute `[ruling.kore]` (5)'s reader's test (entry.toml:270), from the
 written declarations: `S` is declared with `hook{}("SET.Set")` or `hook{}("MAP.Map")`; (a) `S` is the
 argument sort of a symbol declared with `cell{}()`, its only argument (a `*` cell is the only child
 of its parent, k-tutorial 17_cell_multiplicity/README.md:82-83); (b) the symbol `S`'s `element{}()` attribute names
@@ -223,7 +223,7 @@ inductive SentenceForm where
   - `.library`: `S` passes t405 `[ruling.kore]` (2)'s test at `dom` (`sortReach`: declared with the
     domain's sort hook, its `element{}()` symbol at `SortKItem{}`) and is no cell collection's sort;
   - `.cell`: `S` is declared with the domain's sort hook and is a cell collection's sort
-    (`cellCollSort`, t405 (5)'s reader's test): kk:t207 `[ruling.kore]` (3)'s held-open form.
+    (`cellCollSort`, t405 (5)'s reader's test): kk:t207-hook-result-sort `[ruling.kore]` (3)'s held-open form.
   - `.foreign`: `S` passes neither t405 (2)'s test nor the cell form's (a signature of t207 (7)):
     t207 `[ruling.kore]` (3)'s second held-open form. The axiom's own attributes
   (`idem{}()` among them) are not part of the form. `f{}` applies no sort arguments, as the form
@@ -243,7 +243,7 @@ structure Erratum where
 
 /-- The ruled errata. The hook list of t35 is data, so KRS may extend it. -/
 def errata : List Erratum :=
-  [{ ruling := "kk:t35"
+  [{ ruling := "kk:t35-set-concat-overlap"
      form := .idemAtHook "SET.concat" Srt.set .library
      evidence := ["kompile k-7.1.337-4a46d1231473: the prelude of every text it writes \
         (texts/t398-hooked-algebraic-attribute/kore.txt:20)",
@@ -256,7 +256,7 @@ def idemHead? : Kore.Axiom → Option (String × Kore.KSort)
     if R' = R ∧ x = y ∧ y = z ∧ x.sort = S then some (f.ident.name, S) else none
   | _ => none
 
-/-- The ruled form exactly, nothing looser (a looser match would drop or hold out user text): kk:t35
+/-- The ruled form exactly, nothing looser (a looser match would drop or hold out user text): kk:t35-set-concat-overlap
 `[ruling.kore]` (4), entry.toml:46, "f is a symbol whose declaration carries hook{}("H") … S passes
 kk:t405-hook-attribute [ruling.kore] (2)'s test … [and] is not a cell collection's sort", for the
 erratum; t207 (5)'s cell Set for the held-open sentence. -/
@@ -284,18 +284,18 @@ structure HeldOpen where
   deriving Repr
 
 /-- The held-open forms.
-- kk:t207 `[ruling.kore]` (3), at (5)'s point: SET.concat's idem equation at a cell Set. Under t207's
+- kk:t207-hook-result-sort `[ruling.kore]` (3), at (5)'s point: SET.concat's idem equation at a cell Set. Under t207's
   reading `dedup` it holds and is added back; under `hook-carries` it is false; under `rest` it is
   unstated. Kept in spec with associativity it would fix `A·A = A` at an overlap: `dedup`, chosen by
   default.
-- kk:t207 `[ruling.kore]` (3), at (7)'s point: the same equation at a sort that passes neither t405
+- kk:t207-hook-result-sort `[ruling.kore]` (3), at (7)'s point: the same equation at a sort that passes neither t405
   (2)'s test nor the cell form's. Under `hook-carries` and `dedup` (hook-carries' at (7)) it is false, under
   `rest` unstated: no reading adds it back. Whether it is an erratum is t207 `[ruling]` (10), unruled.
-The library Set's idem equation is erratum kk:t35, matched at `.library`; with the two forms here the
+The library Set's idem equation is erratum kk:t35-set-concat-overlap, matched at `.library`; with the two forms here the
 three reach every such equation at a symbol hooked SET.concat. -/
 def heldOpen : List HeldOpen :=
-  [{ entry := "kk:t207", form := .idemAtHook "SET.concat" Srt.set .cell, heldBy := ["kk:t207#dedup"] },
-   { entry := "kk:t207", form := .idemAtHook "SET.concat" Srt.set .foreign, heldBy := [] }]
+  [{ entry := "kk:t207-hook-result-sort", form := .idemAtHook "SET.concat" Srt.set .cell, heldBy := ["kk:t207-hook-result-sort#dedup"] },
+   { entry := "kk:t207-hook-result-sort", form := .idemAtHook "SET.concat" Srt.set .foreign, heldBy := [] }]
 
 /-- The held-open axioms a reading with key `key` adds back. -/
 def heldBack (k : Kore.Definition) (key : String) : List AxiomDecl :=
@@ -311,10 +311,10 @@ def isRewrite : Kore.Pattern → Bool
   | _ => false
 
 /-- Why `spec` leaves an axiom out: the id of the ruling, or `none` if it keeps it. A rewrite axiom
-that is no claim is left out as written and enters restricted (kk:t02 (1), (3): `SpecConv.lean`). -/
+that is no claim is left out as written and enters restricted (kk:t02-step-successors (1), (3): `SpecConv.lean`). -/
 def dropOf? (k : Kore.Definition) (ad : AxiomDecl) : Option String :=
-  if hasAttr ad.ax.attributes "simplification" then some "kk:t217"
-  else if isRewrite ad.ax.pattern then some "kk:t02"
+  if hasAttr ad.ax.attributes "simplification" then some "kk:t217-simp-ens"
+  else if isRewrite ad.ax.pattern then some "kk:t02-step-successors"
   else match (errata.find? (·.form.matches k ad.ax)).map (·.ruling) with
     | some r => some r
     | none => (heldOpen.find? (·.form.matches k ad.ax)).map (·.entry)
@@ -346,7 +346,7 @@ theorem specSentences_sub (k : Kore.Definition) :
 
 /-- The finite readings, by catalogue entry and reading name.
 
-`kk:t35#nilpotent-hook` is not among them: t405 `[ruling.kore]` (4) rules the form,
+`nilpotent-hook`, once a name under kk:t35-set-concat-overlap, is not among them: t405 `[ruling.kore]` (4) rules the form,
 `\forall E. \forall A. \forall B. \not(\ceil(f(f(e(E),A), f(e(E),B))))`, and states it at every
 element, which (3)'s collection no-junk makes a statement at values; it is in `hookSpec`. -/
 inductive ReadingId where
@@ -354,18 +354,18 @@ inductive ReadingId where
   | functionalAttr
   /-- placeholder until RULINGS-INJ names it; retired (`SpecConv.liveReadings`) -/
   | setIdemAsWritten
-  /-- kk:t207's reading `dedup`: SET.concat at a cell Set is idempotent on overlap. It adds back the
-  held-open written idem sentence at a cell Set (`heldOpen`). It and `kk:t207#hook-carries`
+  /-- kk:t207-hook-result-sort's reading `dedup`: SET.concat at a cell Set is idempotent on overlap. It adds back the
+  held-open written idem sentence at a cell Set (`heldOpen`). It and `kk:t207-hook-result-sort#hook-carries`
   (`HookReadingId.cellCollHookCarries`) are alternatives: together they have no model where a cell
   Set has an element. -/
   | cellSetDedup
   deriving Repr, DecidableEq
 
 def ReadingId.key : ReadingId → String
-  | .ctorNoConfusion => "kk:t396#no-confusion"
-  | .functionalAttr => "kk:t397#functional-axiom"
-  | .setIdemAsWritten => "kk:t35#silent-hook"
-  | .cellSetDedup => "kk:t207#dedup"
+  | .ctorNoConfusion => "kk:t396-ctor-attribute-alone#no-confusion"
+  | .functionalAttr => "kk:t397-functional-attribute-alone#functional-axiom"
+  | .setIdemAsWritten => "kk:t35-set-concat-overlap#silent-hook"
+  | .cellSetDedup => "kk:t207-hook-result-sort#dedup"
 
 def ReadingId.placeholder : ReadingId → Bool
   | .setIdemAsWritten => true
@@ -423,13 +423,13 @@ def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
       ((pairs cs).filter fun (c, d) => c.name ≠ d.name && c.result = d.result).map
         fun (c, d) => noConfusionPair c d
   | .functionalAttr => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
-  | .setIdemAsWritten => ((droppedAxioms k).filter (·.2 = "kk:t35")).map (·.1.ax)
+  | .setIdemAsWritten => ((droppedAxioms k).filter (·.2 = "kk:t35-set-concat-overlap")).map (·.1.ax)
   | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (·.ax)
 
-/-- The items of a finite reading. `kk:t35#silent-hook` gives back the axioms the erratum form
-leaves out, and `kk:t207#dedup` the held-open ones, each translated exactly as `spec` would have. -/
+/-- The items of a finite reading. `kk:t35-set-concat-overlap#silent-hook` gives back the axioms the erratum form
+leaves out, and `kk:t207-hook-result-sort#dedup` the held-open ones, each translated exactly as `spec` would have. -/
 def readings (k : Kore.Definition) : ReadingId → List Item
-  | .setIdemAsWritten => ((droppedAxioms k).filter (·.2 = "kk:t35")).map (axiomItem k ·.1)
+  | .setIdemAsWritten => ((droppedAxioms k).filter (·.2 = "kk:t35-set-concat-overlap")).map (axiomItem k ·.1)
   | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (axiomItem k ·)
   | R => (readingAxioms k R).map (readingItem k R.key)
 
@@ -449,12 +449,12 @@ def hookOf? (d : SymDecl) : Option (Sym × CtorSig) := do
 inductive HookReach where
   /-- every sort passes (2)'s test: t405's conventions, in spec -/
   | spec
-  /-- some sort fails it: outside t405, kk:t207 (6), (7) (`kk:t207#hook-carries`) -/
+  /-- some sort fails it: outside t405, kk:t207-hook-result-sort (6), (7) (`kk:t207-hook-result-sort#hook-carries`) -/
   | foreign
   /-- a MAP or SET hook at a cell collection's sort of its own domain (`cellCollAt`): in t405's reach
   by `[ruling.kore]` (5). A collection hook at a cell collection's sort of the other domain is at no
   sort at which K's text states it ((2)): `foreign`. Its convention is stated over values with no KORE form,
-  and SET.concat at two collections sharing an instance is kk:t207 (5)'s open point (t405:272), so
+  and SET.concat at two collections sharing an instance is kk:t207-hook-result-sort (5)'s open point (t405:272), so
   spec holds no sentence here and nilpotence goes to `cellCollHookCarries`. -/
   | cellColl
   /-- no sort fails and (2) names no test at some sort: unread -/
@@ -589,9 +589,9 @@ strings `intTok?` reads (an optional sign, then digits; :379 "007" and "7", "+7"
 "0" write one integer). Its "no other element" is `intMuAx` or the hypothesis `intNoOther`. -/
 def dvIntSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   ∃ S ∈ intSorts k, ∃ n m : String, ∃ i j : Int, intTok? n = some i ∧ intTok? m = some j ∧
-    (φ = (readingItem k "kk:t405" (dvOneAx S n)).pat ∨
-     (i ≠ j ∧ φ = (readingItem k "kk:t405" (dvApartAx S n m)).pat) ∨
-     (i = j ∧ n ≠ m ∧ φ = (readingItem k "kk:t405" (dvSameAx S n m)).pat))
+    (φ = (readingItem k "kk:t405-hook-attribute" (dvOneAx S n)).pat ∨
+     (i ≠ j ∧ φ = (readingItem k "kk:t405-hook-attribute" (dvApartAx S n m)).pat) ∨
+     (i = j ∧ n ≠ m ∧ φ = (readingItem k "kk:t405-hook-attribute" (dvSameAx S n m)).pat))
 
 /-! ### t405 D at Int's no junk, Bool and String; t34 and t36 at the collections -/
 
@@ -626,7 +626,7 @@ def boolAxioms (S : Kore.KSort) : List Kore.Axiom :=
   [dvOneAx S "true", dvOneAx S "false", dvApartAx S "true" "false",
    ⟨[], .or S [.dv S "true", .dv S "false"], []⟩]
 
-/-- A collection sort with its unit, element and concatenation, kk:t34 `[ruling.kore]` (2),
+/-- A collection sort with its unit, element and concatenation, kk:t34-collection-values `[ruling.kore]` (2),
 t34 entry.toml:50: `S` hooked `dom` passing t405 (2)'s test (`sortReach`, its element at
 `SortKItem{}`, or `SortKItem{}, SortKItem{}` for MAP.Map), and symbols hooked with the unit, element
 and concat hooks of `S`'s domain at `() : S`, `(SortKItem{}…) : S`, `(S, S) : S`; "every choice of
@@ -654,7 +654,7 @@ def collAts (k : Kore.Definition) : List CollAt :=
         (hookedAt k hu [] S).flatMap fun u => (hookedAt k he es S).flatMap fun e =>
           (hookedAt k hc [S, S] S).map fun c => ⟨dom, S, u.name, e.name, c.name⟩
 
-/-- kk:t34 `[ruling.kore]` (2)(a), entry.toml:51, no junk: LIST and SET
+/-- kk:t34-collection-values `[ruling.kore]` (2)(a), entry.toml:51, no junk: LIST and SET
 `axiom{} \mu{}(@X:S, \or{S}(UNIT{}(), \exists{S}(E:SortKItem{}, CONCAT{}(ELEM{}(E:SortKItem{}), @X:S))))`;
 MAP the same with `\exists{S}(K:SortKItem{}, \exists{S}(V:SortKItem{}, CONCAT{}(ELEM{}(K, V), @X:S)))`. -/
 def collMuAx (c : CollAt) : Kore.Axiom :=
@@ -673,7 +673,7 @@ def eqAx (S : Kore.KSort) (l r : Kore.Pattern) : Kore.Axiom := ⟨[sortR], .equa
 def oneAx (S : Kore.KSort) (φ : Kore.Pattern) : Kore.Pattern :=
   .exist (.var sortR) (evarK "Z" S) (.equals S (.var sortR) (evP "Z" S) φ)
 
-/-- kk:t34 `[ruling.kore]` (2)(b), entry.toml:52, order: unit on the left and on the right,
+/-- kk:t34-collection-values `[ruling.kore]` (2)(b), entry.toml:52, order: unit on the left and on the right,
 associativity; commutativity for SET.Set and MAP.Map; for LIST.List a value at every two elements,
 `axiom{R} \exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(A:S, B:S)))`. -/
 def collOrderAxs (c : CollAt) : List Kore.Axiom :=
@@ -685,7 +685,7 @@ def collOrderAxs (c : CollAt) : List Kore.Axiom :=
     if c.dom = "LIST.List" then ⟨[sortR], oneAx S (f A B), []⟩ else eqAx S (f A B) (f B A)
   eqAx S (f u A) A :: eqAx S (f A u) A :: eqAx S (f (f A B) C) (f A (f B C)) :: [last]
 
-/-- kk:t36 `[ruling.kore]` (2), t36 entry.toml:50, no value at a key in common:
+/-- kk:t36-map-concat `[ruling.kore]` (2), t36 entry.toml:50, no value at a key in common:
 `axiom{R} \not{R}(\ceil{S,R}(CONCAT{}(CONCAT{}(ELEM{}(K, V1), A:S), CONCAT{}(ELEM{}(K, V2), B:S))))`,
 `K`, `V1`, `V2` of `SortKItem{}`. -/
 def mapSharedKeyAx (c : CollAt) : Kore.Axiom :=
@@ -694,7 +694,7 @@ def mapSharedKeyAx (c : CollAt) : Kore.Axiom :=
   let e (v : String) : Kore.Pattern := app0 c.elem [evP "K" kItemSort, evP v kItemSort]
   ⟨[sortR], .not R (.ceil S R (f (f (e "V1") (evP "A" S)) (f (e "V2") (evP "B" S)))), []⟩
 
-/-- kk:t36 `[ruling.kore]` (3), t36 entry.toml:52, a value at two maps with no key in common:
+/-- kk:t36-map-concat `[ruling.kore]` (3), t36 entry.toml:52, a value at two maps with no key in common:
 `axiom{R} \implies{R}(\not{R}(\exists{R}(W:SortKItem{}, \exists{R}(B:S, \equals{S,R}(A:S,
 CONCAT{}(ELEM{}(K, W), B:S))))), \exists{R}(Z:S, \equals{S,R}(Z:S, CONCAT{}(ELEM{}(K, V), A:S))))`. -/
 def mapDisjointAx (c : CollAt) : Kore.Axiom :=
@@ -723,12 +723,12 @@ def setDisjointAx (c : CollAt) : Kore.Axiom :=
 Bool sort; Int's `\mu` at each INT.add or INT.sub symbol of an Int sort; at each collection, t34
 (a) and (b), t36 (2) and (3) at a MAP, t405 (4)'s disjoint union at a SET. -/
 def domainAxioms (k : Kore.Definition) : List (String × Kore.Axiom) :=
-  ((hookedSorts k "BOOL.Bool").flatMap fun S => (boolAxioms S).map ("kk:t405", ·)) ++
-  ((intSorts k).flatMap fun S => (intStepSyms k S).map fun d => ("kk:t405", intMuAx S d.name)) ++
+  ((hookedSorts k "BOOL.Bool").flatMap fun S => (boolAxioms S).map ("kk:t405-hook-attribute", ·)) ++
+  ((intSorts k).flatMap fun S => (intStepSyms k S).map fun d => ("kk:t405-hook-attribute", intMuAx S d.name)) ++
   ((collAts k).flatMap fun c =>
-    (collMuAx c :: collOrderAxs c).map ("kk:t34", ·) ++
-    (if c.dom = "MAP.Map" then [("kk:t36", mapSharedKeyAx c), ("kk:t36", mapDisjointAx c)]
-     else if c.dom = "SET.Set" then [("kk:t405", setDisjointAx c)] else []))
+    (collMuAx c :: collOrderAxs c).map ("kk:t34-collection-values", ·) ++
+    (if c.dom = "MAP.Map" then [("kk:t36-map-concat", mapSharedKeyAx c), ("kk:t36-map-concat", mapDisjointAx c)]
+     else if c.dom = "SET.Set" then [("kk:t405-hook-attribute", setDisjointAx c)] else []))
 
 def domainSentences (k : Kore.Definition) : List Item :=
   (domainAxioms k).map fun (key, ax) => readingItem k key ax
@@ -738,8 +738,8 @@ holds its decoded string (the parser decodes it), so the first sentence at every
 second at every two different ones; the third has no instance. -/
 def dvStringSentences (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
   ∃ S ∈ hookedSorts k "STRING.String", ∃ L M : String,
-    φ = (readingItem k "kk:t405" (dvOneAx S L)).pat ∨
-    (L ≠ M ∧ φ = (readingItem k "kk:t405" (dvApartAx S L M)).pat)
+    φ = (readingItem k "kk:t405-hook-attribute" (dvOneAx S L)).pat ∨
+    (L ≠ M ∧ φ = (readingItem k "kk:t405-hook-attribute" (dvApartAx S L M)).pat)
 
 /-- What t405 `[ruling.kore]` (3) leaves as a condition on the models, or open. No sentence is
 written for any of them; each names the sorts it is about (`domainConditionSorts`).
@@ -758,8 +758,8 @@ inductive DomainCondition where
   deriving Repr, DecidableEq
 
 def DomainCondition.key : DomainCondition → String
-  | .intNoOther => "kk:t405#int-no-other-hypothesis"
-  | .floatNoOther => "kk:t405#float-no-other-hypothesis"
+  | .intNoOther => "kk:t405-hook-attribute#int-no-other-hypothesis"
+  | .floatNoOther => "kk:t405-hook-attribute#float-no-other-hypothesis"
   | .stringCodePoints => "kk:tPEND-t405d#string-code-points"
   | .stringNoOther => "kk:tPEND-t405d#string-no-other"
   | .bytesDomain => "kk:tPEND-t405d#bytes"
@@ -778,13 +778,13 @@ def domainConditionSorts (k : Kore.Definition) : DomainCondition → List Kore.K
 nilpotence, and D's literal sentences at Int and String. The finite ones are `domainSentences`,
 in `SpecConv.lean`'s `convSentences`. -/
 def hookSpec (k : Kore.Definition) : Premises KoreAML.Sym := fun φ =>
-  hookSentences k .spec "kk:t405" φ ∨ dvIntSentences k φ ∨ dvStringSentences k φ
+  hookSentences k .spec "kk:t405-hook-attribute" φ ∨ dvIntSentences k φ ∨ dvStringSentences k φ
 
 /-- The text's kept written sentences alone, as premises. The text's theory is `SpecConv.specFull`:
 these, the conventions' sentences, and t405's additions (`hookSpec`, an infinite schema). -/
 def spec (k : Kore.Definition) : Premises KoreAML.Sym := itemsPremises (specSentences k)
 
-/-- The hook readings: `kk:t207#hook-carries` (t207 `[ruling.kore]` (2), entry.toml:89): SET.concat's
+/-- The hook readings: `kk:t207-hook-result-sort#hook-carries` (t207 `[ruling.kore]` (2), entry.toml:89): SET.concat's
 nilpotence, (4)'s form, at a cell Set (t207 (5)) and at a declaration outside t405's reach (t207 (6),
 (7)). No other sentence: t207's readings state the rest over values, with no KORE form. -/
 inductive HookReadingId where
@@ -792,7 +792,7 @@ inductive HookReadingId where
   deriving Repr, DecidableEq
 
 def HookReadingId.key : HookReadingId → String
-  | .cellCollHookCarries => "kk:t207#hook-carries"
+  | .cellCollHookCarries => "kk:t207-hook-result-sort#hook-carries"
 
 def hookPremises (k : Kore.Definition) (H : HookReadingId) : Premises KoreAML.Sym := fun φ =>
   (match H with
@@ -816,7 +816,7 @@ theorem hookLitAxiom?_silent (d : SymDecl) (ls : List Lit) (h : Sym) (sig : Ctor
 
 /-- The sentences of the chosen readings, for the M1 statements' `spec k ∪ readings k`. There is
 no union of all of them: some are alternatives, so a statement names the readings it assumes.
-(`kk:t35#silent-hook` puts back the idem sentence, which `hookSpec`'s SET.concat nilpotence refutes
+(`kk:t35-set-concat-overlap#silent-hook` puts back the idem sentence, which `hookSpec`'s SET.concat nilpotence refutes
 at the library Set wherever a concatenation `_Set_(e(E), A)` has a value; `SpecConv.readingsFull`
 retires it.) -/
 def readingsP (k : Kore.Definition) (Rs : List ReadingId) (Hs : List HookReadingId) :
@@ -868,7 +868,7 @@ private def tdef (hookName : String) : Kore.Definition :=
 
 /-- The simplification and the idem erratum are left out, each citing its ruling. -/
 example : (droppedAxioms (tdef "SET.concat")).map (fun p => (p.1.index, p.2)) =
-    [(1, "kk:t35"), (2, "kk:t217")] := by decide
+    [(1, "kk:t35-set-concat-overlap"), (2, "kk:t217-simp-ens")] := by decide
 
 example : (keptAxioms (tdef "SET.concat")).map (·.index) = [3, 4] := by decide
 
@@ -993,7 +993,7 @@ example : !cellCollSort hdefWide (srt "SortYCellSet") ∧ cellCollSort hdefWide 
   decide
 
 /-- A cell map's and a cell set's concatenation are in t405's reach by (5), with no spec sentence:
-the cell set's nilpotence (its form exists) goes to `kk:t207#hook-carries`, not to `hookSpec`. -/
+the cell set's nilpotence (its form exists) goes to `kk:t207-hook-result-sort#hook-carries`, not to `hookSpec`. -/
 example : hookReach? hdef (declOf "Lbl'Unds'AcctCellMap'Unds'") = some .cellColl ∧
     hookReach? hdef (declOf "Lbl'Unds'XCellSet'Unds'") = some .cellColl ∧
     (nilpotentAxiom? hdef (declOf "Lbl'Unds'XCellSet'Unds'")).isSome := by
@@ -1020,10 +1020,10 @@ private def hdefIdem : Kore.Definition :=
      idemAt "mcat" "SortAcctCellMap"] } }
 
 /-- The erratum matches at the library Set only. The cell Set's idem sentence is held open under
-kk:t207 (5), and `dedup` gives it back. MAP.concat is no hook of either form, so the cell map's stays;
+kk:t207-hook-result-sort (5), and `dedup` gives it back. MAP.concat is no hook of either form, so the cell map's stays;
 the foreign sort's and the Int-element Set's are held open at t207 (7), and no reading adds them back. -/
 example : (droppedAxioms hdefIdem).map (fun p => (p.1.index, p.2)) =
-      [(1, "kk:t35"), (2, "kk:t207"), (4, "kk:t207"), (5, "kk:t207"), (6, "kk:t207")] ∧
+      [(1, "kk:t35-set-concat-overlap"), (2, "kk:t207-hook-result-sort"), (4, "kk:t207-hook-result-sort"), (5, "kk:t207-hook-result-sort"), (6, "kk:t207-hook-result-sort")] ∧
     (keptAxioms hdefIdem).map (·.index) = [3] ∧
     (readingAxioms hdefIdem .cellSetDedup).length = 1 ∧
     (readingAxioms hdefIdem .setIdemAsWritten).length = 1 := by
@@ -1104,7 +1104,7 @@ example : intTok? "07" = intTok? "+7" ∧ intTok? "7" = intTok? "07" ∧ intTok?
   decide
 
 /-- Bool: the four sentences, the last `\or{S}(\dv{S}("true"), \dv{S}("false"))`. -/
-example : (domainAxioms ddef).take 4 = (boolAxioms (srt "SortBool")).map ("kk:t405", ·) ∧
+example : (domainAxioms ddef).take 4 = (boolAxioms (srt "SortBool")).map ("kk:t405-hook-attribute", ·) ∧
     (boolAxioms (srt "SortBool")).drop 3 =
       [⟨[], .or (srt "SortBool") [.dv (srt "SortBool") "true", .dv (srt "SortBool") "false"], []⟩] := by
   decide
@@ -1131,12 +1131,12 @@ example : let S := srt "SortSet"; let KI := srt "SortKItem"
 example : let S := srt "SortMap"; let KI := srt "SortKItem"; let R : Kore.KSort := .var (sv "R")
     let f (x y : Kore.Pattern) : Kore.Pattern := .app ⟨⟨"Lbl'Unds'Map'Unds'"⟩⟩ [] [x, y]
     let e (v : String) : Kore.Pattern := .app ⟨⟨"Lbl'UndsPipe'-'-GT-Unds'"⟩⟩ [] [kv "K" KI, kv v KI]
-    (domainAxioms ddef).filter (·.1 = "kk:t36") =
-      [("kk:t36", ⟨[sv "R"], .not R (.ceil S R (f (f (e "V1") (kv "A" S)) (f (e "V2") (kv "B" S)))), []⟩),
-       ("kk:t36", ⟨[sv "R"], .implies R
+    (domainAxioms ddef).filter (·.1 = "kk:t36-map-concat") =
+      [("kk:t36-map-concat", ⟨[sv "R"], .not R (.ceil S R (f (f (e "V1") (kv "A" S)) (f (e "V2") (kv "B" S)))), []⟩),
+       ("kk:t36-map-concat", ⟨[sv "R"], .implies R
           (.not R (.exist R (evarK "W" KI) (.exist R (evarK "B" S) (.equals S R (kv "A" S) (f (e "W") (kv "B" S))))))
           (.exist R (evarK "Z" S) (.equals S R (kv "Z" S) (f (e "V") (kv "A" S)))), []⟩)] ∧
-    ((domainAxioms ddef).filter (·.1 = "kk:t405")).length = 4 + 1 + 1 := by
+    ((domainAxioms ddef).filter (·.1 = "kk:t405-hook-attribute")).length = 4 + 1 + 1 := by
   decide
 
 /-- Cell collections get no t34, t36 or disjoint-union sentence here (frozen, (5)). -/

@@ -31,7 +31,7 @@
   - The regression test (`not_eight`): Γc does not entail that the instances of the application are
     `<k> 8 </k>`, the conclusion `sound_at` drew here while `ΓFallback` stated `g(0) ≡ ⊥` on
     value-level `Fails` alone. In the model above they are `<k> 7 </k>`, as in every model of the
-    text (n3-genless.md section 2d: its sorted logic makes every carrier non-empty, kk:t192, so Empty
+    text (n3-genless.md section 2d: its sorted logic makes every carrier non-empty, kk:t192-sort-no-constructor, so Empty
     has an element y, `isC(c(y))` is `true`, `g(0)` is 1 and `h(0)` is 7). `fixed` bundles the
     step, the false `CondDecided`, the failing `FnHyp`, consistency and `not_eight`.
 

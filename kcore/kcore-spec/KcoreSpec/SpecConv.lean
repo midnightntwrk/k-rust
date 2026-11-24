@@ -10,9 +10,9 @@
   - Its number (`numOf`, t02:67-70): `N` for `priority{}("N")`, `N` after its escapes one or more
     decimal digits and nothing else ("060" is 60); 200 for `owise{}()`; 50 for neither. Marks that
     state one number give it; two stated numbers (owise and priority, or two priority marks) are
-    open (`kk:t410#{priority-N,not-a-rule}`, t410-two-priority-attributes, beside t213's names where it holds the
+    open (`kk:t410-two-priority-attributes#{priority-N,not-a-rule}`, beside kk:t213-rule-owise-prio40's names where it holds the
     point); a priority attribute of any other form leaves the number open, with no default
-    (`kk:t409#{unread-is-50,unstated,as-integer,not-a-rule}`).
+    (`kk:t409-priority-not-numeral#{unread-is-50,unstated,as-integer}`).
   - (1) and (3): the axiom enters as `\rewrites{S}(\and{S}(L, \not{S}(A_p), \ceil{S,S}(R)), R)`
     (t02:74-75, 92), `A_p` the disjunction over the competitors (rules of sort S of a smaller number,
     t02:75) of `∃x'. App'`, and `\rewrites{S}(\and{S}(L, \ceil{S,S}(R)), R)` where there is none.
@@ -33,9 +33,9 @@
       closure at every sort its sort can instantiate to, and the guards of the rules there it may
       compete with stay open (no instance-by-instance form is written);
     - a rule with a free set variable (t02:89): the closure at its sort and the guard of every rule
-      it competes with (`kk:t411#{model-condition,outside-step}`);
+      it competes with (`kk:t411-rewrite-free-set-variable#{model-condition,outside-step}`);
     - a declared sort with sort parameters: the closure at its instances (no form written);
-    - a text that declares more than one `sortInjection{}()` symbol (kk:t399 `[ruling.kore]` (4),
+    - a text that declares more than one `sortInjection{}()` symbol (kk:t399-inj-coherence-convention `[ruling.kore]` (4),
       entry.toml:76): no injection sentence, and the text is listed.
 
   **Injections (kk:t399-inj-coherence-convention, kk:t401-inj-ctor-distinct), in spec.** Both are
@@ -60,12 +60,12 @@
   selects gets no sentence (`paramOpen`, not ruled).
 
   **No injectivity from t401.** The t401 sentences are distinctness only. Injectivity of a symbol is
-  stated only by `Spec.lean`'s `kk:t396#no-confusion`, keyed on `constructor{}()`: it is never stated
+  stated only by `Spec.lean`'s `kk:t396-ctor-attribute-alone#no-confusion`, keyed on `constructor{}()`: it is never stated
   at a symbol t401 admits because `function{}()` is absent (it is false under assoc and comm,
-  kk:t406 reason (4)). No generator here emits a commutativity sentence: comm is carried by nothing
-  written (kk:t406 [ruling] (3)), and no sentence below is keyed on it.
+  kk:t406-ctor-algebraic-attribute reason (4)). No generator here emits a commutativity sentence: comm is carried by nothing
+  written (kk:t406-ctor-algebraic-attribute [ruling] (3)), and no sentence below is keyed on it.
 
-  **`kk:t400#one-value` and `#at-least-one`** (t400 unsettled; readings). At each symbol t400
+  **`kk:t400-ctor-functional#one-value` and `#at-least-one`** (t400 unsettled; readings). At each symbol t400
   `[ruling.kore]` (3)'s test selects (`oneValueScope`: a symbol sentence, not a hooked-symbol sentence;
   result sort not `SortK`; none of `function{}()`, `sortInjection{}()`, `anywhere{}()`, `macro{}()`,
   `macro-rec{}()`, `alias{}()`, `alias-rec{}()`; `constructor{}()` not read), (4)'s sentences:
@@ -77,14 +77,14 @@
   states a distinctness "at the arguments no more specific overload covers"; until it does, nothing is
   written. Function-overload families are unruled: nothing.
 
-  **`kk:t104#free-sequences`** (t104 reading, entry.toml:85-88; `[ruling.kore]` :34-38): (a) the
+  **`kk:t104-kseq-attributes#free-sequences`** (t104 reading, entry.toml:85-88; `[ruling.kore]` :34-38): (a) the
   functional sentences of `dotk` and `kseq`, (b) `kseq` apart from `dotk` and `kseq` injective, (c)
   `\mu{}(@S:SortK{}, \or{SortK{}}(dotk{}(), \exists{SortK{}}(X0:SortKItem{}, kseq{}(X0, @S))))`,
   keyed on the names and signatures t104 names.
 
   **`\next{S}`'s signature** (`nextArityItems`): its image at every declared sort, in spec.
 
-  **`kk:t35#silent-hook` is retired** at `readingsFull`: refuted by kk:t405 (4)'s settled nilpotence,
+  **`kk:t35-set-concat-overlap#silent-hook` is retired** at `readingsFull`: refuted by kk:t405-hook-attribute (4)'s settled nilpotence,
   which `hookSpec` states; choosing it would make the theory inconsistent.
 -/
 import KcoreSpec.Spec
@@ -113,15 +113,15 @@ def ruleOf? (ad : AxiomDecl) : Option RuleAx :=
   | .rewrites S L R => some ⟨ad, S, L, R⟩
   | _ => none
 
-/-- The text's rules: its rewrite axioms that are no claim (kk:t217). They are the axioms
-`dropOf?` leaves out with `kk:t02`. -/
+/-- The text's rules: its rewrite axioms that are no claim (kk:t217-simp-ens). They are the axioms
+`dropOf?` leaves out with `kk:t02-step-successors`. -/
 def rules (k : Kore.Definition) : List RuleAx :=
   k.axiomDecls.filterMap fun ad =>
     if hasAttr ad.ax.attributes "simplification" then none else ruleOf? ad
 
 /-- The priority `N` of `priority{}("N")`: `N`, after its escapes (the parser decodes them), one or
 more of the digits 0 to 9 and nothing else, read in decimal; a leading zero changes nothing ("060"
-is 60). kk:t02 `[ruling.kore]` (1), entry.toml:67. -/
+is 60). kk:t02-step-successors `[ruling.kore]` (1), entry.toml:67. -/
 def numeral? (s : String) : Option Nat :=
   match s.toList with
   | [] => none
@@ -129,7 +129,7 @@ def numeral? (s : String) : Option Nat :=
       if c.isDigit then some (10 * n + (c.toNat - '0'.toNat)) else none) (some 0)
 
 /-- The numbers a rule's marks state, without repetition: `N` for each `priority{}("N")`, 200 for
-`owise{}()` (kk:t02 entry.toml:67-68). `none` where a `priority` attribute has another form: no
+`owise{}()` (kk:t02-step-successors entry.toml:67-68). `none` where a `priority` attribute has another form: no
 argument or more than one, an argument that is no string literal, sort parameters, or a string that
 is not digits only (t02:70). -/
 def statedNums (as : List Kore.AppPattern) : Option (List Nat) := do
@@ -139,7 +139,7 @@ def statedNums (as : List Kore.AppPattern) : Option (List Nat) := do
     | _, _ => none
   pure (ps ++ (if hasAttr as "owise" then [200] else [])).eraseDups
 
-/-- A rule's number (kk:t02 `[ruling.kore]` (1), entry.toml:67-71): one number, two or more the
+/-- A rule's number (kk:t02-step-successors `[ruling.kore]` (1), entry.toml:67-71): one number, two or more the
 marks state (open), or a `priority` attribute of another form (open, no default). -/
 inductive Num where
   | is (n : Nat)
@@ -154,7 +154,7 @@ def numOf (as : List Kore.AppPattern) : Num :=
   | some (n :: []) => .is n
   | some ns => .clash ns
 
-/-- The rule has no free set variable (kk:t02 entry.toml:89). -/
+/-- The rule has no free set variable (kk:t02-step-successors entry.toml:89). -/
 def noSetVar (r : RuleAx) : Bool :=
   (freeOf [] r.ad.ax.pattern).all fun
     | .evar .. => true
@@ -179,7 +179,7 @@ mutual
 end
 
 /-- Rule `c` stands at sort `S`: its sort is `S`, or it has sort parameters and `S` is an instance
-of its sort (kk:t02 entry.toml:88: such an axiom "enters (1), (2) and (3) instance by instance, at
+of its sort (kk:t02-step-successors entry.toml:88: such an axiom "enters (1), (2) and (3) instance by instance, at
 the sort of each"). -/
 def reaches (c : RuleAx) (S : Kore.KSort) : Bool :=
   decide (c.sort = S) || (!c.ad.ax.sortVars.isEmpty && sortInst c.sort S)
@@ -192,7 +192,7 @@ inductive Comp where
   deriving Repr, DecidableEq
 
 /-- Whether `c` is a competitor of `r` at `r`'s number `p`: a rule standing at `r`'s sort, other
-than `r`, of a smaller number. Competitors are the rules of the rule's own sort: kk:t02
+than `r`, of a smaller number. Competitors are the rules of the rule's own sort: kk:t02-step-successors
 `[ruling.kore]` (1), entry.toml:75 ("A rewrite axiom of another sort is no competitor") and :88.
 `unsure` where that, or carrying its App', is open:
 - `c`'s number is unread (t02:70-71: every other rule of its sort is open);
@@ -210,7 +210,7 @@ def compAt (p : Nat) (r c : RuleAx) : Comp :=
 
 /-- Why a rule's sentence is open. -/
 inductive OpenWhy where
-  /-- the marks state two numbers (kk:t02 entry.toml:69) -/
+  /-- the marks state two numbers (kk:t02-step-successors entry.toml:69) -/
   | clash (ns : List Nat)
   /-- a `priority` attribute of another form (t02:70) -/
   | unread
@@ -224,21 +224,23 @@ inductive OpenWhy where
 
 /-- The readings of a number stated twice (t02:69, entry.toml at e6ed8b57a): two priority attributes
 are kk:t410-two-priority-attributes's point, its readings each stated number in turn
-(`kk:t410#priority-N`, the rule has N; the entry's text names `priority-40` and `priority-60`) and
-`kk:t410#not-a-rule`; owise with `priority{}("40")` is t213's, whose names are added. `Num.clash`
+(`kk:t410-two-priority-attributes#priority-N`, the rule has N; the entry's text names `priority-40` and `priority-60`) and
+`kk:t410-two-priority-attributes#not-a-rule`; owise with `priority{}("40")` is t213's, whose names are added. `Num.clash`
 does not record whether 200 came from `owise{}()`, so an owise clash carries t410's names too. -/
 def clashKeys (ns : List Nat) : List String :=
-  ns.map (fun n => s!"kk:t410#priority-{n}") ++ ["kk:t410#not-a-rule"] ++
-    (if ns.length = 2 ∧ 40 ∈ ns ∧ 200 ∈ ns then ["kk:t213#priority-40", "kk:t213#owise-200"] else [])
+  ns.map (fun n => s!"kk:t410-two-priority-attributes#priority-{n}") ++
+    ["kk:t410-two-priority-attributes#not-a-rule"] ++
+    (if ns.length = 2 ∧ 40 ∈ ns ∧ 200 ∈ ns then
+      ["kk:t213-rule-owise-prio40#priority-40", "kk:t213-rule-owise-prio40#owise-200"] else [])
 
 /-- The readings of a priority attribute of another form (t02:70). -/
 def unreadKeys : List String :=
-  ["kk:t409#unread-is-50", "kk:t409#unstated",
-   "kk:t409#as-integer", "kk:t409#not-a-rule"]
+  ["kk:t409-priority-not-numeral#unread-is-50", "kk:t409-priority-not-numeral#unstated",
+   "kk:t409-priority-not-numeral#as-integer"]
 
 /-- The readings of a free set variable in a rewrite axiom (t02:89). -/
 def setVarKeys : List String :=
-  ["kk:t411#model-condition", "kk:t411#outside-step"]
+  ["kk:t411-rewrite-free-set-variable#model-condition", "kk:t411-rewrite-free-set-variable#outside-step"]
 
 /-- A rule's open reason, by its own form and number only. -/
 def ownWhy? (r : RuleAx) : Option OpenWhy :=
@@ -287,7 +289,7 @@ def peelEx : Kore.Pattern → List (Kore.KSort × Kore.EVar) × Kore.Pattern
   | .exist s x p => let (ys, b) := peelEx p; ((s, x) :: ys, b)
   | p => ([], p)
 
-/-- The ensures form at sort `S` (kk:t03 entry.toml:97-98): `\top{S}()` or
+/-- The ensures form at sort `S` (kk:t03-applied-rule-blocks entry.toml:97-98): `\top{S}()` or
 `\equals{SortBool{}, S}(e, \dv{SortBool{}}("true"))`. -/
 def ensForm (S : Kore.KSort) : Kore.Pattern → Bool
   | .top s => decide (s = S)
@@ -295,7 +297,7 @@ def ensForm (S : Kore.KSort) : Kore.Pattern → Bool
     decide (b = .ctor ⟨⟨"SortBool"⟩⟩ []) && decide (b' = b) && decide (s = S)
   | _ => false
 
-/-- R°, the right side without its ensures (kk:t03 `[ruling.kore]`, entry.toml:97-100): with ȳ the
+/-- R°, the right side without its ensures (kk:t03-applied-rule-blocks `[ruling.kore]`, entry.toml:97-100): with ȳ the
 `\exists` binders at the top of R and B the pattern under them,
 - B is `\and{S}(Q, E)`, two arguments, E of the ensures form: R° is `∃ȳ. Q`;
 - B is no `\and`: R° is R;
@@ -329,7 +331,7 @@ def disjK (S : Kore.KSort) : List Kore.Pattern → Kore.Pattern
   | [φ] => φ
   | φs => .or S φs
 
-/-- The restricted left side of a rule with competitors `cs` (kk:t02 (1), (3), entry.toml:74-75,
+/-- The restricted left side of a rule with competitors `cs` (kk:t02-step-successors (1), (3), entry.toml:74-75,
 92: `\ceil` of R whole). -/
 def guardedLhs? (t : AppReading) (r : RuleAx) (cs : List RuleAx) : Option Kore.Pattern :=
   let ceilR : Kore.Pattern := .ceil r.sort r.sort r.rhs
@@ -374,7 +376,7 @@ def closureDisjunct? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) (r : R
   let g ← guardedLhs? t r cs
   pure (existsAll S (freeEVars r.ad.ax.pattern) (.and S [g, .in S S (closureY rs S) r.rhs]))
 
-/-- The closure at sort `S` (kk:t02 (2), entry.toml:79, 86) under a t03 reading; `none` where a rule
+/-- The closure at sort `S` (kk:t02-step-successors (2), entry.toml:79, 86) under a t03 reading; `none` where a rule
 at `S` is open or a sentence is not formed. With no rule at `S` it is `\implies{S}(\next{S}(Y:S),
 \bottom{S}())`. -/
 def closureAxiom? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) : Option Kore.Axiom :=
@@ -385,7 +387,7 @@ def closureAxiom? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) : Option 
 def declSorts (k : Kore.Definition) : List Kore.KSort :=
   dedup ((k.sortDecls.filter (·.params.isEmpty)).map (namedSort ·.name))
 
-/-- The sorts the closure is written at (kk:t02 entry.toml:79, 85-86: "one at each sort S of the
+/-- The sorts the closure is written at (kk:t02-step-successors entry.toml:79, 85-86: "one at each sort S of the
 text"): the declared sorts without sort parameters, then the rules' sorts free of sort variables
 that are not among them. -/
 def closureSorts (k : Kore.Definition) (rs : List RuleAx) : List Kore.KSort :=
@@ -425,7 +427,7 @@ def StepOpen.keys (k : Kore.Definition) : StepOpen → List String
   | .paramSort _ | .injections _ => []
 
 /-- Rules whose sentence (or closure, index 0) `undefined-rhs-does-not-block` does not form: a
-competitor's right side has no R° (kk:t03 entry.toml:100: open under that reading). -/
+competitor's right side has no R° (kk:t03-applied-rule-blocks entry.toml:100: open under that reading). -/
 def rhsUnformed (k : Kore.Definition) : List Nat :=
   let rs := rules k
   rs.filterMap fun r =>
@@ -462,7 +464,7 @@ def stepReading (k : Kore.Definition) (t : AppReading) : List (Nat × Kore.Axiom
 
 /-! ## Injections -/
 
-/-- The written subsort pairs: `(A, B)` for each attribute `subsort{A, B}()` of an axiom (kk:t399
+/-- The written subsort pairs: `(A, B)` for each attribute `subsort{A, B}()` of an axiom (kk:t399-inj-coherence-convention
 `[ruling.kore]` (4)). -/
 def subsortPairs (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
   dedup (k.axiomDecls.flatMap fun ad => ad.ax.attributes.filterMap fun a =>
@@ -484,7 +486,7 @@ def subsortRel (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
 def leS (rel : List (Kore.KSort × Kore.KSort)) (a b : Kore.KSort) : Bool :=
   decide (a = b) || rel.any fun p => decide (p = (a, b))
 
-/-- The text's injection: the symbol declared with `sortInjection{}()` (kk:t399 `[ruling.kore]` (4)).
+/-- The text's injection: the symbol declared with `sortInjection{}()` (kk:t399-inj-coherence-convention `[ruling.kore]` (4)).
 A text that declares none, or more than one, is not ruled: `none`. It is applied as `inj{A, B}(x)`,
 so a declaration of another shape gives `none` too. -/
 def injName? (k : Kore.Definition) : Option String :=
@@ -544,7 +546,7 @@ def injAxioms (k : Kore.Definition) : List Kore.Axiom :=
 
 /-- The forms chosen by KCore, each pending its entry's `[ruling.kore]`: (the declaration that states
 the form, the entry). A certified item that rests on one of these rests on a chosen form. None is
-left: the priority numeral is kk:t02 `[ruling.kore]` (1)'s (entry.toml:67). -/
+left: the priority numeral is kk:t02-step-successors `[ruling.kore]` (1)'s (entry.toml:67). -/
 def chosenForms : List (String × String) := []
 
 /-! ### t401 (1): a symbol apart from the injections into its sort -/
@@ -619,7 +621,7 @@ def atLeastOneAx (c : SymDecl) : Kore.Axiom :=
   let R : Kore.SortVar := ⟨⟨⟨"R"⟩⟩⟩
   ⟨[R], .ceil c.result (.var R) (appK c), []⟩
 
-/-! ### `kk:t104#free-sequences` -/
+/-! ### `kk:t104-kseq-attributes#free-sequences` -/
 
 /-- t104's sequence symbols, keyed on the names and signatures its `[ruling.kore]` names (entry.toml:35,
 85: `kseq{}(SortKItem{}, SortK{}) : SortK{}` and `dotk{}() : SortK{}`). -/
@@ -639,7 +641,7 @@ def seqMuAx (ks dk : SymDecl) : Kore.Axiom :=
   ⟨[], .mu S (.or sortK [.app ⟨⟨dk.name⟩⟩ [] [],
     .exist sortK (evarK "X0" kitem) (.app ⟨⟨ks.name⟩⟩ [] [ev "X0" kitem, .var (.svar S)])]), []⟩
 
-/-- `kk:t104#free-sequences`, its three parts (entry.toml:86-88): (a) the functional sentences of
+/-- `kk:t104-kseq-attributes#free-sequences`, its three parts (entry.toml:86-88): (a) the functional sentences of
 dotk and kseq, `oneValueAx`'s shape with `K0, K1`; (b) no confusion, kseq apart from dotk and kseq
 injective, in `Spec.lean`'s no-confusion shapes; (c) `seqMuAx`. -/
 def seqAxioms (k : Kore.Definition) : List Kore.Axiom :=
@@ -656,8 +658,8 @@ have sort parameters, and the forms write `axiom{}` and `axiom{R}` with `c` at n
 def paramOpen (k : Kore.Definition) : List (String × String) :=
   let rel := subsortRel k
   ((symDecls k).filter fun d => !d.params.isEmpty && (injName? k).isSome && ctorApartScope k d &&
-      !(ctorApartPairs rel d.result).isEmpty).map (("kk:t401", ·.name)) ++
-  ((symDecls k).filter fun d => !d.params.isEmpty && oneValueScope d).map (("kk:t400", ·.name))
+      !(ctorApartPairs rel d.result).isEmpty).map (("kk:t401-inj-ctor-distinct", ·.name)) ++
+  ((symDecls k).filter fun d => !d.params.isEmpty && oneValueScope d).map (("kk:t400-ctor-functional", ·.name))
 
 /-! ## `specFull` and the conventions' readings -/
 
@@ -665,7 +667,7 @@ def paramOpen (k : Kore.Definition) : List (String × String) :=
 from S to S, `KoreAML.nextArityItem [] S`, the form `Theory.ofDefinition` gives it at the sorts of a
 `\rewrites` or `\next` (G-next-arity). It is the signature's image, not a sentence the text writes:
 KORE's grammar has `\next{S}(φ)` at every sort, its argument of the same sort (kore-syntax.md:206-208,
-330), and `•` is no sentence (kk:t02 `[ruling.kore]` (2), entry.toml:87). -/
+330), and `•` is no sentence (kk:t02-step-successors `[ruling.kore]` (2), entry.toml:87). -/
 def nextArityItems (k : Kore.Definition) : List Item :=
   (declSorts k).map (KoreAML.nextArityItem [])
 
@@ -673,9 +675,9 @@ def nextArityItems (k : Kore.Definition) : List Item :=
 injection sentences (t399, t401 (1) and (2)), the image of `\next`'s signature, and the finite
 sentences of t405 D, t34 and t36 (`domainSentences`: Bool's four, Int's `\mu`, the collections'). -/
 def convSentences (k : Kore.Definition) : List Item :=
-  (stepSpec k).map (fun (i, ax) => axiomItem k ⟨i, "kk:t02", ax⟩) ++
-  (injAxioms k).map (readingItem k "kk:t399/kk:t401") ++
-  (ctorApartAxioms k).map (readingItem k "kk:t401") ++
+  (stepSpec k).map (fun (i, ax) => axiomItem k ⟨i, "kk:t02-step-successors", ax⟩) ++
+  (injAxioms k).map (readingItem k "kk:t399-inj-coherence-convention/kk:t401-inj-ctor-distinct") ++
+  (ctorApartAxioms k).map (readingItem k "kk:t401-inj-ctor-distinct") ++
   nextArityItems k ++
   domainSentences k
 
@@ -698,19 +700,19 @@ inductive ConvReading where
   deriving Repr, DecidableEq
 
 def ConvReading.key : ConvReading → String
-  | .appliedRuleBlocks => "kk:t03#applied-blocks"
-  | .undefinedRhsDoesNotBlock => "kk:t03#undefined-rhs-does-not-block"
-  | .kFreeSequences => "kk:t104#free-sequences"
-  | .ctorOneValue => "kk:t400#one-value"
-  | .ctorDefined => "kk:t400#at-least-one"
-  | .overloadEqual => "kk:t407#overload-equal"
-  | .overloadEqualCoveredOnly => "kk:t407#overload-equal-covered-only"
-  | .overloadDistinct => "kk:t407#distinct"
-  | .overloadAsWritten => "kk:t407#as-written"
+  | .appliedRuleBlocks => "kk:t03-applied-rule-blocks#applied-blocks"
+  | .undefinedRhsDoesNotBlock => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
+  | .kFreeSequences => "kk:t104-kseq-attributes#free-sequences"
+  | .ctorOneValue => "kk:t400-ctor-functional#one-value"
+  | .ctorDefined => "kk:t400-ctor-functional#at-least-one"
+  | .overloadEqual => "kk:t407-overload-uncovered#overload-equal"
+  | .overloadEqualCoveredOnly => "kk:t407-overload-uncovered#overload-equal-covered-only"
+  | .overloadDistinct => "kk:t407-overload-uncovered#distinct"
+  | .overloadAsWritten => "kk:t407-overload-uncovered#as-written"
 
 /-- The sentences each conventions' reading states. t407's readings state none: its `[ruling.kore]`
 gives no KORE sentence for distinctness at uncovered arguments (Γ's `distUncItem` rests on
-`kk:t407#overload-equal`, whose form is not stated). -/
+`kk:t407-overload-uncovered#overload-equal`, whose form is not stated). -/
 def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.Axiom)
   | .appliedRuleBlocks => stepReading k .appliedBlocks
   | .undefinedRhsDoesNotBlock => stepReading k .undefinedRhs
@@ -722,10 +724,10 @@ def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.
 def convReadingItems (k : Kore.Definition) (C : ConvReading) : List Item :=
   (convReadingAxioms k C).map fun (i, ax) => axiomItem k ⟨i, C.key, ax⟩
 
-/-- `Spec.lean`'s readings that may be chosen. `kk:t35#silent-hook` is retired: it gives back only
-the library Set's idem sentence (the erratum form matches no cell Set), which kk:t405 (4)'s settled
+/-- `Spec.lean`'s readings that may be chosen. `kk:t35-set-concat-overlap#silent-hook` is retired: it gives back only
+the library Set's idem sentence (the erratum form matches no cell Set), which kk:t405-hook-attribute (4)'s settled
 nilpotence (`hookSpec`, in `specFull`) refutes. The cell Set's idem sentence is held open under
-kk:t207 and comes back under t207's own reading, `kk:t207#dedup` (`cellSetDedup`). -/
+kk:t207-hook-result-sort and comes back under t207's own reading, `kk:t207-hook-result-sort#dedup` (`cellSetDedup`). -/
 def liveReadings (Rs : List ReadingId) : List ReadingId := Rs.filter (· ≠ .setIdemAsWritten)
 
 /-- The chosen readings, `Spec.lean`'s live ones (`liveReadings`) and the conventions'. -/
@@ -815,7 +817,7 @@ theorem closureAxiom_of_noRules (rs : List RuleAx) (t : AppReading) (S : Kore.KS
   simp [closureAxiom?, closureY, h, disjK, freshName, freshName.go, ev]
 
 /-- At every closure sort with no rule, spec holds the closure with no disjunct: no successors
-(kk:t02 entry.toml:86). -/
+(kk:t02-step-successors entry.toml:86). -/
 theorem stepSpec_noRules (k : Kore.Definition) (S : Kore.KSort) (hS : S ∈ closureSorts k (rules k))
     (h : (rules k).filter (reaches · S) = []) :
     (0, ⟨[], .implies S (.next S (ev "Y" S)) (.bottom S), []⟩) ∈ stepSpec k := by
@@ -840,7 +842,7 @@ theorem ctorApartAxioms_shape (k : Kore.Definition) (ax : Kore.Axiom) (h : ax �
 
 /-- t401 (1)'s sentences are in spec. -/
 theorem ctorApart_mem_convSentences {k : Kore.Definition} {ax : Kore.Axiom} (h : ax ∈ ctorApartAxioms k) :
-    readingItem k "kk:t401" ax ∈ convSentences k :=
+    readingItem k "kk:t401-inj-ctor-distinct" ax ∈ convSentences k :=
   List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (List.mem_map_of_mem h)))
 
 /-! ## Tests -/
@@ -878,9 +880,9 @@ example : [numOf [ap "priority" [.string "40"]], numOf [], numOf [ap "owise"],
     numOf [ap "owise", ap "priority" [.string "40"]], numOf [ap "priority" [.string "x1"]]] =
     [.is 40, .is 50, .is 200, .is 200, .clash [40, 200], .unread] := by decide
 
-/-- The written rewrite axioms are left out of the written part, citing kk:t02. -/
+/-- The written rewrite axioms are left out of the written part, citing kk:t02-step-successors. -/
 example : (droppedAxioms (stepText [])).map (fun p => (p.1.index, p.2)) =
-    [(1, "kk:t02"), (2, "kk:t02"), (3, "kk:t02")] := by decide
+    [(1, "kk:t02-step-successors"), (2, "kk:t02-step-successors"), (3, "kk:t02-step-successors")] := by decide
 
 /-- Spec: rule 1 (40) has no competitor, so its sentence reads no App': `⌈R⌉` only. -/
 example : (stepSpec (stepText [])).map (·.1) = [1] := by decide
@@ -926,8 +928,9 @@ example : stepOpen (stepText []) = [] ∧ rhsUnformed (stepText []) = [] := by
 example : stepOpen (stepText [rw "b" [ap "owise", ap "priority" [.string "40"]]]) =
     [.rule 2 (.dependsOn 4), .rule 3 (.dependsOn 4), .rule 4 (.clash [40, 200]), .closure S (.dependsOn 4)] ∧
     (StepOpen.rule 2 (.dependsOn 4)).keys (stepText [rw "b" [ap "owise", ap "priority" [.string "40"]]]) =
-      ["kk:t410#priority-40", "kk:t410#priority-200", "kk:t410#not-a-rule", "kk:t213#priority-40",
-       "kk:t213#owise-200"] := by
+      ["kk:t410-two-priority-attributes#priority-40", "kk:t410-two-priority-attributes#priority-200",
+       "kk:t410-two-priority-attributes#not-a-rule", "kk:t213-rule-owise-prio40#priority-40",
+       "kk:t213-rule-owise-prio40#owise-200"] := by
   decide
 
 example : (stepSpec (stepText [rw "b" [ap "owise", ap "priority" [.string "40"]]])).map (·.1) = [1] ∧
@@ -942,7 +945,7 @@ example : numOf [ap "priority" [.string "10"], ap "priority" [.string "010"]] = 
   decide
 
 /-- A priority of another form (`"+5"`, `" 5"`, no string): open with no default, and so are every
-other rule of its sort and the closure there, named under `kk:t409`. -/
+other rule of its sort and the closure there, named under `kk:t409-priority-not-numeral`. -/
 example : [numOf [ap "priority" [.string "+5"]], numOf [ap "priority" [.string " 5"]],
       numOf [ap "priority"], numOf [ap "priority" [.string "060"]]] = [.unread, .unread, .unread, .is 60] ∧
     stepOpen (stepText [rw "b" [ap "priority" [.string "-1"]]]) =
@@ -985,7 +988,7 @@ example : stepOpen (stepText [sortDecl "SortT",
   decide
 
 /-- A rule with a free set variable: its closure and the guards of the rules it competes with are
-open, under `kk:t411`. -/
+open, under `kk:t411-rewrite-free-set-variable`. -/
 example : let k := stepText [.axiom ⟨[], .rewrites S (.var (.svar ⟨⟨⟨"V"⟩⟩, S⟩)) (ev "Z" S),
       [ap "priority" [.string "10"]]⟩]
     stepOpen k = [.rule 1 (.dependsOn 4), .rule 2 (.dependsOn 4), .rule 3 (.dependsOn 4), .rule 4 .setVar,
@@ -1043,7 +1046,7 @@ private def injSym (n : String) : Kore.Sentence :=
   .symbol ⟨⟨⟨⟨⟨n⟩⟩, [sv "From", sv "To"]⟩⟩, [.var (sv "From")], .var (sv "To"), [ap "sortInjection"]⟩
 
 /-- A text over A < B < C, D < C, with: `e` a constructor; `g` with `unit{}()` on its declaration (as
-kompile writes it, kk:t406 [ruling.kore] (1)); `q` assoc, with `functional{}()` only; `o1` and `o2`
+kompile writes it, kk:t406-ctor-algebraic-attribute [ruling.kore] (1)); `q` assoc, with `functional{}()` only; `o1` and `o2`
 an overload family (`symbol-overload`); `fn` a function; `hk` hooked; `par` with a sort parameter;
 `dotk` at SortK. -/
 private def injText : Kore.Definition :=
@@ -1095,7 +1098,7 @@ example : ctorApartAxioms injText =
      ⟨[], .not C (.and C [f "q" [ev "X1" C, ev "X2" C], injApp "inj" B C (ev "Y0" B)]), []⟩,
      ⟨[], .not C (.and C [f "q" [ev "X1" C, ev "X2" C], injApp "inj" D C (ev "Y0" D)]), []⟩,
      ⟨[], .not C (.and C [f "q" [ev "X1" C, ev "X2" C], injApp "inj" A C (ev "Y0" A)]), []⟩] ∧
-    paramOpen injText = [("kk:t401", "par"), ("kk:t400", "par")] := by decide
+    paramOpen injText = [("kk:t401-inj-ctor-distinct", "par"), ("kk:t400-ctor-functional", "par")] := by decide
 
 /-- The head of an injectivity sentence `\implies(\and(h(…), h(…)), …)`. -/
 private def injectiveAt? (ax : Kore.Axiom) : Option String :=
@@ -1144,7 +1147,7 @@ example : let KI := srt "SortKItem"
        .exist sortK (evarK "X0" KI) (f "kseq" [ev "X0" KI, .var (.svar ⟨⟨⟨"S"⟩⟩, sortK⟩)])]), []⟩] := by
   decide
 
-/-- `kk:t35#silent-hook` is retired; the other readings stay. -/
+/-- `kk:t35-set-concat-overlap#silent-hook` is retired; the other readings stay. -/
 example : liveReadings [.ctorNoConfusion, .setIdemAsWritten, .functionalAttr] =
     [.ctorNoConfusion, .functionalAttr] := by decide
 

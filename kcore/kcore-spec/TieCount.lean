@@ -7,8 +7,8 @@
     (`RefusalReason.kind`: `no-meaning`, `open` or `unsupported`) and ticket (`RefusalReason.ticket`),
     as `kcore gen --refusals-json` prints them.
   - `readings`: the finite readings `tieCheck` is run under, `Spec.lean`'s (`ReadingId`) and the
-    conventions' (`ConvReading`). Default: `kk:t396#no-confusion`, `kk:t397#functional-axiom`,
-    `kk:t03#applied-blocks`, `kk:t104#free-sequences` (no placeholder, and one of the two t03
+    conventions' (`ConvReading`). Default: `kk:t396-ctor-attribute-alone#no-confusion`, `kk:t397-functional-attribute-alone#functional-axiom`,
+    `kk:t03-applied-rule-blocks#applied-blocks`, `kk:t104-kseq-attributes#free-sequences` (no placeholder, and one of the two t03
     alternatives). `--readings=` with no key runs under none.
   - `detachedB`: the detached names' check, at `detSorts`/`detSyms` (their counts in `detached`).
   - `sources`: the number of sentences of each source of `textSentences` (`TieCheck.groups`).

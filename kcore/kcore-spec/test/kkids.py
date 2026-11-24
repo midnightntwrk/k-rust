@@ -1,0 +1,159 @@
+"""The full-id check (lane L18a): every catalogue id KCore emits, stores or cites names its entry by
+the full slug, kk:<dir> or kk:<dir>#<reading>, with <dir> a directory of the catalogue
+(krs/semantics/kore/texts or cases) and <reading> one of that entry's [[reading]] names; and the
+open-point registry (kcore/open-points.toml) meets the checks its header states.
+
+Plumbing only: it reads TOML (entry.toml, the registry), the tab-separated list test/KkIds.lean
+prints, and `kk:` ids in source text. It reads no KORE and no K.
+
+A finding is one line `KIND<TAB>ID<TAB>WHERE`. The findings must be exactly those of the expected
+file: a new one fails, and so does a listed one that no longer occurs (the list only shrinks).
+Kinds:
+  short          kk:<dir> where <dir> is the number of one entry, not its directory
+  no-entry       no catalogue directory is named <dir> or starts with it
+  no-reading     the entry defines no [[reading]] of that name
+  reg-entry      a registry parameter's entry is no full id of an entry
+  reg-default    a decided default (or a policy pick) is no [[reading]] of the entry
+  reg-status     status and default/policy disagree (decided without either, undecided with one)
+  reg-name       a parameter name repeats, or contains "kk:" or a t<digits> id
+  reg-unlisted   a reading id KCore's Lean emits whose entry has no parameter
+  reg-bare       a reason or note cites an entry by a bare t<digits>/c<digits>, not by kk:<dir>
+
+Usage: kkids.py CATALOGUE REGISTRY EMITTED EXPECTED SCANNED-FILE...
+"""
+import os
+import re
+import sys
+import tomllib
+
+catalogue, registry, emitted_path, expected_path, *scanned = sys.argv[1:]
+
+dirs = {}
+for sub in ("texts", "cases"):
+    root = os.path.join(catalogue, sub)
+    for d in sorted(os.listdir(root)):
+        if os.path.isfile(os.path.join(root, d, "entry.toml")):
+            dirs[d] = os.path.join(root, d, "entry.toml")
+
+_readings = {}
+
+
+def readings(d):
+    if d not in _readings:
+        with open(dirs[d], "rb") as f:
+            _readings[d] = [r["name"] for r in tomllib.load(f).get("reading", [])]
+    return _readings[d]
+
+
+# kk:<dir>, optionally #<reading> or #{a,b,...}. A reading ending in '-' before '{' is a template
+# (s!"kk:...#priority-{n}"), whose instances test/KkIds.lean prints. A one-letter name is a
+# metavariable (an open kind's `kk:e`), not an id.
+ID = re.compile(r"kk:([A-Za-z][A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?:#(\{[^}]*\}|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-?))?")
+
+
+def ids_in(text):
+    for m in ID.finditer(text):
+        d, r = m.group(1), m.group(2)
+        if r is None:
+            yield d, None
+        elif r.startswith("{"):
+            for x in r[1:-1].split(","):
+                yield d, x.strip().lstrip("#")
+        elif r.endswith("-"):
+            continue
+        else:
+            yield d, r
+
+
+def check_id(d, r):
+    """The finding for kk:d#r, or None."""
+    full = f"kk:{d}" + (f"#{r}" if r is not None else "")
+    if d not in dirs:
+        if any(x.startswith(d + "-") for x in dirs):
+            return ("short", full)
+        return ("no-entry", full)
+    if r is not None and r not in readings(d):
+        return ("no-reading", full)
+    return None
+
+
+findings = set()
+
+# The ids test/KkIds.lean prints.
+lean_readings = set()
+with open(emitted_path) as f:
+    for line in f:
+        line = line.rstrip("\n")
+        if not line:
+            continue
+        where, text = line.split("\t", 1)
+        for d, r in ids_in(text):
+            bad = check_id(d, r)
+            if bad:
+                findings.add((*bad, "lean:" + where))
+            elif r is not None:
+                lean_readings.add((d, r))
+
+# The ids written in the sources.
+for p in scanned:
+    with open(p, encoding="utf-8") as f:
+        text = f.read()
+    for d, r in ids_in(text):
+        bad = check_id(d, r)
+        if bad:
+            findings.add((*bad, p))
+
+# The registry.
+with open(registry, "rb") as f:
+    reg = tomllib.load(f)
+names = set()
+param_entries = set()
+TID = re.compile(r"\bt\d+")
+BARE = re.compile(r"(?<![\w:#/.-])[tc]\d+\b")
+for p in reg.get("parameter", []):
+    name = p.get("name", "")
+    where = f"{os.path.basename(registry)}:{name}"
+    if name in names or "kk:" in name or TID.search(name):
+        findings.add(("reg-name", name, where))
+    names.add(name)
+    entry = p.get("entry", "")
+    d = entry[3:] if entry.startswith("kk:") else None
+    if d is None or "#" in entry or d not in dirs:
+        findings.add(("reg-entry", entry, where))
+        continue
+    param_entries.add(d)
+    status = p.get("status")
+    picks = ([p["default"]] if "default" in p else []) + p.get("picks", [])
+    if status == "decided" and not ("default" in p or "policy" in p):
+        findings.add(("reg-status", entry, where))
+    if status == "undecided" and ("default" in p or "policy" in p):
+        findings.add(("reg-status", entry, where))
+    if status not in ("decided", "undecided"):
+        findings.add(("reg-status", entry, where))
+    for x in picks:
+        if x not in readings(d):
+            findings.add(("reg-default", f"{entry}#{x}", where))
+    for field in ("reason", "differs"):
+        if field in p:
+            rest = ID.sub("", p[field])
+            for m in BARE.finditer(rest):
+                findings.add(("reg-bare", m.group(0), f"{where}.{field}"))
+for d, r in sorted(lean_readings):
+    if d not in param_entries:
+        findings.add(("reg-unlisted", f"kk:{d}#{r}", "lean"))
+
+lines = sorted("\t".join(x) for x in findings)
+with open(expected_path) as f:
+    expected = sorted(l.rstrip("\n") for l in f if l.strip() and not l.startswith("#"))
+new = sorted(set(lines) - set(expected))
+gone = sorted(set(expected) - set(lines))
+for l in new:
+    print("new finding:", l, file=sys.stderr)
+for l in gone:
+    print("listed finding gone (remove it from the expected file):", l, file=sys.stderr)
+print(f"kk-ids: {len(lean_readings)} reading ids emitted, {len(scanned)} files scanned, "
+      f"{len(reg.get('parameter', []))} parameters, {len(lines)} findings "
+      f"({len(new)} new, {len(gone)} gone)")
+if "--print" in os.environ.get("KKIDS_FLAGS", ""):
+    print("\n".join(lines))
+sys.exit(1 if new or gone else 0)
