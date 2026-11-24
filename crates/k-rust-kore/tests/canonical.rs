@@ -95,3 +95,23 @@ fn the_digest_renaming_captures_no_variable() {
         "axiom{} f{}(X:SortS{}, VarAlpha0:SortS{}) []"
     );
 }
+
+/// Past a passed-over number the count goes on, so two generated variables after a kept
+/// `VarAlpha1` are `VarAlpha0` and `VarAlpha2`, distinct from each other and from it. The result
+/// depends on the sentence alone: another numbering of its generated variables, or a second
+/// renaming, gives the same sentence.
+#[test]
+fn the_digest_renaming_counts_on_past_a_kept_name() {
+    let sentences = sentences();
+    let digest = |sentence: &Sentence| {
+        let mut digested = sentence.clone();
+        alpha_normalize_generated_variables(&mut digested);
+        digested
+    };
+    assert_eq!(
+        printed(&digest(&sentences[13])),
+        "axiom{} f{}(VarAlpha1:SortS{}, f{}(VarAlpha0:SortS{}, VarAlpha2:SortS{})) []"
+    );
+    assert_eq!(digest(&sentences[13]), digest(&sentences[14]));
+    assert_eq!(digest(&sentences[13]), digest(&sentences[13]));
+}
