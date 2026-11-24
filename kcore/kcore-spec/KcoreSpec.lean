@@ -136,6 +136,7 @@ import KcoreSpec.Statements
 import KcoreSpec.SoundDefs
 import KcoreSpec.Sound
 import KcoreSpec.TieCheck
+import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.Spec
 import KcoreSpec.Step
