@@ -88,8 +88,8 @@ def rules (k : Kore.Definition) : List RuleAx :=
   k.axiomDecls.filterMap fun ad =>
     if hasAttr ad.ax.attributes "simplification" then none else ruleOf? ad
 
-/-- A decimal numeral, digits only (no sign, no space): the priority `N` of `priority{}("N")`. Form
-chosen by KCore, pending kk:t04 `[ruling.kore]`. -/
+/-- A decimal numeral, digits only (no sign, no space): the priority `N` of `priority{}("N")`.
+Digits only is a form chosen by KCore, pending kk:t04 `[ruling.kore]`. -/
 def numeral? (s : String) : Option Nat :=
   match s.toList with
   | [] => none
@@ -384,8 +384,8 @@ def subsortRel (k : Kore.Definition) : List (Kore.KSort × Kore.KSort) :=
 def leS (rel : List (Kore.KSort × Kore.KSort)) (a b : Kore.KSort) : Bool :=
   decide (a = b) || rel.any fun p => decide (p = (a, b))
 
-/-- The text's injection symbol: the one declared with `sortInjection{}()`. This reading is a form
-chosen by KCore, pending kk:t399 `[ruling.kore]`. -/
+/-- The text's injection symbol: the one declared with `sortInjection{}()`. This reading is a
+form chosen by KCore, pending kk:t399 `[ruling.kore]`. -/
 def injName? (k : Kore.Definition) : Option String :=
   ((symDecls k).find? fun d =>
     hasAttr d.attrs "sortInjection" && d.params.length == 2 && d.args.length == 1).map (·.name)
@@ -407,14 +407,14 @@ def triangleAx (n : String) (a b c : Kore.KSort) : Kore.Axiom :=
   let R := freshR ps
   ⟨ps ++ [R], .equals c (.var R) (injApp n b c (injApp n a b (ev "T" a))) (injApp n a c (ev "T" a)), []⟩
 
-/-- `inj{a,b}` one-to-one (t399 (3)), in the no-confusion shape. The shape is a form chosen by KCore,
-pending kk:t399 `[ruling.kore]`. -/
+/-- `inj{a,b}` one-to-one (t399 (3)), in the no-confusion shape. The shape is a
+form chosen by KCore, pending kk:t399 `[ruling.kore]`. -/
 def injectiveAx (n : String) (a b : Kore.KSort) : Kore.Axiom :=
   ⟨sortParams [a, b], .implies b (.and b [injApp n a b (ev "X0" a), injApp n a b (ev "Y0" a)])
     (injApp n a b (.and a [ev "X0" a, ev "Y0" a])), []⟩
 
-/-- `inj{a,s}` and `inj{b,s}` apart (t401 (2)). The shape is a form chosen by KCore, pending kk:t401
-`[ruling.kore]` (2). -/
+/-- `inj{a,s}` and `inj{b,s}` apart (t401 (2)). The shape is a
+form chosen by KCore, pending kk:t401 (2) `[ruling.kore]`. -/
 def injApartAx (n : String) (a b s : Kore.KSort) : Kore.Axiom :=
   ⟨sortParams [a, b, s], .not s (.and s [injApp n a s (ev "X0" a), injApp n b s (ev "Y0" b)]), []⟩
 
@@ -585,14 +585,14 @@ theorem closureAxiom_alike_of_free (rs : List RuleAx) (S : Kore.KSort) (h : clos
   simp only [closureDisjunct?, hs]
   rfl
 
-theorem mem_of_mem_dedup_aux {α : Type} [DecidableEq α] {a : α} :
+theorem mem_of_mem_specDedup_aux {α : Type} [DecidableEq α] {a : α} :
     ∀ (xs acc : List α),
       a ∈ xs.foldl (fun acc a => if acc.any (fun b => decide (a = b)) then acc else acc ++ [a]) acc →
       a ∈ acc ∨ a ∈ xs
   | [], _, h => .inl h
   | x :: xs, acc, h => by
     rw [List.foldl_cons] at h
-    rcases mem_of_mem_dedup_aux xs _ h with h | h
+    rcases mem_of_mem_specDedup_aux xs _ h with h | h
     · split at h
       · exact .inl h
       · rcases List.mem_append.mp h with h | h
@@ -600,9 +600,9 @@ theorem mem_of_mem_dedup_aux {α : Type} [DecidableEq α] {a : α} :
         · exact .inr (List.mem_singleton.mp h ▸ List.mem_cons_self ..)
     · exact .inr (List.mem_cons_of_mem _ h)
 
-theorem mem_of_mem_dedup {α : Type} [DecidableEq α] {a : α} {xs : List α} (h : a ∈ dedup xs) :
+theorem mem_of_mem_specDedup {α : Type} [DecidableEq α] {a : α} {xs : List α} (h : a ∈ dedup xs) :
     a ∈ xs :=
-  (mem_of_mem_dedup_aux xs [] h).resolve_left List.not_mem_nil
+  (mem_of_mem_specDedup_aux xs [] h).resolve_left List.not_mem_nil
 
 /-- The closure at a sort with no rules: no successors, under either t03 reading. -/
 theorem closureAxiom_of_noRules (rs : List RuleAx) (t : T03) (S : Kore.KSort)
@@ -623,7 +623,7 @@ theorem stepSpec_config (k : Kore.Definition) (c : Kore.KSort) (hc : configSort 
       obtain ⟨s, hs, hsc⟩ := List.any_eq_true.mp hany
       have hsc : s = c := of_decide_eq_true hsc
       subst hsc
-      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp (mem_of_mem_dedup hs)
+      obtain ⟨r, hr, rfl⟩ := List.mem_map.mp (mem_of_mem_specDedup hs)
       exact absurd (List.mem_filter.mpr ⟨hr, decide_eq_true rfl⟩) (h ▸ List.not_mem_nil)
     · exact List.mem_append_right _ (List.mem_singleton_self c)
   unfold stepSpec
