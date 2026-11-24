@@ -1,0 +1,121 @@
+/-
+  Soundness per step over the text's theory, without `FnHyp` (lane L5c).
+
+  `sound_at` (Sound.lean) gives `SoundC`'s two sentences over `Γc c` for one `StepBy`, from
+  `coreOK` and `CondDecided` at the competitors and clauses whose conditions need a witness. The
+  route of L5 carries them to the text's theory: a model of the text's theory is a model of `Γown`
+  (`TieForwardOwn`), its extension (`extModel`) is a model of `Γc c` (`ext_model_cv`), and a
+  pattern of the class `OwnSorted` comes back from the extension (`pull_back`). `own_of_Γc` is that
+  route for one pattern of the class; the step's sentences (`sound_own_at`) and, for a rule without
+  existential variables, `den x ⇒ •den y` (`closed_own_at`, from `famEx_closed`) are its instances.
+
+  **`FnDet`.** `ext_model_cv` takes `FnDet c` and uses it once: `hypModel_of_fn` packs it into
+  `HypModelCore c`, as the fourth conjunct of its field `hyp : HypFnModel c`. Within the proofs of
+  `ext_model_cv` and `clauseFacts_cv` (their whole dependency closure in `KcoreSpec`, private
+  declarations and raw projections included), `hyp` is read only through `.1`, `.2.1` and
+  `.2.2.1` (`HypModelCore.trans`, `.ovlHyp`, `.fnSorts`, `clause_eqnFactsPre`, `ext_model_cv`),
+  and `HypModelCore.det` is not used: the extension interprets the user's functions as the model
+  does and reads only the hooks' graphs (`ResOf`), never `Eval`. So `FnDet` is carried and never
+  read. It is not decided (it is a property of `Eval`), and a leaf module cannot build
+  `HypModelCore c` without it; dropping it means splitting `HypFnModel`'s fourth conjunct off the
+  structure the Cons* lemmas take. Here it is a named hypothesis of its own (`hdet : FnDet c`),
+  not `FnHyp` and not inside another hypothesis.
+
+  **The t03 readings.** `Γc`'s rule items guard by the competitors' left sides as written
+  (`prioRuleK`, `applies`: `kk:t03#applied-blocks`), and so does the step's closure in `Γown`
+  (`stepClosureItem`). `NotApplies` under applied-blocks implies `NotApplies` under
+  `kk:t03#undefined-rhs-does-not-block` (a competitor whose conditions fail fails under both), so a
+  `StepBy` step is a step under both readings, and `specSound_t03` states the sentences over each
+  reading's theory. Both rest on the tie at that reading's theory. Under undefined-rhs the text's
+  rule sentences are stronger than `Γc`'s, but its closure is weaker than `Γown`'s: where a
+  competitor matches with its `requires` true and its right side undefined, the text gives a
+  rule of a larger number a successor and `Γown`'s closure gives none. So the tie that asks the
+  closure fails at such a text; the non-vacuous form there is the tie at `Γown` without the closure
+  (D6, lane L3c), for which `ext_model_cv` is needed at that part.
+-/
+import KcoreSpec.SpecTransfer
+import KcoreSpec.SpecConv
+
+set_option autoImplicit false
+
+namespace KCore.Cons
+
+open ML Faithful
+
+section
+variable {c : Semantics} {ss : List Srt} {ks : List Sym}
+
+/-- **A theorem of `Γc c` of the class is a theorem of `Γown`**: the extension of a model of
+`Γown` is a model of `Γc c` (`ext_model_cv`), and the pattern comes back (`pull_back`). -/
+theorem own_of_Γc (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c ss ks = true)
+    {V : List EVar} {W : List SVar} {k : OwnKind} {φ : KoreAML.P}
+    (hb : OwnSorted (DetachedB.names c ss ks) V W k φ) (hφ : Γc c ⊧ φ) :
+    Γown c (DetachedB.names c ss ks) ⊧ φ := by
+  intro M _ I hI
+  haveI : Inhabited (Ext M) := ⟨.inl default⟩
+  have hc := clauseFacts_cv h (hypModel_of_fn h hdet)
+  have hext := ext_model_cv h hdet hd hc.1 hc.2 hI
+  have hΓ : extModel c (DetachedB.names c ss ks) I ⊧ᴵP Γc c := fun ψ hψ => hext ψ (.inl hψ)
+  exact pull_back names_plain_rs (defOK_own_sg names_plain_rs hI) hb (hφ hΓ)
+
+/-- The pattern of a configuration is of the class at any variables, at decided detached names. -/
+theorem own_den (hd : detachedB c ss ks = true) (V : List EVar) (v : Config c) :
+    OwnSorted (DetachedB.names c ss ks) V [] .ex (den c v.val) := by
+  have hV : DetachedB.valuesB c ss ks = true := by
+    simp only [detachedB, Bool.and_eq_true] at hd
+    exact hd.1.2
+  exact ownEx_kground_rs (kore_ground c v.val) fun σ' hσ hn' =>
+    DetachedB.clean_spec (DetachedB.clean_val hV v.val _ v.property (top_ok_cv hd)) ⟨σ', hσ, hn'⟩
+
+theorem not_next_names : ¬ DetachedB.names c ss ks .next := by
+  rintro (⟨_, _, hh⟩ | ⟨_, _, hh⟩) <;> cases hh
+
+/-- **The two sentences of a step over `Γown`**, without `FnHyp`: `sound_at` over `Γc c`, carried
+by `own_of_Γc`. The instances of the application name nothing detached (`famExClean_of`, from
+`ruleVarsClean_of`, decided). -/
+theorem sound_own_at (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c ss ks = true)
+    {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
+    (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
+      (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
+    (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
+    (Γown c (DetachedB.names c ss ks) ⊧ (den c x.val ⇒ KoreAML.sNext (famEx c r σ))) ∧
+    (Γown c (DetachedB.names c ss ks) ⊧ (den c y.val ⇒ famEx c r σ)) := by
+  have hsnd := sound_at c h x y r σ hs hw hc
+  have hcl := DetachedB.famExClean_of hd (DetachedB.ruleVarsClean_of h hd) r hs.mem σ hs.hσ
+  obtain ⟨V, hV0⟩ := own0_famEx c r σ
+  have hfam : OwnSorted (DetachedB.names c ss ks) V [] .ex (famEx c r σ) :=
+    ownSorted_clean_sg hV0 fun σ' hσ hn => DetachedB.clean_spec hcl ⟨σ', hσ, hn⟩
+  exact ⟨own_of_Γc h hdet hd (own_impNext not_next_names (own_den hd V x) hfam) hsnd.1,
+    own_of_Γc h hdet hd (own_imp (own_den hd V y) hfam) hsnd.2⟩
+
+/-- **The closed form over `Γc c`**: for a rule without existential variables, x has y as a
+successor in every model: `famEx_closed` makes the instances of the application y, and `sound_at`
+gives x a successor among them. -/
+theorem closed_Γc (h : c.coreOK = true) {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y)
+    (hex : r.exs = [])
+    (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
+      (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
+    (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
+    Γc c ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) := by
+  intro M _ I hI e m hx
+  have h1 := (sound_at c h x y r σ hs hw hc).1 hI e m hx
+  have hD : KoreAML.DefOK I := Faithful.defOK fun ψ hψ => hI ψ (.inl hψ)
+  have h2 := famEx_closed c h hs hex hc hI e m
+  rw [KoreAML.interp_equal hD] at h2
+  obtain ⟨a, b, ha, hb, hab⟩ := h1
+  exact ⟨a, b, ha, (h2 b).mp hb, hab⟩
+
+/-- **The closed form over `Γown`**: `closed_Γc` carried by `own_of_Γc`; both sides are patterns
+of configurations, of the class. -/
+theorem closed_own_at (h : c.coreOK = true) (hdet : FnDet c) (hd : detachedB c ss ks = true)
+    {x y : Config c} {r : Rule} {σ : Subst} (hs : StepBy c r σ x y) (hex : r.exs = [])
+    (hw : ∀ r' ∈ c.rules, r'.prio < r.prio → r'.needsWitness c = true →
+      (∃ σ', PatVal c σ' r'.lhs x.val) → r'.CondDecided c)
+    (hc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, cl.needsWitness c = true → cl.CondDecided c) :
+    Γown c (DetachedB.names c ss ks) ⊧ (den c x.val ⇒ KoreAML.sNext (den c y.val)) :=
+  own_of_Γc h hdet hd (own_impNext not_next_names (own_den hd [] x) (own_den hd [] y))
+    (closed_Γc h hs hex hw hc)
+
+end
+
+end KCore.Cons
