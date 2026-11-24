@@ -561,3 +561,38 @@ fn owise_is_ordered_as_the_number_200() {
         </k>"]]
     .assert_eq(&runs);
 }
+
+/// K's text sets a priority no largest value; KRS's IR carries every `u32`, and nothing between
+/// the source and the native backend narrows it: the largest is accepted, emitted in the K and in
+/// the native KORE, and ranked after `owise`.
+#[test]
+fn a_priority_of_2_pow_32_minus_1_reaches_every_route() {
+    let target = shared_fixture_target();
+    let temporary = temp_dir();
+    let manifest = package(temporary.path(), &beside_owise(u32::MAX));
+    let emitted = manifest.with_file_name("emitted");
+    let (success, _, stderr) = krs(
+        target.path(),
+        &manifest,
+        "emit-k",
+        &["--output", emitted.to_str().unwrap()],
+    );
+    assert!(success, "{stderr}");
+    let k = fs::read_to_string(emitted.join("definition.k")).unwrap();
+    assert_eq!(k.matches("priority(4294967295)").count(), 2, "{k}");
+    let built = manifest.with_file_name("built");
+    let (success, _, stderr) = krs(
+        target.path(),
+        &manifest,
+        "build",
+        &["--output", built.to_str().unwrap()],
+    );
+    assert!(success, "{stderr}");
+    let kore = fs::read_to_string(built.join("definition.kore")).unwrap();
+    assert_eq!(
+        axioms_with(&kore, "priority{}(\"4294967295\")").len(),
+        2,
+        "the equation's and the transition's axioms carry the priority"
+    );
+    assert_eq!(pick_one(target.path(), &manifest), "<k>\n  0 ~> .K\n</k>");
+}

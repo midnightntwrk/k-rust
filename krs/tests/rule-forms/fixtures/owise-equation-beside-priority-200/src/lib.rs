@@ -1,7 +1,7 @@
 //! An equation at priority 200 beside an `owise` equation of its function:
-//! `owise` gives the value only where no other equation applies, but the
-//! emitted `owise` attribute fixes no rank against priorities 200 to 254, so
-//! a route that tries equations in order may try the `owise` one first.
+//! K gives `owise` the number 200, so neither is tried first
+//! (kk:t248-owise-beside-prio200), and the two give `Grade(90)` different
+//! values, which the overlap check of one priority refuses.
 
 use k::Term;
 use k::builtin::{Int, KSequence, int};

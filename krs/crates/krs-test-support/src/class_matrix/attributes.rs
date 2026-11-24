@@ -494,7 +494,11 @@ pub const MALFORMED: [Malformed; 26] = [
         Written::Key("priority = \"20\""),
         Class::KeyValueShape,
     ),
-    malformed("rule", Written::Key("priority = 300"), Class::PriorityRange),
+    malformed(
+        "rule",
+        Written::Key("priority = 4294967296"),
+        Class::PriorityRange,
+    ),
     malformed(
         "rule",
         Written::Key("priority = 20, priority = 30"),

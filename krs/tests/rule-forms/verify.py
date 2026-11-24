@@ -106,9 +106,11 @@ the outcomes must agree:
   `<evaluate> false </evaluate>` and one with `<evaluate> true </evaluate>`
   and `result(ExecResult)`, and its `cells!` context on the target of `=`,
   evaluate by the `evaluate` cell's value alike on both routes;
-- negative fixtures: `owise` with `priority`, a transition at priority 250
+- negative fixtures: `owise` with `priority`, a transition at priority 200
   that overlaps an `owise` one, an equation at priority 200 beside an
-  `owise` equation of its function, priority 255, the retired
+  `owise` equation of its function that gives an argument another value
+  (`owise` is the number 200, so each pair is one priority's), priority
+  2^32, above the range KRS's IR carries, the retired
   `#[k::priority(N)]`, `owise` on a simplification, `priority` on an alias
   clause, an unannotated overlap of reference `#[k::rule]` fns, a group with
   one rule, a stale group member, a group mixing priorities, `nondet` on an
@@ -369,8 +371,8 @@ NONDET_PROGRAMS = (
 
 NEGATIVE = (
     "owise-with-priority",
-    "owise-after-priority",
-    "owise-equation-after-priority",
+    "owise-beside-priority-200",
+    "owise-equation-beside-priority-200",
     "priority-out-of-range",
     "retired-priority",
     "owise-simplification",
