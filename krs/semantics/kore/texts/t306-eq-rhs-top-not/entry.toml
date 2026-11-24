@@ -7,8 +7,7 @@ rests_on = ["kk:t10-fn-innermost", "kk:t11-eq-applies", "kk:t244-eq-many-valued-
 [text]
 files = ["t306-eq-rhs-top-not.k"]
 kompile = "accepts"
-frontend = "differs"
-frontend_difference = "The manual gives a function at most one value (user_manual.md:540-544), and with that sentence the K text has no model, f(0) and h(0) being given infinitely many values each. kompile writes the attribute function{}() on the declarations of f and h (kore.txt:2, 6) and no axiom that bounds either to one element, so no written sentence states the manual's bound: the written sentences alone have a model wherever the text without the two equations has one. The bound is carried by the attribute only, and the convention keyed on function{}() adds it (kk:t244-eq-many-valued-no-functional, [ruling.kore] (5)); the text's theory then has no model where Int is the integers, as the K text has none ([ruling.kore])."
+frontend = "as-ruled"
 
 [ruling]
 status = "settled"
