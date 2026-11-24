@@ -1,6 +1,7 @@
 //! Lexical analysis for textual KORE.
 
 use std::fmt;
+use std::ops::Range;
 
 use super::lexical;
 
@@ -126,12 +127,35 @@ impl fmt::Display for LexError {
 impl std::error::Error for LexError {}
 
 pub fn lex(input: &str) -> Result<Vec<Token<'_>>, LexError> {
-    Lexer { input, offset: 0 }.collect()
+    Lexer {
+        input,
+        offset: 0,
+        comments: None,
+    }
+    .collect()
+}
+
+/// [`lex`], and the byte range of each comment in `input`, in order: a `//` comment up to its
+/// line's end (the `\n` excluded), a `/* */` comment through its `*/`.
+///
+/// # Errors
+///
+/// Returns the first lexical error, as [`lex`] does.
+pub fn lex_with_comments(input: &str) -> Result<(Vec<Token<'_>>, Vec<Range<usize>>), LexError> {
+    let mut lexer = Lexer {
+        input,
+        offset: 0,
+        comments: Some(Vec::new()),
+    };
+    let tokens = lexer.by_ref().collect::<Result<Vec<_>, _>>()?;
+    Ok((tokens, lexer.comments.take().unwrap_or_default()))
 }
 
 struct Lexer<'a> {
     input: &'a str,
     offset: usize,
+    /// Each comment's byte range, when the caller asked for them.
+    comments: Option<Vec<Range<usize>>>,
 }
 
 impl<'a> Iterator for Lexer<'a> {
@@ -195,19 +219,22 @@ impl<'a> Lexer<'a> {
                 self.bump();
             }
 
+            let start = self.offset;
             if self.remaining().starts_with("//") {
                 self.offset += 2;
                 while self.peek().is_some_and(|character| character != '\n') {
                     self.bump();
                 }
             } else if self.remaining().starts_with("/*") {
-                let start = self.offset;
                 let Some(length) = self.remaining()[2..].find("*/") else {
                     return Err(error(start, "unterminated block comment"));
                 };
                 self.offset += 2 + length + 2;
             } else {
                 return Ok(());
+            }
+            if let Some(comments) = &mut self.comments {
+                comments.push(start..self.offset);
             }
         }
     }

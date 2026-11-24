@@ -11,11 +11,13 @@ import {
   kastTokenNative,
   kastTokensNative,
   koreDefinitionFromJsonNative,
+  koreSentenceAttributeStringNative,
   koreSentencesEqualNative,
   openRunnableDefinitionNative,
   parseKoreDefinitionNative,
   parseKastNative,
   parseKoreNative,
+  parseKoreSentencesNative,
   parseProgramNative,
   printKastNative,
   printKoreNative,
@@ -2946,6 +2948,42 @@ export class KoreDefinition {
 /** The collection sorts' hooks, `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` and `SET.Set`, each with its roles' hooks. */
 export function collectionHooks(): CollectionHooks[] {
   return JSON.parse(collectionHooksNative()) as CollectionHooks[]
+}
+
+/** A sentence of a bare sentence sequence, with the lines it is written on. */
+export interface KoreSequenceSentence {
+  sentence: KoreSentence
+  span: KoreSentenceSpan
+}
+
+/** A comment of a KORE text: its exact text, delimiters included, and its first and last line. */
+export interface KoreComment {
+  text: string
+  startLine: number
+  endLine: number
+}
+
+/** A bare sequence of sentences, with no module around them, and the text's comments, in order. */
+export interface KoreSentenceSequence {
+  sentences: KoreSequenceSentence[]
+  comments: KoreComment[]
+}
+
+/**
+ * Read a bare sequence of KORE sentences, as a `kore.txt` excerpt writes them. A comment after a
+ * sentence on its line is a comment of its own, on that line. Lines are numbered from 1.
+ */
+export function parseKoreSentences(source: string): KoreSentenceSequence {
+  return JSON.parse(parseKoreSentencesNative(source)) as KoreSentenceSequence
+}
+
+/**
+ * The string a sentence's attribute `key` holds, where it is written with one string argument
+ * (a `Source` attribute's path, a `label`'s name); `null` otherwise. `key` is the attribute
+ * symbol's name as the KORE text writes it.
+ */
+export function koreSentenceAttributeString(sentence: KoreSentence, key: string): string | null {
+  return koreSentenceAttributeStringNative(JSON.stringify(sentence), key) ?? null
 }
 
 /** How `printKoreSentence` prints a sentence. */

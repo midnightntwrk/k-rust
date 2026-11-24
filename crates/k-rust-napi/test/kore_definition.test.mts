@@ -16,7 +16,9 @@ const {
   KoreDefinition,
   collectionHooks,
   decodeKoreLabel,
+  koreSentenceAttributeString,
   koreSentencesEqual,
+  parseKoreSentences,
   printKoreSentence,
   renumberGeneratedVariables,
 } = binding
@@ -181,4 +183,31 @@ test('sentence equality identifies only the attribute keys named and the generat
   assert.ok(!koreSentencesEqual(sentences[4], sentences[6], ['label']))
   assert.ok(!koreSentencesEqual(sentences[8], sentences[9]))
   assert.ok(!koreSentencesEqual(sentences[10], sentences[11]))
+})
+
+test('a bare sentence sequence reads with its sentences\' and comments\' lines', () => {
+  const read = parseKoreSentences(fixture('k-rust-kore/tests/fixtures/sentence-sequence.kore'))
+  assert.deepEqual(
+    read.sentences.map(({ span }) => [span.startLine, span.endLine]),
+    [[2, 2], [3, 4], [8, 9]],
+  )
+  assert.deepEqual(
+    read.comments.map(({ startLine, endLine }) => [startLine, endLine]),
+    [[1, 1], [4, 4], [5, 6], [7, 7]],
+  )
+  const definition = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/sentence-spans.kore'))
+  for (const { sentence } of definition.sentences()) {
+    assert.equal(
+      printKoreSentence(parseKoreSentences(printKoreSentence(sentence)).sentences[0].sentence),
+      printKoreSentence(sentence),
+    )
+  }
+})
+
+test('an attribute written with one string reads as that string', () => {
+  const sentences = KoreDefinition.parse(fixture('k-rust-kore/tests/fixtures/canonical-generated.kore'))
+    .sentences()
+    .map((located) => located.sentence)
+  assert.equal(koreSentenceAttributeString(sentences[4], 'label'), 'first')
+  assert.equal(koreSentenceAttributeString(sentences[7], 'label'), null)
 })

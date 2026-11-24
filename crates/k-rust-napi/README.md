@@ -183,7 +183,12 @@ The queries answer from the written text alone:
 
 `decodeKoreLabel` gives the K label a KORE symbol name encodes.
 
-One sentence, as `sentences()` gives it, can be printed and compared:
+`parseKoreSentences(text)` reads a bare sequence of sentences with no module around them, as a
+`kore.txt` excerpt writes them: each sentence with its `span`, and each comment with its exact
+`text` (delimiters included), `startLine` and `endLine`. A comment after a sentence on its line is
+a comment of its own, on that line.
+
+One sentence, as `sentences()` or `parseKoreSentences` gives it, can be printed and compared:
 
 - `printKoreSentence(sentence, {dropAttributes, renumberGenerated, width, compact})` prints it,
   without the attributes whose keys `dropAttributes` names (an attribute's key is the name of the
@@ -193,6 +198,9 @@ One sentence, as `sentences()` gives it, can be printed and compared:
   renumbered by first occurrence. Every variable with a generated name is renamed, to one new
   generated name per kind, name and sort, and every other variable keeps its name, so no variable
   is captured.
+- `koreSentenceAttributeString(sentence, key)` gives the string an attribute written with one
+  string argument holds (a `Source` attribute's path, a `label`'s name), or `null`. `key` is the
+  attribute symbol's name as KORE writes it (`org'Stop'kframework'Stop'attributes'Stop'Source`).
 - `koreSentencesEqual(left, right, dropAttributes)` says whether two sentences are equal once
   each leaves out those attributes and has its generated variables renumbered. Nothing else is
   identified: the order of binders, operands and attributes, and the other variables' names, must
