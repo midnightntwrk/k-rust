@@ -651,16 +651,12 @@ pub(super) fn add_builtin_tokens(
     which: BuiltinTokenGrammar,
 ) -> Result<(), ParseError> {
     for (sort, regex, precedence) in BUILTIN_LEXEMES {
-        grammar.add_token_with_precedence(
-            Sort::new(sort),
-            ProductionItem::regex(regex),
-            precedence,
-        )?;
+        grammar.add_kernel_token(Sort::new(sort), ProductionItem::regex(regex), precedence)?;
     }
     grammar.add_token_subsort("KLabel", "#LowerId")?;
     grammar.add_token_subsort("#KVariable", "#UpperId")?;
     if which == BuiltinTokenGrammar::Configuration {
-        grammar.add_token_with_precedence(
+        grammar.add_kernel_token(
             Sort::new("#CellName"),
             ProductionItem::regex(r"[a-zA-Z][a-zA-Z0-9\-]*"),
             "1",
@@ -1363,10 +1359,12 @@ endmodule
                 )
                 .unwrap();
 
+            // At `#LowerId`'s and `#UpperId`'s own `prec(2)`, K's lexeme wins the tie; only a
+            // precedence above it reads `foo` and `Foo` as the definition's `Id`.
             let user_id = r"[A-Za-z_][A-Za-z_0-9]*";
             assert_eq!(
                 grammar.scanner().winner_description("foo"),
-                Some(regex(if precedence < 2 {
+                Some(regex(if precedence < 3 {
                     r"[a-z][a-zA-Z0-9]*"
                 } else {
                     user_id
