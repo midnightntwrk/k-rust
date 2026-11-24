@@ -163,6 +163,25 @@ Three cases are valid KORE refused as `unsupported`: a priority larger than 9007
 An alias's left side is read as the grammar writes it, an application of any patterns (kore-syntax.md :271); one whose arguments are not variables is refused by the validity check (4a), not by the parser, where the pinned reference `kore-parser` refuses it while parsing: the text is refused either way.
 `text_validity.rs` in the [backend tests](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/tests/backend) and [validity.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-kore/tests/validity.rs), which reads KRS's malformed texts and the entries' own texts, cover this.
 
+## KORE canonical form
+
+`k_rust_kore::kore::canonical` rewrites a KORE sentence into a form that two texts with the same
+theory share, for comparing texts and for digesting them. Its output is never read back as a
+definition.
+
+krs-gate's reference digest (`kore_digest`, pinned as `definition_kore_sha256` in
+`krs/tests/{kevm,kmir,kwasm}/pins.toml`) renames each sentence's generated variables
+(`Var'Unds'Gen<n>`) to `VarAlpha<n>`, in order of first occurrence
+(`alpha_normalize_generated_variables`). Since `abb5438a9`, no new name is the name of a variable
+that keeps its own, such as a K variable `Alpha1`, which K writes as `VarAlpha1`. The number that
+name takes is passed over and the count goes on past it. Before that, such a variable and a
+generated one could merge, and the digest read another sentence.
+
+The digest changes only for a sentence holding such a variable. Whether the three pinned
+definitions hold one is not established: they are kompiled live by their gates and no copy is
+cached for k-rust's tools to read. If one of these pins moves at its next live run, this change is
+its cause.
+
 ## Cryptographic hooks
 
 k-rust evaluates the 20 hooks of the `[crypto]` `implemented` list of the [hook capability inventory](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/fixtures/hook-capabilities.toml) through one provider of its hook table, `KRYPTO`'s (below); this section states the value of each.
@@ -1513,6 +1532,20 @@ K source that krust compiles for the Rust target reaches none of those load refu
 `#Floor` in a condition or a term is left undecided: a run under one stops `Indeterminate` or keeps the `\floor` as a residual constraint, and a search reports matches under it.
 Quantified conditions need a solver: the portable build leaves them `Indeterminate`, and its search reports the states it cannot decide as incomplete.
 KORE written by hand with a built `\and` of two terms is not lowered, and the backend neither decides nor normalizes it, so it can give wrong answers: a run may report an ordinary stuck leaf such as `done(\and(3, 1))`, which denotes nothing, where the step is undefined; and a valid claim with such a conjunction in its left-hand side may be reported failed on a leaf that denotes nothing. The backend refuses it at load only where an operand holds a connective (`RulePatternError::TermConnectiveInConjunction`).
+
+## Existential variables in equations
+
+K's text gives a `?` variable on the right-hand side of an equation a meaning.
+The manual says that "K uses question mark variables of the form `?X` to refer to existential variables", that they may appear only in a rule's right-hand side, and that where rules "represent equations, the `?` variables are quantified at the top of the entire rule" ([K user manual, lines 2438-2446](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/docs/user_manual.md?plain=1#L2438-L2446)).
+No passage of K's text puts the form outside the language; the catalogue rules the pinned frontend's refusal of it "rejected by kompile only, not by the text" (`kk:t364-eq-rhs-question-var-rejected`).
+A `simplification` rule is such an equation, and it is a claim about the functions the definition defines, not a sentence of the definition's theory (`kk:t217-simp-ens`): whatever it states, it leaves the definition's models unchanged.
+So a definition that holds one is a valid definition, and k-rust compiles it.
+
+`checks/existsLHSBoundFail.k` holds one rule, `rule { C #Equals { C }:>Int } => #Exists ?I1. { C #Equals ?I1:Int } [simplification]`.
+Both of its sides are predicates, and both sides of a predicate simplification stand on the condition spine, where every connective is a predicate and a quantifier is the existential of matching logic ([Positions](#positions)); the rule states that `C` equals its projection to `Int` exactly where some integer equals `C`.
+The pinned frontend refuses the definition under both of its backends: with `--backend llvm` it reports "Found existential variable not supported by concrete backend.", and with `--backend haskell` "Cannot encode equations with existential variables to KORE." (exit 113).
+k-rust compiles the definition for `--backend llvm` and for the Rust target, and the Rust backend loads it and runs programs over it (`0` runs to `<k> 0 </k>`).
+The recipe runs no program, so the step compares only the compilation; the conformance expectations record it as `kompile-refuses-equation-existential`.
 
 ## Anywhere heads in equation arguments
 
