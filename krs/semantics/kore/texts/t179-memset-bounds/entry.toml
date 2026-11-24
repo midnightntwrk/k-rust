@@ -2,7 +2,7 @@ id = "t179-memset-bounds"
 kind = "text"
 subject = 'memsetBytes(dest, index, count, v) where index + count is not a valid index, or v is outside -128 to 127: here memsetBytes(b"abcd", 2, 2, 0) and memsetBytes(b"abcd", 0, 1, 200).'
 retro = ["BY3"]
-rests_on = ["kk:t177-bytes-valid-index"]
+rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2167 (K 7.1.337)", quote = "syntax Bytes ::= memsetBytes(dest: Bytes, index: Int, count: Int, v: Int) [function, hook(BYTES.memset)]" }
@@ -11,8 +11,15 @@ kompile = "not-run"
 [ruling]
 status = "unsettled"
 reason = '''
-What is stated. The result is dest except count bytes starting at index replaced with count bytes of value Int2Bytes(1, v, LE/BE); the operation will throw an exception if index + count is not a valid index, or if v is outside -128 to 127, and is implemented only for one implementation (domains.md:2158-2164). memsetBytes is not total (2167). index + count = 4 is not a valid index of a Bytes of length 4 (kk:t177-bytes-valid-index).
-Where the readings part. The sentence states an exception, which is a run's behaviour and names no value and no absence of one; unlike replaceAtBytes it writes no #False. So at those points the text states neither.'''
+(1) What is stated. memsetBytes(dest, index, count, v) is dest except that the count bytes starting at index are replaced with count bytes of value Int2Bytes(1, v, LE/BE) (domains.md:2158-2160). Of the two points ruled here the text says only "This will throw an exception if `index` + `count` is not a valid index", "The acceptable range of values for `v` is -128 to 127. This will throw an exception if `v` is outside of this range", and that the operation is implemented by one implementation only (2162-2164). The production is declared function and not total (2167): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one. index + count = 4 is not a valid index of a Bytes of length 4 (kk:t177-bytes-valid-index), and 200 is outside -128 to 127. So the question is what "throw an exception" states of the value.
+(2) How K's text uses "exception". Every use in domains.md speaks of a run, and the runs it speaks of go with all three of t405 (5)'s kinds of argument:
+  - with no value: Map's concatenation and lookup are "#False" at a common key or a missing key, "in particular, this will yield an exception during concrete execution" (227-229, 265-268). The exception is said to follow from the absence of a value, which #False states;
+  - with a point the text leaves open: the replace function "is undefined when Count < 0. This allows different" implementations "to implement their own behavior without contradicting these semantics", one returning #Bottom and another throwing an exception (1908-1910), which t405 (5) rules a point of its third kind;
+  - with a stated value: of updateArray, "Having `index + N > K` yields an exception", K the size of the array (109-112), while the library's own equation gives updateArray at an array arr(L, I, D) and an index IDX >= 0 the value arr(updateList(ensureOffsetList(L, IDX +Int size(L2) -Int 1, D), IDX, L2), I, D) (181), after extending the list so that updateList is applied within it (174-175). At index + N > I the prose's exception stands beside a sentence of K's text that states a value.
+  So in K's text an exception is consistent with no value, with a value, and with a point left open; it states none of them. "Throw an exception" here is a sentence about a run of the one implementation the paragraph names.
+(3) The neighbouring sentences on Bytes state the absence of a value where they mean it: the result is #False at an invalid index for the update and the lookup of a byte (2103-2105, 2115), #Bottom at substrBytes's invalid ranges (2136-2139), and #False "if `index` + `N` is not a valid index" for replaceAtBytes (2146-2147), memsetBytes's own condition, one section earlier. memsetBytes's paragraph writes an exception at that condition instead, and nothing more.
+(4) So K's text says nothing of memsetBytes's value at these points, t405 B's third kind: the hook attribute states nothing there, and only the text's other sentences constrain the application, which is at most one value. The point is open. The readings below are the candidates: no value, and the choice left to each interpretation. Neither is stated.
+(5) The step most open to reversal is (2)'s: reading every exception as Map's sentences pair it, as the run that follows from no value. Read so, memsetBytes would have no value at both points. Against it stand updateArray's sentence, where the same kind of words stand beside a stated value, and replace's, where an exception is one implementation's choice.'''
 
 [[ruling.basis]]
 source = "domains"
@@ -29,9 +36,75 @@ source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:2101-2105 (K 7.1.337)"
 quote = "You can set the value of a particular byte in a `Bytes` object in O(1) time, either with index and value as `Int` or as an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported. The result is `#False` if `value` is not in the range [0..255] or if `index` is not a valid index (ie, less than zero or greater than or equal to the length of the `Bytes` term)."
 
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2115 (K 7.1.337)"
+quote = "The result is `#False` if `index` is not a valid index (see above)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2136-2139 (K 7.1.337)"
+quote = '''The function is not total: `substrBytes(B, startIndex, endIndex)` is `#Bottom` if
+* `startIndex <Int 0` or
+* `endIndex <Int startIndex` or
+* `lengthBytes(B) <Int endIndex`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2143-2147 (K 7.1.337)"
+quote = '''You can modify a `Bytes` to return a `Bytes` which is equal to `dest` except the
+`N` elements starting at `index` are replaced with the contents of `src` in O(N)
+time. If `--llvm-mutable-bytes` is active, this will not create a new `Bytes`
+object and will instead modify the original on concrete backends. The result is
+`#False` if `index` + `N` is not a valid index.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:227-229 (K 7.1.337)"
+quote = '''You can construct a new Map consisting of key/value pairs of two Maps. The
+result is `#False` if the maps have keys in common (in particular, this will
+yield an exception during concrete execution).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:267-268 (K 7.1.337)"
+quote = '''The value is `#False` if the key is not in the
+map (in particular, this will yield an exception during concrete execution).'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1908-1910 (K 7.1.337)"
+quote = '''  // Note that the replace function is undefined when Count < 0. This allows different backends to
+  // implement their own behavior without contradicting these semantics. For instance, a symbolic
+  // backend can return #Bottom for that case, while a concrete backend can throw an exception.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:109-112 (K 7.1.337)"
+quote = '''You can create a new `Array` from a `List` `L` of size `N` where the `N`
+elements starting at `index` are replaced with the contents of `L`, in
+O(N*log(K)) time (where K is the size of the array), or effectively linear.
+Having `index + N > K` yields an exception.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:174-175 (K 7.1.337)"
+quote = '''  rule ensureOffsetList(L::List, IDX::Int, D::KItem) => L makeList(IDX +Int 1 -Int size(L), D) requires         IDX >=Int size(L)
+  rule ensureOffsetList(L::List, IDX::Int, _::KItem) => L                                      requires notBool IDX >=Int size(L)'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:181 (K 7.1.337)"
+quote = '''  rule updateArray(arr(L::List, I::Int, D::KItem), IDX::Int, L2::List) => arr(updateList(ensureOffsetList(L, IDX +Int size(L2) -Int 1, D), IDX, L2), I, D)'''
+
 [[reading]]
 name = "no-value"
-statement = "An exception is no value: memsetBytes has none there."
+statement = "memsetBytes has no value at these points. The exception sentence neither states nor excludes it: a candidate the text leaves open."
 answer = 'memsetBytes(b"abcd", 2, 2, 0) and memsetBytes(b"abcd", 0, 1, 200) denote nothing'
 consequence = "A rule whose right side holds such an application has no successor there."
 
