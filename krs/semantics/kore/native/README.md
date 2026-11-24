@@ -36,24 +36,24 @@ The krust used was a release build of main `fda11df14`, from `cargo +stable buil
 
 - **`krust kcompile stub.k -I <this dir> --main-module KORE-NATIVE-STUB --syntax-module KORE-NATIVE-SYNTAX`**
   - With `-w all --warnings-to-errors`: exit 1, with 48 `Error[UnusedSymbol]`. That is every `symbol(..)` production (42) and the unit of each `List`/`NeList` (6).
-    - The stub has no rules, and krust counts a symbol as used only where a sentence of the definition names it (`crates/k-rust/src/definition/checks/labels.rs`). So a rule-free stub cannot pass this flag pair, whatever the grammar.
+    - The stub has no rules, and krust counts a symbol as used only where a sentence of the definition names it (`crates/k-rust/src/definition/checks/labels.rs`). So a rule-free stub over a grammar with labelled productions cannot pass this flag pair.
     - Marking the productions `unused` would make the grammar state something false of the `kore.k` built over it, so the grammar is unchanged.
   - With `-w all`: exit 0. The only warnings are those 48 `UnusedSymbol`.
   - With `--warnings-to-errors` at the normal level: exit 0.
-  - Consequence for L2: under `-w all --warnings-to-errors`, every labelled production and list unit of this module must be named by some sentence of `kore.k`, or carry `unused` with a stated reason.
+  - Consequence for L2: under `-w all --warnings-to-errors`, every labelled production of this module must be named by some sentence of `kore.k`, or carry `unused` with a stated reason. Labels declared at one source location count as used together, so naming a list's cons or its unit covers both.
 - **`parse-cases.sh`**: exit 0. Both batches hold: 45 parsed, 29 refused. As negative controls, a valid text given as a reject case exits 1, and an invalid one given as an accept case exits 1.
-- **Reference kompile**, K 7.1.337, from the stub's directory:
+- **Reference kompile**, K 7.1.337, run from the stub's directory (`<main>` is the checkout holding the `k` symlink):
 
   ```sh
   ulimit -v 25165824
   K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:CompressedClassSpaceSize=128m -XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=128m -Dscala.concurrent.context.numThreads=2 -Dscala.concurrent.context.maxThreads=2' \
-    k/result/bin/kompile --backend haskell -w all -I <this dir> \
+    <main>/k/result/bin/kompile --backend haskell -w all -I <this dir> \
     --main-module KORE-NATIVE-STUB --syntax-module KORE-NATIVE-SYNTAX -o <scratch>/ref-kompiled stub.k
   ```
 
   - `K_OPTS` is `scripts/reference-memory-guard.sh`'s `reference_default_k_opts`, and the `ulimit` is its RLIMIT_AS fallback.
   - Exit 0, 5.62 s wall, 346408 KB maximum resident (GNU time).
-  - It gave 49 warnings, each "Symbol … defined but not used": the same 48 symbols as krust, plus `_KORE-NATIVE-SYNTAX_#Layout`, which krust does not report.
+  - It gave 49 warnings, each "Symbol … defined but not used": the same 48 symbol names as krust's (the lists compared), plus `_KORE-NATIVE-SYNTAX_#Layout`, which krust does not report.
   - It was not run with `--warnings-to-errors`.
 
 ## Next
