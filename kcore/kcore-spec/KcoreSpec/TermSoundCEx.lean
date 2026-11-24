@@ -50,7 +50,7 @@ theorem readsConfined_of_exsCEx (h : c.coreOKEx = true) {fn : Fn} (hfn : fn ∈ 
 /-- **Every clause with existential variables has `ClauseExRead`** in every model of `Γc` of a
 definition `coreOKEx` accepts (`clauseExRead_of_coreEx`, the definition reading confined sorts by
 `readsConfined_of_exsCEx`); the sort predicates' clauses have none. -/
-theorem clauseExRead_all_of_coreEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) :
+theorem clauseExRead_all_of_coreEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T) :
     ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.exs ≠ [] → ClauseExRead c I fn cl := by
   intro fn hfn cl hcl hne
   rcases List.mem_append.mp hfn with hu | hp
@@ -120,7 +120,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 
 /-- **Every model of `Γc` of a definition `coreOKEx` accepts reads each clause's predicate**
 (`PreRead`), where it is not `\top` (`preRead_of_bound`, as `preReadAll_of_core`). -/
-theorem preReadAll_of_coreEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) :
+theorem preReadAll_of_coreEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T) :
     ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre ≠ .top → PreRead c I cl := by
   intro fn hfn cl hcl hne
   rcases List.mem_append.mp hfn with hu | hp

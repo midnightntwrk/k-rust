@@ -349,9 +349,9 @@ theorem fnCover_none_of_confinedGen {c : Semantics} {g : Gen}
     ∀ k : CtorSig, g = .ctor k → c.fnCover k.name ws = none :=
   fun _ hg => OvlLaws.fnCover_none_of_not_fnOvl (not_fnOvl_of_confinedGen h hg) ws
 
-variable (hI : I ⊧ᴵP Γ c) [hO : OvlOK c]
+variable {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [hO : OvlOK c]
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI htr
+include hS hI htr
 
 /-- **A generator applied to values' elements builds a value's element**, at arguments no function
 overload of the generator covers (`hnf`: covered, the application is a function's value, which
@@ -427,14 +427,14 @@ theorem gen_value (hn : Model.NamesApartK c)
         exact ⟨_, hv, (((elemOf_spec hI hv KoreAML.val0).1 m).mp ((den_inj_gs hI hw0 KoreAML.val0 m).mpr hm0)).symm⟩
       | _ => simp [GroundTerm.isInj] at hni
 
-omit hI hO htr [Inhabited M] in
+omit hS hI hO htr [Inhabited M] in
 theorem noJunkItem_mem {N : Srt} (hN : N ∈ consSorts c) (hg : (c.gens N).isEmpty = false) :
     KoreAML.Cons.noJunkItem (c.sortName N) ((c.gens N).map (Gen.toK c)) ∈ consItemsK c := by
   unfold consItemsK
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
     (List.mem_flatMap.mpr ⟨N, hN, List.mem_append_right _ (by simp only [hg]; exact List.mem_singleton_self _)⟩)))
 
-omit hI in
+omit hS hI in
 /-- **Every element of a sort confined at depth k is a value's**, in a model of `Γc` of a definition
 that reads a confined sort: at depth 0 Bool, by `boolClosed`; deeper, a constructor sort, whose
 no-junk sentence makes each element a generator applied to elements of its argument sorts
@@ -445,17 +445,17 @@ subsorts' transitivity, `OvlOK` and `NamesApartK`, and that the decoder reads no
 (`hite`, which `gen_value` reads). -/
 theorem confinedAt_valueCl (hn : Model.NamesApartK c)
     (hite : ∀ k ∈ c.params, k.raw = true → instDecode? (c.symName k.sig.name) = none)
-    (hr : c.readsConfined = true) (hI : I ⊧ᴵP Γc c) :
+    (hr : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hI : I ⊧ᴵP T) :
     ∀ (k : Nat) (s : Srt), c.confinedAt k s = true → ∀ x, InS I (c.sortName s) x →
       ∃ v, c.sortOf v = some s ∧ elemOf c I v = x := by
-  have hIΓ : I ⊧ᴵP Γ c := fun φ hφ => hI φ (Or.inl hφ)
+  have hIΓ : I ⊧ᴵP Γsnd c := SndIn.models hI
   have hD := defOK hIΓ
   have base : ∀ s, c.confinedAt 0 s = true → ∀ x, InS I (c.sortName s) x →
       ∃ v, c.sortOf v = some s ∧ elemOf c I v = x := by
     intro s hs x hx
     simp only [Semantics.confinedAt, Bool.and_eq_true, beq_iff_eq] at hs
     obtain ⟨rfl, hl⟩ := hs
-    have hb := hI (boolClosed c) (Or.inr ⟨hr, hl, rfl⟩) KoreAML.val0 x
+    have hb := sat_boolClosed hI hr hl KoreAML.val0 x
     unfold boolClosed at hb
     rw [KoreAML.interp_included hD] at hb
     have hx' := hb x hx
@@ -485,9 +485,9 @@ theorem confinedAt_valueCl (hn : Model.NamesApartK c)
     exact gen_value hIΓ htr hn hite hg hws (fnCover_none_of_confinedGen (hgs g hg).2 ws) hm
 
 
-omit hI hO htr in
+omit hS hI hO htr in
 /-- `confinedAt_valueCl` for a semantics `coreOK` accepts. -/
-theorem confinedAt_value (h : c.coreOK = true) (hr : c.readsConfined = true) (hI : I ⊧ᴵP Γc c) :
+theorem confinedAt_value (h : c.coreOK = true) (hr : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hI : I ⊧ᴵP T) :
     ∀ (k : Nat) (s : Srt), c.confinedAt k s = true → ∀ x, InS I (c.sortName s) x →
       ∃ v, c.sortOf v = some s ∧ elemOf c I v = x := by
   obtain ⟨hok, hsr, -, -, -, -, -, -, hno⟩ := hypSound_of_core h
@@ -503,11 +503,11 @@ end Faithful
 /-- **Every element of a confined sort is a value's**, in every model of `Γc` of a definition that
 reads a confined sort (`confinedAt_value` at the depth `confined` reads). -/
 theorem confined_value {c : Semantics} (h : c.coreOK = true) (hr : c.readsConfined = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γc c)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [SndCIn c T] (hI : I ⊧ᴵP T)
     {s : Srt} (hs : c.confined s = true) (ρ : Valuation M) (e : M)
     (he : (KoreAML.inhOf (sortP (c.sortName s))).interpret I ρ e) :
     ∃ v, c.sortOf v = some s ∧ ∀ m, (den c v).interpret I ρ m ↔ m = e := by
-  have hIΓ : I ⊧ᴵP Γ c := fun φ hφ => hI φ (Or.inl hφ)
+  have hIΓ : I ⊧ᴵP Γsnd c := SndIn.models hI
   obtain ⟨v, hv, rfl⟩ := confinedAt_value h hr hI _ s hs e ((inS_iff ρ).mp he)
   exact ⟨v, hv, (elemOf_spec hIΓ hv ρ).1⟩
 

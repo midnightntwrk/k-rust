@@ -11,6 +11,7 @@ import {
   kastTokenNative,
   kastTokensNative,
   koreDefinitionFromJsonNative,
+  koreSentencesEqualNative,
   openRunnableDefinitionNative,
   parseKoreDefinitionNative,
   parseKastNative,
@@ -18,6 +19,8 @@ import {
   parseProgramNative,
   printKastNative,
   printKoreNative,
+  printKoreSentenceNative,
+  renumberGeneratedVariablesNative,
   runFuzzCampaignNative,
   type NativeBackend,
   type NativeDiagnostic,
@@ -2943,6 +2946,45 @@ export class KoreDefinition {
 /** The collection sorts' hooks, `LIST.List`, `MAP.Map`, `RANGEMAP.RangeMap` and `SET.Set`, each with its roles' hooks. */
 export function collectionHooks(): CollectionHooks[] {
   return JSON.parse(collectionHooksNative()) as CollectionHooks[]
+}
+
+/** How `printKoreSentence` prints a sentence. */
+export interface KoreSentencePrintOptions {
+  /** Attribute keys left out; an attribute's key is the name of the symbol it applies (`label`). */
+  dropAttributes?: string[]
+  /** Whether the sentence's generated variables are renumbered by first occurrence first. */
+  renumberGenerated?: boolean
+  /** The pretty print's width, 100 by default; ignored by the compact print. */
+  width?: number
+  /** Whether the sentence is printed on one line. */
+  compact?: boolean
+}
+
+/**
+ * Print one sentence, leaving out the attribute keys `options.dropAttributes` names, after
+ * renumbering its generated variables where `options.renumberGenerated` holds.
+ */
+export function printKoreSentence(sentence: KoreSentence, options: KoreSentencePrintOptions = {}): string {
+  refuseUnknownFields(options, ['dropAttributes', 'renumberGenerated', 'width', 'compact'], 'options')
+  return printKoreSentenceNative(JSON.stringify(sentence), options)
+}
+
+/**
+ * The sentence with its generated variables renumbered by first occurrence. The renaming is
+ * injective: every generated variable is renamed, each to one new generated name per kind, name
+ * and sort, and every other variable keeps its name.
+ */
+export function renumberGeneratedVariables(sentence: KoreSentence): KoreSentence {
+  return JSON.parse(renumberGeneratedVariablesNative(JSON.stringify(sentence))) as KoreSentence
+}
+
+/**
+ * Whether two sentences are equal once each leaves out the attribute keys `dropAttributes`
+ * names and has its generated variables renumbered; nothing else is identified (binder,
+ * operand and attribute order, and other variables' names, must agree).
+ */
+export function koreSentencesEqual(left: KoreSentence, right: KoreSentence, dropAttributes: string[] = []): boolean {
+  return koreSentencesEqualNative(JSON.stringify(left), JSON.stringify(right), dropAttributes)
 }
 
 /** The K label a KORE symbol name encodes (`Lbl'-LT-'k'-GT-'` is `<k>`). */

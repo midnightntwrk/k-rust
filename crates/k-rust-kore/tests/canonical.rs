@@ -1,0 +1,74 @@
+//! `kore::canonical`'s operations on one sentence: leaving out attributes (KB-1), renumbering
+//! generated variables (KB-2), and equality modulo both (KB-3).
+
+use k_rust_kore::kore::ast::Sentence;
+use k_rust_kore::kore::canonical::{drop_attributes, equal_modulo, renumber_generated_variables};
+use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+use k_rust_kore::kore::printer::Printer;
+use k_rust_kore::kore::validity::violations;
+
+fn sentences() -> Vec<Sentence> {
+    let definition = parse_definition(include_str!("fixtures/canonical-generated.kore")).unwrap();
+    assert_eq!(violations(&definition), []);
+    definition.modules.into_iter().next().unwrap().sentences
+}
+
+fn printed(sentence: &Sentence) -> String {
+    Printer::compact().print_sentence(sentence)
+}
+
+/// Two sentences whose generated variables occur in different orders, under different numbers,
+/// renumber to one sentence; the attribute keys the caller names are left out, and no other.
+#[test]
+fn generated_variables_are_renumbered_by_first_occurrence() {
+    let sentences = sentences();
+    let renumbered = |index: usize| {
+        let mut sentence = sentences[index].clone();
+        renumber_generated_variables(&mut sentence);
+        drop_attributes(&mut sentence, &["label"]);
+        sentence
+    };
+    assert_eq!(renumbered(4), renumbered(5));
+    let Sentence::Axiom { pattern, .. } = renumbered(4) else {
+        panic!("an axiom")
+    };
+    assert_eq!(
+        *pattern,
+        parse_pattern("f{}(Var'Unds'Gen0:SortS{}, Var'Unds'Gen1:SortS{})").unwrap()
+    );
+    assert!(equal_modulo(&sentences[4], &sentences[5], &["label"]));
+    assert!(!equal_modulo(&sentences[4], &sentences[5], &[]));
+    assert!(!equal_modulo(&sentences[4], &sentences[5], &["labels"]));
+}
+
+/// The renaming is injective: two generated variables stay two, one name at two sorts is two
+/// variables, and a variable that is not generated keeps its name.
+#[test]
+fn renumbering_captures_no_variable() {
+    let sentences = sentences();
+    assert!(!equal_modulo(&sentences[4], &sentences[6], &["label"]));
+    let mut two_sorts = sentences[7].clone();
+    renumber_generated_variables(&mut two_sorts);
+    assert_eq!(
+        printed(&two_sorts),
+        "axiom{} g{}(Var'Unds'Gen0:SortS{}, Var'Unds'Gen1:SortT{}) []"
+    );
+    let mut user = sentences[8].clone();
+    renumber_generated_variables(&mut user);
+    assert_eq!(
+        printed(&user),
+        "axiom{} f{}(X:SortS{}, Var'Unds'Gen0:SortS{}) []"
+    );
+    assert!(!equal_modulo(&sentences[8], &sentences[9], &[]));
+}
+
+/// The equality identifies nothing else: adjacent existential binders in another order are
+/// another sentence here, though the canonical form commutes them.
+#[test]
+fn equality_modulo_does_not_commute_binders() {
+    let sentences = sentences();
+    assert!(!equal_modulo(&sentences[10], &sentences[11], &[]));
+    for sentence in &sentences[4..] {
+        assert!(equal_modulo(sentence, sentence, &[]));
+    }
+}

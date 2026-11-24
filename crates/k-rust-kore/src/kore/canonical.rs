@@ -1,0 +1,848 @@
+//! A canonical form of KORE sentences and patterns: rewrites that change how a sentence is
+//! written, never what it says, so that two sentences equal in meaning by these laws are equal
+//! after them.
+//!
+//! - Variables a sentence binds, and its free variables, which it quantifies implicitly, are
+//!   renamed in order of first occurrence (alpha-equivalence); so are the sort variables an
+//!   axiom or claim quantifies.
+//! - Adjacent existential binders commute.
+//! - A constructor's no-junk alternatives, a constructor no-confusion pair, and an `owise`
+//!   equation's negated competitor disjunction are ordered (each is associative and
+//!   commutative).
+//! - Attribute lists are ordered; none is dropped.
+//! - A module's sentences are read as a multiset.
+//!
+//! Which attributes or sentences a comparison leaves out, and which symbol names it pairs, are a
+//! comparison's policy, not part of this form.
+//!
+//! The walks recurse on the pattern.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::ast::{Attributes, Pattern, Sentence, Sort, Symbol, Variable, VariableKind};
+use super::query::{sentence_attributes_mut, sentence_patterns_mut};
+
+/// Order `attributes`; none is dropped.
+pub fn sort_attributes(attributes: &mut Attributes) {
+    attributes.0.sort();
+}
+
+/// Renames the sort variables an axiom or claim quantifies, in order of first
+/// occurrence in its pattern, and sorts its parameter list.
+///
+/// A predicate simplification (KF-039) leaves the sort of its predicates to
+/// the backend: Java's frontend names that sort variable `Q0`, k-rust names it
+/// after its own `#SortParam` convention, and the two axioms are otherwise
+/// equal. The names are bound by the sentence, so renaming them is
+/// alpha-equivalence; declared sorts and sentence-free sort variables are
+/// never touched.
+pub fn normalize_sort_variables(sentence: &mut Sentence) {
+    let (Sentence::Axiom {
+        parameters,
+        pattern,
+        ..
+    }
+    | Sentence::Claim {
+        parameters,
+        pattern,
+        ..
+    }) = sentence
+    else {
+        return;
+    };
+    let bound: BTreeSet<String> = parameters.iter().cloned().collect();
+    let mut names = BTreeMap::<String, String>::new();
+    visit_pattern_sorts(pattern, &mut |sort| {
+        rename_sort_variables(sort, &bound, &mut names);
+    });
+    for parameter in parameters.iter_mut() {
+        let next = names.len();
+        let canonical = names
+            .entry(parameter.clone())
+            .or_insert_with(|| format!("#SortVariable{next}"));
+        parameter.clone_from(canonical);
+    }
+    parameters.sort();
+}
+
+fn rename_sort_variables(
+    sort: &mut Sort,
+    bound: &BTreeSet<String>,
+    names: &mut BTreeMap<String, String>,
+) {
+    match sort {
+        Sort::Variable(name) => {
+            if bound.contains(name.as_str()) {
+                let next = names.len();
+                let canonical = names
+                    .entry(name.clone())
+                    .or_insert_with(|| format!("#SortVariable{next}"));
+                name.clone_from(canonical);
+            }
+        }
+        Sort::Application { arguments, .. } => {
+            for argument in arguments {
+                rename_sort_variables(argument, bound, names);
+            }
+        }
+    }
+}
+
+/// Calls `visit` on every sort written in `pattern`, in preorder.
+fn visit_pattern_sorts(pattern: &mut Pattern, visit: &mut impl FnMut(&mut Sort)) {
+    match pattern {
+        Pattern::String(_) => {}
+        Pattern::Variable(variable) => visit(&mut variable.sort),
+        Pattern::Application { symbol, arguments }
+        | Pattern::AssociativeApplication {
+            symbol, arguments, ..
+        } => {
+            symbol.sort_parameters.iter_mut().for_each(&mut *visit);
+            for argument in arguments {
+                visit_pattern_sorts(argument, visit);
+            }
+        }
+        Pattern::Top { sort } | Pattern::Bottom { sort } | Pattern::DomainValue { sort, .. } => {
+            visit(sort);
+        }
+        Pattern::And { sort, arguments } | Pattern::Or { sort, arguments } => {
+            visit(sort);
+            for argument in arguments {
+                visit_pattern_sorts(argument, visit);
+            }
+        }
+        Pattern::Not { sort, argument } | Pattern::Next { sort, argument } => {
+            visit(sort);
+            visit_pattern_sorts(argument, visit);
+        }
+        Pattern::Implies { sort, left, right }
+        | Pattern::Iff { sort, left, right }
+        | Pattern::Rewrites { sort, left, right } => {
+            visit(sort);
+            visit_pattern_sorts(left, visit);
+            visit_pattern_sorts(right, visit);
+        }
+        Pattern::Exists {
+            sort,
+            variable,
+            body,
+        }
+        | Pattern::Forall {
+            sort,
+            variable,
+            body,
+        } => {
+            visit(sort);
+            visit(&mut variable.sort);
+            visit_pattern_sorts(body, visit);
+        }
+        Pattern::Mu { variable, body } | Pattern::Nu { variable, body } => {
+            visit(&mut variable.sort);
+            visit_pattern_sorts(body, visit);
+        }
+        Pattern::Ceil {
+            operand_sort,
+            result_sort,
+            argument,
+        }
+        | Pattern::Floor {
+            operand_sort,
+            result_sort,
+            argument,
+        } => {
+            visit(operand_sort);
+            visit(result_sort);
+            visit_pattern_sorts(argument, visit);
+        }
+        Pattern::Equals {
+            operand_sort,
+            result_sort,
+            left,
+            right,
+        }
+        | Pattern::In {
+            operand_sort,
+            result_sort,
+            left,
+            right,
+        } => {
+            visit(operand_sort);
+            visit(result_sort);
+            visit_pattern_sorts(left, visit);
+            visit_pattern_sorts(right, visit);
+        }
+    }
+}
+
+pub fn alpha_normalize_sentence(sentence: &mut Sentence) {
+    canonicalize_no_junk_axiom(sentence);
+    canonicalize_owise_competitors(sentence);
+    canonicalize_no_confusion_pair(sentence);
+    let mut names = BTreeMap::<(VariableKind, String, Sort), String>::new();
+    for pattern in sentence_patterns_mut(sentence) {
+        normalize_commuting_exists(pattern);
+        alpha_normalize_pattern(pattern, &mut names);
+    }
+}
+
+/// Canonicalize the commutative alternatives in one generated constructor no-junk axiom.
+///
+/// Each constructor alternative owns its existential binders.
+/// Normalize those local names before comparing complete alternatives as a multiset under k-rust's `scripts/reference-normalisations.toml` N6 and N13 (upstream k-rust/constructor-axiom-order).
+fn canonicalize_no_junk_axiom(sentence: &mut Sentence) {
+    let Sentence::Axiom {
+        pattern,
+        attributes,
+        ..
+    } = sentence
+    else {
+        return;
+    };
+    if !has_constructor_marker(attributes) {
+        return;
+    }
+    let Pattern::Or { arguments, .. } = pattern.as_mut() else {
+        return;
+    };
+    for argument in arguments.iter_mut() {
+        normalize_commuting_exists(argument);
+        alpha_normalize_pattern(argument, &mut BTreeMap::new());
+    }
+    arguments.sort();
+}
+
+/// Canonicalize the competitor disjunction of one `owise` equation.
+///
+/// An `owise` equation gives its value where no other equation of its function applies, which
+/// its axiom states as the negation of the disjunction of the other equations' applicability
+/// conditions. A disjunction is associative and commutative, and the two frontends list the
+/// competitors in different orders (the reference from an unordered set, k-rust's N6), so the
+/// comparator flattens each negated disjunction of the axiom's condition and orders its
+/// disjuncts by their shape under a local alpha normalization, before its ordinary
+/// per-sentence alpha normalization.
+fn canonicalize_owise_competitors(sentence: &mut Sentence) {
+    let Sentence::Axiom {
+        pattern,
+        attributes,
+        ..
+    } = sentence
+    else {
+        return;
+    };
+    if !has_owise_marker(attributes) {
+        return;
+    }
+    let Pattern::Implies { left, .. } = pattern.as_mut() else {
+        return;
+    };
+    let Pattern::And { arguments, .. } = left.as_mut() else {
+        return;
+    };
+    for conjunct in arguments.iter_mut() {
+        let Pattern::Not { argument, .. } = conjunct else {
+            continue;
+        };
+        let Pattern::Or { sort, arguments } = argument.as_mut() else {
+            continue;
+        };
+        let mut disjuncts = Vec::new();
+        flatten_disjunction(sort, std::mem::take(arguments), &mut disjuncts);
+        disjuncts.sort_by_cached_key(|disjunct| {
+            let mut key = disjunct.clone();
+            normalize_commuting_exists(&mut key);
+            alpha_normalize_pattern(&mut key, &mut BTreeMap::new());
+            key
+        });
+        *arguments = disjuncts;
+    }
+}
+
+/// The disjuncts of a nested disjunction of one sort, in order.
+pub fn flatten_disjunction(sort: &Sort, disjuncts: Vec<Pattern>, output: &mut Vec<Pattern>) {
+    for mut disjunct in disjuncts {
+        if let Pattern::Or {
+            sort: nested,
+            arguments,
+        } = &mut disjunct
+            && nested == sort
+        {
+            flatten_disjunction(sort, std::mem::take(arguments), output);
+        } else {
+            output.push(disjunct);
+        }
+    }
+}
+
+fn has_owise_marker(attributes: &Attributes) -> bool {
+    attributes.0.iter().any(|attribute| {
+        matches!(
+            attribute,
+            Pattern::Application { symbol, arguments }
+                if symbol.name == "owise" && arguments.is_empty()
+        )
+    })
+}
+
+/// Canonicalize the commutative constructor pair in one generated no-confusion axiom.
+///
+/// K orders the pair by `Production.ord`; k-rust's `docs/compatibility.md` Comparison contract specifies dependency-first declaration order (normalization N30; upstream k-rust/constructor-axiom-order).
+/// The conjunction is commutative and its generated free variables are alpha-equivalent, so the comparator orders the applications by symbol and argument sorts before its ordinary per-sentence alpha normalization.
+fn canonicalize_no_confusion_pair(sentence: &mut Sentence) {
+    let Sentence::Axiom {
+        pattern,
+        attributes,
+        ..
+    } = sentence
+    else {
+        return;
+    };
+    if !has_constructor_marker(attributes) {
+        return;
+    }
+    let Pattern::Not { argument, .. } = pattern.as_mut() else {
+        return;
+    };
+    let Pattern::And { arguments, .. } = argument.as_mut() else {
+        return;
+    };
+    if arguments.len() != 2 || !arguments.iter().all(is_application_over_variables) {
+        return;
+    }
+    arguments.sort_by_cached_key(no_confusion_conjunct_key);
+    for (side, conjunct) in arguments.iter_mut().enumerate() {
+        let Pattern::Application { arguments, .. } = conjunct else {
+            unreachable!("no-confusion conjunct shape was checked")
+        };
+        for (position, argument) in arguments.iter_mut().enumerate() {
+            let Pattern::Variable(variable) = argument else {
+                unreachable!("no-confusion argument shape was checked")
+            };
+            variable.name = format!("NoConfusionSide{side}Arg{position}");
+        }
+    }
+}
+
+fn has_constructor_marker(attributes: &Attributes) -> bool {
+    attributes.0.iter().any(|attribute| {
+        matches!(
+            attribute,
+            Pattern::Application { symbol, arguments }
+                if symbol.name == "constructor" && arguments.is_empty()
+        )
+    })
+}
+
+fn is_application_over_variables(pattern: &Pattern) -> bool {
+    matches!(
+        pattern,
+        Pattern::Application { arguments, .. }
+            if arguments.iter().all(|argument| matches!(argument, Pattern::Variable(_)))
+    )
+}
+
+fn no_confusion_conjunct_key(pattern: &Pattern) -> (Symbol, Vec<Sort>) {
+    let Pattern::Application { symbol, arguments } = pattern else {
+        unreachable!("only applications over variables are keyed")
+    };
+    let sorts = arguments
+        .iter()
+        .map(|argument| match argument {
+            Pattern::Variable(variable) => variable.sort.clone(),
+            _ => unreachable!("only applications over variables are keyed"),
+        })
+        .collect();
+    (symbol.clone(), sorts)
+}
+
+/// Normalize one standalone pattern, such as a proof's result: adjacent existential binders
+/// commute, then every variable is renamed in order of first occurrence; all remaining
+/// structure is exact.
+pub fn normalize_standalone_pattern(pattern: &mut Pattern) {
+    normalize_commuting_exists(pattern);
+    alpha_normalize_pattern(pattern, &mut BTreeMap::new());
+}
+
+// upstream k-rust/existential-binder-order (declined): k-rust orders claim existentials
+// lexically, Java K by its generated counter, so adjacent binders are compared unordered.
+pub fn normalize_commuting_exists(pattern: &mut Pattern) {
+    match pattern {
+        Pattern::Application { arguments, .. }
+        | Pattern::And { arguments, .. }
+        | Pattern::Or { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. } => {
+            for argument in arguments {
+                normalize_commuting_exists(argument);
+            }
+        }
+        Pattern::Not { argument, .. }
+        | Pattern::Next { argument, .. }
+        | Pattern::Ceil { argument, .. }
+        | Pattern::Floor { argument, .. } => normalize_commuting_exists(argument),
+        Pattern::Implies { left, right, .. }
+        | Pattern::Iff { left, right, .. }
+        | Pattern::Rewrites { left, right, .. }
+        | Pattern::Equals { left, right, .. }
+        | Pattern::In { left, right, .. } => {
+            normalize_commuting_exists(left);
+            normalize_commuting_exists(right);
+        }
+        Pattern::Exists { body, .. }
+        | Pattern::Forall { body, .. }
+        | Pattern::Mu { body, .. }
+        | Pattern::Nu { body, .. } => normalize_commuting_exists(body),
+        Pattern::String(_)
+        | Pattern::Variable(_)
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::DomainValue { .. } => {}
+    }
+
+    if matches!(pattern, Pattern::Exists { .. }) {
+        let mut binders = Vec::new();
+        let mut current = &*pattern;
+        while let Pattern::Exists { variable, body, .. } = current {
+            binders.push(variable.clone());
+            current = body;
+        }
+        // Adjacent existential quantifiers commute because their sorts are
+        // non-dependent. Bound occurrence order gives same-sort binders a
+        // name-independent canonical order before alpha normalization.
+        binders.sort_by_key(|variable| {
+            (
+                first_bound_occurrence(current, variable).map_or((true, 0), |index| (false, index)),
+                variable.kind,
+                variable.sort.clone(),
+            )
+        });
+        let mut current = pattern;
+        for binder in binders {
+            let Pattern::Exists { variable, body, .. } = current else {
+                unreachable!("binder count came from this existential prefix")
+            };
+            *variable = binder;
+            current = body;
+        }
+    }
+}
+
+fn first_bound_occurrence(pattern: &Pattern, target: &Variable) -> Option<usize> {
+    fn walk(
+        pattern: &Pattern,
+        target: &Variable,
+        position: &mut usize,
+        shadowed: bool,
+    ) -> Option<usize> {
+        match pattern {
+            Pattern::Variable(variable) => {
+                let here = *position;
+                *position += 1;
+                (!shadowed && variable == target).then_some(here)
+            }
+            Pattern::Application { arguments, .. }
+            | Pattern::And { arguments, .. }
+            | Pattern::Or { arguments, .. }
+            | Pattern::AssociativeApplication { arguments, .. } => arguments
+                .iter()
+                .find_map(|argument| walk(argument, target, position, shadowed)),
+            Pattern::Not { argument, .. }
+            | Pattern::Next { argument, .. }
+            | Pattern::Ceil { argument, .. }
+            | Pattern::Floor { argument, .. } => walk(argument, target, position, shadowed),
+            Pattern::Implies { left, right, .. }
+            | Pattern::Iff { left, right, .. }
+            | Pattern::Rewrites { left, right, .. }
+            | Pattern::Equals { left, right, .. }
+            | Pattern::In { left, right, .. } => walk(left, target, position, shadowed)
+                .or_else(|| walk(right, target, position, shadowed)),
+            Pattern::Exists { variable, body, .. }
+            | Pattern::Forall { variable, body, .. }
+            | Pattern::Mu { variable, body }
+            | Pattern::Nu { variable, body } => walk(
+                body,
+                target,
+                position,
+                shadowed || variable.as_ref() == target,
+            ),
+            Pattern::String(_)
+            | Pattern::Top { .. }
+            | Pattern::Bottom { .. }
+            | Pattern::DomainValue { .. } => None,
+        }
+    }
+
+    walk(pattern, target, &mut 0, false)
+}
+
+fn alpha_normalize_pattern(
+    pattern: &mut Pattern,
+    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
+) {
+    alpha_normalize_pattern_with(pattern, names, Renaming::Every);
+}
+
+/// Normalize only compiler-generated variable names in a sentence for location-independent digests.
+///
+/// Generated free variables are implicitly quantified by their sentence, so their names are alpha names too.
+pub fn alpha_normalize_generated_variables(sentence: &mut Sentence) {
+    let mut names = BTreeMap::new();
+    for pattern in sentence_patterns_mut(sentence) {
+        alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedAsAlpha);
+    }
+}
+
+/// Renumber the generated variables of a sentence `Var'Unds'Gen0`, `Var'Unds'Gen1`, ... in
+/// order of first occurrence (KB-2).
+///
+/// A generated variable is any variable whose name is [`GENERATED_VARIABLE`] followed by a
+/// nonempty run of digits, whoever wrote it: K's encoding writes a K variable `_Gen3` as
+/// `Var'Unds'Gen3`, and a hand-written text may write the name itself.
+///
+/// The renaming is injective on the sentence, so no variable is captured:
+/// - every generated variable is renamed, so none keeps its old name;
+/// - each gets one new name per kind, name and sort, the same at every occurrence, so `X:S1`
+///   and `X:S2` stay distinct and a binder keeps binding the occurrences it bound;
+/// - the new names are generated names, and every other variable keeps its name.
+///
+/// The new names follow the order in which the sentence's patterns are walked
+/// ([`super::query::sentence_patterns`], each in preorder, a binder before its body), so two
+/// sentences renumber to the same sentence exactly when one is the other under an injective
+/// renaming of its generated variables. That is alpha-equivalence on generated variables where
+/// each name is bound at most once; a name a sentence binds twice, or binds and also leaves free,
+/// is renamed as one name.
+pub fn renumber_generated_variables(sentence: &mut Sentence) {
+    let mut names = BTreeMap::new();
+    for pattern in sentence_patterns_mut(sentence) {
+        alpha_normalize_pattern_with(pattern, &mut names, Renaming::GeneratedInPlace);
+    }
+}
+
+/// Leave out of `sentence`'s attributes each one whose key is in `keys` (KB-1). An attribute's
+/// key is the name of the symbol it applies: `label` in `label{}("IMP.plus")`.
+///
+/// The keys are the caller's choice. The canonical form itself leaves out no attribute.
+pub fn drop_attributes(sentence: &mut Sentence, keys: &[&str]) {
+    sentence_attributes_mut(sentence).0.retain(|attribute| {
+        !matches!(attribute, Pattern::Application { symbol, .. } if keys.contains(&symbol.name.as_str()))
+    });
+}
+
+/// Whether `left` and `right` are the same sentence once each leaves out the attributes `keys`
+/// names ([`drop_attributes`]) and has its generated variables renumbered
+/// ([`renumber_generated_variables`]) (KB-3).
+///
+/// Nothing else is identified: other variables' names, the order of binders, operands and
+/// attributes, and every other part of the sentence must be the same.
+#[must_use]
+pub fn equal_modulo(left: &Sentence, right: &Sentence, keys: &[&str]) -> bool {
+    let read = |sentence: &Sentence| {
+        let mut sentence = sentence.clone();
+        drop_attributes(&mut sentence, keys);
+        renumber_generated_variables(&mut sentence);
+        sentence
+    };
+    read(left) == read(right)
+}
+
+/// The variables a per-sentence alpha renaming renames, and the spelling of their new names.
+#[derive(Clone, Copy)]
+enum Renaming {
+    /// Every variable, as `VarAlpha<n>`.
+    Every,
+    /// The compiler-generated variables, as `VarAlpha<n>`.
+    GeneratedAsAlpha,
+    /// The compiler-generated variables, as generated variables `Var'Unds'Gen<n>`.
+    GeneratedInPlace,
+}
+
+/// The name prefix of a compiler-generated variable, which a nonempty run of digits follows.
+pub const GENERATED_VARIABLE: &str = "Var'Unds'Gen";
+
+fn alpha_normalize_pattern_with(
+    pattern: &mut Pattern,
+    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
+    renaming: Renaming,
+) {
+    match pattern {
+        Pattern::Variable(variable) => {
+            alpha_normalize_variable_with(variable, names, renaming);
+        }
+        Pattern::Application { arguments, .. }
+        | Pattern::And { arguments, .. }
+        | Pattern::Or { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. } => {
+            for argument in arguments {
+                alpha_normalize_pattern_with(argument, names, renaming);
+            }
+        }
+        Pattern::Not { argument, .. }
+        | Pattern::Next { argument, .. }
+        | Pattern::Ceil { argument, .. }
+        | Pattern::Floor { argument, .. } => {
+            alpha_normalize_pattern_with(argument, names, renaming);
+        }
+        Pattern::Implies { left, right, .. }
+        | Pattern::Iff { left, right, .. }
+        | Pattern::Rewrites { left, right, .. }
+        | Pattern::Equals { left, right, .. }
+        | Pattern::In { left, right, .. } => {
+            alpha_normalize_pattern_with(left, names, renaming);
+            alpha_normalize_pattern_with(right, names, renaming);
+        }
+        Pattern::Exists { variable, body, .. }
+        | Pattern::Forall { variable, body, .. }
+        | Pattern::Mu { variable, body }
+        | Pattern::Nu { variable, body } => {
+            alpha_normalize_variable_with(variable, names, renaming);
+            alpha_normalize_pattern_with(body, names, renaming);
+        }
+        Pattern::String(_)
+        | Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::DomainValue { .. } => {}
+    }
+}
+
+fn alpha_normalize_variable_with(
+    variable: &mut Variable,
+    names: &mut BTreeMap<(VariableKind, String, Sort), String>,
+    renaming: Renaming,
+) {
+    if !matches!(renaming, Renaming::Every)
+        && !variable
+            .name
+            .strip_prefix(GENERATED_VARIABLE)
+            .is_some_and(|suffix| {
+                !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
+            })
+    {
+        return;
+    }
+    let key = (variable.kind, variable.name.clone(), variable.sort.clone());
+    let next = names.len();
+    variable
+        .name
+        .clone_from(names.entry(key).or_insert_with(|| match renaming {
+            Renaming::Every | Renaming::GeneratedAsAlpha => format!("VarAlpha{next}"),
+            Renaming::GeneratedInPlace => format!("{GENERATED_VARIABLE}{next}"),
+        }));
+}
+
+pub fn sentence_multiset(sentences: &[Sentence]) -> BTreeMap<String, usize> {
+    let mut result = BTreeMap::new();
+    for sentence in sentences {
+        *result.entry(format!("{sentence:?}")).or_default() += 1;
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sort() -> Sort {
+        Sort::Application {
+            name: "SortS".to_owned(),
+            arguments: Vec::new(),
+        }
+    }
+
+    fn application(name: &str, arguments: Vec<Pattern>) -> Pattern {
+        Pattern::Application {
+            symbol: Symbol {
+                name: name.to_owned(),
+                sort_parameters: Vec::new(),
+            },
+            arguments,
+        }
+    }
+
+    #[test]
+    fn commuting_existential_prefixes_normalize_identically() {
+        fn named_sort(name: &str) -> Sort {
+            Sort::Application {
+                name: name.to_owned(),
+                arguments: Vec::new(),
+            }
+        }
+
+        let int = Variable {
+            kind: VariableKind::Element,
+            name: "Counter".to_owned(),
+            sort: named_sort("SortInt"),
+        };
+        let value = Variable {
+            kind: VariableKind::Element,
+            name: "Result".to_owned(),
+            sort: named_sort("SortValue"),
+        };
+        let body = application(
+            "pair",
+            vec![
+                Pattern::Variable(int.clone()),
+                Pattern::Variable(value.clone()),
+            ],
+        );
+        let prefix = |outer: Variable, inner: Variable| Pattern::Exists {
+            sort: sort(),
+            variable: Box::new(outer),
+            body: Box::new(Pattern::Exists {
+                sort: sort(),
+                variable: Box::new(inner),
+                body: Box::new(body.clone()),
+            }),
+        };
+        let mut reference = prefix(value.clone(), int.clone());
+        let mut native = prefix(int, value);
+
+        normalize_commuting_exists(&mut reference);
+        normalize_commuting_exists(&mut native);
+        let mut reference_names = BTreeMap::new();
+        let mut native_names = BTreeMap::new();
+        alpha_normalize_pattern(&mut reference, &mut reference_names);
+        alpha_normalize_pattern(&mut native, &mut native_names);
+
+        assert_eq!(reference, native);
+    }
+
+    #[test]
+    fn same_sort_existential_prefixes_normalize_identically() {
+        let variable = |name: &str| Variable {
+            kind: VariableKind::Element,
+            name: name.to_owned(),
+            sort: sort(),
+        };
+        let prefix = |outer: Variable, inner: Variable, body: Pattern| Pattern::Exists {
+            sort: sort(),
+            variable: Box::new(outer),
+            body: Box::new(Pattern::Exists {
+                sort: sort(),
+                variable: Box::new(inner),
+                body: Box::new(body),
+            }),
+        };
+        let x = variable("X");
+        let y = variable("Y");
+        let body = application(
+            "pair",
+            vec![Pattern::Variable(y.clone()), Pattern::Variable(x.clone())],
+        );
+        let mut reference = prefix(x, y, body);
+        let native_x = variable("Alpha");
+        let native_y = variable("Beta");
+        let native_body = application(
+            "pair",
+            vec![
+                Pattern::Variable(native_y.clone()),
+                Pattern::Variable(native_x.clone()),
+            ],
+        );
+        let mut native = prefix(native_y, native_x, native_body);
+
+        normalize_standalone_pattern(&mut reference);
+        normalize_standalone_pattern(&mut native);
+        assert_eq!(reference, native);
+    }
+
+    #[test]
+    fn unused_existential_binder_sorts_after_a_used_binder() {
+        let variable = |name: &str| Variable {
+            kind: VariableKind::Element,
+            name: name.to_owned(),
+            sort: sort(),
+        };
+        let prefix = |outer: Variable, inner: Variable| Pattern::Exists {
+            sort: sort(),
+            variable: Box::new(outer),
+            body: Box::new(Pattern::Exists {
+                sort: sort(),
+                variable: Box::new(inner),
+                body: Box::new(Pattern::Variable(variable("Used"))),
+            }),
+        };
+        let mut reference = prefix(variable("Unused"), variable("Used"));
+        let mut native = prefix(variable("Used"), variable("Unused"));
+
+        normalize_standalone_pattern(&mut reference);
+        normalize_standalone_pattern(&mut native);
+        assert_eq!(reference, native);
+    }
+
+    #[test]
+    fn commutative_no_confusion_pairs_normalize_identically() {
+        fn variable(name: &str) -> Pattern {
+            Pattern::Variable(Variable {
+                kind: VariableKind::Element,
+                name: name.to_owned(),
+                sort: sort(),
+            })
+        }
+
+        fn no_confusion(left: Pattern, right: Pattern) -> Sentence {
+            Sentence::Axiom {
+                parameters: Vec::new(),
+                pattern: Box::new(Pattern::Not {
+                    sort: sort(),
+                    argument: Box::new(Pattern::And {
+                        sort: sort(),
+                        arguments: vec![left, right],
+                    }),
+                }),
+                attributes: Attributes(vec![application("constructor", Vec::new())]),
+            }
+        }
+
+        let pair = application("pair", vec![variable("X"), variable("Y")]);
+        let zero = application("zero", Vec::new());
+        let mut reference = no_confusion(pair.clone(), zero.clone());
+        let mut native = no_confusion(zero, pair);
+
+        alpha_normalize_sentence(&mut reference);
+        alpha_normalize_sentence(&mut native);
+
+        assert_eq!(reference, native);
+    }
+
+    #[test]
+    fn commutative_no_junk_alternatives_normalize_identically() {
+        fn alternative(name: &str, variable_name: &str) -> Pattern {
+            let variable = Variable {
+                kind: VariableKind::Element,
+                name: variable_name.to_owned(),
+                sort: sort(),
+            };
+            Pattern::Exists {
+                sort: sort(),
+                variable: Box::new(variable.clone()),
+                body: Box::new(application(name, vec![Pattern::Variable(variable)])),
+            }
+        }
+
+        fn no_junk(arguments: Vec<Pattern>) -> Sentence {
+            Sentence::Axiom {
+                parameters: Vec::new(),
+                pattern: Box::new(Pattern::Or {
+                    sort: sort(),
+                    arguments,
+                }),
+                attributes: Attributes(vec![application("constructor", Vec::new())]),
+            }
+        }
+
+        let bottom = Pattern::Bottom { sort: sort() };
+        let mut reference = no_junk(vec![
+            alternative("left", "X"),
+            alternative("right", "Y"),
+            bottom.clone(),
+        ]);
+        let mut native = no_junk(vec![
+            bottom,
+            alternative("right", "Other"),
+            alternative("left", "Value"),
+        ]);
+
+        alpha_normalize_sentence(&mut reference);
+        alpha_normalize_sentence(&mut native);
+
+        assert_eq!(reference, native);
+    }
+}

@@ -178,11 +178,11 @@ end
 
 section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
-variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnm : NamesPlain c) (hph : patHooksApart c = true) [OvlOK c]
+variable [Inhabited M] {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) (hnm : NamesPlain c) (hph : patHooksApart c = true) [OvlOK c]
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   {σ : Subst} {vars : List Srt} {vs : List KoreAML.Var} {t : KoreAML.VarTable} {e : Valuation M}
   (hσ : c.WellSorted vars σ) (hvs : vs.length = vars.length) (hag : Agrees c I t vs σ e)
-include hI hnm hph htr hσ hvs hag
+include hS hI hnm hph htr hσ hvs hag
 
 mutual
   /-- **Patterns, upwards, collection patterns included.** A well-sorted pattern that denotes `v`
@@ -335,13 +335,13 @@ end
 
 section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
-variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnm : NamesPlain c) (hph : patHooksApart c = true) [OvlOK c]
+variable [Inhabited M] {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) (hnm : NamesPlain c) (hph : patHooksApart c = true) [OvlOK c]
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
   {σ' : Subst} {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable} {e' : Valuation M}
   (hσ' : c.WellSorted vars σ') (hvs : vs.length = vars.length) (hag : Agrees c I tbl vs σ' e')
   {σres m0 : M} (hR : ∀ a, (KoreAML.trSort tbl KoreAML.R).interpret I e' a ↔ a = σres)
   (hσres : IsSort I σres) (hm0 : Inh I σres m0)
-include hI hnm hph htr hσ' hvs hag hR hσres hm0
+include hS hI hnm hph htr hσ' hvs hag hR hσres hm0
 
 /-- The argument part of a clause's premise, `⋀ⱼ Xⱼ ∈ pⱼ`, holds at a valuation that gives each
 `Xⱼ` the element of the argument the pattern `pⱼ` denotes; the patterns may be collection
@@ -392,7 +392,7 @@ section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 
 /-- **A clause's premise, read in a model**, its patterns possibly collection patterns. -/
-theorem premise_holds4 [Inhabited M] [OvlOK c] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hph : patHooksApart c = true)
+theorem premise_holds4 [Inhabited M] [OvlOK c] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) (hnn : NamesNumbered c) (hph : patHooksApart c = true)
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {fn : Fn} (hfnm : fn ∈ c.allFns) {cl : Clause} {ws : List GroundTerm} (hws : c.sortsOf ws = some fn.args)
     {σ' : Subst} (hσ' : c.WellSorted cl.vars σ') (hmatch : PatVals c σ' cl.pats ws)

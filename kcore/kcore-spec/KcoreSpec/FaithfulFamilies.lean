@@ -198,8 +198,8 @@ end
 /-! ## The equations `fixK` writes, in a model -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 /-- `\equals{s, C}(X, ⟦g⟧)` for a value g of the numbered sort s: the elements of C where the
 variable X is the element of g. -/

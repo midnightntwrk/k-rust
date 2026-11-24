@@ -27,7 +27,7 @@ section
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 /-- **A model of `Γc` of a definition `coreOK` accepts has the constructors' facts.** -/
-theorem nodeFacts_of_core (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) : NodeFacts c I := by
+theorem nodeFacts_of_core (h : c.coreOK = true) {T : Premises KoreAML.Sym} [SndIn c T] (hIc : I ⊧ᴵP T) : NodeFacts c I := by
   have htn : ∀ {vars : List Srt} {t : Term} {s : Srt}, sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s →
       (∀ i ∈ varOccs t, ∀ s', vars[i]? = some s' → s' < nRegSorts + c.sortNames.length) →
       s < nRegSorts + c.sortNames.length := fun {vars t s} ht hv =>
@@ -35,7 +35,7 @@ theorem nodeFacts_of_core (h : c.coreOK = true) (hIc : I ⊧ᴵP Γc c) : NodeFa
       (fun k hk => Model.rhsHead_kernel fns_headsOK hk) (fun _ _ h' => h') rfl t ht hv
   have hvn : ∀ {v : GroundTerm} {s : Srt}, c.sortOf v = some s → s < nRegSorts + c.sortNames.length :=
     fun hv => sortOf_numbered_of (hypSound_of_core h) (sortsNumbered_of_core h) (Semantics.coreOK_ovls h) hv
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   obtain ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩ := hypSound_of_core h
   haveI : OvlOK c := hno
   have hsc := sortCtx_of_all hok hsr (OvlOK.ovlCase hno)

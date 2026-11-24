@@ -843,7 +843,7 @@ theorem holdsAt_exMatch (F : NodeFacts c I) (G : BinderFacts c I) {n : Nat} {σ 
 /-- **A term's evaluation is read where its translation denotes its result at every valuation
 that agrees with σ on the term's variables, σ well sorted on them** (the form a recursion on
 evaluations concludes): a valuation that reads the term's variables gives both. -/
-theorem termAt_of_all (hI : I ⊧ᴵP Γ c) {σ : Subst} {t : Term} {r : Option GroundTerm}
+theorem termAt_of_all {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {σ : Subst} {t : Term} {r : Option GroundTerm}
     (h : ∀ {vars : List Srt} {tbl : KoreAML.VarTable} {e : Valuation M} {s : Srt},
       c.WellSortedAt vars (varOccs t) σ → AgreesOn c I tbl (canonVars c vars) (varOccs t) σ e →
       sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s →

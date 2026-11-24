@@ -15,7 +15,9 @@ use k_rust::kore::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::kore_compare::{alpha_normalize_generated_variables, sentence_attributes_mut};
+use k_rust::kore::{
+    canonical::alpha_normalize_generated_variables, query::sentence_attributes_mut,
+};
 
 const SOURCE_ATTRIBUTE: &str = "org'Stop'kframework'Stop'attributes'Stop'Source";
 const SUBSORT_ATTRIBUTE: &str = "subsort";

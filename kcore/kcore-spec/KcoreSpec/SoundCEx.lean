@@ -170,7 +170,7 @@ element in `ruleRight` through a table that holds the rule's variables and the k
 pattern (`hkQ`), at a valuation that gives the variables other than the existential ones the
 elements of their values under σ, is in `famEx c r σ`; `post` is read under the two tables alike
 (`tr_condKore_twoT`). -/
-theorem famEx_of_right_ppCEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) {r : Rule} (hs : c.ruleSorted r = true)
+theorem famEx_of_right_ppCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hIc : I ⊧ᴵP T) {r : Rule} (hs : c.ruleSorted r = true)
     {σ : Subst} (hσ : c.WellSorted r.vars σ) {tbl : VarTable}
     (hkeys : ∀ i < r.vars.length, canonKey c r.vars i ∈ tbl)
     (hkQ : ∀ k ∈ KoreAML.varsOf (Cond.kore c (canonVars c r.vars) (srtOf c topCellSort) r.post), k ∈ tbl)
@@ -179,7 +179,7 @@ theorem famEx_of_right_ppCEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) {r 
       e'.evalEvar (tbl.ev (canonKey c r.vars i)) = elemOf c I ((σ.lookup i).getD default))
     {b : M} (hb : (KoreAML.tr ⟨tbl, []⟩ (ruleRight c r)).interpret I e' b) (e : Valuation M) :
     (famEx c r σ).interpret I e b := by
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   have hs0 := hypSoundEx_of_coreEx h
   obtain ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩ := id hs0
   haveI : OvlOK c := hno
@@ -335,7 +335,7 @@ theorem famEx_of_right_ppCEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) {r 
 
 /-- An element of a rule's right side is in the configuration sort, whatever its `post` (the `rhs`
 conjunct only is read). -/
-theorem ruleRight_sort_ppCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {r : Rule} (hs : c.ruleSorted r = true)
+theorem ruleRight_sort_ppCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {r : Rule} (hs : c.ruleSorted r = true)
     {σ : Subst} (hσ : c.WellSorted r.vars σ) {tbl : VarTable}
     (hkeys : ∀ i < r.vars.length, canonKey c r.vars i ∈ tbl) {e' : Valuation M}
     (hval : ∀ i < r.vars.length, i ∉ r.exs →
@@ -436,7 +436,7 @@ theorem ruleRight_at_ppCEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c)
 
 /-- The right side of a rule is defined where an element is in it, whatever its `post`
 (`ruleRight_sort_ppCEx`). -/
-theorem ceil_right_ppCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {r : Rule} (hs : c.ruleSorted r = true)
+theorem ceil_right_ppCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {r : Rule} (hs : c.ruleSorted r = true)
     {σ : Subst} (hσ : c.WellSorted r.vars σ) {tbl : VarTable}
     (hkeys : ∀ i < r.vars.length, canonKey c r.vars i ∈ tbl) {e' : Valuation M}
     (hval : ∀ i < r.vars.length, i ∉ r.exs →
@@ -458,7 +458,7 @@ theorem ceil_right_ppCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {r : Rule
 
 /-- **x's element in a rule's `applies` gives a match of its left side at x**, for a rule with
 `ruleSorted`, whatever its `pre` (the left side's conjunct only is read). -/
-theorem applies_match_ppCEx (h : c.coreOKEx = true) (hIΓ : I ⊧ᴵP Γ c) {r : Rule}
+theorem applies_match_ppCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hIΓ : I ⊧ᴵP T) {r : Rule}
     (hs : c.ruleSorted r = true) {x : Config c}
     {tbl : VarTable} (hkeys : ∀ i < r.vars.length, i ∈ r.leftVars → canonKey c r.vars i ∈ tbl) (e : Valuation M)
     (hm : (KoreAML.tr ⟨tbl, []⟩ (applies c r (canonRulePres r))).interpret I e (elemOf c I x.val)) :

@@ -183,6 +183,21 @@ The queries answer from the written text alone:
 
 `decodeKoreLabel` gives the K label a KORE symbol name encodes.
 
+One sentence, as `sentences()` gives it, can be printed and compared:
+
+- `printKoreSentence(sentence, {dropAttributes, renumberGenerated, width, compact})` prints it,
+  without the attributes whose keys `dropAttributes` names (an attribute's key is the name of the
+  symbol it applies, `label`), and with its generated variables renumbered by first occurrence
+  when `renumberGenerated` holds. `compact` prints it on one line.
+- `renumberGeneratedVariables(sentence)` gives the sentence with its generated variables
+  renumbered by first occurrence. Every variable with a generated name is renamed, to one new
+  generated name per kind, name and sort, and every other variable keeps its name, so no variable
+  is captured.
+- `koreSentencesEqual(left, right, dropAttributes)` says whether two sentences are equal once
+  each leaves out those attributes and has its generated variables renumbered. Nothing else is
+  identified: the order of binders, operands and attributes, and the other variables' names, must
+  agree.
+
 ## K terms against a compiled definition
 
 ```typescript

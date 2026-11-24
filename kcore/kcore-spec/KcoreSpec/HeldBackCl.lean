@@ -52,7 +52,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 /-- **An argument that lifts an element of a confined sort is a value's element.** A, the sort the
 argument is lifted from, is confined, and B, the argument's sort, is A or a sort A is a subsort of;
 where they differ the argument is the injection of an element of A. -/
-theorem ovlCovered_elem (hIΓ : I ⊧ᴵP Γ c) [OvlOK c]
+theorem ovlCovered_elem {T : Premises KoreAML.Sym} [SndIn c T] (hIΓ : I ⊧ᴵP T) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     (hcf : ConfinedValsOB c I)
     {A B : Srt} (hsub : A ≠ B → (A, B) ∈ c.subsorts) (hA : c.confined A = true) {b : M}
@@ -72,7 +72,7 @@ theorem ovlCovered_elem (hIΓ : I ⊧ᴵP Γ c) [OvlOK c]
 /-- **Arguments a signature of confined argument sorts covers are values' elements.** `As` are the
 covering signature's argument sorts, `Bs` the covered symbol's; `hcov` is the covering in the
 model: each argument whose two sorts differ is the injection of an element of the covering sort. -/
-theorem ovlCovered_values (hIΓ : I ⊧ᴵP Γ c) [OvlOK c]
+theorem ovlCovered_values {T : Premises KoreAML.Sym} [SndIn c T] (hIΓ : I ⊧ᴵP T) [OvlOK c]
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     (hcf : ConfinedValsOB c I) :
     ∀ (As Bs : List Srt) (bs : List M), As.length = Bs.length →
@@ -205,9 +205,9 @@ theorem ovlZsSortsOB {o : OvlSig} {kg : CtorSig} {bs zs : List M} (hlen : kg.arg
   have hi : i < bs.length := by rw [← hzl]; exact (List.getElem?_eq_some_iff.mp hx).1
   exact (hzs i x hx A _ _ hA (List.getElem?_eq_getElem (by omega)) (List.getElem?_eq_getElem hi)).1
 
-variable (hI : I ⊧ᴵP Γ c) [hO : OvlOK c] (hg : genWf c = true)
+variable {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [hO : OvlOK c] (hg : genWf c = true)
   (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
-include hI hg htr
+include hS hI hg htr
 
 /-- Where an overload's sort and the symbol's differ at a position, the first is a subsort. -/
 theorem ovlSubAtOB {f : Sym} {o : OvlSig} (ho : c.lookupOvl f = some o) {kg : CtorSig} (hkg : kg ∈ c.ovlOver o) :
@@ -545,7 +545,7 @@ variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sy
 application of an `ovlHeld` symbol that is a value's element has values' elements as arguments.
 `hcf`: where the symbol's overload closure holds a function, every element of a confined sort is a
 value's. -/
-theorem ovlHeld_backCl (hIΓ : I ⊧ᴵP Γ c) [OvlOK c] (hg : genWf c = true)
+theorem ovlHeld_backCl {T : Premises KoreAML.Sym} [SndIn c T] (hIΓ : I ⊧ᴵP T) [OvlOK c] (hg : genWf c = true)
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts) {f : Sym}
     (hcf : (c.fnOverloads f).isEmpty = false → ConfinedValsOB c I)
     {o : OvlSig} (hlo : c.lookupOvl f = some o) (hh : c.ovlHeld f = true)
@@ -583,7 +583,7 @@ theorem ovlHeld_backCl (hIΓ : I ⊧ᴵP Γ c) [OvlOK c] (hg : genWf c = true)
 
 /-- **The `collHeld` and the `ovlHeld` symbols have `HeldBack`**, from the facts a proof reads.
 `hcf`: where an overload closure holds a function, every element of a confined sort is a value's. -/
-theorem heldBack_collOvlCl (hIΓ : I ⊧ᴵP Γ c) [OvlOK c] (hsc : SortCtx c) (hg : genWf c = true)
+theorem heldBack_collOvlCl {T : Premises KoreAML.Sym} [SndIn c T] (hIΓ : I ⊧ᴵP T) [OvlOK c] (hsc : SortCtx c) (hg : genWf c = true)
     (hph : patHooksApart c = true) (hcs : collsOK c = true) (hcso : collSortsOK c = true)
     (hcf : c.ovls.any (fun o => !(c.fnOverloads o.sig.name).isEmpty) = true → ConfinedValsOB c I)
     (f : Sym) (k : CtorSig) (hc : c.isCtor f = false) (hh : (collHeld c f || c.ovlHeld f) = true)
@@ -604,7 +604,7 @@ end OvlHeldBack
 `collHeld` and the `ovlHeld` symbols (`heldBack_collOvlCl`) and K's `append` (`appendHeld_backX`).
 `hcf`: where an overload closure holds a function, every element of a confined sort is a value's. -/
 theorem heldBack_holdsCl {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    (hIΓ : I ⊧ᴵP Γ c) [OvlOK c] (hsc : SortCtx c) (hnn : NamesNumbered c) (hg : genWf c = true)
+    {T : Premises KoreAML.Sym} [SndIn c T] (hIΓ : I ⊧ᴵP T) [OvlOK c] (hsc : SortCtx c) (hnn : NamesNumbered c) (hg : genWf c = true)
     (hn : Model.NamesApartK c) (hrw : ∀ k ∈ c.params, k.raw = true → instDecode? (c.symName k.sig.name) = none)
     (hph : patHooksApart c = true) (hcs : collsOK c = true) (hcso : collSortsOK c = true)
     (hcf : c.ovls.any (fun o => !(c.fnOverloads o.sig.name).isEmpty) = true → ConfinedValsOB c I)

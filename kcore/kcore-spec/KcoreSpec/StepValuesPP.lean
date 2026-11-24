@@ -30,7 +30,7 @@ section
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 /-- An element of a configuration is in the configuration sort, under every table. -/
-theorem inh_top_PP (hIΓ : I ⊧ᴵP Γ c) (x : Config c) (tbl : VarTable) (e : Valuation M) :
+theorem inh_top_PP {T : Premises KoreAML.Sym} [SndIn c T] (hIΓ : I ⊧ᴵP T) (x : Config c) (tbl : VarTable) (e : Valuation M) :
     (KoreAML.inhOf (KoreAML.trSort tbl (srtOf c topCellSort))).interpret I e (elemOf c I x.val) := by
   rw [trSort_srtOf_twoT]
   exact (elemOf_spec hIΓ x.property e).2

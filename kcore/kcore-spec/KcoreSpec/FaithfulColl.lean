@@ -124,8 +124,8 @@ theorem interp_concatElem {e : Valuation M} (cn en : String) {φa φb ψ : KoreA
 end
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c) [OvlOK c]
-include hI
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c]
+include hS hI
 
 theorem den_sing {v : GroundTerm} {s : Srt} (hv : c.sortOf v = some s) (e : Valuation M) :
     ∀ m, (den c v).interpret I e m ↔ m = elemOf c I v := (elemOf_spec hI hv e).1
@@ -139,7 +139,7 @@ theorem den_mapNil (e : Valuation M) (m : M) :
   rw [KoreAML.tr_app0, KoreAML.trArgs_nil]
   exact Iff.rfl
 
-omit hI in
+omit hS hI in
 theorem den_mapOne_eq (k v : GroundTerm) :
     den c (.map Srt.map [(k, v)]) = KoreAML.appList (symP (c.symName mapElem)) [den c k, den c v] := by
   unfold den KoreAML.den
@@ -148,7 +148,7 @@ theorem den_mapOne_eq (k v : GroundTerm) :
   rw [KoreAML.tr_app0, trArgs_appList]
   rfl
 
-omit hI in
+omit hS hI in
 theorem den_mapCons_eq (k v : GroundTerm) (e' : GroundTerm × GroundTerm) (es : List (GroundTerm × GroundTerm)) :
     den c (.map Srt.map ((k, v) :: e' :: es)) = KoreAML.appList (symP (c.symName mapConcat))
       [KoreAML.appList (symP (c.symName mapElem)) [den c k, den c v], den c (.map Srt.map (e' :: es))] := by

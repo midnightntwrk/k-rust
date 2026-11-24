@@ -35,10 +35,10 @@ open KoreAML (DefOK Inh IsSort Closed VarKey VarTable)
 /-! ## A right-hand side's elements, over the term's own variables -/
 
 section
-variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γ c)
+variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [hS : SndIn c T] (hI : I ⊧ᴵP T)
 variable [OvlOK c] (hg : genWf c = true) {vars : List Srt} {vs : List KoreAML.Var} {tbl : VarTable}
   {e : Valuation M} {L : List CtorSig} (hL : HeadsOK c L)
-include hI hg hL
+include hS hI hg hL
 
 set_option linter.unusedSectionVars false
 

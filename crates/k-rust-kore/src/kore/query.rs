@@ -128,6 +128,86 @@ pub fn sentence_attributes(sentence: &Sentence) -> &Attributes {
     }
 }
 
+/// The attributes of `sentence`, to change.
+pub fn sentence_attributes_mut(sentence: &mut Sentence) -> &mut Attributes {
+    match sentence {
+        Sentence::Import { attributes, .. }
+        | Sentence::SortDeclaration { attributes, .. }
+        | Sentence::SymbolDeclaration { attributes, .. }
+        | Sentence::AliasDeclaration { attributes, .. }
+        | Sentence::Axiom { attributes, .. }
+        | Sentence::Claim { attributes, .. } => attributes,
+    }
+}
+
+/// The patterns `sentence` writes, in order: an alias's left and right sides, or an axiom's or
+/// claim's pattern, then its attributes.
+#[must_use]
+pub fn sentence_patterns(sentence: &Sentence) -> Vec<&Pattern> {
+    match sentence {
+        Sentence::Import { attributes, .. }
+        | Sentence::SortDeclaration { attributes, .. }
+        | Sentence::SymbolDeclaration { attributes, .. } => attributes.0.iter().collect(),
+        Sentence::AliasDeclaration {
+            left,
+            right,
+            attributes,
+            ..
+        } => {
+            let mut patterns = vec![left.as_ref(), right.as_ref()];
+            patterns.extend(attributes.0.iter());
+            patterns
+        }
+        Sentence::Axiom {
+            pattern,
+            attributes,
+            ..
+        }
+        | Sentence::Claim {
+            pattern,
+            attributes,
+            ..
+        } => {
+            let mut patterns = vec![pattern.as_ref()];
+            patterns.extend(attributes.0.iter());
+            patterns
+        }
+    }
+}
+
+/// [`sentence_patterns`], to change.
+pub fn sentence_patterns_mut(sentence: &mut Sentence) -> Vec<&mut Pattern> {
+    match sentence {
+        Sentence::Import { attributes, .. }
+        | Sentence::SortDeclaration { attributes, .. }
+        | Sentence::SymbolDeclaration { attributes, .. } => attributes.0.iter_mut().collect(),
+        Sentence::AliasDeclaration {
+            left,
+            right,
+            attributes,
+            ..
+        } => {
+            let mut patterns = vec![left.as_mut(), right.as_mut()];
+            patterns.extend(attributes.0.iter_mut());
+            patterns
+        }
+        Sentence::Axiom {
+            pattern,
+            attributes,
+            ..
+        }
+        | Sentence::Claim {
+            pattern,
+            attributes,
+            ..
+        } => {
+            let mut patterns = vec![pattern.as_mut()];
+            patterns.extend(attributes.0.iter_mut());
+            patterns
+        }
+    }
+}
+
 /// The first attribute of `attributes` that is an application of the KORE name `key`.
 #[must_use]
 pub fn attribute<'a>(attributes: &'a Attributes, key: &str) -> Option<&'a Pattern> {
@@ -280,7 +360,8 @@ pub fn collections<'a>(definition: &'a Definition) -> Vec<Collection<'a>> {
                     found.push(candidate);
                 }
             };
-            if let Some(Pattern::Application { arguments, .. }) = attribute(attributes, attribute_key)
+            if let Some(Pattern::Application { arguments, .. }) =
+                attribute(attributes, attribute_key)
                 && let [Pattern::Application { symbol, .. }] = arguments.as_slice()
                 && let Some(declared) = declaration(&symbol.name)
             {
@@ -618,8 +699,14 @@ pub fn sentences_node(answer: &[Located<'_>], lines: Option<&SentenceLines>) -> 
                     extra.push((
                         "span".to_owned(),
                         Node::Object(vec![
-                            ("startLine".to_owned(), Node::Number(span.start_line.to_string())),
-                            ("endLine".to_owned(), Node::Number(span.end_line.to_string())),
+                            (
+                                "startLine".to_owned(),
+                                Node::Number(span.start_line.to_string()),
+                            ),
+                            (
+                                "endLine".to_owned(),
+                                Node::Number(span.end_line.to_string()),
+                            ),
                         ]),
                     ));
                 }
@@ -657,7 +744,11 @@ pub fn collections_node(answer: &[Collection<'_>]) -> Node {
             .iter()
             .map(|collection| {
                 let symbols = |list: &[Located<'_>]| {
-                    Node::Array(list.iter().map(|located| symbol_node(*located, None)).collect())
+                    Node::Array(
+                        list.iter()
+                            .map(|located| symbol_node(*located, None))
+                            .collect(),
+                    )
                 };
                 let sort = match collection.located.sentence {
                     Sentence::SortDeclaration { name, .. } => name.clone(),
@@ -696,7 +787,11 @@ pub fn collections_node(answer: &[Collection<'_>]) -> Node {
 /// `{passes, collectionCells, element, instances: [{...symbol, keyCell?}]}`.
 fn cell_collection_node(parts: &CellCollectionParts<'_>) -> Node {
     let cells = |list: &[Cell<'_>]| {
-        Node::Array(list.iter().map(|cell| symbol_node(cell.located, cell.cell_name)).collect())
+        Node::Array(
+            list.iter()
+                .map(|cell| symbol_node(cell.located, cell.cell_name))
+                .collect(),
+        )
     };
     Node::Object(vec![
         ("passes".to_owned(), Node::Bool(parts.passes())),

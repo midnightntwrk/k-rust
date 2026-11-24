@@ -34,7 +34,7 @@ variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 /-- **An equation of a function, read in a model**, whose variables occur in its axiom (`hVin`, in
 the premise or in the conclusion) rather than in its premise. `eqn_at` with `hVin` so weakened. -/
 
-theorem eqn_atCl [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c)
+theorem eqn_atCl [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c)
     {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {cl : Clause} {prem : Kore.Pattern}
     (hmem : KoreAML.trAxiom [] [] ⟨0, "kernel",
       { sortVars := [KoreAML.Rv], pattern := .implies KoreAML.R prem (clauseConcl c fn cl), attributes := [] }⟩ ∈ fnItems c)
@@ -496,7 +496,7 @@ theorem withPre_holdsCl {vs : List KoreAML.Var} {cl : Clause} {prem : Kore.Patte
 /-- **An ordinary clause's equation, read in a model**, its variables each occurring in it (not
 necessarily in its patterns), its predicate well sorted and, where it is not `\top`, holding at
 `R` at the valuations that agree with σ' (`ihpre`). `plain_eq4` for such a clause. -/
-theorem plain_eq4Cl [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c) (hph : patHooksApart c = true)
+theorem plain_eq4Cl [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c) (hph : patHooksApart c = true)
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {cl : Clause}
     (hmem : clauseEquation c fn cl ∈ fnEquationsK c fn) {ws : List GroundTerm} (hws : c.sortsOf ws = some fn.args)
@@ -539,7 +539,7 @@ in it, each competitor's exclusion empty where it fails (`ExclEmptyCl`), the pre
 and the clause's, where it is not `\top`, holding at `R` (`ihpre`). `compete_eq4` for such
 clauses. -/
 
-theorem compete_eq4Cl [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c) (hph : patHooksApart c = true)
+theorem compete_eq4Cl [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) [OvlOK c] (hnn : NamesNumbered c) (hph : patHooksApart c = true)
     (htr : ∀ a b d, (a, b) ∈ c.subsorts → (b, d) ∈ c.subsorts → (a, d) ∈ c.subsorts)
     {f : Sym} {fn : Fn} (hfn : c.lookupFn f = some fn) {others : List Clause} {cl : Clause}
     (hmem : competingEquation c fn others cl ∈ fnEquationsK c fn) {ws : List GroundTerm} (hws : c.sortsOf ws = some fn.args)
@@ -624,7 +624,7 @@ variables each occur in it, with a well-sorted predicate that holds at `R` where
 (`ihpre`) and a `\top` right side's predicate, the clauses of a smaller priority it negates each
 with an empty exclusion where it fails (`ExclEmptyCl`) and failing at the arguments, at values and
 in the model. -/
-theorem clause_den4Cl [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
+theorem clause_den4Cl [Inhabited M] {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
     (hph : patHooksApart c = true) {f : Sym} {fn : Fn} {cl : Clause} {ws : List GroundTerm} {σ' : Subst}
     {L : List CtorSig} {r : Option GroundTerm}
     (hfn : c.lookupFn f = some fn) (hcl : cl ∈ fn.clauses)
