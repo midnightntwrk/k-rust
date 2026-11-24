@@ -473,6 +473,8 @@ pub fn format_kore_definition_native(source: String, width: Option<u32>) -> Resu
 #[napi]
 pub struct NativeKoreDefinition {
     definition: k_rust::kore::ast::Definition,
+    /// The lines each sentence is written on, when the definition was read from KORE text.
+    lines: Option<k_rust::kore::parser::SentenceLines>,
 }
 
 /// The sentences `sentences` selects; each given condition must hold (`kore::query::Filter`).
@@ -538,7 +540,10 @@ impl NativeKoreDefinition {
                 label: filter.label.as_deref(),
             },
         );
-        Ok(k_rust::json_tree::to_string(&query::sentences_node(&answer), false))
+        Ok(k_rust::json_tree::to_string(
+            &query::sentences_node(&answer, self.lines.as_ref()),
+            false,
+        ))
     }
 
     /// The cell symbols the text declares (`kore::query::cells`), as JSON.
@@ -572,8 +577,11 @@ pub fn collection_hooks_native() -> String {
 /// Read a textual KORE definition into a native handle.
 #[napi]
 pub fn parse_kore_definition_native(source: String) -> Result<NativeKoreDefinition> {
+    let (definition, spans) =
+        k_rust::kore::parser::parse_definition_with_spans(&source).map_err(napi_error)?;
     Ok(NativeKoreDefinition {
-        definition: parse_definition(&source).map_err(napi_error)?,
+        definition,
+        lines: Some(spans.lines(&source)),
     })
 }
 
@@ -583,6 +591,7 @@ pub fn kore_definition_from_json_native(json: String) -> Result<NativeKoreDefini
     Ok(NativeKoreDefinition {
         definition: k_rust::kore::definition_json::definition_from_str(&json)
             .map_err(napi_error)?,
+        lines: None,
     })
 }
 

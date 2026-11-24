@@ -13,11 +13,14 @@ use crate::json_tree::Node;
 use super::ast::{Attributes, Definition, Pattern, Sentence, Sort};
 use super::definition_json::sentence_node;
 use super::json::sort_node;
+use super::parser::SentenceLines;
 
 /// A sentence of a definition, with the module that holds it and its index there.
 #[derive(Clone, Copy, Debug)]
 pub struct Located<'a> {
     pub module: &'a str,
+    /// The module's position among the definition's modules.
+    pub module_position: usize,
     pub index: usize,
     pub sentence: &'a Sentence,
 }
@@ -80,14 +83,16 @@ pub fn sentences<'a>(definition: &'a Definition, filter: Filter<'_>) -> Vec<Loca
     definition
         .modules
         .iter()
-        .filter(|module| filter.module.is_none_or(|name| module.name == name))
-        .flat_map(|module| {
+        .enumerate()
+        .filter(|(_, module)| filter.module.is_none_or(|name| module.name == name))
+        .flat_map(|(module_position, module)| {
             module
                 .sentences
                 .iter()
                 .enumerate()
                 .map(move |(index, sentence)| Located {
                     module: &module.name,
+                    module_position,
                     index,
                     sentence,
                 })
@@ -525,9 +530,10 @@ pub fn located_node(located: Located<'_>, extra: Vec<(String, Node)>) -> Node {
 }
 
 /// The JSON of a [`sentences`] answer: each sentence's [`located_node`], with its `hook` and
-/// `label` attribute strings where written.
+/// `label` attribute strings where written, and with `lines`, the lines each is written on in
+/// the text the definition was parsed from, as `"span": {"startLine", "endLine"}`.
 #[must_use]
-pub fn sentences_node(answer: &[Located<'_>]) -> Node {
+pub fn sentences_node(answer: &[Located<'_>], lines: Option<&SentenceLines>) -> Node {
     Node::Array(
         answer
             .iter()
@@ -538,6 +544,17 @@ pub fn sentences_node(answer: &[Located<'_>]) -> Node {
                     if let Some(value) = attribute_string(attributes, key) {
                         extra.push((key.to_owned(), Node::String(value.to_owned())));
                     }
+                }
+                if let Some(span) =
+                    lines.and_then(|lines| lines.get(located.module_position, located.index))
+                {
+                    extra.push((
+                        "span".to_owned(),
+                        Node::Object(vec![
+                            ("startLine".to_owned(), Node::Number(span.start_line.to_string())),
+                            ("endLine".to_owned(), Node::Number(span.end_line.to_string())),
+                        ]),
+                    ));
                 }
                 located_node(*located, extra)
             })

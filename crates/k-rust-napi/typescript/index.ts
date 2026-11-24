@@ -230,6 +230,18 @@ export interface LocatedKoreSentence {
   hook?: string
   /** The `label` attribute's string, where written. */
   label?: string
+  /**
+   * The lines the sentence is written on, numbered from 1, from its first token to its last
+   * (comments and blank lines around it excluded). Lines of the exact text given to
+   * `KoreDefinition.parse`, not of `print()`'s output; absent for a definition read by `fromJson`.
+   */
+  span?: KoreSentenceSpan
+}
+
+/** The first and last line, numbered from 1, a sentence is written on; a line ends after each `\n`. */
+export interface KoreSentenceSpan {
+  startLine: number
+  endLine: number
 }
 
 /** A symbol declared with the `cell` attribute; `cellName` and `topcell` only where written. */
