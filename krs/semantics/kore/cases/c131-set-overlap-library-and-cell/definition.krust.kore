@@ -2008,6 +2008,12 @@ module CASE
     [assoc{}()]
   axiom{R}
     \equals{SortXCellSet{}, R}(
+      Lbl'Unds'XCellSet'Unds'{}(K:SortXCellSet{}, K:SortXCellSet{}),
+      K:SortXCellSet{}
+    )
+    [idem{}()]
+  axiom{R}
+    \equals{SortXCellSet{}, R}(
       Lbl'Unds'XCellSet'Unds'{}(K:SortXCellSet{}, Lbl'Stop'XCellSet{}()),
       K:SortXCellSet{}
     )
