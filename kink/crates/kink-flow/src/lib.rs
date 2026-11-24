@@ -57,6 +57,7 @@
 
 pub mod accept;
 pub mod admit;
+pub mod answer_records;
 pub mod candidates;
 pub mod check;
 pub mod cli;
