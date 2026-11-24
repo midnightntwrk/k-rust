@@ -65,8 +65,9 @@ module KORE-NATIVE
     </kore>
 
   // The ends a run of this definition has, by class (kink's declared ends, FLOW.toml [[end]]).
-  // A run ends where the answer cell holds an answer: done(_) and open(_) finish (an open answer is
-  // a named silence of the catalogue, no refusal), refused(_) and unsupported(_) refuse, and the
+  // A run ends where the answer cell holds an answer: done(_), open(_) and nomodel(_) finish (an
+  // open answer is a named silence of the catalogue, a nomodel answer an inconsistency a settled
+  // entry rules; neither is a refusal), refused(_) and unsupported(_) refuse, and the
   // reason of a refusal is its id or ticket, a String, so that two refusals compare by it. A run
   // that ends with no answer is of no class.
   syntax Bool   ::= answerFinished(KoreCell) [function, total, symbol(answerFinished)]
@@ -831,8 +832,10 @@ module KORE-NATIVE
   //
   // A rewrite axiom is a rule of the step (kk:t02-step-successors, [ruling.kore] (2): only rewrite
   // axioms step), held for it with its attributes, which the step reads (priority, t02 (1)). Any
-  // other axiom is stated, not executed: closure (2) takes only rewrite axioms, so no other axiom
-  // bears on the successors the step computes from them.
+  // other axiom is stated: closure (2) takes only rewrite axioms, so no other axiom is a rule or a
+  // competitor. A stated axiom bears on the successors only through what it states: the facts
+  // (section 3), and the values of function applications that the equation axioms and the
+  // equalities state (sections 6 and 7).
 
   syntax Held ::= heldRule(KoreSortVars, KoreSort, KorePattern, KorePattern, List) [symbol(heldRule)]
                 | stated(KoreSortVars, KorePattern, List)                          [symbol(stated)]
@@ -911,8 +914,9 @@ module KORE-NATIVE
   //
   // Slice 1 reads ground terms built by symbols without sort parameters that are neither hooked nor
   // function symbols, rules whose two sides are such terms with element variables (a side may be
-  // written \and{S}(P, \top{S}())), and the attributes priority and owise. Anything else the step
-  // meets answers unsupported(KK-WAVE0-S2).
+  // written \and{S}(P, \top{S}())), a right side or a start that also applies function symbols
+  // (evaluated, sections 6 to 8), and the attributes priority and owise. Anything else the step
+  // meets answers unsupported(KK-WAVE0-S2), or one of the equation slice's tickets (section 6).
   //
   // What a verdict of the step rests on. That a left side holds every element of a term it matches
   // syntactically needs nothing, except at a repeated variable, where the two matched subterms must
@@ -928,8 +932,8 @@ module KORE-NATIVE
   // A fact holds where the text writes its sentence, in the forms below. Where the step needs a fact
   // the text does not write:
   //   - the symbols carry constructor{}() (apart, one way): kk:t396-ctor-attribute-alone's open
-  //     point, open("kk:t396-ctor-attribute-alone");
-  //   - the symbol carries functional{}() (one value): open("kk:t397-functional-attribute-alone");
+  //     point, openAt("kk:t396-ctor-attribute-alone"), answered open(SetItem(..)) (outAnswer);
+  //   - the symbol carries functional{}() (one value): openAt("kk:t397-functional-attribute-alone");
   //   - neither: under every reading of both entries nothing states the fact (kk:t396 reason (6),
   //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and the
   //     answer is unsupported("KK-WAVE0-L3-UNSTATED"), a ticket name, not a catalogue id. What the
@@ -947,9 +951,10 @@ module KORE-NATIVE
   // rewrite axiom needs no fact (kk:t413-inj-no-subsort-pair's text: done of its start).
   //
   // The written axioms that are not rewrite axioms are no rules and no competitors (t02 (2), last
-  // bullets), and the step reads no other one: every verdict above is a consequence of the
-  // theory, so it holds in each model of it. Whether the theory has a model is not decided here
-  // (WAVE0-PLAN Q13).
+  // bullets); the step reads the facts, the equation axioms and the equalities of sections 6 and
+  // 7, and no other one: every verdict above is a consequence of the theory, so it holds in each
+  // model of it. Whether the theory has a model is not decided here (WAVE0-PLAN Q13), except at an
+  // application the run evaluates, whose values no model makes one (section 7, no model).
 
   syntax String ::= ticketUnstated()      [function, total, symbol(ticketUnstated)]
                   | priorityNotNumeral()  [function, total, symbol(priorityNotNumeral)]

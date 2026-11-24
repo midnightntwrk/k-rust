@@ -32,6 +32,20 @@
 #     beside attributes stating two or more numbers, owise's 200 is a candidate beside them, and the
 #     axiom is kk:t410-two-priority-attributes's point over [least, largest] of those numbers and
 #     200 (t424 reason (6) and [ruling.kore], "where they state two or more")
+#   equations: an equation axiom is kk:t12-eq-priority-owise [ruling.kore]'s form as written, no
+#     simplification axiom (kk:t217-simp-ens); it is numbered by its marks as a rule is and holds
+#     only where no equation of its function of a smaller number applies, its written premise
+#     kept (kk:t426-eq-owise-beside-numbered-sibling (6)); an equation applies where its premise
+#     holds, an undefined premise failing (kk:c14-fn-undef-requires), and blocks its larger
+#     siblings even where its ensures empties its value (kk:t15-eq-ensures (3)); a start or a
+#     right side is evaluated innermost (kk:t10-fn-innermost, kk:t07-undefined-initial-term); an
+#     equality that is no equation axiom is a sentence as written (t12, 3rd bullet); a right side
+#     that is exactly the application fixes no value (kk:t13-fn-no-equation (6))
+#   ends: an open point is open only where its readings give different ends (../SCHEMA.md 2.3,
+#     `open`), each reading named by its entry: kk:t425-eq-owise-beside-another-priority's
+#     candidates, kk:t214-eq-nonexec-owise's in-order and outside-order,
+#     kk:t03-applied-rule-blocks's applied-blocks and undefined-rhs-does-not-block,
+#     kk:t13-fn-no-equation's readings at an uncovered application
 
 # --- validity ------------------------------------------------------------------------------
 
@@ -151,7 +165,7 @@ misunderstanding = "an injection inj{From, To}(..) is well sorted only along a s
 
 [[mutation]]
 id = "equals-axiom-refused"
-misunderstanding = "an \\equals pattern is a function's equation, which the step does not execute, so a text that writes one is not read (unsupported) instead of holding it stated, not executed [premise: t413]"
+misunderstanding = "an \\equals pattern is a construct this definition does not read, so a text that writes one is unsupported instead of being read as written: a one-value fact (kk:t397-functional-attribute-alone basis), an equation axiom (kk:t12-eq-priority-owise [ruling.kore]) or an equality that is a sentence as written [premise: t413]. Restated for KORE-K-EQUATIONS: the step evaluates equation axioms, so the mutant no longer reads as 'the step does not execute an equation'; it reads no \\equals at all"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -221,7 +235,7 @@ misunderstanding = "of two numbers one axiom states, the smaller is its number (
 
 [[mutation]]
 id = "priority-larger-wins"
-misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open [premise: t410]. The edit makes the two numbers the larger alone where the attributes are read, so the axiom states one number. Restated for KK-POSTL6, the same misunderstanding: the larger is the span's largest, which the edit makes the one number and the whole span (before, the Set less its least, leastOf over the Set)"
+misunderstanding = "of two numbers one axiom states, the larger is its number (t410's reading priority-larger taken as the ruling), where t410 leaves the point open [premise: t410]. The edit makes the two numbers the larger alone where the attributes are read, so the axiom states one number. Restated for KK-POSTL6, the same misunderstanding: the larger is the span's largest, which the edit makes the one number and the whole span (before, the Set less its least, leastOf over the Set). Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches an equation with two priority attributes (native/controls/c9-t425-two-priorities) too"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, K, span(Lo, Hi)), false)) => nums(N, K, span(Lo, Hi))"
@@ -231,7 +245,7 @@ misunderstanding = "of two numbers one axiom states, the larger is its number (t
 
 [[mutation]]
 id = "owise-pair-has-attribute-number"
-misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom the attribute's number (t424's reading priority-attribute taken as the ruling), where t424 leaves the point open [premise: t424]. Restated for KK-POSTL6, the same misunderstanding: the number keeps the attribute's span"
+misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom the attribute's number (t424's reading priority-attribute taken as the ruling), where t424 leaves the point open [premise: t424]. Restated for KK-POSTL6, the same misunderstanding: the number keeps the attribute's span. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches kk:t425-eq-owise-beside-another-priority's form on equations too: the axiom has one number and no fork is made"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))"
@@ -239,7 +253,7 @@ misunderstanding = "owise{}() beside a priority attribute of another number give
 
 [[mutation]]
 id = "owise-pair-has-200"
-misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom owise's 200 (t424's reading priority-owise taken as the ruling), where t424 leaves the point open [premise: t424]. Restated for KK-POSTL6, the same misunderstanding: the number's span is 200's"
+misunderstanding = "owise{}() beside a priority attribute of another number gives the axiom owise's 200 (t424's reading priority-owise taken as the ruling), where t424 leaves the point open [premise: t424]. Restated for KK-POSTL6, the same misunderstanding: the number's span is 200's. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches kk:t425-eq-owise-beside-another-priority's form on equations too"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule numOfMarks(marks(nums(N, _, span(Lo, Hi)), true)) => withOwise(N, span(Lo, Hi))"
@@ -247,7 +261,7 @@ misunderstanding = "owise{}() beside a priority attribute of another number give
 
 [[mutation]]
 id = "owise-200-not-a-candidate-beside-two"
-misunderstanding = "owise{}() beside priority attributes that state two or more numbers adds no candidate: the axiom's candidates are the stated numbers only, without owise's 200, so it is kk:t410-two-priority-attributes's point over [least, largest] of the stated numbers and steps beside a number between the largest and 200. That holds a priority attribute's number over owise's, t424's reading priority-attribute, which t424 reason (6) rules out (\"Leaving 200 out would hold that a priority attribute's number holds over owise's ... which no sentence settles\") [premise: t424]. The edit drops 200 from both the Set and the span of numOfMarks's owise-beside-two-or-more rule; native/controls/c6-t424-6-inside (a number in (60, 200] beside owise, 40 and 60) kills it"
+misunderstanding = "owise{}() beside priority attributes that state two or more numbers adds no candidate: the axiom's candidates are the stated numbers only, without owise's 200, so it is kk:t410-two-priority-attributes's point over [least, largest] of the stated numbers and steps beside a number between the largest and 200. That holds a priority attribute's number over owise's, t424's reading priority-attribute, which t424 reason (6) rules out (\"Leaving 200 out would hold that a priority attribute's number holds over owise's ... which no sentence settles\") [premise: t424]. The edit drops 200 from both the Set and the span of numOfMarks's owise-beside-two-or-more rule; native/controls/c6-t424-6-inside (a number in (60, 200] beside owise, 40 and 60) kills it. Since KORE-K-EQUATIONS numOfMarks also numbers equation axioms (eqNum), so the edit reaches equations whose marks are owise beside two or more priorities; their fork's candidates are read from the attributes (candList), which the edit leaves"
   [[mutation.edit]]
   file = "kore.k"
   find = "=> nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))"
@@ -266,3 +280,142 @@ misunderstanding = "an axiom of kk:t409's, kk:t410's or kk:t424's form leaves th
   file = "kore.k"
   find = "=> (ofForm(M, F) andBool (meets(Seen, M, Fixed) orBool meets(Rs, M, Fixed)))"
   replace = "=> ofForm(M, F)"
+
+# --- equations (KORE-K-EQUATIONS) ----------------------------------------------------------------
+
+[[mutation]]
+id = "eq-restriction-ignored"
+misunderstanding = "every equation axiom whose premise holds states its value, whatever the numbers: the priority restriction of equations is not read (the written axioms taken as the theory, kk:t426-eq-owise-beside-numbered-sibling (4)'s rejected reading). The edit judges, at the least number with an applying equation, every equation of that number or more [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule eqsNumbered(ListItem(E:EqAx) Es, Sg, N) => ListItem(E) eqsNumbered(Es, Sg, N) requires eqNumber(E, Sg) ==Int N"
+  replace = "rule eqsNumbered(ListItem(E:EqAx) Es, Sg, N) => ListItem(E) eqsNumbered(Es, Sg, N) requires eqNumber(E, Sg) >=Int N"
+
+[[mutation]]
+id = "eq-owise-last"
+misunderstanding = "an owise equation is tried after every other equation of its function, whatever their numbers (owise-last, which kk:t426-eq-owise-beside-numbered-sibling (2) rules no reading): the edit gives owise{}() a number above every other [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
+  replace = '''    => {Sg[pNum(I, numEntryOf(As))] orDefault #if hasBare(As, #token("owise", "KoreId")) #then 1000000 #else leastOf(spanOf(numOf(As))) #fi}:>Int'''
+
+[[mutation]]
+id = "eq-larger-number-first"
+misunderstanding = "the equations of a function are tried in decreasing number, so the larger number holds where two apply (against kk:t12-eq-priority-owise [ruling.kore]: an equation holds only where none of a smaller number applies) [premise: equations]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
+  replace = "    => 0 -Int {Sg[pNum(I, numEntryOf(As))] orDefault leastOf(spanOf(numOf(As)))}:>Int"
+
+[[mutation]]
+id = "eq-owise-premise-dropped"
+misunderstanding = "owise{}() replaces an equation's written premise by 'where no sibling applies', so the premise kompile writes for an owise equation is not read (against kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 and nothing else, and a convention never drops a conjunct of a written premise) [premise: equations]. native/controls/c10-t211-owise-premise kills it: there the written owise premise excludes the sibling's applications"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, _), Vs:KorePatterns)
+    => argsJd(Cx, Sg, Stk, P, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))'''
+  replace = '''rule jdgEq(Cx, Sg, Stk, eqn(_, _, Ts:KorePatterns, P:KorePattern, _, As), Vs:KorePatterns)
+    => argsJd(Cx, Sg, Stk, #if hasBare(As, #token("owise", "KoreId")) #then \top { #token("R", "KoreId") } ( ) #else P #fi, matchArgs(cxFa(Cx), Ts, Vs, acc(.Map, false, false, noWhy)))'''
+
+[[mutation]]
+id = "eq-priority-attribute-taken"
+misunderstanding = "owise{}() beside a priority attribute on an equation gives it the attribute's number (kk:t425-eq-owise-beside-another-priority's reading priority-attribute taken as the ruling), where t425 leaves the point open: the edit leaves owise's 200 out of the candidates read from the attributes [premise: ends]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, addInt(Acc, 200))"
+  replace = "rule candList(ListItem(A:KoreApp) L, Acc) => candList(L, Acc)"
+
+[[mutation]]
+id = "eq-priority-owise-taken"
+misunderstanding = "owise{}() beside a priority attribute on an equation gives it owise's 200 (kk:t425-eq-owise-beside-another-priority's reading priority-owise taken as the ruling), where t425 leaves the point open [premise: ends]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "       #else candList(As, .List)"
+  replace = '''       #else #if hasBare(As, #token("owise", "KoreId")) #then ListItem(200) #else candList(As, .List) #fi'''
+
+[[mutation]]
+id = "open-wherever-a-parameter-forks"
+misunderstanding = "an open point is open wherever its form stands and the run reaches it, whether or not its readings give different ends (against ../SCHEMA.md 2.3, `open`, and kk:t425-eq-owise-beside-another-priority's 'Where it bears'): the edit answers the parameter's open point where every reading gave the same end [premise: ends]. native/controls/c7-t425-disjoint (a disjoint sibling) and c8-t425-ends-agree (values that differ, ends that agree) kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule constEnds(_, _, ListItem(E:RunEnd) _, cmpSame) => E"
+  replace = "rule constEnds(_, Pm, ListItem(_:RunEnd) _, cmpSame) => openEnd(SetItem(entryOf(Pm)))"
+
+[[mutation]]
+id = "eq-false-ensures-unblocks"
+misunderstanding = "an equation whose ensures empties its value has not applied, so the equations of a larger number are tried (against kk:t15-eq-ensures (3): the equation applied, and the owise one gives no value there) [premise: equations]. native/controls/c12-t03-false-ensures kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule levelDone(Cx, Sg, Stk, _, _, _, _, lv(Ms, jHolds)) => memberVals(Cx, Sg, Stk, Ms)"
+  replace = "rule levelDone(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es, N, lv(Ms, jHolds)) => #if memberVals(Cx, Sg, Stk, Ms) ==K vals(.List) #then walk(Cx, Sg, Stk, F, Vs, Es, least(N)) #else memberVals(Cx, Sg, Stk, Ms) #fi"
+
+[[mutation]]
+id = "eq-closure-none-taken"
+misunderstanding = "an application at arguments no equation applies to denotes nothing (kk:t13-fn-no-equation's reading closure-none taken as the ruling), where t13 leaves the point open [premise: ends]. native/controls/c13-t13-uncovered kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "       #else evStop(openAt(fnNoEquation()))"
+  replace = "       #else vals(.List)"
+
+[[mutation]]
+id = "eq-simplification-read"
+misunderstanding = "a simplification axiom of the equation form is an equation axiom of its function (against kk:t217-simp-ens and kk:t12-eq-priority-owise [ruling.kore]: a claim, neither restricted nor a competitor) [premise: equations]. native/controls/c15-simplification-claim kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
+    requires symHasNamed(At, F, #token("function", "KoreId"))
+             andBool notBool hasNamed(As, #token("simplification", "KoreId"))'''
+  replace = '''    => eqsOf(L, I +Int 1, At, E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))])
+    requires symHasNamed(At, F, #token("function", "KoreId"))'''
+
+[[mutation]]
+id = "eq-nonexec-in-order"
+misunderstanding = "a non-executable equation is numbered as any (kk:t214-eq-nonexec-owise's reading in-order taken as the ruling), where t214 leaves the point open [premise: ends]. native/controls/c16-t214-nonexec kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "       #then evNeeds(pNonExec, ListItem(true) ListItem(false))"
+  replace = "       #then valued(Cx, Sg, Stk, F, Vs, Es)"
+
+[[mutation]]
+id = "eq-undefined-premise-holds"
+misunderstanding = "an equality of an undefined side with a value holds, so an equation whose premise is undefined applies (against kk:c14-fn-undef-requires and introduction-to-matching-logic.tex:880-885: the sides denote different sets) [premise: equations]. native/controls/c18-undefined-premise kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule sameSets(Fa, vals(.List), vals(ListItem(V:KorePattern))) => noneOf(valuesIn(Fa, V))"
+  replace = "rule sameSets(_, vals(.List), vals(ListItem(_:KorePattern))) => jHolds"
+
+[[mutation]]
+id = "start-not-evaluated"
+misunderstanding = "the start is the configuration as written, its function applications kept as terms (against kk:t10-fn-innermost and kk:t07-undefined-initial-term: a start with no value has no final configuration) [premise: equations]. native/controls/c17-t07-start-empty kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, ev(Cx, Sg, .List, .Map, P)) ... </k>"
+  replace = "rule <k> begin(Cx, Rs, Sg, P:KorePattern) => begun(Cx, Rs, Sg, P, vals(ListItem(P))) ... </k>"
+
+[[mutation]]
+id = "t03-applied-blocks-taken"
+misunderstanding = "a rule whose right side has no value applies and blocks (kk:t03-applied-rule-blocks's reading applied-blocks taken as the ruling), where t03 leaves the point open [premise: ends]. native/controls/c12-t03-false-ensures kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
+        => fork(pBlocks, ListItem(true) ListItem(false), explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>'''
+  replace = '''rule <k> stepAt(Cx, Rs, Sg, _:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>'''
+
+[[mutation]]
+id = "eq-self-application-is-cycle"
+misunderstanding = "an equation whose right side is exactly the application evaluated is a cycle with no reading (against kk:t13-fn-no-equation (6), widened 2026-11-25: it applies, fixes no value, and the point is t13's) [premise: equations]. native/controls/c24-self-equation kills it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    => #if selfRef(Cx, Stk, bareRhs(Q), evArgsOf(Cx, Sg, Stk, Th, bareRhs(Q))) #then evNoMember #else ev(Cx, Sg, Stk, Th, Q) #fi"
+  replace = "    => ev(Cx, Sg, Stk, Th, Q)"
+
+[[mutation]]
+id = "eq-equality-not-read"
+misunderstanding = "an equality that is no equation axiom (a bare or mirrored \\equals) states nothing (against kk:t12-eq-priority-owise [ruling.kore], 3rd bullet: it is a sentence of the theory as written) [premise: equations]. native/controls/c22-bare-equals-conflict and c23-bare-equals-value kill it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
+    requires symHasNamed(At, F, #token("function", "KoreId"))'''
+  replace = '''    => E[F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As))]
+    requires symHasNamed(At, F, #token("function", "KoreId")) andBool false'''
