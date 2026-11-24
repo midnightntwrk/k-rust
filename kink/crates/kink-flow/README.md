@@ -358,6 +358,7 @@ Like `expect`, it is in no digest, cache key or lock.
 A baseline that misses its own expectation is a finding about the specification against the reference the case was written from; it is reported, and the case is kept (`prune` keeps it).
 It counts towards no obligation and no kill, as a program whose rejection statement is unmet counts for nothing: a mutant whose ends differ from a baseline the ruling refutes may be right there, so the difference says nothing of the corpus's power to tell a fault, and an obligation covered only by such a run is covered by behaviour the ruling says is wrong.
 `run` runs no mutant on it, `coverage` lists it with the programs that do not count, `query` asks no pattern of it, and `check` reads no witness from its record.
+An `inconclusive` expectation is no refutation, so its run counts as any other does.
 A corpus whose expectations are all met counts what it counted before this rule.
 `coverage` exits by an expectation: 1 for an `unmet` one, 3 for an `inconclusive` one ("Exit status").
 No run depends on one: it is in no digest, no cache key and no stored record, and every command that reads it checks it again from the baseline's ends.
