@@ -1,5 +1,5 @@
 //! A package's hook modules (`docs/hook-module-abi.md`): the wasm modules that compute its project
-//! hooks, carried by the compiled stage and served through wasmtime.
+//! hooks, carried by the compiled stage and served through wasmtime where the build has it.
 //!
 //! A [`HookModule`] is the bytes `krs` built from a package's hooks crate, the namespace the
 //! package declares for them, and their identity (the SHA-256 of the bytes). The stage carries
@@ -8,7 +8,7 @@
 //! evaluates the same hooks.
 //!
 //! [`hook_table`] loads them: each module is checked statically and compiled by
-//! [`k_rust_hook_wasmtime::HookEngine::load`], refused when it serves a namespace another
+//! `k_rust_hook_wasmtime::HookEngine::load`, refused when it serves a namespace another
 //! provider of the table serves (the default table's included) or a reserved one, and refused
 //! when the namespaces its manifest declares are not exactly the one the package declares, or
 //! when the loaded bytes are not the ones the identity names. Every refusal is the command's
@@ -16,14 +16,17 @@
 //! module of a namespace whose project hooks its Definition IR names: such a definition is never
 //! loaded without the module that computes its hooks, where their applications would be left
 //! unevaluated.
+//!
+//! A build without a hook provider (krs-exec without its `wasmtime-hook-modules` feature, or for
+//! a wasm32 target, where wasmtime does not build) refuses every stage that carries a module,
+//! naming the module's namespace, as the load's failure: a declared hook is never skipped. A
+//! stage that carries none loads with the default table, as in any build.
 
 use std::fmt;
 use std::sync::Arc;
 
-use k_rust::k_rust_backend::hook_table::default_table;
 use k_rust_hook_validate::Identity;
-use k_rust_hook_wasmtime::{HookEngine, Limits};
-use k_rust_hooks::{HookProvider, HookTable};
+use k_rust_hooks::HookTable;
 
 use krs_ir_levels::{DefinitionIr, DefinitionSentence};
 
@@ -94,14 +97,26 @@ impl HookModule {
 /// # Errors
 ///
 /// [`ExecError::Backend`] naming the module, its namespace and identity, with the loader's
-/// diagnostic, when a module is refused ([`k_rust_hook_wasmtime::LoadError`]: the static check,
+/// diagnostic, when a module is refused (`k_rust_hook_wasmtime::LoadError`: the static check,
 /// compilation, the manifest, or a namespace another provider or module serves), when its
 /// manifest serves other namespaces than the one the package declares, or when the table refuses
-/// it ([`k_rust_hooks::TableError`]).
+/// it ([`k_rust_hooks::TableError`]). In a build without a hook provider, naming the first
+/// module, which no provider can load.
 pub(crate) fn hook_table(modules: &[HookModule]) -> Result<Option<HookTable>, ExecError> {
     if modules.is_empty() {
         return Ok(None);
     }
+    provided_table(modules).map(Some)
+}
+
+/// The default table with one wasmtime provider per module of `modules`, as [`hook_table`]
+/// describes.
+#[cfg(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32")))]
+fn provided_table(modules: &[HookModule]) -> Result<HookTable, ExecError> {
+    use k_rust::k_rust_backend::hook_table::default_table;
+    use k_rust_hook_wasmtime::{HookEngine, Limits};
+    use k_rust_hooks::HookProvider;
+
     let engine = HookEngine::new(Limits::default()).map_err(|error| {
         ExecError::Backend(format!(
             "the hook-module engine cannot be configured: {error}"
@@ -143,7 +158,18 @@ pub(crate) fn hook_table(modules: &[HookModule]) -> Result<Option<HookTable>, Ex
             .register(Arc::new(provider))
             .map_err(|error| refused(&error))?;
     }
-    Ok(Some(table))
+    Ok(table)
+}
+
+/// The refusal of `modules`, which are not empty, in a build without a hook provider: the first
+/// module names the stage's failure to load.
+#[cfg(not(all(feature = "wasmtime-hook-modules", not(target_arch = "wasm32"))))]
+fn provided_table(modules: &[HookModule]) -> Result<HookTable, ExecError> {
+    let module = &modules[0];
+    Err(ExecError::Backend(format!(
+        "the hook module of the namespace `{}` ({}) cannot be loaded: no hook provider is available in this build (krs-exec is built without its `wasmtime-hook-modules` feature, or for a wasm32 target)",
+        module.namespace, module.identity
+    )))
 }
 
 /// Refuses `definition` loaded with `modules` when one of its productions names a project hook

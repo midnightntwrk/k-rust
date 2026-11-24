@@ -19,7 +19,8 @@ k-rust = { version = "=0.8.0", path = "../../../crates/k-rust", default-features
 krs-cli = { path = "../krs-cli", default-features = false, features = ["kink"] }
 krs-compiler = { path = "../krs-compiler" }
 krs-diagnostic = { path = "../krs-diagnostic" }
-krs-exec = { path = "../krs-exec", default-features = false }
+# Hook modules are served whatever the Z3 route: the feature is named here, not through a default.
+krs-exec = { path = "../krs-exec", default-features = false, features = ["wasmtime-hook-modules"] }
 krs-expand = { path = "../krs-expand" }
 krs-ir = { path = "../krs-ir" }
 krs-ir-levels = { path = "../krs-ir-levels" }

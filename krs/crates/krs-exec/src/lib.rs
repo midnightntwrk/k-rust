@@ -1422,7 +1422,7 @@ impl Semantics {
     ///
     /// # Errors
     ///
-    /// Returns [`ExecError::Backend`] when the backend, the program grammar, or the printer cannot load the stage.
+    /// Returns [`ExecError::Backend`] when the backend, the program grammar, or the printer cannot load the stage, and when the stage carries a hook module ([`CompiledStage::hook_modules`]) in a build without a hook provider (krs-exec without its `wasmtime-hook-modules` feature, or for a wasm32 target).
     pub fn from_stage(
         definition: &DefinitionIr,
         stage: CompiledStage,
