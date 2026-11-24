@@ -726,6 +726,11 @@ fn emitted_kore_matches_the_reference_frontend() {
     let actual_source = fs::read_to_string(&actual_path).unwrap();
     let mut reference = parse_definition(&reference_source).unwrap();
     let mut actual = parse_definition(&actual_source).unwrap();
+    for (side, definition) in [("reference", &mut reference), ("k-rust", &mut actual)] {
+        for (id, count) in accept_errata(definition) {
+            println!("{side}: accepted as {id}: {count}");
+        }
+    }
     let transport = normalize_configuration_value_transport(&reference, &mut actual)
         .expect("N37 requires a reference without configuration-value transport");
     println!("configuration-value transport normalized (N37): {transport} rewrites");
@@ -792,6 +797,37 @@ fn emitted_kore_matches_the_reference_frontend() {
          out: {removed} pairs"
     );
     compare_definitions(reference, actual);
+}
+
+/// Leaves out of `definition` each sentence that is a compiler erratum
+/// (`k_rust::kore::errata::matching`, read in `definition` itself), and counts them by the
+/// id of the entry that rules each. A sentence one side holds and the other leaves out as an
+/// erratum is then compared as absent on both; each side's count is printed, so a sentence
+/// accepted this way is never silent.
+fn accept_errata(definition: &mut Definition) -> BTreeMap<&'static str, usize> {
+    let mut accepted = BTreeMap::new();
+    let errata = definition
+        .modules
+        .iter()
+        .map(|module| {
+            module
+                .sentences
+                .iter()
+                .map(|sentence| k_rust::kore::errata::matching(definition, sentence))
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    for (module, errata) in definition.modules.iter_mut().zip(errata) {
+        let mut verdicts = errata.into_iter();
+        module.sentences.retain(|_| match verdicts.next().flatten() {
+            Some(erratum) => {
+                *accepted.entry(erratum.id()).or_insert(0) += 1;
+                false
+            }
+            None => true,
+        });
+    }
+    accepted
 }
 
 const CONFIG_VALUE_BOX: &str = "Lbl'Hash'KConfigValue";

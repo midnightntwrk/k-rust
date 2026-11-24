@@ -4439,11 +4439,6 @@ fn tagged_axiom_roots(
 /// `idem` production keeps its axiom.
 #[test]
 fn an_idem_production_hooked_to_a_nilpotent_concatenation_has_no_idem_axiom() {
-    use k_rust::{
-        builtin::embedded,
-        kompile::{CompilationBackend, CompileOptions, compile_loaded_definition},
-        outer::{LoadOptions, ResolvedSource, load_with_options},
-    };
     use k_rust_kore::names::KoreAttribute;
     let source = r#"
 module MAIN
@@ -4452,29 +4447,7 @@ module MAIN
 endmodule
 "#;
     for backend in [CompilationBackend::Rust, CompilationBackend::Llvm] {
-        let mut resolver = |_: &str, required: &str| {
-            embedded(required).ok_or_else(|| format!("unexpected require {required}"))
-        };
-        let loaded = load_with_options(
-            ResolvedSource::new("idem-probe.k", source),
-            "MAIN",
-            &mut resolver,
-            &LoadOptions {
-                implicit_sources: vec![embedded("prelude.md").unwrap()],
-                excluded_module_attributes: vec![backend.excluded_module_attribute().into()],
-                ..LoadOptions::default()
-            },
-        )
-        .unwrap();
-        let artifacts = compile_loaded_definition(
-            &loaded,
-            CompileOptions {
-                backend,
-                ..CompileOptions::default()
-            },
-        )
-        .unwrap();
-        let definition = parse_definition(&artifacts.definition_kore).unwrap();
+        let definition = compiled_kore(source, backend);
         let set = "Lbl'Unds'Set'Unds'";
         assert_eq!(
             tagged_axiom_roots(&definition, KoreAttribute::Idem),
@@ -4486,8 +4459,59 @@ endmodule
                 tagged_axiom_roots(&definition, attribute)
                     .iter()
                     .any(|root| root == set),
-                "{backend}: {attribute:?}"
+                "{backend}"
             );
         }
     }
+}
+
+/// A cell `Set` collection's concatenation is hooked to `SET.concat` and carries `idem`, but its
+/// sort is a cell collection's (ruling t405's reader test), where whether two collections with an
+/// instance in common have no concatenation or de-duplicate is open (ruling t207, point 5): the
+/// erratum's form (ruling t35) leaves it out, and its idempotence axiom is emitted. The library
+/// `_Set_` beside it still has none.
+#[test]
+fn a_cell_set_collection_keeps_its_idem_axiom() {
+    use k_rust_kore::names::KoreAttribute;
+    let source = r#"
+module MAIN
+  imports INT
+  imports SET
+  configuration <T> <k> $PGM:Int </k> <items> <item multiplicity="*" type="Set"> 0 </item> </items> </T>
+endmodule
+"#;
+    for backend in [CompilationBackend::Rust, CompilationBackend::Llvm] {
+        let definition = compiled_kore(source, backend);
+        assert_eq!(
+            tagged_axiom_roots(&definition, KoreAttribute::Idem),
+            ["Lbl'Unds'ItemCellSet'Unds'"],
+            "{backend}"
+        );
+    }
+}
+
+fn compiled_kore(source: &str, backend: CompilationBackend) -> k_rust_kore::kore::ast::Definition {
+    let mut resolver = |_: &str, required: &str| {
+        embedded(required).ok_or_else(|| format!("unexpected require {required}"))
+    };
+    let loaded = load_with_options(
+        ResolvedSource::new("idem-probe.k", source),
+        "MAIN",
+        &mut resolver,
+        &LoadOptions {
+            implicit_sources: vec![embedded("prelude.md").unwrap()],
+            excluded_module_attributes: vec![backend.excluded_module_attribute().into()],
+            ..LoadOptions::default()
+        },
+    )
+    .unwrap();
+    let artifacts = compile_loaded_definition(
+        &loaded,
+        CompileOptions {
+            backend,
+            ..CompileOptions::default()
+        },
+    )
+    .unwrap();
+    parse_definition(&artifacts.definition_kore).unwrap()
 }
