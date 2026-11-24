@@ -674,3 +674,692 @@ argued = [
 # No condition flip ran: the front end derives none, or `--tier 1` runs none.
 [coverage.flips]
 run = false
+
+[compare]
+# The verdicts of kink's `compare` command (`krs kink compare`, `kink-flow compare`): a run
+# without --locked rewrites this section, and `compare --locked` checks that it is current.
+# Each verdict is a test of one build of an implementation on this corpus's programs, up to
+# the horizon it names: it says nothing of other programs or of a longer run, and it relates
+# no two definitions.
+version = 29
+profile = "no-z3"
+protocols = ["kink-implementation/5"]
+
+[compare.spec]
+outcome = "admitted"
+
+# Each [[compare.verdict]] is one view of one implementation on one program, and its verdict:
+# equal (its end agrees with the definition's under the view; for a trace view, both sides
+# close every channel after the same elements), agree-up-to (a trace view: no difference up
+# to `horizon`, which names per channel the elements that agree and the side that states no
+# more), different (`difference`, the first difference), could-not-apply (it declined the
+# program, a disagreement whose reason is reported, never recorded) or not-compared (`reason`
+# says why). An acceptance view compares whether each side accepts the program (`refused`,
+# the parts of a rejection both sides stated). A trace view is a test at equal indices:
+# that the implementation's element k is its state at the definition's
+# point k is the implementation's claim. `request_sha256` names the request it was given, and
+# `identity_sha256` its build (its `identity` file); a run that gave no answer keeps its rows.
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t410-two-priority-attributes/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "eb4910fb8d58f037d12e46a800edf52cdfd52bf39b048169f1c3db7ad652b7cd"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t410-two-priority-attributes/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "eb4910fb8d58f037d12e46a800edf52cdfd52bf39b048169f1c3db7ad652b7cd"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t412-ill-sorted-application/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "02abcc83e3f3b8fa3c6ffbad715a4de10caee409860f5114a184f51ce8431bbf"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t412-ill-sorted-application/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "02abcc83e3f3b8fa3c6ffbad715a4de10caee409860f5114a184f51ce8431bbf"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "aee38f6dbfb35669d84b08257f87c823fd7fbc6f75333bee1ecae43b9d901321"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "aee38f6dbfb35669d84b08257f87c823fd7fbc6f75333bee1ecae43b9d901321"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t420-priority-numerals/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "8230914bfe33a9b733876fba3c2c0519100c556da94f9168d58511ca04042246"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t420-priority-numerals/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "8230914bfe33a9b733876fba3c2c0519100c556da94f9168d58511ca04042246"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t421-next-control/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "1e11f4a2b15f35aa4bd0dd53012bf02dc045e4ce031558a84a32a3fdfadab236"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t421-next-control/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "1e11f4a2b15f35aa4bd0dd53012bf02dc045e4ce031558a84a32a3fdfadab236"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t422-two-priority-attributes-one-number/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "9877ca36a1b9cdf41876bac0a2cc472ce476a5cf5e7d9f6a3e4fab14b2df4efd"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t422-two-priority-attributes-one-number/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "9877ca36a1b9cdf41876bac0a2cc472ce476a5cf5e7d9f6a3e4fab14b2df4efd"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t424-rewrite-owise-beside-another-priority/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+request_sha256 = "163755acc95c8c7d296a379ce8016095d84346d5f17cc374960d479f14f5c02d"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "texts/t424-rewrite-owise-beside-another-priority/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+request_sha256 = "163755acc95c8c7d296a379ce8016095d84346d5f17cc374960d479f14f5c02d"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n20-arity-count/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "8f7f7c25c80998689d25bc5e34cc612bf5acf70812bc14858ed18ceafb4d091b"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n20-arity-count/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "8f7f7c25c80998689d25bc5e34cc612bf5acf70812bc14858ed18ceafb4d091b"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n20-arity-sorts/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "686bf175021fdbda0712956bfd51d3495bb5791bf84c0c8b33845cfa3cfc725b"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n20-arity-sorts/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "686bf175021fdbda0712956bfd51d3495bb5791bf84c0c8b33845cfa3cfc725b"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n20-arity/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "a879e6997d9d334b87ba83d39e0d14fafbdec3ac4acd9da66e77a7e6da61942f"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n20-arity/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "a879e6997d9d334b87ba83d39e0d14fafbdec3ac4acd9da66e77a7e6da61942f"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n21-connective-operand/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "efeee178eed6627812165f9e223b9afad838712d29781972d4db9c8345fb4ac8"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n21-connective-operand/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "efeee178eed6627812165f9e223b9afad838712d29781972d4db9c8345fb4ac8"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n22-ill-unimported/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "6edcd15de01d33d1594275f57613d6597ce4117cebe49b77dfa8446c797dfd08"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n22-ill-unimported/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "6edcd15de01d33d1594275f57613d6597ce4117cebe49b77dfa8446c797dfd08"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-module/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "4a1400bda3ca163c84bb711ac67aa1245edced239a62cfa35ea73845edd3aec7"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-module/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "4a1400bda3ca163c84bb711ac67aa1245edced239a62cfa35ea73845edd3aec7"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-sort/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "7a77ea2a43aee20cbe974d3027724d5870dfde2aaf6ae3a50e5fba80e5f3b7f6"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-sort/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "7a77ea2a43aee20cbe974d3027724d5870dfde2aaf6ae3a50e5fba80e5f3b7f6"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-symbol/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "4058c10e644ca7fdd407e9178fdd81e0b49b6969698036ab02165f0cd7187e40"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-symbol/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "4058c10e644ca7fdd407e9178fdd81e0b49b6969698036ab02165f0cd7187e40"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-unimported/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "db4f86de7caabaf6b46705009fba4c6becb547c991116e08fa79df088a43352b"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-dup-unimported/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "db4f86de7caabaf6b46705009fba4c6becb547c991116e08fa79df088a43352b"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-name-shared/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "11bfa14ded4b322505e80147601e0e903038e84705ae24f911afc625781135e8"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n23-name-shared/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "11bfa14ded4b322505e80147601e0e903038e84705ae24f911afc625781135e8"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n24-import-after-sentence/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
+request_sha256 = "a76f81a90f35025acf07a009774a0ac59cf02b7798471b2cae71ad970d06b443"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n24-import-after-sentence/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
+request_sha256 = "a76f81a90f35025acf07a009774a0ac59cf02b7798471b2cae71ad970d06b443"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n24-import-undefined/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
+request_sha256 = "ed0180358b763eb5c861b5ad90e0317b698c57a912d6d5be8f72d90fe8bfdf52"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n24-import-undefined/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t415-import-order\""}'
+request_sha256 = "ed0180358b763eb5c861b5ad90e0317b698c57a912d6d5be8f72d90fe8bfdf52"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n25-hooked-out-of-scope/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
+request_sha256 = "c097019f456cf297ef55515d1c7b0691959bccd9e5afb86c0681e1c4eb07daaa"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n25-hooked-out-of-scope/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
+request_sha256 = "c097019f456cf297ef55515d1c7b0691959bccd9e5afb86c0681e1c4eb07daaa"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n25-sort-arity/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
+request_sha256 = "8ddda7c9029a4f6f0e7397f9ba4fa1a88516eae2bedf5442189e1e9c2d712492"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n25-sort-arity/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
+request_sha256 = "8ddda7c9029a4f6f0e7397f9ba4fa1a88516eae2bedf5442189e1e9c2d712492"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n25-sort-undeclared/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
+request_sha256 = "90e164ceadc7467f1155b4c94db32c430b49baebb25b285b014bcb07e8126142"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n25-sort-undeclared/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t416-undeclared-in-scope\""}'
+request_sha256 = "90e164ceadc7467f1155b4c94db32c430b49baebb25b285b014bcb07e8126142"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n26-sortvar-repeated/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "d65b231b1bbc317542b504271e4f214bf696271e753a22a265be089d7bfce68f"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n26-sortvar-repeated/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "d65b231b1bbc317542b504271e4f214bf696271e753a22a265be089d7bfce68f"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n27-param-repeated/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "ac00f0f4de7b4a64ca60149e31d9fc60d4596be447fe4949cff5ff198e1fb315"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n27-param-repeated/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t414-duplicate-declaration\""}'
+request_sha256 = "ac00f0f4de7b4a64ca60149e31d9fc60d4596be447fe4949cff5ff198e1fb315"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n28-sortvar-unlisted/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
+request_sha256 = "ed4320b0bc505fc5db00a386cc4553a614e0c681878b7c699a03fcc4526b6f64"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n28-sortvar-unlisted/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
+request_sha256 = "ed4320b0bc505fc5db00a386cc4553a614e0c681878b7c699a03fcc4526b6f64"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n29-binder-sort/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
+request_sha256 = "47172b6beac3186ba5ad4f98864dc45b09a46896506fb7e46f686dfc459b5458"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n29-binder-sort/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t418-variable-binding\""}'
+request_sha256 = "47172b6beac3186ba5ad4f98864dc45b09a46896506fb7e46f686dfc459b5458"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n30-sort-arity/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "f8aab363ca4f545a2aa6a37345fb6b83f9e30efdb41dbb209cafee950bc5820c"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n30-sort-arity/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t412-ill-sorted-application\""}'
+request_sha256 = "f8aab363ca4f545a2aa6a37345fb6b83f9e30efdb41dbb209cafee950bc5820c"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n31-sort-undeclared/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
+request_sha256 = "1d089457d74d3cc216363f7af1268674d8ad261c65ba8025edf37772d59b7c94"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n31-sort-undeclared/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
+request_sha256 = "1d089457d74d3cc216363f7af1268674d8ad261c65ba8025edf37772d59b7c94"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n31-symbol-out-of-scope/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
+request_sha256 = "4bef72069069ff95a9f10a9fa7011798502c2bcf6397aca1c410cae2f091c5dd"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n31-symbol-out-of-scope/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t417-undeclared-use\""}'
+request_sha256 = "4bef72069069ff95a9f10a9fa7011798502c2bcf6397aca1c410cae2f091c5dd"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-free-variable/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "8a27f8eada0c7a8c7abe0eff971ffbbc31c7a04e1b8d68744655430782725c7c"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-free-variable/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "8a27f8eada0c7a8c7abe0eff971ffbbc31c7a04e1b8d68744655430782725c7c"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-lhs-repeated/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "f674f1c9afd99088af3ba9183450f85bb17b6756f1afe0e99495ff2801cb31f6"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-lhs-repeated/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "f674f1c9afd99088af3ba9183450f85bb17b6756f1afe0e99495ff2801cb31f6"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-lhs-sorts/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "3437be9a2cf4081e38bae099e81c568b624a46a95456d78c13cee1d8ef5a2190"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-lhs-sorts/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "3437be9a2cf4081e38bae099e81c568b624a46a95456d78c13cee1d8ef5a2190"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-result-sort/kore-k.toml"
+view = "answer"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "9fa5c6e3acff09098090ecabff93bcf4b7c0173982706c1f52df1ba767e94a91"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+[[compare.verdict]]
+implementation = "reference-k-kore-k"
+program = "malformed/n32-alias-result-sort/kore-k.toml"
+view = "kore-text"
+required = true
+verdict = "equal"
+refused = '{"end":"answerRefused","reason":"\"kk:t419-alias-sentence\""}'
+request_sha256 = "9fa5c6e3acff09098090ecabff93bcf4b7c0173982706c1f52df1ba767e94a91"
+identity_sha256 = "899f3c1f0fbe325f843a0159f566b2d3b25364fa9a2f498a460d53abd1ebf847"
+
+# Each [[compare.view]] counts one view of one implementation over the programs above:
+# `compared`, those whose verdict is not not-compared, and `agreeing`, those of them that are
+# equal (or agree-up-to with every horizon the definition's).
+[[compare.view]]
+implementation = "reference-k-kore-k"
+view = "answer"
+required = true
+compared = 33
+agreeing = 33
+
+[[compare.view]]
+implementation = "reference-k-kore-k"
+view = "kore-text"
+required = true
+compared = 33
+agreeing = 33
