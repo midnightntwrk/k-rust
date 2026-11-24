@@ -25,7 +25,7 @@
 #            (a schedule or a request selects those). Every pattern must match a tracked file.
 #   host     "human-uid": the entry needs a user systemd manager for its memory scope, or more
 #            memory than an agent-N sandbox has; the runner records it as not run there.
-# A change to an entry's own table owes that entry too.
+# A change to an entry's own table owes that entry too, except for on-demand entries.
 #
 # Real-semantics certification protocol (manual, no CI job):
 # Run `scripts/run-gates.sh --changed BASE..HEAD` after a change; it runs every entry the change owes, and lists the host = "human-uid" ones as not run under an agent-N user.
@@ -102,7 +102,7 @@ conformance = [
 # every other source with code compiled in one build only, and the feature table.
 inference = [
   '^crates/k-rust/src/inner/',
-  '^crates/k-rust/src/(lib|kompile/compile|kast/sort_role|backend/(mod|simplification))\.rs$',
+  '^crates/k-rust/src/(lib|kompile/compile|kast/sort_role|backend/(execution|mod|simplification))\.rs$',
   '^crates/k-rust/Cargo\.toml$',
 ]
 # KRS (krs/README.md): its crates, gates, and ports, and the lock of the K, Z3, and schema versions its
@@ -507,6 +507,18 @@ paths = [
   '^krs/tests/class-matrix/',
   '^scripts/krs-class\.sh$',
 ]
+
+# Compare Java K's frontend verdicts on a class matrix K dump.
+[[gate]]
+name = "krs-class-reference-frontend"
+run = "on-demand"
+command = "scripts/krs-class-reference-frontend.sh"
+
+# Collapse exact pending diagnostics using the verdicts of a full class matrix run.
+[[gate]]
+name = "krs-class-collapse-pending"
+run = "on-demand"
+command = "scripts/krs-class-collapse-pending.py"
 
 # The four port gates with `--artifacts-only`: their Rust checks (Clippy, tests, the MSRV check,
 # rust-analyzer) and emitted artifacts. Those checks see the macro output, which krs-ports-emit pins

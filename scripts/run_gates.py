@@ -166,6 +166,7 @@ def select(gates, names=(), kinds=(), touched=None, changed_entries=()):
     Named entries are always selected. Without `touched`, `kinds` selects every entry of those
     kinds. With `touched` (the paths a change touched), an entry is selected when one of its
     patterns matches a touched path or its own table changed, restricted to `kinds` when given.
+    On-demand tools require an explicit name or kind selection without touched paths.
     """
     by_name = {gate.name: gate for gate in gates}
     unknown = [name for name in names if name not in by_name]
@@ -178,7 +179,7 @@ def select(gates, names=(), kinds=(), touched=None, changed_entries=()):
         elif touched is None:
             if gate.run in kinds:
                 selected.append((gate, f"run = {gate.run}"))
-        elif not kinds or gate.run in kinds:
+        elif gate.run != "on-demand" and (not kinds or gate.run in kinds):
             if gate.name in changed_entries:
                 selected.append((gate, "its registry entry changed"))
             elif (path := gate.owed_by(touched)) is not None:
@@ -288,10 +289,10 @@ usage: scripts/run-gates.sh [--run KIND]... [--changed BASE..HEAD] [--worktree] 
 Run the entries of scripts/gates.toml that are named, of a --run KIND (certification, heavy, ci,
 weekly, on-demand), or owed by a change: --changed selects every entry with a pattern that
 matches a path the commits after the merge base of BASE and HEAD touched, or whose own registry
-table they changed; --worktree does the same for the uncommitted work (every path that differs
-from HEAD, staged or not, and every untracked path Git does not ignore); --touched PATH does the
-same for one path. With --changed, --worktree or --touched, --run restricts that selection to the
-given kinds. Named entries are always selected.
+table they changed, excluding on-demand entries. --worktree does the same for the uncommitted work
+(every path that differs from HEAD, staged or not, and every untracked path Git does not ignore).
+--touched PATH does the same for one path. With --changed, --worktree or --touched, --run restricts
+that selection to the given kinds. Named entries are always selected.
 ARGs after `--` are appended to the command of the one selected entry.
 
 Each entry runs from the workspace root under scripts/conformance/measure.py; its stdout, stderr

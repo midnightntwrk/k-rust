@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -I
 """Collapse the exact diagnostic entries of krs/tests/class-matrix/pending.toml into family entries.
 
 Usage: python3 -I scripts/krs-class-collapse-pending.py TSV_DIR [PENDING] > NEW_PENDING

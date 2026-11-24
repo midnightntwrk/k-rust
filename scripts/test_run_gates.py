@@ -72,8 +72,8 @@ class SelectionTest(unittest.TestCase):
             run_gates.select(self.gates, names=["tool", "kast-real"])
         self.assertEqual(raised.exception.args[0], ["kast-real"])
 
-    def test_a_changed_registry_table_owes_its_entry(self):
-        selected = run_gates.select(self.gates, touched=[], changed_entries={"weekly"})
+    def test_registry_changes_select_weekly_gates_and_skip_on_demand_tools(self):
+        selected = run_gates.select(self.gates, touched=[], changed_entries={"weekly", "tool"})
         self.assertEqual(names(selected), ["weekly"])
         self.assertEqual(selected[0][1], "its registry entry changed")
 
