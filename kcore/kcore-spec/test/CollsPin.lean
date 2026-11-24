@@ -17,8 +17,10 @@ import KcoreSpec.TieCheck
 
 open KCore KCore.TieCheck
 
+/-- The kompiled KORE of the KK entry `empty-module` (K 7.1.337, kompile pin `k-7.1.337-4a46d1231473`,
+build hash `1896074343ca…`), tracked as a fixture so that the pin reads no machine-local cache. -/
 def emptyModule : String :=
-  "/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/1896074343cad4ce25ab92f95c660e9cdc87d733243efc3413457df129fd4521/definition.kore"
+  "test/fixtures/kk-empty-module/definition.kore"
 
 /-- The rules of the own collection items of the text at `path` that no checker certifies, under
 no reading. -/
