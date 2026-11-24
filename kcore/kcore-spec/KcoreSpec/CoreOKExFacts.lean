@@ -180,7 +180,7 @@ section
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 /-- `confinedAt_value` for a semantics `coreOKEx` accepts. -/
-theorem confinedAt_valueCEx (h : c.coreOKEx = true) (hr : c.readsConfined = true) (hI : I ⊧ᴵP Γc c) :
+theorem confinedAt_valueCEx (h : c.coreOKEx = true) (hr : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hI : I ⊧ᴵP T) :
     ∀ (k : Nat) (s : Srt), c.confinedAt k s = true → ∀ x, InS I (c.sortName s) x →
       ∃ v, c.sortOf v = some s ∧ elemOf c I v = x := by
   obtain ⟨hok, hsr, -, -, -, -, -, -, hno⟩ := hypSoundEx_of_coreEx h
@@ -197,11 +197,11 @@ open ML Faithful
 
 /-- **Every element of a confined sort is a value's**: `confined_value` for a semantics `coreOKEx` accepts. -/
 theorem confined_valueCEx {c : Semantics} (h : c.coreOKEx = true) (hr : c.readsConfined = true)
-    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γc c)
+    {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} {T : Premises KoreAML.Sym} [SndCIn c T] (hI : I ⊧ᴵP T)
     {s : Srt} (hs : c.confined s = true) (ρ : Valuation M) (e : M)
     (he : (KoreAML.inhOf (sortP (c.sortName s))).interpret I ρ e) :
     ∃ v, c.sortOf v = some s ∧ ∀ m, (den c v).interpret I ρ m ↔ m = e := by
-  have hIΓ : I ⊧ᴵP Γ c := fun φ hφ => hI φ (Or.inl hφ)
+  have hIΓ : I ⊧ᴵP Γsnd c := SndIn.models hI
   obtain ⟨v, hv, rfl⟩ := confinedAt_valueCEx h hr hI _ s hs e ((inS_iff ρ).mp he)
   exact ⟨v, hv, (elemOf_spec hIΓ hv ρ).1⟩
 
@@ -219,7 +219,7 @@ theorem injValue_subsorts_transCEx (h : c.coreOKEx = true) :
   exact (sortCtx_of_allCEx hok hsr (OvlOK.ovlCase hno)).trans
 
 /-- `inj_defined` for a semantics `coreOKEx` accepts. -/
-theorem inj_definedCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
+theorem inj_definedCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
     {e : M} (he : InS I (c.sortName a) e) :
     ∃ y, InS I (c.sortName b) y ∧ ∀ m, GS I (c.sortName b) (.inj (c.sortName a)) [e] m ↔ m = y := by
   obtain ⟨-, -, -, hg, -, -, -, -, hno⟩ := hypSoundEx_of_coreEx h
@@ -228,7 +228,7 @@ theorem inj_definedCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {a b : Srt}
   exact gen_fun hI (genWf_sub hg hab').1 (gensF_inj hab') rfl (xs := [e]) rfl (single_sorts he)
 
 /-- `inj_value` for a semantics `coreOKEx` accepts. -/
-theorem inj_valueCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
+theorem inj_valueCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {a b : Srt} (hab : c.subsorts.contains (a, b) = true)
     {v : GroundTerm} (hv : c.sortOf v = some b) {e : M} (he : InS I (c.sortName a) e)
     (hm : GS I (c.sortName b) (.inj (c.sortName a)) [e] (elemOf c I v)) :
     ∃ w, c.sortOf w = some a ∧ v = injNormal a b w ∧ e = elemOf c I w := by
@@ -237,7 +237,7 @@ theorem inj_valueCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {a b : Srt} (
   exact inj_back hI hg (injValue_subsorts_transCEx h) v (by simpa using hab) hv he hm
 
 /-- `fixSide_read` for a semantics `coreOKEx` accepts. -/
-theorem fixSide_readCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {vars : List Srt} {tbl : KoreAML.VarTable}
+theorem fixSide_readCEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hI : I ⊧ᴵP T) {vars : List Srt} {tbl : KoreAML.VarTable}
     {e : Valuation M} {i : Nat} {t : Term} {s : Srt}
     (hin : InS I (c.sortName (vars.getD i 0)) (e.evalEvar (tbl.ev (canonKey c vars i))))
     (ht : sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s)
@@ -268,7 +268,7 @@ theorem fixSide_readCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) {vars : Li
       exact ⟨w, by rw [hg]; exact hw, hew.symm⟩
 
 /-- `fixesBy_valueT` for a semantics `coreOKEx` accepts. -/
-theorem fixesBy_valueTCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) (N : NodeFacts c I)
+theorem fixesBy_valueTCEx (h : c.coreOKEx = true) {Θ : Premises KoreAML.Sym} [SndIn c Θ] (hI : I ⊧ᴵP Θ) (N : NodeFacts c I)
     {w : Prop} {T : Subst → Term → Option GroundTerm → Prop} (hT : TermUse c I w T) (τ : Subst)
     {vars : List Srt} {ok : Nat → Bool} {R : Nat → Prop} {i : Nat} {t u : Term} {s : Srt}
     {tbl : KoreAML.VarTable} {e : Valuation M}
@@ -321,7 +321,7 @@ theorem fixesBy_valueTCEx (h : c.coreOKEx = true) (hI : I ⊧ᴵP Γ c) (N : Nod
     exact hfin v hv (((elemOf_spec hI hv e).1 y).mp hres)
 
 /-- `fixes_value_readT` for a semantics `coreOKEx` accepts. -/
-theorem fixes_value_readTCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem fixes_value_readTCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) {Θ : Premises KoreAML.Sym} [SndCIn c Θ] (hIc : I ⊧ᴵP Θ)
     (N : NodeFacts c I) {w : Prop} {T : Subst → Term → Option GroundTerm → Prop} (hT : TermUse c I w T)
     {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s) (tl : Subst) :
     ∀ (p : Cond) (ok : Nat → Bool) (R : Nat → Prop) (i : Nat) (vars : List Srt) (tbl : KoreAML.VarTable)
@@ -341,7 +341,7 @@ theorem fixes_value_readTCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = tr
       (KoreAML.tr ⟨tbl, []⟩ (Cond.kore c (canonVars c vars) (srtOf c S) p)).interpret I e a) →
     Witnessed c I tbl (canonVars c vars) vars e i
   | .mem s t u, ok, R, i, vars, tbl, e, S, hok, _, hfix, hi, hRi, hR, hσ0, hdec, hw, hin, _, hS, ⟨a, ha, hpa⟩ => by
-    have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+    have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
     rw [Semantics.condOK, Bool.and_eq_true] at hok
     have hs : s < nRegSorts + c.sortNames.length := of_decide_eq_true hok.2
     replace hok := hok.1; rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq] at hok
@@ -361,7 +361,7 @@ theorem fixes_value_readTCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = tr
       rw [(hty x).mp h1] at h2
       exact h2
   | .equals s t u, ok, R, i, vars, tbl, e, S, hok, _, hfix, hi, hRi, hR, hσ0, hdec, hw, hin, _, hS, ⟨a, ha, hpa⟩ => by
-    have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+    have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
     rw [Semantics.condOK, Bool.and_eq_true] at hok
     have hs : s < nRegSorts + c.sortNames.length := of_decide_eq_true hok.2
     replace hok := hok.1; rw [Bool.and_eq_true, beq_iff_eq, beq_iff_eq] at hok
@@ -435,7 +435,7 @@ theorem fixes_value_readTCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = tr
         cases hb with
         | or _ h2 => exact ⟨_, h2⟩) hw hin hkq hS ⟨a, ha, hpa'⟩
   | .ex s body, ok, R, i, vars, tbl, e, S, hok, hbd, hfix, hi, hRi, hR, hσ0, hdec, hw, hin, hk, hS, ⟨a, ha, hpa⟩ => by
-    have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+    have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
     rw [Semantics.condOK] at hok
     rw [Cond.boundV, Bool.and_eq_true, Bool.or_eq_true, Bool.and_eq_true] at hbd
     have hfix : Cond.fixes c.confined val (fun j => if j == vars.length then
@@ -596,7 +596,7 @@ theorem fixes_value_readTCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = tr
   | .all .., _, _, _, _, _, _, _, _, _, hfix, _, _, _, _, _, _, _, _, _, _ => by simp [Cond.fixes] at hfix
 
 /-- `fixes_value_read_hr` for a semantics `coreOKEx` accepts. -/
-theorem fixes_value_read_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem fixes_value_read_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (N : NodeFacts c I) {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s) (τ : Subst)
     (p : Cond) (ok : Nat → Bool) (R : Nat → Prop) (i : Nat) (vars : List Srt) (tbl : KoreAML.VarTable)
     (e : Valuation M) (S : Srt)
@@ -620,7 +620,7 @@ theorem fixes_value_read_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = 
     (fun σ htl hσ hat => hdec σ htl (fun j s hs => hσ j s (Or.inr trivial) hs) hat) hw hin hk hS hsat
 
 /-- `fixes_value_hr` for a semantics `coreOKEx` accepts. -/
-theorem fixes_value_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem fixes_value_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (N : NodeFacts c I) {val : Srt → Bool} (hval : ∀ s, val s = true → ∃ v, c.sortOf v = some s) (τ : Subst)
     (p : Cond) (ok : Nat → Bool) (i : Nat) (vars : List Srt) (tbl : KoreAML.VarTable) (e : Valuation M) (S : Srt)
     (hok : c.condOK vars p = true) (hbd : Cond.boundV c val vars.length p = true)
@@ -651,7 +651,7 @@ section CoreEx
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 /-- **A model of `Γc` of a definition `coreOKEx` accepts has the constructors' facts.** -/
-theorem nodeFacts_of_coreEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) : NodeFacts c I := by
+theorem nodeFacts_of_coreEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hIc : I ⊧ᴵP T) : NodeFacts c I := by
   have htn : ∀ {vars : List Srt} {t : Term} {s : Srt}, sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s →
       (∀ i ∈ varOccs t, ∀ s', vars[i]? = some s' → s' < nRegSorts + c.sortNames.length) →
       s < nRegSorts + c.sortNames.length := fun {vars t s} ht hv =>
@@ -659,7 +659,7 @@ theorem nodeFacts_of_coreEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) : No
       (fun k hk => Model.rhsHead_kernel fns_headsOK hk) (fun _ _ h' => h') rfl t ht hv
   have hvn : ∀ {v : GroundTerm} {s : Srt}, c.sortOf v = some s → s < nRegSorts + c.sortNames.length :=
     fun hv => sortOf_numbered_ofCEx (hypSoundEx_of_coreEx h) (sortsNumbered_of_coreEx h) (Semantics.coreOKEx_ovls h) hv
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   obtain ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩ := hypSoundEx_of_coreEx h
   haveI : OvlOK c := hno
   have hsc := sortCtx_of_allCEx hok hsr (OvlOK.ovlCase hno)
@@ -674,7 +674,7 @@ theorem nodeFacts_of_coreEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) : No
       (((elemOf_spec hI hv e).1 a).mp h1 ▸ ((elemOf_spec hI hw e).1 a).mp h2 ▸ rfl)
 
 /-- `atomFacts_of_core` for a semantics `coreOKEx` accepts. -/
-theorem atomFacts_of_coreEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) (hT : TermSound c I) :
+theorem atomFacts_of_coreEx (h : c.coreOKEx = true) {T : Premises KoreAML.Sym} [SndIn c T] (hIc : I ⊧ᴵP T) (hT : TermSound c I) :
     AtomFacts c I := by
   have htn : ∀ {vars : List Srt} {t : Term} {s : Srt}, sortOfTerm (c.rhsCtx (c.fns.map Fn.sig)) vars t = some s →
       (∀ i ∈ varOccs t, ∀ s', vars[i]? = some s' → s' < nRegSorts + c.sortNames.length) →
@@ -683,7 +683,7 @@ theorem atomFacts_of_coreEx (h : c.coreOKEx = true) (hIc : I ⊧ᴵP Γc c) (hT 
       (fun k hk => Model.rhsHead_kernel fns_headsOK hk) (fun _ _ h' => h') rfl t ht hv
   have hvn : ∀ {v : GroundTerm} {s : Srt}, c.sortOf v = some s → s < nRegSorts + c.sortNames.length :=
     fun hv => sortOf_numbered_ofCEx (hypSoundEx_of_coreEx h) (sortsNumbered_of_coreEx h) (Semantics.coreOKEx_ovls h) hv
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   obtain ⟨hok, hsr, hnn, hg, hph, hcso, hcs, hph', hno⟩ := hypSoundEx_of_coreEx h
   haveI : OvlOK c := hno
   have hsc := sortCtx_of_allCEx hok hsr (OvlOK.ovlCase hno)
@@ -806,7 +806,7 @@ section ExsValuesEx
 variable {c : Semantics} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
 
 /-- **An element valuation that extends a match of values and satisfies `post` gives each existential variable a value's element**: `exs_values_hr` for a semantics `coreOKEx` accepts. -/
-theorem exs_values_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) (hIc : I ⊧ᴵP Γc c)
+theorem exs_values_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) {T : Premises KoreAML.Sym} [SndCIn c T] (hIc : I ⊧ᴵP T)
     (N : NodeFacts c I) {cl : Clause} (hs : c.clauseExOK cl = true)
     (hb : Cond.bound c cl.vars.length cl.post = true) (hp : c.clausePlainEx cl = true)
     {σ : Subst} (hσ : c.WellSortedAt cl.vars cl.univ σ)
@@ -824,7 +824,7 @@ theorem exs_values_hrCEx (h : c.coreOKEx = true) (hrc : c.readsConfined = true) 
     (hpost : ∃ a, (KoreAML.inhOf (KoreAML.trSort tbl (srtOf c S))).interpret I e a ∧
       (KoreAML.tr ⟨tbl, []⟩ (Cond.kore c (canonVars c cl.vars) (srtOf c S) cl.post)).interpret I e a) :
     ∀ i ∈ cl.exs, Witnessed c I tbl (canonVars c cl.vars) cl.vars e i := by
-  have hI : I ⊧ᴵP Γ c := fun φ hφ => hIc φ (Or.inl hφ)
+  have hI : I ⊧ᴵP Γsnd c := SndIn.models hIc
   simp only [Semantics.clauseExOK, Bool.and_eq_true] at hs
   obtain ⟨⟨⟨hlt, -⟩, hleft⟩, hok⟩ := hs
   have hlt : ∀ i ∈ cl.exs, i < cl.vars.length := fun i hi => of_decide_eq_true (List.all_eq_true.mp hlt i hi)
