@@ -1,0 +1,10 @@
+command: kompile --backend haskell t406-ctor-algebraic-attribute.k -o out  (cwd: a copy of the entry's directory)
+release: K v7.1.337
+exit: 0
+definition.kore sha256: 7715b1665763305f8602e287ad826806a30bfa92386b1ec15c0bcda748cd5efa
+messages:
+  [Warning] Compiler: Could not find main syntax module with name
+  T406-CTOR-ALGEBRAIC-ATTRIBUTE-SYNTAX in definition.  Use --syntax-module to
+  specify one. Using T406-CTOR-ALGEBRAIC-ATTRIBUTE as default.
+
+kore.txt: the declarations of p, q, r, u, v, w and of their nullary siblings p0, q0, r0, u0, v0, w0; the subsort axioms of Int into P, Q, R, U, V and W; every axiom of the main module that applies one of the twelve symbols. The main module holds no sentence with comm{}(), and no sentence names p but its declaration, its functional axiom and P's no-junk axiom (found with a lister written in Rust on crates/k-rust-kore, over the module's 477 sentences). Written by hand from the kompiled text, cached at /artifacts/kk-kompiled/k-7.1.337-4a46d1231473/d3dc4e1393d293100971c0275b3179de4dd0248c8d801549eb0cf6928ac52094/definition.kore (tools/case.py writes no text entry, and is retired): each excerpt follows a line //@ definition.kore:N-M that names its lines in the kompiled definition.kore, quoted as the file holds them, except that the attributes org'Stop'kframework'Stop'attributes'Stop'Location and org'Stop'kframework'Stop'attributes'Stop'Source are taken out of the declarations that carry them, so that no absolute path is committed; each excerpt line was checked, through k-rust-kore's parser, to be the sentence of its definition line less those two attributes. evidence.json holds the fields SCHEMA.md section 4 gives a text entry (inputs, kompile), hashes computed as tools/check.py's answer_hash and sha compute them, and no implementation row.

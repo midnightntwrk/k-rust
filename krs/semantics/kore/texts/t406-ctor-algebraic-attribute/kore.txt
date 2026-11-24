@@ -1,0 +1,62 @@
+//@ definition.kore:194
+  symbol Lblp{}(SortP{}, SortP{}) : SortP{} [functional{}(), symbol'Kywd'{}("p")]
+//@ definition.kore:195
+  symbol Lblp0{}() : SortP{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("p0")]
+//@ definition.kore:216
+  symbol Lblq{}(SortQ{}, SortQ{}) : SortQ{} [functional{}(), symbol'Kywd'{}("q")]
+//@ definition.kore:217
+  symbol Lblq0{}() : SortQ{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("q0")]
+//@ definition.kore:218
+  symbol Lblr{}(SortR{}, SortR{}) : SortR{} [functional{}(), idem{}(), symbol'Kywd'{}("r")]
+//@ definition.kore:219
+  symbol Lblr0{}() : SortR{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("r0")]
+//@ definition.kore:228
+  symbol Lblu{}(SortU{}, SortU{}) : SortU{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("u"), unit{}(Lblu0{}())]
+//@ definition.kore:229
+  symbol Lblu0{}() : SortU{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("u0")]
+//@ definition.kore:232
+  symbol Lblv{}(SortV{}, SortV{}) : SortV{} [functional{}(), symbol'Kywd'{}("v")]
+//@ definition.kore:233
+  symbol Lblv0{}() : SortV{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("v0")]
+//@ definition.kore:235
+  symbol Lblw{}(SortW{}, SortW{}) : SortW{} [functional{}(), idem{}(), symbol'Kywd'{}("w"), unit{}(Lblw0{}())]
+//@ definition.kore:236
+  symbol Lblw0{}() : SortW{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("w0")]
+//@ definition.kore:259-262
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, inj{SortInt{}, SortR{}} (From:SortInt{}))) [subsort{SortInt{}, SortR{}}()] // subsort
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortInt{}, SortU{}} (From:SortInt{}))) [subsort{SortInt{}, SortU{}}()] // subsort
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, inj{SortInt{}, SortV{}} (From:SortInt{}))) [subsort{SortInt{}, SortV{}}()] // subsort
+  axiom{R} \exists{R} (Val:SortW{}, \equals{SortW{}, R} (Val:SortW{}, inj{SortInt{}, SortW{}} (From:SortInt{}))) [subsort{SortInt{}, SortW{}}()] // subsort
+//@ definition.kore:264-265
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, inj{SortInt{}, SortP{}} (From:SortInt{}))) [subsort{SortInt{}, SortP{}}()] // subsort
+  axiom{R} \exists{R} (Val:SortQ{}, \equals{SortQ{}, R} (Val:SortQ{}, inj{SortInt{}, SortQ{}} (From:SortInt{}))) [subsort{SortInt{}, SortQ{}}()] // subsort
+//@ definition.kore:355-356
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblp{}(K0:SortP{}, K1:SortP{}))) [functional{}()] // functional
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblp0{}())) [functional{}()] // functional
+//@ definition.kore:358-363
+  axiom{R} \equals{SortQ{}, R} (Lblq{}(Lblq{}(K1:SortQ{},K2:SortQ{}),K3:SortQ{}),Lblq{}(K1:SortQ{},Lblq{}(K2:SortQ{},K3:SortQ{}))) [assoc{}()] // associativity
+  axiom{R} \exists{R} (Val:SortQ{}, \equals{SortQ{}, R} (Val:SortQ{}, Lblq{}(K0:SortQ{}, K1:SortQ{}))) [functional{}()] // functional
+  axiom{R} \exists{R} (Val:SortQ{}, \equals{SortQ{}, R} (Val:SortQ{}, Lblq0{}())) [functional{}()] // functional
+  axiom{R} \equals{SortR{}, R} (Lblr{}(K:SortR{},K:SortR{}),K:SortR{}) [idem{}()] // idempotency
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblr{}(K0:SortR{}, K1:SortR{}))) [functional{}()] // functional
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblr0{}())) [functional{}()] // functional
+//@ definition.kore:368-371
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblu{}(K0:SortU{}, K1:SortU{}))) [functional{}()] // functional
+  axiom{}\implies{SortU{}} (\and{SortU{}} (Lblu{}(X0:SortU{}, X1:SortU{}), Lblu{}(Y0:SortU{}, Y1:SortU{})), Lblu{}(\and{SortU{}} (X0:SortU{}, Y0:SortU{}), \and{SortU{}} (X1:SortU{}, Y1:SortU{}))) [constructor{}()] // no confusion same constructor
+  axiom{}\not{SortU{}} (\and{SortU{}} (Lblu{}(X0:SortU{}, X1:SortU{}), Lblu0{}())) [constructor{}()] // no confusion different constructors
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblu0{}())) [functional{}()] // functional
+//@ definition.kore:373-379
+  axiom{R} \equals{SortV{}, R} (Lblv{}(Lblv{}(K1:SortV{},K2:SortV{}),K3:SortV{}),Lblv{}(K1:SortV{},Lblv{}(K2:SortV{},K3:SortV{}))) [assoc{}()] // associativity
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}(K0:SortV{}, K1:SortV{}))) [functional{}()] // functional
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv0{}())) [functional{}()] // functional
+  axiom{R} \equals{SortW{}, R} (Lblw{}(Lblw{}(K1:SortW{},K2:SortW{}),K3:SortW{}),Lblw{}(K1:SortW{},Lblw{}(K2:SortW{},K3:SortW{}))) [assoc{}()] // associativity
+  axiom{R} \equals{SortW{}, R} (Lblw{}(K:SortW{},K:SortW{}),K:SortW{}) [idem{}()] // idempotency
+  axiom{R} \exists{R} (Val:SortW{}, \equals{SortW{}, R} (Val:SortW{}, Lblw{}(K0:SortW{}, K1:SortW{}))) [functional{}()] // functional
+  axiom{R} \exists{R} (Val:SortW{}, \equals{SortW{}, R} (Val:SortW{}, Lblw0{}())) [functional{}()] // functional
+//@ definition.kore:391-396
+  axiom{} \or{SortP{}} (\exists{SortP{}} (X0:SortP{}, \exists{SortP{}} (X1:SortP{}, Lblp{}(X0:SortP{}, X1:SortP{}))), Lblp0{}(), \exists{SortP{}} (Val:SortInt{}, inj{SortInt{}, SortP{}} (Val:SortInt{})), \bottom{SortP{}}()) [constructor{}()] // no junk
+  axiom{} \or{SortQ{}} (\exists{SortQ{}} (X0:SortQ{}, \exists{SortQ{}} (X1:SortQ{}, Lblq{}(X0:SortQ{}, X1:SortQ{}))), Lblq0{}(), \exists{SortQ{}} (Val:SortInt{}, inj{SortInt{}, SortQ{}} (Val:SortInt{})), \bottom{SortQ{}}()) [constructor{}()] // no junk
+  axiom{} \or{SortR{}} (\exists{SortR{}} (X0:SortR{}, \exists{SortR{}} (X1:SortR{}, Lblr{}(X0:SortR{}, X1:SortR{}))), Lblr0{}(), \exists{SortR{}} (Val:SortInt{}, inj{SortInt{}, SortR{}} (Val:SortInt{})), \bottom{SortR{}}()) [constructor{}()] // no junk
+  axiom{} \or{SortU{}} (\exists{SortU{}} (X0:SortU{}, \exists{SortU{}} (X1:SortU{}, Lblu{}(X0:SortU{}, X1:SortU{}))), Lblu0{}(), \exists{SortU{}} (Val:SortInt{}, inj{SortInt{}, SortU{}} (Val:SortInt{})), \bottom{SortU{}}()) [constructor{}()] // no junk
+  axiom{} \or{SortV{}} (\exists{SortV{}} (X0:SortV{}, \exists{SortV{}} (X1:SortV{}, Lblv{}(X0:SortV{}, X1:SortV{}))), Lblv0{}(), \exists{SortV{}} (Val:SortInt{}, inj{SortInt{}, SortV{}} (Val:SortInt{})), \bottom{SortV{}}()) [constructor{}()] // no junk
+  axiom{} \or{SortW{}} (\exists{SortW{}} (X0:SortW{}, \exists{SortW{}} (X1:SortW{}, Lblw{}(X0:SortW{}, X1:SortW{}))), Lblw0{}(), \exists{SortW{}} (Val:SortInt{}, inj{SortInt{}, SortW{}} (Val:SortInt{})), \bottom{SortW{}}()) [constructor{}()] // no junk
