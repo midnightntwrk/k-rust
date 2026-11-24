@@ -1,0 +1,14 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "8bc135b03a22174946fc386630cd360978f9083113327593707dd76ab7b104b9",
+  "t397-functional-attribute-alone.k": "bcc4a4949e03bb8115b4432ed6029c48e6b387d69758a4cdbb0d551e2944943f"
+ },
+ "kompile": {
+  "command": "kompile --backend haskell t397-functional-attribute-alone.k -o out  (cwd: a copy of the entry's directory)",
+  "exit": 0,
+  "kore.txt": "181f3ea1ef48675802b0f45ff80f77d9772af598250eb4172dbe4524d29e255f",
+  "message": null,
+  "release": "K v7.1.337"
+ }
+}

@@ -1,0 +1,120 @@
+id = "t397-functional-attribute-alone"
+kind = "text"
+subject = "The attribute functional on a KORE symbol of which no sentence of the text states a value, as kseq, dotk and append in every kompiled text: whether the attribute by itself states that the symbol has exactly one value at every argument (for all x there is y with f(x) = y); how it stands to K's total; and what a text means where a sentence leaves such a symbol without a value somewhere, or gives it two."
+rests_on = ["kk:t14-total-no-equation", "kk:t190-eq-ens-total", "kk:t244-eq-many-valued-no-functional", "kk:t217-simp-ens", "kk:t396-ctor-attribute-alone"]
+
+[text]
+files = ["t397-functional-attribute-alone.k"]
+kompile = "accepts"
+frontend = "manual-silent"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) What the sentence would be. A symbol is interpreted as a relation unless axioms constrain it (introduction-to-matching-logic.tex:955-959). The pattern for all x there is y with f(x) = y states that f has exactly one value at every argument (:960-964); the notation f : s1 x ... x sn -> s indicates that this pattern is in the theory, and then f is called a function symbol (:968-977). So functionality is a property of the sentences of a theory: the notation, and nothing else, says that the pattern is among them.
+(2) Where the sentence is written. A text that holds the pattern for f states that f has exactly one value at every argument, whatever f's attributes. For a production a K text declares total, the K text itself states it (user_manual.md:546-551; kk:t14-total-no-equation, kk:t190-eq-ens-total), and the open question does not arise.
+(3) How functional stands to total. K's manual documents total: a symbol that cannot be equal to bottom, with function exactly one value at every argument (user_manual.md:546-551). It documents no attribute functional: neither its attribute index nor its internal index lists one (user_manual.md:3040-3125). So K's text does not say that a KORE symbol's attribute functional is K's total, nor that it differs from it; the word functional names, in matching logic, the property of (1). What kk:t14-total-no-equation and kk:t190-eq-ens-total rule of total (a value exists at every argument, the text need not say which; an equation that gives none somewhere makes the text have no model) they rule of the K attribute, through the manual's sentence, and of the sentence that states it.
+(4) Where no sentence stands, the text does not decide. This is the question of kk:t396-ctor-attribute-alone, point (4), for another attribute. The semantic information of an attribute should correspond to an axiom declared explicitly, and the meaning of an attribute is implementation-defined (kore-syntax.md:223-228); KORE's text says neither that an attribute without its axiom states the axiom nor that it states nothing. No sentence of K's text gives the KORE attribute functional a meaning, as the manual's sentence gives simplification one (kk:t217-simp-ens). Two readings: stated-laws-only, under which the attribute states nothing; functional-axiom, under which it states the pattern of (1).
+(5) A sentence that disagrees. The validity conditions of a KORE definition name no attribute (kore-syntax.md:299-320), so a disagreement is never a refusal.
+  - Where the functional sentence is written beside an equation that gives the symbol no value at some argument, or two, the text has no model there: kk:t190-eq-ens-total for no value, kk:t244-eq-many-valued-no-functional ([ruling.kore] (4)) for two.
+  - Where only the attribute stands: under stated-laws-only the disagreeing sentence holds and the attribute states nothing that it contradicts; under functional-axiom the text states one value and no value (or two) at the point, and has no model wherever the point is in the carrier, which is every model.
+  - Where the disagreeing sentence is a simplification, it is a claim and changes no value (kk:t217-simp-ens): under stated-laws-only nothing decides whether a claim that kseq(4, dotk) has no value is true; under functional-axiom it is false.
+(6) A symbol functional by attribute whose equations cover only some arguments, as append in the prelude, defined at dotk and at kseq(k, ks) (prelude.kore:10-46): under functional-axiom it has one value at every pair of SortK elements; at an element that is neither a dotk nor a kseq, if a model has one, no sentence says which value, which is kk:t14-total-no-equation's shape. Whether SortK has such elements is kk:t396-ctor-attribute-alone's reading constructors-for-sort (none) or not (some models have them). Under stated-laws-only append is a relation that its two equations constrain at dotk and at kseq only.
+(7) How this squares with "attributes are hints". As kk:t396-ctor-attribute-alone, point (8): an attribute has a meaning where a text gives it one. K's manual gives total one, and wherever K declares a production total the sentence is in the text; nothing gives one to the KORE attribute functional where it stands alone, so the point is open.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:955-959 (K 7.1.337)"
+quote = '''Note that, by default, symbols are interpreted as relations in matching logic. It is often the case, though, that we want symbols to be interpreted as (partial or total) \emph{functions}. This can be easily done by axiomatically constraining those symbols to evaluate to singletons.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:968-977 (K 7.1.337)"
+quote = '''Inspired from similar notations in other logics, we adopt the familiar notation ``$\sigma : s_1 \times \cdots \times s_n \ra s$'' to indicate that $\sigma$ is a symbol in $\Sigma_{s_1\ldots s_n,s}$ and that the pattern $ \exists y\,.\,\sigma(x_1,\ldots,x_n) = y $ is in $A$. In this case, we call $\sigma$ a \emph{function symbol} or even just a \emph{function}.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:8-10 (K 7.1.337)"
+quote = '''symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()] symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()] symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]'''
+
+[ruling.kore]
+statement = '''(1) The written text declares kseq, dotk and append with functional (kore.txt:2-4, the prelude's sentences) and holds no functional sentence of any of them; append's two equations give its value where its first argument is dotk and where it is a kseq (kore.txt:6-23, 24-41). So in the written text kseq, dotk and append have exactly one value at every argument under functional-axiom, and under stated-laws-only no sentence bounds what they denote.
+(2) For arb, declared total in the K text, the text writes the functional sentence, one Int element equal to arb() (kore.txt:47, the form of introduction-to-matching-logic.tex:960-964), and the declaration carries functional and total (kore.txt:43): arb() is one integer under every reading, and no sentence says which (kk:t14-total-no-equation). pf, declared without total, carries neither attribute and has no functional sentence (kore.txt:45).
+(3) The two simplifications (kore.txt:49-56, 58-65) are claims (kk:t217-simp-ens): that kseq(4, dotk) has no value, and that kseq(5, dotk) is the elements of kseq(7, dotk) and of kseq(8, dotk). Under functional-axiom the first is false; the second is false wherever kseq(7, dotk) and kseq(8, dotk) are two elements, which holds where kseq is also injective (kk:t396-ctor-attribute-alone's no-confusion) and inj{SortInt{}, SortKItem{}} gives 7 and 8 different elements, which no reading of kk:t396 states. Under stated-laws-only nothing decides either. Neither changes a value or takes a model from the text's other sentences; here as in kk:t396-ctor-attribute-alone's [ruling.kore] (3), those set aside the written idempotency sentence of _Set_, kk:t35-set-concat-overlap's point at the KORE level.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:2-4"
+quote = '''symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()] symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()] symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:47"
+quote = '''axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblarb{}())) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:45"
+quote = '''symbol Lblpf{}(SortInt{}) : SortInt{} [function{}(), symbol'Kywd'{}("pf")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:52"
+quote = '''\ceil{SortK{}, Q0}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4")),dotk{}())),'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$'''
+
+[[reading]]
+name = "stated-laws-only"
+statement = "The attribute functional adds nothing to the text's theory: a symbol that carries it with no functional sentence behind it is under no such axiom, interpreted as any relation its other sentences allow. This reading is about functional only; it says nothing of hook or constructor."
+answer = "kseq(k, ks) and dotk may denote no element or several; append at dotk and at a kseq is what its equations give, and elsewhere unconstrained. A sentence that gives such a symbol no value at a point holds as written."
+consequence = "A reading that treats a K sequence as one value (a configuration's <k> cell as one element) adds a statement the text does not make; a text whose sentence states #Ceil(kseq(4, dotk)) = #Bottom as an axiom has the models of its sentences."
+
+[[reading]]
+name = "functional-axiom"
+statement = "The attribute functional states the pattern for all x there is y with f(x) = y: the symbol has exactly one value at every argument, as though that sentence were written."
+answer = "kseq(k, ks), dotk and append(k1, k2) each denote exactly one element at every argument. append at an element of SortK that is neither dotk nor a kseq, if a model has one, has a value no sentence names. A sentence that gives such a symbol no value, or two, makes the text have no model."
+consequence = "Every K sequence is one value; a text whose axiom states #Ceil(kseq(4, dotk)) = #Bottom has no model."
+
+[[observe]]
+file = "kore.txt"
+contains = "symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]"
+
+[[observe]]
+file = "kore.txt"
+contains = "axiom{R} \\exists{R} (Val:SortInt{}, \\equals{SortInt{}, R} (Val:SortInt{}, Lblarb{}())) [functional{}()] // functional"
+
+[[note]]
+implementation = "kompile"
+text = "kompile writes the functional sentence exactly for the K productions that are total (declared total, or constructors): arb here, and the functional axioms of t228's a and b. A function declared without total, pf, gets neither the attribute nor the sentence. For kseq, dotk and append, declared in the prelude, it writes the attribute and no sentence. As in kk:t396-ctor-attribute-alone, the disagreements of the question can be written in a K text only as simplifications with a connective (#Ceil, #Equals) at the top of the left side: kompile refused rule 4 ~> .K => #Bottom [simplification], with the K sequence at the top of its left side ('Simplification rules expect function/functional/mlOp symbols at the top of the left hand side term'). A total function whose equation gives it two values (an earlier draft of this text had two(X) => X #Or (X +Int 1)) gives a text with no model, kk:t244-eq-many-valued-no-functional's contrast; it was left out so that this text holds no sentence that disagrees with a functional sentence it writes. (Every kompiled text, an empty module's included, also holds the idempotency sentence of _Set_, kk:t35-set-concat-overlap's point at the KORE level; the statements on models in [ruling.kore] set it aside.)"
+
+[[note]]
+implementation = "haskell"
+text = "The backend's attribute documentation (haskell-backend/docs/attributes.md:184-190) reads total with function as total-function-like and has no entry for functional. One implementation's definition (kore-syntax.md:228); not a source of this ruling."
+
+[[note]]
+implementation = "kcore"
+text = "M0's Cons-Fun items for kseq and dotk are the reading functional-axiom. While this entry is unsettled they are a named hypothesis (kk:t397-functional-attribute-alone#functional-axiom), as M1-PLAN says. append is a third symbol functional by attribute alone, defined by cases on dotk and kseq."

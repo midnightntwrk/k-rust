@@ -1,0 +1,102 @@
+id = "t398-hooked-algebraic-attribute"
+kind = "text"
+subject = "assoc, comm, idem and unit on hooked symbols of INT that belong to no collection: hadd (INT.add, assoc, comm, unit(zero)), hmax (INT.max, assoc, comm, idem) and hsub (INT.sub, assoc, comm, idem, unit(zero)). What each of the four states of the symbol, in the K text and in the written KORE text; and what the text means where the hook's value violates the law."
+rests_on = ["kk:t193-hook-eq-user", "kk:t237-hook-eq-owed", "kk:t296-total-silent-hook", "kk:t190-eq-ens-total", "kk:t100-ctor-unit", "kk:t35-set-concat-overlap", "kk:t217-simp-ens"]
+
+[text]
+files = ["t398-hooked-algebraic-attribute.k"]
+kompile = "accepts"
+frontend = "differs"
+frontend_difference = "The manual says that comm indicates a commutative production and that K generates the axioms of the concept (user_manual.md:958-963). The kompiled text holds no commutativity axiom for hadd, hmax or hsub and drops comm from their declarations (kore.txt:6, 8, 10). For assoc, idem and unit it writes the axioms (kore.txt:24-35); it keeps idem and unit on the declarations and drops assoc."
+
+[ruling]
+status = "settled"
+form = "no-model"
+statement = "(1) What each attribute states. assoc, comm, idem and unit on a production state that it is associative, commutative, idempotent and has the named unit: in the K text as the manual's sentence on them, in the written KORE text as the axioms written for them, which are sentences of the theory like any other. For a symbol whose hook gives a value at every argument, as here, idempotent means x x = x at every x. (2) hadd and hmax. The hooks give hadd the sum and hmax the maximum (kk:t193-hook-eq-user); the sum is associative and commutative with unit 0, and the maximum associative, commutative and idempotent, so the laws are true of the values and add nothing: they take no model from the text's other sentences, and wherever those (hsub's laws aside) have a model, hadd is the sum and hmax the maximum in it. (3) hsub. The hook gives hsub the difference. The difference is not associative ((1 - 2) - 3 = -4, 1 - (2 - 3) = 2), not idempotent (1 - 1 = 0), has 0 as no left unit (0 - 1 = -1) and is not commutative. The law and the hook's value are both sentences of the text and give hsub(1, 1) two values: the text has no model, in K and as written (kk:t237-hook-eq-owed's ruling for an equation false of a hook's value). It is not a refusal, and the law is no hypothesis of a reading here: the text fixes both and they conflict. (4) A hook K's text gives no value. There the law is a sentence about the symbol, and the models are exactly the interpretations of the symbol under which it holds: the law is a condition every model meets, which is what a hypothesis on the hook's interpretation states, and the text has no model only if no interpretation of the hook satisfies it. An interpretation that violates it is not an interpretation of the text."
+reason = '''
+(1) The K text. The manual says that assoc, comm, idem and unit indicate whether a production is associative, commutative, idempotent and has a unit, and that K generates axioms related to each concept into the definition (user_manual.md:958-963). It names no exception for a hooked symbol or for a symbol of no collection, and puts no condition on one attribute beside another (kk:t100-ctor-unit, point (2), for unit without assoc). So the K text states of hadd, hmax and hsub each law it declares.
+(2) What idempotent states of a total symbol. For a partial operation the word is read as x x = x wherever x x has a value (kk:t35-set-concat-overlap, point (3)). hadd, hmax and hsub are declared total and their hooks give a value at every pair of integers, so wherever is everywhere: idem states x x = x at every integer.
+(3) The values. A symbol of the text's own hooked to a hook of INT has the value the hook gives (kk:t193-hook-eq-user): INT.add the sum, INT.sub the difference (domains.md:1238, 1266-1267), INT.max the maximum (domains.md:1281, 1285). zero() is 0 by its equation.
+(4) hadd and hmax. The sum is associative, commutative and has 0 as unit on both sides; the maximum is associative, commutative and idempotent. Each law is true of the hook's values at every argument: the laws state nothing beyond the values (as kk:t193-hook-eq-user's equation does).
+(5) hsub. At 1, 2, 3 the difference gives (1 - 2) - 3 = -4 and 1 - (2 - 3) = 2; at 1, 1 it gives 0, not 1; at 0, 1 it gives -1, not 1; 1 - 2 and 2 - 1 differ. A sentence of the text false of a hook's value at a point states two values there, and the text has no model (kk:t237-hook-eq-owed, as kk:t190-eq-ens-total for two sentences that disagree at a point). A symbol is interpreted at every element of its argument sorts (introduction-to-matching-logic.tex:704-713), so every model applies hsub at 1 and 1: the text has no model.
+(6) Not a refusal, and not inert. No validity condition of a KORE definition speaks of attributes or of a law false of a hook (kore-syntax.md:299-320): the text is valid and means what its sentences state. The laws are sentences of the definition (1); no sentence of K's text puts them outside the main semantics, as the manual puts a simplification (kk:t217-simp-ens, point (4)), so a reading that leaves them inert drops sentences the text states.
+(7) Where K's text gives the hook no value. Then nothing beside the law states the symbol's value, and the law constrains the interpretation: the models are the interpretations under which it holds. Read as a hypothesis on the hook's interpretation, the law gives the same models. The text has a model exactly where some interpretation satisfies the laws together with its other sentences.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:958-963 (K 7.1.337)"
+quote = "These attributes are used to indicate whether a collection or a production is associative, commutative, idempotent, and/or has a unit. In general, you should not need to apply these attributes to productions yourself, however, they do have certain special meaning to K. K will generate axioms related to each of these concepts into your definition for you automatically."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1238 (K 7.1.337)"
+quote = "* Compute the sum `+Int` or difference `-Int` of two integers."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1266-1267 (K 7.1.337)"
+quote = '''Int "+Int" Int [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)] | Int "-Int" Int [function, total, symbol(_-Int_), left, smt-hook(-), hook(INT.sub)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1281 (K 7.1.337)"
+quote = "You can compute the minimum and maximum `minInt` and `maxInt` of two integers."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1285 (K 7.1.337)"
+quote = '''| "maxInt" "(" Int "," Int ")"   [function, total, smt-hook((ite (< #1 #2) #2 #1)), hook(INT.max)]'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-713 (K 7.1.337)"
+quote = '''A \emph{matching logic $(S,\Sigma)$-model} $M$ consists of: An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty; and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[ruling.kore]
+statement = '''(1) The written laws. For hadd the text writes associativity and the right and left units with zero (kore.txt:24-26); for hmax associativity and idempotency (kore.txt:28-29); for hsub associativity, idempotency and the two units (kore.txt:31-34). Each is an axiom \equals between two applications at every element of Int: hsub(K, K) = K at every K, hsub(zero(), K) = K at every K. The declarations keep idem and unit as attributes (kore.txt:6, 8, 10) beside those axioms; assoc is only an axiom, and comm is neither an axiom nor an attribute. Each law but comm is thus stated by a sentence, which holds whatever its attribute ([assoc{}()], [idem{}()], [unit{}()]) is read to say. (2) The hooks are INT.add, INT.max and INT.sub (kore.txt:6, 8, 10), and zero() is 0 (kore.txt:39-43). hsub's idempotency axiom gives hsub(1, 1) the element 1, the hook the element 0: the written text has no model, as the K text has none; it holds the same contradiction without comm. hadd's and hmax's written laws are true of their hooks' values. (3) The collections in the same text. _Map_ gets associativity and the two units (kore.txt:16-18), true of MAP.concat where it has a value and where it has none (two maps with a key in common give no value on both sides of each law). _Set_ gets associativity, idempotency and the two units (kore.txt:19-22), and SetItem a functional axiom (kore.txt:14); the idempotency sentence at a set with an element against SET.concat's nilpotence is kk:t35-set-concat-overlap's point at the KORE level, which this entry does not rule. Read by this entry's (1), as a sentence, with SET.concat's value it leaves the written text no model; every kompiled text holds it, an empty module's included. (4) The verdicts of (2) and (3) read hook{}() as giving the hook's value, as kk:t193-hook-eq-user, kk:t237-hook-eq-owed and kk:t296-total-silent-hook do. A reading under which the hook attribute added nothing to the theory would leave hsub constrained by its laws alone, and the written text would have models.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:10"
+quote = '''hooked-symbol Lblhsub{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.sub"), idem{}(), symbol'Kywd'{}("hsub"), total{}(), unit{}(Lblzero{}())]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:31-34"
+quote = '''axiom{R} \equals{SortInt{}, R} (Lblhsub{}(Lblhsub{}(K1:SortInt{},K2:SortInt{}),K3:SortInt{}),Lblhsub{}(K1:SortInt{},Lblhsub{}(K2:SortInt{},K3:SortInt{}))) [assoc{}()] // associativity axiom{R} \equals{SortInt{}, R} (Lblhsub{}(K:SortInt{},K:SortInt{}),K:SortInt{}) [idem{}()] // idempotency axiom{R}\equals{SortInt{}, R} (Lblhsub{}(K:SortInt{},Lblzero{}()),K:SortInt{}) [unit{}()] // right unit axiom{R}\equals{SortInt{}, R} (Lblhsub{}(Lblzero{}(),K:SortInt{}),K:SortInt{}) [unit{}()] // left unit'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:24"
+quote = '''axiom{R} \equals{SortInt{}, R} (Lblhadd{}(Lblhadd{}(K1:SortInt{},K2:SortInt{}),K3:SortInt{}),Lblhadd{}(K1:SortInt{},Lblhadd{}(K2:SortInt{},K3:SortInt{}))) [assoc{}()] // associativity'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:6"
+quote = '''hooked-symbol Lblhadd{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), symbol'Kywd'{}("hadd"), total{}(), unit{}(Lblzero{}())]'''
+
+[[ruling.kore.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[observe]]
+file = "kore.txt"
+contains = "axiom{R} \\equals{SortInt{}, R} (Lblhsub{}(K:SortInt{},K:SortInt{}),K:SortInt{}) [idem{}()] // idempotency"
+
+[[observe]]
+file = "kore.txt"
+absent = "comm{}()"
+
+[[note]]
+implementation = "kompile"
+text = "A project hook. kompile accepts syntax Int ::= add(Int, Int) [function, total, assoc, hook(TOY.add), symbol(add)] (TOY being no hook of K's library) and writes add as a plain symbol, not a hooked-symbol, with no hook attribute, its associativity axiom and its functional axiom (scratch kompile, progress log). The KORE text kcore-spec's proj-hook example reads is written by another tool: there sentence 227 is the associativity axiom \\equals(add(add(K1, K2), K3), add(K1, add(K2, K3))) [assoc{}()] beside a hooked-symbol with hook TOY.add. Either way the law is an axiom, point (7) of the reason."
+
+[[note]]
+implementation = "kcore"
+text = "Reading the proj-hook sentence 227 as inert drops a sentence of the text (reason (6)); KCore's FnLaws hypothesis on the hook's interpretation is the sentence itself, reason (7), so READER.hooked-assoc-not-inert is right that inertness is a defect, and the hypothesis form is the text's meaning, not a reading."

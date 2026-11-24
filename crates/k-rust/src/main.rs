@@ -257,7 +257,12 @@ fn run(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
     k_rust::inner::DiagnosticWork::environment()?;
     match command {
         Command::Kcompile(options) => kcompile(options.into()).map(|()| ExitCode::SUCCESS),
-        Command::Kast(options) => kast(options.into()).map(|()| ExitCode::SUCCESS),
+        Command::Kast(options) => if options.compiled_definition.is_some() {
+            kast_compiled(options.into())
+        } else {
+            kast(options.into())
+        }
+        .map(|()| ExitCode::SUCCESS),
         Command::Krun(options) => krun(options.into()),
         Command::KoreExec(options) => run_kore_measured(
             "kore-exec",
@@ -591,13 +596,39 @@ struct KcompileArgs {
 struct KastArgs {
     /// K definition file whose grammar should parse the program. Only MODULE, the modules
     /// `kcompile` keeps for any main module, and their imports are loaded past the module
-    /// structure, so an error in another module is not reported.
-    #[arg(value_name = "DEFINITION")]
-    definition: PathBuf,
+    /// structure, so an error in another module is not reported. With `--definition`, the one
+    /// positional argument is the program file.
+    #[arg(
+        value_name = "DEFINITION",
+        required_unless_present = "compiled_definition"
+    )]
+    definition: Option<PathBuf>,
 
     /// Module whose grammar should parse the program.
-    #[arg(short = 'm', long, value_name = "MODULE")]
-    module: String,
+    #[arg(
+        short = 'm',
+        long,
+        value_name = "MODULE",
+        required_unless_present = "compiled_definition",
+        conflicts_with = "compiled_definition"
+    )]
+    module: Option<String>,
+
+    /// Runnable directory produced by `krust kcompile`, read in place of a source DEFINITION and
+    /// MODULE: a program is parsed with its syntax module, and `--output kore` prints the KORE
+    /// `krun --definition DIR` reads the input as.
+    #[arg(
+        long = "definition",
+        value_name = "DIR",
+        conflicts_with_all = ["gen_parser", "gen_glr_parser", "batch_case", "batch_reject_case"]
+    )]
+    compiled_definition: Option<PathBuf>,
+
+    /// What the input is: a `program`, parsed at `--sort` as `krun` parses `$PGM`, or a
+    /// `pattern`, a configuration pattern in rule syntax as `krun --pattern` reads it, which
+    /// requires `--definition` and `--output kore`.
+    #[arg(long, value_enum, default_value_t)]
+    input: KastInputArg,
 
     /// Backend whose module view parses the program (the same default as `kcompile`, so the
     /// grammar always matches the compiled artifact).
@@ -609,7 +640,7 @@ struct KastArgs {
         short = 's',
         long,
         value_name = "SORT",
-        required_unless_present_any = ["batch_case", "batch_reject_case"],
+        required_unless_present_any = ["batch_case", "batch_reject_case", "compiled_definition"],
         conflicts_with_all = ["batch_case", "batch_reject_case"]
     )]
     sort: Option<String>,
@@ -1426,6 +1457,16 @@ enum OutputFormat {
     #[default]
     Text,
     Json,
+    /// The KORE pattern the input denotes in the compiled definition (`kast --definition DIR`
+    /// only).
+    Kore,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, ValueEnum)]
+enum KastInputArg {
+    #[default]
+    Program,
+    Pattern,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, ValueEnum)]
@@ -1461,6 +1502,7 @@ impl From<ExecutionStrategyArg> for ExecutionMode {
 #[derive(Debug)]
 struct KastOptions {
     common: CommonOptions,
+    input: KastInputArg,
     backend: CompilationBackend,
     sort: Option<String>,
     batch_cases: Vec<KastBatchCase>,
@@ -1471,6 +1513,33 @@ struct KastOptions {
     gen_parser: bool,
     gen_glr_parser: bool,
     bison_stack_max_depth: u64,
+}
+
+/// `kast --definition DIR`: the input read against a runnable artifact.
+#[derive(Debug)]
+struct KastCompiledOptions {
+    directory: PathBuf,
+    input: KastInputArg,
+    sort: Option<String>,
+    expression: Option<String>,
+    program_file: Option<PathBuf>,
+    output: OutputFormat,
+}
+
+impl From<KastArgs> for KastCompiledOptions {
+    fn from(arguments: KastArgs) -> Self {
+        Self {
+            directory: arguments
+                .compiled_definition
+                .expect("dispatched only with --definition"),
+            input: arguments.input,
+            sort: arguments.sort,
+            expression: arguments.expression,
+            // With `--definition`, the one positional argument clap reads is the program file.
+            program_file: arguments.definition.or(arguments.program_file),
+            output: arguments.output,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -1934,10 +2003,15 @@ impl From<KastArgs> for KastOptions {
         let batch_reject_cases = collect_cases(arguments.batch_reject_case);
         Self {
             common: arguments.source.common(
-                arguments.definition,
-                arguments.module,
+                arguments
+                    .definition
+                    .expect("clap requires DEFINITION without --definition"),
+                arguments
+                    .module
+                    .expect("clap requires --module without --definition"),
                 arguments.warnings.policy(),
             ),
+            input: arguments.input,
             backend: arguments.backend.into(),
             sort: arguments.sort,
             batch_cases,
@@ -2588,6 +2662,9 @@ fn parsed_definition_for_json(
 }
 
 fn kast(options: KastOptions) -> Result<(), Box<dyn Error>> {
+    if options.output == OutputFormat::Kore || options.input == KastInputArg::Pattern {
+        return Err("--output kore and --input pattern read the compiled definition: pass --definition DIR, a runnable directory of `krust kcompile`, in place of DEFINITION and --module".into());
+    }
     let loaded = load_definition(&options.common, Some(options.backend), None)?;
     let mut diagnostics = loaded.diagnostics().to_vec();
     diagnostics.extend(
@@ -2668,7 +2745,78 @@ fn kast(options: KastOptions) -> Result<(), Box<dyn Error>> {
     match options.output {
         OutputFormat::Text => println!("{}", program.to_kast_text()),
         OutputFormat::Json => println!("{}", program.to_kast_json_pretty()?),
+        OutputFormat::Kore => unreachable!("refused above without --definition"),
     }
+    Ok(())
+}
+
+/// `kast --definition DIR`: the input read against the runnable artifact's compiled definition,
+/// as `krun --definition DIR` reads it.
+///
+/// A program is parsed with the artifact's syntax module at `--sort`; `--output kore` prints the
+/// KORE pattern it denotes at that sort, typed and converted as krun converts `$PGM`
+/// (`ConfigurationAssembler::program_kore`), and `text` or `json` its KAST. A pattern is compiled
+/// as `krun --pattern` compiles one, and its KORE target is printed.
+fn kast_compiled(options: KastCompiledOptions) -> Result<(), Box<dyn Error>> {
+    let artifact = load_runnable_artifact(&options.directory)?;
+    let grammar = k_rust::kompile::ProgramGrammar::new(&artifact.frontend_definition)?;
+    let (file, source) = read_program_source(options.expression, options.program_file)?;
+    let pattern = match options.input {
+        KastInputArg::Program => {
+            let sort = parse_sort(
+                options
+                    .sort
+                    .as_deref()
+                    .ok_or("--input program requires --sort")?,
+            )?;
+            if options.output != OutputFormat::Kore {
+                let parser =
+                    ProgramParser::from_resolved(grammar.resolved(), &artifact.syntax_module)?;
+                let program = parser.present(parser.parse_file(&sort, &source, &file)?);
+                match options.output {
+                    OutputFormat::Text => println!("{}", program.to_kast_text()),
+                    OutputFormat::Json => println!("{}", program.to_kast_json_pretty()?),
+                    OutputFormat::Kore => unreachable!("handled below"),
+                }
+                return Ok(());
+            }
+            let mut assembler = k_rust::kompile::ConfigurationAssembler::new(
+                &grammar,
+                artifact.main_module.clone(),
+                artifact.syntax_module.clone(),
+                &artifact.configuration_variables,
+            );
+            assembler
+                .program_kore(&sort, &source, &file)
+                .map_err(krun_configuration_error)?
+        }
+        KastInputArg::Pattern => {
+            if options.output != OutputFormat::Kore {
+                return Err("--input pattern is printed only as --output kore".into());
+            }
+            if options.sort.is_some() {
+                return Err("--sort does not apply to --input pattern: a pattern is read as a configuration, as `krun --pattern` reads it".into());
+            }
+            let execution =
+                k_rust::definition::ResolvedDefinition::resolve(&artifact.execution.decode()?)?;
+            match compile_search_pattern(
+                grammar.resolved(),
+                &execution,
+                &artifact.main_module,
+                &source,
+                command_line_pattern_attributes(&source),
+            ) {
+                Ok(compiled) => compiled.pattern,
+                Err(error) => {
+                    if let CompileSearchPatternError::CellConcretization(cell_error) = &error {
+                        emit_diagnostics(&cell_error.diagnostics);
+                    }
+                    return Err(error.into());
+                }
+            }
+        }
+    };
+    println!("{}", KorePrinter::pretty(100).print_pattern(&pattern));
     Ok(())
 }
 

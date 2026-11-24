@@ -391,6 +391,59 @@ impl<'g> ConfigurationAssembler<'g> {
         if self.program.is_some() {
             return Err(ConfigurationError::Duplicate { name: "PGM".into() });
         }
+        let (program, _) = self.expanded_program(start_sort, text, file)?;
+        self.ensure_program_injector()?;
+        let injector = self.reset_program_injector();
+        let value = self.to_kore(injector, &self.syntax_module, &program, "$PGM")?;
+        self.program = Some(ConfigurationBinding {
+            name: "$PGM".to_owned(),
+            value,
+        });
+        Ok(())
+    }
+
+    /// The KORE pattern that the program `text`, read from the file `file`, denotes at the sort
+    /// `start_sort` denotes: parsed with the syntax module, macro-expanded and typed as
+    /// [`Self::program_file`] reads it, and placed at that sort where [`Self::program_file`]
+    /// places it at `K` for `$PGM`'s map entry. Nothing is bound, and `start_sort` need not be
+    /// `$PGM`'s sort.
+    ///
+    /// Where `start_sort` is `$PGM`'s declared sort, [`Self::program_pattern`] of the result
+    /// binds `$PGM` to the value [`Self::program_file`] of the text binds it to: that is how a
+    /// program is parsed once and then run any number of times.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::program_file`], but for [`ConfigurationError::Duplicate`].
+    pub fn program_kore(
+        &mut self,
+        start_sort: &KastSort,
+        text: &str,
+        file: &str,
+    ) -> Result<Pattern, ConfigurationError> {
+        let (program, denoted) = self.expanded_program(start_sort, text, file)?;
+        self.ensure_program_injector()?;
+        let injector = self.reset_program_injector();
+        ConfigurationValue::kore_at(
+            injector,
+            self.grammar.resolved(),
+            &self.main_module,
+            &self.syntax_module,
+            &program,
+            "$PGM",
+            &denoted,
+        )
+    }
+
+    /// The program `text`, read from `file`, parsed with the syntax module at `start_sort` and
+    /// macro-expanded at the configuration position of the sort `start_sort` denotes, with that
+    /// sort.
+    fn expanded_program(
+        &mut self,
+        start_sort: &KastSort,
+        text: &str,
+        file: &str,
+    ) -> Result<(ExpandedProgram, KastSort), ConfigurationError> {
         // The syntax module's parser is kept with the configuration values' parsers, so a
         // variable parsed with the same module shares it.
         if !self.parsers.contains_key(&self.syntax_module) {
@@ -405,27 +458,33 @@ impl<'g> ConfigurationAssembler<'g> {
             .parse_file(start_sort, text, file)
             .map_err(ConfigurationError::Program)?;
         let position = configuration_position(&denoted);
-        let program = self.expand(program, &position)?;
-        // The program is instantiated independently of the configuration values; no sentence
-        // sort variable may survive in either kind of ground value. Its injector draws its fresh
-        // sort parameters from zero for each program, as a new injector does.
+        Ok((self.expand(program, &position)?, denoted))
+    }
+
+    /// Create the program's injector unless it exists.
+    fn ensure_program_injector(&mut self) -> Result<(), ConfigurationError> {
         if self.program_injector.is_none() {
             self.program_injector = Some(SortInjector::new(
                 self.grammar.resolved(),
                 &self.main_module,
             )?);
         }
+        Ok(())
+    }
+
+    /// The program's injector ([`Self::ensure_program_injector`]), with its fresh sort parameters
+    /// drawn from zero again.
+    ///
+    /// The program is instantiated independently of the configuration values; no sentence sort
+    /// variable may survive in either kind of ground value. Its injector draws its fresh sort
+    /// parameters from zero for each program, as a new injector does.
+    fn reset_program_injector(&self) -> &SortInjector<'g, 'g> {
         let injector = self
             .program_injector
             .as_ref()
-            .expect("the program injector was created above");
+            .expect("ensure_program_injector created the injector");
         injector.reset_sort_parameters();
-        let value = self.to_kore(injector, &self.syntax_module, &program, "$PGM")?;
-        self.program = Some(ConfigurationBinding {
-            name: "$PGM".to_owned(),
-            value,
-        });
-        Ok(())
+        injector
     }
 
     /// Bind `$PGM` to `term`, a term over this definition's labels built without the parser:
@@ -1033,6 +1092,34 @@ mod value {
                 sort,
                 variable,
             )
+        }
+
+        /// The KORE pattern of sort `target` that `program` denotes: typed as [`Self::from_expanded`]
+        /// types it, and placed at `target`, which must be at least the sort its typing gives
+        /// it, in place of `K`. It is no transport payload: nothing is bound by it.
+        pub(super) fn kore_at(
+            injector: &SortInjector<'_, '_>,
+            resolved: &ResolvedDefinition,
+            main_module: &str,
+            token_module: &str,
+            program: &ExpandedProgram,
+            variable: &str,
+            target: &KastSort,
+        ) -> Result<Pattern, ConfigurationError> {
+            let (term, sort) = Self::typed(injector, main_module, program, variable)?;
+            let placement = injector.placement(&sort, target).ok_or_else(|| {
+                ConfigurationError::ValueSort(Box::new(ValueSortMismatch {
+                    variable: variable.into(),
+                    declared: target.clone(),
+                    actual: sort,
+                }))
+            })?;
+            Ok(term_to_kore_from_resolved_with_token_module(
+                resolved,
+                main_module,
+                token_module,
+                &placement.apply(term),
+            )?)
         }
 
         fn typed(

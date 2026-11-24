@@ -1434,3 +1434,53 @@ fn a_term_binding_checks_its_name_as_a_text_binding_does() {
         Err(ConfigurationError::UnknownVariable { name, .. }) if name == "MISSING"
     ));
 }
+
+/// `program_kore` reads a program as `program` reads it and gives the KORE it denotes at the
+/// sort it is read at; `program_pattern` of that KORE, read at `$PGM`'s sort, assembles the
+/// configuration `program` of the text assembles: for a program of `$PGM`'s sort, of a strict
+/// subsort, and a macro, which both expand.
+#[test]
+fn a_program_read_as_kore_binds_the_value_its_text_binds() {
+    let compiled = compiled(
+        r#"
+module MAIN
+  syntax Foo ::= "foo" [symbol(foo)] | box(Foo) [symbol(box)] | Bar
+  syntax Bar ::= "bar" [symbol(bar)] | "barMacro" [macro, symbol(barMacro)]
+  rule barMacro => bar
+  configuration <k> $PGM:Foo </k>
+endmodule
+"#,
+        "MAIN",
+    );
+    let grammar = ProgramGrammar::new(&compiled.frontend).unwrap();
+    let new = || ConfigurationAssembler::new(&grammar, "MAIN", "MAIN", &compiled.variables);
+    let file = k_rust::inner::UNNAMED_PROGRAM;
+    for program in ["foo", "box(bar)", "bar", "barMacro", "box(barMacro)"] {
+        let mut text = new();
+        text.program(&Sort::new("Foo"), program).unwrap();
+        let expected = render(&text.finish().unwrap());
+        let kore = new()
+            .program_kore(&Sort::new("Foo"), program, file)
+            .unwrap();
+        let mut bound = new();
+        bound.program_pattern(kore).unwrap();
+        assert_eq!(render(&bound.finish().unwrap()), expected, "{program}");
+    }
+    // The KORE is at the sort the program is read at, injected from the sort its typing gives it.
+    let at = |sort: &str, program: &str| {
+        render(&new().program_kore(&Sort::new(sort), program, file).unwrap())
+    };
+    assert_eq!(at("Bar", "bar"), "Lblbar{}()");
+    assert_eq!(at("Foo", "bar"), "inj{SortBar{}, SortFoo{}}(Lblbar{}())");
+    assert_eq!(
+        at("Foo", "barMacro"),
+        "inj{SortBar{}, SortFoo{}}(Lblbar{}())"
+    );
+    // Reading binds nothing: the configuration still misses `$PGM`.
+    let mut reader = new();
+    reader.program_kore(&Sort::new("Foo"), "foo", file).unwrap();
+    assert!(matches!(
+        reader.finish(),
+        Err(ConfigurationError::Missing { .. })
+    ));
+}

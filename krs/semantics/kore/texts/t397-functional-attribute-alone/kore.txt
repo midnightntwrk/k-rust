@@ -1,0 +1,65 @@
+//@ definition.kore:10-12
+    symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+    symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+    symbol append{}(SortK{}, SortK{}) : SortK{} [function{}(), functional{}()]
+//@ definition.kore:13-48
+    axiom {R} \implies{R}(
+        \and{R}(
+            \top{R}(),
+            \and{R}(
+                \in{SortK{}, R}(X0:SortK{}, dotk{}()),
+            \and{R}(
+                \in{SortK{}, R}(X1:SortK{}, TAIL:SortK{}),
+                \top{R}()
+            ))
+        ),
+        \equals{SortK{}, R}(
+            append{}(X0:SortK{}, X1:SortK{}),
+            \and{SortK{}}(
+                TAIL:SortK{},
+                \top{SortK{}}()
+            )
+        )
+    ) []
+    axiom {R} \implies{R}(
+        \and{R}(
+            \top{R}(),
+            \and{R}(
+                \in{SortK{}, R}(X0:SortK{}, kseq{}(K:SortKItem{}, KS:SortK{})),
+            \and{R}(
+                \in{SortK{}, R}(X1:SortK{}, TAIL:SortK{}),
+                \top{R}()
+            ))
+        ),
+        \equals{SortK{}, R}(
+            append{}(X0:SortK{}, X1:SortK{}),
+            \and{SortK{}}(
+                kseq{}(K:SortKItem{}, append{}(KS:SortK{}, TAIL:SortK{})),
+                \top{SortK{}}()
+            )
+        )
+    ) []
+//@ definition.kore:150
+  symbol Lblarb{}() : SortInt{} [function{}(), functional{}(), symbol'Kywd'{}("arb"), total{}()]
+//@ definition.kore:183
+  symbol Lblpf{}(SortInt{}) : SortInt{} [function{}(), symbol'Kywd'{}("pf")]
+//@ definition.kore:285
+  axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lblarb{}())) [functional{}()] // functional
+//@ definition.kore:380-387
+  axiom{R,Q0} \implies{R} (
+    \top{R}(),
+    \equals{Q0,R} (
+      \ceil{SortK{}, Q0}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("4")),dotk{}())),
+     \and{Q0} (
+       \bottom{Q0}(),
+        \top{Q0}())))
+  [UNIQUE'Unds'ID{}("60594cb84f8babae7ab439886eb370965d08537bb278f89cfa5bb12bdc121ec3"), simplification{}("")]
+//@ definition.kore:630-637
+  axiom{R,Q0} \implies{R} (
+    \top{R}(),
+    \equals{Q0,R} (
+      \equals{SortK{}, Q0}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("5")),dotk{}()),\or{SortK{}}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("7")),dotk{}()),kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("8")),dotk{}()))),
+     \and{Q0} (
+       \top{Q0}(),
+        \top{Q0}())))
+  [UNIQUE'Unds'ID{}("39d4a7e626dc8c1f6acdac79b52b7979b4e423a7d4841cc84d007bc521a5ec6f"), simplification{}("")]
