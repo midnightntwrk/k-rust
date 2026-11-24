@@ -1317,16 +1317,21 @@ fn token_shadowing_refusal(variables: &[TokenShadowingVariable]) -> String {
                 name,
                 place,
                 token_sorts,
-                spellings,
+                ..
             } = variable;
             let sorts = token_sorts
                 .iter()
                 .map(|sort| format!("`{sort}`"))
                 .collect::<Vec<_>>()
                 .join(" and of ");
-            // k-rust joins the literals, one per token sort, with " or "; each is quoted on its
-            // own, so that no code span holds the word.
-            let spellings = spellings.replace(" or ", "` or `");
+            // One `#token` literal per sort, from the structured fields rather than from k-rust's
+            // joined `spellings` text: `name` is a K variable's name and each sort a K sort's,
+            // neither of which can hold `"` or `\`, so the literal needs no escape.
+            let spellings = token_sorts
+                .iter()
+                .map(|sort| format!("#token(\"{name}\", \"{sort}\")"))
+                .collect::<Vec<_>>()
+                .join("` or `");
             let token = if token_sorts.len() > 1 {
                 "a token"
             } else {
