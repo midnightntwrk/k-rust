@@ -135,7 +135,7 @@ finals = ["<KORE pattern>", ...]   # or
 
 | key | value | the end |
 | --- | --- | --- |
-| `finals` | a list of KORE patterns, each a string; `[]` for none | the text's theory (its written sentences with the conventions, without the ruled errata) has a model, and in each of its models the states with no successor reachable in zero or more steps from a state the start denotes are exactly the states the patterns denote |
+| `finals` | a list of KORE patterns, each a string; `[]` for none | the text's theory (its written sentences with the conventions, without the ruled errata) has a model, and in each of its models the states reachable in zero or more steps from a state the start denotes to which no rule applies (`kk:t06-final-configuration`) are exactly the states the patterns denote. A state to which a rule applies with a result that has no value is no end: it is not final, and it has no successor by that rule (`kk:t05-rule-ensures-result`); whether a rule whose right side has no value applies there is `kk:t03-applied-rule-blocks`'s point |
 | `open` | the full id of an unsettled entry, the entry itself or one of `rests_on` | the end depends on that entry's open point: its readings give different ends |
 | `refused` | the full id of a settled entry | the text is invalid, and an implementation refuses it naming that entry: the first entry of the validity family, in the order of `kk:t414-duplicate-declaration` reason (5), whose condition the text fails |
 | `unsupported` | a ticket's name, not a `kk:` id | the text holds a construct the native `kore.k` does not cover yet, and the ticket covers it; the answer expected is that refusal, distinct from a no-meaning one |
