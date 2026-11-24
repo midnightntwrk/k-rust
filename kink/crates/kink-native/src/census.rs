@@ -360,7 +360,8 @@ fn token_hook_signature(hook: &str) -> Option<&'static str> {
 /// sort hook, and is no builtin sort.
 ///
 /// Rule H asks whether K's text states the hook at the symbol's sorts. The reference declares
-/// these hooks only at `Id` (`Id2String`, `String2Id`, domains.md:2295-2296), but K's text states
+/// `STRING.token2string` only at `Id` (`Id2String`, domains.md:2295) and `STRING.string2token`
+/// only at `Id` and `KVar` (`String2Id`, domains.md:2296, and `String2KVar`), but K's text states
 /// them at any token sort: the manual says "The hook `STRING.token2string` allows conversion of
 /// any token to a string", of `FooToString(Foo)` at a sort of the user's own, and "Similarly, the
 /// hook `STRING.string2Token` allows the inverse" (user_manual.md:620-631), which the catalogue
@@ -371,9 +372,11 @@ fn token_hook_signature(hook: &str) -> Option<&'static str> {
 /// `Bytes`, a sort hooked `INT.Int`) a token is a value of that sort's domain, not a text, and
 /// kink-native refuses every test state of a definition declaring the hooks there
 /// (`bridge::validate_test_initial_state`, TB-02 review 4 F1), and a constructor sort with no
-/// `[token]` declaration has no token to convert; each stays rule H's finding. Whether a run's
-/// `String2Token` of a text that names no token of `T` has a value is the run's: k-rust marks
-/// it on the run's lists (`outside-domain` or an unspecified value), never the census's.
+/// `[token]` declaration has no token to convert; each stays rule H's finding. What a run's
+/// `String2Token` of a text that names no token of `T` gives is the run's, never the census's:
+/// k-rust gives a partial symbol's application `\bottom`, marked `outside-domain` on the run's
+/// `implementationChosenValues` list, and leaves a `total` symbol's application unevaluated as
+/// a value the definition does not determine (`UnsupportedHookReason::Unspecified`).
 fn natural_token_hook(symbol: &Symbol, backend: &BackendDefinition) -> bool {
     let token_sort = |sort: &Sort| {
         matches!(sort.node(), SortNode::Application { name, arguments }

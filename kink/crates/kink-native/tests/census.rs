@@ -645,10 +645,10 @@ fn token_hook_definition(name: &str, module: &str, declarations: &str) -> Valida
 /// (kk:t405-hook-attribute, statement (A) and reason (1); `user_manual.md:620-631`, "allows
 /// conversion of any token to a string", `FooToString(Foo)`, and its inverse), so rule H admits
 /// `(T) -> String` and `(String) -> T` at a `[token]` sort `T` with no sort hook, besides the
-/// reference's `Id` signatures. At a hooked sort (`Int`), at a constructor sort (`Plain`, no
-/// `[token]`) and with another result sort the hooks stay rule H's finding, whose expectation
-/// names what is admitted. Neither hook is one the exclusion census reads: K's text determines
-/// the value, the token's text as a String.
+/// reference's signatures (`Id`, and `KVar` for `string2token`). At a hooked sort (`Int`), at a
+/// constructor sort (`Plain`, no `[token]`) and with another result sort the hooks stay rule H's
+/// finding, whose expectation names what is admitted. Neither hook is one the exclusion census
+/// reads: K's text determines the value, the token's text as a String.
 #[test]
 fn token_conversions_are_admitted_at_an_unhooked_token_sort() {
     use CensusClass::H;

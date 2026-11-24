@@ -755,6 +755,12 @@ fn an_expectation_may_state_cells_by_name_and_content() {
         unmet["difference"],
         "{checked:#}"
     );
+    // The text rendering reads a document whose difference holds a table element.
+    let text = kink_flow::coverage::text(&document).unwrap();
+    assert!(
+        text.contains("\nexpectations: 4 met, 1 unmet, 4 inconclusive; 0 programs state none\n"),
+        "{text}"
+    );
     for document in [&document, &checked] {
         let unknown = refusal(document, "cases/unknown.toml");
         assert_eq!(
