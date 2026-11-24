@@ -86,7 +86,7 @@ variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 variable [Inhabited M] (hI : I ⊧ᴵP Γ c) (hnn : NamesNumbered c) (hsc : SortCtx c) [OvlOK c]
   (hph : patHooksApart c = true)
   (hcls : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∃ L, HeadsOK c L ∧ ClauseOpenFactsQ c fn L cl)
-  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmptyCl c I fn cl)
+  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmptyCl c I fn cl)
   (hpreR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre ≠ .top → HoldsShape.PreRead c I cl)
   (hexR : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.exs ≠ [] → ClauseExRead c I fn cl)
 
@@ -100,7 +100,7 @@ theorem lowClQ {fn : Fn} {cl cl' : Clause} {ws : List GroundTerm} (hmem : fn ∈
       (∀ t, cl'.req = some t → ∀ i ∈ varOccs t, i < cl'.vars.length) ∧
       ExclEmptyCl c I fn cl' ∧ Fails c ws cl' ∧ ModelFailsCl c I cl' ws := by
   obtain ⟨L, -, hpats, hpre, -, -, hreqs, -⟩ := hcls fn hmem cl' hcl'
-  exact ⟨hpre, hpats, fun t ht => varOccs_lt t (hreqs t ht), hneg fn hmem cl' hcl' ⟨cl, hcl, hlt⟩, hf, hm⟩
+  exact ⟨hpre, hpats, fun t ht => varOccs_lt t (hreqs t ht), hneg fn hmem cl' hcl', hf, hm⟩
 
 mutual
   /-- **L3, functions, fourth stage.** A function of the semantics, at arguments of its sorts,
@@ -147,7 +147,12 @@ mutual
     | _, ws, _, .rest (fn := fn') hfn' hnone, fn, hfn, hws, e, m => by
       rw [hfn] at hfn'; cases hfn'
       obtain ⟨hmem, hlab⟩ := lookupFn_spec hfn
-      have h := rest_den hI hmem hws hnone e m
+      have hguard := restGuard_of_exclEmptyCl hws (fun cl hcl => hneg _ hmem cl hcl) hnone
+        (fun cl hcl => fails_den4ClQ (hnone cl hcl) hmem hcl)
+      have hxs := exclScoped_of_cl fun cl hcl => by
+        obtain ⟨L, -, hpats, hpre, -, -, hreqs, -⟩ := hcls _ hmem cl hcl
+        exact ⟨hpre, hpats, fun t ht => varOccs_lt t (hreqs t ht)⟩
+      have h := rest_den hI hnn hmem hws hnone hxs hguard e m
       rwa [hlab] at h
     | _, _, _, .clauseEx (fn := fn') (cl := cl) (σ := σ') hfn' hcl hσ' hmatch hreq hpreH hprio hne hrhs hens hpost hall,
         fn, hfn, hws, e, m => by

@@ -16,6 +16,7 @@
 -/
 import KcoreSpec.ConsTransferFns
 import KcoreSpec.ModelFnsPre
+import KcoreSpec.ConsLemmaA
 
 set_option autoImplicit false
 
@@ -115,17 +116,25 @@ end
 
 end Cons
 
-/-- What the transfer of the functions' equations reads of the clauses, from `coreOK`, `FnHyp` and
-`clausesPreTop`: every clause of a function has `\top` for its predicate, and every clause
-variable's sort is numbered. A variable of a user's clause, existential or not, has its sort from
-the clause's sorting (`eqnFactsEx_of_sorted`, with `clauseExOK` from `sortedOK`); a sort
-predicate's clause has no existential variable. -/
-theorem Cons.clauseFacts_cv {c : Semantics} (hpreTop : c.clausesPreTop = true) (h : c.coreOK = true) (hf : FnHyp c) :
-    (∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre = .top) ∧
+/-- What the transfer of the functions' equations reads of the clauses, from `coreOK` and
+`HypModelCore` (which `FnDet` gives, `hypModel_of_fn`): every clause's predicate is well sorted
+(`condOK`) with its binders' sorts numbered, and every clause variable's sort is numbered. A user's
+clause has its predicate's sorting and binders' ranges from `clauseSorted` (`sortedOKEx_clausePre`),
+whose binders are then numbered (lemma B, `condBinders_numbered`); a sort predicate's clause has the
+predicate `\top`. A variable of a user's clause, existential or not, has its sort from the clause's
+sorting (`eqnFactsEx_of_sorted`, with `clauseExOK` from `sortedOK`); a sort predicate's clause has
+no existential variable. -/
+theorem Cons.clauseFacts_cv {c : Semantics} (h : c.coreOK = true) (hm : HypModelCore c) :
+    (∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses,
+      c.condOK cl.vars cl.pre = true ∧ cl.pre.BindersIn (· < nRegSorts + c.sortNames.length)) ∧
     (∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length) := by
-  have hm : HypModelCore c := hypModel_of_fnHyp h hf
-  have hpre := Semantics.allFns_preTop hpreTop
-  refine ⟨hpre, fun fn hfn cl hcl s hs => ?_⟩
+  refine ⟨fun fn hfn cl hcl => ?_, fun fn hfn cl hcl s hs => ?_⟩
+  · rcases List.mem_append.mp hfn with hu | hp
+    · obtain ⟨hok, hb⟩ := Semantics.sortedOKEx_clausePre
+        (Semantics.sortedOK_iff_ex.mp (Semantics.coreOK_parts h).1) hu hcl
+      exact ⟨hok, condBinders_numbered h hm cl.pre hok hb⟩
+    · rw [Semantics.sortPreds_pre hp cl hcl]
+      exact ⟨rfl, trivial⟩
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hs
   have hnum : cl.vars.getD i 0 < nRegSorts + c.sortNames.length := by
     rcases List.mem_append.mp hfn with hu | hp
@@ -142,18 +151,19 @@ theorem Cons.clauseFacts_cv {c : Semantics} (hpreTop : c.clausesPreTop = true) (
 open Cons in
 /-- **The extension of a model of the theory without the detached names is a model of the whole
 theory**, at the decided form of `Detached`, for a definition `coreOK` accepts whose functions meet
-`FnHyp`. The two facts
-of the clauses the functions' equations are transferred by are hypotheses (`clauseFacts_cv` gives
-them). -/
-theorem Cons.ext_model_cv {c : Semantics} {ss : List Srt} {ks : List Sym} (h : c.coreOK = true) (hf : FnHyp c)
+`FnDet`, whatever its clauses' predicates are. The two facts of the clauses the functions'
+equations are transferred by are hypotheses (`clauseFacts_cv` gives them); lemma A, which carries a
+definedness or a membership at a term, holds in the model (`wsound_own`). -/
+theorem Cons.ext_model_cv {c : Semantics} {ss : List Srt} {ks : List Sym} (h : c.coreOK = true) (hf : FnDet c)
     (hd : detachedB c ss ks = true)
-    (hpre : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, cl.pre = .top)
+    (hcond : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses,
+      c.condOK cl.vars cl.pre = true ∧ cl.pre.BindersIn (· < nRegSorts + c.sortNames.length))
     (hvars : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ∀ s ∈ cl.vars, s < nRegSorts + c.sortNames.length)
     {M : Type} [Inhabited M]
     {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Γown c (DetachedB.names c ss ks)) :
     extModel c (DetachedB.names c ss ks) I ⊧ᴵP (Γc c ∪ Γstep c) := by
   have hD : ∀ σ, DetachedB.names c ss ks σ → plainSym σ := names_plain_rs
-  have hm : HypModelCore c := hypModel_of_fnHyp h hf
+  have hm : HypModelCore c := hypModel_of_fn h hf
   obtain ⟨-, -, -, hg, -, -, -, -, hno⟩ := hypSound_of_core h
   haveI : OvlOK c := hno
   have hdet := detached_of_decided c ss ks h hd
@@ -186,7 +196,8 @@ theorem Cons.ext_model_cv {c : Semantics} {ss : List Srt} {ks : List Sym} (h : c
   by_cases hcl : ∀ σ ∈ psyms φ, ¬ DetachedB.names c ss ks σ
   · have hfr : ΓFns c φ ∨ ΓRules c φ ∨ Γstep c φ ∨ ΓDomains c φ ∨ ΓFallback c φ ∨ Γcl c φ →
         extModel c (DetachedB.names c ss ks) I ⊧ᴵ φ := fun hφ' =>
-      sat_own_fns_rules hD hI hne (fun fn hfn => hm.fnSorts hfn) hvars hpre hφ' hcl
+      sat_own_fns_rules hD hI hne (fun fn hfn => hm.fnSorts hfn) hvars (fun fn hfn cl hcl => (hcond fn hfn cl hcl).1)
+        (fun fn hfn cl hcl => (hcond fn hfn cl hcl).2) (lemmaA_own hd hI hg) hφ' hcl
     rcases hφ with (((((((hφ | hφ) | hφ) | hφ) | hφ) | hφ) | hφ) | hφ) | hφ
     · exact sat_own_sig_cons hD hlaw hI (.inl hφ) hcl
     · exact sat_own_sig_cons hD hlaw hI (.inr (.inl hφ)) hcl
@@ -205,21 +216,23 @@ open Cons in
 /-- **The registry family at detached names is conservative**, at the decided form of `Detached`:
 a model of the theory without the premises that name a sort of `ss` or a hook of `ks` embeds into
 a model of the whole theory, its extension, in which a symbol outside those names and application
-hold of old elements what they held. For a definition `coreOK` accepts whose functions meet
-`FnHyp` and whose clauses' predicates are `\top`; a clause may bind variables by `\exists` on its
-right side. -/
-theorem registry_conservative (c : Semantics) (hpreTop : c.clausesPreTop = true) (ss : List Srt) (ks : List Sym) (h : c.coreOK = true)
-    (hf : FnHyp c) (hd : detachedB c ss ks = true) :
+hold of old elements what they held. For a definition `coreOK` accepts whose functions have at most
+one result at each argument list (`FnDet`), whatever its clauses' predicates are; a clause may bind
+variables by `\exists` on its right side. -/
+theorem registry_conservative (c : Semantics) (ss : List Srt) (ks : List Sym) (h : c.coreOK = true)
+    (hf : FnDet c) (hd : detachedB c ss ks = true) :
     RegistryConservative c (DetachedB.names c ss ks) := by
   intro M _ I hI
   have hemb := ext_embeds c (DetachedB.names c ss ks) I
-  have hc := clauseFacts_cv (hpreTop := hpreTop) h hf
+  have hc := clauseFacts_cv h (hypModel_of_fn h hf)
   exact ⟨Ext M, ⟨.inl default⟩, extModel c (DetachedB.names c ss ks) I, Sum.inl, hemb.1,
     ext_model_cv h hf hd hc.1 hc.2 hI, hemb.2.1, hemb.2.2⟩
 
 open Cons in
 /-- **No step at values rests on the registry family at detached names**, at the decided form of
-`Detached`, under the hypotheses of `registry_conservative`: the steps of `Step` are the steps at
+`Detached`, for a definition `coreOK` accepts whose functions meet `FnHyp` (whose agreement and
+match-independence conjuncts give `FnDet`, `fnModel_of_fnHyp`; the proof no longer reads
+`hpreTop`): the steps of `Step` are the steps at
 values that some model of the theory without the detached names has. Right to left, the model's extension is a model of the whole theory
 (`ext_model_cv`), and it has the step: the patterns of the two configurations name nothing
 detached (the sort of configurations is not detached, `top_ok_cv`), so the sentence that there is
@@ -231,7 +244,8 @@ theorem exact_own (c : Semantics) (hpreTop : c.clausesPreTop = true) (ss : List 
   refine ⟨exact_own_mp c _ h hf, ?_⟩
   rintro ⟨M, _, I, hI, hn⟩
   have hD : ∀ σ, DetachedB.names c ss ks σ → plainSym σ := names_plain_rs
-  have hc := clauseFacts_cv (hpreTop := hpreTop) h hf
+  have hdet : FnDet c := (fnModel_of_fnHyp h hf).1
+  have hc := clauseFacts_cv h (hypModel_of_fn h hdet)
   have hV : valuesB c ss ks = true := by
     simp only [detachedB, Bool.and_eq_true] at hd
     exact hd.1.2
@@ -244,7 +258,7 @@ theorem exact_own (c : Semantics) (hpreTop : c.clausesPreTop = true) (ss : List 
       (den c x.val ⇒ ∼ KoreAML.sNext (den c y.val)) :=
     .impEO (hden x) (OwnSorted.toOld (.neg_ex (.appE (.sym trivial hnext) (hden y).toOld)))
   refine (exact_hyp c h hf x y).mpr ⟨Ext M, ⟨.inl default⟩, extModel c (DetachedB.names c ss ks) I,
-    ext_model_cv h hf hd hc.1 hc.2 hI, fun hall => hn ?_⟩
+    ext_model_cv h hdet hd hc.1 hc.2 hI, fun hall => hn ?_⟩
   exact transfer_back (gs := []) hD (defOK_own_sg hD hI) nil_sub hb hall
 
 open Classical in
@@ -269,12 +283,27 @@ theorem Detached.eq_names_cv {c : Semantics} {D : KoreAML.Sym → Prop} (hd : De
     · exact of_decide_eq_true (List.mem_filter.mp hs).2
     · exact of_decide_eq_true (List.mem_filter.mp hk).2
 
-/-- **The two statements at a set of names `D`**, where the decided check holds of some lists whose
-names are `D`. With `Detached.eq_names_cv`, what separates this from the statements at every
-detached `D` is whether the decided check holds of such lists whenever `D` is detached. -/
+/-- **Conservativity at a set of names `D`**, where the decided check holds of some lists whose
+names are `D`, under `FnDet`. With `Detached.eq_names_cv`, what separates this from the statement
+at every detached `D` is whether the decided check holds of such lists whenever `D` is detached. -/
+theorem conservative_names_cv (c : Semantics) (D : KoreAML.Sym → Prop) (ss : List Srt) (ks : List Sym)
+    (h : c.coreOK = true) (hf : FnDet c) (hD : D = DetachedB.names c ss ks) (hd : detachedB c ss ks = true) :
+    RegistryConservative c D :=
+  hD ▸ registry_conservative c ss ks h hf hd
+
+/-- **No step at values rests on the family at a set of names `D`**, where the decided check holds
+of some lists whose names are `D`, under `exact_own`'s hypotheses (`FnHyp`). -/
+theorem exactOwn_names_cv (c : Semantics) (hpreTop : c.clausesPreTop = true) (D : KoreAML.Sym → Prop) (ss : List Srt) (ks : List Sym)
+    (h : c.coreOK = true) (hf : FnHyp c) (hD : D = DetachedB.names c ss ks) (hd : detachedB c ss ks = true) :
+    ExactOwn c D :=
+  hD ▸ exact_own (hpreTop := hpreTop) c ss ks h hf hd
+
+/-- **The two statements at a set of names `D`**: `conservative_names_cv` and `exactOwn_names_cv`,
+under the latter's hypotheses (`FnHyp` gives `FnDet`, `fnModel_of_fnHyp`). -/
 theorem registry_conservative_names_cv (c : Semantics) (hpreTop : c.clausesPreTop = true) (D : KoreAML.Sym → Prop) (ss : List Srt) (ks : List Sym)
     (h : c.coreOK = true) (hf : FnHyp c) (hD : D = DetachedB.names c ss ks) (hd : detachedB c ss ks = true) :
     RegistryConservative c D ∧ ExactOwn c D :=
-  hD ▸ ⟨registry_conservative (hpreTop := hpreTop) c ss ks h hf hd, exact_own (hpreTop := hpreTop) c ss ks h hf hd⟩
+  ⟨conservative_names_cv c D ss ks h (fnModel_of_fnHyp h hf).1 hD hd,
+    exactOwn_names_cv (hpreTop := hpreTop) c D ss ks h hf hD hd⟩
 
 end KCore

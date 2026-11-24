@@ -242,7 +242,7 @@ section
 variable {c : Semantics} {M : Type} {I : Interpretation KoreAML.Sym M}
 variable [Inhabited M] (hI : I ⊧ᴵP Γ c) [OvlOK c] (hnn : NamesNumbered c) (hsc : SortCtx c)
   (hok : c.sortedOK = true) (hbc : ∀ fn ∈ c.fns, ∀ cl ∈ fn.clauses, binds cl.vars.length (varOccsList cl.pats) = true) (hph : patHooksApart c = true)
-  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmpty c I fn cl)
+  (hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmpty c I fn cl)
 include hI hnn hsc hok hbc hph hneg
 
 /-- **A rule that applies, in a model**: a configuration that a rule's left-hand side matches
@@ -363,8 +363,8 @@ theorem step_complete (hpreTop : c.clausesPreTop = true) (h : HypSoundCore c) (h
       exclusion_emptyC hIΓ hph hcs hcso hg hsc.trans hnn.1 (clause_preTop (hpreTop := hpreTop) hok hfn hcl)
         (Semantics.pats_nf (OvlOK.hyp inferInstance hsc.trans) hfn hcl hp') hb' (collPats_of_sorted hph' hp') hws hkeys hXkeys
         hRkey hX hR hσR hfail m
-  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ClauseNeg c fn cl → ExclEmpty c I fn cl :=
-    fun fn hfn cl hcl _ => hex fn hfn cl hcl
+  have hneg : ∀ fn ∈ c.allFns, ∀ cl ∈ fn.clauses, ExclEmpty c I fn cl :=
+    fun fn hfn cl hcl => hex fn hfn cl hcl
   rw [interpret_impl]
   intro hmx
   have hmx' : m = elemOf c I x.val := ((elemOf_spec hIΓ x.property e).1 m).mp hmx

@@ -477,6 +477,623 @@ theorem clean_graph {f : Sym} {vs : List GroundTerm} {ts : List Srt} {ρ : KoreA
 
 end Values
 
+/-! ## Patterns without a symbol of a predicate (`cleanBy`)
+
+The lemmas from here to the fallback item are stated for any predicate `bad` on symbols that
+accepts sorts and symbols only (`NoBuiltin`). `clean` is its instance at the names of `ss` and
+`ks` (`clean_eq_cleanBy`); `GenEqs.NameFree.cleanN` is its instance at a list of names. -/
+
+/-- No symbol of the pattern is one `bad` accepts. -/
+def cleanBy (bad : KoreAML.Sym → Bool) (φ : KoreAML.P) : Bool := (psyms φ).all fun σ => !bad σ
+
+theorem clean_eq_cleanBy (φ : KoreAML.P) : clean c ss ks φ = cleanBy (isName c ss ks) φ := rfl
+
+/-- `bad` accepts sorts and symbols only, no built-in symbol of the translation. -/
+class NoBuiltin (bad : KoreAML.Sym → Bool) : Prop where
+  builtin : ∀ σ, bad σ = true → (∃ n, σ = .sort n) ∨ (∃ n, σ = .symbol n)
+
+instance : NoBuiltin (isName c ss ks) where
+  builtin σ h := by
+    cases σ with
+    | sort n => exact .inl ⟨n, rfl⟩
+    | symbol n => exact .inr ⟨n, rfl⟩
+    | _ => simp [isName] at h
+
+section CleanBy
+
+variable {bad : KoreAML.Sym → Bool}
+
+theorem NoBuiltin.not_builtin [NoBuiltin bad] {σ : KoreAML.Sym} (h1 : ∀ n, σ ≠ .sort n)
+    (h2 : ∀ n, σ ≠ .symbol n) : bad σ = false := by
+  cases h : bad σ
+  · rfl
+  · rcases NoBuiltin.builtin σ h with ⟨n, rfl⟩ | ⟨n, rfl⟩
+    · exact absurd rfl (h1 n)
+    · exact absurd rfl (h2 n)
+
+theorem NoBuiltin.defined [NoBuiltin bad] : bad (HasDefined.defined : KoreAML.Sym) = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+theorem NoBuiltin.defined' [NoBuiltin bad] : bad KoreAML.Sym.defined = false := NoBuiltin.defined
+theorem NoBuiltin.inh [NoBuiltin bad] : bad .inh = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+theorem NoBuiltin.sortSort [NoBuiltin bad] : bad .sortSort = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+theorem NoBuiltin.ceil [NoBuiltin bad] : bad .ceil = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+theorem NoBuiltin.next [NoBuiltin bad] : bad .next = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+theorem NoBuiltin.dv [NoBuiltin bad] (l : String) : bad (.dv l) = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+theorem NoBuiltin.str [NoBuiltin bad] (l : String) : bad (.str l) = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+theorem NoBuiltin.untranslated [NoBuiltin bad] (l : String) : bad (.untranslated l) = false :=
+  NoBuiltin.not_builtin (fun _ h => by cases h) (fun _ h => by cases h)
+
+-- `bad` is a variable: these rewrite each built-in symbol's `bad` to false, in this section only.
+set_option warning.simp.varHead false
+attribute [local simp] NoBuiltin.defined NoBuiltin.defined' NoBuiltin.inh NoBuiltin.sortSort NoBuiltin.ceil NoBuiltin.next NoBuiltin.dv NoBuiltin.str NoBuiltin.untranslated
+
+@[simp] theorem cleanBy_symbol (σ : KoreAML.Sym) : cleanBy bad (.symbol σ) = !bad σ := by
+  simp [cleanBy, psyms]
+@[simp] theorem cleanBy_app (a b : KoreAML.P) : cleanBy bad (a ⬝ b) = (cleanBy bad a && cleanBy bad b) := by
+  simp [cleanBy, psyms, List.all_append]
+@[simp] theorem cleanBy_imp (a b : KoreAML.P) : cleanBy bad (a ⇒ b) = (cleanBy bad a && cleanBy bad b) := by
+  simp [cleanBy, psyms, List.all_append]
+@[simp] theorem cleanBy_ex (x : EVar) (a : KoreAML.P) : cleanBy bad (.existential x a) = cleanBy bad a := by
+  simp [cleanBy, psyms]
+@[simp] theorem cleanBy_mu (X : SVar) (a : KoreAML.P) : cleanBy bad (.mu X a) = cleanBy bad a := by
+  simp [cleanBy, psyms]
+@[simp] theorem cleanBy_bot : cleanBy bad (⊥ : KoreAML.P) = true := rfl
+@[simp] theorem cleanBy_evar (x : EVar) : cleanBy bad (.evar x : KoreAML.P) = true := rfl
+@[simp] theorem cleanBy_svar (X : SVar) : cleanBy bad (.svar X : KoreAML.P) = true := rfl
+
+theorem cleanBy_eq [NoBuiltin bad] (a b : KoreAML.P) : cleanBy bad (a ≡ b) = (cleanBy bad a && cleanBy bad b) := by
+  simp only [ML.equal, ML.total, Pattern.equivalence, Pattern.conjunction, Pattern.disjunction, Pattern.negation,
+    cleanBy_app, cleanBy_imp, cleanBy_symbol, cleanBy_bot, NoBuiltin.defined]
+  cases cleanBy bad a <;> cases cleanBy bad b <;> rfl
+
+theorem cleanBy_neg (a : KoreAML.P) : cleanBy bad (∼a) = cleanBy bad a := by
+  simp [Pattern.negation]
+
+theorem cleanBy_and (a b : KoreAML.P) : cleanBy bad (a ⋀ b) = (cleanBy bad a && cleanBy bad b) := by
+  simp only [Pattern.conjunction, Pattern.disjunction, Pattern.negation, cleanBy_imp, cleanBy_bot]
+  cases cleanBy bad a <;> cases cleanBy bad b <;> rfl
+
+variable [NoBuiltin bad]
+
+
+/-! ## The names of a translated pattern do not depend on its variable table
+
+`tr` reads the table only to number variables, and a variable is no symbol, so whether a
+translation names one of the names is the same at every table (`cleanBy_tr`). -/
+
+theorem cleanBy_substSvar {X : SVar} {χ : KoreAML.P} (hχ : cleanBy bad χ = true) :
+    ∀ φ : KoreAML.P, cleanBy bad (φ.substSvar X χ) = cleanBy bad φ
+  | .svar Y => by unfold Pattern.substSvar; split <;> simp [hχ]
+  | .evar _ => rfl
+  | .mu Y φ => by unfold Pattern.substSvar; split <;> simp [cleanBy_substSvar hχ φ]
+  | .existential x φ => by simp [Pattern.substSvar, cleanBy_substSvar hχ φ]
+  | .application φ ψ => by simp [Pattern.substSvar, cleanBy_substSvar hχ φ, cleanBy_substSvar hχ ψ]
+  | .implication φ ψ => by simp [Pattern.substSvar, cleanBy_substSvar hχ φ, cleanBy_substSvar hχ ψ]
+  | .symbol _ => rfl
+  | .bottom => rfl
+
+theorem cleanBy_inhOf (s : KoreAML.P) : cleanBy bad (KoreAML.inhOf s) = cleanBy bad s := by
+  simp [KoreAML.inhOf, KoreAML.sym]
+
+theorem cleanBy_sNot (s φ : KoreAML.P) :
+    cleanBy bad (KoreAML.sNot s φ) = (cleanBy bad φ && cleanBy bad s) := by
+  simp only [KoreAML.sNot, cleanBy_and, cleanBy_neg, cleanBy_inhOf]
+
+theorem cleanBy_member (x : EVar) (φ : KoreAML.P) : cleanBy bad (x ∈∈ φ) = cleanBy bad φ := by
+  simp [ML.member]
+
+theorem cleanBy_sExists' (x : EVar) (s φ : KoreAML.P) :
+    cleanBy bad (KoreAML.sExists x s φ) = (cleanBy bad s && cleanBy bad φ) := by
+  simp only [KoreAML.sExists, cleanBy_ex, cleanBy_and, cleanBy_member, cleanBy_inhOf]
+
+theorem cleanBy_sTop (s : KoreAML.P) : cleanBy bad (KoreAML.sTop s) = cleanBy bad s := by
+  simp [KoreAML.sTop, cleanBy_sExists']
+
+theorem cleanBy_sNu (s : KoreAML.P) (X : SVar) (φ : KoreAML.P) :
+    cleanBy bad (KoreAML.sNu s X φ) = (cleanBy bad s && cleanBy bad φ) := by
+  unfold KoreAML.sNu
+  cases hs : cleanBy bad s with
+  | false => simp [cleanBy_sNot, hs]
+  | true =>
+    have hχ : cleanBy bad (KoreAML.sNot s (.svar X)) = true := by simp [cleanBy_sNot, hs]
+    simp [cleanBy_sNot, hs, cleanBy_substSvar hχ]
+
+open KoreAML in
+mutual
+theorem cleanBy_trSort (t t' : VarTable) : ∀ s : Kore.KSort, cleanBy bad (trSort t s) = cleanBy bad (trSort t' s)
+  | .var _ => by simp only [trSort]; rfl
+  | .ctor _ args => by simp only [trSort]; exact cleanBy_trSortApp t t' args _ _ rfl
+theorem cleanBy_trSortApp (t t' : VarTable) : ∀ (l : List Kore.KSort) (a a' : P), cleanBy bad a = cleanBy bad a' →
+    cleanBy bad (trSortApp t a l) = cleanBy bad (trSortApp t' a' l)
+  | [], _, _, h => by simp only [trSortApp]; exact h
+  | s :: l, a, a', h => by
+    simp only [trSortApp]
+    exact cleanBy_trSortApp t t' l _ _ (by rw [cleanBy_app, cleanBy_app, h, cleanBy_trSort t t' s])
+end
+
+open KoreAML in
+mutual
+theorem cleanBy_tr (t t' : VarTable) (al : List String) : ∀ p : Kore.Pattern,
+    cleanBy bad (tr ⟨t, al⟩ p) = cleanBy bad (tr ⟨t', al⟩ p)
+  | .var (.evar _) => by simp only [tr]; rfl
+  | .var (.svar _) => by simp only [tr]; rfl
+  | .app h l ps => by
+    simp only [tr]; split
+    · rfl
+    · exact cleanBy_trArgs t t' al ps _ _ (cleanBy_trSortApp t t' l _ _ rfl)
+  | .string _ => by simp only [tr]
+  | .top s => by simp only [tr, sTop, cleanBy_sExists', cleanBy_trSort t t' s]
+  | .bottom s => by simp only [tr, sBot, sTop, cleanBy_sNot, cleanBy_sExists', cleanBy_trSort t t' s]
+  | .not s p => by simp only [tr, cleanBy_sNot, cleanBy_trSort t t' s, cleanBy_tr t t' al p]
+  | .and s ps => by simp only [tr]; exact cleanBy_trAndList t t' al ps _ _ (cleanBy_trSort t t' s)
+  | .or s ps => by simp only [tr]; exact cleanBy_trOrList t t' al ps _ _ (cleanBy_trSort t t' s)
+  | .implies s p q => by
+    simp only [tr, sImp, sOr, sAnd, cleanBy_sNot, cleanBy_and, cleanBy_trSort t t' s, cleanBy_tr t t' al p, cleanBy_tr t t' al q]
+  | .iff s p q => by
+    simp only [tr, sIff, sImp, sOr, sAnd, cleanBy_sNot, cleanBy_and, cleanBy_trSort t t' s, cleanBy_tr t t' al p,
+      cleanBy_tr t t' al q]
+  | .exist _ x p => by simp only [tr, cleanBy_sExists', cleanBy_trSort t t' x.sort, cleanBy_tr t t' al p]
+  | .forall s x p => by
+    simp only [tr, sForall, cleanBy_sNot, cleanBy_sExists', cleanBy_trSort t t' s, cleanBy_trSort t t' x.sort,
+      cleanBy_tr t t' al p]
+  | .mu X p => by simp only [tr, cleanBy_mu, cleanBy_tr t t' al p]
+  | .nu X p => by simp only [tr, cleanBy_sNu, cleanBy_trSort t t' X.sort, cleanBy_tr t t' al p]
+  | .ceil s s' p => by
+    simp only [tr, sCeil, sym, cleanBy_app, cleanBy_trSort t t' s, cleanBy_trSort t t' s', cleanBy_tr t t' al p]
+  | .floor s s' p => by
+    simp only [tr, sFloor, sCeil, sym, cleanBy_app, cleanBy_sNot, cleanBy_trSort t t' s, cleanBy_trSort t t' s',
+      cleanBy_tr t t' al p]
+  | .equals s s' p q => by
+    simp only [tr, sEquals, sFloor, sCeil, sIff, sImp, sOr, sAnd, sym, cleanBy_app, cleanBy_sNot, cleanBy_and,
+      cleanBy_trSort t t' s, cleanBy_trSort t t' s', cleanBy_tr t t' al p, cleanBy_tr t t' al q]
+  | .in s s' p q => by
+    simp only [tr, sIn, sCeil, sAnd, sym, cleanBy_app, cleanBy_and, cleanBy_trSort t t' s, cleanBy_trSort t t' s',
+      cleanBy_tr t t' al p, cleanBy_tr t t' al q]
+  | .next _ p => by simp only [tr, sNext, sym, cleanBy_app, cleanBy_tr t t' al p]
+  | .rewrites s p q => by
+    simp only [tr, sRewrites, sNext, sImp, sOr, sAnd, sym, cleanBy_app, cleanBy_sNot, cleanBy_and, cleanBy_trSort t t' s,
+      cleanBy_tr t t' al p, cleanBy_tr t t' al q]
+  | .dv s _ => by simp only [tr, cleanBy_app, cleanBy_trSort t t' s]
+  | .leftAssoc h l ps => by
+    simp only [tr]; split
+    · rfl
+    · exact cleanBy_trLeftAssoc t t' al ps _ _ (cleanBy_trSortApp t t' l _ _ rfl)
+  | .rightAssoc h l ps => by
+    simp only [tr]; split
+    · rfl
+    · exact cleanBy_trRightAssoc t t' al ps _ _ (cleanBy_trSortApp t t' l _ _ rfl)
+theorem cleanBy_trArgs (t t' : VarTable) (al : List String) : ∀ (ps : List Kore.Pattern) (a a' : P),
+    cleanBy bad a = cleanBy bad a' → cleanBy bad (trArgs ⟨t, al⟩ a ps) = cleanBy bad (trArgs ⟨t', al⟩ a' ps)
+  | [], _, _, h => by simp only [trArgs]; exact h
+  | p :: ps, a, a', h => by
+    simp only [trArgs]
+    exact cleanBy_trArgs t t' al ps _ _ (by rw [cleanBy_app, cleanBy_app, h, cleanBy_tr t t' al p])
+theorem cleanBy_trAndList (t t' : VarTable) (al : List String) : ∀ (ps : List Kore.Pattern) (s s' : P),
+    cleanBy bad s = cleanBy bad s' →
+    cleanBy bad (trAndList ⟨t, al⟩ s ps) = cleanBy bad (trAndList ⟨t', al⟩ s' ps)
+  | [], s, s', h => by simp only [trAndList, cleanBy_sTop, h]
+  | [p], _, _, _ => by simp only [trAndList]; exact cleanBy_tr t t' al p
+  | p :: q :: ps, s, s', h => by
+    show cleanBy bad (sAnd (tr _ p) (trAndList ⟨t, al⟩ s (q :: ps))) =
+      cleanBy bad (sAnd (tr _ p) (trAndList ⟨t', al⟩ s' (q :: ps)))
+    rw [sAnd, sAnd, cleanBy_and, cleanBy_and, cleanBy_tr t t' al p, cleanBy_trAndList t t' al (q :: ps) s s' h]
+theorem cleanBy_trOrList (t t' : VarTable) (al : List String) : ∀ (ps : List Kore.Pattern) (s s' : P),
+    cleanBy bad s = cleanBy bad s' →
+    cleanBy bad (trOrList ⟨t, al⟩ s ps) = cleanBy bad (trOrList ⟨t', al⟩ s' ps)
+  | [], s, s', h => by simp only [trOrList, sBot, cleanBy_sNot, cleanBy_sTop, h]
+  | [p], _, _, _ => by simp only [trOrList]; exact cleanBy_tr t t' al p
+  | p :: q :: ps, s, s', h => by
+    show cleanBy bad (sOr s (tr _ p) (trOrList ⟨t, al⟩ s (q :: ps))) =
+      cleanBy bad (sOr s' (tr _ p) (trOrList ⟨t', al⟩ s' (q :: ps)))
+    simp only [sOr, sAnd, cleanBy_sNot, cleanBy_and, cleanBy_tr t t' al p, cleanBy_trOrList t t' al (q :: ps) s s' h, h]
+theorem cleanBy_trLeftAssoc (t t' : VarTable) (al : List String) : ∀ (ps : List Kore.Pattern) (hd hd' : P),
+    cleanBy bad hd = cleanBy bad hd' →
+    cleanBy bad (trLeftAssoc ⟨t, al⟩ hd ps) = cleanBy bad (trLeftAssoc ⟨t', al⟩ hd' ps)
+  | [], _, _, h => by simp only [trLeftAssoc]; exact h
+  | p :: ps, hd, hd', h => by
+    simp only [trLeftAssoc]
+    exact cleanBy_trLeftAssocRest t t' al ps _ _ _ _ h (cleanBy_tr t t' al p)
+theorem cleanBy_trLeftAssocRest (t t' : VarTable) (al : List String) : ∀ (ps : List Kore.Pattern) (hd hd' a a' : P),
+    cleanBy bad hd = cleanBy bad hd' → cleanBy bad a = cleanBy bad a' →
+    cleanBy bad (trLeftAssocRest ⟨t, al⟩ hd a ps) = cleanBy bad (trLeftAssocRest ⟨t', al⟩ hd' a' ps)
+  | [], _, _, _, _, _, h => by simp only [trLeftAssocRest]; exact h
+  | p :: ps, hd, hd', a, a', h1, h2 => by
+    simp only [trLeftAssocRest]
+    exact cleanBy_trLeftAssocRest t t' al ps _ _ _ _ h1
+      (by rw [cleanBy_app, cleanBy_app, cleanBy_app, cleanBy_app, h1, h2, cleanBy_tr t t' al p])
+theorem cleanBy_trRightAssoc (t t' : VarTable) (al : List String) : ∀ (ps : List Kore.Pattern) (hd hd' : P),
+    cleanBy bad hd = cleanBy bad hd' →
+    cleanBy bad (trRightAssoc ⟨t, al⟩ hd ps) = cleanBy bad (trRightAssoc ⟨t', al⟩ hd' ps)
+  | [], _, _, h => by simp only [trRightAssoc]; exact h
+  | [p], _, _, _ => by simp only [trRightAssoc]; exact cleanBy_tr t t' al p
+  | p :: q :: ps, hd, hd', h => by
+    show cleanBy bad (hd ⬝ tr _ p ⬝ trRightAssoc ⟨t, al⟩ hd (q :: ps)) =
+      cleanBy bad (hd' ⬝ tr _ p ⬝ trRightAssoc ⟨t', al⟩ hd' (q :: ps))
+    rw [cleanBy_app, cleanBy_app, cleanBy_app, cleanBy_app, h, cleanBy_tr t t' al p, cleanBy_trRightAssoc t t' al (q :: ps) hd hd' h]
+end
+
+/-- A translation names none of the names iff its pattern's `den` does. -/
+theorem cleanBy_tr_den (t : KoreAML.VarTable) (p : Kore.Pattern) :
+    cleanBy bad (KoreAML.tr ⟨t, []⟩ p) = cleanBy bad (KoreAML.den p) := cleanBy_tr t [] [] p
+
+/-! ## The names of a translated axiom -/
+
+/-- The guard a translated axiom writes for a variable names none of the names: a sort variable's
+names none, an element or set variable's names those of its sort. -/
+def keyClean (bad : KoreAML.Sym → Bool) : KoreAML.VarKey → Bool
+  | .sortVar _ => true
+  | .evar _ s | .svar _ s => cleanBy bad (KoreAML.trSort [] s)
+
+@[simp] theorem keyClean_sortVar (n : String) : keyClean bad (.sortVar n) = true := rfl
+
+theorem cleanBy_guardOf (t : KoreAML.VarTable) (k : KoreAML.VarKey) :
+    cleanBy bad (KoreAML.guardOf t k) = keyClean bad k := by
+  cases k <;> simp [KoreAML.guardOf, KoreAML.sortGuard, KoreAML.sortsDomain, KoreAML.inhOf, KoreAML.sym, ML.member,
+    ML.included, ML.total, Pattern.negation, keyClean, cleanBy_trSort t []]
+
+theorem cleanBy_conjList : ∀ ws : List KoreAML.P, cleanBy bad (KoreAML.conjList ws) = ws.all (cleanBy bad)
+  | [] => rfl
+  | [φ] => by simp [KoreAML.conjList]
+  | φ :: ψ :: φs => by
+    show cleanBy bad (φ ⋀ KoreAML.conjList (ψ :: φs)) = _
+    rw [cleanBy_and, cleanBy_conjList (ψ :: φs)]; rfl
+
+theorem all_eraseDups {α : Type} [BEq α] [LawfulBEq α] (l : List α) (f : α → Bool) :
+    l.eraseDups.all f = l.all f := by
+  rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]
+  simp only [List.mem_eraseDups]
+
+/-- **A translated axiom `\implies{R}(p, q)` over the sort variable `R` names none** iff its
+pattern's `den` names none and no free variable's sort does. -/
+theorem cleanBy_trAxiom_R {P p q : Kore.Pattern} (hP : P = .implies KoreAML.R p q) (i : Nat) (md : String)
+    (attrs : List Kore.AppPattern) :
+    cleanBy bad (KoreAML.trAxiom [] [] ⟨i, md, { sortVars := [KoreAML.Rv], pattern := P, attributes := attrs }⟩).pat =
+      ((KoreAML.freeOf [] P).all (keyClean bad) && cleanBy bad (KoreAML.den P)) := by
+  subst hP
+  unfold KoreAML.trAxiom
+  simp only [cleanBy_imp, cleanBy_eq, cleanBy_conjList, List.all_map, Function.comp_def, cleanBy_guardOf, all_eraseDups,
+    cleanBy_tr_den, KoreAML.sortOf, KoreAML.R, cleanBy_inhOf, KoreAML.trSort, cleanBy_evar, List.map_cons, List.map_nil,
+    List.cons_append, List.nil_append, List.all_cons, keyClean_sortVar, KoreAML.sortVarKey, Bool.true_and,
+    Bool.and_true]
+
+/-! ## The pieces of a function's equations -/
+
+theorem cleanBy_srt (n : String) : cleanBy bad (KoreAML.trSort [] (KoreAML.srt n)) = !bad (.sort ("Sort" ++ n)) := by
+  simp [KoreAML.srt, KoreAML.trSort, KoreAML.trSortApp, KoreAML.sym]
+
+theorem cleanBy_den_R_implies (p q : Kore.Pattern) :
+    cleanBy bad (KoreAML.den (.implies KoreAML.R p q)) = (cleanBy bad (KoreAML.den p) && cleanBy bad (KoreAML.den q)) := by
+  simp only [KoreAML.den, KoreAML.tr, KoreAML.sImp, KoreAML.sOr, KoreAML.sAnd, cleanBy_sNot, cleanBy_and, KoreAML.R,
+    KoreAML.trSort, cleanBy_evar, Bool.and_true]
+
+theorem cleanBy_den_and2 (s : Kore.KSort) (a b : Kore.Pattern) :
+    cleanBy bad (KoreAML.den (.and s [a, b])) = (cleanBy bad (KoreAML.den a) && cleanBy bad (KoreAML.den b)) := by
+  simp only [KoreAML.den, KoreAML.tr, KoreAML.trAndList, KoreAML.sAnd, cleanBy_and]
+
+theorem cleanBy_den_R_not (p : Kore.Pattern) :
+    cleanBy bad (KoreAML.den (.not KoreAML.R p)) = cleanBy bad (KoreAML.den p) := by
+  simp only [KoreAML.den, KoreAML.tr, cleanBy_sNot, KoreAML.R, KoreAML.trSort, cleanBy_evar, Bool.and_true]
+
+theorem cleanBy_den_existsAll (s : Kore.KSort) (body : Kore.Pattern) : ∀ bs : List Kore.EVar,
+    cleanBy bad (KoreAML.den (KoreAML.existsAll s bs body)) =
+      (bs.all (fun b => cleanBy bad (KoreAML.trSort [] b.sort)) && cleanBy bad (KoreAML.den body))
+  | [] => by simp [KoreAML.existsAll]
+  | b :: bs => by
+    show cleanBy bad (KoreAML.den (.exist s b (KoreAML.existsAll s bs body))) = _
+    have ih := cleanBy_den_existsAll s body bs
+    simp only [KoreAML.den] at ih ⊢
+    rw [KoreAML.tr, cleanBy_sExists', ih, List.all_cons, Bool.and_assoc]
+
+theorem cleanBy_den_anyOf : ∀ es : List Kore.Pattern, (∀ e ∈ es, cleanBy bad (KoreAML.den e) = true) →
+    cleanBy bad (KoreAML.den (KoreAML.anyOf es)) = true
+  | [], _ => by
+    simp [KoreAML.anyOf, KoreAML.den, KoreAML.tr, KoreAML.sBot, cleanBy_sNot, cleanBy_sTop, KoreAML.R, KoreAML.trSort]
+  | e :: es, h => by
+    have ih := cleanBy_den_anyOf es (fun e' he' => h e' (List.mem_cons_of_mem _ he'))
+    have he := h e (List.mem_cons_self ..)
+    simp only [KoreAML.den] at ih he ⊢
+    rw [KoreAML.anyOf, KoreAML.tr, KoreAML.trOrList]
+    simp only [KoreAML.trOrList, KoreAML.sOr, KoreAML.sAnd, cleanBy_sNot, cleanBy_and, ih, he, KoreAML.R,
+      KoreAML.trSort, cleanBy_evar, Bool.and_self]
+
+theorem cleanBy_den_argsConj : ∀ (i : Nat) (l : List (String × Kore.Pattern)),
+    (∀ x ∈ l, (!bad (.sort ("Sort" ++ x.1))) = true ∧ cleanBy bad (KoreAML.den x.2) = true) →
+    cleanBy bad (KoreAML.den (KoreAML.argsConj i l)) = true
+  | _, [], _ => by simp [KoreAML.argsConj, KoreAML.den, KoreAML.tr, cleanBy_sTop, KoreAML.R, KoreAML.trSort]
+  | i, (s, p) :: l, h => by
+    have ih := cleanBy_den_argsConj (i + 1) l (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    obtain ⟨hs, hp⟩ := h _ (List.mem_cons_self ..)
+    rw [KoreAML.argsConj, cleanBy_den_and2, ih, Bool.and_true]
+    simp only [KoreAML.den] at hp ⊢
+    simp only [KoreAML.tr, KoreAML.sIn, KoreAML.sCeil, KoreAML.sAnd, KoreAML.sym, cleanBy_app, cleanBy_and, KoreAML.ev,
+      cleanBy_evar, hp, KoreAML.R, KoreAML.trSort, cleanBy_symbol, Bool.and_true]
+    rw [cleanBy_srt]; simpa using hs
+
+/-! ## A clause's premise, in its equation's item -/
+
+/-- A clause's premise with its predicate, as its equation and its exclusion write it. -/
+abbrev clauseW (c : Semantics) (fn : Fn) (cl : Clause) : Kore.Pattern :=
+  withPre c (canonVars c cl.vars) cl (clausePrem c fn cl)
+
+/-- **A clause's premise names none of what its equation's item names**: where the function's
+items name none, its premise names none and no free variable of it has a sort that names one. -/
+theorem clauseW_clean {fn : Fn} (hLf : ∀ it ∈ kernelItems (fnEquationsK c fn), cleanBy bad it.pat = true)
+    {cl : Clause} (hcl : cl ∈ fn.clauses) :
+    cleanBy bad (KoreAML.den (clauseW c fn cl)) = true ∧
+      ∀ k ∈ KoreAML.freeOf [] (clauseW c fn cl), keyClean bad k = true := by
+  have hmem : ∀ a, prioEquation c fn cl = .axiom a →
+      KoreAML.trAxiom [] [] ⟨0, "kernel", a⟩ ∈ kernelItems (fnEquationsK c fn) := fun a ha =>
+    List.mem_filterMap.mpr ⟨_, List.mem_map_of_mem hcl, by rw [ha]⟩
+  have hfree : ∀ {P : Kore.Pattern} {k}, k ∈ KoreAML.freeOf [] P → (KoreAML.freeOf [] P).all (keyClean bad) = true →
+      keyClean bad k = true := fun hk ha => List.all_eq_true.mp ha _ hk
+  by_cases hE : (lowerClauses fn cl).isEmpty = true
+  · have hc := hLf _ (hmem _ (by
+      unfold prioEquation; simp only [hE, ↓reduceIte]; unfold clauseEquation eqnSentence KoreAML.equationAt KoreAML.axiomR; rfl))
+    rw [cleanBy_trAxiom_R rfl, Bool.and_eq_true, cleanBy_den_R_implies, Bool.and_eq_true] at hc
+    refine ⟨hc.2.1, fun k hk => hfree ?_ hc.1⟩
+    rw [KoreAML.freeOf]; exact List.mem_append_left _ hk
+  · have hc := hLf _ (hmem _ (by
+      unfold prioEquation; simp only [Bool.not_eq_true] at hE; simp only [hE, Bool.false_eq_true, ↓reduceIte]; unfold competingEquation eqnSentence KoreAML.equationAt KoreAML.axiomR; rfl))
+    rw [cleanBy_trAxiom_R rfl, Bool.and_eq_true, cleanBy_den_R_implies, Bool.and_eq_true, cleanBy_den_and2,
+      Bool.and_eq_true] at hc
+    refine ⟨hc.2.1.2, fun k hk => hfree ?_ hc.1⟩
+    rw [KoreAML.freeOf]
+    exact List.mem_append_left _ (Model.freeOf_and_memOpen (List.mem_cons_of_mem _ (List.mem_singleton_self _)) hk)
+
+/-- In a semantics `coreOK` accepts, a clause has one pattern per argument. -/
+theorem pats_length_core (h : c.coreOK = true) {fn : Fn} (hfn : fn ∈ c.allFns) {cl : Clause}
+    (hcl : cl ∈ fn.clauses) : cl.pats.length = fn.args.length := by
+  rcases List.mem_append.mp hfn with hu | hs
+  · have hok := Semantics.sortedOK_sorted (Semantics.coreOK_parts h).1
+    simp only [Bool.and_eq_true, List.all_eq_true] at hok
+    have := hok.1.2 fn hu cl hcl
+    simp only [Semantics.clauseSorted, Bool.and_eq_true, beq_iff_eq] at this
+    exact sortsOfTerms_length this.1.1.1.1.1.1
+  · exact sortsOfTerms_length (sortPreds_ctx hs cl hcl).1
+
+/-- **A variable of a clause's patterns or conditions is free in its premise**: in its patterns
+(each pattern is matched against a formal argument, one per argument), its `requires` or its
+predicate. -/
+theorem leftKey_free (h : c.coreOK = true) {fn : Fn} (hfn : fn ∈ c.allFns) {cl : Clause} (hcl : cl ∈ fn.clauses)
+    {i : Nat} (hi : i < cl.vars.length) (hl : i ∈ cl.leftVars) :
+    canonKey c cl.vars i ∈ KoreAML.freeOf [] (clauseW c fn cl) := by
+  simp only [Clause.leftVars, Clause.condVars, List.mem_append] at hl
+  rcases hl with hp | hr | hC
+  · exact Model.freeOf_withPre_premPre (Model.freeOf_premise_var (pats_length_core h hfn hcl) hp)
+  · cases ht : cl.req with
+    | none => rw [ht] at hr; cases hr
+    | some t =>
+      rw [ht] at hr
+      exact Model.freeOf_withPre_premPre (Model.freeOf_premise_req ht hr)
+  · exact Model.freeOf_withPre_prePre hi hC
+
+/-! ## The guarded fallback item -/
+
+mutual
+/-- A variable free under some bound keys is free under fewer. -/
+theorem freeOf_anti {k : KoreAML.VarKey} : ∀ (p : Kore.Pattern) {b b' : List KoreAML.VarKey},
+    (∀ x ∈ b', x ∈ b) → k ∈ KoreAML.freeOf b p → k ∈ KoreAML.freeOf b' p
+  | .var (.evar x), b, b', hb, hk => by
+    simp only [KoreAML.freeOf] at hk ⊢
+    cases hc : b.contains (KoreAML.evarKey x) with
+    | true => rw [hc] at hk; cases hk
+    | false =>
+      rw [hc] at hk
+      cases hc' : b'.contains (KoreAML.evarKey x) with
+      | false => exact hk
+      | true =>
+        rw [List.contains_iff_mem.mpr (hb _ (List.contains_iff_mem.mp hc'))] at hc; cases hc
+  | .var (.svar X), b, b', hb, hk => by
+    simp only [KoreAML.freeOf] at hk ⊢
+    cases hc : b.contains (KoreAML.svarKey X) with
+    | true => rw [hc] at hk; cases hk
+    | false =>
+      rw [hc] at hk
+      cases hc' : b'.contains (KoreAML.svarKey X) with
+      | false => exact hk
+      | true =>
+        rw [List.contains_iff_mem.mpr (hb _ (List.contains_iff_mem.mp hc'))] at hc; cases hc
+  | .app _ _ ps, _, _, hb, hk | .leftAssoc _ _ ps, _, _, hb, hk | .rightAssoc _ _ ps, _, _, hb, hk
+  | .and _ ps, _, _, hb, hk | .or _ ps, _, _, hb, hk => by
+    simp only [KoreAML.freeOf] at hk ⊢; exact freeOfList_anti ps hb hk
+  | .string _, _, _, _, hk | .top _, _, _, _, hk | .bottom _, _, _, _, hk | .dv _ _, _, _, _, hk => by
+    simp only [KoreAML.freeOf] at hk; cases hk
+  | .not _ p, _, _, hb, hk | .next _ p, _, _, hb, hk | .ceil _ _ p, _, _, hb, hk | .floor _ _ p, _, _, hb, hk => by
+    simp only [KoreAML.freeOf] at hk ⊢; exact freeOf_anti p hb hk
+  | .implies _ p q, _, _, hb, hk | .iff _ p q, _, _, hb, hk | .rewrites _ p q, _, _, hb, hk
+  | .equals _ _ p q, _, _, hb, hk | .in _ _ p q, _, _, hb, hk => by
+    simp only [KoreAML.freeOf, List.mem_append] at hk ⊢
+    exact hk.imp (freeOf_anti p hb) (freeOf_anti q hb)
+  | .exist _ x p, _, _, hb, hk | .forall _ x p, _, _, hb, hk => by
+    simp only [KoreAML.freeOf] at hk ⊢
+    exact freeOf_anti p (fun y hy => by
+      rcases List.mem_cons.mp hy with rfl | hy
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (hb y hy)) hk
+  | .mu X p, _, _, hb, hk | .nu X p, _, _, hb, hk => by
+    simp only [KoreAML.freeOf] at hk ⊢
+    exact freeOf_anti p (fun y hy => by
+      rcases List.mem_cons.mp hy with rfl | hy
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (hb y hy)) hk
+theorem freeOfList_anti {k : KoreAML.VarKey} : ∀ (ps : List Kore.Pattern) {b b' : List KoreAML.VarKey},
+    (∀ x ∈ b', x ∈ b) → k ∈ KoreAML.freeOfList b ps → k ∈ KoreAML.freeOfList b' ps
+  | [], _, _, _, hk => by simp only [KoreAML.freeOfList] at hk; cases hk
+  | p :: ps, _, _, hb, hk => by
+    simp only [KoreAML.freeOfList, List.mem_append] at hk ⊢
+    exact hk.imp (freeOf_anti p hb) (freeOfList_anti ps hb)
+end
+
+theorem freeOf_argsConj {k : KoreAML.VarKey} : ∀ (i : Nat) (l : List (String × Kore.Pattern)),
+    k ∈ KoreAML.freeOf [] (KoreAML.argsConj i l) →
+      (∃ x ∈ l, ∃ n, k = .evar n (KoreAML.srt x.1)) ∨ ∃ x ∈ l, k ∈ KoreAML.freeOf [] x.2
+  | _, [], hk => by simp [KoreAML.argsConj, KoreAML.freeOf] at hk
+  | i, (s, p) :: l, hk => by
+    simp only [KoreAML.argsConj, KoreAML.freeOf, KoreAML.freeOfList, KoreAML.ev, List.mem_append,
+      List.append_nil] at hk
+    rcases hk with (hk | hk) | hk
+    · simp only [List.contains_nil, Bool.false_eq_true, ↓reduceIte, List.mem_singleton] at hk
+      exact .inl ⟨(s, p), List.mem_cons_self .., _, hk⟩
+    · exact .inr ⟨(s, p), List.mem_cons_self .., hk⟩
+    · rcases freeOf_argsConj (i + 1) l hk with ⟨x, hx, n, he⟩ | ⟨x, hx, he⟩
+      · exact .inl ⟨x, List.mem_cons_of_mem _ hx, n, he⟩
+      · exact .inr ⟨x, List.mem_cons_of_mem _ hx, he⟩
+
+theorem freeOf_vars_numbered {k : KoreAML.VarKey} (pre : String) : ∀ (i : Nat) (l : List String),
+    k ∈ KoreAML.freeOfList [] (KoreAML.vars (KoreAML.numbered pre i l)) → ∃ s ∈ l, ∃ n, k = .evar n (KoreAML.srt s)
+  | _, [], hk => by simp [KoreAML.numbered, KoreAML.vars, KoreAML.freeOfList] at hk
+  | i, s :: l, hk => by
+    simp only [KoreAML.numbered, KoreAML.vars, List.map_cons, KoreAML.freeOfList, List.mem_append] at hk
+    rcases hk with hk | hk
+    · simp only [Function.comp_apply, KoreAML.freeOf, List.contains_nil, Bool.false_eq_true, ↓reduceIte,
+        List.mem_singleton, KoreAML.evar, KoreAML.evarKey] at hk
+      exact ⟨s, List.mem_cons_self .., _, hk⟩
+    · obtain ⟨s', hs', n, he⟩ := freeOf_vars_numbered pre (i + 1) l hk
+      exact ⟨s', List.mem_cons_of_mem _ hs', n, he⟩
+
+theorem cleanBy_den_equals {s s' : Kore.KSort} {p q : Kore.Pattern} (hs : cleanBy bad (KoreAML.trSort [] s) = true)
+    (hs' : cleanBy bad (KoreAML.trSort [] s') = true) (hp : cleanBy bad (KoreAML.den p) = true)
+    (hq : cleanBy bad (KoreAML.den q) = true) : cleanBy bad (KoreAML.den (.equals s s' p q)) = true := by
+  simp only [KoreAML.den] at hp hq ⊢
+  simp only [KoreAML.tr, KoreAML.sEquals, KoreAML.sFloor, KoreAML.sCeil, KoreAML.sIff, KoreAML.sImp, KoreAML.sOr,
+    KoreAML.sAnd, KoreAML.sym, cleanBy_app, cleanBy_sNot, cleanBy_and, cleanBy_symbol, NoBuiltin.ceil, hs, hs', hp, hq]
+  rfl
+
+/-- **A clause's exclusion names none of what its equation's item names**: it is the clause's
+premise under binders of the clause's own variables (`exclusion`), and a binder's sort names none
+where the variable's key does not (`hkeys`, which holds where the variable is free in the premise). -/
+theorem cleanBy_exclusion {fn : Fn} (hLf : ∀ it ∈ kernelItems (fnEquationsK c fn), cleanBy bad it.pat = true)
+    {cl : Clause} (hcl : cl ∈ fn.clauses)
+    (hkeys : ∀ i, i < cl.vars.length → i ∈ cl.leftVars → keyClean bad (canonKey c cl.vars i) = true) :
+    cleanBy bad (KoreAML.den (exclusion c fn cl (canonClausePres cl))) = true ∧
+      ∀ k ∈ KoreAML.freeOf [] (exclusion c fn cl (canonClausePres cl)), keyClean bad k = true := by
+  obtain ⟨hW, hWk⟩ := clauseW_clean hLf hcl
+  have hbs : ∀ b ∈ (((List.range cl.vars.length).filter cl.leftVars.contains).filterMap
+      ((canonVars c cl.vars)[·]?)).map KoreAML.Var.kore, cleanBy bad (KoreAML.trSort [] b.sort) = true := by
+    intro b hb
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hb
+    obtain ⟨i, hi, hiv⟩ := List.mem_filterMap.mp hv
+    obtain ⟨hir, hil⟩ := List.mem_filter.mp hi
+    have hkey : canonKey c cl.vars i = KoreAML.evarKey v.kore := by
+      rw [Model.canonKey_eqKore, List.getD_eq_getElem?_getD, hiv]; rfl
+    have := hkeys i (List.mem_range.mp hir) (List.contains_iff_mem.mp hil)
+    rw [hkey] at this
+    exact this
+  refine ⟨?_, fun k hk => ?_⟩
+  · unfold exclusion
+    rw [cleanBy_den_existsAll, Bool.and_eq_true]
+    exact ⟨List.all_eq_true.mpr hbs, hW⟩
+  · unfold exclusion at hk
+    rw [Model.freeOf_existsAll_eqEx] at hk
+    exact hWk k (freeOf_anti _ (fun x hx => nomatch hx) hk)
+
+/-- **The guarded fallback item of a function names none of what `bad` accepts**: its formal
+arguments and its result are of sorts `bad` does not accept, its left side and its values hold no
+symbol `bad` accepts (`hlhs`, `hargs`, `hrestv`), and each clause's exclusion names none
+(`hex`, from `cleanBy_exclusion`). -/
+theorem cleanBy_fallbackItem {fn : Fn} {vs : List GroundTerm}
+    (hsA : ∀ a ∈ fn.args, bad (.sort ("Sort" ++ c.sortName a)) = false)
+    (hsR' : bad (.sort ("Sort" ++ c.sortName fn.result)) = false)
+    (hex : ∀ cl ∈ fn.clauses, cleanBy bad (KoreAML.den (exclusion c fn cl (canonClausePres cl))) = true ∧
+      ∀ k ∈ KoreAML.freeOf [] (exclusion c fn cl (canonClausePres cl)), keyClean bad k = true)
+    (hlhs : ∀ ps : List Kore.Pattern, (∀ p ∈ ps, cleanBy bad (KoreAML.den p) = true) →
+      cleanBy bad (KoreAML.den (symApp c fn.label ps)) = true)
+    (hargs : ∀ p ∈ GroundTerm.koreList c vs, cleanBy bad (KoreAML.den p) = true)
+    (hrestv : ∀ v, c.fnRest fn vs = some v → cleanBy bad (den c v) = true) :
+    ∀ it ∈ fallbackItems c fn vs, cleanBy bad it.pat = true := by
+  have hsR : cleanBy bad (KoreAML.trSort [] (KoreAML.srt (c.sortName fn.result))) = true := by
+    rw [cleanBy_srt, hsR']; rfl
+  have hrest : cleanBy bad (KoreAML.den (restRhs c fn vs)) = true ∧ ∀ k, k ∉ KoreAML.freeOf [] (restRhs c fn vs) := by
+    unfold restRhs
+    cases hfr : c.fnRest fn vs with
+    | some v =>
+      exact ⟨hrestv v hfr,
+        fun k => kground_freeOf (kore_ground c v) [] (k := k)⟩
+    | none =>
+      refine ⟨?_, fun k hk => by simp [KoreAML.freeOf] at hk⟩
+      simp only [KoreAML.den, KoreAML.tr, KoreAML.sBot, cleanBy_sNot, cleanBy_sTop, srtOf, hsR, Bool.and_self]
+  intro it hit
+  rw [fallbackItems_eq, List.mem_singleton] at hit
+  rw [hit, cleanBy_trAxiom_R rfl, Bool.and_eq_true]
+  constructor
+  · -- the free variables: the formal arguments, and those of an exclusion
+    apply List.all_eq_true.mpr
+    intro k hk
+    have hX : ∀ s ∈ fn.args.map c.sortName, ∀ n, keyClean bad (.evar n (KoreAML.srt s)) = true := by
+      intro s hs n
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hs
+      show cleanBy bad (KoreAML.trSort [] (KoreAML.srt (c.sortName a))) = true
+      rw [cleanBy_srt, hsA a ha]; rfl
+    simp only [KoreAML.freeOf, KoreAML.freeOfList, List.mem_append, List.append_nil] at hk
+    rcases hk with (hk | hk) | (hk | hk)
+    · rw [anyOf_eq] at hk
+      obtain ⟨e, he, hk⟩ := mem_freeOf_anyOfC hk
+      obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp he
+      exact (hex cl hcl).2 k hk
+    · simp only [premise, reqPat, KoreAML.freeOf, KoreAML.freeOfList, List.mem_append, List.append_nil,
+        List.not_mem_nil, false_or] at hk
+      rcases freeOf_argsConj 0 _ hk with ⟨x, hx, n, rfl⟩ | ⟨x, hx, hk⟩
+      · exact hX _ (List.of_mem_zip hx).1 n
+      · obtain ⟨v, -, hv⟩ := List.mem_map.mp (by rw [← koreList_map]; exact (List.of_mem_zip hx).2)
+        rw [← hv] at hk
+        exact absurd hk (kground_freeOf (kore_ground c v) [])
+    · obtain ⟨hd, xs, -, hw⟩ := symApp_head c fn.label
+      rw [hw, KoreAML.freeOf] at hk
+      obtain ⟨s, hs, n, rfl⟩ := freeOf_vars_numbered "X" 0 _ hk
+      exact hX s hs n
+    · rcases hk with hk | hk
+      · exact absurd hk (hrest.2 k)
+      · simp [reqPat, KoreAML.freeOf] at hk
+  · -- the pattern
+    rw [cleanBy_den_R_implies, cleanBy_den_and2, cleanBy_den_R_not, Bool.and_eq_true, Bool.and_eq_true]
+    refine ⟨⟨cleanBy_den_anyOf _ fun e he => ?_, ?_⟩, ?_⟩
+    · obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp he
+      exact (hex cl hcl).1
+    · unfold premise reqPat
+      rw [cleanBy_den_and2, Bool.and_eq_true]
+      refine ⟨by simp [KoreAML.den, KoreAML.tr, cleanBy_sTop, KoreAML.R, KoreAML.trSort], cleanBy_den_argsConj 0 _ ?_⟩
+      intro x hx
+      obtain ⟨h1, h2⟩ := List.of_mem_zip hx
+      obtain ⟨a, ha, he⟩ := List.mem_map.mp h1
+      exact ⟨by rw [← he, hsA a ha]; rfl, hargs _ h2⟩
+    · refine cleanBy_den_equals hsR (by simp [KoreAML.R, KoreAML.trSort])
+        (hlhs _ fun p hp => ?_) ?_
+      · obtain ⟨x, -, rfl⟩ := List.mem_map.mp hp
+        rfl
+      · rw [cleanBy_den_and2, Bool.and_eq_true]
+        refine ⟨hrest.1, ?_⟩
+        simp only [reqPat, KoreAML.den, KoreAML.tr, cleanBy_sTop, srtOf]
+        exact hsR
+
+
+end CleanBy
+
+/-- **The guarded fallback item of a function names none of the names**: `cleanBy_fallbackItem`
+at `isName`. Its formal arguments, its left side and its values are of sorts and symbols without a
+name (`graphsB`, `valuesB`); each clause's exclusion is the clause's premise under binders of its
+own variables, which the clause's equation item holds with those variables free
+(`leftKey_free`): the item names nothing the function's items do not. -/
+theorem clean_fallbackItem (h : c.coreOK = true) (hV : valuesB c ss ks = true)
+    (hLf : ∀ it ∈ fnItems c, clean c ss ks it.pat = true) {fn : Fn} (hfn : fn ∈ c.allFns)
+    (hGf : appOK c ss ks fn.label = true ∧ ∀ s ∈ fn.result :: fn.args, sOK c ss ks s = true)
+    {vs : List GroundTerm} (hvs : c.sortsOf vs = some fn.args) :
+    ∀ it ∈ fallbackItems c fn vs, clean c ss ks it.pat = true := by
+  have hLfn : ∀ it ∈ kernelItems (fnEquationsK c fn), cleanBy (isName c ss ks) it.pat = true := fun it hit =>
+    hLf it (List.mem_flatMap.mpr ⟨fn, hfn, hit⟩)
+  refine cleanBy_fallbackItem (fun a ha => ?_) ?_ (fun cl hcl => cleanBy_exclusion hLfn hcl fun i hi hl =>
+      (clauseW_clean hLfn hcl).2 _ (leftKey_free h hfn hcl hi hl))
+    (fun ps hps => clean_symApp _ _ hGf.1 hps)
+    (clean_args hV hvs (fun s hs => hGf.2 s (List.mem_cons_of_mem _ hs)))
+    (fun v hfr => clean_val hV v _ (Semantics.fnRest_sorted hfr) (hGf.2 _ (List.mem_cons_self ..)))
+  · simpa [sOK] using hGf.2 a (List.mem_cons_of_mem _ ha)
+  · simpa [sOK] using hGf.2 _ (List.mem_cons_self ..)
+
 end DetachedB
 
 open DetachedB in
@@ -611,7 +1228,7 @@ theorem detached_of_decided (c : Semantics) (ss : List Srt) (ks : List Sym) (h :
       · exact hclean rfl (hLi it (List.mem_append_left _ (List.mem_append_right _ hit)))
       · exact hclean rfl (by simp [definedness, Pattern.universal, Pattern.negation])
     · -- the fallbacks
-      rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, -, rfl⟩
+      rcases hφ with ⟨k, vs, hk, hvs, hr, hsil, rfl⟩ | ⟨fn, vs, hfn, hvs, -, it, hit, rfl⟩
       · cases hn : kOK c ss ks k.name with
         | false => exact .inr (.inr (.inr (.inl ⟨k, vs, hhook k hk hn, hvs, hr, hsil, rfl⟩)))
         | true =>
@@ -622,11 +1239,9 @@ theorem detached_of_decided (c : Semantics) (ss : List Srt) (ks : List Sym) (h :
             | none => rfl
             | some v =>
               exact clean_val hV v _ (c.fallback_sorted (hookSigs_lookup k hk) hfb) (h'.2 _ (List.mem_cons_self ..))
-      · have h' := hGf fn hfn
-        refine hclean rfl (clean_graph hV h'.1 hvs (fun s hs => h'.2 s (List.mem_cons_of_mem _ hs)) ?_)
-        cases hfr : c.fnRest fn vs with
-        | none => rfl
-        | some v => exact clean_val hV v _ (Semantics.fnRest_sorted hfr) (h'.2 _ (List.mem_cons_self ..))
+      · exact hclean rfl (clean_fallbackItem h hV
+          (fun it hit => hLi it (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hit))))
+          hfn (hGf fn hfn) hvs it hit)
 
 namespace GenEqs
 

@@ -256,7 +256,7 @@ example : ∀ fn ∈ c2.allFns, ∀ cl ∈ fn.clauses, ∃ L, HeadsOK c2 L ∧ F
 example {M : Type} [Inhabited M] {I : ML.Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Faithful.Γ c2)
     (hnn : Faithful.NamesNumbered c2) (hsc : SortCtx c2) [OvlOK c2] (hph : Faithful.patHooksApart c2 = true)
     (hcls : ∀ fn ∈ c2.allFns, ∀ cl ∈ fn.clauses, ∃ L, HeadsOK c2 L ∧ Faithful.ClauseOpenFacts c2 fn L cl)
-    (hneg : ∀ fn ∈ c2.allFns, ∀ cl ∈ fn.clauses, Faithful.ClauseNeg c2 fn cl → Faithful.ExclEmptyCl c2 I fn cl)
+    (hneg : ∀ fn ∈ c2.allFns, ∀ cl ∈ fn.clauses, Faithful.ExclEmptyCl c2 I fn cl)
     {ws : List GroundTerm} {r : Option GroundTerm} (hE : Eval c2 389 ws r) (hws : c2.sortsOf ws = some gG.args)
     (e : ML.Valuation M) (m : M) :
     (KoreAML.den (Faithful.symApp c2 389 (GroundTerm.koreList c2 ws))).interpret I e m ↔ Faithful.Res c2 I e r m :=

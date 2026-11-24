@@ -11,7 +11,8 @@
   (`fnOvlSyms`), and `consItemsK` states its Cons-Fun at every argument: `plusBig(y, y)` is one
   element of Big for every y of Big. The overload equations state `plusBig(inj x, inj x) =
   inj(plusExp(x, x))` for x of Exp and `plusExp(inj z, inj z) = inj(plusInt(z, z))` for z of Int.
-  `plusInt` has no clause and no rest, so `ΓFallback` states `plusInt(0, 0) = ⊥`. At z the element
+  `plusInt` has no clause and no rest, so `ΓFallback`'s guarded fallback equation, whose guard is
+  then empty, states `plusInt(0, 0) = ⊥`. At z the element
   of `0`, `plusBig(inj inj z, inj inj z)` is then empty and one element at once. With `plusBig`
   listing `plusInt` as well (`c0`), `overloadsOK` holds (`c0_overloadsOK`): `plusBig` is then
   function-overloaded and its Cons-Fun is stated at uncovered arguments only. The decidable facts
@@ -258,14 +259,16 @@ theorem no_model : ∀ (M : Type) (_ : Inhabited M) (I : Interpretation KoreAML.
   rw [ite_eq_right_of_eq_false _ _ (eq_false (by rw [show (toK c intSig).result = c.sortName Srt.int from rfl,
     show (toK c oExp.sig).result = c.sortName expS from rfl, int_ne_exp]; exact Bool.false_ne_true))] at e2
   obtain ⟨w, hw, -⟩ := e2.mp hx1
-  -- `plusInt(0, 0)` is nothing, by `ΓFallback`
-  have hfb := sat_rest hI plusInt_allFns sorts00 (fun _ h => absurd h List.not_mem_nil)
-  rw [rest00] at hfb
-  have h1 := hfb KoreAML.val0 default
-  rw [KoreAML.interp_equal hD] at h1
+  -- `plusInt(0, 0)` is nothing, by `ΓFallback`: `plusInt` has no clause, so its guarded fallback
+  -- equation's guard holds in every model (`restGuard_nil`) and the equation is its rest's graph
+  have hnn : NamesNumbered c := namesNumbered_spec (by decide_cheap)
+  have h1 := fallback_den hI hnn plusInt_allFns sorts00
+    (sat_rest hI plusInt_allFns sorts00 (fun _ h => absurd h List.not_mem_nil))
+    (exclScoped_nil (c := c) rfl) (restGuard_nil rfl) KoreAML.val0 w
+  rw [rest00] at h1
   have hden : (den c (.ctor plusInt [int 0, int 0])).interpret I KoreAML.val0 w :=
     (den_sig_gsW hI (k := intSig) rfl sorts00 KoreAML.val0 w).mpr hw
-  exact absurd ((h1 w).mp hden) (by simp)
+  exact h1.mp hden
 
 /-- **Soundness fails** of `c`, which meets every condition of `coreOK` but `overloadsOK`'s eighth
 part, and `FnHyp`. -/
