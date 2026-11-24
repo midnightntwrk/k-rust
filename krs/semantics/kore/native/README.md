@@ -166,6 +166,14 @@ The negatives `../malformed/n20-*` to `n32-*` are native texts of this reader (`
 `corpus-*.json` is their output on the 193 cached kompiled texts of K 7.1.337 (`/artifacts/kk-kompiled/k-7.1.337-4a46d1231473/`). Every count is 0: no kompile output breaks a condition (772 imports, 61790 declared sort names, 110246 symbol applications, 405049 sort occurrences, 25946 binders, 579 alias sentences, 79731 sentences).
 `controls/` holds hand texts with one fault of each kind, and `controls-*.json` shows each counter at 1 (the alias left side's number, which the controls do not exercise, aside).
 
+## The kink flow (L5)
+
+- `FLOW.toml`: kore.k as the specification (KORE-NATIVE over KORE-NATIVE-SYNTAX), corpus root `..`. Its programs are the case documents `../texts/*/kore-k.toml` and `../malformed/*/kore-k.toml`. Declared ends: `answerFinished` (done, open), `answerRefused` (refused, unsupported) with reason `answerReason`, kore.k's functions of the answer cell. Projections `answer` (the answer cell) and `kore-text` (acceptance).
+- `MUTATIONS.toml`: L3's priority and step readings, one mutation per validity entry, and t413's `inj-subsort-required` and `equals-axiom-refused`, each with the ruling it breaks.
+- `tools/expect.ts`: KC-3. `bun tools/expect.ts --binding <k-rust-napi dist/index.js> --definition <krust kcompile of kore.k> [--check]` (or `/usr/bin/node`). It writes each case document from the end its program states: an entry's `[ruling.kore].end`, or a malformed program's hand-written `end.toml` (its module and end, from `../README.md`'s row). The answer cell is built by the binding (`kastApply`, `kastToken`), a final pattern is read at `KorePattern` by kore.k's own grammar, and the term is printed by `printKast`. `--check` writes nothing and compares byte for byte.
+
+Not yet run: kink-flow refuses kore.k at admission (stage `declaration-census`, `vi-t13`: `kstring`'s hook `STRING.token2string` on `KoreString`, where kink's reference declares it on `Id` only), and the printed cell form `` `<answer>`(..) `` does not lower as an `[expect] ends` pattern. So there is no `kink.lock` yet (WAVE0-L5 hand-back).
+
 ## Next
 
 - The corpus texts of K3 to K6 (lane L4) reach `done` only with the written one-value and apart sentences of their constants. Without them they answer t396, t397 or `KK-WAVE0-L3-UNSTATED`. ATTR-LAWS's D-NEXT-r as designed, with attributes and functional axioms but no apart sentence, gives `open("kk:t396-ctor-attribute-alone")`.
